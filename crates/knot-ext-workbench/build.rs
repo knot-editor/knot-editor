@@ -5,7 +5,7 @@ fn main() {
         "go-to-line",
         "find",
         "word-highlight",
-        "go-to-file",
+        "search-everywhere",
         "explorer",
         "themes",
         "notifications",

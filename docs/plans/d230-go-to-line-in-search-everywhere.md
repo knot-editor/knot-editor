@@ -49,7 +49,7 @@ Go to Line becomes a mode of the Search Everywhere picker, and the separate
 
 ## Checkpoints
 
-### 1. Rename `@knot/go-to-file` to `@knot/search-everywhere`
+### 1. Rename `@knot/go-to-file` to `@knot/search-everywhere` ✅
 
 Deliverables: the package directory, manifest name, and display name and
 description become Search Everywhere. Every reference follows, including

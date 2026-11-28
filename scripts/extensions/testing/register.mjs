@@ -1,7 +1,7 @@
 // Loaded with `node --import` before tests: resolves "knot" to the fake host's
 // API module, "knot/testing" to its controls, and "knot/testing/languages" to
 // the shared language-package checks, "knot/contract" to the fake's contracts
-// over the host's own schema builder, and "@knot/go-to-file", "@knot/vcs", and
+// over the host's own schema builder, and "@knot/search-everywhere", "@knot/vcs", and
 // "@knot/diff" to those packages' contract modules, all from the compiled tests.
 import { registerHooks } from "node:module";
 import { pathToFileURL } from "node:url";
@@ -14,7 +14,7 @@ const modules = {
   "knot/testing": pathToFileURL(join(build, "host.js")).href,
   "knot/testing/languages": pathToFileURL(join(build, "languages.js")).href,
   "knot/contract": pathToFileURL(join(build, "contract.js")).href,
-  "@knot/go-to-file": pathToFileURL(join(buildRoot, "extensions/@knot/go-to-file/src/contract.js")).href,
+  "@knot/search-everywhere": pathToFileURL(join(buildRoot, "extensions/@knot/search-everywhere/src/contract.js")).href,
   "@knot/diff": pathToFileURL(join(buildRoot, "extensions/@knot/diff/src/contract.js")).href,
   "@knot/vcs": pathToFileURL(join(buildRoot, "extensions/@knot/vcs/src/contract.js")).href,
 };

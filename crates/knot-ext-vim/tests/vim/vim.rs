@@ -1495,11 +1495,11 @@ fn packages() -> &'static [knot_bundled::BundledSource] {
 /// Vim and Go to File, whose file list it requires.
 fn vim_and_go_to_file() -> Vec<knot_bundled::BundledSource> {
     let mut packages = knot_ext_vim::PACKAGES.to_vec();
-    packages.extend(
-        knot_ext_workbench::PACKAGES
-            .iter()
-            .filter(|package| package.manifest.contains("\"name\": \"@knot/go-to-file\"")),
-    );
+    packages.extend(knot_ext_workbench::PACKAGES.iter().filter(|package| {
+        package
+            .manifest
+            .contains("\"name\": \"@knot/search-everywhere\"")
+    }));
     packages
 }
 

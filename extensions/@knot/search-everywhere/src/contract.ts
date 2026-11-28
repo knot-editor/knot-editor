@@ -1,6 +1,6 @@
-// What `@knot/go-to-file` offers other packages: the rows of the picker's
+// What `@knot/search-everywhere` offers other packages: the rows of the picker's
 // lists for a query, in the window of the command that calls. A package
-// imports `workspace` from "@knot/go-to-file" and lists `@knot/go-to-file`
+// imports `workspace` from "@knot/search-everywhere" and lists `@knot/search-everywhere`
 // in its manifest's `requires`. This module is pure schema code, so it
 // imports only "knot/contract".
 import { defineContract, s } from "knot/contract";

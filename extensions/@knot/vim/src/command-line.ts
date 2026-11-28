@@ -1,6 +1,6 @@
 // Runs the Ex line `:` opens in one followed editor, over native commands
 // and document-scoped settings, and returns the message it leaves.
-import { type FileRow, workspace } from "@knot/go-to-file";
+import { type FileRow, workspace } from "@knot/search-everywhere";
 import { commands, completion, documents, files, settings, windows, workbench, workspaces } from "knot";
 import type { DocumentId, InputCompletion, ViewTarget } from "knot";
 import {

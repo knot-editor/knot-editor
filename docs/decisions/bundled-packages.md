@@ -31,7 +31,7 @@ References: [editor views](../architecture/editor-and-languages.md#editor-views)
 ## Search Everywhere
 
 Go to File, buffer switching, and the command palette are one tabbed picker
-(All, Buffers, Files, Actions) in `@knot/go-to-file`, differing only in the tab
+(All, Buffers, Files, Actions) in `@knot/search-everywhere`, differing only in the tab
 they start on, so each query is matched, ranked, and highlighted by one
 implementation. Scope is chosen only by tab: IntelliJ-style prefixes (`>`, `@`)
 were rejected as a second syntax to learn beside tabs, and `:N` stays because

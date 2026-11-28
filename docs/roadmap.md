@@ -92,7 +92,7 @@ hold the analyses that support some items.
   - Depends on: none
   - Description: The [plan](plans/d230-go-to-line-in-search-everywhere.md)
     holds the design and checkpoints. Go to Line is its own `@knot/go-to-line` package with a live
-    preview input, apart from the Search Everywhere picker of `@knot/go-to-file`,
+    preview input, apart from the Search Everywhere picker of `@knot/search-everywhere`,
     though both are "go to" navigation and the picker already parameterizes a
     row with `:N`. Fold line navigation into the picker as a mode that moves
     the caret in the current buffer with the same preview and restore on

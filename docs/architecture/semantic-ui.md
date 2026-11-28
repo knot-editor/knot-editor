@@ -449,7 +449,7 @@ query change. Tab and Shift+Tab run `picker.next-tab` and
 `picker.previous-tab`, bound in the native `picker` view
 ([keymaps](commands.md#picker-tabs)); clicking a tab switches to it.
 
-The bundled `@knot/go-to-file` package builds the workbench's one navigation
+The bundled `@knot/search-everywhere` package builds the workbench's one navigation
 picker on tabs: Search Everywhere (`workspace.search-everywhere`, optional
 `{ tab }`) over All, Buffers, Files, and Actions, with Go to File and Go to
 Buffer (cmd-p, cmd-alt-p) and the palette command starting it on Files,

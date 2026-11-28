@@ -11,7 +11,7 @@ await settings.set("vim.enabled", true);
 /// when it is restarting.
 const INERT_GO_TO_FILE: knot_bundled::BundledSource = knot_bundled::BundledSource {
     manifest: r#"{
-  "name": "@knot/go-to-file",
+  "name": "@knot/search-everywhere",
   "apiVersion": 1,
   "version": "0.1.0",
   "main": "dist/main.js",
@@ -34,11 +34,11 @@ export const workspace = defineContract("workspace", {
 fn packages(with_files: bool) -> &'static [knot_bundled::BundledSource] {
     let mut packages = knot_ext_vim::PACKAGES.to_vec();
     if with_files {
-        packages.extend(
-            knot_ext_workbench::PACKAGES
-                .iter()
-                .filter(|package| package.manifest.contains("\"name\": \"@knot/go-to-file\"")),
-        );
+        packages.extend(knot_ext_workbench::PACKAGES.iter().filter(|package| {
+            package
+                .manifest
+                .contains("\"name\": \"@knot/search-everywhere\"")
+        }));
     } else {
         packages.push(INERT_GO_TO_FILE);
     }
