@@ -151,37 +151,14 @@ picker-first shape.
 
 ## Checkpoints
 
-### 1. Picker sections and badges ✅ (pending review gate)
+### 1. Picker sections and badges ✅
 
-Deliverables:
-- `sections` on extension pickers, local and `onQuery`, with tabs.
-- `badge` on picker items.
-- Header rows that the highlight skips.
-- The API documented in `docs/extension-api/ui.md` and `knot.d.ts`, and the
-  [semantic UI](../architecture/semantic-ui.md#extension-transient-interactions)
-  reference updated.
-
-Implementation context:
-- `crates/knot-protocol/src/lib.rs`: add `PickerSection`, and `section` and
-  `badge` on `PickerItem`, and `sections` wherever the picker request carries
-  `tabs`.
-- `src/app/picker.rs`:
-  - `refilter` groups matched entries by section and keeps per-section
-    ranking.
-  - `move_selection` skips headers.
-  - `picker_row` paints the badge in place of the icon, mirroring the
-    composite toolbar badge in `src/app/layout_view.rs`.
-  - Add a header row element.
-  - Unit tests sit beside the existing matching tests in the same file.
-- `src/app/extensions/host/handlers.rs` `show_picker`: pass sections through.
-- `crates/knot-host/src/js/knot.ts` and `knot.d.ts`: the options and types.
-- `src/app/product/tests/transient.rs`: an extension picker with sections and
-  tabs, matching inside sections, and empty sections hidden.
-
-Validation: `just check`.
-
-Review gate: a `Try:` command in `post-init.js` opens a sectioned, badged
-picker, and you check its look and keyboard movement.
+Done: `sections` and `badge` on extension pickers, documented in the
+[extension API](../extension-api/ui.md) and
+[semantic UI](../architecture/semantic-ui.md#extension-transient-interactions).
+A picker without sections keeps `uniform_list`; a sectioned one lays its lines
+out in a plain column so headers have their own height. Revisit the column if
+Search Everywhere adopts sections with large lists.
 
 ### 2. Picker alternate accept and actions
 
