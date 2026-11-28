@@ -867,6 +867,8 @@ pub(crate) struct PickerScope {
     pub(crate) initial_tab: usize,
     pub(crate) sections: Vec<knot_protocol::PickerSection>,
     pub(crate) actions: Vec<knot_protocol::PickerAction>,
+    /// The text the field starts with.
+    pub(crate) query: String,
 }
 
 impl KnotWindow {
@@ -2297,6 +2299,7 @@ impl KnotWindow {
             initial_tab,
             sections,
             actions,
+            query,
         } = scope;
         if !tabs.is_empty() {
             view.update(cx, |picker, cx| {
@@ -2341,6 +2344,9 @@ impl KnotWindow {
                     cx,
                 )
             });
+        }
+        if !query.is_empty() {
+            view.update(cx, |picker, cx| picker.set_query(&query, cx));
         }
         let weak = view.downgrade();
         let focus = view.read(cx).focus_handle(cx);

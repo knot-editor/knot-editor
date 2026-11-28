@@ -2870,6 +2870,9 @@ declare module "knot" {
     /** The ID of the tab that starts active; the first by default.
      * @throws TypeError when it names none of `tabs`. */
     readonly initialTab?: string;
+    /** The text the field starts with, filtering the rows from the first
+     * frame. Defaults to empty. */
+    readonly query?: string;
     /**
      * Called with the highlighted item's ID, or null when nothing matches,
      * first for the initial highlight and then whenever it changes. Calls are

@@ -1991,6 +1991,8 @@ pub(crate) struct FollowPickerArguments {
     initial_tab: usize,
     sections: Vec<PickerSection>,
     actions: Vec<knot_protocol::PickerAction>,
+    /// The text the field starts with.
+    query: String,
 }
 impl HostArguments for FollowPickerArguments {
     fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
@@ -2012,6 +2014,7 @@ impl HostArguments for FollowPickerArguments {
                 .ok()
                 .and_then(|value| serde_json::from_value(value).ok())
                 .ok_or(DecodeError::Type("invalid picker actions"))?,
+            query: reader.text(12, "picker query must be text")?,
         })
     }
 }
@@ -2039,12 +2042,14 @@ pub(crate) async fn follow_picker(
         initial_tab,
         sections,
         actions,
+        query,
     } = arguments;
     let scope = PickerScope {
         tabs,
         initial_tab,
         sections,
         actions,
+        query,
     };
     let (sender, changes) = tokio::sync::watch::channel(None);
     let (query_sender, queries) = tokio::sync::watch::channel(None);

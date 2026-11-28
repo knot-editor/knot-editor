@@ -1517,8 +1517,9 @@ export async function showPicker(options: Opts) {
     }
   }
   const onHighlight = options.onHighlight;
+  const query = options.query == null ? "" : string(options.query, "picker query must be text");
   if (onHighlight == null && onQuery == null && tabs.length === 0 && sections.length === 0
-    && actions.length === 0) {
+    && actions.length === 0 && query === "") {
     return request("showPicker", title, items, target);
   }
   if (onHighlight != null) expectFunction(onHighlight, "picker onHighlight must be a function");
@@ -1528,7 +1529,7 @@ export async function showPicker(options: Opts) {
     return null;
   }, (session: number) => request(
     "followPicker", title, items, target, session,
-    onQuery == null ? 0 : 1, onHighlight == null ? 0 : 1, tabs, initialTab, sections, actions,
+    onQuery == null ? 0 : 1, onHighlight == null ? 0 : 1, tabs, initialTab, sections, actions, query,
   ), (event: Native) => event.kind === "query");
   return Object.freeze(result);
 }

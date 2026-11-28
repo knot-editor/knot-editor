@@ -412,7 +412,8 @@ action }`, while Enter on a row is still `selected`. Cmd+Enter
 which a package may treat as "open elsewhere" and others ignore. Bind a key to
 `picker.run-action` with `{ action }` to choose an action on the highlighted row
 directly. Because an action closes the picker, ask for any further input after
-`showPicker` returns.
+`showPicker` returns, and reopen the picker with `query` set to the earlier
+text, which starts the field with it and filters the rows from the first frame.
 
 ```js
 const picked = await workbench.showPicker({

@@ -821,6 +821,14 @@ await commands.register("transient.actions", async () => {
   });
   await workbench.writeClipboardText(`|${JSON.stringify(result)}`);
 });
+await commands.register("transient.initial-query", async () => {
+  const result = await workbench.showPicker({
+    title: "Query",
+    query: "be",
+    items: [{ id: "a", label: "alpha" }, { id: "b", label: "beta" }],
+  });
+  await workbench.writeClipboardText(`|${JSON.stringify(result)}`);
+});
 await commands.register("transient.tabbed-rebound", async () => {
   keymaps.bind("ctrl-j", { name: "picker.next-tab" }, { view: "picker" });
   await workbench.showPicker({
@@ -1708,4 +1716,16 @@ fn tab_on_an_empty_input_accepts_its_placeholder_unless_a_row_is_highlighted(
     assert_eq!(text(&view, cx), "older");
     cx.simulate_keystrokes(native_window, "escape");
     settle(&mut receiver, cx);
+}
+
+#[gpui::test]
+fn a_picker_starts_with_its_query_filtering_the_rows(cx: &mut TestAppContext) {
+    let (_host, _key, window, native_window, completion) =
+        start_live_input("transient.initial-query", cx);
+    let picker = transient_picker(&window, cx);
+    assert_eq!(cx.read(|cx| picker.read(cx).query(cx)), "be");
+    assert_eq!(cx.read(|cx| picker_labels(&picker, cx)), ["beta"]);
+    cx.simulate_keystrokes(native_window, "enter");
+    settled_with(r#"|{"kind":"selected","id":"b"}"#, cx);
+    assert_eq!(wait_for_command(completion, cx), CommandOutcome::Completed);
 }
