@@ -63,9 +63,9 @@ hold the analyses that support some items.
 
 ## Architecture and technical debt
 
-- **D129 — Refactor builtin language extensions**
+- **D129 — Refactor builtin language extensions** 🚧
   - Depends on: none
-  - Description: Each bundled language package is named `@knot/language-<name>`
+  - Description: [Plan](plans/d129-language-packages.md). Each bundled language package is named `@knot/language-<name>`
     because a package ID is exactly `@scope/name`. The grammars without a
     package of their own still share `@knot/language-others`. Do it before the
     next bundled language package, or when the remaining grammars get packages
