@@ -6,16 +6,24 @@ Product workflows built as bundled JavaScript packages on the public API. The
 
 ## Go to Line and the editor handle
 
-Go to Line is the bundled `@knot/go-to-line` package rather than native code,
-because a workflow that only reads lines and moves the caret should prove the
-public API: it forced the editor handle, line lookups from the line index, and
-live input, which a Vim mode, occurrence highlighting, and language tooling need
-as well. Its handle lives within the command's invocation and resolves the
-captured presentation on every call, so it cannot outlive its tab or act on a
-view nobody invoked it in; modes use the long-lived
+Go to Line is a mode of the bundled `@knot/search-everywhere` package rather
+than native code, because a workflow that only reads lines and moves the caret
+should prove the public API: it forced the editor handle, line lookups from the
+line index, and live input, which a Vim mode, occurrence highlighting, and
+language tooling need as well. Its handle lives within the command's invocation
+and resolves the captured presentation on every call, so it cannot outlive its
+tab or act on a view nobody invoked it in; modes use the long-lived
 [editor handle](extension-host.md#editor-handles) instead. Columns are computed
 in JavaScript from one line's snapshot, so a large file never crosses the
 boundary whole.
+
+It is a picker mode, not its own package, because line navigation is the same
+"go to" gesture as files and buffers: one live preview serves the Line tab and
+a bare `:N` in any tab, and `editor.go-to-line` stays as the command and
+binding that start the picker on the Line tab. The picker's one line row
+carries the message, so the picker needed no message line. Previews run one at
+a time and the picker restores the original view on dismissal, because queries
+overlap.
 
 The reveal recenters only when the target was off screen, as VS Code's Go to
 Line does, so short hops never jolt the view. The message line copies Zed's
@@ -31,11 +39,12 @@ References: [editor views](../architecture/editor-and-languages.md#editor-views)
 ## Search Everywhere
 
 Go to File, buffer switching, and the command palette are one tabbed picker
-(All, Buffers, Files, Actions) in `@knot/search-everywhere`, differing only in the tab
-they start on, so each query is matched, ranked, and highlighted by one
-implementation. Scope is chosen only by tab: IntelliJ-style prefixes (`>`, `@`)
-were rejected as a second syntax to learn beside tabs, and `:N` stays because
-it parameterizes a row rather than selecting a scope. Commands chosen from
+(All, Buffers, Files, Actions, and Line when the window has an editor) in
+`@knot/search-everywhere`, differing only in the tab they start on, so each
+query is matched, ranked, and highlighted by one implementation. Scope is chosen
+only by tab: IntelliJ-style prefixes (`>`, `@`) were rejected as a second syntax
+to learn beside tabs, and `:N` stays because it parameterizes a row rather than
+selecting a scope: it previews a line without leaving the tab. Commands chosen from
 Actions rank first through the `history` primitive, so the palette needs no
 native command history or stored record. Recent files are not a separate tab: Buffers orders open documents by recent activity, and Open
 Recent stays its own command because it lists files outside the window's roots.

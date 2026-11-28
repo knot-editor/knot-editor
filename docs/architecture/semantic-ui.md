@@ -451,12 +451,15 @@ query change. Tab and Shift+Tab run `picker.next-tab` and
 
 The bundled `@knot/search-everywhere` package builds the workbench's one navigation
 picker on tabs: Search Everywhere (`workspace.search-everywhere`, optional
-`{ tab }`) over All, Buffers, Files, and Actions, with Go to File and Go to
-Buffer (cmd-p, cmd-alt-p) and the palette command starting it on Files,
-Buffers, and Actions. Buffers lists open documents by recent activity, current
+`{ tab }`) over All, Buffers, Files, and Actions, plus Line when the origin view has an
+editor, with Go to File and Go to Buffer (cmd-p, cmd-alt-p), the palette
+command, and Go to Line (`editor.go-to-line`, ctrl-G) starting it on Files,
+Buffers, Actions, and Line. Buffers lists open documents by recent activity, current
 last; All lists buffers, then files that are not open buffers, then at most
-eight actions once something is typed. A query of only `:N` lists a single Go
-to line row, and `text:N` opens the chosen row at line N. Actions match titles
+eight actions once something is typed. A query of only `:N` or `:N:C` in any tab, or
+`N`, `N:C`, or `N,C` in Line, moves the caret there while typing and lists
+a single row with the message; Enter keeps the position and dismissing restores
+the view. `text:N` opens the chosen row at line N. Actions match titles
 and names, show each command's binding for the origin view, and put commands
 chosen there first. The package also serves its `workspace` contract, whose `files`, `buffers`,
 and `actions` methods take a query and return the rows of the matching tab for

@@ -162,7 +162,7 @@ touches.
 ## [Bundled packages](decisions/bundled-packages.md)
 
 - [Go to Line and the editor handle](decisions/bundled-packages.md#go-to-line-and-the-editor-handle):
-  a bundled package that proves the editor API.
+  Go to Line as a picker mode that proves the editor API.
 - [Search Everywhere](decisions/bundled-packages.md#search-everywhere): one
   tabbed picker for files, buffers, and commands; scope by tab, not prefix; a
   minimal native palette as the fallback.

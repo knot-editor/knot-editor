@@ -55,7 +55,7 @@ Done: the package, its references, Vim's contract declaration and dependency,
 and the Rust test module carry the new name; behavior is unchanged. Approved at
 the review gate.
 
-### 2. Line mode in Search Everywhere
+### 2. Line mode in Search Everywhere ✅ (awaiting the review gate)
 
 Deliverables: the Line tab, the bare `:N` live preview in every tab, and
 `editor.go-to-line` registered by `@knot/search-everywhere` opening the Line
