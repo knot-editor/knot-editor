@@ -134,3 +134,42 @@ fn the_answer_carries_the_command_the_item_runs(cx: &mut TestAppContext) {
         uri(directory.path()).trim_end_matches('/')
     );
 }
+
+#[gpui::test]
+fn the_label_counts_commits_ahead_of_and_behind_the_upstream(cx: &mut TestAppContext) {
+    let directory = tempfile::tempdir().unwrap();
+    let remote = tempfile::tempdir().unwrap();
+    repository(directory.path());
+    git(remote.path(), &["init", "-q", "--bare", "-b", "main"]);
+    git(
+        directory.path(),
+        &["remote", "add", "origin", remote.path().to_str().unwrap()],
+    );
+    git(directory.path(), &["push", "-q", "-u", "origin", "main"]);
+    let (_product, window) = launch(cx);
+    assert_eq!(answer(&window, directory.path(), cx)["label"], "main");
+
+    // One commit here, and two that only the remote has.
+    std::fs::write(directory.path().join("b.txt"), "b\n").unwrap();
+    git(directory.path(), &["add", "."]);
+    git(directory.path(), &["commit", "-q", "-m", "local"]);
+    let other = tempfile::tempdir().unwrap();
+    git(
+        other.path(),
+        &["clone", "-q", remote.path().to_str().unwrap(), "."],
+    );
+    for name in ["x.txt", "y.txt"] {
+        std::fs::write(other.path().join(name), "x\n").unwrap();
+        git(other.path(), &["add", "."]);
+        git(other.path(), &["commit", "-q", "-m", name]);
+    }
+    git(other.path(), &["push", "-q", "origin", "main"]);
+    git(directory.path(), &["fetch", "-q"]);
+
+    let found = answer(&window, directory.path(), cx);
+    assert_eq!(found["label"], "main ↑1 ↓2");
+    assert_eq!(
+        found["tooltip"],
+        "Branch main, 1 ahead, 2 behind of origin/main"
+    );
+}

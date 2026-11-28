@@ -4,6 +4,7 @@
 import { icons, windows, workbench } from "knot";
 import type { JsonValue, StatusItem, WindowInfo, WindowTarget } from "knot";
 import { isGone, type Repository } from "./repositories.js";
+import { keyOf } from "./status.js";
 
 type Ref = {
   label: string;
@@ -25,6 +26,8 @@ export type RefDeps = {
 export type Refs = {
   /** The repositories or what they have checked out may have changed. */
   refresh(): void;
+  /** Shows `label` on the repository's item while an operation runs; null clears it. */
+  busy(repository: Repository, label: string | null): void;
   [Symbol.asyncDispose](): Promise<void>;
 };
 
@@ -33,9 +36,12 @@ const ID = "vcs.ref";
 /** Keeps the item in step with every window. */
 export async function createRefs(deps: RefDeps): Promise<Refs> {
   await icons.define("vcs.branch", { lucide: "git-branch" });
+  await icons.define("vcs.busy", { lucide: "loader-circle" });
   const item: StatusItem = await workbench.registerStatusItem(ID, { text: "" });
   /** The text each window shows now, so an unchanged value sends nothing. */
   const shown = new Map<WindowTarget, string>();
+  /** The label of the operation each repository is running. */
+  const busy = new Map<string, string>();
   let running = false;
   let pending = false;
   let closed = false;
@@ -54,13 +60,15 @@ export async function createRefs(deps: RefDeps): Promise<Refs> {
         deps.gone(repository.backend);
       }
     }
-    const key = JSON.stringify(ref);
+    const working = repository === null ? undefined : busy.get(keyOf(repository));
+    if (ref !== null && working !== undefined) ref = { ...ref, tooltip: working };
+    const key = JSON.stringify([ref, working !== undefined]);
     if (shown.get(window.target) === key) return;
     shown.set(window.target, key);
     await item.update(
       ref === null
         ? { text: "" }
-        : { text: ref.label, icon: "vcs.branch", ...(ref.tooltip === undefined ? {} : { tooltip: ref.tooltip }),
+        : { text: ref.label, icon: working === undefined ? "vcs.branch" : "vcs.busy", ...(ref.tooltip === undefined ? {} : { tooltip: ref.tooltip }),
           ...(ref.command === undefined ? {} : { command: ref.command }),
         },
       { window: window.target },
@@ -94,6 +102,11 @@ export async function createRefs(deps: RefDeps): Promise<Refs> {
 
   return {
     refresh: () => void run().catch(() => {}),
+    busy(repository, label) {
+      if (label === null) busy.delete(keyOf(repository));
+      else busy.set(keyOf(repository), label);
+      void run().catch(() => {});
+    },
     async [Symbol.asyncDispose]() {
       closed = true;
       await item[Symbol.asyncDispose]().catch(() => {});

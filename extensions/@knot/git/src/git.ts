@@ -1,6 +1,8 @@
 // Running Git. Every call sets GIT_OPTIONAL_LOCKS=0 so that reading never
 // takes the index lock a user's own command may need, and clears the
 // variables that would point Git at another repository than the directory.
+// Commands that may reach a remote add GIT_TERMINAL_PROMPT=0, so a missing
+// credential fails instead of waiting for a terminal that is not there.
 import { processes } from "knot";
 import { vcs } from "@knot/vcs";
 
@@ -11,14 +13,19 @@ export type Output = { readonly exitCode: number | null; readonly stdout: string
  * when the directory does not exist; rejects `ProgramNotFound` when Git is not
  * installed.
  */
-export async function git(cwd: string, args: readonly string[], stdin?: string): Promise<Output | null> {
+export async function git(
+  cwd: string,
+  args: readonly string[],
+  stdin?: string,
+  env: Readonly<Record<string, string>> = {},
+): Promise<Output | null> {
   try {
     const { exitCode, stdout, stderr } = await processes.run({
       command: "git",
       args: ["--literal-pathspecs", ...args],
       cwd,
       ...(stdin === undefined ? {} : { stdin }),
-      env: { GIT_OPTIONAL_LOCKS: "0", GIT_DIR: null, GIT_WORK_TREE: null, GIT_INDEX_FILE: null },
+      env: { GIT_OPTIONAL_LOCKS: "0", GIT_DIR: null, GIT_WORK_TREE: null, GIT_INDEX_FILE: null, ...env },
     });
     return { exitCode, stdout, stderr };
   } catch (error) {
@@ -67,8 +74,13 @@ const quoted = (arg: string) => (/^[\w@%+=:,./-]+$/.test(arg) ? arg : `'${arg.re
  * Runs `git` for a command the user started, adding it and its output to the
  * Version Control output. Rejects when Git cannot run in `repository`.
  */
-export async function gitLogged(repository: string, args: readonly string[], stdin?: string): Promise<Output> {
-  const output = await git(repository, args, stdin);
+export async function gitLogged(
+  repository: string,
+  args: readonly string[],
+  stdin?: string,
+  env?: Readonly<Record<string, string>>,
+): Promise<Output> {
+  const output = await git(repository, args, stdin, env);
   if (output === null) throw new Error("The repository is gone");
   await (await vcs.client())
     .log({

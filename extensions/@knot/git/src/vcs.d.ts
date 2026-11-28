@@ -11,6 +11,7 @@ declare module "@knot/vcs" {
     changed: FnSchema<{ backend: string; repository: string }, void>;
     statusChanged: FnSchema<{ backend: string; repository: string }, void>;
     log: FnSchema<{ backend: string; repository: string; command: string; output: string; failed: boolean }, void>;
+    busy: FnSchema<{ backend: string; repository: string; label: string | null }, void>;
   }>;
 
   /** The contract of the backend `id`, served by that backend. */

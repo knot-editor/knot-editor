@@ -381,6 +381,9 @@ export async function start(): Promise<Disposable> {
     async log(entry) {
       if (registered.has(entry.backend)) await output.append(entry);
     },
+    async busy({ backend, repository, label }) {
+      if (registered.has(backend)) refs.busy({ backend, root: repository }, label);
+    },
     async backends() {
       // A backend that stopped without unregistering has nothing to bind.
       for (const id of [...registered]) {

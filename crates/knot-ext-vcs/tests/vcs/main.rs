@@ -11,6 +11,7 @@ mod git;
 mod gutter;
 mod popup;
 mod r#ref;
+mod remotes;
 mod status;
 
 /// The original and modified texts of the diff's composite tab, if one is open.

@@ -122,7 +122,7 @@ Checkout Branch commands ([version control](../architecture/version-control.md#c
 A merged branch is deleted without a confirmation; only an unmerged one asks
 before `-D`.
 
-### 4. Fetch and ahead/behind
+### 4. Fetch and ahead/behind 🚧 awaiting review gate
 
 Deliverables: `vcs.busy` and its display on the ref item, Fetch with its
 completion notice, ahead/behind counts on the ref, and the Fetch picker entry.

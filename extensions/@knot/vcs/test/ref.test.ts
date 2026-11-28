@@ -152,3 +152,29 @@ test("a status change leaves the ref alone", async () => {
   await settle();
   assert.equal(shown(window)?.text, "main");
 });
+
+test("a busy repository shows its label and a busy icon until it is cleared", async () => {
+  const window = host.openWindow({ roots: [A] });
+  await backend({ [A]: { label: "main", tooltip: "Branch main" } });
+  await settle();
+  const client = await vcs.client();
+
+  await client.busy({ backend: "one", repository: A, label: "Pushing…" });
+  await settle();
+  assert.deepEqual(shown(window), { text: "main", icon: "vcs.busy", tooltip: "Pushing…", command: undefined });
+
+  await client.busy({ backend: "one", repository: A, label: null });
+  await settle();
+  assert.deepEqual(shown(window), { text: "main", icon: "vcs.branch", tooltip: "Branch main", command: undefined });
+});
+
+test("a busy repository leaves other repositories' items alone", async () => {
+  const first = host.openWindow({ roots: [A] });
+  const second = host.openWindow({ roots: [B] });
+  await backend({ [A]: { label: "one" }, [B]: { label: "two" } });
+  await settle();
+  await (await vcs.client()).busy({ backend: "one", repository: A, label: "Fetching…" });
+  await settle();
+  assert.equal(shown(first)?.icon, "vcs.busy");
+  assert.equal(shown(second)?.icon, "vcs.branch");
+});

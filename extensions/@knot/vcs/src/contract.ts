@@ -32,6 +32,14 @@ export const vcs = defineContract("vcs", {
     }),
     s.void(),
   ),
+  /**
+   * Shows `label`, such as "Pushing…", on the repository's ref item while the
+   * backend runs a long operation; null clears it.
+   */
+  busy: s.fn(
+    s.object({ backend: s.string(), repository: s.string(), label: s.nullable(s.string()) }),
+    s.void(),
+  ),
   /** The IDs of the registered backends that are still being served. */
   backends: s.fn(s.void(), s.array(s.string())),
 });

@@ -3,9 +3,11 @@ import { commands, workbench } from "knot";
 import type { CommandContext } from "knot";
 import { branches, type Branches, checkout, deleteBranch, newBranch, renameBranch } from "./branches.js";
 import { repositoryFor } from "./operation.js";
+import { fetch } from "./remotes.js";
 
 /** The picker's actions, before the branches. */
 const actions: readonly { id: string; label: string; run(repository: string): Promise<void> }[] = [
+  { id: "fetch", label: "Fetch", run: fetch },
   { id: "new", label: "New Branch…", run: newBranch },
 ];
 
@@ -55,6 +57,7 @@ export async function registerMenu() {
       const remoteBranch = picked.id.startsWith("remote:");
       await checkout(repository, picked.id.slice(picked.id.indexOf(":") + 1), remoteBranch);
     }),
+    await act("git.fetch", "Git: Fetch", "Fetch all remotes.", fetch),
     await act("git.newBranch", "Git: New Branch", "Create a branch at HEAD and switch to it.", newBranch),
     await act("git.renameBranch", "Git: Rename Branch", "Rename the current branch.", renameBranch),
     await act("git.deleteBranch", "Git: Delete Branch", "Delete a local branch.", deleteBranch),
