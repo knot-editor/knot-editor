@@ -29,7 +29,6 @@ point.
 ## Next up
 
 - D022 — Editor autocompletion.
-- D129 — Refactor builtin language extensions.
 - D138 — Extension startup report as an untitled document.
 - D054 — Dedicated read-only generated text surface.
 - D085 — Cross-file search.
@@ -62,16 +61,6 @@ hold the analyses that support some items.
     edited row when the wait times out, and stress until it fails.
 
 ## Architecture and technical debt
-
-- **D129 — Refactor builtin language extensions** 🚧
-  - Depends on: none
-  - Description: [Plan](plans/d129-language-packages.md). Each bundled language package is named `@knot/language-<name>`
-    because a package ID is exactly `@scope/name`. The grammars without a
-    package of their own still share `@knot/language-others`. Do it before the
-    next bundled language package, or when the remaining grammars get packages
-    of their own: decide whether package IDs gain a nested form such as
-    `@knot/language/rust`, which touches identity validation, discovery,
-    storage paths, and the build, and split the remaining grammars.
 
 - **D138 — Extension startup report as an untitled document**
   - Depends on: none
@@ -437,7 +426,7 @@ These build on [version control](architecture/version-control.md).
     (IntelliJ binds `cmd-1`, VS Code `cmd-shift-e`).
 
 - **D132 — Editing data for the remaining bundled languages**
-  - Depends on: D129
+  - Depends on: none
   - Description: Comment and bracket data exist only for Rust, TypeScript and
     JavaScript, Python, TOML, and Markdown. C, C++, CSS, Go, Java, JSON,
     JSONC, Tree-sitter Query, shell script, and YAML register without it in
