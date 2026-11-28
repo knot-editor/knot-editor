@@ -114,8 +114,8 @@ fn personal_config_gates_product_windows_and_keeps_extension_failures_independen
         assert!(!crate::app::documents::DocumentDirty::is_dirty(report, cx));
         report.model().read(cx).text()
     });
-    assert!(text.contains("Failed: @example/bad"), "{text}");
-    assert!(text.contains("Loaded: @example/good"), "{text}");
+    assert!(text.contains("- `@example/bad`"), "{text}");
+    assert!(text.contains("- `@example/good`"), "{text}");
     cx.update(|cx| super::super::dispatch_launch_request(None, cx));
     assert_eq!(cx.windows().len(), 2);
     let later = *cx
@@ -872,13 +872,9 @@ fn on_disk_extensions_load_in_order_invoke_dependencies_and_isolate_failures(
         let documents = KnotWindow::documents(cx).read(cx);
         let report = documents.get(reports[0]).unwrap();
         assert!(!crate::app::documents::DocumentDirty::is_dirty(report, cx));
-        assert!(
-            report
-                .model()
-                .read(cx)
-                .text()
-                .contains("Loaded: @example/dependent")
-        );
+        let model = report.model().read(cx);
+        assert_eq!(model.language(), Some("markdown"));
+        assert!(model.text().contains("- `@example/dependent`"));
     });
     // Each run opens a new snapshot rather than toggling the first.
     let mut again =

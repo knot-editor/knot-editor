@@ -257,65 +257,81 @@ pub(crate) fn startup_report(cx: &App) -> Option<StartupReportSnapshot> {
     host.read(cx).startup_report.clone()
 }
 
-/// The startup report and setting warnings as text, for Show Extension
+/// The startup report and setting warnings as Markdown, for Show Extension
 /// Startup Report.
 pub(crate) fn startup_report_text(cx: &App) -> String {
     render_startup_report(startup_report(cx).as_ref(), &setting_warnings(cx))
 }
 
+/// The report group of `result` and its cause.
+fn classify(result: &LoadResult) -> (&'static str, Option<&String>) {
+    match result {
+        LoadResult::Failed(cause) => ("Failed", Some(cause)),
+        LoadResult::NotLoaded(cause) => ("Not loaded", Some(cause)),
+        LoadResult::Loaded => ("Loaded", None),
+    }
+}
+
+/// Failures first, then packages not loaded, then loaded ones, each group in
+/// report order.
 fn render_startup_report(snapshot: Option<&StartupReportSnapshot>, warnings: &[String]) -> String {
-    let mut text = match snapshot {
-        None => "No installed extension scan\n".to_owned(),
+    let mut text = "# Extension startup report\n\n".to_owned();
+    match snapshot {
+        None => text.push_str("No installed extension scan\n"),
         Some(snapshot) => {
-            let mut text = format!("Installed extensions: {}\n", snapshot.root.display());
+            text.push_str(&format!(
+                "Installed extensions: `{}`\n",
+                snapshot.root.display()
+            ));
             match snapshot.state {
                 StartupState::Scanning => text.push_str("Status: scanning\n"),
                 StartupState::Loading => text.push_str("Status: loading — later entries pending\n"),
                 StartupState::Complete => {}
             }
-            if snapshot.report.entries.is_empty() {
-                if snapshot.state == StartupState::Complete {
-                    text.push_str("\nNo installed extensions\n");
-                }
-            } else {
-                text.push('\n');
+            let entries = &snapshot.report.entries;
+            if entries.is_empty() && snapshot.state == StartupState::Complete {
+                text.push_str("\nNo installed extensions\n");
             }
-            for entry in &snapshot.report.entries {
-                let name = entry.name.as_deref().unwrap_or("<invalid package>");
-                let (label, cause) = match &entry.result {
-                    LoadResult::Loaded => ("Loaded", None),
-                    LoadResult::NotLoaded(cause) => ("Not loaded", Some(cause)),
-                    LoadResult::Failed(cause) => ("Failed", Some(cause)),
-                };
-                text.push_str(&format!(
-                    "{label}: {name}\n  {}\n",
-                    entry.directory.display()
-                ));
-                if let Some(cause) = cause {
-                    text.push_str(&format!("  {cause}\n"));
+            for heading in ["Failed", "Not loaded", "Loaded"] {
+                let group = entries
+                    .iter()
+                    .filter_map(|entry| {
+                        let (group, cause) = classify(&entry.result);
+                        (group == heading).then_some((entry, cause))
+                    })
+                    .collect::<Vec<_>>();
+                if group.is_empty() {
+                    continue;
+                }
+                text.push_str(&format!("\n## {heading}\n\n"));
+                for (entry, cause) in group {
+                    let name = entry.name.as_deref().unwrap_or("<invalid package>");
+                    text.push_str(&format!("- `{name}`, `{}`\n", entry.directory.display()));
+                    for line in cause.into_iter().flat_map(|cause| cause.lines()) {
+                        text.push_str(&format!("  {line}\n"));
+                    }
                 }
             }
-            text
         }
-    };
+    }
     if !warnings.is_empty() {
-        text.push_str("\nSetting warnings\n");
+        text.push_str("\n## Setting warnings\n\n");
         for warning in warnings {
-            text.push_str(&format!("  {warning}\n"));
+            text.push_str(&format!("- {warning}\n"));
         }
     }
     text
 }
 
-/// The process's resident size and each live lifecycle's heap, one line per
-/// lifecycle sorted by name, for Show Extension Memory.
+/// The process's resident size and each live lifecycle's heap, one list item
+/// per lifecycle sorted by name, as Markdown for Show Extension Memory.
 pub(crate) fn memory_report(cx: &App) -> String {
     fn mib(bytes: u64) -> String {
         format!("{:.1} MiB", bytes as f64 / (1024.0 * 1024.0))
     }
     let resident =
         knot_host::pool::process_resident_bytes().map_or_else(|| "unavailable".into(), mib);
-    let mut report = format!("Process resident size: {resident}\n");
+    let mut report = format!("# Extension memory\n\nProcess resident size: {resident}\n");
     let Some(host) = entity(cx) else {
         return report;
     };
@@ -338,7 +354,7 @@ pub(crate) fn memory_report(cx: &App) -> String {
                     )
                 },
             );
-            format!("{label}: {usage}")
+            format!("- {label}: {usage}")
         })
         .collect::<Vec<_>>();
     lines.sort();

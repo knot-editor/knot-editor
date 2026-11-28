@@ -991,7 +991,7 @@ pub(crate) async fn show_extension_memory(
     .await
 }
 
-/// Open `text` as a clean untitled document titled `title` beside the
+/// Open the Markdown `text` renders as a report titled `title` beside the
 /// command's pane.
 async fn open_report(
     context: CommandContext,
@@ -1002,7 +1002,7 @@ async fn open_report(
         .window(move |window, target, cx| {
             let text = text(cx);
             window
-                .new_untitled_in_pane(target.tab.map(|tab| tab.pane), title, &text, cx)
+                .open_report(target.tab.map(|tab| tab.pane), title, &text, cx)
                 .map(|_| ())
                 .ok_or(CommandOutcome::InvalidTarget)
         })

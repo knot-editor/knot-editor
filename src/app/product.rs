@@ -683,6 +683,8 @@ fn target_document(target: &ProductCommandTarget) -> Option<DocumentId> {
 const SEARCH_EVERYWHERE_COMMAND: &str = "workspace.search-everywhere";
 /// The title of the untitled document Show Extension Startup Report opens.
 pub(crate) const STARTUP_REPORT_TITLE: &str = "Extension Startup Report";
+/// The language reports open in.
+const MARKDOWN: &str = "markdown";
 /// The title of the untitled document Show Extension Memory opens.
 pub(crate) const EXTENSION_MEMORY_TITLE: &str = "Extension Memory";
 
@@ -2620,6 +2622,21 @@ impl KnotWindow {
             },
             None => Ok(workbench.center_pane()),
         }
+    }
+
+    /// Open a generated Markdown report as a clean untitled document beside
+    /// `pane`, focused.
+    fn open_report(
+        &mut self,
+        pane: Option<PaneId>,
+        title: &str,
+        markdown: &str,
+        cx: &mut Context<Self>,
+    ) -> Option<DocumentId> {
+        let (document, _) = self.new_untitled_in_pane(pane, title, markdown, cx)?;
+        let model = Self::documents(cx).read(cx).get(document)?.model().clone();
+        super::languages::set_document_language(&model, None, Some(MARKDOWN.into()), cx);
+        Some(document)
     }
 
     /// Open an untitled document holding `text` beside `pane`, in the center,

@@ -18,22 +18,29 @@ window it focuses. The window overlay, its toggle, and its rendering are gone.
   `src/app/extensions/host.rs`, next to `memory_report`, renders the
   retained `StartupReportSnapshot` and the setting warnings:
 
-  ```text
-  Installed extensions: <root>
+  ```markdown
+  # Extension startup report
+
+  Installed extensions: `<root>`
   Status: loading — later entries pending   (only while not Complete)
 
-  Loaded: @knot/vim
-    <directory>
-  Failed: @example/bad
-    <directory>
+  ## Failed
+
+  - `@example/bad`, `<directory>`
     <cause>
 
-  Setting warnings
-    <warning>
+  ## Loaded
+
+  - `@knot/vim`, `<directory>`
+
+  ## Setting warnings
+
+  - <warning>
   ```
 
-  Entries keep report order. A nameless entry reads `<invalid package>`,
-  and `Not loaded` entries carry their cause the way `Failed` entries do. A
+  Groups run Failed, Not loaded, Loaded, each in report order, and only
+  non-empty groups appear. A nameless entry reads `<invalid package>`, and
+  `Not loaded` entries carry their cause the way `Failed` entries do. A
   missing snapshot reads "No installed extension scan". The status line
   shows `scanning` or `loading` while startup is unfinished. The setting
   warnings section appears only when there are warnings.
@@ -84,6 +91,11 @@ Validation:
   `tab_drag/cross_window_tests.rs`) to check for the document, or drop them
   where they only exercised the overlay.
 - ✅ `just check`.
+
+Scope addition agreed during review: both reports are Markdown and open
+with the Markdown language for highlighting, grouping the startup report
+instead of keeping strict report order. The shared opening lives in
+`KnotWindow::open_report`.
 
 The rewritten restore test also checks that a failed startup opens the
 report only in the previously active of two restored windows. The

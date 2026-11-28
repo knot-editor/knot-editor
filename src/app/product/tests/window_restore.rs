@@ -702,7 +702,10 @@ fn native_windows_and_recovery_restore_when_an_extension_fails_at_startup(cx: &m
     assert_eq!(reports.len(), 1);
     assert!(focused);
     let report = texts(&windows[1].1, cx).pop().unwrap();
-    assert!(report.contains("Failed: @example/broken"), "{report}");
+    assert!(
+        report.contains("## Failed\n\n- `@example/broken`"),
+        "{report}"
+    );
 }
 
 #[gpui::test]

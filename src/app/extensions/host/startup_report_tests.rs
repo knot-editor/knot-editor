@@ -17,7 +17,7 @@ fn snapshot(state: StartupState, entries: Vec<LoadEntry>) -> StartupReportSnapsh
 }
 
 #[test]
-fn a_complete_report_lists_each_entry_in_order_with_its_cause() {
+fn a_complete_report_groups_failures_first_with_their_causes() {
     let snapshot = snapshot(
         StartupState::Complete,
         vec![
@@ -30,7 +30,7 @@ fn a_complete_report_lists_each_entry_in_order_with_its_cause() {
             entry(
                 Some("@example/bad"),
                 "/extensions/bad",
-                LoadResult::Failed("activate threw".into()),
+                LoadResult::Failed("activate threw\nat main.js:1".into()),
             ),
             entry(
                 None,
@@ -41,12 +41,22 @@ fn a_complete_report_lists_each_entry_in_order_with_its_cause() {
     );
     assert_eq!(
         render_startup_report(Some(&snapshot), &[]),
-        "Installed extensions: /extensions\n\
+        "# Extension startup report\n\
          \n\
-         Loaded: @knot/vim\n  /extensions/vim\n\
-         Not loaded: @example/denied\n  /extensions/denied\n  process access denied\n\
-         Failed: @example/bad\n  /extensions/bad\n  activate threw\n\
-         Failed: <invalid package>\n  /extensions/broken\n  invalid manifest\n"
+         Installed extensions: `/extensions`\n\
+         \n\
+         ## Failed\n\
+         \n\
+         - `@example/bad`, `/extensions/bad`\n  activate threw\n  at main.js:1\n\
+         - `<invalid package>`, `/extensions/broken`\n  invalid manifest\n\
+         \n\
+         ## Not loaded\n\
+         \n\
+         - `@example/denied`, `/extensions/denied`\n  process access denied\n\
+         \n\
+         ## Loaded\n\
+         \n\
+         - `@knot/vim`, `/extensions/vim`\n"
     );
 }
 
@@ -54,7 +64,7 @@ fn a_complete_report_lists_each_entry_in_order_with_its_cause() {
 fn an_unfinished_startup_says_so() {
     assert_eq!(
         render_startup_report(Some(&snapshot(StartupState::Scanning, Vec::new())), &[]),
-        "Installed extensions: /extensions\nStatus: scanning\n"
+        "# Extension startup report\n\nInstalled extensions: `/extensions`\nStatus: scanning\n"
     );
     let loading = snapshot(
         StartupState::Loading,
@@ -66,10 +76,14 @@ fn an_unfinished_startup_says_so() {
     );
     assert_eq!(
         render_startup_report(Some(&loading), &[]),
-        "Installed extensions: /extensions\n\
+        "# Extension startup report\n\
+         \n\
+         Installed extensions: `/extensions`\n\
          Status: loading — later entries pending\n\
          \n\
-         Loaded: @knot/vim\n  /extensions/vim\n"
+         ## Loaded\n\
+         \n\
+         - `@knot/vim`, `/extensions/vim`\n"
     );
 }
 
@@ -77,7 +91,7 @@ fn an_unfinished_startup_says_so() {
 fn a_complete_scan_without_packages_says_there_are_none() {
     assert_eq!(
         render_startup_report(Some(&snapshot(StartupState::Complete, Vec::new())), &[]),
-        "Installed extensions: /extensions\n\nNo installed extensions\n"
+        "# Extension startup report\n\nInstalled extensions: `/extensions`\n\nNo installed extensions\n"
     );
 }
 
@@ -96,11 +110,17 @@ fn setting_warnings_follow_the_entries_only_when_present() {
             Some(&snapshot),
             &["editor.tabSize: expected a number".into()]
         ),
-        "Installed extensions: /extensions\n\
+        "# Extension startup report\n\
          \n\
-         Loaded: @knot/vim\n  /extensions/vim\n\
+         Installed extensions: `/extensions`\n\
          \n\
-         Setting warnings\n  editor.tabSize: expected a number\n"
+         ## Loaded\n\
+         \n\
+         - `@knot/vim`, `/extensions/vim`\n\
+         \n\
+         ## Setting warnings\n\
+         \n\
+         - editor.tabSize: expected a number\n"
     );
 }
 
@@ -108,6 +128,6 @@ fn setting_warnings_follow_the_entries_only_when_present() {
 fn a_missing_scan_says_so() {
     assert_eq!(
         render_startup_report(None, &[]),
-        "No installed extension scan\n"
+        "# Extension startup report\n\nNo installed extension scan\n"
     );
 }

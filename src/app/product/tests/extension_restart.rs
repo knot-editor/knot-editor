@@ -327,6 +327,7 @@ fn show_extension_memory_lists_each_live_package(cx: &mut TestAppContext) {
             })
             .expect("the report opens in a tab");
         assert!(!report.is_dirty(cx));
+        assert_eq!(report.model().read(cx).language(), Some("markdown"));
         report.model().read(cx).text()
     });
     assert!(
@@ -334,14 +335,18 @@ fn show_extension_memory_lists_each_live_package(cx: &mut TestAppContext) {
         "{detail:?}"
     );
     let lines = detail.lines().collect::<Vec<_>>();
-    assert!(lines[0].starts_with("Process resident size: "), "{detail}");
+    assert_eq!(lines[0], "# Extension memory", "{detail}");
+    assert!(lines[2].starts_with("Process resident size: "), "{detail}");
     let dependent = lines
         .iter()
-        .find(|line| line.starts_with("@example/dependent: "))
+        .find(|line| line.starts_with("- @example/dependent: "))
         .unwrap_or_else(|| panic!("{detail}"));
     assert!(dependent.contains(" MiB used of "), "{detail}");
     // A package inside a turn is reported without waiting for it.
-    assert!(lines.contains(&"@example/loop: running a turn"), "{detail}");
+    assert!(
+        lines.contains(&"- @example/loop: running a turn"),
+        "{detail}"
+    );
 
     fixture.restart("@example/loop", cx);
     assert_eq!(wait_for_command(spin, cx), CommandOutcome::Cancelled);
