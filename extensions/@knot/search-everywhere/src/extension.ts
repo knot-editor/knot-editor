@@ -3,8 +3,9 @@
 // pane the command ran from. Open Recent lists every recently active file. A
 // search button at the toolbar's right runs Go to File. Go to File and Search
 // Everywhere are one picker over buffers, files, and commands, started on its
-// Files and All tabs, and Go to Buffer (cmd-alt-p) on Buffers. The `workspace`
-// contract offers the rows of those tabs to other packages.
+// Files and All tabs, and Go to Buffer (cmd-alt-p) on Buffers. Go to Line
+// starts it on its Line tab, which needs an editor. The `workspace` contract
+// offers the rows of the list tabs to other packages.
 import { commands, documents, icons, workbench, workspaces } from "knot";
 import type { CommandContext } from "knot";
 import { workspace } from "./contract.js";
@@ -17,6 +18,7 @@ export const COMMAND = "workspace.go-to-file";
 export const GO_TO_BUFFER_COMMAND = "workspace.go-to-buffer";
 export const OPEN_RECENT_COMMAND = "workspace.open-recent";
 export const SEARCH_EVERYWHERE_COMMAND = "workspace.search-everywhere";
+export const GO_TO_LINE_COMMAND = "editor.go-to-line";
 export const CLEAR_RECENT_COMMAND = "workspace.clear-recent-files";
 export const SEARCH_ICON = "toolbar.search";
 
@@ -26,6 +28,11 @@ function goToFile(context: CommandContext) {
 
 function goToBuffer(context: CommandContext) {
   return searchEverywhere({ ...context, arguments: { tab: "buffers" } });
+}
+
+function goToLine(context: CommandContext) {
+  if (context.editor === null) commands.unavailable();
+  return searchEverywhere({ ...context, arguments: { tab: "line" } });
 }
 
 async function openRecent({ target }: CommandContext) {
@@ -53,6 +60,10 @@ export async function start() {
   await commands.register(GO_TO_BUFFER_COMMAND, goToBuffer, {
     title: "Go to Buffer…",
     description: "Switch to an open document by typing part of its title.",
+  });
+  await commands.register(GO_TO_LINE_COMMAND, goToLine, {
+    title: "Go to Line…",
+    description: "Move the cursor to a line and column.",
   });
   await commands.register(OPEN_RECENT_COMMAND, openRecent, {
     title: "Open Recent…",

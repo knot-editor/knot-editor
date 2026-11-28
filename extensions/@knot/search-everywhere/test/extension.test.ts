@@ -3,7 +3,7 @@ import { beforeEach, test } from "node:test";
 import { commands, documents, history, windows } from "knot";
 import * as host from "knot/testing";
 import { workspace } from "../src/contract.js";
-import { COMMAND, GO_TO_BUFFER_COMMAND, SEARCH_EVERYWHERE_COMMAND, SEARCH_ICON, start } from "../src/extension.js";
+import { COMMAND, GO_TO_BUFFER_COMMAND, GO_TO_LINE_COMMAND, SEARCH_EVERYWHERE_COMMAND, SEARCH_ICON, start } from "../src/extension.js";
 
 const ROOT = "file:///work/app";
 
@@ -252,20 +252,125 @@ test("All lists buffers, then files, once each", async () => {
 
 test("a bare :N lists only the line row, and text:N matches on the text", async () => {
   await activate(`${ROOT}/src/main.ts`, "a\nb\nc\n");
-  const [empty, colon, bare, withText, noLine] = await search("files", ":", ":2", "butt:3", "butt:");
+  const [empty, colon, bare, withColumn, withText, noLine] = await search("files", ":", ":2", ":2:1", "butt:3", "butt:");
   assert.deepEqual(empty?.includes("Go to line 2"), false);
-  assert.deepEqual(colon, ["Go to line…"]);
+  assert.deepEqual(colon, ["1 of 4 lines"]);
   assert.deepEqual(bare, ["Go to line 2"]);
+  assert.deepEqual(withColumn, ["Go to line 2, character 1"]);
   assert.deepEqual(withText, ["button.ts"]);
   assert.deepEqual(noLine, ["button.ts"]);
 });
 
-test("choosing the line row goes to that line of the current editor", async () => {
-  await activate(`${ROOT}/src/main.ts`, "ab\ncd\nef\n");
-  host.answer("showPicker", { kind: "selected", id: "line:2:" });
-  await host.run(SEARCH_EVERYWHERE_COMMAND);
-  assert.equal(host.editorView().caret, 3);
+const TEXT = "first\n\tsecond é😀 line\nthird\n";
+const ORIGINAL = { anchor: 2, caret: 4, top: 6, scrollX: 3 };
+const offset = (text: string) => new TextEncoder().encode(text).length;
+const LINE_2 = offset("first\n");
+const LINE_3 = offset("first\n\tsecond é😀 line\n");
+
+async function lineEditor() {
+  await activate(`${ROOT}/src/main.ts`, TEXT);
+  host.setEditorView(ORIGINAL);
+}
+
+test("the Line tab previews each location, centered, and Enter keeps the last", async () => {
+  await lineEditor();
+  host.query("2", "2:9", ":2,10");
+  host.answer("showPicker", { kind: "selected", id: "line::2,10" });
+  await host.run(GO_TO_LINE_COMMAND);
+
+  const [shown] = host.prompts();
+  const options = shown?.options as { initialTab: string; tabs: { id: string; placeholder?: string }[] };
+  assert.equal(options.initialTab, "line");
+  assert.deepEqual(options.tabs.at(-1), { id: "line", label: "Line", placeholder: "1:5" });
+  assert.deepEqual(host.pickerRows().map((rows) => rows.map((row) => row.label)), [
+    ["1 of 4 lines"],
+    ["Go to line 2"],
+    ["Go to line 2, character 9"],
+    ["Go to line 2, character 10"],
+  ]);
+  const caret = LINE_2 + offset("\tsecond é");
+  assert.deepEqual(host.editorView(), { ...ORIGINAL, anchor: caret, caret });
   assert.equal(host.editorReveal(), "center");
+});
+
+test("lines and columns past the end clamp", async () => {
+  await lineEditor();
+  host.query("3:99", "99:2");
+  host.answer("showPicker", { kind: "selected", id: "line::99:2" });
+  await host.run(GO_TO_LINE_COMMAND);
+
+  assert.deepEqual(host.pickerRows().slice(1).map((rows) => rows[0]?.label), [
+    "Go to line 3, character 6",
+    "Go to line 4, character 1",
+  ]);
+  const end = offset(TEXT);
+  assert.deepEqual(host.editorView(), { ...ORIGINAL, anchor: end, caret: end });
+});
+
+test("dismissing restores the view exactly", async () => {
+  await lineEditor();
+  host.query("3");
+  host.answer("showPicker", { kind: "dismissed" });
+  await host.run(GO_TO_LINE_COMMAND);
+
+  assert.equal(host.pickerRows().at(-1)?.[0]?.label, "Go to line 3");
+  assert.deepEqual(host.editorView(), ORIGINAL);
+});
+
+test("a query that is not a location restores the view and shows the usage", async () => {
+  await lineEditor();
+  host.query("3", "3x");
+  host.answer("showPicker", { kind: "selected", id: "line::3x" });
+  await host.run(GO_TO_LINE_COMMAND);
+
+  assert.deepEqual(host.pickerRows().slice(1).map((rows) => rows[0]?.label), ["Go to line 3", "1 of 4 lines"]);
+  assert.deepEqual(host.editorView(), ORIGINAL);
+});
+
+test("Enter on a location newer than the last preview still goes there", async () => {
+  await lineEditor();
+  host.answer("showPicker", { kind: "selected", id: "line::3" });
+  await host.run(GO_TO_LINE_COMMAND);
+
+  assert.deepEqual(host.editorView(), { ...ORIGINAL, anchor: LINE_3, caret: LINE_3 });
+});
+
+test("the placeholder is the caret position in scalar values", async () => {
+  await activate(`${ROOT}/src/main.ts`, TEXT);
+  const caret = LINE_2 + offset("\tsecond é😀");
+  host.setEditorView({ anchor: caret, caret });
+  host.answer("showPicker", { kind: "dismissed" });
+  await host.run(GO_TO_LINE_COMMAND);
+
+  const [shown] = host.prompts();
+  assert.equal((shown?.options as { tabs: { placeholder?: string }[] }).tabs.at(-1)?.placeholder, "2:11");
+  assert.equal(host.pickerRows()[0]?.[0]?.label, "2 of 4 lines");
+});
+
+test("a bare :N previews in any tab, and leaving it restores the view", async () => {
+  await lineEditor();
+  host.query(":3", "butt");
+  host.answer("showPicker", { kind: "dismissed" });
+  await host.run(SEARCH_EVERYWHERE_COMMAND, { arguments: { tab: "files" } });
+  assert.deepEqual(host.pickerRows().map((rows) => rows[0]?.label), ["README.md", "Go to line 3", "button.ts"]);
+  assert.deepEqual(host.editorView(), ORIGINAL);
+
+  host.query(":3");
+  host.answer("showPicker", { kind: "selected", id: "line::3" });
+  await host.run(SEARCH_EVERYWHERE_COMMAND, { arguments: { tab: "files" } });
+  assert.deepEqual(host.editorView(), { ...ORIGINAL, anchor: LINE_3, caret: LINE_3 });
+});
+
+test("without an editor there is no Line tab, and Go to Line is unavailable", async () => {
+  const window = host.openWindow({ roots: [ROOT] });
+  host.answer("showPicker", { kind: "dismissed" });
+  await host.run(SEARCH_EVERYWHERE_COMMAND, { window });
+  const options = host.prompts().at(-1)?.options as { tabs: { id: string }[] };
+  assert.deepEqual(options.tabs.map((tab) => tab.id), ["all", "buffers", "files", "actions"]);
+
+  const before = host.prompts().length;
+  assert.equal(await host.run(GO_TO_LINE_COMMAND, { window }), "unavailable");
+  assert.equal(host.prompts().length, before);
 });
 
 test("choosing a buffer or file with a line goes there, clamped to the text", async () => {

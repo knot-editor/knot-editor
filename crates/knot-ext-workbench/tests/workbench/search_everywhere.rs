@@ -88,6 +88,53 @@ fn the_key_then_enter_returns_to_the_previous_file(cx: &mut TestAppContext) {
     });
 }
 
+#[gpui::test]
+fn ctrl_g_previews_and_keeps_a_typed_line_in_the_editor(cx: &mut TestAppContext) {
+    let product = TestProduct::start(only(&["@knot/search-everywhere"]), cx);
+    let editor = product.windowed_editor("one\ntwo\nthree é\nfour\n", cx);
+    let target = "one\ntwo\nthree ".len();
+    // The picker keeps the package's command waiting, so keys go in unsettled
+    // and the test waits for what each one shows.
+
+    editor.press_unsettled("<c-g>", cx);
+    wait_until(cx, |cx| editor.transient_open(cx));
+    editor.type_input("3:7", cx);
+    // The caret moves while typing, after "three ".
+    wait_until(cx, |cx| editor.caret(cx) == target);
+    editor.press_unsettled("<cr>", cx);
+    wait_until(cx, |cx| !editor.transient_open(cx));
+    assert_eq!(editor.caret(cx), target);
+
+    // Escape after a preview restores the caret.
+    editor.press_unsettled("<c-g>", cx);
+    wait_until(cx, |cx| editor.transient_open(cx));
+    editor.type_input("1", cx);
+    wait_until(cx, |cx| editor.caret(cx) == 0);
+    editor.press_unsettled("<esc>", cx);
+    wait_until(cx, |cx| {
+        !editor.transient_open(cx) && editor.caret(cx) == target
+    });
+}
+
+#[gpui::test]
+fn a_bare_line_in_the_files_tab_previews_and_escape_restores(cx: &mut TestAppContext) {
+    let product = TestProduct::start(only(&["@knot/search-everywhere"]), cx);
+    let editor = product.windowed_editor("one\ntwo\nthree\n", cx);
+
+    editor.press_unsettled(PICKER_KEYSTROKE, cx);
+    wait_until(cx, |cx| editor.transient_open(cx));
+    editor.type_input(":2", cx);
+    wait_until(cx, |cx| editor.caret(cx) == "one\n".len());
+    editor.press_unsettled("<esc>", cx);
+    wait_until(cx, |cx| !editor.transient_open(cx) && editor.caret(cx) == 0);
+}
+
+const PICKER_KEYSTROKE: &str = if cfg!(target_os = "macos") {
+    "<d-p>"
+} else {
+    "<c-p>"
+};
+
 const RECENT_KEY: &str = if cfg!(target_os = "macos") {
     "cmd-e"
 } else {

@@ -1,10 +1,15 @@
 // The one picker: files, open buffers, and the palette's commands under All,
-// Buffers, Files, and Actions tabs. Go to File opens it on Files. Choosing a
-// buffer or file shows it, choosing an action runs it in the window the
-// picker opened from, and `:N` (alone, or after the text) goes to line N.
+// Buffers, Files, and Actions tabs, plus a Line tab when the window has an
+// editor. Go to File opens it on Files. Choosing a buffer or file shows it,
+// choosing an action runs it in the window the picker opened from, `text:N`
+// opens the match at line N, and a bare `:N` (in any tab) or a query in the
+// Line tab moves the caret while typing: Enter keeps it, dismissing restores
+// the view.
 import { commands, documents, history, workbench } from "knot";
-import type { Buffer, CommandContext, DocumentInfo, PickerRow, ViewNodeTarget } from "knot";
+import type { Buffer, CommandContext, DocumentInfo, Editor, PickerRow, ViewNodeTarget } from "knot";
 import { actionRows, buffersRows, filesRows, windowLists } from "./lists.js";
+import { columnAt, columnOffset, parseLocation } from "./location.js";
+import type { Location } from "./location.js";
 import { ACTION_HISTORY } from "./recent.js";
 
 /** Actions the All tab shows, so buffers and files stay visible beside them. */
@@ -16,6 +21,8 @@ const TABS = [
   { id: "files", label: "Files", placeholder: "Search files" },
   { id: "actions", label: "Actions", placeholder: "Search actions" },
 ];
+
+const LINE_TAB = { id: "line", label: "Line" };
 
 type Kind = "buffer" | "file" | "line" | "command";
 
@@ -31,12 +38,14 @@ function parseRowId(id: string): { kind: Kind; line: number | null; target: stri
 
 /**
  * A query split into the text to match and the line after its last `:`. A
- * query of only `:` and digits is a jump: it lists nothing but its line row.
+ * query of `:`, a line, and an optional `:` column is a jump: it lists nothing
+ * but its line row, and `location` is what follows the first `:`.
  */
-export function parseQuery(query: string): { text: string; line: number | null; jump: boolean } {
+export function parseQuery(query: string): { text: string; line: number | null; jump: boolean; location: string } {
+  const jump = /^:\d*(?::\d*)?$/.test(query);
   const found = /^([^]*):(\d*)$/.exec(query);
-  if (found === null) return { text: query, line: null, jump: false };
-  return { text: found[1]!, line: found[2] === "" ? null : Number(found[2]), jump: found[1] === "" };
+  if (found === null) return { text: query, line: null, jump, location: "" };
+  return { text: found[1]!, line: found[2] === "" ? null : Number(found[2]), jump, location: jump ? query.slice(1) : "" };
 }
 
 /** Puts the caret at the start of the 1-based `line`, clamped to the text. */
@@ -48,24 +57,89 @@ async function goToLine(target: ViewNodeTarget, buffer: Buffer | null, line: num
   await editor.setSelection({ anchor: startByteOffset, caret: startByteOffset }, { reveal: "center" });
 }
 
-/** The tab ID `argument` names, if it names one. */
-function requestedTab(argument: CommandContext["arguments"]): string | undefined {
+/** A resolved target: its byte offset and the 1-based line and column it
+ * clamped to. */
+type Target = { offset: number; line: number; column: number };
+
+async function resolve(buffer: Buffer, location: Location, lineCount: number): Promise<Target> {
+  const line = Math.min(location.line, lineCount);
+  const range = await buffer.lineRange(line - 1);
+  if (location.column === null) return { offset: range.startByteOffset, line, column: 1 };
+  const text = await buffer.snapshot(range);
+  const offset = columnOffset(text, location.column);
+  return { offset: range.startByteOffset + offset, line, column: columnAt(text, offset) };
+}
+
+async function caretPosition(buffer: Buffer, caret: number) {
+  const line = await buffer.lineAt(caret);
+  const range = await buffer.lineRange(line);
+  const text = await buffer.snapshot(range);
+  const offset = Math.min(caret, range.endByteOffset) - range.startByteOffset;
+  return { line: line + 1, column: columnAt(text, offset) };
+}
+
+/**
+ * The caret preview of the editor the picker opened from, with the view state
+ * and line count as the picker opened.
+ */
+async function openLineMode(editor: Editor, buffer: Buffer) {
+  const original = await editor.viewState();
+  const lineCount = await buffer.lineCount();
+  const current = await caretPosition(buffer, original.caret);
+  const usage = `${current.line} of ${lineCount} lines`;
+  let previewing = false;
+  let latest = 0;
+  let queue: Promise<unknown> = Promise.resolve();
+
+  // Moves the caret to a typed location, or restores the view for anything
+  // else, and returns the message to show. Queries overlap, so previews run
+  // one at a time and an older one never moves the caret after a newer one.
+  const show = (value: string | null): Promise<string> => {
+    const mine = ++latest;
+    const run = queue.then(async () => {
+      const location = value === null ? null : parseLocation(value);
+      if (location === null) {
+        if (mine === latest && previewing) await editor.restoreViewState(original);
+        if (mine === latest) previewing = false;
+        return usage;
+      }
+      const target = await resolve(buffer, location, lineCount);
+      if (mine === latest) {
+        previewing = true;
+        await editor.setSelection({ anchor: target.offset, caret: target.offset }, { reveal: "center" });
+      }
+      return location.column === null
+        ? `Go to line ${target.line}`
+        : `Go to line ${target.line}, character ${target.column}`;
+    });
+    queue = run.catch(() => {});
+    return run;
+  };
+  return { placeholder: `${current.line}:${current.column}`, show };
+}
+
+/** The tab ID `argument` names, if it names one of `tabs`. */
+function requestedTab(argument: CommandContext["arguments"], tabs: readonly { id: string }[]): string | undefined {
   const tab = (argument as { readonly tab?: unknown } | null)?.tab;
-  return TABS.find((candidate) => candidate.id === tab)?.id;
+  return tabs.find((candidate) => candidate.id === tab)?.id;
 }
 
 export async function searchEverywhere({ target, arguments: argument }: CommandContext) {
   const lists = await windowLists(target.windowTarget);
-  const { shown, shownView, hasEditor } = lists;
+  const { shownView, editorBuffer } = lists;
+  const lineMode =
+    shownView === null || editorBuffer === null ? null : await openLineMode(await workbench.editor(shownView), editorBuffer);
+  const tabs = lineMode === null ? TABS : [...TABS, { ...LINE_TAB, placeholder: lineMode.placeholder }];
 
   const rows = async (query: string, tab: string | null): Promise<PickerRow[]> => {
-    const { text, line, jump } = parseQuery(query);
+    const { text, line, jump, location } = parseQuery(query);
     const scope = tab ?? "all";
-    if (jump) {
-      if (!hasEditor) return [];
-      const label = line === null ? "Go to line…" : `Go to line ${line}`;
-      return [{ id: rowId("line", line, ""), label, labelMatches: [] }];
+    if (lineMode !== null && (scope === "line" || jump)) {
+      const typed = scope === "line" ? query.trim().replace(/^:/, "") : location;
+      return [{ id: rowId("line", null, typed), label: await lineMode.show(typed), labelMatches: [] }];
     }
+    if (jump) return [];
+    await lineMode?.show(null);
     const wrap = (kind: Kind) => (row: PickerRow) => ({ ...row, id: rowId(kind, kind === "command" ? null : line, row.id) });
     const buffers = scope === "all" || scope === "buffers" ? (await buffersRows(lists, text)).map(wrap("buffer")) : [];
     let files: PickerRow[] = [];
@@ -88,20 +162,24 @@ export async function searchEverywhere({ target, arguments: argument }: CommandC
     return [...buffers, ...files, ...actions];
   };
 
-  const initialTab = requestedTab(argument);
+  const initialTab = requestedTab(argument, tabs);
   const result = await workbench.showPicker({
     title: "Search Everywhere",
-    tabs: TABS,
+    tabs,
     ...(initialTab === undefined ? {} : { initialTab }),
     onQuery: rows,
   });
-  if (result.kind !== "selected") return;
+  if (result.kind !== "selected") {
+    await lineMode?.show(null);
+    return;
+  }
   const { kind, line, target: chosen } = parseRowId(result.id);
-  if (kind === "command") {
+  if (kind === "line") {
+    // The accepted text may be newer than the last preview.
+    await lineMode?.show(chosen);
+  } else if (kind === "command") {
     await history.record(ACTION_HISTORY, chosen);
     await commands.invoke(chosen);
-  } else if (kind === "line") {
-    if (shownView !== null && line !== null) await goToLine(shownView, lists.editorBuffer, line);
   } else {
     const opened =
       kind === "buffer" ? await documents.present(chosen as DocumentInfo["id"]) : await documents.open(chosen);

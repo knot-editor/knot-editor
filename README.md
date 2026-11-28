@@ -124,7 +124,6 @@ editor.
 
 - [Extension guide](docs/extension-api/README.md): setup, testing, and common workflows
 - [API declarations](crates/knot-host/src/js/knot.d.ts): the precise reference
-- [Go to Line](extensions/@knot/go-to-line/): a small complete package
 - [Projects](extensions/@knot/projects/): the bundled project manager
 
 ## Learn more

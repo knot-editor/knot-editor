@@ -1,9 +1,8 @@
-//! The bundled workbench packages (projects, chrome, Go to Line, Search Everywhere, themes), run in the real editor.
+//! The bundled workbench packages (projects, chrome, Search Everywhere, themes), run in the real editor.
 
 mod chrome;
 mod explorer;
 mod find;
-mod go_to_line;
 mod notifications;
 mod project_inference;
 mod project_sessions;

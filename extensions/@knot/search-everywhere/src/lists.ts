@@ -8,7 +8,7 @@ import { fileRows } from "./fileRows.js";
 import { ACTION_HISTORY, BUFFER_HISTORY, documentOf } from "./recent.js";
 
 /** The commands that open the picker; running one from inside it would nest it. */
-const PICKER_COMMANDS = new Set(["workspace.search-everywhere", "workspace.go-to-file", "workbench.show-command-palette"]);
+const PICKER_COMMANDS = new Set(["workspace.search-everywhere", "workspace.go-to-file", "editor.go-to-line", "workbench.show-command-palette"]);
 
 /** What a window offers the lists. */
 export interface WindowLists {
