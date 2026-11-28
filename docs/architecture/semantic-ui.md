@@ -463,7 +463,7 @@ declare actions that its rows list by ID. Cmd+K, or → with the caret at the en
 of the query, replaces the rows with the highlighted row's actions under a fresh
 query, and Esc or ← on an empty query puts back the rows, query, and
 highlight. Choosing an action settles the picker as `{ kind: "action", id,
-action }`, so a package that needs more input runs it after the picker closes.
+action, query }`, so a package that needs more input runs it after the picker closes.
 Every extension picker resolves keys through the `picker` view
 ([keymaps](commands.md#picker-keys)).
 

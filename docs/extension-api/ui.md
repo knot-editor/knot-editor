@@ -407,7 +407,7 @@ Cmd+K, or → with the caret at the end of the query, replaces the rows with the
 highlighted row's actions under a fresh query (`picker.show-actions`), and Esc
 or ← on an empty query goes back to the rows with the earlier query and
 highlight. Choosing an action settles the picker as `{ kind: "action", id,
-action }`, while Enter on a row is still `selected`. Cmd+Enter
+action, query }` where `query` is the text the rows were filtered by, while Enter on a row is still `selected`. Cmd+Enter
 (`picker.accept-alternate`) settles `{ kind: "selected", id, alternate: true }`,
 which a package may treat as "open elsewhere" and others ignore. Bind a key to
 `picker.run-action` with `{ action }` to choose an action on the highlighted row

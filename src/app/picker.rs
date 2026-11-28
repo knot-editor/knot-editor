@@ -92,7 +92,8 @@ pub(crate) enum PickerEvent {
     /// The alternate accept key on the entry.
     Alternate(usize),
     /// The action with the second ID was chosen on the entry with the first.
-    Action(String, String),
+    /// The row, the action, and the query the rows were filtered by.
+    Action(String, String, String),
     /// Enter on supplied rows that do not answer the query yet: the picker
     /// confirms once [`Picker::supply`] answers it.
     Pending,
@@ -414,7 +415,8 @@ impl Picker {
         else {
             return false;
         };
-        cx.emit(PickerEvent::Action(id, action.to_owned()));
+        let query = self.query(cx);
+        cx.emit(PickerEvent::Action(id, action.to_owned(), query));
         true
     }
 
@@ -436,7 +438,11 @@ impl Picker {
         match &self.in_actions {
             Some(saved) => {
                 let action = self.entries[entry].id.clone().unwrap_or_default();
-                cx.emit(PickerEvent::Action(saved.item.clone(), action));
+                cx.emit(PickerEvent::Action(
+                    saved.item.clone(),
+                    action,
+                    saved.query.clone(),
+                ));
             }
             None => cx.emit(PickerEvent::Confirmed(entry)),
         }
@@ -1775,8 +1781,8 @@ mod tests {
         assert_eq!(
             *events.borrow(),
             [
-                PickerEvent::Action("one".into(), "rename".into()),
-                PickerEvent::Action("one".into(), "rename".into()),
+                PickerEvent::Action("one".into(), "rename".into(), String::new()),
+                PickerEvent::Action("one".into(), "rename".into(), String::new()),
             ]
         );
     }

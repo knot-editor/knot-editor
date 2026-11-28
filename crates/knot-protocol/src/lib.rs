@@ -629,6 +629,8 @@ pub enum PickerResult {
     Action {
         id: String,
         action: String,
+        /// The text of the field when the picker's rows were last shown.
+        query: String,
     },
     Dismissed,
 }

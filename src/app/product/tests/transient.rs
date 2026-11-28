@@ -1559,7 +1559,10 @@ fn the_actions_list_replaces_the_rows_and_choosing_one_settles_the_picker(cx: &m
     assert_eq!(cx.read(|cx| picker_labels(&picker, cx)), ["Open", "Rename"]);
     assert_eq!(cx.read(|cx| picker.read(cx).placeholder(cx)), "alpha");
     cx.simulate_keystrokes(native_window, "down enter");
-    settled_with(r#"|{"kind":"action","id":"a","action":"rename"}"#, cx);
+    settled_with(
+        r#"|{"kind":"action","id":"a","action":"rename","query":""}"#,
+        cx,
+    );
     assert_eq!(wait_for_command(completion, cx), CommandOutcome::Completed);
 }
 
@@ -1608,7 +1611,10 @@ fn run_action_chooses_an_action_on_the_highlighted_row(cx: &mut TestAppContext) 
     let (_picker, native_window, completion) = start_actions_picker(cx);
     // beta offers no action, so the key does nothing there.
     cx.simulate_keystrokes(native_window, "down ctrl-r up ctrl-r");
-    settled_with(r#"|{"kind":"action","id":"a","action":"rename"}"#, cx);
+    settled_with(
+        r#"|{"kind":"action","id":"a","action":"rename","query":""}"#,
+        cx,
+    );
     assert_eq!(wait_for_command(completion, cx), CommandOutcome::Completed);
 }
 

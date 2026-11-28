@@ -2792,7 +2792,7 @@ declare module "knot" {
    * accepted with the alternate accept key, and is absent otherwise. */
   export type PickerResult = Readonly<
     | { kind: "selected"; id: string; alternate?: true }
-    | { kind: "action"; id: string; action: string }
+    | { kind: "action"; id: string; action: string; query: string }
     | { kind: "dismissed" }>;
   /** Accepted text or explicit dismissal. `highlighted` is the index of the
    * completion highlighted when the text was accepted, or null when none was:
@@ -2861,7 +2861,7 @@ declare module "knot" {
      * → with the caret at the end of the query) replaces the rows with the
      * highlighted row's actions under a fresh query, and ← on an empty query
      * or Esc returns to the rows with the earlier query and highlight.
-     * Choosing one settles the picker with `{ kind: "action", id, action }`;
+     * Choosing one settles the picker with `{ kind: "action", id, action, query }`;
      * `picker.run-action { action }` chooses one on the highlighted row
      * directly. Enter on a row still settles as `selected`. The IDs must be
      * unique.

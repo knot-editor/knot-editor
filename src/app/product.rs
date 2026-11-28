@@ -2397,8 +2397,8 @@ impl KnotWindow {
                             TransientOutcome::Picker(id)
                         }
                     }
-                    PickerEvent::Action(item, action) => {
-                        TransientOutcome::PickerAction(item.clone(), action.clone())
+                    PickerEvent::Action(item, action, query) => {
+                        TransientOutcome::PickerAction(item.clone(), action.clone(), query.clone())
                     }
                     PickerEvent::Dismissed => TransientOutcome::Dismissed,
                 };

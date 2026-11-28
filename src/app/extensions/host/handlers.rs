@@ -1815,7 +1815,9 @@ fn picker_result(outcome: TransientOutcome) -> Result<PickerResult, TransientErr
             id,
             alternate: true,
         }),
-        TransientOutcome::PickerAction(id, action) => Ok(PickerResult::Action { id, action }),
+        TransientOutcome::PickerAction(id, action, query) => {
+            Ok(PickerResult::Action { id, action, query })
+        }
         TransientOutcome::Dismissed => Ok(PickerResult::Dismissed),
         _ => Err(TransientError::Cancelled),
     }
