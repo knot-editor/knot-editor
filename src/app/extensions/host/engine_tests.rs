@@ -1846,7 +1846,7 @@ fn buffer_requests_and_typed_responses_round_trip() {
                 }], { ifRevision: 7 });
                 await buffer.contributions.replace([{
                   range: { startByteOffset: 0, endByteOffset: 2 },
-                  decoration: { color: "warning", style: "wavy" }, gutter: { color: "error", style: "dot" }, command: "fixture.command",
+                  decoration: { color: "warning", style: "wavy" }, gutter: { color: "error", style: "dot", hover: "Broken\nline" }, command: "fixture.command",
                 }], { ifRevision: 8 });
                 const disposable = await buffer.onDidChange(() => {});
                 await disposable[Symbol.asyncDispose]();
@@ -1925,7 +1925,10 @@ fn buffer_requests_and_typed_responses_round_trip() {
                     end_byte_offset: 2
                 },
                 decoration: Some(Decoration::new("warning", DecorationStyle::Wavy)),
-                gutter: Some(GutterMark::new("error", GutterStyle::Dot)),
+                gutter: Some(GutterMark {
+                    hover: Some("Broken\nline".into()),
+                    ..GutterMark::new("error", GutterStyle::Dot)
+                }),
                 command: Some("fixture.command".into()),
             }],
             if_revision: 8,

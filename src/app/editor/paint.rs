@@ -29,6 +29,24 @@ impl Render for EditorView {
         });
         let popovers = self.render_popovers(cx);
         let zones = self.render_zones(cx);
+        let hover_cells = self.gutter_hover_cells(cx).into_iter().enumerate().map(
+            |(index, (bounds, message))| {
+                // Invisible, and no handler: the gutter's own pointer
+                // handling on the view still sees every event.
+                div()
+                    .id(("gutter-hover", index))
+                    .absolute()
+                    .left(bounds.origin.x)
+                    .top(bounds.origin.y)
+                    .w(bounds.size.width)
+                    .h(bounds.size.height)
+                    .tooltip(move |window, cx| {
+                        gpui_component::tooltip::Tooltip::new(message.clone())
+                            .text_xs()
+                            .build(window, cx)
+                    })
+            },
+        );
         div()
             .id(("editor", self.element_id))
             .size_full()
@@ -71,6 +89,7 @@ impl Render for EditorView {
                     .min_h_0()
                     .relative()
                     .child(EditorElement { entity })
+                    .children(hover_cells)
                     .child(
                         div()
                             .absolute()

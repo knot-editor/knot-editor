@@ -69,7 +69,8 @@ first, then line bands, backgrounds in the same severity order, the
 selection, and the bracket match, so the selection stays readable over match
 highlights. Gutter marks fill two native lanes, markers and bars, each showing the most
 severe mark of a line, the latest among equals, and a click runs that
-contribution's command ([editor views](editor-and-languages.md#editor-views)).
+contribution's command and a hover shows the mark's plain-text `hover` message
+([editor views](editor-and-languages.md#editor-views)).
 
 ## Themes and color keys
 

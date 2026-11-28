@@ -92,8 +92,10 @@ change bars. Bars in the shared marker lane were rejected: a change would hide
 a diagnostic on the same line. Both lanes are always reserved, as VS Code's
 glyph margin and Zed's gutter are, so text never shifts sideways when a mark
 appears or clears. Showing one mark per line in each lane keeps a click
-unambiguous: it runs the command of what is painted. Marker tooltips wait for
-a consumer.
+unambiguous: it runs the command of what is painted, and the tooltip shows the
+message of the same mark. The message is a plain-text `hover` on the mark
+rather than on the contribution, so view decorations carry it too; rich or
+interactive hover content belongs to the provider-driven editor popovers.
 
 The change colors are native `diff.added`, `diff.modified`, and `diff.removed`
 keys rather than keys of the version control package, because comparing texts

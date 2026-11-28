@@ -1603,6 +1603,12 @@ declare module "knot" {
   export interface GutterMark {
     readonly color: ColorKey;
     readonly style: GutterStyle;
+    /**
+     * Plain text, newlines allowed, that a tooltip shows while the pointer is
+     * over the mark. Where marks share a line, the one painted shows its own.
+     * It must be nonempty when given.
+     */
+    readonly hover?: string | null;
   }
   /**
    * The command a click on a contribution runs: a name, or a name with an

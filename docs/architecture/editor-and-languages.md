@@ -197,7 +197,9 @@ wrapping. Each lane handles its own pointer:
 a number click selects its line with the line break, shift-click extends from
 the selection's anchor, and dragging extends by lines; a click on a marker or bar
 runs the command of the mark painted there, an inline contribution's text click
-does too, and none of them selects. The click reaches the product as
+does too, and none of them selects. A marked row whose mark has a `hover`
+message gets an invisible tooltip element over its lane cell, beside the text
+element, so the gutter's own pointer handling is untouched. The click reaches the product as
 `EditorContributionAction`, which runs the command against the clicked tab with
 the contribution's current `range` added to its arguments; a fold-lane click
 toggles the fold or region starting on that line, Alt-click also its nested

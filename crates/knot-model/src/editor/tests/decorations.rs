@@ -402,3 +402,45 @@ fn lanes_compete_separately_and_the_most_severe_latest_mark_wins() {
         ]
     );
 }
+
+#[test]
+fn a_gutter_mark_carries_its_hover_message_to_every_row_it_marks() {
+    let model = BufferModel::from_text("aa\nbb\ncc");
+    let mark = |hover: Option<&str>, style| GutterMark {
+        hover: hover.map(Into::into),
+        ..GutterMark::new("diff.added", style)
+    };
+    let contribution = |range: Range<usize>, gutter| ResolvedEditorContribution {
+        range: ByteRange {
+            start_byte_offset: range.start,
+            end_byte_offset: range.end,
+        },
+        source: ContributionSource::fixture(),
+        decoration: None,
+        gutter: Some(gutter),
+        command: None,
+    };
+    let (_, markers, bars, _) = project_contributions(
+        &model,
+        vec![
+            contribution(0..4, mark(Some("two lines"), GutterStyle::Bar)),
+            contribution(6..7, mark(Some("a dot"), GutterStyle::Dot)),
+            contribution(7..8, mark(None, GutterStyle::Bar)),
+        ],
+    );
+    let hovers = |marks: &[super::super::RenderedGutterMarker]| {
+        marks
+            .iter()
+            .map(|mark| mark.hover.clone())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(hovers(&markers), [Some("a dot".to_owned())]);
+    assert_eq!(
+        hovers(&bars),
+        [
+            Some("two lines".to_owned()),
+            Some("two lines".to_owned()),
+            None
+        ]
+    );
+}

@@ -190,6 +190,50 @@ impl EditorView {
             .map(|(_, mark)| mark)
     }
 
+    /// The tooltip hit areas over the visible marks that carry a message:
+    /// each a box in the view's coordinates and the message it shows. Marks
+    /// of the marker lane cover their line's first row; bars and wedges
+    /// cover the rows they paint on.
+    pub(super) fn gutter_hover_cells(&self, cx: &App) -> Vec<(Bounds<Pixels>, SharedString)> {
+        if !self.rendering.show_gutter {
+            return Vec::new();
+        }
+        let editor = self.editor.read(cx);
+        let rows = editor.visible_rows();
+        let line_height = self.metrics.line_height;
+        let cell = |rows: Range<usize>, x: f32, width: f32| Bounds {
+            origin: point(
+                px(x),
+                px((rows.start as f32 - editor.scroll_top()) * line_height),
+            ),
+            size: size(px(width), px(rows.len() as f32 * line_height)),
+        };
+        let markers = editor
+            .gutter_markers()
+            .iter()
+            .filter(|marker| !editor.wrap().is_hidden(marker.line))
+            .filter_map(|marker| {
+                let row = editor.wrap().first_row(marker.line);
+                let hover = marker.hover.as_ref()?;
+                rows.contains(&row).then(|| {
+                    (
+                        cell(row..row + 1, 0., self.gutter.markers_width),
+                        hover.clone().into(),
+                    )
+                })
+            });
+        let bars = bar_marks(editor, &rows)
+            .into_iter()
+            .filter_map(|(span, bar)| {
+                let hover = bar.hover.as_ref()?;
+                Some((
+                    cell(span, self.gutter.bars_start, self.gutter.bars_width),
+                    hover.clone().into(),
+                ))
+            });
+        markers.chain(bars).collect()
+    }
+
     /// The gutter lane under a window position.
     pub(super) fn gutter_lane_at(&self, position: Point<Pixels>) -> Option<GutterLane> {
         self.gutter

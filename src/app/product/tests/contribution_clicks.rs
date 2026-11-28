@@ -241,6 +241,7 @@ await commands.register("frame.click", async ({ editor, buffer, arguments: args 
                 "dot" => knot_protocol::GutterStyle::Dot,
                 _ => unreachable!(),
             },
+            hover: None,
         }),
         command: Some(knot_protocol::ContributionCommand {
             name: "frame.click".into(),

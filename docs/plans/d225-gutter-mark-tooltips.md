@@ -51,6 +51,8 @@ with ", staged" when the index already holds it.
 
 ### 1. Hover messages on gutter marks
 
+Implemented ✅; awaiting the review gate (`Try: gutter tooltips`).
+
 Deliverables: `hover` on `GutterMark` through protocol, host validation,
 model, and view; the tooltip over marker and bar lanes; API docs.
 

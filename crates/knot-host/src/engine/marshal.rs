@@ -740,9 +740,16 @@ pub(super) fn editor_contributions(
                 "deletion" => GutterStyle::Deletion,
                 _ => return Err(error.into()),
             };
+            let hover_value = property(scope, gutter, "hover", error)?;
+            let hover = if hover_value.is_null_or_undefined() {
+                None
+            } else {
+                Some(required_string(scope, hover_value, error)?)
+            };
             Some(GutterMark {
                 color: required_string(scope, color_value, error)?,
                 style,
+                hover,
             })
         };
         let command_value = property(scope, object, "command", error)?;

@@ -620,3 +620,88 @@ fn the_bar_lane_runs_a_mark_command_and_selects_nothing(cx: &mut TestAppContext)
     assert_eq!(press(cx, &editor, at, false), Some(8..13));
     assert_eq!(commands.borrow().len(), 2);
 }
+
+fn with_hover(mut mark: EditorContribution, hover: &str) -> EditorContribution {
+    mark.gutter.as_mut().unwrap().hover = Some(hover.into());
+    mark
+}
+
+/// The messages of the hover areas, with the lane each lies in.
+fn hover_cells(
+    cx: &mut VisualTestContext,
+    editor: &Entity<EditorView>,
+) -> Vec<(Option<GutterLane>, String)> {
+    cx.read(|cx| {
+        let view = editor.read(cx);
+        view.gutter_hover_cells(cx)
+            .into_iter()
+            .map(|(bounds, message)| {
+                let x = f32::from(bounds.center().x);
+                (view.gutter.lane_at(x), message.to_string())
+            })
+            .collect()
+    })
+}
+
+#[gpui::test]
+fn hover_areas_follow_the_messages_of_the_painted_marks(cx: &mut TestAppContext) {
+    cx.update(|cx| cx.set_global(ApplicationSettings::default()));
+    let text = "one\ntwo\nthree\nfour";
+    let marks = [
+        with_hover(bar(0, 7, GutterStyle::Bar, None), "bar"),
+        // The same line and lane: the later mark of equal severity wins.
+        with_hover(bar(4, 7, GutterStyle::Bar, None), "later bar"),
+        with_hover(bar(8, 8, GutterStyle::Deletion, None), "wedge"),
+        bar(14, 18, GutterStyle::Bar, None),
+        with_hover(bar(14, 14, GutterStyle::Dot, None), "dot"),
+    ];
+    let model = cx.new(|_| Buffer::new(marked_model(text, &marks)));
+    let (editor, cx) = cx.add_window_view(|_, cx| EditorView::new(model, cx));
+    cx.refresh().unwrap();
+    // Line 0: bar; line 1: the later bar; line 2: the wedge shares a line
+    // with no bar; line 3: a bar without a message.
+    assert_eq!(
+        hover_cells(cx, &editor),
+        [
+            (Some(GutterLane::Markers), "dot".to_string()),
+            (Some(GutterLane::Bars), "bar".to_string()),
+            (Some(GutterLane::Bars), "later bar".to_string()),
+            (Some(GutterLane::Bars), "wedge".to_string()),
+        ]
+    );
+}
+
+#[gpui::test]
+fn hover_areas_skip_folded_lines_and_a_click_still_reaches_the_gutter(cx: &mut TestAppContext) {
+    cx.update(|cx| cx.set_global(ApplicationSettings::default()));
+    let model = cx.new(|_| {
+        Buffer::new(marked_model(
+            NESTED,
+            &[with_hover(
+                bar(0, NESTED.len(), GutterStyle::Bar, Some("fixture.bar")),
+                "everything",
+            )],
+        ))
+    });
+    let (editor, cx) = cx.add_window_view(|_, cx| EditorView::new(model, cx));
+    cx.refresh().unwrap();
+    assert_eq!(hover_cells(cx, &editor).len(), 7);
+
+    let commands = Rc::new(RefCell::new(0));
+    let seen = commands.clone();
+    cx.update(|_, cx| {
+        cx.subscribe(&editor, move |_, _: &EditorContributionAction, _| {
+            *seen.borrow_mut() += 1;
+        })
+        .detach();
+    });
+    let at = lane_point(cx, &editor, GutterLane::Bars, 1);
+    assert_eq!(press(cx, &editor, at, false), None);
+    cx.run_until_parked();
+    assert_eq!(*commands.borrow(), 1);
+
+    let at = lane_point(cx, &editor, GutterLane::Folds, 0);
+    press_with(cx, &editor, at, Modifiers::default());
+    cx.refresh().unwrap();
+    assert_eq!(hover_cells(cx, &editor).len(), 2);
+}

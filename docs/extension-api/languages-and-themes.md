@@ -216,7 +216,8 @@ Editor decorations, gutter marks, and tree badges name the color key they
 paint with, native or defined, so a contribution looks right under every
 theme. A decoration's style is `background`, `line`, or a straight or `wavy`
 underline, and a range that wants two styles is two contributions. A gutter
-mark is `{ color, style }`: a `dot` beside the range's first line, a `bar`
+mark is `{ color, style, hover? }`, where `hover` is plain text (newlines
+allowed, nonempty) that a tooltip shows over the mark, and `style` picks a `dot` beside the range's first line, a `bar`
 along every line it spans, or a `deletion` wedge on the boundary above its
 start line, for a zero-width range where lines were removed. Each of the two
 mark lanes shows one mark per line, the most severe and then the latest.

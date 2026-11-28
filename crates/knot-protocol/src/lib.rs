@@ -358,6 +358,9 @@ impl From<&str> for ContributionCommand {
 pub struct GutterMark {
     pub color: String,
     pub style: GutterStyle,
+    /// Plain text a tooltip shows while the pointer is over the mark.
+    #[serde(default)]
+    pub hover: Option<String>,
 }
 
 impl GutterMark {
@@ -365,6 +368,7 @@ impl GutterMark {
         Self {
             color: color.to_owned(),
             style,
+            hover: None,
         }
     }
 }

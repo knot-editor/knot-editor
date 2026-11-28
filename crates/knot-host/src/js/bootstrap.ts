@@ -395,7 +395,10 @@ function gutterMark(value: unknown) {
   expectRecord(value, "gutter must be an object");
   const style = token(value.style, ["dot", "bar", "deletion"]);
   if (style === null) throw new TypeError("gutter needs a style");
-  return { color: string(value.color, "gutter color must be text"), style };
+  if (value.hover != null && (typeof value.hover !== "string" || value.hover === "")) {
+    throw new TypeError("gutter hover must be non-empty text");
+  }
+  return { color: string(value.color, "gutter color must be text"), style, hover: value.hover ?? null };
 }
 function contributionCommand(value: unknown) {
   if (value == null) return null;
