@@ -80,6 +80,7 @@ fn the_picker_lists_actions_then_local_then_remote_branches(cx: &mut TestAppCont
             "Push",
             "Fetch",
             "New Branch…",
+            "Stash…",
             "main",
             "other",
             "origin/main",

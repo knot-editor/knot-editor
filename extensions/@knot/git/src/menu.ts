@@ -4,6 +4,7 @@ import type { CommandContext } from "knot";
 import { branches, type Branches, checkout, deleteBranch, newBranch, renameBranch } from "./branches.js";
 import { repositoryFor } from "./operation.js";
 import { fetch, pull, push } from "./remotes.js";
+import { applyStash, dropStash, popStash, stash, stashMenu, stashUntracked } from "./stash.js";
 
 /** The picker's actions, before the branches. */
 const actions: readonly { id: string; label: string; run(repository: string): Promise<void> }[] = [
@@ -11,6 +12,7 @@ const actions: readonly { id: string; label: string; run(repository: string): Pr
   { id: "push", label: "Push", run: push },
   { id: "fetch", label: "Fetch", run: fetch },
   { id: "new", label: "New Branch…", run: newBranch },
+  { id: "stash", label: "Stash…", run: stashMenu },
 ];
 
 /** The rows of the local branches, then the remote ones. */
@@ -64,6 +66,11 @@ export async function registerMenu() {
     await act("git.push", "Git: Push", "Push the current branch, setting its upstream if it has none.", push),
     await act("git.newBranch", "Git: New Branch", "Create a branch at HEAD and switch to it.", newBranch),
     await act("git.renameBranch", "Git: Rename Branch", "Rename the current branch.", renameBranch),
+    await act("git.stash", "Git: Stash", "Stash the working changes.", stash),
+    await act("git.stashUntracked", "Git: Stash Including Untracked", "Stash the working changes and untracked files.", stashUntracked),
+    await act("git.applyStash", "Git: Apply Stash", "Apply a stash and keep it.", applyStash),
+    await act("git.popStash", "Git: Pop Stash", "Apply a stash and drop it.", popStash),
+    await act("git.dropStash", "Git: Drop Stash", "Delete a stash.", dropStash),
     await act("git.deleteBranch", "Git: Delete Branch", "Delete a local branch.", deleteBranch),
   ];
 }

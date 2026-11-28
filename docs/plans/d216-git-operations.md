@@ -138,10 +138,12 @@ are several, as picker entries and `git.pull` and `git.push`
 that needs credentials fails with Git's "terminal prompts disabled" notice,
 checked against a local server answering 401 rather than a real service.
 
-### 6. Stash
+### 6. Stash 🚧
 
-Deliverables: Stash, Stash Including Untracked, Apply, Pop, Drop, and the
-Stash… picker entry.
+Built: `src/stash.ts` with the commands `git.stash`, `git.stashUntracked`,
+`git.applyStash`, `git.popStash`, `git.dropStash`, and the Stash… picker entry.
+Stash runs without `--literal-pathspecs` (`GIT_LITERAL_PATHSPECS=0`), which
+breaks `stash -u`'s cleaning of untracked files.
 
 Validation: product tests for push, apply, pop, drop, and a conflicting pop.
 

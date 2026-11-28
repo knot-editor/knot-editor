@@ -3,6 +3,8 @@
 // variables that would point Git at another repository than the directory.
 // Commands that may reach a remote add GIT_TERMINAL_PROMPT=0, so a missing
 // credential fails instead of waiting for a terminal that is not there.
+// Paths are literal pathspecs unless the caller sets GIT_LITERAL_PATHSPECS=0,
+// which `git stash -u` needs to clean the untracked files it saved.
 import { processes } from "knot";
 import { vcs } from "@knot/vcs";
 
@@ -22,7 +24,7 @@ export async function git(
   try {
     const { exitCode, stdout, stderr } = await processes.run({
       command: "git",
-      args: ["--literal-pathspecs", ...args],
+      args: env.GIT_LITERAL_PATHSPECS === "0" ? args : ["--literal-pathspecs", ...args],
       cwd,
       ...(stdin === undefined ? {} : { stdin }),
       env: { GIT_OPTIONAL_LOCKS: "0", GIT_DIR: null, GIT_WORK_TREE: null, GIT_INDEX_FILE: null, ...env },

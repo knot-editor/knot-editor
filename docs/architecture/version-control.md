@@ -196,7 +196,7 @@ as one undoable edit; with no history it raises a notice.
 
 The `vcs.ref` status item shows a branch icon, the backend's `ref` label, and
 its tooltip. The backend's answer may carry a `command`, which a click runs; Git's
-opens its picker of actions (Pull, Push, Fetch, New Branch) and branches. A push with no upstream sets one, asking which remote when there are several. Git's label appends `↑ahead ↓behind` counts against the
+opens its picker of actions (Pull, Push, Fetch, New Branch, Stash…) and branches. Stash… opens a picker of Stash, Stash Including Untracked, and Apply, Pop, and Drop Stash, which pick from `git stash list` (Drop confirms). A conflicting pop keeps the stash and raises an error notice. A push with no upstream sets one, asking which remote when there are several. Git's label appends `↑ahead ↓behind` counts against the
 upstream when either is non-zero. While a backend reports a long operation
 through `vcs.busy`, the item shows a busy icon and that label as its tooltip. Each window shows the ref of the repository
 of its focused editor's file, falling back to that of its first root; a window
