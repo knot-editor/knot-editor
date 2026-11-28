@@ -28,7 +28,6 @@ point.
 
 ## Next up
 
-- D225 — Gutter mark tooltips.
 - D174 — Show Difference for files changed on disk.
 - D022 — Editor autocompletion.
 - D129 — Refactor builtin language extensions.
@@ -242,15 +241,6 @@ hold the analyses that support some items.
     such as Vim's file completion or a feature that uses `@knot/vcs` when
     present. Add an optional dependency kind whose import still resolves, with
     a client that rejects while no provider is served.
-
-- **D225 — Gutter mark tooltips** 🚧
-  - Depends on: none
-  - Description: Gutter marks show a color but not why they are there, so a
-    diagnostic's message or a change's summary needs a click. Do it before
-    language-server diagnostics (D067) rely on it: let a gutter contribution
-    carry a hover message that the gutter shows on hover. The
-    [plan](plans/d225-gutter-mark-tooltips.md) holds the design and
-    checkpoints.
 
 - **D200 — Progress reporting**
   - Depends on: none
