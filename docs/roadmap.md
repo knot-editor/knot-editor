@@ -28,7 +28,6 @@ point.
 
 ## Next up
 
-- D174 — Show Difference for files changed on disk.
 - D022 — Editor autocompletion.
 - D129 — Refactor builtin language extensions.
 - D138 — Extension startup report as an untitled document.
@@ -219,13 +218,6 @@ hold the analyses that support some items.
     chain of single-child folders (`a/b/c`) into one row. Do it when deep
     single-child chains, such as Java packages, make the explorer tedious:
     decide row identity, reveal, and actions on a joined row.
-
-- **D174 — Show Difference for files changed on disk** 🚧
-  - Depends on: none
-  - Description: The Reload or Keep prompt for a document changed on disk
-    offers no comparison. Add Show Difference to the prompt,
-    comparing the buffer with the file in the diff view.
-    Plan: [d174-show-difference](plans/d174-show-difference.md).
 
 - **D006 — File drag and drop**
   - Depends on: none
