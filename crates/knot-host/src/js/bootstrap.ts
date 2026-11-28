@@ -1389,6 +1389,7 @@ function pickerItem(value: unknown) {
     hint: optionalText(value.hint),
     icon: iconRef(value.icon),
     selected: value.selected === true,
+    disabled: value.disabled === true,
     tabs: value.tabs == null ? [] : arrayItems(value.tabs, (tab: unknown) => string(tab, "picker item tab must be text")),
     section: value.section == null ? null : string(value.section, "picker item section must be text"),
     badge: pickerBadge(value.badge),

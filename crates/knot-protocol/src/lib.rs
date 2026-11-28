@@ -595,6 +595,10 @@ pub struct PickerItem {
     /// Replaces the icon.
     #[serde(default)]
     pub badge: Option<PickerBadge>,
+    /// The row is struck through and dimmed, and accepting it does nothing;
+    /// its actions still work.
+    #[serde(default)]
+    pub disabled: bool,
     /// The IDs of the picker's actions the row offers, in order, starting
     /// with its default.
     #[serde(default)]

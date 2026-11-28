@@ -62,8 +62,9 @@ export function projectRows(input: PickerInput): PickerItem[] {
     .map(({ project }) => project);
   const row = (project: Project, section: "open" | "recent"): PickerItem => {
     const isCurrent = project.id === current;
-    const actions = missing.has(project.id)
-      ? ["forget", "rename", "color"]
+    const gone = missing.has(project.id);
+    const actions = gone
+      ? ["rename", "forget"]
       : [isCurrent ? null : section === "open" ? "focus" : "open", "new-window", "rename", "color", "forget"]
           .filter((action) => action !== null);
     return {
@@ -73,6 +74,7 @@ export function projectRows(input: PickerInput): PickerItem[] {
       ...(missing.has(project.id) ? { description: "missing" } : isCurrent ? { description: "current window" } : {}),
       badge: badgeOf(project),
       section,
+      ...(gone ? { disabled: true } : {}),
       actions,
     };
   };

@@ -35,6 +35,7 @@ impl KnotWindow {
                     section: None,
                     badge: None,
                     actions: Vec::new(),
+                    disabled: false,
                     detail: None,
                     hint: None,
                     icon: None,

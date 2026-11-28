@@ -20,6 +20,7 @@ fn picker_items() -> Vec<PickerItem> {
             section: None,
             badge: None,
             actions: Vec::new(),
+            disabled: false,
             detail: None,
             hint: None,
 
@@ -36,6 +37,7 @@ fn picker_items() -> Vec<PickerItem> {
             section: None,
             badge: None,
             actions: Vec::new(),
+            disabled: false,
             detail: None,
             hint: None,
             icon: None,
@@ -816,6 +818,17 @@ await commands.register("transient.actions", async () => {
     actions: [{ id: "open", label: "Open" }, { id: "rename", label: "Rename" }],
     items: [
       { id: "a", label: "alpha", actions: ["open", "rename"] },
+      { id: "b", label: "beta" },
+    ],
+  });
+  await workbench.writeClipboardText(`|${JSON.stringify(result)}`);
+});
+await commands.register("transient.disabled", async () => {
+  const result = await workbench.showPicker({
+    title: "Disabled",
+    actions: [{ id: "forget", label: "Forget" }],
+    items: [
+      { id: "a", label: "alpha", disabled: true, actions: ["forget"] },
       { id: "b", label: "beta" },
     ],
   });
@@ -1733,5 +1746,21 @@ fn a_picker_starts_with_its_query_filtering_the_rows(cx: &mut TestAppContext) {
     assert_eq!(cx.read(|cx| picker_labels(&picker, cx)), ["beta"]);
     cx.simulate_keystrokes(native_window, "enter");
     settled_with(r#"|{"kind":"selected","id":"b"}"#, cx);
+    assert_eq!(wait_for_command(completion, cx), CommandOutcome::Completed);
+}
+
+#[gpui::test]
+fn a_disabled_row_ignores_accepting_but_keeps_its_actions(cx: &mut TestAppContext) {
+    let (_host, _key, window, native_window, completion) =
+        start_live_input("transient.disabled", cx);
+    let picker = transient_picker(&window, cx);
+    cx.simulate_keystrokes(native_window, "enter secondary-enter");
+    assert!(cx.read(|cx| window.read(cx).transient.is_some()));
+    assert_eq!(cx.read(|cx| picker_labels(&picker, cx)), ["alpha", "beta"]);
+    cx.simulate_keystrokes(native_window, "secondary-k enter");
+    settled_with(
+        r#"|{"kind":"action","id":"a","action":"forget","query":""}"#,
+        cx,
+    );
     assert_eq!(wait_for_command(completion, cx), CommandOutcome::Completed);
 }

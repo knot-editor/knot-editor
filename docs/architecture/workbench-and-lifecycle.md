@@ -546,8 +546,9 @@ Projects… (`projects.open`, `cmd-alt-o`, or a click on the toolbar widget)
 opens a picker in two sections: **Open** lists projects that have a window, in
 window order with the current one marked, and **Recent** lists the rest by
 recency; an **Open Folder…** row follows. Enter focuses an open project's
-window, replaces this window's session with a recent one, or on a project
-whose folders no longer exist offers to forget it. Cmd+Enter opens a project in
+window, or replaces this window's session with a recent one. A project
+whose folders no longer exist is struck through, cannot be opened, and offers
+only rename and forget. Cmd+Enter opens a project in
 a new window, or focuses its window. Cmd+K, or → at the end of the query,
 shows the row's actions: open or focus, open in a new window, rename, change
 color, and forget; the picker then reopens on the earlier query. Every project

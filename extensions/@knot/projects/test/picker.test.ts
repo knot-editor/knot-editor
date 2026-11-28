@@ -46,7 +46,9 @@ test("each row offers the default action its state calls for", () => {
   assert.deepEqual(actions("a"), ["new-window", "rename", "color", "forget"]);
   assert.deepEqual(actions("c"), ["focus", "new-window", "rename", "color", "forget"]);
   assert.deepEqual(actions("b"), ["open", "new-window", "rename", "color", "forget"]);
-  assert.deepEqual(actions("d"), ["forget", "rename", "color"]);
+  assert.deepEqual(actions("d"), ["rename", "forget"]);
+  assert.equal(rows.find((row) => row.id === "d")?.disabled, true);
+  assert.equal(rows.find((row) => row.id === "a")?.disabled, undefined);
   assert.equal(rows.find((row) => row.id === "d")?.description, "missing");
   assert.equal(rows.find((row) => row.id === OPEN_FOLDER)?.actions, undefined);
 });

@@ -411,7 +411,8 @@ action, query }` where `query` is the text the rows were filtered by, while Ente
 (`picker.accept-alternate`) settles `{ kind: "selected", id, alternate: true }`,
 which a package may treat as "open elsewhere" and others ignore. Bind a key to
 `picker.run-action` with `{ action }` to choose an action on the highlighted row
-directly. Because an action closes the picker, ask for any further input after
+directly. An item with `disabled: true` is struck through and dimmed, and
+accepting it does nothing while its actions still work. Because an action closes the picker, ask for any further input after
 `showPicker` returns, and reopen the picker with `query` set to the earlier
 text, which starts the field with it and filters the rows from the first frame.
 

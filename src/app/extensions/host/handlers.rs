@@ -2135,6 +2135,7 @@ fn picker_entry(row: PickerRow) -> crate::app::picker::PickerEntry {
         tabs: item.tabs,
         section: item.section,
         badge: item.badge,
+        disabled: item.disabled,
         actions: item.actions,
         ..crate::app::picker::PickerEntry::new(item.label)
     }

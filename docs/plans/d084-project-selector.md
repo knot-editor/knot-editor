@@ -31,8 +31,8 @@ picker-first shape.
   - Rename
   - Change Color
   - Forget
-- A project whose roots no longer exist is marked *missing*. Enter on it asks
-  whether to forget it.
+- A project whose roots no longer exist is struck through and cannot be
+  opened (Enter does nothing); its only actions are Rename and Forget.
 - Every project has one of ten colors. A project with no explicit color gets
   one from a stable hash of its ID. Change Color opens a picker that previews
   each color on the project's badge as you move through the list.

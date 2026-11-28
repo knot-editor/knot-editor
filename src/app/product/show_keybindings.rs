@@ -85,6 +85,7 @@ fn keybinding_item(
         section: None,
         badge: None,
         actions: Vec::new(),
+        disabled: false,
         icon: None,
         selected: false,
         id: index.to_string(),

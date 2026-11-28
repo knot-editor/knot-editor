@@ -64,6 +64,7 @@ fn a_transient_picker_and_input_settle_from_keys(cx: &mut TestAppContext) {
             section: None,
             badge: None,
             actions: Vec::new(),
+            disabled: false,
             id: label.to_uppercase(),
             label: label.into(),
             description: None,

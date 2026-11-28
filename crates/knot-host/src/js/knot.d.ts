@@ -2754,6 +2754,9 @@ declare module "knot" {
     readonly section?: string | null;
     /** An initials pill painted in place of `icon`. */
     readonly badge?: PickerBadge | null;
+    /** Strikes the row through and dims it, and accepting it (Enter, a click,
+     * or the alternate key) does nothing. Its actions still work. */
+    readonly disabled?: boolean;
     /** The IDs of the picker's `actions` this row offers, in order, starting
      * with its default. The row shows a "→" hint when it offers any and has
      * no `hint` of its own.

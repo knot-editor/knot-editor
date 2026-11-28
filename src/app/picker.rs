@@ -68,6 +68,8 @@ pub(crate) struct PickerEntry {
     pub(crate) section: Option<String>,
     /// Painted in place of the icon.
     pub(crate) badge: Option<knot_protocol::PickerBadge>,
+    /// Struck through and dimmed; accepting the row does nothing.
+    pub(crate) disabled: bool,
     /// The IDs of the picker's actions the row offers, in order.
     pub(crate) actions: Vec<String>,
     /// Byte ranges of the label and description a supplied row highlights.
@@ -427,7 +429,9 @@ impl Picker {
             self.confirm(cx);
         } else if !self.confirm_pending
             && (!self.supplied || self.answered == Some((self.query(cx), self.active_tab_id())))
-            && let Some(entry) = self.selected_entry()
+            && let Some(entry) = self
+                .selected_entry()
+                .filter(|&entry| !self.entries[entry].disabled)
         {
             cx.emit(PickerEvent::Alternate(entry));
         }
@@ -444,6 +448,7 @@ impl Picker {
                     saved.query.clone(),
                 ));
             }
+            None if self.entries[entry].disabled => {}
             None => cx.emit(PickerEvent::Confirmed(entry)),
         }
     }
@@ -811,6 +816,19 @@ pub(crate) fn highlighted(text: String, ranges: &[Range<usize>], color: Hsla) ->
     StyledText::new(text).with_highlights(ranges.iter().map(|range| (range.clone(), style)))
 }
 
+/// `text` struck through, for a row that cannot be accepted.
+fn struck_through(text: String) -> StyledText {
+    let length = text.len();
+    let style = HighlightStyle {
+        strikethrough: Some(gpui::StrikethroughStyle {
+            thickness: px(1.),
+            color: None,
+        }),
+        ..HighlightStyle::default()
+    };
+    StyledText::new(text).with_highlights([(0..length, style)])
+}
+
 /// The height of a row, with a second line when `two_lines`.
 pub(crate) fn row_height(two_lines: bool, zoom: f32) -> f32 {
     (LINE_HEIGHT * if two_lines { 2. } else { 1. } + ROW_PADDING) * zoom
@@ -891,11 +909,16 @@ pub(crate) fn picker_row(
                 )
             },
         )
-        .child(div().flex_shrink_0().child(highlighted(
-            entry.label.clone(),
-            label_matches,
-            matched,
-        )))
+        .child(
+            div()
+                .flex_shrink_0()
+                .when(entry.disabled, |label| label.text_color(muted))
+                .child(if entry.disabled {
+                    struck_through(entry.label.clone())
+                } else {
+                    highlighted(entry.label.clone(), label_matches, matched)
+                }),
+        )
         .when_some(entry.description.clone(), |line, description| {
             // A file's folder sits at the row's end so the names line up; a
             // command's description follows its title.

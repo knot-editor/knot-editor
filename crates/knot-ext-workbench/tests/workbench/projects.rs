@@ -242,7 +242,7 @@ fn bundled_projects_registry_manages_roots_and_persists(cx: &mut TestAppContext)
 }
 
 #[gpui::test]
-fn a_project_whose_folder_is_gone_is_marked_and_keeps_its_record_until_forgotten(
+fn a_project_whose_folder_is_gone_is_disabled_and_keeps_its_record_until_forgotten(
     cx: &mut TestAppContext,
 ) {
     let mut projects = Projects::start_windowed(cx);
@@ -262,11 +262,11 @@ fn a_project_whose_folder_is_gone_is_marked_and_keeps_its_record_until_forgotten
     let command = open_picker(&projects.window, cx);
     projects.window.type_input("Gone", cx);
     projects.window.press("enter", cx);
-    // Enter on a missing project asks whether to forget it; declining keeps
-    // the record, and the source window stays on its project.
-    wait_for_prompt(cx);
-    cx.simulate_prompt_answer("Cancel");
-    wait_until(cx, |cx| !projects.window.picker_labels(cx).is_empty());
+    // Enter on a missing project does nothing: the picker stays open, and the
+    // source window stays on its project.
+    cx.run_until_parked();
+    assert_eq!(projects.window.picker_labels(cx), ["Gone"]);
+    assert!(!cx.has_pending_prompt());
     projects.window.press("escape", cx);
     drop(command);
 

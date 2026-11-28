@@ -141,19 +141,20 @@ test("a new project window opens with the project's roots", async () => {
   assert.deepEqual(host.windowTargets().map(host.rootsOf), [[ALPHA], [], [ALPHA]]);
 });
 
-test("a project whose roots are gone is marked missing, and Enter on it offers to forget it", async () => {
+test("a project whose roots are gone is disabled and offers only rename and forget", async () => {
   seedProject("a", "Alpha", [ALPHA]);
   seedProject("m", "Gone", ["file:///gone/"]);
   host.removeFile("file:///gone/.keep");
   host.openWindow();
   await startLaunched();
-  host.answer("showPicker", { kind: "selected", id: "m" });
+  host.answer("showPicker", { kind: "action", id: "m", action: "forget", query: "" });
   host.answer("showConfirmation", { kind: "confirmed" });
   host.answer("showPicker", { kind: "dismissed" });
   await host.run("projects.open");
   const [first, , second] = host.prompts();
-  const rows = (first?.options as { items: { id: string; description?: string }[] }).items;
-  assert.equal(rows.find((row) => row.id === "m")?.description, "missing");
+  const rows = (first?.options as { items: { id: string; description?: string; disabled?: boolean; actions?: string[] }[] }).items;
+  const gone = rows.find((row) => row.id === "m");
+  assert.deepEqual([gone?.description, gone?.disabled, gone?.actions], ["missing", true, ["rename", "forget"]]);
   assert.equal(host.replaced().length, 0);
   assert.deepEqual(registry().projects.map((project) => project.id), ["a"]);
   // The picker reopens without the forgotten project.

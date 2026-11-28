@@ -243,11 +243,6 @@ async function openProjects(state: ProjectsState, origin: WindowTarget) {
     const project = projectById(state.registry, picked.id);
     if (project === null) return;
     if (picked.kind === "selected") {
-      if (missing.has(project.id)) {
-        await forgetProject(state, project);
-        query = "";
-        continue;
-      }
       if (state.bindings.get(origin) === project.id) return;
       const bound = [...state.bindings.values()].includes(project.id);
       await switchTo(state, project, origin, picked.alternate === true || bound ? { origin: "keep" } : {});
