@@ -243,12 +243,14 @@ hold the analyses that support some items.
     present. Add an optional dependency kind whose import still resolves, with
     a client that rejects while no provider is served.
 
-- **D225 — Gutter mark tooltips**
+- **D225 — Gutter mark tooltips** 🚧
   - Depends on: none
   - Description: Gutter marks show a color but not why they are there, so a
     diagnostic's message or a change's summary needs a click. Do it before
     language-server diagnostics (D067) rely on it: let a gutter contribution
-    carry a hover message that the gutter shows on hover.
+    carry a hover message that the gutter shows on hover. The
+    [plan](plans/d225-gutter-mark-tooltips.md) holds the design and
+    checkpoints.
 
 - **D200 — Progress reporting**
   - Depends on: none
