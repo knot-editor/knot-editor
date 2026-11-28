@@ -51,7 +51,9 @@ the same diff for any document that has a file.
 
 None.
 
-## Checkpoint 1 — Compare with Saved
+## Checkpoint 1 — Compare with Saved ✅
+
+Implemented; the review gate is pending.
 
 Deliverables: `diff.compareWithSaved` in `@knot/diff`, available from the
 palette, as designed above. Docs: describe the command in

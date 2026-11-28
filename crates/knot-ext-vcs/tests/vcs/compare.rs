@@ -326,3 +326,74 @@ fn setting_a_snapshot_replaces_its_text_and_closing_ends_the_tab(cx: &mut TestAp
     );
     wait_until(cx, |cx| window.composite_titles(cx).is_empty());
 }
+
+/// A window with the file open, edited to "one\nTWO\n" over the stored "one\ntwo\n".
+fn dirty_file(cx: &mut TestAppContext) -> (TestProduct, TestWindow, tempfile::TempDir) {
+    let directory = knot::test_support::resolved_tempdir();
+    let path = directory.path().join("a.txt");
+    std::fs::write(&path, "one\ntwo\n").unwrap();
+    let product = TestProduct::launch(packages(), cx);
+    let window = product.active_window(cx);
+    window.open_path(&path, cx);
+    wait_until(cx, |cx| {
+        window.document_texts(cx).contains(&"one\ntwo\n".to_owned())
+    });
+    window.focus_document(cx);
+    window.type_input("X", cx);
+    (product, window, directory)
+}
+
+#[gpui::test]
+fn compare_with_saved_opens_the_file_on_disk_against_the_document(cx: &mut TestAppContext) {
+    let (_product, window, _directory) = dirty_file(cx);
+    let edited = window.document_texts(cx).pop().unwrap();
+    assert_ne!(edited, "one\ntwo\n");
+    run(&window, "diff.compareWithSaved", cx);
+    wait_until(cx, |cx| !window.composite_links(cx).is_empty());
+
+    assert_eq!(window.composite_titles(cx), ["On Disk ↔ a.txt"]);
+    let editors = window.composite_editors(cx);
+    assert_eq!(editors[0].text, "one\ntwo\n");
+    assert_eq!(editors[1].text, edited);
+}
+
+#[gpui::test]
+fn compare_with_saved_replaces_its_earlier_diff(cx: &mut TestAppContext) {
+    let (_product, window, _directory) = dirty_file(cx);
+    run(&window, "diff.compareWithSaved", cx);
+    wait_until(cx, |cx| !window.composite_links(cx).is_empty());
+    // Run from the diff's own editor, the command closes the tab it ran in.
+    window.focus_composite_editor(1, cx);
+    assert_eq!(
+        window.run_command("diff.compareWithSaved", cx),
+        CommandOutcome::InvalidTarget
+    );
+    wait_until(cx, |cx| {
+        window.composite_titles(cx) == ["On Disk ↔ a.txt"] && !window.composite_links(cx).is_empty()
+    });
+}
+
+#[gpui::test]
+fn compare_with_saved_of_an_unchanged_file_shows_a_notice_and_no_tab(cx: &mut TestAppContext) {
+    let (product, window, _directory) = dirty_file(cx);
+    run(&window, "editor.undo", cx);
+    run(&window, "diff.compareWithSaved", cx);
+    wait_until(cx, |cx| {
+        product
+            .notice_messages(cx)
+            .iter()
+            .any(|message| message == "No differences from the file on disk.")
+    });
+    assert_eq!(window.composite_titles(cx), Vec::<String>::new());
+}
+
+#[gpui::test]
+fn compare_with_saved_is_unavailable_for_an_untitled_document(cx: &mut TestAppContext) {
+    let product = TestProduct::launch(packages(), cx);
+    let window = product.active_window(cx);
+    window.new_document(cx);
+    assert_eq!(
+        window.run_command("diff.compareWithSaved", cx),
+        CommandOutcome::Unavailable
+    );
+}

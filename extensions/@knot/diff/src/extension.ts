@@ -4,7 +4,7 @@
 // result paints bands and wedges on each editor, redraws the strip, and links
 // the editors' scrolling. The inline layout keeps only the modified editor and
 // shows each hunk's original lines above it as block rows.
-import { buffers, commands, diff, documents, icons, keymaps, settings, windows, workbench } from "knot";
+import { buffers, commands, diff, documents, files, icons, keymaps, settings, windows, workbench } from "knot";
 import type {
   Buffer,
   CommandContext,
@@ -38,6 +38,7 @@ declare module "knot" {
 export const NEXT_HUNK = "diff.nextHunk";
 export const PREVIOUS_HUNK = "diff.previousHunk";
 export const TOGGLE_LAYOUT = "diff.toggleLayout";
+export const COMPARE_WITH_SAVED = "diff.compareWithSaved";
 
 type Layout = "sideBySide" | "inline";
 
@@ -434,7 +435,43 @@ export async function start(): Promise<Disposable> {
     kick(diffView);
   };
 
+  /** The open diff of each document's file on disk, so a second request replaces it. */
+  const saved = new Map<DocumentId, string>();
+
+  /** Opens the diff of the document's file on disk against the document, at the caret's line. */
+  const compareWithSaved = async ({ editor, buffer }: CommandContext) => {
+    if (editor === null || buffer === null) commands.unavailable();
+    const document = (await documents.list()).find((candidate) => candidate.buffer === buffer);
+    if (document === undefined || document.kind !== "persisted" || document.resourceUri === null) commands.unavailable();
+    const text = await files.readText(document.resourceUri);
+    const line = await buffer.lineAt((await editor.selection()).caret);
+    const previous = saved.get(document.id);
+    if (previous !== undefined) {
+      saved.delete(document.id);
+      const old = open.get(previous);
+      if (old !== undefined) {
+        await quietly(old.composite.close());
+        await release(old);
+      }
+    }
+    if ((await buffer.snapshot()).text === text) {
+      await workbench.showNotice({ title: "Compare with Saved", message: "No differences from the file on disk." });
+      return;
+    }
+    const diffView = await openDiff({
+      original: { label: "On Disk", text, language: document.language },
+      modified: { label: document.title, document: document.id },
+      line,
+      preview: true,
+    });
+    saved.set(document.id, diffView.id);
+  };
+
   const navigation = [
+    await commands.register(COMPARE_WITH_SAVED, compareWithSaved, {
+      title: "Compare with Saved",
+      description: "Show the differences between the document and its file on disk.",
+    }),
     await commands.register(TOGGLE_LAYOUT, toggleLayout, {
       title: "Toggle Diff Layout",
       description: "Switch the diff between side by side and inline.",

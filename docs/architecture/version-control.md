@@ -266,6 +266,16 @@ focused side (the modified one inline) to the first line of the nearest hunk, wr
 editors hold the `diff` key context while the tab is open, and the package
 releases its snapshots when the tab closes.
 
+`diff.compareWithSaved` (Compare with Saved) opens a diff of the focused
+document's file on disk against the document, which stays editable; it is
+unavailable for a document without a file. The original side is a read-only
+snapshot labeled "On Disk", read once with `files.readText` in the document's
+language, and it does not follow later disk changes. The caret starts at the
+editor's caret line, the diff opens as the pane's preview tab, and equal texts
+raise a "No differences from the file on disk." notice instead of a tab. Each
+document keeps at most one such diff: a second request closes the open one and
+opens a new tab.
+
 ## Git
 
 `@knot/git` declares the `process` entitlement, implicitly granted to a bundled
