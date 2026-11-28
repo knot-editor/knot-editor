@@ -683,6 +683,8 @@ fn target_document(target: &ProductCommandTarget) -> Option<DocumentId> {
 const SEARCH_EVERYWHERE_COMMAND: &str = "workspace.search-everywhere";
 /// The title of the untitled document Show Extension Startup Report opens.
 pub(crate) const STARTUP_REPORT_TITLE: &str = "Extension Startup Report";
+/// The title of the untitled document Show Extension Memory opens.
+pub(crate) const EXTENSION_MEMORY_TITLE: &str = "Extension Memory";
 
 pub(crate) struct KnotWindow {
     workbench: Entity<Workbench>,
@@ -2861,17 +2863,6 @@ impl KnotWindow {
             actions,
             cx,
         );
-    }
-
-    /// Open the extension startup report as it is now, beside `pane`.
-    fn open_startup_report(
-        &mut self,
-        pane: Option<PaneId>,
-        cx: &mut Context<Self>,
-    ) -> Option<DocumentId> {
-        let report = super::extensions::host::startup_report_text(cx);
-        self.new_untitled_in_pane(pane, STARTUP_REPORT_TITLE, &report, cx)
-            .map(|(document, _)| document)
     }
 }
 

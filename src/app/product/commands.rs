@@ -970,14 +970,12 @@ pub(crate) async fn show_extension_report(
     context: CommandContext,
     (): (),
 ) -> Result<(), CommandOutcome> {
-    context
-        .window(|window, target, cx| {
-            window
-                .open_startup_report(target.tab.map(|tab| tab.pane), cx)
-                .map(|_| ())
-                .ok_or(CommandOutcome::InvalidTarget)
-        })
-        .await
+    open_report(
+        context,
+        STARTUP_REPORT_TITLE,
+        super::super::extensions::host::startup_report_text,
+    )
+    .await
 }
 
 #[command("extensions.show-memory", title = "Developer: Show Extension Memory", description = "Show the process's resident size and each package's JavaScript heap.", id = SHOW_EXTENSION_MEMORY_COMMAND, participant = Workbench)]
@@ -985,16 +983,26 @@ pub(crate) async fn show_extension_memory(
     context: CommandContext,
     (): (),
 ) -> Result<(), CommandOutcome> {
+    open_report(
+        context,
+        EXTENSION_MEMORY_TITLE,
+        super::super::extensions::host::memory_report,
+    )
+    .await
+}
+
+/// Open `text` as a clean untitled document titled `title` beside the
+/// command's pane.
+async fn open_report(
+    context: CommandContext,
+    title: &'static str,
+    text: fn(&App) -> String,
+) -> Result<(), CommandOutcome> {
     context
-        .window(|window, target, cx| {
-            let report = super::super::extensions::host::memory_report(cx);
+        .window(move |window, target, cx| {
+            let text = text(cx);
             window
-                .new_untitled_in_pane(
-                    target.tab.map(|tab| tab.pane),
-                    "Extension Memory",
-                    &report,
-                    cx,
-                )
+                .new_untitled_in_pane(target.tab.map(|tab| tab.pane), title, &text, cx)
                 .map(|_| ())
                 .ok_or(CommandOutcome::InvalidTarget)
         })

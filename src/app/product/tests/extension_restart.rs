@@ -320,9 +320,9 @@ fn show_extension_memory_lists_each_live_package(cx: &mut TestAppContext) {
             .tab_snapshots()
             .into_iter()
             .find_map(|tab| match tab.surface {
-                TabSurfaceId::Document(document) => documents
-                    .get(document)
-                    .filter(|document| document.title() == "Extension Memory"),
+                TabSurfaceId::Document(document) => documents.get(document).filter(|document| {
+                    document.title() == crate::app::product::EXTENSION_MEMORY_TITLE
+                }),
                 _ => None,
             })
             .expect("the report opens in a tab");
