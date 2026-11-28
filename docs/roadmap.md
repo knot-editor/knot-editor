@@ -104,20 +104,11 @@ hold the analyses that support some items.
     the `@knot/projects` record. Workspace trust (D124) stays deferred, so
     project settings must not run code until it exists.
 
-- **D084 — Project selector modal**
+- **D084 — Project selector** 🚧
   - Depends on: none
-  - Description: `@knot/projects` replaces its Projects tool with a picker
-    modal: recent projects first, then switch, new, rename, and delete as
-    picker actions or companion commands. Remove the Projects tool
-    registration and its tree code.
-
-- **D204 — Opening a project restores the sidebar**
-  - Depends on: none
-  - Description: Opening a project from the Projects tool leaves that tool
-    expanded in the sidebar, hiding the explorer or whatever was showing.
-    Do it when the Projects tool is next touched, or before D084 replaces
-    it: after opening a project, collapse the Projects tool and show the
-    explorer, or restore the sidebar state from before the tool was opened.
+  - Description: `@knot/projects` replaces its Projects tool with a
+    sectioned picker with per-row actions, project colors, and the project
+    in the window title. See [the plan](plans/d084-project-selector.md).
 
 - **D085 — Cross-file search**
   - Depends on: none
