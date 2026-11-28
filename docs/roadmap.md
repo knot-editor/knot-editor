@@ -220,9 +220,10 @@ hold the analyses that support some items.
     command, with a bounded wait so a slow hook cannot block saving. The save
     pipeline it hooks into exists.
 
-- **D022 — Editor autocompletion**
+- **D022 — Editor autocompletion** 🚧
   - Depends on: none
-  - Description: Completion providers register, aggregate, and show in a native
+  - Description: The [plan](plans/d022-editor-autocompletion.md) holds the
+    design and checkpoints. Completion providers register, aggregate, and show in a native
     list, but completion only opens on request, and no bundled package provides
     candidates. Open completion while typing, with triggers and a delay, show
     each candidate's kind and detail, and ship a bundled provider of the words
