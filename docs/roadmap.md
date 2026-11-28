@@ -88,9 +88,10 @@ hold the analyses that support some items.
 
 ### Workspace, projects, and files
 
-- **D230 — Go to Line inside Search Everywhere**
+- **D230 — Go to Line inside Search Everywhere** 🚧
   - Depends on: none
-  - Description: Go to Line is its own `@knot/go-to-line` package with a live
+  - Description: The [plan](plans/d230-go-to-line-in-search-everywhere.md)
+    holds the design and checkpoints. Go to Line is its own `@knot/go-to-line` package with a live
     preview input, apart from the Search Everywhere picker of `@knot/go-to-file`,
     though both are "go to" navigation and the picker already parameterizes a
     row with `:N`. Fold line navigation into the picker as a mode that moves
