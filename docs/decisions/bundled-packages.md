@@ -336,4 +336,9 @@ picks the hunks is the gutter's overlap rule, which keeps what the popup shows
 and what the command does in step. A patch through `git apply --cached` would
 need the saved file and Git's own hunk splitting.
 
+Every Git call passes `--literal-pathspecs`, so a file name is never read as a
+pattern. `git stash -u` is the exception: with the flag it saves untracked
+files but leaves them in the working tree, so stash runs with
+`GIT_LITERAL_PATHSPECS=0`.
+
 References: [version control](../architecture/version-control.md#git).

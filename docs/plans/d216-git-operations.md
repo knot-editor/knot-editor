@@ -138,7 +138,7 @@ are several, as picker entries and `git.pull` and `git.push`
 that needs credentials fails with Git's "terminal prompts disabled" notice,
 checked against a local server answering 401 rather than a real service.
 
-### 6. Stash 🚧
+### 6. Stash ✅
 
 Built: `src/stash.ts` with the commands `git.stash`, `git.stashUntracked`,
 `git.applyStash`, `git.popStash`, `git.dropStash`, and the Stash… picker entry.

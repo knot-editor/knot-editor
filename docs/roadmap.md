@@ -28,12 +28,6 @@ point.
 
 ## Next up
 
-The [version control plan](plans/vcs.md) comes first, in its milestone order:
-
-- D216 — Git operations.
-
-Then:
-
 - D225 — Gutter mark tooltips.
 - D174 — Show Difference for files changed on disk.
 - D022 — Editor autocompletion.
@@ -380,14 +374,6 @@ hold the analyses that support some items.
 The [version control plan](plans/vcs.md) holds the agreed architecture and the
 milestones these items belong to.
 
-- **D216 — Git operations** 🚧
-  - Depends on: none
-  - Description: Staging hunks, branches, push and pull, stash, and other
-    Git-specific workflows stay outside the shared provider contract. Build
-    them in `@knot/git` as the plan's last milestone. Let backends add their
-    own actions to the hunk popup through the contract, starting with
-    staging a hunk. Plan: [d216-git-operations](plans/d216-git-operations.md).
-
 - **D217 — Blame**
   - Depends on: D145
   - Description: Nothing shows who last changed a line and in which commit.
@@ -396,14 +382,14 @@ milestones these items belong to.
     gutter column for the whole file, with the commit's details on hover.
 
 - **D218 — Log, graph, and file history**
-  - Depends on: D216
+  - Depends on: none
   - Description: There is no view of a repository's history. Do it after the
     [version control plan](plans/vcs.md): a log view of commits with the
     branch graph, each commit's changed files opening in the diff view, and
     the same view filtered to one file's history across renames.
 
 - **D219 — Merge conflict resolution**
-  - Depends on: D216
+  - Depends on: none
   - Description: Conflicted files show only their markers. Do it after the
     [version control plan](plans/vcs.md): list conflicted files, accept ours,
     theirs, or both per conflict from the editor, and a three-way merge view
