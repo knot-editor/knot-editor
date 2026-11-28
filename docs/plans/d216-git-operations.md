@@ -122,22 +122,13 @@ Checkout Branch commands ([version control](../architecture/version-control.md#c
 A merged branch is deleted without a confirmation; only an unmerged one asks
 before `-D`.
 
-### 4. Fetch and ahead/behind 🚧 awaiting review gate
+### 4. Fetch and ahead/behind ✅
 
-Deliverables: `vcs.busy` and its display on the ref item, Fetch with its
-completion notice, ahead/behind counts on the ref, and the Fetch picker entry.
-
-Validation: `ref.test.ts` for the busy state; product tests over a temporary
-repository with a local bare remote: fetch picking up a remote commit updates
-the counts, and a failing fetch raises an error notice.
-
-Review gate: fetching a real remote and seeing the counts and busy state.
-
-**Implementation context:** `vcs.busy` beside `log` in `contract.ts` and the
-`vcs.d.ts` restatement; the ref item in `@knot/vcs/src/ref.ts`; Git's ref in
-`extensions/@knot/git/src/ref.ts`; a new `src/remotes.ts` in `@knot/git`;
-`GIT_TERMINAL_PROMPT=0` in `git()`'s environment; a bare-remote helper beside
-the temporary-repository helpers in `crates/knot-ext-vcs/tests/vcs/`.
+Done: `vcs.busy` shows a busy icon and label on the ref item, Git's ref carries
+`↑ahead ↓behind` counts, and Fetch is a picker entry and the `git.fetch`
+command ([version control](../architecture/version-control.md#current-ref)).
+Operations that reach a remote run with `GIT_TERMINAL_PROMPT=0` through the
+`env` argument of `git()`.
 
 ### 5. Pull and Push
 
