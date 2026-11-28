@@ -13,7 +13,7 @@ Every item has the same shape:
 - **Description** says what is missing today and when it becomes worth doing,
   then what to build.
 
-The next unused ID is **D236**, and for bugs **B002**; take it for a new item and bump this line.
+The next unused ID is **D239**, and for bugs **B002**; take it for a new item and bump this line.
 
 Each section is ordered so that an item comes after the items it depends on,
 wherever the sections allow it. Items with no dependencies are ordered by
@@ -73,6 +73,13 @@ hold the analyses that support some items.
     launch when a package failed, and remove the overlay, its toggle, and its
     rendering. The [plan](plans/d138-startup-report-document.md) holds the
     design.
+
+- **D237 — Performance pass**
+  - Depends on: none
+  - Description: Nobody has measured Knot against the cases a new user tries
+    first. Do it before the public launch ([plan](plans/launch.md)): measure
+    startup time, opening and editing very large files, and opening a large
+    repository, compare with other native editors, and fix what stands out.
 
 - **D054 — Dedicated read-only generated text surface**
   - Depends on: none
@@ -468,6 +475,15 @@ These build on [version control](architecture/version-control.md).
     `textobjects` queries beside `folds` and `indents`, and expose node queries
     through the extension API without exposing tree-sitter objects.
 
+- **D236 — Symbols and outline from the syntax tree**
+  - Depends on: none
+  - Description: Without language servers there is no way to list or jump to
+    the functions and types of a file. Do it before the public launch
+    ([plan](plans/launch.md)): add per-language symbol queries beside `folds`
+    and `indents`, a Go to Symbol picker for the current document, and an
+    outline tool window. Decide whether language servers later feed the same
+    surfaces.
+
 - **D147 — Key contexts on non-editor views**
   - Depends on: none
   - Description: Extensions set key contexts on editor views only. Terminals,
@@ -572,6 +588,14 @@ Kakoune mode could use them too. The
     other Macs: choose a release artifact, then add Developer ID signing,
     hardened runtime validation for V8, notarization, and an install/update
     path.
+
+- **D238 — Crash and log capture for bug reports**
+  - Depends on: none
+  - Description: When Knot crashes or misbehaves on another machine, the user
+    has nothing to attach to an issue. Do it before the public launch
+    ([plan](plans/launch.md)): keep a rotating log file, record panics and
+    crashes with a backtrace, and add a command that reveals them or opens a
+    prefilled GitHub issue. Nothing is sent anywhere automatically.
 
 - **D188 — Good Windows citizen**
   - Depends on: none
