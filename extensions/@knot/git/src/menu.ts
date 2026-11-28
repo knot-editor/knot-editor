@@ -3,10 +3,12 @@ import { commands, workbench } from "knot";
 import type { CommandContext } from "knot";
 import { branches, type Branches, checkout, deleteBranch, newBranch, renameBranch } from "./branches.js";
 import { repositoryFor } from "./operation.js";
-import { fetch } from "./remotes.js";
+import { fetch, pull, push } from "./remotes.js";
 
 /** The picker's actions, before the branches. */
 const actions: readonly { id: string; label: string; run(repository: string): Promise<void> }[] = [
+  { id: "pull", label: "Pull", run: pull },
+  { id: "push", label: "Push", run: push },
   { id: "fetch", label: "Fetch", run: fetch },
   { id: "new", label: "New Branch…", run: newBranch },
 ];
@@ -58,6 +60,8 @@ export async function registerMenu() {
       await checkout(repository, picked.id.slice(picked.id.indexOf(":") + 1), remoteBranch);
     }),
     await act("git.fetch", "Git: Fetch", "Fetch all remotes.", fetch),
+    await act("git.pull", "Git: Pull", "Pull the current branch from its upstream.", pull),
+    await act("git.push", "Git: Push", "Push the current branch, setting its upstream if it has none.", push),
     await act("git.newBranch", "Git: New Branch", "Create a branch at HEAD and switch to it.", newBranch),
     await act("git.renameBranch", "Git: Rename Branch", "Rename the current branch.", renameBranch),
     await act("git.deleteBranch", "Git: Delete Branch", "Delete a local branch.", deleteBranch),

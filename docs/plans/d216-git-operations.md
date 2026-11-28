@@ -130,7 +130,7 @@ command ([version control](../architecture/version-control.md#current-ref)).
 Operations that reach a remote run with `GIT_TERMINAL_PROMPT=0` through the
 `env` argument of `git()`.
 
-### 5. Pull and Push
+### 5. Pull and Push 🚧 (review gate pending)
 
 Deliverables: Pull, Push with upstream setup (picking the remote when there
 are several), their failure notices, and their picker entries.

@@ -76,6 +76,8 @@ fn the_picker_lists_actions_then_local_then_remote_branches(cx: &mut TestAppCont
     assert_eq!(
         window.picker_labels(cx),
         [
+            "Pull",
+            "Push",
             "Fetch",
             "New Branch…",
             "main",
