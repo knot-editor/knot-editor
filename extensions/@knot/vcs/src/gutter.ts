@@ -23,6 +23,15 @@ export function colorOf({ old, new: now }: DiffHunk, staged = false): string {
 
 type Lines = DiffHunk["new"];
 
+/** What a hunk's mark says when hovered: the lines it adds, changes, or removes, and whether the index holds it. */
+export function hoverOf({ old, new: now }: DiffHunk, staged = false): string {
+  const lines = (count: number, what: string) => `${count} ${count === 1 ? "line" : "lines"} ${what}`;
+  const summary = now.end === now.start
+    ? lines(old.end - old.start, "removed")
+    : lines(now.end - now.start, old.end === old.start ? "added" : "changed");
+  return staged ? `${summary}, staged` : summary;
+}
+
 /** Whether two ranges of new lines share a line, or a removal's boundary lies within or beside the other. */
 function overlap(left: Lines, right: Lines): boolean {
   if (left.start === left.end || right.start === right.end) return left.start <= right.end && right.start <= left.end;
@@ -48,7 +57,9 @@ export async function contributionsOf(
   const last = (await buffer.lineCount()) - 1;
   const items: EditorContribution[] = [];
   for (const [index, { old, new: now }] of hunks.entries()) {
-    const color = colorOf({ old, new: now }, staged[index] === true);
+    const isStaged = staged[index] === true;
+    const color = colorOf({ old, new: now }, isStaged);
+    const hover = hoverOf({ old, new: now }, isStaged);
     if (now.end === now.start) {
       // A removal after the last line of a text without a final newline sits
       // at the end of the text, where the wedge is drawn below that line.
@@ -57,7 +68,7 @@ export async function contributionsOf(
         : await buffer.lineRange(now.start);
       items.push({
         range: { startByteOffset, endByteOffset: startByteOffset },
-        gutter: { color, style: "deletion" },
+        gutter: { color, style: "deletion", hover },
         command: SHOW_HUNK,
       });
       continue;
@@ -66,7 +77,7 @@ export async function contributionsOf(
     const final = await buffer.lineRange(Math.min(now.end - 1, last));
     items.push({
       range: { startByteOffset: first.startByteOffset, endByteOffset: final.endByteOffset },
-      gutter: { color, style: "bar" },
+      gutter: { color, style: "bar", hover },
       command: SHOW_HUNK,
     });
   }

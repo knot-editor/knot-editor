@@ -126,6 +126,30 @@ test("added, modified, and removed lines are marked against the baseline", async
   ]);
 });
 
+test("each mark says what its hunk did", async () => {
+  const id = open("a\nB\nc\ne\nf\ng\nh\n");
+  await backend("one", { repositories: () => [ROOT], baseline: () => "a\nb\nc\nd\ne\nf\nh\n" });
+  await running();
+  await settle();
+  assert.deepEqual(host.contributions(id).map((item) => item.gutter?.hover), [
+    "1 line changed",
+    "1 line removed",
+    "1 line added",
+  ]);
+});
+
+test("a hunk the index holds says so", async () => {
+  const id = open("a\nB\nc\n");
+  await backend("one", {
+    repositories: () => [ROOT],
+    baseline: () => "a\nb\nc\n",
+    staged: () => "a\nB\nc\n",
+  });
+  await running();
+  await settle();
+  assert.deepEqual(host.contributions(id).map((item) => item.gutter?.hover), ["1 line changed, staged"]);
+});
+
 test("a document equal to its baseline shows nothing", async () => {
   const id = open("a\nb\n");
   await backend("one", { repositories: () => [ROOT], baseline: () => "a\nb\n" });

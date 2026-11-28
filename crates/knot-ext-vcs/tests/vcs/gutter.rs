@@ -115,6 +115,19 @@ fn modified_added_and_removed_lines_are_marked(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn marks_carry_a_summary_of_their_hunk(cx: &mut TestAppContext) {
+    let (_product, window, _directory) = show("a\nB\nc\nd\ne\n", cx);
+    wait_until(cx, |cx| !bars(&window, cx).is_empty());
+    assert_eq!(
+        window.gutter_bar_hovers(0, cx),
+        [
+            (1, Some("1 line changed".to_owned())),
+            (4, Some("1 line added".to_owned())),
+        ]
+    );
+}
+
+#[gpui::test]
 fn a_removed_line_is_a_wedge_above_the_line_that_followed_it(cx: &mut TestAppContext) {
     let (_product, window, _directory) = show("a\nc\nd\n", cx);
     wait_until(cx, |cx| !bars(&window, cx).is_empty());

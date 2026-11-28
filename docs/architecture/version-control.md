@@ -39,7 +39,9 @@ debounce, using the extension API's `diff`. Each hunk becomes one contribution:
 a `diff.added` bar for an insertion, a `diff.modified` bar for a replacement,
 and a `diff.removed` wedge for a removal. The contributions are replaced at the
 revision that was diffed, and a diff an edit raced is repeated. A click on a
-mark runs `vcs.showHunk`.
+mark runs `vcs.showHunk`, and hovering it shows a summary such as "2 lines
+added", "3 lines changed", or "1 line removed", with ", staged" for a staged
+hunk.
 
 A hunk is staged when the staged text, diffed against the buffer the same way,
 has no hunk overlapping the hunk's new lines (or touching a removal's boundary),

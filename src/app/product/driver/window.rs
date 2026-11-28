@@ -915,6 +915,30 @@ impl TestWindow {
         })
     }
 
+    /// The hover messages of the gutter's bar lane of the editor tab at
+    /// `index`, in layout order, as the line and the message.
+    pub fn gutter_bar_hovers(
+        &self,
+        index: usize,
+        cx: &mut TestAppContext,
+    ) -> Vec<(usize, Option<String>)> {
+        cx.read(|cx| {
+            let workbench = self.window.read(cx).workbench.read(cx);
+            let view = workbench
+                .tabs()
+                .filter_map(|tab| workbench.editor(tab))
+                .nth(index)
+                .expect("an editor tab");
+            view.read(cx)
+                .editor()
+                .read(cx)
+                .gutter_bars()
+                .iter()
+                .map(|mark| (mark.line + usize::from(mark.below), mark.hover.clone()))
+                .collect()
+        })
+    }
+
     /// The gutter's bar lane of the editor tab at `index`, in layout order,
     /// as line, style, and color key; a wedge drawn below its line is
     /// reported on the line after it.
