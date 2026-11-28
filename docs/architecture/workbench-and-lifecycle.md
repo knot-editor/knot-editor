@@ -542,6 +542,21 @@ a folder in a bound window updates the project and its other windows; clearing
 the folders, or choosing another project's folders, takes the window out of the
 project.
 
+Projects… (`projects.open`, `cmd-alt-o`, or a click on the toolbar widget)
+opens a picker in two sections: **Open** lists projects that have a window, in
+window order with the current one marked, and **Recent** lists the rest by
+recency; an **Open Folder…** row follows. Enter focuses an open project's
+window, replaces this window's session with a recent one, or on a project
+whose folders no longer exist offers to forget it. Cmd+Enter opens a project in
+a new window, or focuses its window. Cmd+K, or → at the end of the query,
+shows the row's actions: open or focus, open in a new window, rename, change
+color, and forget; the picker then reopens on the earlier query. Every project
+has one of ten colors, its own or one hashed from its ID, set as the
+`project.color0` to `project.color9` theme keys. Each window shows its project's
+initials in that color in the toolbar widget, tints its toolbar with it
+(`windows.setAccent`), and prefixes its title with the project's name
+(`windows.setTitle`).
+
 Selecting a project suspends the current one, retaining its unsaved and
 untitled text and layouts in the suspended record, and restores the
 destination's windows with their splits, docks, and view state; a project may
@@ -549,17 +564,16 @@ span several windows. While active, the record follows tabs and view state
 live. Opening a suspended project's folder restores it: an otherwise empty
 window is replaced by its windows, and a window with other content stays while
 the project opens in a new one. Closing a project's last window suspends it
-without captures, because closure already asked about dirty documents. Removing
-a suspended project says how many unsaved documents its record discards. The
-Projects tool's New Window action (`projects.new-window`) opens another window
+without captures, because closure already asked about dirty documents. Forgetting
+a suspended project says how many unsaved documents its record discards.
+Open Project in New Window (`projects.new-window`) opens another window
 on the current window's project, while File › New Blank Window opens one
 outside any project.
 
 At startup the application restores every window from the last session and only
 then reports `launched`; the registry then rebinds the restored windows by
 their roots and suspends active projects whose windows did not return. A
-session record written by a newer version is kept unchanged, marked unreadable
-in the Projects tool, and never switched to; while one exists, no retained
+session record written by a newer version is kept unchanged, never switched to; while one exists, no retained
 capture is released as an orphan.
 
 The registry also infers projects from Git checkouts, using `files.stat` and

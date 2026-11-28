@@ -144,6 +144,28 @@ another project's set, unbinds the window rather than merging projects.
 References: [projects](../architecture/workbench-and-lifecycle.md#projects) and
 [automatic tool-layout memory](../architecture/workbench-and-lifecycle.md#automatic-tool-layout-memory).
 
+## Project picker
+
+Projects are reached through one picker, opened from the toolbar widget or a
+key, rather than a sidebar tool, as IntelliJ, Zed, and VS Code do: a project
+is something you switch between, not a tree you browse, and a tool window had
+to be shown, hidden, and kept out of the native explorer's way. The picker is
+the generic extension picker with sections, badges, row actions, and an
+alternate accept, so Search Everywhere can adopt them. A project's row
+actions (rename, color, forget) close the picker and the package reopens it
+with the earlier query, because a window holds one transient at a time.
+
+Colors are ten theme keys, not stored hues: a theme chooses any ten, and a
+project with no color gets one from a stable hash of its ID, so two windows of
+different projects tell apart without a choice. The badge alone was too small
+to tell windows apart, so a window also tints its toolbar with the color. The
+window title is composed natively from an extension's prefix and the active
+tab, so the host knows nothing about projects and the title follows tab
+changes without a round trip.
+
+References: [projects](../architecture/workbench-and-lifecycle.md#projects) and
+[extension pickers](../architecture/semantic-ui.md#extension-transient-interactions).
+
 ## Project sessions
 
 Each project's session is its own record, separate from the registry, so live

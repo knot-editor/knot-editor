@@ -176,6 +176,9 @@ touches.
 - [Bundled project registry](decisions/bundled-packages.md#bundled-project-registry):
   `@knot/projects` owns records; native code owns workspaces and roots; every
   opened folder set is remembered.
+- [Project picker](decisions/bundled-packages.md#project-picker): a picker
+  rather than a tool; colors as theme keys; the title composed natively from an
+  extension prefix.
 - [Project sessions](decisions/bundled-packages.md#project-sessions): active or
   suspended; durable suspension before switching; hand-opened folders restore
   through the switch.
