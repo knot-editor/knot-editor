@@ -246,10 +246,9 @@ hold the analyses that support some items.
 - **D225 — Gutter mark tooltips**
   - Depends on: none
   - Description: Gutter marks show a color but not why they are there, so a
-    diagnostic's message or a change's summary needs a click. Do it after the
-    [version control plan](plans/vcs.md), before language-server diagnostics
-    (D067) rely on it: let a gutter contribution carry a hover message that
-    the gutter shows on hover.
+    diagnostic's message or a change's summary needs a click. Do it before
+    language-server diagnostics (D067) rely on it: let a gutter contribution
+    carry a hover message that the gutter shows on hover.
 
 - **D200 — Progress reporting**
   - Depends on: none
@@ -371,27 +370,24 @@ hold the analyses that support some items.
 
 ### Version control
 
-The [version control plan](plans/vcs.md) holds the agreed architecture and the
-milestones these items belong to.
+These build on [version control](architecture/version-control.md).
 
 - **D217 — Blame**
   - Depends on: D145
   - Description: Nothing shows who last changed a line and in which commit.
-    Do it after the [version control plan](plans/vcs.md): show blame through
+    Show blame through
     the provider, as end-of-line annotations on the current line or as a
     gutter column for the whole file, with the commit's details on hover.
 
 - **D218 — Log, graph, and file history**
   - Depends on: none
-  - Description: There is no view of a repository's history. Do it after the
-    [version control plan](plans/vcs.md): a log view of commits with the
+  - Description: There is no view of a repository's history. A log view of commits with the
     branch graph, each commit's changed files opening in the diff view, and
     the same view filtered to one file's history across renames.
 
 - **D219 — Merge conflict resolution**
   - Depends on: none
-  - Description: Conflicted files show only their markers. Do it after the
-    [version control plan](plans/vcs.md): list conflicted files, accept ours,
+  - Description: Conflicted files show only their markers. List conflicted files, accept ours,
     theirs, or both per conflict from the editor, and a three-way merge view
     built on composite views.
 
