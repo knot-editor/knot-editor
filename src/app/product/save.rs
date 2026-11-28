@@ -192,7 +192,8 @@ impl KnotWindow {
         cx.notify();
         let providers = Self::filesystems(cx);
         let task = cx.spawn(async move |this, cx| {
-            let result = write_document_text(providers, uri, text, state, explicit_overwrite).await;
+            let result =
+                write_document_text(cx, providers, uri, text, state, explicit_overwrite).await;
             let fallback = completion.clone();
             if this
                 .update(cx, |this, cx| match result {
@@ -400,8 +401,11 @@ fn save_as_action() -> NoticeAction {
 /// Write a document's text to `uri` through its provider. With
 /// `explicit_overwrite` an existing file is replaced; otherwise the document's
 /// own state decides: a destination is created and a persisted file is
-/// replaced only if it still has the recorded version.
+/// replaced only if it still has the recorded version. The workspace file
+/// index learns of the write before the document moves to the file, so
+/// whatever follows the move lists it.
 pub(super) async fn write_document_text(
+    cx: &mut gpui::AsyncApp,
     providers: Arc<FileSystemProviderRegistry>,
     uri: crate::app::resource::ResourceUri,
     text: String,
@@ -445,5 +449,9 @@ pub(super) async fn write_document_text(
             }
         }
     };
+    let index = cx.update(|cx| crate::app::file_index::ApplicationFileIndex::covering(cx, &uri));
+    if let Some(index) = index {
+        index.apply_changes(std::slice::from_ref(&uri)).await;
+    }
     Ok((uri, version))
 }

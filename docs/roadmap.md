@@ -48,17 +48,18 @@ hold the analyses that support some items.
 
 ## Bugs
 
-- **B001 — Explorer tests flake under load**
+- **B001 — Explorer rename test flakes under load**
   - Depends on: none
-  - Description: `explorer::a_document_saved_under_a_new_name_is_selected_in_the_explorer`
-    (once on CI, 1 in 120 locally) and
-    `explorer::rename_selects_the_stem_and_open_documents_follow` (2 in 120)
-    time out waiting for tree state when the machine is loaded, for instance
-    10 `yes > /dev/null` processes beside 120 runs of the test binary, 30 at a
-    time. Reading `followMoved`, the watcher refresh, and the tree view's
-    `reveal`, `invalidate`, and `apply_response` found no race. Log the tree's
-    rows, loading state, and pending reveal when the wait times out, stress the
-    test until it fails, and fix the cause.
+  - Description: `explorer::rename_selects_the_stem_and_open_documents_follow`
+    failed once in about 4,400 runs under heavy load (hundreds of
+    `yes > /dev/null` processes beside 30 to 60 parallel runs of the test
+    binary): the "docs
+    already exists here" message never appeared after renaming `src` to
+    `docs`. A suspected cause, not confirmed: renaming an open file reveals
+    it twice, from the rename and from the document move, and the later
+    reveal can reselect `NOTES.md` after the test clicks `src`, so F2
+    renames the wrong row. Worth doing if it fails on CI again: print the
+    edited row when the wait times out, and stress until it fails.
 
 ## Architecture and technical debt
 

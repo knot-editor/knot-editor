@@ -930,7 +930,7 @@ pub(crate) fn save_document(
     let providers = KnotWindow::filesystems(cx);
     cx.spawn(async move |cx| {
         let written =
-            super::save::write_document_text(providers, target, text, state, explicit).await;
+            super::save::write_document_text(cx, providers, target, text, state, explicit).await;
         cx.update(|cx| {
             let result = match written {
                 Ok((uri, version)) => {
