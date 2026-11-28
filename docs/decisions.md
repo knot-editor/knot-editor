@@ -73,7 +73,8 @@ touches.
 ## [Semantic UI](decisions/semantic-ui.md)
 
 - [Syntax highlighting](decisions/semantic-ui.md#syntax-highlighting): native
-  tree-sitter over compiled-in grammars; languages contributed as data.
+  tree-sitter over compiled-in grammars; languages contributed as data, one
+  flat-named package per query family.
 - [Themes](decisions/semantic-ui.md#themes): registered contributions, native
   color-key defaults, selection through settings.
 - [Decoration styles](decisions/semantic-ui.md#decoration-styles): a color key

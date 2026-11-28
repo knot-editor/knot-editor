@@ -64,7 +64,17 @@ Each bundled language is its own package, such as `@knot/language-rust`, so its
 definition and editing data change independently of the others. Packages cannot
 import each other, so languages that compose one query family share a package:
 TypeScript and JavaScript share the ECMAScript and JSX queries, as VS Code ships
-them as one extension.
+them as one extension, C++ builds on C's highlights, and JSONC reuses JSON's
+query. One package per language ID was rejected because those languages would
+copy their family's queries. The cost is about 1.2 MiB resident per isolate.
+A package is named after its primary language ID, except
+`@knot/language-tree-sitter-query`, since `query` alone does not say what it
+holds.
+
+Package IDs stay flat `@scope/name`, as in npm, VS Code, and Zed, rather than
+gaining a nested `@knot/language/rust` form: nesting would change ID
+validation, discovery, storage paths, the build, and installed identity only
+to change how names look, and the `language-` prefix already groups them.
 
 A document's language is buffer state, and an unregistered explicit ID is kept
 rather than rejected, so restoration and personal config need no ordering

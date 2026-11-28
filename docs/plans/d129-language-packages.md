@@ -54,7 +54,13 @@ and injections behave exactly as before.
   its existing block comment.
 - No change to package identity rules, discovery, or storage.
 
-## Checkpoint 1 — Split `@knot/language-others`
+## Checkpoint 1 — Split `@knot/language-others` ✅ (review gate pending)
+
+Done: the nine packages ship, `@knot/language-others` is gone, and the choices
+are recorded in [the language packages decision](../decisions/semantic-ui.md#syntax-highlighting).
+Each new package measures 1.2 MiB of V8 heap (0.9 MiB for Tree-sitter Query)
+under `measure_bundled_package_memory`. Removing D129 from the roadmap and this
+plan waits for the review gate.
 
 Deliverables:
 
