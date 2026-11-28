@@ -114,22 +114,13 @@ with Last Commit ([version control](../architecture/version-control.md#hunk-popu
 popup between an insertion and a hunk with baseline lines still closes and
 opens its zone, since an in-place update across them mismeasures the zone.
 
-### 3. Ref command and branches
+### 3. Ref command and branches ✅
 
-Deliverables: `command` on the ref answer and the status item click, the Git
-picker with branches and checkout, New, Rename, and Delete Branch.
-
-Validation: `ref.test.ts` for the command passing through; product tests in
-`ref.rs` (or a new `branches.rs`) driving the picker and inputs over a
-temporary repository with a local bare remote.
-
-Review gate: the picker from the status bar.
-
-**Implementation context:** `extensions/@knot/vcs/src/ref.ts` (the item's
-value), `extensions/@knot/git/src/ref.ts`; a new `src/branches.ts` and
-`src/menu.ts` in `@knot/git`; picker and input calls as in `commit.ts`'s
-history picker in `@knot/vcs`; prompt-answering helpers in
-`crates/knot-ext-vcs/tests/vcs/commit.rs`.
+Done: `ref` answers carry a `command` that the status item runs, and Git's
+opens the picker of actions and branches, with New, Rename, Delete, and
+Checkout Branch commands ([version control](../architecture/version-control.md#current-ref)).
+A merged branch is deleted without a confirmation; only an unmerged one asks
+before `-D`.
 
 ### 4. Fetch and ahead/behind
 
