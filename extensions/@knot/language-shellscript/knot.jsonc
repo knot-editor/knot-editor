@@ -1,0 +1,11 @@
+{
+  // Bundled Shell Script syntax highlighting.
+  "name": "@knot/language-shellscript",
+  "apiVersion": 1,
+  "version": "0.1.0",
+  "main": "dist/main.js",
+  "displayName": "Shell Script",
+  "description": "Syntax highlighting for shell scripts.",
+  "author": "Knot",
+  "license": "GPL-3.0-or-later AND Apache-2.0",
+}

@@ -70,10 +70,3 @@ export const html = String.raw`
   (#match? @_name "^on[a-z]+$")
   (#set! injection.language "javascript"))
 `;
-
-export const cpp = String.raw`
-; R"json(...)json"
-(raw_string_literal
-  delimiter: (raw_string_delimiter) @injection.language
-  (raw_string_content) @injection.content)
-`;

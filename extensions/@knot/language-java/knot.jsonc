@@ -1,0 +1,11 @@
+{
+  // Bundled Java syntax highlighting.
+  "name": "@knot/language-java",
+  "apiVersion": 1,
+  "version": "0.1.0",
+  "main": "dist/main.js",
+  "displayName": "Java",
+  "description": "Syntax highlighting for Java.",
+  "author": "Knot",
+  "license": "GPL-3.0-or-later AND Apache-2.0",
+}

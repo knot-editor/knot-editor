@@ -1,0 +1,11 @@
+{
+  // Bundled JSON syntax highlighting.
+  "name": "@knot/language-json",
+  "apiVersion": 1,
+  "version": "0.1.0",
+  "main": "dist/main.js",
+  "displayName": "JSON",
+  "description": "Syntax highlighting for JSON and JSON with Comments.",
+  "author": "Knot",
+  "license": "GPL-3.0-or-later AND Apache-2.0",
+}

@@ -1,0 +1,11 @@
+{
+  // Bundled CSS syntax highlighting.
+  "name": "@knot/language-css",
+  "apiVersion": 1,
+  "version": "0.1.0",
+  "main": "dist/main.js",
+  "displayName": "CSS",
+  "description": "Syntax highlighting for CSS.",
+  "author": "Knot",
+  "license": "GPL-3.0-or-later AND Apache-2.0",
+}
