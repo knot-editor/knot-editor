@@ -1066,3 +1066,91 @@ fn installed_packages_run_through_the_product_command_bridge(cx: &mut TestAppCon
         );
     }
 }
+
+static DISABLED_BUNDLED: &[knot_bundled::BundledSource] = &[knot_bundled::BundledSource {
+    manifest: r#"{ "name": "@knot/disabled", "apiVersion": 1, "version": "1.0.0", "main": "dist/main.js" }"#,
+    sources: &[(
+        "dist/main.js",
+        r#"import { commands } from "knot";
+await commands.register("disabled.ping", async () => {});"#,
+    )],
+}];
+
+#[gpui::test]
+fn pre_init_disables_bundled_and_installed_packages(cx: &mut TestAppContext) {
+    use crate::app::extensions::load::LoadResult;
+    let config = tempfile::tempdir().unwrap();
+    let extensions = tempfile::tempdir().unwrap();
+    std::fs::write(
+        config.path().join("pre-init.js"),
+        r#"import { settings } from "knot";
+await settings.set("extensions.disabled", ["@knot/disabled", "@example/entitled", "@example/missing"]);"#,
+    )
+    .unwrap();
+    install_extension(
+        extensions.path(),
+        "@example/dependent",
+        &["@knot/disabled"],
+        &[("main.js", "")],
+    );
+    install_extension(
+        extensions.path(),
+        "@example/entitled",
+        &[],
+        &[("main.js", "")],
+    );
+    super::entitlements::declare(extensions.path(), "@example/entitled", &["process"]);
+    install_globals(cx);
+    install_launch_gate(cx);
+    let host = cx.update(super::super::super::extensions::host::install);
+    host.update(cx, |host, cx| {
+        host.set_bundled_packages(DISABLED_BUNDLED);
+        host.start_product_startup(
+            Ok(config.path().to_path_buf()),
+            Ok(extensions.path().to_path_buf()),
+            cx,
+        )
+    });
+    // A disabled package is never asked about, so startup completes without
+    // a consent window.
+    assert!(wait_for_product_startup(cx));
+    let report = cx
+        .read(super::super::super::extensions::host::startup_report)
+        .unwrap();
+    let result = |name: &str| {
+        report
+            .report
+            .entries
+            .iter()
+            .find(|entry| entry.name.as_deref() == Some(name))
+            .unwrap()
+            .result
+            .clone()
+    };
+    let disabled = LoadResult::NotLoaded("not loaded: disabled by extensions.disabled".into());
+    assert_eq!(result("@knot/disabled"), disabled);
+    assert_eq!(result("@example/entitled"), disabled);
+    assert!(matches!(
+        result("@example/dependent"),
+        LoadResult::Failed(_)
+    ));
+    let registered = cx.read(|cx| {
+        cx.global::<ApplicationProductCommands>()
+            .0
+            .read(cx)
+            .definitions()
+            .any(|definition| definition.name.as_ref() == "disabled.ping")
+    });
+    assert!(!registered);
+
+    // Restart Extension keeps honoring the setting.
+    let restarted = Arc::new(Mutex::new(None));
+    let sink = restarted.clone();
+    host.update(cx, |host, cx| {
+        let task = host.restart_package("@knot/disabled".into(), None, cx);
+        cx.spawn(async move |_, _| *sink.lock().unwrap() = Some(task.await))
+            .detach();
+    });
+    wait_for_api_condition(cx, |_| restarted.lock().unwrap().is_some());
+    assert_eq!(restarted.lock().unwrap().take().unwrap().result, disabled);
+}

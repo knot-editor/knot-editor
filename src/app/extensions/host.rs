@@ -1148,7 +1148,17 @@ impl ProductExtensionHost {
         let next_extension_id = self.next_extension_id.clone();
         self._startup_task = Some(cx.spawn(async move |this, cx| {
             let discovered = discovery.await;
-            let not_loaded = Self::consent_to_entitlements(&discovered.packages, cx).await;
+            let disabled = cx.update(|cx| {
+                crate::app::settings::strings(crate::app::settings::EXTENSIONS_DISABLED, cx)
+            });
+            let mut not_loaded =
+                knot_model::extensions::disabled::not_loaded(&discovered.packages, &disabled);
+            let enabled = discovered
+                .packages
+                .iter()
+                .filter(|package| !not_loaded.contains_key(&package.manifest.name))
+                .collect::<Vec<_>>();
+            not_loaded.extend(Self::consent_to_entitlements(&enabled, cx).await);
             let _ = this.update(cx, |host, cx| {
                 if let Some(snapshot) = &mut host.startup_report {
                     snapshot.state = StartupState::Loading;
@@ -1233,11 +1243,12 @@ impl ProductExtensionHost {
     /// may not load with their report causes. Without anything undecided, no
     /// window opens.
     async fn consent_to_entitlements(
-        packages: &[InstalledPackage],
+        packages: &[&InstalledPackage],
         cx: &mut gpui::AsyncApp,
     ) -> std::collections::BTreeMap<String, String> {
-        let undecided =
-            cx.update(|cx| entitlement_policy::undecided(packages, &entitlements::grants(cx)));
+        let undecided = cx.update(|cx| {
+            entitlement_policy::undecided(packages.iter().copied(), &entitlements::grants(cx))
+        });
         if !undecided.is_empty() {
             let answer = cx.update(|cx| consent::open(undecided, cx));
             // A window closed without an answer decides nothing.
@@ -1248,7 +1259,9 @@ impl ProductExtensionHost {
                 }
             });
         }
-        cx.update(|cx| entitlement_policy::not_loaded(packages, &entitlements::grants(cx)))
+        cx.update(|cx| {
+            entitlement_policy::not_loaded(packages.iter().copied(), &entitlements::grants(cx))
+        })
     }
 
     /// Why a restarted `package` may not load, after asking about an entitlement
@@ -1365,8 +1378,14 @@ impl ProductExtensionHost {
                 .packages
                 .into_iter()
                 .find(|package| package.manifest.name == name);
+            let disabled = cx.update(|cx| {
+                crate::app::settings::strings(crate::app::settings::EXTENSIONS_DISABLED, cx)
+            });
             let blocked = match &found {
-                Some(package) => Self::restart_block(package, window, cx).await,
+                Some(package) => match knot_model::extensions::disabled::cause(&name, &disabled) {
+                    Some(cause) => Some(cause),
+                    None => Self::restart_block(package, window, cx).await,
+                },
                 None => None,
             };
             let entry = match found {

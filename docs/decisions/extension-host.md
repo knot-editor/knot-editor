@@ -235,8 +235,7 @@ can run `sh -c`, so a list would be theater. Entitlements stay coarse for
 the same reason, and `network` arrives with `fetch` (D222).
 
 Startup asks after pre-init and before loading any installed package, so a
-future pre-init API that removes a package never gets asked about a disabled
-one. Denial means not loaded: there is no runtime denied state and no
+package that pre-init disables is never asked about. Denial means not loaded: there is no runtime denied state and no
 `EntitlementDenied` code, because every loaded package holds what it
 declared; a gated call from a package that did not declare the entitlement
 rejects `EntitlementNotDeclared`, which signals an author bug.
@@ -267,6 +266,12 @@ sharing state, preferring an existing XDG location so users have one unambiguous
 source root across platforms. Config failure is fatal to startup, because a
 partially applied personal setup would behave unpredictably, while
 installed-package failures stay independent.
+
+Pre-init disables a package by writing the native `extensions.disabled`
+setting rather than calling a pre-init-only API: settings already accept
+values before packages start, so this adds no API surface and no phase-gated
+call. The list applies at startup and Restart Extension; there is no live
+unload.
 
 References: [extension host](../architecture/extension-host.md#package-admission-and-startup)
 and [product launch](../architecture/workbench-and-lifecycle.md#product-application-launch).

@@ -46,7 +46,10 @@ way, and shipping in Knot grants them.
 
 Personal config has no manifest. Its optional `pre-init.js` and `post-init.js`
 entries share one lifecycle around installed-package startup; config failure
-stops product startup. Directory selection and loading are described in
+stops product startup. `pre-init.js` can keep any package, bundled ones
+included, from loading through the
+[`extensions.disabled`](../settings.md#extensions) setting:
+`settings.set("extensions.disabled", ["@knot/vim"])`. Directory selection and loading are described in
 [host startup](../architecture/extension-host.md#package-admission-and-startup).
 
 Run `scripts/check-extensions.sh` with Node/npm to check declarations and every

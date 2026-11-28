@@ -113,6 +113,8 @@ pub const CHROME_FOLLOWS_THEME: i64 = -1;
 /// The match styles the picker, input completion, and `completion.match` use,
 /// in order: `prefix`, `substring`, `flex`, or `orderless`.
 pub const COMPLETION_STYLES: &str = "completion.styles";
+/// Package names that startup and Restart Extension keep from loading.
+pub const EXTENSIONS_DISABLED: &str = "extensions.disabled";
 
 /// The value type a definition accepts.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -523,6 +525,12 @@ fn native_definitions() -> Vec<SettingDefinition> {
             value_type: SettingType::Strings,
             default: Value::Array(vec!["prefix".into(), "flex".into()]),
             description: "How pickers and completion lists match, in order: prefix, substring, flex, or orderless".into(),
+        },
+        SettingDefinition {
+            key: EXTENSIONS_DISABLED.into(),
+            value_type: SettingType::Strings,
+            default: Value::Array(Vec::new()),
+            description: "Names of packages, bundled or installed, that do not load; set it in pre-init, before packages start".into(),
         },
     ])
     .collect()

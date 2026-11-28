@@ -150,7 +150,8 @@ touches.
 - [Extension restart](decisions/extension-host.md#extension-restart): a minimal
   escape hatch reusing terminating unload.
 - [Personal configuration](decisions/extension-host.md#personal-configuration):
-  one config directory with pre- and post-init modules; failure is fatal.
+  one config directory with pre- and post-init modules; failure is fatal;
+  pre-init disables packages through a setting.
 - [Extension contracts](decisions/extension-host.md#extension-contracts): typed
   schema contracts imported as modules; host-side validation of both sides.
 - [Application observation](decisions/extension-host.md#application-observation):

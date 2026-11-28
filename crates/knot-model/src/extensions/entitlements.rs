@@ -49,12 +49,12 @@ pub struct UndecidedPackage {
 
 /// The installed packages that declare an entitlement without a decision, in
 /// identity order.
-pub fn undecided(
-    packages: &[InstalledPackage],
+pub fn undecided<'a>(
+    packages: impl IntoIterator<Item = &'a InstalledPackage>,
     grants: &EntitlementGrants,
 ) -> Vec<UndecidedPackage> {
     let mut asked = packages
-        .iter()
+        .into_iter()
         .filter_map(|package| undecided_package(package, grants))
         .collect::<Vec<_>>();
     asked.sort_by(|left, right| left.name.cmp(&right.name));
@@ -130,12 +130,12 @@ pub fn not_loaded_cause(package: &InstalledPackage, grants: &EntitlementGrants) 
 }
 
 /// The packages that may not load, with the report cause of each.
-pub fn not_loaded(
-    packages: &[InstalledPackage],
+pub fn not_loaded<'a>(
+    packages: impl IntoIterator<Item = &'a InstalledPackage>,
     grants: &EntitlementGrants,
 ) -> BTreeMap<String, String> {
     packages
-        .iter()
+        .into_iter()
         .filter_map(|package| {
             not_loaded_cause(package, grants).map(|cause| (package.manifest.name.clone(), cause))
         })

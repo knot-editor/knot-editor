@@ -1,6 +1,6 @@
 # Disable packages from personal config
 
-Status: planned.
+Status: checkpoint 1 implemented, awaiting review.
 
 ## Outcome
 
@@ -38,7 +38,7 @@ entitlement denial.
 - No UI for toggling packages, and no persistence beyond the config file that
   sets the value on every launch.
 
-## Checkpoint 1: disabled setting at startup and restart
+## Checkpoint 1: disabled setting at startup and restart ✅
 
 Deliverables:
 

@@ -73,7 +73,9 @@ even indirectly. Post-init capture/validation errors are retained until that
 phase rather than preventing valid pre-init work.
 
 Startup awaits pre-init, installed discovery, entitlement consent, and installed
-loading, then post-init. A config failure
+loading, then post-init. Packages that `extensions.disabled` names once
+pre-init has run are reported not loaded without being asked about, and their
+dependents fail; Restart Extension reads the list again. A config failure
 unloads every startup lifecycle; installed-package failures do not stop post-init.
 Window admission and fatal diagnostics belong to
 [product launch](workbench-and-lifecycle.md#product-application-launch).

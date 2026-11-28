@@ -563,6 +563,10 @@ declare module "knot" {
      * earlier styles rank first. Unknown names are ignored. Native default
      * ["prefix", "flex"]. */
     "completion.styles": readonly string[];
+    /** Names of packages, bundled or installed, that do not load. Startup
+     * reads it after pre-init, and Restart Extension reads it again, so set it
+     * in `pre-init.js`. Unknown names are ignored. Native default []. */
+    "extensions.disabled": readonly string[];
   }
   export type SettingKey = keyof Settings & string;
   /** "integer" accepts safe integers; "number" accepts any finite number;

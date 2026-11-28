@@ -100,6 +100,12 @@ and `icons.pack` when the user runs Select Icon Pack.
 | --- | --- | --- | --- | --- | --- |
 | `completion.styles` | strings | `["prefix", "flex"]` | Global; unknown names are ignored, and a list with none selects the default | native | How pickers and completion lists match, in order of preference: `"prefix"`, `"substring"`, `"flex"` (fuzzy), or `"orderless"` (space-separated parts in any order). A candidate matches if any style matches it; earlier styles rank first, and items that match equally well keep their usual order, such as most recently used first. |
 
+## Extensions
+
+| Key | Type | Default | Scope | Owner | Description |
+| --- | --- | --- | --- | --- | --- |
+| `extensions.disabled` | strings | `[]` | Global; read after pre-init and by Restart Extension, so set it in `pre-init.js`; unknown names are ignored | native | Names of packages, bundled or installed, that do not load. The startup report lists each as not loaded, and packages requiring one fail. |
+
 ## Bundled packages
 
 | Key | Type | Default | Scope | Owner | Description |
