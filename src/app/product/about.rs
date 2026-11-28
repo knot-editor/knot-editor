@@ -11,6 +11,8 @@ impl KnotWindow {
     pub(crate) fn start_about(&mut self, cx: &mut Context<Self>) {
         let row = |id: &str, label: &str, description: &str| PickerItem {
             tabs: Vec::new(),
+            section: None,
+            badge: None,
             icon: None,
             selected: false,
             id: id.into(),

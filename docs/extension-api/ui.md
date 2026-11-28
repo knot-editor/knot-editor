@@ -382,6 +382,25 @@ const picked = await workbench.showPicker({
 });
 ```
 
+Pass `sections` to group rows under optional headers. With `items`, each row
+names its `section` (the first when omitted), rows group in the declared order,
+and matching and ranking happen inside each section; a section with no match is
+hidden. With `onQuery`, rows keep the order returned and a header shows wherever
+the section changes. Headers can't be highlighted. A row's `badge` (`{ text,
+color }`, the color a theme color key) paints an initials pill in place of its
+icon.
+
+```js
+const picked = await workbench.showPicker({
+  title: "Projects",
+  sections: [{ id: "open", label: "Open" }, { id: "recent", label: "Recent" }],
+  items: [
+    { id: "a", label: "Alpha", section: "open", badge: { text: "AL", color: "project.color0" } },
+    { id: "b", label: "Beta", section: "recent" },
+  ],
+});
+```
+
 Pass `onHighlight` to preview the highlighted item as the user moves through
 the list. The callback runs inside the awaiting command, one call at a time, and
 undoing a preview after dismissal is the caller's job:

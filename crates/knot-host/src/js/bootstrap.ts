@@ -1390,6 +1390,25 @@ function pickerItem(value: unknown) {
     icon: iconRef(value.icon),
     selected: value.selected === true,
     tabs: value.tabs == null ? [] : arrayItems(value.tabs, (tab: unknown) => string(tab, "picker item tab must be text")),
+    section: value.section == null ? null : string(value.section, "picker item section must be text"),
+    badge: pickerBadge(value.badge),
+  };
+}
+
+function pickerBadge(value: unknown) {
+  if (value == null) return null;
+  expectRecord(value, "picker item badge must be an object");
+  return {
+    text: string(value.text, "picker item badge text must be text"),
+    color: string(value.color, "picker item badge color must be a theme color key"),
+  };
+}
+
+function pickerSection(value: unknown) {
+  expectRecord(value, "picker section must be an object");
+  return {
+    id: string(value.id, "picker section ID must be text"),
+    label: optionalText(value.label),
   };
 }
 
@@ -1468,8 +1487,17 @@ export async function showPicker(options: Opts) {
     initialTab = tabs.findIndex((tab) => tab.id === options.initialTab);
     if (initialTab < 0) throw new TypeError("picker initialTab must name one of its tabs");
   }
+  const sections = options.sections == null ? [] : arrayItems(options.sections, pickerSection);
+  if (new Set(sections.map((section) => section.id)).size !== sections.length) {
+    throw new TypeError("picker section IDs must be unique");
+  }
+  for (const item of items) {
+    if (item.section != null && !sections.some((section) => section.id === item.section)) {
+      throw new TypeError("picker item section must name one of the picker's sections");
+    }
+  }
   const onHighlight = options.onHighlight;
-  if (onHighlight == null && onQuery == null && tabs.length === 0) {
+  if (onHighlight == null && onQuery == null && tabs.length === 0 && sections.length === 0) {
     return request("showPicker", title, items, target);
   }
   if (onHighlight != null) expectFunction(onHighlight, "picker onHighlight must be a function");
@@ -1479,7 +1507,7 @@ export async function showPicker(options: Opts) {
     return null;
   }, (session: number) => request(
     "followPicker", title, items, target, session,
-    onQuery == null ? 0 : 1, onHighlight == null ? 0 : 1, tabs, initialTab,
+    onQuery == null ? 0 : 1, onHighlight == null ? 0 : 1, tabs, initialTab, sections,
   ), (event: Native) => event.kind === "query");
   return Object.freeze(result);
 }

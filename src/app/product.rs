@@ -87,7 +87,7 @@ use super::{
     },
     model::{Buffer, BufferModel},
     open::{OpenResource, load_resource},
-    picker::{Picker, PickerAsk, PickerEntry, PickerEvent, PickerTab},
+    picker::{Picker, PickerAsk, PickerEntry, PickerEvent, PickerSection, PickerTab},
     terminal::session::{TerminalSession, TerminalSessionEvent},
     terminal::view::TerminalView,
     transient::{
@@ -858,6 +858,13 @@ struct SplitResizeDrag {
 
 /// The smallest extent, in logical pixels, a divider drag leaves either side.
 const MIN_DRAGGED_PANE_SIZE: f32 = 120.;
+
+/// The scope tabs of a picker, the index of the active one, and its sections.
+type PickerScope = (
+    Vec<knot_protocol::PickerTab>,
+    usize,
+    Vec<knot_protocol::PickerSection>,
+);
 
 impl KnotWindow {
     /// Open a window showing `workbench`, without a native window.
@@ -2174,7 +2181,11 @@ impl KnotWindow {
         owner: TransientOwner,
         title: String,
         items: Vec<knot_protocol::PickerItem>,
-        (tabs, initial_tab): (Vec<knot_protocol::PickerTab>, usize),
+        (tabs, initial_tab, sections): (
+            Vec<knot_protocol::PickerTab>,
+            usize,
+            Vec<knot_protocol::PickerSection>,
+        ),
         highlights: Option<tokio::sync::watch::Sender<Option<String>>>,
         cx: &mut Context<Self>,
     ) -> Result<tokio::sync::oneshot::Receiver<TransientOutcome>, TransientError> {
@@ -2182,7 +2193,7 @@ impl KnotWindow {
             Some(owner),
             title,
             items,
-            (tabs, initial_tab),
+            (tabs, initial_tab, sections),
             highlights,
             cx,
         )
@@ -2199,7 +2210,14 @@ impl KnotWindow {
         highlights: Option<tokio::sync::watch::Sender<Option<String>>>,
         cx: &mut Context<Self>,
     ) -> Result<tokio::sync::oneshot::Receiver<TransientOutcome>, TransientError> {
-        self.present_entries(owner, title, items, (Vec::new(), 0), highlights, cx)
+        self.present_entries(
+            owner,
+            title,
+            items,
+            (Vec::new(), 0, Vec::new()),
+            highlights,
+            cx,
+        )
     }
 
     fn present_entries(
@@ -2207,7 +2225,11 @@ impl KnotWindow {
         owner: Option<TransientOwner>,
         title: String,
         items: Vec<knot_protocol::PickerItem>,
-        tabs: (Vec<knot_protocol::PickerTab>, usize),
+        tabs: (
+            Vec<knot_protocol::PickerTab>,
+            usize,
+            Vec<knot_protocol::PickerSection>,
+        ),
         highlights: Option<tokio::sync::watch::Sender<Option<String>>>,
         cx: &mut Context<Self>,
     ) -> Result<tokio::sync::oneshot::Receiver<TransientOutcome>, TransientError> {
@@ -2221,6 +2243,8 @@ impl KnotWindow {
                 icon: item.icon,
                 selected: item.selected,
                 tabs: item.tabs,
+                section: item.section,
+                badge: item.badge,
                 ..PickerEntry::new(item.label)
             })
             .collect();
@@ -2235,7 +2259,11 @@ impl KnotWindow {
         &mut self,
         owner: TransientOwner,
         title: String,
-        tabs: (Vec<knot_protocol::PickerTab>, usize),
+        tabs: (
+            Vec<knot_protocol::PickerTab>,
+            usize,
+            Vec<knot_protocol::PickerSection>,
+        ),
         highlights: tokio::sync::watch::Sender<Option<String>>,
         queries: tokio::sync::watch::Sender<Option<PickerAsk>>,
         cx: &mut Context<Self>,
@@ -2262,10 +2290,7 @@ impl KnotWindow {
         &mut self,
         owner: Option<TransientOwner>,
         title: String,
-        (entries, (tabs, initial_tab)): (
-            Option<Vec<PickerEntry>>,
-            (Vec<knot_protocol::PickerTab>, usize),
-        ),
+        (entries, (tabs, initial_tab, sections)): (Option<Vec<PickerEntry>>, PickerScope),
         highlights: Option<tokio::sync::watch::Sender<Option<String>>>,
         queries: Option<tokio::sync::watch::Sender<Option<PickerAsk>>>,
         cx: &mut Context<Self>,
@@ -2293,6 +2318,20 @@ impl KnotWindow {
                         })
                         .collect(),
                     initial_tab,
+                    cx,
+                )
+            });
+        }
+        if !sections.is_empty() {
+            view.update(cx, |picker, cx| {
+                picker.set_sections(
+                    sections
+                        .into_iter()
+                        .map(|section| PickerSection {
+                            id: section.id,
+                            label: section.label,
+                        })
+                        .collect(),
                     cx,
                 )
             });

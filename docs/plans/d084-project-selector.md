@@ -151,7 +151,7 @@ picker-first shape.
 
 ## Checkpoints
 
-### 1. Picker sections and badges
+### 1. Picker sections and badges ✅ (pending review gate)
 
 Deliverables:
 - `sections` on extension pickers, local and `onQuery`, with tabs.

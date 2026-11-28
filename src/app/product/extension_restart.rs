@@ -32,6 +32,8 @@ impl KnotWindow {
                 let name = entry.name.clone()?;
                 Some(PickerItem {
                     tabs: Vec::new(),
+                    section: None,
+                    badge: None,
                     detail: None,
                     hint: None,
                     icon: None,

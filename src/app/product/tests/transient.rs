@@ -17,6 +17,8 @@ fn picker_items() -> Vec<PickerItem> {
     vec![
         PickerItem {
             tabs: Vec::new(),
+            section: None,
+            badge: None,
             detail: None,
             hint: None,
 
@@ -30,6 +32,8 @@ fn picker_items() -> Vec<PickerItem> {
         },
         PickerItem {
             tabs: Vec::new(),
+            section: None,
+            badge: None,
             detail: None,
             hint: None,
             icon: None,
@@ -790,6 +794,19 @@ await commands.register("transient.tabbed-items", async () => {
   });
   await workbench.writeClipboardText(`|${JSON.stringify(result)}`);
 });
+await commands.register("transient.sectioned", async () => {
+  const result = await workbench.showPicker({
+    title: "Sections",
+    tabs: TABS,
+    sections: [{ id: "open", label: "Open" }, { id: "recent", label: "Recent" }],
+    items: [
+      { id: "r", label: "Recent file", section: "recent", tabs: ["all", "files"] },
+      { id: "o", label: "Open file", section: "open", badge: { text: "OF", color: "project.color0" } },
+      { id: "a", label: "Open action", tabs: ["all", "actions"] },
+    ],
+  });
+  await workbench.writeClipboardText(`|${JSON.stringify(result)}`);
+});
 await commands.register("transient.tabbed-rebound", async () => {
   keymaps.bind("ctrl-j", { name: "picker.next-tab" }, { view: "picker" });
   await workbench.showPicker({
@@ -1458,6 +1475,31 @@ fn tab_keys_filter_the_items_of_a_local_picker_and_global_bindings_stay_blocked(
     assert_eq!(
         clipboard(cx).as_deref(),
         Some(r#"|{"kind":"selected","id":"f"}"#)
+    );
+    assert_eq!(wait_for_command(completion, cx), CommandOutcome::Completed);
+}
+
+#[gpui::test]
+fn a_sectioned_picker_groups_rows_inside_tabs_and_skips_headers(cx: &mut TestAppContext) {
+    let (_host, _key, window, native_window, completion) =
+        start_live_input("transient.sectioned", cx);
+    let picker = transient_picker(&window, cx);
+    // Rows follow the sections' order; an untagged section goes first.
+    assert_eq!(
+        cx.read(|cx| picker_labels(&picker, cx)),
+        ["Open file", "Open action", "Recent file"]
+    );
+    cx.simulate_keystrokes(native_window, "tab tab");
+    assert_eq!(
+        cx.read(|cx| picker_labels(&picker, cx)),
+        ["Open file", "Open action"]
+    );
+    // The highlight moves over rows only, never onto a header.
+    cx.simulate_keystrokes(native_window, "down enter");
+    wait_for_api_condition(cx, clipboard_has_outcome);
+    assert_eq!(
+        clipboard(cx).as_deref(),
+        Some(r#"|{"kind":"selected","id":"a"}"#)
     );
     assert_eq!(wait_for_command(completion, cx), CommandOutcome::Completed);
 }

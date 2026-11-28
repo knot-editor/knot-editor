@@ -2717,6 +2717,25 @@ declare module "knot" {
      * omitted or empty. Rows an `onQuery` returns are shown as given, so
      * the tag is for `items`. */
     readonly tabs?: readonly string[] | null;
+    /** The ID of the `sections` entry the row belongs to; the first section
+     * when omitted.
+     * @throws TypeError when it names none of `sections`. */
+    readonly section?: string | null;
+    /** An initials pill painted in place of `icon`. */
+    readonly badge?: PickerBadge | null;
+  }
+  /** Text in a pill tinted with a theme color. */
+  export interface PickerBadge {
+    readonly text: string;
+    /** A theme color key. */
+    readonly color: string;
+  }
+  /** One section of a picker. */
+  export interface PickerSection {
+    readonly id: string;
+    /** The header shown above the section's rows; a section without one
+     * starts a new group with no header. */
+    readonly label?: string | null;
   }
   /** One scope tab of a picker. */
   export interface PickerTab {
@@ -2782,6 +2801,15 @@ declare module "knot" {
      * row shows in the tabs its `tabs` names before matching.
      */
     readonly tabs?: readonly PickerTab[];
+    /**
+     * Groups the rows. With `items`, rows group by their `section` in this
+     * order, matching and ranking happen inside each section, and a section
+     * with no match is hidden. With `onQuery`, the rows keep the order
+     * returned and a header shows wherever the `section` changes. Headers
+     * cannot be selected. Combined with `tabs`, tabs filter first. The IDs
+     * must be unique.
+     */
+    readonly sections?: readonly PickerSection[];
     /** The ID of the tab that starts active; the first by default.
      * @throws TypeError when it names none of `tabs`. */
     readonly initialTab?: string;

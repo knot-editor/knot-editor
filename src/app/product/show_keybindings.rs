@@ -82,6 +82,8 @@ fn keybinding_item(
     }
     PickerItem {
         tabs: Vec::new(),
+        section: None,
+        badge: None,
         icon: None,
         selected: false,
         id: index.to_string(),

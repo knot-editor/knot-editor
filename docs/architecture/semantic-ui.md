@@ -449,6 +449,14 @@ query change. Tab and Shift+Tab run `picker.next-tab` and
 `picker.previous-tab`, bound in the native `picker` view
 ([keymaps](commands.md#picker-tabs)); clicking a tab switches to it.
 
+A picker may group its rows into sections, each with an optional header.
+Local rows group by their section in the declared order (a row naming none
+belongs to the first), matching and ranking happen inside each section, and
+tabs filter before grouping; supplied rows keep their order and get a header
+wherever the section changes. A section with no match shows nothing, and the
+highlight skips headers. A row's badge, an initials pill tinted with a theme
+color, replaces its icon.
+
 The bundled `@knot/search-everywhere` package builds the workbench's one navigation
 picker on tabs: Search Everywhere (`workspace.search-everywhere`, optional
 `{ tab }`) over All, Buffers, Files, and Actions, plus Line when the origin view has an

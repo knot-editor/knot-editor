@@ -50,6 +50,8 @@ impl KnotWindow {
                         .join(", ");
                     PickerItem {
                         tabs: Vec::new(),
+                        section: None,
+                        badge: None,
                         detail: None,
                         hint: None,
                         icon: None,

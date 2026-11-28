@@ -15,6 +15,12 @@
 //! in those tabs, and an untagged row shows in all of them. A picker whose
 //! rows are supplied reports the active tab with each query and a tab change
 //! asks for new rows like a query change.
+//!
+//! A picker may group its rows into sections. Rows group by section in the
+//! declared order (a row naming none belongs to the first section), matching
+//! and ranking happen inside each section, and a section with a label shows a
+//! header row the highlight skips. Supplied rows keep their order and get a
+//! header wherever the section changes.
 
 use crate::app::convert::ThemePaint as _;
 use std::ops::Range;
@@ -58,6 +64,10 @@ pub(crate) struct PickerEntry {
     pub(crate) selected: bool,
     /// The tabs the row belongs to; it shows in every tab when empty.
     pub(crate) tabs: Vec<String>,
+    /// The ID of the section the row belongs to; the first when absent.
+    pub(crate) section: Option<String>,
+    /// Painted in place of the icon.
+    pub(crate) badge: Option<knot_protocol::PickerBadge>,
     /// Byte ranges of the label and description a supplied row highlights.
     pub(crate) label_matches: Vec<Range<usize>>,
     pub(crate) description_matches: Vec<Range<usize>>,
@@ -96,6 +106,20 @@ pub(crate) struct PickerTab {
     pub(crate) placeholder: Option<String>,
 }
 
+/// One section of a picker.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct PickerSection {
+    pub(crate) id: String,
+    pub(crate) label: Option<String>,
+}
+
+/// One line of the list: a section header or the match at that index.
+#[derive(Clone, Debug, PartialEq)]
+enum ListLine {
+    Header(String),
+    Match(usize),
+}
+
 /// What supplied rows answer: the query and the active tab's ID.
 pub(crate) type PickerAsk = (String, Option<String>);
 
@@ -111,6 +135,9 @@ pub(crate) struct Picker {
     title: Option<SharedString>,
     entries: Vec<PickerEntry>,
     matches: Vec<PickerMatch>,
+    sections: Vec<PickerSection>,
+    /// The list as shown: the matches with headers between sections.
+    lines: Vec<ListLine>,
     tabs: Vec<PickerTab>,
     active_tab: usize,
     selected: usize,
@@ -178,6 +205,8 @@ impl Picker {
             title: title.map(Into::into),
             entries,
             matches: Vec::new(),
+            sections: Vec::new(),
+            lines: Vec::new(),
             tabs: Vec::new(),
             active_tab: 0,
             selected: 0,
@@ -199,7 +228,7 @@ impl Picker {
             .position(|found| this.entries[found.entry].selected)
         {
             this.selected = row;
-            this.scroll.scroll_to_item(row, ScrollStrategy::Center);
+            this.scroll_to_selected(ScrollStrategy::Center);
         }
         this.highlighted = this.selected_entry();
         this
@@ -224,6 +253,52 @@ impl Picker {
         self.refilter(&query, cx);
         self.highlighted = self.selected_entry();
         cx.notify();
+    }
+
+    /// Group the rows into `sections`, in order.
+    pub(crate) fn set_sections(&mut self, sections: Vec<PickerSection>, cx: &mut Context<Self>) {
+        self.sections = sections;
+        let query = self.query(cx);
+        self.refilter(&query, cx);
+        self.highlighted = self.selected_entry();
+        cx.notify();
+    }
+
+    /// The index of the section an entry belongs to.
+    fn section_of(&self, entry: &PickerEntry) -> usize {
+        entry
+            .section
+            .as_ref()
+            .and_then(|id| self.sections.iter().position(|section| &section.id == id))
+            .unwrap_or(0)
+    }
+
+    /// Rebuild the shown lines from the matches, with a header wherever a
+    /// labeled section starts.
+    fn rebuild_lines(&mut self) {
+        let mut lines = Vec::new();
+        let mut current = None;
+        for (index, found) in self.matches.iter().enumerate() {
+            let section = self.section_of(&self.entries[found.entry]);
+            if !self.sections.is_empty() && current != Some(section) {
+                current = Some(section);
+                if let Some(label) = &self.sections[section].label {
+                    lines.push(ListLine::Header(label.clone()));
+                }
+            }
+            lines.push(ListLine::Match(index));
+        }
+        self.lines = lines;
+    }
+
+    /// Scroll the selected match into view.
+    fn scroll_to_selected(&self, strategy: ScrollStrategy) {
+        let line = self
+            .lines
+            .iter()
+            .position(|line| *line == ListLine::Match(self.selected))
+            .unwrap_or(self.selected);
+        self.scroll.scroll_to_item(line, strategy);
     }
 
     /// Show the active tab's placeholder in the query field, or the title.
@@ -355,6 +430,7 @@ impl Picker {
         self.entries = entries;
         self.answered = Some((query.to_owned(), tab.map(str::to_owned)));
         self.selected = 0;
+        self.rebuild_lines();
         self.scroll.scroll_to_item(0, ScrollStrategy::Top);
         self.highlighted = self.selected_entry();
         cx.emit(PickerEvent::Highlighted(self.highlighted));
@@ -370,6 +446,23 @@ impl Picker {
         if self.supplied {
             return;
         }
+        self.filter(query, cx);
+        if self.sections.len() > 1 {
+            // A stable sort keeps each section's own order.
+            let order: Vec<usize> = self
+                .matches
+                .iter()
+                .map(|found| self.section_of(&self.entries[found.entry]))
+                .collect();
+            let mut indexed: Vec<_> = order.into_iter().zip(self.matches.drain(..)).collect();
+            indexed.sort_by_key(|(section, _)| *section);
+            self.matches = indexed.into_iter().map(|(_, found)| found).collect();
+        }
+        self.rebuild_lines();
+    }
+
+    /// Match the entries in the active tab against `query`.
+    fn filter(&mut self, query: &str, cx: &App) {
         let tab = self.active_tab_id();
         let in_tab = |item: &PickerEntry| {
             item.tabs.is_empty() || tab.as_ref().is_none_or(|tab| item.tabs.contains(tab))
@@ -435,8 +528,7 @@ impl Picker {
                 .saturating_add_signed(delta)
                 .min(count.saturating_sub(1))
         };
-        self.scroll
-            .scroll_to_item(self.selected, ScrollStrategy::Center);
+        self.scroll_to_selected(ScrollStrategy::Center);
         self.report_highlight(cx);
         cx.notify();
     }
@@ -527,6 +619,8 @@ pub(crate) struct PickerRowContent<'a> {
     pub(crate) entry: &'a PickerEntry,
     pub(crate) label_matches: &'a [Range<usize>],
     pub(crate) description_matches: &'a [Range<usize>],
+    /// Rows without a badge keep its slot empty, so labels line up.
+    pub(crate) badge_slot: bool,
 }
 
 /// One row of a list of picker rows, painted the same wherever one shows:
@@ -545,6 +639,7 @@ pub(crate) fn picker_row(
         entry,
         label_matches,
         description_matches,
+        badge_slot,
     } = content;
     let theme = theme(cx);
     let muted = theme.paint_color(color::TEXT_MUTED);
@@ -554,13 +649,45 @@ pub(crate) fn picker_row(
         .flex_row()
         .items_center()
         .gap_4()
-        .when_some(entry.icon.as_ref(), |line, icon| {
+        .when_some(entry.badge.as_ref(), |line, badge| {
+            let tint = theme.paint_color(&badge.color);
             line.child(
                 div()
-                    .debug_selector(move || format!("picker-icon-{index}"))
-                    .child(AppIcon::new(ref_definition(icon, false, cx))),
+                    .debug_selector(move || format!("picker-badge-{index}"))
+                    .flex_shrink_0()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .h(zoom::rems(18.))
+                    .w(zoom::rems(tokens::list::PICKER_BADGE_WIDTH))
+                    .rounded(zoom::rems(9.))
+                    .text_size(zoom::rems(tokens::list::PICKER_BADGE_SIZE))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .bg(tint.opacity(0.18))
+                    .text_color(tint)
+                    .child(SharedString::from(badge.text.clone())),
             )
         })
+        .when(
+            badge_slot && entry.badge.is_none() && entry.icon.is_none(),
+            |line| {
+                line.child(
+                    div()
+                        .flex_shrink_0()
+                        .w(zoom::rems(tokens::list::PICKER_BADGE_WIDTH)),
+                )
+            },
+        )
+        .when_some(
+            entry.icon.as_ref().filter(|_| entry.badge.is_none()),
+            |line, icon| {
+                line.child(
+                    div()
+                        .debug_selector(move || format!("picker-icon-{index}"))
+                        .child(AppIcon::new(ref_definition(icon, false, cx))),
+                )
+            },
+        )
         .child(div().flex_shrink_0().child(highlighted(
             entry.label.clone(),
             label_matches,
@@ -625,6 +752,33 @@ pub(crate) fn picker_row(
         )
 }
 
+/// A section header, as tall as a row so the list's rows stay uniform: the
+/// label in small capitals, under a rule unless it opens the list.
+fn picker_header(label: String, line: usize, row_height: f32, cx: &App) -> Div {
+    let theme = theme(cx);
+    div()
+        .debug_selector(move || format!("picker-header-{line}"))
+        .h(px(row_height))
+        .px(zoom::rems(tokens::list::PICKER_INSET))
+        .when(line > 0, |header| header.pt(zoom::rems(8.)))
+        .child(
+            div()
+                .size_full()
+                .px_2()
+                .flex()
+                .items_center()
+                .when(line > 0, |header| {
+                    header
+                        .border_t_1()
+                        .border_color(theme.paint_color(color::BORDER))
+                })
+                .text_size(zoom::rems(tokens::list::PICKER_HEADER_SIZE))
+                .font_weight(FontWeight::BOLD)
+                .text_color(theme.paint_color(color::TEXT_MUTED))
+                .child(SharedString::from(label.to_uppercase())),
+        )
+}
+
 impl Picker {
     /// The strip of scope tabs, each clickable.
     fn render_tabs(&self, cx: &mut Context<Self>) -> impl IntoElement {
@@ -672,11 +826,18 @@ impl Render for Picker {
         let zoom = crate::app::zoom::factor(cx);
         let row_height = row_height(has_detail, zoom);
         let rows = self.matches.len();
-        let list_height = (rows as f32 * row_height).min(PANEL_MAX_HEIGHT * zoom);
-        let list = uniform_list("picker-rows", rows, move |range, _, cx| {
+        let badge_slot = self.entries.iter().any(|entry| entry.badge.is_some());
+        let list_height = (self.lines.len() as f32 * row_height).min(PANEL_MAX_HEIGHT * zoom);
+        let list = uniform_list("picker-rows", self.lines.len(), move |range, _, cx| {
             let picker = entity.read(cx);
             range
-                .map(|index| {
+                .map(|line| {
+                    let index = match &picker.lines[line] {
+                        ListLine::Header(label) => {
+                            return picker_header(label.clone(), line, row_height, cx);
+                        }
+                        ListLine::Match(index) => *index,
+                    };
                     let found = &picker.matches[index];
                     let entry = &picker.entries[found.entry];
                     let is_selected = index == picker.selected;
@@ -687,6 +848,7 @@ impl Render for Picker {
                             entry,
                             label_matches: &found.label,
                             description_matches: &found.description,
+                            badge_slot,
                         },
                         index,
                         is_selected,
@@ -762,7 +924,7 @@ mod tests {
     use crate::app::keys::Keystroke;
     use gpui::{AppContext as _, Entity, TestAppContext};
 
-    use super::{Picker, PickerEntry, PickerEvent, PickerTab};
+    use super::{ListLine, Picker, PickerEntry, PickerEvent, PickerSection, PickerTab};
 
     fn entry(label: &str, description: Option<&str>) -> PickerEntry {
         PickerEntry {
@@ -1186,6 +1348,140 @@ mod tests {
             tabs: tabs.iter().map(|tab| (*tab).to_owned()).collect(),
             ..PickerEntry::new(label)
         }
+    }
+
+    fn section(id: &str, label: Option<&str>) -> PickerSection {
+        PickerSection {
+            id: id.into(),
+            label: label.map(str::to_owned),
+        }
+    }
+
+    fn in_section(label: &str, section: Option<&str>) -> PickerEntry {
+        PickerEntry {
+            section: section.map(str::to_owned),
+            ..PickerEntry::new(label)
+        }
+    }
+
+    /// The shown lines, headers as `# label`.
+    fn shown(picker: &Picker) -> Vec<String> {
+        picker
+            .lines
+            .iter()
+            .map(|line| match line {
+                ListLine::Header(label) => format!("# {label}"),
+                ListLine::Match(index) => {
+                    picker.entries[picker.matches[*index].entry].label.clone()
+                }
+            })
+            .collect()
+    }
+
+    #[gpui::test]
+    fn sections_group_rows_match_within_each_and_hide_when_empty(cx: &mut TestAppContext) {
+        let picker = picker(
+            vec![
+                in_section("Recent one", Some("recent")),
+                in_section("Open one", Some("open")),
+                in_section("Folder", Some("tail")),
+                in_section("Open two", None),
+                in_section("Recent two", Some("recent")),
+            ],
+            cx,
+        );
+        picker.update(cx, |picker, cx| {
+            picker.set_sections(
+                vec![
+                    section("open", Some("Open")),
+                    section("recent", Some("Recent")),
+                    section("tail", None),
+                ],
+                cx,
+            );
+            // A row with no section is in the first one; a section without a
+            // label has no header.
+            assert_eq!(
+                shown(picker),
+                [
+                    "# Open",
+                    "Open one",
+                    "Open two",
+                    "# Recent",
+                    "Recent one",
+                    "Recent two",
+                    "Folder"
+                ]
+            );
+            // The highlight never lands on a header.
+            assert_eq!(picker.selected_entry(), Some(1));
+            picker.move_selection(1, cx);
+            picker.move_selection(1, cx);
+            assert_eq!(picker.selected_entry(), Some(0));
+            picker.move_selection(-1, cx);
+            assert_eq!(picker.selected_entry(), Some(3));
+            // Sections without a match disappear.
+            picker.set_query("two", cx);
+            assert_eq!(
+                shown(picker),
+                ["# Open", "Open two", "# Recent", "Recent two"]
+            );
+            picker.set_query("folder", cx);
+            assert_eq!(shown(picker), ["Folder"]);
+            picker.set_query("zzz", cx);
+            assert!(shown(picker).is_empty());
+        });
+    }
+
+    #[gpui::test]
+    fn sections_combine_with_tabs(cx: &mut TestAppContext) {
+        let picker = picker(
+            vec![
+                PickerEntry {
+                    section: Some("b".into()),
+                    ..tagged("Save", &["all", "actions"])
+                },
+                PickerEntry {
+                    section: Some("a".into()),
+                    ..tagged("main.rs", &["all", "files"])
+                },
+                PickerEntry {
+                    section: Some("a".into()),
+                    ..tagged("Save As", &["actions"])
+                },
+            ],
+            cx,
+        );
+        picker.update(cx, |picker, cx| {
+            picker.set_tabs(tabs(), 0, cx);
+            picker.set_sections(vec![section("a", Some("A")), section("b", Some("B"))], cx);
+            assert_eq!(shown(picker), ["# A", "main.rs", "# B", "Save"]);
+            picker.cycle_tab(2, cx);
+            assert_eq!(picker.active_tab_id().as_deref(), Some("actions"));
+            assert_eq!(shown(picker), ["# A", "Save As", "# B", "Save"]);
+        });
+    }
+
+    #[gpui::test]
+    fn supplied_rows_keep_their_order_with_a_header_where_the_section_changes(
+        cx: &mut TestAppContext,
+    ) {
+        let picker = cx.new(|cx| Picker::supplied(Some("Pick".into()), "picker", cx));
+        picker.update(cx, |picker, cx| {
+            picker.set_sections(vec![section("a", Some("A")), section("b", Some("B"))], cx);
+            picker.supply(
+                "",
+                None,
+                vec![
+                    in_section("one", Some("b")),
+                    in_section("two", Some("b")),
+                    in_section("three", Some("a")),
+                ],
+                cx,
+            );
+            assert_eq!(shown(picker), ["# B", "one", "two", "# A", "three"]);
+            assert_eq!(picker.selected_entry(), Some(0));
+        });
     }
 
     #[gpui::test]

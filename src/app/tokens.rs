@@ -41,6 +41,13 @@ pub(crate) mod list {
     pub(crate) const PICKER_INSET: f32 = 6.;
     /// The picker query field's text size.
     pub(crate) const PICKER_INPUT_SIZE: f32 = 14.;
+    /// The text size of a picker section header.
+    pub(crate) const PICKER_HEADER_SIZE: f32 = 11.;
+    /// The text size of a picker row's badge.
+    pub(crate) const PICKER_BADGE_SIZE: f32 = 10.;
+    /// The width of a picker row's badge, which also marks the slot rows
+    /// without one keep empty.
+    pub(crate) const PICKER_BADGE_WIDTH: f32 = 28.;
     /// The text size of tree and picker rows.
     pub(crate) const TEXT_SIZE: f32 = 13.;
     /// The least height of a tree row with detail text.

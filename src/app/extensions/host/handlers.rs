@@ -1527,7 +1527,7 @@ pub(crate) async fn dispose_editor_contributions(
 use crate::app::extensions::semantics::{SemanticError, ViewPresentation};
 use knot_protocol::{
     ConfirmationResult, FolderPickerResult, InputCompletion, InputResult, PickerItem, PickerResult,
-    PickerRow, PickerTab, ProviderIdentity, TreeAction, TreeProviderRegistrationId,
+    PickerRow, PickerSection, PickerTab, ProviderIdentity, TreeAction, TreeProviderRegistrationId,
     ViewContentKind,
 };
 
@@ -1972,6 +1972,7 @@ pub(crate) struct FollowPickerArguments {
     tabs: Vec<PickerTab>,
     /// The index of the tab that starts active.
     initial_tab: usize,
+    sections: Vec<PickerSection>,
 }
 impl HostArguments for FollowPickerArguments {
     fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
@@ -1985,6 +1986,10 @@ impl HostArguments for FollowPickerArguments {
                 .and_then(|value| serde_json::from_value::<Vec<PickerTab>>(value).ok())
                 .ok_or(DecodeError::Type("invalid picker tabs"))?,
             initial_tab: reader.integer(9)? as usize,
+            sections: serde_json::to_value(reader.command_arguments(10)?)
+                .ok()
+                .and_then(|value| serde_json::from_value::<Vec<PickerSection>>(value).ok())
+                .ok_or(DecodeError::Type("invalid picker sections"))?,
         })
     }
 }
@@ -2010,6 +2015,7 @@ pub(crate) async fn follow_picker(
         highlights,
         tabs,
         initial_tab,
+        sections,
     } = arguments;
     let (sender, changes) = tokio::sync::watch::channel(None);
     let (query_sender, queries) = tokio::sync::watch::channel(None);
@@ -2022,7 +2028,7 @@ pub(crate) async fn follow_picker(
                     let (completion, picker) = window.begin_queried_picker(
                         owner,
                         title,
-                        (tabs, initial_tab),
+                        (tabs, initial_tab, sections),
                         sender,
                         query_sender,
                         cx,
@@ -2033,7 +2039,7 @@ pub(crate) async fn follow_picker(
                         owner,
                         title,
                         items,
-                        (tabs, initial_tab),
+                        (tabs, initial_tab, sections),
                         Some(sender),
                         cx,
                     )?;
@@ -2101,6 +2107,8 @@ fn picker_entry(row: PickerRow) -> crate::app::picker::PickerEntry {
         hint: item.hint,
         icon: item.icon,
         tabs: item.tabs,
+        section: item.section,
+        badge: item.badge,
         ..crate::app::picker::PickerEntry::new(item.label)
     }
 }

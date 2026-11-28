@@ -19,6 +19,8 @@ impl KnotWindow {
             .into_iter()
             .map(|(id, title)| PickerItem {
                 tabs: Vec::new(),
+                section: None,
+                badge: None,
                 detail: None,
                 hint: None,
                 icon: None,

@@ -538,6 +538,26 @@ pub struct PickerTab {
     pub placeholder: Option<String>,
 }
 
+/// One section of an extension picker: a group of rows under an optional
+/// header.
+#[derive(Clone, Debug, PartialEq, serde::Deserialize, serde::Serialize)]
+pub struct PickerSection {
+    pub id: String,
+    /// The header text; a section without one starts a new group with no
+    /// header.
+    #[serde(default)]
+    pub label: Option<String>,
+}
+
+/// Text in a pill tinted with a theme color, painted before a picker row's
+/// label in place of its icon.
+#[derive(Clone, Debug, PartialEq, serde::Deserialize, serde::Serialize)]
+pub struct PickerBadge {
+    pub text: String,
+    /// A theme color key.
+    pub color: String,
+}
+
 /// One selectable row offered to an extension picker.
 #[derive(Clone, Debug, Default, PartialEq, serde::Deserialize, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -558,6 +578,13 @@ pub struct PickerItem {
     /// The IDs of the tabs the row shows in; every tab when empty.
     #[serde(default)]
     pub tabs: Vec<String>,
+    /// The ID of the section the row belongs to; the first section when
+    /// absent.
+    #[serde(default)]
+    pub section: Option<String>,
+    /// Replaces the icon.
+    #[serde(default)]
+    pub badge: Option<PickerBadge>,
 }
 
 /// One row a query-driven picker is given for a query: an item with the

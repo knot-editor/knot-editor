@@ -33,6 +33,8 @@ impl KnotWindow {
         let mut choices = vec![None];
         let mut items = vec![PickerItem {
             tabs: Vec::new(),
+            section: None,
+            badge: None,
             detail: None,
             hint: None,
             icon: None,
@@ -56,6 +58,8 @@ impl KnotWindow {
             };
             items.push(PickerItem {
                 tabs: Vec::new(),
+                section: None,
+                badge: None,
                 detail: None,
                 hint: None,
                 icon: None,
