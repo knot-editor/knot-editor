@@ -53,35 +53,11 @@ None.
 
 ## Checkpoint 1 — Compare with Saved ✅
 
-Implemented; the review gate is pending.
-
-Deliverables: `diff.compareWithSaved` in `@knot/diff`, available from the
-palette, as designed above. Docs: describe the command in
-[the diff package](../architecture/version-control.md#the-diff-package).
-
-Validation: product tests through the launched package, alongside the existing
-`@knot/diff` tests. They cover: a dirty document against a changed file opens
-a tab whose original side holds the file's text and whose modified side is the
-document; equal texts raise the notice and open no tab; a second invocation
-replaces the first diff; and an untitled document reports the command
-unavailable.
-
-Review gate: run Compare with Saved on a file with unsaved edits and confirm
-the diff and its labels.
-
-**Implementation context**
-
-- `extensions/@knot/diff/src/extension.ts`: register the command next to
-  `diff.toggleLayout` and `diff.nextHunk` (around line 438). The command calls
-  the package's own open path rather than its contract client. Mirror
-  `showChanges` in `extensions/@knot/vcs/src/extension.ts` (around line 603)
-  for the caret line, the equal-text notice, and the one-diff-per-document
-  replacement. Close the diff when its document closes, as the contract's
-  owner tracking already does.
-- Read the text with `files.readText(resourceUri)`. Compare with the native
-  `diff` the package already uses, against the buffer.
-- Tests: `crates/knot-ext-vcs/tests/vcs/compare.rs` launches `@knot/diff` in a
-  `TestProduct`. Add the cases there or in a sibling module.
+`diff.compareWithSaved` is in `@knot/diff` and approved at its review gate. See
+[the diff package](../architecture/version-control.md#the-diff-package). Its
+product tests are in `crates/knot-ext-vcs/tests/vcs/compare.rs`; the replacement
+test runs the command from the diff's own editor, so it closes that tab rather
+than the document's.
 
 ## Checkpoint 2 — Show Difference in the prompts
 
