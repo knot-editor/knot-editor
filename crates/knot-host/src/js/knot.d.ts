@@ -502,6 +502,8 @@ declare module "knot" {
     "chrome.tabRadius": number;
     /** Space above and below the tabs inside the tab bar. From 0 to 12; native default -1 follows the theme. */
     "chrome.tabInset": number;
+    /** How much of a window's accent color tints its toolbar, from 0 (none) to 1. Native default -1 follows the theme. */
+    "chrome.toolbarTint": number;
     /** The icon pack that restyles icons; empty uses the default icons.
      * Native default "". */
     "icons.pack": string;
@@ -895,6 +897,8 @@ declare module "knot" {
     readonly tabRadius?: number;
     /** Space above and below the tabs inside the tab bar, 0 to 12. */
     readonly tabInset?: number;
+    /** How much of a window's accent color tints its toolbar, 0 to 1. */
+    readonly toolbarTint?: number;
   }
   export interface ThemeDefinition {
     readonly name: string;

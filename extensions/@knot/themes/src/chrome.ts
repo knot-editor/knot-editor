@@ -10,6 +10,7 @@ export const ISLANDS_CHROME: ThemeChrome = {
   stripeWidth: 36,
   accentWidth: 0,
   tabInset: 6,
+  toolbarTint: 0.16,
   tabRadius: 5.5,
 };
 
@@ -23,6 +24,7 @@ export const FLAT_CHROME: ThemeChrome = {
   stripeWidth: 36,
   accentWidth: 2,
   tabInset: 0,
+  toolbarTint: 0.16,
   tabRadius: 0,
 };
 

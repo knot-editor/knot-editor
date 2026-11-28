@@ -148,7 +148,8 @@ sets a per-window prefix with `windows.setTitle`, and the window composes
 `<prefix> — <focused pane's active tab>`, leaving out the missing part and
 falling back to "Knot". Teardown removes a package's prefixes, and the latest
 prefix set for a window wins. The same registry holds a per-window accent
-color key, set with `windows.setAccent`, that tints the toolbar background.
+color key, set with `windows.setAccent`, that tints the toolbar background by
+the theme's `toolbarTint` chrome value.
 
 Right-clicking a tab header opens the tab context menu from the `tab` items of
 the menu registry ([context menus](commands.md#context-menus)). The bundled

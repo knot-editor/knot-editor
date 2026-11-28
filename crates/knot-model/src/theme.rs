@@ -389,6 +389,7 @@ chrome_values! {
     stripe_width = "stripeWidth", 36., 24., 64., "Width of the tool stripes.";
     accent_width = "accentWidth", 2., 0., 6., "Thickness of the accent line under the active tab.";
     tab_inset = "tabInset", 0., 0., 12., "Space above and below the tabs inside the tab bar.";
+    toolbar_tint = "toolbarTint", 0.16, 0., 1., "How much of a window's accent color tints its toolbar, from 0 (none) to 1.";
     tab_radius = "tabRadius", 0., 0., 12., "Corner radius of a tab, so the active tab can be a rounded pill.";
 }
 

@@ -925,7 +925,7 @@ impl KnotWindow {
         match accent {
             Some(key) => {
                 let tint = theme(cx).paint_color(key);
-                base.blend(tint.opacity(tokens::chrome::TOOLBAR_ACCENT_OPACITY))
+                base.blend(tint.opacity(chrome(cx).toolbar_tint))
             }
             None => base,
         }

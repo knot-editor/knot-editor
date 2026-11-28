@@ -199,6 +199,7 @@ function emptyState() {
       ["chrome.accentWidth", { key: "chrome.accentWidth", type: "number", default: -1, description: "Thickness of the accent line under the active tab. From 0 to 6; -1 follows the theme" }],
       ["chrome.tabRadius", { key: "chrome.tabRadius", type: "number", default: -1, description: "Corner radius of a tab, so the active tab can be a rounded pill. From 0 to 12; -1 follows the theme" }],
       ["chrome.tabInset", { key: "chrome.tabInset", type: "number", default: -1, description: "Space above and below the tabs inside the tab bar. From 0 to 12; -1 follows the theme" }],
+      ["chrome.toolbarTint", { key: "chrome.toolbarTint", type: "number", default: -1, description: "How much of a window's accent color tints its toolbar, from 0 (none) to 1. From 0 to 1; -1 follows the theme" }],
       ["icons.pack", { key: "icons.pack", type: "string", default: "", description: "The icon pack that restyles icons" }],
       ["keymap.preset", { key: "keymap.preset", type: "string", default: "knot", description: "The keymap preset that supplies default key bindings" }],
       ["statusBar.visible", { key: "statusBar.visible", type: "boolean", default: true, description: "Show the status bar below the workbench" }],

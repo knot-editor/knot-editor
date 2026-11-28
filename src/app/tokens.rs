@@ -20,8 +20,6 @@ pub(crate) mod chrome {
     pub(crate) const STATUS_BADGE_HEIGHT: f32 = 20.;
     pub(crate) const STATUS_BADGE_WIDTH: f32 = 32.;
     pub(crate) const STATUS_BADGE_SIZE: f32 = 11.;
-    /// How much of the accent color the toolbar background takes.
-    pub(crate) const TOOLBAR_ACCENT_OPACITY: f32 = 0.16;
     pub(crate) const STATUS_TEXT_SIZE: f32 = 12.;
     pub(crate) const STRIPE_BUTTON: f32 = 30.;
     pub(crate) const STRIPE_GROUP_MIN_HEIGHT: f32 = 60.;
