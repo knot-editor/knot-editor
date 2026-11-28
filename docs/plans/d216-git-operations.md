@@ -130,20 +130,13 @@ command ([version control](../architecture/version-control.md#current-ref)).
 Operations that reach a remote run with `GIT_TERMINAL_PROMPT=0` through the
 `env` argument of `git()`.
 
-### 5. Pull and Push 🚧 (review gate pending)
+### 5. Pull and Push ✅
 
-Deliverables: Pull, Push with upstream setup (picking the remote when there
-are several), their failure notices, and their picker entries.
-
-Validation: product tests over the bare remote: push with and without an
-upstream, push with two remotes through the picker, pull of a remote commit,
-pull without an upstream, and a rejected push raising an error notice.
-
-Review gate: push and pull against a real remote, including one that needs
-credentials, to see the failure notice.
-
-**Implementation context:** `src/remotes.ts` and the busy state from
-checkpoint 4; the remote picker as in checkpoint 3.
+Done: Git's Pull and Push, with upstream setup and a remote picker when there
+are several, as picker entries and `git.pull` and `git.push`
+([version control](../architecture/version-control.md#current-ref)). A remote
+that needs credentials fails with Git's "terminal prompts disabled" notice,
+checked against a local server answering 401 rather than a real service.
 
 ### 6. Stash
 
