@@ -43,7 +43,9 @@ packages, and personal config can rebind them: next and previous (Up, Down,
 Ctrl-N, Ctrl-P), accept (Enter: replaces the prefix), accept-and-replace (Tab:
 replaces the prefix and the suffix), and dismiss (Escape).
 `editor.show-completions` gets Ctrl-Space. The currently declared but unbound
-gpui actions (`CompletionNext`, `CompletionAccept`, …) are removed.
+gpui actions (`CompletionNext`, `CompletionAccept`, …) are removed. The list
+commands are not recorded; an accepted item records the text it typed, after
+one `editor.delete-forward` per suffix character Tab replaced.
 
 ### Triggers
 
@@ -109,6 +111,8 @@ comments or strings.
 ## Checkpoints
 
 ### 1. The list follows typing, with keys as commands
+
+✅ Deliverables and validation landed; the review gate is pending.
 
 Deliverables: sessions survive edits inside their word and refilter natively
 with `completion.styles`; prefix and suffix from word segmentation; items equal
