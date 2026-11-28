@@ -181,49 +181,12 @@ bundled theme), `badge` on status items in the toolbar and the status bar, and
 [workbench](../architecture/workbench-and-lifecycle.md#status-bar). Status
 badges are solid, and `windows.setAccent` tints the toolbar.
 
-### 4. Projects picker replaces the Projects tool
+### 4. Projects picker replaces the Projects tool ✅
 
-Deliverables:
-- In `@knot/projects`:
-  - `projects.open` with the sections, rows, actions, alternate accept,
-    missing handling, and Open Folder… row described above, bound to
-    `cmd-alt-o`
-  - project colors, initials, and Change Color with preview
-  - the toolbar widget badge
-  - the window title
-  - the companion commands
-- Removed: the tree, the tool, `projects.show`, `projects.hide`,
-  `projects.select`, `projects.switch`, and `projects.refresh`. Remove
-  becomes Forget.
-- Docs: [projects](../architecture/workbench-and-lifecycle.md#projects),
-  [bundled project registry](../decisions/bundled-packages.md#bundled-project-registry),
-  and `docs/settings.md` if it names the tool. Record the decisions: a picker
-  rather than a tool, colors as theme keys, and the title composed natively
-  from an extension prefix.
-
-Implementation context:
-- `extensions/@knot/projects/src/`:
-  - Replace `tree.ts` with `picker.ts` (pure row and action building plus
-    the command).
-  - `commands.ts` loses `pickProject` and the tree commands and gains the
-    companion commands.
-  - `toolbar.ts` adds the badge and calls `windows.setTitle` in `sync`.
-  - `registry.ts` gains `color`, `defaultColor`, and `initials`.
-  - `state.ts` loses `view` and `refreshTree`.
-  - `extension.ts` stops calling `registerTree`.
-- Tests: replace `test/tree.test.ts` with `test/picker.test.ts`, update
-  `test/commands.test.ts` and `test/toolbar.test.ts`, and add registry tests
-  for colors and initials.
-- `crates/knot-ext-workbench/tests/workbench/projects.rs` and
-  `project_sessions.rs`: drive the picker instead of the tree and the old
-  commands. Cover switching in place, alternate accept, focusing an open
-  project, and forgetting through an action.
-- Check `rg 'builtin.projects|projects\.(select|switch|show|hide|refresh)'`
-  over `src`, `crates`, `extensions`, and `docs` for leftovers, including
-  tool-layout tests and presets.
-
-Validation: `just check`.
-
-Review gate: `Try:` commands set up a few projects, one with missing roots
-and some open in other windows. You exercise the picker, actions, colors,
-title, and widget in the real app.
+Done: `projects.open` with sections, row actions, the alternate accept, colors,
+the toolbar badge, tint, and title, and the companion commands; the tool and its
+commands are gone. Documented in
+[projects](../architecture/workbench-and-lifecycle.md#projects) and the
+[project picker decision](../decisions/bundled-packages.md#project-picker). A
+project whose folders are gone is struck through (`disabled` picker items) and
+offers only Rename and Forget.
