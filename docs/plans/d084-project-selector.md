@@ -160,42 +160,16 @@ A picker without sections keeps `uniform_list`; a sectioned one lays its lines
 out in a plain column so headers have their own height. Revisit the column if
 Search Everywhere adopts sections with large lists.
 
-### 2. Picker alternate accept and actions
+### 2. Picker alternate accept and actions ✅
 
-Deliverables:
-- `picker.accept-alternate`, `picker.show-actions`, and `picker.run-action`.
-- Item `actions` and the in-place action list with back navigation.
-- The `alternate` and `action` results.
-- Every extension picker routed through the `picker` view.
-- The Knot preset binds `cmd-enter`, `cmd-k`, and `right`. `right` runs the
-  hidden `picker.show-actions-at-end`, which the router only applies when the
-  caret is at the end of the query and the row offers actions; otherwise the
-  field moves the caret.
-- Docs as in checkpoint 1, plus [keymaps](../architecture/commands.md#picker-keys)
-  (rename that section to cover picker keys in general).
-
-Implementation context:
-- `crates/knot-protocol/src/lib.rs`: `PickerAction`, `actions` on the picker
-  request and on `PickerItem`, and `PickerResult::Selected { alternate }` and
-  `PickerResult::Action`.
-- `src/app/picker.rs`:
-  - an actions mode (the highlighted entry plus its own query and
-    highlight) that keeps the main list's query and highlight to restore
-  - `PickerEvent` gains the variants for alternate accept and actions
-- `src/app/product/commands.rs`: the three commands beside `picker_next_tab`.
-- `src/app/commands/keymaps/presets.rs`: the bindings beside the Tab binding.
-- `src/app/product/key_routing.rs`: route every extension picker through the
-  `picker` view, not only pickers with tabs. Typing, Enter, and arrows that
-  nothing claims fall back to `Picker::key_down`.
-- `src/app/product/tests/transient.rs` and `extension_api.rs`: settling with
-  alternate and with an action, back navigation, `run-action`, the rule that
-  → only applies at the end of the query, and a picker without actions
-  ignoring these keys.
-
-Validation: `just check`.
-
-Review gate: a `Try:` command exercises the action list, alternate accept,
-and → at the end of the query and elsewhere in it.
+Done: `picker.accept-alternate`, `picker.show-actions`,
+`picker.show-actions-at-end`, and `picker.run-action`, with item `actions` and
+the `alternate` and `action` results, documented in the
+[extension API](../extension-api/ui.md),
+[semantic UI](../architecture/semantic-ui.md#extension-transient-interactions),
+and [keymaps](../architecture/commands.md#picker-keys). Every transient picker
+resolves keys through the `picker` view. The picker has no initial `query`
+option yet; checkpoint 4 adds it for reopening after an action.
 
 ### 3. Project colors, status item badge, and window title
 
