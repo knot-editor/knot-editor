@@ -4,7 +4,7 @@ use super::*;
 use crate::app::convert::ThemePaint as _;
 use crate::app::documents::{DocumentDirty, ExternalChange};
 use crate::app::status_bar::{BarItem, StatusItem};
-use crate::app::theme::{Chrome, Theme, chrome, color, theme};
+use crate::app::theme::{Chrome, chrome, color, theme};
 use crate::app::tokens;
 use crate::app::tree_view::TreeDrag;
 use crate::app::workbench::{BottomDockLayout, ToolKind};
@@ -1102,7 +1102,6 @@ impl Render for KnotWindow {
         let (left_stripe, right_stripe) = self.render_stripes(cx);
         let stripe_menu = self.stripe_menu.as_ref().map(|open| open.element());
         let surface_menu = self.surface_menu.as_ref().map(|open| open.element());
-        let entity = cx.entity();
         let command_palette = self
             .command_palette
             .as_ref()
@@ -1116,13 +1115,6 @@ impl Render for KnotWindow {
                 this.finish_transient(TransientOutcome::Dismissed, cx);
             });
         let scrim = theme(cx).paint_color(color::SCRIM);
-        let startup_report = crate::app::extensions::host::startup_report(cx);
-        let extension_report = self.extension_report_open.then(|| {
-            (
-                startup_report,
-                crate::app::extensions::host::setting_warnings(cx),
-            )
-        });
         window.set_window_title(&self.window_title(cx));
 
         div()
@@ -1218,160 +1210,8 @@ impl Render for KnotWindow {
                 )
             })
             .children(notices)
-            .when_some(extension_report, |root, (report, setting_warnings)| {
-                root.child(render_extension_report(
-                    report,
-                    setting_warnings,
-                    &entity,
-                    theme(cx),
-                ))
-            })
             .into_any_element()
     }
-}
-
-pub(super) fn render_extension_report(
-    snapshot: Option<crate::app::extensions::host::StartupReportSnapshot>,
-    setting_warnings: Vec<String>,
-    window: &Entity<KnotWindow>,
-    theme: &Theme,
-) -> AnyElement {
-    use crate::app::extensions::host::StartupState;
-    use crate::app::extensions::load::LoadResult;
-
-    let (root, state, entries) = match snapshot {
-        Some(snapshot) => (
-            snapshot.root.display().to_string(),
-            snapshot.state,
-            snapshot.report.entries,
-        ),
-        None => (
-            "No installed extension scan".to_owned(),
-            StartupState::Complete,
-            Vec::new(),
-        ),
-    };
-    let status = match state {
-        StartupState::Scanning => "Scanning installed extensions",
-        StartupState::Loading => "Loading installed extensions",
-        StartupState::Complete => "Extension startup report",
-    };
-    let rows = entries
-        .into_iter()
-        .map(|entry| {
-            let name = entry.name.unwrap_or_else(|| "<invalid package>".into());
-            let (label, status_color, cause) = match entry.result {
-                LoadResult::Loaded => ("Loaded", color::SUCCESS, None),
-                LoadResult::NotLoaded(cause) => ("Not loaded", color::WARNING, Some(cause)),
-                LoadResult::Failed(cause) => ("Failed", color::ERROR, Some(cause)),
-            };
-            div()
-                .flex()
-                .flex_col()
-                .gap_1()
-                .py_2()
-                .border_b_1()
-                .border_color(theme.paint_color(color::BORDER))
-                .child(
-                    div()
-                        .text_color(theme.paint_color(status_color))
-                        .child(format!("{label}: {name}")),
-                )
-                .child(
-                    div()
-                        .text_xs()
-                        .text_color(theme.paint_color(color::TEXT_MUTED))
-                        .child(entry.directory.display().to_string()),
-                )
-                .when_some(cause, |row, cause| {
-                    row.child(
-                        div()
-                            .text_color(theme.paint_color(color::ERROR))
-                            .child(cause),
-                    )
-                })
-        })
-        .chain(setting_warnings.into_iter().map(|warning| {
-            div()
-                .py_2()
-                .border_b_1()
-                .border_color(theme.paint_color(color::BORDER))
-                .text_color(theme.paint_color(color::WARNING))
-                .child(warning)
-        }))
-        .collect::<Vec<_>>();
-    div()
-        .absolute()
-        .inset_0()
-        .flex()
-        .items_start()
-        .justify_center()
-        .pt(px(60.))
-        .bg(theme.paint_color(color::SCRIM))
-        .child(
-            div()
-                .w(px(760.))
-                .h(px(520.))
-                .flex()
-                .flex_col()
-                .bg(theme.paint_color(color::POPOVER_BACKGROUND))
-                .border_1()
-                .border_color(theme.paint_color(color::POPOVER_BORDER))
-                .p_4()
-                .gap_3()
-                .child(
-                    div()
-                        .flex()
-                        .flex_row()
-                        .child(div().flex_1().text_lg().child(status))
-                        .child(command_button(
-                            "close",
-                            "close-extension-report",
-                            window,
-                            SHOW_EXTENSION_REPORT_COMMAND,
-                            theme.paint_color(color::TEXT_ACCENT),
-                        )),
-                )
-                .child(
-                    div()
-                        .text_xs()
-                        .text_color(theme.paint_color(color::TEXT_MUTED))
-                        .child(root),
-                )
-                .child(
-                    div()
-                        .id("extension-report-rows")
-                        .flex_1()
-                        .min_h_0()
-                        .overflow_y_scroll()
-                        .when(rows.is_empty() && state == StartupState::Complete, |body| {
-                            body.child("No installed extensions")
-                        })
-                        .children(rows),
-                ),
-        )
-        .into_any_element()
-}
-
-pub(super) fn command_button(
-    label: impl Into<SharedString>,
-    id: &'static str,
-    window: &Entity<KnotWindow>,
-    command: &'static str,
-    accent: Hsla,
-) -> Stateful<Div> {
-    let window = window.clone();
-    let label = label.into();
-    div()
-        .id(id)
-        .cursor_pointer()
-        .text_color(accent)
-        .child(label)
-        .on_click(move |_, _, cx| {
-            window.update(cx, |window, cx| {
-                window.dispatch_source(ProductCommandSource::new(command).command(), cx);
-            })
-        })
 }
 
 /// The color key of a tab's title: its resource's decoration color, else the

@@ -667,6 +667,8 @@ fn native_windows_and_recovery_restore_when_an_extension_fails_at_startup(cx: &m
     let (_, window) = windows_by_creation(cx).remove(0);
     let one = launch.open_file(&window, "a/one.txt", cx);
     edit(one, " unsaved", cx);
+    let second = cx.update(|cx| super::super::launch::open_product_window_with(None, None, cx));
+    second.update(cx, |window, cx| window.activate(cx));
     let drain = cx.update(|cx| crate::app::recovery::drain(cx));
     wait(drain, cx).unwrap();
     let recorded = cx.update(window_record::record_for_quit).unwrap();
@@ -693,8 +695,14 @@ fn native_windows_and_recovery_restore_when_an_extension_fails_at_startup(cx: &m
     assert!(wait_for_product_startup(cx));
     cx.run_until_parked();
     let windows = windows_by_creation(cx);
-    assert_eq!(windows.len(), 1);
+    assert_eq!(windows.len(), 2);
     assert_eq!(texts(&windows[0].1, cx), ["one unsaved"]);
+    // Only the previously active window shows the startup report, focused.
+    let (reports, focused) = super::startup_reports(&windows[1].1, cx);
+    assert_eq!(reports.len(), 1);
+    assert!(focused);
+    let report = texts(&windows[1].1, cx).pop().unwrap();
+    assert!(report.contains("Failed: @example/broken"), "{report}");
 }
 
 #[gpui::test]

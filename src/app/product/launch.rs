@@ -318,13 +318,13 @@ async fn examine(
 }
 
 /// Open the resources of one batch where [`knot_model::launch::place`] puts
-/// them and focus the window it names. A window the batch creates presents
-/// the startup `recovery`, which the first one takes.
+/// them and focus the window it names, which it returns. A window the batch
+/// creates presents the startup `recovery`, which the first one takes.
 fn place_batch(
     items: Vec<PlacedRequest>,
     recovery: &mut Option<crate::app::recovery::StartupRecovery>,
     cx: &mut App,
-) {
+) -> Option<Entity<KnotWindow>> {
     let open = windows_by_activation(cx)
         .into_iter()
         .map(|window| PlacementWindow {
@@ -377,9 +377,9 @@ fn place_batch(
         })
         .detach();
     }
-    if let Some(focus) = placement.focus {
-        activate_shown_window(&window_of(focus), cx);
-    }
+    let focus = placement.focus.map(window_of)?;
+    activate_shown_window(&focus, cx);
+    Some(focus)
 }
 
 pub(in crate::app) fn finish_product_startup(
@@ -404,6 +404,7 @@ pub(in crate::app) fn finish_product_startup(
                 let record = cx
                     .update(|cx| crate::app::window_record::take_for_restore(cx))
                     .await;
+                let active = record.as_ref().and_then(|record| record.active);
                 let restored = match record {
                     Some(record) => {
                         let (sender, receiver) = tokio::sync::oneshot::channel();
@@ -442,7 +443,7 @@ pub(in crate::app) fn finish_product_startup(
                     }
                 }
                 cx.update(|cx| {
-                    open_launch_windows(restored, recovery, batches, cx);
+                    open_launch_windows(restored, active, recovery, batches, cx);
                     crate::app::extensions::consent::close(cx);
                 });
             })
@@ -465,10 +466,11 @@ pub(in crate::app) fn finish_product_startup(
 /// its files. Recovered documents no window presents go to the first restored
 /// window, else to the first opened one; with nothing restored or requested
 /// one window opens. A batch focuses the window it names, else the previously
-/// active restored window stays. Then window recording starts and extensions
-/// learn that launch finished.
+/// active restored window, at index `active`, stays. Then window recording
+/// starts and extensions learn that launch finished.
 fn open_launch_windows(
     restored: Option<sessions::ReplaceWindowsResult>,
+    active: Option<usize>,
     recovery: crate::app::recovery::StartupRecovery,
     batches: Vec<Vec<PlacedRequest>>,
     cx: &mut App,
@@ -506,13 +508,14 @@ fn open_launch_windows(
             cx.notify();
         });
     }
+    let mut focus = active.and_then(|active| restored.get(active).cloned());
     if restored.is_empty() && batches.iter().all(Vec::is_empty) {
-        open_product_window_with(None, recovery.take(), cx);
+        focus = Some(open_product_window_with(None, recovery.take(), cx));
     }
     for items in batches {
-        place_batch(items, &mut recovery, cx);
+        focus = place_batch(items, &mut recovery, cx).or(focus);
     }
-    open_report_after_failed_startup(cx);
+    open_report_after_failed_startup(focus, cx);
     crate::app::window_record::start_recording(cx);
     crate::app::extensions::host::launched(cx);
     cx.activate(true);
@@ -534,9 +537,10 @@ fn activate_shown_window(window: &Entity<KnotWindow>, cx: &mut App) {
     }
 }
 
-/// A package that failed at startup has no other passive sign, so each launch
-/// window opens the startup report once.
-pub(super) fn open_report_after_failed_startup(cx: &mut App) {
+/// A package that failed at startup has no other passive sign, so launch
+/// opens the startup report in the window it focuses, `focus`, else in the
+/// most recently activated one.
+pub(super) fn open_report_after_failed_startup(focus: Option<Entity<KnotWindow>>, cx: &mut App) {
     let failed = crate::app::extensions::host::startup_report(cx).is_some_and(|report| {
         report.report.entries.iter().any(|entry| {
             matches!(
@@ -548,10 +552,9 @@ pub(super) fn open_report_after_failed_startup(cx: &mut App) {
     if !failed {
         return;
     }
-    for window in windows(cx) {
+    if let Some(window) = focus.or_else(|| windows_by_activation(cx).into_iter().next()) {
         window.update(cx, |window, cx| {
-            window.extension_report_open = true;
-            cx.notify();
+            window.open_startup_report(None, cx);
         });
     }
 }

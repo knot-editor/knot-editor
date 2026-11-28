@@ -61,31 +61,35 @@ window it focuses. The window overlay, its toggle, and its rendering are gone.
 
 Deliverables:
 
-- `startup_report_text` and the command opening it as an untitled document.
-- `open_report_after_failed_startup` opens the document in the window launch
+- ✅ `startup_report_text` and the command opening it as an untitled document.
+- ✅ `open_report_after_failed_startup` opens the document in the window launch
   focuses, instead of setting a flag on every window.
-- Remove `KnotWindow::extension_report_open`, `toggle_extension_report`,
+- ✅ Remove `KnotWindow::extension_report_open`, `toggle_extension_report`,
   `render_extension_report`, its call in `render.rs`, and the tab-drag
   guards in `tab_drag.rs` that check the flag.
-- Update `docs/architecture/extension-host.md`: the startup report paragraph
+- ✅ Update `docs/architecture/extension-host.md`: the startup report paragraph
   and the memory diagnostics section's shared document behavior.
 
 Validation:
 
-- Plain tests of `startup_report_text`: loaded, not-loaded, failed, and
+- ✅ Plain tests of `startup_report_text`: loaded, not-loaded, failed, and
   nameless entries; the unfinished-status line; the setting warnings section;
   a missing snapshot.
-- Product tests: the command opens a clean "Extension Startup Report"
+- ✅ Product tests: the command opens a clean "Extension Startup Report"
   document, and a second run opens another. A failed startup opens exactly
   one report, in the focused launch window, and a later window gets none. A
   clean startup and a denied package open none.
-- Rewrite the existing tests that read `extension_report_open`
+- ✅ Rewrite the existing tests that read `extension_report_open`
   (`tests/startup.rs`, `tests/editing.rs`, `tests/entitlements.rs`,
   `tab_drag/cross_window_tests.rs`) to check for the document, or drop them
   where they only exercised the overlay.
-- `just check`.
+- ✅ `just check`.
 
-Review gate: run Developer: Show Extension Startup Report in the app, and
+The rewritten restore test also checks that a failed startup opens the
+report only in the previously active of two restored windows. The
+tab-drag overlay test now blocks drops with the command palette.
+
+Review gate (pending): run Developer: Show Extension Startup Report in the app, and
 launch with a failing installed package.
 
 Implementation context:

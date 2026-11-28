@@ -500,12 +500,9 @@ fn a_denied_package_does_not_open_the_startup_report(cx: &mut TestAppContext) {
     });
     let setup = begin(&[("@example/git", &[], &["process"])], cx);
     setup.finish(cx);
-    cx.update(super::super::launch::open_report_after_failed_startup);
-    assert!(
-        !setup
-            .window
-            .read_with(cx, |window, _| window.extension_report_open)
-    );
+    let window = setup.window.clone();
+    cx.update(|cx| super::super::launch::open_report_after_failed_startup(Some(window), cx));
+    assert!(super::startup_reports(&setup.window, cx).0.is_empty());
 
     // A failure still opens it.
     install_extension(
@@ -516,10 +513,7 @@ fn a_denied_package_does_not_open_the_startup_report(cx: &mut TestAppContext) {
     );
     setup.start(cx);
     setup.finish(cx);
-    cx.update(super::super::launch::open_report_after_failed_startup);
-    assert!(
-        setup
-            .window
-            .read_with(cx, |window, _| window.extension_report_open)
-    );
+    let window = setup.window.clone();
+    cx.update(|cx| super::super::launch::open_report_after_failed_startup(Some(window), cx));
+    assert_eq!(super::startup_reports(&setup.window, cx).0.len(), 1);
 }

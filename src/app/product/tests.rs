@@ -69,6 +69,7 @@ use knot_protocol::{
     Command, CommandArgumentValue, CommandOutcome, ExtensionId, ExtensionLifecycleId,
 };
 
+use super::commands::SHOW_EXTENSION_REPORT_COMMAND;
 pub(super) use super::driver::setup::{
     headless_window, install_globals, install_launch_gate, product_window, wait_for_product_startup,
 };
@@ -79,8 +80,8 @@ use super::{
     CLOSE_WINDOW_COMMAND, DocumentCollection, Entity, KnotWindow, LaunchBatch, LaunchGate,
     NEW_COMMAND, NEW_TERMINAL_COMMAND, OpenDialogFuture, OpenDialogOutcome, OpenRequest,
     OpenTarget, ProductCommandSource, ProductOpenDialog, ProductSaveDialog, QUIT_COMMAND,
-    REDO_COMMAND, RefCell, SAVE_AS_COMMAND, SAVE_COMMAND, SHOW_EXTENSION_REPORT_COMMAND,
-    SPLIT_HORIZONTAL_COMMAND, SaveDialogFuture, SaveDialogOutcome, SplitDirection, UNDO_COMMAND,
+    REDO_COMMAND, RefCell, SAVE_AS_COMMAND, SAVE_COMMAND, SPLIT_HORIZONTAL_COMMAND,
+    STARTUP_REPORT_TITLE, SaveDialogFuture, SaveDialogOutcome, SplitDirection, UNDO_COMMAND,
     Workbench, WorkbenchLayout, create_untitled_document, install_protected_window_close,
     open_tab_transfer_window, product_filesystems,
 };
@@ -508,6 +509,36 @@ fn wait_for_extension_report(
         complete.is_some()
     });
     complete.unwrap()
+}
+
+/// The startup report documents `window` shows, in tab order, and whether
+/// one is its focused pane's active tab.
+fn startup_reports(
+    window: &Entity<KnotWindow>,
+    cx: &TestAppContext,
+) -> (Vec<super::DocumentId>, bool) {
+    cx.read(|cx| {
+        let documents = KnotWindow::documents(cx).read(cx);
+        let workbench = window.read(cx).workbench.read(cx);
+        let reports = workbench
+            .tab_snapshots()
+            .into_iter()
+            .filter_map(|tab| match tab.surface {
+                TabSurfaceId::Document(document) => Some(document),
+                _ => None,
+            })
+            .filter(|document| {
+                documents
+                    .get(*document)
+                    .is_some_and(|document| document.title() == STARTUP_REPORT_TITLE)
+            })
+            .collect::<Vec<_>>();
+        let focused = workbench
+            .focused_pane()
+            .and_then(|pane| pane.active_tab().document_id())
+            .is_some_and(|document| reports.contains(&document));
+        (reports, focused)
+    })
 }
 
 struct FixedOpenDialog(OpenDialogOutcome);

@@ -18,6 +18,7 @@ pub(crate) struct ProductCommandSource {
 }
 
 impl ProductCommandSource {
+    #[cfg(test)]
     pub(crate) fn new(name: &'static str) -> Self {
         Self { name: name.into() }
     }

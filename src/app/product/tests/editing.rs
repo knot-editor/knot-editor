@@ -280,17 +280,13 @@ async fn copy_requires_focused_selection_and_declines_on_terminal(cx: &mut TestA
             selected_text
         );
     });
-    let application = dispatch_product_command(
-        &window,
-        native_window,
-        super::super::SHOW_EXTENSION_REPORT_COMMAND,
-        cx,
-    );
+    let application =
+        dispatch_product_command(&window, native_window, SHOW_EXTENSION_REPORT_COMMAND, cx);
     assert_eq!(
         application.completion.await.unwrap(),
         CommandOutcome::Completed
     );
-    cx.read(|cx| assert!(window.read(cx).extension_report_open));
+    assert_eq!(super::startup_reports(&window, cx).0.len(), 1);
 
     let scripted = dispatcher.update(cx, |dispatcher, cx| {
         dispatcher.dispatch(

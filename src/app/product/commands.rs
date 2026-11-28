@@ -965,21 +965,17 @@ pub(crate) async fn show_command_palette(
         .await
 }
 
-#[command("extensions.show-startup-report", title = "Developer: Show Extension Startup Report", description = "Show which packages started and why any failed.", id = SHOW_EXTENSION_REPORT_COMMAND, participant = Application)]
+#[command("extensions.show-startup-report", title = "Developer: Show Extension Startup Report", description = "Show which packages started and why any failed.", id = SHOW_EXTENSION_REPORT_COMMAND, participant = Workbench)]
 pub(crate) async fn show_extension_report(
     context: CommandContext,
     (): (),
 ) -> Result<(), CommandOutcome> {
     context
-        .foreground(move |target, cx| {
-            super::super::commands::dispatch::break_captured_history_group(target, cx);
-            Ok(())
-        })
-        .await?;
-    context
-        .window(|window, _, cx| {
-            window.toggle_extension_report(cx);
-            Ok(())
+        .window(|window, target, cx| {
+            window
+                .open_startup_report(target.tab.map(|tab| tab.pane), cx)
+                .map(|_| ())
+                .ok_or(CommandOutcome::InvalidTarget)
         })
         .await
 }

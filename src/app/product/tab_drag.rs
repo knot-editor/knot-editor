@@ -645,7 +645,7 @@ impl KnotWindow {
 
     /// Whether a dragged resource can land on the editor area now.
     fn takes_resource_drops(&self) -> bool {
-        self.command_palette.is_none() && !self.extension_report_open
+        self.command_palette.is_none()
     }
 
     /// A tree row with a resource moved over the window: preview where it
@@ -790,7 +790,7 @@ impl KnotWindow {
         let coordinator = cx.global::<ApplicationTabDrag>().0.clone();
         let window = cx.entity().downgrade();
         let workbench = self.workbench.downgrade();
-        let accepts_drop = self.command_palette.is_none() && !self.extension_report_open;
+        let accepts_drop = self.command_palette.is_none();
         let drop_target = theme(cx).paint_color(color::DROP_TARGET_BACKGROUND);
         canvas(
             |_, _, _| (),

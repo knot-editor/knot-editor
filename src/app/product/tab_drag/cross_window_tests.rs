@@ -718,10 +718,7 @@ fn destination_overlay_and_desktop_escape_do_not_move_or_create_windows(cx: &mut
         .unwrap()
         .center();
     let offset = offset(cx, source_window, destination_window);
-    destination.update(cx, |window, cx| {
-        window.extension_report_open = true;
-        cx.notify();
-    });
+    destination.update(cx, |window, cx| window.open_command_palette(cx));
     cx.run_until_parked();
     let mut visual = VisualTestContext::from_window(source_window, cx);
     start_drag(&mut visual, 1);

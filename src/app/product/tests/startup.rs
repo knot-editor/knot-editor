@@ -93,15 +93,29 @@ fn personal_config_gates_product_windows_and_keeps_extension_failures_independen
     for name in ["config.pre", "extension.good", "config.post"] {
         assert!(names.contains(&name.to_owned()), "missing {name}");
     }
-    let report_open = |native_window: gpui::AnyWindowHandle, cx: &TestAppContext| {
-        cx.read(|cx| {
-            let window = native_window.downcast::<KnotWindow>().unwrap();
-            window.entity(cx).unwrap().read(cx).extension_report_open
-        })
+    let reports = |native_window: gpui::AnyWindowHandle, cx: &TestAppContext| {
+        let window = cx.read(|cx| {
+            native_window
+                .downcast::<KnotWindow>()
+                .unwrap()
+                .entity(cx)
+                .unwrap()
+        });
+        super::startup_reports(&window, cx)
     };
-    // The failed package opens the report in the launch window only.
+    // The failed package opens one focused report in the launch window only.
     let launch_window = cx.windows()[0];
-    assert!(report_open(launch_window, cx));
+    let (launch_reports, focused) = reports(launch_window, cx);
+    assert_eq!(launch_reports.len(), 1);
+    assert!(focused);
+    let text = cx.read(|cx| {
+        let documents = KnotWindow::documents(cx).read(cx);
+        let report = documents.get(launch_reports[0]).unwrap();
+        assert!(!crate::app::documents::DocumentDirty::is_dirty(report, cx));
+        report.model().read(cx).text()
+    });
+    assert!(text.contains("Failed: @example/bad"), "{text}");
+    assert!(text.contains("Loaded: @example/good"), "{text}");
     cx.update(|cx| super::super::dispatch_launch_request(None, cx));
     assert_eq!(cx.windows().len(), 2);
     let later = *cx
@@ -109,7 +123,7 @@ fn personal_config_gates_product_windows_and_keeps_extension_failures_independen
         .iter()
         .find(|window| **window != launch_window)
         .unwrap();
-    assert!(!report_open(later, cx));
+    assert!(reports(later, cx).0.is_empty());
 }
 
 #[gpui::test]
@@ -147,11 +161,15 @@ fn queued_file_open_runs_only_after_configured_startup(cx: &mut TestAppContext) 
         text.is_some()
     });
     assert_eq!(text.unwrap(), "queued contents");
-    // A clean startup leaves the report closed.
-    cx.read(|cx| {
-        let window = cx.windows()[0].downcast::<KnotWindow>().unwrap();
-        assert!(!window.entity(cx).unwrap().read(cx).extension_report_open);
+    // A clean startup opens no report.
+    let window = cx.read(|cx| {
+        cx.windows()[0]
+            .downcast::<KnotWindow>()
+            .unwrap()
+            .entity(cx)
+            .unwrap()
     });
+    assert!(super::startup_reports(&window, cx).0.is_empty());
 }
 
 #[gpui::test]
@@ -847,7 +865,30 @@ fn on_disk_extensions_load_in_order_invoke_dependencies_and_isolate_failures(
         report_command.completion.try_recv().unwrap(),
         CommandOutcome::Completed
     );
-    assert!(cx.read(|cx| window.read(cx).extension_report_open));
+    let (reports, focused) = super::startup_reports(&window, cx);
+    assert_eq!(reports.len(), 1);
+    assert!(focused);
+    cx.read(|cx| {
+        let documents = KnotWindow::documents(cx).read(cx);
+        let report = documents.get(reports[0]).unwrap();
+        assert!(!crate::app::documents::DocumentDirty::is_dirty(report, cx));
+        assert!(
+            report
+                .model()
+                .read(cx)
+                .text()
+                .contains("Loaded: @example/dependent")
+        );
+    });
+    // Each run opens a new snapshot rather than toggling the first.
+    let mut again =
+        dispatch_product_command(&window, native_window, SHOW_EXTENSION_REPORT_COMMAND, cx);
+    cx.run_until_parked();
+    assert_eq!(
+        again.completion.try_recv().unwrap(),
+        CommandOutcome::Completed
+    );
+    assert_eq!(super::startup_reports(&window, cx).0.len(), 2);
 }
 
 #[gpui::test]

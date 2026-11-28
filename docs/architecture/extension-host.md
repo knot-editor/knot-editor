@@ -51,9 +51,11 @@ may require bundled ones. A bundled package failure is reported and fails its
 dependents like any other package, without stopping product startup.
 
 The application retains an ordered startup report, publishing outcomes as they
-become known so one pending entry does not hide earlier failures. The
-Developer: Show Extension Startup Report command presents it, and launch opens
-it when a package failed. Failed or
+become known so one pending entry does not hide earlier failures. Developer:
+Show Extension Startup Report opens it as text, with any setting warnings, in a
+new untitled document like the [memory report](#memory-diagnostics). When a
+package failed, launch opens one report in the window it focuses: the window a
+queued request names, else the previously active restored window. A failed or
 cancelled entry rolls back its runtime and foreground registrations before the
 next package starts; independent packages remain eligible.
 
@@ -154,8 +156,9 @@ path. Per-turn timeouts remain [D019](../roadmap.md).
 
 Developer: Show Extension Memory opens the process's resident size and each
 live lifecycle's V8 heap (used, total, external) as a new untitled document.
-The report is its clean state, so closing it unedited never prompts and hot
-exit does not keep it. Heap statistics are read between turns: a turn holds its
+Each run opens a new snapshot. Its text is the document's clean state, so
+closing it unedited never prompts and hot exit does not keep it; the startup
+report opens the same way. Heap statistics are read between turns: a turn holds its
 capsule's isolate data for its whole duration, so a package inside a turn is
 listed as running rather than waited for, and a stuck package never blocks the
 report.

@@ -257,6 +257,56 @@ pub(crate) fn startup_report(cx: &App) -> Option<StartupReportSnapshot> {
     host.read(cx).startup_report.clone()
 }
 
+/// The startup report and setting warnings as text, for Show Extension
+/// Startup Report.
+pub(crate) fn startup_report_text(cx: &App) -> String {
+    render_startup_report(startup_report(cx).as_ref(), &setting_warnings(cx))
+}
+
+fn render_startup_report(snapshot: Option<&StartupReportSnapshot>, warnings: &[String]) -> String {
+    let mut text = match snapshot {
+        None => "No installed extension scan\n".to_owned(),
+        Some(snapshot) => {
+            let mut text = format!("Installed extensions: {}\n", snapshot.root.display());
+            match snapshot.state {
+                StartupState::Scanning => text.push_str("Status: scanning\n"),
+                StartupState::Loading => text.push_str("Status: loading — later entries pending\n"),
+                StartupState::Complete => {}
+            }
+            if snapshot.report.entries.is_empty() {
+                if snapshot.state == StartupState::Complete {
+                    text.push_str("\nNo installed extensions\n");
+                }
+            } else {
+                text.push('\n');
+            }
+            for entry in &snapshot.report.entries {
+                let name = entry.name.as_deref().unwrap_or("<invalid package>");
+                let (label, cause) = match &entry.result {
+                    LoadResult::Loaded => ("Loaded", None),
+                    LoadResult::NotLoaded(cause) => ("Not loaded", Some(cause)),
+                    LoadResult::Failed(cause) => ("Failed", Some(cause)),
+                };
+                text.push_str(&format!(
+                    "{label}: {name}\n  {}\n",
+                    entry.directory.display()
+                ));
+                if let Some(cause) = cause {
+                    text.push_str(&format!("  {cause}\n"));
+                }
+            }
+            text
+        }
+    };
+    if !warnings.is_empty() {
+        text.push_str("\nSetting warnings\n");
+        for warning in warnings {
+            text.push_str(&format!("  {warning}\n"));
+        }
+    }
+    text
+}
+
 /// The process's resident size and each live lifecycle's heap, one line per
 /// lifecycle sorted by name, for Show Extension Memory.
 pub(crate) fn memory_report(cx: &App) -> String {
@@ -4601,5 +4651,7 @@ mod tests {
 
 #[cfg(test)]
 mod extension_buffer_tests;
+#[cfg(test)]
+mod startup_report_tests;
 #[cfg(test)]
 mod storage_tests;

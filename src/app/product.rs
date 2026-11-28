@@ -72,10 +72,9 @@ use super::{
         NEW_WINDOW_COMMAND, OPEN_COMMAND, PASTE_COMMAND, ProductCommandDispatcher,
         ProductCommandSource, ProductCommandTarget, QUIT_COMMAND, REDO_COMMAND, RESET_ZOOM_COMMAND,
         SAVE_AS_COMMAND, SAVE_COMMAND, SELECT_ALL_COMMAND, SHOW_ALL_COMMAND,
-        SHOW_EXTENSION_REPORT_COMMAND, SPLIT_HORIZONTAL_COMMAND, SPLIT_VERTICAL_COMMAND, TargetTab,
-        UNDO_COMMAND, ZOOM_IN_COMMAND, ZOOM_OUT_COMMAND, ZOOM_WINDOW_COMMAND,
-        dispatch_close_to_captured_target, dispatch_open_to_captured_target,
-        dispatch_save_to_captured_target,
+        SPLIT_HORIZONTAL_COMMAND, SPLIT_VERTICAL_COMMAND, TargetTab, UNDO_COMMAND, ZOOM_IN_COMMAND,
+        ZOOM_OUT_COMMAND, ZOOM_WINDOW_COMMAND, dispatch_close_to_captured_target,
+        dispatch_open_to_captured_target, dispatch_save_to_captured_target,
     },
     commands::keymaps::ApplicationKeymaps,
     documents::{ApplicationDocuments, DocumentCollection, DocumentId, DocumentState},
@@ -682,6 +681,8 @@ fn target_document(target: &ProductCommandTarget) -> Option<DocumentId> {
 
 /// The extension command that is the command palette's Actions tab.
 const SEARCH_EVERYWHERE_COMMAND: &str = "workspace.search-everywhere";
+/// The title of the untitled document Show Extension Startup Report opens.
+pub(crate) const STARTUP_REPORT_TITLE: &str = "Extension Startup Report";
 
 pub(crate) struct KnotWindow {
     workbench: Entity<Workbench>,
@@ -732,8 +733,7 @@ pub(crate) struct KnotWindow {
     _extension_host_release: Option<Subscription>,
     open_generation: u64,
     tasks: Vec<Task<()>>,
-    extension_report_open: bool,
-    extension_report_subscription: Option<Subscription>,
+    extension_host_subscription: Option<Subscription>,
     view_state: view_state::ViewStateTracking,
     /// Creation order across windows; native window identities are reused.
     created: u64,
@@ -923,8 +923,7 @@ impl KnotWindow {
             _extension_host_release: None,
             open_generation: 0,
             tasks: Vec::new(),
-            extension_report_open: false,
-            extension_report_subscription: None,
+            extension_host_subscription: None,
             view_state: Default::default(),
             created: {
                 static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
@@ -1105,7 +1104,7 @@ impl KnotWindow {
         }));
         super::extensions::host::application_changed(cx);
         if let Some(host) = super::extensions::host::entity(cx) {
-            self.extension_report_subscription = Some(cx.observe(&host, |this, _, cx| {
+            self.extension_host_subscription = Some(cx.observe(&host, |this, _, cx| {
                 this.sync_contributed_views(cx);
                 cx.notify();
             }));
@@ -2864,9 +2863,15 @@ impl KnotWindow {
         );
     }
 
-    pub(crate) fn toggle_extension_report(&mut self, cx: &mut Context<Self>) {
-        self.extension_report_open = !self.extension_report_open;
-        cx.notify();
+    /// Open the extension startup report as it is now, beside `pane`.
+    fn open_startup_report(
+        &mut self,
+        pane: Option<PaneId>,
+        cx: &mut Context<Self>,
+    ) -> Option<DocumentId> {
+        let report = super::extensions::host::startup_report_text(cx);
+        self.new_untitled_in_pane(pane, STARTUP_REPORT_TITLE, &report, cx)
+            .map(|(document, _)| document)
     }
 }
 
