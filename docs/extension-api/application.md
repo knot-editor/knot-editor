@@ -15,6 +15,8 @@ a root is rejected. `windows.setTitle(text, { window })` sets the text the
 window's title starts with, and `null` clears it; the title is `<text> — <active
 tab>`, just one part when the other is missing, and "Knot" with neither. It is
 cleared when the package unloads, and with several packages the latest wins.
+`windows.setAccent(colorKey, { window })` tints the window's toolbar with a theme
+color key, and `null` clears it, with the same unload and latest-wins rules.
 
 A tab's `root` is its tree of views: each `ViewNodeInfo` has a `target`, a
 `kind`, its `children`, and for an editor its `document` (null for a buffer

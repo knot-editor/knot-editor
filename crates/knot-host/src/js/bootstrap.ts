@@ -3319,6 +3319,10 @@ export async function setWindowTitle(text: unknown, scope: unknown) {
   const title = text === null ? null : string(text, "window title must be text or null");
   await request("setWindowTitle", windowAuthority(record(scope, "window title scope must be an object").window), title);
 }
+export async function setWindowAccent(color: unknown, scope: unknown) {
+  const key = color === null ? null : string(color, "window accent must be a color key or null");
+  await request("setWindowAccent", windowAuthority(record(scope, "window accent scope must be an object").window), key);
+}
 function sessionEntry(value: unknown) {
   expectRecord(value, "session entry must be an object");
   const entry = {

@@ -138,6 +138,8 @@ function emptyState() {
     focused: null as Knot.WindowTarget | null,
     /** The title prefix each window was given. */
     windowTitles: new Map<Knot.WindowTarget, string>(),
+    /** The accent color key each window was given. */
+    windowAccents: new Map<Knot.WindowTarget, string>(),
     captures: new Map<Knot.CaptureId, Knot.RetainedCapture & { text: string }>(),
     views: new Map<string, FakeView>(),
     commands: new Map<string, Handler>(),
@@ -2721,6 +2723,11 @@ export const api: KnotApi = {
       fakeWindow(window);
       if (text === null) state.windowTitles.delete(window);
       else state.windowTitles.set(window, text);
+    },
+    setAccent: async (color, { window }) => {
+      fakeWindow(window);
+      if (color === null) state.windowAccents.delete(window);
+      else state.windowAccents.set(window, color);
     },
   },
   workspaces: {

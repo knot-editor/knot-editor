@@ -1041,6 +1041,11 @@ declare module "knot" {
      * when several packages set one, the latest wins.
      * @throws HostError with InvalidTarget for a closed window, or Cancelled. */
     setTitle(text: string | null, scope: { readonly window: WindowTarget }): Promise<void>;
+    /** Tints the window's toolbar with the theme color key, or clears the tint
+     * with null, so windows of different projects look different. It is
+     * cleared when the package unloads; with several packages the latest wins.
+     * @throws HostError with InvalidTarget for a closed window, or Cancelled. */
+    setAccent(color: string | null, scope: { readonly window: WindowTarget }): Promise<void>;
   }>;
   export interface OpenWindowOptions {
     /** Ordered roots for the new window; omission or an empty list opens it

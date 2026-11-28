@@ -147,7 +147,8 @@ The native window title comes from `src/app/window_titles.rs`: an extension
 sets a per-window prefix with `windows.setTitle`, and the window composes
 `<prefix> — <focused pane's active tab>`, leaving out the missing part and
 falling back to "Knot". Teardown removes a package's prefixes, and the latest
-prefix set for a window wins.
+prefix set for a window wins. The same registry holds a per-window accent
+color key, set with `windows.setAccent`, that tints the toolbar background.
 
 Right-clicking a tab header opens the tab context menu from the `tab` items of
 the menu registry ([context menus](commands.md#context-menus)). The bundled

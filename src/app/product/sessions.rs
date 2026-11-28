@@ -941,6 +941,21 @@ pub(crate) fn set_window_title(
     Ok(())
 }
 
+/// Set or clear the toolbar accent color key `lifecycle` gives `target`.
+pub(crate) fn set_window_accent(
+    target: &WindowTarget,
+    extension: knot_protocol::ExtensionId,
+    lifecycle: knot_protocol::ExtensionLifecycleId,
+    key: Option<String>,
+    cx: &mut App,
+) -> Result<(), AccessError> {
+    operations::capture_window(target, cx)?;
+    cx.default_global::<crate::app::window_titles::ApplicationWindowTitles>()
+        .0
+        .set_accent(extension, lifecycle, &target.window, key);
+    Ok(())
+}
+
 /// The bounds, state, and display of `window`, as a layout records them.
 fn window_geometry(window: &Window, cx: &App) -> crate::app::window_layout::WindowGeometry {
     use crate::app::window_layout::{WindowGeometry, WindowState};

@@ -896,7 +896,7 @@ impl KnotWindow {
                 })
                 .pr_2()
                 .text_sm()
-                .bg(theme(cx).paint_color(color::TOOLBAR_BACKGROUND))
+                .bg(self.toolbar_background(cx))
                 .text_color(theme(cx).paint_color(color::STATUS_BAR_FOREGROUND))
                 .on_mouse_down(MouseButton::Left, |event, window, _| {
                     if !NATIVE_TOOLBAR_ROW {
@@ -913,6 +913,22 @@ impl KnotWindow {
                 .child(group().children(right))
                 .into_any_element(),
         )
+    }
+
+    /// The toolbar's background, tinted with the window's accent color.
+    pub(super) fn toolbar_background(&self, cx: &Context<Self>) -> gpui::Hsla {
+        let base = theme(cx).paint_color(color::TOOLBAR_BACKGROUND);
+        let window_key = window_id(cx.entity_id());
+        let accent = cx
+            .try_global::<crate::app::window_titles::ApplicationWindowTitles>()
+            .and_then(|titles| titles.0.accent(&window_key));
+        match accent {
+            Some(key) => {
+                let tint = theme(cx).paint_color(key);
+                base.blend(tint.opacity(tokens::chrome::TOOLBAR_ACCENT_OPACITY))
+            }
+            None => base,
+        }
     }
 
     /// The title the native window shows: an extension's prefix and the
@@ -1051,10 +1067,10 @@ impl KnotWindow {
                         .min_w(zoom::rems(tokens::chrome::STATUS_BADGE_WIDTH))
                         .px(zoom::rems(4.))
                         .rounded(zoom::rems(tokens::chrome::STATUS_BADGE_HEIGHT / 2.))
-                        .text_size(zoom::rems(tokens::list::PICKER_BADGE_SIZE))
+                        .text_size(zoom::rems(tokens::chrome::STATUS_BADGE_SIZE))
                         .font_weight(FontWeight::SEMIBOLD)
-                        .bg(tint.opacity(0.18))
-                        .text_color(tint)
+                        .bg(tint)
+                        .text_color(gpui::white())
                         .child(SharedString::from(badge.text)),
                 )
             })

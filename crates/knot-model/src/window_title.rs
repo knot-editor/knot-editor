@@ -1,7 +1,7 @@
-//! Window title prefixes that extensions set and the title a window composes
-//! from one and its active tab.
+//! Per-window values that extensions set, a title prefix and an accent color
+//! key, and the title a window composes from the prefix and its active tab.
 //!
-//! A lifecycle sets at most one prefix per window. When several lifecycles
+//! A lifecycle sets at most one value of each kind per window. When several lifecycles
 //! set one for the same window, the latest set wins, and removing it reveals
 //! the previous.
 
@@ -22,6 +22,7 @@ struct Prefix {
 #[derive(Default)]
 pub struct WindowTitles {
     prefixes: Vec<Prefix>,
+    accents: Vec<Prefix>,
 }
 
 impl WindowTitles {
@@ -51,10 +52,46 @@ impl WindowTitles {
         before.as_deref() != self.prefix(window)
     }
 
-    /// Drop every prefix `lifecycle` set.
+    /// Set the accent color key `lifecycle` gives `window`, or clear it with
+    /// `None`. Returns whether the window's accent changed.
+    pub fn set_accent(
+        &mut self,
+        extension: ExtensionId,
+        lifecycle: ExtensionLifecycleId,
+        window: &str,
+        key: Option<String>,
+    ) -> bool {
+        let before = self.accent(window).map(str::to_owned);
+        self.accents.retain(|entry| {
+            !(entry.extension == extension
+                && entry.lifecycle == lifecycle
+                && entry.window == window)
+        });
+        if let Some(text) = key.filter(|key| !key.is_empty()) {
+            self.accents.push(Prefix {
+                extension,
+                lifecycle,
+                window: window.to_owned(),
+                text,
+            });
+        }
+        before.as_deref() != self.accent(window)
+    }
+
+    /// The theme color key that tints `window`'s toolbar.
+    pub fn accent(&self, window: &str) -> Option<&str> {
+        self.accents
+            .iter()
+            .rev()
+            .find(|entry| entry.window == window)
+            .map(|entry| entry.text.as_str())
+    }
+
+    /// Drop everything `lifecycle` set.
     pub fn remove_lifecycle(&mut self, extension: ExtensionId, lifecycle: ExtensionLifecycleId) {
-        self.prefixes
-            .retain(|prefix| !(prefix.extension == extension && prefix.lifecycle == lifecycle));
+        let owned = |entry: &Prefix| entry.extension == extension && entry.lifecycle == lifecycle;
+        self.prefixes.retain(|entry| !owned(entry));
+        self.accents.retain(|entry| !owned(entry));
     }
 
     pub fn prefix(&self, window: &str) -> Option<&str> {
@@ -109,6 +146,18 @@ mod tests {
         titles.remove_lifecycle(extension, second);
         assert_eq!(titles.prefix("w"), Some("one"));
         assert_eq!(titles.title("other", Some("tab")), "tab");
+    }
+
+    #[test]
+    fn accents_follow_the_latest_set_and_lifecycle_teardown() {
+        let mut titles = WindowTitles::default();
+        let (extension, lifecycle) = ids(1);
+        assert!(titles.set_accent(extension, lifecycle, "w", Some("project.color2".into())));
+        assert!(!titles.set_accent(extension, lifecycle, "w", Some("project.color2".into())));
+        assert_eq!(titles.accent("w"), Some("project.color2"));
+        assert_eq!(titles.accent("other"), None);
+        titles.remove_lifecycle(extension, lifecycle);
+        assert_eq!(titles.accent("w"), None);
     }
 
     #[test]

@@ -344,6 +344,10 @@ await commands.register("title.set", async () => {
   const [window] = await windows.list();
   await windows.setTitle("knot", { window: window.target });
 });
+await commands.register("accent.set", async () => {
+  const [window] = await windows.list();
+  await windows.setAccent("project.color2", { window: window.target });
+});
 await commands.register("title.clear", async () => {
   const [window] = await windows.list();
   await windows.setTitle(null, { window: window.target });
@@ -389,9 +393,17 @@ fn badges_paint_before_the_text_and_titles_compose_a_prefix_with_the_tab(cx: &mu
     run(&window, native_window, "title.clear", cx);
     assert_eq!(window_title(&window, cx), tab);
 
-    // Unloading the package clears its prefix.
+    // The accent tints the toolbar until the package unloads.
+    let toolbar =
+        |cx: &mut TestAppContext| window.update(cx, |window, cx| window.toolbar_background(cx));
+    let plain = toolbar(cx);
+    run(&window, native_window, "accent.set", cx);
+    assert_ne!(toolbar(cx), plain);
+
+    // Unloading the package clears its prefix and accent.
     run(&window, native_window, "title.set", cx);
     assert_eq!(window_title(&window, cx), format!("knot — {tab}"));
     host.update(cx, |host, cx| host.unload(key, cx)).unwrap();
     assert_eq!(window_title(&window, cx), tab);
+    assert_eq!(toolbar(cx), plain);
 }

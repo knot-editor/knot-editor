@@ -5821,6 +5821,23 @@ async fn set_window_title(
     })?
 }
 
+#[host_operation("setWindowAccent")]
+async fn set_window_accent(
+    context: HostContext,
+    arguments: WindowTitleUpdate,
+) -> Result<(), AccessError> {
+    let (extension, lifecycle) = (context.request.extension, context.request.lifecycle);
+    context.foreground(|_, cx| {
+        product::sessions::set_window_accent(
+            &arguments.target,
+            extension,
+            lifecycle,
+            arguments.text,
+            cx,
+        )
+    })?
+}
+
 use crate::app::languages::{LanguageDefinition, LanguageQueries, editing::EditingDefinition};
 use crate::app::syntax::{SyntaxLanguageError, SyntaxQuery};
 use knot_protocol::LanguageInfo;

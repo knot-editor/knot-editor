@@ -125,7 +125,7 @@ picker-first shape.
   the default replace. Open in New Window and Focus Window use
   `origin: "keep"`. Forget is today's Remove, with its confirmation about
   discarded suspended text unchanged.
-- The package calls `windows.setTitle` and updates the widget from the same
+- The package calls `windows.setTitle` and `windows.setAccent` and updates the widget from the same
   sync that runs today on binding and registry changes.
 - Change Color is a picker over the ten colors. Each row's badge shows the
   project's initials in that color, and `onHighlight` previews the
@@ -134,7 +134,8 @@ picker-first shape.
 
 ## Exclusions
 
-- No tinted toolbar background. Only the widget badge is colored.
+- No colored status bar or window edge. The widget badge is solid, and the
+  toolbar takes a faint tint of the project color.
 - No `projects` contract. The start surface (D061) adds one when it needs to
   list projects.
 - No hint about how many unsaved documents a suspended project holds; Forget
@@ -177,7 +178,8 @@ Done: the ten `project.color0` to `project.color9` theme keys (set by every
 bundled theme), `badge` on status items in the toolbar and the status bar, and
 `windows.setTitle` with the native title composition, documented in the
 [extension API](../extension-api/application.md) and
-[workbench](../architecture/workbench-and-lifecycle.md#status-bar).
+[workbench](../architecture/workbench-and-lifecycle.md#status-bar). Status
+badges are solid, and `windows.setAccent` tints the toolbar.
 
 ### 4. Projects picker replaces the Projects tool
 
