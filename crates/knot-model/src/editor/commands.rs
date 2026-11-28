@@ -84,3 +84,11 @@ pub const REDO_COMMAND: &str = "editor.redo";
 pub const CUT_COMMAND: &str = "editor.cut";
 pub const COPY_COMMAND: &str = "copy";
 pub const PASTE_COMMAND: &str = "editor.paste";
+/// The completion list's commands, bound while it shows.
+pub const COMPLETION_NEXT_COMMAND: &str = "editor.completion-next";
+pub const COMPLETION_PREVIOUS_COMMAND: &str = "editor.completion-previous";
+/// Replaces the typed prefix with the selected item.
+pub const COMPLETION_ACCEPT_COMMAND: &str = "editor.completion-accept";
+/// Replaces the typed prefix and the rest of the word with the selected item.
+pub const COMPLETION_ACCEPT_REPLACE_COMMAND: &str = "editor.completion-accept-replace";
+pub const COMPLETION_DISMISS_COMMAND: &str = "editor.completion-dismiss";

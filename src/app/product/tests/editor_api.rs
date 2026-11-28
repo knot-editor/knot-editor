@@ -1515,7 +1515,10 @@ fn replaying_an_accepted_completion_inserts_its_text(cx: &mut TestAppContext) {
             },
             cx,
         ));
-        editor.accept_selected_completion(cx);
+        assert!(editor.execute_completion_command(
+            knot_model::editor::commands::COMPLETION_ACCEPT_COMMAND,
+            cx
+        ));
     });
     cx.read(|cx| assert_eq!(model.read(cx).text(), "foo"));
     run_recording_command(&window, "rec.stop", Some("a"), cx);

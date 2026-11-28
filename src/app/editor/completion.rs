@@ -1,4 +1,4 @@
-//! Completion requests, aggregation, and acceptance for one view.
+//! Where one view places its completion list.
 
 use super::*;
 
@@ -19,45 +19,5 @@ impl EditorView {
             x.min((self.bounds.size.width - popup(380.)).max(px(0.))),
             y.min((self.bounds.size.height - popup(230.)).max(px(0.))),
         )
-    }
-
-    pub(super) fn completion_previous(
-        &mut self,
-        _: &CompletionPrevious,
-        _: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        self.editor
-            .update(cx, |editor, cx| editor.move_completion_selection(-1, cx));
-    }
-
-    pub(super) fn completion_next(
-        &mut self,
-        _: &CompletionNext,
-        _: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        self.editor
-            .update(cx, |editor, cx| editor.move_completion_selection(1, cx));
-    }
-
-    pub(super) fn completion_accept(
-        &mut self,
-        _: &CompletionAccept,
-        _: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        self.editor
-            .update(cx, |editor, cx| editor.accept_selected_completion(cx));
-    }
-
-    pub(super) fn completion_dismiss(
-        &mut self,
-        _: &CompletionDismiss,
-        _: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        self.editor
-            .update(cx, |editor, cx| editor.dismiss_completion(cx));
     }
 }

@@ -51,13 +51,13 @@ use std::{
 
 use knot_core::anchored_range::AnchoredRangeId;
 use knot_protocol::{
-    ByteRange, ContributionCommand, DecorationStyle, GutterStyle, ProviderRegistrationId, TextEdit,
+    ByteRange, ContributionCommand, DecorationStyle, GutterStyle, ProviderRegistrationId,
 };
 
 use crate::{
     buffer::{BufferModel, ContributionSource, ResolvedEditorContribution, decoration_precedence},
     completion::{
-        CompletionController, CompletionProviderRegistration, CompletionRequest,
+        CompletionController, CompletionItemId, CompletionProviderRegistration, CompletionRequest,
         CompletionResponse, CompletionSurface,
     },
     history::{EditGroupKind, EditGrouping, HistoryViewChange, HistoryViewState},
@@ -84,6 +84,8 @@ pub struct EditorSettings {
     pub trim_trailing_whitespace: bool,
     /// Whether a save ends a text with a line terminator.
     pub insert_final_newline: bool,
+    /// How completion items match the typed prefix.
+    pub completion_styles: Vec<crate::matching::MatchStyle>,
 }
 
 impl Default for EditorSettings {
@@ -97,6 +99,7 @@ impl Default for EditorSettings {
             scroll_beyond_last_line: true,
             trim_trailing_whitespace: true,
             insert_final_newline: true,
+            completion_styles: crate::matching::DEFAULT_STYLES.to_vec(),
         }
     }
 }
@@ -114,6 +117,9 @@ pub enum EditorEffect {
     /// its text.
     DetectIndentation { document: uuid::Uuid },
 }
+
+/// The key context an editor holds while its completion list shows.
+pub const COMPLETION_KEY_CONTEXT: &str = "completion";
 
 static NEXT_HISTORY_CONTEXT: AtomicU64 = AtomicU64::new(1);
 
@@ -376,7 +382,8 @@ impl EditorState {
     }
 
     /// Follow a change to `buffer` that this editor did not make, or that it
-    /// made through another path: drop a completion the change outdated,
+    /// made through another path: drop a completion the change outdated (a
+    /// completion follows only this editor's own edits at the caret),
     /// refresh derived state and the selection's anchored position, and
     /// apply an undo or redo's restored selection or a pending indent.
     pub fn buffer_changed(&mut self, buffer: &mut BufferModel) {
@@ -639,8 +646,9 @@ impl EditorState {
         (state.anchor, state.caret)
     }
 
-    /// The key contexts some live lifecycle has set on this editor, and
-    /// `popover:<id>` and `zone:<id>` for each open popover and zone.
+    /// The key contexts some live lifecycle has set on this editor,
+    /// `popover:<id>` and `zone:<id>` for each open popover and zone, and
+    /// [`COMPLETION_KEY_CONTEXT`] while the completion list shows.
     pub fn key_contexts(&self) -> Vec<&str> {
         let mut contexts = self
             .key_contexts
@@ -648,6 +656,11 @@ impl EditorState {
             .map(|(_, name)| name.as_ref())
             .chain(self.popovers.contexts())
             .chain(self.zones.contexts())
+            .chain(
+                self.completion_surface
+                    .is_some()
+                    .then_some(COMPLETION_KEY_CONTEXT),
+            )
             .collect::<Vec<_>>();
         contexts.sort_unstable();
         contexts.dedup();
@@ -938,7 +951,7 @@ impl EditorState {
     fn finish_position_change(&mut self, buffer: &mut BufferModel) {
         self.reveal_caret_folds(buffer);
         self.prune_auto_closed(buffer);
-        self.dismiss_completion();
+        self.follow_completion(buffer);
         self.reveal_caret = true;
         self.ensure_cursor_visible();
         self.clamp_scroll();
@@ -1207,7 +1220,6 @@ impl EditorState {
         view: HistoryViewChange,
         buffer: &mut BufferModel,
     ) {
-        self.dismiss_completion();
         // A read-only or closed buffer refuses the edit and stays as it was.
         let _ = if let Some(kind) = grouping {
             buffer.replace_grouped_from_view(

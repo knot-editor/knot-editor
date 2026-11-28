@@ -137,8 +137,10 @@ A completion provider is a registration of the Knot-defined `completion`
 [contract](extension-host.md#providers), so every registration
 contributes, ordered by registration and labelled with its package. An editor
 completion invocation snapshots those registrations, the buffer revision,
-cursor and prefix range, and a view-local generation before the application
-fans requests out to independent extension runtimes. Each request is an
+the word prefix before the caret, and a view-local generation before the
+application fans requests out to independent extension runtimes. The prefix and
+the suffix (the word characters right after the caret) come from the editor's
+word segmentation. Each request is an
 ordinary provider call of `provideCompletions` with the editor's window: its
 JSON argument names the document, revision, cursor, and prefix, and the JSON
 result is validated against the descriptor the provider served and then parsed
@@ -158,13 +160,24 @@ Editor -> CompletionController -> independent extension runtimes
 ```
 
 Responses reach a controller only while the registration and lifecycle remain
-live and weak editor identity, active generation, and public revision still
-match. The controller merges partial results deterministically
+live and weak editor identity and active generation still match. A session
+survives the editor's own edits and caret moves that stay inside the word it
+opened on: each one updates the prefix and the followed revision, and the
+controller refilters the items it already has through the shared
+[matcher](../../crates/knot-model/src/matching.rs) with `completion.styles`, so a keystroke calls no
+JavaScript and a response to an earlier prefix still applies. The session
+closes when the caret leaves the word, a selection appears, the buffer changes
+from elsewhere, or nothing is left to show. An item whose insertion text equals
+the prefix is hidden, so Enter after typing a whole word inserts a newline.
+
+The controller merges partial results deterministically
 and assigns stable semantic item identities. The native list surface presents
-the current immutable snapshot and tracks selection by item identity, so
-presentation updates never restart provider work. Acceptance
-resolves the selected identity through the controller and performs one
-revision-checked prefix replacement.
+the current immutable snapshot with picker rows and highlighted match ranges,
+and tracks selection by item identity, so presentation updates never restart
+provider work. While it shows, the editor holds the `completion` key context
+for the list's [commands](commands.md#completion-keys). Acceptance resolves
+the selected identity through the controller and replaces the prefix (Enter)
+or the prefix and the suffix (Tab) as one undo step.
 
 - Completion composition is feature-specific and independent of arrival timing.
   Filtering, ranking, and deduplication rules live in the
@@ -174,7 +187,7 @@ revision-checked prefix replacement.
   without re-registration.
 
 Applicability, automatic triggers, streaming, active cancellation of superseded
-requests, timeouts, backpressure, richer edits, and popup polish remain deferred.
+requests, timeouts, backpressure, and richer edits remain deferred.
 
 ## Icons
 

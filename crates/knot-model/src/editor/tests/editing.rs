@@ -1,10 +1,9 @@
-//! Typing, deletion, movement, undo across editors, composition, completion,
+//! Typing, deletion, movement, undo across editors, composition,
 //! selection reveals, view state, and contribution projection.
 
 use knot_protocol::{Decoration, ExtensionId, ExtensionKey, ExtensionLifecycleId, GutterMark};
 
 use super::*;
-use crate::completion::{CompletionProviderRegistration, CompletionResponse, CompletionResultItem};
 
 /// The text the last copy or cut put on the clipboard.
 fn clipboard(f: &mut Fixture) -> Option<String> {
@@ -277,47 +276,6 @@ fn constructs_from_arbitrary_buffer_text() {
 }
 
 #[test]
-fn completion_acceptance_rechecks_the_captured_revision() {
-    let providers = vec![CompletionProviderRegistration {
-        id: ProviderRegistrationId::new(1),
-        extension: ExtensionId::new(1),
-        lifecycle: ExtensionLifecycleId::new(1),
-        label: "fixture".into(),
-    }];
-    let open = |f: &mut Fixture| {
-        f.editor.cursor_col = 2;
-        let request = f
-            .editor
-            .start_completion(providers.clone(), &f.buffer)
-            .remove(0)
-            .1;
-        assert!(f.editor.apply_completion_response(
-            CompletionResponse {
-                registration: request.registration,
-                revision: request.revision,
-                generation: request.generation,
-                result: Ok(vec![CompletionResultItem {
-                    label: "foo".into(),
-                    insert_text: "foo".into(),
-                }]),
-            },
-            &f.buffer,
-        ));
-    };
-
-    let mut f = Fixture::new("fo");
-    open(&mut f);
-    assert!(f.buffer.replace(0..0, "x").unwrap());
-    f.editor.accept_selected_completion(&mut f.buffer);
-    assert_eq!(f.text(), "xfo");
-
-    let mut f = Fixture::new("fo");
-    open(&mut f);
-    f.editor.accept_selected_completion(&mut f.buffer);
-    assert_eq!(f.text(), "foo");
-}
-
-#[test]
 fn typing_can_replace_the_characters_before_the_caret() {
     let mut f = Fixture::new("say 😀fo");
     f.editor.cursor_col = f.buffer.line_range(0).end;
@@ -353,36 +311,6 @@ fn recordings_collect_input_independently() {
         vec![RecordedCommand::typed("b", 3)]
     );
     assert!(!f.editor.is_recording());
-}
-
-#[test]
-fn an_accepted_completion_reports_what_it_typed() {
-    let providers = vec![CompletionProviderRegistration {
-        id: ProviderRegistrationId::new(1),
-        extension: ExtensionId::new(1),
-        lifecycle: ExtensionLifecycleId::new(1),
-        label: "fixture".into(),
-    }];
-    let mut f = Fixture::new("fo");
-    f.editor.cursor_col = 2;
-    let request = f.editor.start_completion(providers, &f.buffer).remove(0).1;
-    f.editor.apply_completion_response(
-        CompletionResponse {
-            registration: request.registration,
-            revision: request.revision,
-            generation: request.generation,
-            result: Ok(vec![CompletionResultItem {
-                label: "foo".into(),
-                insert_text: "foo".into(),
-            }]),
-        },
-        &f.buffer,
-    );
-    assert_eq!(
-        f.editor.accept_selected_completion(&mut f.buffer),
-        Some(RecordedCommand::typed("foo", 2))
-    );
-    assert_eq!(f.editor.accept_selected_completion(&mut f.buffer), None);
 }
 
 fn hundred_lines() -> Fixture {

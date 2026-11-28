@@ -9,6 +9,7 @@ impl EditorState {
     pub fn execute_editing_command(&mut self, command: &str, buffer: &mut BufferModel) -> bool {
         if command == commands::UNDO_COMMAND || command == commands::REDO_COMMAND {
             self.break_history_group(buffer);
+            self.dismiss_completion();
             self.marked_range_utf16 = None;
             self.preferred_column = None;
             let changed = if command == commands::UNDO_COMMAND {

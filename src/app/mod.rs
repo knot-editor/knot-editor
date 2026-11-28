@@ -82,16 +82,6 @@ fn allow_thread_wakeups(cx: &App) {
     let _ = cx;
 }
 
-actions!(
-    knot,
-    [
-        CompletionPrevious,
-        CompletionNext,
-        CompletionAccept,
-        CompletionDismiss
-    ]
-);
-
 const EDITOR_KEY_CONTEXT: &str = "editor";
 const TREE_KEY_CONTEXT: &str = "tree";
 const TERMINAL_KEY_CONTEXT: &str = "terminal";

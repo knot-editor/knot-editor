@@ -43,7 +43,7 @@ pub(crate) use knot_model::editor::*;
 use super::commands::dispatch as commands;
 
 use super::{
-    CompletionAccept, CompletionDismiss, CompletionNext, CompletionPrevious, EDITOR_KEY_CONTEXT,
+    EDITOR_KEY_CONTEXT,
     completion::{CompletionProviderRegistration, CompletionRequest, CompletionResponse},
     model::{Buffer, BufferModel, ContributionSource},
     settings::{self, ApplicationSettings, SettingsScope},
@@ -585,25 +585,54 @@ impl Editor {
         cx.notify();
     }
 
-    fn move_completion_selection(&mut self, delta: isize, cx: &mut Context<Self>) {
-        self.state.move_completion_selection(delta);
+    /// Run the completion list command `command`; false when no list shows.
+    pub(crate) fn execute_completion_command(
+        &mut self,
+        command: &str,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        if self.state.completion_surface().is_none() {
+            return false;
+        }
+        match command {
+            commands::COMPLETION_NEXT_COMMAND => {
+                self.state.move_completion_selection(1);
+            }
+            commands::COMPLETION_PREVIOUS_COMMAND => {
+                self.state.move_completion_selection(-1);
+            }
+            commands::COMPLETION_ACCEPT_COMMAND => self.accept_selected_completion(false, cx),
+            commands::COMPLETION_ACCEPT_REPLACE_COMMAND => {
+                self.accept_selected_completion(true, cx)
+            }
+            commands::COMPLETION_DISMISS_COMMAND => self.state.dismiss_completion(),
+            _ => return false,
+        }
+        let generation = self.state.completion_generation();
+        self.completion_tasks
+            .retain(|(task, _, _)| Some(*task) == generation);
         cx.notify();
+        true
     }
 
-    /// Accept the selected completion, recording the text it typed.
-    pub(super) fn accept_selected_completion(&mut self, cx: &mut Context<Self>) {
+    /// Accept item `id` of the completion list, as a click does.
+    pub(crate) fn accept_completion_item(
+        &mut self,
+        id: knot_model::completion::CompletionItemId,
+        cx: &mut Context<Self>,
+    ) {
+        self.state.select_completion_item(id);
+        self.accept_selected_completion(false, cx);
+    }
+
+    /// Accept the selected completion, recording the input that replays it.
+    fn accept_selected_completion(&mut self, replace_suffix: bool, cx: &mut Context<Self>) {
         let accepted = self.update_state(cx, |editor, buffer| {
-            editor.accept_selected_completion(buffer)
+            editor.accept_selected_completion(replace_suffix, buffer)
         });
-        if let Some(entry) = accepted {
+        for entry in accepted.into_iter().flatten() {
             self.state.record_input(entry);
         }
-    }
-
-    fn dismiss_completion(&mut self, cx: &mut Context<Self>) {
-        self.state.dismiss_completion();
-        self.completion_tasks.clear();
-        cx.notify();
     }
 
     /// Collapse the lines `lines`; see [`EditorState::fold`].
@@ -864,6 +893,10 @@ fn editor_settings(kind: &str, model: &BufferModel, cx: &App) -> EditorSettings 
         scroll_beyond_last_line: settings::editor_scroll_beyond_last_line(&scope, cx),
         trim_trailing_whitespace: settings::files_trim_trailing_whitespace(&scope, cx),
         insert_final_newline: settings::files_insert_final_newline(&scope, cx),
+        completion_styles: knot_model::matching::styles_from_names(&settings::strings(
+            settings::COMPLETION_STYLES,
+            cx,
+        )),
     }
 }
 

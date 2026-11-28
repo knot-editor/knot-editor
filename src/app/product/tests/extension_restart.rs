@@ -154,6 +154,10 @@ impl Fixture {
         dispatch_product_command(&self.window, self.native_window, name, cx)
     }
 
+    pub(super) fn window(&self) -> &Entity<KnotWindow> {
+        &self.window
+    }
+
     pub(super) fn clipboard_after(&self, name: &'static str, cx: &mut TestAppContext) -> String {
         let execution = self.command(name, cx);
         assert_eq!(wait_for_command(execution, cx), CommandOutcome::Completed);

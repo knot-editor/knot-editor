@@ -556,13 +556,9 @@ await commands.register("api.owned-cleanup", async () => {
                     .resolve("api.owned")
                     .is_err()
             );
-            let (items, pending, _, _) = editor
-                .read(cx)
-                .editor()
-                .read(cx)
-                .completion_state()
-                .unwrap();
-            assert_eq!((items, pending), (0, 0));
+            // With its only provider gone, the completion has nothing to
+            // show and closes.
+            assert_eq!(editor.read(cx).editor().read(cx).completion_state(), None);
         });
         if explicit_cleanup {
             host.update(cx, |host, cx| host.unload(key, cx).unwrap());

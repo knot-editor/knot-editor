@@ -121,6 +121,86 @@ fn a_malformed_completion_fails_only_its_own_provider(cx: &mut TestAppContext) {
     );
 }
 
+const COMPLETION_WORDS: &str = r#"
+import { completionContract } from "knot";
+await completionContract.serve({
+  provideCompletions() {
+    return ["foobar", "football", "bar"].map((word) => ({ label: word, insertText: word }));
+  },
+});
+"#;
+
+/// Open the completion list with its key and wait for its items.
+fn show_completions_by_key(fixture: &Fixture, cx: &mut TestAppContext) -> Vec<String> {
+    press_keys(fixture.window(), "ctrl-space", cx);
+    let editor = fixture.editor(cx);
+    crate::test_support::wait_until(cx, |cx| {
+        cx.read(|cx| {
+            editor
+                .read(cx)
+                .completion_state()
+                .is_some_and(|(_, pending, _, _)| pending == 0)
+        })
+    });
+    cx.read(|cx| {
+        editor
+            .read(cx)
+            .completion_surface()
+            .unwrap()
+            .snapshot()
+            .items
+            .iter()
+            .map(|item| item.label.clone())
+            .collect()
+    })
+}
+
+#[gpui::test]
+fn the_completion_list_follows_typing_and_accepts_with_its_keys(cx: &mut TestAppContext) {
+    let fixture = start_allowing_failures(&[("@example/words", &[], COMPLETION_WORDS)], cx);
+    let window = fixture.window().clone();
+    let editor = fixture.editor(cx);
+    let text = |cx: &mut TestAppContext| cx.read(|cx| editor.read(cx).model().read(cx).text());
+
+    cx.update(super::super::bind_product_keys);
+    type_text(&window, "fo", cx);
+    assert_eq!(
+        show_completions_by_key(&fixture, cx),
+        ["foobar", "football"]
+    );
+    type_text(&window, "ot", cx);
+    let listed = cx.read(|cx| {
+        editor
+            .read(cx)
+            .completion_surface()
+            .unwrap()
+            .snapshot()
+            .items[0]
+            .label
+            .clone()
+    });
+    assert_eq!(listed, "football");
+    press_keys(&window, "enter", cx);
+    assert_eq!(text(cx), "football");
+
+    // Tab replaces the rest of the word too; Down moves the selection.
+    press_keys(&window, "enter", cx);
+    type_text(&window, "foxyz", cx);
+    press_keys(&window, "left left left", cx);
+    show_completions_by_key(&fixture, cx);
+    press_keys(&window, "down tab", cx);
+    assert_eq!(text(cx), "football\nfootball");
+
+    // Escape closes the list, and Enter types a newline again.
+    press_keys(&window, "enter", cx);
+    type_text(&window, "fo", cx);
+    show_completions_by_key(&fixture, cx);
+    press_keys(&window, "escape", cx);
+    cx.read(|cx| assert!(editor.read(cx).completion_surface().is_none()));
+    press_keys(&window, "enter", cx);
+    assert_eq!(text(cx), "football\nfootball\nfo\n");
+}
+
 const PASTE_PROVIDER: &str = r#"
 import { languages, pasteContract } from "knot";
 await languages.register({

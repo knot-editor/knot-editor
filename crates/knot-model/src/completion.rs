@@ -1,5 +1,7 @@
 //! Completion sessions: requests to the registered providers, the aggregated
-//! items and failures they answer with, and the list selection.
+//! items and failures they answer with, and the list selection. A session
+//! asks its providers once and refilters their items natively, with the
+//! user's match styles, as the typed prefix changes.
 
 use std::{
     collections::{HashMap, HashSet},
@@ -8,6 +10,8 @@ use std::{
 };
 
 use knot_protocol::{ExtensionId, ExtensionLifecycleId, ProviderRegistrationId};
+
+use crate::matching::{MatchStyle, Matcher, Query};
 
 /// One provider's request of an open completion. The provider receives it as
 /// the JSON argument of `provideCompletions`, with the document it completes.
@@ -74,6 +78,8 @@ pub struct CompletionItem {
     pub label: String,
     pub insert_text: String,
     pub provider_label: String,
+    /// The byte ranges of `label` the prefix matched.
+    pub label_matches: Vec<Range<usize>>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -121,29 +127,72 @@ fn preserve_selection(snapshot: &CompletionSnapshot, selected: &mut Option<Compl
     }
 }
 
+/// The rows the completion list shows at once.
+pub const COMPLETION_VISIBLE_ROWS: usize = 8;
+
 /// The native completion list presenting one aggregated snapshot.
 pub struct CompletionSurface {
     snapshot: CompletionSnapshot,
     selected: Option<CompletionItemId>,
+    /// The index of the first row shown.
+    scroll: usize,
 }
 
 impl CompletionSurface {
     pub fn attach(snapshot: CompletionSnapshot) -> Self {
         let selected = initial_selection(&snapshot);
-        Self { snapshot, selected }
+        Self {
+            snapshot,
+            selected,
+            scroll: 0,
+        }
     }
 
     pub fn update(&mut self, snapshot: CompletionSnapshot) {
         self.snapshot = snapshot;
         preserve_selection(&self.snapshot, &mut self.selected);
+        self.reveal_selection();
     }
 
     pub fn move_selection(&mut self, delta: isize) {
         move_selection(&self.snapshot, &mut self.selected, delta);
+        self.reveal_selection();
+    }
+
+    /// Select item `id`, when the list shows it.
+    pub fn select(&mut self, id: CompletionItemId) {
+        if self.snapshot.items.iter().any(|item| item.id == id) {
+            self.selected = Some(id);
+            self.reveal_selection();
+        }
     }
 
     pub fn selected_item(&self) -> Option<CompletionItemId> {
         self.selected
+    }
+
+    /// The rows shown, at most [`COMPLETION_VISIBLE_ROWS`] from the scroll
+    /// position, which keeps the selection in view.
+    pub fn visible_items(&self) -> &[CompletionItem] {
+        let items = &self.snapshot.items;
+        let start = self.scroll.min(items.len());
+        &items[start..(start + COMPLETION_VISIBLE_ROWS).min(items.len())]
+    }
+
+    fn reveal_selection(&mut self) {
+        let items = &self.snapshot.items;
+        let index = self
+            .selected
+            .and_then(|selected| items.iter().position(|item| item.id == selected))
+            .unwrap_or(0);
+        if index < self.scroll {
+            self.scroll = index;
+        } else if index >= self.scroll + COMPLETION_VISIBLE_ROWS {
+            self.scroll = index + 1 - COMPLETION_VISIBLE_ROWS;
+        }
+        self.scroll = self
+            .scroll
+            .min(items.len().saturating_sub(COMPLETION_VISIBLE_ROWS));
     }
 
     pub fn snapshot(&self) -> &CompletionSnapshot {
@@ -155,7 +204,6 @@ impl CompletionSurface {
 struct ProviderItem {
     id: CompletionItemId,
     item: CompletionResultItem,
-    local_order: usize,
 }
 
 #[derive(Clone, Debug)]
@@ -171,23 +219,28 @@ struct SessionProvider {
     state: ProviderState,
 }
 
+/// One completion session: the word prefix it completes, as of the buffer
+/// revision it last followed, and its providers' answers.
 pub struct CompletionController {
     revision: u64,
-    cursor_byte_offset: usize,
     prefix_range: Range<usize>,
     prefix: String,
+    styles: Vec<MatchStyle>,
     generation: u64,
     next_item_id: u64,
     providers: HashMap<ProviderRegistrationId, SessionProvider>,
+    matcher: Matcher,
     snapshot: CompletionSnapshot,
 }
 
 impl CompletionController {
+    /// A session completing `prefix`, the text of `prefix_range` at
+    /// `revision`, whose items match it by `styles`.
     pub fn new(
         revision: u64,
-        cursor_byte_offset: usize,
         prefix_range: Range<usize>,
         prefix: String,
+        styles: Vec<MatchStyle>,
         generation: u64,
         registrations: Vec<CompletionProviderRegistration>,
     ) -> Self {
@@ -206,12 +259,13 @@ impl CompletionController {
             .collect();
         Self {
             revision,
-            cursor_byte_offset,
             prefix_range,
             prefix,
+            styles,
             generation,
             next_item_id: 1,
             providers,
+            matcher: Matcher::new(),
             snapshot: CompletionSnapshot {
                 items: Arc::from([]),
                 pending_provider_count,
@@ -233,7 +287,7 @@ impl CompletionController {
                 let request = CompletionRequest {
                     registration: provider.id,
                     revision: self.revision,
-                    cursor_byte_offset: self.cursor_byte_offset,
+                    cursor_byte_offset: self.prefix_range.end,
                     prefix: self.prefix.clone(),
                     generation: self.generation,
                 };
@@ -262,8 +316,30 @@ impl CompletionController {
         self.snapshot.items.iter().find(|item| item.id == id)
     }
 
+    /// Follow an edit inside the word: complete `prefix`, the text of
+    /// `prefix_range` at `revision`, refiltering the items already answered.
+    pub fn refilter(&mut self, revision: u64, prefix_range: Range<usize>, prefix: String) {
+        self.revision = revision;
+        self.prefix_range = prefix_range;
+        if self.prefix != prefix {
+            self.prefix = prefix;
+            self.rebuild_snapshot();
+        }
+    }
+
+    /// Whether nothing is left to show: no item matches, no provider is
+    /// still answering, and none failed.
+    pub fn is_empty(&self) -> bool {
+        self.snapshot.items.is_empty()
+            && self.snapshot.pending_provider_count == 0
+            && self.snapshot.failures.is_empty()
+    }
+
+    /// Merge a provider's answer to this session's request. An answer to a
+    /// request made at an earlier prefix still applies: its items refilter
+    /// for the current one.
     pub fn apply_response(&mut self, response: CompletionResponse) -> bool {
-        if response.revision != self.revision || response.generation != self.generation {
+        if response.generation != self.generation {
             return false;
         }
         let Some(provider) = self.providers.get_mut(&response.registration) else {
@@ -276,18 +352,13 @@ impl CompletionController {
             Ok(items) => ProviderState::Successful(
                 items
                     .into_iter()
-                    .enumerate()
-                    .map(|(local_order, item)| {
+                    .map(|item| {
                         let id = CompletionItemId(self.next_item_id);
                         self.next_item_id = self
                             .next_item_id
                             .checked_add(1)
                             .expect("completion item identity space exhausted");
-                        ProviderItem {
-                            id,
-                            item,
-                            local_order,
-                        }
+                        ProviderItem { id, item }
                     })
                     .collect(),
             ),
@@ -306,69 +377,58 @@ impl CompletionController {
     }
 
     fn rebuild_snapshot(&mut self) {
-        let mut ranked = Vec::new();
+        let mut providers = self.providers.values().collect::<Vec<_>>();
+        providers.sort_by_key(|provider| provider.registration.id.value());
+        let mut candidates = Vec::new();
         let mut failures = Vec::new();
         let mut pending_provider_count = 0;
-        for provider in self.providers.values() {
+        for provider in providers {
             match &provider.state {
                 ProviderState::Pending => pending_provider_count += 1,
-                ProviderState::Failed(message) => failures.push((
-                    provider.registration.id.value(),
-                    CompletionFailure {
-                        provider_label: provider.registration.label.clone(),
-                        message: message.clone(),
-                    },
-                )),
+                ProviderState::Failed(message) => failures.push(CompletionFailure {
+                    provider_label: provider.registration.label.clone(),
+                    message: message.clone(),
+                }),
                 ProviderState::Successful(items) => {
-                    for item in items {
-                        let match_rank = if item.item.label.starts_with(&self.prefix) {
-                            0
-                        } else if item
-                            .item
-                            .label
-                            .get(..self.prefix.len())
-                            .is_some_and(|start| start.eq_ignore_ascii_case(&self.prefix))
-                        {
-                            1
-                        } else {
-                            continue;
-                        };
-                        ranked.push((
-                            match_rank,
-                            provider.registration.id.value(),
-                            item.local_order,
-                            CompletionItem {
-                                id: item.id,
-                                label: item.item.label.clone(),
-                                insert_text: item.item.insert_text.clone(),
-                                provider_label: provider.registration.label.clone(),
-                            },
-                        ));
-                    }
+                    // An item that only repeats the typed prefix completes
+                    // nothing.
+                    candidates.extend(
+                        items
+                            .iter()
+                            .filter(|item| item.item.insert_text != self.prefix)
+                            .map(|item| (&provider.registration, item)),
+                    );
                 }
             }
         }
-        ranked.sort_by_key(|(match_rank, provider_order, local_order, _)| {
-            (*match_rank, *provider_order, *local_order)
-        });
-        failures.sort_by_key(|(provider_order, _)| *provider_order);
+        let query = Query::new(&self.prefix, &self.styles);
+        let labels = candidates
+            .iter()
+            .map(|(_, item)| item.item.label.as_str())
+            .collect::<Vec<_>>();
+        // Ranking is stable, so registration order and then each provider's
+        // own order break ties.
+        let ranked = self.matcher.rank(&query, &labels);
         let mut insertion_texts = HashSet::new();
+        let items = ranked
+            .into_iter()
+            .filter_map(|(index, found)| {
+                let (registration, item) = candidates[index];
+                insertion_texts
+                    .insert(item.item.insert_text.as_str())
+                    .then(|| CompletionItem {
+                        id: item.id,
+                        label: item.item.label.clone(),
+                        insert_text: item.item.insert_text.clone(),
+                        provider_label: registration.label.clone(),
+                        label_matches: found.ranges,
+                    })
+            })
+            .collect::<Vec<_>>();
         self.snapshot = CompletionSnapshot {
-            items: ranked
-                .into_iter()
-                .filter_map(|(_, _, _, item)| {
-                    insertion_texts
-                        .insert(item.insert_text.clone())
-                        .then_some(item)
-                })
-                .collect::<Vec<_>>()
-                .into(),
+            items: items.into(),
             pending_provider_count,
-            failures: failures
-                .into_iter()
-                .map(|(_, failure)| failure)
-                .collect::<Vec<_>>()
-                .into(),
+            failures: failures.into(),
         };
     }
 }
@@ -392,6 +452,7 @@ mod tests {
         CompletionSnapshot, CompletionSurface,
     };
     use super::{CompletionRequest, CompletionResponse, CompletionResultItem};
+    use crate::matching::{DEFAULT_STYLES, MatchStyle};
     use knot_protocol::{ExtensionId, ExtensionLifecycleId, ProviderRegistrationId};
 
     fn provider(id: u64, label: &str) -> CompletionProviderRegistration {
@@ -448,9 +509,9 @@ mod tests {
             let (first, second) = (provider(1, "first"), provider(2, "second"));
             let mut controller = CompletionController::new(
                 4,
-                3,
                 0..3,
                 "foo".into(),
+                vec![MatchStyle::Prefix],
                 7,
                 vec![first.clone(), second.clone()],
             );
@@ -507,29 +568,29 @@ mod tests {
 
         let expected = vec![
             ("fooOne".into(), "first".into()),
-            ("fooThree".into(), "second".into()),
             ("FooTwo".into(), "first".into()),
+            ("fooThree".into(), "second".into()),
         ];
         assert_eq!(merged(false), expected);
         assert_eq!(merged(true), expected);
     }
 
     #[test]
-    fn stale_duplicate_and_failed_responses_are_isolated() {
+    fn superseded_duplicate_and_failed_responses_are_isolated() {
         let (first, second) = (provider(1, "first"), provider(2, "second"));
         let mut controller = CompletionController::new(
             2,
-            0,
             0..0,
             String::new(),
+            DEFAULT_STYLES.to_vec(),
             3,
             vec![first.clone(), second.clone()],
         );
 
         assert!(!controller.apply_response(CompletionResponse {
             registration: first.id,
-            revision: 1,
-            generation: 3,
+            revision: 2,
+            generation: 2,
             result: Ok(Vec::new()),
         }));
         assert!(controller.apply_response(CompletionResponse {
@@ -570,6 +631,7 @@ mod tests {
                         label: (*label).into(),
                         insert_text: (*label).into(),
                         provider_label: "fixture".into(),
+                        label_matches: Vec::new(),
                     })
                     .collect::<Vec<_>>()
                     .into(),
@@ -594,6 +656,7 @@ mod tests {
                 label: format!("item{id}"),
                 insert_text: format!("item{id}"),
                 provider_label: "fixture".into(),
+                label_matches: Vec::new(),
             })
             .collect::<Vec<_>>();
         let mut list = CompletionSurface::attach(CompletionSnapshot {

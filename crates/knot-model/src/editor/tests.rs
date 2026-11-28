@@ -6,6 +6,7 @@ use crate::syntax::{LanguageResolver, SyntaxLanguage, SyntaxState};
 mod blocks;
 mod brackets;
 mod comments;
+mod completion;
 mod decorations;
 mod editing;
 mod folding;

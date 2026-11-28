@@ -39,10 +39,10 @@ fn every_preset_binding_is_unique_and_names_a_native_or_bundled_command() {
         for binding in knot_preset(platform) {
             let key = canonical_key(&binding.key)
                 .unwrap_or_else(|_| panic!("{platform:?}: invalid key {}", binding.key));
-            let view = binding.view;
+            let (view, context) = (binding.view, binding.context);
             assert!(
-                seen.insert((key.clone(), view.clone())),
-                "{platform:?}: {key} bound twice in {view:?}"
+                seen.insert((key.clone(), view.clone(), context.clone())),
+                "{platform:?}: {key} bound twice in {view:?} {context:?}"
             );
             if let Some(command) = binding.command {
                 assert!(
@@ -52,6 +52,45 @@ fn every_preset_binding_is_unique_and_names_a_native_or_bundled_command() {
                 );
             }
         }
+    }
+}
+
+#[test]
+fn the_completion_list_keys_apply_only_while_the_list_shows() {
+    let context = knot_model::editor::COMPLETION_KEY_CONTEXT;
+    for platform in PLATFORMS {
+        let registry = preset_registry(platform);
+        let in_list = |key: &str| match registry.resolve_in(
+            &canonical_key(key).unwrap(),
+            Some("editor"),
+            &[context],
+        ) {
+            Some(BindingResolution::Command(command)) => Some(command.name.to_string()),
+            _ => None,
+        };
+        for (key, command) in [
+            ("down", COMPLETION_NEXT_COMMAND),
+            ("ctrl-n", COMPLETION_NEXT_COMMAND),
+            ("up", COMPLETION_PREVIOUS_COMMAND),
+            ("ctrl-p", COMPLETION_PREVIOUS_COMMAND),
+            ("enter", COMPLETION_ACCEPT_COMMAND),
+            ("tab", COMPLETION_ACCEPT_REPLACE_COMMAND),
+            ("escape", COMPLETION_DISMISS_COMMAND),
+        ] {
+            assert_eq!(
+                in_list(key).as_deref(),
+                Some(command),
+                "{platform:?}: {key}"
+            );
+        }
+        assert_eq!(
+            resolved(&registry, "enter", Some("editor")).as_deref(),
+            Some(INSERT_NEWLINE_COMMAND)
+        );
+        assert_eq!(
+            resolved(&registry, "ctrl-space", Some("editor")).as_deref(),
+            Some(SHOW_COMPLETIONS_COMMAND)
+        );
     }
 }
 

@@ -20,12 +20,9 @@ impl Render for EditorView {
         let editor = self.editor.read(cx);
         let mut key_context = KeyContext::default();
         key_context.add(EDITOR_KEY_CONTEXT);
-        if editor.completion_surface().is_some() {
-            key_context.add("editor_completion");
-        }
         let completion = editor.completion_surface().map(|surface| {
             let anchor = self.completion_anchor(editor, window, cx);
-            crate::app::completion::render_completion(surface, anchor, theme(cx))
+            crate::app::completion::render_completion(surface, anchor, self.editor.clone(), cx)
         });
         let popovers = self.render_popovers(cx);
         let zones = self.render_zones(cx);
@@ -58,10 +55,6 @@ impl Render for EditorView {
             // listeners below actually receive keystrokes.
             .track_focus(&self.focus)
             .key_context(key_context)
-            .on_action(cx.listener(Self::completion_previous))
-            .on_action(cx.listener(Self::completion_next))
-            .on_action(cx.listener(Self::completion_accept))
-            .on_action(cx.listener(Self::completion_dismiss))
             .on_mouse_down_out(cx.listener(|this, _, _, cx| {
                 this.editor
                     .update(cx, |editor, cx| editor.close_popovers_for_click(cx));

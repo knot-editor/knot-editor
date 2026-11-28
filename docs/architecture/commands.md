@@ -134,6 +134,22 @@ of the editor a focused popover view floats over. It does nothing while a bar
 field has the keys or a key sequence is pending, and reaches the keymap when no
 popover is open.
 
+### Completion keys
+
+While an editor's completion list shows, the editor holds the native key
+context `completion`, and the Knot preset binds there:
+
+- Down and Ctrl+N to `editor.completion-next`, Up and Ctrl+P to
+  `editor.completion-previous`
+- Enter to `editor.completion-accept`, which replaces the typed prefix
+- Tab to `editor.completion-accept-replace`, which also replaces the rest of
+  the word after the caret
+- Escape to `editor.completion-dismiss`
+
+Ctrl+Space runs `editor.show-completions` in any editor. The list commands are
+hidden from the palette and are not recorded; an accepted item records the
+text it typed instead (see [Recording](#recording)).
+
 ### Picker keys
 
 While a transient picker has Knot-side focus, the router resolves keys
@@ -217,7 +233,8 @@ opening the palette or switching tabs, and a text binding's command with its `{ 
 other committed text, an input method's commit included, as `editor.type
 { text }`, and the editor appends an accepted completion as `editor.type
 { text, replace }`, whose `replace` counts the characters before the caret the
-completion replaced. Held input is recorded once, when the hold releases it.
+completion replaced, after one `editor.delete-forward` per character of the
+word after the caret that Tab's acceptance replaced. Held input is recorded once, when the hold releases it.
 Only these keyboard paths record: palette, menu, scripted, and nested
 invocations, mouse input, composition preedit, and keys in a bar field do not,
 so replaying a recording through `commands.invoke` never records itself.

@@ -210,3 +210,28 @@ pub(crate) async fn type_text(
         })
         .await
 }
+
+/// The completion list's commands. They are not editor input, so
+/// recordings keep the text an accepted item typed instead.
+#[command(knot_model::editor::commands::COMPLETION_NEXT_COMMAND, title = "Next Completion", palette = false, participant = Workbench)]
+#[command(knot_model::editor::commands::COMPLETION_PREVIOUS_COMMAND, title = "Previous Completion", palette = false, participant = Workbench)]
+#[command(knot_model::editor::commands::COMPLETION_ACCEPT_COMMAND, title = "Accept Completion", palette = false, participant = Workbench)]
+#[command(knot_model::editor::commands::COMPLETION_ACCEPT_REPLACE_COMMAND, title = "Accept Completion Replacing Word", palette = false, participant = Workbench)]
+#[command(knot_model::editor::commands::COMPLETION_DISMISS_COMMAND, title = "Dismiss Completions", palette = false, participant = Workbench)]
+pub(crate) async fn completion(context: CommandContext, (): ()) -> Result<(), CommandOutcome> {
+    let name = context.name;
+    context
+        .foreground(move |target, cx| {
+            let Some(crate::app::workbench::CommandView::Editor(view)) = target.command_view(cx)
+            else {
+                return Err(CommandOutcome::InvalidTarget);
+            };
+            let editor = view.read(cx).editor().clone();
+            if editor.update(cx, |editor, cx| editor.execute_completion_command(name, cx)) {
+                Ok(())
+            } else {
+                Err(CommandOutcome::Unavailable)
+            }
+        })
+        .await
+}

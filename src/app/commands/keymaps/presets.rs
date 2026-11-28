@@ -128,6 +128,10 @@ pub(crate) fn knot_preset(platform: Platform) -> Vec<PresetBinding> {
         None,
         Some("terminal"),
     ));
+    preset.extend(COMPLETION_BINDINGS.iter().map(|&(key, command)| {
+        PresetBinding::new(key.into(), Some(command), Some("editor"))
+            .in_context(knot_model::editor::COMPLETION_KEY_CONTEXT)
+    }));
     if platform != Platform::MacOs {
         let mut pass_through = preset
             .iter()
@@ -172,6 +176,17 @@ fn reaches_the_shell(key: &str) -> bool {
                 && characters.next().is_none()
         })
 }
+
+/// The completion list's keys, live in editors while the list shows.
+const COMPLETION_BINDINGS: &[(&str, &str)] = &[
+    ("down", COMPLETION_NEXT_COMMAND),
+    ("ctrl-n", COMPLETION_NEXT_COMMAND),
+    ("up", COMPLETION_PREVIOUS_COMMAND),
+    ("ctrl-p", COMPLETION_PREVIOUS_COMMAND),
+    ("enter", COMPLETION_ACCEPT_COMMAND),
+    ("tab", COMPLETION_ACCEPT_REPLACE_COMMAND),
+    ("escape", COMPLETION_DISMISS_COMMAND),
+];
 
 const SHARED_BINDINGS: &[PresetEntry] = &[
     ("left", MOVE_LEFT_COMMAND, Some("editor")),
