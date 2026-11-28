@@ -1142,7 +1142,9 @@ mod tests {
     use crate::app::keys::Keystroke;
     use gpui::{AppContext as _, Entity, TestAppContext};
 
-    use super::{ListLine, Picker, PickerEntry, PickerEvent, PickerSection, PickerTab};
+    use super::{
+        ListLine, Picker, PickerAction, PickerEntry, PickerEvent, PickerSection, PickerTab,
+    };
 
     fn entry(label: &str, description: Option<&str>) -> PickerEntry {
         PickerEntry {
@@ -1700,6 +1702,83 @@ mod tests {
             assert_eq!(shown(picker), ["# B", "one", "two", "# A", "three"]);
             assert_eq!(picker.selected_entry(), Some(0));
         });
+    }
+
+    fn with_actions(label: &str, actions: &[&str]) -> PickerEntry {
+        PickerEntry {
+            id: Some(label.to_owned()),
+            actions: actions.iter().map(|id| (*id).to_owned()).collect(),
+            ..PickerEntry::new(label)
+        }
+    }
+
+    fn action(id: &str) -> PickerAction {
+        PickerAction {
+            id: id.to_owned(),
+            label: id.to_uppercase(),
+            icon: None,
+        }
+    }
+
+    #[gpui::test]
+    fn actions_replace_the_rows_and_leaving_restores_the_query_and_highlight(
+        cx: &mut TestAppContext,
+    ) {
+        let picker = picker(
+            vec![
+                with_actions("one", &["open"]),
+                with_actions("two", &["rename", "open"]),
+                with_actions("three", &[]),
+            ],
+            cx,
+        );
+        picker.update(cx, |picker, cx| {
+            picker.set_actions(vec![action("open"), action("rename")], cx);
+            // Rows that offer actions show the hint.
+            assert_eq!(picker.entry(0).hint.as_deref(), Some("→"));
+            assert_eq!(picker.entry(2).hint, None);
+            picker.set_query("t", cx);
+            assert_eq!(labels(picker), ["two", "three"]);
+            assert!(picker.show_actions(false, cx));
+            // The row's own actions, in its order, under an empty query.
+            assert_eq!(labels(picker), ["RENAME", "OPEN"]);
+            assert_eq!(picker.query(cx), "");
+            // Showing them again does nothing; a row without actions has none.
+            assert!(!picker.show_actions(false, cx));
+            assert!(picker.leave_actions(cx));
+            assert!(!picker.leave_actions(cx));
+            assert_eq!(picker.query(cx), "t");
+            assert_eq!(labels(picker), ["two", "three"]);
+            picker.move_selection(1, cx);
+            assert!(!picker.show_actions(false, cx));
+        });
+    }
+
+    #[gpui::test]
+    fn choosing_an_action_names_the_row_and_the_action(cx: &mut TestAppContext) {
+        let picker = picker(vec![with_actions("one", &["open", "rename"])], cx);
+        let events = Rc::new(RefCell::new(Vec::new()));
+        let seen = events.clone();
+        let _subscription = cx.update(|cx| {
+            cx.subscribe(&picker, move |_, event: &PickerEvent, _| {
+                seen.borrow_mut().push(event.clone());
+            })
+        });
+        picker.update(cx, |picker, cx| {
+            picker.set_actions(vec![action("open"), action("rename")], cx);
+            assert!(!picker.run_action("delete", cx));
+            assert!(picker.run_action("rename", cx));
+            assert!(picker.show_actions(false, cx));
+            picker.move_selection(1, cx);
+            picker.confirm(cx);
+        });
+        assert_eq!(
+            *events.borrow(),
+            [
+                PickerEvent::Action("one".into(), "rename".into()),
+                PickerEvent::Action("one".into(), "rename".into()),
+            ]
+        );
     }
 
     #[gpui::test]

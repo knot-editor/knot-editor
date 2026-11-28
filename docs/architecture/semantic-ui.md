@@ -447,7 +447,7 @@ every tab, and the active tab filters rows before matching. With `onQuery` the
 active tab's ID travels with each query, and a tab change asks again like a
 query change. Tab and Shift+Tab run `picker.next-tab` and
 `picker.previous-tab`, bound in the native `picker` view
-([keymaps](commands.md#picker-tabs)); clicking a tab switches to it.
+([keymaps](commands.md#picker-keys)); clicking a tab switches to it.
 
 A picker may group its rows into sections, each with an optional header.
 Local rows group by their section in the declared order (a row naming none
@@ -456,6 +456,16 @@ tabs filter before grouping; supplied rows keep their order and get a header
 wherever the section changes. A section with no match shows nothing, and the
 highlight skips headers. A row's badge, an initials pill tinted with a theme
 color, replaces its icon.
+
+Cmd+Enter (`picker.accept-alternate`) accepts the highlighted row of an
+extension picker as `{ kind: "selected", id, alternate: true }`. A picker may
+declare actions that its rows list by ID. Cmd+K, or → with the caret at the end
+of the query, replaces the rows with the highlighted row's actions under a fresh
+query, and Esc or ← on an empty query puts back the rows, query, and
+highlight. Choosing an action settles the picker as `{ kind: "action", id,
+action }`, so a package that needs more input runs it after the picker closes.
+Every extension picker resolves keys through the `picker` view
+([keymaps](commands.md#picker-keys)).
 
 The bundled `@knot/search-everywhere` package builds the workbench's one navigation
 picker on tabs: Search Everywhere (`workspace.search-everywhere`, optional

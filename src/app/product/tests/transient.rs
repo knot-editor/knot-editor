@@ -1545,9 +1545,7 @@ fn the_alternate_accept_key_settles_the_row_as_alternate(cx: &mut TestAppContext
 }
 
 #[gpui::test]
-fn the_actions_list_replaces_the_rows_and_choosing_one_settles_the_picker(
-    cx: &mut TestAppContext,
-) {
+fn the_actions_list_replaces_the_rows_and_choosing_one_settles_the_picker(cx: &mut TestAppContext) {
     let (picker, native_window, completion) = start_actions_picker(cx);
     cx.simulate_keystrokes(native_window, "secondary-k");
     assert_eq!(cx.read(|cx| picker_labels(&picker, cx)), ["Open", "Rename"]);
@@ -1579,9 +1577,7 @@ fn going_back_from_the_actions_restores_the_rows_query_and_highlight(cx: &mut Te
 }
 
 #[gpui::test]
-fn right_shows_the_actions_only_with_the_caret_at_the_end_of_the_query(
-    cx: &mut TestAppContext,
-) {
+fn right_shows_the_actions_only_with_the_caret_at_the_end_of_the_query(cx: &mut TestAppContext) {
     let (picker, native_window, _completion) = start_actions_picker(cx);
     cx.simulate_input(native_window, "al");
     cx.simulate_keystrokes(native_window, "left right");

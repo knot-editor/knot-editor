@@ -2064,14 +2064,8 @@ pub(crate) async fn follow_picker(
                     )?;
                     Ok((completion, Some(picker)))
                 } else {
-                    let completion = window.begin_tabbed_picker(
-                        owner,
-                        title,
-                        items,
-                        scope,
-                        Some(sender),
-                        cx,
-                    )?;
+                    let completion =
+                        window.begin_tabbed_picker(owner, title, items, scope, Some(sender), cx)?;
                     Ok((completion, None))
                 }
             },

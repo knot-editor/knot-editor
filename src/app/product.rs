@@ -87,9 +87,7 @@ use super::{
     },
     model::{Buffer, BufferModel},
     open::{OpenResource, load_resource},
-    picker::{
-        Picker, PickerAction, PickerAsk, PickerEntry, PickerEvent, PickerSection, PickerTab,
-    },
+    picker::{Picker, PickerAction, PickerAsk, PickerEntry, PickerEvent, PickerSection, PickerTab},
     terminal::session::{TerminalSession, TerminalSessionEvent},
     terminal::view::TerminalView,
     transient::{
@@ -2207,14 +2205,7 @@ impl KnotWindow {
         highlights: Option<tokio::sync::watch::Sender<Option<String>>>,
         cx: &mut Context<Self>,
     ) -> Result<tokio::sync::oneshot::Receiver<TransientOutcome>, TransientError> {
-        self.present_entries(
-            owner,
-            title,
-            items,
-            PickerScope::default(),
-            highlights,
-            cx,
-        )
+        self.present_entries(owner, title, items, PickerScope::default(), highlights, cx)
     }
 
     fn present_entries(

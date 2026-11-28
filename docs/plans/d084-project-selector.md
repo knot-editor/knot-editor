@@ -167,10 +167,11 @@ Deliverables:
 - Item `actions` and the in-place action list with back navigation.
 - The `alternate` and `action` results.
 - Every extension picker routed through the `picker` view.
-- The Knot preset binds `cmd-enter`, `cmd-k`, and `right`. `right` only
-  applies when the caret is at the end of the query; otherwise the field
-  moves the caret.
-- Docs as in checkpoint 1, plus [keymaps](../architecture/commands.md#picker-tabs)
+- The Knot preset binds `cmd-enter`, `cmd-k`, and `right`. `right` runs the
+  hidden `picker.show-actions-at-end`, which the router only applies when the
+  caret is at the end of the query and the row offers actions; otherwise the
+  field moves the caret.
+- Docs as in checkpoint 1, plus [keymaps](../architecture/commands.md#picker-keys)
   (rename that section to cover picker keys in general).
 
 Implementation context:

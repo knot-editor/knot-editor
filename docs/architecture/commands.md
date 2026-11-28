@@ -102,7 +102,7 @@ ends the layer then and refocuses the active surface. A sequence that stops matc
 delivers its first key natively, and routes the rest again, and a pending
 sequence flushes the same way after one second or ends when focus moves. Keys
 typed in the palette or a transient interaction skip the router and go to
-them, except in a [picker with tabs](#picker-tabs). Menus and palette commands bypass keymaps. gpui holds bindings only for
+them, except in a [picker](#picker-keys). Menus and palette commands bypass keymaps. gpui holds bindings only for
 menu key equivalents, the config-error window's Quit, and the bindings
 gpui-component installs at startup, which every keymap rebuild restores.
 
@@ -134,16 +134,26 @@ of the editor a focused popover view floats over. It does nothing while a bar
 field has the keys or a key sequence is pending, and reaches the keymap when no
 popover is open.
 
-### Picker tabs
+### Picker keys
 
-While a picker with scope tabs has Knot-side focus, the router resolves keys
+While a transient picker has Knot-side focus, the router resolves keys
 against the native view kind `picker` with no contexts, and only bindings
 scoped to that view apply: global and editor bindings stay blocked, as they are
-for every transient surface. Tab and Shift+Tab are bound there to
-`picker.next-tab` and `picker.previous-tab`, which are hidden from the palette
-and run without a captured tab, because they act on the window's picker. A
-picker without tabs, the palette, and inputs skip the router, so Tab stays
-unclaimed there.
+for every transient surface. A key no such binding claims, such as typing,
+Enter, and the arrows, goes to the picker itself. The Knot preset binds there:
+
+- Tab and Shift+Tab to `picker.next-tab` and `picker.previous-tab`
+- Cmd+Enter to `picker.accept-alternate`
+- Cmd+K to `picker.show-actions`
+- → to `picker.show-actions-at-end`, which the router only applies while the
+  caret is at the end of the query and the highlighted row offers actions, so
+  the field moves the caret otherwise
+
+`picker.run-action { action }` has no binding; a package or a user binds a key
+to it. These commands are hidden from the palette and run without a captured
+tab, because they act on the window's picker. A picker without tabs or
+actions ignores the commands that need them. The palette and inputs skip the
+router.
 
 ### Key contexts
 

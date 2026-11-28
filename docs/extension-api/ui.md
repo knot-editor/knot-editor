@@ -401,6 +401,30 @@ const picked = await workbench.showPicker({
 });
 ```
 
+Pass `actions` to offer commands on rows. Each row lists the IDs of the
+actions it offers, in order, starting with its default, and shows a "→" hint.
+Cmd+K, or → with the caret at the end of the query, replaces the rows with the
+highlighted row's actions under a fresh query (`picker.show-actions`), and Esc
+or ← on an empty query goes back to the rows with the earlier query and
+highlight. Choosing an action settles the picker as `{ kind: "action", id,
+action }`, while Enter on a row is still `selected`. Cmd+Enter
+(`picker.accept-alternate`) settles `{ kind: "selected", id, alternate: true }`,
+which a package may treat as "open elsewhere" and others ignore. Bind a key to
+`picker.run-action` with `{ action }` to choose an action on the highlighted row
+directly. Because an action closes the picker, ask for any further input after
+`showPicker` returns.
+
+```js
+const picked = await workbench.showPicker({
+  title: "Projects",
+  actions: [{ id: "open", label: "Open" }, { id: "rename", label: "Rename" }],
+  items: [{ id: "a", label: "Alpha", actions: ["open", "rename"] }],
+});
+if (picked.kind === "action" && picked.action === "rename") {
+  // ask for the new name with showInput
+}
+```
+
 Pass `onHighlight` to preview the highlighted item as the user moves through
 the list. The callback runs inside the awaiting command, one call at a time, and
 undoing a preview after dismissal is the caller's job:

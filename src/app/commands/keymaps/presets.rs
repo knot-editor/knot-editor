@@ -213,7 +213,11 @@ const SHARED_BINDINGS: &[PresetEntry] = &[
     ("secondary-f", FIND_COMMAND, Some("bar")),
     ("tab", PICKER_NEXT_TAB_COMMAND, Some("picker")),
     ("shift-tab", PICKER_PREVIOUS_TAB_COMMAND, Some("picker")),
-    ("secondary-enter", PICKER_ACCEPT_ALTERNATE_COMMAND, Some("picker")),
+    (
+        "secondary-enter",
+        PICKER_ACCEPT_ALTERNATE_COMMAND,
+        Some("picker"),
+    ),
     ("secondary-k", PICKER_SHOW_ACTIONS_COMMAND, Some("picker")),
     ("right", PICKER_SHOW_ACTIONS_AT_END_COMMAND, Some("picker")),
     ("shift-f10", SHOW_CONTEXT_MENU_COMMAND, None),

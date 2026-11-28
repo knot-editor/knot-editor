@@ -340,8 +340,7 @@ impl KnotWindow {
         native_window: Option<&mut Window>,
         cx: &mut Context<Self>,
     ) -> bool {
-        if !matches!(self.focus, Focus::Workbench | Focus::Popup)
-            && self.focused_picker().is_none()
+        if !matches!(self.focus, Focus::Workbench | Focus::Popup) && self.focused_picker().is_none()
         {
             return false;
         }

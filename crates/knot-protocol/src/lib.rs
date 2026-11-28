@@ -626,7 +626,10 @@ pub enum PickerResult {
         alternate: bool,
     },
     /// An action was chosen on the row `id`.
-    Action { id: String, action: String },
+    Action {
+        id: String,
+        action: String,
+    },
     Dismissed,
 }
 
