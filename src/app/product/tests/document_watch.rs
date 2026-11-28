@@ -411,3 +411,108 @@ async fn a_followed_rename_moves_the_documents_watch_with_it(cx: &mut TestAppCon
     wait_for_api_condition(cx, |cx| f.model.read(cx).text() == changed);
     assert!(!f.dirty(cx));
 }
+
+const PROBE: &[knot_bundled::BundledSource] = &[knot_bundled::BundledSource {
+    manifest: r#"{ "name": "@knot/probe", "apiVersion": 1, "version": "1.0.0", "main": "dist/main.js" }"#,
+    sources: &[(
+        "dist/main.js",
+        r#"import { commands, workbench } from "knot";
+await commands.register("diff.compareWithSaved", async () => { await workbench.writeClipboardText("compared"); });"#,
+    )],
+}];
+
+/// Loads a package that registers `diff.compareWithSaved` and records a call
+/// in the clipboard, keeping its resources alive for the test.
+fn load_probe(cx: &mut TestAppContext) -> (tempfile::TempDir, tempfile::TempDir) {
+    let extensions = tempfile::tempdir().unwrap();
+    let storage = tempfile::tempdir().unwrap();
+    let host = cx.update(crate::app::extensions::host::install);
+    host.update(cx, |host, cx| {
+        host.set_test_storage_root(storage.path().to_owned(), cx);
+        host.set_bundled_packages(PROBE);
+        host.start_installed_extensions(extensions.path().to_owned(), cx);
+    });
+    wait_for_extension_report(&host, cx);
+    (extensions, storage)
+}
+
+fn compared(cx: &mut TestAppContext) -> bool {
+    cx.read(|cx| {
+        cx.read_from_clipboard()
+            .and_then(|item| item.text())
+            .is_some_and(|text| text == "compared")
+    })
+}
+
+#[gpui::test]
+async fn without_the_command_the_prompt_keeps_reload_and_keep(cx: &mut TestAppContext) {
+    let f = fixture(cx).await;
+    edit_locally(&f, cx);
+    f.provider.seed_file(f.uri.clone(), "external\n").unwrap();
+    wait_for_prompt(cx);
+    // The prompt offers only Reload and Keep, and answering one that is not
+    // shown is an error.
+    cx.simulate_prompt_answer("Keep");
+    cx.run_until_parked();
+    assert_eq!(f.text(cx), format!("local {TEXT}"));
+    assert!(!compared(cx));
+}
+
+#[gpui::test]
+async fn show_difference_runs_the_command_and_the_prompt_returns_with_the_tab(
+    cx: &mut TestAppContext,
+) {
+    let f = fixture(cx).await;
+    let _probe = load_probe(cx);
+    edit_locally(&f, cx);
+    f.provider.seed_file(f.uri.clone(), "external\n").unwrap();
+    wait_for_prompt(cx);
+    cx.simulate_prompt_answer("Show Difference");
+    wait_until(cx, compared);
+    assert_eq!(f.text(cx), format!("local {TEXT}"));
+    assert!(!cx.has_pending_prompt());
+
+    // Focusing the document again asks again.
+    f.window
+        .update(cx, |window, cx| window.prompt_external_change(cx));
+    assert!(cx.has_pending_prompt());
+    cx.simulate_prompt_answer("Reload");
+    wait_for_api_condition(cx, |cx| f.model.read(cx).text() == "external\n");
+}
+
+#[gpui::test]
+async fn keep_still_keeps_after_show_difference(cx: &mut TestAppContext) {
+    let f = fixture(cx).await;
+    let _probe = load_probe(cx);
+    edit_locally(&f, cx);
+    f.provider.seed_file(f.uri.clone(), "external\n").unwrap();
+    wait_for_prompt(cx);
+    cx.simulate_prompt_answer("Show Difference");
+    wait_until(cx, compared);
+    f.window
+        .update(cx, |window, cx| window.prompt_external_change(cx));
+    cx.simulate_prompt_answer("Keep");
+    cx.run_until_parked();
+    assert_eq!(f.text(cx), format!("local {TEXT}"));
+    f.window
+        .update(cx, |window, cx| window.prompt_external_change(cx));
+    assert!(!cx.has_pending_prompt());
+}
+
+#[gpui::test]
+async fn show_difference_in_a_save_conflict_cancels_the_save(cx: &mut TestAppContext) {
+    let f = fixture(cx).await;
+    let _probe = load_probe(cx);
+    edit_locally(&f, cx);
+    cx.update(|cx| set_boolean(FILES_WATCH_DOCUMENTS, false, cx));
+    f.provider.seed_file(f.uri.clone(), "external\n").unwrap();
+    let execution = dispatch_product_command(&f.window, f.native_window, SAVE_COMMAND, cx);
+    wait_for_prompt(cx);
+    cx.simulate_prompt_answer("Show Difference");
+    assert_eq!(
+        execution.completion.await.unwrap(),
+        CommandOutcome::Cancelled
+    );
+    wait_until(cx, compared);
+    assert_eq!(f.text(cx), format!("local {TEXT}"));
+}

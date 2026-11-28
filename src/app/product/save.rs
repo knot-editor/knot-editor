@@ -264,6 +264,13 @@ impl KnotWindow {
             self.finish_save_command(completion, knot_protocol::CommandOutcome::InvalidTarget, cx);
             return;
         }
+        let show_difference = self.show_difference_available(cx);
+        let mut buttons = vec![PromptButton::new("Reload")];
+        if show_difference {
+            buttons.push(PromptButton::new(super::document_watch::SHOW_DIFFERENCE));
+        }
+        buttons.push(PromptButton::new("Save As…"));
+        buttons.push(PromptButton::cancel("Cancel"));
         let prompt = self.prompt(
             PromptLevel::Warning,
             "The file changed outside Knot",
@@ -271,21 +278,28 @@ impl KnotWindow {
                 "Reload the external version, choose another destination, or cancel the save."
                     .into(),
             ),
-            vec![
-                PromptButton::new("Reload"),
-                PromptButton::new("Save As…"),
-                PromptButton::cancel("Cancel"),
-            ],
+            buttons,
             cx,
         );
         cx.notify();
         let task = cx.spawn(async move |this, cx| {
-            let answer = prompt.await.unwrap_or(2);
+            let answer = prompt.await.unwrap_or(usize::MAX);
             let fallback = completion.clone();
             if this
-                .update(cx, |this, cx| match answer {
-                    0 => this.start_conflict_reload(target, uri, completion, cx),
-                    1 => this.start_save_dialog(target, completion, cx),
+                .update(cx, |this, cx| match (answer, show_difference) {
+                    (0, _) => this.start_conflict_reload(target, uri, completion, cx),
+                    (1, true) => {
+                        this.show_difference(target, cx);
+                        this.finish_save_command(
+                            completion,
+                            knot_protocol::CommandOutcome::Cancelled,
+                            cx,
+                        );
+                        cx.notify();
+                    }
+                    (answer, _) if answer == 1 + usize::from(show_difference) => {
+                        this.start_save_dialog(target, completion, cx)
+                    }
                     _ => {
                         this.finish_save_command(
                             completion,

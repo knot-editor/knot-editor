@@ -313,6 +313,19 @@ impl<M: PartialEq> DocumentCollection<M> {
         }
     }
 
+    /// Ask about a document still marked changed the next time it is focused,
+    /// as if it had not been asked yet.
+    pub fn rearm_prompt(&mut self, id: DocumentId) {
+        if let Some(ExternalChange::Changed { asked, .. }) = self
+            .documents
+            .iter_mut()
+            .find(|document| document.id == id)
+            .and_then(|document| document.external.as_mut())
+        {
+            *asked = false;
+        }
+    }
+
     /// Move every persisted document at or under `from` to the matching URI
     /// under `to`, retitled by `title`, keeping identity, text, and recorded
     /// version. A document whose new URI another document owns stays put.
@@ -726,6 +739,22 @@ mod tests {
         );
         assert!(documents.mark_changed(id, version(3)));
         assert!(documents.take_prompt(id));
+    }
+
+    #[test]
+    fn rearming_asks_again_only_while_the_mark_stands() {
+        let mut documents = DocumentCollection::new();
+        let id = documents
+            .insert_persisted("a.txt", 1u32, uri("mem://w/a.txt"), 0, version(1))
+            .id();
+        documents.rearm_prompt(id);
+        assert!(!documents.take_prompt(id), "nothing is marked");
+
+        documents.mark_changed(id, version(2));
+        assert!(documents.take_prompt(id));
+        documents.rearm_prompt(id);
+        assert!(documents.take_prompt(id));
+        assert!(!documents.take_prompt(id));
     }
 
     #[test]

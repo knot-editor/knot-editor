@@ -329,10 +329,23 @@ fn setting_a_snapshot_replaces_its_text_and_closing_ends_the_tab(cx: &mut TestAp
 
 /// A window with the file open, edited to "one\nTWO\n" over the stored "one\ntwo\n".
 fn dirty_file(cx: &mut TestAppContext) -> (TestProduct, TestWindow, tempfile::TempDir) {
+    dirty_file_in(TestProduct::launch(packages(), cx), cx)
+}
+
+/// [`dirty_file`] in a native window, which prompts need.
+fn dirty_file_windowed(cx: &mut TestAppContext) -> (TestProduct, TestWindow, tempfile::TempDir) {
+    let product = TestProduct::launch_windowed(packages(), cx);
+    product.watch_files(cx);
+    dirty_file_in(product, cx)
+}
+
+fn dirty_file_in(
+    product: TestProduct,
+    cx: &mut TestAppContext,
+) -> (TestProduct, TestWindow, tempfile::TempDir) {
     let directory = knot::test_support::resolved_tempdir();
     let path = directory.path().join("a.txt");
     std::fs::write(&path, "one\ntwo\n").unwrap();
-    let product = TestProduct::launch(packages(), cx);
     let window = product.active_window(cx);
     window.open_path(&path, cx);
     wait_until(cx, |cx| {
@@ -396,4 +409,36 @@ fn compare_with_saved_is_unavailable_for_an_untitled_document(cx: &mut TestAppCo
         window.run_command("diff.compareWithSaved", cx),
         CommandOutcome::Unavailable
     );
+}
+
+#[gpui::test]
+fn show_difference_in_the_changed_on_disk_prompt_opens_the_diff(cx: &mut TestAppContext) {
+    let (_product, window, directory) = dirty_file_windowed(cx);
+    window.activate(cx);
+    std::fs::write(directory.path().join("a.txt"), "one\nexternal\n").unwrap();
+    wait_until(cx, |cx| cx.has_pending_prompt());
+    cx.simulate_prompt_answer("Show Difference");
+    wait_until(cx, |cx| {
+        !window.composite_titles(cx).is_empty() && !window.composite_links(cx).is_empty()
+    });
+
+    assert_eq!(window.composite_titles(cx), ["On Disk ↔ a.txt"]);
+    assert_eq!(window.composite_editors(cx)[0].text, "one\nexternal\n");
+}
+
+#[gpui::test]
+fn show_difference_in_a_save_conflict_opens_the_diff_and_cancels_the_save(cx: &mut TestAppContext) {
+    let (_product, window, directory) = dirty_file_windowed(cx);
+    window.activate(cx);
+    std::fs::write(directory.path().join("a.txt"), "one\nexternal\n").unwrap();
+    wait_until(cx, |cx| cx.has_pending_prompt());
+    cx.simulate_prompt_answer("Keep");
+    let save = window.start_command("file.save", cx);
+    wait_until(cx, |cx| cx.has_pending_prompt());
+    cx.simulate_prompt_answer("Show Difference");
+    assert_eq!(save.finish(cx), CommandOutcome::Cancelled);
+    wait_until(cx, |cx| {
+        !window.composite_titles(cx).is_empty() && !window.composite_links(cx).is_empty()
+    });
+    assert_eq!(window.composite_titles(cx), ["On Disk ↔ a.txt"]);
 }

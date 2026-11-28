@@ -19,6 +19,7 @@ use knot_protocol::{ExtensionId, ExtensionLifecycleId};
 pub(crate) const GO_TO_LINE_COMMAND: &str = "editor.go-to-line";
 pub(crate) const GO_TO_FILE_COMMAND: &str = "workspace.go-to-file";
 pub(crate) const COMPARE_WITH_LAST_COMMIT_COMMAND: &str = "vcs.showChanges";
+pub(crate) const COMPARE_WITH_SAVED_COMMAND: &str = "diff.compareWithSaved";
 pub(crate) const GO_TO_BUFFER_COMMAND: &str = "workspace.go-to-buffer";
 pub(crate) const OPEN_RECENT_COMMAND: &str = "workspace.open-recent";
 /// The generated Toggle <Tool> commands the Knot preset binds.
@@ -35,6 +36,7 @@ pub(crate) const BUNDLED_PACKAGE_COMMANDS: &[&str] = &[
     GO_TO_LINE_COMMAND,
     GO_TO_FILE_COMMAND,
     COMPARE_WITH_LAST_COMMIT_COMMAND,
+    COMPARE_WITH_SAVED_COMMAND,
     GO_TO_BUFFER_COMMAND,
     OPEN_RECENT_COMMAND,
     FIND_COMMAND,

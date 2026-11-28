@@ -14,6 +14,7 @@ use knot_model::{
 };
 
 use super::ApplicationFileSystems;
+use crate::app::commands::keymaps::COMPARE_WITH_SAVED_COMMAND;
 use crate::app::extensions::host::handlers::{AccessError, OpenError};
 use crate::app::{
     application_observation,
@@ -399,6 +400,7 @@ impl super::KnotWindow {
         let Some(pane) = self.workbench.read(cx).focused_pane() else {
             return;
         };
+        let (pane_id, tab_id) = (pane.id(), pane.active_tab_id());
         let crate::app::workbench::TabSurfaceId::Document(id) = pane.active_tab().surface_id()
         else {
             return;
@@ -406,21 +408,79 @@ impl super::KnotWindow {
         if !Self::documents(cx).update(cx, |documents, _| documents.take_prompt(id)) {
             return;
         }
+        let show_difference = self.show_difference_available(cx);
+        let mut buttons = vec![gpui::PromptButton::new("Reload")];
+        if show_difference {
+            buttons.push(gpui::PromptButton::new(SHOW_DIFFERENCE));
+        }
+        buttons.push(gpui::PromptButton::cancel("Keep"));
+        let target = show_difference
+            .then(|| self.capture_tab_target(pane_id, tab_id, cx))
+            .flatten();
         let answer = self.prompt(
             PromptLevel::Warning,
             "The file changed outside Knot",
             Some("Reload it, replacing the text in Knot, or keep the text in Knot.".into()),
-            vec![
-                gpui::PromptButton::new("Reload"),
-                gpui::PromptButton::cancel("Keep"),
-            ],
+            buttons,
             cx,
         );
-        let task = cx.spawn(async move |_, cx| {
-            if answer.await.unwrap_or(1) == 0 {
-                cx.update(|cx| reload(id, |_, _| {}, cx));
+        let task = cx.spawn(async move |this, cx| {
+            // Without the difference button, Reload is 0 and Keep is 1.
+            let answer = answer.await.unwrap_or(usize::MAX);
+            let choice = match (answer, show_difference) {
+                (0, _) => Choice::Reload,
+                (1, true) => Choice::ShowDifference,
+                _ => Choice::Keep,
+            };
+            match choice {
+                Choice::Reload => {
+                    cx.update(|cx| reload(id, |_, _| {}, cx));
+                }
+                Choice::ShowDifference => {
+                    this.update(cx, |this, cx| {
+                        Self::documents(cx).update(cx, |documents, _| documents.rearm_prompt(id));
+                        if let Some(target) = target {
+                            this.show_difference(target, cx);
+                        }
+                    })
+                    .ok();
+                }
+                Choice::Keep => {}
             }
         });
         self.tasks.push(task);
     }
+
+    /// Whether the command that compares a document with its file is
+    /// registered.
+    pub(super) fn show_difference_available(&self, cx: &gpui::App) -> bool {
+        Self::command_dispatcher(cx)
+            .read(cx)
+            .catalog()
+            .borrow()
+            .resolve(COMPARE_WITH_SAVED_COMMAND)
+            .is_ok()
+    }
+
+    /// Open the difference between the target's document and its file.
+    pub(super) fn show_difference(
+        &mut self,
+        target: super::ProductCommandTarget,
+        cx: &mut gpui::Context<Self>,
+    ) {
+        let command = knot_protocol::Command {
+            name: COMPARE_WITH_SAVED_COMMAND.into(),
+            arguments: knot_protocol::CommandArgumentValue::Null,
+        };
+        self.dispatch_command(command, target, cx);
+    }
+}
+
+/// The label of the button that opens the difference in both prompts.
+pub(super) const SHOW_DIFFERENCE: &str = "Show Difference";
+
+enum Choice {
+    Reload,
+    ShowDifference,
+    Keep,
 }

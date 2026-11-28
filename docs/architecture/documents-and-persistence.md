@@ -232,7 +232,8 @@ Save As uses the native panel, checks application-wide URI ownership, and change
 resource association only after successful I/O. Overwrite consent does not bypass
 provider-version checks. Conflicts offer Reload, Save As, and Cancel; Reload also
 rejects edits racing its read; it loads the file as a line diff, like the
-reload below.
+reload below. While `diff.compareWithSaved` is registered, they also offer Show
+Difference, which cancels the save and opens that diff on the document's tab.
 
 ### Detecting external changes
 
@@ -254,7 +255,11 @@ is marked changed on disk with the new version instead, and the tab says so.
 When the marked document is the focused tab, and when it next becomes one, a
 native prompt offers Reload or Keep, once per marked version. Reload loads the
 file through the same diff, which Undo takes back; Keep leaves the text and the
-recorded version, so the next save reaches the conflict prompt. A file that
+recorded version, so the next save reaches the conflict prompt. While
+`diff.compareWithSaved` is registered, the prompt also offers Show Difference,
+which runs that command on the document's tab and asks again the next time the
+document's own tab is focused. The `knot` library names the command and never
+depends on the package that provides it. A file that
 disappears turns its document into a dirty one associated with the missing file,
 shown as deleted, whose save recreates it, so a rename made outside Knot is a
 deletion; only a rename Knot performed re-associates a document. Documents associated with a file that

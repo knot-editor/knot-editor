@@ -1183,6 +1183,14 @@ impl TestWindow {
     }
 
     /// Focus the center pane's active document.
+    /// Make the native window the active one, as when the user switches to it.
+    pub fn activate(&self, cx: &mut TestAppContext) {
+        let native = self.native_window.expect("a windowed product");
+        cx.update_window(native, |_, window, _| window.activate_window())
+            .unwrap();
+        cx.run_until_parked();
+    }
+
     pub fn focus_document(&self, cx: &mut TestAppContext) {
         let located = cx.read(|cx| {
             let workbench = self.window.read(cx).workbench.read(cx);

@@ -59,7 +59,7 @@ product tests are in `crates/knot-ext-vcs/tests/vcs/compare.rs`; the replacement
 test runs the command from the diff's own editor, so it closes that tab rather
 than the document's.
 
-## Checkpoint 2 — Show Difference in the prompts
+## Checkpoint 2 — Show Difference in the prompts (awaiting review gate)
 
 Deliverables: the Show Difference button in the external-change prompt (with
 re-arming) and in the save-conflict prompt (cancelling the save), shown only
