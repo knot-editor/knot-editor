@@ -145,6 +145,8 @@ pub(crate) struct Picker {
     highlighted: Option<usize>,
     input: Entity<TextInput>,
     scroll: UniformListScrollHandle,
+    /// Scrolls the plain column a sectioned picker shows.
+    section_scroll: ScrollHandle,
     matcher: Matcher,
     key_context: &'static str,
     /// Whether the owner supplies the rows for each query, shown as given,
@@ -213,6 +215,7 @@ impl Picker {
             highlighted: None,
             input,
             scroll: UniformListScrollHandle::new(),
+            section_scroll: ScrollHandle::new(),
             matcher: Matcher::new(),
             key_context,
             supplied,
@@ -299,6 +302,7 @@ impl Picker {
             .position(|line| *line == ListLine::Match(self.selected))
             .unwrap_or(self.selected);
         self.scroll.scroll_to_item(line, strategy);
+        self.section_scroll.scroll_to_item(line);
     }
 
     /// Show the active tab's placeholder in the query field, or the title.
@@ -432,6 +436,7 @@ impl Picker {
         self.selected = 0;
         self.rebuild_lines();
         self.scroll.scroll_to_item(0, ScrollStrategy::Top);
+        self.section_scroll.scroll_to_item(0);
         self.highlighted = self.selected_entry();
         cx.emit(PickerEvent::Highlighted(self.highlighted));
         cx.notify();
@@ -443,6 +448,7 @@ impl Picker {
     fn refilter(&mut self, query: &str, cx: &App) {
         self.selected = 0;
         self.scroll.scroll_to_item(0, ScrollStrategy::Top);
+        self.section_scroll.scroll_to_item(0);
         if self.supplied {
             return;
         }
@@ -752,34 +758,66 @@ pub(crate) fn picker_row(
         )
 }
 
-/// A section header, as tall as a row so the list's rows stay uniform: the
-/// label in small capitals, under a rule unless it opens the list.
-fn picker_header(label: String, line: usize, row_height: f32, cx: &App) -> Div {
+/// A section header: the label in small capitals, under a rule and some air
+/// unless it opens the list.
+fn picker_header(label: String, line: usize, cx: &App) -> Div {
     let theme = theme(cx);
+    let muted = theme.paint_color(color::TEXT_MUTED);
     div()
         .debug_selector(move || format!("picker-header-{line}"))
-        .h(px(row_height))
         .px(zoom::rems(tokens::list::PICKER_INSET))
-        .when(line > 0, |header| header.pt(zoom::rems(8.)))
+        .when(line > 0, |header| header.pt(zoom::rems(12.)))
         .child(
             div()
-                .size_full()
                 .px_2()
-                .flex()
-                .items_center()
+                .pt(zoom::rems(if line > 0 { 8. } else { 4. }))
+                .pb(zoom::rems(4.))
                 .when(line > 0, |header| {
-                    header
-                        .border_t_1()
-                        .border_color(theme.paint_color(color::BORDER))
+                    header.border_t_1().border_color(muted.opacity(0.25))
                 })
                 .text_size(zoom::rems(tokens::list::PICKER_HEADER_SIZE))
                 .font_weight(FontWeight::BOLD)
-                .text_color(theme.paint_color(color::TEXT_MUTED))
+                .text_color(muted)
                 .child(SharedString::from(label.to_uppercase())),
         )
 }
 
 impl Picker {
+    /// One line of the list: a section header or a row.
+    fn line_element(
+        &self,
+        line: usize,
+        row_height: f32,
+        badge_slot: bool,
+        entity: &Entity<Self>,
+        cx: &App,
+    ) -> Div {
+        let index = match &self.lines[line] {
+            ListLine::Header(label) => {
+                return picker_header(label.clone(), line, cx);
+            }
+            ListLine::Match(index) => *index,
+        };
+        let found = &self.matches[index];
+        let confirmed = found.entry;
+        let entity = entity.clone();
+        picker_row(
+            PickerRowContent {
+                entry: &self.entries[found.entry],
+                label_matches: &found.label,
+                description_matches: &found.description,
+                badge_slot,
+            },
+            index,
+            index == self.selected,
+            row_height,
+            move |_, _, cx| {
+                entity.update(cx, |_, cx| cx.emit(PickerEvent::Confirmed(confirmed)));
+            },
+            cx,
+        )
+    }
+
     /// The strip of scope tabs, each clickable.
     fn render_tabs(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = theme(cx);
@@ -828,41 +866,30 @@ impl Render for Picker {
         let rows = self.matches.len();
         let badge_slot = self.entries.iter().any(|entry| entry.badge.is_some());
         let list_height = (self.lines.len() as f32 * row_height).min(PANEL_MAX_HEIGHT * zoom);
-        let list = uniform_list("picker-rows", self.lines.len(), move |range, _, cx| {
-            let picker = entity.read(cx);
-            range
-                .map(|line| {
-                    let index = match &picker.lines[line] {
-                        ListLine::Header(label) => {
-                            return picker_header(label.clone(), line, row_height, cx);
-                        }
-                        ListLine::Match(index) => *index,
-                    };
-                    let found = &picker.matches[index];
-                    let entry = &picker.entries[found.entry];
-                    let is_selected = index == picker.selected;
-                    let confirmed = found.entry;
-                    let entity = entity.clone();
-                    picker_row(
-                        PickerRowContent {
-                            entry,
-                            label_matches: &found.label,
-                            description_matches: &found.description,
-                            badge_slot,
-                        },
-                        index,
-                        is_selected,
-                        row_height,
-                        move |_, _, cx| {
-                            entity.update(cx, |_, cx| cx.emit(PickerEvent::Confirmed(confirmed)));
-                        },
-                        cx,
-                    )
-                })
-                .collect()
-        })
-        .track_scroll(&self.scroll)
-        .h(px(list_height));
+        let list = if self.sections.is_empty() {
+            uniform_list("picker-rows", self.lines.len(), move |range, _, cx| {
+                let picker = entity.read(cx);
+                range
+                    .map(|line| picker.line_element(line, row_height, badge_slot, &entity, cx))
+                    .collect()
+            })
+            .track_scroll(&self.scroll)
+            .h(px(list_height))
+            .into_any_element()
+        } else {
+            // Headers differ in height from rows, so a sectioned picker lays
+            // its lines out in a plain column; it holds few rows.
+            div()
+                .id("picker-rows")
+                .max_h(px(PANEL_MAX_HEIGHT * zoom))
+                .overflow_y_scroll()
+                .track_scroll(&self.section_scroll)
+                .children(
+                    (0..self.lines.len())
+                        .map(|line| self.line_element(line, row_height, badge_slot, &entity, cx)),
+                )
+                .into_any_element()
+        };
 
         div()
             .id("picker")
