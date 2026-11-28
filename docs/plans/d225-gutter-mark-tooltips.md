@@ -49,46 +49,13 @@ with ", staged" when the index already holds it.
 
 ## Checkpoints
 
-### 1. Hover messages on gutter marks
+### 1. Hover messages on gutter marks ✅
 
-Implemented ✅; awaiting the review gate (`Try: gutter tooltips`).
-
-Deliverables: `hover` on `GutterMark` through protocol, host validation,
-model, and view; the tooltip over marker and bar lanes; API docs.
-
-Implementation context:
-- Protocol: `GutterMark` in `crates/knot-protocol/src/lib.rs` gains
-  `hover: Option<String>` (serde default). `GutterMark::new` keeps its shape;
-  callers that want a message set the field.
-- Host: `gutterMark` in `crates/knot-host/src/js/bootstrap.ts` validates the
-  optional nonempty string; `GutterMark` in `crates/knot-host/src/js/knot.d.ts`
-  documents it. Marshal tests live in `src/app/extensions/host/engine_tests.rs`.
-- Model: `RenderedGutterMarker` in `crates/knot-model/src/editor.rs` carries
-  the message; `project_contributions` in the same file builds it, called
-  from `crates/knot-model/src/editor/decorations.rs`. Model tests in
-  `crates/knot-model/src/editor/tests/decorations.rs`.
-- View: the lane layout and row geometry are in `src/app/editor/gutter.rs`;
-  `render` in `src/app/editor/paint.rs` adds the hit elements next to
-  `EditorElement`, as `zones` and `popovers` are layered. Mirror the
-  tooltip use in `src/app/tree_view.rs` (`gpui_component::tooltip::Tooltip`).
-  Pointer handling to keep intact is in `src/app/editor/input.rs`
-  (`on_mouse_move`, `gutter_hovered`, mark clicks).
-- Tests: `src/app/editor/tests/gutter.rs` for which rows get a message
-  (most severe painted mark, bar spanning lines, wedge row, folded lines),
-  and a click through the hit area still running the mark's command
-  (`src/app/product/tests/contribution_clicks.rs`).
-- Docs: gutter paragraphs in `docs/architecture/semantic-ui.md` and
-  `docs/architecture/editor-and-languages.md`; replace "Marker tooltips wait
-  for a consumer" in `docs/decisions/editing.md` with the rationale for a
-  mark-level plain-text message; the gutter mark description in
-  `docs/extension-api/languages-and-themes.md`.
-
-Validation: `just check`.
-
-Review gate: a `Try:` command in `post-init.js` that contributes marks with
-messages (dot, multi-line bar, deletion, one without a message) to the active
-buffer; check the tooltips and that clicks, drag selection, and fold
-chevrons behave as before.
+Done and reviewed: `hover` on `GutterMark` through protocol, host, model, and
+view, with tooltips over marker and bar lane cells. See
+[semantic UI](../architecture/semantic-ui.md#semantic-extension-ui),
+[editor views](../architecture/editor-and-languages.md#editor-views), and the
+[editor gutter decision](../decisions/editing.md#editor-gutter).
 
 ### 2. Change gutter summaries
 
