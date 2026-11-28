@@ -1068,6 +1068,10 @@ impl KnotWindow {
         // The bar and settings change only what the window paints, so they
         // redraw it without notifying the window, which extensions observe.
         self._status_bar_observers = vec![
+            cx.observe_global_in::<super::window_titles::ApplicationWindowTitles>(
+                native_window,
+                |_, window, _| window.refresh(),
+            ),
             cx.observe_global_in::<super::status_bar::ApplicationStatusBar>(
                 native_window,
                 |_, window, _| window.refresh(),

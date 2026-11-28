@@ -51,5 +51,6 @@ pub mod theme;
 pub mod themes;
 pub mod typography;
 pub mod watch;
+pub mod window_title;
 pub mod workbench;
 pub mod workspace;

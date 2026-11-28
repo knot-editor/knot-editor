@@ -149,7 +149,8 @@ returns the document to detection. Users do the same with Set Language Mode.
 A theme names its appearance, sets colors by key, and styles capture names.
 Colors are `#rrggbb` or `#rrggbbaa`; the native keys are declared in
 `ThemeColors` in `knot.d.ts`, and a key a theme leaves out takes its default for
-the theme's appearance:
+the theme's appearance. The ten `project.color0` to `project.color9` keys tint
+project badges and promise no particular hue, so a theme may choose any ten:
 
 ```js
 import { themes } from "knot";

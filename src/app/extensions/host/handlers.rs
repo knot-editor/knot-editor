@@ -5787,6 +5787,40 @@ async fn focus_window(context: HostContext, arguments: WindowLookup) -> Result<(
     context.foreground(|_, cx| product::sessions::focus_window(&arguments.target, cx))?
 }
 
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct WindowTitleUpdate {
+    target: knot_protocol::WindowTarget,
+    text: Option<String>,
+}
+
+impl HostArguments for WindowTitleUpdate {
+    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
+        Ok(Self {
+            target: knot_protocol::WindowTarget {
+                window: reader.text(2, "window target must be text")?,
+            },
+            text: reader.optional_text(3, "window title must be text or null")?,
+        })
+    }
+}
+
+#[host_operation("setWindowTitle")]
+async fn set_window_title(
+    context: HostContext,
+    arguments: WindowTitleUpdate,
+) -> Result<(), AccessError> {
+    let (extension, lifecycle) = (context.request.extension, context.request.lifecycle);
+    context.foreground(|_, cx| {
+        product::sessions::set_window_title(
+            &arguments.target,
+            extension,
+            lifecycle,
+            arguments.text,
+            cx,
+        )
+    })?
+}
+
 use crate::app::languages::{LanguageDefinition, LanguageQueries, editing::EditingDefinition};
 use crate::app::syntax::{SyntaxLanguageError, SyntaxQuery};
 use knot_protocol::LanguageInfo;

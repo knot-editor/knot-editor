@@ -1621,8 +1621,13 @@ function statusItemValue(options: unknown) {
   }
   const priority = value.priority ?? 0;
   if (!Number.isSafeInteger(priority)) throw new TypeError("status item priority must be an integer");
+  const badge = value.badge == null ? null : record(value.badge, "status item badge must be an object");
   return {
     text: string(value.text, "status item text must be text"),
+    badge: badge && {
+      text: string(badge.text, "status item badge text must be text"),
+      color: string(badge.color, "status item badge color must be text"),
+    },
     icon: iconRef(value.icon),
     tooltip: optionalText(value.tooltip),
     command: command && {
@@ -3309,6 +3314,10 @@ export async function openWindow(options?: Opts) {
 }
 export async function focusWindow(target: unknown) {
   await request("focusWindow", windowAuthority(target));
+}
+export async function setWindowTitle(text: unknown, scope: unknown) {
+  const title = text === null ? null : string(text, "window title must be text or null");
+  await request("setWindowTitle", windowAuthority(record(scope, "window title scope must be an object").window), title);
 }
 function sessionEntry(value: unknown) {
   expectRecord(value, "session entry must be an object");

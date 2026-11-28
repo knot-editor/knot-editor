@@ -171,36 +171,14 @@ and [keymaps](../architecture/commands.md#picker-keys). Every transient picker
 resolves keys through the `picker` view. The picker has no initial `query`
 option yet; checkpoint 4 adds it for reopening after an action.
 
-### 3. Project colors, status item badge, and window title
+### 3. Project colors, status item badge, and window title ✅
 
-Deliverables:
-- Theme keys `project.color0` through `project.color9`.
-- `badge` on status items, painted in the toolbar and the status bar.
-- `windows.setTitle` and the native title composition.
-- Docs:
-  [workbench](../architecture/workbench-and-lifecycle.md) (the toolbar and
-  window title), the themes guide's color key list, and the extension API
-  docs for status items and windows.
-
-Implementation context:
-- `crates/knot-model/src/theme.rs`: ten keys in the color macro.
-- `crates/knot-model/src/status_bar.rs`: `StatusItem.badge`, and its tests.
-- `src/app/product/render.rs`:
-  - `render_toolbar_row` and `render_status_bar` paint the badge
-  - replace the fixed `set_window_title("Knot")` with the composed title
-- The per-window title prefix lives in window state, keyed by lifecycle and
-  cleared in the shared lifecycle teardown.
-- The handler sits beside the other `windows.*` handlers in
-  `src/app/extensions/host/handlers.rs`, with the JS side in `knot.ts` and
-  `knot.d.ts`.
-- Tests:
-  - `src/app/product/tests/status_bar.rs` for the badge
-  - a product test for title composition: prefix and tab, prefix only, tab
-    only, neither, and teardown clearing the prefix
-
-Validation: `just check`.
-
-Review gate: a `Try:` command sets a title prefix and a badged toolbar item,
+Done: the ten `project.color0` to `project.color9` theme keys (set by every
+bundled theme), `badge` on status items in the toolbar and the status bar, and
+`windows.setTitle` with the native title composition, documented in the
+[extension API](../extension-api/application.md) and
+[workbench](../architecture/workbench-and-lifecycle.md#status-bar). Review
+gate pending: the `Try:` commands set a title prefix and show badged items,
 and you check them in Mission Control and the Window menu.
 
 ### 4. Projects picker replaces the Projects tool

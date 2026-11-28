@@ -10,6 +10,7 @@ fn owner(lifecycle: u64) -> StatusOwner {
 fn item(text: &str, side: StatusSide, priority: i64) -> StatusItem {
     StatusItem {
         text: text.into(),
+        badge: None,
         icon: None,
         tooltip: None,
         command: None,
@@ -121,6 +122,18 @@ fn items_without_text_are_not_shown() {
 }
 
 #[test]
+fn an_item_with_only_a_badge_is_shown() {
+    let mut registry = StatusRegistry::default();
+    let mut only_badge = item("", StatusSide::Left, 0);
+    only_badge.badge = Some(StatusBadge {
+        text: "KN".into(),
+        color: "project.color3".into(),
+    });
+    registry.register(owner(1), "a".into(), only_badge);
+    assert_eq!(registry.items("w", &[]).left.len(), 1);
+}
+
+#[test]
 fn hidden_ids_are_skipped_but_keep_their_registration() {
     let mut registry = StatusRegistry::default();
     registry.register(owner(1), "a".into(), item("a", StatusSide::Left, 0));
@@ -137,11 +150,13 @@ fn items_decode_from_javascript_values() {
         "tooltip": null,
         "command": { "name": "go-to-line.go", "arguments": null },
         "color": "warning",
+        "badge": { "text": "KN", "color": "project.color3" },
         "side": "right",
         "priority": 3,
     }))
     .unwrap();
     assert_eq!(item.side, StatusSide::Right);
+    assert_eq!(item.badge.unwrap().text, "KN");
     assert_eq!(item.icon, Some("status.position".into()));
     assert_eq!(item.command.unwrap().name, "go-to-line.go");
     assert!(serde_json::from_value::<StatusItem>(serde_json::json!({ "text": 1 })).is_err());

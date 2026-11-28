@@ -754,6 +754,26 @@ declare module "knot" {
     readonly "popover.background"?: string;
     /** Border of popovers. */
     readonly "popover.border"?: string;
+    /** Project color 0, behind the initials of a project badge. A theme may choose any hue. */
+    readonly "project.color0"?: string;
+    /** Project color 1, behind the initials of a project badge. A theme may choose any hue. */
+    readonly "project.color1"?: string;
+    /** Project color 2, behind the initials of a project badge. A theme may choose any hue. */
+    readonly "project.color2"?: string;
+    /** Project color 3, behind the initials of a project badge. A theme may choose any hue. */
+    readonly "project.color3"?: string;
+    /** Project color 4, behind the initials of a project badge. A theme may choose any hue. */
+    readonly "project.color4"?: string;
+    /** Project color 5, behind the initials of a project badge. A theme may choose any hue. */
+    readonly "project.color5"?: string;
+    /** Project color 6, behind the initials of a project badge. A theme may choose any hue. */
+    readonly "project.color6"?: string;
+    /** Project color 7, behind the initials of a project badge. A theme may choose any hue. */
+    readonly "project.color7"?: string;
+    /** Project color 8, behind the initials of a project badge. A theme may choose any hue. */
+    readonly "project.color8"?: string;
+    /** Project color 9, behind the initials of a project badge. A theme may choose any hue. */
+    readonly "project.color9"?: string;
     /** Dims the window behind a modal surface. */
     readonly "scrim"?: string;
     /** Scrollbar thumb. */
@@ -1015,6 +1035,12 @@ declare module "knot" {
     /** Activates the window and focuses its active tab.
      * @throws HostError with InvalidTarget for a closed window, or Cancelled. */
     focus(target: WindowTarget): Promise<void>;
+    /** Sets the text the window's title starts with, or clears it with null.
+     * The window titles itself `<text> — <active tab>`, or just one part when
+     * the other is missing. The title is cleared when the package unloads;
+     * when several packages set one, the latest wins.
+     * @throws HostError with InvalidTarget for a closed window, or Cancelled. */
+    setTitle(text: string | null, scope: { readonly window: WindowTarget }): Promise<void>;
   }>;
   export interface OpenWindowOptions {
     /** Ordered roots for the new window; omission or an empty list opens it
@@ -2968,6 +2994,9 @@ declare module "knot" {
     /** An item with neither text nor icon is not shown, so a window's value
      * can hide an item there. */
     readonly text: string;
+    /** A pill painted first: `text` tinted with the theme color key `color`.
+     * An item with only a badge is shown. */
+    readonly badge?: { readonly text: string; readonly color: string };
     /** An icon painted before the text, in `color` when one is set. */
     readonly icon?: IconRef;
     /** Shown while the pointer rests on the item. */

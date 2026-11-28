@@ -270,6 +270,16 @@ native_colors! {
     NOTIFICATION_WARNING = "notification.warning", "The icon of a warning notification.", Key(WARNING), Key(WARNING);
     POPOVER_BACKGROUND = "popover.background", "Pickers, the command palette, completion, and reports.", Rgb(0x2b2d30), Rgb(0xffffff);
     POPOVER_BORDER = "popover.border", "Border of popovers.", Rgb(0x4e5157), Rgb(0xc9ccd6);
+    PROJECT_COLOR0 = "project.color0", "Project color 0, behind the initials of a project badge. A theme may choose any hue.", Rgb(0xf75464), Rgb(0xdb5c5c);
+    PROJECT_COLOR1 = "project.color1", "Project color 1, behind the initials of a project badge. A theme may choose any hue.", Rgb(0xf2884b), Rgb(0xd9731f);
+    PROJECT_COLOR2 = "project.color2", "Project color 2, behind the initials of a project badge. A theme may choose any hue.", Rgb(0xf2c55c), Rgb(0xa46a00);
+    PROJECT_COLOR3 = "project.color3", "Project color 3, behind the initials of a project badge. A theme may choose any hue.", Rgb(0x5fb865), Rgb(0x369650);
+    PROJECT_COLOR4 = "project.color4", "Project color 4, behind the initials of a project badge. A theme may choose any hue.", Rgb(0x2fb8a8), Rgb(0x0f9a8c);
+    PROJECT_COLOR5 = "project.color5", "Project color 5, behind the initials of a project badge. A theme may choose any hue.", Rgb(0x548af7), Rgb(0x3574f0);
+    PROJECT_COLOR6 = "project.color6", "Project color 6, behind the initials of a project badge. A theme may choose any hue.", Rgb(0x8a7cf0), Rgb(0x6f55d9);
+    PROJECT_COLOR7 = "project.color7", "Project color 7, behind the initials of a project badge. A theme may choose any hue.", Rgb(0xc36ee0), Rgb(0xa444c9);
+    PROJECT_COLOR8 = "project.color8", "Project color 8, behind the initials of a project badge. A theme may choose any hue.", Rgb(0xe8689f), Rgb(0xcc3d82);
+    PROJECT_COLOR9 = "project.color9", "Project color 9, behind the initials of a project badge. A theme may choose any hue.", Rgb(0x8a909b), Rgb(0x6c707e);
     SCRIM = "scrim", "Dims the window behind a modal surface.", Rgba(0x00000080), Rgba(0x00000040);
     SCROLLBAR_THUMB = "scrollbar.thumb", "Scrollbar thumb.", Rgba(0x6f737a80), Rgba(0x00000040);
     STATUS_BAR_BACKGROUND = "statusBar.background", "The status bar below the workbench.", Key(WINDOW_BACKGROUND), Key(WINDOW_BACKGROUND);

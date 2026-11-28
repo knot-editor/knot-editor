@@ -139,8 +139,15 @@ Bar command, and `statusBar.hiddenItems` are settings, and lifecycle teardown
 removes a package's items. An item's `placement` puts it in the status bar or
 in the toolbar row at the window's top, which renders the same items, per-window
 values, and click commands; hidden IDs skip both. The row shows on macOS
-always and elsewhere only with toolbar items. The editor a bar describes is `WindowInfo.statusView`
+always and elsewhere only with toolbar items. An item's `badge` paints a pill
+tinted with a theme color key before its icon and text. The editor a bar describes is `WindowInfo.statusView`
 ([extension host](extension-host.md#application-metadata-queries)).
+
+The native window title comes from `src/app/window_titles.rs`: an extension
+sets a per-window prefix with `windows.setTitle`, and the window composes
+`<prefix> — <focused pane's active tab>`, leaving out the missing part and
+falling back to "Knot". Teardown removes a package's prefixes, and the latest
+prefix set for a window wins.
 
 Right-clicking a tab header opens the tab context menu from the `tab` items of
 the menu registry ([context menus](commands.md#context-menus)). The bundled

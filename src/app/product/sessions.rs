@@ -924,6 +924,23 @@ pub(crate) fn focus_window(target: &WindowTarget, cx: &mut App) -> Result<(), Ac
     Ok(())
 }
 
+/// Set or clear the title prefix `lifecycle` shows in `target`.
+pub(crate) fn set_window_title(
+    target: &WindowTarget,
+    extension: knot_protocol::ExtensionId,
+    lifecycle: knot_protocol::ExtensionLifecycleId,
+    text: Option<String>,
+    cx: &mut App,
+) -> Result<(), AccessError> {
+    operations::capture_window(target, cx)?;
+    // The window observes the titles and only redraws, so extensions that
+    // observe the window hear nothing.
+    cx.default_global::<crate::app::window_titles::ApplicationWindowTitles>()
+        .0
+        .set(extension, lifecycle, &target.window, text);
+    Ok(())
+}
+
 /// The bounds, state, and display of `window`, as a layout records them.
 fn window_geometry(window: &Window, cx: &App) -> crate::app::window_layout::WindowGeometry {
     use crate::app::window_layout::{WindowGeometry, WindowState};

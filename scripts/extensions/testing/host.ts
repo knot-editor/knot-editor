@@ -136,6 +136,8 @@ function emptyState() {
     documents: new Map<Knot.DocumentId, FakeDocument>(),
     windows: [] as FakeWindow[],
     focused: null as Knot.WindowTarget | null,
+    /** The title prefix each window was given. */
+    windowTitles: new Map<Knot.WindowTarget, string>(),
     captures: new Map<Knot.CaptureId, Knot.RetainedCapture & { text: string }>(),
     views: new Map<string, FakeView>(),
     commands: new Map<string, Handler>(),
@@ -2300,7 +2302,8 @@ export const NATIVE_COLOR_KEYS: readonly string[] = [
   "editor.markedText", "editor.ruler", "editor.selection", "editor.selectionHighlight", "editor.wordHighlight", "error", "icon", "info", "input.background", "input.border", "input.focused.border", "list.group.background",
   "list.hover.background", "list.match.foreground", "list.selected.background", "list.selected.foreground",
   "notification.background", "notification.border", "notification.description.foreground", "notification.error", "notification.foreground", "notification.info", "notification.warning",
-  "popover.background", "popover.border", "scrim", "scrollbar.thumb",
+  "popover.background", "popover.border",
+  "project.color0", "project.color1", "project.color2", "project.color3", "project.color4", "project.color5", "project.color6", "project.color7", "project.color8", "project.color9", "scrim", "scrollbar.thumb",
   "statusBar.background", "statusBar.border", "statusBar.foreground", "statusBar.item.hover.background", "stripe.selected.background", "stripe.separator", "stripe.shown.background", "success",
   "tab.accent", "tab.active.background", "tab.active.border", "tab.active.foreground", "tab.active.unfocused.background", "tab.active.unfocused.border", "tab.bar.background",
   "tab.inactive.background", "tab.inactive.foreground", "terminal.ansi.black",
@@ -2713,6 +2716,11 @@ export const api: KnotApi = {
     focus: async (target) => {
       fakeWindow(target);
       state.focused = target;
+    },
+    setTitle: async (text, { window }) => {
+      fakeWindow(window);
+      if (text === null) state.windowTitles.delete(window);
+      else state.windowTitles.set(window, text);
     },
   },
   workspaces: {

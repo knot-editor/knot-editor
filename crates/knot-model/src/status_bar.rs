@@ -43,11 +43,23 @@ fn no_arguments() -> CommandArgumentValue {
     CommandArgumentValue::Null
 }
 
+/// A short label in a pill tinted with a theme color.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct StatusBadge {
+    pub text: String,
+    /// A theme color key.
+    pub color: String,
+}
+
 /// What the bar shows for one item.
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct StatusItem {
     pub text: String,
+    /// A pill painted before the icon and the text.
+    #[serde(default)]
+    pub badge: Option<StatusBadge>,
     /// An icon painted before the text, in `color` when one is set.
     #[serde(default)]
     pub icon: Option<knot_protocol::IconRef>,
@@ -200,8 +212,8 @@ impl StatusRegistry {
     }
 
     /// The items a window's bar of `placement` shows: each ID's latest
-    /// registration, minus the hidden IDs and the items with neither text nor
-    /// icon, ordered by priority and then by registration. The window's
+    /// registration, minus the hidden IDs and the items with no text, icon, or
+    /// badge, ordered by priority and then by registration. The window's
     /// value decides the placement.
     fn bar_items(&self, window: &str, hidden: &[String], placement: StatusPlacement) -> BarItems {
         let mut effective = Vec::<&Registration>::new();
@@ -223,7 +235,9 @@ impl StatusRegistry {
                 .get(window)
                 .unwrap_or(&registration.value)
                 .clone();
-            if item.placement != placement || (item.text.is_empty() && item.icon.is_none()) {
+            if item.placement != placement
+                || (item.text.is_empty() && item.icon.is_none() && item.badge.is_none())
+            {
                 continue;
             }
             let side = match item.side {

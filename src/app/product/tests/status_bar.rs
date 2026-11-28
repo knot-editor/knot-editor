@@ -331,3 +331,67 @@ fn toolbar_items_paint_in_the_toolbar_and_run_their_command(cx: &mut TestAppCont
             .is_some_and(|item| item.text().as_deref() == Some("toolbar clicked"))
     });
 }
+
+const BADGE_AND_TITLE_SOURCE: &str = r##"
+import { commands, windows, workbench } from "knot";
+await workbench.registerStatusItem("project", {
+  text: "knot", badge: { text: "KN", color: "project.color3" }, placement: "toolbar",
+});
+await workbench.registerStatusItem("only-badge", {
+  text: "", badge: { text: "ZZ", color: "project.color0" }, placement: "toolbar", side: "right",
+});
+await commands.register("title.set", async () => {
+  const [window] = await windows.list();
+  await windows.setTitle("knot", { window: window.target });
+});
+await commands.register("title.clear", async () => {
+  const [window] = await windows.list();
+  await windows.setTitle(null, { window: window.target });
+});
+"##;
+
+fn window_title(window: &Entity<KnotWindow>, cx: &mut TestAppContext) -> String {
+    cx.run_until_parked();
+    window.update(cx, |window, cx| window.window_title(cx))
+}
+
+#[gpui::test]
+fn badges_paint_before_the_text_and_titles_compose_a_prefix_with_the_tab(cx: &mut TestAppContext) {
+    let documents = install_globals(cx);
+    let host = cx.update(super::super::super::extensions::host::install);
+    let document = cx.update(|cx| create_untitled_document(&documents, cx));
+    let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
+    let (window, native_window) = product_window(document, model, cx);
+    let key = ExtensionKey::new(ExtensionId::new(973), ExtensionLifecycleId::new(1));
+    let loaded = Arc::new(Mutex::new(None));
+    let result = loaded.clone();
+    host.update(cx, |host, cx| {
+        let execution = host.load_test_source(key, BADGE_AND_TITLE_SOURCE).unwrap();
+        cx.spawn(async move |_, _| {
+            *result.lock().unwrap() = Some(execution.await.map(|_| ()));
+        })
+        .detach();
+    });
+    wait_for_api_condition(cx, |_| loaded.lock().unwrap().is_some());
+    loaded.lock().unwrap().take().unwrap().unwrap();
+
+    // The pill sits before the item's text, and an item with only a badge shows.
+    let item = bounds(native_window, "status-item-project", cx).unwrap();
+    let badge = bounds(native_window, "status-badge-project", cx).expect("the badge is painted");
+    assert!(badge.left() >= item.left() && badge.right() < item.right());
+    assert!(bounds(native_window, "status-badge-only-badge", cx).is_some());
+
+    // With no prefix the title is the active tab's.
+    let tab = cx.read(|cx| documents.read(cx).get(document).unwrap().title().to_owned());
+    assert_eq!(window_title(&window, cx), tab);
+    run(&window, native_window, "title.set", cx);
+    assert_eq!(window_title(&window, cx), format!("knot — {tab}"));
+    run(&window, native_window, "title.clear", cx);
+    assert_eq!(window_title(&window, cx), tab);
+
+    // Unloading the package clears its prefix.
+    run(&window, native_window, "title.set", cx);
+    assert_eq!(window_title(&window, cx), format!("knot — {tab}"));
+    host.update(cx, |host, cx| host.unload(key, cx)).unwrap();
+    assert_eq!(window_title(&window, cx), tab);
+}

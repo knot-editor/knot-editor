@@ -11,7 +11,10 @@ survive Save As; across restart only a document restored from automatic recovery
 keeps its ID. Retain returned live target objects rather than serializing or
 reconstructing them. `windows.focus(target)` activates a window, and
 `windows.open({ roots })` opens a new one with those roots, closing it again if
-a root is rejected.
+a root is rejected. `windows.setTitle(text, { window })` sets the text the
+window's title starts with, and `null` clears it; the title is `<text> — <active
+tab>`, just one part when the other is missing, and "Knot" with neither. It is
+cleared when the package unloads, and with several packages the latest wins.
 
 A tab's `root` is its tree of views: each `ViewNodeInfo` has a `target`, a
 `kind`, its `children`, and for an editor its `document` (null for a buffer

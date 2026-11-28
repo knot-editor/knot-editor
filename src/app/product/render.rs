@@ -915,6 +915,33 @@ impl KnotWindow {
         )
     }
 
+    /// The title the native window shows: an extension's prefix and the
+    /// focused pane's active tab.
+    pub(super) fn window_title(&self, cx: &Context<Self>) -> String {
+        let workbench = self.workbench.read(cx);
+        let tab = workbench.focused_pane().map(|pane| {
+            let tab = pane.active_tab();
+            match tab.surface_id() {
+                TabSurfaceId::Document(id) => cx
+                    .global::<ApplicationDocuments>()
+                    .0
+                    .read(cx)
+                    .get(id)
+                    .map(|document| document.title().to_owned()),
+                TabSurfaceId::Terminal(session) => Self::terminal_session_label(session, cx),
+                TabSurfaceId::Composite(_) => workbench
+                    .composite_view(tab)
+                    .map(|view| view.read(cx).tab().title.clone()),
+                TabSurfaceId::Tool(id) => workbench.tool(id).map(|tool| tool.title.to_string()),
+            }
+        });
+        let window_key = window_id(cx.entity_id());
+        let prefix = cx
+            .try_global::<crate::app::window_titles::ApplicationWindowTitles>()
+            .and_then(|titles| titles.0.prefix(&window_key));
+        crate::app::window_titles::compose(prefix, tab.flatten().as_deref())
+    }
+
     /// The status bar below the workbench, unless the setting hides it.
     fn render_status_bar(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         use crate::app::{settings, status_bar::ApplicationStatusBar};
@@ -962,6 +989,7 @@ impl KnotWindow {
         let BarItem { id, item } = bar_item;
         let StatusItem {
             text,
+            badge,
             icon,
             tooltip,
             command,
@@ -1009,6 +1037,27 @@ impl KnotWindow {
                         .build(window, cx)
                 })
             })
+            .when_some(badge, |element, badge| {
+                let tint = theme(cx).paint_color(&badge.color);
+                let selector = format!("status-badge-{id}");
+                element.gap_1().child(
+                    div()
+                        .debug_selector(move || selector.clone())
+                        .flex_shrink_0()
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .h(zoom::rems(tokens::chrome::STATUS_BADGE_HEIGHT))
+                        .min_w(zoom::rems(tokens::chrome::STATUS_BADGE_WIDTH))
+                        .px(zoom::rems(4.))
+                        .rounded(zoom::rems(tokens::chrome::STATUS_BADGE_HEIGHT / 2.))
+                        .text_size(zoom::rems(tokens::list::PICKER_BADGE_SIZE))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .bg(tint.opacity(0.18))
+                        .text_color(tint)
+                        .child(SharedString::from(badge.text)),
+                )
+            })
             .when_some(icon, |element, icon| {
                 let icon = crate::app::icons::AppIcon::new(crate::app::icons::ref_definition(
                     &icon, false, cx,
@@ -1019,7 +1068,7 @@ impl KnotWindow {
                     .gap_1()
                     .child(div().debug_selector(move || selector.clone()).child(icon))
             })
-            .child(text)
+            .when(!text.is_empty(), |element| element.child(text))
             .into_any_element()
     }
 }
@@ -1058,7 +1107,7 @@ impl Render for KnotWindow {
                 crate::app::extensions::host::setting_warnings(cx),
             )
         });
-        window.set_window_title("Knot");
+        window.set_window_title(&self.window_title(cx));
 
         div()
             .relative()
