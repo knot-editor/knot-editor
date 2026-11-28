@@ -104,12 +104,6 @@ hold the analyses that support some items.
     the `@knot/projects` record. Workspace trust (D124) stays deferred, so
     project settings must not run code until it exists.
 
-- **D084 — Project selector** 🚧
-  - Depends on: none
-  - Description: `@knot/projects` replaces its Projects tool with a
-    sectioned picker with per-row actions, project colors, and the project
-    in the window title. See [the plan](plans/d084-project-selector.md).
-
 - **D085 — Cross-file search**
   - Depends on: none
   - Description: A bundled extension that wraps ripgrep through process
@@ -159,12 +153,13 @@ hold the analyses that support some items.
     a special built-in project so it is one click away.
 
 - **D061 — Start surface in the empty center**
-  - Depends on: D084
+  - Depends on: none
   - Description: An empty center paints a blank surface that opens documents
     and takes drops, but lists nothing. When a start surface (recent projects
     and files, common commands) is selected, draw it in the empty center,
     keeping its focus and drop behavior. It lists the recent files and the
-    projects of D084. Vim's `ctrl-w n` waits for it.
+    recent projects, which needs a `projects` contract that `@knot/projects`
+    provides. Vim's `ctrl-w n` waits for it.
 
 - **D205 — Drag tree rows to other apps**
   - Depends on: none
