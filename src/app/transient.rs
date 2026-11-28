@@ -52,6 +52,10 @@ pub(crate) enum TransientSurface {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) enum TransientOutcome {
     Picker(String),
+    /// A row accepted with the alternate accept key.
+    PickerAlternate(String),
+    /// The action with the second ID chosen on the row with the first.
+    PickerAction(String, String),
     /// Accepted text and the index of the completion highlighted for it.
     Input(String, Option<usize>),
     Confirmed,

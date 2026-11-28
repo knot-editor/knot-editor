@@ -33,8 +33,8 @@ pub(super) struct KeyRouting {
     native: bool,
 }
 
-/// The native view kind of keys typed in a picker with tabs. Only bindings
-/// scoped to it apply there.
+/// The native view kind of keys typed in a picker. Only bindings scoped to
+/// it apply there.
 const PICKER_VIEW: &str = "picker";
 
 /// How `typed` matches the keymap where it was typed.
@@ -341,7 +341,16 @@ impl KnotWindow {
         cx: &mut Context<Self>,
     ) -> bool {
         if !matches!(self.focus, Focus::Workbench | Focus::Popup)
-            && self.tabbed_picker(cx).is_none()
+            && self.focused_picker().is_none()
+        {
+            return false;
+        }
+        // → moves the caret unless it would show the row's actions.
+        if keystroke.key == "right"
+            && !keystroke.modifiers.modified()
+            && self
+                .focused_picker()
+                .is_some_and(|picker| !picker.read(cx).right_shows_actions(cx))
         {
             return false;
         }
@@ -378,7 +387,7 @@ impl KnotWindow {
     /// The contexts are the view's own rather than gpui's, which reflect the
     /// last rendered frame, since the previous key may have changed them.
     fn key_scope(&mut self, cx: &mut Context<Self>) -> (Option<String>, Vec<String>) {
-        if self.tabbed_picker(cx).is_some() {
+        if self.focused_picker().is_some() {
             return (Some(PICKER_VIEW.to_owned()), Vec::new());
         }
         // An open menu has the keys, so only global bindings match.
@@ -419,20 +428,31 @@ impl KnotWindow {
         (Self::target_view_kind(&target, cx), contexts)
     }
 
-    /// The picker with scope tabs that has Knot-side focus.
-    fn tabbed_picker(&self, cx: &App) -> Option<Entity<Picker>> {
+    /// The picker that has Knot-side focus.
+    fn focused_picker(&self) -> Option<Entity<Picker>> {
         if self.focus != Focus::Transient {
             return None;
         }
         match self.transient.as_ref()?.surface.as_ref()? {
-            TransientSurface::Picker(picker) if picker.read(cx).has_tabs() => Some(picker.clone()),
-            _ => None,
+            TransientSurface::Picker(picker) => Some(picker.clone()),
+            TransientSurface::Input(_) => None,
         }
+    }
+
+    /// Run `act` on the focused picker; false when it declines or none has
+    /// focus.
+    pub(crate) fn with_focused_picker(
+        &mut self,
+        act: impl FnOnce(&mut Picker, &mut Context<Picker>) -> bool,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        self.focused_picker()
+            .is_some_and(|picker| picker.update(cx, act))
     }
 
     /// Switch the focused picker's tab by `delta`; false when it has no tabs.
     pub(crate) fn cycle_picker_tab(&mut self, delta: isize, cx: &mut Context<Self>) -> bool {
-        self.tabbed_picker(cx)
+        self.focused_picker()
             .is_some_and(|picker| picker.update(cx, |picker, cx| picker.cycle_tab(delta, cx)))
     }
 
@@ -480,7 +500,7 @@ impl KnotWindow {
     /// can be targeted.
     fn run_key_command(&mut self, command: Command, cx: &mut Context<Self>) -> bool {
         let mut target = self.capture_command_target(cx);
-        if self.tabbed_picker(cx).is_some() {
+        if self.focused_picker().is_some() {
             // A picker's keys act on the picker, not on the pane behind it.
             target.tab = None;
             target.view = None;

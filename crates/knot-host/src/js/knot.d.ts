@@ -2723,6 +2723,17 @@ declare module "knot" {
     readonly section?: string | null;
     /** An initials pill painted in place of `icon`. */
     readonly badge?: PickerBadge | null;
+    /** The IDs of the picker's `actions` this row offers, in order, starting
+     * with its default. The row shows a "→" hint when it offers any and has
+     * no `hint` of its own.
+     * @throws TypeError when an ID names none of `actions`. */
+    readonly actions?: readonly string[] | null;
+  }
+  /** One action a picker offers on its rows. */
+  export interface PickerAction {
+    readonly id: string;
+    readonly label: string;
+    readonly icon?: IconRef | null;
   }
   /** Text in a pill tinted with a theme color. */
   export interface PickerBadge {
@@ -2745,9 +2756,13 @@ declare module "knot" {
      * `title` shows when absent. Tab switches tabs, so it never accepts this. */
     readonly placeholder?: string;
   }
-  /** Selection or explicit dismissal; dismissal is not an operational failure. */
+  /** Selection, an action chosen on a row, or explicit dismissal; dismissal
+   * is not an operational failure. `alternate` is true when the row was
+   * accepted with the alternate accept key, and is absent otherwise. */
   export type PickerResult = Readonly<
-    { kind: "selected"; id: string } | { kind: "dismissed" }>;
+    | { kind: "selected"; id: string; alternate?: true }
+    | { kind: "action"; id: string; action: string }
+    | { kind: "dismissed" }>;
   /** Accepted text or explicit dismissal. `highlighted` is the index of the
    * completion highlighted when the text was accepted, or null when none was:
    * no list, or one answering earlier text than the field now holds. */
@@ -2810,6 +2825,17 @@ declare module "knot" {
      * must be unique.
      */
     readonly sections?: readonly PickerSection[];
+    /**
+     * Actions rows may offer. The `picker.show-actions` command (Cmd+K, and
+     * → with the caret at the end of the query) replaces the rows with the
+     * highlighted row's actions under a fresh query, and ← on an empty query
+     * or Esc returns to the rows with the earlier query and highlight.
+     * Choosing one settles the picker with `{ kind: "action", id, action }`;
+     * `picker.run-action { action }` chooses one on the highlighted row
+     * directly. Enter on a row still settles as `selected`. The IDs must be
+     * unique.
+     */
+    readonly actions?: readonly PickerAction[];
     /** The ID of the tab that starts active; the first by default.
      * @throws TypeError when it names none of `tabs`. */
     readonly initialTab?: string;

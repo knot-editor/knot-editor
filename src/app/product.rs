@@ -87,7 +87,9 @@ use super::{
     },
     model::{Buffer, BufferModel},
     open::{OpenResource, load_resource},
-    picker::{Picker, PickerAsk, PickerEntry, PickerEvent, PickerSection, PickerTab},
+    picker::{
+        Picker, PickerAction, PickerAsk, PickerEntry, PickerEvent, PickerSection, PickerTab,
+    },
     terminal::session::{TerminalSession, TerminalSessionEvent},
     terminal::view::TerminalView,
     transient::{
@@ -859,12 +861,15 @@ struct SplitResizeDrag {
 /// The smallest extent, in logical pixels, a divider drag leaves either side.
 const MIN_DRAGGED_PANE_SIZE: f32 = 120.;
 
-/// The scope tabs of a picker, the index of the active one, and its sections.
-type PickerScope = (
-    Vec<knot_protocol::PickerTab>,
-    usize,
-    Vec<knot_protocol::PickerSection>,
-);
+/// What an extension picker declares beside its rows.
+#[derive(Default)]
+pub(crate) struct PickerScope {
+    pub(crate) tabs: Vec<knot_protocol::PickerTab>,
+    /// The index of the tab that starts active.
+    pub(crate) initial_tab: usize,
+    pub(crate) sections: Vec<knot_protocol::PickerSection>,
+    pub(crate) actions: Vec<knot_protocol::PickerAction>,
+}
 
 impl KnotWindow {
     /// Open a window showing `workbench`, without a native window.
@@ -2080,7 +2085,10 @@ impl KnotWindow {
         };
         let accepted = matches!(
             outcome,
-            TransientOutcome::Picker(_) | TransientOutcome::Input(..)
+            TransientOutcome::Picker(_)
+                | TransientOutcome::PickerAlternate(_)
+                | TransientOutcome::PickerAction(..)
+                | TransientOutcome::Input(..)
         );
         active.settle(outcome);
         if active.focus.is_some() {
@@ -2181,22 +2189,11 @@ impl KnotWindow {
         owner: TransientOwner,
         title: String,
         items: Vec<knot_protocol::PickerItem>,
-        (tabs, initial_tab, sections): (
-            Vec<knot_protocol::PickerTab>,
-            usize,
-            Vec<knot_protocol::PickerSection>,
-        ),
+        scope: PickerScope,
         highlights: Option<tokio::sync::watch::Sender<Option<String>>>,
         cx: &mut Context<Self>,
     ) -> Result<tokio::sync::oneshot::Receiver<TransientOutcome>, TransientError> {
-        self.present_entries(
-            Some(owner),
-            title,
-            items,
-            (tabs, initial_tab, sections),
-            highlights,
-            cx,
-        )
+        self.present_entries(Some(owner), title, items, scope, highlights, cx)
     }
 
     /// Present a picker in the transient slot. With `highlights`, the ID of
@@ -2214,7 +2211,7 @@ impl KnotWindow {
             owner,
             title,
             items,
-            (Vec::new(), 0, Vec::new()),
+            PickerScope::default(),
             highlights,
             cx,
         )
@@ -2225,11 +2222,7 @@ impl KnotWindow {
         owner: Option<TransientOwner>,
         title: String,
         items: Vec<knot_protocol::PickerItem>,
-        tabs: (
-            Vec<knot_protocol::PickerTab>,
-            usize,
-            Vec<knot_protocol::PickerSection>,
-        ),
+        scope: PickerScope,
         highlights: Option<tokio::sync::watch::Sender<Option<String>>>,
         cx: &mut Context<Self>,
     ) -> Result<tokio::sync::oneshot::Receiver<TransientOutcome>, TransientError> {
@@ -2245,10 +2238,11 @@ impl KnotWindow {
                 tabs: item.tabs,
                 section: item.section,
                 badge: item.badge,
+                actions: item.actions,
                 ..PickerEntry::new(item.label)
             })
             .collect();
-        self.present_picker(owner, title, (Some(entries), tabs), highlights, None, cx)
+        self.present_picker(owner, title, (Some(entries), scope), highlights, None, cx)
             .map(|(receiver, _)| receiver)
     }
 
@@ -2259,11 +2253,7 @@ impl KnotWindow {
         &mut self,
         owner: TransientOwner,
         title: String,
-        tabs: (
-            Vec<knot_protocol::PickerTab>,
-            usize,
-            Vec<knot_protocol::PickerSection>,
-        ),
+        scope: PickerScope,
         highlights: tokio::sync::watch::Sender<Option<String>>,
         queries: tokio::sync::watch::Sender<Option<PickerAsk>>,
         cx: &mut Context<Self>,
@@ -2277,7 +2267,7 @@ impl KnotWindow {
         self.present_picker(
             Some(owner),
             title,
-            (None, tabs),
+            (None, scope),
             Some(highlights),
             Some(queries),
             cx,
@@ -2290,7 +2280,7 @@ impl KnotWindow {
         &mut self,
         owner: Option<TransientOwner>,
         title: String,
-        (entries, (tabs, initial_tab, sections)): (Option<Vec<PickerEntry>>, PickerScope),
+        (entries, scope): (Option<Vec<PickerEntry>>, PickerScope),
         highlights: Option<tokio::sync::watch::Sender<Option<String>>>,
         queries: Option<tokio::sync::watch::Sender<Option<PickerAsk>>>,
         cx: &mut Context<Self>,
@@ -2307,6 +2297,12 @@ impl KnotWindow {
             Some(entries) => Picker::new(Some(title), entries, super::TRANSIENT_KEY_CONTEXT, cx),
             None => Picker::supplied(Some(title), super::TRANSIENT_KEY_CONTEXT, cx),
         });
+        let PickerScope {
+            tabs,
+            initial_tab,
+            sections,
+            actions,
+        } = scope;
         if !tabs.is_empty() {
             view.update(cx, |picker, cx| {
                 picker.set_tabs(
@@ -2330,6 +2326,21 @@ impl KnotWindow {
                         .map(|section| PickerSection {
                             id: section.id,
                             label: section.label,
+                        })
+                        .collect(),
+                    cx,
+                )
+            });
+        }
+        if !actions.is_empty() {
+            view.update(cx, |picker, cx| {
+                picker.set_actions(
+                    actions
+                        .into_iter()
+                        .map(|action| PickerAction {
+                            id: action.id,
+                            label: action.label,
+                            icon: action.icon,
                         })
                         .collect(),
                     cx,
@@ -2375,6 +2386,19 @@ impl KnotWindow {
                     PickerEvent::Confirmed(entry) => TransientOutcome::Picker(
                         id_of(view.read(cx), Some(*entry)).expect("confirmed entry"),
                     ),
+                    // Only extension pickers tell the alternate accept key
+                    // from Enter.
+                    PickerEvent::Alternate(entry) => {
+                        let id = id_of(view.read(cx), Some(*entry)).expect("confirmed entry");
+                        if owner.is_some() {
+                            TransientOutcome::PickerAlternate(id)
+                        } else {
+                            TransientOutcome::Picker(id)
+                        }
+                    }
+                    PickerEvent::Action(item, action) => {
+                        TransientOutcome::PickerAction(item.clone(), action.clone())
+                    }
                     PickerEvent::Dismissed => TransientOutcome::Dismissed,
                 };
                 this.finish_transient(outcome, cx);

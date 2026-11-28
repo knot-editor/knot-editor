@@ -84,6 +84,7 @@ fn keybinding_item(
         tabs: Vec::new(),
         section: None,
         badge: None,
+        actions: Vec::new(),
         icon: None,
         selected: false,
         id: index.to_string(),

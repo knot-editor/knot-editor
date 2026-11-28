@@ -68,6 +68,8 @@ pub(crate) struct PickerEntry {
     pub(crate) section: Option<String>,
     /// Painted in place of the icon.
     pub(crate) badge: Option<knot_protocol::PickerBadge>,
+    /// The IDs of the picker's actions the row offers, in order.
+    pub(crate) actions: Vec<String>,
     /// Byte ranges of the label and description a supplied row highlights.
     pub(crate) label_matches: Vec<Range<usize>>,
     pub(crate) description_matches: Vec<Range<usize>>,
@@ -87,6 +89,10 @@ pub(crate) enum PickerEvent {
     /// The highlighted entry changed; `None` when nothing matches.
     Highlighted(Option<usize>),
     Confirmed(usize),
+    /// The alternate accept key on the entry.
+    Alternate(usize),
+    /// The action with the second ID was chosen on the entry with the first.
+    Action(String, String),
     /// Enter on supplied rows that do not answer the query yet: the picker
     /// confirms once [`Picker::supply`] answers it.
     Pending,
@@ -111,6 +117,30 @@ pub(crate) struct PickerTab {
 pub(crate) struct PickerSection {
     pub(crate) id: String,
     pub(crate) label: Option<String>,
+}
+
+/// One action a picker offers on its rows.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct PickerAction {
+    pub(crate) id: String,
+    pub(crate) label: String,
+    pub(crate) icon: Option<knot_protocol::IconRef>,
+}
+
+/// The rows of a picker while it shows one row's actions in their place.
+struct SavedRows {
+    /// The ID and label of the row the actions belong to.
+    item: String,
+    query: String,
+    entries: Vec<PickerEntry>,
+    matches: Vec<PickerMatch>,
+    lines: Vec<ListLine>,
+    sections: Vec<PickerSection>,
+    tabs: Vec<PickerTab>,
+    active_tab: usize,
+    selected: usize,
+    supplied: bool,
+    answered: Option<PickerAsk>,
 }
 
 /// One line of the list: a section header or the match at that index.
@@ -141,6 +171,10 @@ pub(crate) struct Picker {
     tabs: Vec<PickerTab>,
     active_tab: usize,
     selected: usize,
+    /// The actions rows may offer.
+    actions: Vec<PickerAction>,
+    /// The rows set aside while the list shows one row's actions.
+    in_actions: Option<Box<SavedRows>>,
     /// The highlighted entry last reported.
     highlighted: Option<usize>,
     input: Entity<TextInput>,
@@ -212,6 +246,8 @@ impl Picker {
             tabs: Vec::new(),
             active_tab: 0,
             selected: 0,
+            actions: Vec::new(),
+            in_actions: None,
             highlighted: None,
             input,
             scroll: UniformListScrollHandle::new(),
@@ -265,6 +301,145 @@ impl Picker {
         self.refilter(&query, cx);
         self.highlighted = self.selected_entry();
         cx.notify();
+    }
+
+    /// Offer `actions` on the rows that list them. Such rows show a "→" hint
+    /// unless they have their own.
+    pub(crate) fn set_actions(&mut self, actions: Vec<PickerAction>, cx: &mut Context<Self>) {
+        self.actions = actions;
+        self.mark_actions();
+        cx.notify();
+    }
+
+    fn mark_actions(&mut self) {
+        if self.actions.is_empty() {
+            return;
+        }
+        for entry in &mut self.entries {
+            if !entry.actions.is_empty() && entry.hint.is_none() {
+                entry.hint = Some("→".to_owned());
+            }
+        }
+    }
+
+    /// Replace the rows with the highlighted row's actions. With
+    /// `only_at_end` the caret must be at the end of the query. False when
+    /// the row offers none, or the list already shows actions.
+    pub(crate) fn show_actions(&mut self, only_at_end: bool, cx: &mut Context<Self>) -> bool {
+        if self.in_actions.is_some()
+            || self.confirm_pending
+            || (only_at_end && !self.input.read(cx).caret_at_end())
+        {
+            return false;
+        }
+        let Some(entry) = self.selected_entry() else {
+            return false;
+        };
+        let item = &self.entries[entry];
+        let offered: Vec<PickerEntry> = item
+            .actions
+            .iter()
+            .filter_map(|id| self.actions.iter().find(|action| &action.id == id))
+            .map(|action| PickerEntry {
+                id: Some(action.id.clone()),
+                icon: action.icon.clone(),
+                ..PickerEntry::new(action.label.clone())
+            })
+            .collect();
+        let item_label = item.label.clone();
+        let Some(id) = item.id.clone().filter(|_| !offered.is_empty()) else {
+            return false;
+        };
+        let saved = SavedRows {
+            item: id,
+            query: self.query(cx),
+            entries: std::mem::replace(&mut self.entries, offered),
+            matches: std::mem::take(&mut self.matches),
+            lines: std::mem::take(&mut self.lines),
+            sections: std::mem::take(&mut self.sections),
+            tabs: std::mem::take(&mut self.tabs),
+            active_tab: std::mem::take(&mut self.active_tab),
+            selected: self.selected,
+            supplied: std::mem::take(&mut self.supplied),
+            answered: self.answered.take(),
+        };
+        let placeholder = SharedString::from(item_label);
+        self.in_actions = Some(Box::new(saved));
+        self.input.update(cx, |input, cx| {
+            input.set_text_quietly("", cx);
+            input.set_placeholder(placeholder, cx);
+        });
+        self.refilter("", cx);
+        cx.notify();
+        true
+    }
+
+    /// Put the rows, query, and highlight back after the actions. False
+    /// when the list does not show actions.
+    pub(crate) fn leave_actions(&mut self, cx: &mut Context<Self>) -> bool {
+        let Some(saved) = self.in_actions.take() else {
+            return false;
+        };
+        let saved = *saved;
+        self.entries = saved.entries;
+        self.matches = saved.matches;
+        self.lines = saved.lines;
+        self.sections = saved.sections;
+        self.tabs = saved.tabs;
+        self.active_tab = saved.active_tab;
+        self.selected = saved.selected;
+        self.supplied = saved.supplied;
+        self.answered = saved.answered;
+        self.input
+            .update(cx, |input, cx| input.set_text_quietly(saved.query, cx));
+        self.update_placeholder(cx);
+        self.scroll_to_selected(ScrollStrategy::Center);
+        cx.notify();
+        true
+    }
+
+    /// Choose `action` on the highlighted row; false when it does not offer
+    /// it.
+    pub(crate) fn run_action(&mut self, action: &str, cx: &mut Context<Self>) -> bool {
+        if self.in_actions.is_some() || self.confirm_pending {
+            return false;
+        }
+        let Some(entry) = self.selected_entry().map(|entry| &self.entries[entry]) else {
+            return false;
+        };
+        let Some(id) = entry
+            .id
+            .clone()
+            .filter(|_| entry.actions.iter().any(|offered| offered == action))
+        else {
+            return false;
+        };
+        cx.emit(PickerEvent::Action(id, action.to_owned()));
+        true
+    }
+
+    /// Accept the highlighted row with the alternate accept key; like Enter
+    /// while the list shows actions.
+    pub(crate) fn confirm_alternate(&mut self, cx: &mut Context<Self>) {
+        if self.in_actions.is_some() {
+            self.confirm(cx);
+        } else if !self.confirm_pending
+            && (!self.supplied || self.answered == Some((self.query(cx), self.active_tab_id())))
+            && let Some(entry) = self.selected_entry()
+        {
+            cx.emit(PickerEvent::Alternate(entry));
+        }
+    }
+
+    /// Settle on `entry`: accept the row, or choose the action.
+    fn confirm_entry(&mut self, entry: usize, cx: &mut Context<Self>) {
+        match &self.in_actions {
+            Some(saved) => {
+                let action = self.entries[entry].id.clone().unwrap_or_default();
+                cx.emit(PickerEvent::Action(saved.item.clone(), action));
+            }
+            None => cx.emit(PickerEvent::Confirmed(entry)),
+        }
     }
 
     /// The index of the section an entry belongs to.
@@ -322,9 +497,14 @@ impl Picker {
         self.input.read(cx).placeholder().to_string()
     }
 
-    /// Whether the picker shows scope tabs.
-    pub(crate) fn has_tabs(&self) -> bool {
-        self.tabs.len() > 1
+    /// Whether → at the caret would show the highlighted row's actions.
+    pub(crate) fn right_shows_actions(&self, cx: &App) -> bool {
+        self.in_actions.is_none()
+            && !self.confirm_pending
+            && self.input.read(cx).caret_at_end()
+            && self
+                .selected_entry()
+                .is_some_and(|entry| !self.entries[entry].actions.is_empty())
     }
 
     /// The active tab's ID, when the picker has tabs.
@@ -396,6 +576,9 @@ impl Picker {
     }
 
     fn report_highlight(&mut self, cx: &mut Context<Self>) {
+        if self.in_actions.is_some() {
+            return;
+        }
         let highlighted = self.selected_entry();
         if highlighted != self.highlighted {
             self.highlighted = highlighted;
@@ -432,6 +615,7 @@ impl Picker {
             })
             .collect();
         self.entries = entries;
+        self.mark_actions();
         self.answered = Some((query.to_owned(), tab.map(str::to_owned)));
         self.selected = 0;
         self.rebuild_lines();
@@ -547,7 +731,7 @@ impl Picker {
             return;
         }
         if let Some(entry) = self.selected_entry() {
-            cx.emit(PickerEvent::Confirmed(entry));
+            self.confirm_entry(entry, cx);
         }
     }
 
@@ -560,13 +744,20 @@ impl Picker {
             }
             return true;
         }
+        let key = keystroke.key.to_lowercase();
+        if self.in_actions.is_some()
+            && (key == "escape" || (key == "left" && self.query(cx).is_empty()))
+        {
+            self.leave_actions(cx);
+            return true;
+        }
         if self
             .input
             .update(cx, |input, cx| input.key_down(keystroke, cx))
         {
             return true;
         }
-        match keystroke.key.to_lowercase().as_str() {
+        match key.as_str() {
             "escape" => cx.emit(PickerEvent::Dismissed),
             "enter" => self.confirm(cx),
             "up" => self.move_selection(-1, cx),
@@ -812,7 +1003,7 @@ impl Picker {
             index == self.selected,
             row_height,
             move |_, _, cx| {
-                entity.update(cx, |_, cx| cx.emit(PickerEvent::Confirmed(confirmed)));
+                entity.update(cx, |picker, cx| picker.confirm_entry(confirmed, cx));
             },
             cx,
         )

@@ -1392,6 +1392,8 @@ function pickerItem(value: unknown) {
     tabs: value.tabs == null ? [] : arrayItems(value.tabs, (tab: unknown) => string(tab, "picker item tab must be text")),
     section: value.section == null ? null : string(value.section, "picker item section must be text"),
     badge: pickerBadge(value.badge),
+    actions: value.actions == null
+      ? [] : arrayItems(value.actions, (action: unknown) => string(action, "picker item action must be text")),
   };
 }
 
@@ -1409,6 +1411,15 @@ function pickerSection(value: unknown) {
   return {
     id: string(value.id, "picker section ID must be text"),
     label: optionalText(value.label),
+  };
+}
+
+function pickerAction(value: unknown) {
+  expectRecord(value, "picker action must be an object");
+  return {
+    id: string(value.id, "picker action ID must be text"),
+    label: string(value.label, "picker action label must be text"),
+    icon: iconRef(value.icon),
   };
 }
 
@@ -1496,8 +1507,18 @@ export async function showPicker(options: Opts) {
       throw new TypeError("picker item section must name one of the picker's sections");
     }
   }
+  const actions = options.actions == null ? [] : arrayItems(options.actions, pickerAction);
+  if (new Set(actions.map((action) => action.id)).size !== actions.length) {
+    throw new TypeError("picker action IDs must be unique");
+  }
+  for (const item of items) {
+    if (item.actions.some((id: string) => !actions.some((action) => action.id === id))) {
+      throw new TypeError("picker item actions must name the picker's actions");
+    }
+  }
   const onHighlight = options.onHighlight;
-  if (onHighlight == null && onQuery == null && tabs.length === 0 && sections.length === 0) {
+  if (onHighlight == null && onQuery == null && tabs.length === 0 && sections.length === 0
+    && actions.length === 0) {
     return request("showPicker", title, items, target);
   }
   if (onHighlight != null) expectFunction(onHighlight, "picker onHighlight must be a function");
@@ -1507,7 +1528,7 @@ export async function showPicker(options: Opts) {
     return null;
   }, (session: number) => request(
     "followPicker", title, items, target, session,
-    onQuery == null ? 0 : 1, onHighlight == null ? 0 : 1, tabs, initialTab, sections,
+    onQuery == null ? 0 : 1, onHighlight == null ? 0 : 1, tabs, initialTab, sections, actions,
   ), (event: Native) => event.kind === "query");
   return Object.freeze(result);
 }

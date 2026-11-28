@@ -91,12 +91,23 @@ impl TextInput {
     }
 
     pub(crate) fn set_text(&mut self, text: impl Into<String>, cx: &mut Context<Self>) {
+        self.set_text_quietly(text, cx);
+        cx.emit(TextInputEvent::Changed);
+    }
+
+    /// Replace the text without announcing a change, for an owner that
+    /// updates its own state alongside.
+    pub(crate) fn set_text_quietly(&mut self, text: impl Into<String>, cx: &mut Context<Self>) {
         self.text = text.into();
         self.caret = self.text.len();
         self.anchor = self.caret;
         self.marked = None;
         cx.notify();
-        cx.emit(TextInputEvent::Changed);
+    }
+
+    /// Whether the caret sits after the last character with nothing selected.
+    pub(crate) fn caret_at_end(&self) -> bool {
+        self.caret == self.text.len() && self.anchor == self.caret
     }
 
     #[cfg(test)]

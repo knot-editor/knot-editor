@@ -1531,6 +1531,7 @@ use knot_protocol::{
     ViewContentKind,
 };
 
+use crate::app::product::PickerScope;
 use crate::app::transient::{InputSpec, PromptText, TransientOutcome, TransientOwner};
 
 #[derive(Clone, Debug, PartialEq)]
@@ -1798,8 +1799,24 @@ pub(crate) async fn show_picker(
         )
     })??;
     match receiver.await {
-        Ok(TransientOutcome::Picker(id)) => Ok(PickerResult::Selected { id }),
-        Ok(TransientOutcome::Dismissed) => Ok(PickerResult::Dismissed),
+        Ok(outcome) => picker_result(outcome),
+        Err(_) => Err(TransientError::Cancelled),
+    }
+}
+
+/// The public result of a settled picker.
+fn picker_result(outcome: TransientOutcome) -> Result<PickerResult, TransientError> {
+    match outcome {
+        TransientOutcome::Picker(id) => Ok(PickerResult::Selected {
+            id,
+            alternate: false,
+        }),
+        TransientOutcome::PickerAlternate(id) => Ok(PickerResult::Selected {
+            id,
+            alternate: true,
+        }),
+        TransientOutcome::PickerAction(id, action) => Ok(PickerResult::Action { id, action }),
+        TransientOutcome::Dismissed => Ok(PickerResult::Dismissed),
         _ => Err(TransientError::Cancelled),
     }
 }
@@ -1973,6 +1990,7 @@ pub(crate) struct FollowPickerArguments {
     /// The index of the tab that starts active.
     initial_tab: usize,
     sections: Vec<PickerSection>,
+    actions: Vec<knot_protocol::PickerAction>,
 }
 impl HostArguments for FollowPickerArguments {
     fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
@@ -1990,6 +2008,10 @@ impl HostArguments for FollowPickerArguments {
                 .ok()
                 .and_then(|value| serde_json::from_value::<Vec<PickerSection>>(value).ok())
                 .ok_or(DecodeError::Type("invalid picker sections"))?,
+            actions: serde_json::to_value(reader.command_arguments(11)?)
+                .ok()
+                .and_then(|value| serde_json::from_value(value).ok())
+                .ok_or(DecodeError::Type("invalid picker actions"))?,
         })
     }
 }
@@ -2016,7 +2038,14 @@ pub(crate) async fn follow_picker(
         tabs,
         initial_tab,
         sections,
+        actions,
     } = arguments;
+    let scope = PickerScope {
+        tabs,
+        initial_tab,
+        sections,
+        actions,
+    };
     let (sender, changes) = tokio::sync::watch::channel(None);
     let (query_sender, queries) = tokio::sync::watch::channel(None);
     let (completion, picker) = context.foreground(|host, cx| {
@@ -2028,7 +2057,7 @@ pub(crate) async fn follow_picker(
                     let (completion, picker) = window.begin_queried_picker(
                         owner,
                         title,
-                        (tabs, initial_tab, sections),
+                        scope,
                         sender,
                         query_sender,
                         cx,
@@ -2039,7 +2068,7 @@ pub(crate) async fn follow_picker(
                         owner,
                         title,
                         items,
-                        (tabs, initial_tab, sections),
+                        scope,
                         Some(sender),
                         cx,
                     )?;
@@ -2077,11 +2106,7 @@ pub(crate) async fn follow_picker(
         ),
     };
     let highlights = highlights.then_some(changes);
-    match follow_surface(&context, session, completion, answered, highlights).await? {
-        TransientOutcome::Picker(id) => Ok(PickerResult::Selected { id }),
-        TransientOutcome::Dismissed => Ok(PickerResult::Dismissed),
-        _ => Err(TransientError::Cancelled),
-    }
+    picker_result(follow_surface(&context, session, completion, answered, highlights).await?)
 }
 
 fn picker_entry(row: PickerRow) -> crate::app::picker::PickerEntry {
@@ -2109,6 +2134,7 @@ fn picker_entry(row: PickerRow) -> crate::app::picker::PickerEntry {
         tabs: item.tabs,
         section: item.section,
         badge: item.badge,
+        actions: item.actions,
         ..crate::app::picker::PickerEntry::new(item.label)
     }
 }

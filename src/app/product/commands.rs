@@ -1029,6 +1029,76 @@ pub(crate) async fn picker_previous_tab(
     cycle_picker_tab(context, -1).await
 }
 
+async fn picker_command(
+    context: CommandContext,
+    act: impl FnOnce(&mut crate::app::picker::Picker, &mut Context<crate::app::picker::Picker>) -> bool
+    + 'static,
+) -> Result<(), CommandOutcome> {
+    context
+        .window(move |window, _, cx| {
+            window
+                .with_focused_picker(act, cx)
+                .then_some(())
+                .ok_or(CommandOutcome::Unavailable)
+        })
+        .await
+}
+
+#[command("picker.accept-alternate", title = "Accept Picker Row Alternatively", description = "Accept the highlighted row of the open picker in its alternate way, such as in a new window.", palette = false, id = PICKER_ACCEPT_ALTERNATE_COMMAND, participant = Application)]
+pub(crate) async fn picker_accept_alternate(
+    context: CommandContext,
+    (): (),
+) -> Result<(), CommandOutcome> {
+    picker_command(context, |picker, cx| {
+        picker.confirm_alternate(cx);
+        true
+    })
+    .await
+}
+
+#[command("picker.show-actions", title = "Show Picker Row Actions", description = "Show the actions of the highlighted row of the open picker.", palette = false, id = PICKER_SHOW_ACTIONS_COMMAND, participant = Application)]
+pub(crate) async fn picker_show_actions(
+    context: CommandContext,
+    (): (),
+) -> Result<(), CommandOutcome> {
+    picker_command(context, |picker, cx| picker.show_actions(false, cx)).await
+}
+
+#[command("picker.show-actions-at-end", title = "Show Picker Row Actions at the End of the Query", description = "Show the actions of the highlighted row of the open picker when the caret is at the end of its query.", palette = false, id = PICKER_SHOW_ACTIONS_AT_END_COMMAND, participant = Application)]
+pub(crate) async fn picker_show_actions_at_end(
+    context: CommandContext,
+    (): (),
+) -> Result<(), CommandOutcome> {
+    picker_command(context, |picker, cx| picker.show_actions(true, cx)).await
+}
+
+/// The ID of the picker action `picker.run-action` chooses.
+pub(crate) struct PickerActionArgument(String);
+
+impl crate::app::commands::declarations::CommandArguments for PickerActionArgument {
+    fn decode(value: &CommandArgumentValue) -> Result<Self, CommandOutcome> {
+        match value {
+            CommandArgumentValue::Object(fields) => match fields.get("action") {
+                Some(CommandArgumentValue::String(action)) => Ok(Self(action.clone())),
+                _ => Err(CommandOutcome::InvalidArgument {
+                    message: "action must be text".into(),
+                }),
+            },
+            _ => Err(CommandOutcome::InvalidArgument {
+                message: "expected an object with an action".into(),
+            }),
+        }
+    }
+}
+
+#[command("picker.run-action", title = "Run Picker Row Action", description = "Choose an action on the highlighted row of the open picker.", palette = false, id = PICKER_RUN_ACTION_COMMAND, participant = Application)]
+pub(crate) async fn picker_run_action(
+    context: CommandContext,
+    action: PickerActionArgument,
+) -> Result<(), CommandOutcome> {
+    picker_command(context, move |picker, cx| picker.run_action(&action.0, cx)).await
+}
+
 #[command("window.new", title = "New Blank Window", description = "Open a window without folders.", id = NEW_WINDOW_COMMAND, participant = Application)]
 pub(crate) async fn new_window(context: CommandContext, (): ()) -> Result<(), CommandOutcome> {
     context

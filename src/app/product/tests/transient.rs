@@ -19,6 +19,7 @@ fn picker_items() -> Vec<PickerItem> {
             tabs: Vec::new(),
             section: None,
             badge: None,
+            actions: Vec::new(),
             detail: None,
             hint: None,
 
@@ -34,6 +35,7 @@ fn picker_items() -> Vec<PickerItem> {
             tabs: Vec::new(),
             section: None,
             badge: None,
+            actions: Vec::new(),
             detail: None,
             hint: None,
             icon: None,
@@ -807,6 +809,18 @@ await commands.register("transient.sectioned", async () => {
   });
   await workbench.writeClipboardText(`|${JSON.stringify(result)}`);
 });
+await commands.register("transient.actions", async () => {
+  keymaps.bind("ctrl-r", { name: "picker.run-action", arguments: { action: "rename" } }, { view: "picker" });
+  const result = await workbench.showPicker({
+    title: "Actions",
+    actions: [{ id: "open", label: "Open" }, { id: "rename", label: "Rename" }],
+    items: [
+      { id: "a", label: "alpha", actions: ["open", "rename"] },
+      { id: "b", label: "beta" },
+    ],
+  });
+  await workbench.writeClipboardText(`|${JSON.stringify(result)}`);
+});
 await commands.register("transient.tabbed-rebound", async () => {
   keymaps.bind("ctrl-j", { name: "picker.next-tab" }, { view: "picker" });
   await workbench.showPicker({
@@ -1501,6 +1515,96 @@ fn a_sectioned_picker_groups_rows_inside_tabs_and_skips_headers(cx: &mut TestApp
         clipboard(cx).as_deref(),
         Some(r#"|{"kind":"selected","id":"a"}"#)
     );
+    assert_eq!(wait_for_command(completion, cx), CommandOutcome::Completed);
+}
+
+fn start_actions_picker(
+    cx: &mut TestAppContext,
+) -> (
+    Entity<crate::app::picker::Picker>,
+    gpui::AnyWindowHandle,
+    crate::app::CommandExecution,
+) {
+    let (_host, _key, window, native_window, completion) =
+        start_live_input("transient.actions", cx);
+    let picker = transient_picker(&window, cx);
+    (picker, native_window, completion)
+}
+
+fn settled_with(expected: &str, cx: &mut TestAppContext) {
+    wait_for_api_condition(cx, clipboard_has_outcome);
+    assert_eq!(clipboard(cx).as_deref(), Some(expected));
+}
+
+#[gpui::test]
+fn the_alternate_accept_key_settles_the_row_as_alternate(cx: &mut TestAppContext) {
+    let (_picker, native_window, completion) = start_actions_picker(cx);
+    cx.simulate_keystrokes(native_window, "down secondary-enter");
+    settled_with(r#"|{"kind":"selected","id":"b","alternate":true}"#, cx);
+    assert_eq!(wait_for_command(completion, cx), CommandOutcome::Completed);
+}
+
+#[gpui::test]
+fn the_actions_list_replaces_the_rows_and_choosing_one_settles_the_picker(
+    cx: &mut TestAppContext,
+) {
+    let (picker, native_window, completion) = start_actions_picker(cx);
+    cx.simulate_keystrokes(native_window, "secondary-k");
+    assert_eq!(cx.read(|cx| picker_labels(&picker, cx)), ["Open", "Rename"]);
+    assert_eq!(cx.read(|cx| picker.read(cx).placeholder(cx)), "alpha");
+    cx.simulate_keystrokes(native_window, "down enter");
+    settled_with(r#"|{"kind":"action","id":"a","action":"rename"}"#, cx);
+    assert_eq!(wait_for_command(completion, cx), CommandOutcome::Completed);
+}
+
+#[gpui::test]
+fn going_back_from_the_actions_restores_the_rows_query_and_highlight(cx: &mut TestAppContext) {
+    let (picker, native_window, _completion) = start_actions_picker(cx);
+    cx.simulate_input(native_window, "a");
+    assert_eq!(cx.read(|cx| picker_labels(&picker, cx)), ["alpha", "beta"]);
+    cx.simulate_keystrokes(native_window, "secondary-k");
+    cx.simulate_input(native_window, "ren");
+    assert_eq!(cx.read(|cx| picker_labels(&picker, cx)), ["Rename"]);
+    // ← only goes back once the query is empty.
+    cx.simulate_keystrokes(native_window, "left");
+    assert_eq!(cx.read(|cx| picker_labels(&picker, cx)), ["Rename"]);
+    cx.simulate_keystrokes(native_window, "end backspace backspace backspace left");
+    assert_eq!(cx.read(|cx| picker_labels(&picker, cx)), ["alpha", "beta"]);
+    assert_eq!(cx.read(|cx| picker.read(cx).query(cx)), "a");
+    cx.simulate_keystrokes(native_window, "secondary-k escape");
+    assert_eq!(cx.read(|cx| picker_labels(&picker, cx)), ["alpha", "beta"]);
+    // Esc left the actions without dismissing the picker.
+    cx.simulate_keystrokes(native_window, "escape");
+    settled_with(r#"|{"kind":"dismissed"}"#, cx);
+}
+
+#[gpui::test]
+fn right_shows_the_actions_only_with_the_caret_at_the_end_of_the_query(
+    cx: &mut TestAppContext,
+) {
+    let (picker, native_window, _completion) = start_actions_picker(cx);
+    cx.simulate_input(native_window, "al");
+    cx.simulate_keystrokes(native_window, "left right");
+    assert_eq!(cx.read(|cx| picker_labels(&picker, cx)), ["alpha"]);
+    cx.simulate_keystrokes(native_window, "left");
+    assert_eq!(cx.read(|cx| picker_labels(&picker, cx)), ["alpha"]);
+    cx.simulate_keystrokes(native_window, "right right");
+    assert_eq!(cx.read(|cx| picker_labels(&picker, cx)), ["Open", "Rename"]);
+}
+
+#[gpui::test]
+fn a_row_without_actions_ignores_the_actions_keys(cx: &mut TestAppContext) {
+    let (picker, native_window, _completion) = start_actions_picker(cx);
+    cx.simulate_keystrokes(native_window, "down secondary-k right");
+    assert_eq!(cx.read(|cx| picker_labels(&picker, cx)), ["alpha", "beta"]);
+}
+
+#[gpui::test]
+fn run_action_chooses_an_action_on_the_highlighted_row(cx: &mut TestAppContext) {
+    let (_picker, native_window, completion) = start_actions_picker(cx);
+    // beta offers no action, so the key does nothing there.
+    cx.simulate_keystrokes(native_window, "down ctrl-r up ctrl-r");
+    settled_with(r#"|{"kind":"action","id":"a","action":"rename"}"#, cx);
     assert_eq!(wait_for_command(completion, cx), CommandOutcome::Completed);
 }
 

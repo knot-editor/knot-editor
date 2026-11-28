@@ -558,6 +558,16 @@ pub struct PickerBadge {
     pub color: String,
 }
 
+/// One action a picker offers on its rows. A row lists the IDs of the actions
+/// it offers.
+#[derive(Clone, Debug, PartialEq, serde::Deserialize, serde::Serialize)]
+pub struct PickerAction {
+    pub id: String,
+    pub label: String,
+    #[serde(default)]
+    pub icon: Option<IconRef>,
+}
+
 /// One selectable row offered to an extension picker.
 #[derive(Clone, Debug, Default, PartialEq, serde::Deserialize, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -585,6 +595,10 @@ pub struct PickerItem {
     /// Replaces the icon.
     #[serde(default)]
     pub badge: Option<PickerBadge>,
+    /// The IDs of the picker's actions the row offers, in order, starting
+    /// with its default.
+    #[serde(default)]
+    pub actions: Vec<String>,
 }
 
 /// One row a query-driven picker is given for a query: an item with the
@@ -604,7 +618,15 @@ pub struct PickerRow {
 #[derive(Clone, Debug, PartialEq, serde::Deserialize, serde::Serialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum PickerResult {
-    Selected { id: String },
+    /// The row was accepted; `alternate` when accepted with the alternate
+    /// accept key.
+    Selected {
+        id: String,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        alternate: bool,
+    },
+    /// An action was chosen on the row `id`.
+    Action { id: String, action: String },
     Dismissed,
 }
 
