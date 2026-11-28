@@ -109,7 +109,8 @@ touches.
 - [Status bar](decisions/semantic-ui.md#status-bar): native bar, extension
   items with per-window values.
 - [Generated text surfaces](decisions/semantic-ui.md#generated-text-surfaces):
-  ordinary buffers and views; documents have no generated state.
+  ordinary buffers and views; documents have no generated state; diagnostic
+  reports are clean untitled Markdown documents, not overlays.
 - [Capability aggregation](decisions/semantic-ui.md#capability-aggregation):
   feature-specific and view-owned merging.
 

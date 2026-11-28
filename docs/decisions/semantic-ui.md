@@ -422,6 +422,15 @@ document, and removing the state dropped its recovery, closure, Save, and
 `DocumentInfo.kind` special cases. Interactive generated views return as an
 extension-facing contract (D027) rather than a native document kind.
 
+Native diagnostic reports, such as the extension startup and memory reports,
+open as clean untitled Markdown documents. A bespoke window overlay was
+rejected: it could not be selected, copied, searched, or compared across runs,
+and it needed its own rendering and input guards. Markdown gets highlighting
+from a bundled grammar; YAML was rejected because causes containing colons
+would not parse, and a dedicated grammar is too much for developer reports. A
+report is a snapshot rather than a live view until a read-only surface exists
+(D054).
+
 Reference: [semantic UI](../architecture/semantic-ui.md#generated-text).
 
 ## Capability aggregation

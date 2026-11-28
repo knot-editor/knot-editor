@@ -29,7 +29,6 @@ point.
 ## Next up
 
 - D022 — Editor autocompletion.
-- 🚧 D138 — Extension startup report as an untitled document.
 - D054 — Dedicated read-only generated text surface.
 - D085 — Cross-file search.
 
@@ -61,18 +60,6 @@ hold the analyses that support some items.
     edited row when the wait times out, and stress until it fails.
 
 ## Architecture and technical debt
-
-- **D138 — Extension startup report as an untitled document** 🚧
-  - Depends on: none
-  - Description: Developer: Show Extension Startup Report toggles a custom
-    overlay that the window renders, and launch opens it when a package
-    failed. Developer: Show Extension Memory already presents its report as a
-    clean untitled document, which can be selected, copied, searched, and
-    compared across runs without a bespoke surface. Render the report as text
-    into a clean untitled document as Show Extension Memory does, open it from
-    launch when a package failed, and remove the overlay, its toggle, and its
-    rendering. The [plan](plans/d138-startup-report-document.md) holds the
-    design.
 
 - **D237 — Performance pass**
   - Depends on: none
