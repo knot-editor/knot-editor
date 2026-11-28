@@ -51,32 +51,9 @@ Go to Line becomes a mode of the Search Everywhere picker, and the separate
 
 ### 1. Rename `@knot/go-to-file` to `@knot/search-everywhere` ✅
 
-Deliverables: the package directory, manifest name, and display name and
-description become Search Everywhere. Every reference follows, including
-Vim's contract declaration and dependency. The Rust test module is renamed
-to match. Behavior is unchanged.
-
-Implementation context:
-- Move `extensions/@knot/go-to-file` to `extensions/@knot/search-everywhere`,
-  and update its `knot.jsonc` (name, displayName, description).
-- Update `crates/knot-ext-workbench/build.rs`, the bundled package list in
-  `crates/knot-app/tests/bundled_packages.rs`, and
-  `scripts/extensions/testing/register.mjs`.
-- For Vim, update `extensions/@knot/vim/knot.jsonc` (its dependency),
-  `extensions/@knot/vim/src/go-to-file.d.ts` (rename the file and the
-  `declare module`), the import in `extensions/@knot/vim/src/command-line.ts`,
-  and the package lists in `crates/knot-ext-vim/tests/vim/{vim,edit}.rs`.
-- Rename `crates/knot-ext-workbench/tests/workbench/go_to_file.rs` to
-  `search_everywhere.rs`, and update `main.rs`.
-- Update the docs that name the package: `docs/settings.md`,
-  `docs/architecture/semantic-ui.md`, `docs/extension-api/packages.md`, and
-  `docs/decisions/bundled-packages.md`.
-
-Validation: `just check`, which runs the package TypeScript tests and the
-workbench and Vim Rust tests.
-
-Review gate: confirm the new name in the extension report and that the Vim
-command line still lists files.
+Done: the package, its references, Vim's contract declaration and dependency,
+and the Rust test module carry the new name; behavior is unchanged. Approved at
+the review gate.
 
 ### 2. Line mode in Search Everywhere
 
