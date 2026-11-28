@@ -1,6 +1,6 @@
 # V8 code cache for extension modules
 
-Status: 🚧 planned. Source: step 4a of the [test speed plan](test-speed.md).
+Status: ⏹ stopped after checkpoint 1: parse and compile are 16% of the launch floor, under the stop gate.
 Background: [extension host](../architecture/extension-host.md).
 
 ## Outcome
@@ -102,18 +102,27 @@ separately and the scope below follows that measurement.
 
 ## Checkpoints
 
-1. **Measure.** Profile `TestProduct::launch` (a `sample` of one test binary
-   run with `--test-threads 1`, as in step 3 of the test speed plan) and split
-   the startup into isolate creation, module parse and compile, module
-   evaluation, and host handshake, counting the isolates and the bytes
-   compiled per launch **per specifier**, split into host modules,
-   bundled package modules, and contract modules. The denominator for the
-   stop gate is the 49ms `wait_for_product_startup` figure above: if parse
-   and compile are under about a third of it, stop and record why in the
-   test speed plan. Also compare a compile-only cache with a post-run
-   cache on the largest module (hit rate and compile time saved).
-   Otherwise pick the cache location from the options above, and write
-   the decision, with the per-specifier numbers, here.
+1. ✅ **Measure.** Profiled `TestProduct::launch` via a temporary
+   env-gated probe (isolate, per-module compile, instantiate, and
+   first-pass evaluate timings; reverted afterwards) over a serial
+   single-process `knot-ext-vcs` run (93 tests, 313 capsules) plus a
+   single-launch wall sample. Averages per test, debug on this machine:
+   parse and compile 8.0ms, of which host modules 6.0ms (bootstrap
+   159,702 B at 1.51ms, facade 5,147 B at 0.15ms, contract 4,803 B at
+   0.09ms, each recompiled in every isolate) and bundled plus contract
+   modules 2.0ms (largest: `vcs/dist/extension.js` 30,903 B at 0.29ms,
+   `diff/dist/extension.js` 17,895 B at 0.19ms; each package contract
+   recompiled per consuming capsule, ~200 times across the run).
+   Around it: isolate creation 1.0ms, entry instantiate 0.1ms, entry
+   evaluate first pass 1.8ms; full V8 startup ≈ 14ms against the 49ms
+   `wait_for_product_startup` floor. Parse and compile are 8.0/49 ≈ 16%,
+   under the one-third stop gate, so work stops here: even a perfect
+   cache saves at most ~8ms per test (~2% of the 23s serial vcs run),
+   realistically 4–6ms since consuming a cache is not free — not worth
+   a producer harness, binary size, and arch-specific silent misses.
+   The compile-only versus post-run cache comparison was not run; no
+   location decision depends on it. Why recorded in the
+   [test speed plan](test-speed.md) step 4a.
 2. **Consume.** Give `ModuleRegistry` the specifier-to-cache map, use it in
    `compile_module_graph` as above, add the hit/miss counter, and honor
    `KNOT_DISABLE_CODE_CACHE`. Test: a cache built from a module compiles

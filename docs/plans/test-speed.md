@@ -80,8 +80,13 @@ on the same machine).
    file watcher and the follow-up diff, so they are the product's latency
    rather than test overhead; shortening them would mean faking the watcher
    and losing what the tests check. The suite stays as it is.
-4a. Cutting the launch floor with a V8 code cache has its own plan:
-   [v8-code-cache](v8-code-cache.md).
+4a. Dropped: a V8 code cache for extension modules is not worth it.
+   Measuring (see [v8-code-cache](v8-code-cache.md) checkpoint 1) put parse
+   and compile at 8.0ms per test against the 49ms launch floor — 16%,
+   under the one-third stop gate — with host modules (bootstrap alone
+   1.5ms × 3 isolates) the bulk of it. A perfect cache would save ~2% of
+   the serial vcs run for a producer harness, binary size, and
+   arch-specific silent misses.
 4b. ✅ `knot-ext-vim`. Run serially (`cargo nextest run -p knot-ext-vim -j1`)
    the 71 tests take 10.7s, 0.15s on average. `vim::topics` is 5.6s of that
    over 15 tests (0.14–0.72s each, `search` the slowest); each topic runs its
