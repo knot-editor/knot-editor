@@ -8,8 +8,6 @@ use serde_json::Value;
 use super::bundled::only;
 use knot::test_support::{CommandOutcome, TestProduct, TestWindow, wait_until};
 
-pub(super) const TREE: &str = "builtin.projects";
-
 pub(super) fn file_uri(path: &Path) -> String {
     url::Url::from_file_path(path).unwrap().to_string()
 }
@@ -30,7 +28,7 @@ pub(super) fn take_notice(product: &TestProduct, cx: &mut TestAppContext) -> Str
     message
 }
 
-/// The product launched with the registry shown in its window.
+/// The product launched with the projects package.
 pub(super) struct Projects {
     pub(super) product: TestProduct,
     /// The window the last switch focused.
@@ -43,7 +41,7 @@ impl Projects {
     }
 
     /// Start with native windows, for a test that answers native prompts or
-    /// edits a tree row in place.
+    /// an input.
     pub(super) fn start_windowed(cx: &mut TestAppContext) -> Self {
         Self::over(
             TestProduct::launch_windowed(only(&["@knot/projects"]), cx),
@@ -53,11 +51,6 @@ impl Projects {
 
     fn over(product: TestProduct, cx: &mut TestAppContext) -> Self {
         let window = product.active_window(cx);
-        // Showing the tool through a command is an explicit user arrangement.
-        assert_eq!(
-            window.run_command("projects.show", cx),
-            CommandOutcome::Completed
-        );
         Self { product, window }
     }
 
@@ -136,14 +129,20 @@ pub(super) fn create_project(
         id.is_some()
     });
     let id = id.unwrap();
-    let tree = window.tree(TREE, cx);
-    wait_until(cx, |cx| tree.has_row(&id, cx));
-    tree.invoke(&id, "projects.rename", cx);
-    window.wait_for_input(cx);
-    window.press("cmd-a", cx);
-    window.type_input(name, cx);
-    window.press("enter", cx);
-    wait_until(cx, |cx| shows(tree.labels(cx), name));
+    // The window shows the project once it is bound; renaming it names it.
+    let command = opened.start_command("projects.rename-current", cx);
+    opened.wait_for_input(cx);
+    opened.press("cmd-a", cx);
+    opened.type_input(name, cx);
+    opened.press("enter", cx);
+    drop(command);
+    wait_until(cx, |cx| {
+        list_projects(window, cx)["projects"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|project| project["id"] == id.as_str() && project["name"] == name)
+    });
     if !in_place {
         assert_eq!(
             opened.run_command("window.close", cx),
@@ -162,9 +161,9 @@ pub(super) fn create_project(
     }
 }
 
-/// Start switching `window` to the project `name` with Switch Project.
+/// Start switching `window` to the project `name` with the Projects picker.
 pub(super) fn switch_to_project(window: &TestWindow, name: &str, cx: &mut TestAppContext) {
-    let command = window.start_command("projects.switch", cx);
+    let command = window.start_command("projects.open", cx);
     wait_until(cx, |cx| window.transient_open(cx));
     window.type_input(name, cx);
     window.press("enter", cx);
@@ -177,6 +176,13 @@ fn shows(labels: Vec<String>, label: &str) -> bool {
     labels.iter().any(|shown| shown == label)
 }
 
+/// Open the Projects picker in `window` and wait for its rows.
+fn open_picker(window: &TestWindow, cx: &mut TestAppContext) -> knot::test_support::TestCommand {
+    let command = window.start_command("projects.open", cx);
+    wait_until(cx, |cx| !window.picker_labels(cx).is_empty());
+    command
+}
+
 #[gpui::test]
 fn bundled_projects_registry_manages_roots_and_persists(cx: &mut TestAppContext) {
     let mut projects = Projects::start_windowed(cx);
@@ -185,8 +191,6 @@ fn bundled_projects_registry_manages_roots_and_persists(cx: &mut TestAppContext)
     let uri = file_uri(project_dir.path());
     projects.create(project_dir.path(), "Knot Editor", cx);
     // Creating the project replaced the blank window with the project's.
-    let tree = projects.window.tree(TREE, cx);
-    wait_until(cx, |cx| shows(tree.labels(cx), "Knot Editor"));
     assert_eq!(projects.window.roots(cx), std::slice::from_ref(&uri));
 
     let listed = projects.list(cx);
@@ -194,34 +198,51 @@ fn bundled_projects_registry_manages_roots_and_persists(cx: &mut TestAppContext)
     assert_eq!(listed["projects"][0]["name"], "Knot Editor");
     assert_eq!(listed["projects"][0]["roots"][0], uri);
     assert_eq!(listed["recentProjectId"], id);
-    wait_until(cx, |cx| tree.status(&id, cx).as_deref() == Some("active"));
+    assert_eq!(listed["sessions"][&id]["state"], "active");
 
-    tree.invoke(&id, "projects.rename", cx);
+    // The picker lists the project under Open and the folder row below it.
+    let command = open_picker(&projects.window, cx);
+    assert_eq!(
+        projects.window.picker_labels(cx),
+        ["Knot Editor", "Open Folder…"]
+    );
+    projects.window.press("escape", cx);
+    drop(command);
+
+    let command = projects.window.start_command("projects.rename-current", cx);
     projects.window.wait_for_input(cx);
     projects.window.press("cmd-a", cx);
     projects.window.type_input("Renamed", cx);
     projects.window.press("enter", cx);
-    wait_until(cx, |cx| shows(tree.labels(cx), "Renamed"));
-
-    // A reload keeps the record and re-registers the contributed commands.
-    projects.product.reload_packages(cx);
-    let tree = projects.window.tree(TREE, cx);
+    drop(command);
     wait_until(cx, |cx| {
-        tree.is_attached(cx) && shows(tree.labels(cx), "Renamed")
+        projects.list(cx)["projects"][0]["name"] == "Renamed"
     });
+
+    // A reload keeps the record and re-registers the commands.
+    projects.product.reload_packages(cx);
     let listed = projects.list(cx);
     assert_eq!(listed["projects"][0]["id"], id);
     assert_eq!(listed["projects"][0]["name"], "Renamed");
 
-    tree.invoke(&id, "projects.remove", cx);
+    // Forget is an action of the row, and it asks before it forgets.
+    let command = open_picker(&projects.window, cx);
+    projects.window.press("cmd-k", cx);
+    projects.window.type_input("Forget", cx);
+    projects.window.press("enter", cx);
     wait_for_prompt(cx);
-    cx.simulate_prompt_answer("Remove");
-    wait_until(cx, |cx| !shows(tree.labels(cx), "Renamed"));
-    assert_eq!(projects.list(cx)["projects"].as_array().unwrap().len(), 0);
+    cx.simulate_prompt_answer("Forget");
+    // The picker reopens on the remaining rows.
+    wait_until(cx, |cx| {
+        projects.window.picker_labels(cx) == ["Open Folder…"]
+    });
+    projects.window.press("escape", cx);
+    drop(command);
+    assert!(projects.list(cx)["projects"].as_array().unwrap().is_empty());
 }
 
 #[gpui::test]
-fn switching_to_a_project_with_a_missing_root_is_actionable_and_keeps_the_source(
+fn a_project_whose_folder_is_gone_is_marked_and_keeps_its_record_until_forgotten(
     cx: &mut TestAppContext,
 ) {
     let mut projects = Projects::start_windowed(cx);
@@ -234,43 +255,35 @@ fn switching_to_a_project_with_a_missing_root_is_actionable_and_keeps_the_source
     projects.create(other_dir.path(), "Other", cx);
     let listed = projects.list(cx);
     let (gone, other) = (project_id(&listed, "Gone"), project_id(&listed, "Other"));
-    let tree = projects.window.tree(TREE, cx);
-    wait_until(cx, |cx| tree.labels(cx).len() == 2);
-
-    // Frame actions are exposed beside the rows.
-    assert_eq!(tree.frame_commands(cx), ["projects.new-window"]);
-
-    // Arrow navigation follows the rendered rows.
-    tree.focus(cx);
-    for expected in tree.labels(cx) {
-        projects.window.press("down", cx);
-        assert_eq!(tree.selected(cx), Some(expected));
-    }
-
     assert_eq!(listed["sessions"][&gone]["state"], "suspended");
     assert_eq!(listed["sessions"][&other]["state"], "active");
 
     std::fs::remove_dir_all(&path).unwrap();
-    tree.activate_row(&gone, cx);
-    assert!(take_notice(&projects.product, cx).contains("ResourceNotFound"));
+    let command = open_picker(&projects.window, cx);
+    projects.window.type_input("Gone", cx);
+    projects.window.press("enter", cx);
+    // Enter on a missing project asks whether to forget it; declining keeps
+    // the record, and the source window stays on its project.
+    wait_for_prompt(cx);
+    cx.simulate_prompt_answer("Cancel");
+    wait_until(cx, |cx| !projects.window.picker_labels(cx).is_empty());
+    projects.window.press("escape", cx);
+    drop(command);
 
-    // The record is retained and the source window stays on its project.
     let listed = projects.list(cx);
-    assert_eq!(
+    assert!(
         listed["projects"]
             .as_array()
             .unwrap()
             .iter()
-            .find(|project| project["id"] == gone.as_str())
-            .unwrap()["roots"][0],
-        file_uri(&path)
+            .any(|project| project["id"] == gone.as_str())
     );
     assert_eq!(listed["sessions"][&other]["state"], "active");
     assert_eq!(projects.window.roots(cx), [other_uri]);
 }
 
 #[gpui::test]
-fn project_selection_stays_in_the_capturing_window(cx: &mut TestAppContext) {
+fn choosing_an_open_project_focuses_its_window_and_leaves_this_one(cx: &mut TestAppContext) {
     let mut projects = Projects::start(cx);
     let first_dir = tempfile::tempdir().unwrap();
     let first_uri = file_uri(first_dir.path());
@@ -278,46 +291,19 @@ fn project_selection_stays_in_the_capturing_window(cx: &mut TestAppContext) {
     let first = projects.window;
 
     let second = projects.product.new_window(cx);
-    assert_eq!(
-        second.run_command("projects.show", cx),
-        CommandOutcome::Completed
-    );
     let second_dir = tempfile::tempdir().unwrap();
     let second_uri = file_uri(second_dir.path());
     // The blank second window is replaced by the new project's window.
     let second = create_project(&projects.product, &second, second_dir.path(), "Second", cx);
-    let second_tree = second.tree(TREE, cx);
-    let second_id = project_id(&list_projects(&second, cx), "Second");
 
-    // Row activation in one window opens that project's root there only.
-    second_tree.activate_row(&second_id, cx);
+    // First has a window, so choosing it from the second window focuses that
+    // window instead of replacing this one.
+    switch_to_project(&second, "First", cx);
+    wait_until(cx, |cx| {
+        projects.product.active_window(cx).roots(cx) == [first_uri.clone()]
+    });
     assert_eq!(second.roots(cx), [second_uri]);
     assert_eq!(first.roots(cx), [first_uri]);
-    wait_until(cx, |cx| shows(second_tree.labels(cx), "Second"));
-}
-
-#[gpui::test]
-fn command_invoked_project_tool_changes_publish_the_window_default(cx: &mut TestAppContext) {
-    // Showing the tool through a command is an explicit user arrangement and
-    // therefore becomes the fresh-window default.
-    let projects = Projects::start(cx);
-    let tree = projects.window.tree(TREE, cx);
-    wait_until(cx, |cx| tree.is_focused(cx));
-    assert!(projects.product.fresh_window_shows(TREE, cx));
-    assert_eq!(
-        projects.product.fresh_window_left_dock(cx).as_deref(),
-        Some(TREE)
-    );
-
-    // Hiding from a document is an explicit arrangement too.
-    projects.window.new_document(cx);
-    assert_eq!(
-        projects.window.run_command("projects.hide", cx),
-        CommandOutcome::Completed
-    );
-    cx.run_until_parked();
-    assert!(!tree.is_attached(cx));
-    assert!(!projects.product.fresh_window_shows(TREE, cx));
 }
 
 #[gpui::test]
@@ -339,8 +325,9 @@ fn opening_a_folder_remembers_it_as_an_unnamed_project(cx: &mut TestAppContext) 
     let id = project["id"].as_str().unwrap();
     assert_eq!(listed["sessions"][id]["state"], "active");
 
-    // The tree names it after its folder and tracks the window as bound.
-    let tree = projects.window.tree(TREE, cx);
-    wait_until(cx, |cx| shows(tree.labels(cx), folder));
-    wait_until(cx, |cx| tree.status(id, cx).as_deref() == Some("active"));
+    // The picker names it after its folder.
+    let command = open_picker(&projects.window, cx);
+    assert!(shows(projects.window.picker_labels(cx), folder));
+    projects.window.press("escape", cx);
+    drop(command);
 }

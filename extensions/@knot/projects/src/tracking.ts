@@ -23,7 +23,7 @@ import {
   commit,
   exclusive,
   isActive,
-  refreshTree,
+  refreshWidget,
   release,
   writeSession,
   type ProjectsState,
@@ -64,7 +64,7 @@ async function rememberUnbound(state: ProjectsState, list: readonly WindowInfo[]
     if (roots.length === 0 || state.bindings.has(window.target)) continue;
     if (projectWithRoots(state.registry, roots) !== null) continue;
     const now = Date.now();
-    const project = { id: newProjectId(), name: null, roots, createdAt: now, lastOpenedAt: now };
+    const project = { id: newProjectId(), name: null, roots, color: null, createdAt: now, lastOpenedAt: now };
     await writeSession(state, project.id, { schema: SESSION_SCHEMA, state: "active", windows: [] });
     await commit(state, withProject(state.registry, project));
     created = true;
@@ -153,7 +153,7 @@ export async function afterLaunch(state: ProjectsState) {
   } catch (error) {
     state.loadFailure = state.loadFailure ?? describe(error);
   }
-  await refreshTree(state);
+  await refreshWidget(state);
 }
 
 /**
@@ -191,5 +191,5 @@ export async function onApplicationEvent(state: ProjectsState, event: Applicatio
     event.type === "documentClosed" || event.type === "documentMoved"
   ) return;
   await track(state);
-  if (event.type === "workspaceChanged" || event.type === "windowClosed") await refreshTree(state);
+  if (event.type === "workspaceChanged" || event.type === "windowClosed") await refreshWidget(state);
 }

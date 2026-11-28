@@ -2,7 +2,7 @@
 // identity, an optional name, and an ordered set of roots that no other project
 // shares. A project without a name displays the folder name of its first root.
 // Records are application-global extension storage and the presentation is a
-// contributed tree. Root selection, window replacement, and text retention are
+// picker. Root selection, window replacement, and text retention are
 // the application's public operations, so this package needs no private host
 // access. A toolbar widget shows each window's project.
 //
@@ -38,7 +38,6 @@ import { describe } from "./report.js";
 import { createState, exclusive, loadSessions, reload } from "./state.js";
 import { afterLaunch, onApplicationEvent, trackDocuments } from "./tracking.js";
 import { registerToolbar } from "./toolbar.js";
-import { registerTree } from "./tree.js";
 
 export async function start() {
   await defineSettings();
@@ -49,7 +48,6 @@ export async function start() {
   } catch (error) {
     state.loadFailure = state.loadFailure ?? describe(error);
   }
-  await registerTree(state);
   await registerCommands(state);
   await registerToolbar(state);
   await reload(state);

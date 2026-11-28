@@ -1397,6 +1397,16 @@ export function menuItems(location: Knot.MenuLocation): Knot.MenuItemOptions[] {
   return state.menuItems.filter((entry) => entry.location === location).map((entry) => entry.item);
 }
 
+/** The title prefix a window was given, or null. */
+export function windowTitle(target: Knot.WindowTarget): string | null {
+  return state.windowTitles.get(target) ?? null;
+}
+
+/** The accent color key a window was given, or null. */
+export function windowAccent(target: Knot.WindowTarget): string | null {
+  return state.windowAccents.get(target) ?? null;
+}
+
 /** The items a window's toolbar shows, chosen like `statusItems`. */
 export function toolbarItems(target: Knot.WindowTarget): (Knot.StatusItemOptions & { id: string })[] {
   return barItems(target, "toolbar");

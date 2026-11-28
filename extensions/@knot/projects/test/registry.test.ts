@@ -2,7 +2,11 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { JsonValue } from "knot";
 import {
+  colorOf,
+  defaultColor,
   displayName,
+  initials,
+  recolored,
   emptyRegistry,
   projectWithRoots,
   registryFromJson,
@@ -18,7 +22,7 @@ import {
 } from "../src/registry.js";
 
 function project(id: string, name: string | null, roots: string[]): Project {
-  return { id, name, roots, createdAt: null, lastOpenedAt: null };
+  return { id, name, roots, color: null, createdAt: null, lastOpenedAt: null };
 }
 
 const alpha = project("a", "Alpha", ["file:///alpha/"]);
@@ -33,7 +37,7 @@ test("parses a stored registry and defaults optional fields", () => {
   });
   assert.deepEqual(parsed, {
     schema: 2,
-    projects: [{ id: "a", name: "Alpha", roots: ["file:///alpha/"], createdAt: null, lastOpenedAt: null }],
+    projects: [{ id: "a", name: "Alpha", roots: ["file:///alpha/"], color: null, createdAt: null, lastOpenedAt: null }],
     recentProjectId: null,
   });
 });
@@ -103,4 +107,24 @@ test("record updates keep the recent selection consistent", () => {
   assert.equal(next.recentProjectId, "a");
   assert.equal(next.projects[0]?.lastOpenedAt, 42);
   assert.equal(next.projects[1]?.lastOpenedAt, null);
+});
+
+test("initials come from the first letters of the first two words, or the first two letters", () => {
+  assert.equal(initials("Knot"), "KN");
+  assert.equal(initials("my-cool_app"), "MC");
+  assert.equal(initials("web.client.js"), "WC");
+  assert.equal(initials("  spaced   out "), "SO");
+  assert.equal(initials("x"), "X");
+  assert.equal(initials("éclair"), "ÉC");
+});
+
+test("a project without a color gets a stable one from its ID, and an explicit one wins", () => {
+  assert.equal(defaultColor("p-1"), defaultColor("p-1"));
+  assert.ok(Array.from({ length: 50 }, (_, index) => defaultColor(`p-${index}`)).every((color) => color >= 0 && color < 10));
+  assert.ok(new Set(Array.from({ length: 50 }, (_, index) => defaultColor(`p-${index}`))).size > 4);
+  assert.equal(colorOf({ ...alpha, color: 4 }), 4);
+  assert.equal(colorOf(alpha), defaultColor("a"));
+  assert.equal(registryFromJson({ schema: 2, projects: [{ id: "a", name: null, roots: [], color: 12 }] }).projects[0]?.color, null);
+  assert.equal(registryFromJson({ schema: 2, projects: [{ id: "a", name: null, roots: [], color: 3 }] }).projects[0]?.color, 3);
+  assert.equal(recolored(registry, "a", 6).projects[0]?.color, 6);
 });

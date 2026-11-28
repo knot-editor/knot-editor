@@ -8,7 +8,9 @@ export const BETA = "file:///src/beta/";
 
 export type SeededWindow = { entries: JsonValue[]; selected?: number | null; layout?: JsonValue };
 
+/** Makes the roots exist, so the picker does not list the project as missing. */
 export function seedProject(id: string, name: string, roots: string[]) {
+  for (const root of roots) host.seedFile(`${root.replace(/\/?$/, "/")}.keep`, "");
   const stored = host.record("projects") as { projects: JsonValue[] } | undefined;
   host.setRecord("projects", {
     schema: 2,

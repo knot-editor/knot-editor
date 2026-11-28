@@ -4,8 +4,8 @@ use gpui::TestAppContext;
 use serde_json::Value;
 
 use super::projects::{
-    Projects, TREE, create_project, file_uri, list_projects, project_id, switch_to_project,
-    take_notice, wait_for_prompt,
+    Projects, create_project, file_uri, list_projects, project_id, switch_to_project, take_notice,
+    wait_for_prompt,
 };
 use knot::test_support::{CommandOutcome, wait_until};
 
@@ -67,7 +67,7 @@ impl Projects {
         self.follow(cx);
     }
 
-    /// Switch the focused window to the project `id` with Switch Project.
+    /// Switch the focused window to the project `id` with the Projects picker.
     fn switch_to(&self, id: &str, cx: &mut TestAppContext) {
         let name = self.list(cx)["projects"]
             .as_array()
@@ -363,13 +363,6 @@ fn root_edits_in_a_bound_window_move_the_project_and_its_other_windows(cx: &mut 
         project_roots(&projects.list(cx), &a_id),
         [a_uri.clone(), c_uri.clone()]
     );
-    let tree = projects.window.tree(TREE, cx);
-    let detail = project_roots(&projects.list(cx), &a_id)
-        .iter()
-        .map(|root| root.trim_start_matches("file://").trim_end_matches('/'))
-        .collect::<Vec<_>>()
-        .join(", ");
-    wait_until(cx, |cx| tree.detail(&a_id, cx).as_deref() == Some(&*detail));
 
     // Membership ignores order: a window with the roots reversed joins.
     let third = projects.product.new_window(cx);
@@ -493,7 +486,6 @@ fn a_multi_root_layout_with_shared_views_survives_repeated_switches(cx: &mut Tes
     projects.window.open_path(&a.path().join("one.txt"), cx);
     projects.window.append("dirty", cx);
     projects.window.split(cx);
-    projects.window.set_dock_size("left", 300., cx);
     projects.window.set_view(10, 25, 20, cx);
     let a_id = projects.id("A", cx);
     projects.create(b.path(), "B", cx);
@@ -507,14 +499,6 @@ fn a_multi_root_layout_with_shared_views_survives_repeated_switches(cx: &mut Tes
         projects.follow_roots(&[&a_uri, &c_uri], cx);
         let current = arrangement(projects.window.layout(cx));
         assert_eq!(current["center"]["kind"], "split");
-        assert!(
-            current["tools"]
-                .as_array()
-                .unwrap()
-                .iter()
-                .any(|tool| tool["slot"] == "leftTop" && tool["size"] == 300.),
-            "{current}"
-        );
         assert_eq!(
             before.get_or_insert(current.clone()),
             &current,
@@ -588,8 +572,6 @@ fn restored_windows_rebind_after_launch_and_unrestored_sessions_suspend(cx: &mut
     let listed = projects.list(cx);
     assert_eq!(listed["sessions"][&a_id]["state"], "active");
     assert_eq!(listed["sessions"][&c_id]["state"], "suspended");
-    let tree = projects.window.tree(TREE, cx);
-    wait_until(cx, |cx| tree.status(&a_id, cx).as_deref() == Some("active"));
     assert_eq!(projects.product.windows(cx).len(), 1);
     assert_eq!(projects.product.document_count(cx), 1);
 }

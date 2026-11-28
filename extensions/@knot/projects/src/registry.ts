@@ -6,11 +6,15 @@ import { object } from "./json.js";
 export const RECORD_KEY = "projects";
 export const SCHEMA = 2;
 
+export const COLOR_COUNT = 10;
+
 export type Project = {
   id: string;
   /** An explicit name, or null to display one inferred from the roots. */
   name: string | null;
   roots: string[];
+  /** An explicit color, an index from 0 to 9, or null for the automatic one. */
+  color: number | null;
   createdAt: number | null;
   lastOpenedAt: number | null;
 };
@@ -36,6 +40,9 @@ function projectFromJson(value: JsonValue): Project | null {
     id: record.id,
     name: record.name,
     roots,
+    color: Number.isInteger(record.color) && (record.color as number) >= 0 && (record.color as number) < COLOR_COUNT
+      ? (record.color as number)
+      : null,
     createdAt: typeof record.createdAt === "number" ? record.createdAt : null,
     lastOpenedAt: typeof record.lastOpenedAt === "number" ? record.lastOpenedAt : null,
   };
@@ -152,4 +159,39 @@ export function withRoots(registry: Registry, id: string, roots: string[]): Regi
 /** Records a project as the recent selection, opened at `now`. */
 export function selected(registry: Registry, id: string, now: number): Registry {
   return { ...updated(registry, id, (project) => ({ ...project, lastOpenedAt: now })), recentProjectId: id };
+}
+
+/** Sets an explicit color, an index from 0 to 9. */
+export function recolored(registry: Registry, id: string, color: number): Registry {
+  return updated(registry, id, (project) => ({ ...project, color }));
+}
+
+/** A stable color for a project that has none: a hash of its ID. */
+export function defaultColor(id: string): number {
+  let hash = 2166136261;
+  for (const char of id) hash = Math.imul(hash ^ char.codePointAt(0)!, 16777619) >>> 0;
+  return hash % COLOR_COUNT;
+}
+
+/** The project's color index, explicit or automatic. */
+export function colorOf(project: Project): number {
+  return project.color ?? defaultColor(project.id);
+}
+
+/** The theme color key for a color index. */
+export function colorKey(index: number): string {
+  return `project.color${index}`;
+}
+
+/**
+ * One or two uppercase letters naming a project: the first letter of each of
+ * the first two words (split on spaces, `-`, `_`, `.`), or the first two
+ * letters of a single word.
+ */
+export function initials(name: string): string {
+  const words = name.split(/[\s\-_.]+/).filter((word) => word.length > 0);
+  const letters = words.length >= 2
+    ? [...words[0]!].slice(0, 1).concat([...words[1]!].slice(0, 1))
+    : [...(words[0] ?? "?")].slice(0, 2);
+  return letters.join("").toUpperCase();
 }

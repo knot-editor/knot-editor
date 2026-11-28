@@ -13,7 +13,7 @@ import {
   isActive,
   matchingWindows,
   recordSelection,
-  refreshTree,
+  refreshWidget,
   release,
   writeSession,
   type ProjectsState,
@@ -80,7 +80,7 @@ export async function switchTo(
     if (bound !== undefined) {
       await windows.focus(bound.target);
       await recordSelection(state, project);
-      await refreshTree(state);
+      await refreshWidget(state);
       return;
     }
   }
@@ -174,7 +174,7 @@ export async function switchTo(
       await report(`${displayName(project)} opened, but its recovered text is not yet protected`, opened);
     }
     await recordSelection(state, project);
-    await refreshTree(state);
+    await refreshWidget(state);
     if (options.present !== undefined && opened !== undefined) {
       try {
         await documents.present(options.present, { target: opened });

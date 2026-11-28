@@ -1,7 +1,7 @@
 // The package's in-memory state and its durable writes. Records are the
 // source of truth; the state mirrors the last committed registry and sessions.
 import { recovery, storage } from "knot";
-import type { CaptureId, DocumentInfo, ViewRegistration, WindowInfo, WindowTarget } from "knot";
+import type { CaptureId, DocumentInfo, WindowInfo, WindowTarget } from "knot";
 import {
   RECORD_KEY,
   displayName,
@@ -20,7 +20,6 @@ export type ProjectsState = {
   registry: Registry;
   /** Why the registry could not be read, while the last good state is kept. */
   loadFailure: string | null;
-  view: ViewRegistration | null;
   /** Last durable session record per project ID. */
   sessions: Map<string, Session>;
   /** Projects whose session record has an unknown schema. */
@@ -31,15 +30,15 @@ export type ProjectsState = {
   restoreTried: Set<WindowTarget>;
   /** Whether startup windows are committed; tracking waits for them. */
   launched: boolean;
-  /** The toolbar widget, once registered. */
-  toolbar: { sync(): Promise<void> } | null;
+  /** The toolbar widget, once registered. A preview shows another color for
+   * one window until the next sync. */
+  toolbar: { sync(preview?: { window: WindowTarget; color: number }): Promise<void> } | null;
 };
 
 export function createState(): ProjectsState {
   return {
     registry: emptyRegistry(),
     loadFailure: null,
-    view: null,
     sessions: new Map(),
     unreadable: new Set(),
     bindings: new Map(),
@@ -60,8 +59,8 @@ export async function reload(state: ProjectsState) {
   }
 }
 
-export async function refreshTree(state: ProjectsState) {
-  if (state.view !== null) await state.view.invalidate(null);
+/** Brings each window's widget, title, and accent up to date. */
+export async function refreshWidget(state: ProjectsState) {
   await state.toolbar?.sync();
 }
 
@@ -69,7 +68,7 @@ export async function commit(state: ProjectsState, next: Registry) {
   await storage.write(RECORD_KEY, next);
   state.registry = next;
   state.loadFailure = null;
-  await refreshTree(state);
+  await refreshWidget(state);
 }
 
 /** Records the project as the recent selection; failure is reported only. */

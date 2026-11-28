@@ -3,8 +3,8 @@ import { test } from "node:test";
 import { bindingChange } from "../src/bindings.js";
 import { emptyRegistry, type Project } from "../src/registry.js";
 
-const alpha: Project = { id: "a", name: "Alpha", roots: ["x", "y"], createdAt: null, lastOpenedAt: null };
-const beta: Project = { id: "b", name: "Beta", roots: ["z"], createdAt: null, lastOpenedAt: null };
+const alpha: Project = { id: "a", name: "Alpha", roots: ["x", "y"], color: null, createdAt: null, lastOpenedAt: null };
+const beta: Project = { id: "b", name: "Beta", roots: ["z"], color: null, createdAt: null, lastOpenedAt: null };
 const registry = { ...emptyRegistry(), projects: [alpha, beta] };
 
 test("a bound window keeps its project while its roots match", () => {
