@@ -56,6 +56,3 @@ check-ci-setup:
 
 # Format, lint, and test all Rust targets, extension packages, and workflows
 check: fmt lint test ext check-ci-setup
-
-test
-test
