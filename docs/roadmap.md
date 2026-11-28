@@ -220,11 +220,12 @@ hold the analyses that support some items.
     single-child chains, such as Java packages, make the explorer tedious:
     decide row identity, reveal, and actions on a joined row.
 
-- **D174 — Show Difference for files changed on disk**
+- **D174 — Show Difference for files changed on disk** 🚧
   - Depends on: none
   - Description: The Reload or Keep prompt for a document changed on disk
     offers no comparison. Add Show Difference to the prompt,
     comparing the buffer with the file in the diff view.
+    Plan: [d174-show-difference](plans/d174-show-difference.md).
 
 - **D006 — File drag and drop**
   - Depends on: none
