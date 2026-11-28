@@ -2,8 +2,14 @@
 // checked out in the repository of the window's focused editor's file, or of
 // its first root when no editor has a file. A window with neither shows nothing.
 import { icons, windows, workbench } from "knot";
-import type { StatusItem, WindowInfo, WindowTarget } from "knot";
+import type { JsonValue, StatusItem, WindowInfo, WindowTarget } from "knot";
 import { isGone, type Repository } from "./repositories.js";
+
+type Ref = {
+  label: string;
+  tooltip?: string;
+  command?: { name: string; arguments?: JsonValue };
+};
 
 export type RefDeps = {
   /** The document URI of a window's focused editor, or null. */
@@ -11,7 +17,7 @@ export type RefDeps = {
   /** The repository of a file URI, given the window's roots. */
   find(file: string, roots: readonly string[]): Promise<Repository | null>;
   /** What the backend shows for a repository. */
-  fetch(repository: Repository): Promise<{ label: string; tooltip?: string } | null>;
+  fetch(repository: Repository): Promise<Ref | null>;
   /** A backend whose contract no longer binds. */
   gone(backend: string): void;
 };
@@ -39,7 +45,7 @@ export async function createRefs(deps: RefDeps): Promise<Refs> {
     const file = await deps.fileOf(window);
     let repository = file === null ? null : await deps.find(file, roots);
     if (repository === null && roots[0] !== undefined) repository = await deps.find(roots[0], roots);
-    let ref: { label: string; tooltip?: string } | null = null;
+    let ref: Ref | null = null;
     if (repository !== null) {
       try {
         ref = await deps.fetch(repository);
@@ -54,7 +60,9 @@ export async function createRefs(deps: RefDeps): Promise<Refs> {
     await item.update(
       ref === null
         ? { text: "" }
-        : { text: ref.label, icon: "vcs.branch", ...(ref.tooltip === undefined ? {} : { tooltip: ref.tooltip }) },
+        : { text: ref.label, icon: "vcs.branch", ...(ref.tooltip === undefined ? {} : { tooltip: ref.tooltip }),
+          ...(ref.command === undefined ? {} : { command: ref.command }),
+        },
       { window: window.target },
     );
   }

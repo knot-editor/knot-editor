@@ -121,3 +121,16 @@ fn the_status_bar_follows_a_checkout_made_with_git(cx: &mut TestAppContext) {
     wait_until(cx, |cx| shows(&short, cx));
     assert!(!shows("main", cx));
 }
+
+#[gpui::test]
+fn the_answer_carries_the_command_the_item_runs(cx: &mut TestAppContext) {
+    let directory = tempfile::tempdir().unwrap();
+    repository(directory.path());
+    let (_product, window) = launch(cx);
+    let found = answer(&window, directory.path(), cx);
+    assert_eq!(found["command"]["name"], "git.menu");
+    assert_eq!(
+        found["command"]["arguments"]["repository"],
+        uri(directory.path()).trim_end_matches('/')
+    );
+}

@@ -5,7 +5,7 @@ import * as host from "knot/testing";
 import { backendContract, vcs } from "../src/contract.js";
 import { start } from "../src/extension.js";
 
-type Ref = { label: string; tooltip?: string } | null;
+type Ref = { label: string; tooltip?: string; command?: { name: string; arguments?: { repository: string } } } | null;
 
 let started: Promise<unknown> | null = null;
 const running = () => (started ??= start());
@@ -39,14 +39,22 @@ async function backend(refs: Record<string, Ref>) {
 /** What the window's status bar shows for the ref item. */
 function shown(window: ReturnType<typeof host.openWindow>) {
   const item = host.statusItems(window).find((candidate) => candidate.id === "vcs.ref");
-  return item === undefined ? null : { text: item.text, icon: item.icon, tooltip: item.tooltip };
+  return item === undefined ? null : { text: item.text, icon: item.icon, tooltip: item.tooltip, command: item.command };
 }
 
 test("a window shows the ref of its first root", async () => {
   const window = host.openWindow({ roots: [A] });
   await backend({ [A]: { label: "main", tooltip: "Branch main" } });
   await settle();
-  assert.deepEqual(shown(window), { text: "main", icon: "vcs.branch", tooltip: "Branch main" });
+  assert.deepEqual(shown(window), { text: "main", icon: "vcs.branch", tooltip: "Branch main", command: undefined });
+});
+
+test("the ref's command is what a click on the item runs", async () => {
+  const window = host.openWindow({ roots: [A] });
+  const command = { name: "one.menu", arguments: { repository: A } };
+  await backend({ [A]: { label: "main", command } });
+  await settle();
+  assert.deepEqual(shown(window)?.command, command);
 });
 
 test("the focused editor's repository wins over the first root's", async () => {

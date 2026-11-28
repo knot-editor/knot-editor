@@ -141,8 +141,21 @@ function defineBackend(id: string) {
     ),
     /** The actions the hunk popup offers for a repository's hunks. */
     hunkActions: s.fn(s.string(), s.array(hunkAction)),
-    /** What is checked out in the repository, or null when the backend has nothing to show. */
-    ref: s.fn(s.string(), s.nullable(s.object({ label: s.string(), tooltip: s.optional(s.string()) }))),
+    /**
+     * What is checked out in the repository, or null when the backend has
+     * nothing to show. `command` is one of the backend's own commands, which
+     * clicking the item runs.
+     */
+    ref: s.fn(
+      s.string(),
+      s.nullable(
+        s.object({
+          label: s.string(),
+          tooltip: s.optional(s.string()),
+          command: s.optional(s.object({ name: s.string(), arguments: s.optional(s.json()) })),
+        }),
+      ),
+    ),
   });
 }
 

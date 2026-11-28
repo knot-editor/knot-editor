@@ -58,6 +58,13 @@ declare module "@knot/vcs" {
       string,
       readonly { label: string; icon: string; command: string; on: readonly ("staged" | "unstaged")[] }[]
     >;
-    ref: FnSchema<string, { label: string; tooltip?: string } | null>;
+    ref: FnSchema<
+      string,
+      {
+        label: string;
+        tooltip?: string;
+        command?: { name: string; arguments?: import("knot").JsonValue };
+      } | null
+    >;
   }>;
 }

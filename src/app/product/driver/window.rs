@@ -193,6 +193,17 @@ impl TestWindow {
         arguments: &[(&str, &str)],
         cx: &mut TestAppContext,
     ) -> CommandOutcome {
+        self.start_command_with_text(name, arguments, cx).finish(cx)
+    }
+
+    /// Start the command `name` with an object of text `arguments` on the
+    /// focused surface, for a command that waits on a prompt.
+    pub fn start_command_with_text(
+        &self,
+        name: &str,
+        arguments: &[(&str, &str)],
+        cx: &mut TestAppContext,
+    ) -> TestCommand {
         let arguments = CommandArgumentValue::Object(
             arguments
                 .iter()
@@ -204,7 +215,7 @@ impl TestWindow {
                 })
                 .collect(),
         );
-        self.start_command_with(name, arguments, cx).finish(cx)
+        self.start_command_with(name, arguments, cx)
     }
 
     fn start_command_with(

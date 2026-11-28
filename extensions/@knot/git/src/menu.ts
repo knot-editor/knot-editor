@@ -1,0 +1,62 @@
+// The Git picker the ref item opens, and the commands for branches.
+import { commands, workbench } from "knot";
+import type { CommandContext } from "knot";
+import { branches, type Branches, checkout, deleteBranch, newBranch, renameBranch } from "./branches.js";
+import { repositoryFor } from "./operation.js";
+
+/** The picker's actions, before the branches. */
+const actions: readonly { id: string; label: string; run(repository: string): Promise<void> }[] = [
+  { id: "new", label: "New Branch…", run: newBranch },
+];
+
+/** The rows of the local branches, then the remote ones. */
+function branchItems({ current, local, remote }: Branches) {
+  return [
+    ...local.map((name) => ({
+      id: `local:${name}`,
+      label: name,
+      ...(name === current ? { description: "current" } : {}),
+    })),
+    ...remote.map((name) => ({ id: `remote:${name}`, label: name })),
+  ];
+}
+
+/** Picks an action or a branch to check out. */
+async function menu(repository: string) {
+  const found = await branches(repository);
+  const { current } = found;
+  const picked = await workbench.showPicker({
+    title: "Git",
+    items: [...actions.map(({ id, label }) => ({ id: `action:${id}`, label })), ...branchItems(found)],
+  });
+  if (picked.kind !== "selected") return;
+  const [kind, ...rest] = picked.id.split(":");
+  const name = rest.join(":");
+  if (kind === "action") await actions.find((action) => action.id === name)?.run(repository);
+  else if (name !== current || kind === "remote") await checkout(repository, name, kind === "remote");
+}
+
+/** Registers the Git picker and the branch commands. */
+export async function registerMenu() {
+  const act = (name: string, title: string, description: string, run: (repository: string) => Promise<void>) =>
+    commands.register(
+      name,
+      async (context: CommandContext) => run(await repositoryFor(context)),
+      { title, description },
+    );
+  return [
+    await act("git.menu", "Git: Menu", "Show Git actions and branches.", menu),
+    await act("git.checkout", "Git: Checkout Branch", "Check out a branch.", async (repository) => {
+      const picked = await workbench.showPicker({
+        title: "Checkout Branch",
+        items: branchItems(await branches(repository)),
+      });
+      if (picked.kind !== "selected") return;
+      const remoteBranch = picked.id.startsWith("remote:");
+      await checkout(repository, picked.id.slice(picked.id.indexOf(":") + 1), remoteBranch);
+    }),
+    await act("git.newBranch", "Git: New Branch", "Create a branch at HEAD and switch to it.", newBranch),
+    await act("git.renameBranch", "Git: Rename Branch", "Rename the current branch.", renameBranch),
+    await act("git.deleteBranch", "Git: Delete Branch", "Delete a local branch.", deleteBranch),
+  ];
+}

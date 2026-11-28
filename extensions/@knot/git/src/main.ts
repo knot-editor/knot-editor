@@ -5,6 +5,7 @@ import { baseline } from "./baseline.js";
 import { commit, commitMessage, commitOptions } from "./commit.js";
 import { compare } from "./compare.js";
 import { isMissingProgram } from "./git.js";
+import { registerMenu } from "./menu.js";
 import { ref } from "./ref.js";
 import { hunkActions, registerStaging } from "./staging.js";
 import { status } from "./status.js";
@@ -36,6 +37,7 @@ if (await available()) {
   await icons.define("git.unstageHunk", { lucide: "check" });
   await registerActions();
   await registerStaging();
+  await registerMenu();
   await backendContract("git").serve({
     repositories: async (root) => {
       const found = await repositories(root).catch(() => []);

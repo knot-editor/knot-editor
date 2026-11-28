@@ -195,7 +195,8 @@ as one undoable edit; with no history it raises a notice.
 ## Current ref
 
 The `vcs.ref` status item shows a branch icon, the backend's `ref` label, and
-its tooltip, with no click action. Each window shows the ref of the repository
+its tooltip. The backend's answer may carry a `command`, which a click runs; Git's
+opens its picker. Each window shows the ref of the repository
 of its focused editor's file, falling back to that of its first root; a window
 with neither, or a backend with no ref, shows nothing. It is recomputed when the
 focused editor, a window's roots, the windows, or a repository's baselines
@@ -337,7 +338,7 @@ not register.
 `extensions/@knot/vcs/test` runs `@knot/vcs` over an in-memory host, including
 moves and saves, which the product harness cannot drive. `crates/knot-ext-vcs/tests`
 runs the packages in the launched product: `gutter.rs` over a fixed-baseline
-backend, and `git.rs`, `diff.rs`, `status.rs`, `decorations.rs`, `ref.rs`, and
+backend, and `git.rs`, `diff.rs`, `status.rs`, `decorations.rs`, `ref.rs`, `branches.rs`, and
 `changes.rs` over temporary repositories. A test that reads `git status` must set
 `GIT_OPTIONAL_LOCKS=0`, or it takes the index lock and races the extension's
 writes. A missing `git` is untested.
