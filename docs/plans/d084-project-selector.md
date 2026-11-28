@@ -177,9 +177,7 @@ Done: the ten `project.color0` to `project.color9` theme keys (set by every
 bundled theme), `badge` on status items in the toolbar and the status bar, and
 `windows.setTitle` with the native title composition, documented in the
 [extension API](../extension-api/application.md) and
-[workbench](../architecture/workbench-and-lifecycle.md#status-bar). Review
-gate pending: the `Try:` commands set a title prefix and show badged items,
-and you check them in Mission Control and the Window menu.
+[workbench](../architecture/workbench-and-lifecycle.md#status-bar).
 
 ### 4. Projects picker replaces the Projects tool
 
