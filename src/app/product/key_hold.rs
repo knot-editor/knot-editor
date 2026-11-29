@@ -263,6 +263,7 @@ impl KnotWindow {
     ) {
         if !self.take_typed_text(editor, text, cx) {
             editor.update(cx, |editor, cx| editor.type_input(None, text, cx));
+            self.typed_completion(editor, text, cx);
         }
     }
 
@@ -301,6 +302,7 @@ fn route_typed_text(
 
 pub(super) fn install_text_router(cx: &mut App) {
     cx.set_global(TypedTextRouter(route_typed_text));
+    super::typed_completion::install_observer(cx);
 }
 
 /// End the hold `generation` and replay its input. A replayed key that

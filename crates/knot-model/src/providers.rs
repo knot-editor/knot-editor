@@ -31,6 +31,9 @@ pub struct ProviderRegistration {
     pub extension: ExtensionId,
     pub lifecycle: ExtensionLifecycleId,
     pub contract: ServedContract,
+    /// The characters that open a completion from this provider alone, for a
+    /// `completion` provider; empty for others.
+    pub trigger_characters: Vec<char>,
 }
 
 /// One consumer's binding to a contract registration, with the schemas its
@@ -64,6 +67,7 @@ impl ProviderRegistry {
         extension: ExtensionId,
         lifecycle: ExtensionLifecycleId,
         contract: ServedContract,
+        trigger_characters: Vec<char>,
     ) -> ProviderRegistrationId {
         self.next_registration += 1;
         let id = ProviderRegistrationId::new(self.next_registration);
@@ -72,6 +76,7 @@ impl ProviderRegistry {
             extension,
             lifecycle,
             contract,
+            trigger_characters,
         });
         id
     }
@@ -207,6 +212,7 @@ mod tests {
                 name: name.into(),
                 schema: Arc::new(schema("string")),
             },
+            Vec::new(),
         )
     }
 
@@ -263,6 +269,7 @@ mod tests {
                 name: "rows".into(),
                 schema: Arc::new(schema("string")),
             },
+            Vec::new(),
         );
         assert!(
             restarted.value() > kept.value(),

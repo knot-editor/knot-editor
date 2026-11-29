@@ -495,12 +495,28 @@ pub(crate) fn install(cx: &mut App) -> Entity<ProductExtensionHost> {
     host
 }
 
+/// The `completion` providers a completion asks, oldest first; none without
+/// an extension host.
+pub(crate) fn completion_providers(
+    cx: &App,
+) -> Vec<crate::app::completion::CompletionProviderRegistration> {
+    cx.try_global::<ApplicationExtensionHost>()
+        .map(|host| host._host.read(cx).completion_providers())
+        .unwrap_or_default()
+}
+
+/// Open a completion in the editor `target` captured, asking `providers`, or
+/// every completion provider when none are given.
 pub(crate) fn start_completion(
     target: ProductCommandTarget,
+    providers: Option<Vec<crate::app::completion::CompletionProviderRegistration>>,
+    trigger: crate::app::completion::CompletionTrigger,
     cx: &mut App,
 ) -> knot_protocol::CommandOutcome {
     let host = cx.global::<ApplicationExtensionHost>()._host.clone();
-    host.update(cx, |host, cx| host.start_completion(target, cx))
+    host.update(cx, |host, cx| {
+        host.start_completion(target, providers, trigger, cx)
+    })
 }
 
 /// Send the provider `requests` an open completion of `editor` owes, for the
@@ -3455,6 +3471,8 @@ impl ProductExtensionHost {
     fn start_completion(
         &mut self,
         target: ProductCommandTarget,
+        providers: Option<Vec<crate::app::completion::CompletionProviderRegistration>>,
+        trigger: crate::app::completion::CompletionTrigger,
         cx: &mut Context<Self>,
     ) -> knot_protocol::CommandOutcome {
         let document = match target.document_id(cx) {
@@ -3490,14 +3508,9 @@ impl ProductExtensionHost {
         {
             self.completion_editors.push(editor.downgrade());
         }
-        let providers = self.completion_providers();
+        let providers = providers.unwrap_or_else(|| self.completion_providers());
         let requests = editor.update(cx, |editor, cx| {
-            editor.start_completion(
-                providers,
-                crate::app::completion::CompletionTrigger::Invoked,
-                (document.clone(), window.clone()),
-                cx,
-            )
+            editor.start_completion(providers, trigger, (document.clone(), window.clone()), cx)
         });
         self.send_completion_requests(editor, requests, &document, &window, cx);
         knot_protocol::CommandOutcome::Completed
@@ -3601,6 +3614,7 @@ impl ProductExtensionHost {
                     label: self
                         .lifecycle_label(ExtensionKey::new(provider.extension, provider.lifecycle))
                         .unwrap_or_else(|| provider.contract.name.clone()),
+                    trigger_characters: provider.trigger_characters.clone(),
                 },
             )
             .collect()

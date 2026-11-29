@@ -3207,12 +3207,14 @@ pub(crate) async fn unregister_provider(
 }
 
 /// A contract as a package's `serve` or `client` describes it: the package
-/// whose contract module defines it, its name, and that side's schema.
+/// whose contract module defines it, its name, and that side's schema. A
+/// `serve` also declares its trigger characters, which a `client` leaves empty.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct ContractArguments {
     pub owner: String,
     pub name: String,
     pub schema: knot_model::contracts::ContractSchema,
+    pub trigger_characters: Vec<char>,
 }
 impl HostArguments for ContractArguments {
     fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
@@ -3223,6 +3225,10 @@ impl HostArguments for ContractArguments {
                 &reader.text(4, "contract descriptor must be JSON text")?,
             )
             .map_err(|_| DecodeError::Type("invalid contract descriptor"))?,
+            trigger_characters: reader
+                .optional_text(5, "trigger characters must be text")?
+                .map(|characters| characters.chars().collect())
+                .unwrap_or_default(),
         })
     }
 }
@@ -3306,6 +3312,7 @@ pub(crate) async fn serve_contract(
                 name: arguments.name,
                 schema: std::sync::Arc::new(arguments.schema),
             },
+            arguments.trigger_characters,
         )
     })?
 }

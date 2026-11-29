@@ -206,6 +206,11 @@ pub(crate) async fn type_text(
             editor.update(cx, |editor, cx| {
                 editor.type_replacing(arguments.replace, &arguments.text, cx)
             });
+            if let Some(window) = target.window.upgrade() {
+                window.update(cx, |window, cx| {
+                    window.typed_completion(&editor, &arguments.text, cx)
+                });
+            }
             Ok(())
         })
         .await

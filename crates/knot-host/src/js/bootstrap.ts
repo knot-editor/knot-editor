@@ -2170,7 +2170,8 @@ export function contractModule(owner: string): Pick<typeof DeclaredContract, "s"
     return Object.freeze({
       name: contract.name,
       methods: contract.methods,
-      serve: (implementation: unknown) => serveContract(owner, contract.name, descriptor, contract.methods, implementation),
+      serve: (implementation: unknown, options?: unknown) =>
+        serveContract(owner, contract.name, descriptor, contract.methods, implementation, options),
       client: () => contractClient(owner, contract.name, descriptor, contract.methods),
     }) as unknown as DeclaredContract.Contract<M>;
   }
@@ -2248,10 +2249,33 @@ function isMethod(implementation: Rec, method: string) {
     !(method in Object.prototype && handler === (Object.prototype as Rec)[method]);
 }
 
+// The trigger characters a completion provider declares in `serve`'s options,
+// joined for the host; no other contract takes options.
+function serveTriggerCharacters(owner: string, name: string, options: unknown): string {
+  if (options === undefined) return "";
+  if (owner !== "knot" || name !== "completion") {
+    throw new TypeError(`serve takes no options for ${name}`);
+  }
+  if (options === null || typeof options !== "object" || Array.isArray(options)) {
+    throw new TypeError("serve options must be an object");
+  }
+  const { triggerCharacters, ...rest } = options as Rec;
+  if (Object.keys(rest).length > 0) {
+    throw new TypeError(`unknown serve option ${Object.keys(rest)[0]}`);
+  }
+  if (triggerCharacters === undefined) return "";
+  if (!Array.isArray(triggerCharacters) ||
+      !triggerCharacters.every((character) => typeof character === "string" && [...character].length === 1)) {
+    throw new TypeError("triggerCharacters must be an array of single characters");
+  }
+  return triggerCharacters.join("");
+}
+
 // A served contract dispatches like a provider: the host validates each call
 // and runs the method through `__knotCallProvider`.
 async function serveContract(
   owner: string, name: string, descriptor: string, methods: DeclaredContract.ContractMethods, implementation: unknown,
+  options: unknown,
 ) {
   if (implementation === null || typeof implementation !== "object") {
     throw new TypeError(`serve requires an object with the methods of ${name}`);
@@ -2261,9 +2285,10 @@ async function serveContract(
       throw new TypeError(`serve requires a ${method} method for ${name}`);
     }
   }
+  const triggerCharacters = serveTriggerCharacters(owner, name, options);
   const registration = await registerCallable(
     (registration: number) => providerImplementations.set(registration, implementation as Rec),
-    () => request("serveContract", owner, name, descriptor));
+    () => request("serveContract", owner, name, descriptor, triggerCharacters));
   const owned = ownership(() => providerImplementations.delete(registration),
     () => request("unregisterProvider", registration));
   return disposableHandle(owned);

@@ -30,6 +30,7 @@ mod text;
 mod wrap;
 pub mod zones;
 
+pub use completion::TypedCompletion;
 pub use decorations::ViewDecoration;
 pub use input::unit_range;
 pub use paste::PasteRequest;
@@ -86,6 +87,10 @@ pub struct EditorSettings {
     pub insert_final_newline: bool,
     /// How completion items match the typed prefix.
     pub completion_styles: Vec<crate::matching::MatchStyle>,
+    /// Whether typing opens a completion by itself.
+    pub completion_auto: bool,
+    /// Milliseconds of no typing before typing a word opens a completion.
+    pub completion_delay_ms: u64,
 }
 
 impl Default for EditorSettings {
@@ -100,6 +105,8 @@ impl Default for EditorSettings {
             trim_trailing_whitespace: true,
             insert_final_newline: true,
             completion_styles: crate::matching::DEFAULT_STYLES.to_vec(),
+            completion_auto: true,
+            completion_delay_ms: 30,
         }
     }
 }

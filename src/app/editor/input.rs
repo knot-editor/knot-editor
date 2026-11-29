@@ -341,6 +341,12 @@ impl EntityInputHandler for EditorView {
         }
         self.editor
             .update(cx, |editor, cx| editor.type_input(range, text, cx));
+        if let Some(observe) = cx
+            .try_global::<crate::app::commands::key_hold::TypedTextObserver>()
+            .map(|observer| observer.0)
+        {
+            observe(&self.editor, text, window, cx);
+        }
     }
 
     fn replace_and_mark_text_in_range(

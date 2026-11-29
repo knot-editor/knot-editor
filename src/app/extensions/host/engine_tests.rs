@@ -3048,6 +3048,7 @@ fn install_semantic_providers(
                 r#"{"provideCompletions":{"kind":"fn","argument":{"kind":"object","fields":{"document":{"kind":"string"},"revision":{"kind":"int"},"cursorByteOffset":{"kind":"int"},"prefix":{"kind":"string"},"languageId":{"kind":"union","options":[{"kind":"string"},{"kind":"null"}]},"trigger":{"kind":"object","fields":{"kind":{"kind":"enum","values":["invoked","typed","character"]},"character":{"kind":"optional","schema":{"kind":"string"}}}}}},"result":{"kind":"object","fields":{"items":{"kind":"array","items":{"kind":"object","fields":{"label":{"kind":"string"},"insertText":{"kind":"string"},"kind":{"kind":"optional","schema":{"kind":"enum","values":["text","word","keyword","snippet","function","method","constructor","variable","constant","field","property","class","interface","struct","enum","module","type","unit","value","file","folder","color","event","operator","reference"]}},"detail":{"kind":"optional","schema":{"kind":"string"}},"filterText":{"kind":"optional","schema":{"kind":"string"}}}}},"incomplete":{"kind":"optional","schema":{"kind":"boolean"}}}}}}"#
             )
             .unwrap(),
+            trigger_characters: Vec::new(),
         })
     );
     pool.respond(HostResponse {

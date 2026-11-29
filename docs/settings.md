@@ -99,6 +99,8 @@ and `icons.pack` when the user runs Select Icon Pack.
 | Key | Type | Default | Scope | Owner | Description |
 | --- | --- | --- | --- | --- | --- |
 | `completion.styles` | strings | `["prefix", "flex"]` | Global; unknown names are ignored, and a list with none selects the default | native | How pickers and completion lists match, in order of preference: `"prefix"`, `"substring"`, `"flex"` (fuzzy), or `"orderless"` (space-separated parts in any order). A candidate matches if any style matches it; earlier styles rank first, and items that match equally well keep their usual order, such as most recently used first. |
+| `completion.auto` | boolean | `true` | Global | native | Open the editor's completion list while typing a word, after `completion.delay`; a provider's trigger character opens it at once. Show Completions opens it whatever this says. |
+| `completion.delay` | integer | `30` | Global | native | Milliseconds of no typing before typing a word opens the completion list. |
 
 ## Extensions
 

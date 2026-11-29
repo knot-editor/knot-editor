@@ -21,7 +21,7 @@ test("serving sends the owner, name, and descriptor", async () => {
   await assert.rejects(rows.serve({ files: () => [] } as never), /refresh method/);
   const registration = await rows.serve({ files: () => [], refresh() {} });
   assert.deepEqual(stub.calls.find((call) => call.operation === "serveContract")?.args, [
-    "@example/provider", "rows", descriptor,
+    "@example/provider", "rows", descriptor, "",
   ]);
   await registration[Symbol.asyncDispose]();
   assert.deepEqual(stub.calls.at(-1), { operation: "unregisterProvider", args: [5] });
@@ -54,4 +54,18 @@ test("a package defines each contract name once", () => {
     /contract rows is defined twice in @example\/provider/);
   const other = host.contractModule("@example/other");
   assert.doesNotThrow(() => other.defineContract("rows", { files: s.fn(s.void(), s.void()) }));
+});
+
+test("only the completion contract takes trigger characters", async () => {
+  const serve = (implementation: unknown, options?: unknown) =>
+    (host.completionContract.serve as (...arguments_: unknown[]) => Promise<unknown>)(implementation, options);
+  const serveRows = rows.serve as (...arguments_: unknown[]) => Promise<unknown>;
+  await assert.rejects(serveRows({ files: () => [], refresh() {} }, { triggerCharacters: ["."] }), /takes no options/);
+  const provider = { provideCompletions: () => ({ items: [] }) };
+  stub.calls.length = 0;
+  await serve(provider, { triggerCharacters: [".", ":"] });
+  assert.equal(stub.calls.find((call) => call.operation === "serveContract")?.args[3], ".:");
+  await assert.rejects(serve(provider, { triggerCharacters: ["ab"] }), /single characters/);
+  await assert.rejects(serve(provider, { triggerCharacters: "." }), /single characters/);
+  await assert.rejects(serve(provider, { other: 1 }), /unknown serve option other/);
 });

@@ -559,6 +559,13 @@ declare module "knot" {
      * once. When false it is marked and, once focused, asks Reload or Keep
      * like a document with unsaved changes. Native default true. */
     "files.autoReload": boolean;
+    /** Whether typing opens the editor's completion list by itself; Show
+     * Completions and a provider's trigger characters still open it. Native
+     * default true. */
+    "completion.auto": boolean;
+    /** Milliseconds of no typing before typing a word opens the completion
+     * list. Native default 30. */
+    "completion.delay": number;
     /** How pickers and completion lists match, in order of preference:
      * "prefix", "substring", "flex" (fuzzy), or "orderless" (space-separated
      * parts in any order). A candidate matches if any style matches it, and
@@ -3228,10 +3235,28 @@ declare module "knot" {
    */
   export type KnotContract<M extends import("knot/contract").ContractMethods> =
     Pick<import("knot/contract").Contract<M>, "name" | "methods" | "serve">;
-  /** The completion contract, owned by `knot`. */
-  export const completionContract: KnotContract<{
+  /** What a completion provider declares when it serves. */
+  export interface CompletionServeOptions {
+    /**
+     * Characters that open a completion at once when typed, asking only the
+     * providers that declared them; each is one character. Other typing opens
+     * the list after `completion.delay`, asking every provider.
+     */
+    readonly triggerCharacters?: readonly string[];
+  }
+  /**
+   * The completion contract, owned by `knot`. Unlike generic contracts, its
+   * `serve` accepts options.
+   * @throws TypeError from `serve` for an option that is not declared above.
+   */
+  export const completionContract: Omit<KnotContract<{
     readonly provideCompletions: import("knot/contract").FnSchema<CompletionRequest, CompletionResult>;
-  }>;
+  }>, "serve"> & {
+    serve(
+      implementation: CompletionProvider,
+      options?: CompletionServeOptions,
+    ): Promise<Disposable>;
+  };
   /**
    * The paste contract of one language, owned by `knot`.
    * @throws TypeError for an empty language ID.

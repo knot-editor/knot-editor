@@ -27,7 +27,72 @@ pub(crate) fn completion_word(model: &BufferModel, caret: usize) -> (Range<usize
     (line.start + start..caret, caret..line.start + end)
 }
 
+/// What typing text asks of completion.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum TypedCompletion {
+    /// Nothing: no completion opens.
+    None,
+    /// Open a completion now, asking `providers`, which declared `character`.
+    Open {
+        providers: Vec<CompletionProviderRegistration>,
+        character: char,
+    },
+    /// Open a completion asking every provider after this many milliseconds
+    /// of no more typing, if [`EditorState::completion_is_due`] still holds.
+    After(u64),
+}
+
 impl EditorState {
+    /// What completion the typing of `text`, already inserted, calls for:
+    /// a provider's trigger character opens one at once for the providers
+    /// that declared it, and a word typed under `completion.auto` opens one
+    /// after `completion.delay` unless a session already follows the word.
+    pub fn completion_after_typing(
+        &self,
+        text: &str,
+        providers: &[CompletionProviderRegistration],
+        model: &BufferModel,
+    ) -> TypedCompletion {
+        if self.has_selection || self.marked_range_utf16.is_some() || !self.can_edit(model) {
+            return TypedCompletion::None;
+        }
+        let Some(last) = text.chars().last() else {
+            return TypedCompletion::None;
+        };
+        let declared = providers
+            .iter()
+            .filter(|provider| provider.trigger_characters.contains(&last))
+            .cloned()
+            .collect::<Vec<_>>();
+        if !declared.is_empty() {
+            return TypedCompletion::Open {
+                providers: declared,
+                character: last,
+            };
+        }
+        if self.settings.completion_auto
+            && self.completion.is_none()
+            && self.completion_is_due(model)
+        {
+            return TypedCompletion::After(self.settings.completion_delay_ms);
+        }
+        TypedCompletion::None
+    }
+
+    /// Whether typing a word may open a completion now: the caret ends a
+    /// word, nothing is selected, and no completion is open.
+    pub fn completion_is_due(&self, model: &BufferModel) -> bool {
+        if self.has_selection
+            || self.marked_range_utf16.is_some()
+            || self.completion.is_some()
+            || !self.can_edit(model)
+        {
+            return false;
+        }
+        let caret = to_flat_byte(model, self.cursor_line, self.cursor_col);
+        !completion_word(model, caret).0.is_empty()
+    }
+
     /// Open a completion at the caret over the word before it, asking
     /// `providers`; returns the requests to send them.
     pub fn start_completion(

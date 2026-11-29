@@ -304,6 +304,144 @@ fn an_incomplete_provider_is_asked_again_as_the_word_grows_and_its_stale_call_ab
     cx.read(|cx| assert_eq!(editor.read(cx).model().read(cx).text(), "second"));
 }
 
+/// One provider that declares `.` and answers with the trigger it saw, and
+/// one that declares nothing.
+const COMPLETION_TRIGGERS: &str = r#"
+import { completionContract } from "knot";
+await completionContract.serve({
+  provideCompletions(request) {
+    const trigger = request.trigger.kind + (request.trigger.character ?? "");
+    return { items: [{ label: `${request.prefix}.dot-${trigger}`, insertText: `${request.prefix}.dot-${trigger}` }] };
+  },
+}, { triggerCharacters: ["."] });
+await completionContract.serve({
+  provideCompletions(request) {
+    return { items: [{ label: `${request.prefix}.any-${request.trigger.kind}`, insertText: `${request.prefix}.any-${request.trigger.kind}` }] };
+  },
+});
+"#;
+
+fn listed_labels(
+    editor: &Entity<crate::app::editor::Editor>,
+    cx: &mut TestAppContext,
+) -> Vec<String> {
+    crate::test_support::wait_until(cx, |cx| {
+        cx.read(|cx| {
+            editor
+                .read(cx)
+                .completion_state()
+                .is_some_and(|(_, pending, _, _)| pending == 0)
+        })
+    });
+    cx.read(|cx| {
+        editor
+            .read(cx)
+            .completion_surface()
+            .map_or_else(Vec::new, |surface| {
+                surface
+                    .snapshot()
+                    .items
+                    .iter()
+                    .map(|item| item.label.clone())
+                    .collect()
+            })
+    })
+}
+
+fn set_completion_setting(key: &str, value: serde_json::Value, cx: &mut TestAppContext) {
+    cx.update(|cx| {
+        cx.default_global::<crate::app::settings::ApplicationSettings>()
+            .0
+            .set(key, value, Default::default())
+            .unwrap();
+    });
+}
+
+#[gpui::test]
+fn typing_a_word_opens_the_list_after_the_delay_and_more_typing_restarts_it(
+    cx: &mut TestAppContext,
+) {
+    let fixture = start_allowing_failures(&[("@example/triggers", &[], COMPLETION_TRIGGERS)], cx);
+    let window = fixture.window().clone();
+    let editor = fixture.editor(cx);
+    cx.update(super::super::bind_product_keys);
+    let open =
+        |cx: &mut TestAppContext| cx.read(|cx| editor.read(cx).completion_surface().is_some());
+    let wait = |millis, cx: &mut TestAppContext| {
+        cx.executor()
+            .advance_clock(std::time::Duration::from_millis(millis));
+        cx.run_until_parked();
+    };
+
+    type_text(&window, "a", cx);
+    wait(20, cx);
+    assert!(!open(cx));
+    // Typing again within the delay restarts it.
+    type_text(&window, "b", cx);
+    wait(20, cx);
+    assert!(!open(cx));
+    wait(15, cx);
+    assert_eq!(
+        listed_labels(&editor, cx),
+        ["ab.dot-typed", "ab.any-typed"].map(String::from)
+    );
+
+    // Deleting opens nothing.
+    press_keys(&window, "escape", cx);
+    set_completion_setting(
+        crate::app::settings::COMPLETION_DELAY,
+        serde_json::json!(100),
+        cx,
+    );
+    type_text(&window, "c", cx);
+    wait(50, cx);
+    assert!(!open(cx));
+    wait(60, cx);
+    assert!(open(cx));
+    press_keys(&window, "escape", cx);
+    press_keys(&window, "backspace", cx);
+    wait(200, cx);
+    assert!(!open(cx));
+}
+
+#[gpui::test]
+fn completion_auto_off_keeps_typing_from_opening_the_list(cx: &mut TestAppContext) {
+    let fixture = start_allowing_failures(&[("@example/triggers", &[], COMPLETION_TRIGGERS)], cx);
+    let window = fixture.window().clone();
+    let editor = fixture.editor(cx);
+    set_completion_setting(
+        crate::app::settings::COMPLETION_AUTO,
+        serde_json::json!(false),
+        cx,
+    );
+    type_text(&window, "ab", cx);
+    cx.executor()
+        .advance_clock(std::time::Duration::from_millis(500));
+    cx.run_until_parked();
+    cx.read(|cx| assert!(editor.read(cx).completion_surface().is_none()));
+    // A trigger character still opens it.
+    type_text(&window, ".", cx);
+    assert_eq!(
+        listed_labels(&editor, cx),
+        [".dot-character."].map(String::from)
+    );
+}
+
+#[gpui::test]
+fn a_trigger_character_opens_the_list_at_once_for_its_declaring_provider_only(
+    cx: &mut TestAppContext,
+) {
+    let fixture = start_allowing_failures(&[("@example/triggers", &[], COMPLETION_TRIGGERS)], cx);
+    let window = fixture.window().clone();
+    let editor = fixture.editor(cx);
+    type_text(&window, "a.", cx);
+    // No clock advance: the character opens it without the delay.
+    assert_eq!(
+        listed_labels(&editor, cx),
+        [".dot-character."].map(String::from)
+    );
+}
+
 const PASTE_PROVIDER: &str = r#"
 import { languages, pasteContract } from "knot";
 await languages.register({

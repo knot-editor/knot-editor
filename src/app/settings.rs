@@ -240,6 +240,11 @@ pub(crate) fn boolean(key: &str, cx: &App) -> bool {
     resolve(key, &SettingsScope::default(), cx, Value::as_bool).expect("a native boolean setting")
 }
 
+/// The value of a native integer setting, unscoped.
+pub(crate) fn integer(key: &str, cx: &App) -> i64 {
+    resolve(key, &SettingsScope::default(), cx, Value::as_i64).expect("a native integer setting")
+}
+
 /// The value of a native number setting, unscoped.
 pub(crate) fn number(key: &str, cx: &App) -> Option<f32> {
     resolve(key, &SettingsScope::default(), cx, Value::as_f64).map(|value| value as f32)

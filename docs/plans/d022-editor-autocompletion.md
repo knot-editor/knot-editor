@@ -128,7 +128,7 @@ slightly after the new request, since dropping the task is asynchronous.
 
 ### 3. Automatic and trigger-character opening
 
-Deliverables: `completion.auto` and `completion.delay` settings; sessions open
+✅ Implemented, awaiting the review gate. Deliverables: `completion.auto` and `completion.delay` settings; sessions open
 after the delay on typed word characters; trigger characters declared through
 `completionContract.serve(provider, { triggerCharacters })`, stored with the
 registration, opening a session immediately for the providers that declared

@@ -940,6 +940,8 @@ pub(crate) async fn show_completions(
         .foreground(move |target, cx| {
             Ok(super::super::extensions::host::start_completion(
                 target.clone(),
+                None,
+                crate::app::completion::CompletionTrigger::Invoked,
                 cx,
             ))
         })

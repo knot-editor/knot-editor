@@ -46,6 +46,7 @@ mod tab_drag;
 mod tool_commands;
 mod tool_picker;
 mod tools;
+mod typed_completion;
 mod view_state;
 
 #[cfg(test)]

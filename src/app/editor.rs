@@ -124,6 +124,9 @@ pub struct Editor {
     completion_tasks: Vec<(u64, ProviderRegistrationId, Task<()>)>,
     /// The document identity and window a completion's provider calls run for.
     completion_origin: Option<(String, String)>,
+    /// Counts the text typed into this editor, so a completion scheduled
+    /// after typing can tell that more typing followed.
+    typing_generation: u64,
     /// The text field behind each field of the open bars.
     bar_inputs: Vec<bars::BarInput>,
     /// The view behind each open popover.
@@ -215,6 +218,7 @@ impl Editor {
             model,
             completion_tasks: Vec::new(),
             completion_origin: None,
+            typing_generation: 0,
             bar_inputs: Vec::new(),
             popover_views: Vec::new(),
             content_focus: None,
@@ -555,6 +559,34 @@ impl Editor {
         self.update_state(cx, |editor, buffer| {
             editor.paste_answered(request, answer, buffer)
         });
+    }
+
+    /// Note that text was typed, and return the count to revalidate a
+    /// completion scheduled after it.
+    pub(crate) fn note_typing(&mut self) -> u64 {
+        self.typing_generation += 1;
+        self.typing_generation
+    }
+
+    pub(crate) fn typing_generation(&self) -> u64 {
+        self.typing_generation
+    }
+
+    /// What completion the typing of `text` calls for; see
+    /// [`EditorState::completion_after_typing`].
+    pub(crate) fn completion_after_typing(
+        &self,
+        text: &str,
+        providers: &[CompletionProviderRegistration],
+        cx: &App,
+    ) -> knot_model::editor::TypedCompletion {
+        self.state
+            .completion_after_typing(text, providers, self.model.read(cx))
+    }
+
+    /// Whether typing a word may open a completion now.
+    pub(crate) fn completion_is_due(&self, cx: &App) -> bool {
+        self.state.completion_is_due(self.model.read(cx))
     }
 
     /// Open a completion at the caret; returns the requests to send its
@@ -928,6 +960,8 @@ fn editor_settings(kind: &str, model: &BufferModel, cx: &App) -> EditorSettings 
             settings::COMPLETION_STYLES,
             cx,
         )),
+        completion_auto: settings::boolean(settings::COMPLETION_AUTO, cx),
+        completion_delay_ms: settings::integer(settings::COMPLETION_DELAY, cx).max(0) as u64,
     }
 }
 

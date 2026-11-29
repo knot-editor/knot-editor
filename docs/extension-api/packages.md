@@ -52,7 +52,7 @@ none needs `requires`. Each type is in `knot.d.ts`.
 
 | Served with | Type | Asked | Registrations used |
 | --- | --- | --- | --- |
-| `completionContract.serve(provider)` | `CompletionProvider` | When editor completion opens; items from every registration merge, and a request names its document, which a provider reads through `documents.get`. A provider that answers `incomplete` is asked again as the word grows, and the `signal` of its context aborts a call the editor no longer waits for. | All, oldest first |
+| `completionContract.serve(provider, options?)` | `CompletionProvider` | When editor completion opens, by the user or by typing; `options.triggerCharacters` lists characters that open it at once and ask only the providers that declared them. Items from every registration merge, and a request names its document, which a provider reads through `documents.get`. A provider that answers `incomplete` is asked again as the word grows, and the `signal` of its context aborts a call the editor no longer waits for. | All, oldest first |
 | `pasteContract(languageId).serve(provider)` | `PasteProvider` | When native paste runs in that language, to shape the inserted text; a language with none pastes without calling the host. Bundled: the Markdown package turns a URL pasted over selected text into a link. | Latest for the language |
 
 Knot checks each result against the contract's schema, so a provider that

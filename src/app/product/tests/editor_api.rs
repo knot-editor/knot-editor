@@ -1500,6 +1500,7 @@ fn replaying_an_accepted_completion_inserts_its_text(cx: &mut TestAppContext) {
         extension: ExtensionId::new(1),
         lifecycle: ExtensionLifecycleId::new(1),
         label: "fixture".into(),
+        trigger_characters: Vec::new(),
     }];
     let (_, request) = editor
         .update(cx, |editor, cx| {

@@ -678,6 +678,8 @@ pub struct CompletionProviderRegistration {
     pub extension: ExtensionId,
     pub lifecycle: ExtensionLifecycleId,
     pub label: String,
+    /// The characters that open a completion asking this provider alone.
+    pub trigger_characters: Vec<char>,
 }
 
 #[cfg(test)]
@@ -701,6 +703,7 @@ mod tests {
             extension: ExtensionId::new(id),
             lifecycle: ExtensionLifecycleId::new(1),
             label: label.into(),
+            trigger_characters: Vec::new(),
         }
     }
 

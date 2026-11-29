@@ -599,11 +599,15 @@ impl ExtensionSemanticBridge {
         &mut self,
         request: &RequestContext,
         contract: ServedContract,
+        trigger_characters: Vec<char>,
     ) -> Result<ProviderRegistrationId, SemanticError> {
         self.validate(request)?;
-        Ok(self
-            .providers
-            .serve(request.extension, request.lifecycle, contract))
+        Ok(self.providers.serve(
+            request.extension,
+            request.lifecycle,
+            contract,
+            trigger_characters,
+        ))
     }
 
     /// Binds the requesting lifecycle to the latest registration serving
@@ -871,6 +875,7 @@ mod tests {
                             .unwrap(),
                         ),
                     },
+                    Vec::new(),
                 )
                 .unwrap();
             assert!(bridge.providers().registration(provider).is_some());

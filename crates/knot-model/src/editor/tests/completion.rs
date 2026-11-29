@@ -15,6 +15,7 @@ fn providers() -> Vec<CompletionProviderRegistration> {
         extension: ExtensionId::new(1),
         lifecycle: ExtensionLifecycleId::new(1),
         label: "fixture".into(),
+        trigger_characters: Vec::new(),
     }]
 }
 
@@ -236,4 +237,100 @@ fn an_incomplete_provider_is_asked_again_as_the_word_grows() {
     );
     // The answer replaced the provider's items, so the old ones are gone.
     assert_eq!(f.listed(), labels(&["fac", "fad"]));
+}
+
+fn dotted_providers() -> Vec<CompletionProviderRegistration> {
+    let mut dotted = providers();
+    dotted[0].trigger_characters = vec!['.'];
+    let mut plain = providers();
+    plain[0].id = ProviderRegistrationId::new(2);
+    dotted.extend(plain);
+    dotted
+}
+
+#[test]
+fn typing_a_word_character_schedules_a_completion_after_the_delay() {
+    let mut f = Fixture::new("");
+    f.type_text("f");
+    assert_eq!(
+        f.editor
+            .completion_after_typing("f", &dotted_providers(), &f.buffer),
+        TypedCompletion::After(30)
+    );
+    assert!(f.editor.completion_is_due(&f.buffer));
+}
+
+#[test]
+fn typing_that_leaves_no_word_at_the_caret_schedules_nothing() {
+    let mut f = Fixture::new("");
+    f.type_text("a ");
+    let typed = |f: &Fixture, text| {
+        f.editor
+            .completion_after_typing(text, &dotted_providers(), &f.buffer)
+    };
+    assert_eq!(typed(&f, " "), TypedCompletion::None);
+    assert!(!f.editor.completion_is_due(&f.buffer));
+
+    // Deleting never opens one.
+    let mut f = Fixture::new("foo");
+    f.place((0, 3), (0, 3));
+    f.run("editor.delete-backward");
+    assert!(f.editor.completion_is_due(&f.buffer));
+    assert_eq!(typed(&f, ""), TypedCompletion::None);
+
+    // A selection or an open list leaves nothing to schedule.
+    let mut f = Fixture::new("foo");
+    f.place((0, 0), (0, 3));
+    assert_eq!(typed(&f, "o"), TypedCompletion::None);
+    let mut f = Fixture::new("fo");
+    f.complete((0, 2), &["foo"]);
+    assert_eq!(typed(&f, "o"), TypedCompletion::None);
+    assert!(!f.editor.completion_is_due(&f.buffer));
+}
+
+#[test]
+fn completion_auto_off_schedules_nothing_but_trigger_characters_still_open() {
+    let settings = EditorSettings {
+        completion_auto: false,
+        ..EditorSettings::default()
+    };
+    let mut f = Fixture::over(BufferModel::from_text(""), settings);
+    f.type_text("f");
+    assert_eq!(
+        f.editor
+            .completion_after_typing("f", &dotted_providers(), &f.buffer),
+        TypedCompletion::None
+    );
+    f.type_text(".");
+    assert!(matches!(
+        f.editor
+            .completion_after_typing(".", &dotted_providers(), &f.buffer),
+        TypedCompletion::Open { .. }
+    ));
+}
+
+#[test]
+fn a_trigger_character_opens_at_once_for_the_providers_that_declared_it() {
+    let mut f = Fixture::new("");
+    f.type_text("a.");
+    let TypedCompletion::Open {
+        providers,
+        character,
+    } = f
+        .editor
+        .completion_after_typing(".", &dotted_providers(), &f.buffer)
+    else {
+        panic!("a trigger character opens a completion");
+    };
+    assert_eq!(character, '.');
+    assert_eq!(
+        providers.iter().map(|p| p.id.value()).collect::<Vec<_>>(),
+        vec![1]
+    );
+    let requests =
+        f.editor
+            .start_completion(providers, CompletionTrigger::Character('.'), &f.buffer);
+    assert_eq!(requests.len(), 1);
+    assert_eq!(requests[0].1.trigger, CompletionTrigger::Character('.'));
+    assert_eq!(requests[0].1.prefix, "");
 }

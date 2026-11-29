@@ -113,6 +113,10 @@ pub const CHROME_FOLLOWS_THEME: i64 = -1;
 /// The match styles the picker, input completion, and `completion.match` use,
 /// in order: `prefix`, `substring`, `flex`, or `orderless`.
 pub const COMPLETION_STYLES: &str = "completion.styles";
+/// Whether typing opens the editor's completion list by itself.
+pub const COMPLETION_AUTO: &str = "completion.auto";
+/// Milliseconds of no typing before typing a word opens the completion list.
+pub const COMPLETION_DELAY: &str = "completion.delay";
 /// Package names that startup and Restart Extension keep from loading.
 pub const EXTENSIONS_DISABLED: &str = "extensions.disabled";
 
@@ -525,6 +529,18 @@ fn native_definitions() -> Vec<SettingDefinition> {
             value_type: SettingType::Strings,
             default: Value::Array(vec!["prefix".into(), "flex".into()]),
             description: "How pickers and completion lists match, in order: prefix, substring, flex, or orderless".into(),
+        },
+        SettingDefinition {
+            key: COMPLETION_AUTO.into(),
+            value_type: SettingType::Boolean,
+            default: true.into(),
+            description: "Open the editor's completion list while typing; Show Completions still opens it".into(),
+        },
+        SettingDefinition {
+            key: COMPLETION_DELAY.into(),
+            value_type: SettingType::Integer,
+            default: 30.into(),
+            description: "Milliseconds of no typing before typing a word opens the completion list; a provider's trigger character opens it at once".into(),
         },
         SettingDefinition {
             key: EXTENSIONS_DISABLED.into(),

@@ -23,3 +23,12 @@ pub(crate) struct TypedTextRouter(
 );
 
 impl gpui::Global for TypedTextRouter {}
+
+/// Tells the window showing an editor what text the editor just inserted, so
+/// typing can open a completion. The window installs it.
+pub(crate) struct TypedTextObserver(pub(crate) TypedTextObserverFn);
+
+pub(crate) type TypedTextObserverFn =
+    fn(&gpui::Entity<crate::app::editor::Editor>, &str, &mut gpui::Window, &mut gpui::App);
+
+impl gpui::Global for TypedTextObserver {}

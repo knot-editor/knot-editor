@@ -135,8 +135,18 @@ machinery never enter surfaces, buffers, or `knot-core`.
 
 A completion provider is a registration of the Knot-defined `completion`
 [contract](extension-host.md#providers), so every registration
-contributes, ordered by registration and labelled with its package. An editor
-completion invocation snapshots those registrations, the buffer revision,
+contributes, ordered by registration and labelled with its package. A
+completion opens three ways: the user invokes it (Ctrl-Space), typing a word
+character opens it once `completion.delay` milliseconds pass with no further
+typing (under `completion.auto`; deleting never opens one), and typing a
+trigger character opens it at once. A provider declares its trigger characters
+when it serves (`completionContract.serve(provider, { triggerCharacters })`),
+the registration keeps them, and a trigger character asks only the providers
+that declared it, with `trigger.kind` `"character"`; the other ways ask every
+provider. The window decides what typing opens, from the editor state's answer
+(`completion_after_typing`), and a delayed open revalidates when its timer
+fires: more typing, a selection, an open list, or a moved focus cancels it. An
+editor completion invocation snapshots those registrations, the buffer revision,
 the word prefix before the caret, and a view-local generation before the
 application fans requests out to independent extension runtimes. The prefix and
 the suffix (the word characters right after the caret) come from the editor's
@@ -199,8 +209,8 @@ or the prefix and the suffix (Tab) as one undo step.
   remain visible, and the provider participates again on the next invocation
   without re-registration.
 
-Applicability, automatic triggers, streaming, timeouts, backpressure, and
-richer edits remain deferred.
+Applicability, streaming, timeouts, backpressure, and richer edits remain
+deferred.
 
 ## Icons
 
