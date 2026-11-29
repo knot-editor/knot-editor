@@ -808,6 +808,44 @@ fn an_extensions_context_slot_beats_the_presets_of_the_same_scope() {
 }
 
 #[test]
+fn the_completion_context_outranks_an_extensions_context_while_it_shows() {
+    let mut registry = BindingRegistry::new();
+    let owner = BindingOwner::Extension(ExtensionId::new(1), ExtensionLifecycleId::new(1));
+    registry
+        .set_in_context(
+            BindingOwner::Preset,
+            "escape",
+            Some("editor"),
+            Some("completion"),
+            Some(command("dismiss")),
+        )
+        .unwrap();
+    registry
+        .set_in_context(
+            owner,
+            "escape",
+            Some("editor"),
+            Some("vim.insert"),
+            Some(command("leave-insert")),
+        )
+        .unwrap();
+    assert_eq!(
+        resolved_in(
+            &registry,
+            "escape",
+            Some("editor"),
+            &["vim.insert", "completion"]
+        )
+        .as_deref(),
+        Some("dismiss")
+    );
+    assert_eq!(
+        resolved_in(&registry, "escape", Some("editor"), &["vim.insert"]).as_deref(),
+        Some("leave-insert")
+    );
+}
+
+#[test]
 fn context_slots_win_by_fact_count_then_latest_write() {
     let mut registry = BindingRegistry::new();
     let modal = BindingOwner::Extension(ExtensionId::new(1), ExtensionLifecycleId::new(1));

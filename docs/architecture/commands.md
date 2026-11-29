@@ -146,6 +146,9 @@ context `completion`, and the Knot preset binds there:
   the word after the caret
 - Escape to `editor.completion-dismiss`
 
+The `completion` context outranks every other context the editor holds, extension
+contexts such as a modal package's included, so the list's keys win while it shows.
+
 Ctrl+Space and Alt+Escape run `editor.show-completions` in any editor
 (macOS can reserve Ctrl+Space for input-source switching). The list commands are
 hidden from the palette and are not recorded; an accepted item records the
