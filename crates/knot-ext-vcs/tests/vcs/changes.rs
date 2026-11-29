@@ -356,6 +356,9 @@ fn rollback_file_restores_the_focused_file_and_reloads_its_document(cx: &mut Tes
     let root = directory.path();
     window.open_path(&root.join("a.txt"), cx);
     wait_until(cx, |cx| window.document_texts(cx) == ["a2\n"]);
+    // The command is unavailable until the file's repository is resolved,
+    // which its change mark shows.
+    wait_until(cx, |cx| window.gutter_bars(0, cx).len() == 1);
     window.append("unsaved\n", cx);
     window.focus_document(cx);
 

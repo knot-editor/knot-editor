@@ -229,6 +229,7 @@ fn bundled_projects_registry_manages_roots_and_persists(cx: &mut TestAppContext)
     let command = open_picker(&projects.window, cx);
     projects.window.press("cmd-k", cx);
     projects.window.type_input("Forget", cx);
+    wait_until(cx, |cx| projects.window.picker_labels(cx) == ["Forget…"]);
     projects.window.press("enter", cx);
     wait_for_prompt(cx);
     cx.simulate_prompt_answer("Forget");
