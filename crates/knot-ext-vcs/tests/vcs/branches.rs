@@ -201,7 +201,7 @@ fn rename_branch_renames_the_current_one(cx: &mut TestAppContext) {
     );
     wait_until(cx, |cx| window.transient_open(cx));
     // The field starts with the current name.
-    window.press("cmd-a", cx);
+    window.press("secondary-a", cx);
     window.type_input("trunk", cx);
     window.press("enter", cx);
     assert_eq!(command.finish(cx), CommandOutcome::Completed);

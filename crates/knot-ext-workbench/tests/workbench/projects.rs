@@ -132,7 +132,7 @@ pub(super) fn create_project(
     // The window shows the project once it is bound; renaming it names it.
     let command = opened.start_command("projects.rename-current", cx);
     opened.wait_for_input(cx);
-    opened.press("cmd-a", cx);
+    opened.press("secondary-a", cx);
     opened.type_input(name, cx);
     opened.press("enter", cx);
     drop(command);
@@ -211,7 +211,7 @@ fn bundled_projects_registry_manages_roots_and_persists(cx: &mut TestAppContext)
 
     let command = projects.window.start_command("projects.rename-current", cx);
     projects.window.wait_for_input(cx);
-    projects.window.press("cmd-a", cx);
+    projects.window.press("secondary-a", cx);
     projects.window.type_input("Renamed", cx);
     projects.window.press("enter", cx);
     drop(command);
@@ -227,12 +227,12 @@ fn bundled_projects_registry_manages_roots_and_persists(cx: &mut TestAppContext)
 
     // Forget is an action of the row, and it asks before it forgets.
     let command = open_picker(&projects.window, cx);
-    // The rows can open with the folder row alone, and `cmd-k` acts on the
+    // The rows can open with the folder row alone, and `secondary-k` acts on the
     // selected row.
     wait_until(cx, |cx| {
         projects.window.picker_labels(cx) == ["Renamed", "Open Folder…"]
     });
-    projects.window.press("cmd-k", cx);
+    projects.window.press("secondary-k", cx);
     // Typing before the row's actions show would filter the projects instead.
     wait_until(cx, |cx| {
         projects
