@@ -119,38 +119,12 @@ and the commands reference.
 
 ### 2. The provider contract: request, result, cancellation
 
-✅ Implemented; waiting on the review gate. Try it with `Try: completion scratch`
-(steps in the personal `post-init.js`).
-
-Deliverables: the new request (`languageId`, `trigger`) and result
-(`{ items, incomplete }`, `kind`, `detail`, `filterText`) shapes; incomplete
-providers asked again on prefix changes, replacing their items; `signal` on
-`ProviderCallContext` for completion calls, fired when the session moves on;
-kind icons in the native table; detail painted muted on the right in place of
-the package label; provider call latency logged. Docs: `knot.d.ts`, the
-semantic-UI completion section, and the extension-host providers section.
-
-Validation: `knot-model` parse and merge tests for the new shapes and for
-incomplete re-requests replacing items; host tests that the signal aborts on
-supersession; `scripts/extensions` contract tests; a product test with a slow
-incomplete fixture provider.
-
-Review gate: user review of the contract in `knot.d.ts` before the words
-package builds on it.
-
-Implementation context:
-- Contract schema: `completionContract` in `crates/knot-host/src/js/bootstrap.ts`
-  (around line 2171) and types in `crates/knot-host/src/js/knot.d.ts` (around
-  line 3123); the testing shim in `scripts/extensions/testing/host.ts`.
-- Request and parse: `CompletionRequest::argument` and `response` in
-  `crates/knot-model/src/completion.rs`.
-- Fan-out and cancellation: `start_completion` in `src/app/extensions/host.rs`
-  (around line 3437) and the retained tasks in `src/app/editor.rs`
-  (`completion_tasks`); the provider-call `cancelled` flag in
-  `crates/knot-host/src/engine/pool.rs` `call_provider`, surfaced to JavaScript
-  like the command `CancellationSignal`.
-- Icons: the native table in `crates/knot-model/src/icons.rs`.
-- Latency: the application log (`src/app/product/application_log.rs`).
+✅ Done and approved. The request, result, kinds, incomplete re-asks, and the
+call `signal` are described in
+[semantic UI: completion](../architecture/semantic-ui.md#completion-ownership-and-aggregation)
+and [extension host: providers](../architecture/extension-host.md#providers);
+the types are in `knot.d.ts`. A superseded call's abort reaches the provider
+slightly after the new request, since dropping the task is asynchronous.
 
 ### 3. Automatic and trigger-character opening
 
