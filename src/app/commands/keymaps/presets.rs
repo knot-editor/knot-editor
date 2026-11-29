@@ -223,6 +223,8 @@ const SHARED_BINDINGS: &[PresetEntry] = &[
     ("backspace", DELETE_BACKWARD_COMMAND, Some("editor")),
     ("delete", DELETE_FORWARD_COMMAND, Some("editor")),
     ("ctrl-space", SHOW_COMPLETIONS_COMMAND, Some("editor")),
+    // macOS reserves ctrl-space for switching input sources.
+    ("alt-escape", SHOW_COMPLETIONS_COMMAND, Some("editor")),
     ("ctrl-g", GO_TO_LINE_COMMAND, Some("editor")),
     ("secondary-f", FIND_COMMAND, Some("editor")),
     ("secondary-f", FIND_COMMAND, Some("bar")),

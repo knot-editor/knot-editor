@@ -91,6 +91,10 @@ fn the_completion_list_keys_apply_only_while_the_list_shows() {
             resolved(&registry, "ctrl-space", Some("editor")).as_deref(),
             Some(SHOW_COMPLETIONS_COMMAND)
         );
+        assert_eq!(
+            resolved(&registry, "alt-escape", Some("editor")).as_deref(),
+            Some(SHOW_COMPLETIONS_COMMAND)
+        );
     }
 }
 
