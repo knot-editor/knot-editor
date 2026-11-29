@@ -13,7 +13,7 @@ a provider's trigger character. The list keeps up as you type, filtered and
 ranked with the same matcher as pickers, with matched characters highlighted.
 Each row shows a kind icon, the label, and a muted detail. Enter inserts the
 selected candidate in place of the typed prefix; Tab also replaces the rest of
-the word after the caret. Ctrl-Space opens the list by hand. A bundled
+the word after the caret. Ctrl-Space or Alt-Escape opens the list by hand. A bundled
 `@knot/words` package offers the words of the current document and of other
 open documents of the same language, comments included.
 
@@ -42,7 +42,7 @@ editor key context `completion` that is live while the list shows, so presets,
 packages, and personal config can rebind them: next and previous (Up, Down,
 Ctrl-N, Ctrl-P), accept (Enter: replaces the prefix), accept-and-replace (Tab:
 replaces the prefix and the suffix), and dismiss (Escape).
-`editor.show-completions` gets Ctrl-Space. The currently declared but unbound
+`editor.show-completions` gets Ctrl-Space and Alt-Escape. The currently declared but unbound
 gpui actions (`CompletionNext`, `CompletionAccept`, …) are removed. The list
 commands are not recorded; an accepted item records the text it typed, after
 one `editor.delete-forward` per suffix character Tab replaced.
@@ -118,7 +118,7 @@ Deliverables: sessions survive edits inside their word and refilter natively
 with `completion.styles`; prefix and suffix from word segmentation; items equal
 to the prefix are hidden; the list paints with `picker_row` and highlights
 matches; the five list commands and the `completion` key context with Knot
-preset bindings, and Ctrl-Space for `editor.show-completions`; Tab replaces the
+preset bindings, and Ctrl-Space and Alt-Escape for `editor.show-completions`; Tab replaces the
 suffix. Docs: the semantic-UI completion section and the commands reference
 (completion keys).
 
