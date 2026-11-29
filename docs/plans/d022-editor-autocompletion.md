@@ -112,44 +112,10 @@ comments or strings.
 
 ### 1. The list follows typing, with keys as commands
 
-✅ Deliverables and validation landed; the review gate is pending.
-
-Deliverables: sessions survive edits inside their word and refilter natively
-with `completion.styles`; prefix and suffix from word segmentation; items equal
-to the prefix are hidden; the list paints with `picker_row` and highlights
-matches; the five list commands and the `completion` key context with Knot
-preset bindings, and Ctrl-Space and Alt-Escape for `editor.show-completions`; Tab replaces the
-suffix. Docs: the semantic-UI completion section and the commands reference
-(completion keys).
-
-Validation: `knot-model` tests for refiltering across revisions, closing when
-the caret leaves the word, hidden exact matches, prefix and suffix ranges with
-non-ASCII words, Enter and Tab replacement; keymap preset tests for the
-bindings; a product test that types into an editor with a fixture provider and
-accepts with each key.
-
-Review gate: manual `try.*` commands registering a fixture provider; the user
-types and accepts in the real app.
-
-Implementation context:
-- `crates/knot-model/src/completion.rs`: `CompletionController` keeps
-  `revision` and `prefix` per edit instead of rejecting a new revision; replace
-  the prefix match in `rebuild_snapshot` with `matching::Matcher::rank`
-  (`crates/knot-model/src/matching.rs`), keeping match ranges on
-  `CompletionItem`.
-- `crates/knot-model/src/editor/completion.rs` and `EditorState::follow_buffer`
-  (`crates/knot-model/src/editor.rs`, the revision check near line 383):
-  update the session on edits at the caret instead of dropping it; prefix and
-  suffix from `editor/text.rs` `word_segments`/`word_at`.
-- `EditorState::key_contexts` adds `completion` while a surface is open.
-- Commands: mirror the native editor commands in
-  `crates/knot-model/src/editor/commands.rs`; bindings in
-  `crates/knot-model/src/commands/keymaps/presets.rs` with `in_context`.
-- Remove the gpui actions in `src/app/mod.rs` and the handlers in
-  `src/app/editor/completion.rs`; render rows through `picker_row`
-  (`src/app/picker.rs`) in `src/app/completion.rs`.
-- Product tests next to `src/app/product/tests/editor_api.rs` (existing
-  completion tests) and `providers.rs`.
+✅ Done and approved. Sessions refilter natively while typing, and the list keys
+are editor commands under the `completion` key context; see
+[semantic UI: completion](../architecture/semantic-ui.md#completion-ownership-and-aggregation)
+and the commands reference.
 
 ### 2. The provider contract: request, result, cancellation
 
