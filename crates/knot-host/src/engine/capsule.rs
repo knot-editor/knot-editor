@@ -720,6 +720,17 @@ impl RuntimeCapsule {
         let mut scope = scope.init();
         let context = v8::Local::new(&scope, &data.context);
         let scope = &mut v8::ContextScope::new(&mut scope, context);
+        // The provider's own signal fires before its pending requests reject.
+        let _ = self
+            .local_state
+            .callback(scope, RuntimeCallback::CancelProvider)
+            .and_then(|function| {
+                function.call(
+                    scope,
+                    v8::undefined(scope).into(),
+                    &[v8::Number::new(scope, root.value() as f64).into()],
+                )
+            });
         self.reject_pending_for_root(scope, root);
         let active = self.local_state.active.lock().unwrap().remove(&root);
         let Some(active) = active else {

@@ -933,6 +933,7 @@ pub(super) fn initialize_extension_context(
         (RuntimeCallback::CancelCommand, "__knotCancelCommand"),
         (RuntimeCallback::Tree, "__knotRequestTreeChildren"),
         (RuntimeCallback::ProviderCall, "__knotCallProvider"),
+        (RuntimeCallback::CancelProvider, "__knotCancelProvider"),
         (RuntimeCallback::SurfaceCallback, "__knotSurfaceCallback"),
     ] {
         let name = v8::String::new(scope, name).ok_or_else(RuntimeError::disposed)?;

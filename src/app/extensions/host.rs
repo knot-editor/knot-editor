@@ -69,7 +69,7 @@ await commands.register("knot.fixture.primary", async ({ buffer }) => {
 });
 await knot.completionContract.serve({
   provideCompletions(context) {
-    return [{ label: `${context.prefix}Primary`, insertText: `${context.prefix}Primary` }];
+    return { items: [{ label: `${context.prefix}Primary`, insertText: `${context.prefix}Primary` }] };
   },
 });
 await workbench.registerView({
@@ -90,7 +90,7 @@ import * as knot from "knot"; const { commands, editor } = knot;
 await commands.register("knot.fixture.secondary", async () => ({ status: "handled" }));
 await knot.completionContract.serve({
   provideCompletions(context) {
-    return [{ label: `${context.prefix}Secondary`, insertText: `${context.prefix}Secondary` }];
+    return { items: [{ label: `${context.prefix}Secondary`, insertText: `${context.prefix}Secondary` }] };
   },
 });
 "#;
@@ -501,6 +501,24 @@ pub(crate) fn start_completion(
 ) -> knot_protocol::CommandOutcome {
     let host = cx.global::<ApplicationExtensionHost>()._host.clone();
     host.update(cx, |host, cx| host.start_completion(target, cx))
+}
+
+/// Send the provider `requests` an open completion of `editor` owes, for the
+/// document and window it opened in.
+pub(crate) fn send_completion_requests(
+    editor: Entity<crate::app::editor::Editor>,
+    requests: Vec<(
+        crate::app::completion::CompletionProviderRegistration,
+        crate::app::completion::CompletionRequest,
+    )>,
+    document: String,
+    window: String,
+    cx: &mut App,
+) {
+    let host = cx.global::<ApplicationExtensionHost>()._host.clone();
+    host.update(cx, |host, cx| {
+        host.send_completion_requests(editor, requests, &document, &window, cx)
+    });
 }
 
 /// Start the paste provider of `request`'s language, when one is served;
@@ -3473,8 +3491,36 @@ impl ProductExtensionHost {
             self.completion_editors.push(editor.downgrade());
         }
         let providers = self.completion_providers();
-        let requests = editor.update(cx, |editor, cx| editor.start_completion(providers, cx));
+        let requests = editor.update(cx, |editor, cx| {
+            editor.start_completion(
+                providers,
+                crate::app::completion::CompletionTrigger::Invoked,
+                (document.clone(), window.clone()),
+                cx,
+            )
+        });
+        self.send_completion_requests(editor, requests, &document, &window, cx);
+        knot_protocol::CommandOutcome::Completed
+    }
+
+    /// Ask each provider of `requests` for `editor`'s completion, for
+    /// `document` in `window`. A request cancels the provider's earlier one, and
+    /// its answer settles back into the editor.
+    fn send_completion_requests(
+        &mut self,
+        editor: Entity<crate::app::editor::Editor>,
+        requests: Vec<(
+            crate::app::completion::CompletionProviderRegistration,
+            crate::app::completion::CompletionRequest,
+        )>,
+        document: &str,
+        window: &str,
+        cx: &mut Context<Self>,
+    ) {
         for (provider, request) in requests {
+            editor.update(cx, |editor, _| {
+                editor.cancel_completion_request(provider.id)
+            });
             let method = "provideCompletions";
             let execution = self
                 .semantics
@@ -3490,8 +3536,8 @@ impl ProductExtensionHost {
                             knot_protocol::ProviderCallRequest {
                                 registration: request.registration,
                                 method: method.into(),
-                                argument: request.argument(&document),
-                                window: Some(window.clone()),
+                                argument: request.argument(document),
+                                window: Some(window.to_owned()),
                             },
                         )
                         .map_err(|error| error.to_string())?;
@@ -3507,11 +3553,19 @@ impl ProductExtensionHost {
                 });
             let generation = request.generation;
             let editor_for_task = editor.clone();
+            let label = provider.label.clone();
+            let started = std::time::Instant::now();
             let task = cx.spawn(async move |_, cx| {
                 let result = match execution {
                     Ok(call) => call.settle().await,
                     Err(error) => Err(error),
                 };
+                tracing::debug!(
+                    target: "knot::completion",
+                    "{label} answered a request for {:?} in {:?}",
+                    request.prefix,
+                    started.elapsed(),
+                );
                 editor_for_task.update(cx, |editor, cx| {
                     editor.apply_completion_response(request.response(result), cx);
                 });
@@ -3520,7 +3574,6 @@ impl ProductExtensionHost {
                 editor.retain_completion_task(generation, provider.id, task)
             });
         }
-        knot_protocol::CommandOutcome::Completed
     }
 
     /// The package name of a live lifecycle, or "personal config".

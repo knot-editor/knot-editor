@@ -255,7 +255,7 @@ fn post_init_failure_unloads_config_and_installed_extensions(cx: &mut TestAppCon
     let extensions = tempfile::tempdir().unwrap();
     std::fs::write(
         config.path().join("pre-init.js"),
-        "import * as knot from 'knot'; const { commands, editor } = knot; await commands.register('config.before', () => {}); await knot.completionContract.serve({ provideCompletions() { return []; } });",
+        "import * as knot from 'knot'; const { commands, editor } = knot; await commands.register('config.before', () => {}); await knot.completionContract.serve({ provideCompletions() { return { items: [] }; } });",
     )
     .unwrap();
     std::fs::write(
@@ -726,7 +726,7 @@ fn on_disk_extensions_load_in_order_invoke_dependencies_and_isolate_failures(
                 }], { ifRevision: snapshot.revision });
             });
             await knot.completionContract.serve({
-                provideCompletions() { return [{ label: 'Installed', insertText: 'Installed' }]; }
+                provideCompletions() { return { items: [{ label: 'Installed', insertText: 'Installed' }] }; }
             });
         "#,
             ),
@@ -757,7 +757,7 @@ fn on_disk_extensions_load_in_order_invoke_dependencies_and_isolate_failures(
             import * as knot from 'knot'; const { commands, editor, workbench } = knot;
             await commands.register('example.shared', async () => {});
             await knot.completionContract.serve({
-                provideCompletions() { return []; }
+                provideCompletions() { return { items: [] }; }
             });
             await workbench.registerView({
                 id: 'example.broken.outline',
@@ -957,7 +957,7 @@ fn extension_startup_rescans_changed_directories_and_cleans_old_registrations(
             import * as knot from 'knot'; const { commands, editor } = knot;
             await commands.register('example.old', async () => {});
             await knot.completionContract.serve({
-                provideCompletions() { return []; }
+                provideCompletions() { return { items: [] }; }
             });
         "#,
         )],

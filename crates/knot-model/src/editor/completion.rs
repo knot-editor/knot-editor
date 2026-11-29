@@ -33,6 +33,7 @@ impl EditorState {
     pub fn start_completion(
         &mut self,
         providers: Vec<CompletionProviderRegistration>,
+        trigger: CompletionTrigger,
         model: &BufferModel,
     ) -> Vec<(CompletionProviderRegistration, CompletionRequest)> {
         self.dismiss_completion();
@@ -46,18 +47,31 @@ impl EditorState {
             .next_completion_generation
             .checked_add(1)
             .expect("completion generation space exhausted");
-        let controller = CompletionController::new(
-            model.revision(),
-            prefix.clone(),
-            model.read(prefix),
-            self.settings.completion_styles.clone(),
+        let mut controller = CompletionController::new(CompletionOpening {
+            revision: model.revision(),
+            prefix_range: prefix.clone(),
+            prefix: model.read(prefix),
+            language_id: model.language_id_at(caret),
+            trigger,
+            styles: self.settings.completion_styles.clone(),
             generation,
-            providers,
-        );
-        let requests = controller.requests();
+            registrations: providers,
+        });
+        let requests = controller.take_requests();
         self.completion_surface = Some(CompletionSurface::attach(controller.snapshot().clone()));
         self.completion = Some(controller);
         requests
+    }
+
+    /// The requests the open completion owes its providers since the last
+    /// call: the new ones that following an edit or an answer made due.
+    pub fn take_completion_requests(
+        &mut self,
+    ) -> Vec<(CompletionProviderRegistration, CompletionRequest)> {
+        self.completion
+            .as_mut()
+            .map(CompletionController::take_requests)
+            .unwrap_or_default()
     }
 
     /// Keep the open completion in step with the caret after this editor

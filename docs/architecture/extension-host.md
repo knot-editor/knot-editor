@@ -341,6 +341,9 @@ names one registration: once it is disposed, a call rejects `ContractNotFound`.
 A call to a contract the caller serves is rejected, and a package uses its own
 code directly. Other calls interleave: a provider's package may be running a
 command that waits on the caller.
+Knot's own provider calls carry a `signal` beside the window, which aborts
+when native code drops the call. The host fires it in the provider's isolate
+before the call's pending requests reject, so a provider can stop its own work.
 
 The application interprets no package contract, but two Knot-defined ones,
 owned by `knot` and served from `completionContract` and

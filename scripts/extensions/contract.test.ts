@@ -146,7 +146,14 @@ const checkCompletion: import("knot").CompletionProvider = {
     const document: import("knot").DocumentInfo | null = await documents.get(request.document);
     await document?.buffer.snapshot();
     void context.window;
-    return [{ label: request.prefix, insertText: request.prefix }];
+    context.signal.addEventListener("abort", () => {});
+    const language: string | null = request.languageId;
+    const trigger = request.trigger.kind === "character" ? request.trigger.character : null;
+    void [language, trigger];
+    return {
+      items: [{ label: request.prefix, insertText: request.prefix, kind: "word", detail: "check", filterText: request.prefix }],
+      incomplete: true,
+    };
   },
 };
 await completionContract.serve(checkCompletion);
@@ -176,7 +183,10 @@ await commands.invoke("check", () => {});
 // @ts-expect-error numeric command names are invalid
 await commands.invoke(42);
 // @ts-expect-error completion item requires insertText
-const badCompletion: import("knot").CompletionProvider = { provideCompletions: () => [{ label: "bad" }] };
+const badCompletion: import("knot").CompletionProvider = { provideCompletions: () => ({ items: [{ label: "bad" }] }) };
+// @ts-expect-error a completion kind is one of the fixed names
+const badKind: import("knot").CompletionItem = { label: "bad", insertText: "bad", kind: "widget" };
+void badKind;
 void badCompletion;
 // @ts-expect-error tree content requires a provider
 await workbench.registerView({ id: "check.bad", title: "Bad", content: { kind: "tree" } });

@@ -1488,8 +1488,10 @@ fn a_recording_ends_with_its_lifecycle_or_its_tab(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn replaying_an_accepted_completion_inserts_its_text(cx: &mut TestAppContext) {
-    use crate::app::completion::{CompletionProviderRegistration, CompletionResponse};
-    use knot_model::completion::CompletionResultItem;
+    use crate::app::completion::{
+        CompletionProviderRegistration, CompletionResponse, CompletionTrigger,
+    };
+    use knot_model::completion::{CompletionResult, CompletionResultItem};
     let (_host, _, window, editor, model) = recording_fixture(cx);
     type_text(&window, "fo", cx);
     run_recording_command(&window, "rec.start", Some("a"), cx);
@@ -1500,7 +1502,14 @@ fn replaying_an_accepted_completion_inserts_its_text(cx: &mut TestAppContext) {
         label: "fixture".into(),
     }];
     let (_, request) = editor
-        .update(cx, |editor, cx| editor.start_completion(providers, cx))
+        .update(cx, |editor, cx| {
+            editor.start_completion(
+                providers,
+                CompletionTrigger::Invoked,
+                ("document".into(), "window".into()),
+                cx,
+            )
+        })
         .remove(0);
     editor.update(cx, |editor, cx| {
         assert!(editor.apply_completion_response(
@@ -1508,10 +1517,11 @@ fn replaying_an_accepted_completion_inserts_its_text(cx: &mut TestAppContext) {
                 registration: request.registration,
                 revision: request.revision,
                 generation: request.generation,
-                result: Ok(vec![CompletionResultItem {
-                    label: "foo".into(),
-                    insert_text: "foo".into(),
-                }]),
+                sequence: request.sequence,
+                result: Ok(CompletionResult {
+                    items: vec![CompletionResultItem::new("foo", "foo")],
+                    incomplete: false,
+                }),
             },
             cx,
         ));

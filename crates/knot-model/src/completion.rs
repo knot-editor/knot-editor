@@ -1,7 +1,8 @@
 //! Completion sessions: requests to the registered providers, the aggregated
 //! items and failures they answer with, and the list selection. A session
 //! asks its providers once and refilters their items natively, with the
-//! user's match styles, as the typed prefix changes.
+//! user's match styles, as the typed prefix changes; a provider whose answer
+//! is `incomplete` is asked again for each new prefix.
 
 use std::{
     collections::{HashMap, HashSet},
@@ -13,6 +14,124 @@ use knot_protocol::{ExtensionId, ExtensionLifecycleId, ProviderRegistrationId};
 
 use crate::matching::{MatchStyle, Matcher, Query};
 
+/// What opened a completion.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum CompletionTrigger {
+    /// The user asked for the list.
+    Invoked,
+    /// Typing a word character opened it.
+    Typed,
+    /// Typing a provider's trigger character opened it.
+    Character(char),
+}
+
+impl CompletionTrigger {
+    fn json(&self) -> serde_json::Value {
+        match self {
+            Self::Invoked => serde_json::json!({ "kind": "invoked" }),
+            Self::Typed => serde_json::json!({ "kind": "typed" }),
+            Self::Character(character) => {
+                serde_json::json!({ "kind": "character", "character": character.to_string() })
+            }
+        }
+    }
+}
+
+/// The kind of a candidate, which selects its row's icon `completion.<kind>`.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum CompletionKind {
+    #[default]
+    Text,
+    Word,
+    Keyword,
+    Snippet,
+    Function,
+    Method,
+    Constructor,
+    Variable,
+    Constant,
+    Field,
+    Property,
+    Class,
+    Interface,
+    Struct,
+    Enum,
+    Module,
+    Type,
+    Unit,
+    Value,
+    File,
+    Folder,
+    Color,
+    Event,
+    Operator,
+    Reference,
+}
+
+impl CompletionKind {
+    /// The kind names a contract result may use, in the order of
+    /// [`CompletionKind::icon`]'s table.
+    pub const NAMES: [&'static str; 25] = [
+        "text",
+        "word",
+        "keyword",
+        "snippet",
+        "function",
+        "method",
+        "constructor",
+        "variable",
+        "constant",
+        "field",
+        "property",
+        "class",
+        "interface",
+        "struct",
+        "enum",
+        "module",
+        "type",
+        "unit",
+        "value",
+        "file",
+        "folder",
+        "color",
+        "event",
+        "operator",
+        "reference",
+    ];
+
+    /// The icon name this kind paints.
+    pub fn icon(self) -> &'static str {
+        match self {
+            Self::Text => "completion.text",
+            Self::Word => "completion.word",
+            Self::Keyword => "completion.keyword",
+            Self::Snippet => "completion.snippet",
+            Self::Function => "completion.function",
+            Self::Method => "completion.method",
+            Self::Constructor => "completion.constructor",
+            Self::Variable => "completion.variable",
+            Self::Constant => "completion.constant",
+            Self::Field => "completion.field",
+            Self::Property => "completion.property",
+            Self::Class => "completion.class",
+            Self::Interface => "completion.interface",
+            Self::Struct => "completion.struct",
+            Self::Enum => "completion.enum",
+            Self::Module => "completion.module",
+            Self::Type => "completion.type",
+            Self::Unit => "completion.unit",
+            Self::Value => "completion.value",
+            Self::File => "completion.file",
+            Self::Folder => "completion.folder",
+            Self::Color => "completion.color",
+            Self::Event => "completion.event",
+            Self::Operator => "completion.operator",
+            Self::Reference => "completion.reference",
+        }
+    }
+}
+
 /// One provider's request of an open completion. The provider receives it as
 /// the JSON argument of `provideCompletions`, with the document it completes.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -21,7 +140,12 @@ pub struct CompletionRequest {
     pub revision: u64,
     pub cursor_byte_offset: usize,
     pub prefix: String,
+    pub language_id: Option<String>,
+    pub trigger: CompletionTrigger,
     pub generation: u64,
+    /// Which of the session's requests to this provider this is; only the
+    /// answer to the latest one applies.
+    pub sequence: u64,
 }
 
 impl CompletionRequest {
@@ -32,20 +156,23 @@ impl CompletionRequest {
             "revision": self.revision,
             "cursorByteOffset": self.cursor_byte_offset,
             "prefix": self.prefix,
+            "languageId": self.language_id,
+            "trigger": self.trigger.json(),
         })
         .to_string()
     }
 
-    /// The response a provider call settles this request with: the items of
+    /// The response a provider call settles this request with: the answer in
     /// its JSON result, or why it failed.
     pub fn response(&self, result: Result<String, String>) -> CompletionResponse {
         CompletionResponse {
             registration: self.registration,
             revision: self.revision,
             generation: self.generation,
+            sequence: self.sequence,
             result: result.and_then(|text| {
                 serde_json::from_str(&text).map_err(|error| {
-                    format!("completions must be a list of {{ label, insertText }}: {error}")
+                    format!("completions must be {{ items, incomplete? }}: {error}")
                 })
             }),
         }
@@ -58,15 +185,46 @@ impl CompletionRequest {
 pub struct CompletionResultItem {
     pub label: String,
     pub insert_text: String,
+    #[serde(default)]
+    pub kind: CompletionKind,
+    #[serde(default)]
+    pub detail: Option<String>,
+    /// What the matcher matches instead of the label.
+    #[serde(default)]
+    pub filter_text: Option<String>,
 }
 
-/// A provider's answer to one request: its items or its failure message.
+impl CompletionResultItem {
+    /// A candidate with only the required fields.
+    pub fn new(label: impl Into<String>, insert_text: impl Into<String>) -> Self {
+        Self {
+            label: label.into(),
+            insert_text: insert_text.into(),
+            kind: CompletionKind::default(),
+            detail: None,
+            filter_text: None,
+        }
+    }
+}
+
+/// A provider's answer: its candidates, and whether they depend on the
+/// prefix it was asked for, so that a longer prefix needs a new request.
+#[derive(Clone, Debug, Eq, PartialEq, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CompletionResult {
+    pub items: Vec<CompletionResultItem>,
+    #[serde(default)]
+    pub incomplete: bool,
+}
+
+/// A provider's answer to one request: its result or its failure message.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct CompletionResponse {
     pub registration: ProviderRegistrationId,
     pub revision: u64,
     pub generation: u64,
-    pub result: Result<Vec<CompletionResultItem>, String>,
+    pub sequence: u64,
+    pub result: Result<CompletionResult, String>,
 }
 
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
@@ -78,7 +236,10 @@ pub struct CompletionItem {
     pub label: String,
     pub insert_text: String,
     pub provider_label: String,
-    /// The byte ranges of `label` the prefix matched.
+    pub kind: CompletionKind,
+    pub detail: Option<String>,
+    /// The byte ranges of `label` the prefix matched; empty when the match
+    /// was on its `filter_text`.
     pub label_matches: Vec<Range<usize>>,
 }
 
@@ -217,6 +378,34 @@ enum ProviderState {
 struct SessionProvider {
     registration: CompletionProviderRegistration,
     state: ProviderState,
+    /// Whether its answer depends on the prefix it was asked for.
+    incomplete: bool,
+    /// The prefix of its latest request, once it was asked.
+    asked_prefix: Option<String>,
+    /// The sequence of the request whose answer is awaited.
+    awaiting: Option<u64>,
+}
+
+impl SessionProvider {
+    /// Whether the provider owes the session an answer it has not been asked
+    /// for: the first one, or a new one for `prefix` when its last answer
+    /// was incomplete.
+    fn is_due(&self, prefix: &str) -> bool {
+        match self.state {
+            ProviderState::Pending => self.asked_prefix.is_none(),
+            ProviderState::Successful(_) => {
+                self.incomplete && self.asked_prefix.as_deref() != Some(prefix)
+            }
+            ProviderState::Failed(_) => false,
+        }
+    }
+
+    /// Whether the session still waits for it: it was asked, or is to be.
+    fn is_pending(&self, prefix: &str) -> bool {
+        matches!(self.state, ProviderState::Pending)
+            || self.awaiting.is_some()
+            || self.is_due(prefix)
+    }
 }
 
 /// One completion session: the word prefix it completes, as of the buffer
@@ -225,27 +414,35 @@ pub struct CompletionController {
     revision: u64,
     prefix_range: Range<usize>,
     prefix: String,
+    language_id: Option<String>,
+    trigger: CompletionTrigger,
     styles: Vec<MatchStyle>,
     generation: u64,
     next_item_id: u64,
+    next_sequence: u64,
     providers: HashMap<ProviderRegistrationId, SessionProvider>,
     matcher: Matcher,
     snapshot: CompletionSnapshot,
 }
 
+/// What opens a session: where it completes and who it asks.
+pub struct CompletionOpening {
+    pub revision: u64,
+    /// The word before the caret, and its text.
+    pub prefix_range: Range<usize>,
+    pub prefix: String,
+    pub language_id: Option<String>,
+    pub trigger: CompletionTrigger,
+    pub styles: Vec<MatchStyle>,
+    pub generation: u64,
+    pub registrations: Vec<CompletionProviderRegistration>,
+}
+
 impl CompletionController {
-    /// A session completing `prefix`, the text of `prefix_range` at
-    /// `revision`, whose items match it by `styles`.
-    pub fn new(
-        revision: u64,
-        prefix_range: Range<usize>,
-        prefix: String,
-        styles: Vec<MatchStyle>,
-        generation: u64,
-        registrations: Vec<CompletionProviderRegistration>,
-    ) -> Self {
-        let pending_provider_count = registrations.len();
-        let providers = registrations
+    pub fn new(opening: CompletionOpening) -> Self {
+        let pending_provider_count = opening.registrations.len();
+        let providers = opening
+            .registrations
             .into_iter()
             .map(|registration| {
                 (
@@ -253,17 +450,23 @@ impl CompletionController {
                     SessionProvider {
                         registration,
                         state: ProviderState::Pending,
+                        incomplete: false,
+                        asked_prefix: None,
+                        awaiting: None,
                     },
                 )
             })
             .collect();
         Self {
-            revision,
-            prefix_range,
-            prefix,
-            styles,
-            generation,
+            revision: opening.revision,
+            prefix_range: opening.prefix_range,
+            prefix: opening.prefix,
+            language_id: opening.language_id,
+            trigger: opening.trigger,
+            styles: opening.styles,
+            generation: opening.generation,
             next_item_id: 1,
+            next_sequence: 0,
             providers,
             matcher: Matcher::new(),
             snapshot: CompletionSnapshot {
@@ -274,24 +477,39 @@ impl CompletionController {
         }
     }
 
-    pub fn requests(&self) -> Vec<(CompletionProviderRegistration, CompletionRequest)> {
-        let mut providers = self
+    /// The requests the session owes its providers, oldest registration
+    /// first: the first one to each, and a new one to each provider whose
+    /// answer is incomplete for the prefix it was asked about. A new request
+    /// supersedes the provider's earlier one.
+    pub fn take_requests(&mut self) -> Vec<(CompletionProviderRegistration, CompletionRequest)> {
+        let mut due = self
             .providers
             .values()
+            .filter(|provider| provider.is_due(&self.prefix))
             .map(|provider| provider.registration.clone())
             .collect::<Vec<_>>();
-        providers.sort_by_key(|provider| provider.id.value());
-        providers
-            .into_iter()
-            .map(|provider| {
+        due.sort_by_key(|provider| provider.id.value());
+        due.into_iter()
+            .map(|registration| {
+                let sequence = self.next_sequence;
+                self.next_sequence += 1;
+                let provider = self
+                    .providers
+                    .get_mut(&registration.id)
+                    .expect("a due provider is in the session");
+                provider.asked_prefix = Some(self.prefix.clone());
+                provider.awaiting = Some(sequence);
                 let request = CompletionRequest {
-                    registration: provider.id,
+                    registration: registration.id,
                     revision: self.revision,
                     cursor_byte_offset: self.prefix_range.end,
                     prefix: self.prefix.clone(),
+                    language_id: self.language_id.clone(),
+                    trigger: self.trigger.clone(),
                     generation: self.generation,
+                    sequence,
                 };
-                (provider, request)
+                (registration, request)
             })
             .collect()
     }
@@ -335,9 +553,9 @@ impl CompletionController {
             && self.snapshot.failures.is_empty()
     }
 
-    /// Merge a provider's answer to this session's request. An answer to a
-    /// request made at an earlier prefix still applies: its items refilter
-    /// for the current one.
+    /// Merge a provider's answer to this session's request, which replaces
+    /// the provider's earlier items. An answer to a request made at an
+    /// earlier prefix still applies: its items refilter for the current one.
     pub fn apply_response(&mut self, response: CompletionResponse) -> bool {
         if response.generation != self.generation {
             return false;
@@ -345,23 +563,28 @@ impl CompletionController {
         let Some(provider) = self.providers.get_mut(&response.registration) else {
             return false;
         };
-        if !matches!(provider.state, ProviderState::Pending) {
+        if provider.awaiting != Some(response.sequence) {
             return false;
         }
+        provider.awaiting = None;
         provider.state = match response.result {
-            Ok(items) => ProviderState::Successful(
-                items
-                    .into_iter()
-                    .map(|item| {
-                        let id = CompletionItemId(self.next_item_id);
-                        self.next_item_id = self
-                            .next_item_id
-                            .checked_add(1)
-                            .expect("completion item identity space exhausted");
-                        ProviderItem { id, item }
-                    })
-                    .collect(),
-            ),
+            Ok(result) => {
+                provider.incomplete = result.incomplete;
+                ProviderState::Successful(
+                    result
+                        .items
+                        .into_iter()
+                        .map(|item| {
+                            let id = CompletionItemId(self.next_item_id);
+                            self.next_item_id = self
+                                .next_item_id
+                                .checked_add(1)
+                                .expect("completion item identity space exhausted");
+                            ProviderItem { id, item }
+                        })
+                        .collect(),
+                )
+            }
             Err(message) => ProviderState::Failed(message),
         };
         self.rebuild_snapshot();
@@ -383,8 +606,11 @@ impl CompletionController {
         let mut failures = Vec::new();
         let mut pending_provider_count = 0;
         for provider in providers {
+            if provider.is_pending(&self.prefix) {
+                pending_provider_count += 1;
+            }
             match &provider.state {
-                ProviderState::Pending => pending_provider_count += 1,
+                ProviderState::Pending => {}
                 ProviderState::Failed(message) => failures.push(CompletionFailure {
                     provider_label: provider.registration.label.clone(),
                     message: message.clone(),
@@ -404,7 +630,12 @@ impl CompletionController {
         let query = Query::new(&self.prefix, &self.styles);
         let labels = candidates
             .iter()
-            .map(|(_, item)| item.item.label.as_str())
+            .map(|(_, item)| {
+                item.item
+                    .filter_text
+                    .as_deref()
+                    .unwrap_or(item.item.label.as_str())
+            })
             .collect::<Vec<_>>();
         // Ranking is stable, so registration order and then each provider's
         // own order break ties.
@@ -421,7 +652,13 @@ impl CompletionController {
                         label: item.item.label.clone(),
                         insert_text: item.item.insert_text.clone(),
                         provider_label: registration.label.clone(),
-                        label_matches: found.ranges,
+                        kind: item.item.kind,
+                        detail: item.item.detail.clone(),
+                        label_matches: if item.item.filter_text.is_some() {
+                            Vec::new()
+                        } else {
+                            found.ranges
+                        },
                     })
             })
             .collect::<Vec<_>>();
@@ -451,7 +688,10 @@ mod tests {
         CompletionController, CompletionItem, CompletionItemId, CompletionProviderRegistration,
         CompletionSnapshot, CompletionSurface,
     };
-    use super::{CompletionRequest, CompletionResponse, CompletionResultItem};
+    use super::{
+        CompletionKind, CompletionOpening, CompletionRequest, CompletionResponse, CompletionResult,
+        CompletionResultItem, CompletionTrigger,
+    };
     use crate::matching::{DEFAULT_STYLES, MatchStyle};
     use knot_protocol::{ExtensionId, ExtensionLifecycleId, ProviderRegistrationId};
 
@@ -464,38 +704,114 @@ mod tests {
         }
     }
 
+    fn opening(
+        revision: u64,
+        prefix: &str,
+        generation: u64,
+        styles: Vec<MatchStyle>,
+        registrations: Vec<CompletionProviderRegistration>,
+    ) -> CompletionOpening {
+        CompletionOpening {
+            revision,
+            prefix_range: 0..prefix.len(),
+            prefix: prefix.into(),
+            language_id: None,
+            trigger: CompletionTrigger::Invoked,
+            styles,
+            generation,
+            registrations,
+        }
+    }
+
+    fn answer(
+        request: &CompletionRequest,
+        items: Vec<CompletionResultItem>,
+        incomplete: bool,
+    ) -> CompletionResponse {
+        CompletionResponse {
+            registration: request.registration,
+            revision: request.revision,
+            generation: request.generation,
+            sequence: request.sequence,
+            result: Ok(CompletionResult { items, incomplete }),
+        }
+    }
+
     #[test]
     fn a_request_crosses_as_json_and_its_result_parses_into_items() {
-        let request = CompletionRequest {
+        let mut request = CompletionRequest {
             registration: ProviderRegistrationId::new(4),
             revision: 2,
             cursor_byte_offset: 7,
             prefix: "fo".into(),
+            language_id: Some("rust".into()),
+            trigger: CompletionTrigger::Invoked,
             generation: 3,
+            sequence: 5,
+        };
+        let argument = |request: &CompletionRequest| {
+            serde_json::from_str::<serde_json::Value>(&request.argument("doc")).unwrap()
         };
         assert_eq!(
-            serde_json::from_str::<serde_json::Value>(&request.argument("doc")).unwrap(),
+            argument(&request),
             serde_json::json!({
                 "document": "doc", "revision": 2, "cursorByteOffset": 7, "prefix": "fo",
+                "languageId": "rust", "trigger": { "kind": "invoked" },
             })
         );
+        request.language_id = None;
+        request.trigger = CompletionTrigger::Character('.');
+        let json = argument(&request);
+        assert_eq!(json["languageId"], serde_json::Value::Null);
         assert_eq!(
-            request.response(Ok(
-                r#"[{"label":"foo","insertText":"foo()","kind":1}]"#.into()
-            )),
+            json["trigger"],
+            serde_json::json!({ "kind": "character", "character": "." })
+        );
+        request.trigger = CompletionTrigger::Typed;
+        assert_eq!(
+            argument(&request)["trigger"],
+            serde_json::json!({ "kind": "typed" })
+        );
+
+        assert_eq!(
+            request.response(Ok(r#"{"items":[
+                {"label":"foo","insertText":"foo()","kind":"function","detail":"fn()","filterText":"fo"},
+                {"label":"bar","insertText":"bar"}
+            ],"incomplete":true}"#
+                .into())),
             CompletionResponse {
                 registration: request.registration,
                 revision: 2,
                 generation: 3,
-                result: Ok(vec![CompletionResultItem {
-                    label: "foo".into(),
-                    insert_text: "foo()".into(),
-                }]),
+                sequence: 5,
+                result: Ok(CompletionResult {
+                    items: vec![
+                        CompletionResultItem {
+                            label: "foo".into(),
+                            insert_text: "foo()".into(),
+                            kind: CompletionKind::Function,
+                            detail: Some("fn()".into()),
+                            filter_text: Some("fo".into()),
+                        },
+                        CompletionResultItem::new("bar", "bar"),
+                    ],
+                    incomplete: true,
+                }),
             }
         );
-        for invalid in [r#"[{"label":"foo"}]"#, r#""foo""#, "null"] {
+        let complete = request
+            .response(Ok(r#"{"items":[]}"#.into()))
+            .result
+            .unwrap();
+        assert!(!complete.incomplete);
+        for invalid in [
+            r#"[{"label":"foo","insertText":"foo"}]"#,
+            r#"{"items":[{"label":"foo"}]}"#,
+            r#"{"items":[{"label":"a","insertText":"a","kind":"widget"}]}"#,
+            "null",
+        ] {
             let message = request.response(Ok(invalid.into())).result.unwrap_err();
-            assert!(message.contains("label, insertText"), "{message}");
+            assert!(message.contains("items, incomplete"), "{message}");
         }
         assert_eq!(
             request.response(Err("broke".into())).result,
@@ -504,52 +820,61 @@ mod tests {
     }
 
     #[test]
+    fn every_kind_has_a_native_icon_and_the_extension_api_lists_the_same_names() {
+        for name in CompletionKind::NAMES {
+            let kind: CompletionKind = serde_json::from_str(&format!("\"{name}\"")).unwrap();
+            assert_eq!(kind.icon(), format!("completion.{name}"));
+            assert!(
+                crate::icons::NATIVE_ICONS
+                    .iter()
+                    .any(|(icon, _)| *icon == kind.icon()),
+                "{name}"
+            );
+        }
+        let bootstrap = include_str!("../../knot-host/src/js/bootstrap.ts");
+        let list = bootstrap
+            .split("const completionKinds = [")
+            .nth(1)
+            .and_then(|rest| rest.split(']').next())
+            .expect("bootstrap lists the completion kinds");
+        let declared = list
+            .split(',')
+            .map(|name| name.trim().trim_matches('"'))
+            .filter(|name| !name.is_empty())
+            .collect::<Vec<_>>();
+        assert_eq!(declared, CompletionKind::NAMES);
+    }
+
+    #[test]
     fn merge_is_deterministic_across_arrival_order_and_deduplicates_insertion_text() {
         fn merged(reverse: bool) -> Vec<(String, String)> {
             let (first, second) = (provider(1, "first"), provider(2, "second"));
-            let mut controller = CompletionController::new(
+            let mut controller = CompletionController::new(opening(
                 4,
-                0..3,
-                "foo".into(),
-                vec![MatchStyle::Prefix],
+                "foo",
                 7,
+                vec![MatchStyle::Prefix],
                 vec![first.clone(), second.clone()],
-            );
+            ));
+            let requests = controller.take_requests();
             let responses = [
-                CompletionResponse {
-                    registration: first.id,
-                    revision: 4,
-                    generation: 7,
-                    result: Ok(vec![
-                        CompletionResultItem {
-                            label: "fooOne".into(),
-                            insert_text: "shared".into(),
-                        },
-                        CompletionResultItem {
-                            label: "FooTwo".into(),
-                            insert_text: "two".into(),
-                        },
-                    ]),
-                },
-                CompletionResponse {
-                    registration: second.id,
-                    revision: 4,
-                    generation: 7,
-                    result: Ok(vec![
-                        CompletionResultItem {
-                            label: "fooThree".into(),
-                            insert_text: "three".into(),
-                        },
-                        CompletionResultItem {
-                            label: "fooDuplicate".into(),
-                            insert_text: "shared".into(),
-                        },
-                        CompletionResultItem {
-                            label: "bar".into(),
-                            insert_text: "excluded".into(),
-                        },
-                    ]),
-                },
+                answer(
+                    &requests[0].1,
+                    vec![
+                        CompletionResultItem::new("fooOne", "shared"),
+                        CompletionResultItem::new("FooTwo", "two"),
+                    ],
+                    false,
+                ),
+                answer(
+                    &requests[1].1,
+                    vec![
+                        CompletionResultItem::new("fooThree", "three"),
+                        CompletionResultItem::new("fooDuplicate", "shared"),
+                        CompletionResultItem::new("bar", "excluded"),
+                    ],
+                    false,
+                ),
             ];
             for response in if reverse {
                 responses.into_iter().rev().collect::<Vec<_>>()
@@ -578,46 +903,169 @@ mod tests {
     #[test]
     fn superseded_duplicate_and_failed_responses_are_isolated() {
         let (first, second) = (provider(1, "first"), provider(2, "second"));
-        let mut controller = CompletionController::new(
+        let mut controller = CompletionController::new(opening(
             2,
-            0..0,
-            String::new(),
-            DEFAULT_STYLES.to_vec(),
+            "",
             3,
+            DEFAULT_STYLES.to_vec(),
             vec![first.clone(), second.clone()],
-        );
+        ));
+        let requests = controller.take_requests();
 
-        assert!(!controller.apply_response(CompletionResponse {
-            registration: first.id,
-            revision: 2,
-            generation: 2,
-            result: Ok(Vec::new()),
-        }));
+        let mut wrong_generation = answer(&requests[0].1, Vec::new(), false);
+        wrong_generation.generation = 2;
+        assert!(!controller.apply_response(wrong_generation));
+        let visible = answer(
+            &requests[0].1,
+            vec![CompletionResultItem::new("visible", "visible")],
+            false,
+        );
+        assert!(controller.apply_response(visible));
+        assert!(!controller.apply_response(answer(&requests[0].1, Vec::new(), false)));
         assert!(controller.apply_response(CompletionResponse {
-            registration: first.id,
-            revision: 2,
-            generation: 3,
-            result: Ok(vec![CompletionResultItem {
-                label: "visible".into(),
-                insert_text: "visible".into(),
-            }]),
-        }));
-        assert!(!controller.apply_response(CompletionResponse {
-            registration: first.id,
-            revision: 2,
-            generation: 3,
-            result: Ok(Vec::new()),
-        }));
-        assert!(controller.apply_response(CompletionResponse {
-            registration: second.id,
-            revision: 2,
-            generation: 3,
             result: Err("recoverable".into()),
+            ..answer(&requests[1].1, Vec::new(), false)
         }));
 
         assert_eq!(controller.snapshot().items[0].label, "visible");
         assert_eq!(controller.snapshot().pending_provider_count, 0);
         assert_eq!(controller.snapshot().failures[0].provider_label, "second");
+        assert!(controller.take_requests().is_empty());
+    }
+
+    #[test]
+    fn an_incomplete_provider_is_asked_again_and_its_new_items_replace_the_old() {
+        let (complete, incomplete) = (provider(1, "complete"), provider(2, "incomplete"));
+        let mut controller = CompletionController::new(opening(
+            1,
+            "f",
+            1,
+            vec![MatchStyle::Prefix],
+            vec![complete.clone(), incomplete.clone()],
+        ));
+        let first = controller.take_requests();
+        assert_eq!(first.len(), 2);
+        controller.apply_response(answer(
+            &first[0].1,
+            vec![CompletionResultItem::new("foo", "foo")],
+            false,
+        ));
+        controller.apply_response(answer(
+            &first[1].1,
+            vec![CompletionResultItem::new("fa", "fa")],
+            true,
+        ));
+        assert!(controller.take_requests().is_empty());
+
+        // The prefix grows: only the incomplete provider is asked, and its old
+        // items stay listed (refiltered) until it answers.
+        controller.refilter(2, 0..2, "fo".into());
+        let again = controller.take_requests();
+        assert_eq!(again.len(), 1);
+        assert_eq!(again[0].0.id, incomplete.id);
+        assert_eq!(again[0].1.prefix, "fo");
+        assert_ne!(again[0].1.sequence, first[1].1.sequence);
+        assert_eq!(
+            controller
+                .snapshot()
+                .items
+                .iter()
+                .map(|item| item.label.as_str())
+                .collect::<Vec<_>>(),
+            ["foo"]
+        );
+        // Its answer is awaited, so the session stays open on its account.
+        assert_eq!(controller.snapshot().pending_provider_count, 1);
+        assert!(controller.take_requests().is_empty());
+
+        // The answer to the superseded request no longer applies.
+        assert!(!controller.apply_response(answer(
+            &first[1].1,
+            vec![CompletionResultItem::new("stale", "stale")],
+            true,
+        )));
+        controller.apply_response(answer(
+            &again[0].1,
+            vec![CompletionResultItem::new("fox", "fox")],
+            true,
+        ));
+        assert_eq!(
+            controller
+                .snapshot()
+                .items
+                .iter()
+                .map(|item| item.label.as_str())
+                .collect::<Vec<_>>(),
+            ["foo", "fox"]
+        );
+    }
+
+    #[test]
+    fn an_incomplete_answer_to_an_outdated_prefix_is_asked_again() {
+        let slow = provider(1, "slow");
+        let mut controller = CompletionController::new(opening(
+            1,
+            "f",
+            1,
+            vec![MatchStyle::Prefix],
+            vec![slow.clone()],
+        ));
+        let first = controller.take_requests();
+        controller.refilter(2, 0..2, "fo".into());
+        // Still waiting for its first answer: nothing to supersede yet.
+        assert!(controller.take_requests().is_empty());
+        controller.apply_response(answer(
+            &first[0].1,
+            vec![CompletionResultItem::new("foo", "foo")],
+            true,
+        ));
+        let again = controller.take_requests();
+        assert_eq!(again.len(), 1);
+        assert_eq!(again[0].1.prefix, "fo");
+    }
+
+    #[test]
+    fn a_complete_provider_is_not_asked_again_and_filter_text_replaces_the_label_for_matching() {
+        let words = provider(1, "words");
+        let mut controller = CompletionController::new(opening(
+            1,
+            "re",
+            1,
+            vec![MatchStyle::Prefix],
+            vec![words.clone()],
+        ));
+        let request = controller.take_requests();
+        controller.apply_response(answer(
+            &request[0].1,
+            vec![
+                CompletionResultItem {
+                    kind: CompletionKind::Method,
+                    detail: Some("Result".into()),
+                    ..CompletionResultItem::new("read()", "read")
+                },
+                CompletionResultItem {
+                    filter_text: Some("remove".into()),
+                    ..CompletionResultItem::new("delete", "delete")
+                },
+                CompletionResultItem::new("other", "other"),
+            ],
+            false,
+        ));
+        let items = &controller.snapshot().items;
+        assert_eq!(
+            items
+                .iter()
+                .map(|item| item.label.as_str())
+                .collect::<Vec<_>>(),
+            ["read()", "delete"]
+        );
+        assert_eq!(items[0].kind, CompletionKind::Method);
+        assert_eq!(items[0].detail.as_deref(), Some("Result"));
+        assert_eq!(items[0].label_matches, vec![0..2]);
+        assert!(items[1].label_matches.is_empty());
+        controller.refilter(2, 0..3, "rea".into());
+        assert!(controller.take_requests().is_empty());
+        assert_eq!(controller.snapshot().items.len(), 1);
     }
 
     #[test]
@@ -631,6 +1079,8 @@ mod tests {
                         label: (*label).into(),
                         insert_text: (*label).into(),
                         provider_label: "fixture".into(),
+                        kind: CompletionKind::Text,
+                        detail: None,
                         label_matches: Vec::new(),
                     })
                     .collect::<Vec<_>>()
@@ -656,6 +1106,8 @@ mod tests {
                 label: format!("item{id}"),
                 insert_text: format!("item{id}"),
                 provider_label: "fixture".into(),
+                kind: CompletionKind::Text,
+                detail: None,
                 label_matches: Vec::new(),
             })
             .collect::<Vec<_>>();

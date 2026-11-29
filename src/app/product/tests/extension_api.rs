@@ -36,7 +36,7 @@ await expectCode(() => workbench.selectedText(), "ContextUnavailable");
 await expectCode(() => editor.activeBuffer(origin.target), "InvalidTarget");
 if (context.window === null) throw new Error("completion without its window");
 await (await documents.get(request.document)).buffer.snapshot();
-return [{ label: "context-free", insertText: "context-free" }];
+return { items: [{ label: "context-free", insertText: "context-free" }] };
   },
 });
 await commands.register("api.inline", async (context) => {
@@ -466,7 +466,7 @@ await workbench.registerView({
     getChildren() { return [{ id: "owned", label: "owned", collapsibleState: "none" }]; },
   } },
 }),
-await completionContract.serve({ provideCompletions() { return [{ label: "owned", insertText: "owned" }]; } }),
+await completionContract.serve({ provideCompletions() { return { items: [{ label: "owned", insertText: "owned" }] }; } }),
   ];
 });
 await commands.register("api.owned-cleanup", async () => {

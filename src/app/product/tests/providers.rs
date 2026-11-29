@@ -8,21 +8,21 @@ use super::*;
 const COMPLETION_FIRST: &str = r#"
 import { completionContract } from "knot";
 await completionContract.serve({
-  provideCompletions() { return [{ label: "first", insertText: "first" }]; },
+  provideCompletions() { return { items: [{ label: "first", insertText: "first" }] }; },
 });
 "#;
 
 const COMPLETION_SECOND: &str = r#"
 import { completionContract } from "knot";
 await completionContract.serve({
-  provideCompletions() { return [{ label: "second", insertText: "second" }]; },
+  provideCompletions() { return { items: [{ label: "second", insertText: "second" }] }; },
 });
 "#;
 
 const COMPLETION_MALFORMED: &str = r#"
 import { completionContract } from "knot";
 await completionContract.serve({
-  provideCompletions() { return [{ label: "fine", insertText: "fine" }, { label: 7, insertText: "bad" }]; },
+  provideCompletions() { return { items: [{ label: "fine", insertText: "fine" }, { label: 7, insertText: "bad" }] }; },
 });
 "#;
 
@@ -116,7 +116,7 @@ fn a_malformed_completion_fails_only_its_own_provider(cx: &mut TestAppContext) {
         failures,
         vec![(
             "@example/malformed".to_owned(),
-            "knot completion: provideCompletions: result[1].label: expected string, found number 7 (the provider's schema)".to_owned()
+            "knot completion: provideCompletions: result.items[1].label: expected string, found number 7 (the provider's schema)".to_owned()
         )]
     );
 }
@@ -125,7 +125,7 @@ const COMPLETION_WORDS: &str = r#"
 import { completionContract } from "knot";
 await completionContract.serve({
   provideCompletions() {
-    return ["foobar", "football", "bar"].map((word) => ({ label: word, insertText: word }));
+    return { items: ["foobar", "football", "bar"].map((word) => ({ label: word, insertText: word })) };
   },
 });
 "#;
@@ -199,6 +199,109 @@ fn the_completion_list_follows_typing_and_accepts_with_its_keys(cx: &mut TestApp
     cx.read(|cx| assert!(editor.read(cx).completion_surface().is_none()));
     press_keys(&window, "enter", cx);
     assert_eq!(text(cx), "football\nfootball\nfo\n");
+}
+
+/// An incomplete provider whose answer depends on the prefix, and whose
+/// answer for "fo" never comes until a newer request supersedes it.
+const COMPLETION_INCOMPLETE: &str = r#"
+import { completionContract } from "knot";
+const aborted = [];
+await completionContract.serve({
+  async provideCompletions(request, context) {
+    if (request.prefix === "fo") {
+      context.signal.addEventListener("abort", () => aborted.push(request.prefix));
+      return new Promise(() => {});
+    }
+    // The abort of the superseded call arrives while this one is working.
+    if (request.prefix === "fox") await new Promise((resolve) => setTimeout(resolve, 200));
+    const tag = `${request.trigger.kind}:${request.languageId}:${aborted.join("+")}`;
+    return {
+      items: [
+        { label: `${request.prefix}-${tag}`, insertText: "first", kind: "function", detail: "fn" },
+        { label: `${request.prefix}-second`, insertText: "second", filterText: request.prefix },
+      ],
+      incomplete: true,
+    };
+  },
+});
+"#;
+
+#[gpui::test]
+fn an_incomplete_provider_is_asked_again_as_the_word_grows_and_its_stale_call_aborts(
+    cx: &mut TestAppContext,
+) {
+    let fixture =
+        start_allowing_failures(&[("@example/incomplete", &[], COMPLETION_INCOMPLETE)], cx);
+    let window = fixture.window().clone();
+    let editor = fixture.editor(cx);
+    cx.update(super::super::bind_product_keys);
+    let listed = |cx: &mut TestAppContext| -> Vec<(String, Option<String>)> {
+        cx.read(|cx| {
+            editor
+                .read(cx)
+                .completion_surface()
+                .map_or_else(Vec::new, |surface| {
+                    surface
+                        .snapshot()
+                        .items
+                        .iter()
+                        .map(|item| (item.label.clone(), item.detail.clone()))
+                        .collect()
+                })
+        })
+    };
+    let settled = |cx: &mut TestAppContext| {
+        crate::test_support::wait_until(cx, |cx| {
+            cx.read(|cx| {
+                editor
+                    .read(cx)
+                    .completion_state()
+                    .is_some_and(|(_, pending, _, _)| pending == 0)
+            })
+        })
+    };
+
+    type_text(&window, "f", cx);
+    press_keys(&window, "ctrl-space", cx);
+    settled(cx);
+    assert_eq!(
+        listed(cx),
+        [
+            // An exact match on its filter text outranks a prefix match.
+            ("f-second".to_owned(), None),
+            ("f-invoked:null:".to_owned(), Some("fn".to_owned())),
+        ]
+    );
+
+    // "fo" is asked and never answers; the list waits with the session open.
+    type_text(&window, "o", cx);
+    cx.run_until_parked();
+    cx.read(|cx| {
+        let (_, pending, _, _) = editor.read(cx).completion_state().unwrap();
+        assert_eq!(pending, 1);
+    });
+    // The next keystroke asks again, which aborts the unanswered call; the
+    // new call waits on a timer, so the abort reaches the provider first.
+    type_text(&window, "x", cx);
+    crate::test_support::wait_until(cx, |cx| {
+        cx.executor()
+            .advance_clock(std::time::Duration::from_millis(250));
+        cx.read(|cx| {
+            editor
+                .read(cx)
+                .completion_state()
+                .is_some_and(|(_, pending, _, _)| pending == 0)
+        })
+    });
+    assert_eq!(
+        listed(cx),
+        [
+            ("fox-second".to_owned(), None),
+            ("fox-invoked:null:fo".to_owned(), Some("fn".to_owned())),
+        ]
+    );
+    press_keys(&window, "enter", cx);
+    cx.read(|cx| assert_eq!(editor.read(cx).model().read(cx).text(), "second"));
 }
 
 const PASTE_PROVIDER: &str = r#"

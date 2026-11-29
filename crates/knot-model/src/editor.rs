@@ -57,8 +57,8 @@ use knot_protocol::{
 use crate::{
     buffer::{BufferModel, ContributionSource, ResolvedEditorContribution, decoration_precedence},
     completion::{
-        CompletionController, CompletionItemId, CompletionProviderRegistration, CompletionRequest,
-        CompletionResponse, CompletionSurface,
+        CompletionController, CompletionItemId, CompletionOpening, CompletionProviderRegistration,
+        CompletionRequest, CompletionResponse, CompletionSurface, CompletionTrigger,
     },
     history::{EditGroupKind, EditGrouping, HistoryViewChange, HistoryViewState},
     indentation::{IndentUnit, leading_whitespace},

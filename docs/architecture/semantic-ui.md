@@ -129,7 +129,7 @@ storage and writes them again at start, as any settings UI does, so personal
 Completion providers use the same asynchronous reverse-runtime direction as
 [tree providers](#extension-trees) but remain completion-specific: the
 application snapshots ordered registrations, the
-view-owned controller tracks one-shot provider states and merge policy, and a
+view-owned controller tracks provider states and merge policy, and a
 native surface consumes semantic snapshots. Provider objects and request
 machinery never enter surfaces, buffers, or `knot-core`.
 
@@ -142,11 +142,18 @@ application fans requests out to independent extension runtimes. The prefix and
 the suffix (the word characters right after the caret) come from the editor's
 word segmentation. Each request is an
 ordinary provider call of `provideCompletions` with the editor's window: its
-JSON argument names the document, revision, cursor, and prefix, and the JSON
-result is validated against the descriptor the provider served and then parsed
+JSON argument names the document, revision, cursor, prefix, language at the
+cursor, and what opened the list, and the JSON result (`{ items, incomplete? }`)
+is validated against the descriptor the provider served and then parsed
 into items in `knot-model`; a provider whose result violates it fails only its
 own part. A provider that needs the text
 reads the document's buffer itself.
+
+An item has a label, the text to insert, and optionally a kind, a detail, and
+a filter text the matcher uses in place of the label. Its row paints the
+kind's icon, the label with its matched characters, and the detail muted at
+the end. Each kind paints the icon named `completion.<kind>` from the
+[icon table](#icons), so a pack can restyle them.
 
 ```text
 completion registrations
@@ -165,7 +172,13 @@ survives the editor's own edits and caret moves that stay inside the word it
 opened on: each one updates the prefix and the followed revision, and the
 controller refilters the items it already has through the shared
 [matcher](../../crates/knot-model/src/matching.rs) with `completion.styles`, so a keystroke calls no
-JavaScript and a response to an earlier prefix still applies. The session
+JavaScript and a response to an earlier prefix still applies. A provider whose
+answer is `incomplete` is the exception: it is asked again for each new prefix,
+the new answer replaces its items, and the session stays open, with the list
+waiting, until it answers. Each call carries a `signal` that aborts when the
+session moves on (it closes, or the provider is asked again), and the
+controller drops the answer of a superseded call either way. The latency of
+each answer is logged at debug level under `knot::completion`. The session
 closes when the caret leaves the word, a selection appears, the buffer changes
 from elsewhere, or nothing is left to show. An item whose insertion text equals
 the prefix is hidden, so Enter after typing a whole word inserts a newline.
@@ -186,8 +199,8 @@ or the prefix and the suffix (Tab) as one undo step.
   remain visible, and the provider participates again on the next invocation
   without re-registration.
 
-Applicability, automatic triggers, streaming, active cancellation of superseded
-requests, timeouts, backpressure, and richer edits remain deferred.
+Applicability, automatic triggers, streaming, timeouts, backpressure, and
+richer edits remain deferred.
 
 ## Icons
 

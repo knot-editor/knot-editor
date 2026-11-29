@@ -4,7 +4,10 @@
 use knot_protocol::{ExtensionId, ExtensionLifecycleId};
 
 use super::*;
-use crate::completion::{CompletionProviderRegistration, CompletionResponse, CompletionResultItem};
+use crate::completion::{
+    CompletionProviderRegistration, CompletionResponse, CompletionResult, CompletionResultItem,
+    CompletionTrigger,
+};
 
 fn providers() -> Vec<CompletionProviderRegistration> {
     vec![CompletionProviderRegistration {
@@ -15,18 +18,19 @@ fn providers() -> Vec<CompletionProviderRegistration> {
     }]
 }
 
-fn answer(request: &CompletionRequest, labels: &[&str]) -> CompletionResponse {
+fn answer(request: &CompletionRequest, labels: &[&str], incomplete: bool) -> CompletionResponse {
     CompletionResponse {
         registration: request.registration,
         revision: request.revision,
         generation: request.generation,
-        result: Ok(labels
-            .iter()
-            .map(|label| CompletionResultItem {
-                label: (*label).into(),
-                insert_text: (*label).into(),
-            })
-            .collect()),
+        sequence: request.sequence,
+        result: Ok(CompletionResult {
+            items: labels
+                .iter()
+                .map(|label| CompletionResultItem::new(*label, *label))
+                .collect(),
+            incomplete,
+        }),
     }
 }
 
@@ -37,14 +41,14 @@ impl Fixture {
         let request = self.open();
         assert!(
             self.editor
-                .apply_completion_response(answer(&request, labels), &self.buffer)
+                .apply_completion_response(answer(&request, labels, false), &self.buffer)
         );
     }
 
     /// Open a completion at the caret; returns its request.
     fn open(&mut self) -> CompletionRequest {
         self.editor
-            .start_completion(providers(), &self.buffer)
+            .start_completion(providers(), CompletionTrigger::Invoked, &self.buffer)
             .remove(0)
             .1
     }
@@ -98,7 +102,7 @@ fn an_answer_to_an_earlier_prefix_still_applies() {
     f.type_text("o");
     assert!(
         f.editor
-            .apply_completion_response(answer(&request, &["fizz", "foo"]), &f.buffer)
+            .apply_completion_response(answer(&request, &["fizz", "foo"], false), &f.buffer)
     );
     assert_eq!(f.listed(), labels(&["foo"]));
 }
@@ -205,4 +209,31 @@ fn the_completion_key_context_holds_while_the_list_shows() {
     );
     assert!(f.editor.key_contexts().is_empty());
     assert!(!f.editor.move_completion_selection(1));
+}
+
+#[test]
+fn an_incomplete_provider_is_asked_again_as_the_word_grows() {
+    let mut f = Fixture::new("f");
+    f.place((0, 1), (0, 1));
+    let request = f.open();
+    assert_eq!(request.language_id, None);
+    assert_eq!(request.trigger, CompletionTrigger::Invoked);
+    assert!(
+        f.editor
+            .apply_completion_response(answer(&request, &["fab", "fbb"], true), &f.buffer)
+    );
+    assert!(f.editor.take_completion_requests().is_empty());
+
+    f.type_text("a");
+    let again = f.editor.take_completion_requests();
+    assert_eq!(again.len(), 1);
+    assert_eq!(again[0].1.prefix, "fa");
+    assert_eq!(again[0].1.revision, f.buffer.revision());
+    assert_eq!(f.listed(), labels(&["fab"]));
+    assert!(
+        f.editor
+            .apply_completion_response(answer(&again[0].1, &["fac", "fad"], true), &f.buffer)
+    );
+    // The answer replaced the provider's items, so the old ones are gone.
+    assert_eq!(f.listed(), labels(&["fac", "fad"]));
 }

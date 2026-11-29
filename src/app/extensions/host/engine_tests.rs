@@ -124,6 +124,8 @@ fn completion_call(
             "revision": 1,
             "cursorByteOffset": 0,
             "prefix": prefix,
+            "languageId": null,
+            "trigger": { "kind": "invoked" },
         })
         .to_string(),
         window: None,
@@ -1050,7 +1052,7 @@ fn provider_self_disposal_acknowledges_without_waiting_for_its_callback() {
         async getChildren() { treeCalls++; await tree[Symbol.asyncDispose](); globalThis.treeReleased = true; return []; },
       } } });
       globalThis.completion = await completionContract.serve({
-        async provideCompletions() { completionCalls++; await completion[Symbol.asyncDispose](); globalThis.completionReleased = true; return []; },
+        async provideCompletions() { completionCalls++; await completion[Symbol.asyncDispose](); globalThis.completionReleased = true; return { items: [] }; },
       });
     "#).unwrap();
     for value in [
@@ -1168,6 +1170,85 @@ fn provider_self_disposal_acknowledges_without_waiting_for_its_callback() {
 }
 
 #[test]
+fn a_dropped_completion_call_aborts_its_signal() {
+    let pool = RuntimePool::new(PoolConfig::single_worker());
+    let runtime = key(196);
+    pool.load(runtime, IsolateConfig::default()).unwrap();
+    let setup = pool
+        .execute_fixture_module(
+            runtime,
+            "file:///fixtures/provider-signal.js",
+            r#"
+      import { completionContract } from "knot";
+      globalThis.aborted = [];
+      globalThis.started = 0;
+      await completionContract.serve({
+        provideCompletions(request, context) {
+          started++;
+          context.signal.addEventListener("abort", () => aborted.push(request.prefix));
+          return new Promise(() => {});
+        },
+      });
+    "#,
+        )
+        .unwrap();
+    let request = pool.receive_request().unwrap();
+    pool.respond(HostResponse {
+        extension: runtime.extension,
+        lifecycle: runtime.lifecycle,
+        id: request.id,
+        result: Ok(success::<declared::serve_contract>(
+            ProviderRegistrationId::new(908),
+        )),
+    })
+    .unwrap();
+    setup.wait().unwrap();
+
+    let superseded = pool
+        .call_provider(
+            runtime,
+            completion_call(ProviderRegistrationId::new(908), "old"),
+        )
+        .unwrap();
+    let current = pool
+        .call_provider(
+            runtime,
+            completion_call(ProviderRegistrationId::new(908), "new"),
+        )
+        .unwrap();
+    // A call dropped before it starts never runs, so wait for both to start.
+    while &*pool
+        .execute(runtime, "read-started.js", "String(started)")
+        .unwrap()
+        .wait()
+        .unwrap()
+        .value
+        != "2"
+    {}
+    drop(superseded);
+    let aborted = || {
+        pool.execute(runtime, "read-aborted.js", "aborted.join()")
+            .unwrap()
+            .wait()
+            .unwrap()
+            .value
+            .to_string()
+    };
+    let deadline = std::time::Instant::now() + Duration::from_secs(5);
+    while aborted() != "old" {
+        assert!(
+            std::time::Instant::now() < deadline,
+            "the dropped call's signal never aborted: {}",
+            aborted()
+        );
+    }
+    // Only the dropped call aborted; the live one keeps running.
+    assert_eq!(aborted(), "old");
+    drop(current);
+    pool.shutdown();
+}
+
+#[test]
 fn tree_results_require_iterables_and_validate_only_recognized_item_fields() {
     let pool = RuntimePool::new(PoolConfig::single_worker());
     let runtime = key(195);
@@ -1244,7 +1325,7 @@ fn tree_results_require_iterables_and_validate_only_recognized_item_fields() {
 fn registration_response_racing_unload_cannot_publish_late_ownership() {
     for operation in [
         "commands.register('late', () => {})",
-        "knot.completionContract.serve({ provideCompletions() { return []; } })",
+        "knot.completionContract.serve({ provideCompletions() { return { items: [] }; } })",
         "workbench.registerView({ id: 'example.outline', title: 'Outline', content: { kind: 'tree', provider: { getChildren() { return []; } } } })",
     ] {
         let pool = RuntimePool::new(PoolConfig::single_worker());
@@ -2918,7 +2999,7 @@ fn install_semantic_providers(
                       if (request.prefix === "failure") {
                         throw new Error("expected completion failure");
                       }
-                      return [{ label: `${request.prefix}Item`, insertText: "inserted" }];
+                      return { items: [{ label: `${request.prefix}Item`, insertText: "inserted" }] };
                     },
                   },
                 );
@@ -2964,7 +3045,7 @@ fn install_semantic_providers(
             owner: "knot".into(),
             name: "completion".into(),
             schema: knot_model::contracts::ContractSchema::parse(
-                r#"{"provideCompletions":{"kind":"fn","argument":{"kind":"object","fields":{"document":{"kind":"string"},"revision":{"kind":"int"},"cursorByteOffset":{"kind":"int"},"prefix":{"kind":"string"}}},"result":{"kind":"array","items":{"kind":"object","fields":{"label":{"kind":"string"},"insertText":{"kind":"string"}}}}}}"#
+                r#"{"provideCompletions":{"kind":"fn","argument":{"kind":"object","fields":{"document":{"kind":"string"},"revision":{"kind":"int"},"cursorByteOffset":{"kind":"int"},"prefix":{"kind":"string"},"languageId":{"kind":"union","options":[{"kind":"string"},{"kind":"null"}]},"trigger":{"kind":"object","fields":{"kind":{"kind":"enum","values":["invoked","typed","character"]},"character":{"kind":"optional","schema":{"kind":"string"}}}}}},"result":{"kind":"object","fields":{"items":{"kind":"array","items":{"kind":"object","fields":{"label":{"kind":"string"},"insertText":{"kind":"string"},"kind":{"kind":"optional","schema":{"kind":"enum","values":["text","word","keyword","snippet","function","method","constructor","variable","constant","field","property","class","interface","struct","enum","module","type","unit","value","file","folder","color","event","operator","reference"]}},"detail":{"kind":"optional","schema":{"kind":"string"}},"filterText":{"kind":"optional","schema":{"kind":"string"}}}}},"incomplete":{"kind":"optional","schema":{"kind":"boolean"}}}}}}"#
             )
             .unwrap(),
         })
@@ -3056,7 +3137,7 @@ fn semantic_provider_callbacks_preserve_typed_generations_and_recover_from_failu
         .wait()
         .unwrap();
     let items: serde_json::Value = serde_json::from_str(&completion.unwrap()).unwrap();
-    assert_eq!(items[0]["label"], "preItem");
+    assert_eq!(items["items"][0]["label"], "preItem");
 
     let completion_failure = pool
         .call_provider(runtime, completion_call(completion_registration, "failure"))

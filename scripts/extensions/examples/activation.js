@@ -84,8 +84,8 @@ const viewCommand = await commands.registerForView("guide.outline", "copy", asyn
 const guideCompletion = {
   async provideCompletions(request) {
     const document = await documents.get(request.document);
-    if (document === null || document.revision !== request.revision) return [];
-    return [{ label: `${request.prefix}Guide`, insertText: `${request.prefix}Guide` }];
+    if (document === null || document.revision !== request.revision) return { items: [] };
+    return { items: [{ label: `${request.prefix}Guide`, insertText: `${request.prefix}Guide`, kind: "keyword" }] };
   },
 };
 const completion = await completionContract.serve(guideCompletion);

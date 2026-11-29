@@ -3118,8 +3118,21 @@ declare module "knot" {
     /** The window of the command the caller runs in; null outside a command
      * with a window. */
     readonly window: WindowTarget | null;
+    /** Aborts when the editor no longer wants the answer: for a completion,
+     * when its session closes or the provider is asked again for a new
+     * prefix. The editor drops the answer either way; the signal lets a
+     * provider stop its own work. */
+    readonly signal: CancellationSignal;
   }
 
+  /** What opened a completion list. */
+  export type CompletionTrigger =
+    /** The user asked for the list (Ctrl-Space). */
+    | { readonly kind: "invoked" }
+    /** Typing a word character opened it. */
+    | { readonly kind: "typed" }
+    /** Typing a trigger character the provider declared opened it. */
+    | { readonly kind: "character"; readonly character: string };
   /** What the editor asks a completion provider for. */
   export interface CompletionRequest {
     /** The document being completed; `documents.get(document)` gives its
@@ -3130,21 +3143,56 @@ declare module "knot" {
     readonly cursorByteOffset: number;
     /** The word before the cursor that a candidate replaces. */
     readonly prefix: string;
+    /** The language at the cursor; null for plain text. */
+    readonly languageId: string | null;
+    readonly trigger: CompletionTrigger;
   }
-  /** Candidate display label and insertion text; both are required strings. */
-  export interface CompletionItem { readonly label: string; readonly insertText: string; }
+  /**
+   * What a candidate is, which picks the icon its row paints: the icon named
+   * `completion.<kind>` from the active icon pack.
+   */
+  export type CompletionKind =
+    | "text" | "word" | "keyword" | "snippet" | "function" | "method" | "constructor"
+    | "variable" | "constant" | "field" | "property" | "class" | "interface" | "struct"
+    | "enum" | "module" | "type" | "unit" | "value" | "file" | "folder" | "color"
+    | "event" | "operator" | "reference";
+  /** One candidate of a completion list. */
+  export interface CompletionItem {
+    /** The row's text. */
+    readonly label: string;
+    /** What Enter inserts in place of the typed prefix. */
+    readonly insertText: string;
+    /** Defaults to "text". */
+    readonly kind?: CompletionKind;
+    /** Muted text at the end of the row, such as a type or a source. */
+    readonly detail?: string;
+    /** What the matcher matches against the typed prefix instead of `label`.
+     * A row matched this way highlights no label characters. */
+    readonly filterText?: string;
+  }
+  /** A provider's answer to one completion request. */
+  export interface CompletionResult {
+    readonly items: readonly CompletionItem[];
+    /** True when the items depend on the prefix they were asked for: the
+     * editor asks again, with the longer prefix, as the user types, and the
+     * new answer replaces these items. Otherwise the editor refilters these
+     * items itself and asks no more while the session lasts. */
+    readonly incomplete?: boolean;
+  }
   /**
    * An editor completion provider, served with `completionContract.serve`.
-   * The editor asks every registration, oldest first, and merges their items;
-   * a later registration adds to the others rather than replacing them.
+   * The editor asks every registration, oldest first, and merges their items,
+   * ranked by how well they match the prefix; equal matches keep
+   * registration order, and items with the same `insertText` appear once. A
+   * later registration adds to the others rather than replacing them.
    */
   export interface CompletionProvider {
     /**
      * Return the candidates for `request`, in the editor's window. A throw or
-     * an invalid list fails only this provider's part of the completion, and
-     * results for a revision the buffer has left are discarded.
+     * an invalid result fails only this provider's part of the completion,
+     * and results for a revision the buffer has left are discarded.
      */
-    provideCompletions(request: CompletionRequest, context: ProviderCallContext): readonly CompletionItem[] | Promise<readonly CompletionItem[]>;
+    provideCompletions(request: CompletionRequest, context: ProviderCallContext): CompletionResult | Promise<CompletionResult>;
   }
   /** What native paste asks a paste provider for. */
   export interface PasteRequest {
@@ -3182,7 +3230,7 @@ declare module "knot" {
     Pick<import("knot/contract").Contract<M>, "name" | "methods" | "serve">;
   /** The completion contract, owned by `knot`. */
   export const completionContract: KnotContract<{
-    readonly provideCompletions: import("knot/contract").FnSchema<CompletionRequest, readonly CompletionItem[]>;
+    readonly provideCompletions: import("knot/contract").FnSchema<CompletionRequest, CompletionResult>;
   }>;
   /**
    * The paste contract of one language, owned by `knot`.
@@ -4120,6 +4168,8 @@ declare module "knot/contract" {
   /** The command a call runs in: its window, or null outside a window. */
   export interface ContractCallContext {
     readonly window: WindowTarget | null;
+    /** Aborts when the caller stops waiting for the answer. */
+    readonly signal: import("knot").CancellationSignal;
   }
   /** What a provider serves: each method receives the validated argument. */
   export type ContractImplementation<M extends ContractMethods> = {

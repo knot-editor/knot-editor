@@ -44,7 +44,9 @@ use super::commands::dispatch as commands;
 
 use super::{
     EDITOR_KEY_CONTEXT,
-    completion::{CompletionProviderRegistration, CompletionRequest, CompletionResponse},
+    completion::{
+        CompletionProviderRegistration, CompletionRequest, CompletionResponse, CompletionTrigger,
+    },
     model::{Buffer, BufferModel, ContributionSource},
     settings::{self, ApplicationSettings, SettingsScope},
     theme::{Highlight, Theme, color, theme},
@@ -120,6 +122,8 @@ pub struct Editor {
     /// The in-flight provider requests of the open completion, by its
     /// generation; dropped when the completion closes or moves on.
     completion_tasks: Vec<(u64, ProviderRegistrationId, Task<()>)>,
+    /// The document identity and window a completion's provider calls run for.
+    completion_origin: Option<(String, String)>,
     /// The text field behind each field of the open bars.
     bar_inputs: Vec<bars::BarInput>,
     /// The view behind each open popover.
@@ -210,6 +214,7 @@ impl Editor {
             state,
             model,
             completion_tasks: Vec::new(),
+            completion_origin: None,
             bar_inputs: Vec::new(),
             popover_views: Vec::new(),
             content_focus: None,
@@ -268,11 +273,28 @@ impl Editor {
         self.run_effects(cx);
         self.sync_popover_views(cx);
         self.sync_zone_views(cx);
+        self.sync_completion_tasks(cx);
+        cx.notify();
+        result
+    }
+
+    /// Stop the provider calls of completions that ended, and send the
+    /// requests the open completion newly owes its providers.
+    fn sync_completion_tasks(&mut self, cx: &mut Context<Self>) {
         let generation = self.state.completion_generation();
         self.completion_tasks
             .retain(|(task, _, _)| Some(*task) == generation);
-        cx.notify();
-        result
+        let requests = self.state.take_completion_requests();
+        if let Some((document, window)) = self.completion_origin.clone()
+            && !requests.is_empty()
+        {
+            let editor = cx.entity();
+            cx.defer(move |cx| {
+                crate::app::extensions::host::send_completion_requests(
+                    editor, requests, document, window, cx,
+                );
+            });
+        }
     }
 
     fn run_effects(&mut self, cx: &mut Context<Self>) {
@@ -540,10 +562,13 @@ impl Editor {
     pub(crate) fn start_completion(
         &mut self,
         providers: Vec<CompletionProviderRegistration>,
+        trigger: CompletionTrigger,
+        origin: (String, String),
         cx: &mut Context<Self>,
     ) -> Vec<(CompletionProviderRegistration, CompletionRequest)> {
+        self.completion_origin = Some(origin);
         self.update_state(cx, |editor, buffer| {
-            editor.start_completion(providers, buffer)
+            editor.start_completion(providers, trigger, buffer)
         })
     }
 
@@ -556,9 +581,17 @@ impl Editor {
             .state
             .apply_completion_response(response, self.model.read(cx));
         if applied {
+            self.sync_completion_tasks(cx);
             cx.notify();
         }
         applied
+    }
+
+    /// Cancel `registration`'s unanswered request, so its signal aborts
+    /// before the provider is asked again.
+    pub(crate) fn cancel_completion_request(&mut self, registration: ProviderRegistrationId) {
+        self.completion_tasks
+            .retain(|(_, provider, _)| *provider != registration);
     }
 
     /// Keep `task`, a provider request of the completion of `generation`,
@@ -608,9 +641,7 @@ impl Editor {
             commands::COMPLETION_DISMISS_COMMAND => self.state.dismiss_completion(),
             _ => return false,
         }
-        let generation = self.state.completion_generation();
-        self.completion_tasks
-            .retain(|(task, _, _)| Some(*task) == generation);
+        self.sync_completion_tasks(cx);
         cx.notify();
         true
     }

@@ -119,6 +119,9 @@ and the commands reference.
 
 ### 2. The provider contract: request, result, cancellation
 
+✅ Implemented; waiting on the review gate. Try it with `Try: completion scratch`
+(steps in the personal `post-init.js`).
+
 Deliverables: the new request (`languageId`, `trigger`) and result
 (`{ items, incomplete }`, `kind`, `detail`, `filterText`) shapes; incomplete
 providers asked again on prefix changes, replacing their items; `signal` on

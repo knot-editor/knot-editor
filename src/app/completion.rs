@@ -30,7 +30,8 @@ pub(crate) fn render_completion(
         .map(|(index, item)| {
             let entry = PickerEntry {
                 label: item.label.clone(),
-                hint: Some(item.provider_label.clone()),
+                icon: Some(item.kind.icon().into()),
+                hint: item.detail.clone(),
                 ..PickerEntry::default()
             };
             let id = item.id;

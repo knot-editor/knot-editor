@@ -2123,19 +2123,35 @@ globalThis.__knotRequestTreeChildren = async (registration, window, instance, pa
   }
 };
 
+// The signal of each provider call still running, by the root it runs as.
+const providerCalls = new Map<unknown, KnotAbortController>();
+
 globalThis.__knotCallProvider = async (registration: number, method: string, argument: string, window: Native) => {
-  const implementation = providerImplementations.get(registration)
-    ?? await callable(providerImplementations, registration);
-  if (!implementation) return { error: "the provider is disposed" };
+  const root = currentFrame()?.root;
+  const controller = new KnotAbortController();
+  if (root !== undefined) providerCalls.set(root, controller);
   try {
-    const context = Object.freeze({ window: window === null ? null : windowTarget({ window }) });
+    const implementation = providerImplementations.get(registration)
+      ?? await callable(providerImplementations, registration);
+    if (!implementation) return { error: "the provider is disposed" };
+    const context = Object.freeze({
+      window: window === null ? null : windowTarget({ window }),
+      signal: controller.signal,
+    });
     if (!isMethod(implementation, method)) throw new TypeError(`provider has no method ${method}`);
     const handler = implementation[method] as Fn;
     const result = await handler.call(implementation, JSON.parse(argument), context);
     return { result: JSON.stringify(validateJsonValue(result === undefined ? null : result)) };
   } catch (error) {
     return { error: errorMessage(error) };
+  } finally {
+    if (root !== undefined) providerCalls.delete(root);
   }
+};
+
+// Native code dropped the provider call running as `root`.
+globalThis.__knotCancelProvider = (root: number) => {
+  providerCalls.get(root)?.abort(new Error("provider call cancelled"));
 };
 
 // The "knot/contract" module of one owner, the package whose modules import
@@ -2168,6 +2184,12 @@ export function contractModule(owner: string): Pick<typeof DeclaredContract, "s"
 const knotContracts = contractModule("knot");
 const { s: schema } = knotContracts;
 
+const completionKinds = [
+  "text", "word", "keyword", "snippet", "function", "method", "constructor", "variable", "constant",
+  "field", "property", "class", "interface", "struct", "enum", "module", "type", "unit", "value",
+  "file", "folder", "color", "event", "operator", "reference",
+] as const;
+
 export const completionContract = knotContracts.defineContract("completion", {
   provideCompletions: schema.fn(
     schema.object({
@@ -2175,8 +2197,22 @@ export const completionContract = knotContracts.defineContract("completion", {
       revision: schema.int(),
       cursorByteOffset: schema.int(),
       prefix: schema.string(),
+      languageId: schema.nullable(schema.string()),
+      trigger: schema.object({
+        kind: schema.enum(["invoked", "typed", "character"]),
+        character: schema.optional(schema.string()),
+      }),
     }),
-    schema.array(schema.object({ label: schema.string(), insertText: schema.string() })),
+    schema.object({
+      items: schema.array(schema.object({
+        label: schema.string(),
+        insertText: schema.string(),
+        kind: schema.optional(schema.enum(completionKinds)),
+        detail: schema.optional(schema.string()),
+        filterText: schema.optional(schema.string()),
+      })),
+      incomplete: schema.optional(schema.boolean()),
+    }),
   ),
 });
 

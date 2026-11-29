@@ -273,6 +273,7 @@ enum RuntimeCallback {
     CancelCommand,
     Tree,
     ProviderCall,
+    CancelProvider,
     SurfaceCallback,
 }
 

@@ -34,15 +34,23 @@ test("a provider sees the caller's window", async () => {
   assert.equal(await (await same.client()).same(), true);
 });
 
+test("a provider receives a cancellation signal", async () => {
+  const live = defineContract("live", { live: s.fn(s.void(), s.boolean()) });
+  await live.serve({ live: (_, context) => !context.signal.aborted });
+  assert.equal(await (await live.client()).live(), true);
+});
+
 test("serve requires every method", async () => {
   await assert.rejects(greeter.serve({} as never), TypeError);
 });
 
 test("Knot's contracts are served under knot: names the test calls with contractClient", async () => {
-  await completionContract.serve({ provideCompletions: (request) => [{ label: request.prefix, insertText: request.prefix }] });
+  await completionContract.serve({
+    provideCompletions: (request) => ({ items: [{ label: request.prefix, insertText: request.prefix }] }),
+  });
   const served = await pasteContract("markdown").serve({ providePaste: () => "answer" });
   const completion = await host.contractClient("knot:completion");
-  assert.deepEqual(await completion.provideCompletions({ prefix: "a" }), [{ label: "a", insertText: "a" }]);
+  assert.deepEqual(await completion.provideCompletions({ prefix: "a" }), { items: [{ label: "a", insertText: "a" }] });
   const paste = await host.contractClient("knot:paste.markdown");
   assert.equal(await paste.providePaste({}), "answer");
   await served[Symbol.asyncDispose]();

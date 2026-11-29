@@ -247,7 +247,7 @@ function clientHandle(provider: FakeProvider): any {
       const argument = JSON.parse(JSON.stringify(args[0] ?? null));
       const window = state.focused ?? state.windows[0]?.target ?? null;
       try {
-        const result = await (provider.implementation as any)[method](argument, Object.freeze({ window }));
+        const result = await (provider.implementation as any)[method](argument, Object.freeze({ window, signal: neverAborts() }));
         return result === undefined ? undefined : JSON.parse(JSON.stringify(result));
       } catch (error) {
         throw hostError("ProviderFailure", error instanceof Error ? error.message : String(error));
@@ -2133,14 +2133,19 @@ function editorHandle(target: Knot.ViewNodeTarget): Knot.EditorHandle {
   };
 }
 
-function context(window: Knot.WindowTarget, args: Knot.JsonValue, tool: string | null): Knot.CommandContext {
-  const signal = {
+/** A signal that never aborts: the fake runs no cancellation. */
+function neverAborts(): Knot.CancellationSignal {
+  return {
     aborted: false,
     reason: undefined,
     addEventListener() {},
     removeEventListener() {},
     throwIfAborted() {},
   };
+}
+
+function context(window: Knot.WindowTarget, args: Knot.JsonValue, tool: string | null): Knot.CommandContext {
+  const signal = neverAborts();
   const tab = tool === null ? fakeWindow(window).tabs[fakeWindow(window).selected] : undefined;
   const target = {
     window: "window",
