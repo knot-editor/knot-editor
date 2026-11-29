@@ -227,6 +227,11 @@ fn bundled_projects_registry_manages_roots_and_persists(cx: &mut TestAppContext)
 
     // Forget is an action of the row, and it asks before it forgets.
     let command = open_picker(&projects.window, cx);
+    // The rows can open with the folder row alone, and `cmd-k` acts on the
+    // selected row.
+    wait_until(cx, |cx| {
+        projects.window.picker_labels(cx) == ["Renamed", "Open Folder…"]
+    });
     projects.window.press("cmd-k", cx);
     // Typing before the row's actions show would filter the projects instead.
     wait_until(cx, |cx| {
