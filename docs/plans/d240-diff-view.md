@@ -90,18 +90,11 @@ Unchanged toggles an open diff, collapsing afresh or expanding all.
 A diff opens with the original aligned to the modified side, so a file that
 starts with an insertion opens at the top of both.
 
-### 2. Snapshot sides get the file's language
+### 2. Snapshot sides get the file's language ✅
 
-- Snapshot sides from version control carry the file's language, so
-  language-scoped settings (soft wrap) and highlighting match the document.
-
-**Validation:** `@knot/vcs` test that Changes-view snapshots get the language.
-**Review gate:** a Markdown change wraps and highlights on both sides.
-
-**Implementation context:** `extensions/@knot/git/src/compare.ts` sides have
-no `language`; `extensions/@knot/vcs/src/changes.ts` `openDiff` can add the
-language of the loaded document, as `showChanges` does with
-`follow.language`.
+Snapshot sides from version control carry the file's language. Toggle Soft
+Wrap also works on a buffer with no document, for that editor alone, so a
+snapshot side can wrap independently of the working side.
 
 ### 3. The read-only side scrolls sideways
 
