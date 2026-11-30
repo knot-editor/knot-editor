@@ -140,19 +140,9 @@ diff, so Compare with Saved, whose original is not the baseline, gets none.
 
 ### 7. Diff toolbar ✅
 
-- The redesigned tab toolbar with position, labels, tooltips, and the
-  opener's file actions (Stage/Unstage, Discard All Changes, Open File).
-  Collapse Unchanged joins the toolbar with checkpoint 10. The file actions are
-  the backend's hover actions for the groups listing the file; Rollback stays
-  in menus and the palette.
-
-**Validation:** diff package tests for the toolbar per state and position
-updates; `@knot/vcs` test that the file actions run the backend's commands.
-**Review gate:** the toolbar next to other tab toolbars.
-
-**Implementation context:** `toolbar` in `extensions/@knot/diff/src/extension.ts`,
-`open` options in `contract.ts`; the backend's file actions as the Changes
-view lists them (`extensions/@knot/vcs/src/rows.ts`), `vcs.rollbackFile`.
+The tab's toolbar and the opener's actions are documented in
+[version control](../architecture/version-control.md#the-diff-package).
+Collapse Unchanged joins the toolbar with checkpoint 10.
 
 ### 8. Hidden folds in the editor
 
