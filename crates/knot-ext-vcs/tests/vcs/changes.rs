@@ -155,6 +155,7 @@ fn click_opens_a_preview_diff_that_the_next_click_replaces(cx: &mut TestAppConte
     wait_until(cx, |cx| !texts(&window, cx).is_empty());
     assert_eq!(texts(&window, cx), [("s1\n".to_owned(), "s2\n".to_owned())]);
     assert_eq!(window.composite_previews(cx), [true]);
+    assert_eq!(window.composite_titles(cx), ["Diff: s.txt"]);
 
     // The working file has no tab of its own.
     tree.gesture("b.txt", "click", cx);

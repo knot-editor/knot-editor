@@ -742,7 +742,7 @@ pub(crate) async fn unregister_composite(
 }
 
 /// The tab of a composite view: title, icon as JSON, resource URI, toolbar as
-/// JSON, and scroll link as JSON or null.
+/// JSON, scroll link as JSON or null, and tooltip.
 fn decode_composite_tab(
     reader: &mut dyn ArgumentReader,
     first: usize,
@@ -766,6 +766,7 @@ fn decode_composite_tab(
                     .map_err(|_| DecodeError::Type("composite scroll link is invalid"))
             })
             .transpose()?,
+        tooltip: reader.optional_text(first + 5, "composite tooltip must be text or null")?,
     })
 }
 
@@ -794,11 +795,11 @@ impl HostArguments for OpenCompositeArguments {
                 kind: reader.text(3, "composite kind must be text")?,
                 tab: decode_composite_tab(reader, 4)?,
                 layout: decode_composite_layout(
-                    &reader.text(9, "composite layout must be text")?,
+                    &reader.text(10, "composite layout must be text")?,
                     false,
                 )?,
                 preview: reader
-                    .optional_boolean(10, "preview must be a boolean")?
+                    .optional_boolean(11, "preview must be a boolean")?
                     .unwrap_or(false),
             },
         })
@@ -856,7 +857,7 @@ impl HostArguments for UpdateCompositeArguments {
             target,
             tab: decode_composite_tab(reader, 3)?,
             layout: reader
-                .optional_text(8, "composite layout must be text or null")?
+                .optional_text(9, "composite layout must be text or null")?
                 .map(|json| decode_composite_layout(&json, false))
                 .transpose()?,
         })

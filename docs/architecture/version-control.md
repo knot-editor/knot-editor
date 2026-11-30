@@ -263,6 +263,10 @@ focused side (the modified one inline) to the first line of the nearest hunk, wr
 editors hold the `diff` key context while the tab is open, and the package
 releases its snapshots when the tab closes.
 
+A diff tab is titled `Diff: <file name>`; its tooltip lists the file's path and
+both side labels, and a header above each editor (one above the inline editor,
+`original ↔ modified`) shows the labels.
+
 `diff.compareWithSaved` (Compare with Saved) opens a diff of the focused
 document's file on disk against the document, which stays editable; it is
 unavailable for a document without a file. The original side is a read-only

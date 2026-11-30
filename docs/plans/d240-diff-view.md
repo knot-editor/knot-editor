@@ -115,7 +115,7 @@ per file (`@knot/vcs` `filediff.ts`); see
 updates in place through `ExtensionBuffer.setText`, so refreshes never move the
 caret or scroll.
 
-### 5. Titles and side headers
+### 5. Titles and side headers ✅
 
 - `Diff: file.foo` titles, path tooltip, a header per side (one inline).
 

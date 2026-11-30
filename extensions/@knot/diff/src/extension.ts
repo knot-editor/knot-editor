@@ -10,6 +10,8 @@ import type {
   CommandContext,
   CompositeGroup,
   CompositeInstance,
+  CompositeLayout,
+  ViewNodeInfo,
   CompositeRegistration,
   Disposable,
   DiffHunk,
@@ -85,6 +87,11 @@ async function flagsOf(hunks: readonly DiffHunk[], staged: string | null, modifi
   return stagedFlags(hunks, (await diff(staged, modified)).hunks);
 }
 
+/** The editor views beneath `node`, in layout order; a header's group nests them. */
+function editorsOf(node: ViewNodeInfo): ViewNodeInfo[] {
+  return node.children.flatMap((child) => (child.kind === "editor" ? [child] : editorsOf(child)));
+}
+
 function isGone(error: unknown) {
   const code = (error as { code?: string }).code;
   return code === "BufferClosed" || code === "InvalidTarget" || code === "Cancelled" || code === "OwnershipDisposed";
@@ -123,16 +130,27 @@ export async function start(): Promise<Disposable> {
   await icons.define("diff.layout.inline", { lucide: "columns-2" });
   const registration: CompositeRegistration = await workbench.registerComposite({ id: "diff.view" });
 
+  /** A side's header: its label above its editor. */
+  const headed = (label: string, editor: CompositeLayout): CompositeGroup => ({
+    type: "column",
+    children: [{ type: "controls", items: [{ type: "label", text: label }] }, editor],
+  });
+
   const layout = ({ parts, hunks, flags, layout }: Pick<Open, "parts" | "hunks" | "flags" | "layout">): CompositeGroup => {
     const source = (part: Part) => (part.owned !== null ? { buffer: part.owned } : { document: part.document! });
     const modified = { type: "editor", key: "modified", focused: true, ...source(parts[1]) } as const;
-    if (layout === "inline") return { type: "row", children: [modified] };
+    if (layout === "inline") {
+      return {
+        type: "column",
+        children: [{ type: "controls", items: [{ type: "label", text: titleOf(parts) }] }, modified],
+      };
+    }
     return {
       type: "row",
       children: [
-        { type: "editor", key: "original", ...source(parts[0]) },
+        headed(parts[0].label, { type: "editor", key: "original", ...source(parts[0]) }),
         { type: "connector", first: "original", second: "modified", links: connectorLinks(hunks, flags) },
-        modified,
+        headed(parts[1].label, modified),
       ],
     };
   };
@@ -185,7 +203,7 @@ export async function start(): Promise<Disposable> {
     for (const window of await windows.list()) {
       const found = windows.findView(window, diffView.composite.target);
       if (found === null) continue;
-      const editors = found.view.children.filter((child) => child.kind === "editor");
+      const editors = editorsOf(found.view);
       const shownParts = diffView.layout === "inline" ? [diffView.parts[1]] : diffView.parts;
       if (diffView.layout === "inline") {
         diffView.parts[0].view = null;
@@ -306,6 +324,8 @@ export async function start(): Promise<Disposable> {
   async function openDiff(options: {
     original: SideSpec;
     modified: SideSpec;
+    title?: string | undefined;
+    path?: string | undefined;
     line?: number | undefined;
     preview?: boolean | undefined;
     staged?: string | undefined;
@@ -319,7 +339,8 @@ export async function start(): Promise<Disposable> {
       const shape = { parts, hunks, flags, layout: style };
       const scroll = link(shape);
       const composite = await registration.open({
-        title: titleOf(parts),
+        title: options.title ?? titleOf(parts),
+        tooltip: [options.path?.replace(/^file:\/\//, ""), titleOf(parts)].filter((line) => line !== undefined).join("\n"),
         icon: "diff.tab",
         layout: layout(shape),
         ...(scroll === null ? {} : { scrollLink: scroll }),
@@ -448,6 +469,8 @@ export async function start(): Promise<Disposable> {
     const diffView = await openDiff({
       original: { label: "On Disk", text, language: document.language },
       modified: { label: document.title, document: document.id },
+      title: `Diff: ${document.title}`,
+      path: document.resourceUri,
       line,
       preview: true,
     });

@@ -3345,6 +3345,9 @@ declare module "knot" {
     /** A resource URI whose decorations, such as a Git status color, the tab
      * shows as a document tab does. */
     readonly resource?: string;
+    /** Plain text, newlines allowed, the tab's tooltip shows; the title when
+     * absent. */
+    readonly tooltip?: string;
   }
   /** An icon button of a composite's toolbar. Clicking it runs the command
    * with the composite's tab as the target and the view focused there as its
@@ -3470,6 +3473,11 @@ declare module "knot" {
      * `diff.added.background`. */
     readonly color: string;
   }
+  /** Muted text in a controls member, which runs nothing. */
+  export interface CompositeControlLabel {
+    readonly type: "label";
+    readonly text: string;
+  }
   /** A checkbox of a controls member. Clicking it runs `command` with the
    * composite's tab or the tool window as the target; the package sends the
    * controls again to change `checked`. */
@@ -3495,7 +3503,7 @@ declare module "knot" {
     readonly arguments?: JsonValue;
   }
   /**
-   * A wrapping row of checkboxes and buttons, as tall as its content. It is
+   * A wrapping row of labels, checkboxes, and buttons, as tall as its content. It is
    * not a view: it has no key, size, or focus, and is not a member of `tabs`
    * or in a popover. A click runs the item's command with the tab or tool
    * window as the target, and the view focused there as its focus, wherever
@@ -3503,7 +3511,7 @@ declare module "knot" {
    */
   export interface CompositeControls {
     readonly type: "controls";
-    readonly items: readonly (CompositeCheckbox | CompositeControlButton)[];
+    readonly items: readonly (CompositeControlLabel | CompositeCheckbox | CompositeControlButton)[];
   }
   export type CompositeLayout = CompositeEditor | CompositeText | CompositeTree | CompositeGroup | CompositeTabs | CompositeConnector | CompositeControls;
   /** Which lines of two editors lie side by side, so scrolling one scrolls

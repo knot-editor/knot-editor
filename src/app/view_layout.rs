@@ -706,6 +706,19 @@ impl Group {
         connectors
     }
 
+    /// The text of every label in the controls members, in layout order.
+    #[cfg(any(test, feature = "test-support"))]
+    fn control_labels(&self, cx: &App) -> Vec<String> {
+        self.members
+            .iter()
+            .flat_map(|member| match &member.content {
+                Content::Controls(controls) => controls.read(cx).labels(),
+                Content::Group(group) => group.read(cx).0.control_labels(cx),
+                Content::Leaf(_) | Content::Connector(_) => Vec::new(),
+            })
+            .collect()
+    }
+
     /// Point each connector at the editors its keys name.
     fn connect(&self, cx: &mut App) {
         for connector in self.connectors(cx) {
@@ -1309,6 +1322,12 @@ impl Layout {
                     .collect::<Vec<_>>()
             })
             .collect()
+    }
+
+    /// The text of every label in the controls members, in layout order.
+    #[cfg(any(test, feature = "test-support"))]
+    pub(crate) fn control_labels(&self, cx: &App) -> Vec<String> {
+        self.root.control_labels(cx)
     }
 
     /// The editors each connector joins, in layout order.

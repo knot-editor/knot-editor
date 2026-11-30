@@ -538,7 +538,12 @@ impl KnotWindow {
                             TabSurfaceId::Terminal(_) | TabSurfaceId::Composite(_)
                         ) {
                             // A program's title can be arbitrarily long.
-                            let full = SharedString::from(title.clone());
+                            let full = SharedString::from(
+                                workbench
+                                    .composite_view(tab)
+                                    .and_then(|view| view.read(cx).tab().tooltip.clone())
+                                    .unwrap_or_else(|| title.clone()),
+                            );
                             element
                                 .child(
                                     div()

@@ -14,7 +14,8 @@ const document = s.object({ label: s.string(), document: s.string() });
 export const diffs = defineContract("diff", {
   /**
    * Opens a tab comparing the original with the modified side and returns its
-   * ID. A document side is editable and a snapshot side read-only. `line` is
+   * ID. The tab is titled `title` (the two labels when absent) and its
+   * tooltip lists `path` and the labels. Each side's label heads its editor. A document side is editable and a snapshot side read-only. `line` is
    * the 0-based line of the modified side the caret starts at. With `preview`
    * the tab is the pane's preview, which the next preview replaces; the
    * replacement closes the diff as closing its tab does. `staged` is a text
@@ -25,6 +26,8 @@ export const diffs = defineContract("diff", {
     s.object({
       original: s.union([snapshot, document]),
       modified: s.union([snapshot, document]),
+      title: s.optional(s.string()),
+      path: s.optional(s.string()),
       line: s.optional(s.int()),
       preview: s.optional(s.boolean()),
       staged: s.optional(s.string()),

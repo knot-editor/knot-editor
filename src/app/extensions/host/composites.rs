@@ -41,6 +41,7 @@ pub(crate) struct CompositeTabSpec {
     pub title: String,
     pub icon: Option<knot_protocol::IconRef>,
     pub resource: Option<String>,
+    pub tooltip: Option<String>,
     pub toolbar: Vec<ToolbarButton>,
     pub link: Option<ScrollLink>,
 }
@@ -57,6 +58,7 @@ impl CompositeTabSpec {
                         .map_err(|_| OpenError::InvalidUri)
                 })
                 .transpose()?,
+            tooltip: self.tooltip,
             toolbar: self.toolbar,
             link: self.link,
         })

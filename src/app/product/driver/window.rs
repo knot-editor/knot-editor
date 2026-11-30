@@ -748,6 +748,29 @@ impl TestWindow {
         })
     }
 
+    /// The tooltip of each composite tab, which is its title when it sets none.
+    pub fn composite_tooltips(&self, cx: &mut TestAppContext) -> Vec<String> {
+        cx.read(|cx| {
+            let workbench = self.window.read(cx).workbench.read(cx);
+            workbench
+                .tabs()
+                .filter_map(|tab| workbench.composite_view(tab))
+                .map(|view| {
+                    let tab = view.read(cx).tab();
+                    tab.tooltip.clone().unwrap_or_else(|| tab.title.clone())
+                })
+                .collect()
+        })
+    }
+
+    /// The labels of the first composite tab's controls, in layout order.
+    pub fn composite_labels(&self, cx: &mut TestAppContext) -> Vec<String> {
+        cx.read(|cx| {
+            let view = self.first_composite(cx).expect("a composite tab");
+            view.read(cx).control_labels(cx)
+        })
+    }
+
     /// Whether each composite tab of the center pane is its preview, in layout
     /// order.
     pub fn composite_previews(&self, cx: &mut TestAppContext) -> Vec<bool> {

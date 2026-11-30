@@ -2489,7 +2489,7 @@ function compositeScrollLink(value: unknown): string | null {
   return JSON.stringify({ first, second, map });
 }
 function compositeTab(given: Rec, titleRequired: boolean) {
-  const { title, icon, resource, toolbar } = given;
+  const { title, icon, resource, toolbar, tooltip } = given;
   if (title === undefined ? titleRequired : typeof title !== "string") {
     throw new TypeError("composite title must be a string");
   }
@@ -2497,10 +2497,12 @@ function compositeTab(given: Rec, titleRequired: boolean) {
     throw new TypeError("composite icon must be an icon reference");
   }
   if (resource != null && typeof resource !== "string") throw new TypeError("composite resource must be a string");
+  if (tooltip != null && typeof tooltip !== "string") throw new TypeError("composite tooltip must be a string");
   return {
     title: title as string | undefined,
     icon: icon ?? null,
     resource: (resource ?? null) as string | null,
+    tooltip: (tooltip ?? null) as string | null,
     toolbar: toolbar === undefined ? undefined : compositeToolbar(toolbar),
     scrollLink: given.scrollLink === undefined ? undefined : compositeScrollLink(given.scrollLink),
   };
@@ -2518,13 +2520,21 @@ function compositeLayoutJson(node: unknown, popover = false): string {
   return JSON.stringify(wire);
 }
 type CompositeSeen = { keys: Set<string>; editors: Set<string>; connectors: [string, string][]; popover: boolean };
-/** The items of a controls member: checkboxes and buttons that run a command. */
+/** The items of a controls member: labels, and checkboxes and buttons that run a command. */
 function compositeControls(value: unknown): Rec[] {
   if (!Array.isArray(value)) throw new TypeError("composite controls items must be an array");
   return value.map((item) => {
     const given = record(item, "composite control must be an object");
     const { type } = given;
-    if (type !== "checkbox" && type !== "button") throw new TypeError("composite control type must be checkbox or button");
+    if (type === "label") {
+      for (const name of Object.keys(given)) {
+        if (name !== "type" && name !== "text") throw new TypeError(`composite label has no ${name}`);
+      }
+      return { type, text: string(given.text, "composite label text must be text") };
+    }
+    if (type !== "checkbox" && type !== "button") {
+      throw new TypeError("composite control type must be label, checkbox or button");
+    }
     const flags = type === "checkbox" ? ["checked"] : ["primary", "disabled"];
     for (const flag of flags) {
       if (given[flag] !== undefined && typeof given[flag] !== "boolean") {
@@ -2684,9 +2694,9 @@ export async function registerComposite(contribution: unknown) {
       if (given.preview !== undefined && typeof given.preview !== "boolean") throw new TypeError("preview must be a boolean");
       const value = await registration.track(request("openComposite", destinationAuthority(given), id,
         tab.title, tab.icon === null ? null : JSON.stringify(tab.icon), tab.resource, tab.toolbar ?? "[]",
-        tab.scrollLink ?? null, layout, given.preview ?? null));
+        tab.scrollLink ?? null, tab.tooltip, layout, given.preview ?? null));
       const target = presentationTarget(value.target);
-      let current = { title: tab.title as string, icon: tab.icon, resource: tab.resource, toolbar: tab.toolbar ?? "[]",
+      let current = { title: tab.title as string, icon: tab.icon, resource: tab.resource, tooltip: tab.tooltip, toolbar: tab.toolbar ?? "[]",
         scrollLink: tab.scrollLink ?? null };
       const owned = ownership(() => {}, async () => {
         try { await closePresentation(target); } catch (error) {
@@ -2704,12 +2714,13 @@ export async function registerComposite(contribution: unknown) {
             title: next.title ?? current.title,
             icon: given.icon === undefined ? current.icon : next.icon,
             resource: given.resource === undefined ? current.resource : next.resource,
+            tooltip: given.tooltip === undefined ? current.tooltip : next.tooltip,
             toolbar: next.toolbar ?? current.toolbar,
             scrollLink: next.scrollLink === undefined ? current.scrollLink : next.scrollLink,
           };
           await owned.track(request("updateComposite", destinationAuthority({ target }),
             merged.title, merged.icon === null ? null : JSON.stringify(merged.icon), merged.resource,
-            merged.toolbar, merged.scrollLink, layout));
+            merged.toolbar, merged.scrollLink, merged.tooltip, layout));
           current = merged;
         },
         async keep() {

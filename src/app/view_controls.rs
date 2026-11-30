@@ -11,8 +11,10 @@ use gpui_component::checkbox::Checkbox;
 use gpui_component::{Disableable as _, Sizable as _};
 use knot_protocol::{Command, CommandArgumentValue};
 
+use super::theme::{color, theme};
 use super::view_layout::RunCommand;
 use super::zoom;
+use crate::app::convert::ThemePaint as _;
 
 /// One checkbox or button of a controls member.
 #[derive(Clone, Debug, PartialEq, serde::Deserialize)]
@@ -23,6 +25,8 @@ use super::zoom;
     deny_unknown_fields
 )]
 pub(crate) enum ControlItem {
+    /// Muted text.
+    Label { text: String },
     Checkbox {
         label: String,
         #[serde(default)]
@@ -52,17 +56,21 @@ fn no_arguments() -> CommandArgumentValue {
 }
 
 impl ControlItem {
-    fn command(&self) -> Command {
+    /// The command a click runs; a label has none.
+    fn command(&self) -> Option<Command> {
         let (Self::Checkbox {
             command, arguments, ..
         }
         | Self::Button {
             command, arguments, ..
-        }) = self;
-        Command {
+        }) = self
+        else {
+            return None;
+        };
+        Some(Command {
             name: command.as_str().into(),
             arguments: arguments.clone(),
-        }
+        })
     }
 }
 
@@ -73,21 +81,38 @@ pub(crate) struct ControlsView {
 }
 
 impl ControlsView {
+    #[cfg(any(test, feature = "test-support"))]
+    pub(crate) fn labels(&self) -> Vec<String> {
+        self.items
+            .iter()
+            .filter_map(|item| match item {
+                ControlItem::Label { text } => Some(text.clone()),
+                _ => None,
+            })
+            .collect()
+    }
+
     pub(crate) fn new(items: Vec<ControlItem>, run: RunCommand) -> Self {
         Self { items, run }
     }
 }
 
 impl Render for ControlsView {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let items = self.items.iter().enumerate().map(|(index, item)| {
             let (run, command) = (self.run.clone(), item.command());
             let click = move |window: &mut Window, cx: &mut App| {
                 let handle = window.window_handle();
-                let (run, command) = (run.clone(), command.clone());
+                let (run, Some(command)) = (run.clone(), command.clone()) else {
+                    return;
+                };
                 cx.defer(move |cx| run(handle, command, cx));
             };
             let control = match item {
+                ControlItem::Label { text } => div()
+                    .text_color(theme(cx).paint_color(color::TEXT_MUTED))
+                    .child(text.clone())
+                    .into_any_element(),
                 ControlItem::Checkbox {
                     label,
                     checked,

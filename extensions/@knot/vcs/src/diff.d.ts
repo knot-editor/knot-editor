@@ -10,7 +10,7 @@ declare module "@knot/diff" {
 
   export const diffs: Contract<{
     open: FnSchema<
-      { readonly original: Snapshot | Open; readonly modified: Snapshot | Open; readonly line?: number; readonly preview?: boolean; readonly staged?: string },
+      { readonly original: Snapshot | Open; readonly modified: Snapshot | Open; readonly title?: string; readonly path?: string; readonly line?: number; readonly preview?: boolean; readonly staged?: string },
       string
     >;
     setText: FnSchema<{ readonly id: string; readonly side: "original" | "modified" | "staged"; readonly text: string }, void>;

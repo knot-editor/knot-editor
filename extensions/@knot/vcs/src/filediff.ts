@@ -127,6 +127,8 @@ export function createFileDiffs(deps: FileDiffDeps): FileDiffs {
     const id = await (await diffs.client()).open({
       original: { ...sides.original, ...language },
       modified,
+      title: `Diff: ${decodeURIComponent(file.slice(file.lastIndexOf("/") + 1))}`,
+      path: file,
       ...(line === undefined ? {} : { line }),
       ...(preview ? { preview } : {}),
       ...(sides.staged === sides.original.text ? {} : { staged: sides.staged }),

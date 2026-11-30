@@ -13,7 +13,7 @@ const sides = {
   modified: { label: "Now", text: "a\nB\nc\nd\nf\nG\nh\n" },
 };
 await commands.register("probe.snapshots", async () => {
-  open = await (await diffs.client()).open({ ...sides, line: 1 });
+  open = await (await diffs.client()).open({ ...sides, title: "Diff: x.txt", path: "file:///w/x.txt", line: 1 });
 });
 const numbered = (from, to) => Array.from({ length: to - from }, (_, line) => `line ${from + line}\n`).join("");
 await commands.register("probe.long", async () => {
@@ -82,7 +82,9 @@ fn a_diff_of_snapshots_shows_bands_wedges_and_a_strip_in_a_composite_tab(cx: &mu
     run(&window, "probe.snapshots", cx);
     wait_until(cx, |cx| !window.composite_links(cx).is_empty());
 
-    assert_eq!(window.composite_titles(cx), ["HEAD ↔ Now"]);
+    assert_eq!(window.composite_titles(cx), ["Diff: x.txt"]);
+    assert_eq!(window.composite_tooltips(cx), ["/w/x.txt\nHEAD ↔ Now"]);
+    assert_eq!(window.composite_labels(cx), ["HEAD", "Now"]);
     let editors = window.composite_editors(cx);
     assert_eq!(editors[0].text, "a\nb\nc\nd\ne\nf\ng\nh\n");
     assert_eq!(editors[1].text, "a\nB\nc\nd\nf\nG\nh\n");
@@ -153,6 +155,7 @@ fn the_layout_command_switches_between_side_by_side_and_inline(cx: &mut TestAppC
     assert_eq!(editors[0].text, "a\nB\nc\nd\nf\nG\nh\n");
     assert_eq!(editors[0].blocks, inline_blocks());
     assert_eq!(window.composite_links(cx), []);
+    assert_eq!(window.composite_labels(cx), ["HEAD ↔ Now"]);
     wait_until(cx, |cx| !bands(&window, cx)[0].0.is_empty());
     assert_eq!(
         bands(&window, cx)[0],
@@ -168,6 +171,7 @@ fn the_layout_command_switches_between_side_by_side_and_inline(cx: &mut TestAppC
     run(&window, "diff.toggleLayout", cx);
     wait_until(cx, |cx| window.composite_editors(cx).len() == 2);
     assert_eq!(window.composite_editors(cx)[1].blocks, []);
+    assert_eq!(window.composite_labels(cx), ["HEAD", "Now"]);
     wait_until(cx, |cx| window.composite_links(cx).len() == 3);
     wait_until(cx, |cx| {
         bands(&window, cx)
@@ -370,7 +374,8 @@ fn compare_with_saved_opens_the_file_on_disk_against_the_document(cx: &mut TestA
     run(&window, "diff.compareWithSaved", cx);
     wait_until(cx, |cx| !window.composite_links(cx).is_empty());
 
-    assert_eq!(window.composite_titles(cx), ["On Disk ↔ a.txt"]);
+    assert_eq!(window.composite_titles(cx), ["Diff: a.txt"]);
+    assert_eq!(window.composite_labels(cx), ["On Disk", "a.txt"]);
     let editors = window.composite_editors(cx);
     assert_eq!(editors[0].text, "one\ntwo\n");
     assert_eq!(editors[1].text, edited);
@@ -388,7 +393,7 @@ fn compare_with_saved_replaces_its_earlier_diff(cx: &mut TestAppContext) {
         CommandOutcome::InvalidTarget
     );
     wait_until(cx, |cx| {
-        window.composite_titles(cx) == ["On Disk ↔ a.txt"] && !window.composite_links(cx).is_empty()
+        window.composite_titles(cx) == ["Diff: a.txt"] && !window.composite_links(cx).is_empty()
     });
 }
 
@@ -428,7 +433,7 @@ fn show_difference_in_the_changed_on_disk_prompt_opens_the_diff(cx: &mut TestApp
         !window.composite_titles(cx).is_empty() && !window.composite_links(cx).is_empty()
     });
 
-    assert_eq!(window.composite_titles(cx), ["On Disk ↔ a.txt"]);
+    assert_eq!(window.composite_titles(cx), ["Diff: a.txt"]);
     assert_eq!(window.composite_editors(cx)[0].text, "one\nexternal\n");
 }
 
@@ -446,5 +451,5 @@ fn show_difference_in_a_save_conflict_opens_the_diff_and_cancels_the_save(cx: &m
     wait_until(cx, |cx| {
         !window.composite_titles(cx).is_empty() && !window.composite_links(cx).is_empty()
     });
-    assert_eq!(window.composite_titles(cx), ["On Disk ↔ a.txt"]);
+    assert_eq!(window.composite_titles(cx), ["Diff: a.txt"]);
 }

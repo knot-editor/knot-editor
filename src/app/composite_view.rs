@@ -36,6 +36,8 @@ pub(crate) struct CompositeTab {
     pub icon: Option<IconRef>,
     /// The resource whose decorations the tab shows, as a document tab does.
     pub resource: Option<ResourceUri>,
+    /// The text the tab's tooltip shows; the title when absent.
+    pub tooltip: Option<String>,
     pub toolbar: Vec<ToolbarButton>,
     /// Two editors whose scrolling follows each other.
     pub link: Option<ScrollLink>,
@@ -250,6 +252,12 @@ impl CompositeView {
     #[cfg(any(test, feature = "test-support"))]
     pub(crate) fn connector_links(&self, cx: &App) -> Vec<(Range<u32>, Range<u32>, String)> {
         self.layout.connector_links(cx)
+    }
+
+    /// The text of every label of the layout's controls, in layout order.
+    #[cfg(any(test, feature = "test-support"))]
+    pub(crate) fn control_labels(&self, cx: &App) -> Vec<String> {
+        self.layout.control_labels(cx)
     }
 
     /// The editors each connector joins, in layout order.
