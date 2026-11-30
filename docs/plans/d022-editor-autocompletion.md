@@ -128,33 +128,12 @@ slightly after the new request, since dropping the task is asynchronous.
 
 ### 3. Automatic and trigger-character opening
 
-✅ Implemented, awaiting the review gate. Deliverables: `completion.auto` and `completion.delay` settings; sessions open
-after the delay on typed word characters; trigger characters declared through
-`completionContract.serve(provider, { triggerCharacters })`, stored with the
-registration, opening a session immediately for the providers that declared
-them. Docs: semantic-UI completion section and `knot.d.ts`.
-
-Validation: model tests for when typing opens a session (word characters,
-deletion, trigger characters, setting off); product tests with gpui's test
-clock for the delay and for a trigger character reaching only its declaring
-provider.
-
-Review gate: manual `try.*` commands; the user types with a fixture provider
-that declares `.`.
-
-Implementation context:
-- Settings: register next to `COMPLETION_STYLES` in
-  `crates/knot-model/src/settings.rs`.
-- Serve options: `serveContract` in `bootstrap.ts` (around line 2217) and the
-  `serveContract` host operation in `src/app/extensions/host/handlers.rs`
-  (around line 3295) into `semantics.serve_contract`
-  (`src/app/extensions/semantics.rs`), stored on `ProviderRegistration`
-  (`crates/knot-model/src/providers.rs`) and copied into
-  `CompletionProviderRegistration`.
-- Typing hook: where the editor records typed text
-  (`RecordedCommand::typed` path in `crates/knot-model/src/editor`), returning
-  a "schedule completion" effect the view runs with a gpui timer, revalidated
-  by generation when it fires.
+✅ Done and approved. Typed words open a session after `completion.delay` under
+`completion.auto`, and a declared trigger character opens one at once for its
+providers only; see
+[semantic UI: completion](../architecture/semantic-ui.md#completion-ownership-and-aggregation),
+[settings](../settings.md), and `knot.d.ts`. The trigger open is deferred past
+the editor view's update, since typing reaches it from inside that update.
 
 ### 4. The bundled words provider
 
