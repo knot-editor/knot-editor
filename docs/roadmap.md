@@ -13,7 +13,7 @@ Every item has the same shape:
 - **Description** says what is missing today and when it becomes worth doing,
   then what to build.
 
-The next unused ID is **D239**, and for bugs **B002**; take it for a new item and bump this line.
+The next unused ID is **D240**, and for bugs **B002**; take it for a new item and bump this line.
 
 Each section is ordered so that an item comes after the items it depends on,
 wherever the sections allow it. Items with no dependencies are ordered by
@@ -236,8 +236,18 @@ hold the analyses that support some items.
     fallback group used only when language providers return nothing, as in VS
     Code and Zed; map LSP's `InsertReplaceEdit` onto the Enter and Tab ranges;
     and add commit characters, documentation panels, snippets, and richer
-    edits to the completion contract. AI inline suggestions are a separate
-    streamed contract over D145 and are not part of this item.
+    edits to the completion contract. AI inline suggestions are a separate item
+    (D239).
+
+- **D239 — Inline suggestions (AI)**
+  - Depends on: D145
+  - Description: The `completion` contract answers once per request, so slow
+    or streamed suggestions need a separate Knot-defined contract. A provider
+    would stream multi-line results, cancel as the user types, and show them
+    as virtual text (D145), accepted with their own keys rather than the
+    list's. Do it when an AI provider is wanted: decide the streaming shape,
+    how an accepted suggestion records for undo, and how it coexists with the
+    completion list.
 
 - **D125 — Tasks and run configurations**
   - Depends on: D089, D124
