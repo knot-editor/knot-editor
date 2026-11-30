@@ -105,8 +105,9 @@ track whenever the text overflows. They are indicators; dragging them is 3b.
 
 Both editor bars take the pointer: dragging a thumb scrolls its axis, pressing
 the track beside it centers the thumb there, and the track shows stronger under
-the pointer. The track was already always visible, so hover only strengthens it.
-Terminals keep their fading thumb, which has no pointer input.
+the pointer, with the arrow cursor over it. The track was already always visible,
+so hover only strengthens it. Terminals share the scrollbar: a persistent track
+over their scrollback, dragged the same way.
 
 **Review gate:** drag both thumbs in a long, wide file and in a diff.
 

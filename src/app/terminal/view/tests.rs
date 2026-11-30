@@ -472,3 +472,46 @@ fn punctuation_runs_split_into_per_cell_pieces(cx: &mut TestAppContext) {
     });
     cx.update(|_, cx| session.update(cx, |session, cx| session.close(cx)));
 }
+
+#[cfg(unix)]
+#[gpui::test]
+fn dragging_the_scrollbar_thumb_scrolls_the_scrollback(cx: &mut TestAppContext) {
+    use super::*;
+
+    let session = cx.new(|cx| TerminalSession::new_with_options(read_line(), cx));
+    let (view, cx) = cx.add_window_view(|_, cx| TerminalView::new(session.clone(), cx));
+    cx.refresh().unwrap();
+    cx.update(|_, cx| {
+        session.read(cx).with_terminal(|terminal| {
+            let lines: String = (0..200).map(|n| format!("line {n}\r\n")).collect();
+            terminal.write(lines.as_bytes())
+        });
+    });
+    cx.refresh().unwrap();
+    let offset = |cx: &mut gpui::VisualTestContext| {
+        cx.read(|cx| {
+            session
+                .read(cx)
+                .with_terminal(|terminal| terminal.scrollbar().offset)
+                .unwrap()
+        })
+    };
+    let (bounds, scroll) = cx.read(|cx| view.read(cx).scrollbar.unwrap());
+    let max = (scroll.total - scroll.visible) as u64;
+    assert_eq!(offset(cx), max);
+
+    // Press the track above the thumb, then drag back down past the end.
+    let x = bounds.origin.x + bounds.size.width - px(6.);
+    let top = point(x, bounds.origin.y + px(2.));
+    cx.simulate_mouse_down(top, MouseButton::Left, gpui::Modifiers::default());
+    assert_eq!(offset(cx), 0);
+    cx.simulate_mouse_move(
+        point(x, bounds.origin.y + bounds.size.height + px(500.)),
+        MouseButton::Left,
+        gpui::Modifiers::default(),
+    );
+    assert_eq!(offset(cx), max);
+    cx.simulate_mouse_up(top, MouseButton::Left, gpui::Modifiers::default());
+    cx.read(|cx| assert!(view.read(cx).scrollbar_drag.is_none()));
+    cx.update(|_, cx| session.update(cx, |session, cx| session.close(cx)));
+}

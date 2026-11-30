@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::app::convert::ThemePaint as _;
-use crate::app::scrollbar::{Axis, Scroll, paint_track};
+use crate::app::scrollbar::{Axis, Scroll, hovered, paint_track};
 
 impl Render for EditorView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
@@ -1033,6 +1033,9 @@ impl Element for EditorElement {
                 let active = view.scrollbar_drag.map(|drag| drag.axis) == Some(axis)
                     || view.scrollbar_hover == Some(axis);
                 paint_track(window, cx, axis, bounds, scroll, active, colors.scrollbar);
+                if active || hovered(axis, bounds, scroll, window.mouse_position(), cx) {
+                    window.set_cursor_style(CursorStyle::Arrow, &hitboxes.text);
+                }
             }
         });
     }
