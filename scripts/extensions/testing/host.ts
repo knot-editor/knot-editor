@@ -434,18 +434,21 @@ export function setRecord(key: string, value: Knot.JsonValue) {
 
 // Documents and windows ----------------------------------------------------
 
-const utf8 = new TextEncoder();
-const byteLength = (text: string) => utf8.encode(text).length;
+const byteLength = (text: string) => Buffer.byteLength(text, "utf8");
+
+const scalarBytes = (code: number) => (code < 0x80 ? 1 : code < 0x800 ? 2 : code < 0x10000 ? 3 : 4);
 
 /** The UTF-16 index of a UTF-8 byte offset into `text`, or undefined when it
  * splits a scalar or is out of bounds. */
 function utf16AtByte(text: string, offset: number): number | undefined {
   let bytes = 0;
   let index = 0;
-  for (const character of text) {
+  while (index < text.length) {
     if (bytes === offset) return index;
-    bytes += byteLength(character);
-    index += character.length;
+    if (bytes > offset) return undefined;
+    const code = text.codePointAt(index)!;
+    bytes += scalarBytes(code);
+    index += code > 0xffff ? 2 : 1;
   }
   return bytes === offset ? index : undefined;
 }
