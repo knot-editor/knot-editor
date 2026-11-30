@@ -433,6 +433,26 @@ impl TestEditor {
             .update(cx, |editor, cx| editor.fold(first..last + 1, cx))
     }
 
+    /// The open completion list as (label, detail) rows, or None when no
+    /// list is open.
+    pub fn completion_rows(
+        &self,
+        cx: &mut TestAppContext,
+    ) -> Option<Vec<(String, Option<String>)>> {
+        cx.read(|cx| {
+            let editor = self.editor.read(cx);
+            let surface = editor.completion_surface()?;
+            Some(
+                surface
+                    .snapshot()
+                    .items
+                    .iter()
+                    .map(|item| (item.label.clone(), item.detail.clone()))
+                    .collect(),
+            )
+        })
+    }
+
     /// The collapsed folds as line ranges, first line to one past the last.
     pub fn folds(&self, cx: &mut TestAppContext) -> Vec<std::ops::Range<usize>> {
         cx.read(|cx| self.editor.read(cx).folds())

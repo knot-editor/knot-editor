@@ -137,6 +137,8 @@ the editor view's update, since typing reaches it from inside that update.
 
 ### 4. The bundled words provider
 
+Implemented; awaiting the review gate.
+
 Deliverables: `extensions/@knot/words` with incremental per-document indexes,
 the scopes and settings above, registered in `knot-ext-workbench`. Docs:
 semantic-UI completion section names the bundled provider.

@@ -12,6 +12,7 @@ fn bundled_packages_load_with_product_discovery(cx: &mut TestAppContext) {
         "@knot/projects",
         "@knot/find",
         "@knot/word-highlight",
+        "@knot/words",
         "@knot/search-everywhere",
         "@knot/language-c",
         "@knot/language-css",

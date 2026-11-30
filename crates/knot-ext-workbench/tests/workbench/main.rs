@@ -10,6 +10,7 @@ mod projects;
 mod search_everywhere;
 mod themes;
 mod word_highlight;
+mod words;
 
 mod bundled {
     pub const PACKAGES: &[knot_bundled::BundledSource] = knot_ext_workbench::PACKAGES;

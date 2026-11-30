@@ -200,7 +200,10 @@ and tracks selection by item identity, so presentation updates never restart
 provider work. While it shows, the editor holds the `completion` key context
 for the list's [commands](commands.md#completion-keys). Acceptance resolves
 the selected identity through the controller and replaces the prefix (Enter)
-or the prefix and the suffix (Tab) as one undo step.
+or the prefix and the suffix (Tab) as one undo step. The bundled
+`@knot/words` package is one such provider: it keeps a word index per open
+document, updated line by line from buffer changes, and offers the words of
+the current document and of the open documents its `words.scope` allows.
 
 - Completion composition is feature-specific and independent of arrival timing.
   Filtering, ranking, and deduplication rules live in the
