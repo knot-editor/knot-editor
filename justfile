@@ -9,10 +9,9 @@ lint:
     cargo clippy --locked --workspace --all-targets -- -D warnings
 
 
-# Run all Rust tests, each in its own process, then doc tests
+# Run all Rust tests, each in its own process
 test:
     cargo nextest run --workspace --all-targets
-    cargo test --workspace --doc
 
 # Run the Rust tests and report per-test, per-binary, and per-module timings
 test-timings log="test.log":

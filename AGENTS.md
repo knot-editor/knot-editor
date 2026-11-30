@@ -69,6 +69,7 @@ command names freely, with no migrations or compatibility shims.
 - Run `cargo fmt` once at the end of Rust work, before committing. Do not use
   `cargo fmt --check` or manually format individual files.
 
+- Don't write doc tests (code blocks in doc comments); write unit tests.
 - Keep the design simple: no abstractions "just in case", and no handling of
   extremely unlikely edge cases. This is a text editor used by humans.
 - Be brief and direct. The user knows the repo rules; don't recite them or ask

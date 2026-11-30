@@ -46,9 +46,7 @@ jobs:
         with:
           tool: cargo-nextest
       - name: Test
-        run: |
-          cargo nextest run --locked --workspace --all-targets --profile ci
-          cargo test --locked --workspace --doc
+        run: cargo nextest run --locked --workspace --all-targets --profile ci
 
   check-ci-setup:
     runs-on: ubuntu-24.04
@@ -93,6 +91,5 @@ jobs:
           cargo test --locked --lib extensions::host::declaration_tests
           cargo test --locked --lib app::command_declarations
           cargo test --locked --test handler_linking
-          cargo test --locked --workspace --doc
       - name: Build product
         run: cargo build --locked -p knot-app

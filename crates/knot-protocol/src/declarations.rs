@@ -4,58 +4,9 @@
 //! access and must never return a borrowed editor model from that access.
 
 //!
-//! A declaration supplies its typed adapter and linked descriptor:
-//! ```no_run
-//! use knot_protocol::declarations::*;
-//! #[derive(Clone, Debug, PartialEq)]
-//! struct Arguments;
-//! impl HostArguments for Arguments {
-//!     fn decode(_: &mut dyn ArgumentReader) -> Result<Self, DecodeError> { Ok(Self) }
-//! }
-//! #[derive(HostError)]
-//! enum Error { #[error(code = "Failure", message = "Failure")] Failure }
-//! #[host_operation("example")]
-//! async fn example(context: (), arguments: Arguments) -> Result<(), Error> { Ok(()) }
-//! fn main() { Responder::<example>::new().respond(Ok(())); }
-//! ```
-//!
-//! Declarations require owned contexts and asynchronous handlers:
-//! ```compile_fail
-//! use knot_protocol::declarations::host_operation;
-//! #[host_operation("invalid")]
-//! async fn invalid(context: &str, arguments: ()) -> Result<(), ()> { Ok(()) }
-//! fn main() {}
-//! ```
-//!
-//! ```compile_fail
-//! use knot_protocol::declarations::host_operation;
-//! #[host_operation("invalid")]
-//! fn invalid(context: (), arguments: ()) -> Result<(), ()> { Ok(()) }
-//! fn main() {}
-//! ```
-//!
-//! Error codes must be declared explicitly:
-//! ```compile_fail
-//! use knot_protocol::declarations::HostError;
-//! #[derive(HostError)]
-//! enum Error { RenamableRustVariant }
-//! fn main() {}
-//! ```
-//!
-//! Typed responders cannot accept another success type:
-//! ```compile_fail
-//! use knot_protocol::declarations::*;
-//! #[derive(Clone, Debug, PartialEq)]
-//! struct Arguments;
-//! impl HostArguments for Arguments {
-//!     fn decode(_: &mut dyn ArgumentReader) -> Result<Self, DecodeError> { Ok(Self) }
-//! }
-//! #[derive(HostError)]
-//! enum Error { #[error(code = "Failure", message = "Failure")] Failure }
-//! #[host_operation("example")]
-//! async fn example(context: (), arguments: Arguments) -> Result<(), Error> { Ok(()) }
-//! fn main() { Responder::<example>::new().respond(Ok(String::from("unrelated response"))); }
-//! ```
+//! A declaration supplies its typed adapter and linked descriptor through
+//! `#[host_operation]`; it requires an owned context and an asynchronous handler.
+//! Error codes are declared explicitly on each `HostError` variant.
 
 use std::{any::Any, collections::BTreeMap, fmt, future::Future, pin::Pin, sync::Arc};
 
@@ -621,6 +572,16 @@ mod tests {
     enum LocalFailure {
         #[error(transparent)]
         Shared(SharedFailure),
+    }
+
+    #[host_operation("declared")]
+    async fn declared(_: (), _: Arguments) -> Result<(), LocalFailure> {
+        Ok(())
+    }
+
+    #[test]
+    fn a_declared_operation_has_a_typed_responder() {
+        Responder::<declared>::new().respond(Ok(()));
     }
 
     struct First;

@@ -18,8 +18,8 @@ quit that Knot to run your build.
 Rust tests run under [cargo-nextest](https://nexte.st), which runs each test
 in its own process and in parallel across test binaries: install it with
 `cargo install --locked cargo-nextest` and run `cargo nextest run
---workspace --all-targets`. Nextest does not run doc tests, so `just test` and CI also run
-`cargo test --workspace --doc`. [`.config/nextest.toml`](../.config/nextest.toml) holds the
+--workspace --all-targets`. The project writes no doc tests: nextest does not run
+them and their harness is slow. [`.config/nextest.toml`](../.config/nextest.toml) holds the
 `ci` profile, which reports every failure instead of stopping at the first.
 `just test-timings` runs the suite under the `timings` profile and prints the
 slowest tests and the totals per binary and module; compare runs on one
@@ -30,7 +30,7 @@ to `main`:
 
 - The Rust job uses Ubuntu 24.04. It checks that formatting produces no diff,
   runs Clippy with warnings as errors, and tests all Rust targets under
-  nextest, then doc tests. Clippy and tests use the committed `Cargo.lock`
+  nextest. Clippy and tests use the committed `Cargo.lock`
   through `--locked`.
 - The check-ci-setup job runs actionlint on every workflow file and tests the
   nightly cask rendering.
