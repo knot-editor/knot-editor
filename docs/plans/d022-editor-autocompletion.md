@@ -137,26 +137,11 @@ the editor view's update, since typing reaches it from inside that update.
 
 ### 4. The bundled words provider
 
-Implemented; awaiting the review gate.
-
-Deliverables: `extensions/@knot/words` with incremental per-document indexes,
-the scopes and settings above, registered in `knot-ext-workbench`. Docs:
-semantic-UI completion section names the bundled provider.
-
-Validation: package unit tests (`extensions/@knot/words/test`) for indexing,
-incremental updates, scope and ranking; a `knot-ext-workbench` integration test
-typing in two open documents of one language and one of another.
-
-Review gate: the user uses word completion in real editing for a while; the
-latency log decides whether the request needs the line text.
-
-Implementation context:
-- Mirror `extensions/@knot/word-highlight` (`knot.jsonc`, `src/main.ts`,
-  `src/settings.ts`, document tracking through `workbench` observation).
-- Add `"words"` to `crates/knot-ext-workbench/build.rs` and an integration test
-  under `crates/knot-ext-workbench/tests/`.
-- Index updates from `Buffer.onDidChange` edits (`BufferChange.edits` in
-  `beforeRevision` coordinates).
+✅ Done and approved. `@knot/words` keeps incremental per-document word indexes
+and answers with the scopes in `words.scope`; see
+[semantic UI: completion](../architecture/semantic-ui.md#completion-ownership-and-aggregation)
+and [settings](../settings.md). Measured while typing, a request takes 2–3 ms,
+so the request does not carry the current line's text.
 
 ### 5. Wrap-up
 
