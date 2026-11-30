@@ -101,15 +101,11 @@ snapshot side can wrap independently of the working side.
 Editors keep a vertical and, while unwrapped, a horizontal scrollbar on a faint
 track whenever the text overflows. They are indicators; dragging them is 3b.
 
-### 3b. Draggable scrollbars
+### 3b. Draggable scrollbars ✅
 
-Both editor bars take the pointer: dragging a thumb scrolls its axis, pressing
-the track beside it centers the thumb there, and the track shows stronger under
-the pointer, with the arrow cursor over it. The track was already always visible,
-so hover only strengthens it. Terminals share the scrollbar: a persistent track
-over their scrollback, dragged the same way.
-
-**Review gate:** drag both thumbs in a long, wide file and in a diff.
+Editor and terminal scrollbars take the pointer: dragging a thumb scrolls,
+pressing the track centers the thumb there, the track strengthens under the
+pointer, and the arrow cursor shows over it.
 
 ### 4. One diff per file
 
