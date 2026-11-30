@@ -47,7 +47,7 @@ async function backend(id: string, roots: string[], fake: Fake) {
       fake.statuses.push(repository);
       return { files: [], groups: groups as never };
     },
-    compare: () => null,
+   
     rollback: () => {},
     commitOptions: () => [
       { id: "amend", label: "Amend" },

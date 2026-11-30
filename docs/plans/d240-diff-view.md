@@ -107,7 +107,7 @@ Editor and terminal scrollbars take the pointer: dragging a thumb scrolls,
 pressing the track centers the thumb there, the track strengthens under the
 pointer, and the arrow cursor shows over it.
 
-### 4. One diff per file
+### 4. One diff per file ✅
 
 - The Changes view opens the file's HEAD ↔ Working Copy diff (shared with
   Compare with Last Commit, one per file), staged hunks dimmed; staging or
@@ -118,11 +118,8 @@ staging keeps the tab and updates `staged`, and deleted/untracked sides.
 **Review gate:** stage and unstage a file and an untracked file with its diff
 open; the tab never closes or moves.
 
-**Implementation context:** `extensions/@knot/vcs/src/changes.ts`
-(`openFileChanges`, `followDiffs`, `moveDiff` go away; `open` is keyed by
-group today), `extensions/@knot/vcs/src/extension.ts` `showChanges` (the
-follow's `diff`, `staged`). The backend's `compare` may become unused; remove
-it if so.
+**Done:** `extensions/@knot/vcs/src/filediff.ts` owns the per-file diff for the
+Changes view and Compare with Last Commit; the backend's `compare` is gone.
 
 ### 5. Titles and side headers
 

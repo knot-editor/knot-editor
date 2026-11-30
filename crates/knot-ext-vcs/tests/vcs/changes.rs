@@ -220,12 +220,16 @@ fn an_untracked_diff_compares_nothing_with_the_working_file(cx: &mut TestAppCont
 }
 
 #[gpui::test]
-fn an_open_diff_closes_when_the_file_has_no_change_left_in_its_group(cx: &mut TestAppContext) {
+fn an_open_diff_follows_staging_and_commits_in_place(cx: &mut TestAppContext) {
     let (_product, window, tree, directory) = show(cx);
-    tree.gesture("s.txt", "doubleClick", cx);
+    tree.gesture("a.txt", "doubleClick", cx);
     wait_until(cx, |cx| !texts(&window, cx).is_empty());
-    git(directory.path(), &["commit", "-q", "-m", "s", "s.txt"]);
-    wait_until(cx, |cx| window.composite_titles(cx).is_empty());
+    git(directory.path(), &["add", "a.txt"]);
+    git(directory.path(), &["commit", "-q", "-m", "a", "a.txt"]);
+    wait_until(cx, |cx| {
+        texts(&window, cx) == [("a2\n".to_owned(), "a2\n".to_owned())]
+    });
+    assert_eq!(window.composite_titles(cx).len(), 1);
 }
 
 /// `git status --porcelain` of the repository.

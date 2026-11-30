@@ -38,7 +38,7 @@ async function backend(id: string, answers: Answers) {
       files: await (answers.status ?? (() => []))(repository),
       groups: answers.groups ?? [],
     }),
-    compare: () => null,
+   
     rollback: () => {},
     commitOptions: () => [],
     commitMessage: () => null,
@@ -242,7 +242,7 @@ test("a document outside every root decorates its own repository", async () => {
     repositoryOf: (directory) => (directory.startsWith(OUTSIDE) ? OUTSIDE : null),
     baseline: () => null,
     status: () => ({ files: [{ file: `${OUTSIDE}/f.txt`, status: "modified" }], groups: [] }),
-    compare: () => null,
+   
     rollback: () => {},
     commitOptions: () => [],
     commitMessage: () => null,
@@ -339,7 +339,7 @@ test("statusChanged pulls status and leaves the baselines alone", async () => {
       return null;
     },
     status: () => ({ files: entries, groups: [] }),
-    compare: () => null,
+   
     rollback: () => {},
     commitOptions: () => [],
     commitMessage: () => null,

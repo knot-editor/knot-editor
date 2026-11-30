@@ -145,17 +145,14 @@ lists the backend's actions, then Show Diff (files) and Open File, then the
 [native file commands](commands.md#file-commands).
 
 A click on a file runs `vcs.showFileChanges` as a preview diff, and double-click or Enter as
-a regular one; the command asks the
-backend's `compare({ repository, group, file })` for the sides of that file's diff
-in that group, an `original` snapshot and a `modified` side that is either
-`"document"` (the working file, editable) or a snapshot, and opens them through
-the `diff` contract; `null` means the file has no diff there. The working file is
-loaded without a tab of its own. Each file and group
-keeps at most one diff, and a second request shows that tab, keeping it for
-double-click or Enter. When the repository's status is pulled again, snapshot sides are replaced
-and the tab closes once `compare` returns null; when another group of the snapshot
-lists the file, such as Staged after staging, the same kind of tab (preview or kept)
-opens on that group instead.
+a regular one. Whichever group lists the file, it opens the one diff the file has,
+HEAD against the working file's document (editable, loaded without a tab of its own),
+with staged hunks dimmed through the diff's `staged` text; Compare with Last Commit
+shares that tab. A deleted file has an empty read-only modified side and an
+untracked one an empty "Empty" original. A second request shows the open tab,
+keeping it for double-click or Enter. When the repository's status is pulled again,
+the original and staged texts are replaced in place, so staging never closes or moves
+the tab; it closes only when the file has no diff left.
 
 `vcs.rollbackFile` (Rollback File) works from the palette on the focused editor's
 file. It confirms, saying that unsaved edits will be lost when the document is
@@ -307,12 +304,7 @@ not register.
 - **Groups** come from the same `porcelain=v2` output, one `git` call per
   refresh: Staged (index column set), Unstaged (worktree column set), Conflicts
   (`u` entries, listed only when there are any), and Untracked (`?` entries). A
-  staged file edited again is in Staged and in Unstaged. `compare` reads sides with
-  `git cat-file --filters`: HEAD and the index for Staged, the index and the
-  working file for Unstaged, HEAD and the working file for Conflicts, and empty
-  and the working file for Untracked. A staged rename's original is the old path
-  in HEAD, a deleted file's modified side is empty, and a binary file or a folder
-  has no comparison.
+  staged file edited again is in Staged and in Unstaged.
 - **Actions** are commands `@knot/git` registers outside the palette, each one
   `git` call over literal pathspecs: Stage (`git add`) on Unstaged, Conflicts, and
   Untracked; Unstage (`git restore --staged`) on Staged; Discard (`git restore`,

@@ -20,7 +20,7 @@ async function backend(id: string) {
     repositoryOf: () => null,
     baseline: () => null,
     status: () => ({ files: [], groups: [] }),
-    compare: () => null,
+   
     rollback: () => {},
     commitOptions: () => [],
     commitMessage: () => null,

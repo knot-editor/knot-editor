@@ -44,9 +44,6 @@ export const vcs = defineContract("vcs", {
   backends: s.fn(s.void(), s.array(s.string())),
 });
 
-/** One side of a diff: a label and the text shown under it. */
-const side = s.object({ label: s.string(), text: s.string() });
-
 /**
  * What a group offers on its rows. `command` is one of the backend's own
  * commands, run with `{ repository, group, path }` where `path` is the file,
@@ -116,19 +113,6 @@ function defineBackend(id: string) {
           }),
         ),
       }),
-    ),
-    /**
-     * The sides of a file's diff in a group, or null when it has none there.
-     * `modified` is `"document"` for the working file, opened editable.
-     */
-    compare: s.fn(
-      s.object({ repository: s.string(), group: s.string(), file: s.string() }),
-      s.nullable(
-        s.object({
-          original: side,
-          modified: s.union([s.literal("document"), side]),
-        }),
-      ),
     ),
     /** Restores the path, a file or folder URI, to its baseline on disk, after confirming with the user. */
     rollback: s.fn(s.object({ repository: s.string(), path: s.string() }), s.void()),

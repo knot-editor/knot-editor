@@ -13,7 +13,6 @@ await backendContract("fixed").serve({
   repositoryOf: () => null,
   baseline: () => ({ text: "a\nb\nc\nd\n" }),
   status: () => ({ files: [], groups: [] }),
-  compare: () => null,
   rollback: () => {},
   commitOptions: () => [],
   commitMessage: () => null,

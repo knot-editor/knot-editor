@@ -14,10 +14,12 @@ const REPOSITORY = { backend: "one", root: ROOT };
 const VIEW = "vcs.changes.tree";
 
 type Side = { label: string; text: string };
-type Compared = { original: Side; modified: "document" | Side } | null;
+type Baseline = { text: string; staged?: string } | null;
+type Entry = { file: string; status: "added" | "modified" | "deleted" | "renamed" | "untracked" | "conflicted" };
 type Shown = {
   options: { original: Side; modified: { label: string; document?: string; text?: string }; preview?: boolean };
   original: string;
+  staged?: string;
   closed: boolean;
   kept: boolean;
   activated: number;
@@ -40,6 +42,7 @@ beforeEach(async () => {
       const diff = shown[Number(id.slice(5)) - 1]!;
       if (diff.closed) throw new Error("closed");
       if (side === "original") diff.original = text;
+      if (side === "staged") diff.staged = text;
     },
     keep: (id) => {
       shown[Number(id.slice(5)) - 1]!.kept = true;
@@ -59,7 +62,7 @@ const settle = async () => {
   for (let turn = 0; turn < 8; turn += 1) await new Promise((resolve) => setImmediate(resolve));
 };
 
-type Answers = { groups: Group[]; compare?: (group: string, file: string) => Compared };
+type Answers = { groups: Group[]; files?: Entry[]; baseline?: (file: string) => Baseline; ref?: string };
 
 const STAGE: GroupAction = { label: "Stage", icon: "git.stage", command: "git.stage", on: ["file", "folder", "group"] as const, showOnHover: true };
 const ROLLBACK: GroupAction = { label: "Rollback", command: "git.rollback", on: ["file"], menuOnly: true };
@@ -69,15 +72,14 @@ async function backend(id: string, answers: Answers, root = ROOT) {
   const serving = await backendContract(id).serve({
     repositories: () => [root],
     repositoryOf: () => null,
-    baseline: () => null,
-    status: () => ({ files: [], groups: answers.groups as never }),
-    compare: ({ group, file }) => (answers.compare ?? (() => null))(group, file),
+    baseline: ({ file }) => (answers.baseline ?? (() => null))(file),
+    status: () => ({ files: answers.files ?? [], groups: answers.groups as never }),
     rollback: () => {},
     commitOptions: () => [],
     commitMessage: () => null,
     commit: () => null,
     hunkActions: () => [],
-    ref: () => null,
+    ref: () => ({ label: answers.ref ?? "main" }),
   });
   await (await vcs.client()).register(id);
   await settle();
@@ -202,10 +204,11 @@ const FILE = `${ROOT}/a.txt`;
 
 test("a click opens a preview diff, and double click and Enter a regular one", async () => {
   const window = host.openWindow({ roots: [ROOT] });
-  host.addDocument({ uri: FILE, text: "new\n", language: "markdown" });
+  const id = host.addDocument({ uri: FILE, text: "new\n", language: "markdown" });
   await backend("one", {
     groups: [group("staged", "Staged", [FILE])],
-    compare: (groupId, file) => ({ original: { label: "HEAD", text: "old\n" }, modified: { label: "Index", text: "new\n" } }),
+    files: [{ file: FILE, status: "modified" }],
+    baseline: () => ({ text: "old\n" }),
   });
   const gesture = (name: string) => ({ gesture: name, arguments: showArguments("staged", FILE) });
   await host.run("vcs.showFileChanges", { window, view: VIEW, arguments: gesture("middleClick") });
@@ -213,8 +216,8 @@ test("a click opens a preview diff, and double click and Enter a regular one", a
   await host.run("vcs.showFileChanges", { window, view: VIEW, arguments: gesture("click") });
   assert.equal(shown.length, 1);
   assert.equal(shown[0]!.options.preview, true);
-  assert.deepEqual(shown[0]!.options.original, { label: "HEAD", text: "old\n", language: "markdown" });
-  assert.deepEqual(shown[0]!.options.modified, { label: "Index", text: "new\n", language: "markdown" });
+  assert.deepEqual(shown[0]!.options.original, { label: "main", text: "old\n", language: "markdown" });
+  assert.deepEqual(shown[0]!.options.modified, { label: "Working Copy", document: id });
   // The row whose diff is open shows it, and a double click keeps it.
   await host.run("vcs.showFileChanges", { window, view: VIEW, arguments: gesture("click") });
   assert.deepEqual([shown.length, shown[0]!.activated, shown[0]!.kept], [1, 1, false]);
@@ -227,84 +230,68 @@ test("a click opens a preview diff, and double click and Enter a regular one", a
   assert.equal(shown[1]!.options.preview, undefined);
 });
 
-test("an unstaged diff edits the working file's document", async () => {
-  const window = host.openWindow({ roots: [ROOT] });
-  const id = host.addDocument({ uri: FILE, text: "new\n" });
-  await backend("one", {
-    groups: [group("unstaged", "Unstaged", [FILE])],
-    compare: () => ({ original: { label: "Index", text: "old\n" }, modified: "document" }),
-  });
-  await host.run("vcs.showFileChanges", { window, arguments: showArguments("unstaged", FILE) });
-  assert.deepEqual(shown[0]!.options.modified, { label: "Working Copy", document: id });
-});
-
-test("a second request reuses the open diff of the file and group, and another group has its own", async () => {
+test("every group opens the same tab of the file, with staged hunks in the staged text", async () => {
   const window = host.openWindow({ roots: [ROOT] });
   host.addDocument({ uri: FILE, text: "new\n" });
   await backend("one", {
     groups: [group("staged", "Staged", [FILE]), group("unstaged", "Unstaged", [FILE])],
-    compare: (groupId) => ({ original: { label: groupId, text: "old\n" }, modified: { label: "Other", text: "new\n" } }),
+    files: [{ file: FILE, status: "modified" }],
+    baseline: () => ({ text: "old\n", staged: "mid\n" }),
   });
   await host.run("vcs.showFileChanges", { window, arguments: showArguments("staged", FILE) });
   await host.run("vcs.showFileChanges", { window, arguments: showArguments("unstaged", FILE) });
-  assert.deepEqual(shown.map((diff) => diff.closed), [false, false]);
-  await host.run("vcs.showFileChanges", { window, arguments: showArguments("staged", FILE) });
-  assert.deepEqual(shown.map((diff) => [diff.closed, diff.activated]), [[false, 1], [false, 0]]);
+  assert.equal(shown.length, 1);
+  assert.equal(shown[0]!.activated, 1);
+  assert.equal((shown[0]!.options as { staged?: string }).staged, "mid\n");
 });
 
-test("an open diff follows each new snapshot and closes when the file has no diff left", async () => {
-  const window = host.openWindow({ roots: [ROOT] });
-  host.addDocument({ uri: FILE, text: "new\n" });
-  let text: string | null = "old\n";
-  await backend("one", {
-    groups: [group("staged", "Staged", [FILE])],
-    compare: () => (text === null ? null : { original: { label: "HEAD", text }, modified: { label: "Index", text: "new\n" } }),
-  });
-  await host.run("vcs.showFileChanges", { window, arguments: showArguments("staged", FILE) });
-  text = "older\n";
-  await (await vcs.client()).changed({ backend: "one", repository: ROOT });
-  await settle();
-  assert.equal(shown[0]!.original, "older\n");
-  assert.equal(shown[0]!.closed, false);
-  text = null;
-  await (await vcs.client()).changed({ backend: "one", repository: ROOT });
-  await settle();
-  assert.equal(shown[0]!.closed, true);
-});
-
-test("a diff whose file moved to another group opens there in the same kind of tab", async () => {
+test("staging updates the open diff in place and never closes it", async () => {
   const window = host.openWindow({ roots: [ROOT] });
   host.addDocument({ uri: FILE, text: "new\n" });
   const answers: Answers = {
     groups: [group("unstaged", "Unstaged", [FILE])],
-    compare: (groupId, file) => {
-      const listed = answers.groups.find((candidate) => candidate.id === groupId)?.files.includes(file);
-      return listed ? { original: { label: groupId, text: "old\n" }, modified: { label: "Other", text: "new\n" } } : null;
-    },
+    files: [{ file: FILE, status: "modified" }],
+    baseline: () => ({ text: "old\n" }),
   };
   await backend("one", answers);
-  await host.run("vcs.showFileChanges", { window, arguments: { gesture: "click", arguments: showArguments("unstaged", FILE) } });
-  // Staged: the unstaged preview is replaced by a staged preview.
+  await host.run("vcs.showFileChanges", { window, arguments: showArguments("unstaged", FILE) });
+  // Staged: the file changes group and the baseline gains staged text.
   answers.groups = [group("staged", "Staged", [FILE])];
+  answers.baseline = () => ({ text: "old\n", staged: "new\n" });
   await (await vcs.client()).changed({ backend: "one", repository: ROOT });
   await settle();
-  assert.deepEqual(shown.map((diff) => [diff.options.original.label, diff.closed, diff.options.preview]), [
-    ["unstaged", true, true],
-    ["staged", false, true],
-  ]);
-  // A kept tab stays kept, and a file in no group closes it.
-  await host.run("vcs.showFileChanges", { window, arguments: { gesture: "doubleClick", arguments: showArguments("staged", FILE) } });
-  answers.groups = [group("unstaged", "Unstaged", [FILE])];
+  assert.equal(shown.length, 1);
+  assert.equal(shown[0]!.closed, false);
+  assert.equal(shown[0]!.staged, "new\n");
+  // The baseline follows a new commit.
+  answers.baseline = () => ({ text: "new\n" });
   await (await vcs.client()).changed({ backend: "one", repository: ROOT });
   await settle();
-  assert.deepEqual(shown.slice(2).map((diff) => [diff.options.original.label, diff.closed, diff.options.preview]), [["unstaged", false, undefined]]);
-  answers.groups = [];
-  await (await vcs.client()).changed({ backend: "one", repository: ROOT });
-  await settle();
-  assert.deepEqual(shown.map((diff) => diff.closed), [true, true, true]);
+  assert.deepEqual([shown.length, shown[0]!.closed, shown[0]!.original], [1, false, "new\n"]);
 });
 
-test("a file without a diff in its group says so and opens nothing", async () => {
+test("a deleted file shows an empty modified side, an untracked one an empty original", async () => {
+  const window = host.openWindow({ roots: [ROOT] });
+  const gone = `${ROOT}/gone.txt`;
+  host.addDocument({ uri: FILE, text: "new\n" });
+  await backend("one", {
+    groups: [group("unstaged", "Unstaged", [gone]), group("untracked", "Untracked", [FILE])],
+    files: [
+      { file: gone, status: "deleted" },
+      { file: FILE, status: "untracked" },
+    ],
+    baseline: (file) => (file === gone ? { text: "old\n" } : null),
+  });
+  await host.run("vcs.showFileChanges", { window, arguments: showArguments("unstaged", gone) });
+  assert.deepEqual(shown[0]!.options.original, { label: "main", text: "old\n" });
+  assert.deepEqual(shown[0]!.options.modified, { label: "Working Copy", text: "" });
+  await host.run("vcs.showFileChanges", { window, arguments: showArguments("untracked", FILE) });
+  assert.equal(shown[1]!.options.original.label, "Empty");
+  assert.equal(shown[1]!.options.original.text, "");
+  assert.equal(shown[1]!.options.modified.document !== undefined, true);
+});
+
+test("a file without a diff says so and opens nothing", async () => {
   const window = host.openWindow({ roots: [ROOT] });
   await backend("one", { groups: [group("staged", "Staged", [FILE])] });
   await host.run("vcs.showFileChanges", { window, arguments: showArguments("staged", FILE) });

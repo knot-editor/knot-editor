@@ -26,7 +26,6 @@ const serving = await backendContract("{id}").serve({{
   repositoryOf: (file) => `{id}:${{file}}`,
   baseline: ({{ repository, file }}) => ({{ text: `{id}|${{repository}}|${{file}}` }}),
   status: () => ({{ files: [], groups: [] }}),
-  compare: () => null,
   rollback: () => {{}},
   commitOptions: () => [],
   commitMessage: () => null,

@@ -82,7 +82,7 @@ async function backend(id: string, answers: Answers) {
       const staged = answers.staged?.(repository, file);
       return staged === undefined ? { text } : { text, staged };
     },
-    status: () => ({ files: [], groups: [] }), compare: () => null, rollback: () => {}, commitOptions: () => [], commitMessage: () => null, commit: () => null,
+    status: () => ({ files: [], groups: [] }), rollback: () => {}, commitOptions: () => [], commitMessage: () => null, commit: () => null,
     hunkActions: () => [],
     ref: (repository) => (answers.ref ?? (() => null))(repository),
   });
@@ -451,16 +451,6 @@ test("an open diff follows the baseline and closes when the baseline is gone", a
   await rest();
   assert.equal(diff!.closed, true);
   void id;
-});
-
-test("an open diff closes with its document", async () => {
-  const id = open("a\nB\n");
-  await backend("one", { repositories: () => [ROOT], baseline: () => "a\nb\n" });
-  await rest();
-  await host.run("vcs.showChanges");
-  await host.emit({ type: "documentClosed", document: id } as never);
-  await settle();
-  assert.equal(shown[0]!.closed, true);
 });
 
 test("hunks the staged text already holds are marked as staged", async () => {

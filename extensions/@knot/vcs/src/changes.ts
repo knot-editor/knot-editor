@@ -1,14 +1,11 @@
 // The Changes tree: the changed files of the window's repositories, grouped
 // as each backend reports them, as a tree of folders or a flat list, embedded
 // in the Changes tool window (commit.ts). A file
-// opens its changes in the diff view, comparing the sides its group stands
-// for; an open diff follows each new snapshot of its repository, moving to
-// the group that lists the file when it left its own.
+// opens its diff (filediff.ts), the one tab per file whichever group lists it.
 import { commands, documents, settings, workbench, workspaces } from "knot";
 import type { CommandContext, Disposable, JsonValue, TreeItem, ViewRegistration, WindowTarget } from "knot";
-import { diffs } from "@knot/diff";
-import { backendContract } from "./contract.js";
-import { isGone, type Repository } from "./repositories.js";
+import type { FileDiffs } from "./filediff.js";
+import type { Repository } from "./repositories.js";
 import {
   OPEN_FILE,
   SHOW_FILE_CHANGES,
@@ -38,8 +35,8 @@ export type ChangesDeps = {
   covering(roots: readonly string[]): Promise<Repository[]>;
   /** What a repository's backend last reported. */
   snapshot(repository: Repository): Snapshot | undefined;
-  /** A backend whose contract no longer binds. */
-  gone(backend: string): void;
+  /** The per-file diffs the rows open. */
+  readonly fileDiffs: FileDiffs;
   /** A file of the repository was chosen in the tree of the window. */
   selected(window: WindowTarget, repository: Repository): void;
 };
@@ -51,21 +48,7 @@ export type Changes = Disposable & {
   refresh(repository: Repository | null): Promise<void>;
 };
 
-/** A diff open from the view, and what it shows. */
-type OpenDiff = {
-  readonly id: string;
-  readonly repository: Repository;
-  readonly group: string;
-  readonly file: string;
-  /** The modified side is the working file's document, not a snapshot. */
-  readonly document: boolean;
-  /** The tab was kept, not a preview. */
-  kept: boolean;
-  /** The window it was opened for. */
-  readonly target: WindowTarget;
-};
-
-type Request = { readonly repository: Repository; readonly group: string; readonly file: string };
+type Request = { readonly repository: Repository; readonly file: string };
 
 function object(value: JsonValue | undefined): Record<string, JsonValue> | null {
   return value !== null && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, JsonValue>) : null;
@@ -84,17 +67,14 @@ function requestOf(args: JsonValue): (Request & { readonly preview: boolean }) |
     preview = given.gesture === "click";
     given = object(given.arguments);
   }
-  const { backend, repository, group, file } = given ?? {};
-  if (typeof backend !== "string" || typeof repository !== "string" || typeof group !== "string" || typeof file !== "string") {
+  const { backend, repository, file } = given ?? {};
+  if (typeof backend !== "string" || typeof repository !== "string" || typeof file !== "string") {
     commands.unavailable();
   }
-  return { repository: { backend, root: repository }, group, file, preview };
+  return { repository: { backend, root: repository }, file, preview };
 }
 
-const keyOf = ({ repository, group, file }: Request) => JSON.stringify([repository.backend, repository.root, group, file]);
-
 export async function registerChanges(deps: ChangesDeps): Promise<Changes> {
-  const open = new Map<string, OpenDiff>();
   /** The parents whose children were requested, which a refresh asks again. */
   const loaded = new Set<string>();
   let view: ViewRegistration | null = null;
@@ -137,114 +117,13 @@ export async function registerChanges(deps: ChangesDeps): Promise<Changes> {
     }
   }
 
-  async function closeDiff(key: string) {
-    const shown = open.get(key);
-    open.delete(key);
-    if (shown !== undefined) await (await diffs.client()).close(shown.id).catch(() => {});
-  }
-
-  async function compare({ repository, group, file }: Request) {
-    try {
-      return await (await backendContract(repository.backend).client()).compare({ repository: repository.root, group, file });
-    } catch (error) {
-      if (isGone(error)) deps.gone(repository.backend);
-      throw error;
-    }
-  }
-
-  /** Shows the diff open for `key`, keeping it unless `preview`; false when it is gone. */
-  async function reuse(key: string, preview: boolean) {
-    const shown = open.get(key);
-    if (shown === undefined) return false;
-    try {
-      const client = await diffs.client();
-      if (!preview) {
-        await client.keep(shown.id);
-        shown.kept = true;
-      }
-      await client.activate(shown.id);
-      return true;
-    } catch {
-      // A later preview replaced it.
-      open.delete(key);
-      return false;
-    }
-  }
-
-  let showing: Promise<unknown> = Promise.resolve();
-
-  /**
-   * Opens the file's changes in its group, or shows the diff already open for
-   * them. Requests run one at a time, so a second gesture on a row sees the diff
-   * the first one is still opening.
-   */
-  function showFileChanges(context: CommandContext) {
-    const run = showing.then(() => openFileChanges(context));
-    showing = run.catch(() => {});
-    return run;
-  }
-
-  async function openFileChanges({ target, arguments: args }: CommandContext) {
+  /** Opens the file's diff, or shows the one open for it. */
+  async function showFileChanges({ target, arguments: args }: CommandContext) {
     const request = requestOf(args);
     if (request === null) return;
     deps.selected(target.windowTarget, request.repository);
-    const { preview } = request;
-    const sides = await compare(request);
-    if (sides === null) {
+    if (!(await deps.fileDiffs.show({ ...request, target: target.windowTarget }))) {
       await workbench.showNotice({ title: "Version Control", message: "No changes to show for this file." });
-      return;
-    }
-    if (await reuse(keyOf(request), preview)) return;
-    await openDiff(request, sides, preview, target.windowTarget);
-  }
-
-  /** Opens the diff of `sides` as a preview or a kept tab, and remembers it. */
-  async function openDiff(request: Request, sides: NonNullable<Awaited<ReturnType<typeof compare>>>, preview: boolean, target: WindowTarget) {
-    const document = sides.modified === "document";
-    // The file's language, so snapshot sides wrap and highlight like the document;
-    // a file that no longer exists has none.
-    const loaded = await documents.load(request.file, { target }).catch(() => null);
-    const language = loaded === null ? {} : { language: loaded.language };
-    const modified = document
-      ? { label: "Working Copy", document: loaded!.id }
-      : { ...sides.modified, ...language };
-    const id = await (await diffs.client()).open({ original: { ...sides.original, ...language }, modified, ...(preview ? { preview } : {}) });
-    open.set(keyOf(request), { id, repository: request.repository, group: request.group, file: request.file, document, kept: !preview, target });
-  }
-
-  /**
-   * Opens a closed diff's file in the other group that now lists it, such as
-   * Staged after the file was staged, in the same kind of tab; nothing happens
-   * when no group lists it.
-   */
-  async function moveDiff(shown: OpenDiff) {
-    const group = deps.snapshot(shown.repository)?.groups.find((other) => other.id !== shown.group && other.files.includes(shown.file));
-    if (group === undefined) return;
-    const request = { repository: shown.repository, group: group.id, file: shown.file };
-    if (open.has(keyOf(request))) return;
-    const sides = await compare(request);
-    if (sides !== null) await openDiff(request, sides, !shown.kept, shown.target);
-  }
-
-  /** Brings the diffs of a repository up to the sides its backend now gives. */
-  async function followDiffs(repository: Repository | null) {
-    for (const [key, shown] of [...open]) {
-      if (repository !== null && (shown.repository.backend !== repository.backend || shown.repository.root !== repository.root)) continue;
-      try {
-        const sides = await compare(shown);
-        if (sides === null || (sides.modified === "document") !== shown.document) {
-          await closeDiff(key);
-          // The file left the group, as staging moves it.
-          if (sides === null) await moveDiff(shown);
-          continue;
-        }
-        const client = await diffs.client();
-        await client.setText({ id: shown.id, side: "original", text: sides.original.text });
-        if (sides.modified !== "document") await client.setText({ id: shown.id, side: "modified", text: sides.modified.text });
-      } catch {
-        // The tab was closed or the backend is gone.
-        open.delete(key);
-      }
     }
   }
 
@@ -291,10 +170,9 @@ export async function registerChanges(deps: ChangesDeps): Promise<Changes> {
     tree: view,
     async refresh(repository) {
       await invalidate();
-      await followDiffs(repository);
+      await deps.fileDiffs.refresh(repository);
     },
     async [Symbol.asyncDispose]() {
-      for (const key of [...open.keys()]) await closeDiff(key);
       for (const registration of registrations.reverse()) await registration[Symbol.asyncDispose]().catch(() => {});
     },
   };

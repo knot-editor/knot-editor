@@ -3,7 +3,6 @@ import { backendContract, vcs } from "@knot/vcs";
 import { registerActions, rollback } from "./actions.js";
 import { baseline } from "./baseline.js";
 import { commit, commitMessage, commitOptions } from "./commit.js";
-import { compare } from "./compare.js";
 import { isMissingProgram } from "./git.js";
 import { registerMenu } from "./menu.js";
 import { ref } from "./ref.js";
@@ -51,7 +50,6 @@ if (await available()) {
     },
     baseline: ({ repository, file }) => baseline(repository, file).catch(() => null),
     status: (repository) => status(repository).catch(() => ({ files: [], groups: [] })),
-    compare: ({ repository, group, file }) => compare(repository, group, file).catch(() => null),
     rollback: ({ repository, path }) => rollback(repository, path),
     commitOptions: () => commitOptions,
     commitMessage: ({ repository, options }) => commitMessage(repository, options),

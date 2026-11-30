@@ -17,7 +17,6 @@ import type {
   EditorHandle,
   ExtensionBuffer,
 } from "knot";
-import { diffs } from "@knot/diff";
 import { backendContract, vcs } from "./contract.js";
 import { colorOf, contributionsOf, SHOW_HUNK, stagedFlags } from "./gutter.js";
 import { baselineText, hunkAt, revertEdit } from "./hunk.js";
@@ -25,6 +24,7 @@ import { targetLine, type Direction } from "./navigation.js";
 import { createDiscovery, isGone, type Repository } from "./repositories.js";
 import { createRefs } from "./ref.js";
 import { registerChanges, TOGGLE_LAYOUT } from "./changes.js";
+import { createFileDiffs } from "./filediff.js";
 import { createPanel } from "./commit.js";
 import { createOutput } from "./output.js";
 import { createStatuses, defineColors, keyOf } from "./status.js";
@@ -67,8 +67,6 @@ type Follow = {
   readonly id: DocumentId;
   language: string;
   uri: string | null;
-  /** The open diff of the baseline against the document, if any. */
-  diff: string | null;
   repository: Repository | null;
   /** The baseline text, null when the file has none. */
   baseline: string | null;
@@ -151,10 +149,11 @@ export async function start(): Promise<Disposable> {
   });
 
   const output = await createOutput();
+  const fileDiffs = createFileDiffs({ snapshot: (repository) => statuses.snapshot(repository), gone: drop });
   const changes = await registerChanges({
     covering: (rootUris) => discovery.covering(rootUris),
     snapshot: (repository) => statuses.snapshot(repository),
-    gone: drop,
+    fileDiffs,
     selected: (window, repository) => panel.select(window, repository),
   });
   const panel = await createPanel({
@@ -211,7 +210,6 @@ export async function start(): Promise<Disposable> {
         statuses.request();
       }
     }
-    let fetched = false;
     let reopen: { view: PopupView; hunk: DiffHunk } | null = null;
     if (follow.fetch) {
       follow.fetch = false;
@@ -228,7 +226,6 @@ export async function start(): Promise<Disposable> {
           });
           follow.baseline = answer?.text ?? null;
           follow.staged = answer?.staged ?? null;
-          fetched = true;
         } catch (error) {
           // A backend that stopped is dropped, and the file looked up again.
           if (!isGone(error)) throw error;
@@ -239,7 +236,6 @@ export async function start(): Promise<Disposable> {
         }
       }
     }
-    if (fetched || (follow.repository === null && !follow.pending && follow.diff !== null)) await syncDiff(follow);
     await paint(follow);
     if (reopen !== null && follow.popup !== null) {
       const shown = JSON.stringify(reopen.hunk);
@@ -250,13 +246,6 @@ export async function start(): Promise<Disposable> {
       if (hunk === undefined) await closePopup(follow);
       else await openPopup(follow, reopen.view, hunk).catch(() => closePopup(follow));
     }
-  }
-
-  /** Closes the follow's diff, if open. */
-  async function closeDiff(follow: Follow) {
-    const { diff: id } = follow;
-    follow.diff = null;
-    if (id !== null) await (await diffs.client()).close(id).catch(() => {});
   }
 
   /** Drops the popup's state once it is closed, whoever closed it. */
@@ -282,21 +271,6 @@ export async function start(): Promise<Disposable> {
       // The editor is gone, and the zone with it.
     }
     await forgetPopup(follow);
-  }
-
-  /** Brings an open diff up to the baseline just fetched, or closes it when the file has none. */
-  async function syncDiff(follow: Follow) {
-    const { diff: id, baseline } = follow;
-    if (id === null) return;
-    if (baseline === null) return closeDiff(follow);
-    try {
-      const client = await diffs.client();
-      await client.setText({ id, side: "original", text: baseline });
-      await client.setText({ id, side: "staged", text: follow.staged ?? baseline });
-    } catch {
-      // The tab was closed.
-      follow.diff = null;
-    }
   }
 
   async function run(follow: Follow) {
@@ -338,7 +312,6 @@ export async function start(): Promise<Disposable> {
   async function release(follow: Follow) {
     follow.closed = true;
     await closePopup(follow);
-    await closeDiff(follow);
     if (follow.timer !== null) clearTimeout(follow.timer);
     follow.timer = null;
     for (const disposable of follow.disposables) await disposable[Symbol.asyncDispose]().catch(() => {});
@@ -402,7 +375,6 @@ export async function start(): Promise<Disposable> {
       buffer: document.buffer,
       id: document.id,
       language: document.language,
-      diff: null,
       uri: document.resourceUri,
       repository: null,
       baseline: null,
@@ -600,7 +572,8 @@ export async function start(): Promise<Disposable> {
   };
 
   /** Opens the diff of the focused file's baseline against it, at the clicked mark or the caret. */
-  const showChanges = async ({ editor, buffer, arguments: given }: CommandContext) => {
+  const showChanges = async (context: CommandContext) => {
+    const { editor, buffer, arguments: given } = context;
     if (editor === null || buffer === null) commands.unavailable();
     const follow = [...follows.values()].find((candidate) => candidate.buffer === buffer);
     if (follow === undefined || follow.baseline === null) commands.unavailable();
@@ -612,15 +585,9 @@ export async function start(): Promise<Disposable> {
       await workbench.showNotice({ title: "Version Control", message: "No changes from the last commit." });
       return;
     }
-    await closeDiff(follow);
-    const label = await refLabel(follow);
-    follow.diff = await (await diffs.client()).open({
-      original: { label, text: follow.baseline, language: follow.language },
-      modified: { label: "Working Copy", document: follow.id },
-      line,
-      preview: true,
-      ...(follow.staged === null ? {} : { staged: follow.staged }),
-    });
+    const { repository, uri } = follow;
+    if (repository === null || uri === null) commands.unavailable();
+    await fileDiffs.show({ repository, file: uri, preview: true, target: context.target.windowTarget, line });
   };
 
   /** Restores the focused file to its baseline after a confirmation, and reloads its document. */
@@ -648,18 +615,6 @@ export async function start(): Promise<Disposable> {
     }
     await documents.reload(follow.id);
   };
-
-  /** What the backend shows as the ref of the file's repository. */
-  async function refLabel({ repository }: Follow) {
-    if (repository === null) return "Baseline";
-    try {
-      return (await (await backendContract(repository.backend).client()).ref(repository.root))?.label ?? "Baseline";
-    } catch (error) {
-      if (!isGone(error)) throw error;
-      drop(repository.backend);
-      return "Baseline";
-    }
-  }
 
   await icons.define("vcs.previousHunk", { lucide: "arrow-up" });
   await icons.define("vcs.nextHunk", { lucide: "arrow-down" });
@@ -721,6 +676,7 @@ export async function start(): Promise<Disposable> {
       await statuses[Symbol.asyncDispose]();
       await panel[Symbol.asyncDispose]();
       await changes[Symbol.asyncDispose]();
+      await fileDiffs[Symbol.asyncDispose]();
       await output[Symbol.asyncDispose]();
       await refs[Symbol.asyncDispose]();
       await served[Symbol.asyncDispose]();
