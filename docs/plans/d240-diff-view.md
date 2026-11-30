@@ -103,12 +103,11 @@ track whenever the text overflows. They are indicators; dragging them is 3b.
 
 ### 3b. Draggable scrollbars
 
-- Both editor thumbs take the pointer: drag to scroll, and a track that shows
-  on hover over the edge so the thumb can be grabbed. Terminals share the
-  scrollbar and follow if it is a shared change.
+Both editor bars take the pointer: dragging a thumb scrolls its axis, pressing
+the track beside it centers the thumb there, and the track shows stronger under
+the pointer. The track was already always visible, so hover only strengthens it.
+Terminals keep their fading thumb, which has no pointer input.
 
-**Validation:** tests for hit-testing, drag-to-offset mapping, and hover
-visibility.
 **Review gate:** drag both thumbs in a long, wide file and in a diff.
 
 ### 4. One diff per file

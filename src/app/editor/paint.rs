@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::app::convert::ThemePaint as _;
+use crate::app::scrollbar::{Axis, Scroll, paint_track};
 
 impl Render for EditorView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
@@ -98,6 +99,16 @@ impl Render for EditorView {
     }
 }
 impl EditorView {
+    /// The furthest the text scrolls sideways, in pixels; wrapped text never
+    /// does.
+    pub(super) fn max_scroll_x(&self, editor: &Editor) -> f32 {
+        if editor.wrap().width().is_some() {
+            0.
+        } else {
+            (self.max_line_width + 2. - f32::from(self.text_bounds().size.width)).max(0.)
+        }
+    }
+
     /// The wheel: scroll the text, and swallow the event when it moved, so
     /// that an editor inside a zone passes the wheel on to the editor around
     /// it only when it cannot scroll further.
@@ -110,13 +121,8 @@ impl EditorView {
             ),
         };
         let rows = -dy / self.metrics.line_height;
-        let max_x = self.max_line_width + 2. - f32::from(self.text_bounds().size.width);
         let scrolled = self.editor.update(cx, |editor, cx| {
-            let max_x = if editor.wrap().width().is_some() {
-                0.
-            } else {
-                max_x
-            };
+            let max_x = self.max_scroll_x(editor);
             let before = (editor.scroll_top(), editor.scroll_x());
             editor.scroll_by(rows, -dx, max_x, cx);
             before != (editor.scroll_top(), editor.scroll_x())
@@ -305,9 +311,13 @@ impl Element for EditorElement {
                 drag_listener(event, window, cx);
             }
         });
-        let release_listener = window.listener_for(&self.entity, |view, _: &MouseUpEvent, _, _| {
-            view.drag_anchor = None;
-        });
+        let release_listener =
+            window.listener_for(&self.entity, |view, _: &MouseUpEvent, _, cx| {
+                view.drag_anchor = None;
+                if view.scrollbar_drag.take().is_some() {
+                    cx.notify();
+                }
+            });
         window.on_mouse_event(move |event: &MouseUpEvent, phase, window, cx| {
             if phase == DispatchPhase::Bubble {
                 release_listener(event, window, cx);
@@ -989,40 +999,41 @@ impl Element for EditorElement {
         // scrolled.
         let viewport_h = f32::from(bounds.size.height);
         self.entity.update(cx, |view, cx| {
-            crate::app::scrollbar::paint_track(
-                window,
-                cx,
-                crate::app::scrollbar::Axis::Vertical,
-                bounds,
-                crate::app::scrollbar::Scroll {
-                    offset: scroll.max(0.),
-                    total: scroll_max + viewport_h,
-                    visible: viewport_h,
-                },
-                colors.scrollbar,
-            );
             // Wrapped text never scrolls sideways.
             let (scroll_x, wrapped) = {
                 let editor = view.editor.read(cx);
                 (editor.scroll_x(), editor.wrap().width().is_some())
             };
             let text = view.text_bounds();
-            crate::app::scrollbar::paint_track(
-                window,
-                cx,
-                crate::app::scrollbar::Axis::Horizontal,
-                text,
-                crate::app::scrollbar::Scroll {
-                    offset: scroll_x,
-                    total: if wrapped {
-                        0.
-                    } else {
-                        view.max_line_width + 2.
+            view.scrollbars = vec![
+                (
+                    Axis::Vertical,
+                    bounds,
+                    Scroll {
+                        offset: scroll.max(0.),
+                        total: scroll_max + viewport_h,
+                        visible: viewport_h,
                     },
-                    visible: f32::from(text.size.width),
-                },
-                colors.scrollbar,
-            );
+                ),
+                (
+                    Axis::Horizontal,
+                    text,
+                    Scroll {
+                        offset: scroll_x,
+                        total: if wrapped {
+                            0.
+                        } else {
+                            view.max_line_width + 2.
+                        },
+                        visible: f32::from(text.size.width),
+                    },
+                ),
+            ];
+            for &(axis, bounds, scroll) in &view.scrollbars {
+                let active = view.scrollbar_drag.map(|drag| drag.axis) == Some(axis)
+                    || view.scrollbar_hover == Some(axis);
+                paint_track(window, cx, axis, bounds, scroll, active, colors.scrollbar);
+            }
         });
     }
 }

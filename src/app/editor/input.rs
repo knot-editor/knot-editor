@@ -4,6 +4,7 @@ use super::gutter::GutterLane;
 use super::view::LinkHover;
 use super::*;
 use crate::app::link_open::link_modifier;
+use crate::app::scrollbar::{self, Axis};
 
 impl EditorView {
     /// Mouse-down hit-tests the click onto a (line, byte_col) caret and moves
@@ -17,6 +18,16 @@ impl EditorView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        self.drag_anchor = None;
+        if let Some((drag, offset)) = self.scrollbars.iter().find_map(|&(axis, bounds, scroll)| {
+            scrollbar::press(axis, bounds, scroll, ev.position, cx)
+        }) {
+            self.scrollbar_drag = Some(drag);
+            self.scroll_to_bar(drag.axis, offset, cx);
+            self.suppress_drag_selection = true;
+            cx.stop_propagation();
+            return;
+        }
         if link_modifier(ev.modifiers)
             && let Some(link) = self.link_at(ev.position, window, cx)
         {
@@ -216,6 +227,25 @@ impl EditorView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if let Some(drag) = self.scrollbar_drag {
+            if ev.pressed_button == Some(MouseButton::Left) {
+                if let Some(&(_, bounds, scroll)) =
+                    self.scrollbars.iter().find(|bar| bar.0 == drag.axis)
+                {
+                    let offset = drag.offset(bounds, scroll, ev.position, cx);
+                    self.scroll_to_bar(drag.axis, offset, cx);
+                }
+                return;
+            }
+            self.scrollbar_drag = None;
+        }
+        let over = self.scrollbars.iter().find_map(|&(axis, bounds, scroll)| {
+            scrollbar::hovered(axis, bounds, scroll, ev.position, cx).then_some(axis)
+        });
+        if over != self.scrollbar_hover {
+            self.scrollbar_hover = over;
+            cx.notify();
+        }
         self.update_link_hover(ev.position, ev.modifiers, window, cx);
         let hovered = self.bounds.contains(&ev.position)
             && f32::from(ev.position.x - self.bounds.origin.x) < self.gutter.width;
@@ -245,6 +275,23 @@ impl EditorView {
         };
         self.editor
             .update(cx, |editor, cx| editor.select_from(fixed, moving, cx));
+    }
+
+    /// Scroll so the bar along `axis` shows `offset`, in the unit its
+    /// scrollbar measures: pixels.
+    fn scroll_to_bar(&mut self, axis: Axis, offset: f32, cx: &mut Context<Self>) {
+        let line_height = self.metrics.line_height;
+        let max_x = self.max_scroll_x(self.editor.read(cx));
+        self.editor.update(cx, |editor, cx| match axis {
+            Axis::Vertical => {
+                let rows = offset / line_height - editor.scroll_top();
+                editor.scroll_by(rows, 0., max_x, cx);
+            }
+            Axis::Horizontal => {
+                let dx = offset - editor.scroll_x();
+                editor.scroll_by(0., dx, max_x, cx);
+            }
+        });
     }
 
     /// Map a window-space point to a (line, byte_col) caret position using the

@@ -2,6 +2,7 @@
 //! text input to it.
 
 use super::*;
+use crate::app::scrollbar::{self, Axis, Scroll};
 
 /// A URL in a document line, as the byte range of the line that spells it.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -43,6 +44,13 @@ pub struct EditorView {
     /// Last measured editor pane bounds; written by the element during paint
     /// and read by the pointer handlers to map a position to a caret.
     pub(super) bounds: Bounds<Pixels>,
+    /// Each scrollbar as of the last paint: its axis, the bounds it runs
+    /// along, and what it shows.
+    pub(super) scrollbars: Vec<(Axis, Bounds<Pixels>, Scroll)>,
+    /// The scrollbar under the pointer, which shows stronger.
+    pub(super) scrollbar_hover: Option<Axis>,
+    /// The thumb being dragged, from mouse-down to mouse-up.
+    pub(super) scrollbar_drag: Option<scrollbar::Drag>,
     /// What a drag with the left button held extends from, from mouse-down
     /// to mouse-up.
     pub(super) drag_anchor: Option<DragAnchor>,
@@ -157,6 +165,9 @@ impl EditorView {
             syntax_cache: RefCell::default(),
             bounds: Bounds::default(),
             drag_anchor: None,
+            scrollbars: Vec::new(),
+            scrollbar_hover: None,
+            scrollbar_drag: None,
             suppress_drag_selection: false,
             link_hover: None,
             placeholder: None,

@@ -9,6 +9,7 @@ use super::{
     layout::{HighlightSpan, runs_for, shape_editor_line, x_for_index_dir},
 };
 use crate::app::convert::ThemePaint as _;
+use crate::app::scrollbar::Axis;
 use crate::app::style::{Color, FontStyle, HighlightStyle};
 use std::sync::Arc;
 
@@ -1380,6 +1381,104 @@ fn link_modifier_click_opens_a_url_and_a_plain_click_places_the_caret(cx: &mut T
             click(view, on_url, link_modifiers(), window, cx);
             assert_eq!(*opened.borrow(), ["https://example.test/a"]);
             assert_eq!(view.editor.read(cx).caret(), (0, 1));
+        });
+    });
+}
+
+#[gpui::test]
+fn dragging_a_scrollbar_thumb_scrolls_its_axis(cx: &mut TestAppContext) {
+    let text = (0..300)
+        .map(|n| format!("{n} {}", "x".repeat(400)))
+        .collect::<Vec<_>>()
+        .join("\n");
+    let model = cx.new(|_| Buffer::new(BufferModel::from_text(text)));
+    let (editor, cx) = cx.add_window_view(|_, cx| EditorView::new(model, cx));
+    cx.refresh().unwrap();
+    cx.refresh().unwrap();
+    cx.update(|window, cx| {
+        editor.update(cx, |view, cx| {
+            let bar = |view: &EditorView, axis| {
+                *view.scrollbars.iter().find(|bar| bar.0 == axis).unwrap()
+            };
+            let drag = |view: &mut EditorView,
+                        from: gpui::Point<gpui::Pixels>,
+                        to: gpui::Point<gpui::Pixels>,
+                        cx: &mut gpui::Context<EditorView>,
+                        window: &mut gpui::Window| {
+                view.on_mouse_down(
+                    &MouseDownEvent {
+                        position: from,
+                        modifiers: Modifiers::default(),
+                        button: MouseButton::Left,
+                        click_count: 1,
+                        first_mouse: false,
+                    },
+                    window,
+                    cx,
+                );
+                view.on_mouse_move(
+                    &MouseMoveEvent {
+                        position: to,
+                        modifiers: Modifiers::default(),
+                        pressed_button: Some(MouseButton::Left),
+                    },
+                    window,
+                    cx,
+                );
+            };
+
+            // Grab the horizontal thumb at its middle and drag it far right.
+            let (_, text, _) = bar(view, Axis::Horizontal);
+            let grab = point(
+                text.origin.x + px(10.),
+                text.origin.y + text.size.height - px(6.),
+            );
+            drag(view, grab, grab + point(px(100_000.), px(0.)), cx, window);
+            let limit = view.max_line_width + 2. - f32::from(text.size.width);
+            assert_eq!(view.editor.read(cx).scroll_x(), limit);
+            assert_eq!(view.editor.read(cx).scroll_top(), 0.);
+            assert!(view.scrollbar_drag.is_some());
+            assert!(
+                view.editor.read(cx).caret() == (0, 0),
+                "a drag never moves the caret"
+            );
+
+            // Vertical, from the right edge, to the bottom and back.
+            let (_, pane, scroll) = bar(view, Axis::Vertical);
+            let grab = point(
+                pane.origin.x + pane.size.width - px(6.),
+                pane.origin.y + px(5.),
+            );
+            view.scrollbar_drag = None;
+            drag(view, grab, grab + point(px(0.), px(100_000.)), cx, window);
+            let editor = view.editor.read(cx);
+            assert_eq!(
+                editor.scroll_top() * view.metrics.line_height,
+                scroll.total - scroll.visible
+            );
+            assert_eq!(editor.scroll_x(), limit);
+            drag(view, grab, grab, cx, window);
+            assert_eq!(view.editor.read(cx).scroll_top(), 0.);
+
+            // The bar shows stronger under the pointer, and not away from it.
+            let hover = |view: &mut EditorView,
+                         position,
+                         cx: &mut gpui::Context<EditorView>,
+                         window: &mut gpui::Window| {
+                view.scrollbar_drag = None;
+                view.on_mouse_move(
+                    &MouseMoveEvent {
+                        position,
+                        modifiers: Modifiers::default(),
+                        pressed_button: None,
+                    },
+                    window,
+                    cx,
+                );
+                view.scrollbar_hover
+            };
+            assert_eq!(hover(view, grab, cx, window), Some(Axis::Vertical));
+            assert_eq!(hover(view, pane.center(), cx, window), None);
         });
     });
 }
