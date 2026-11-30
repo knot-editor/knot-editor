@@ -201,10 +201,14 @@ export async function registerChanges(deps: ChangesDeps): Promise<Changes> {
   /** Opens the diff of `sides` as a preview or a kept tab, and remembers it. */
   async function openDiff(request: Request, sides: NonNullable<Awaited<ReturnType<typeof compare>>>, preview: boolean, target: WindowTarget) {
     const document = sides.modified === "document";
+    // The file's language, so snapshot sides wrap and highlight like the document;
+    // a file that no longer exists has none.
+    const loaded = await documents.load(request.file, { target }).catch(() => null);
+    const language = loaded === null ? {} : { language: loaded.language };
     const modified = document
-      ? { label: "Working Copy", document: (await documents.load(request.file, { target })).id }
-      : sides.modified;
-    const id = await (await diffs.client()).open({ original: sides.original, modified, ...(preview ? { preview } : {}) });
+      ? { label: "Working Copy", document: loaded!.id }
+      : { ...sides.modified, ...language };
+    const id = await (await diffs.client()).open({ original: { ...sides.original, ...language }, modified, ...(preview ? { preview } : {}) });
     open.set(keyOf(request), { id, repository: request.repository, group: request.group, file: request.file, document, kept: !preview, target });
   }
 

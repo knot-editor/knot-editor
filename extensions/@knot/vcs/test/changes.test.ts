@@ -202,7 +202,7 @@ const FILE = `${ROOT}/a.txt`;
 
 test("a click opens a preview diff, and double click and Enter a regular one", async () => {
   const window = host.openWindow({ roots: [ROOT] });
-  host.addDocument({ uri: FILE, text: "new\n" });
+  host.addDocument({ uri: FILE, text: "new\n", language: "markdown" });
   await backend("one", {
     groups: [group("staged", "Staged", [FILE])],
     compare: (groupId, file) => ({ original: { label: "HEAD", text: "old\n" }, modified: { label: "Index", text: "new\n" } }),
@@ -213,8 +213,8 @@ test("a click opens a preview diff, and double click and Enter a regular one", a
   await host.run("vcs.showFileChanges", { window, view: VIEW, arguments: gesture("click") });
   assert.equal(shown.length, 1);
   assert.equal(shown[0]!.options.preview, true);
-  assert.deepEqual(shown[0]!.options.original, { label: "HEAD", text: "old\n" });
-  assert.deepEqual(shown[0]!.options.modified, { label: "Index", text: "new\n" });
+  assert.deepEqual(shown[0]!.options.original, { label: "HEAD", text: "old\n", language: "markdown" });
+  assert.deepEqual(shown[0]!.options.modified, { label: "Index", text: "new\n", language: "markdown" });
   // The row whose diff is open shows it, and a double click keeps it.
   await host.run("vcs.showFileChanges", { window, view: VIEW, arguments: gesture("click") });
   assert.deepEqual([shown.length, shown[0]!.activated, shown[0]!.kept], [1, 1, false]);
