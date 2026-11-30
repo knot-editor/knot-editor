@@ -1,5 +1,6 @@
 # Knot
 
+
 Knot is a programmable text editor inspired by Emacs, with a modern native
 interface. A Rust core on gpui owns the inseparable mechanics: text, input,
 rendering, persistence, the workbench, and syntax parsing with tree-sitter.

@@ -128,26 +128,15 @@ composite member above each editor (`CompositeLayoutMember` in
 `crates/knot-host/src/js/knot.d.ts`; add a native label member if none fits,
 in `src/app/composite_view.rs`).
 
-### 6. Hunk toolbar in the diff
+### 6. Hunk toolbar in the diff ✅
 
 - The popup toolbar for the hunk at the caret in a diff's modified editor;
   band clicks select a hunk; all popup actions work there, in both layouts.
 
-**Validation:** `@knot/vcs` tests that a diff editor's caret moves show,
-move, and drop the toolbar zone and that Stage Hunk from it updates the
-dimming; inline layout ordering with block rows.
-**Review gate:** stage, unstage, and revert single hunks from a diff.
-
-**Implementation note:** `@knot/vcs` finds a diff's modified editor through the
-tab `filediff.ts` records when it opens the diff, so Compare with Saved, whose
-original is not the baseline, gets no toolbar. Tests: `diffhunks.rs`.
-
-**Implementation context:** `extensions/@knot/vcs/src/extension.ts`
-`openPopup` and the popup state (one per document today; a diff editor is a
-second view of the document), `hunk.ts`; caret through the editor handle's
-`onDidChangeSelection`; the diff editors hold the `diff` key context.
-`extensions/@knot/git/src/staging.ts` actions keep working on working-file
-lines.
+The toolbar is documented in
+[version control](../architecture/version-control.md#hunk-toolbar-in-a-diff). `@knot/vcs` finds a
+diff's modified editor through the tab `filediff.ts` records when it opens the
+diff, so Compare with Saved, whose original is not the baseline, gets none.
 
 ### 7. Diff toolbar
 
