@@ -109,17 +109,11 @@ pointer, and the arrow cursor shows over it.
 
 ### 4. One diff per file ✅
 
-- The Changes view opens the file's HEAD ↔ Working Copy diff (shared with
-  Compare with Last Commit, one per file), staged hunks dimmed; staging or
-  unstaging updates it in place. Deleted and untracked files get empty sides.
-
-**Validation:** `@knot/vcs` tests that every group opens the same tab, that
-staging keeps the tab and updates `staged`, and deleted/untracked sides.
-**Review gate:** stage and unstage a file and an untracked file with its diff
-open; the tab never closes or moves.
-
-**Done:** `extensions/@knot/vcs/src/filediff.ts` owns the per-file diff for the
-Changes view and Compare with Last Commit; the backend's `compare` is gone.
+The Changes view and Compare with Last Commit share one HEAD ↔ Working Copy diff
+per file (`@knot/vcs` `filediff.ts`); see
+[version control](../architecture/version-control.md#changes-view). A diff side
+updates in place through `ExtensionBuffer.setText`, so refreshes never move the
+caret or scroll.
 
 ### 5. Titles and side headers
 
