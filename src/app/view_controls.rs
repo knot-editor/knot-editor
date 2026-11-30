@@ -152,14 +152,25 @@ impl Render for ControlsView {
             let slot = div().debug_selector(move || format!("control-{index}"));
             if first_button { slot.ml_auto() } else { slot }.child(control)
         });
+        // A row of only labels is a header: small muted text over a hairline.
+        let header = self
+            .items
+            .iter()
+            .all(|item| matches!(item, ControlItem::Label { .. }));
         div()
+            .when(header, |row| {
+                row.text_xs()
+                    .h(zoom::rems(22.))
+                    .px(zoom::rems(10.))
+                    .border_b_1()
+                    .border_color(theme(cx).paint_color(color::BORDER))
+            })
             .flex()
             .flex_row()
             .flex_wrap()
             .items_center()
             .gap(zoom::rems(8.))
-            .px(zoom::rems(8.))
-            .py(zoom::rems(4.))
+            .when(!header, |row| row.px(zoom::rems(8.)).py(zoom::rems(4.)))
             .children(items)
     }
 }

@@ -3473,7 +3473,8 @@ declare module "knot" {
      * `diff.added.background`. */
     readonly color: string;
   }
-  /** Muted text in a controls member, which runs nothing. */
+  /** Muted text in a controls member, which runs nothing. A member of only
+   * labels draws as a compact header, such as a title above an editor. */
   export interface CompositeControlLabel {
     readonly type: "label";
     readonly text: string;
