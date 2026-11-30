@@ -22,12 +22,17 @@ pub(crate) const COMPARE_WITH_LAST_COMMIT_COMMAND: &str = "vcs.showChanges";
 pub(crate) const COMPARE_WITH_SAVED_COMMAND: &str = "diff.compareWithSaved";
 pub(crate) const GO_TO_BUFFER_COMMAND: &str = "workspace.go-to-buffer";
 pub(crate) const OPEN_RECENT_COMMAND: &str = "workspace.open-recent";
+/// The generated Toggle <View> commands the Knot preset binds.
+pub(crate) const TOGGLE_EXPLORER_COMMAND: &str = "builtin.explorer.toggle";
+pub(crate) const TOGGLE_CHANGES_COMMAND: &str = "vcs.changes.toggle";
 pub(crate) const FIND_COMMAND: &str = "editor.find";
 pub(crate) const REPLACE_COMMAND: &str = "editor.replace";
 pub(crate) const FIND_NEXT_COMMAND: &str = "editor.find-next";
 pub(crate) const FIND_PREVIOUS_COMMAND: &str = "editor.find-previous";
 #[cfg(test)]
 pub(crate) const BUNDLED_PACKAGE_COMMANDS: &[&str] = &[
+    TOGGLE_EXPLORER_COMMAND,
+    TOGGLE_CHANGES_COMMAND,
     GO_TO_LINE_COMMAND,
     GO_TO_FILE_COMMAND,
     COMPARE_WITH_LAST_COMMIT_COMMAND,
@@ -241,6 +246,9 @@ const SHARED_BINDINGS: &[PresetEntry] = &[
     ("ctrl-shift-`", NEW_TERMINAL_COMMAND, None),
     // Keyboards report the shifted backtick as `~`.
     ("ctrl-~", NEW_TERMINAL_COMMAND, None),
+    // Tool windows have fixed numbers, as in IntelliJ.
+    ("secondary-1", TOGGLE_EXPLORER_COMMAND, None),
+    ("secondary-2", TOGGLE_CHANGES_COMMAND, None),
     ("secondary-b", TOGGLE_LEFT_TOOLS_COMMAND, None),
     ("secondary-alt-b", TOGGLE_RIGHT_TOOLS_COMMAND, None),
     ("secondary-j", TOGGLE_BOTTOM_TOOLS_COMMAND, None),
@@ -358,15 +366,15 @@ const MACOS_BINDINGS: &[PresetEntry] = &[
     // macOS reports cmd-shift-] as cmd-}.
     ("cmd-}", NEXT_TAB_COMMAND, None),
     ("cmd-{", PREVIOUS_TAB_COMMAND, None),
-    ("cmd-1", GO_TO_TAB_1_COMMAND, None),
-    ("cmd-2", GO_TO_TAB_2_COMMAND, None),
-    ("cmd-3", GO_TO_TAB_3_COMMAND, None),
-    ("cmd-4", GO_TO_TAB_4_COMMAND, None),
-    ("cmd-5", GO_TO_TAB_5_COMMAND, None),
-    ("cmd-6", GO_TO_TAB_6_COMMAND, None),
-    ("cmd-7", GO_TO_TAB_7_COMMAND, None),
-    ("cmd-8", GO_TO_TAB_8_COMMAND, None),
-    ("cmd-9", GO_TO_LAST_TAB_COMMAND, None),
+    ("ctrl-1", GO_TO_TAB_1_COMMAND, None),
+    ("ctrl-2", GO_TO_TAB_2_COMMAND, None),
+    ("ctrl-3", GO_TO_TAB_3_COMMAND, None),
+    ("ctrl-4", GO_TO_TAB_4_COMMAND, None),
+    ("ctrl-5", GO_TO_TAB_5_COMMAND, None),
+    ("ctrl-6", GO_TO_TAB_6_COMMAND, None),
+    ("ctrl-7", GO_TO_TAB_7_COMMAND, None),
+    ("ctrl-8", GO_TO_TAB_8_COMMAND, None),
+    ("ctrl-9", GO_TO_LAST_TAB_COMMAND, None),
 ];
 
 /// Windows and Linux word and document movement, the extra Redo key, and tab

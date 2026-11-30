@@ -393,8 +393,7 @@ These build on [version control](architecture/version-control.md).
     platform, once the command set is stable. Commands with no equivalent stay
     unbound. Add a test that every preset binding names a registered command,
     and a Select Keymap Preset picker. Decide whether first launch asks for a
-    preset, and choose a default key for Toggle Explorer against the presets
-    (IntelliJ binds `cmd-1`, VS Code `cmd-shift-e`).
+    preset.
 
 - **D132 — Editing data for the remaining bundled languages**
   - Depends on: none
