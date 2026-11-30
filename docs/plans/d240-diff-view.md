@@ -138,10 +138,13 @@ The toolbar is documented in
 diff's modified editor through the tab `filediff.ts` records when it opens the
 diff, so Compare with Saved, whose original is not the baseline, gets none.
 
-### 7. Diff toolbar
+### 7. Diff toolbar ✅
 
 - The redesigned tab toolbar with position, labels, tooltips, and the
   opener's file actions (Stage/Unstage File, Revert File, Open File).
+  Collapse Unchanged joins the toolbar with checkpoint 10. The backend's file
+  actions are those its groups list for the file, so a backend's Discard appears
+  beside Revert File.
 
 **Validation:** diff package tests for the toolbar per state and position
 updates; `@knot/vcs` test that the file actions run the backend's commands.

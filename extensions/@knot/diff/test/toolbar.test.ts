@@ -1,0 +1,33 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import type { DiffHunk } from "knot";
+import { positionOf, toolbarOf } from "../src/toolbar.js";
+
+const hunk = (old: [number, number], now: [number, number]): DiffHunk => ({
+  old: { start: old[0], end: old[1] },
+  new: { start: now[0], end: now[1] },
+});
+// A changed line, a removal after the second line, and an added line.
+const hunks = [hunk([1, 2], [1, 2]), hunk([4, 5], [4, 4]), hunk([7, 7], [6, 7])];
+const commands = { previous: "p", next: "n", layout: "l" };
+
+test("the position is the hunk holding the caret line, else the next one, clamped to the last", () => {
+  assert.deepEqual([0, 1, 2, 3, 4, 5, 6, 7, 20].map((line) => positionOf(hunks, "modified", line)), [1, 1, 2, 2, 2, 3, 3, 3, 3]);
+  assert.equal(positionOf(hunks, "original", 4), 2);
+  assert.equal(positionOf([], "modified", 3), 0);
+});
+
+test("the toolbar shows the position, navigation, the layout it switches to, then the opener's actions", () => {
+  const actions = [{ label: "Stage File", icon: "git.stage", command: "git.stage", arguments: { path: "a" } }];
+  const items = toolbarOf({ hunks, position: 2, layout: "sideBySide" }, actions, commands);
+  assert.deepEqual(items, [
+    { badge: { text: "2 / 3", color: "text.muted" } },
+    { label: "Previous Difference", icon: "diff.previous", command: "p" },
+    { label: "Next Difference", icon: "diff.next", command: "n" },
+    { label: "Show Inline", icon: "diff.layout.sideBySide", command: "l" },
+    { label: "Stage File", icon: "git.stage", command: "git.stage", arguments: { path: "a" } },
+  ]);
+  const inline = toolbarOf({ hunks: [], position: 0, layout: "inline" }, [], commands);
+  assert.deepEqual(inline[0], { badge: { text: "No differences", color: "text.muted" } });
+  assert.equal((inline[3] as { label: string }).label, "Show Side by Side");
+});

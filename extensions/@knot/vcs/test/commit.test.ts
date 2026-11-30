@@ -22,6 +22,7 @@ beforeEach(async () => {
   started = null;
   await diffs.serve({
     open: () => "diff",
+    setActions: () => {},
     setText: () => {},
     keep: () => {},
     activate: () => {},

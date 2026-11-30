@@ -17,7 +17,8 @@ type Side = { label: string; text: string };
 type Baseline = { text: string; staged?: string } | null;
 type Entry = { file: string; status: "added" | "modified" | "deleted" | "renamed" | "untracked" | "conflicted" };
 type Shown = {
-  options: { original: Side; modified: { label: string; document?: string; text?: string }; preview?: boolean };
+  options: { original: Side; modified: { label: string; document?: string; text?: string }; preview?: boolean; actions?: { label: string; icon: string; command: string; arguments?: unknown }[] };
+  actions?: { label: string; icon: string; command: string; arguments?: unknown }[];
   original: string;
   staged?: string;
   closed: boolean;
@@ -43,6 +44,9 @@ beforeEach(async () => {
       if (diff.closed) throw new Error("closed");
       if (side === "original") diff.original = text;
       if (side === "staged") diff.staged = text;
+    },
+    setActions: ({ id, actions }) => {
+      shown[Number(id.slice(5)) - 1]!.actions = actions as Shown["actions"] & object;
     },
     keep: (id) => {
       shown[Number(id.slice(5)) - 1]!.kept = true;
@@ -296,4 +300,33 @@ test("a file without a diff says so and opens nothing", async () => {
   await backend("one", { groups: [group("staged", "Staged", [FILE])] });
   await host.run("vcs.showFileChanges", { window, arguments: showArguments("staged", FILE) });
   assert.equal(shown.length, 0);
+});
+
+test("the diff's toolbar actions are the backend's file actions, then revert and open, and follow the file's group", async () => {
+  const window = host.openWindow({ roots: [ROOT] });
+  host.addDocument({ uri: FILE, text: "new\n" });
+  const UNSTAGE: GroupAction = { label: "Unstage", icon: "git.unstage", command: "git.unstage", on: ["file", "folder"] };
+  const answers: Answers = {
+    groups: [group("unstaged", "Unstaged", [FILE], [STAGE, ROLLBACK])],
+    files: [{ file: FILE, status: "modified" }],
+    baseline: () => ({ text: "old\n" }),
+  };
+  await backend("one", answers);
+  await host.run("vcs.showFileChanges", { window, arguments: showArguments("unstaged", FILE) });
+  const tail = [
+    { label: "Revert File", icon: "vcs.revertFile", command: "vcs.rollbackFile", arguments: { backend: "one", repository: ROOT, file: FILE } },
+    { label: "Open File", icon: "vcs.openFile", command: "vcs.changes.openFile", arguments: { uri: FILE } },
+  ];
+  assert.deepEqual(shown[0]!.options.actions, [
+    { label: "Stage File", icon: "git.stage", command: "git.stage", arguments: { repository: ROOT, group: "unstaged", path: FILE } },
+    ...tail,
+  ]);
+  // Staging moves the file to the Staged group, so the toolbar offers to unstage it.
+  answers.groups = [group("staged", "Staged", [FILE], [UNSTAGE])];
+  await (await vcs.client()).changed({ backend: "one", repository: ROOT });
+  await settle();
+  assert.deepEqual(shown[0]!.actions, [
+    { label: "Unstage File", icon: "git.unstage", command: "git.unstage", arguments: { repository: ROOT, group: "staged", path: FILE } },
+    ...tail,
+  ]);
 });

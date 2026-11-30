@@ -261,8 +261,8 @@ inline blocks of a staged hunk use the dimmer `diff.added.staged`,
 `diff.modified.staged`, `diff.removed.staged`, and the `.background.staged` forms
 of the three band colors, all defined by the package.
 
-The `diff.layout` setting picks how a tab opens, and `diff.toggleLayout` (the
-toolbar's last button) switches an open one. Inline keeps only the `modified`
+The `diff.layout` setting picks how a tab opens, and `diff.toggleLayout` (a
+toolbar button) switches an open one. Inline keeps only the `modified`
 editor and drops the strip and the scroll link; the package shows each hunk's
 original lines above the modified lines they precede as block rows sourced from
 the original's buffer, banded `diff.removed.background`. Switching keeps the
@@ -274,6 +274,13 @@ editors, `]c` and `[c` in Vim mode, and the tab's toolbar) move the caret of the
 focused side (the modified one inline) to the first line of the nearest hunk, wrapping at the ends. Both
 editors hold the `diff` key context while the tab is open, and the package
 releases its snapshots when the tab closes.
+
+The tab's toolbar shows the position of the caret's hunk (`2 / 5`), Previous and
+Next Difference, the layout switch, and the `actions` the opener passes to `open`
+or replaces with `setActions`. For a file's diff `@knot/vcs` supplies the backend's
+file actions of the groups listing the file (Stage File or Unstage File), Revert File
+(`vcs.rollbackFile`, which takes the file as arguments) and Open File, and refreshes
+them with each snapshot.
 
 A diff tab is titled `Diff: <file name>`; its tooltip lists the file's path and
 both side labels, and a header above each editor (one above the inline editor,

@@ -40,8 +40,9 @@ const ATTEMPTS = 5;
 /** The zone ID of the hunk popup. */
 const POPUP = "vcs.hunk";
 
+import { ROLLBACK_FILE } from "./rows.js";
+
 export const SHOW_CHANGES = "vcs.showChanges";
-export const ROLLBACK_FILE = "vcs.rollbackFile";
 export const REVERT_HUNK = "vcs.revertHunk";
 export const COPY_HUNK = "vcs.copyHunk";
 export const CLOSE_HUNK = "vcs.closeHunk";
@@ -700,12 +701,22 @@ export async function start(): Promise<Disposable> {
   };
 
   /** Restores the focused file to its baseline after a confirmation, and reloads its document. */
-  const rollbackFile = async ({ buffer }: CommandContext) => {
-    const follow = [...follows.values()].find((candidate) => candidate.buffer === buffer);
-    if (follow === undefined || follow.uri === null || follow.repository === null) commands.unavailable();
-    const { backend, root } = follow.repository;
-    const name = decodeURIComponent(follow.uri.slice(follow.uri.lastIndexOf("/") + 1));
-    const document = await documents.get(follow.id);
+  const rollbackFile = async ({ buffer, arguments: given }: CommandContext) => {
+    // A diff's toolbar names the file; the palette acts on the focused editor's.
+    const named = given as { backend?: unknown; repository?: unknown; file?: unknown } | null;
+    const target =
+      typeof named?.backend === "string" && typeof named.repository === "string" && typeof named.file === "string"
+        ? { repository: { backend: named.backend, root: named.repository }, uri: named.file }
+        : null;
+    const follow = [...follows.values()].find((candidate) =>
+      target === null ? candidate.buffer === buffer : candidate.uri === target.uri,
+    );
+    const repository = target?.repository ?? follow?.repository ?? null;
+    const uri = target?.uri ?? follow?.uri ?? null;
+    if (repository === null || uri === null) commands.unavailable();
+    const { backend, root } = repository;
+    const name = decodeURIComponent(uri.slice(uri.lastIndexOf("/") + 1));
+    const document = follow === undefined ? null : await documents.get(follow.id);
     const answer = await workbench.showConfirmation({
       title: `Roll back ${name}?`,
       message:
@@ -716,13 +727,13 @@ export async function start(): Promise<Disposable> {
     });
     if (answer.kind !== "confirmed") return;
     try {
-      await (await backendContract(backend).client()).rollback({ repository: root, path: follow.uri });
+      await (await backendContract(backend).client()).rollback({ repository: root, path: uri });
     } catch (error) {
       if (!isGone(error)) throw error;
       drop(backend);
       return;
     }
-    await documents.reload(follow.id);
+    if (follow !== undefined) await documents.reload(follow.id);
   };
 
   await icons.define("vcs.previousHunk", { lucide: "arrow-up" });
@@ -730,6 +741,8 @@ export async function start(): Promise<Disposable> {
   await icons.define("vcs.revertHunk", { lucide: "undo-2" });
   await icons.define("vcs.copyHunk", { lucide: "copy" });
   await icons.define("vcs.compare", { lucide: "git-compare" });
+  await icons.define("vcs.revertFile", { lucide: "rotate-ccw" });
+  await icons.define("vcs.openFile", { lucide: "file-text" });
   const navigation = [
     await commands.register(SHOW_HUNK, showHunk, {
       title: "Show Hunk",

@@ -4,15 +4,18 @@
 // schema checks on every call (see diff/src/contract.ts).
 declare module "@knot/diff" {
   import type { Contract, FnSchema } from "knot/contract";
+  import type { JsonValue } from "knot";
 
   type Snapshot = { readonly label: string; readonly text: string; readonly language?: string };
+  type Action = { readonly label: string; readonly icon: string; readonly command: string; readonly arguments?: JsonValue };
   type Open = { readonly label: string; readonly document: string };
 
   export const diffs: Contract<{
     open: FnSchema<
-      { readonly original: Snapshot | Open; readonly modified: Snapshot | Open; readonly title?: string; readonly path?: string; readonly line?: number; readonly preview?: boolean; readonly staged?: string },
+      { readonly original: Snapshot | Open; readonly modified: Snapshot | Open; readonly title?: string; readonly path?: string; readonly line?: number; readonly preview?: boolean; readonly staged?: string; readonly actions?: readonly Action[] },
       string
     >;
+    setActions: FnSchema<{ readonly id: string; readonly actions: readonly Action[] }, void>;
     setText: FnSchema<{ readonly id: string; readonly side: "original" | "modified" | "staged"; readonly text: string }, void>;
     keep: FnSchema<string, void>;
     activate: FnSchema<string, void>;

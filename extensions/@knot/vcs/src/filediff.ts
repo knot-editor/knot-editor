@@ -9,7 +9,8 @@ import type { Disposable, DocumentId, ViewNodeInfo, ViewTarget, WindowTarget } f
 import { diffs } from "@knot/diff";
 import { backendContract } from "./contract.js";
 import { isGone, type Repository } from "./repositories.js";
-import type { Snapshot, Status } from "./status.js";
+import { OPEN_FILE, ROLLBACK_FILE } from "./rows.js";
+import type { Group, Snapshot, Status } from "./status.js";
 
 export type FileDiffDeps = {
   /** What a repository's backend last reported. */
@@ -70,6 +71,32 @@ async function compositeTabs() {
   );
 }
 
+/** The toolbar buttons of a file's diff: the backend's file actions for the groups listing it, then revert and open. */
+function actionsOf(repository: Repository, file: string, groups: readonly Group[]) {
+  const backend = groups
+    .filter((group) => group.files.includes(file))
+    .flatMap((group) =>
+      group.actions
+        .filter((action) => action.on.includes("file") && action.menuOnly !== true && action.icon !== undefined)
+        .map(({ label, icon, command }) => ({
+          label: `${label} File`,
+          icon: icon!,
+          command,
+          arguments: { repository: repository.root, group: group.id, path: file },
+        })),
+    );
+  return [
+    ...backend,
+    {
+      label: "Revert File",
+      icon: "vcs.revertFile",
+      command: ROLLBACK_FILE,
+      arguments: { backend: repository.backend, repository: repository.root, file },
+    },
+    { label: "Open File", icon: "vcs.openFile", command: OPEN_FILE, arguments: { uri: file } },
+  ];
+}
+
 const keyOf = (repository: Repository, file: string) => JSON.stringify([repository.backend, repository.root, file]);
 
 export function createFileDiffs(deps: FileDiffDeps): FileDiffs {
@@ -104,6 +131,10 @@ export function createFileDiffs(deps: FileDiffDeps): FileDiffs {
     const label = status === "added" ? "Empty" : await refLabel(repository);
     return { original: { label, text: answer.text }, staged: answer.staged ?? answer.text, deleted };
   }
+
+  /** The toolbar buttons for the file as its repository's groups list it now. */
+  const buttonsOf = (repository: Repository, file: string) =>
+    actionsOf(repository, file, deps.snapshot(repository)?.groups ?? []);
 
   async function close(key: string) {
     const shown = open.get(key);
@@ -153,6 +184,7 @@ export function createFileDiffs(deps: FileDiffDeps): FileDiffs {
       ...(line === undefined ? {} : { line }),
       ...(preview ? { preview } : {}),
       ...(sides.staged === sides.original.text ? {} : { staged: sides.staged }),
+      actions: buttonsOf(repository, file),
     });
     // The tab the diff opened is the new one that shows the working document.
     const tab = loaded === null ? undefined : (await compositeTabs()).find((candidate) => !before.has(candidate.target) && showsDocument(candidate.root, loaded.id));
@@ -184,6 +216,7 @@ export function createFileDiffs(deps: FileDiffDeps): FileDiffs {
           const client = await diffs.client();
           await client.setText({ id: shown.id, side: "original", text: sides.original.text });
           await client.setText({ id: shown.id, side: "staged", text: sides.staged });
+          await client.setActions({ id: shown.id, actions: buttonsOf(shown.repository, shown.file) });
         } catch {
           // The tab was closed.
           open.delete(key);

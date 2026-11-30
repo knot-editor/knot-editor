@@ -10,6 +10,14 @@ const snapshot = s.object({ label: s.string(), text: s.string(), language: s.opt
 /** An open document, which the tab edits live. */
 const document = s.object({ label: s.string(), document: s.string() });
 
+/** A toolbar button of the tab: `command` runs with the tab as its target. */
+const action = s.object({
+  label: s.string(),
+  icon: s.string(),
+  command: s.string(),
+  arguments: s.optional(s.json()),
+});
+
 /** Served by `@knot/diff`. */
 export const diffs = defineContract("diff", {
   /**
@@ -21,6 +29,8 @@ export const diffs = defineContract("diff", {
    * replacement closes the diff as closing its tab does. `staged` is a text
    * between the sides, such as a version control index: the hunks whose lines
    * the modified side already has as in `staged` are drawn dimmer.
+   * `actions` are buttons the toolbar adds after its own, such as file-level
+   * actions of the opener.
    */
   open: s.fn(
     s.object({
@@ -31,9 +41,12 @@ export const diffs = defineContract("diff", {
       line: s.optional(s.int()),
       preview: s.optional(s.boolean()),
       staged: s.optional(s.string()),
+      actions: s.optional(s.array(action)),
     }),
     s.string(),
   ),
+  /** Replaces the toolbar buttons the opener supplied. */
+  setActions: s.fn(s.object({ id: s.string(), actions: s.array(action) }), s.void()),
   /**
    * Replaces the text of a snapshot side, for example with a new baseline, or
    * the `staged` text. A document side or a closed diff rejects it.

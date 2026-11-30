@@ -23,6 +23,7 @@ import type {
 import { defineStagedColors } from "./colors.js";
 import { diffs } from "./contract.js";
 import { blocksOf, connectorLinks, decorationsOf, scrollLink, stagedFlags, targetLine, type Side } from "./hunks.js";
+import { positionOf, toolbarOf, type OpenerAction } from "./toolbar.js";
 
 /** Milliseconds after the last edit before the sides are compared again. */
 const DELAY = 150;
@@ -59,6 +60,8 @@ type Part = {
   editor: EditorHandle | null;
   view: ViewNodeTarget | null;
   listener: Disposable | null;
+  /** Follows the editor's caret for the toolbar's position. */
+  selection: Disposable | null;
 };
 
 /** An open diff. */
@@ -72,6 +75,10 @@ type Open = {
   staged: string | null;
   /** Whether each hunk is staged. */
   flags: readonly boolean[];
+  /** The buttons the opener supplied. */
+  actions: readonly OpenerAction[];
+  /** The side and line the caret last rested on, which the toolbar's position follows. */
+  caret: { side: Side; line: number };
   timer: ReturnType<typeof setTimeout> | null;
   running: boolean;
   /** A request arrived while a run was in flight, joined into one more run. */
@@ -159,16 +166,17 @@ export async function start(): Promise<Disposable> {
   const link = ({ hunks, layout }: Pick<Open, "hunks" | "layout">) =>
     layout === "inline" ? null : scrollLink(hunks);
 
-  /** The buttons; the last one shows the layout it switches to. */
-  const toolbar = (layout: Layout) => [
-    { label: "Previous Difference", icon: "diff.previous", command: PREVIOUS_HUNK },
-    { label: "Next Difference", icon: "diff.next", command: NEXT_HUNK },
-    {
-      label: layout === "inline" ? "Show Side by Side" : "Show Inline",
-      icon: `diff.layout.${layout}`,
-      command: TOGGLE_LAYOUT,
-    },
-  ];
+  /** The tab's toolbar for the diff's current hunks, caret, layout, and actions. */
+  const toolbar = (diffView: Pick<Open, "hunks" | "caret" | "layout" | "actions">, style = diffView.layout) =>
+    toolbarOf(
+      {
+        hunks: diffView.hunks,
+        position: positionOf(diffView.hunks, diffView.caret.side, diffView.caret.line),
+        layout: style,
+      },
+      diffView.actions,
+      { previous: PREVIOUS_HUNK, next: NEXT_HUNK, layout: TOGGLE_LAYOUT },
+    );
 
   async function makePart(spec: SideSpec): Promise<Part> {
     if ("document" in spec) {
@@ -183,6 +191,7 @@ export async function start(): Promise<Disposable> {
         editor: null,
         view: null,
         listener: null,
+        selection: null,
       };
     }
     const owned = await buffers.create({ text: spec.text, language: spec.language ?? null, readOnly: true });
@@ -195,6 +204,7 @@ export async function start(): Promise<Disposable> {
       editor: null,
       view: null,
       listener: null,
+      selection: null,
     };
   }
 
@@ -215,9 +225,27 @@ export async function start(): Promise<Disposable> {
         part.view = view.target;
         part.editor = await workbench.editor(view.target);
         await part.editor.setKeyContext(DIFF_CONTEXT, true);
+        await quietly(part.selection?.[Symbol.asyncDispose]());
+        const side = SIDES[diffView.parts.indexOf(part)]!;
+        part.selection = await part.editor.onDidChangeSelection(async ({ caret }) => {
+          diffView.caret = { side, line: await part.buffer.lineAt(caret) };
+          await showToolbar(diffView);
+        });
       }
       return;
     }
+  }
+
+  /** The toolbar last shown, to update the tab only when it changes. */
+  const shownToolbars = new WeakMap<Open, string>();
+
+  /** Shows the toolbar for the diff's state when it differs from the one shown. */
+  async function showToolbar(diffView: Open) {
+    const items = toolbar(diffView);
+    const key = JSON.stringify(items);
+    if (shownToolbars.get(diffView) === key) return;
+    await diffView.composite.update({ toolbar: items });
+    shownToolbars.set(diffView, key);
   }
 
   /** Whether the diff's tab is still shown. */
@@ -235,6 +263,7 @@ export async function start(): Promise<Disposable> {
     if (diffView.timer !== null) clearTimeout(diffView.timer);
     for (const part of diffView.parts) {
       await quietly(part.listener?.[Symbol.asyncDispose]());
+      await quietly(part.selection?.[Symbol.asyncDispose]());
       await quietly(part.owned?.[Symbol.asyncDispose]());
     }
   }
@@ -271,6 +300,7 @@ export async function start(): Promise<Disposable> {
       await diffView.composite.update({ layout: layout(diffView), scrollLink: link(diffView) });
     }
     await showBlocks(diffView);
+    if (changed) await showToolbar(diffView);
     try {
       await paint(diffView, [result.oldRevision!, result.newRevision!]);
     } catch (error) {
@@ -329,6 +359,7 @@ export async function start(): Promise<Disposable> {
     line?: number | undefined;
     preview?: boolean | undefined;
     staged?: string | undefined;
+    actions?: readonly OpenerAction[] | undefined;
   }) {
     const parts: [Part, Part] = [await makePart(options.original), await makePart(options.modified)];
     try {
@@ -337,6 +368,7 @@ export async function start(): Promise<Disposable> {
       const staged = options.staged ?? null;
       const flags = await flagsOf(hunks, staged, parts[1].buffer);
       const shape = { parts, hunks, flags, layout: style };
+      const state = { hunks, layout: style, actions: options.actions ?? [], caret: { side: "modified" as Side, line: options.line ?? 0 } };
       const scroll = link(shape);
       const composite = await registration.open({
         title: options.title ?? titleOf(parts),
@@ -344,7 +376,7 @@ export async function start(): Promise<Disposable> {
         icon: "diff.tab",
         layout: layout(shape),
         ...(scroll === null ? {} : { scrollLink: scroll }),
-        toolbar: toolbar(style),
+        toolbar: toolbar(state),
         ...(options.preview === true ? { preview: true } : {}),
       });
       counter += 1;
@@ -356,6 +388,8 @@ export async function start(): Promise<Disposable> {
         hunks,
         staged,
         flags,
+        actions: state.actions,
+        caret: state.caret,
         timer: null,
         running: false,
         pending: false,
@@ -370,6 +404,7 @@ export async function start(): Promise<Disposable> {
         const { startByteOffset } = await modified.buffer.lineRange(line);
         await modified.editor.setSelection({ anchor: startByteOffset, caret: startByteOffset }, { reveal: "center" });
       }
+      shownToolbars.set(diffView, JSON.stringify(toolbar(diffView)));
       kick(diffView);
       return diffView;
     } catch (error) {
@@ -401,6 +436,11 @@ export async function start(): Promise<Disposable> {
       // One edit of what differs, so the editor keeps its caret, scroll, and folds.
       await part.owned.setText(text);
       kick(diffView);
+    },
+    async setActions({ id, actions }) {
+      const diffView = openOf(id);
+      diffView.actions = actions;
+      await showToolbar(diffView);
     },
     async keep(id) {
       await openOf(id).composite.keep();
@@ -436,8 +476,9 @@ export async function start(): Promise<Disposable> {
     const next: Layout = diffView.layout === "inline" ? "sideBySide" : "inline";
     const shape = { parts: diffView.parts, hunks: diffView.hunks, flags: diffView.flags, layout: next };
     // A failed update changes nothing, so the layout is recorded once it succeeds.
-    await diffView.composite.update({ layout: layout(shape), scrollLink: link(shape), toolbar: toolbar(next) });
+    await diffView.composite.update({ layout: layout(shape), scrollLink: link(shape), toolbar: toolbar(diffView, next) });
     diffView.layout = next;
+    shownToolbars.set(diffView, JSON.stringify(toolbar(diffView)));
     await locate(diffView);
     await showBlocks(diffView);
     kick(diffView);
