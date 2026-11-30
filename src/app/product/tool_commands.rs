@@ -66,6 +66,22 @@ impl KnotWindow {
         Ok(())
     }
 
+    /// Toggle the left side: hide the tool windows it shows, or show the ones
+    /// it last showed, the explorer at first.
+    pub(super) fn toggle_left_tools(&mut self, cx: &mut Context<Self>) {
+        let workbench = self.workbench.clone();
+        let fallback = workbench.read(cx).tool_by_stable_id("knot.explorer");
+        let shown = workbench.update(cx, |workbench, _| {
+            workbench.toggle_side(DockLocation::Left, fallback)
+        });
+        for tool in shown {
+            self.refresh_tool_tree(tool, cx);
+        }
+        self.publish_tool_layout(cx);
+        self.focus_active_surface(cx);
+        cx.notify();
+    }
+
     /// Move the edge of the active tool window's side toward `edge`.
     pub(super) fn stretch_active_tool(
         &mut self,

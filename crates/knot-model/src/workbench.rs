@@ -415,6 +415,8 @@ pub struct Workbench {
     reveal_clock: u64,
     /// The tool windows the last Hide All Tool Windows hid.
     hidden_by_hide_all: Vec<ToolFrameId>,
+    /// The tool windows the last side toggle hid, per [`DockLocation::index`].
+    hidden_by_side_toggle: [Vec<ToolFrameId>; 3],
     panes: Vec<Pane>,
     focused_pane: Option<PaneId>,
     /// The pane that had focus before the focused one, for going back.
@@ -435,6 +437,7 @@ impl Workbench {
             next_tool_id: 1,
             reveal_clock: 0,
             hidden_by_hide_all: Vec::new(),
+            hidden_by_side_toggle: Default::default(),
             panes: Vec::new(),
             focused_pane: None,
             previous_pane: None,

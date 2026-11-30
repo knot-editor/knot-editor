@@ -1300,6 +1300,19 @@ pub(crate) async fn jump_to_last_tool(
         .await
 }
 
+#[command("workbench.toggle-left-tools", title = "Toggle Left Tool Windows", description = "Hide the tool windows on the left, or show the ones shown there last.", id = TOGGLE_LEFT_TOOLS_COMMAND, participant = Workbench)]
+pub(crate) async fn toggle_left_tools(
+    context: CommandContext,
+    (): (),
+) -> Result<(), CommandOutcome> {
+    context
+        .window(|window, _, cx| {
+            window.toggle_left_tools(cx);
+            Ok(())
+        })
+        .await
+}
+
 #[command("workbench.hide-all-tools", title = "Hide All Tool Windows", description = "Hide every tool window, or show the ones hidden last.", id = HIDE_ALL_TOOLS_COMMAND, participant = Workbench)]
 pub(crate) async fn hide_all_tools(context: CommandContext, (): ()) -> Result<(), CommandOutcome> {
     context

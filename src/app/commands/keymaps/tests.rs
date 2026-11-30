@@ -278,7 +278,7 @@ fn macos_preset_binds_cocoa_editing_keys_in_the_editor_only() {
         ("ctrl-`", TOGGLE_TERMINAL_COMMAND),
         ("ctrl-shift-`", NEW_TERMINAL_COMMAND),
         ("ctrl-~", NEW_TERMINAL_COMMAND),
-        ("cmd-b", presets::TOGGLE_EXPLORER_COMMAND),
+        ("cmd-b", TOGGLE_LEFT_TOOLS_COMMAND),
         ("cmd-alt-b", presets::TOGGLE_NOTIFICATIONS_COMMAND),
         ("cmd-j", TOGGLE_TERMINAL_COMMAND),
         ("cmd-shift-t", REOPEN_CLOSED_TAB_COMMAND),
