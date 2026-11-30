@@ -984,18 +984,42 @@ impl Element for EditorElement {
             view.max_line_width = view.max_line_width.max(widest);
         });
 
-        // The scrollbar overlay sits at the pane's right edge, outside the
-        // content mask, so it shows wherever the content has scrolled.
+        // The scrollbar overlays sit at the pane's right and bottom edges,
+        // outside the content mask, so they show wherever the content has
+        // scrolled.
         let viewport_h = f32::from(bounds.size.height);
         self.entity.update(cx, |view, cx| {
-            view.scroll_fade.paint(
+            crate::app::scrollbar::paint_track(
                 window,
                 cx,
+                crate::app::scrollbar::Axis::Vertical,
                 bounds,
                 crate::app::scrollbar::Scroll {
                     offset: scroll.max(0.),
                     total: scroll_max + viewport_h,
                     visible: viewport_h,
+                },
+                colors.scrollbar,
+            );
+            // Wrapped text never scrolls sideways.
+            let (scroll_x, wrapped) = {
+                let editor = view.editor.read(cx);
+                (editor.scroll_x(), editor.wrap().width().is_some())
+            };
+            let text = view.text_bounds();
+            crate::app::scrollbar::paint_track(
+                window,
+                cx,
+                crate::app::scrollbar::Axis::Horizontal,
+                text,
+                crate::app::scrollbar::Scroll {
+                    offset: scroll_x,
+                    total: if wrapped {
+                        0.
+                    } else {
+                        view.max_line_width + 2.
+                    },
+                    visible: f32::from(text.size.width),
                 },
                 colors.scrollbar,
             );

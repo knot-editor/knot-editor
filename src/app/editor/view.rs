@@ -59,7 +59,6 @@ pub struct EditorView {
     /// What opens a URL; tests replace it.
     pub(super) open_link: crate::app::link_open::LinkOpener,
     pub(super) caret_blink: CaretBlink,
-    pub(super) scroll_fade: crate::app::scrollbar::ScrollFade,
     pub(super) focus: FocusHandle,
     /// The bar field this view had the window focus as of the last render.
     pub(super) focused_field: Option<FocusHandle>,
@@ -164,7 +163,6 @@ impl EditorView {
             rulers: None,
             open_link: crate::app::link_open::browser_opener(),
             caret_blink: CaretBlink::default(),
-            scroll_fade: Default::default(),
             focus: cx.focus_handle(),
             focused_field: None,
             history_was_focused: false,

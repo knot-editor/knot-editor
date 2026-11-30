@@ -1343,6 +1343,7 @@ impl Element for TerminalElement {
                 view.scroll_fade.paint(
                     window,
                     cx,
+                    crate::app::scrollbar::Axis::Vertical,
                     bounds,
                     crate::app::scrollbar::Scroll {
                         offset: scrollbar.offset as f32,
