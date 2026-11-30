@@ -554,15 +554,11 @@ impl Workbench {
     }
 
     /// Toggle a side: hide the tool windows it shows and remember them, or,
-    /// when it shows none, show again the ones the last toggle hid, else
-    /// `fallback`. Focus goes to a window shown, or to the center after
-    /// hiding. Returns the windows shown, empty after hiding or when there
-    /// was nothing to show.
-    pub fn toggle_side(
-        &mut self,
-        side: DockLocation,
-        fallback: Option<ToolFrameId>,
-    ) -> Vec<ToolFrameId> {
+    /// when it shows none, show again the ones the last toggle hid, else the
+    /// first of its stripe buttons. Focus goes to a window shown, or to the
+    /// center after hiding. Returns the windows it tried to show, empty after
+    /// hiding; a container without tabs stays hidden for its caller to fill.
+    pub fn toggle_side(&mut self, side: DockLocation) -> Vec<ToolFrameId> {
         let shown = self
             .side_tools(side)
             .into_iter()
@@ -581,7 +577,12 @@ impl Workbench {
             .filter(|id| self.tool(*id).is_some_and(|tool| tool.sidebar))
             .collect::<Vec<_>>();
         if restored.is_empty() {
-            restored.extend(fallback);
+            let stripes = self.stripes();
+            restored.extend(
+                [true, false]
+                    .into_iter()
+                    .find_map(|first| stripes.group(side.slot(first)).first().copied()),
+            );
         }
         for id in &restored {
             self.show_tool(*id);
@@ -1117,43 +1118,27 @@ mod tests {
         let notices = fixed(workbench, "notices", Slot::RightTop);
         workbench.show_tool(notices).unwrap();
 
-        // Nothing shows on the left: the fallback shows and takes focus.
-        assert_eq!(
-            workbench.toggle_side(DockLocation::Left, Some(explorer)),
-            [explorer]
-        );
+        // Nothing shows on the left: its first stripe button shows and takes
+        // focus.
+        assert_eq!(workbench.toggle_side(DockLocation::Left), [explorer]);
         assert_eq!(workbench.active_tool(), Some(explorer));
 
         // Whatever the left shows hides, focused or not, and the right stays.
         workbench.show_tool(git).unwrap();
         workbench.focus_center();
-        assert!(
-            workbench
-                .toggle_side(DockLocation::Left, Some(explorer))
-                .is_empty()
-        );
+        assert!(workbench.toggle_side(DockLocation::Left).is_empty());
         assert!(!workbench.tool_visible(explorer) && !workbench.tool_visible(git));
         assert!(workbench.tool_visible(notices));
         assert_eq!(workbench.focused_pane_id(), Some(center));
 
         // The next toggle brings back everything the last one hid.
-        assert_eq!(
-            workbench.toggle_side(DockLocation::Left, Some(explorer)),
-            [explorer, git]
-        );
+        assert_eq!(workbench.toggle_side(DockLocation::Left), [explorer, git]);
         assert!(workbench.tool_visible(git) && workbench.tool_visible(explorer));
 
-        // A lone window the toggle hid is the one restored, not the fallback.
+        // A lone window the toggle hid is the one restored, not the first.
         workbench.hide_tool(explorer);
-        assert!(
-            workbench
-                .toggle_side(DockLocation::Left, Some(explorer))
-                .is_empty()
-        );
-        assert_eq!(
-            workbench.toggle_side(DockLocation::Left, Some(explorer)),
-            [git]
-        );
+        assert!(workbench.toggle_side(DockLocation::Left).is_empty());
+        assert_eq!(workbench.toggle_side(DockLocation::Left), [git]);
     }
 
     #[test]

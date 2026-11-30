@@ -1307,7 +1307,33 @@ pub(crate) async fn toggle_left_tools(
 ) -> Result<(), CommandOutcome> {
     context
         .window(|window, _, cx| {
-            window.toggle_left_tools(cx);
+            window.toggle_side_tools(DockLocation::Left, cx);
+            Ok(())
+        })
+        .await
+}
+
+#[command("workbench.toggle-right-tools", title = "Toggle Right Tool Windows", description = "Hide the tool windows on the right, or show the ones shown there last.", id = TOGGLE_RIGHT_TOOLS_COMMAND, participant = Workbench)]
+pub(crate) async fn toggle_right_tools(
+    context: CommandContext,
+    (): (),
+) -> Result<(), CommandOutcome> {
+    context
+        .window(|window, _, cx| {
+            window.toggle_side_tools(DockLocation::Right, cx);
+            Ok(())
+        })
+        .await
+}
+
+#[command("workbench.toggle-bottom-tools", title = "Toggle Bottom Tool Windows", description = "Hide the tool windows on the bottom, or show the ones shown there last.", id = TOGGLE_BOTTOM_TOOLS_COMMAND, participant = Workbench)]
+pub(crate) async fn toggle_bottom_tools(
+    context: CommandContext,
+    (): (),
+) -> Result<(), CommandOutcome> {
+    context
+        .window(|window, _, cx| {
+            window.toggle_side_tools(DockLocation::Bottom, cx);
             Ok(())
         })
         .await

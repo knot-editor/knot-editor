@@ -615,6 +615,31 @@ fn tool_commands_hide_jump_hide_all_stretch_and_move(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn toggle_side_commands_hide_and_restore_the_tools_on_their_side(cx: &mut TestAppContext) {
+    use crate::app::commands::dispatch::{
+        TOGGLE_BOTTOM_TOOLS_COMMAND, TOGGLE_LEFT_TOOLS_COMMAND, TOGGLE_RIGHT_TOOLS_COMMAND,
+    };
+    let (window, native_window) = docked_window(cx);
+    let (dock, main) = dock_and_main(&window, cx);
+
+    // The test tool shows on the left and hides whether or not it has focus.
+    assert!(tool_state(&window, cx).0);
+    assert_eq!(focused(&window, cx), main);
+    for command in [TOGGLE_RIGHT_TOOLS_COMMAND, TOGGLE_BOTTOM_TOOLS_COMMAND] {
+        run(&window, native_window, command, cx);
+        assert!(tool_state(&window, cx).0, "{command} leaves the left alone");
+    }
+    run(&window, native_window, TOGGLE_LEFT_TOOLS_COMMAND, cx);
+    assert!(!tool_state(&window, cx).0);
+    assert_eq!(focused(&window, cx), main);
+
+    // Toggling again shows it and focuses it.
+    run(&window, native_window, TOGGLE_LEFT_TOOLS_COMMAND, cx);
+    assert!(tool_state(&window, cx).0);
+    assert_eq!(focused(&window, cx), dock);
+}
+
+#[gpui::test]
 fn maximize_tool_window_applies_to_a_focused_tool_only(cx: &mut TestAppContext) {
     use crate::app::commands::dispatch::MAXIMIZE_TOOL_COMMAND;
     let (window, native_window) = docked_window(cx);
