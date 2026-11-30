@@ -311,13 +311,19 @@ fn setting_a_snapshot_replaces_its_text_and_closing_ends_the_tab(cx: &mut TestAp
     let window = product.active_window(cx);
     run(&window, "probe.snapshots", cx);
     wait_until(cx, |cx| !window.composite_links(cx).is_empty());
-    // The command runs in the modified editor, which the replacement leaves alone.
+    // The caret of the replaced side stays where it was.
+    window.focus_composite_editor(0, cx);
+    window.press("down", cx);
+    window.press("down", cx);
+    wait_until(cx, |cx| window.composite_editors(cx)[0].caret_line == 2);
+    // The command runs in the modified editor.
     window.focus_composite_editor(1, cx);
     run(&window, "probe.replace", cx);
     wait_until(cx, |cx| {
         window.composite_editors(cx)[0].text.ends_with("i\n")
     });
     wait_until(cx, |cx| window.composite_links(cx).len() == 4);
+    assert_eq!(window.composite_editors(cx)[0].caret_line, 2);
 
     // The command ends the tab it ran in.
     assert_eq!(

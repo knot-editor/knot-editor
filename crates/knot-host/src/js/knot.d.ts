@@ -1924,6 +1924,13 @@ declare module "knot" {
    */
   export interface ExtensionBuffer extends Buffer, AsyncDisposable {
     /**
+     * Makes the text `text`, even for a read-only buffer, which only its
+     * owner can change this way. It is one edit of what differs, so editors
+     * on the buffer keep their caret, scroll, and folds outside it.
+     * @throws HostError with BufferClosed, or Cancelled on teardown.
+     */
+    setText(text: string): Promise<void>;
+    /**
      * Removes the text stored under the `persist` key and cancels a pending
      * write; later edits persist again. Does nothing without a key. Disposal
      * keeps the stored text.

@@ -1259,10 +1259,40 @@ impl BufferModel {
             self.access_policy == BufferAccessPolicy::ReadOnly,
             "generated replacement requires a read-only buffer"
         );
-        if self.text() == text {
-            return false;
+        self.replace_with_text(text)
+    }
+
+    /// Make the text `text` as its owner does, whatever the access policy,
+    /// with the one edit that changes the differing middle, so positions
+    /// outside it keep their place. Returns whether the text changed.
+    pub fn replace_with_text(&mut self, text: &str) -> bool {
+        assert!(self.open, "cannot edit a closed buffer");
+        let current = self.text();
+        let mut start = current
+            .bytes()
+            .zip(text.bytes())
+            .take_while(|(left, right)| left == right)
+            .count();
+        while !current.is_char_boundary(start) || !text.is_char_boundary(start) {
+            start -= 1;
         }
-        self.commit_replacement(0..self.buffer.len(), text, None, None)
+        let mut suffix = current[start..]
+            .bytes()
+            .rev()
+            .zip(text[start..].bytes().rev())
+            .take_while(|(left, right)| left == right)
+            .count();
+        while !current.is_char_boundary(current.len() - suffix)
+            || !text.is_char_boundary(text.len() - suffix)
+        {
+            suffix -= 1;
+        }
+        self.commit_replacement(
+            start..current.len() - suffix,
+            &text[start..text.len() - suffix],
+            None,
+            None,
+        )
     }
 
     fn commit_replacement(

@@ -370,28 +370,15 @@ export async function start(): Promise<Disposable> {
     async setText({ id, side, text }) {
       const diffView = openOf(id);
       if (side === "staged") {
+        if (diffView.staged === text) return;
         diffView.staged = text;
         kick(diffView);
         return;
       }
       const part = diffView.parts[SIDES.indexOf(side)]!;
       if (part.owned === null) throw new Error("a document side has no text to replace");
-      // A read-only buffer takes no edits, so the side shows a new buffer.
-      const replacement = await buffers.create({ text, language: part.language, readOnly: true });
-      const old = part.owned;
-      part.owned = replacement;
-      part.buffer = replacement;
-      try {
-        await diffView.composite.update({ layout: layout(diffView) });
-      } catch (error) {
-        part.owned = old;
-        part.buffer = old;
-        await quietly(replacement[Symbol.asyncDispose]());
-        throw error;
-      }
-      await quietly(old[Symbol.asyncDispose]());
-      await locate(diffView);
-      await listen(diffView, part);
+      // One edit of what differs, so the editor keeps its caret, scroll, and folds.
+      await part.owned.setText(text);
       kick(diffView);
     },
     async keep(id) {

@@ -769,6 +769,7 @@ export async function createBuffer(options?: unknown) {
   const owned = ownership(() => {}, () => request("disposeBuffer", handle));
   const buffer = Object.freeze({
     ...bufferFor(handle),
+    setText: (text: unknown) => request("setBufferText", handle, string(text, "buffer text must be text")),
     clearPersisted: () => request("clearPersistedBuffer", handle),
     [Symbol.asyncDispose]: () => owned.dispose(),
   });

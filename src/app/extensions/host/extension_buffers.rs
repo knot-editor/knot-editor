@@ -121,6 +121,24 @@ impl ProductExtensionHost {
             .ok_or(BufferError::BufferClosed)
     }
 
+    /// Replace the text of a buffer the caller owns, read-only or not, as the
+    /// one edit of what differs.
+    pub(crate) fn set_extension_buffer_text(
+        &mut self,
+        request: &RequestContext,
+        handle: BufferHandle,
+        text: &str,
+        cx: &mut Context<Self>,
+    ) -> Result<(), BufferError> {
+        let model = self.owned_extension_buffer(request, handle)?.model.clone();
+        model.update(cx, |model, cx| {
+            if model.replace_with_text(text) {
+                cx.notify();
+            }
+        });
+        Ok(())
+    }
+
     /// End a buffer on its owner's disposal. Its persisted text is kept.
     pub(crate) fn dispose_extension_buffer(
         &mut self,

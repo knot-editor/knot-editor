@@ -5418,6 +5418,32 @@ async fn dispose_buffer(
     context.foreground(|host, cx| host.dispose_extension_buffer(&request, arguments.buffer, cx))?
 }
 
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct BufferTextArguments {
+    buffer: BufferHandle,
+    text: String,
+}
+impl HostArguments for BufferTextArguments {
+    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
+        Ok(Self {
+            buffer: BufferHandle::new(reader.integer(2)?),
+            text: reader.text(3, "buffer text must be text")?,
+        })
+    }
+}
+
+/// Replace the text of a buffer the package owns.
+#[host_operation("setBufferText")]
+async fn set_buffer_text(
+    context: HostContext,
+    arguments: BufferTextArguments,
+) -> Result<(), BufferError> {
+    let request = context.request;
+    context.foreground(|host, cx| {
+        host.set_extension_buffer_text(&request, arguments.buffer, &arguments.text, cx)
+    })?
+}
+
 /// Remove the text a buffer persisted.
 #[host_operation("clearPersistedBuffer")]
 async fn clear_persisted_buffer(

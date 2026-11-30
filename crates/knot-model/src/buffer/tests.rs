@@ -1876,3 +1876,25 @@ fn find_and_replace_rejects_stale_revisions_and_read_only_buffers() {
     );
     assert_eq!(generated.text(), "a");
 }
+
+#[test]
+fn replacing_with_text_edits_only_what_differs_on_any_policy() {
+    for mut model in [
+        BufferModel::from_read_only_text("héllo wörld, end"),
+        BufferModel::from_text("héllo wörld, end"),
+    ] {
+        assert!(model.replace_with_text("héllo wärld, end"));
+        assert_eq!(model.text(), "héllo wärld, end");
+        let change = model.take_pending_change().unwrap();
+        // The edit covers the differing character alone, not the whole text.
+        assert_eq!(change.edits.len(), 1);
+        assert_eq!(change.edits[0].text, "ä");
+        assert_eq!(
+            change.edits[0].range.end_byte_offset - change.edits[0].range.start_byte_offset,
+            "ö".len()
+        );
+        assert!(!model.replace_with_text("héllo wärld, end"));
+        assert!(model.replace_with_text(""));
+        assert_eq!(model.text(), "");
+    }
+}

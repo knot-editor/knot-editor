@@ -90,6 +90,10 @@ fn a_buffer_has_text_a_language_and_edits_unless_read_only(cx: &mut TestAppConte
             const fixed = await buffers.create({ text: "fixed", readOnly: true });
             await expectCode(() => insert(fixed, "x"), "BufferReadOnly");
             check(await text(fixed) === "fixed", "read-only text kept");
+            await fixed.setText("fixéd text");
+            check(await text(fixed) === "fixéd text", "the owner sets a read-only buffer's text");
+            await editable.setText("héllo");
+            check(await text(editable) === "héllo", "an editable buffer takes it too");
             let rejected = 0;
             for (const options of [{ text: 1 }, { language: 1 }, { readOnly: 1 }, { persist: 1 }, 7,
               { readOnly: true, persist: "key" }]) {
@@ -127,6 +131,7 @@ fn disposal_and_unload_close_the_buffers_of_a_lifecycle(cx: &mut TestAppContext)
             await gone[Symbol.asyncDispose]();
             await expectCode(() => text(gone), "BufferClosed");
             await expectCode(() => gone.clearPersisted(), "BufferClosed");
+            await expectCode(() => gone.setText("b"), "BufferClosed");
             await gone[Symbol.asyncDispose]();
             await buffers.create({ text: "kept" });
             await buffers.create({ text: "also kept" });
