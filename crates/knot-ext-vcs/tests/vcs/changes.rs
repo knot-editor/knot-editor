@@ -329,6 +329,7 @@ fn discard_restores_tracked_files_and_deletes_untracked_ones_after_asking(cx: &m
         std::fs::read_to_string(root.join("a.txt")).unwrap() == "a1\n"
     });
     assert_eq!(porcelain(root), "M  s.txt\n M src/b.txt\n?? new.txt\n");
+    wait_until(cx, |cx| !tree.labels(cx).contains(&"a.txt".to_owned()));
 
     act(&tree, "Untracked", "git.discard", Some("Delete"), cx);
     wait_until(cx, |_| !root.join("new.txt").exists());
