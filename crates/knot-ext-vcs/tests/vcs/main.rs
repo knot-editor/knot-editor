@@ -7,6 +7,7 @@ mod compare;
 mod contracts;
 mod decorations;
 mod diff;
+mod diffhunks;
 mod git;
 mod gutter;
 mod popup;

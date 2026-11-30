@@ -16,6 +16,8 @@ import type {
   EditorContribution,
   EditorHandle,
   ExtensionBuffer,
+  ViewNodeInfo,
+  ViewNodeTarget,
 } from "knot";
 import { backendContract, vcs } from "./contract.js";
 import { colorOf, contributionsOf, SHOW_HUNK, stagedFlags } from "./gutter.js";
@@ -59,6 +61,15 @@ type Popup = {
   readonly hunk: DiffHunk;
   /** Whether that hunk is staged. */
   readonly staged: boolean;
+};
+
+/** The hunk toolbar in a diff's editor of a followed document: a zone with only the toolbar of the hunk at the caret. */
+type DiffToolbar = {
+  readonly follow: Follow;
+  readonly editor: EditorHandle;
+  readonly listeners: Disposable[];
+  /** What the zone shows, null when none is open. */
+  shown: string | null;
 };
 
 /** What the gutter knows about one open document. */
@@ -108,6 +119,8 @@ export const PREVIOUS_HUNK = "vcs.previousHunk";
 export async function start(): Promise<Disposable> {
   const registered = new Set<string>();
   const follows = new Map<DocumentId, Follow>();
+  const toolbars = new Map<ViewNodeTarget, DiffToolbar>();
+  let syncing: Promise<unknown> = Promise.resolve();
 
   const drop = (backend: string) => {
     if (!registered.delete(backend)) return;
@@ -149,7 +162,11 @@ export async function start(): Promise<Disposable> {
   });
 
   const output = await createOutput();
-  const fileDiffs = createFileDiffs({ snapshot: (repository) => statuses.snapshot(repository), gone: drop });
+  const fileDiffs = createFileDiffs({
+    snapshot: (repository) => statuses.snapshot(repository),
+    gone: drop,
+    changed: () => syncToolbars(),
+  });
   const changes = await registerChanges({
     covering: (rootUris) => discovery.covering(rootUris),
     snapshot: (repository) => statuses.snapshot(repository),
@@ -246,6 +263,7 @@ export async function start(): Promise<Disposable> {
       if (hunk === undefined) await closePopup(follow);
       else await openPopup(follow, reopen.view, hunk).catch(() => closePopup(follow));
     }
+    syncToolbars();
   }
 
   /** Drops the popup's state once it is closed, whoever closed it. */
@@ -312,6 +330,7 @@ export async function start(): Promise<Disposable> {
   async function release(follow: Follow) {
     follow.closed = true;
     await closePopup(follow);
+    syncToolbars();
     if (follow.timer !== null) clearTimeout(follow.timer);
     follow.timer = null;
     for (const disposable of follow.disposables) await disposable[Symbol.asyncDispose]().catch(() => {});
@@ -435,6 +454,27 @@ export async function start(): Promise<Disposable> {
     }
   }
 
+  /** The toolbar of a hunk: its state, navigation, the backend's actions, revert, and optionally copy and compare. */
+  async function toolbarOf(follow: Follow, hunk: DiffHunk, staged: boolean, { copy, compare }: { copy: boolean; compare: boolean }) {
+    const line = Math.min(hunk.new.start, (await follow.buffer.lineCount()) - 1);
+    const at = (await follow.buffer.lineRange(line)).startByteOffset;
+    const here = { range: { startByteOffset: at, endByteOffset: at } };
+    const backendActions = await hunkActionsOf(follow, staged, line);
+    return [
+      // A backend with staging says which state the hunk is in.
+      ...(backendActions.length === 0
+        ? []
+        : [{ badge: staged ? { text: "Staged", color: "success" } : { text: "Unstaged", color: "text.muted" } }]),
+      { label: "Previous Hunk", icon: "vcs.previousHunk", command: PREVIOUS_HUNK },
+      { label: "Next Hunk", icon: "vcs.nextHunk", command: NEXT_HUNK },
+      ...backendActions,
+      { label: "Revert Hunk", icon: "vcs.revertHunk", command: REVERT_HUNK, arguments: here },
+      ...(compare ? [{ label: "Compare with Last Commit", icon: "vcs.compare", command: SHOW_CHANGES, arguments: here }] : []),
+      // An insertion has no baseline lines to copy.
+      ...(copy ? [{ label: "Copy Hunk", icon: "vcs.copyHunk", command: COPY_HUNK, arguments: here }] : []),
+    ];
+  }
+
   /** Opens the popup for `hunk` under it, showing the baseline's lines it replaced. */
   async function openPopup(follow: Follow, view: PopupView, hunk: DiffHunk) {
     if (follow.baseline === null) commands.unavailable();
@@ -460,10 +500,6 @@ export async function start(): Promise<Disposable> {
       const editor = previous?.view === view ? previous.editor : await workbench.editor(view);
       const current = follow.buffer;
       const count = await current.lineCount();
-      const lastLine = count - 1;
-      const at = (await current.lineRange(Math.min(hunk.new.start, lastLine))).startByteOffset;
-      const here = { range: { startByteOffset: at, endByteOffset: at } };
-      const backendActions = await hunkActionsOf(follow, staged, Math.min(hunk.new.start, lastLine));
       const popup: Popup = {
         editor,
         view,
@@ -480,19 +516,7 @@ export async function start(): Promise<Disposable> {
         line: Math.min(hunk.new.start, count),
         // An insertion has its own bar beside the lines.
         ...(text === "" ? {} : { gutter: colorOf(hunk, staged) }),
-        toolbar: [
-          // A backend with staging says which state the hunk is in.
-          ...(backendActions.length === 0
-            ? []
-            : [{ badge: staged ? { text: "Staged", color: "success" } : { text: "Unstaged", color: "text.muted" } }]),
-          { label: "Previous Hunk", icon: "vcs.previousHunk", command: PREVIOUS_HUNK },
-          { label: "Next Hunk", icon: "vcs.nextHunk", command: NEXT_HUNK },
-          ...backendActions,
-          { label: "Revert Hunk", icon: "vcs.revertHunk", command: REVERT_HUNK, arguments: here },
-          { label: "Compare with Last Commit", icon: "vcs.compare", command: SHOW_CHANGES, arguments: here },
-          // An insertion has no baseline lines to copy.
-          ...(text === "" ? [] : [{ label: "Copy Hunk", icon: "vcs.copyHunk", command: COPY_HUNK, arguments: here }]),
-        ],
+        toolbar: await toolbarOf(follow, hunk, staged, { copy: text !== "", compare: true }),
         layout: {
           type: "column",
           children: text === "" ? [] : [{ type: "editor", buffer: baseline, key: "baseline", gutter: false }],
@@ -503,6 +527,91 @@ export async function start(): Promise<Disposable> {
       if (follow.popup?.baseline !== baseline) await Promise.resolve(baseline[Symbol.asyncDispose]()).catch(() => {});
       throw error;
     }
+  }
+
+  /** The editor view of `document` in the tab, not looking inside editors. */
+  function editorOf(node: ViewNodeInfo, document: DocumentId): ViewNodeInfo | null {
+    if (node.kind === "editor") return node.document === document ? node : null;
+    for (const child of node.children) {
+      const found = editorOf(child, document);
+      if (found !== null) return found;
+    }
+    return null;
+  }
+
+  /** Shows the toolbar zone of the hunk at the caret, moves it, or closes it where none is. */
+  async function showToolbar(toolbar: DiffToolbar) {
+    const { follow, editor } = toolbar;
+    const hunk = await (async () => {
+      if (follow.baseline === null) return null;
+      const { hunks } = await diff(follow.baseline, follow.buffer);
+      const line = await follow.buffer.lineAt((await editor.selection()).caret);
+      return hunkAt(hunks, line, (await follow.buffer.lineCount()) - 1);
+    })();
+    if (hunk === null) {
+      if (toolbar.shown !== null) await editor.closeZone(POPUP);
+      toolbar.shown = null;
+      return;
+    }
+    const [staged = false] = await stagedOf(follow, [hunk]);
+    const items = await toolbarOf(follow, hunk, staged, { copy: false, compare: false });
+    const shown = JSON.stringify([hunk, items]);
+    if (toolbar.shown === shown) return;
+    await editor.openZone(POPUP, { line: Math.min(hunk.new.start, await follow.buffer.lineCount()), toolbar: items, layout: { type: "column", children: [] } });
+    toolbar.shown = shown;
+  }
+
+  async function dropToolbar(view: ViewNodeTarget) {
+    const toolbar = toolbars.get(view);
+    if (toolbar === undefined) return;
+    toolbars.delete(view);
+    for (const listener of toolbar.listeners) await listener[Symbol.asyncDispose]().catch(() => {});
+    await toolbar.editor.closeZone(POPUP).catch(() => {});
+    await toolbar.editor[Symbol.asyncDispose]().catch(() => {});
+  }
+
+  /** Brings the diff toolbars up to the open diffs and the followed documents' hunks. */
+  async function syncNow() {
+    const wanted = new Map<ViewNodeTarget, Follow>();
+    const shownWindows = await windows.list();
+    for (const { document, tab } of fileDiffs.views()) {
+      const follow = follows.get(document);
+      if (follow === undefined || follow.closed) continue;
+      for (const window of shownWindows) {
+        const found = windows.findView(window, tab);
+        const view = found === null ? null : editorOf(found.view, document);
+        if (view !== null) wanted.set(view.target, follow);
+      }
+    }
+    for (const view of [...toolbars.keys()]) {
+      if (!wanted.has(view)) await dropToolbar(view);
+    }
+    for (const [view, follow] of wanted) {
+      try {
+        let toolbar = toolbars.get(view);
+        if (toolbar === undefined) {
+          const editor = await workbench.editor(view);
+          const created: DiffToolbar = { follow, editor, listeners: [], shown: null };
+          toolbars.set(view, created);
+          toolbar = created;
+          created.listeners.push(
+            await editor.onDidChangeSelection(() => syncToolbars()),
+            await editor.onDidCloseZone(({ zone }) => {
+              if (zone === POPUP) created.shown = null;
+            }),
+          );
+        }
+        await showToolbar(toolbar);
+      } catch (error) {
+        if (!isBufferGone(error)) throw error;
+        await dropToolbar(view);
+      }
+    }
+  }
+
+  /** Runs one synchronization at a time; requests that arrive meanwhile run after it. */
+  function syncToolbars() {
+    syncing = syncing.then(syncNow).catch(() => {});
   }
 
   /** The focused view of the command's target, which a popup needs. */
@@ -666,11 +775,14 @@ export async function start(): Promise<Disposable> {
       void panel.render().catch(() => {});
     }
     else if (event.type === "activeTargetChanged") refs.refresh();
+    if (event.type === "presentationsChanged" || event.type === "windowClosed") syncToolbars();
   });
 
   return {
     async [Symbol.asyncDispose]() {
       await observation[Symbol.asyncDispose]();
+      await syncing;
+      for (const view of [...toolbars.keys()]) await dropToolbar(view);
       for (const command of navigation) await command[Symbol.asyncDispose]();
       await tracker[Symbol.asyncDispose]();
       await statuses[Symbol.asyncDispose]();

@@ -1029,6 +1029,95 @@ impl TestWindow {
         })
     }
 
+    /// The open zones of each editor of the first composite tab, in layout order.
+    pub fn composite_zones(&self, cx: &mut TestAppContext) -> Vec<Vec<TestZone>> {
+        cx.read(|cx| {
+            let view = self.first_composite(cx).expect("a composite tab");
+            view.read(cx)
+                .leaves()
+                .iter()
+                .filter_map(|leaf| leaf.editor())
+                .map(|view| {
+                    let editor = view.read(cx).editor().read(cx);
+                    editor
+                        .zone_contents()
+                        .into_iter()
+                        .zip(editor.zones().zones())
+                        .map(|(content, zone)| {
+                            let content = content.read(cx);
+                            TestZone {
+                                id: zone.id.clone(),
+                                line: zone.spec.line,
+                                gutter: zone.spec.gutter.clone(),
+                                buttons: content.toolbar_labels(),
+                                texts: content
+                                    .leaves()
+                                    .iter()
+                                    .filter_map(|leaf| leaf.editor())
+                                    .map(|view| view.read(cx).model().read(cx).text())
+                                    .collect(),
+                            }
+                        })
+                        .collect()
+                })
+                .collect()
+        })
+    }
+
+    /// Put the caret of the first composite tab's `index`th editor at `offset`.
+    pub fn set_composite_caret(&self, index: usize, offset: usize, cx: &mut TestAppContext) {
+        let editor = cx.read(|cx| {
+            let view = self.first_composite(cx).expect("a composite tab");
+            let leaves = view.read(cx).leaves();
+            let editor = leaves
+                .iter()
+                .filter_map(|leaf| leaf.editor())
+                .nth(index)
+                .expect("a composite editor");
+            editor.read(cx).editor().clone()
+        });
+        editor.update(cx, |editor, cx| {
+            editor.restore_view_state(
+                EditorViewState {
+                    anchor: offset,
+                    caret: offset,
+                    top: 0,
+                    scroll_x: 0.,
+                    folds: Vec::new(),
+                },
+                cx,
+            )
+        });
+        cx.run_until_parked();
+    }
+
+    /// Click the toolbar button of the first composite tab's zone with the tooltip `label`.
+    pub fn click_composite_zone_button(&self, label: &str, cx: &mut TestAppContext) {
+        let native_window = self.native_window.expect("a native window");
+        let index = self
+            .composite_zones(cx)
+            .iter()
+            .flatten()
+            .next()
+            .expect("a zone")
+            .buttons
+            .iter()
+            .position(|button| button == label)
+            .expect("a toolbar button");
+        let selector: &'static str = Box::leak(format!("popover-toolbar-{index}").into_boxed_str());
+        for _ in 0..3 {
+            cx.update_window(native_window, |_, window, _| window.refresh())
+                .unwrap();
+            cx.run_until_parked();
+            cx.refresh().unwrap();
+        }
+        let mut visual = VisualTestContext::from_window(native_window, cx);
+        let at = visual.debug_bounds(selector).unwrap().center();
+        visual.simulate_mouse_down(at, gpui::MouseButton::Left, gpui::Modifiers::default());
+        visual.simulate_mouse_up(at, gpui::MouseButton::Left, gpui::Modifiers::default());
+        cx.run_until_parked();
+    }
+
     /// The first editor tab's open zones, in opening order.
     pub fn zones(&self, cx: &mut TestAppContext) -> Vec<TestZone> {
         cx.read(|cx| {

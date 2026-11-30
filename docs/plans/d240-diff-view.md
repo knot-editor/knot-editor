@@ -138,6 +138,10 @@ move, and drop the toolbar zone and that Stage Hunk from it updates the
 dimming; inline layout ordering with block rows.
 **Review gate:** stage, unstage, and revert single hunks from a diff.
 
+**Implementation note:** `@knot/vcs` finds a diff's modified editor through the
+tab `filediff.ts` records when it opens the diff, so Compare with Saved, whose
+original is not the baseline, gets no toolbar. Tests: `diffhunks.rs`.
+
 **Implementation context:** `extensions/@knot/vcs/src/extension.ts`
 `openPopup` and the popup state (one per document today; a diff editor is a
 second view of the document), `hunk.ts`; caret through the editor handle's

@@ -4,8 +4,8 @@
 // its repository refreshes in place, so staging never moves or closes it. A
 // deleted file has an empty modified side and an untracked one an empty
 // original.
-import { documents } from "knot";
-import type { Disposable, WindowTarget } from "knot";
+import { documents, windows } from "knot";
+import type { Disposable, DocumentId, ViewNodeInfo, ViewTarget, WindowTarget } from "knot";
 import { diffs } from "@knot/diff";
 import { backendContract } from "./contract.js";
 import { isGone, type Repository } from "./repositories.js";
@@ -16,6 +16,8 @@ export type FileDiffDeps = {
   snapshot(repository: Repository): Snapshot | undefined;
   /** A backend whose contract no longer binds. */
   gone(backend: string): void;
+  /** The set of open diffs changed. */
+  changed(): void;
 };
 
 export type ShowRequest = {
@@ -33,6 +35,8 @@ export type FileDiffs = Disposable & {
   show(request: ShowRequest): Promise<boolean>;
   /** Brings the diffs of a repository, or of all (null), up to what its backend now reports. */
   refresh(repository: Repository | null): Promise<void>;
+  /** The open diffs whose modified side is a document: the document and the tab that shows it. */
+  views(): readonly { readonly document: DocumentId; readonly tab: ViewTarget }[];
 };
 
 /** The texts of a file's diff. */
@@ -48,9 +52,23 @@ type Open = {
   readonly repository: Repository;
   readonly file: string;
   readonly deleted: boolean;
+  /** The working document and the tab showing it, null when the file has no working copy. */
+  readonly view: { readonly document: DocumentId; readonly tab: ViewTarget } | null;
   /** The tab was kept, not a preview. */
   kept: boolean;
 };
+
+/** Whether an editor beneath `node` shows `document`. */
+function showsDocument(node: ViewNodeInfo, document: DocumentId): boolean {
+  return node.kind === "editor" ? node.document === document : node.children.some((child) => showsDocument(child, document));
+}
+
+/** The composite tabs of every window. */
+async function compositeTabs() {
+  return (await windows.list()).flatMap((window) =>
+    window.panes.flatMap((pane) => pane.tabs.filter((tab) => tab.kind === "composite")),
+  );
+}
 
 const keyOf = (repository: Repository, file: string) => JSON.stringify([repository.backend, repository.root, file]);
 
@@ -91,6 +109,7 @@ export function createFileDiffs(deps: FileDiffDeps): FileDiffs {
     const shown = open.get(key);
     open.delete(key);
     if (shown !== undefined) await (await diffs.client()).close(shown.id).catch(() => {});
+    deps.changed();
   }
 
   /** Shows the diff open for `key`, keeping it unless `preview`; false when it is gone. */
@@ -108,6 +127,7 @@ export function createFileDiffs(deps: FileDiffDeps): FileDiffs {
     } catch {
       // A later preview replaced it.
       open.delete(key);
+      deps.changed();
       return false;
     }
   }
@@ -124,6 +144,7 @@ export function createFileDiffs(deps: FileDiffDeps): FileDiffs {
     const loaded = sides.deleted ? null : await documents.load(file, { target }).catch(() => null);
     const language = loaded === null ? {} : { language: loaded.language };
     const modified = loaded === null ? { label: "Working Copy", text: "", ...language } : { label: "Working Copy", document: loaded.id };
+    const before = new Set((await compositeTabs()).map((tab) => tab.target));
     const id = await (await diffs.client()).open({
       original: { ...sides.original, ...language },
       modified,
@@ -133,7 +154,11 @@ export function createFileDiffs(deps: FileDiffDeps): FileDiffs {
       ...(preview ? { preview } : {}),
       ...(sides.staged === sides.original.text ? {} : { staged: sides.staged }),
     });
-    open.set(key, { id, repository, file, deleted: sides.deleted, kept: !preview });
+    // The tab the diff opened is the new one that shows the working document.
+    const tab = loaded === null ? undefined : (await compositeTabs()).find((candidate) => !before.has(candidate.target) && showsDocument(candidate.root, loaded.id));
+    const view = loaded === null || tab === undefined ? null : { document: loaded.id, tab: tab.target };
+    open.set(key, { id, repository, file, deleted: sides.deleted, view, kept: !preview });
+    deps.changed();
     return true;
   }
 
@@ -143,6 +168,9 @@ export function createFileDiffs(deps: FileDiffDeps): FileDiffs {
       const result = showing.then(() => run(request));
       showing = result.catch(() => {});
       return result;
+    },
+    views() {
+      return [...open.values()].flatMap(({ view }) => (view === null ? [] : [view]));
     },
     async refresh(repository) {
       for (const [key, shown] of [...open]) {

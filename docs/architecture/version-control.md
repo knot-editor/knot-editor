@@ -203,6 +203,18 @@ with neither, or a backend with no ref, shows nothing. It is recomputed when the
 focused editor, a window's roots, the windows, or a repository's baselines
 change.
 
+### Hunk toolbar in a diff
+
+A file's diff tab (the [Changes view](#changes-view)'s) shows the same toolbar
+for the hunk at the caret of its modified editor, which is a view of the
+working document the gutter already follows. `@knot/vcs` records the tab each
+of its diffs opens in, and keeps a zone `vcs.hunk` open in that editor with
+only the toolbar: the badge, Previous and Next Hunk, the backend's buttons, and
+Revert Hunk, without Compare (it is a diff already) and Copy (the original
+lines are on screen). The zone moves as the caret moves between hunks, closes
+on a line outside any hunk, and follows staging and edits. Inline, it sits
+above the hunk's original lines. The popup of a plain editor is independent.
+
 ## Navigation
 
 `vcs.nextHunk` and `vcs.previousHunk` (Alt+F5 and Alt+Shift+F5 in editors,
