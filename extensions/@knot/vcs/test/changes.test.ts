@@ -69,6 +69,7 @@ const settle = async () => {
 type Answers = { groups: Group[]; files?: Entry[]; baseline?: (file: string) => Baseline; ref?: string };
 
 const STAGE: GroupAction = { label: "Stage", icon: "git.stage", command: "git.stage", on: ["file", "folder", "group"] as const, showOnHover: true };
+const DISCARD: GroupAction = { label: "Discard", icon: "git.discard", command: "git.discard", on: ["file"], showOnHover: true };
 const ROLLBACK: GroupAction = { label: "Rollback", command: "git.rollback", on: ["file"], menuOnly: true };
 
 async function backend(id: string, answers: Answers, root = ROOT) {
@@ -302,23 +303,23 @@ test("a file without a diff says so and opens nothing", async () => {
   assert.equal(shown.length, 0);
 });
 
-test("the diff's toolbar actions are the backend's file actions, then revert and open, and follow the file's group", async () => {
+test("the diff's toolbar actions are the backend's hover file actions, then open, and follow the file's group", async () => {
   const window = host.openWindow({ roots: [ROOT] });
   host.addDocument({ uri: FILE, text: "new\n" });
-  const UNSTAGE: GroupAction = { label: "Unstage", icon: "git.unstage", command: "git.unstage", on: ["file", "folder"] };
+  const UNSTAGE: GroupAction = { label: "Unstage", icon: "git.unstage", command: "git.unstage", on: ["file", "folder"], showOnHover: true };
   const answers: Answers = {
-    groups: [group("unstaged", "Unstaged", [FILE], [STAGE, ROLLBACK])],
+    groups: [group("unstaged", "Unstaged", [FILE], [STAGE, DISCARD, ROLLBACK])],
     files: [{ file: FILE, status: "modified" }],
     baseline: () => ({ text: "old\n" }),
   };
   await backend("one", answers);
   await host.run("vcs.showFileChanges", { window, arguments: showArguments("unstaged", FILE) });
   const tail = [
-    { label: "Revert File", icon: "vcs.revertFile", command: "vcs.rollbackFile", arguments: { backend: "one", repository: ROOT, file: FILE } },
     { label: "Open File", icon: "vcs.openFile", command: "vcs.changes.openFile", arguments: { uri: FILE } },
   ];
   assert.deepEqual(shown[0]!.options.actions, [
     { label: "Stage File", icon: "git.stage", command: "git.stage", arguments: { repository: ROOT, group: "unstaged", path: FILE } },
+    { label: "Discard File", icon: "git.discard", command: "git.discard", arguments: { repository: ROOT, group: "unstaged", path: FILE } },
     ...tail,
   ]);
   // Staging moves the file to the Staged group, so the toolbar offers to unstage it.

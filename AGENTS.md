@@ -4,7 +4,6 @@
 Knot is a programmable text editor inspired by Emacs, with a modern native
 interface. A Rust core on gpui owns the inseparable mechanics: text, input,
 rendering, persistence, the workbench, and syntax parsing with tree-sitter.
-Everything above that is programmable in JavaScript (TypeScript for bundled
 packages), running in V8 isolates off the UI thread: configuration,
 keybindings, commands, and extensions. Bundled packages use the same public
 API as third-party ones, with no privileged access. Native code never calls

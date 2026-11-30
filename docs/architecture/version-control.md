@@ -277,10 +277,9 @@ releases its snapshots when the tab closes.
 
 The tab's toolbar shows the position of the caret's hunk (`2 / 5`), Previous and
 Next Difference, the layout switch, and the `actions` the opener passes to `open`
-or replaces with `setActions`. For a file's diff `@knot/vcs` supplies the backend's
-file actions of the groups listing the file (Stage File or Unstage File), Revert File
-(`vcs.rollbackFile`, which takes the file as arguments) and Open File, and refreshes
-them with each snapshot.
+or replaces with `setActions`. For a file's diff `@knot/vcs` supplies the backend's hover actions on files for the
+groups listing the file (Stage File or Unstage File, Discard File), then Open File, and
+refreshes them with each snapshot.
 
 A diff tab is titled `Diff: <file name>`; its tooltip lists the file's path and
 both side labels, and a header above each editor (one above the inline editor,

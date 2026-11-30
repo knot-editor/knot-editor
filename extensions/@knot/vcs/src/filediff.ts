@@ -9,7 +9,7 @@ import type { Disposable, DocumentId, ViewNodeInfo, ViewTarget, WindowTarget } f
 import { diffs } from "@knot/diff";
 import { backendContract } from "./contract.js";
 import { isGone, type Repository } from "./repositories.js";
-import { OPEN_FILE, ROLLBACK_FILE } from "./rows.js";
+import { OPEN_FILE } from "./rows.js";
 import type { Group, Snapshot, Status } from "./status.js";
 
 export type FileDiffDeps = {
@@ -71,13 +71,13 @@ async function compositeTabs() {
   );
 }
 
-/** The toolbar buttons of a file's diff: the backend's file actions for the groups listing it, then revert and open. */
+/** The toolbar buttons of a file's diff: the backend's hover actions on files in the groups listing it, then open. */
 function actionsOf(repository: Repository, file: string, groups: readonly Group[]) {
   const backend = groups
     .filter((group) => group.files.includes(file))
     .flatMap((group) =>
       group.actions
-        .filter((action) => action.on.includes("file") && action.menuOnly !== true && action.icon !== undefined)
+        .filter((action) => action.on.includes("file") && action.showOnHover === true && action.icon !== undefined)
         .map(({ label, icon, command }) => ({
           label: `${label} File`,
           icon: icon!,
@@ -87,12 +87,6 @@ function actionsOf(repository: Repository, file: string, groups: readonly Group[
     );
   return [
     ...backend,
-    {
-      label: "Revert File",
-      icon: "vcs.revertFile",
-      command: ROLLBACK_FILE,
-      arguments: { backend: repository.backend, repository: repository.root, file },
-    },
     { label: "Open File", icon: "vcs.openFile", command: OPEN_FILE, arguments: { uri: file } },
   ];
 }

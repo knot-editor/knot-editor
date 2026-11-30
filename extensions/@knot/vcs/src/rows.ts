@@ -11,7 +11,6 @@ export const VIEW_ID = "vcs.changes";
 export const TREE_ID = "vcs.changes.tree";
 export const SHOW_FILE_CHANGES = "vcs.showFileChanges";
 export const OPEN_FILE = "vcs.changes.openFile";
-export const ROLLBACK_FILE = "vcs.rollbackFile";
 export const NO_REPOSITORY = "vcs.changes.none";
 export const NO_CHANGES = "vcs.changes.clean";
 
