@@ -96,18 +96,20 @@ Snapshot sides from version control carry the file's language. Toggle Soft
 Wrap also works on a buffer with no document, for that editor alone, so a
 snapshot side can wrap independently of the working side.
 
-### 3. The read-only side scrolls sideways
+### 3. Editors show a horizontal scrollbar ✅
 
-- The snapshot side scrolls horizontally. The cause is unknown: reproduce it
-  in a test first.
+Editors keep a vertical and, while unwrapped, a horizontal scrollbar on a faint
+track whenever the text overflows. They are indicators; dragging them is 3b.
 
-**Validation:** an editor or composite test that scrolls a snapshot editor
-sideways.
-**Review gate:** a long-line change scrolls sideways on both sides.
+### 3b. Draggable scrollbars
 
-**Implementation context:** `src/app/editor/layout.rs` (max line width),
-`crates/knot-model/src/editor.rs` `scroll_by`, the wheel path in
-`src/app/editor/input.rs`, and `src/app/composite_view.rs` `sync_scroll`.
+- Both editor thumbs take the pointer: drag to scroll, and a track that shows
+  on hover over the edge so the thumb can be grabbed. Terminals share the
+  scrollbar and follow if it is a shared change.
+
+**Validation:** tests for hit-testing, drag-to-offset mapping, and hover
+visibility.
+**Review gate:** drag both thumbs in a long, wide file and in a diff.
 
 ### 4. One diff per file
 
