@@ -251,6 +251,9 @@ pub struct EditorState {
     view_kind: Arc<str>,
     /// The settings commands follow, as the owner last resolved them.
     settings: EditorSettings,
+    /// This editor's own wrap choice, for a buffer with no document to hold
+    /// one; it beats the resolved `editor.softWrap`.
+    soft_wrap_override: Option<bool>,
     /// Work queued for the owner, drained by [`Self::take_effects`].
     effects: Vec<EditorEffect>,
     /// The model's line count as of the last refresh.
@@ -345,6 +348,7 @@ impl EditorState {
         Self {
             view_kind: kind.into(),
             settings,
+            soft_wrap_override: None,
             effects: Vec::new(),
             line_count,
             seen_revision,
@@ -435,7 +439,15 @@ impl EditorState {
     /// Follow `settings` from now on.
     pub fn set_settings(&mut self, settings: EditorSettings) {
         self.settings = settings;
+        if let Some(wrap) = self.soft_wrap_override {
+            self.settings.soft_wrap = wrap;
+        }
         self.clamp_scroll();
+    }
+
+    /// Whether this editor wraps, given the resolved `editor.softWrap`.
+    pub fn soft_wrap(&self, resolved: bool) -> bool {
+        self.soft_wrap_override.unwrap_or(resolved)
     }
 
     /// The work queued for the owner since the last call, in order.

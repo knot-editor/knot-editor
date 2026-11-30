@@ -77,7 +77,10 @@ impl EditorView {
         self.cell_width = text
             .advance(text.resolve_font(&self.font), px(font_size), '0')
             .map_or(font_size * 0.6, |advance| f32::from(advance.width));
-        let wrap = settings::editor_soft_wrap(&scope, cx).then(|| WrapWidth {
+        let soft_wrap = editor
+            .state
+            .soft_wrap(settings::editor_soft_wrap(&scope, cx));
+        let wrap = soft_wrap.then(|| WrapWidth {
             columns: ((f32::from(width) - WRAP_MARGIN) / self.cell_width).max(1.) as usize,
             tab_size: settings::editor_tab_size(&scope, cx),
         });

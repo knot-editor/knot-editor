@@ -605,10 +605,16 @@ fn soft_wrap_and_indentation_commands_leave_their_settings_to_the_owner() {
             EditorEffect::DetectIndentation { document },
         ]
     );
-    // Without a document, there is nothing to write.
+    // Without a document, the editor alone toggles, and keeps the choice
+    // when its settings are resolved again.
     let mut f = Fixture::new("a");
-    assert!(!f.run("editor.toggle-soft-wrap"));
+    assert!(f.run("editor.toggle-soft-wrap"));
     assert!(f.editor.take_effects().is_empty());
+    assert!(f.editor.soft_wrap(false));
+    f.editor.set_settings(EditorSettings::default());
+    assert!(f.editor.settings.soft_wrap);
+    assert!(f.run("editor.toggle-soft-wrap"));
+    assert!(!f.editor.soft_wrap(true));
 }
 
 #[test]

@@ -281,16 +281,30 @@ fn toggle_soft_wrap_writes_the_document_value_every_view_follows(cx: &mut TestAp
     };
     assert!(!cx.read(|cx| settings::editor_soft_wrap(&scope, cx)));
 
-    // A view without a document has nothing to write the value for.
+    // A view without a document toggles its own wrap, and nothing else.
+    let long = words(400);
     let frame = cx.add_window(|_, cx| {
-        EditorView::for_contributed_view(
-            cx.new(|_| Buffer::new(BufferModel::from_text("a"))),
-            "frame",
+        EditorView::new(
+            cx.new(|_| Buffer::new(BufferModel::from_text(long.clone()))),
             cx,
         )
     });
+    let peer = cx.add_window(|_, cx| {
+        EditorView::new(
+            cx.new(|_| Buffer::new(BufferModel::from_text(long.clone()))),
+            cx,
+        )
+    });
+    cx.run_until_parked();
+    let wrapped = |cx: &mut TestAppContext, window: gpui::WindowHandle<EditorView>| {
+        window
+            .read_with(cx, |view, cx| {
+                view.editor().read(cx).wrap().width().is_some()
+            })
+            .unwrap()
+    };
     assert!(
-        !frame
+        frame
             .update(cx, |view, _, cx| {
                 view.editor().clone().update(cx, |editor, cx| {
                     editor.execute_editing_command("editor.toggle-soft-wrap", cx)
@@ -298,6 +312,9 @@ fn toggle_soft_wrap_writes_the_document_value_every_view_follows(cx: &mut TestAp
             })
             .unwrap()
     );
+    cx.run_until_parked();
+    assert!(wrapped(cx, frame));
+    assert!(!wrapped(cx, peer));
 }
 
 /// Run the movement `command` from the caret position `from`.

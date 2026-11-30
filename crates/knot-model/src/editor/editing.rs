@@ -346,10 +346,14 @@ impl EditorState {
     }
 
     /// Write the opposite of the resolved `editor.softWrap` for this view's
-    /// document, so every view of it follows. `false` without a document.
+    /// document, so every view of it follows. A buffer without a document
+    /// toggles this editor alone.
     fn toggle_soft_wrap(&mut self, buffer: &BufferModel) -> bool {
         let Some(document) = buffer.document() else {
-            return false;
+            let wrap = !self.settings.soft_wrap;
+            self.soft_wrap_override = Some(wrap);
+            self.settings.soft_wrap = wrap;
+            return true;
         };
         self.effects.push(EditorEffect::SetDocumentSoftWrap {
             document,
