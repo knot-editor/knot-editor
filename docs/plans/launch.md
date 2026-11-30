@@ -31,7 +31,7 @@ with ✅ and 🚧, and remove this plan once every step is done.
 
 ## 1. Daily-driver gaps
 
-- D022 — Editor autocompletion, with the bundled provider of words in open
+- ✅ D022 — Editor autocompletion, with the bundled provider of words in open
   documents.
 - D085 — Cross-file search.
 - D236 — Symbols and outline from the syntax tree.

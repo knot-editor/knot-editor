@@ -212,8 +212,11 @@ the current document and of the open documents its `words.scope` allows.
   remain visible, and the provider participates again on the next invocation
   without re-registration.
 
-Applicability, streaming, timeouts, backpressure, and richer edits remain
-deferred.
+The list contract does not stream: a provider answers once per request, and a
+slow or streamed source such as AI inline suggestions would be a separate
+Knot-defined contract shown as virtual text. Applicability, timeouts,
+backpressure, commit characters, documentation panels, snippets, and richer
+edits remain deferred.
 
 ## Icons
 

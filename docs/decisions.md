@@ -112,7 +112,9 @@ touches.
   ordinary buffers and views; documents have no generated state; diagnostic
   reports are clean untitled Markdown documents, not overlays.
 - [Capability aggregation](decisions/semantic-ui.md#capability-aggregation):
-  feature-specific and view-owned merging.
+  feature-specific and view-owned merging; native refiltering over one-shot
+  requests; Enter and Tab replace different ranges; the list contract does
+  not stream, inline suggestions are a separate contract.
 
 ## [Commands and settings](decisions/commands-and-settings.md)
 

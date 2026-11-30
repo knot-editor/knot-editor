@@ -440,4 +440,19 @@ Deterministic merging removes arrival-order dependence, provider-local failure
 preserves other results, and stable item identities let presentation update
 without restarting work or recovering semantics from labels.
 
+Completion refilters natively over one-shot requests: providers are asked once
+when a session opens, and each keystroke filters the items already held with
+the picker matcher. Asking providers per keystroke would put a JavaScript round
+trip in the typing path and make ranking differ between providers; an
+`incomplete` answer is the escape hatch for a source that cannot list
+everything up front. The words provider measured 2–3 ms per request, so the
+request carries no line text and a provider reads the buffer itself.
+
+Enter replaces the typed prefix and Tab also replaces the rest of the word
+after the caret, as in VS Code's insert and replace modes, so one key does not
+have to guess which the user meant. The list contract does not stream, because
+a streamed multi-line suggestion needs virtual text, cancellation, and its own
+accept keys; AI inline suggestions would be a separate contract rather than a
+list provider that grows streaming.
+
 Reference: [semantic UI](../architecture/semantic-ui.md#completion-ownership-and-aggregation).

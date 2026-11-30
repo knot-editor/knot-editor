@@ -28,7 +28,6 @@ point.
 
 ## Next up
 
-- D022 — Editor autocompletion.
 - D054 — Dedicated read-only generated text surface.
 - D085 — Cross-file search.
 
@@ -220,24 +219,8 @@ hold the analyses that support some items.
     command, with a bounded wait so a slow hook cannot block saving. The save
     pipeline it hooks into exists.
 
-- **D022 — Editor autocompletion** 🚧
-  - Depends on: none
-  - Description: The [plan](plans/d022-editor-autocompletion.md) holds the
-    design and checkpoints. Completion providers register, aggregate, and show in a native
-    list, but completion only opens on request, and no bundled package provides
-    candidates. Open completion while typing, with triggers and a delay, show
-    each candidate's kind and detail, and ship a bundled provider of the words
-    in open documents. Language-server completion arrives with D067 over the
-    same providers. Design the provider contract so that a later AI provider of
-    inline suggestions, in the style of GitHub Copilot, fits it: slow and
-    streamed results, cancellation as the user types, and a multi-line
-    suggestion shown as virtual text (D145) rather than in the list.
-    Completion providers serve the Knot-defined `completion` contract;
-    measure the provider call's latency while typing, and add the
-    current line's text to the request if reading the buffer costs too much.
-
 - **D067 — Language servers and semantic tokens**
-  - Depends on: D145, D200, D115, D022
+  - Depends on: D145, D200, D115
   - Description: No language client exists. The syntax highlighting work
     prepared for one: LSP language IDs, `Send` text snapshots, a highlight
     vocabulary that semantic token types and modifiers map onto, and a
@@ -246,9 +229,15 @@ hold the analyses that support some items.
     the client is native or an extension (if an extension that spawns servers,
     it needs the `process` entitlement), define a whole-range semantic-token contribution that
     scales to file-sized token counts unlike per-item anchored contributions,
-    and connect diagnostics to decorations and completion to D022. It needs
+    and connect diagnostics to decorations. Completion arrives over the existing
+    `completion` contract. It needs
     D145 for inlay hints and diagnostic text, hover uses editor popovers, and
-    format on save builds on D115.
+    format on save builds on D115. Decide whether word candidates become a
+    fallback group used only when language providers return nothing, as in VS
+    Code and Zed; map LSP's `InsertReplaceEdit` onto the Enter and Tab ranges;
+    and add commit characters, documentation panels, snippets, and richer
+    edits to the completion contract. AI inline suggestions are a separate
+    streamed contract over D145 and are not part of this item.
 
 - **D125 — Tasks and run configurations**
   - Depends on: D089, D124
