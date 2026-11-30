@@ -13,7 +13,7 @@ Every item has the same shape:
 - **Description** says what is missing today and when it becomes worth doing,
   then what to build.
 
-The next unused ID is **D240**, and for bugs **B002**; take it for a new item and bump this line.
+The next unused ID is **D241**, and for bugs **B002**; take it for a new item and bump this line.
 
 Each section is ordered so that an item comes after the items it depends on,
 wherever the sections allow it. Items with no dependencies are ordered by
@@ -28,6 +28,7 @@ point.
 
 ## Next up
 
+- D240 — Diff view that works for reviewing changes.
 - D054 — Dedicated read-only generated text surface.
 - D085 — Cross-file search.
 
@@ -334,13 +335,15 @@ These build on [version control](architecture/version-control.md).
     theirs, or both per conflict from the editor, and a three-way merge view
     built on composite views.
 
-- **D228 — Diff toolbar design**
+- **D240 — Diff view that works for reviewing changes** 🚧
   - Depends on: none
-  - Description: The diff tab's bar is a bare row of three small icon buttons
-    (previous hunk, next hunk, layout toggle) with no labels, state, or
-    grouping, and looks unfinished next to the rest of the workbench. Design
-    the bar like the other tab toolbars, with clear button states, tooltips,
-    and a hunk position indicator.
+  - Description: Reviewing a file's changes in the diff view is confusing: a
+    new file opens scrolled to its end, one side doesn't wrap or scroll
+    sideways, staging closes and reopens the tab, titles name the sides
+    instead of the file, unchanged stretches can't collapse, hunks can't be
+    staged from the diff, and the toolbar is three bare icons. One diff tab
+    per file, collapsible unchanged runs, the hunk popup's toolbar in the
+    diff, and a real toolbar ([plan](plans/d240-diff-view.md)).
 
 - **D234 — Next hunk across files**
   - Depends on: none
