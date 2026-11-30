@@ -215,6 +215,23 @@ impl CompletionReceiver {
     }
 }
 
+/// An unsettled completion and the sender that settles it.
+#[cfg(test)]
+pub(crate) fn completion_channel() -> (
+    tokio::sync::oneshot::Sender<CompletionOutcome>,
+    CompletionReceiver,
+) {
+    let (_, blocking) = mpsc::channel();
+    let (sender, asynchronous) = tokio::sync::oneshot::channel();
+    (
+        sender,
+        CompletionReceiver {
+            blocking,
+            asynchronous,
+        },
+    )
+}
+
 impl Future for CompletionReceiver {
     type Output = Result<CompletionOutcome, tokio::sync::oneshot::error::RecvError>;
 

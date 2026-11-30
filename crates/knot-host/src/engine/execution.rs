@@ -119,14 +119,16 @@ pub(super) enum EngineWork {
 
 /// Completion side of one scheduled JavaScript turn.
 pub struct RuntimeExecution {
-    pub(super) result: ResultReceiver<ExecutionReport>,
+    /// Taken once it yields, since a oneshot receiver panics if polled again.
+    pub(super) result: Option<ResultReceiver<ExecutionReport>>,
     pub(super) completion: CompletionReceiver,
 }
 
 impl RuntimeExecution {
     #[cfg(any(test, feature = "test-support"))]
     pub fn wait(mut self) -> Result<ExecutionReport, RuntimeError> {
-        match recv_bounded(&mut self.result) {
+        let mut result = self.result.take().expect("execution owns its result");
+        match recv_bounded(&mut result) {
             Ok(result) => {
                 let _ = self.completion.recv_timeout(TEST_WAIT);
                 result
@@ -156,39 +158,47 @@ impl std::future::Future for RuntimeExecution {
         mut self: std::pin::Pin<&mut Self>,
         context: &mut std::task::Context<'_>,
     ) -> std::task::Poll<Self::Output> {
-        match std::pin::Pin::new(&mut self.result).poll(context) {
-            std::task::Poll::Ready(Ok(result)) => std::task::Poll::Ready(result),
-            std::task::Poll::Ready(Err(_)) => std::pin::Pin::new(&mut self.completion)
-                .poll(context)
-                .map(|outcome| match outcome {
-                    Ok(CompletionOutcome::Cancelled) => Err(RuntimeError::fatal(
-                        RuntimeErrorKind::Cancelled,
-                        "extension JavaScript execution was cancelled",
-                    )),
-                    Ok(CompletionOutcome::Failed(failure)) => Err(RuntimeError::fatal(
-                        RuntimeErrorKind::LifecycleFailed,
-                        failure.message().to_owned(),
-                    )),
-                    Ok(CompletionOutcome::Completed) | Err(_) => Err(RuntimeError::fatal(
-                        RuntimeErrorKind::Engine,
-                        "extension worker closed without an execution result",
-                    )),
-                }),
-            std::task::Poll::Pending => std::task::Poll::Pending,
+        if let Some(receiver) = self.result.as_mut() {
+            match std::pin::Pin::new(receiver).poll(context) {
+                std::task::Poll::Ready(Ok(result)) => {
+                    self.result = None;
+                    return std::task::Poll::Ready(result);
+                }
+                std::task::Poll::Ready(Err(_)) => self.result = None,
+                std::task::Poll::Pending => return std::task::Poll::Pending,
+            }
         }
+        std::pin::Pin::new(&mut self.completion)
+            .poll(context)
+            .map(|outcome| match outcome {
+                Ok(CompletionOutcome::Cancelled) => Err(RuntimeError::fatal(
+                    RuntimeErrorKind::Cancelled,
+                    "extension JavaScript execution was cancelled",
+                )),
+                Ok(CompletionOutcome::Failed(failure)) => Err(RuntimeError::fatal(
+                    RuntimeErrorKind::LifecycleFailed,
+                    failure.message().to_owned(),
+                )),
+                Ok(CompletionOutcome::Completed) | Err(_) => Err(RuntimeError::fatal(
+                    RuntimeErrorKind::Engine,
+                    "extension worker closed without an execution result",
+                )),
+            })
     }
 }
 
 /// Completion side of one scheduled extension command handler.
 pub struct RuntimeCommandExecution {
-    pub(super) result: ResultReceiver<CommandOutcome>,
+    /// Taken once it yields, since a oneshot receiver panics if polled again.
+    pub(super) result: Option<ResultReceiver<CommandOutcome>>,
     pub(super) completion: CompletionReceiver,
 }
 
 impl RuntimeCommandExecution {
     #[cfg(any(test, feature = "test-support"))]
     pub fn wait(mut self) -> Result<CommandOutcome, RuntimeError> {
-        match recv_bounded(&mut self.result) {
+        let mut result = self.result.take().expect("execution owns its result");
+        match recv_bounded(&mut result) {
             Ok(result) => {
                 let _ = self.completion.recv_timeout(TEST_WAIT);
                 result
@@ -215,28 +225,35 @@ impl std::future::Future for RuntimeCommandExecution {
         mut self: std::pin::Pin<&mut Self>,
         context: &mut std::task::Context<'_>,
     ) -> std::task::Poll<Self::Output> {
-        match std::pin::Pin::new(&mut self.result).poll(context) {
-            std::task::Poll::Ready(Ok(result)) => std::task::Poll::Ready(result),
-            std::task::Poll::Ready(Err(_)) => std::pin::Pin::new(&mut self.completion)
-                .poll(context)
-                .map(|outcome| match outcome {
-                    Ok(CompletionOutcome::Cancelled) => Ok(CommandOutcome::Cancelled),
-                    Ok(CompletionOutcome::Failed(failure)) => Err(RuntimeError::fatal(
-                        RuntimeErrorKind::LifecycleFailed,
-                        failure.message().to_owned(),
-                    )),
-                    Ok(CompletionOutcome::Completed) | Err(_) => Err(RuntimeError::fatal(
-                        RuntimeErrorKind::Engine,
-                        "extension worker closed without a command outcome",
-                    )),
-                }),
-            std::task::Poll::Pending => std::task::Poll::Pending,
+        if let Some(receiver) = self.result.as_mut() {
+            match std::pin::Pin::new(receiver).poll(context) {
+                std::task::Poll::Ready(Ok(result)) => {
+                    self.result = None;
+                    return std::task::Poll::Ready(result);
+                }
+                std::task::Poll::Ready(Err(_)) => self.result = None,
+                std::task::Poll::Pending => return std::task::Poll::Pending,
+            }
         }
+        std::pin::Pin::new(&mut self.completion)
+            .poll(context)
+            .map(|outcome| match outcome {
+                Ok(CompletionOutcome::Cancelled) => Ok(CommandOutcome::Cancelled),
+                Ok(CompletionOutcome::Failed(failure)) => Err(RuntimeError::fatal(
+                    RuntimeErrorKind::LifecycleFailed,
+                    failure.message().to_owned(),
+                )),
+                Ok(CompletionOutcome::Completed) | Err(_) => Err(RuntimeError::fatal(
+                    RuntimeErrorKind::Engine,
+                    "extension worker closed without a command outcome",
+                )),
+            })
     }
 }
 
 /// Completion side of one native-to-extension semantic provider callback.
 pub struct RuntimeProviderExecution<T> {
+    /// Taken once it yields, since a oneshot receiver panics if polled again.
     pub(super) result: Option<ResultReceiver<T>>,
     pub(super) completion: CompletionReceiver,
     pub(super) cancellation: Option<ProviderCancellation>,
@@ -295,41 +312,33 @@ impl<T> std::future::Future for RuntimeProviderExecution<T> {
         mut self: std::pin::Pin<&mut Self>,
         context: &mut std::task::Context<'_>,
     ) -> std::task::Poll<Self::Output> {
-        let receiver = self
-            .result
-            .as_mut()
-            .expect("provider execution owns its result");
-        match std::pin::Pin::new(receiver).poll(context) {
-            std::task::Poll::Ready(result) => match result {
-                Ok(result) => {
+        if let Some(receiver) = self.result.as_mut() {
+            match std::pin::Pin::new(receiver).poll(context) {
+                std::task::Poll::Ready(Ok(result)) => {
                     self.result = None;
                     self.cancellation = None;
-                    std::task::Poll::Ready(result)
+                    return std::task::Poll::Ready(result);
                 }
-                Err(_) => match std::pin::Pin::new(&mut self.completion).poll(context) {
-                    std::task::Poll::Ready(outcome) => {
-                        self.result = None;
-                        self.cancellation = None;
-                        std::task::Poll::Ready(match outcome {
-                            Ok(CompletionOutcome::Cancelled) => Err(RuntimeError::fatal(
-                                RuntimeErrorKind::Cancelled,
-                                "semantic provider request was cancelled",
-                            )),
-                            Ok(CompletionOutcome::Failed(failure)) => Err(RuntimeError::fatal(
-                                RuntimeErrorKind::LifecycleFailed,
-                                failure.message().to_owned(),
-                            )),
-                            Ok(CompletionOutcome::Completed) | Err(_) => Err(RuntimeError::fatal(
-                                RuntimeErrorKind::Engine,
-                                "extension worker closed without a provider response",
-                            )),
-                        })
-                    }
-                    std::task::Poll::Pending => std::task::Poll::Pending,
-                },
-            },
-            std::task::Poll::Pending => std::task::Poll::Pending,
+                std::task::Poll::Ready(Err(_)) => self.result = None,
+                std::task::Poll::Pending => return std::task::Poll::Pending,
+            }
         }
+        let outcome = std::task::ready!(std::pin::Pin::new(&mut self.completion).poll(context));
+        self.cancellation = None;
+        std::task::Poll::Ready(match outcome {
+            Ok(CompletionOutcome::Cancelled) => Err(RuntimeError::fatal(
+                RuntimeErrorKind::Cancelled,
+                "semantic provider request was cancelled",
+            )),
+            Ok(CompletionOutcome::Failed(failure)) => Err(RuntimeError::fatal(
+                RuntimeErrorKind::LifecycleFailed,
+                failure.message().to_owned(),
+            )),
+            Ok(CompletionOutcome::Completed) | Err(_) => Err(RuntimeError::fatal(
+                RuntimeErrorKind::Engine,
+                "extension worker closed without a provider response",
+            )),
+        })
     }
 }
 

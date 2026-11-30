@@ -1959,3 +1959,60 @@ fn a_failing_callback_is_logged_with_package_position_and_stack() {
     assert!(text.contains(r#"package="@scope/failing""#), "{text}");
     assert!(text.contains(".explode (file:///timers/run.js"), "{text}");
 }
+
+/// Polls `future` once with a waker that does nothing.
+fn poll_once<F: std::future::Future + Unpin>(future: &mut F) -> std::task::Poll<F::Output> {
+    std::pin::Pin::new(future).poll(&mut std::task::Context::from_waker(std::task::Waker::noop()))
+}
+
+#[test]
+fn executions_keep_waiting_for_completion_after_their_result_closes() {
+    let (completion_sender, completion) = crate::scheduler::completion_channel();
+    let (_, result) = tokio::sync::oneshot::channel();
+    let mut execution = RuntimeExecution {
+        result: Some(result),
+        completion,
+    };
+    assert!(poll_once(&mut execution).is_pending());
+    assert!(poll_once(&mut execution).is_pending());
+    completion_sender
+        .send(CompletionOutcome::Cancelled)
+        .unwrap();
+    let std::task::Poll::Ready(Err(error)) = poll_once(&mut execution) else {
+        panic!("a cancelled execution fails");
+    };
+    assert_eq!(error.kind, RuntimeErrorKind::Cancelled);
+
+    let (completion_sender, completion) = crate::scheduler::completion_channel();
+    let (_, result) = tokio::sync::oneshot::channel();
+    let mut command = RuntimeCommandExecution {
+        result: Some(result),
+        completion,
+    };
+    assert!(poll_once(&mut command).is_pending());
+    assert!(poll_once(&mut command).is_pending());
+    completion_sender
+        .send(CompletionOutcome::Cancelled)
+        .unwrap();
+    assert!(matches!(
+        poll_once(&mut command),
+        std::task::Poll::Ready(Ok(CommandOutcome::Cancelled))
+    ));
+
+    let (completion_sender, completion) = crate::scheduler::completion_channel();
+    let (_, result) = tokio::sync::oneshot::channel::<Result<(), RuntimeError>>();
+    let mut provider = RuntimeProviderExecution {
+        result: Some(result),
+        completion,
+        cancellation: None,
+    };
+    assert!(poll_once(&mut provider).is_pending());
+    assert!(poll_once(&mut provider).is_pending());
+    completion_sender
+        .send(CompletionOutcome::Cancelled)
+        .unwrap();
+    let std::task::Poll::Ready(Err(error)) = poll_once(&mut provider) else {
+        panic!("a cancelled provider request fails");
+    };
+    assert_eq!(error.kind, RuntimeErrorKind::Cancelled);
+}

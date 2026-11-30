@@ -225,7 +225,10 @@ impl RuntimePool {
                 return Err(error.into());
             }
         };
-        Ok(RuntimeExecution { result, completion })
+        Ok(RuntimeExecution {
+            result: Some(result),
+            completion,
+        })
     }
 
     pub fn load_personal_config(
@@ -287,7 +290,10 @@ impl RuntimePool {
                 },
             },
         )?;
-        Ok(RuntimeExecution { result, completion })
+        Ok(RuntimeExecution {
+            result: Some(result),
+            completion,
+        })
     }
 
     #[cfg(any(test, feature = "test-support"))]
@@ -315,7 +321,10 @@ impl RuntimePool {
                     },
                 },
             )?;
-        Ok(RuntimeExecution { result, completion })
+        Ok(RuntimeExecution {
+            result: Some(result),
+            completion,
+        })
     }
 
     #[cfg(any(test, feature = "test-support"))]
@@ -343,7 +352,10 @@ impl RuntimePool {
                     },
                 },
             )?;
-        Ok(RuntimeExecution { result, completion })
+        Ok(RuntimeExecution {
+            result: Some(result),
+            completion,
+        })
     }
 
     #[cfg(any(test, feature = "test-support"))]
@@ -362,7 +374,10 @@ impl RuntimePool {
                 },
             },
         )?;
-        Ok(RuntimeExecution { result, completion })
+        Ok(RuntimeExecution {
+            result: Some(result),
+            completion,
+        })
     }
 
     pub fn invoke_command(
@@ -391,7 +406,10 @@ impl RuntimePool {
                 },
             },
         )?;
-        Ok(RuntimeCommandExecution { result, completion })
+        Ok(RuntimeCommandExecution {
+            result: Some(result),
+            completion,
+        })
     }
 
     pub fn request_tree_children(
