@@ -312,6 +312,7 @@ export async function createPanel(deps: PanelDeps): Promise<Panel> {
   }
 
   await icons.define("vcs.changes.layout", { lucide: "list-tree" });
+  await icons.define(`tool.${VIEW_ID}`, { lucide: "git-pull-request-arrow" });
   view = await workbench.registerView({
     id: VIEW_ID,
     title: "Changes",

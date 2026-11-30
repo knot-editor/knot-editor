@@ -40,7 +40,8 @@ export function trimmed(text: string): string {
 export async function createOutput(): Promise<Output> {
   let text = "";
   let writing: Promise<unknown> = Promise.resolve();
-  await icons.define("vcs.output", { lucide: "scroll-text" });
+  await icons.define(OUTPUT_VIEW, { lucide: "scroll-text" });
+  await icons.define(`tool.${OUTPUT_VIEW}`, { lucide: "scroll-text" });
   const view: ViewRegistration = await workbench.registerView({
     id: OUTPUT_VIEW,
     title: "Version Control",
