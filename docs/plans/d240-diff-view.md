@@ -85,20 +85,10 @@ Unchanged toggles an open diff, collapsing afresh or expanding all.
 
 ## Checkpoints
 
-### 1. New files open at the top
+### 1. New files open at the top ✅
 
-Implemented ✅; the review gate is pending.
-
-- Opening a diff aligns the original to the modified side, so a file that
-  starts with an insertion (an untracked file) opens at the top of both.
-
-**Validation:** model or composite test of the initial alignment over a
-leading insertion.
-**Review gate:** open an untracked file's diff from the Changes view.
-
-**Implementation context:** `src/app/composite_view.rs` `sync_scroll` and
-link setup (`synced: [NAN; 2]` makes the first editor lead);
-`crates/knot-model/src/diff.rs` `map_line`.
+A diff opens with the original aligned to the modified side, so a file that
+starts with an insertion opens at the top of both.
 
 ### 2. Snapshot sides get the file's language
 
