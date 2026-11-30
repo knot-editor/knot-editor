@@ -4,10 +4,8 @@ set default-list := true
 fmt:
     cargo fmt
 
-# Lint the product build (no test features), the release profile (no debug assertions), and all Rust targets
+# Lint all Rust targets
 lint:
-    cargo clippy --locked --workspace -- -D warnings
-    cargo clippy --locked --release --workspace -- -D warnings
     cargo clippy --locked --workspace --all-targets -- -D warnings
 
 

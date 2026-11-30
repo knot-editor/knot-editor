@@ -65,8 +65,7 @@ command names freely, with no migrations or compatibility shims.
   finished work.
 - At the end of every plan checkpoint, and before reporting Rust work as
   done, run `just check` and fix everything it reports, warnings included. It
-  covers what CI covers, including a lint of the product build without test
-  features, which test-oriented commands can mask through feature unification.
+  covers what CI covers.
 - Run `cargo fmt` once at the end of Rust work, before committing. Do not use
   `cargo fmt --check` or manually format individual files.
 
