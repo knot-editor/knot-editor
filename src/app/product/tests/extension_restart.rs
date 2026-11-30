@@ -165,6 +165,10 @@ impl Fixture {
     }
 
     /// The model editor of the window's focused editor view.
+    pub(super) fn native_window(&self) -> gpui::AnyWindowHandle {
+        self.native_window
+    }
+
     pub(super) fn editor(&self, cx: &TestAppContext) -> Entity<crate::app::editor::Editor> {
         cx.read(|cx| {
             let workbench = self.window.read(cx).workbench.read(cx);

@@ -442,6 +442,18 @@ fn a_trigger_character_opens_the_list_at_once_for_its_declaring_provider_only(
     );
 }
 
+#[gpui::test]
+fn a_trigger_character_typed_through_the_platform_input_opens_the_list(cx: &mut TestAppContext) {
+    let fixture = start_allowing_failures(&[("@example/triggers", &[], COMPLETION_TRIGGERS)], cx);
+    let editor = fixture.editor(cx);
+    // The platform input handler runs inside the editor view's own update.
+    cx.simulate_input(fixture.native_window(), "a.");
+    assert_eq!(
+        listed_labels(&editor, cx),
+        [".dot-character."].map(String::from)
+    );
+}
+
 const PASTE_PROVIDER: &str = r#"
 import { languages, pasteContract } from "knot";
 await languages.register({

@@ -34,12 +34,22 @@ impl KnotWindow {
                 providers,
                 character,
             } => {
-                self.open_completion(
-                    editor,
-                    Some(providers),
-                    CompletionTrigger::Character(character),
-                    cx,
-                );
+                // Typing may still be inside the editor view's own update,
+                // which opening a completion reads, so open it afterwards.
+                let (window, editor) = (cx.weak_entity(), editor.downgrade());
+                cx.defer(move |cx| {
+                    let (Some(window), Some(editor)) = (window.upgrade(), editor.upgrade()) else {
+                        return;
+                    };
+                    window.update(cx, |window, cx| {
+                        window.open_completion(
+                            &editor,
+                            Some(providers),
+                            CompletionTrigger::Character(character),
+                            cx,
+                        )
+                    });
+                });
             }
             TypedCompletion::After(delay) => {
                 let editor = editor.downgrade();
