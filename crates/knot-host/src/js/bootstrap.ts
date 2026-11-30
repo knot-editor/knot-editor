@@ -2438,6 +2438,9 @@ function compositeToolbar(value: unknown): string {
   if (!Array.isArray(value)) throw new TypeError("composite toolbar must be an array");
   return JSON.stringify(value.map((item) => {
     const button = record(item, "composite toolbar button must be an object");
+    if (button.spacer === true) {
+      return { label: "", command: "", arguments: null, toggled: false, disabled: false, spacer: true };
+    }
     if (button.badge !== undefined) {
       const badge = record(button.badge, "composite toolbar badge must be an object");
       const text = string(badge.text, "composite toolbar badge text must be text");

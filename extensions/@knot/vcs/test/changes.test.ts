@@ -69,7 +69,7 @@ const settle = async () => {
 type Answers = { groups: Group[]; files?: Entry[]; baseline?: (file: string) => Baseline; ref?: string };
 
 const STAGE: GroupAction = { label: "Stage", icon: "git.stage", command: "git.stage", on: ["file", "folder", "group"] as const, showOnHover: true };
-const DISCARD: GroupAction = { label: "Discard", icon: "git.discard", command: "git.discard", on: ["file"], showOnHover: true };
+const DISCARD: GroupAction = { label: "Discard All Changes", icon: "git.discard", command: "git.discard", on: ["file"], showOnHover: true };
 const ROLLBACK: GroupAction = { label: "Rollback", command: "git.rollback", on: ["file"], menuOnly: true };
 
 async function backend(id: string, answers: Answers, root = ROOT) {
@@ -318,8 +318,8 @@ test("the diff's toolbar actions are the backend's hover file actions, then open
     { label: "Open File", icon: "vcs.openFile", command: "vcs.changes.openFile", arguments: { uri: FILE } },
   ];
   assert.deepEqual(shown[0]!.options.actions, [
-    { label: "Stage File", icon: "git.stage", command: "git.stage", arguments: { repository: ROOT, group: "unstaged", path: FILE } },
-    { label: "Discard File", icon: "git.discard", command: "git.discard", arguments: { repository: ROOT, group: "unstaged", path: FILE } },
+    { label: "Stage", icon: "git.stage", command: "git.stage", arguments: { repository: ROOT, group: "unstaged", path: FILE } },
+    { label: "Discard All Changes", icon: "git.discard", command: "git.discard", arguments: { repository: ROOT, group: "unstaged", path: FILE } },
     ...tail,
   ]);
   // Staging moves the file to the Staged group, so the toolbar offers to unstage it.
@@ -327,7 +327,7 @@ test("the diff's toolbar actions are the backend's hover file actions, then open
   await (await vcs.client()).changed({ backend: "one", repository: ROOT });
   await settle();
   assert.deepEqual(shown[0]!.actions, [
-    { label: "Unstage File", icon: "git.unstage", command: "git.unstage", arguments: { repository: ROOT, group: "staged", path: FILE } },
+    { label: "Unstage", icon: "git.unstage", command: "git.unstage", arguments: { repository: ROOT, group: "staged", path: FILE } },
     ...tail,
   ]);
 });

@@ -79,7 +79,7 @@ function actionsOf(repository: Repository, file: string, groups: readonly Group[
       group.actions
         .filter((action) => action.on.includes("file") && action.showOnHover === true && action.icon !== undefined)
         .map(({ label, icon, command }) => ({
-          label: `${label} File`,
+          label,
           icon: icon!,
           command,
           arguments: { repository: repository.root, group: group.id, path: file },

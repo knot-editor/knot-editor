@@ -52,6 +52,9 @@ pub(crate) struct ToolbarButton {
     /// A label that runs nothing, in place of a button.
     #[serde(default)]
     pub badge: Option<ToolbarBadge>,
+    /// Flexible space that pushes the items after it to the right.
+    #[serde(default)]
+    pub spacer: bool,
 }
 
 /// Text in a pill tinted with a theme color.
@@ -1391,6 +1394,9 @@ pub(crate) fn toolbar(
     let hover = theme.paint_color(color::BUTTON_HOVER_BACKGROUND);
     let pressed = theme.paint_color(color::LIST_SELECTED_BACKGROUND);
     let items = buttons.iter().enumerate().map(|(index, button)| {
+        if button.spacer {
+            return div().id((name, index)).flex_1();
+        }
         if let Some(badge) = &button.badge {
             let tint = theme.paint_color(&badge.color);
             return div()

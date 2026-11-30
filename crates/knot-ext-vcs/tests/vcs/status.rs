@@ -392,9 +392,12 @@ fn each_group_declares_its_actions(cx: &mut TestAppContext) {
     assert_eq!(labels("staged"), ["Unstage", "Unstage All", "Rollback"]);
     assert_eq!(
         labels("unstaged"),
-        ["Stage", "Stage All", "Discard", "Rollback"]
+        ["Stage", "Stage All", "Discard All Changes", "Rollback"]
     );
-    assert_eq!(labels("untracked"), ["Stage", "Stage All", "Discard"]);
+    assert_eq!(
+        labels("untracked"),
+        ["Stage", "Stage All", "Discard All Changes"]
+    );
     assert_eq!(
         actions("staged")[1],
         (

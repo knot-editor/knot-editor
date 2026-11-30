@@ -126,11 +126,12 @@ fn a_diff_of_snapshots_shows_bands_wedges_and_a_strip_in_a_composite_tab(cx: &mu
     assert_eq!(window.composite_editors(cx)[1].caret_line, 1);
     assert_eq!(
         window.composite_toolbar(cx),
-        // The position badge runs nothing.
+        // The position badge and the spacer run nothing.
         [
             "",
             "diff.previousHunk",
             "diff.nextHunk",
+            "",
             "diff.toggleLayout"
         ]
     );
@@ -208,6 +209,7 @@ fn the_diff_layout_setting_opens_a_diff_inline_and_hunk_commands_follow_the_modi
             "",
             "diff.previousHunk",
             "diff.nextHunk",
+            "",
             "diff.toggleLayout"
         ]
     );

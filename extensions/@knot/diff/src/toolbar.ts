@@ -38,16 +38,18 @@ export function toolbarOf(
     },
     { label: "Previous Difference", icon: "diff.previous", command: commands.previous },
     { label: "Next Difference", icon: "diff.next", command: commands.next },
-    {
-      label: layout === "inline" ? "Show Side by Side" : "Show Inline",
-      icon: `diff.layout.${layout}`,
-      command: commands.layout,
-    },
     ...actions.map(({ label, icon, command, arguments: given }) => ({
       label,
       icon,
       command,
       ...(given === undefined ? {} : { arguments: given }),
     })),
+    // How the diff is shown sits apart, at the right.
+    { spacer: true },
+    {
+      label: layout === "inline" ? "Show Side by Side" : "Show Inline",
+      icon: `diff.layout.${layout}`,
+      command: commands.layout,
+    },
   ];
 }

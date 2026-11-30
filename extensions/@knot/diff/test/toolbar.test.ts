@@ -17,17 +17,18 @@ test("the position is the hunk holding the caret line, else the next one, clampe
   assert.equal(positionOf([], "modified", 3), 0);
 });
 
-test("the toolbar shows the position, navigation, the layout it switches to, then the opener's actions", () => {
+test("the toolbar shows the position, navigation, the opener's actions, then the layout it switches to at the right", () => {
   const actions = [{ label: "Stage File", icon: "git.stage", command: "git.stage", arguments: { path: "a" } }];
   const items = toolbarOf({ hunks, position: 2, layout: "sideBySide" }, actions, commands);
   assert.deepEqual(items, [
     { badge: { text: "2 / 3", color: "text.muted" } },
     { label: "Previous Difference", icon: "diff.previous", command: "p" },
     { label: "Next Difference", icon: "diff.next", command: "n" },
-    { label: "Show Inline", icon: "diff.layout.sideBySide", command: "l" },
     { label: "Stage File", icon: "git.stage", command: "git.stage", arguments: { path: "a" } },
+    { spacer: true },
+    { label: "Show Inline", icon: "diff.layout.sideBySide", command: "l" },
   ]);
   const inline = toolbarOf({ hunks: [], position: 0, layout: "inline" }, [], commands);
   assert.deepEqual(inline[0], { badge: { text: "No differences", color: "text.muted" } });
-  assert.equal((inline[3] as { label: string }).label, "Show Side by Side");
+  assert.equal((inline[4] as { label: string }).label, "Show Side by Side");
 });

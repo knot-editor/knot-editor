@@ -730,7 +730,7 @@ export async function start(): Promise<Disposable> {
   await icons.define("vcs.revertHunk", { lucide: "undo-2" });
   await icons.define("vcs.copyHunk", { lucide: "copy" });
   await icons.define("vcs.compare", { lucide: "git-compare" });
-  await icons.define("vcs.openFile", { lucide: "file-text" });
+  await icons.define("vcs.openFile", { lucide: "external-link" });
   const navigation = [
     await commands.register(SHOW_HUNK, showHunk, {
       title: "Show Hunk",

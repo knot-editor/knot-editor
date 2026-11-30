@@ -119,7 +119,7 @@ const UNSTAGE = [
   action("Unstage", "git.unstage", "git.unstage", ["folder", "file"], { showOnHover: true }),
   action("Unstage All", "git.unstage", "git.unstage", ["group"], { showOnHover: true }),
 ];
-const DISCARD = [action("Discard", "git.discard", "git.discard", ["group", "folder", "file"], { showOnHover: true })];
+const DISCARD = [action("Discard All Changes", "git.discard", "git.discard", ["group", "folder", "file"], { showOnHover: true })];
 const ROLLBACK = [action("Rollback", "git.rollback", "git.rollback", ["group", "folder", "file"], { menuOnly: true })];
 
 /** The groups of the repository, in order; Conflicts is listed only when there are any. */

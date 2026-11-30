@@ -3368,8 +3368,12 @@ declare module "knot" {
   export interface CompositeBadge {
     readonly badge: { readonly text: string; readonly color: string };
   }
+  /** Flexible space in a toolbar: the items after it sit at its right end. */
+  export interface CompositeSpacer {
+    readonly spacer: true;
+  }
   /** What a toolbar holds, in order. */
-  export type CompositeToolbarItem = CompositeButton | CompositeBadge;
+  export type CompositeToolbarItem = CompositeButton | CompositeBadge | CompositeSpacer;
   /** How much of its group's main axis a layout member takes. */
   export type CompositeSize =
     /** A share of the space the `pixels` members leave, in proportion to the

@@ -51,7 +51,7 @@ the backend's Stage/Unstage, Revert, Copy. One hunk UI, two placements.
 The tab's toolbar, designed like the other tab toolbars with labels and
 tooltips where they fit: Previous/Next difference with a `2 / 5` position,
 Collapse Unchanged, Layout, then actions the opener supplies through `open`
-(for `@knot/vcs`: Stage File or Unstage File, Discard File, Open File). Next
+(for `@knot/vcs`: Stage or Unstage, Discard All Changes, Open File). Next
 and previous keep the plain up and down arrows.
 
 ### Hidden folds (native)
@@ -141,7 +141,7 @@ diff, so Compare with Saved, whose original is not the baseline, gets none.
 ### 7. Diff toolbar ✅
 
 - The redesigned tab toolbar with position, labels, tooltips, and the
-  opener's file actions (Stage/Unstage File, Discard File, Open File).
+  opener's file actions (Stage/Unstage, Discard All Changes, Open File).
   Collapse Unchanged joins the toolbar with checkpoint 10. The file actions are
   the backend's hover actions for the groups listing the file; Rollback stays
   in menus and the palette.

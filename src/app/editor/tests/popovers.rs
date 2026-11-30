@@ -201,6 +201,7 @@ fn a_toolbar_adds_its_height(cx: &mut TestAppContext) {
         toggled: false,
         disabled: false,
         badge: None,
+        spacer: false,
     };
     let shown = cx.new(|_| Buffer::new(BufferModel::from_text("a\nb")));
     state.update(cx, |state, cx| {
