@@ -388,6 +388,20 @@ await commands.register("composite.open-linked", async () => {
     scrollLink: { first: "first", second: "second", map: insertion },
   });
 });
+await commands.register("composite.open-leading-insertion", async () => {
+  const kind = await keyedKind();
+  const first = await buffers.create({ text: hundred(0, 100) });
+  const second = await buffers.create({ text: hundred(200, 210) + hundred(0, 100) });
+  keyed = { first, second };
+  instance = await kind.open({
+    title: "Leading",
+    layout: { type: "row", children: [
+      { type: "editor", key: "first", buffer: first },
+      { type: "editor", key: "second", buffer: second },
+    ] },
+    scrollLink: { first: "first", second: "second", map: [{ first: { start: 0, end: 0 }, second: { start: 0, end: 10 } }] },
+  });
+});
 await commands.register("composite.link-map", async () => {
   await instance.update({ scrollLink: { first: "first", second: "second", map: [] } });
 });
@@ -1893,6 +1907,18 @@ fn linked_editors_scroll_together_through_the_package_map(cx: &mut TestAppContex
     assert_eq!(linked_scrolls(&window, cx), [4., 4.]);
     scroll_linked(&window, 1, 15., cx);
     assert_eq!(linked_scrolls(&window, cx), [10., 15.]);
+}
+
+#[gpui::test]
+fn a_link_opens_with_the_original_aligned_to_the_modified_side(cx: &mut TestAppContext) {
+    let (window, native_window, _, _) = window_with_extension(cx);
+    run(
+        &window,
+        native_window,
+        "composite.open-leading-insertion",
+        cx,
+    );
+    assert_eq!(linked_scrolls(&window, cx), [0., 0.]);
 }
 
 #[gpui::test]

@@ -82,6 +82,13 @@ impl ScrollLink {
     }
 }
 
+/// Which linked editor the other follows when a link is made.
+#[derive(Clone, Copy)]
+enum Lead {
+    First,
+    Second,
+}
+
 /// A scroll link resolved to its editors.
 struct Linked {
     first: Entity<Editor>,
@@ -137,7 +144,7 @@ impl CompositeView {
             layout,
             linked: None,
         };
-        view.relink(cx);
+        view.relink(Lead::Second, cx);
         view
     }
 
@@ -149,7 +156,7 @@ impl CompositeView {
         cx: &mut Context<Self>,
     ) -> LayoutChange {
         let change = self.layout.update(layout, window, Sizing::Fill, cx);
-        self.relink(cx);
+        self.relink(Lead::First, cx);
         cx.emit(ViewTreeChanged);
         if change.focus_moved {
             cx.emit(ViewFocusChanged);
@@ -166,7 +173,7 @@ impl CompositeView {
         let relink = tab.link != self.tab.link;
         self.tab = tab;
         if relink {
-            self.relink(cx);
+            self.relink(Lead::First, cx);
         }
         cx.notify();
     }
@@ -176,9 +183,9 @@ impl CompositeView {
         self.layout.keyed_editor(key, cx).is_some()
     }
 
-    /// Join the editors the tab's link names, which the first leads until
-    /// either scrolls.
-    fn relink(&mut self, cx: &mut Context<Self>) {
+    /// Join the editors the tab's link names; `lead` brings the other in line
+    /// until either scrolls.
+    fn relink(&mut self, lead: Lead, cx: &mut Context<Self>) {
         self.linked = None;
         let Some(link) = self.tab.link.clone() else {
             return;
@@ -196,11 +203,15 @@ impl CompositeView {
             subscriptions
                 .push(cx.subscribe(editor, |this, _, _: &Scrolled, cx| this.sync_scroll(cx)));
         }
+        let synced = match lead {
+            Lead::First => [f32::NAN; 2],
+            Lead::Second => [first.read(cx).scroll_top(), f32::NAN],
+        };
         self.linked = Some(Linked {
             first,
             second,
             hunks: link.hunks(),
-            synced: [f32::NAN; 2],
+            synced,
             _subscriptions: subscriptions,
         });
         self.sync_scroll(cx);

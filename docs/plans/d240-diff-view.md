@@ -87,6 +87,8 @@ Unchanged toggles an open diff, collapsing afresh or expanding all.
 
 ### 1. New files open at the top
 
+Implemented ✅; the review gate is pending.
+
 - Opening a diff aligns the original to the modified side, so a file that
   starts with an insertion (an untracked file) opens at the top of both.
 
