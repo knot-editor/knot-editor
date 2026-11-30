@@ -1,0 +1,11 @@
+{
+  // Bundled word completion.
+  "name": "@knot/words",
+  "apiVersion": 1,
+  "version": "0.1.0",
+  "main": "dist/main.js",
+  "displayName": "Words",
+  "description": "Completes words from the open documents.",
+  "author": "Knot",
+  "license": "GPL-3.0-or-later",
+}

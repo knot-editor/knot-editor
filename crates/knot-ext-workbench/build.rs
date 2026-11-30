@@ -4,6 +4,7 @@ fn main() {
         "chrome",
         "find",
         "word-highlight",
+        "words",
         "search-everywhere",
         "explorer",
         "themes",
