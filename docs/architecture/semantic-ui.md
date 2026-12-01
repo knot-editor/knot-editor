@@ -234,7 +234,8 @@ failing. A pack (`icons.registerPack`) maps names to definitions and falls back
 per name to the defaults, so it can restyle any package's icons.
 
 The native table (`file`, `folder`, `folder.open`, `symbol`, `terminal`,
-`tool.knot.explorer`, `tree.collapsed`, `tree.expanded`, `fallback`) lives in Rust, as native color-key defaults do,
+`tool.knot.explorer`, `tree.collapsed`, `tree.expanded`, `fold.reveal-above`,
+`fold.reveal-below`, `fold.reveal-all`, `fallback`) lives in Rust, as native color-key defaults do,
 because native surfaces paint before packages start and when they fail. Lucide
 glyphs come from `gpui-kit-assets`, a dependency of gpui-component under the
 ISC licence; Knot reads the SVG bytes and registers no asset source, and the

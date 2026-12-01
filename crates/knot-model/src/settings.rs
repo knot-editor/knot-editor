@@ -53,6 +53,8 @@ pub const EDITOR_SCROLL_BEYOND_LAST_LINE: &str = "editor.scrollBeyondLastLine";
 pub const EDITOR_LINE_NUMBERS: &str = "editor.lineNumbers";
 /// Whether the editor gutter has a fold lane.
 pub const EDITOR_FOLDING: &str = "editor.folding";
+/// How many lines revealing above or below a hidden fold shows.
+pub const EDITOR_FOLD_REVEAL_LINES: &str = "editor.foldRevealLines";
 /// When the fold lane shows chevrons on foldable lines: `mouseover` or `always`.
 pub const EDITOR_SHOW_FOLDING_CONTROLS: &str = "editor.showFoldingControls";
 /// Whether saving trims trailing whitespace: `off` or `all`.
@@ -380,6 +382,12 @@ fn native_definitions() -> Vec<SettingDefinition> {
             value_type: SettingType::Boolean,
             default: true.into(),
             description: "Show the fold lane in the editor gutter".into(),
+        },
+        SettingDefinition {
+            key: EDITOR_FOLD_REVEAL_LINES.into(),
+            value_type: SettingType::Integer,
+            default: 20.into(),
+            description: "Lines that revealing above or below a hidden fold shows".into(),
         },
         text(
             EDITOR_SHOW_FOLDING_CONTROLS,

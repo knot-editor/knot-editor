@@ -86,6 +86,11 @@ fn glyph_bytes(name: &str) -> Option<Cow<'static, [u8]>> {
     bytes
 }
 
+/// The SVG document of the icon `name`, for native painting.
+pub(crate) fn icon_svg(name: &str, cx: &App) -> Option<Cow<'static, [u8]>> {
+    svg_bytes(&icon_definition(name, cx).source)
+}
+
 /// The definition of the icon `name`.
 pub(crate) fn icon_definition(name: &str, cx: &App) -> IconDefinition {
     with_registry(cx, |registry| registry.icon(name))

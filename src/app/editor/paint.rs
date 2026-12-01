@@ -1,5 +1,6 @@
 //! The editor element: layout, viewport-culled painting, and IME registration.
 
+use super::gap::{GapPaint, gap_buttons, gap_icon_size, gap_label, gap_padding};
 use super::*;
 use crate::app::convert::ThemePaint as _;
 use crate::app::scrollbar::{Axis, Scroll, hovered, paint_track};
@@ -254,6 +255,26 @@ impl Element for EditorElement {
                     ));
                 }
             }
+            // A gap row's buttons run commands too.
+            for row in rows.clone() {
+                let Some(lines) = editor.wrap().gap_row(row) else {
+                    continue;
+                };
+                let buttons = gap_buttons(
+                    &lines,
+                    editor.line_count(),
+                    line_height,
+                    view.cell_width,
+                    view.metrics.scale(),
+                );
+                markers.extend(buttons.iter().map(|button| {
+                    row_bounds(
+                        row..row + 1,
+                        view.gutter.width + button.x.start,
+                        button.x.end - button.x.start,
+                    )
+                }));
+            }
             (view.gutter, markers)
         });
         let gutter_width = px(gutter.width).min(bounds.size.width);
@@ -364,7 +385,7 @@ impl Element for EditorElement {
             colors,
             focus_handle,
             entity,
-            blocks,
+            (blocks, gaps),
         ): EditorPaintState = {
             let view = self.entity.read(cx);
             let editor = view.editor.read(cx);
@@ -378,7 +399,16 @@ impl Element for EditorElement {
             let mut vis: Vec<PaintRow> = Vec::new();
             let mut line: Option<(usize, String, Vec<TextRun>)> = None;
             let mut blocks: Vec<BlockPaint> = Vec::new();
+            let mut gaps: Vec<GapPaint> = Vec::new();
             for index in rows.clone() {
+                if let Some(lines) = editor.wrap().gap_row(index) {
+                    gaps.push(GapPaint {
+                        index,
+                        lines,
+                        line_count: editor.line_count(),
+                    });
+                    continue;
+                }
                 // Block rows belong to no line: they paint apart from the text.
                 if let Some(block) = editor.wrap().block_row(index) {
                     blocks.push(view.block_paint(index, &block, theme));
@@ -519,7 +549,7 @@ impl Element for EditorElement {
                 },
                 view.focus.clone(),
                 self.entity.clone(),
-                blocks,
+                (blocks, gaps),
             )
         };
 
@@ -776,6 +806,63 @@ impl Element for EditorElement {
 
             self.entity
                 .update(cx, |view, _| view.fold_placeholders = placeholders);
+
+            // The rows of hidden folds: a band, the reveal buttons, and the
+            // label.
+            for gap in &gaps {
+                let row = Bounds {
+                    origin: point(bounds.origin.x, top(gap.index)),
+                    size: size(pane_w, line_height),
+                };
+                window.paint_quad(fill(row, colors.fold_placeholder.opacity(0.12)));
+                let scale = metrics.scale();
+                let icon = px(gap_icon_size(metrics.line_height, scale));
+                for button in gap_buttons(
+                    &gap.lines,
+                    gap.line_count,
+                    metrics.line_height,
+                    cell_width,
+                    scale,
+                ) {
+                    let left = bounds.origin.x + px(button.x.start + gap_padding(scale));
+                    if let Some(svg) = crate::app::icons::icon_svg(button.icon, cx) {
+                        let _ = window.paint_svg(
+                            Bounds {
+                                origin: point(left, top(gap.index) + (line_height - icon) / 2.),
+                                size: size(icon, icon),
+                            },
+                            button.icon.into(),
+                            Some(&svg),
+                            TransformationMatrix::unit(),
+                            colors.fold_placeholder,
+                            cx,
+                        );
+                    }
+                    if button.reveal != FoldReveal::All {
+                        continue;
+                    }
+                    let label = SharedString::from(gap_label(&gap.lines));
+                    let run = TextRun {
+                        len: label.len(),
+                        font: base_font.clone(),
+                        color: colors.fold_placeholder,
+                        background_color: None,
+                        underline: None,
+                        strikethrough: None,
+                    };
+                    let glyphs = window
+                        .text_system()
+                        .shape_line(label, font_size, &[run], None);
+                    let _ = glyphs.paint(
+                        point(left + icon + px(gap_padding(scale)), top(gap.index)),
+                        line_height,
+                        TextAlign::Left,
+                        None,
+                        window,
+                        cx,
+                    );
+                }
+            }
 
             // The hint an empty editor shows.
             if let Some(hint) = placeholder {
@@ -1056,7 +1143,7 @@ pub(super) type EditorPaintState = (
     PaintColors,
     FocusHandle,
     Entity<EditorView>,
-    Vec<BlockPaint>,
+    (Vec<BlockPaint>, Vec<GapPaint>),
 );
 
 /// One visible row's text and runs, copied out for one paint.

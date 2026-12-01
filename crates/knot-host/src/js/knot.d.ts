@@ -466,6 +466,9 @@ declare module "knot" {
     "editor.lineNumbers": "on" | "off" | "relative";
     /** Whether the gutter has a fold lane. Native default true. */
     "editor.folding": boolean;
+    /** How many lines revealing above or below a hidden fold shows, at least
+     * 1. Native default 20. */
+    "editor.foldRevealLines": number;
     /** When the fold lane shows chevrons on foldable lines: "mouseover", while
      * the pointer is over the gutter, or "always". A collapsed fold always
      * shows one. Native default "mouseover"; other text means "mouseover". */

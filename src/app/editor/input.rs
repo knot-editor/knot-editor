@@ -57,6 +57,12 @@ impl EditorView {
             }
             return;
         }
+        if let Some((lines, reveal)) = self.gap_button_at(editor, ev.position) {
+            self.suppress_drag_selection = true;
+            self.editor
+                .update(cx, |editor, cx| editor.reveal_fold(&lines, reveal, cx));
+            return;
+        }
         let (line, col) = self.hit_test(editor, ev.position, window, cx);
         let action = match self.gutter_lane_at(ev.position) {
             Some(GutterLane::Markers) => editor
@@ -144,6 +150,32 @@ impl EditorView {
             .update(cx, |editor, cx| editor.select_from(anchor, (line, col), cx));
     }
 
+    /// The hidden fold's lines and the reveal its button under `position` runs.
+    pub(super) fn gap_button_at(
+        &self,
+        editor: &Editor,
+        position: Point<Pixels>,
+    ) -> Option<(Range<usize>, FoldReveal)> {
+        let text = self.text_bounds();
+        if !text.contains(&position) {
+            return None;
+        }
+        let row = (f32::from(position.y - text.origin.y) / self.metrics.line_height
+            + editor.scroll_top())
+        .floor()
+        .max(0.) as usize;
+        let lines = editor.wrap().gap_row(row)?;
+        let buttons = super::gap::gap_buttons(
+            &lines,
+            editor.line_count(),
+            self.metrics.line_height,
+            self.cell_width,
+            self.metrics.scale(),
+        );
+        let reveal = super::gap::gap_button_at(&buttons, f32::from(position.x - text.origin.x))?;
+        Some((lines, reveal))
+    }
+
     /// The URL written under `position`, if it is over the text.
     fn link_at(&self, position: Point<Pixels>, window: &Window, cx: &App) -> Option<LinkHover> {
         if !self.text_bounds().contains(&position) {
@@ -154,7 +186,10 @@ impl EditorView {
             + editor.scroll_top())
         .floor()
         .max(0.) as usize;
-        if editor.wrap().block_row(row).is_some() || editor.wrap().zone_row(row).is_some() {
+        if editor.wrap().block_row(row).is_some()
+            || editor.wrap().zone_row(row).is_some()
+            || editor.wrap().gap_row(row).is_some()
+        {
             return None;
         }
         let (line, col) = self.hit_test(editor, position, window, cx);
@@ -315,7 +350,7 @@ impl EditorView {
         if let Some(block) = editor.wrap().block_row(row) {
             return (block.line, 0);
         }
-        if editor.wrap().zone_row(row).is_some() {
+        if editor.wrap().zone_row(row).is_some() || editor.wrap().gap_row(row).is_some() {
             return (editor.wrap().position(row).0, 0);
         }
         self.column_for_x(

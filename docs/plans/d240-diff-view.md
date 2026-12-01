@@ -144,7 +144,7 @@ The tab's toolbar and the opener's actions are documented in
 [version control](../architecture/version-control.md#the-diff-package).
 Collapse Unchanged joins the toolbar with checkpoint 10.
 
-### 8. Hidden folds in the editor
+### 8. Hidden folds in the editor ✅
 
 - The native hidden fold: a `⋯ N hidden lines` row with reveal-above,
   reveal-below, and reveal-all, `editor.foldRevealLines`, native icon
@@ -154,11 +154,9 @@ Collapse Unchanged joins the toolbar with checkpoint 10.
 folds, caret rules; editor view tests for the row's hit targets.
 **Review gate:** none of its own; reviewed with checkpoint 9.
 
-**Implementation context:** `crates/knot-model/src/editor/folding.rs`
-(`Fold` gets a hidden flag), `editor/wrap.rs` (hidden lines and block rows),
-`src/app/editor/paint.rs` and `input.rs` (placeholder painting and hits),
-`src/app/editor.rs` `fold`, `src/app/icons.rs` and
-`crates/knot-model/src/icons.rs` for the defaults.
+The row is a wrap-map gap (`wrap.rs`), laid out by `src/app/editor/gap.rs`
+for painting and pointer hits alike; it is documented in
+[editor and languages](../architecture/editor-and-languages.md).
 
 ### 9. Hidden folds in the extension API
 

@@ -186,6 +186,7 @@ function emptyState() {
       ["editor.softWrap", { key: "editor.softWrap", type: "boolean", default: false, description: "Wrap long lines at the viewport width" }],
       ["editor.lineNumbers", { key: "editor.lineNumbers", type: "string", default: "on", description: "Line numbers in the editor gutter" }],
       ["editor.folding", { key: "editor.folding", type: "boolean", default: true, description: "Show the fold lane in the editor gutter" }],
+      ["editor.foldRevealLines", { key: "editor.foldRevealLines", type: "integer", default: 20, description: "Lines that revealing above or below a hidden fold shows" }],
       ["editor.showFoldingControls", { key: "editor.showFoldingControls", type: "string", default: "mouseover", description: "When the fold lane shows chevrons on foldable lines" }],
       ["theme.mode", { key: "theme.mode", type: "string", default: "dark", description: "Which theme applies" }],
       ["theme.dark", { key: "theme.dark", type: "string", default: "Knot Islands Dark", description: "The theme used in dark mode" }],
@@ -2347,7 +2348,7 @@ export function iconAssociations(): readonly Knot.IconAssociations[] {
 }
 
 /** The native icon names; defining one is a DuplicateIcon. */
-const NATIVE_ICON_NAMES = ["file", "folder", "folder.open", "symbol", "tree.collapsed", "tree.expanded", "fallback"];
+const NATIVE_ICON_NAMES = ["file", "folder", "folder.open", "symbol", "tree.collapsed", "tree.expanded", "fold.reveal-above", "fold.reveal-below", "fold.reveal-all", "fallback"];
 
 /** The definition `name` has: an override, else the pack `icons.pack`
  * selects, else a package default; null for a native or unknown name. */

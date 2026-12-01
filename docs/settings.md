@@ -36,6 +36,7 @@ values take effect.
 | `editor.scrollBeyondLastLine` | boolean | `true` | Any | native | Scroll until the last line is the first one visible; off stops with the last line at the bottom edge. |
 | `editor.lineNumbers` | string: `on`, `off`, `relative` | `"on"` | Any; other text means `on` | native | Line numbers in the editor gutter; `relative` numbers lines by distance from the cursor. |
 | `editor.folding` | boolean | `true` | Any | native | Show the fold lane in the editor gutter. |
+| `editor.foldRevealLines` | integer | `20` | Any; at least 1 | native | Lines that revealing above or below a hidden fold shows. |
 | `editor.showFoldingControls` | string: `mouseover`, `always` | `"mouseover"` | Any; other text means `mouseover` | native | When the fold lane shows chevrons on foldable lines; collapsed folds always show one. |
 
 ## Files

@@ -8,6 +8,7 @@
 
 mod bars;
 mod completion;
+mod gap;
 mod gutter;
 mod input;
 mod layout;
@@ -702,6 +703,28 @@ impl Editor {
     #[cfg(any(test, feature = "test-support"))]
     pub(crate) fn fold(&mut self, lines: Range<usize>, cx: &mut Context<Self>) -> bool {
         self.update_state(cx, |editor, buffer| editor.fold(lines, buffer))
+    }
+
+    /// Hide the lines `lines` behind a row of their own; see
+    /// [`EditorState::fold_hidden`].
+    #[cfg(test)]
+    pub(crate) fn fold_hidden(&mut self, lines: Range<usize>, cx: &mut Context<Self>) -> bool {
+        self.update_state(cx, |editor, buffer| editor.fold_hidden(lines, buffer))
+    }
+
+    /// Show again the lines of the hidden fold over `lines` that `reveal`
+    /// names, as many from an end as `editor.foldRevealLines` says.
+    pub(crate) fn reveal_fold(
+        &mut self,
+        lines: &Range<usize>,
+        reveal: FoldReveal,
+        cx: &mut Context<Self>,
+    ) {
+        let count =
+            settings::editor_fold_reveal_lines(&self.settings_scope(self.model.read(cx), cx), cx);
+        self.update_state(cx, |editor, buffer| {
+            editor.reveal_fold(lines, reveal, count, buffer)
+        });
     }
 
     /// Expand the collapsed fold over exactly `lines`, if there is one.
