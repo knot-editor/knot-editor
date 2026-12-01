@@ -170,7 +170,8 @@ A package that requires `@knot/diff` opens a diff tab through its contract. Each
 side is an open document, which the tab edits live, or a read-only snapshot. The
 tab opens side by side or, as the `diff.layout` setting says, inline, with the
 original's changed lines above the modified text; its toolbar and
-`diff.toggleLayout` switch it, and `diff.nextHunk` and `diff.previousHunk` move
+`diff.toggleLayout` switch it, `diff.toggleCollapseUnchanged` hides or shows its long
+unchanged runs (hidden at open unless `diff.collapseUnchanged` is off), and `diff.nextHunk` and `diff.previousHunk` move
 between hunks. The tab keeps its bands, strip, and scrolling current as either
 side changes, and is not restored with its window. `setText` throws for a
 document side or a closed tab, and unloading the package closes its tabs. An

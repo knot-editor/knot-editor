@@ -3,7 +3,17 @@ import { beforeEach, test } from "node:test";
 import { buffers } from "knot";
 import type { DiffHunk } from "knot";
 import * as host from "knot/testing";
-import { blocksOf, connectorLinks, decorationsOf, scrollLink, stagedFlags, targetLine } from "../src/hunks.js";
+import {
+  blocksOf,
+  collapsedRuns,
+  connectorLinks,
+  decorationsOf,
+  foldOverlapsHunk,
+  mirroredFolds,
+  scrollLink,
+  stagedFlags,
+  targetLine,
+} from "../src/hunks.js";
 
 beforeEach(() => host.reset());
 
@@ -106,4 +116,51 @@ test("staged hunks use the dimmer colors in the strip, the blocks, and the bands
     items.map((item) => item.decoration?.color ?? item.gutter?.color),
     ["diff.modified.background.staged", "diff.removed.staged"],
   );
+});
+
+// Ten lines are added after line 10 of a hundred, and one line of the rest changes.
+const long = [hunk([10, 10], [10, 20]), hunk([60, 61], [70, 71])];
+
+test("runs longer than twice the context and three keep the context beside hunks and hide the rest", () => {
+  assert.deepEqual(collapsedRuns(long, "original", 100, 3), [
+    { start: 0, end: 6 },
+    { start: 13, end: 56 },
+    { start: 64, end: 99 },
+  ]);
+  assert.deepEqual(collapsedRuns(long, "modified", 110, 3), [
+    { start: 0, end: 6 },
+    { start: 23, end: 66 },
+    { start: 74, end: 109 },
+  ]);
+});
+
+test("a run of exactly the limit stays, and no hunks hide nothing", () => {
+  // The runs hold 9 lines, the limit for a context of 3.
+  const near = [hunk([5, 6], [5, 6]), hunk([15, 16], [15, 16])];
+  assert.deepEqual(collapsedRuns(near, "modified", 25, 3), []);
+  // One more trailing line passes the limit; the run keeps the context beside the hunk.
+  assert.deepEqual(collapsedRuns(near, "modified", 26, 3), [{ start: 19, end: 25 }]);
+  assert.deepEqual(collapsedRuns([], "modified", 500, 3), []);
+  assert.deepEqual(collapsedRuns(long, "modified", 110, 0).length, 3);
+});
+
+test("folds of one side land on the same lines of the other, shifted by the hunks before them", () => {
+  const original = collapsedRuns(long, "original", 100, 3);
+  const modified = collapsedRuns(long, "modified", 110, 3);
+  assert.deepEqual(mirroredFolds(long, "original", original), modified);
+  assert.deepEqual(mirroredFolds(long, "modified", modified), original);
+  // A revealed part of a fold keeps the lines the fold still has.
+  assert.deepEqual(mirroredFolds(long, "modified", [{ start: 43, end: 66 }]), [{ start: 33, end: 56 }]);
+});
+
+test("a fold that is not inside one unchanged run has no counterpart", () => {
+  assert.deepEqual(mirroredFolds(long, "modified", [{ start: 5, end: 12 }, { start: 68, end: 72 }]), []);
+});
+
+test("a fold overlaps a hunk when a changed line or a boundary lies within it", () => {
+  assert.equal(foldOverlapsHunk(long, "modified", { start: 23, end: 66 }), false);
+  assert.equal(foldOverlapsHunk(long, "modified", { start: 23, end: 70 }), true);
+  // The insertion boundary at line 10 of the original is inside a fold over lines 5 through 12, and not at a fold's edge.
+  assert.equal(foldOverlapsHunk(long, "original", { start: 5, end: 12 }), true);
+  assert.equal(foldOverlapsHunk(long, "original", { start: 10, end: 20 }), false);
 });

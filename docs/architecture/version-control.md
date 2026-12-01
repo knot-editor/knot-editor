@@ -277,8 +277,21 @@ focused side (the modified one inline) to the first line of the nearest hunk, wr
 editors hold the `diff` key context while the tab is open, and the package
 releases its snapshots when the tab closes.
 
+A diff opens with its unchanged runs hidden when `diff.collapseUnchanged` is on:
+a run longer than `2 × diff.contextLines + 3` lines hides all but the context
+lines beside a hunk (the first and last runs keep none at the text's ends), as
+[hidden folds](editor-and-languages.md) on each editor. Both sides hide the
+same lines of a run, so rows stay aligned, and the package mirrors each side's
+fold changes onto the other with `onDidChangeFolds`, mapping lines through the
+hunks; a change that arrives while the sides are being compared again is
+mirrored after it. A comparison never refolds: folds follow edits, and the
+package only expands a fold a changed hunk has come to touch. Inline shows
+only the modified editor's folds, and the original's return with the side by
+side layout. `diff.toggleCollapseUnchanged` (a toolbar button) expands every
+hidden run, or collapses afresh when none is hidden.
+
 The tab's toolbar shows the position of the caret's hunk (`2 / 5`), Previous and
-Next Difference, the `actions` the opener passes to `open` or replaces with
+Next Difference, Collapse or Expand Unchanged, the `actions` the opener passes to `open` or replaces with
 `setActions`, and, after a spacer at the right, the layout switch. For a file's diff `@knot/vcs` supplies the backend's hover actions on files for the
 groups listing the file (Stage or Unstage, Discard All Changes), then Open File, and
 refreshes them with each snapshot.

@@ -1,7 +1,8 @@
+#![allow(clippy::single_range_in_vec_init)]
 //! `@knot/diff` in the launched product, called through its contract by a
 //! probe package.
 use gpui::TestAppContext;
-use knot::test_support::{CommandOutcome, TestProduct, TestWindow};
+use knot::test_support::{CommandOutcome, FoldReveal, TestProduct, TestWindow};
 
 const PROBE_MANIFEST: &str = r#"{ "name": "@knot/test-probe", "apiVersion": 1, "version": "0.1.0", "main": "dist/main.js", "requires": ["@knot/diff"] }"#;
 const PROBE: &str = r#"
@@ -21,6 +22,10 @@ await commands.register("probe.long", async () => {
     original: { label: "HEAD", text: numbered(0, 100) },
     modified: { label: "Now", text: numbered(0, 10) + numbered(200, 210) + numbered(10, 100) },
   });
+});
+await commands.register("probe.touch", async () => {
+  const touched = numbered(0, 40) + "changed\n" + numbered(41, 100);
+  await (await diffs.client()).setText({ id: open, side: "original", text: touched });
 });
 await commands.register("probe.document", async () => {
   const [document] = await documents.list();
@@ -131,6 +136,7 @@ fn a_diff_of_snapshots_shows_bands_wedges_and_a_strip_in_a_composite_tab(cx: &mu
             "",
             "diff.previousHunk",
             "diff.nextHunk",
+            "diff.toggleCollapseUnchanged",
             "",
             "diff.toggleLayout"
         ]
@@ -209,6 +215,7 @@ fn the_diff_layout_setting_opens_a_diff_inline_and_hunk_commands_follow_the_modi
             "",
             "diff.previousHunk",
             "diff.nextHunk",
+            "diff.toggleCollapseUnchanged",
             "",
             "diff.toggleLayout"
         ]
@@ -260,6 +267,7 @@ fn a_document_side_is_editable_and_the_diff_follows_its_edits(cx: &mut TestAppCo
 #[gpui::test]
 fn scrolling_one_side_scrolls_the_other_through_the_hunks(cx: &mut TestAppContext) {
     let product = TestProduct::launch(packages(), cx);
+    product.set_setting("diff.collapseUnchanged", false.into(), cx);
     let window = product.active_window(cx);
     run(&window, "probe.long", cx);
     wait_until(cx, |cx| !window.composite_links(cx).is_empty());
@@ -465,4 +473,133 @@ fn show_difference_in_a_save_conflict_opens_the_diff_and_cancels_the_save(cx: &m
         !window.composite_titles(cx).is_empty() && !window.composite_links(cx).is_empty()
     });
     assert_eq!(window.composite_titles(cx), ["Diff: a.txt"]);
+}
+
+/// The hidden lines of each editor of the first composite tab.
+fn hidden(window: &TestWindow, cx: &mut TestAppContext) -> Vec<Vec<std::ops::Range<usize>>> {
+    window
+        .composite_editors(cx)
+        .into_iter()
+        .map(|editor| editor.hidden)
+        .collect()
+}
+
+/// Opens the long diff, a hundred lines with ten inserted after the tenth.
+fn open_long(product: &TestProduct, cx: &mut TestAppContext) -> TestWindow {
+    let window = product.active_window(cx);
+    run(&window, "probe.long", cx);
+    wait_until(cx, |cx| !window.composite_links(cx).is_empty());
+    window
+}
+
+#[gpui::test]
+fn a_diff_opens_with_its_long_unchanged_runs_hidden_on_both_sides(cx: &mut TestAppContext) {
+    let product = TestProduct::launch(packages(), cx);
+    let window = open_long(&product, cx);
+    wait_until(cx, |cx| !hidden(&window, cx)[0].is_empty());
+    // Both texts end in an empty line; three lines stay beside the insertion.
+    assert_eq!(
+        hidden(&window, cx),
+        [vec![0..7, 13..101], vec![0..7, 23..111]]
+    );
+    assert_eq!(
+        window.composite_toolbar(cx)[3],
+        "diff.toggleCollapseUnchanged"
+    );
+}
+
+#[gpui::test]
+fn the_context_setting_sets_how_many_lines_stay_beside_a_change(cx: &mut TestAppContext) {
+    let product = TestProduct::launch(packages(), cx);
+    product.set_setting("diff.contextLines", 1.into(), cx);
+    let window = open_long(&product, cx);
+    wait_until(cx, |cx| !hidden(&window, cx)[0].is_empty());
+    assert_eq!(
+        hidden(&window, cx),
+        [vec![0..9, 11..101], vec![0..9, 21..111]]
+    );
+}
+
+#[gpui::test]
+fn a_diff_opens_whole_when_collapsing_is_off(cx: &mut TestAppContext) {
+    let product = TestProduct::launch(packages(), cx);
+    product.set_setting("diff.collapseUnchanged", false.into(), cx);
+    let window = open_long(&product, cx);
+    assert_eq!(hidden(&window, cx), [vec![0..0; 0], vec![0..0; 0]]);
+}
+
+#[gpui::test]
+fn revealing_lines_on_either_side_reveals_the_same_lines_on_the_other(cx: &mut TestAppContext) {
+    let product = TestProduct::launch(packages(), cx);
+    product.set_setting("editor.foldRevealLines", 2.into(), cx);
+    let window = open_long(&product, cx);
+    wait_until(cx, |cx| !hidden(&window, cx)[0].is_empty());
+    window.reveal_composite_fold(0, FoldReveal::Below, cx);
+    wait_until(cx, |cx| hidden(&window, cx)[1][0] == (0..5));
+    assert_eq!(
+        hidden(&window, cx),
+        [vec![0..5, 13..101], vec![0..5, 23..111]]
+    );
+    window.reveal_composite_fold(1, FoldReveal::Below, cx);
+    wait_until(cx, |cx| hidden(&window, cx)[0][0] == (0..3));
+    assert_eq!(
+        hidden(&window, cx),
+        [vec![0..3, 13..101], vec![0..3, 23..111]]
+    );
+}
+
+#[gpui::test]
+fn the_toolbar_button_expands_every_run_and_then_collapses_them_afresh(cx: &mut TestAppContext) {
+    let product = TestProduct::launch(packages(), cx);
+    product.set_setting("editor.foldRevealLines", 2.into(), cx);
+    let window = open_long(&product, cx);
+    wait_until(cx, |cx| !hidden(&window, cx)[0].is_empty());
+    window.reveal_composite_fold(0, FoldReveal::Below, cx);
+    wait_until(cx, |cx| hidden(&window, cx)[1][0] == (0..5));
+    run(&window, "diff.toggleCollapseUnchanged", cx);
+    wait_until(cx, |cx| {
+        hidden(&window, cx) == [vec![0..0; 0], vec![0..0; 0]]
+    });
+    run(&window, "diff.toggleCollapseUnchanged", cx);
+    wait_until(cx, |cx| !hidden(&window, cx)[1].is_empty());
+    assert_eq!(
+        hidden(&window, cx),
+        [vec![0..7, 13..101], vec![0..7, 23..111]]
+    );
+}
+
+#[gpui::test]
+fn inline_hides_only_the_modified_side_and_the_original_follows_when_it_returns(
+    cx: &mut TestAppContext,
+) {
+    let product = TestProduct::launch(packages(), cx);
+    product.set_setting("diff.layout", "inline".into(), cx);
+    let window = product.active_window(cx);
+    run(&window, "probe.long", cx);
+    wait_until(cx, |cx| {
+        hidden(&window, cx)
+            .first()
+            .is_some_and(|hidden| !hidden.is_empty())
+    });
+    assert_eq!(hidden(&window, cx), [vec![0..7, 23..111]]);
+    window.reveal_composite_fold(0, FoldReveal::All, cx);
+    assert_eq!(hidden(&window, cx), [vec![23..111]]);
+
+    run(&window, "diff.toggleLayout", cx);
+    wait_until(cx, |cx| window.composite_editors(cx).len() == 2);
+    wait_until(cx, |cx| !hidden(&window, cx)[0].is_empty());
+    assert_eq!(hidden(&window, cx), [vec![13..101], vec![23..111]]);
+}
+
+#[gpui::test]
+fn a_comparison_expands_the_folds_a_new_change_touches_and_refolds_nothing(
+    cx: &mut TestAppContext,
+) {
+    let product = TestProduct::launch(packages(), cx);
+    let window = open_long(&product, cx);
+    wait_until(cx, |cx| !hidden(&window, cx)[0].is_empty());
+    run(&window, "probe.touch", cx);
+    // The new change at line 40 of the original and 50 of the modified text lies in the hidden runs.
+    wait_until(cx, |cx| window.composite_links(cx).len() == 2);
+    wait_until(cx, |cx| hidden(&window, cx) == [vec![0..7], vec![0..7]]);
 }

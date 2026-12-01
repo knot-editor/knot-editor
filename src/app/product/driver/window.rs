@@ -130,6 +130,8 @@ pub struct CompositeEditor {
     pub key_contexts: Vec<String>,
     /// The block rows, as the line they sit above and their texts.
     pub blocks: Vec<(usize, Vec<String>)>,
+    /// The line ranges its hidden folds hide.
+    pub hidden: Vec<std::ops::Range<usize>>,
 }
 
 /// A tree a package contributes to a window.
@@ -830,10 +832,40 @@ impl TestWindow {
                                 )
                             })
                             .collect(),
+                        hidden: editor.hidden_folds(),
                     }
                 })
                 .collect()
         })
+    }
+
+    /// Reveal lines of the first hidden fold of editor `index` of the first
+    /// composite tab, as its buttons do.
+    pub fn reveal_composite_fold(
+        &self,
+        index: usize,
+        reveal: knot_model::editor::FoldReveal,
+        cx: &mut TestAppContext,
+    ) {
+        let editor = cx.read(|cx| {
+            let view = self.first_composite(cx).expect("a composite tab");
+            let leaves = view.read(cx).leaves();
+            let editor = leaves
+                .iter()
+                .filter_map(|leaf| leaf.editor())
+                .nth(index)
+                .expect("an editor");
+            editor.read(cx).editor().clone()
+        });
+        editor.update(cx, |editor, cx| {
+            let lines = editor
+                .hidden_folds()
+                .first()
+                .cloned()
+                .expect("a hidden fold");
+            editor.reveal_fold(&lines, reveal, cx)
+        });
+        cx.run_until_parked();
     }
 
     /// The links of the first composite tab's connectors, as the lines of

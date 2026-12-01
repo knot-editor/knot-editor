@@ -1,5 +1,5 @@
 // The diff tab's toolbar: the position among the differences, navigation, the
-// layout switch, and the actions the opener supplies.
+// unchanged-run toggle, the layout switch, and the actions the opener supplies.
 import type { CompositeToolbarItem, DiffHunk, JsonValue } from "knot";
 import type { Side } from "./hunks.js";
 
@@ -22,13 +22,13 @@ export function positionOf(hunks: readonly DiffHunk[], side: Side, line: number)
   return index < 0 ? hunks.length : index + 1;
 }
 
-/** The toolbar's items; the layout button shows the layout it switches to. */
+/** The toolbar's items; the layout button shows the layout it switches to, and the fold button what it does next. */
 export function toolbarOf(
-  state: { hunks: readonly DiffHunk[]; position: number; layout: "sideBySide" | "inline" },
+  state: { hunks: readonly DiffHunk[]; position: number; layout: "sideBySide" | "inline"; collapsed: boolean },
   actions: readonly OpenerAction[],
-  commands: { previous: string; next: string; layout: string },
+  commands: { previous: string; next: string; layout: string; collapse: string },
 ): CompositeToolbarItem[] {
-  const { hunks, position, layout } = state;
+  const { hunks, position, layout, collapsed } = state;
   return [
     {
       badge: {
@@ -38,6 +38,11 @@ export function toolbarOf(
     },
     { label: "Previous Difference", icon: "diff.previous", command: commands.previous },
     { label: "Next Difference", icon: "diff.next", command: commands.next },
+    {
+      label: collapsed ? "Expand Unchanged" : "Collapse Unchanged",
+      icon: collapsed ? "diff.expand" : "diff.collapse",
+      command: commands.collapse,
+    },
     ...actions.map(({ label, icon, command, arguments: given }) => ({
       label,
       icon,

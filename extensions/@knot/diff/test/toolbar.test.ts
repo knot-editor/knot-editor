@@ -9,7 +9,7 @@ const hunk = (old: [number, number], now: [number, number]): DiffHunk => ({
 });
 // A changed line, a removal after the second line, and an added line.
 const hunks = [hunk([1, 2], [1, 2]), hunk([4, 5], [4, 4]), hunk([7, 7], [6, 7])];
-const commands = { previous: "p", next: "n", layout: "l" };
+const commands = { previous: "p", next: "n", layout: "l", collapse: "c" };
 
 test("the position is the hunk holding the caret line, else the next one, clamped to the last", () => {
   assert.deepEqual([0, 1, 2, 3, 4, 5, 6, 7, 20].map((line) => positionOf(hunks, "modified", line)), [1, 1, 2, 2, 2, 3, 3, 3, 3]);
@@ -19,16 +19,18 @@ test("the position is the hunk holding the caret line, else the next one, clampe
 
 test("the toolbar shows the position, navigation, the opener's actions, then the layout it switches to at the right", () => {
   const actions = [{ label: "Stage File", icon: "git.stage", command: "git.stage", arguments: { path: "a" } }];
-  const items = toolbarOf({ hunks, position: 2, layout: "sideBySide" }, actions, commands);
+  const items = toolbarOf({ hunks, position: 2, layout: "sideBySide", collapsed: false }, actions, commands);
   assert.deepEqual(items, [
     { badge: { text: "2 / 3", color: "text.muted" } },
     { label: "Previous Difference", icon: "diff.previous", command: "p" },
     { label: "Next Difference", icon: "diff.next", command: "n" },
+    { label: "Collapse Unchanged", icon: "diff.collapse", command: "c" },
     { label: "Stage File", icon: "git.stage", command: "git.stage", arguments: { path: "a" } },
     { spacer: true },
     { label: "Show Inline", icon: "diff.layout.sideBySide", command: "l" },
   ]);
-  const inline = toolbarOf({ hunks: [], position: 0, layout: "inline" }, [], commands);
+  const inline = toolbarOf({ hunks: [], position: 0, layout: "inline", collapsed: true }, [], commands);
   assert.deepEqual(inline[0], { badge: { text: "No differences", color: "text.muted" } });
-  assert.equal((inline[4] as { label: string }).label, "Show Side by Side");
+  assert.deepEqual(inline[3], { label: "Expand Unchanged", icon: "diff.expand", command: "c" });
+  assert.equal((inline[5] as { label: string }).label, "Show Side by Side");
 });

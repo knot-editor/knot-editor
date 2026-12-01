@@ -160,7 +160,9 @@ The native `⋯ N hidden lines` row is a wrap-map gap (`wrap.rs`), laid out by
 ### 10. Collapse unchanged
 
 - `diff.collapseUnchanged`, `diff.contextLines`, collapse on open, mirrored
-  reveals, toolbar toggle, rediff behavior.
+  reveals, toolbar toggle, rediff behavior. Implemented, awaiting the review
+  gate; documented in
+  [version control](../architecture/version-control.md#the-diff-package).
 
 **Validation:** diff package tests for run selection, mirroring between
 sides, inline layout, toggle, and a rediff expanding an overlapped fold.

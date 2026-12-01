@@ -118,6 +118,8 @@ and `icons.pack` when the user runs Select Icon Pack.
 | `vim.ignoreCase` | boolean | `true` | Read with the editor's `document`, `language`, and `view: "editor"`; `:set ic` writes it for the document | `@knot/vim` | Ignore case when searching. |
 | `vim.smartCase` | boolean | `true` | Read with the editor's `document`, `language`, and `view: "editor"`; `:set scs` writes it for the document | `@knot/vim` | Search case-sensitively when the pattern has an uppercase letter, even while ignoring case. |
 | `diff.layout` | string: `sideBySide`, `inline` | `"sideBySide"` | Global; other text means `sideBySide` | `@knot/diff` | How a diff tab opens; Toggle Diff Layout changes one open tab. |
+| `diff.collapseUnchanged` | boolean | `true` | Global | `@knot/diff` | Open a diff with each long run of unchanged lines hidden; Toggle Collapse Unchanged changes one open tab. |
+| `diff.contextLines` | integer | `3` | Global; negative counts as 0 | `@knot/diff` | Unchanged lines kept beside each change when runs are hidden. |
 | `wordHighlight.enabled` | boolean | `true` | Global | `@knot/word-highlight` | Highlight every whole-word occurrence of the word at the cursor. |
 | `selectionHighlight.enabled` | boolean | `true` | Global | `@knot/word-highlight` | Highlight the other occurrences of the selected text. |
 | `wordHighlight.delay` | integer | `250` | Global | `@knot/word-highlight` | Milliseconds the cursor rests before the highlights update. |

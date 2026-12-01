@@ -6,6 +6,7 @@ import type {
   CompositeScrollLink,
   DiffHunk,
   EditorBlockRows,
+  FoldRange,
   ViewDecoration,
 } from "knot";
 
@@ -122,4 +123,53 @@ export function targetLine(
   if (direction === "next") return starts.find((start) => start > caretLine) ?? starts[0]!;
   const before = starts.filter((start) => start < caretLine);
   return before[before.length - 1] ?? starts[starts.length - 1]!;
+}
+
+const linesOf = (hunk: DiffHunk, side: Side) => (side === "original" ? hunk.old : hunk.new);
+
+/**
+ * The lines of `side` to hide: each unchanged run longer than
+ * `2 × context + 3` loses all but `context` lines next to a hunk, and the
+ * first and last runs keep none at the text's own ends. Nothing hides without
+ * hunks.
+ */
+export function collapsedRuns(hunks: readonly DiffHunk[], side: Side, lineCount: number, context: number): FoldRange[] {
+  if (hunks.length === 0) return [];
+  const runs: FoldRange[] = [];
+  for (let index = 0; index <= hunks.length; index++) {
+    const start = index === 0 ? 0 : linesOf(hunks[index - 1]!, side).end;
+    const end = index === hunks.length ? lineCount : linesOf(hunks[index]!, side).start;
+    if (end - start <= 2 * context + 3) continue;
+    const from = index === 0 ? start : start + context;
+    const to = index === hunks.length ? end : end - context;
+    runs.push({ start: from, end: to - 1 });
+  }
+  return runs;
+}
+
+/**
+ * Where `folds` of `from` lie on the other side: an unchanged run has the same
+ * lines on both, shifted by what the hunks before it add or remove. A fold
+ * that is not within one run has no counterpart.
+ */
+export function mirroredFolds(hunks: readonly DiffHunk[], from: Side, folds: readonly FoldRange[]): FoldRange[] {
+  const to: Side = from === "original" ? "modified" : "original";
+  return folds.flatMap(({ start, end }) => {
+    let shift = 0;
+    for (const hunk of hunks) {
+      const own = linesOf(hunk, from);
+      if (own.end <= start) shift = linesOf(hunk, to).end - own.end;
+      else if (own.start <= end) return [];
+      else break;
+    }
+    return [{ start: start + shift, end: end + shift }];
+  });
+}
+
+/** Whether a fold of `side` has a line of a hunk, or a hunk's boundary inside it. */
+export function foldOverlapsHunk(hunks: readonly DiffHunk[], side: Side, fold: FoldRange): boolean {
+  return hunks.some((hunk) => {
+    const lines = linesOf(hunk, side);
+    return fold.start < lines.end && lines.start <= fold.end;
+  });
 }
