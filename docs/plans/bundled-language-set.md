@@ -63,27 +63,8 @@ roadmap [D132](../roadmap.md), [D131](../roadmap.md), [D065](../roadmap.md).
 
 ### 1. Drop C, C++, and Tree-sitter Query ✅
 
-Deliverables: the two packages and their grammars are gone, and nothing names
-them.
-
-**Implementation context:**
-- Delete `extensions/@knot/language-c` and
-  `extensions/@knot/language-tree-sitter-query`.
-- Remove `tree-sitter-c`, `tree-sitter-cpp`, and `tree-sitter-tsquery` from the
-  root `Cargo.toml` workspace dependencies and `crates/knot-model/Cargo.toml`.
-- `crates/knot-model/src/syntax/grammars.rs`: drop the `c`, `cpp`, and `query`
-  entries and their samples in `every_grammar_loads_and_parses`.
-- `scripts/extensions/testing/host.ts`: drop them from `GRAMMARS`
-  (`fake_host_lists_every_grammar` checks the match).
-- `crates/knot-ext-languages/build.rs` and
-  `crates/knot-app/tests/bundled_packages.rs`: drop the package names.
-- Docs: `README.md` language list; the package paragraph of
-  [syntax highlighting](../decisions/semantic-ui.md#syntax-highlighting) (C++
-  building on C's highlights; keep the measurement); D132's language list.
-
-Validation: `just check`.
-
-Review gate: confirm the removal is complete before adding anything.
+Complete: the packages, grammar crates and grammar IDs are gone, and the docs
+no longer name them.
 
 ### 2. Wider file claims
 
