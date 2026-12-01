@@ -1,14 +1,38 @@
-import { icons, workbench, workspaces } from "knot";
+import { icons, settings, workbench, workspaces } from "knot";
+import type { TreeAction } from "knot";
 import { followChain } from "../../../lib/tree/src/compact.js";
 import { chainEntry, chainLister, recordChain, visibleEntries } from "./chains.js";
 import { DROP, NEW_FILE, NEW_FOLDER } from "./rows.js";
+import { COMPACT_FOLDERS } from "./settings.js";
 import { entryItem, compareEntries, openFolderItem, parseRowId, rootItem, VIEW_ID } from "./rows.js";
 import { loadedIn, type ExplorerState } from "./state.js";
+
+export const TOGGLE_COMPACT = "explorer.toggle-compact-folders";
+
+/** The toolbar buttons; Compact Folders is pressed while the setting is on. */
+async function toolbar(): Promise<TreeAction[]> {
+  return [
+    { label: "New File", icon: "explorer.new-file", command: NEW_FILE },
+    { label: "New Folder", icon: "explorer.new-folder", command: NEW_FOLDER },
+    {
+      label: "Compact Folders",
+      icon: "explorer.compact-folders",
+      command: TOGGLE_COMPACT,
+      toggled: (await settings.get(COMPACT_FOLDERS)) ?? true,
+    },
+  ];
+}
+
+/** Sends the toolbar again, so the Compact Folders button follows the setting. */
+export async function syncToolbar(state: ExplorerState) {
+  await state.view?.setActions(await toolbar());
+}
 
 /** Registers the explorer tree, shown in the left dock. */
 export async function registerTree(state: ExplorerState) {
   await icons.define("explorer.new-file", { lucide: "file-plus" });
   await icons.define("explorer.new-folder", { lucide: "folder-plus" });
+  await icons.define("explorer.compact-folders", { lucide: "fold-vertical" });
   state.view = await workbench.registerView({
     id: VIEW_ID,
     title: "Explorer",
@@ -38,9 +62,6 @@ export async function registerTree(state: ExplorerState) {
     },
     drop: DROP,
     placement: { location: "leftTop", order: 0 },
-    actions: [
-      { label: "New File", icon: "explorer.new-file", command: NEW_FILE },
-      { label: "New Folder", icon: "explorer.new-folder", command: NEW_FOLDER },
-    ],
+    actions: await toolbar(),
   });
 }

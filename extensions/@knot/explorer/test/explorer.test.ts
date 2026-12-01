@@ -78,6 +78,21 @@ test("ignored entries are dimmed, and the setting hides them", async () => {
   assert.ok(labels(await children(app!.id)).includes("README.md"));
 });
 
+test("the Compact Folders button follows the setting", async () => {
+  const knot = await import("knot");
+  const pressed = () => host.view(VIEW_ID).actions.find((action) => action.label === "Compact Folders")?.toggled;
+  assert.equal(pressed(), true);
+  await host.run("explorer.toggle-compact-folders");
+  assert.equal(await knot.settings.get("explorer.compactFolders"), false);
+  assert.equal(pressed(), false);
+  await knot.settings.set("explorer.compactFolders", true);
+  assert.equal(pressed(), true);
+  assert.deepEqual(
+    host.view(VIEW_ID).actions.map((action) => action.label),
+    ["New File", "New Folder", "Compact Folders"],
+  );
+});
+
 test("each gesture opens its kind of tab", async () => {
   const uri = `${ROOT}/README.md`;
   const run = (gesture: string) =>

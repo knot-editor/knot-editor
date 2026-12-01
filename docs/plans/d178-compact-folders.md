@@ -117,7 +117,7 @@ Two choices go beyond the design above:
 library; the layout is in
 [version control](../architecture/version-control.md).
 
-### 4. Toolbar toggle
+### 4. Toolbar toggle ✅ (pending review gate)
 
 A tree view's toolbar buttons can't show a pressed state or change after the
 view registers, so the explorer can't offer a button that follows

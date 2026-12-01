@@ -9,7 +9,7 @@ import { registerMenus } from "./menus.js";
 import { followActive, followMoved } from "./reveal.js";
 import { COMPACT_FOLDERS, defineSettings, SHOW_IGNORED } from "./settings.js";
 import { createState } from "./state.js";
-import { registerTree } from "./tree.js";
+import { registerTree, syncToolbar } from "./tree.js";
 import { refreshAll, syncWatches } from "./watch.js";
 
 export async function start() {
@@ -22,7 +22,10 @@ export async function start() {
   await registerClipboard(state);
   await registerMenus();
   await settings.observe(SHOW_IGNORED, () => refreshAll(state));
-  await settings.observe(COMPACT_FOLDERS, () => refreshAll(state));
+  await settings.observe(COMPACT_FOLDERS, async () => {
+    await syncToolbar(state);
+    await refreshAll(state);
+  });
   await workbench.observe(async (event) => {
     switch (event.type) {
       case "activeTargetChanged":

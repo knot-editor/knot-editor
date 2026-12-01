@@ -2,8 +2,9 @@ import { commands, documents, settings, workspaces } from "knot";
 import type { CommandContext, JsonValue } from "knot";
 import { activeFile, capturedUri, revealFile } from "./reveal.js";
 import { ACTIVATE, OPEN_FOLDER, REVEAL_ACTIVE, VIEW_ID } from "./rows.js";
-import { SHOW_IGNORED } from "./settings.js";
+import { COMPACT_FOLDERS, SHOW_IGNORED } from "./settings.js";
 import type { ExplorerState } from "./state.js";
+import { TOGGLE_COMPACT } from "./tree.js";
 
 function object(value: JsonValue): Record<string, JsonValue> | null {
   return value !== null && typeof value === "object" && !Array.isArray(value)
@@ -79,6 +80,10 @@ export async function registerCommands(state: ExplorerState) {
   await commands.register("explorer.toggle", async ({ target }) => {
     await state.view?.toggle(target.windowTarget);
   }, { title: "Toggle Explorer", keywords: ["file tree"], description: "Show and focus the file explorer, or hide it when focused." });
+
+  await commands.register(TOGGLE_COMPACT, async () => {
+    await settings.set(COMPACT_FOLDERS, !((await settings.get(COMPACT_FOLDERS)) ?? true));
+  }, { title: "Toggle Compact Folders in Explorer", description: "Show a chain of single-folder folders as one row, or as separate rows." });
 
   await commands.register("explorer.toggle-ignored", async () => {
     await settings.set(SHOW_IGNORED, !(await settings.get(SHOW_IGNORED)));
