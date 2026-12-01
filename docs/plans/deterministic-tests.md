@@ -116,9 +116,6 @@ polling loops (indexed roots in `files.rs`, the stale-call test in
 `-j 40` workspace runs. `diffhunks.rs` still sleeps in a settle loop; it
 waits on no product timer.
 
-Review gate: the tests that needed an explicit `advance` (three vcs tests) and
-the recovery change.
-
 ### 4. Awaited lifecycles
 
 - A test-support `unload(host, key, cx)` that calls
