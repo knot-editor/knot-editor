@@ -173,13 +173,6 @@ hold the analyses that support some items.
     select several rows, return them from the selected-item API, and apply
     explorer actions to all of them.
 
-- **D178 — Compact folders in the explorer** 🚧
-  - Depends on: none
-  - Description: [Plan](plans/d178-compact-folders.md). Each folder is its
-    own row. VS Code and IntelliJ can join a chain of single-child folders
-    (`a/b/c`) into one row. Do it when deep single-child chains, such as Java
-    packages, make the explorer and the Changes view tedious.
-
 - **D246 — Breadcrumbs** 🚧
   - Depends on: none
   - Description: [Plan](plans/d246-breadcrumbs.md). Nothing shows a file's
