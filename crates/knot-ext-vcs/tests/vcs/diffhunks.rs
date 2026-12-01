@@ -3,6 +3,7 @@ use std::path::Path;
 use std::process::Command;
 
 use gpui::TestAppContext;
+use knot::test_support::CommandOutcome;
 use knot::test_support::{TestProduct, TestWindow, resolved_tempdir, wait_until};
 
 const BASE: &str = "1\n2\n3\n4\n5\n6\n7\n8\n";
@@ -135,4 +136,26 @@ fn inline_the_toolbar_sits_above_the_hunks_original_lines(cx: &mut TestAppContex
         window.composite_editors(cx)[0].blocks[0],
         (1, vec!["2".to_owned()])
     );
+}
+
+#[gpui::test]
+fn show_hunk_in_a_diff_leaves_the_toolbar_without_the_baseline_lines(cx: &mut TestAppContext) {
+    let (_product, window, _directory) = show(cx);
+    window.set_composite_caret(1, CHANGED.find("EIGHT").unwrap(), cx);
+    wait_until(cx, |cx| !zones(&window, cx).is_empty());
+    window.focus_composite_editor(1, cx);
+    // The gutter mark's command moves the caret to the hunk; its toolbar follows.
+    assert_eq!(
+        window.run_command("vcs.showHunk", cx),
+        CommandOutcome::Completed
+    );
+    // Let anything the command started finish.
+    for _ in 0..30 {
+        cx.executor().run_until_parked();
+        std::thread::sleep(std::time::Duration::from_millis(30));
+    }
+    let zones = window.composite_zones(cx).pop().unwrap();
+    assert_eq!(zones.len(), 1);
+    assert_eq!(zones[0].buttons, UNSTAGED);
+    assert!(zones[0].texts.is_empty());
 }

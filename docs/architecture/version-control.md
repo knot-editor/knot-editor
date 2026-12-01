@@ -213,7 +213,9 @@ only the toolbar: the badge, Previous and Next Hunk, the backend's buttons, and
 Revert Hunk, without Compare (it is a diff already) and Copy (the original
 lines are on screen). The zone moves as the caret moves between hunks, closes
 on a line outside any hunk, and follows staging and edits. Inline, it sits
-above the hunk's original lines. The popup of a plain editor is independent.
+above the hunk's original lines. A diff never opens the popup: Show Hunk (the
+gutter mark) only moves the caret to the hunk, and Next and Previous Hunk leave
+the popup of a plain editor alone.
 
 ## Navigation
 

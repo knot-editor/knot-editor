@@ -634,7 +634,13 @@ export async function start(): Promise<Disposable> {
 
   /** Opens the popup of the clicked mark's hunk, or of the hunk at the caret; closes it if that hunk's is open. */
   const showHunk = async (context: CommandContext) => {
-    const { follow, hunk } = await hunkOf(context);
+    const { follow, hunk, buffer } = await hunkOf(context);
+    // A diff shows the baseline lines itself: its toolbar zone follows the caret.
+    if (toolbars.has(viewOf(context))) {
+      const { startByteOffset } = await buffer.lineRange(Math.min(hunk.new.start, (await buffer.lineCount()) - 1));
+      await context.editor!.setSelection({ anchor: startByteOffset, caret: startByteOffset });
+      return;
+    }
     if (follow.popup !== null && JSON.stringify(follow.popup.hunk) === JSON.stringify(hunk)) {
       await closePopup(follow);
       return;
@@ -675,7 +681,7 @@ export async function start(): Promise<Disposable> {
     if (line === null) commands.unavailable();
     const { startByteOffset } = await buffer.lineRange(Math.min(line, (await buffer.lineCount()) - 1));
     await editor.setSelection({ anchor: startByteOffset, caret: startByteOffset }, { reveal: "center" });
-    if (follow.popup === null) return;
+    if (follow.popup === null || toolbars.has(viewOf(context))) return;
     const hunk = hunkAt(hunks, line, (await buffer.lineCount()) - 1);
     if (hunk !== null) await openPopup(follow, viewOf(context), hunk);
   };
