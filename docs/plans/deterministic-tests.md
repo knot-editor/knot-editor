@@ -90,25 +90,9 @@ tests fail. `scripts/ci-flakes.sh` fetches the reports of recent runs with
 
 ### 1. Flake reports in CI ✅
 
-- `.config/nextest.toml`: `[profile.ci.junit] path = "junit.xml"`.
-- `.github/workflows/ci.yml`: upload `target/nextest/ci/junit.xml` with
-  `actions/upload-artifact` under `if: always()` (pinned by SHA like the other
-  actions).
-- `scripts/ci-flakes.sh [runs]`: lists recent CI runs on `main` and pull
-  requests with `gh run list`, downloads their JUnit artifacts, and prints each
-  failing test with its count and the runs it failed in.
-- `docs/development.md`: the report and the script.
-
-Validation: actionlint, run the script against a run with the artifact.
-
-Review gate: the artifact appears on a CI run and the script prints its
-failures. Verified on run 46696151977: the `junit` artifact uploaded and the script
-read it (no failures in that run).
-
-**Implementation context:** the `ci` profile in `.config/nextest.toml`; the
-`rust` job's Test step in `.github/workflows/ci.yml`; scripts style follows
-`scripts/test-release-notes.sh`. The nextest JUnit lands under the target
-directory, `target/nextest/ci/`.
+The nextest `ci` profile writes JUnit, CI uploads it as the `junit` artifact
+under `if: always()`, and `scripts/ci-flakes.sh [runs]` counts failures per
+test (see [development](../development.md)). Verified on CI run 46696151977.
 
 ### 2. Every action settles; no bare parks; neutral keys
 
