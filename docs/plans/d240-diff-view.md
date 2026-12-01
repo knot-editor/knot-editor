@@ -144,32 +144,18 @@ The tab's toolbar and the opener's actions are documented in
 [version control](../architecture/version-control.md#the-diff-package).
 Collapse Unchanged joins the toolbar with checkpoint 10.
 
-### 8. Hidden folds in the editor
+### 8. Hidden folds in the editor ✅
 
-- The native hidden fold: a `⋯ N hidden lines` row with reveal-above,
-  reveal-below, and a reveal-all label, `editor.foldRevealLines`, native icon
-  defaults. Native only, exercised through model and view tests.
-
-**Validation:** model tests for hidden-fold rows, reveal from each end, edge
-folds, caret rules; editor view tests for the row's hit targets.
-**Review gate:** none of its own; reviewed with checkpoint 9.
-
-The row is a wrap-map gap (`wrap.rs`), laid out by `src/app/editor/gap.rs`
-for painting and pointer hits alike; it is documented in
+The native `⋯ N hidden lines` row is a wrap-map gap (`wrap.rs`), laid out by
+`src/app/editor/gap.rs` for painting, pointer hits, and tooltips alike; see
 [editor and languages](../architecture/editor-and-languages.md).
 
-### 9. Hidden folds in the extension API
+### 9. Hidden folds in the extension API ✅
 
-- `fold(range, { hidden: true })` and `onDidChangeFolds`.
-
-**Validation:** engine tests for the option and the event after native and
-API changes.
-**Review gate:** a `Try:` command that hides ranges in the current editor.
-
-`folds()` and the event report `{ start, end, hidden }`; the event follows
-`onDidChangeSelection` (`FoldWatch` in `src/app/extensions/host.rs`). Review
-with `Try: hidden folds scratch`, `Try: hide ranges here`, and `Try: hide first
-and last lines`.
+`fold(range, { hidden: true })`, and `folds()` and `onDidChangeFolds` reporting
+`{ start, end, hidden }`; see the
+[extension API](../extension-api/commands-and-keys.md) and `FoldWatch` in
+`src/app/extensions/host.rs`.
 
 ### 10. Collapse unchanged
 
