@@ -629,10 +629,11 @@ fn contribution_projection_indexes_multiline_ranges() {
             },
             source: ContributionSource::fixture(),
             decoration: Some(Decoration::new("warning", DecorationStyle::Wavy)),
-            gutter: Some(GutterMark::new("warning", GutterStyle::Dot)),
+            gutter: None,
             command: Some("fixture.action".into()),
         }],
     );
+    assert!(gutters.is_empty());
 
     assert_eq!(
         decorations
@@ -641,9 +642,6 @@ fn contribution_projection_indexes_multiline_ranges() {
             .collect::<Vec<_>>(),
         [(0, 1, 2), (1, 0, 4), (2, 0, 1)]
     );
-    assert_eq!(gutters.len(), 1);
-    assert_eq!(gutters[0].line, 0);
-    assert_eq!(gutters[0].command, Some("fixture.action".into()));
     assert!(actions.iter().all(|action| {
         action.range
             == ByteRange {
@@ -658,6 +656,26 @@ fn contribution_projection_indexes_multiline_ranges() {
             .collect::<Vec<_>>(),
         [(0, 1, 2), (1, 0, 4), (2, 0, 1)]
     );
+}
+
+#[test]
+fn a_gutter_contribution_command_is_not_a_text_click_action() {
+    let model = BufferModel::from_text("aa\nbbbb");
+    let (_, gutters, _, actions) = project_contributions(
+        &model,
+        vec![ResolvedEditorContribution {
+            range: ByteRange {
+                start_byte_offset: 0,
+                end_byte_offset: 7,
+            },
+            source: ContributionSource::fixture(),
+            decoration: None,
+            gutter: Some(GutterMark::new("warning", GutterStyle::Dot)),
+            command: Some("fixture.action".into()),
+        }],
+    );
+    assert_eq!(gutters[0].command, Some("fixture.action".into()));
+    assert!(actions.is_empty());
 }
 
 #[test]

@@ -1466,7 +1466,10 @@ fn project_contributions(
                 });
             }
 
+            // A gutter mark owns its contribution's command: only the mark
+            // is clickable, not the text the range covers.
             if let Some(command) = &contribution.command
+                && contribution.gutter.is_none()
                 && segment_start <= segment_end
                 && start <= line_end
                 && end >= line_start
