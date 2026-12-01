@@ -38,7 +38,7 @@ fn typing_offers_the_words_of_open_documents_of_the_same_language(cx: &mut TestA
     editor.settle(cx);
 
     editor.type_input("al", cx);
-    cx.executor().advance_clock(Duration::from_millis(30));
+    knot::test_support::advance(cx, Duration::from_millis(30));
     wait_until(cx, |cx| {
         editor
             .completion_rows(cx)

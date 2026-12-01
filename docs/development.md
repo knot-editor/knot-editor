@@ -199,6 +199,21 @@ recovery, and the state database in memory, so each test starts empty; tests
 that reopen a store as a restart would, and the stores' own tests, use
 files.
 
+Tests are deterministic, so one that passes locally passes on CI:
+
+- No real clock moves anything a test observes. Product timers wait on gpui's
+  fake clock, which only `test_support::advance(cx, duration)` moves, by a
+  fixed amount, never inside a polling loop. Wall time is a hang guard and the
+  wait for an event from a real thread (V8 worker, file watcher, git, PTY):
+  wait for the event, not for a duration. Foreground logic reads time from the
+  executor clock, not `Instant::now()`.
+- Driver actions settle before returning; tests never call `run_until_parked`
+  (`scripts/check-parks.sh` enforces it) and use `test_support::settle`, or
+  `park` to hold a package's turn on purpose.
+- Tests press `secondary-` instead of `cmd-` or `super-`; the driver rejects
+  the latter, since `cmd-` is super on Linux.
+- CI never retries a failing test.
+
 ## libghostty-vt
 
 `knot-terminal` links libghostty-vt statically. Its build script downloads the

@@ -1,21 +1,14 @@
 //! The bundled word highlight package, following a window's active editor.
-use knot::test_support::settle;
 use std::time::Duration;
 
 use gpui::TestAppContext;
 
 use super::bundled::only;
-use knot::test_support::{TestEditor, TestProduct, wait_until};
+use knot::test_support::{TestEditor, TestProduct, advance, wait_until};
 
 const WORD: &str = "editor.wordHighlight";
 const SELECTION: &str = "editor.selectionHighlight";
 const DELAY: Duration = Duration::from_millis(250);
-
-/// Advance the product's virtual clock and run the tasks it wakes.
-fn advance(cx: &mut TestAppContext, delay: Duration) {
-    cx.executor().advance_clock(delay);
-    settle(cx);
-}
 
 /// Advance past the delay so the package's timer fires.
 fn rest(cx: &mut TestAppContext) {

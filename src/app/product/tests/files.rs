@@ -399,16 +399,9 @@ await commands.register("files.report", async () => {
             "x",
         )
         .unwrap();
-    // The index applies the change on its own thread, so poll in real time.
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
-    let mut seen = report(cx);
-    while !seen.starts_with("added.txt,") && std::time::Instant::now() < deadline {
-        std::thread::sleep(std::time::Duration::from_millis(5));
-        cx.executor()
-            .advance_clock(std::time::Duration::from_millis(100));
-        settle(cx);
-        seen = report(cx);
-    }
+    // The index applies the change on its own thread.
+    crate::test_support::wait_until(cx, |cx| report(cx).starts_with("added.txt,"));
+    let seen = report(cx);
     assert_eq!(
         seen,
         "added.txt,kept.txt|added.txt,kept.txt|invalid.txt,notes.txt,src|kept.txt:0-4:false"

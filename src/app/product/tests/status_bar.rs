@@ -231,8 +231,7 @@ fn hovering_an_item_with_a_tooltip_shows_it_on_a_popover(cx: &mut TestAppContext
             None,
             Modifiers::default(),
         );
-        cx.executor()
-            .advance_clock(std::time::Duration::from_secs(1));
+        crate::test_support::advance(cx, std::time::Duration::from_secs(1));
     };
     let idle = popovers(cx);
     hover("status-item-position", cx);

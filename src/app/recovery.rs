@@ -445,7 +445,7 @@ impl RecoveryStore {
                         // Leave the failed intent for a later capture or flush;
                         // a damaged database must not block the quit path.
                         if let Some(pending) = state.pending.get_mut(&id) {
-                            pending.due = Instant::now();
+                            pending.due = this.inner.executor.now();
                         }
                     }
                 }
@@ -598,7 +598,7 @@ impl RecoveryStore {
     }
 
     fn schedule(&self, document_id: uuid::Uuid, intent: Intent) {
-        let now = Instant::now();
+        let now = self.inner.executor.now();
         let mut state = self.inner.state.lock().unwrap();
         if let Some(pending) = state.pending.get(&document_id) {
             if pending.intent.matches(&intent) {
@@ -671,7 +671,7 @@ impl RecoveryStore {
                 state.last_error = Some(display_error(error));
                 // Keep the intent pending so a later capture or the quit flush retries.
                 if let Some(pending) = state.pending.get_mut(&document_id) {
-                    pending.due = Instant::now();
+                    pending.due = self.inner.executor.now();
                     pending.token = token;
                 } else {
                     state.pending.insert(
@@ -679,8 +679,8 @@ impl RecoveryStore {
                         Pending {
                             intent,
                             token,
-                            burst_start: Instant::now(),
-                            due: Instant::now(),
+                            burst_start: self.inner.executor.now(),
+                            due: self.inner.executor.now(),
                         },
                     );
                 }

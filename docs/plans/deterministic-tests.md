@@ -103,42 +103,21 @@ driver rejects `cmd-`/`super-` keys in favor of `secondary-`. Tests that hold a
 package's turn on purpose use `test_support::park`. Verified with `just check`
 and five `-j 40` workspace runs.
 
-### 3. The fake clock moves only explicitly
+### 3. The fake clock moves only explicitly ✅
 
-- The product driver calls `cx.executor().allow_parking()` when it starts a
-  product (`TestProduct::start*` in `driver/product.rs`, and the other
-  product constructors in `driver/setup.rs`).
-- `test_support::advance(cx, duration)`: `advance_clock` then `settle`.
-- Remove `wait_past_debounce` (`crates/knot-ext-vcs/tests/vcs/main.rs`) and
-  the local `wait_until` alias in `compare.rs`; tests advance past the gutter
-  debounce explicitly, then assert.
-- Audit the ~44 `advance_clock` call sites: none may sit inside a polling or
-  `wait_until` loop (e.g. the indexed-roots test in `product/tests/files.rs`
-  loops on wall time and advances on every turn). Each becomes a fixed
-  `advance` at a fixed point, followed by a wait for the real event if one is
-  involved.
-- Foreground timing logic reads the executor clock: `src/app/recovery.rs`
-  (`schedule`, the burst and due times) takes `now` from its executor instead
-  of `Instant::now()`. Check the other non-test `Instant::now` reads found
-  in `src/app` (`work_counts` is a diagnostic and stays).
-- Fix the tests that relied on the implicit clock jump: they now fail on
-  every run, so the full suite finds them.
-- `docs/development.md`: a short Testing section with the rules above.
+Every product already allows parking (`allow_thread_wakeups`), so the clock
+moves only through `test_support::advance(cx, duration)` (advance, then
+settle). `wait_past_debounce` is gone: vcs tests advance past the 150 ms
+debounce, then wait for the real event. The two `advance_clock` calls inside
+polling loops (indexed roots in `files.rs`, the stale-call test in
+`providers.rs`) are a fixed advance plus a wait. `src/app/recovery.rs` reads
+`executor.now()`. The testing rules are in
+[development](../development.md#ci). Verified with `just check` and three
+`-j 40` workspace runs. `diffhunks.rs` still sleeps in a settle loop; it
+waits on no product timer.
 
-Validation: `just check`; repeated oversubscribed runs as in checkpoint 2.
-
-Review gate: review the list of tests that needed an explicit `advance` and
+Review gate: the tests that needed an explicit `advance` (three vcs tests) and
 the recovery change.
-
-**Implementation context:** gpui's behaviour is in `gpui-pre-scheduler`
-`TestScheduler::block_until` (the `!parking_allowed &&
-advance_clock_to_next_timer()` branch) and `gpui-pre`
-`BackgroundExecutor::{run_until_parked, advance_clock, allow_parking}`.
-Extension `setTimeout` waits on `ExecutorTimers` in
-`src/app/extensions/host.rs`, so it follows the fake clock. Timers that tests
-already advance explicitly: `KEY_HOLD_TIMEOUT` (`driver/editor.rs`),
-`SEQUENCE_TIMEOUT`, `VIEW_STATE_DEBOUNCE`, `PERSIST_DEBOUNCE`, notification
-frames.
 
 ### 4. Awaited lifecycles
 

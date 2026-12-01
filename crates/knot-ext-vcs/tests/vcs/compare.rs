@@ -2,8 +2,9 @@
 //! `@knot/diff` in the launched product, called through its contract by a
 //! probe package.
 use gpui::TestAppContext;
-use knot::test_support::{CommandOutcome, FoldReveal, TestProduct, TestWindow, advance, wait_until};
-
+use knot::test_support::{
+    CommandOutcome, FoldReveal, TestProduct, TestWindow, advance, wait_until,
+};
 
 const PROBE_MANIFEST: &str = r#"{ "name": "@knot/test-probe", "apiVersion": 1, "version": "0.1.0", "main": "dist/main.js", "requires": ["@knot/diff"] }"#;
 const PROBE: &str = r#"

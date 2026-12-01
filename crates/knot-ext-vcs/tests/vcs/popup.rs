@@ -1,8 +1,8 @@
 //! The hunk popup, a zone, in the launched product: `@knot/vcs` over a test backend
 //! whose baseline is `a`, `b`, `c`, `d` on lines of their own.
 use gpui::TestAppContext;
-use knot::test_support::{advance, settle};
 use knot::test_support::{CommandOutcome, TestWindow, wait_until};
+use knot::test_support::{advance, settle};
 
 use super::gutter::show_windowed;
 
