@@ -222,7 +222,9 @@ views. The view that had focus keeps it, and the layout's `focused` member takes
 over when it is removed. An update that would drop the final view of a document
 with unsaved changes rejects `DocumentUnsaved`.
 
-The `toolbar` is a bar of icon buttons above the layout. A button's `label` is
+The `toolbar` is a row of icon buttons. A layout tool window shows it in its
+header, beside a tree's frame actions, and a composite view or popover shows it
+in a bar above the layout. A button's `label` is
 its tooltip, and it runs `command` with `arguments` when clicked, with the
 instance's tab as the command's target and the view focused in it as its focus,
 wherever focus is, so a handler finds its instance in `target.viewChain`.
@@ -230,7 +232,7 @@ wherever focus is, so a handler finds its instance in `target.viewChain`.
 An item `{ badge: { text, color } }` is a label instead: its text in a pill
 tinted with the theme color key `color`, running nothing; every badge has the same fixed width.
 An update replaces the whole list, so send it again to change a button's state;
-`toolbar: []` removes the bar.
+`toolbar: []` removes the buttons.
 
 A `scrollLink` makes two editors scroll together, wherever they sit in the
 layout:

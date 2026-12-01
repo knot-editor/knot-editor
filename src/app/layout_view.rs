@@ -14,7 +14,7 @@ use gpui::{prelude::*, *};
 use knot_protocol::ViewId;
 
 use super::view_layout::{
-    GroupSpec, Layout, LayoutChange, RunCommand, Shared, Sizing, ToolbarButton, toolbar,
+    GroupSpec, Layout, LayoutChange, RunCommand, Shared, Sizing, ToolbarButton, toolbar_items,
 };
 use super::view_tree::{ViewFocusChanged, ViewKind, ViewNode, ViewTree, ViewTreeChanged};
 use super::workbench::CommandView;
@@ -205,6 +205,36 @@ impl Focusable for LayoutView {
     }
 }
 
+impl LayoutView {
+    /// The toolbar's buttons for the header of the pane showing this view;
+    /// none when it has no toolbar.
+    pub(crate) fn header_toolbar(entity: &Entity<Self>, cx: &App) -> Option<Stateful<Div>> {
+        let view = entity.read(cx);
+        if view.toolbar.is_empty() {
+            return None;
+        }
+        let entity = entity.clone();
+        let items = toolbar_items(
+            &view.toolbar,
+            "layout-toolbar",
+            move |window, command, cx| {
+                crate::app::product::run_layout_command(window, entity.clone(), command, cx);
+            },
+            cx,
+        );
+        Some(
+            div()
+                .id("layout-toolbar")
+                .flex()
+                .flex_row()
+                .items_center()
+                .gap(super::zoom::rems(4.))
+                .pr(super::zoom::rems(6.))
+                .children(items),
+        )
+    }
+}
+
 impl Render for LayoutView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let Some(layout) = &mut self.layout else {
@@ -216,21 +246,10 @@ impl Render for LayoutView {
             |this: &Self| this.layout.as_ref().expect("the layout being watched"),
             |_, cx| cx.emit(ViewFocusChanged),
         );
-        let view = cx.entity();
-        let toolbar = toolbar(
-            &self.toolbar,
-            "layout-toolbar",
-            move |window, command, cx| {
-                crate::app::product::run_layout_command(window, view.clone(), command, cx);
-            },
-            cx,
-        );
-        div().size_full().flex().flex_col().children(toolbar).child(
-            div()
-                .flex_1()
-                .min_w_0()
-                .min_h_0()
-                .child(self.layout.as_ref().expect("checked above").render(cx)),
-        )
+        div()
+            .size_full()
+            .min_w_0()
+            .min_h_0()
+            .child(self.layout.as_ref().expect("checked above").render(cx))
     }
 }

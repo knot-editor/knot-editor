@@ -135,28 +135,15 @@ when `explorer.compactFolders` toggles or the window closes or changes
 workspace. The rationale is in the
 [bundled explorer](../decisions/bundled-packages.md#bundled-explorer) decision.
 
-### 6. One toolbar style
+### 6. One toolbar style ✅
 
-The explorer's buttons sit inline in the dock header (`frame_actions_bar`),
-while the Changes view's toolbar is a bar beneath its header
-(`view_layout.rs`, a composite toolbar). Pick one style for tree and layout
-views and use it in both.
-
-The choice comes first, and the deliverables follow from it. The header style
-looks lighter and saves a row; the composite toolbar already takes spacers,
-badges, and disabled buttons, which the header buttons lack. Likely options:
-- Show the composite toolbar of a layout view in the dock header, and keep
-  `TreeAction` buttons there too, so one header bar serves both.
-- Move the tree's buttons into the composite toolbar, below the header.
-
-Deliverables, once the choice is made:
-- The two toolbars render through one code path and one look.
-- Docs: the extension API guide's toolbar text and the
-  [semantic UI](../architecture/semantic-ui.md) description match the result.
-
-Validation: Rust tests for the shared rendering in the dock header, and a review
-gate in the real app on the explorer and the Changes view. Use `Try:` commands
-if needed.
+Tree frame actions and a layout tool window's toolbar render in the dock header
+through one button look (`toolbar_button_face` in `view_layout.rs`); composite
+views and popovers keep their bar above the layout, built from the same items.
+Layout tool windows no longer draw a bar under the header. The description is
+in [semantic UI](../architecture/semantic-ui.md) and the
+[extension API](../extension-api/ui.md). Review gate: the explorer and the
+Changes view in the real app.
 
 ## Finishing
 

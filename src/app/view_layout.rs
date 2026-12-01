@@ -1377,9 +1377,117 @@ pub(crate) fn detach_views(views: Vec<ViewId>, cx: &mut App) {
     });
 }
 
-/// The bar of buttons above a layout, when it has any. A click runs
-/// `run` with the window it was in and the button's command, once the
-/// foreground is free. `name` prefixes the element IDs and test selectors.
+/// The look of one toolbar button: a square that grows for a text face, drawn
+/// pressed when `toggled`, dimmed when `disabled`, and highlighted when
+/// `focused`. Callers add the content, tooltip, and click handler.
+pub(crate) fn toolbar_button_face(
+    button: Stateful<Div>,
+    toggled: bool,
+    disabled: bool,
+    focused: bool,
+    cx: &App,
+) -> Stateful<Div> {
+    let theme = theme(cx);
+    let hover = theme.paint_color(color::BUTTON_HOVER_BACKGROUND);
+    let selected = theme.paint_color(color::LIST_SELECTED_BACKGROUND);
+    button
+        .h(zoom::rems(26.))
+        .min_w(zoom::rems(26.))
+        .px(zoom::rems(4.))
+        .flex()
+        .items_center()
+        .justify_center()
+        .rounded(zoom::rems(6.))
+        .text_xs()
+        .text_color(theme.paint_color(color::TEXT))
+        .when(toggled, |button| button.bg(selected))
+        .when(focused, |button| button.bg(selected))
+        .when(disabled, |button| button.opacity(0.4))
+        .when(!disabled, |button| {
+            button.cursor_pointer().hover(|style| style.bg(hover))
+        })
+}
+
+/// The tooltip of an icon button.
+pub(crate) fn toolbar_tooltip(
+    label: SharedString,
+) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {
+    move |window, cx| {
+        gpui_component::tooltip::Tooltip::new(label.clone())
+            .text_xs()
+            .build(window, cx)
+    }
+}
+
+/// The items of a toolbar: buttons, badges, and spacers. A click runs `run`
+/// with the window it was in and the button's command, once the foreground is
+/// free. `name` prefixes the element IDs and test selectors.
+pub(crate) fn toolbar_items(
+    buttons: &[ToolbarButton],
+    name: &'static str,
+    run: impl Fn(AnyWindowHandle, Command, &mut App) + Clone + 'static,
+    cx: &App,
+) -> Vec<Stateful<Div>> {
+    let theme = theme(cx);
+    buttons
+        .iter()
+        .enumerate()
+        .map(|(index, button)| {
+            if button.spacer {
+                return div().id((name, index)).flex_1();
+            }
+            if let Some(badge) = &button.badge {
+                let tint = theme.paint_color(&badge.color);
+                return div()
+                    .id((name, index))
+                    .debug_selector(move || format!("{name}-{index}"))
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .h(zoom::rems(20.))
+                    .w(zoom::rems(76.))
+                    .px(zoom::rems(8.))
+                    .mr(zoom::rems(4.))
+                    .rounded(zoom::rems(10.))
+                    .text_xs()
+                    .font_weight(gpui::FontWeight::SEMIBOLD)
+                    .bg(tint.opacity(0.18))
+                    .text_color(tint)
+                    .child(SharedString::from(badge.text.clone()));
+            }
+            let command = Command {
+                name: button.command.as_str().into(),
+                arguments: button.arguments.clone(),
+            };
+            let run = run.clone();
+            toolbar_button_face(
+                div()
+                    .id((name, index))
+                    .debug_selector(move || format!("{name}-{index}")),
+                button.toggled,
+                button.disabled,
+                false,
+                cx,
+            )
+            .when(!button.disabled, |button| {
+                button.on_click(move |_, window, cx| {
+                    let handle = window.window_handle();
+                    let (run, command) = (run.clone(), command.clone());
+                    cx.defer(move |cx| run(handle, command, cx));
+                })
+            })
+            .children(
+                button
+                    .icon
+                    .as_ref()
+                    .map(|icon| AppIcon::new(ref_definition(icon, false, cx))),
+            )
+            .tooltip(toolbar_tooltip(SharedString::from(button.label.clone())))
+        })
+        .collect()
+}
+
+/// The bar of buttons above a layout, when it has any.
 pub(crate) fn toolbar(
     buttons: &[ToolbarButton],
     name: &'static str,
@@ -1390,71 +1498,6 @@ pub(crate) fn toolbar(
         return None;
     }
     let theme = theme(cx);
-    let text = theme.paint_color(color::TEXT);
-    let hover = theme.paint_color(color::BUTTON_HOVER_BACKGROUND);
-    let pressed = theme.paint_color(color::LIST_SELECTED_BACKGROUND);
-    let items = buttons.iter().enumerate().map(|(index, button)| {
-        if button.spacer {
-            return div().id((name, index)).flex_1();
-        }
-        if let Some(badge) = &button.badge {
-            let tint = theme.paint_color(&badge.color);
-            return div()
-                .id((name, index))
-                .debug_selector(move || format!("{name}-{index}"))
-                .flex()
-                .items_center()
-                .justify_center()
-                .h(zoom::rems(20.))
-                .w(zoom::rems(76.))
-                .px(zoom::rems(8.))
-                .mr(zoom::rems(4.))
-                .rounded(zoom::rems(10.))
-                .text_xs()
-                .font_weight(gpui::FontWeight::SEMIBOLD)
-                .bg(tint.opacity(0.18))
-                .text_color(tint)
-                .child(SharedString::from(badge.text.clone()));
-        }
-        let label = SharedString::from(button.label.clone());
-        let command = Command {
-            name: button.command.as_str().into(),
-            arguments: button.arguments.clone(),
-        };
-        let run = run.clone();
-        div()
-            .id((name, index))
-            .debug_selector(move || format!("{name}-{index}"))
-            .size(zoom::rems(26.))
-            .flex()
-            .items_center()
-            .justify_center()
-            .rounded(zoom::rems(6.))
-            .text_color(text)
-            .when(button.toggled, |button| button.bg(pressed))
-            .when(button.disabled, |button| button.opacity(0.4))
-            .when(!button.disabled, |button| {
-                button
-                    .cursor_pointer()
-                    .hover(|style| style.bg(hover))
-                    .on_click(move |_, window, cx| {
-                        let handle = window.window_handle();
-                        let (run, command) = (run.clone(), command.clone());
-                        cx.defer(move |cx| run(handle, command, cx));
-                    })
-            })
-            .children(
-                button
-                    .icon
-                    .as_ref()
-                    .map(|icon| AppIcon::new(ref_definition(icon, false, cx))),
-            )
-            .tooltip(move |window, cx| {
-                gpui_component::tooltip::Tooltip::new(label.clone())
-                    .text_xs()
-                    .build(window, cx)
-            })
-    });
     Some(
         div()
             .id(name)
@@ -1469,6 +1512,6 @@ pub(crate) fn toolbar(
             .bg(theme.paint_color(color::EDITOR_BAR_BACKGROUND))
             .border_b_1()
             .border_color(theme.paint_color(color::BORDER))
-            .children(items),
+            .children(toolbar_items(buttons, name, run, cx)),
     )
 }

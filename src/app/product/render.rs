@@ -690,6 +690,9 @@ impl KnotWindow {
             Some(crate::app::workbench::ExtensionView::Tree(tree)) if in_dock => {
                 crate::app::tree_view::TreeView::frame_actions_bar(&tree, cx)
             }
+            Some(crate::app::workbench::ExtensionView::Layout(view, _)) if in_dock => {
+                crate::app::layout_view::LayoutView::header_toolbar(&view, cx)
+            }
             _ => None,
         };
         div()

@@ -363,3 +363,19 @@ fn dragging_a_resizable_members_handle_sets_and_remembers_its_height(cx: &mut Te
     let after = height(&visual);
     assert!(after >= before + 20., "{before} -> {after}");
 }
+
+#[gpui::test]
+fn the_toolbar_of_a_layout_tool_window_sits_in_its_dock_header(cx: &mut TestAppContext) {
+    let (window, native_window) = window_with_layout_tool(cx);
+    run(&window, native_window, "layout.show", cx);
+    cx.refresh().unwrap();
+    let mut visual = gpui::VisualTestContext::from_window(native_window, cx);
+    let button = visual.debug_bounds("layout-toolbar-0").unwrap();
+    let in_header = (0..64u64).any(|pane| {
+        let selector: &'static str = Box::leak(format!("tab-bar-{pane}").into_boxed_str());
+        visual
+            .debug_bounds(selector)
+            .is_some_and(|header| header.contains(&button.center()))
+    });
+    assert!(in_header);
+}

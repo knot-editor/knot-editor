@@ -31,6 +31,7 @@ use super::icons::{AppIcon, icon_definition, ref_definition};
 use super::resource_decorations::{ApplicationResourceDecorations, Badge, ResolvedDecoration};
 use super::theme::{color, theme};
 use super::tokens;
+use super::view_layout::{toolbar_button_face, toolbar_tooltip};
 use knot_model::icons::IconDefinition;
 
 /// An action's face: its icon when it has one, else its label.
@@ -46,12 +47,7 @@ fn action_tooltip(
     action: &TreeAction,
 ) -> Option<impl Fn(&mut Window, &mut App) -> AnyView + use<>> {
     action.icon.as_ref()?;
-    let label = SharedString::from(action.label.clone());
-    Some(move |window: &mut Window, cx: &mut App| {
-        gpui_component::tooltip::Tooltip::new(label.clone())
-            .text_xs()
-            .build(window, cx)
-    })
+    Some(toolbar_tooltip(SharedString::from(action.label.clone())))
 }
 
 pub(crate) static NEXT_VIEW_ID: AtomicU64 = AtomicU64::new(1);
@@ -1064,11 +1060,6 @@ impl TreeView {
         if tree.frame_actions.is_empty() {
             return None;
         }
-        let theme = theme(cx);
-        let text = theme.paint_color(color::TEXT);
-        let focused_background = theme.paint_color(color::LIST_SELECTED_BACKGROUND);
-        let hover = theme.paint_color(color::BUTTON_HOVER_BACKGROUND);
-        let pressed = theme.paint_color(color::LIST_SELECTED_BACKGROUND);
         let focused_index = tree
             .action_focus
             .as_ref()
@@ -1079,36 +1070,34 @@ impl TreeView {
             .flex()
             .flex_row()
             .items_center()
-            .gap_1();
+            .gap(crate::app::zoom::rems(4.))
+            .pr(crate::app::zoom::rems(6.));
         for (action_index, action) in tree.frame_actions.iter().enumerate() {
             let target = action.clone();
             let entity = entity.clone();
             bar = bar.child(
-                div()
-                    .id(("extension-tree-frame-action", action_index))
-                    .debug_selector(move || format!("extension-tree-frame-action-{action_index}"))
-                    .px_1p5()
-                    .py_0p5()
-                    .rounded(crate::app::zoom::rems(crate::app::tokens::radius::SM))
-                    .text_xs()
-                    .text_color(text)
-                    .cursor_pointer()
-                    .when(action.toggled, |button| button.bg(pressed))
-                    .when(focused_index == Some(action_index), |button| {
-                        button.bg(focused_background)
-                    })
-                    .hover(|style| style.bg(hover))
-                    .child(action_content(action, cx))
-                    .when_some(action_tooltip(action), |button, tooltip| {
-                        button.tooltip(tooltip)
-                    })
-                    .on_click(move |_, window, cx| {
-                        entity.update(cx, |tree, cx| {
-                            tree.focus_handle(cx).focus(window, cx);
-                            tree.invoke_action(target.clone(), cx);
-                        });
-                        cx.stop_propagation();
-                    }),
+                toolbar_button_face(
+                    div()
+                        .id(("extension-tree-frame-action", action_index))
+                        .debug_selector(move || {
+                            format!("extension-tree-frame-action-{action_index}")
+                        }),
+                    action.toggled,
+                    false,
+                    focused_index == Some(action_index),
+                    cx,
+                )
+                .child(action_content(action, cx))
+                .when_some(action_tooltip(action), |button, tooltip| {
+                    button.tooltip(tooltip)
+                })
+                .on_click(move |_, window, cx| {
+                    entity.update(cx, |tree, cx| {
+                        tree.focus_handle(cx).focus(window, cx);
+                        tree.invoke_action(target.clone(), cx);
+                    });
+                    cx.stop_propagation();
+                }),
             );
         }
         Some(bar)
