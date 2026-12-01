@@ -274,8 +274,10 @@ fn an_incomplete_provider_is_asked_again_as_the_word_grows_and_its_stale_call_ab
     );
 
     // "fo" is asked and never answers; the list waits with the session open.
+    // The provider must have started the call, or the next keystroke drops it
+    // before it runs and its signal never exists to abort.
     type_text(&window, "o", cx);
-    cx.run_until_parked();
+    crate::app::product::driver::park_packages(cx);
     cx.read(|cx| {
         let (_, pending, _, _) = editor.read(cx).completion_state().unwrap();
         assert_eq!(pending, 1);
