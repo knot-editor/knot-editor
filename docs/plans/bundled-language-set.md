@@ -66,21 +66,11 @@ roadmap [D132](../roadmap.md), [D131](../roadmap.md), [D065](../roadmap.md).
 Complete: the packages, grammar crates and grammar IDs are gone, and the docs
 no longer name them.
 
-### 2. Wider file claims
+### 2. Wider file claims ✅
 
-Deliverables: the claim additions above, each detected.
-
-**Implementation context:**
-- Edit `src/languages.ts` in `@knot/language-json`, `-shellscript`, `-yaml`,
-  `-toml`, `-python`, and `-markdown`.
-- The packages' `test/languages.test.ts` (`testLanguagePackage` from
-  `knot/testing/languages`) already checks registrations; add detection
-  assertions where the helper allows, otherwise a case per new claim kind
-  (extension, file name, interpreter) in an existing detection test.
-
-Validation: package tests, `just check`.
-
-Review gate: review the final lists.
+Complete: the claim lists in the Design section are in the packages, and
+`scripts/extensions/testing/languages.test.ts` checks that each kind of claim
+resolves to its language.
 
 ### 3. XML and DTD
 
