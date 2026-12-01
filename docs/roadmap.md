@@ -13,7 +13,7 @@ Every item has the same shape:
 - **Description** says what is missing today and when it becomes worth doing,
   then what to build.
 
-The next unused ID is **D241**, and for bugs **B002**; take it for a new item and bump this line.
+The next unused ID is **D245**, and for bugs **B002**; take it for a new item and bump this line.
 
 Each section is ordered so that an item comes after the items it depends on,
 wherever the sections allow it. Items with no dependencies are ordered by
@@ -30,6 +30,8 @@ point.
 
 - D054 — Dedicated read-only generated text surface.
 - D085 — Cross-file search.
+- D244 — Make, Dockerfile, and justfile languages.
+- D243 — Git languages and Knot as the git editor.
 
 Remove an item from this list when it is done or dropped.
 
@@ -317,7 +319,8 @@ hold the analyses that support some items.
     over V8's WASM API: it provides the grammar's lex functions and external
     scanner, which the native parser calls on every lex step, so start with a
     spike that measures per-token call overhead and isolate ownership on
-    background parse threads.
+    background parse threads. C and C++, no longer bundled, return as the
+    example third-party language package.
 
 ### Version control
 
@@ -404,6 +407,29 @@ These build on [version control](architecture/version-control.md).
     editing in one of those languages misses toggle comment or auto-closing:
     add the data with per-language behavior tests.
 
+- **D243 — Git languages and Knot as the git editor**
+  - Depends on: none
+  - Description: Git's own files open as plain text, and Knot can't be
+    `GIT_EDITOR` because the launcher doesn't wait for the file to close.
+    Register `gitcommit` (`COMMIT_EDITMSG`, `MERGE_MSG`, `TAG_EDITMSG`),
+    `git_rebase` (`git-rebase-todo`), `git_config` (`.gitconfig`,
+    `.gitmodules`), `gitignore` (`.gitignore`), `gitattributes`, and `diff`
+    (`diff`, `patch`) with nvim-treesitter queries and editing data, and add
+    `knot --wait`, which returns once the opened tabs close. Detection matches
+    base names, so `.git/config` and `.git/info/exclude` need a path claim or
+    stay unclaimed. Not every grammar has a crate that links against our
+    tree-sitter; start by choosing a source per grammar, vendoring generated
+    parsers into a Knot grammar crate where needed.
+
+- **D244 — Make, Dockerfile, and justfile languages**
+  - Depends on: none
+  - Description: Makefiles, Dockerfiles, and justfiles open as plain text.
+    Register `make`, `dockerfile`, and `just` with nvim-treesitter queries and
+    editing data. `tree-sitter-make` is current, but the Dockerfile and just
+    crates are old bindings, so choose a grammar source first, vendoring if
+    needed, as D243 does. Make recipes need real tabs, and a new Makefile would
+    indent with spaces: a language needs a default for `editor.insertSpaces`.
+
 - **D131 — Richer language editing data**
   - Depends on: none
   - Description: Language editing configuration carries comment tokens, one
@@ -413,7 +439,10 @@ These build on [version control](architecture/version-control.md).
     `(* *)`) are not modelled. Do it when writing doc comments, word selection
     in a language with unusual identifiers (CSS `-`, Lisp), or a bundled
     language with two block comment styles needs them: extend the same
-    registration rather than adding a parallel one.
+    registration rather than adding a parallel one. XML and HTML have no tag
+    auto-closing (inserting `</name>` after typing `>`) or linked renaming of
+    the matching tag; both are native editing behavior over the syntax tree,
+    not bracket data.
 
 - **D135 — Reindent pasted text**
   - Depends on: none
