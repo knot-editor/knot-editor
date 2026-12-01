@@ -330,22 +330,41 @@ export async function start(): Promise<Disposable> {
     }
   }
 
-  /** Collapses afresh: each side hides its long unchanged runs and nothing else. */
-  async function collapse(diffView: Open) {
+  /**
+   * Collapses afresh: each side hides its long unchanged runs and nothing else.
+   * The modified line `keep` stays visible with its context, so a caret there
+   * does not expand a run.
+   */
+  const collapse = (diffView: Open, keep?: number) => serially(diffView, () => collapseNow(diffView, keep));
+
+  async function collapseNow(diffView: Open, keep?: number) {
     const context = Math.max(0, Math.floor((await settings.get("diff.contextLines")) ?? 3));
-    for (const [index, part] of diffView.parts.entries()) {
-      if (part.editor === null) continue;
-      const side = SIDES[index]!;
-      const runs = collapsedRuns(diffView.hunks, side, await part.buffer.lineCount(), context);
-      await setHidden(part.editor, runs);
-      diffView.applied[side] = foldKey(runs);
-      if (side === "modified") diffView.collapsed = runs.length > 0;
+    const [original, modified] = diffView.parts;
+    // The kept line counts as a change of the modified side, which splits the run it lies in.
+    const marked: DiffHunk[] = [...diffView.hunks];
+    if (keep !== undefined) {
+      const at = marked.findIndex((hunk) => hunk.new.start > keep);
+      marked.splice(at < 0 ? marked.length : at, 0, {
+        old: { start: 0, end: 0 },
+        new: { start: keep, end: keep + 1 },
+      });
+    }
+    const runs = collapsedRuns(marked, "modified", await modified.buffer.lineCount(), context);
+    if (modified.editor !== null) await setHidden(modified.editor, runs);
+    diffView.applied.modified = foldKey(runs);
+    diffView.collapsed = runs.length > 0;
+    if (original.editor !== null) {
+      const counterparts = mirroredFolds(diffView.hunks, "modified", runs);
+      await setHidden(original.editor, counterparts);
+      diffView.applied.original = foldKey(counterparts);
     }
     await showToolbar(diffView);
   }
 
   /** Shows every unchanged line. */
-  async function expand(diffView: Open) {
+  const expand = (diffView: Open) => serially(diffView, () => expandNow(diffView));
+
+  async function expandNow(diffView: Open) {
     for (const [index, part] of diffView.parts.entries()) {
       if (part.editor === null) continue;
       await setHidden(part.editor, []);
@@ -356,7 +375,9 @@ export async function start(): Promise<Disposable> {
   }
 
   /** Shows the lines of any hidden fold that a hunk now touches. */
-  async function expandTouched(diffView: Open) {
+  const expandTouched = (diffView: Open) => serially(diffView, () => expandTouchedNow(diffView));
+
+  async function expandTouchedNow(diffView: Open) {
     for (const [index, part] of diffView.parts.entries()) {
       if (part.editor === null) continue;
       const side = SIDES[index]!;
@@ -366,9 +387,22 @@ export async function start(): Promise<Disposable> {
     }
   }
 
+  /**
+   * Runs a change of the editors' folds after the ones before it. A notification of a change reads the
+   * folds when its turn comes, so it never sees a change half done.
+   */
+  function serially<T>(diffView: Open, work: () => Promise<T>): Promise<T> {
+    const result = diffView.mirroring.then(work);
+    diffView.mirroring = result.then(
+      () => {},
+      () => {},
+    );
+    return result;
+  }
+
   /** Leaves the other side with the hidden folds of `side`, where its lines are. */
   function mirror(diffView: Open, side: Side, forced = false) {
-    const work = diffView.mirroring.then(async () => {
+    return serially(diffView, async () => {
       const [from, to] = side === "original" ? diffView.parts : [diffView.parts[1], diffView.parts[0]];
       if (from.editor === null || to.editor === null || diffView.closed) return;
       const hidden = hiddenOf(await from.editor.folds());
@@ -378,8 +412,6 @@ export async function start(): Promise<Disposable> {
       await setHidden(to.editor, wanted);
       diffView.applied[side === "original" ? "modified" : "original"] = foldKey(wanted);
     });
-    diffView.mirroring = work.catch(() => {});
-    return work;
   }
 
   /** Follows a side's folds: the toolbar's fold button, and the other side. */
@@ -536,8 +568,9 @@ export async function start(): Promise<Disposable> {
       open.set(diffView.id, diffView);
       await locate(diffView);
       for (const part of parts) await listen(diffView, part);
-      if ((await settings.get("diff.collapseUnchanged")) !== false) await collapse(diffView);
       const modified = parts[1];
+      const kept = options.line === undefined ? undefined : Math.min(options.line, (await modified.buffer.lineCount()) - 1);
+      if ((await settings.get("diff.collapseUnchanged")) !== false) await collapse(diffView, kept);
       if (options.line !== undefined && modified.editor !== null) {
         const line = Math.min(options.line, (await modified.buffer.lineCount()) - 1);
         const { startByteOffset } = await modified.buffer.lineRange(line);

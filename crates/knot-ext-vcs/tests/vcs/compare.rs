@@ -23,6 +23,13 @@ await commands.register("probe.long", async () => {
     modified: { label: "Now", text: numbered(0, 10) + numbered(200, 210) + numbered(10, 100) },
   });
 });
+await commands.register("probe.long-at", async () => {
+  open = await (await diffs.client()).open({
+    original: { label: "HEAD", text: numbered(0, 100) },
+    modified: { label: "Now", text: numbered(0, 10) + numbered(200, 210) + numbered(10, 100) },
+    line: 60,
+  });
+});
 await commands.register("probe.touch", async () => {
   const touched = numbered(0, 40) + "changed\n" + numbered(41, 100);
   await (await diffs.client()).setText({ id: open, side: "original", text: touched });
@@ -602,4 +609,20 @@ fn a_comparison_expands_the_folds_a_new_change_touches_and_refolds_nothing(
     // The new change at line 40 of the original and 50 of the modified text lies in the hidden runs.
     wait_until(cx, |cx| window.composite_links(cx).len() == 2);
     wait_until(cx, |cx| hidden(&window, cx) == [vec![0..7], vec![0..7]]);
+}
+
+#[gpui::test]
+fn the_requested_line_stays_visible_without_opening_its_whole_run(cx: &mut TestAppContext) {
+    let product = TestProduct::launch(packages(), cx);
+    let window = product.active_window(cx);
+    run(&window, "probe.long-at", cx);
+    wait_until(cx, |cx| !window.composite_links(cx).is_empty());
+    wait_until(cx, |cx| {
+        hidden(&window, cx).iter().all(|hidden| hidden.len() == 3)
+    });
+    assert_eq!(window.composite_editors(cx)[1].caret_line, 60);
+    assert_eq!(
+        hidden(&window, cx),
+        [vec![0..7, 13..47, 54..101], vec![0..7, 23..57, 64..111]]
+    );
 }
