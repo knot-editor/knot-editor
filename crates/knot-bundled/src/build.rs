@@ -1,7 +1,8 @@
 //! The build-script helpers that compile TypeScript with the lockfile-pinned
 //! compiler in `scripts/extensions`. A group crate's `build.rs` names its
-//! bundled packages; each is recompiled only when its own inputs or a shared
-//! input changed, and the compiled sources are emitted as a generated
+//! bundled packages; each is recompiled only when its own inputs (its sources,
+//! its tsconfig, and the shared source under `extensions/lib` that tsconfig
+//! includes) or a shared input changed, and the compiled sources are emitted as a generated
 //! `PACKAGES` table for the crate to include. The host crate compiles its own
 //! modules the same way with [`compile_host_modules`].
 
@@ -44,6 +45,10 @@ pub fn compile_packages(packages: &[&str]) {
         let mut current = shared_fingerprint.clone();
         fingerprint(&package.join("src"), &mut current);
         fingerprint(&package.join("tsconfig.json"), &mut current);
+        for library in library_sources(&root, &package) {
+            println!("cargo::rerun-if-changed={}", library.display());
+            fingerprint(&library, &mut current);
+        }
         compile_when_stale(
             &tools,
             &package.join("tsconfig.json"),
@@ -114,6 +119,36 @@ fn workspace_root() -> PathBuf {
         .nth(2)
         .unwrap()
         .to_owned()
+}
+
+/// The shared source directories under `extensions/lib` that the package's
+/// `tsconfig.json` names: every string in it that resolves below that directory.
+fn library_sources(root: &Path, package: &Path) -> Vec<PathBuf> {
+    let libraries = root.join("extensions/lib");
+    let tsconfig = fs::read_to_string(package.join("tsconfig.json")).unwrap();
+    tsconfig
+        .split('"')
+        .skip(1)
+        .step_by(2)
+        .filter(|text| text.starts_with('.'))
+        .map(|text| normalize(&package.join(text)))
+        .filter(|path| path.starts_with(&libraries))
+        .collect()
+}
+
+/// `path` with its `.` and `..` components resolved lexically.
+fn normalize(path: &Path) -> PathBuf {
+    let mut normal = PathBuf::new();
+    for component in path.components() {
+        match component {
+            std::path::Component::CurDir => {}
+            std::path::Component::ParentDir => {
+                normal.pop();
+            }
+            other => normal.push(other),
+        }
+    }
+    normal
 }
 
 /// Recompiles `tsconfig` into `dist` unless `stamp` already records `current`.

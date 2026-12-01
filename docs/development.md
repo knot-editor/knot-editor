@@ -119,9 +119,14 @@ domain group crates `knot-ext-languages`, `knot-ext-vim`, and
 installs the lockfile-pinned TypeScript compiler in `scripts/extensions` when it
 is missing or older than the lockfile, compiles each of the crate's packages
 under `extensions/@knot` into Cargo's output directory, and embeds the emitted
-modules. It reruns `tsc` only for packages whose sources or `tsconfig.json`
-changed, or for all of them when the lockfile, `tsconfig.base.json`, or
-`knot.d.ts` changed. The `knot` library never depends on compiled packages
+modules. It reruns `tsc` only for packages whose sources, `tsconfig.json`, or
+included shared source changed, or for all of them when the lockfile,
+`tsconfig.base.json`, or `knot.d.ts` changed. Source shared between bundled
+packages lives in `extensions/lib/<name>/src`, which is not a package: a
+consumer's `tsconfig.json` includes it and sets `rootDir` to `extensions`, so
+the consumer emits `dist/@knot/<package>/src` (where its manifest's `main`
+points) beside its own copy of `dist/lib/<name>/src`, and imports the library
+by a relative path that resolves the same way in `dist` and in the sources. The `knot` library never depends on compiled packages
 (`knot-app` hands them to `knot::run`), so a TypeScript edit rebuilds and retests
 only its group crate. `scripts/check-bundled-incremental.sh` verifies this. A new
 package joins the group of its domain, or starts a group crate. `knot-host`

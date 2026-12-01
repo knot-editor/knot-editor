@@ -208,6 +208,9 @@ touches.
   `cat-file --filters`, not the index; roots derived from URIs, not Git's
   absolute paths; watching, not polling, with a hidden-entry opt-in; staging a
   hunk edits the index text instead of applying a patch.
+- [Shared source between bundled packages](decisions/bundled-packages.md#shared-source-between-bundled-packages):
+  source in `extensions/lib` compiled into each consumer, not runtime library
+  packages.
 
 ## [Workbench and lifecycle](decisions/workbench-and-lifecycle.md)
 

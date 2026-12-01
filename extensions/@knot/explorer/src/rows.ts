@@ -1,6 +1,9 @@
 // The explorer's rows: identities, ordering, and the tree items of a folder.
 import { platform } from "knot";
 import type { FileEntry, TreeAction, TreeItem, WorkspaceRoot } from "knot";
+import { nameOf, trimmed } from "../../../lib/tree/src/uri.js";
+
+export { nameOf, parentOf, trimmed } from "../../../lib/tree/src/uri.js";
 
 export const VIEW_ID = "builtin.explorer";
 export const ACTIVATE = "explorer.activate";
@@ -60,28 +63,6 @@ export function rowId(root: string, uri: string): string {
 export function parseRowId(id: string): { readonly root: string; readonly uri: string } {
   const split = id.indexOf("|");
   return { root: id.slice(0, split), uri: id.slice(split + 1) };
-}
-
-/** The URI without trailing slashes. */
-export function trimmed(uri: string): string {
-  return uri.replace(/\/+$/, "");
-}
-
-/** The directory URI holding `uri`. */
-export function parentOf(uri: string): string {
-  const base = trimmed(uri);
-  return base.slice(0, base.lastIndexOf("/"));
-}
-
-/** The decoded last segment of a URI. */
-export function nameOf(uri: string): string {
-  const base = trimmed(uri);
-  const name = base.slice(base.lastIndexOf("/") + 1);
-  try {
-    return decodeURIComponent(name);
-  } catch {
-    return name;
-  }
 }
 
 /** Folders before files, then by name ignoring case, with numbers in natural order. */

@@ -90,23 +90,23 @@ really need shared libraries.
 
 Deliverables:
 
-- `extensions/lib/tree/src/compact.ts` with the chain-following function and the
+- ✅ `extensions/lib/tree/src/compact.ts` with the chain-following function and the
   joined label, plus its tests.
-- `extensions/lib/tree/src/uri.ts` with the URI helpers that the explorer and
+- ✅ `extensions/lib/tree/src/uri.ts` with the URI helpers that the explorer and
   `@knot/vcs` each duplicate today (`trimmed`, `nameOf`, `parentOf`).
-- The build support: `knot-bundled` fingerprints the `extensions/lib` sources
+- ✅ The build support: `knot-bundled` fingerprints the `extensions/lib` sources
   that a package's tsconfig includes, and collects them from its `dist` as it
   already collects every emitted module.
-- The explorer becomes the first consumer. Its tsconfig includes the library
+- ✅ The explorer becomes the first consumer. Its tsconfig includes the library
   and sets `rootDir` to `extensions/`, `main` moves, and `rows.ts` imports the
   URI helpers from the library instead of defining them. That way, the bundled
   explorer loads a shared module at runtime, and its rows don't change.
-- Docs:
+- ✅ Docs:
   - A decision entry for shared source in `docs/decisions/bundled-packages.md`
     and its index line.
-  - The layout in the extension development guide that covers bundled
+  - ✅ The layout in the extension development guide that covers bundled
     packages. Check `docs/README.md` for which one.
-  - The `extensions/*` test glob in `scripts/extensions/tsconfig.test.json`
+  - ✅ The `extensions/*` test glob in `scripts/extensions/tsconfig.test.json`
     covers `extensions/lib/*/src` and `test` too. Confirm the library's tests
     run in `just ext`.
 
