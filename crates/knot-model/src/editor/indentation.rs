@@ -320,10 +320,11 @@ impl EditorState {
             Some((start, end)) => start.0..end.0 + 1,
             None => self.cursor_line..self.cursor_line + 1,
         };
-        // A collapsed fold's lines go with its first line.
+        // A collapsed fold's lines go with its first line; a hidden fold's
+        // lines are no one's.
         match self.wrap.hidden_range(lines.end) {
-            Some(hidden) => lines.start..hidden.end,
-            None => lines,
+            Some(hidden) if !self.wrap.is_gap_start(hidden.start) => lines.start..hidden.end,
+            _ => lines,
         }
     }
 }

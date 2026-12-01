@@ -368,3 +368,117 @@ fn the_scroll_line_counts_whole_lines_and_follows_folds() {
     f.editor.scroll_to_line(100.);
     assert_eq!(f.editor.scroll_top(), f.editor.max_scroll_rows());
 }
+
+fn hide(f: &mut Fixture, lines: Range<usize>) {
+    assert!(f.editor.fold_hidden(lines, &mut f.buffer));
+}
+
+#[test]
+fn a_hidden_fold_hides_all_its_lines_behind_one_row() {
+    let mut f = editor();
+    hide(&mut f, 2..6);
+    // Lines 2 through 5 give one row, which holds no line.
+    assert_eq!(rows(&f), 7);
+    assert_eq!(f.editor.wrap.gap_row(2), Some(2..6));
+    assert_eq!(f.editor.wrap.gap_row(1), None);
+    assert_eq!(f.editor.wrap.rows(2), 3..3);
+    assert_eq!(f.editor.wrap.position(2), (6, 0));
+    assert_eq!(f.editor.wrap.position(3), (6, 0));
+    assert_eq!(f.editor.wrap.text_row(2, true), 3);
+    assert_eq!(f.editor.wrap.text_row(2, false), 1);
+    assert_eq!(f.editor.hidden_folds(), [2..6]);
+    assert_eq!(f.editor.folds(), [2..6]);
+    // They hold nothing a session keeps, and one line is enough.
+    assert!(f.editor.fold_bytes(&f.buffer).is_empty());
+    assert!(f.editor.fold_hidden(8..9, &mut f.buffer));
+    assert!(!f.editor.fold_hidden(8..8, &mut f.buffer));
+    assert!(!f.editor.fold_hidden(9..11, &mut f.buffer));
+}
+
+#[test]
+fn hidden_folds_at_the_ends_of_the_text_keep_a_row() {
+    let mut f = editor();
+    hide(&mut f, 0..3);
+    assert_eq!(rows(&f), 8);
+    assert_eq!(f.editor.wrap.gap_row(0), Some(0..3));
+    assert_eq!(f.editor.wrap.position(0), (3, 0));
+    assert_eq!(f.editor.wrap.text_row(0, false), 1);
+    hide(&mut f, 7..10);
+    assert_eq!(rows(&f), 6);
+    assert_eq!(f.editor.wrap.gap_row(5), Some(7..10));
+    assert_eq!(f.editor.wrap.position(5), (6, 0));
+    assert_eq!(f.editor.wrap.text_row(5, true), 4);
+}
+
+#[test]
+fn a_caret_leaves_a_hidden_fold_and_putting_it_there_expands() {
+    let mut f = editor();
+    place(&mut f, 13);
+    hide(&mut f, 3..6);
+    assert_eq!(f.editor.caret(), (2, 1));
+    place(&mut f, 12);
+    assert!(f.editor.hidden_folds().is_empty());
+    assert_eq!(rows(&f), 10);
+    // At the start of the text, the caret goes below.
+    place(&mut f, 1);
+    hide(&mut f, 0..3);
+    assert_eq!(f.editor.caret(), (3, 1));
+}
+
+#[test]
+fn vertical_moves_step_over_a_hidden_fold() {
+    let mut f = editor();
+    hide(&mut f, 2..6);
+    place(&mut f, 3);
+    f.run("editor.move-down");
+    assert_eq!(f.editor.caret(), (6, 0));
+    f.run("editor.move-up");
+    assert_eq!(f.editor.caret(), (1, 0));
+    f.run("editor.move-down-logical");
+    assert_eq!(f.editor.caret(), (6, 0));
+    f.run("editor.move-up-logical");
+    assert_eq!(f.editor.caret(), (1, 0));
+    assert_eq!(f.editor.hidden_folds(), [2..6]);
+}
+
+#[test]
+fn revealing_shrinks_a_hidden_fold_from_either_end() {
+    let mut f = editor();
+    hide(&mut f, 2..8);
+    f.editor
+        .reveal_fold(&(2..8), FoldReveal::Above, 2, &mut f.buffer);
+    assert_eq!(f.editor.hidden_folds(), [4..8]);
+    assert_eq!(rows(&f), 7);
+    f.editor
+        .reveal_fold(&(4..8), FoldReveal::Below, 1, &mut f.buffer);
+    assert_eq!(f.editor.hidden_folds(), [4..7]);
+    f.editor
+        .reveal_fold(&(4..7), FoldReveal::All, 20, &mut f.buffer);
+    assert!(f.editor.hidden_folds().is_empty());
+    assert_eq!(rows(&f), 10);
+    // Revealing more than remains shows everything.
+    hide(&mut f, 2..5);
+    f.editor
+        .reveal_fold(&(2..5), FoldReveal::Below, 20, &mut f.buffer);
+    assert!(f.editor.hidden_folds().is_empty());
+    assert_eq!(rows(&f), 10);
+}
+
+#[test]
+fn hidden_folds_follow_edits_and_stay_through_session_restore() {
+    let mut f = editor();
+    hide(&mut f, 4..7);
+    f.buffer.replace(0..0, "new\n").unwrap();
+    f.editor.buffer_changed(&mut f.buffer);
+    assert_eq!(f.editor.hidden_folds(), [5..8]);
+    f.editor.restore_folds(&[], &mut f.buffer);
+    assert_eq!(f.editor.hidden_folds(), [5..8]);
+}
+
+#[test]
+fn line_commands_leave_a_hidden_folds_lines_alone() {
+    let mut f = editor();
+    hide(&mut f, 2..6);
+    place(&mut f, 3);
+    assert_eq!(f.editor.selected_lines(), 1..2);
+}

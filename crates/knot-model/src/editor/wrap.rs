@@ -236,6 +236,9 @@ pub struct WrapMap {
     first_rows: Vec<usize>,
     /// The lines that have no rows, as ascending disjoint ranges.
     hidden: Vec<Range<usize>>,
+    /// The hidden runs that show one row in place of their lines, ascending
+    /// and disjoint; each lies within a hidden range.
+    gaps: Vec<Range<usize>>,
     /// The blocks above lines, ascending by line, at most one per line.
     blocks: Vec<BlockEntry>,
     /// The zones, ascending by line, in the order they were set on a line.
@@ -250,6 +253,7 @@ impl WrapMap {
             lines: Vec::new(),
             first_rows: Vec::new(),
             hidden: Vec::new(),
+            gaps: Vec::new(),
             blocks: Vec::new(),
             zones: Vec::new(),
         }
@@ -268,8 +272,23 @@ impl WrapMap {
         self.blocks.get(at).filter(|entry| entry.block.line == line)
     }
 
-    /// The rows of the block above `line`; none while `line` is hidden.
+    /// The gap that starts at `line`.
+    fn gap_at(&self, line: usize) -> Option<&Range<usize>> {
+        let at = self.gaps.partition_point(|gap| gap.start < line);
+        self.gaps.get(at).filter(|gap| gap.start == line)
+    }
+
+    /// Whether a gap starts at `line`.
+    pub fn is_gap_start(&self, line: usize) -> bool {
+        self.gap_at(line).is_some()
+    }
+
+    /// The rows before `line`'s text: the gap's one row for the first line of
+    /// a gap, or the block above `line`, none while `line` is hidden.
     fn block_rows(&self, line: usize) -> usize {
+        if self.gap_at(line).is_some() {
+            return 1;
+        }
         if self.blocks.is_empty() || self.is_hidden(line) {
             return 0;
         }
@@ -495,11 +514,27 @@ impl WrapMap {
 
     /// Give the lines in `hidden`, ascending and disjoint, no rows.
     pub fn set_hidden(&mut self, hidden: Vec<Range<usize>>) {
-        if hidden == self.hidden {
+        self.set_hidden_with_gaps(hidden, Vec::new());
+    }
+
+    /// Give the lines in `hidden` no rows, except one row for each of `gaps`:
+    /// ascending, disjoint runs of lines within `hidden`.
+    pub fn set_hidden_with_gaps(&mut self, hidden: Vec<Range<usize>>, gaps: Vec<Range<usize>>) {
+        if hidden == self.hidden && gaps == self.gaps {
             return;
         }
         self.hidden = hidden;
+        self.gaps = gaps;
         self.rebuild_rows(0);
+    }
+
+    /// The lines of the gap that `row` shows, or `None` for another row.
+    pub fn gap_row(&self, row: usize) -> Option<Range<usize>> {
+        let at = self
+            .gaps
+            .partition_point(|gap| self.first_rows[gap.start] <= row);
+        let gap = self.gaps.get(at.checked_sub(1)?)?;
+        (self.first_rows[gap.start] == row).then(|| gap.clone())
     }
 
     /// Recompute the first rows of the lines from `first` on.
@@ -517,7 +552,7 @@ impl WrapMap {
         self.first_rows.resize(self.line_count + 1, 0);
         for line in first..self.line_count {
             let rows = if self.is_hidden(line) {
-                0
+                self.block_rows(line)
             } else {
                 self.zone_rows(line)
                     + self.block_rows(line)
@@ -572,6 +607,15 @@ impl WrapMap {
         }
         let row = row.min(self.text_end().saturating_sub(1));
         let line = self.first_rows[..self.line_count].partition_point(|first| *first <= row) - 1;
+        // A gap's row reports the line below the gap, or the row above it
+        // when the text ends there.
+        if let Some(gap) = self.gap_at(line) {
+            return match row {
+                _ if gap.end < self.line_count => (gap.end, 0),
+                0 => (0, 0),
+                _ => self.position(row - 1),
+            };
+        }
         (line, row.saturating_sub(self.first_row(line)))
     }
 
@@ -618,6 +662,13 @@ impl WrapMap {
         let row = row.min(self.row_count().saturating_sub(1));
         if self.mapped() && row >= self.text_end() {
             return self.text_end().saturating_sub(1);
+        }
+        if let Some(gap) = self.gap_row(row) {
+            return match row {
+                _ if forward && gap.end < self.line_count => self.first_row(gap.end),
+                0 => self.first_row(gap.end.min(self.line_count - 1)),
+                _ => row - 1,
+            };
         }
         if self.block_row(row).is_none() && self.zone_row(row).is_none() {
             return row;
@@ -874,6 +925,36 @@ mod tests {
         map.set_hidden(Vec::new());
         map.set_width(None, 4, |line| text[line].into());
         assert_eq!((map.row_count(), map.position(2)), (4, (2, 0)));
+    }
+
+    #[test]
+    #[allow(clippy::single_range_in_vec_init)]
+    fn a_gap_is_one_row_that_belongs_to_no_line() {
+        let text = ["one two three", "b", "c", "four", "five"];
+        let mut map = WrapMap::new(5);
+        map.set_hidden_with_gaps([1..3].into(), [1..3].into());
+        assert_eq!(map.row_count(), 4);
+        assert_eq!(map.rows(1), 2..2);
+        assert_eq!(map.gap_row(1), Some(1..3));
+        assert_eq!((map.gap_row(0), map.gap_row(2)), (None, None));
+        assert_eq!(map.position(1), (3, 0));
+        assert!(map.block_row(1).is_none() && map.zone_row(1).is_none());
+        assert_eq!((map.text_row(1, true), map.text_row(1, false)), (2, 0));
+        // Wrapping keeps the gap's row, and a gap ending the text reports the
+        // text row above it.
+        let width = WrapWidth {
+            columns: 8,
+            tab_size: 4,
+        };
+        map.set_width(Some(width), 5, |line| text[line].into());
+        assert_eq!(map.gap_row(2), Some(1..3));
+        map.set_hidden_with_gaps([3..5].into(), [3..5].into());
+        assert_eq!(map.gap_row(4), Some(3..5));
+        assert_eq!(map.position(4), map.position(3));
+        assert_eq!(map.row_count(), 5);
+        // Without a gap the hidden lines have no row at all.
+        map.set_hidden([3..5].into());
+        assert_eq!((map.row_count(), map.gap_row(4)), (4, None));
     }
 
     fn block(line: usize, texts: &[&str]) -> Block {

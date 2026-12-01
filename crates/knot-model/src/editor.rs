@@ -32,6 +32,7 @@ pub mod zones;
 
 pub use completion::TypedCompletion;
 pub use decorations::ViewDecoration;
+pub use folding::FoldReveal;
 pub use input::unit_range;
 pub use paste::PasteRequest;
 pub use recording::RecordedCommand;

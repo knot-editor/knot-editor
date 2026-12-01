@@ -1,6 +1,7 @@
 //! Folding: collapsed line regions. A collapsed fold keeps its first line
 //! visible, with a placeholder after it, and hides the lines through its last
-//! from rows, painting, and the caret.
+//! from rows, painting, and the caret. A hidden fold hides every line of its
+//! range and shows one row in their place.
 //!
 //! A view holds its collapsed folds as anchored byte ranges from the start of
 //! the first line to the end of the last line's content, so edits keep a fold
@@ -15,6 +16,19 @@ pub struct Fold {
     /// The fold's lines, from its first through its last, as of the last
     /// refresh; `None` once an edit left fewer than two lines.
     lines: Option<Range<usize>>,
+    /// Whether the fold hides its first line too, behind a row of its own.
+    hidden: bool,
+}
+
+/// Which hidden lines of a hidden fold to show again.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum FoldReveal {
+    /// The lines at the start of the fold, above its row.
+    Above,
+    /// The lines at the end of the fold, below its row.
+    Below,
+    /// Every line: the fold goes away.
+    All,
 }
 
 impl EditorState {
@@ -36,7 +50,7 @@ impl EditorState {
         let mut bytes: Vec<Range<usize>> = self
             .folds
             .iter()
-            .filter(|fold| fold.lines.is_some())
+            .filter(|fold| fold.lines.is_some() && !fold.hidden)
             .filter_map(|fold| model.resolve_view_position(fold.range))
             .collect();
         bytes.sort_by_key(|range| (range.start, std::cmp::Reverse(range.end)));
@@ -44,9 +58,10 @@ impl EditorState {
     }
 
     /// Replace the collapsed folds with those over the byte ranges `bytes`,
-    /// clamped to the text; ranges left within one line are dropped.
+    /// clamped to the text; ranges left within one line are dropped. Hidden
+    /// folds stay.
     pub(crate) fn restore_folds(&mut self, bytes: &[Range<usize>], buffer: &mut BufferModel) {
-        self.unfold_all_folds(buffer);
+        self.unfold_where(buffer, |_, hidden| !hidden);
         let model = &*buffer;
         let line = |offset: usize| {
             let mut offset = offset.min(model.len());
@@ -59,7 +74,7 @@ impl EditorState {
             .iter()
             .map(|range| line(range.start)..line(range.end) + 1)
             .collect();
-        self.fold_all_of(&lines, buffer);
+        self.fold_all_of(&lines, false, buffer);
     }
 
     /// Whether `line` is the first line of a collapsed fold.
@@ -82,23 +97,34 @@ impl EditorState {
                     let last = flat_byte_to_position(model, range.end).0;
                     first..last + 1
                 })
-                .filter(|lines| lines.len() > 1);
+                .filter(|lines| lines.len() > if fold.hidden { 0 } else { 1 });
         }
-        let mut hidden: Vec<Range<usize>> = self
-            .folds
-            .iter()
-            .filter_map(|fold| fold.lines.as_ref())
-            .map(|lines| lines.start + 1..lines.end)
-            .collect();
-        hidden.sort_by_key(|lines| lines.start);
-        let mut merged: Vec<Range<usize>> = Vec::new();
-        for lines in hidden {
-            match merged.last_mut() {
-                Some(last) if lines.start <= last.end => last.end = last.end.max(lines.end),
-                _ => merged.push(lines),
+        let runs = |hidden: Option<bool>| {
+            let mut runs: Vec<Range<usize>> = self
+                .folds
+                .iter()
+                .filter(|fold| hidden.is_none_or(|hidden| fold.hidden == hidden))
+                .filter_map(|fold| {
+                    let lines = fold.lines.as_ref()?;
+                    Some(if fold.hidden {
+                        lines.clone()
+                    } else {
+                        lines.start + 1..lines.end
+                    })
+                })
+                .collect();
+            runs.sort_by_key(|lines| lines.start);
+            let mut merged: Vec<Range<usize>> = Vec::new();
+            for lines in runs {
+                match merged.last_mut() {
+                    Some(last) if lines.start <= last.end => last.end = last.end.max(lines.end),
+                    _ => merged.push(lines),
+                }
             }
-        }
-        self.wrap.set_hidden(merged);
+            merged
+        };
+        let (all, gaps) = (runs(None), runs(Some(true)));
+        self.wrap.set_hidden_with_gaps(all, gaps);
     }
 
     /// Collapse the lines `lines`, from the first through one before the end,
@@ -107,9 +133,66 @@ impl EditorState {
     pub fn fold(&mut self, lines: Range<usize>, buffer: &mut BufferModel) -> bool {
         let valid = lines.len() >= 2 && lines.end <= buffer.line_count();
         if valid {
-            self.fold_all_of(&[lines], buffer);
+            self.fold_all_of(&[lines], false, buffer);
         }
         valid
+    }
+
+    /// Hide the lines `lines` behind a row of their own, as [`Self::fold`]
+    /// does for a collapsed fold. Returns whether `lines` is a non-empty range
+    /// within the text.
+    pub fn fold_hidden(&mut self, lines: Range<usize>, buffer: &mut BufferModel) -> bool {
+        let valid = !lines.is_empty() && lines.end <= buffer.line_count();
+        if valid {
+            self.fold_all_of(&[lines], true, buffer);
+        }
+        valid
+    }
+
+    /// The hidden folds as line ranges, in the order of [`Self::folds`].
+    pub fn hidden_folds(&self) -> Vec<Range<usize>> {
+        let mut folds: Vec<Range<usize>> = self
+            .folds
+            .iter()
+            .filter(|fold| fold.hidden)
+            .filter_map(|fold| fold.lines.clone())
+            .collect();
+        folds.sort_by_key(|lines| (lines.start, std::cmp::Reverse(lines.end)));
+        folds
+    }
+
+    /// Show again `count` lines (at least one) of the hidden fold over
+    /// `lines`, from the start or the end; the fold goes away when none
+    /// would stay hidden.
+    pub fn reveal_fold(
+        &mut self,
+        lines: &Range<usize>,
+        reveal: FoldReveal,
+        count: usize,
+        buffer: &mut BufferModel,
+    ) {
+        let count = count.max(1);
+        let rest = match reveal {
+            FoldReveal::Above => lines.start.saturating_add(count)..lines.end,
+            FoldReveal::Below => lines.start..lines.end.saturating_sub(count),
+            FoldReveal::All => lines.start..lines.start,
+        };
+        if rest.is_empty() {
+            self.unfold_where(buffer, |fold, hidden| hidden && fold == lines);
+            return;
+        }
+        let top = self.top_offset(&*buffer);
+        let Some(at) = self
+            .folds
+            .iter()
+            .position(|fold| fold.hidden && fold.lines.as_ref() == Some(lines))
+        else {
+            return;
+        };
+        let old = self.folds.remove(at);
+        buffer.remove_view_position(old.range);
+        self.add_fold(rest, true, buffer);
+        self.after_fold_change(top, buffer);
     }
 
     /// Collapse the lines an extension named, `start` through `last`
@@ -130,45 +213,54 @@ impl EditorState {
         }
     }
 
-    /// Collapse every range of `all` that is a valid, uncollapsed fold, and
-    /// hide their lines once.
-    fn fold_all_of(&mut self, all: &[Range<usize>], buffer: &mut BufferModel) {
+    /// Add a fold over `lines`, hidden or collapsed, without hiding anything
+    /// yet.
+    fn add_fold(&mut self, lines: Range<usize>, hidden: bool, buffer: &mut BufferModel) {
+        let start = to_flat_byte(buffer, lines.start, 0);
+        let last = lines.end - 1;
+        let end = to_flat_byte(buffer, last, line_end(buffer, last));
+        self.folds.push(Fold {
+            range: buffer.add_view_position(start..end),
+            lines: Some(lines),
+            hidden,
+        });
+    }
+
+    /// Fold every range of `all` that is a valid, unfolded range, hidden or
+    /// collapsed, and hide their lines once.
+    fn fold_all_of(&mut self, all: &[Range<usize>], hidden: bool, buffer: &mut BufferModel) {
         let model = &*buffer;
         let top = self.top_offset(model);
         let existing = self.folds();
+        let shortest = if hidden { 1 } else { 2 };
         let new: Vec<Range<usize>> = all
             .iter()
             .filter(|lines| {
-                lines.len() >= 2 && lines.end <= model.line_count() && !existing.contains(lines)
+                lines.len() >= shortest
+                    && lines.end <= model.line_count()
+                    && !existing.contains(lines)
             })
             .cloned()
             .collect();
         if new.is_empty() {
             return;
         }
-        let anchors: Vec<_> = new
-            .into_iter()
-            .map(|lines| {
-                let start = to_flat_byte(buffer, lines.start, 0);
-                let last = lines.end - 1;
-                let end = to_flat_byte(buffer, last, line_end(buffer, last));
-                (buffer.add_view_position(start..end), lines)
-            })
-            .collect();
-        for (range, lines) in anchors {
-            self.folds.push(Fold {
-                range,
-                lines: Some(lines),
-            });
+        for lines in new {
+            self.add_fold(lines, hidden, buffer);
         }
         self.after_fold_change(top, buffer);
         // The caret and selection leave the lines the folds hide.
         let model = &*buffer;
         if self.wrap.is_hidden(self.cursor_line) || self.wrap.is_hidden(self.anchor_line) {
-            let line = self
-                .wrap
-                .hidden_range(self.cursor_line)
-                .map_or(self.cursor_line, |hidden| hidden.start - 1);
+            let line =
+                self.wrap
+                    .hidden_range(self.cursor_line)
+                    .map_or(self.cursor_line, |hidden| {
+                        match hidden.start.checked_sub(1) {
+                            Some(line) => line,
+                            None => hidden.end.min(model.line_count() - 1),
+                        }
+                    });
             self.cursor_line = line;
             self.cursor_col = self.cursor_col.min(line_end(model, line));
             self.has_selection = false;
@@ -195,7 +287,7 @@ impl EditorState {
             .max_by_key(|lines| (lines.start, std::cmp::Reverse(lines.end)))
             .cloned();
         if let Some(region) = region {
-            self.fold_all_of(&[region], buffer);
+            self.fold_all_of(&[region], false, buffer);
         }
     }
 
@@ -215,7 +307,7 @@ impl EditorState {
     pub fn toggle_fold_at_line(&mut self, line: usize, recursive: bool, buffer: &mut BufferModel) {
         if let Some(lines) = self.folds().into_iter().find(|lines| lines.start == line) {
             if recursive {
-                self.unfold_where(buffer, |fold| {
+                self.unfold_where(buffer, |fold, _| {
                     lines.start <= fold.start && fold.end <= lines.end
                 });
             } else {
@@ -233,9 +325,9 @@ impl EditorState {
                 .filter(|lines| region.start <= lines.start && lines.end <= region.end)
                 .cloned()
                 .collect();
-            self.fold_all_of(&nested, buffer);
+            self.fold_all_of(&nested, false, buffer);
         } else {
-            self.fold_all_of(std::slice::from_ref(region), buffer);
+            self.fold_all_of(std::slice::from_ref(region), false, buffer);
         }
     }
 
@@ -262,33 +354,44 @@ impl EditorState {
     /// Collapse every region of the text.
     pub(crate) fn fold_all_regions(&mut self, buffer: &mut BufferModel) {
         let regions = self.fold_regions(buffer);
-        self.fold_all_of(&regions, buffer);
+        self.fold_all_of(&regions, false, buffer);
     }
 
     /// Expand every fold.
     pub(crate) fn unfold_all_folds(&mut self, buffer: &mut BufferModel) {
-        self.unfold_where(buffer, |_| true);
+        self.unfold_where(buffer, |_, _| true);
     }
 
     /// Expand the collapsed fold over exactly `lines`, if there is one.
     pub fn unfold(&mut self, lines: &Range<usize>, buffer: &mut BufferModel) {
-        self.unfold_where(buffer, |fold| fold == lines);
+        self.unfold_where(buffer, |fold, _| fold == lines);
     }
 
     /// Expand the folds hiding the caret's line, so the caret shows.
     pub(crate) fn reveal_caret_folds(&mut self, buffer: &mut BufferModel) {
         let line = self.cursor_line;
         if self.wrap.is_hidden(line) {
-            self.unfold_where(buffer, |fold| fold.start < line && line < fold.end);
+            self.unfold_where(buffer, |fold, hidden| {
+                fold.start <= line && line < fold.end && (hidden || fold.start < line)
+            });
         }
     }
 
-    /// Remove the folds `remove` selects, and any whose text is gone.
-    fn unfold_where(&mut self, buffer: &mut BufferModel, remove: impl Fn(&Range<usize>) -> bool) {
+    /// Remove the folds `remove` selects from their lines and whether they
+    /// are hidden, and any whose text is gone.
+    fn unfold_where(
+        &mut self,
+        buffer: &mut BufferModel,
+        remove: impl Fn(&Range<usize>, bool) -> bool,
+    ) {
         let top = self.top_offset(&*buffer);
         let (gone, kept): (Vec<Fold>, Vec<Fold>) = std::mem::take(&mut self.folds)
             .into_iter()
-            .partition(|fold| fold.lines.as_ref().is_none_or(&remove));
+            .partition(|fold| {
+                fold.lines
+                    .as_ref()
+                    .is_none_or(|lines| remove(lines, fold.hidden))
+            });
         self.folds = kept;
         if gone.is_empty() {
             return;
@@ -333,11 +436,11 @@ impl EditorState {
         let Some(hidden) = self.wrap.hidden_range(position.0) else {
             return position;
         };
-        if forward && hidden.end < model.line_count() {
-            (hidden.end, 0)
-        } else {
-            let first = hidden.start - 1;
-            (first, line_end(model, first))
+        let after = hidden.end < model.line_count();
+        match hidden.start.checked_sub(1) {
+            Some(first) if !(forward && after) => (first, line_end(model, first)),
+            _ if after => (hidden.end, 0),
+            _ => position,
         }
     }
 
@@ -353,7 +456,11 @@ impl EditorState {
                     line
                 }
             }
-            Some(hidden) => hidden.start - 1,
+            Some(hidden) => match hidden.start.checked_sub(1) {
+                Some(first) => first,
+                None if hidden.end < self.line_count => hidden.end,
+                None => line,
+            },
             None => target,
         }
     }
