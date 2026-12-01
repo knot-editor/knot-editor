@@ -165,6 +165,18 @@ Silicon debug builds the workspace went from 13.4 s to 7.2–7.7 s wall and
 from about 130 s to 73 s summed per-test time; no test took over 1.6 s afterwards.
 `just test-timings` reproduces the per-test log and totals.
 
+Tests never let a real clock move what they observe. gpui's test executor
+jumps its clock to the next timer whenever the foreground is idle and a
+blocking wait has not woken, so a debounce fired or not depending on whether a
+real thread answered first, and CI's slower runners lost that race. Every
+product therefore allows parking, which makes `block_until` wait for real
+wakeups, and the clock moves only through `test_support::advance`, a fixed
+amount followed by a settle. Draining timers while settling was rejected:
+recurring timers (caret blink, notification frames) have no horizon, and a test
+could no longer observe the state before a timeout. Waiting stays opt-in
+(`wait_until`) for events from real threads, and driver actions settle by
+default so a forgotten wait cannot pass on a fast machine only.
+
 References: [extension guide](../extension-api/README.md#write-and-test-in-typescript)
 and [development](../development.md).
 

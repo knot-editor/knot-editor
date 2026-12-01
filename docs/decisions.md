@@ -143,7 +143,7 @@ touches.
 - [Extension authoring and tests](decisions/extension-host.md#extension-authoring-and-tests):
   TypeScript per file in `build.rs`; behavior cases without a native window,
   on a fixture language and a reused editor; cheap per-test products, not
-  shared ones.
+  shared ones; the fake clock moves only through an explicit advance.
 - [Editor handles](decisions/extension-host.md#editor-handles): bound to one tab
   presentation; coalesced notifications carrying the current selection; one-request reads
   of the caret's lines; open/close undo groups.
