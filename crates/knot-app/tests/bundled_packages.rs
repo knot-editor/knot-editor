@@ -25,6 +25,7 @@ fn bundled_packages_load_with_product_discovery(cx: &mut TestAppContext) {
         "@knot/language-shellscript",
         "@knot/language-toml",
         "@knot/language-typescript",
+        "@knot/language-xml",
         "@knot/language-yaml",
         "@knot/themes",
         "@knot/vim",

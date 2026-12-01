@@ -11,6 +11,7 @@ fn main() {
         "language-shellscript",
         "language-toml",
         "language-typescript",
+        "language-xml",
         "language-yaml",
     ]);
 }

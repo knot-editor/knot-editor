@@ -12,12 +12,13 @@ import { LANGUAGES as rust } from "../../../extensions/@knot/language-rust/src/l
 import { LANGUAGES as shellscript } from "../../../extensions/@knot/language-shellscript/src/languages.js";
 import { LANGUAGES as toml } from "../../../extensions/@knot/language-toml/src/languages.js";
 import { LANGUAGES as typescript } from "../../../extensions/@knot/language-typescript/src/languages.js";
+import { LANGUAGES as xml } from "../../../extensions/@knot/language-xml/src/languages.js";
 import { LANGUAGES as yaml } from "../../../extensions/@knot/language-yaml/src/languages.js";
 import { testLanguageSet } from "./languages.js";
 
-testLanguageSet([...css, ...go, ...html, ...java, ...json, ...markdown, ...python, ...rust, ...shellscript, ...toml, ...typescript, ...yaml]);
+testLanguageSet([...css, ...go, ...html, ...java, ...json, ...markdown, ...python, ...rust, ...shellscript, ...toml, ...typescript, ...xml, ...yaml]);
 
-const bundled = [...css, ...go, ...html, ...java, ...json, ...markdown, ...python, ...rust, ...shellscript, ...toml, ...typescript, ...yaml];
+const bundled = [...css, ...go, ...html, ...java, ...json, ...markdown, ...python, ...rust, ...shellscript, ...toml, ...typescript, ...xml, ...yaml];
 
 test("common file names, extensions, and interpreters are claimed", () => {
   const claimed = (key: "fileNames" | "fileExtensions" | "interpreters", value: string) =>
@@ -35,6 +36,10 @@ test("common file names, extensions, and interpreters are claimed", () => {
     ["python", "interpreters", "uv"],
     ["python", "interpreters", "pypy3"],
     ["markdown", "fileExtensions", "mkdn"],
+    ["xml", "fileExtensions", "csproj"],
+    ["xml", "fileExtensions", "svg"],
+    ["dtd", "fileExtensions", "dtd"],
+    ["html", "fileExtensions", "xhtml"],
   ];
   for (const [id, key, value] of cases) assert.equal(claimed(key, value), id, `${key} ${value}`);
 });

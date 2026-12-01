@@ -72,7 +72,7 @@ Complete: the claim lists in the Design section are in the packages, and
 `scripts/extensions/testing/languages.test.ts` checks that each kind of claim
 resolves to its language.
 
-### 3. XML and DTD
+### 3. XML and DTD (pending review gate)
 
 Deliverables: `@knot/language-xml` with both languages, icons, queries,
 editing data, and tests.
@@ -96,6 +96,13 @@ editing data, and tests.
   buffers.
 
 Validation: package tests, `cargo test -p knot-ext-languages`, `just check`.
+
+Implemented: the package, grammars, queries, editing data, and cases are in.
+Folding an element hides its end tag too, since a fold stays visible only on a
+closing bracket. Enter between `<a>` and `</a>` on one line is the native
+tag-splitting behavior (D131), so the indent cases cover Enter after a start
+tag. The personal-config `post-init.js` has `Try: Open XML Sample` and
+`Try: Open DTD Sample`.
 
 Review gate: try highlighting, folding, Enter indentation, comment toggling,
 and quotes in the real app.

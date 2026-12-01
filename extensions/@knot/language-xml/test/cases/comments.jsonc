@@ -1,0 +1,24 @@
+// Comment toggling cases, run through the editor's toggles on each listed
+// language. Each case toggles comments on every line of `before` and expects
+// `after`; each block case toggles a block comment around the selected text
+// `before` and expects `after`. XML and DTD have only a block comment, so
+// toggling line comments wraps and unwraps each line.
+{
+  "languages": ["xml", "dtd"],
+  "cases": [
+    {
+      "name": "commenting wraps each line at the shallowest indentation",
+      "before": ["<a>", "  <b/>", "</a>"],
+      "after": ["<!-- <a> -->", "<!--   <b/> -->", "<!-- </a> -->"]
+    },
+    {
+      "name": "uncommenting restores each line",
+      "before": ["<!-- <a> -->", "<!--   <b/> -->", "<!-- </a> -->"],
+      "after": ["<a>", "  <b/>", "</a>"]
+    }
+  ],
+  "block": [
+    { "name": "wrapping adds <!-- and -->", "before": "<b/>", "after": "<!-- <b/> -->" },
+    { "name": "unwrapping restores the text", "before": "<!-- <b/> -->", "after": "<b/>" }
+  ]
+}

@@ -1,0 +1,28 @@
+// Indentation cases, run through an editor view on each listed language.
+// Lines join with "\n" and "‸" marks the caret: one marker places it, two
+// select between them. A reindent case reindents the marked lines, or every
+// line without a marker, and expects `after`. An enter case presses Enter at
+// the marked selection, and a type case types `text` there one character
+// at a time, each expecting `after` with the caret at its marker.
+{
+  "languages": ["xml"],
+  "enter": [
+    {
+      "name": "after a start tag",
+      "before": ["<a>‸", "</a>"],
+      "after": ["<a>", "    ‸", "</a>"]
+    },
+    {
+      "name": "after a child element",
+      "before": ["<a>", "    <b/>‸", "</a>"],
+      "after": ["<a>", "    <b/>", "    ‸", "</a>"]
+    }
+  ],
+  "reindent": [
+    {
+      "name": "nested elements and attributes on their own lines",
+      "before": ["<a>", "<b>", "text", "</b>", "<c", "x=\"1\"", "/>", "</a>"],
+      "after": ["<a>", "    <b>", "        text", "    </b>", "    <c", "        x=\"1\"", "    />", "</a>"]
+    }
+  ]
+}

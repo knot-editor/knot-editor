@@ -1,0 +1,11 @@
+{
+  // Bundled XML and DTD syntax highlighting.
+  "name": "@knot/language-xml",
+  "apiVersion": 1,
+  "version": "0.1.0",
+  "main": "dist/main.js",
+  "displayName": "XML",
+  "description": "Syntax highlighting and editing for XML and DTD.",
+  "author": "Knot",
+  "license": "GPL-3.0-or-later AND Apache-2.0",
+}

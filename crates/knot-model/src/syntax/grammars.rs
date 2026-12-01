@@ -12,6 +12,7 @@ type Grammar = (&'static str, fn() -> Language);
 const GRAMMARS: &[Grammar] = &[
     ("bash", || tree_sitter_bash::LANGUAGE.into()),
     ("css", || tree_sitter_css::LANGUAGE.into()),
+    ("dtd", || tree_sitter_xml::LANGUAGE_DTD.into()),
     ("go", || tree_sitter_go::LANGUAGE.into()),
     ("html", || tree_sitter_html::LANGUAGE.into()),
     ("java", || tree_sitter_java::LANGUAGE.into()),
@@ -26,6 +27,7 @@ const GRAMMARS: &[Grammar] = &[
     ("typescript", || {
         tree_sitter_typescript::LANGUAGE_TYPESCRIPT.into()
     }),
+    ("xml", || tree_sitter_xml::LANGUAGE_XML.into()),
     ("yaml", || tree_sitter_yaml::LANGUAGE.into()),
 ];
 
@@ -78,6 +80,7 @@ mod tests {
         let samples = [
             ("bash", "if [ -n \"$x\" ]; then echo hi; fi\n"),
             ("css", "a > b { color: red; }\n"),
+            ("dtd", "<!ELEMENT a (b)>\n"),
             ("go", "package main\nfunc main() {}\n"),
             ("html", "<p class=\"x\">hi</p>\n"),
             ("java", "class A { void f() {} }\n"),
@@ -90,6 +93,7 @@ mod tests {
             ("toml", "[table]\nkey = \"value\"\n"),
             ("tsx", "const x = <A b={1} />;\n"),
             ("typescript", "let x: number = 1;\n"),
+            ("xml", "<a b=\"1\">text</a>\n"),
             ("yaml", "key:\n  - value\n"),
         ];
         assert_eq!(

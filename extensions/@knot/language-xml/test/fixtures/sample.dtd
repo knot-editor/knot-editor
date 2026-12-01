@@ -1,0 +1,20 @@
+<!ELEMENT note (to, body*)>
+<!-- <- punctuation.delimiter -->
+   <!-- <- keyword -->
+<!--      ^ tag -->
+<!--           ^ punctuation.bracket -->
+<!--            ^ property -->
+<!--              ^ operator -->
+<!--                    ^ operator -->
+<!ATTLIST note id ID #REQUIRED>
+   <!-- <- keyword -->
+<!--      ^ tag -->
+<!--           ^ property -->
+<!--              ^ type.builtin -->
+<!--                  ^ attribute -->
+<!ENTITY copy "(c)">
+   <!-- <- keyword -->
+<!--     ^ constant -->
+<!--           ^ string -->
+<!-- a comment -->
+<!-- <- comment -->

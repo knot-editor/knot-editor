@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- <- punctuation.delimiter -->
+<!--  ^ property -->
+<!--           ^ number -->
+<!--                          ^ string.special -->
+<!DOCTYPE note SYSTEM "note.dtd">
+<!-- <- punctuation.delimiter -->
+<!-- ^ keyword -->
+<!--      ^ type -->
+<!--           ^ keyword -->
+<!--                   ^ string.special.url -->
+<note id="n1" lang='en'>
+<!-- <- tag.delimiter -->
+<!--  ^ tag.attribute -->
+<!--      ^ string -->
+<!--          ^ tag.attribute -->
+<!--                ^ string -->
+  <!-- a comment -->
+  <!-- <- comment -->
+    <to>Tove &amp; Jove</to>
+<!--^ tag.delimiter -->
+<!-- ^ tag -->
+<!--    ^ none -->
+<!--          ^ constant.builtin -->
+<!--                   ^ tag.delimiter -->
+<!-- ^ tag -->
+    <empty/>
+<!--      ^ tag.delimiter -->
+<!--  ^ tag -->
+    <![CDATA[ raw ]]>
+<!--^ punctuation.delimiter -->
+<!--           ^ markup.raw -->
+<!--              ^ punctuation.delimiter -->
+</note>
+<!-- <- tag.delimiter -->
+  <!-- <- tag -->
