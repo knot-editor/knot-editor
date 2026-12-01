@@ -288,6 +288,26 @@ fn stage_acts_on_a_file_a_folder_and_a_group(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn a_chain_of_changed_folders_is_one_row_and_stage_acts_on_its_deepest_folder(
+    cx: &mut TestAppContext,
+) {
+    let (_product, _window, tree, directory) = show(cx);
+    let root = directory.path();
+    write(root, "x/y/z.txt", "z1\n");
+    git(root, &["add", "x"]);
+    git(root, &["commit", "-q", "-m", "nested"]);
+    write(root, "x/y/z.txt", "z2\n");
+    wait_until(cx, |cx| tree.labels(cx).contains(&"x/y".to_owned()));
+
+    act(&tree, "x/y", "git.stage", None, cx);
+    wait_porcelain(
+        root,
+        " M a.txt\n M src/b.txt\nM  x/y/z.txt\n?? new.txt\n",
+        cx,
+    );
+}
+
+#[gpui::test]
 fn unstage_acts_on_a_file_and_a_group(cx: &mut TestAppContext) {
     let (_product, _window, tree, directory) = show(cx);
     let root = directory.path();

@@ -24,10 +24,13 @@ declare module "knot" {
   interface Settings {
     /** How the Changes view lists files: `tree` of folders or flat `list`. */
     "vcs.changes.layout": string;
+    /** Show a chain of folders that each hold only one changed folder as one row. */
+    "vcs.changes.compactFolders": boolean;
   }
 }
 
 export const LAYOUT = "vcs.changes.layout";
+export const COMPACT_FOLDERS = "vcs.changes.compactFolders";
 export const TOGGLE_LAYOUT = "vcs.changes.toggleLayout";
 
 export type ChangesDeps = {
@@ -81,6 +84,8 @@ export async function registerChanges(deps: ChangesDeps): Promise<Changes> {
 
   const layout = async (): Promise<Layout> => ((await settings.get(LAYOUT)) === "list" ? "list" : "tree");
 
+  const compact = async (): Promise<boolean> => (await settings.get(COMPACT_FOLDERS)) ?? true;
+
   const find = (id: { backend: string; root: string; group: string }): Group | undefined =>
     deps.snapshot({ backend: id.backend, root: id.root })?.groups.find((group) => group.id === id.group);
 
@@ -105,7 +110,7 @@ export async function registerChanges(deps: ChangesDeps): Promise<Changes> {
     if (id === null) return [];
     if (id[0] === "repository") return groupsOf({ backend: id[1], root: id[2] });
     if (id[0] === "file") return [];
-    return childrenOf(id, find({ backend: id[1], root: id[2], group: id[3] }), await layout()) ?? [];
+    return (await childrenOf(id, find({ backend: id[1], root: id[2], group: id[3] }), await layout(), await compact())) ?? [];
   }
 
   /** Asks the rows to be fetched again. */
@@ -134,6 +139,12 @@ export async function registerChanges(deps: ChangesDeps): Promise<Changes> {
     default: "tree",
     description: "How the Changes view lists files: `tree` for folders, `list` for a flat list.",
   });
+  await settings.define({
+    key: COMPACT_FOLDERS,
+    type: "boolean",
+    default: true,
+    description: "In the tree layout, show a chain of folders that each hold only one changed folder as one row, such as src/main/java.",
+  });
   view = await workbench.registerView({
     id: TREE_ID,
     title: "Changes",
@@ -141,7 +152,7 @@ export async function registerChanges(deps: ChangesDeps): Promise<Changes> {
     content: { kind: "tree", provider: { getChildren: (parentId, { window }) => children(parentId, window) } },
   });
   registrations.push(view);
-  registrations.push(await settings.observe(LAYOUT, invalidate));
+  registrations.push(await settings.observe(LAYOUT, invalidate), await settings.observe(COMPACT_FOLDERS, invalidate));
   registrations.push(
     await commands.register(SHOW_FILE_CHANGES, showFileChanges, {
       title: "Show File Changes",

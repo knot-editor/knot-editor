@@ -129,7 +129,9 @@ The backend's `status` answer is `{ files, groups }`. `groups` are ordered
 `{ id, label, files, actions }`, with `files` as file URIs; a file can be in
 several groups, and order and membership are the backend's. The view lists only
 non-empty groups, with the file count as status text. In tree layout, files sit
-in folder rows shaped like the explorer's, expanded by default; in list layout, a
+in folder rows shaped like the explorer's, expanded by default, and a chain of
+folders that each hold only one changed folder is one row for the deepest
+folder, labelled with the joined path (`vcs.changes.compactFolders`); in list layout, a
 file's directory below the repository is its detail text. The header button
 toggles `vcs.changes.layout` (`tree` or `list`). File rows carry `resource`, so
 they drag into the editor and take the [status decorations](#file-status); the

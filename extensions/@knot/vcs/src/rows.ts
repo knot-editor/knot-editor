@@ -2,6 +2,8 @@
 // repository, a group, and a folder, in the tree and list layouts.
 import { platform } from "knot";
 import type { JsonValue, TreeAction, TreeItem } from "knot";
+import { followChain, type ChainEntry } from "../../../lib/tree/src/compact.js";
+import { nameOf, trimmed } from "../../../lib/tree/src/uri.js";
 import { contains, type Repository } from "./repositories.js";
 import type { Group, GroupAction } from "./status.js";
 
@@ -13,6 +15,8 @@ export const SHOW_FILE_CHANGES = "vcs.showFileChanges";
 export const OPEN_FILE = "vcs.changes.openFile";
 export const NO_REPOSITORY = "vcs.changes.none";
 export const NO_CHANGES = "vcs.changes.clean";
+
+export { nameOf };
 
 export type Layout = "tree" | "list";
 
@@ -43,19 +47,6 @@ const NATIVE = [
 const REVEAL = "file.reveal";
 const REVEAL_LABEL =
   platform === "macos" ? "Reveal in Finder" : platform === "windows" ? "Reveal in File Explorer" : "Reveal in File Manager";
-
-const trimmed = (uri: string) => uri.replace(/\/+$/, "");
-
-/** The decoded last segment of a URI. */
-export function nameOf(uri: string): string {
-  const base = trimmed(uri);
-  const name = base.slice(base.lastIndexOf("/") + 1);
-  try {
-    return decodeURIComponent(name);
-  } catch {
-    return name;
-  }
-}
 
 /** The path of `uri` below `root`, decoded, without a trailing slash. */
 function relative(root: string, uri: string): string {
@@ -162,22 +153,21 @@ function fileItem(repository: Repository, group: Group, uri: string, detail: str
   };
 }
 
-/** A folder row; `leaf` marks one the backend lists as a single entry, which has no children. */
-function folderItem(repository: Repository, group: Group, uri: string, leaf: boolean): TreeItem {
-  const name = nameOf(uri);
-  const folder = trimmed(uri);
+/** A folder row for a chain of folders; `leaf` marks a deepest folder the backend lists as one entry, which has no children. */
+function folderItem(repository: Repository, group: Group, folders: readonly ChainEntry[], label: string, leaf: boolean): TreeItem {
+  const folder = folders[folders.length - 1]!.uri;
   return {
     id: idOf(["folder", repository.backend, repository.root, group.id, folder]),
-    label: name,
-    icon: { folder: name },
+    label,
+    icon: { folder: folders[0]!.name },
     collapsibleState: leaf ? "none" : "expanded",
     resource: folder,
     actions: [...backendActions(group.actions, "folder", repository, group, folder), ...native(folder)],
   };
 }
 
-/** The rows of `group` that are directly below the folder `base`: folders first, then files. */
-export function folderChildren(repository: Repository, group: Group, base: string): TreeItem[] {
+/** The entries of `group` directly below the folder `base`, as the folders (true marks one the backend lists as a single entry) and files. */
+function entriesBelow(group: Group, base: string) {
   const parent = trimmed(base);
   const folders = new Map<string, boolean>();
   const files: string[] = [];
@@ -193,9 +183,25 @@ export function folderChildren(repository: Repository, group: Group, base: strin
     const folder = `${parent}/${rest.slice(0, slash)}`;
     folders.set(folder, slash === rest.length - 1 && folders.get(folder) !== false);
   }
-  const rows: TreeItem[] = [...folders]
-    .sort(([left], [right]) => compare(nameOf(left), nameOf(right)))
-    .map(([uri, leaf]) => folderItem(repository, group, uri, leaf));
+  return { folders, files };
+}
+
+/** The rows of `group` that are directly below the folder `base`: folders first, then files. With `compact`, a folder whose only entry is a folder joins it into one row. */
+export async function folderChildren(repository: Repository, group: Group, base: string, compact: boolean): Promise<TreeItem[]> {
+  const { folders, files } = entriesBelow(group, base);
+  const below = async (uri: string): Promise<readonly ChainEntry[]> => {
+    const entries = entriesBelow(group, uri);
+    return [
+      ...[...entries.folders.keys()].map((folder) => ({ uri: folder, name: nameOf(folder), folder: true })),
+      ...entries.files.map((file) => ({ uri: file, name: nameOf(file), folder: false })),
+    ];
+  };
+  const rows: TreeItem[] = [];
+  for (const [uri] of [...folders].sort(([left], [right]) => compare(nameOf(left), nameOf(right)))) {
+    const start = { uri, name: nameOf(uri), folder: true };
+    const chain = compact ? await followChain(start, below) : { folders: [start], deepest: start, label: start.name };
+    rows.push(folderItem(repository, group, chain.folders, chain.label, (await below(chain.deepest.uri)).length === 0));
+  }
   for (const uri of files.sort((left, right) => compare(nameOf(left), nameOf(right)))) {
     rows.push(fileItem(repository, group, uri, null));
   }
@@ -214,15 +220,15 @@ export function listChildren(repository: Repository, group: Group): TreeItem[] {
 }
 
 /** The rows below `id` for a layout, or null for an ID that names no parent. */
-export function childrenOf(id: RowId, group: Group | undefined, layout: Layout): TreeItem[] | null {
+export async function childrenOf(id: RowId, group: Group | undefined, layout: Layout, compact: boolean): Promise<TreeItem[] | null> {
   if (id[0] === "group") {
     if (group === undefined) return [];
     const repository = { backend: id[1], root: id[2] };
-    return layout === "list" ? listChildren(repository, group) : folderChildren(repository, group, repository.root);
+    return layout === "list" ? listChildren(repository, group) : folderChildren(repository, group, repository.root, compact);
   }
   if (id[0] === "folder") {
     if (group === undefined) return [];
-    return folderChildren({ backend: id[1], root: id[2] }, group, id[4]);
+    return folderChildren({ backend: id[1], root: id[2] }, group, id[4], compact);
   }
   return null;
 }

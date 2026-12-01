@@ -129,17 +129,55 @@ test("several repositories are rows named after their roots, with their groups u
   assert.deepEqual(labels(await host.treeItems(VIEW, window, first.id)), ["Unstaged"]);
 });
 
-test("the tree layout nests files in folders, folders first, and lists a single entry folder without children", () => {
+test("the tree layout nests files in folders, folders first, and lists a single entry folder without children", async () => {
   const files = [`${ROOT}/z.txt`, `${ROOT}/src/b/deep.rs`, `${ROOT}/src/a.rs`, `${ROOT}/vendor/`];
   const unstaged = group("unstaged", "Unstaged", files);
-  const top = folderChildren(REPOSITORY, unstaged, ROOT);
+  const top = await folderChildren(REPOSITORY, unstaged, ROOT, false);
   assert.deepEqual(labels(top), ["src", "vendor", "z.txt"]);
   assert.equal(top[0]!.collapsibleState, "expanded");
   assert.equal(top[0]!.resource, `${ROOT}/src`);
   assert.equal(top[1]!.collapsibleState, "none");
-  const src = folderChildren(REPOSITORY, unstaged, `${ROOT}/src`);
+  const src = await folderChildren(REPOSITORY, unstaged, `${ROOT}/src`, false);
   assert.deepEqual(labels(src), ["b", "a.rs"]);
-  assert.deepEqual(labels(folderChildren(REPOSITORY, unstaged, `${ROOT}/src/b`)), ["deep.rs"]);
+  assert.deepEqual(labels(await folderChildren(REPOSITORY, unstaged, `${ROOT}/src/b`, false)), ["deep.rs"]);
+});
+
+test("a chain of folders holding one folder joins into one row for the deepest folder", async () => {
+  const unstaged = group("unstaged", "Unstaged", [`${ROOT}/src/main/java/A.java`, `${ROOT}/src/main/java/B.java`], [STAGE, { label: "Discard", command: "git.discard", on: ["folder"] as const }]);
+  const [row] = await folderChildren(REPOSITORY, unstaged, ROOT, true);
+  assert.equal(row!.label, "src/main/java");
+  assert.equal(row!.id, idOf(["folder", "one", ROOT, "unstaged", `${ROOT}/src/main/java`]));
+  assert.equal(row!.resource, `${ROOT}/src/main/java`);
+  assert.deepEqual(row!.icon, { folder: "src" });
+  assert.deepEqual(row!.actions![0]!.arguments, { repository: ROOT, group: "unstaged", path: `${ROOT}/src/main/java` });
+});
+
+test("a folder with a changed file of its own does not join, and the chain ends at a single entry folder", async () => {
+  const unstaged = group("unstaged", "Unstaged", [`${ROOT}/a/top.rs`, `${ROOT}/a/b/c.rs`, `${ROOT}/x/y/vendor/`]);
+  const top = await folderChildren(REPOSITORY, unstaged, ROOT, true);
+  assert.deepEqual(labels(top), ["a", "x/y/vendor"]);
+  assert.equal(top[1]!.collapsibleState, "none");
+  assert.deepEqual(labels(await folderChildren(REPOSITORY, unstaged, `${ROOT}/a`, true)), ["b", "top.rs"]);
+});
+
+test("nothing joins with compact folders off", async () => {
+  const unstaged = group("unstaged", "Unstaged", [`${ROOT}/src/main/A.java`]);
+  assert.deepEqual(labels(await folderChildren(REPOSITORY, unstaged, ROOT, false)), ["src"]);
+  const window = host.openWindow({ roots: [ROOT] });
+  await backend("one", { groups: [unstaged] });
+  await settings.set("vcs.changes.compactFolders", false);
+  const [groupRow] = await rootRows(window);
+  assert.deepEqual(labels(await host.treeItems(VIEW, window, groupRow!.id)), ["src"]);
+  await settings.set("vcs.changes.compactFolders", true);
+  assert.deepEqual(labels(await host.treeItems(VIEW, window, groupRow!.id)), ["src/main"]);
+});
+
+test("groups and repositories never join", async () => {
+  const window = host.openWindow({ roots: [ROOT] });
+  await backend("one", { groups: [group("unstaged", "Unstaged", [`${ROOT}/a/b/c.rs`])] });
+  const [groupRow] = await rootRows(window);
+  assert.equal(groupRow!.label, "Unstaged");
+  assert.deepEqual(labels(await host.treeItems(VIEW, window, groupRow!.id)), ["a/b"]);
 });
 
 test("the list layout is one ordered list, each file with its directory as detail", () => {
@@ -149,9 +187,9 @@ test("the list layout is one ordered list, each file with its directory as detai
   assert.deepEqual(rows.map((row) => row.detail), ["src", "src", undefined]);
 });
 
-test("a file row carries its resource, ID, activation, and the actions of the backend then the menu", () => {
+test("a file row carries its resource, ID, activation, and the actions of the backend then the menu", async () => {
   const unstaged = group("unstaged", "Unstaged", [`${ROOT}/a.txt`], [STAGE, DISCARD_WITH_STAGED, { label: "Stage All", command: "git.stage", on: ["group"] as const }]);
-  const [file] = folderChildren(REPOSITORY, unstaged, ROOT);
+  const [file] = await folderChildren(REPOSITORY, unstaged, ROOT, false);
   assert.equal(file!.id, idOf(["file", "one", ROOT, "unstaged", `${ROOT}/a.txt`]));
   assert.equal(file!.resource, `${ROOT}/a.txt`);
   assert.equal(file!.command, "vcs.showFileChanges");

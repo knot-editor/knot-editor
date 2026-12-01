@@ -108,7 +108,7 @@ Two choices go beyond the design above:
   longer continues the chain as it did, so saving a file below a row doesn't
   reload the folder above it.
 
-### 3. Changes view
+### 3. Changes view (implemented; review gate pending)
 
 Deliverables:
 - `@knot/vcs` consumes the library the way the explorer does: its tsconfig,
