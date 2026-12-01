@@ -400,10 +400,10 @@ These build on [version control](architecture/version-control.md).
 - **D132 — Editing data for the remaining bundled languages**
   - Depends on: none
   - Description: Comment and bracket data exist only for Rust, TypeScript and
-    JavaScript, Python, TOML, and Markdown. C, C++, CSS, Go, Java, JSON,
-    JSONC, Tree-sitter Query, shell script, and YAML register without it in
-    their packages (`@knot/language-c`, `-css`, `-go`, `-java`, `-json`,
-    `-tree-sitter-query`, `-shellscript`, `-yaml`), so editing commands treat
+    JavaScript, Python, TOML, and Markdown. CSS, Go, Java, JSON,
+    JSONC, shell script, and YAML register without it in
+    their packages (`@knot/language-css`, `-go`, `-java`, `-json`,
+    `-shellscript`, `-yaml`), so editing commands treat
     them as having no comments or brackets. HTML has its block comment, which
     Markdown's injected HTML blocks need, but no brackets. Do it when daily
     editing in one of those languages misses toggle comment or auto-closing:

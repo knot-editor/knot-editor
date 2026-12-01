@@ -57,19 +57,16 @@ sealed 16 KiB add-buffer chunks as `Arc<str>` and copy only the piece list. On a
 cost p50 19 µs, p99 33 µs, and streaming the whole text 0.39 ms.
 
 Queries compile off the foreground at registration because compiling every
-bundled query took about 420 ms, C++ alone 130 ms. The grammars grew the release
+bundled query took about 420 ms. The grammars grew the release
 binary from about 74 MB to 88.5 MB and add about 28 s of parallel C compilation.
 
 Each bundled language is its own package, such as `@knot/language-rust`, so its
 definition and editing data change independently of the others. Packages cannot
 import each other, so languages that compose one query family share a package:
 TypeScript and JavaScript share the ECMAScript and JSX queries, as VS Code ships
-them as one extension, C++ builds on C's highlights, and JSONC reuses JSON's
-query. One package per language ID was rejected because those languages would
-copy their family's queries. The cost is about 1.2 MiB resident per isolate.
-A package is named after its primary language ID, except
-`@knot/language-tree-sitter-query`, since `query` alone does not say what it
-holds.
+them as one extension, and JSONC reuses JSON's query. One package per language
+ID was rejected because those languages would copy their family's queries. The cost is about 1.2 MiB resident per isolate.
+A package is named after its primary language ID.
 
 Package IDs stay flat `@scope/name`, as in npm, VS Code, and Zed, rather than
 gaining a nested `@knot/language/rust` form: nesting would change ID

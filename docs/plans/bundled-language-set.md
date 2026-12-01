@@ -61,7 +61,7 @@ roadmap [D132](../roadmap.md), [D131](../roadmap.md), [D065](../roadmap.md).
 
 ## Checkpoints
 
-### 1. Drop C, C++, and Tree-sitter Query
+### 1. Drop C, C++, and Tree-sitter Query ✅
 
 Deliverables: the two packages and their grammars are gone, and nothing names
 them.

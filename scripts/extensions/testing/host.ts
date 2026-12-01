@@ -2320,8 +2320,8 @@ function replaceWindows(options: Knot.ReplaceWindowsOptions): Knot.ReplaceWindow
 
 /** The grammars compiled into Knot, as `languages.grammars()` lists them. */
 const GRAMMARS = [
-  "bash", "c", "cpp", "css", "go", "html", "java", "javascript", "json", "markdown",
-  "markdown_inline", "python", "query", "rust", "toml", "tsx", "typescript", "yaml",
+  "bash", "css", "go", "html", "java", "javascript", "json", "markdown",
+  "markdown_inline", "python", "rust", "toml", "tsx", "typescript", "yaml",
 ];
 
 /** The names a highlight capture resolves to, as `crates/knot-model/src/theme.rs` lists

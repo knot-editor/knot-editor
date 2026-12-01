@@ -11,8 +11,6 @@ type Grammar = (&'static str, fn() -> Language);
 /// Sorted by ID.
 const GRAMMARS: &[Grammar] = &[
     ("bash", || tree_sitter_bash::LANGUAGE.into()),
-    ("c", || tree_sitter_c::LANGUAGE.into()),
-    ("cpp", || tree_sitter_cpp::LANGUAGE.into()),
     ("css", || tree_sitter_css::LANGUAGE.into()),
     ("go", || tree_sitter_go::LANGUAGE.into()),
     ("html", || tree_sitter_html::LANGUAGE.into()),
@@ -22,7 +20,6 @@ const GRAMMARS: &[Grammar] = &[
     ("markdown", || tree_sitter_md::LANGUAGE.into()),
     ("markdown_inline", || tree_sitter_md::INLINE_LANGUAGE.into()),
     ("python", || tree_sitter_python::LANGUAGE.into()),
-    ("query", || tree_sitter_tsquery::LANGUAGE.into()),
     ("rust", || tree_sitter_rust::LANGUAGE.into()),
     ("toml", || tree_sitter_toml_ng::LANGUAGE.into()),
     ("tsx", || tree_sitter_typescript::LANGUAGE_TSX.into()),
@@ -80,8 +77,6 @@ mod tests {
     fn every_grammar_loads_and_parses() {
         let samples = [
             ("bash", "if [ -n \"$x\" ]; then echo hi; fi\n"),
-            ("c", "int main(void) { return 0; }\n"),
-            ("cpp", "template <typename T> T id(T x) { return x; }\n"),
             ("css", "a > b { color: red; }\n"),
             ("go", "package main\nfunc main() {}\n"),
             ("html", "<p class=\"x\">hi</p>\n"),
@@ -91,7 +86,6 @@ mod tests {
             ("markdown", "# Title\n\n- item\n"),
             ("markdown_inline", "some *emphasis* and `code`"),
             ("python", "def f(x):\n    return x\n"),
-            ("query", "(identifier) @variable\n"),
             ("rust", "fn main() { let x = 1; }\n"),
             ("toml", "[table]\nkey = \"value\"\n"),
             ("tsx", "const x = <A b={1} />;\n"),

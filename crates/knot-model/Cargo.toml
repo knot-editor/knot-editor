@@ -31,8 +31,6 @@ tree-sitter-css = { workspace = true }
 tree-sitter-javascript = { workspace = true }
 tree-sitter-typescript = { workspace = true }
 tree-sitter-rust = { workspace = true }
-tree-sitter-c = { workspace = true }
-tree-sitter-cpp = { workspace = true }
 tree-sitter-go = { workspace = true }
 tree-sitter-java = { workspace = true }
 tree-sitter-python = { workspace = true }
@@ -41,7 +39,6 @@ tree-sitter-json = { workspace = true }
 tree-sitter-toml-ng = { workspace = true }
 tree-sitter-yaml = { workspace = true }
 tree-sitter-md = { workspace = true }
-tree-sitter-tsquery = { workspace = true }
 unicode-segmentation = { workspace = true }
 unicode-width = { workspace = true }
 url = { workspace = true }

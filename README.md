@@ -31,7 +31,7 @@ Website: <https://knot-editor.com>
 - Editing with undo/redo, several views of one buffer with their own cursor
   and scroll, and correct handling of CJK, emoji, and right-to-left text
 - Tree-sitter syntax highlighting for about twenty languages, including Rust,
-  TypeScript, Python, Go, C/C++, and Markdown
+  TypeScript, Python, Go, and Markdown
 - Themes: Knot Islands, One Dark, One Light, Catppuccin, Tokyo Night, and Solarized, with a
   light/dark/system mode
 - Multiple windows, split panes, and tabs you can drag between them
