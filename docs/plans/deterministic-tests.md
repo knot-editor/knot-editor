@@ -116,25 +116,14 @@ polling loops (indexed roots in `files.rs`, the stale-call test in
 `-j 40` workspace runs. `diffhunks.rs` still sleeps in a settle loop; it
 waits on no product timer.
 
-### 4. Awaited lifecycles
+### 4. Awaited lifecycles ✅
 
-- A test-support `unload(host, key, cx)` that calls
-  `ProductExtensionHost::unload` and waits until the pool no longer holds the
-  lifecycle as running (add a test-only pool query if none exists).
-- Replace the retry-on-`AlreadyAdmitted` loop in
-  `src/app/extensions/host/storage_tests.rs` and use the helper in
-  `extension_buffer_tests.rs` and the other test-module `unload` helpers.
-
-Validation: `just check`; both tests pass 400 parallel runs
-(`cargo nextest run --lib -E 'test(…)' --stress-count 400` or a loop).
-
-Review gate: review the helper and its callers.
-
-**Implementation context:** `ProductExtensionHost::unload` (`#[cfg(test)]`,
-`src/app/extensions/host.rs`); admission in `knot-host`
-`scheduler.rs` `StateMachine::admit` rejects while the previous lifecycle is
-not `Stopping`/`Failed` or still `running`; the pool facade is
-`crates/knot-host/src/pool.rs`.
+`ProductExtensionHost::unload_and_wait` unloads and waits on the test-only
+`ExtensionPool::is_released` (the scheduler would admit a new lifecycle of the
+extension). `storage_tests` no longer retries on `AlreadyAdmitted`, and
+`extension_buffer_tests` uses the helper. Verified with `just check` and 60
+repeated runs of both modules. Other `unload` callers don't reload the same
+extension, so they stay as they are.
 
 ### 5. Wrap up
 

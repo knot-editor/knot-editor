@@ -571,6 +571,18 @@ impl<W> StateMachine<W> {
         self.shutting_down
     }
 
+    /// Whether `key`'s extension has no lifecycle that would reject admitting
+    /// a new one: it is absent, or stopped with no turn running.
+    #[cfg(any(test, feature = "test-support"))]
+    fn is_released(&self, key: ExtensionKey) -> bool {
+        self.extensions.get(&key.extension).is_none_or(|existing| {
+            matches!(
+                existing.state,
+                ExtensionState::Stopping | ExtensionState::Failed(_)
+            ) && existing.running.is_none()
+        })
+    }
+
     #[cfg(any(test, feature = "test-support"))]
     fn activity(&self) -> Activity {
         Activity {
@@ -782,6 +794,11 @@ impl<W> SchedulerHandle<W> {
     #[cfg(any(test, feature = "test-support"))]
     pub fn state(&self, key: ExtensionKey) -> Result<ExtensionState, SchedulerError> {
         self.shared.state.lock().unwrap().state(key).cloned()
+    }
+
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn is_released(&self, key: ExtensionKey) -> bool {
+        self.shared.state.lock().unwrap().is_released(key)
     }
 
     #[cfg(any(test, feature = "test-support"))]

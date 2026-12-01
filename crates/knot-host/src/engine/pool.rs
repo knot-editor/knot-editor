@@ -774,6 +774,11 @@ impl RuntimePool {
     }
 
     #[cfg(any(test, feature = "test-support"))]
+    pub fn is_released(&self, key: ExtensionKey) -> bool {
+        self.scheduler_handle.is_released(key)
+    }
+
+    #[cfg(any(test, feature = "test-support"))]
     pub fn activity(&self) -> crate::scheduler::Activity {
         self.scheduler_handle.activity()
     }

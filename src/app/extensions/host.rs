@@ -2260,6 +2260,19 @@ impl ProductExtensionHost {
         Ok(())
     }
 
+    /// Unload `key` and wait until the scheduler would admit a new lifecycle
+    /// of its extension.
+    #[cfg(test)]
+    pub(crate) fn unload_and_wait(
+        host: &Entity<Self>,
+        key: ExtensionKey,
+        cx: &mut gpui::TestAppContext,
+    ) {
+        host.update(cx, |host, cx| host.unload(key, cx).unwrap());
+        let pool = cx.read(|cx| host.read(cx).pool.clone());
+        crate::test_support::wait_until(cx, |_| pool.is_released(key));
+    }
+
     fn handle_event(&mut self, event: ExtensionEvent, cx: &mut Context<Self>) {
         match event {
             ExtensionEvent::Request(request) => self.handle_request(request, cx),

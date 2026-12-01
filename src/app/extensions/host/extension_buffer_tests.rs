@@ -29,7 +29,7 @@ fn run(host: &Entity<ProductExtensionHost>, lifecycle: u64, source: &str, cx: &m
 }
 
 fn unload(host: &Entity<ProductExtensionHost>, lifecycle: u64, cx: &mut TestAppContext) {
-    host.update(cx, |host, cx| host.unload(key(lifecycle), cx).unwrap());
+    ProductExtensionHost::unload_and_wait(host, key(lifecycle), cx);
     settle(cx);
 }
 
