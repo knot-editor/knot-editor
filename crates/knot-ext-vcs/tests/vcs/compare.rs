@@ -2,9 +2,8 @@
 //! `@knot/diff` in the launched product, called through its contract by a
 //! probe package.
 use gpui::TestAppContext;
-use knot::test_support::{CommandOutcome, FoldReveal, TestProduct, TestWindow};
+use knot::test_support::{CommandOutcome, FoldReveal, TestProduct, TestWindow, advance, wait_until};
 
-use super::wait_past_debounce as wait_until;
 
 const PROBE_MANIFEST: &str = r#"{ "name": "@knot/test-probe", "apiVersion": 1, "version": "0.1.0", "main": "dist/main.js", "requires": ["@knot/diff"] }"#;
 const PROBE: &str = r#"
@@ -256,6 +255,7 @@ fn a_document_side_is_editable_and_the_diff_follows_its_edits(cx: &mut TestAppCo
 
     window.focus_composite_editor(1, cx);
     window.type_input("X", cx);
+    advance(cx, super::DEBOUNCE);
     wait_until(cx, |cx| !window.composite_links(cx).is_empty());
     let editors = window.composite_editors(cx);
     assert!(editors[1].text.contains('X'), "{:?}", editors[1].text);

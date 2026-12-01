@@ -1,7 +1,7 @@
 //! The hunk popup, a zone, in the launched product: `@knot/vcs` over a test backend
 //! whose baseline is `a`, `b`, `c`, `d` on lines of their own.
 use gpui::TestAppContext;
-use knot::test_support::settle;
+use knot::test_support::{advance, settle};
 use knot::test_support::{CommandOutcome, TestWindow, wait_until};
 
 use super::gutter::show_windowed;
@@ -180,7 +180,8 @@ fn a_new_baseline_keeps_the_popup_on_a_hunk_it_still_has(cx: &mut TestAppContext
     let (_product, window, _directory) = changed(cx);
     // The added hunk grows to cover `e` and `f`, a bar on each line.
     window.append("f\n", cx);
-    super::wait_past_debounce(cx, |cx| window.gutter_bars(0, cx).len() == 4);
+    advance(cx, super::DEBOUNCE);
+    wait_until(cx, |cx| window.gutter_bars(0, cx).len() == 4);
     window.click_gutter_bar(0, cx);
     wait_until(cx, |cx| !window.zones(cx).is_empty());
     // Saving fetches the baseline again; the hunk is still there.

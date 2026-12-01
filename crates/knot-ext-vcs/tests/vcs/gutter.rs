@@ -1,7 +1,7 @@
 //! The change gutter in the launched product: `@knot/vcs` over a test
 //! backend whose baseline is fixed text.
 use gpui::TestAppContext;
-use knot::test_support::{TestProduct, wait_until};
+use knot::test_support::{TestProduct, advance, wait_until};
 
 /// A backend `@knot/test-fixed` covering every root, whose baseline for any
 /// file is `a`, `b`, `c`, `d` on lines of their own.
@@ -144,7 +144,8 @@ fn a_file_equal_to_its_baseline_shows_nothing_until_it_is_edited(cx: &mut TestAp
     assert!(bars(&window, cx).is_empty());
 
     window.append("e\n", cx);
-    super::wait_past_debounce(cx, |cx| !bars(&window, cx).is_empty());
+    advance(cx, super::DEBOUNCE);
+    wait_until(cx, |cx| !bars(&window, cx).is_empty());
     assert_eq!(bars(&window, cx), [(4, "bar", "diff.added".to_owned())]);
 }
 

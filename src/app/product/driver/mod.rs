@@ -96,6 +96,13 @@ pub fn settle(cx: &mut TestAppContext) {
     }
 }
 
+/// Move the fake clock forward by `by`, firing every timer that falls due,
+/// then settle. The clock moves only here, never while something waits.
+pub fn advance(cx: &mut TestAppContext, by: Duration) {
+    cx.executor().advance_clock(by);
+    settle(cx);
+}
+
 /// Run until `window` holds no keys and the extension pool is quiet: no
 /// package has work in progress, and none finished a turn while the
 /// foreground ran what it had.
