@@ -169,12 +169,12 @@ hold the analyses that support some items.
     select several rows, return them from the selected-item API, and apply
     explorer actions to all of them.
 
-- **D178 — Compact folders in the explorer**
+- **D178 — Compact folders in the explorer** 🚧
   - Depends on: none
-  - Description: Each folder is its own row. VS Code and IntelliJ can join a
-    chain of single-child folders (`a/b/c`) into one row. Do it when deep
-    single-child chains, such as Java packages, make the explorer tedious:
-    decide row identity, reveal, and actions on a joined row.
+  - Description: [Plan](plans/d178-compact-folders.md). Each folder is its
+    own row. VS Code and IntelliJ can join a chain of single-child folders
+    (`a/b/c`) into one row. Do it when deep single-child chains, such as Java
+    packages, make the explorer and the Changes view tedious.
 
 - **D006 — File drag and drop**
   - Depends on: none
@@ -191,6 +191,14 @@ hold the analyses that support some items.
     such as Vim's file completion or a feature that uses `@knot/vcs` when
     present. Add an optional dependency kind whose import still resolves, with
     a client that rejects while no provider is served.
+
+- **D242 — Shared libraries between packages**
+  - Depends on: none
+  - Description: Bundled packages share code by compiling shared source from
+    `extensions/lib` into each one, and third parties have only their own
+    bundlers. Build real shared libraries as soon as packages really need them:
+    a library module that consumers import by package name, evaluated in their
+    isolate, with emitted declarations instead of hand-restated types.
 
 - **D200 — Progress reporting**
   - Depends on: none
