@@ -115,7 +115,13 @@ the API for all extensions, so the package proves the surface and the native
 workspace tree and its private path are gone. Cut and Copy keep the taken item in
 the extension rather than the system clipboard, so pasting text elsewhere never
 meets a file and the clipboard holds only text. Multi-select
-and compact folders are roadmap items (D177, D178).
+is roadmap item D177.
+
+Compact folders join a chain of folders that each hold only one folder into one
+row, as IntelliJ does: the row stands for the deepest folder, so every action,
+drop, and copied path on it means that folder, and segments are not clickable.
+The package follows each chain from its listings when the parent loads, so the
+tree API stayed unchanged, at the cost of listing every visible subfolder.
 
 References: [extension guide](../extension-api/ui.md#activation-selection-and-editing-in-trees)
 and [semantic UI](../architecture/semantic-ui.md#extension-trees).

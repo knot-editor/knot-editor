@@ -1,9 +1,11 @@
 // Revealing a file in the explorer.
 import { documents, settings, windows, workspaces } from "knot";
 import type { CommandContext, DocumentInfo, ViewNodeTarget, ViewTarget, WindowTarget } from "knot";
-import { idPath, parentOf, rootOf, rowId } from "./rows.js";
+import { chainLister } from "./chains.js";
+import { idPath, parentOf, rootOf } from "./rows.js";
 import { AUTO_REVEAL } from "./settings.js";
 import type { ExplorerState } from "./state.js";
+import { refreshFolder } from "./watch.js";
 
 /** The URI of the file a tab or editor view shows, or null for any other view. */
 export async function fileOf(target: ViewTarget | ViewNodeTarget): Promise<string | null> {
@@ -31,12 +33,15 @@ export async function capturedUri(ctx: CommandContext): Promise<string | null> {
 }
 
 /** Select `uri` in the explorer of `window`, expanding the folders above it.
- * Resolves false when no root of the window contains it. */
+ * Resolves false when no root of the window contains it, or when a later
+ * reveal in the window started before its rows were resolved. */
 export async function revealFile(state: ExplorerState, window: WindowTarget, uri: string): Promise<boolean> {
+  const generation = (state.reveals.get(window) ?? 0) + 1;
+  state.reveals.set(window, generation);
   const roots = (await workspaces.get(window))?.roots ?? [];
   const root = rootOf(roots, uri);
-  const path = root === null ? null : idPath(root, uri);
-  if (path === null || state.view === null) return false;
+  const path = root === null ? null : await idPath(root, uri, await chainLister());
+  if (path === null || state.view === null || state.reveals.get(window) !== generation) return false;
   try {
     await state.view.reveal(path, window);
   } catch {
@@ -62,9 +67,7 @@ export async function followMoved(state: ExplorerState, document: DocumentInfo) 
     if (window.statusView !== null && (await fileOf(window.statusView)) === document.resourceUri) {
       // The file is new to the tree, so its folder reloads first.
       const root = rootOf((await workspaces.get(window.target))?.roots ?? [], document.resourceUri);
-      if (root !== null) {
-        await state.view?.invalidate(rowId(root.id, parentOf(document.resourceUri)), window.target).catch(() => {});
-      }
+      if (root !== null) await refreshFolder(state, window.target, root.id, parentOf(document.resourceUri));
       await revealFile(state, window.target, document.resourceUri);
     }
   }

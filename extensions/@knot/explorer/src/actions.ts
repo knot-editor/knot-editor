@@ -3,11 +3,13 @@
 import { commands, documents, files, keymaps, platform, workbench, workspaces } from "knot";
 import type { CommandContext, JsonValue, WindowTarget } from "knot";
 import { childUri, pathSegments, renameSelection } from "./names.js";
+import { chainLister } from "./chains.js";
 import { activeFile, capturedUri, revealFile } from "./reveal.js";
 import {
   DELETE, DELETE_NOW, idPath, NEW_FILE, NEW_FOLDER, nameOf, parentOf, parseRowId, RENAME, rootOf, rowId, trimmed, VIEW_ID,
 } from "./rows.js";
 import type { ExplorerState } from "./state.js";
+import { refreshFolder } from "./watch.js";
 
 /** How often an edit waits for its row to load before giving up. */
 const ATTEMPTS = 20;
@@ -49,7 +51,7 @@ export async function rowFor(ctx: CommandContext, selected: boolean): Promise<st
   const window = ctx.target.windowTarget;
   const uri = (await capturedUri(ctx)) ?? (await activeFile(window));
   const root = uri === null ? null : rootOf(await rootsOf(window), uri);
-  const path = root === null || uri === null ? null : idPath(root, uri);
+  const path = root === null || uri === null ? null : await idPath(root, uri, await chainLister());
   return path === null ? null : path[path.length - 1]!;
 }
 
@@ -78,9 +80,9 @@ async function whenLoaded<T>(
   }
 }
 
-/** Reload `parent` and select `uri` in it. */
-export async function showCreated(state: ExplorerState, window: WindowTarget, parent: string, uri: string) {
-  await state.view?.invalidate(parent, window).catch(() => {});
+/** Reload `folder` under `root` and select `uri` in it. */
+export async function showCreated(state: ExplorerState, window: WindowTarget, root: string, folder: string, uri: string) {
+  await refreshFolder(state, window, root, folder);
   await revealFile(state, window, uri);
 }
 
@@ -118,7 +120,7 @@ async function create(state: ExplorerState, ctx: CommandContext, directory: bool
   } catch (error) {
     return report(`Cannot create ${result.value}: ${describe(error)}`);
   }
-  await showCreated(state, window, parent, uri);
+  await showCreated(state, window, root, parentUri, uri);
   if (!directory) await documents.open(uri, { target: window });
 }
 
@@ -154,7 +156,7 @@ async function rename(state: ExplorerState, ctx: CommandContext, selected: boole
   } catch (error) {
     return report(`Cannot rename ${name}: ${describe(error)}`);
   }
-  await showCreated(state, window, rowId(root, directory), target);
+  await showCreated(state, window, root, directory, target);
 }
 
 async function remove(state: ExplorerState, ctx: CommandContext, selected: boolean, confirm: boolean) {
@@ -181,7 +183,7 @@ async function remove(state: ExplorerState, ctx: CommandContext, selected: boole
   } catch (error) {
     return report(`Cannot delete ${name}: ${describe(error)}`);
   }
-  await state.view?.invalidate(rowId(root, parentOf(uri)), window).catch(() => {});
+  await refreshFolder(state, window, root, parentOf(uri));
 }
 
 export async function registerActions(state: ExplorerState) {

@@ -98,19 +98,25 @@ the folder it follows.
 
 ### 2. Explorer
 
+Implemented and tested; the review gate is pending.
+
 Deliverables:
-- `entryItem` builds a joined row for a chain. The listing in `tree.ts` follows
+- ✅ `entryItem` builds a joined row for a chain. The listing in `tree.ts` follows
   the chain of each visible directory child through the library, in parallel,
   when `explorer.compactFolders` is on.
-- `idPath` becomes async. It lists each ancestor on the path and drops the IDs
+- ✅ `idPath` becomes async. It lists each ancestor on the path and drops the IDs
   of folders that fold into a deeper row, so reveal, auto-reveal, and `rowFor`
-  reach joined rows.
-- The watcher reloads the parent row of a chain when any folder of the chain
+  reach joined rows. Since reveals now await listings, a later reveal in a
+  window supersedes one still resolving, so quick tab switches can't leave an
+  older file selected.
+- ✅ The watcher reloads the parent row of a chain when any folder of the chain
   changes. For example, a new file in `src/main` splits `src/main/java` back
-  into separate rows.
-- The setting, defined and observed. Toggling it reloads the loaded rows, as
+  into separate rows. It re-lists a chain folder the change touches and reloads
+  the parent row only when that folder no longer continues the chain as it
+  did, so saving a file below a row doesn't reload the folder above it.
+- ✅ The setting, defined and observed. Toggling it reloads the loaded rows, as
   `explorer.showIgnored` does.
-- Docs: rows in `docs/settings.md`, and the explorer decision updated to say
+- ✅ Docs: rows in `docs/settings.md`, and the explorer decision updated to say
   compact folders exist.
 
 Validation:

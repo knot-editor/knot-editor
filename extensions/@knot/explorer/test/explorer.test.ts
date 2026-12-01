@@ -3,7 +3,8 @@ import { beforeEach, test } from "node:test";
 import type { TreeItem, WindowTarget } from "knot";
 import * as host from "knot/testing";
 import { start } from "../src/extension.js";
-import { ACTIVATE, OPEN_FOLDER, VIEW_ID, parseRowId, rowId } from "../src/rows.js";
+import { chainLister } from "../src/chains.js";
+import { ACTIVATE, OPEN_FOLDER, VIEW_ID, idPath, parseRowId, rowId } from "../src/rows.js";
 
 const ROOT = "file:///work/app";
 const OTHER = "file:///work/lib";
@@ -214,4 +215,105 @@ test("Toggle Explorer toggles the view", async () => {
   const shown = view.visible;
   await host.run("explorer.toggle");
   assert.equal(view.visible, !shown);
+});
+
+const JAVA = `${ROOT}/lib/main/java`;
+
+async function seedChain() {
+  host.seedFile(`${JAVA}/App.java`, "app");
+  host.seedFile(`${JAVA}/Util.java`, "util");
+}
+
+async function libRow() {
+  const [app] = await children();
+  return { app: app!, lib: (await children(app!.id)).find((item) => item.label.startsWith("lib"))! };
+}
+
+test("a chain of folders that each hold only one folder is one row for the deepest", async () => {
+  await seedChain();
+  const { app, lib } = await libRow();
+  const root = parseRowId(app.id).root;
+  assert.equal(lib.label, "lib/main/java");
+  assert.equal(lib.id, rowId(root, JAVA));
+  assert.equal(lib.resource, JAVA);
+  assert.deepEqual(lib.icon, { folder: "lib" });
+  assert.deepEqual(lib.actions?.find((action) => action.command === "file.copy-path")?.arguments, { uri: JAVA });
+  assert.deepEqual(labels(await children(lib.id)), ["App.java", "Util.java"]);
+});
+
+test("an ignored folder ends a chain", async () => {
+  await seedChain();
+  await (await import("knot")).settings.set("files.ignored", ["java"]);
+  const { lib } = await libRow();
+  assert.equal(lib.label, "lib/main");
+  const [java] = await children(lib.id);
+  assert.equal(java?.label, "java");
+  assert.equal(java?.muted, true);
+});
+
+test("hidden entries don't count, and nothing joins with the setting off", async () => {
+  await seedChain();
+  host.seedFile(`${ROOT}/lib/main/notes.log`, "notes");
+  const knot = await import("knot");
+  await knot.settings.set("files.ignored", ["notes.log"]);
+  assert.equal((await libRow()).lib.label, "lib/main");
+  await knot.settings.set("explorer.showIgnored", false);
+  assert.equal((await libRow()).lib.label, "lib/main/java");
+  const view = host.view(VIEW_ID);
+  view.invalidated.length = 0;
+  await knot.settings.set("explorer.compactFolders", false);
+  assert.ok(view.invalidated.length > 0, "loaded folders reload");
+  assert.equal((await libRow()).lib.label, "lib");
+});
+
+test("reveal skips the folders that fold into a deeper row", async () => {
+  await seedChain();
+  const id = host.addDocument({ uri: `${JAVA}/App.java`, text: "app" });
+  host.present(window, id);
+  await host.run("explorer.reveal-active-file");
+  const { app } = await libRow();
+  const root = parseRowId(app.id).root;
+  assert.deepEqual(host.view(VIEW_ID).reveals.at(-1), [app.id, rowId(root, JAVA), rowId(root, `${JAVA}/App.java`)]);
+});
+
+test("a folder inside a chain resolves to the joined row", async () => {
+  await seedChain();
+  const { app } = await libRow();
+  const root = (await (await import("knot")).workspaces.get(window))!.roots[0]!;
+  const list = await chainLister();
+  assert.deepEqual(await idPath(root, `${ROOT}/lib/main`, list), [app.id, rowId(root.id, JAVA)]);
+  assert.deepEqual(await idPath(root, `${ROOT}/lib/main`, null), [
+    app.id, rowId(root.id, `${ROOT}/lib`), rowId(root.id, `${ROOT}/lib/main`),
+  ]);
+});
+
+test("a change that splits a chain reloads the row above it, and other changes inside don't", async () => {
+  await seedChain();
+  const { app, lib } = await libRow();
+  await children(lib.id);
+  const view = host.view(VIEW_ID);
+  view.invalidated.length = 0;
+  host.seedFile(`${JAVA}/More.java`, "more");
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(view.invalidated.map((call) => call.parent), [lib.id]);
+
+  view.invalidated.length = 0;
+  host.seedFile(`${ROOT}/lib/main/build.gradle`, "build");
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(view.invalidated.map((call) => call.parent), [app.id]);
+  assert.equal((await libRow()).lib.label, "lib/main");
+});
+
+test("the latest reveal wins over an earlier one still resolving its rows", async () => {
+  await seedChain();
+  const deep = host.addDocument({ uri: `${JAVA}/App.java`, text: "app" });
+  const top = host.addDocument({ uri: `${ROOT}/README.md`, text: "readme" });
+  host.present(window, deep);
+  host.present(window, top);
+  const view = host.view(VIEW_ID);
+  await Promise.all([
+    host.emit({ type: "activeTargetChanged", activeWindow: window, activeTarget: host.tabTarget(window, 0) }),
+    host.emit({ type: "activeTargetChanged", activeWindow: window, activeTarget: host.tabTarget(window, 1) }),
+  ]);
+  assert.equal(view.reveals.at(-1)?.at(-1), rowId(parseRowId((await children())[0]!.id).root, `${ROOT}/README.md`));
 });

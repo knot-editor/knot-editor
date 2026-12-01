@@ -1,6 +1,7 @@
 // The explorer's rows: identities, ordering, and the tree items of a folder.
 import { platform } from "knot";
 import type { FileEntry, TreeAction, TreeItem, WorkspaceRoot } from "knot";
+import { followChain, type Chain, type ChainEntry } from "../../../lib/tree/src/compact.js";
 import { nameOf, trimmed } from "../../../lib/tree/src/uri.js";
 
 export { nameOf, parentOf, trimmed } from "../../../lib/tree/src/uri.js";
@@ -71,20 +72,23 @@ export function compareEntries(left: FileEntry, right: FileEntry): number {
   return left.name.localeCompare(right.name, undefined, { numeric: true, sensitivity: "base" });
 }
 
-export function entryItem(root: string, entry: FileEntry): TreeItem {
+/** The row of `entry`, or, for a folder that starts `chain`, the joined row
+ * that stands for the chain's deepest folder. */
+export function entryItem(root: string, entry: FileEntry, chain: Chain | null = null): TreeItem {
   const directory = entry.kind === "directory";
-  const id = rowId(root, entry.uri);
+  const uri = chain?.deepest.uri ?? entry.uri;
+  const id = rowId(root, uri);
   return {
     id,
-    actions: menuActions(id, entry.uri, directory, false),
-    label: entry.name,
+    actions: menuActions(id, uri, directory, false),
+    label: chain?.label ?? entry.name,
     icon: directory ? { folder: entry.name } : { file: entry.name },
     collapsibleState: directory ? "collapsed" : "none",
     muted: entry.ignored,
     draggable: true,
     dropTarget: true,
-    resource: entry.uri,
-    ...(directory ? {} : { command: ACTIVATE, arguments: { uri: entry.uri } }),
+    resource: uri,
+    ...(directory ? {} : { command: ACTIVATE, arguments: { uri } }),
   };
 }
 
@@ -128,16 +132,35 @@ export function displayPath(uri: string): string {
 
 /**
  * The IDs from `root`'s row down to the row of `uri`, or null when `uri` is not
- * below the root.
+ * below the root. With `list`, the lister of compact folders, a folder that
+ * joins its only child folder has no row of its own, and a folder in a chain
+ * resolves to the joined row.
  */
-export function idPath(root: WorkspaceRoot, uri: string): string[] | null {
+export async function idPath(
+  root: WorkspaceRoot,
+  uri: string,
+  list: ((uri: string) => Promise<readonly ChainEntry[]>) | null,
+): Promise<string[] | null> {
   const base = trimmed(root.uri);
-  if (uri !== base && !uri.startsWith(`${base}/`)) return null;
+  const target = trimmed(uri);
+  if (target !== base && !target.startsWith(`${base}/`)) return null;
   const path = [rowId(root.id, root.uri)];
+  // The entry of the last folder on the path; the root never joins.
+  let entry: ChainEntry | null = null;
   let current = base;
-  for (const segment of uri.slice(base.length).split("/").filter((part) => part !== "")) {
-    current = `${current}/${segment}`;
-    path.push(rowId(root.id, current));
+  for (const segment of target.slice(base.length).split("/").filter((part) => part !== "")) {
+    const next = `${current}/${segment}`;
+    if (list !== null) {
+      const entries = await list(current);
+      const only = entries.length === 1 && entries[0]!.folder ? entries[0]! : null;
+      if (entry?.folder && only !== null) path.pop();
+      entry = entries.find((candidate) => candidate.uri === next) ?? { uri: next, name: segment, folder: false };
+    }
+    path.push(rowId(root.id, next));
+    current = next;
+  }
+  if (list !== null && entry?.folder) {
+    path[path.length - 1] = rowId(root.id, (await followChain(entry, list)).deepest.uri);
   }
   return path;
 }

@@ -1,7 +1,9 @@
 // File watching: one recursive watch per root that a window shows, and the
 // refresh of the loaded folders a batch of changes touches.
 import { files, windows } from "knot";
-import { parentOf, parseRowId, trimmed } from "./rows.js";
+import type { WindowTarget } from "knot";
+import { parentOf, parseRowId, rowId, trimmed } from "./rows.js";
+import { brokenChains, chainParents } from "./chains.js";
 import type { ExplorerState } from "./state.js";
 
 /** Whether `uri` is the watched root or below it. */
@@ -11,9 +13,9 @@ function within(root: string, uri: string): boolean {
   return target === base || target.startsWith(`${base}/`);
 }
 
-/** Reload the loaded folders of `root` that contain a changed entry. A batch
- * naming the root itself means events were lost, so every loaded folder of the
- * root reloads. */
+/** Reload the loaded folders of `root` that contain a changed entry, and the
+ * rows above a chain the change splits or extends. A batch naming the root
+ * itself means events were lost, so every loaded folder of the root reloads. */
 export async function refreshChanged(state: ExplorerState, root: string, changed: readonly string[]) {
   const view = state.view;
   if (view === null) return;
@@ -26,12 +28,27 @@ export async function refreshChanged(state: ExplorerState, root: string, changed
       await view.invalidate(id, window).catch(() => {});
     }
   }
+  if (rescan) return;
+  for (const { window, id } of await brokenChains(state, parents)) {
+    await view.invalidate(id, window).catch(() => {});
+  }
+}
+
+/** Reload the row of `folder` under `root` and the rows above the chains
+ * through it, after an operation changed what it holds. */
+export async function refreshFolder(state: ExplorerState, window: WindowTarget, root: string, folder: string) {
+  const view = state.view;
+  if (view === null) return;
+  for (const id of [rowId(root, trimmed(folder)), ...chainParents(state, window, folder)]) {
+    await view.invalidate(id, window).catch(() => {});
+  }
 }
 
 /** Reload every loaded folder, after a setting changed what they show. */
 export async function refreshAll(state: ExplorerState) {
   const view = state.view;
   if (view === null) return;
+  state.chains.clear();
   for (const [window, ids] of state.loaded) {
     for (const id of ids) await view.invalidate(id, window).catch(() => {});
   }

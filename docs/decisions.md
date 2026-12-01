@@ -175,7 +175,8 @@ touches.
   Vim patterns translated to its syntax; Ex commands over generic document and
   file primitives.
 - [Bundled explorer](decisions/bundled-packages.md#bundled-explorer): public
-  API only, every gap closed generally; the taken item stays in the extension.
+  API only, every gap closed generally; the taken item stays in the extension;
+  compact folders are one row for the deepest folder, built in the package.
 - [Bundled project registry](decisions/bundled-packages.md#bundled-project-registry):
   `@knot/projects` owns records; native code owns workspaces and roots; every
   opened folder set is remembered.

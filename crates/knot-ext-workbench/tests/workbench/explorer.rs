@@ -237,6 +237,92 @@ fn ignored_entries_are_dimmed_until_the_toggle_hides_them(cx: &mut TestAppContex
     );
 }
 
+/// The fixture with a chain of folders, `app/lib/main/java`, each holding only
+/// the next.
+fn chain_fixture() -> tempfile::TempDir {
+    let directory = fixture();
+    write(directory.path(), "app/lib/main/java/App.java", "app");
+    write(directory.path(), "app/lib/main/java/Util.java", "util");
+    directory
+}
+
+#[gpui::test]
+fn a_chain_of_single_folders_is_one_row_and_reveal_reaches_below_it(cx: &mut TestAppContext) {
+    let directory = chain_fixture();
+    let explorer = Explorer::start(&[&directory.path().join("app")], cx);
+    explorer.wait_for_labels(&["app", "docs", "lib/main/java", "src", "README.md"], cx);
+
+    explorer
+        .window
+        .open_path(&directory.path().join("app/lib/main/java/Util.java"), cx);
+    wait_until(cx, |cx| {
+        explorer.tree.selected(cx).as_deref() == Some("Util.java")
+    });
+    assert_eq!(
+        explorer.tree.labels(cx),
+        [
+            "app",
+            "docs",
+            "lib/main/java",
+            "App.java",
+            "Util.java",
+            "src",
+            "README.md"
+        ]
+    );
+}
+
+#[gpui::test]
+fn a_file_created_inside_a_chain_splits_its_row(cx: &mut TestAppContext) {
+    let directory = chain_fixture();
+    let product = TestProduct::launch(only(&["@knot/explorer"]), cx);
+    product.watch_files(cx);
+    let explorer = Explorer::over(product, &[&directory.path().join("app")], cx);
+    explorer.wait_for_labels(&["app", "docs", "lib/main/java", "src", "README.md"], cx);
+
+    // The operating system watch starts in the background, so rewrite the file
+    // until the explorer notices it.
+    wait_until(cx, |cx| {
+        write(directory.path(), "app/lib/main/build.gradle", "build");
+        explorer.tree.labels(cx) == ["app", "docs", "lib/main", "src", "README.md"]
+    });
+    explorer.tree.gesture("lib/main", "click", cx);
+    explorer.wait_for_labels(
+        &[
+            "app",
+            "docs",
+            "lib/main",
+            "java",
+            "build.gradle",
+            "src",
+            "README.md",
+        ],
+        cx,
+    );
+}
+
+#[gpui::test]
+fn new_file_on_a_joined_row_creates_the_file_in_the_deepest_folder(cx: &mut TestAppContext) {
+    let directory = chain_fixture();
+    let explorer = Explorer::start_windowed(&[&directory.path().join("app")], cx);
+    explorer.wait_for_labels(&["app", "docs", "lib/main/java", "src", "README.md"], cx);
+    explorer.tree.gesture("lib/main/java", "click", cx);
+    let command = start_edit(&explorer, "explorer.new-file", cx);
+    explorer.window.type_input("Main.java", cx);
+    wait_until(cx, |cx| explorer.tree.edit_message(cx).is_none());
+    explorer.window.press("enter", cx);
+    assert_eq!(command.finish(cx), CommandOutcome::Completed);
+    assert!(
+        directory
+            .path()
+            .join("app/lib/main/java/Main.java")
+            .is_file()
+    );
+    wait_until(cx, |cx| {
+        explorer.tree.selected(cx).as_deref() == Some("Main.java")
+    });
+}
+
 #[gpui::test]
 fn the_active_file_is_revealed_automatically_and_on_command(cx: &mut TestAppContext) {
     let directory = fixture();
@@ -373,7 +459,7 @@ fn new_file_creates_missing_folders_opens_a_tab_and_validates_the_name(cx: &mut 
         window.document_tabs(cx) == [("new.txt".to_owned(), false)]
     });
     wait_until(cx, |cx| tree.selected(cx).as_deref() == Some("new.txt"));
-    assert!(tree.labels(cx).contains(&"deep".to_owned()));
+    assert!(tree.labels(cx).contains(&"deep/er".to_owned()));
 }
 
 #[gpui::test]

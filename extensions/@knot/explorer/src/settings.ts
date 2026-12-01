@@ -6,11 +6,14 @@ declare module "knot" {
     "explorer.autoReveal": boolean;
     /** Show entries that ignore rules match, dimmed. */
     "explorer.showIgnored": boolean;
+    /** Show a chain of folders that each hold only one folder as one row. */
+    "explorer.compactFolders": boolean;
   }
 }
 
 export const AUTO_REVEAL = "explorer.autoReveal";
 export const SHOW_IGNORED = "explorer.showIgnored";
+export const COMPACT_FOLDERS = "explorer.compactFolders";
 
 export async function defineSettings() {
   await settings.define({
@@ -24,5 +27,11 @@ export async function defineSettings() {
     type: "boolean",
     default: true,
     description: "Show files and folders that ignore rules match, dimmed; off hides them.",
+  });
+  await settings.define({
+    key: COMPACT_FOLDERS,
+    type: "boolean",
+    default: true,
+    description: "Show a chain of folders that each hold only one folder as one row, such as src/main/java.",
   });
 }

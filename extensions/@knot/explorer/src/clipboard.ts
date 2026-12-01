@@ -7,6 +7,7 @@ import {
   COPY, CUT, DROP, nameOf, parentOf, parseRowId, PASTE, rowId, trimmed, VIEW_ID,
 } from "./rows.js";
 import type { ExplorerState } from "./state.js";
+import { refreshFolder } from "./watch.js";
 
 /** The row a command acts on and its URI, or null when nothing is selected. */
 async function rowOf(ctx: CommandContext, selected: boolean) {
@@ -83,13 +84,13 @@ async function transfer(
         return false;
       }
       await files.rename(sourceUri, target);
-      await state.view?.invalidate(rowId(root, parentOf(sourceUri)), window).catch(() => {});
-      await showCreated(state, window, rowId(root, trimmed(directory)), target);
+      await refreshFolder(state, window, root, parentOf(sourceUri));
+      await showCreated(state, window, root, directory, target);
       return true;
     }
     const target = childUri(directory, [await freeName(directory, name, isDirectory)]);
     await files.copy(sourceUri, target);
-    await showCreated(state, window, rowId(root, trimmed(directory)), target);
+    await showCreated(state, window, root, directory, target);
     return true;
   } catch (error) {
     await report(`Cannot ${move ? "move" : "copy"} ${name}: ${describe(error)}`);

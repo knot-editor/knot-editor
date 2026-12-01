@@ -1,7 +1,8 @@
-import { files, icons, settings, workbench, workspaces } from "knot";
+import { icons, workbench, workspaces } from "knot";
+import { followChain } from "../../../lib/tree/src/compact.js";
+import { chainEntry, chainLister, recordChain, visibleEntries } from "./chains.js";
 import { DROP, NEW_FILE, NEW_FOLDER } from "./rows.js";
 import { entryItem, compareEntries, openFolderItem, parseRowId, rootItem, VIEW_ID } from "./rows.js";
-import { SHOW_IGNORED } from "./settings.js";
 import { loadedIn, type ExplorerState } from "./state.js";
 
 /** Registers the explorer tree, shown in the left dock. */
@@ -21,9 +22,17 @@ export async function registerTree(state: ExplorerState) {
           }
           const { root, uri } = parseRowId(parentId);
           loadedIn(state, context.window).add(parentId);
-          const showIgnored = (await settings.get(SHOW_IGNORED)) ?? true;
-          const entries = (await files.list(uri)).filter((entry) => showIgnored || !entry.ignored);
-          return entries.sort(compareEntries).map((entry) => entryItem(root, entry));
+          const list = await chainLister();
+          const entries = (await visibleEntries(uri)).sort(compareEntries);
+          return Promise.all(
+            entries.map(async (entry) => {
+              const start = chainEntry(entry);
+              if (list === null || !start.folder) return entryItem(root, entry);
+              const chain = await followChain(start, list);
+              recordChain(state, context.window, parentId, chain.folders);
+              return entryItem(root, entry, chain.folders.length > 1 ? chain : null);
+            }),
+          );
         },
       },
     },

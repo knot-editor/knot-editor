@@ -7,7 +7,7 @@ import { registerClipboard } from "./clipboard.js";
 import { registerCommands } from "./commands.js";
 import { registerMenus } from "./menus.js";
 import { followActive, followMoved } from "./reveal.js";
-import { defineSettings, SHOW_IGNORED } from "./settings.js";
+import { COMPACT_FOLDERS, defineSettings, SHOW_IGNORED } from "./settings.js";
 import { createState } from "./state.js";
 import { registerTree } from "./tree.js";
 import { refreshAll, syncWatches } from "./watch.js";
@@ -22,6 +22,7 @@ export async function start() {
   await registerClipboard(state);
   await registerMenus();
   await settings.observe(SHOW_IGNORED, () => refreshAll(state));
+  await settings.observe(COMPACT_FOLDERS, () => refreshAll(state));
   await workbench.observe(async (event) => {
     switch (event.type) {
       case "activeTargetChanged":
@@ -32,10 +33,13 @@ export async function start() {
         break;
       case "windowClosed":
         state.loaded.delete(event.window);
+        state.chains.delete(event.window);
+        state.reveals.delete(event.window);
         await syncWatches(state);
         break;
       case "workspaceChanged":
         state.loaded.delete(event.workspace.window);
+        state.chains.delete(event.workspace.window);
         await state.view?.invalidate(null, event.workspace.window).catch(() => {});
         await syncWatches(state);
         break;
