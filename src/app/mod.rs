@@ -32,6 +32,7 @@ pub mod model;
 mod personal_config;
 mod personal_config_error;
 mod picker;
+mod picker_queries;
 mod product;
 mod shell_command;
 #[cfg(any(test, feature = "test-support"))]

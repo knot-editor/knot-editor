@@ -47,6 +47,9 @@ pub(crate) fn install_globals(cx: &mut TestAppContext) -> Entity<DocumentCollect
             &crate::app::record_store::StateDatabase::in_memory(cx.background_executor.clone()),
         ),
     ));
+    cx.set_global(crate::app::picker_queries::ApplicationPickerQueries::open(
+        &crate::app::record_store::StateDatabase::in_memory(cx.background_executor.clone()),
+    ));
     documents
 }
 

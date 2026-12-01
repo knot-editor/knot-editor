@@ -597,6 +597,28 @@ impl Picker {
         }
     }
 
+    /// The title, which names the kind of picker.
+    pub(crate) fn title(&self) -> Option<&str> {
+        self.title.as_deref()
+    }
+
+    /// Select the whole query, so typing replaces it.
+    pub(crate) fn select_query(&mut self, cx: &mut Context<Self>) {
+        self.input.update(cx, |input, cx| {
+            input.select_all();
+            cx.notify();
+        });
+    }
+
+    /// The query of the rows: the one set aside while the list shows a
+    /// row's actions.
+    pub(crate) fn rows_query(&self, cx: &App) -> String {
+        match &self.in_actions {
+            Some(saved) => saved.query.clone(),
+            None => self.query(cx),
+        }
+    }
+
     /// The current query.
     pub(crate) fn query(&self, cx: &App) -> String {
         self.input.read(cx).text().to_string()

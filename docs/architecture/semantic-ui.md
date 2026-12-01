@@ -483,6 +483,13 @@ rows that do not answer the field waits for the rows that do, freezing the
 field meanwhile, and then confirms the highlighted row; the window holds the
 keys typed meanwhile ([ordered delivery](commands.md#ordered-delivery)).
 
+A picker that opens without a query of its own reopens with the one it held
+when it settled, selected so typing replaces it (`picker.restoreQuery`). The
+window recalls and remembers it around the picker, keyed by the workspace's
+root URIs and the picker's title, in `knot_model::picker_queries`, and the
+application persists the map as the `picker_queries` record of the state
+database. A window without roots remembers nothing.
+
 A picker may show scope tabs in a strip under its field, the first active
 unless `initialTab` names another.
 Local rows tagged with tab IDs show only in those tabs, untagged rows in

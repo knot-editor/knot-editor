@@ -103,6 +103,12 @@ and `icons.pack` when the user runs Select Icon Pack.
 | `completion.auto` | boolean | `true` | Global | native | Open the editor's completion list while typing a word, after `completion.delay`; a provider's trigger character opens it at once. Show Completions opens it whatever this says. |
 | `completion.delay` | integer | `30` | Global | native | Milliseconds of no typing before typing a word opens the completion list. |
 
+## Pickers
+
+| Key | Type | Default | Scope | Owner | Description |
+| --- | --- | --- | --- | --- | --- |
+| `picker.restoreQuery` | boolean | `true` | Global | native | Reopen a picker with the query it last held in the same workspace, selected so typing replaces it. Each picker, named by its title, remembers its own query, and the queries persist across restarts. A picker that opens with a query of its own keeps that one. |
+
 ## Extensions
 
 | Key | Type | Default | Scope | Owner | Description |

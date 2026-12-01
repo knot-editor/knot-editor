@@ -2350,8 +2350,25 @@ impl KnotWindow {
                 )
             });
         }
+        // A picker that opens with a query of its own keeps it; otherwise it
+        // reopens with the last one it held in this workspace, selected.
+        let workspace_key = knot_model::picker_queries::workspace_key(&self.workspace.snapshot());
+        let picker_title = view.read(cx).title().map(str::to_owned);
+        let remembered = if query.is_empty() {
+            workspace_key
+                .as_deref()
+                .zip(picker_title.as_deref())
+                .and_then(|(workspace, title)| super::picker_queries::recall(workspace, title, cx))
+        } else {
+            None
+        };
         if !query.is_empty() {
             view.update(cx, |picker, cx| picker.set_query(&query, cx));
+        } else if let Some(remembered) = remembered {
+            view.update(cx, |picker, cx| {
+                picker.set_query(&remembered, cx);
+                picker.select_query(cx);
+            });
         }
         let weak = view.downgrade();
         let focus = view.read(cx).focus_handle(cx);
@@ -2407,6 +2424,12 @@ impl KnotWindow {
                     }
                     PickerEvent::Dismissed => TransientOutcome::Dismissed,
                 };
+                if let Some((workspace, title)) =
+                    workspace_key.as_deref().zip(picker_title.as_deref())
+                {
+                    let held = view.read(cx).rows_query(cx);
+                    super::picker_queries::remember(workspace, title, &held, cx);
+                }
                 this.finish_transient(outcome, cx);
             },
         );

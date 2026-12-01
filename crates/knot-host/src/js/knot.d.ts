@@ -569,6 +569,9 @@ declare module "knot" {
     /** Milliseconds of no typing before typing a word opens the completion
      * list. Native default 30. */
     "completion.delay": number;
+    /** Whether a picker reopens with the query it last held in the workspace,
+     * selected so typing replaces it. Native default true. */
+    "picker.restoreQuery": boolean;
     /** How pickers and completion lists match, in order of preference:
      * "prefix", "substring", "flex" (fuzzy), or "orderless" (space-separated
      * parts in any order). A candidate matches if any style matches it, and

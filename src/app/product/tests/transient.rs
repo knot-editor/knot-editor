@@ -618,6 +618,105 @@ fn picker_previews_settle_on_dismissal_and_unload(cx: &mut TestAppContext) {
     assert_ne!(wait_for_command(pending, cx), CommandOutcome::Completed);
 }
 
+fn dismiss_picker(
+    window: &Entity<KnotWindow>,
+    native_window: gpui::AnyWindowHandle,
+    completion: crate::app::CommandExecution,
+    cx: &mut TestAppContext,
+) {
+    let picker = transient_picker(window, cx);
+    cx.update_window(native_window, |_, _, cx| {
+        picker.update(cx, |_, cx| {
+            cx.emit(crate::app::picker::PickerEvent::Dismissed)
+        });
+    })
+    .unwrap();
+    wait_for_command(completion, cx);
+}
+
+fn reopen_preview(
+    window: &Entity<KnotWindow>,
+    native_window: gpui::AnyWindowHandle,
+    cx: &mut TestAppContext,
+) -> (
+    Entity<crate::app::picker::Picker>,
+    crate::app::CommandExecution,
+) {
+    let pending = dispatch_product_command(window, native_window, "transient.preview", cx);
+    wait_for_api_condition(cx, |cx| window.read(cx).transient.is_some());
+    (transient_picker(window, cx), pending)
+}
+
+fn install_root(window: &Entity<KnotWindow>, root: &str, cx: &mut TestAppContext) {
+    window.update(cx, |window, cx| {
+        window.install_workspace(crate::app::resource::ResourceUri::parse(root).unwrap(), cx);
+    });
+}
+
+#[gpui::test]
+fn a_picker_reopens_with_its_last_query_selected_in_the_same_workspace(cx: &mut TestAppContext) {
+    let (_host, _key, window, native_window, completion) = start_preview(cx);
+    // Without a workspace root nothing is remembered.
+    dismiss_picker(&window, native_window, completion, cx);
+    install_root(&window, "mem://one/", cx);
+
+    let (picker, completion) = reopen_preview(&window, native_window, cx);
+    picker.read_with(cx, |picker, cx| assert_eq!(picker.query(cx), ""));
+    picker.update(cx, |picker, cx| picker.set_query("bet", cx));
+    dismiss_picker(&window, native_window, completion, cx);
+
+    let (picker, completion) = reopen_preview(&window, native_window, cx);
+    picker.read_with(cx, |picker, cx| {
+        assert_eq!(picker.query(cx), "bet");
+        assert_eq!(picker.visible_labels(), ["Beta"]);
+    });
+    // The restored text is selected, so typing replaces it.
+    picker.update(cx, |picker, cx| picker.insert_text("g", cx));
+    picker.read_with(cx, |picker, cx| assert_eq!(picker.query(cx), "g"));
+    dismiss_picker(&window, native_window, completion, cx);
+
+    // Another workspace has its own queries.
+    install_root(&window, "mem://two/", cx);
+    let (picker, completion) = reopen_preview(&window, native_window, cx);
+    picker.read_with(cx, |picker, cx| assert_eq!(picker.query(cx), ""));
+    dismiss_picker(&window, native_window, completion, cx);
+
+    // Clearing the query forgets it.
+    install_root(&window, "mem://one/", cx);
+    let (picker, completion) = reopen_preview(&window, native_window, cx);
+    picker.read_with(cx, |picker, cx| assert_eq!(picker.query(cx), "g"));
+    picker.update(cx, |picker, cx| picker.set_query("", cx));
+    dismiss_picker(&window, native_window, completion, cx);
+    let (picker, completion) = reopen_preview(&window, native_window, cx);
+    picker.read_with(cx, |picker, cx| assert_eq!(picker.query(cx), ""));
+    dismiss_picker(&window, native_window, completion, cx);
+}
+
+#[gpui::test]
+fn pickers_open_empty_when_restoring_queries_is_off(cx: &mut TestAppContext) {
+    let (_host, _key, window, native_window, completion) = start_preview(cx);
+    dismiss_picker(&window, native_window, completion, cx);
+    install_root(&window, "mem://one/", cx);
+    cx.update(|cx| {
+        crate::app::settings::set_boolean(crate::app::settings::PICKER_RESTORE_QUERY, false, cx)
+    });
+
+    let (picker, completion) = reopen_preview(&window, native_window, cx);
+    picker.update(cx, |picker, cx| picker.set_query("bet", cx));
+    dismiss_picker(&window, native_window, completion, cx);
+    let (picker, completion) = reopen_preview(&window, native_window, cx);
+    picker.read_with(cx, |picker, cx| assert_eq!(picker.query(cx), ""));
+    dismiss_picker(&window, native_window, completion, cx);
+
+    // Nothing was stored while it was off.
+    cx.update(|cx| {
+        crate::app::settings::set_boolean(crate::app::settings::PICKER_RESTORE_QUERY, true, cx)
+    });
+    let (picker, completion) = reopen_preview(&window, native_window, cx);
+    picker.read_with(cx, |picker, cx| assert_eq!(picker.query(cx), ""));
+    dismiss_picker(&window, native_window, completion, cx);
+}
+
 fn transient_input(
     window: &Entity<KnotWindow>,
     cx: &mut TestAppContext,

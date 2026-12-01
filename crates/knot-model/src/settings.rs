@@ -119,6 +119,8 @@ pub const COMPLETION_STYLES: &str = "completion.styles";
 pub const COMPLETION_AUTO: &str = "completion.auto";
 /// Milliseconds of no typing before typing a word opens the completion list.
 pub const COMPLETION_DELAY: &str = "completion.delay";
+/// Whether a picker reopens with the query it last held in the workspace.
+pub const PICKER_RESTORE_QUERY: &str = "picker.restoreQuery";
 /// Package names that startup and Restart Extension keep from loading.
 pub const EXTENSIONS_DISABLED: &str = "extensions.disabled";
 
@@ -549,6 +551,12 @@ fn native_definitions() -> Vec<SettingDefinition> {
             value_type: SettingType::Integer,
             default: 30.into(),
             description: "Milliseconds of no typing before typing a word opens the completion list; a provider's trigger character opens it at once".into(),
+        },
+        SettingDefinition {
+            key: PICKER_RESTORE_QUERY.into(),
+            value_type: SettingType::Boolean,
+            default: true.into(),
+            description: "Reopen a picker with the query it last held in the workspace, selected so typing replaces it".into(),
         },
         SettingDefinition {
             key: EXTENSIONS_DISABLED.into(),
