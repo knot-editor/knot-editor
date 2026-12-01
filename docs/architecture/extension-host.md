@@ -417,8 +417,9 @@ callbacks are not ordered against another observation's for the same event.
 
 A long-lived [editor handle](commands.md#extension-execution) is notified
 as a root like a setting change: `closed` when the host finds
-its tab presentation gone after an observation refresh, and `selection` when
-its selection changes. A handle's first `onDidChangeSelection` makes the host
+its tab presentation gone after an observation refresh, `selection` when
+its selection changes, and `folds` when its folds change (compared as line
+ranges with their hidden flag, and acknowledged like the selection). A handle's first `onDidChangeSelection` makes the host
 observe the editor entity, so any caret change, motion or edit, reaches it, and
 compare the selection with the last one it saw. Each handle has at most one
 pending notification: the flag stays set until the listener turn starts and

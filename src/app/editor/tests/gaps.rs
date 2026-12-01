@@ -18,7 +18,9 @@ fn hidden_view(cx: &mut TestAppContext) -> (Entity<EditorView>, &mut VisualTestC
     cx.simulate_resize(size(px(600.), px(1600.)));
     cx.run_until_parked();
     let editor = cx.read(|cx| view.read(cx).editor().clone());
-    editor.update(cx, |editor, cx| assert!(editor.fold_hidden(10..90, cx)));
+    editor.update(cx, |editor, cx| {
+        assert!(editor.fold_through(10, 89, true, cx))
+    });
     cx.refresh().unwrap();
     cx.run_until_parked();
     (view, cx)

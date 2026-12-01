@@ -270,13 +270,25 @@ test("an editor handle folds and unfolds line ranges", async () => {
   await editor.fold({ start: 1, end: 8 });
   await editor.fold({ start: 4, end: 6 });
   assert.deepEqual(await editor.folds(), [
-    { start: 1, end: 8 },
-    { start: 4, end: 6 },
+    { start: 1, end: 8, hidden: false },
+    { start: 4, end: 6, hidden: false },
   ]);
   await editor.unfold({ start: 1, end: 8 });
-  assert.deepEqual(await editor.folds(), [{ start: 4, end: 6 }]);
+  assert.deepEqual(await editor.folds(), [{ start: 4, end: 6, hidden: false }]);
   await assert.rejects(editor.fold({ start: 3, end: 99 }), { code: "InvalidRange" });
   await assert.rejects(editor.fold({ start: 3, end: 3 }), TypeError);
+});
+
+test("a hidden fold may span one line and every fold change notifies", async () => {
+  const document = host.addDocument({ text: Array.from({ length: 10 }, (_, line) => `line ${line}\n`).join("") });
+  const window = host.openWindow({ documents: [document] });
+  const editor = await workbench.editor(host.viewTarget(window, 0));
+  const reported: unknown[] = [];
+  await editor.onDidChangeFolds((folds) => { reported.push(folds); });
+  await editor.fold({ start: 3, end: 3 }, { hidden: true });
+  await editor.unfold({ start: 3, end: 3 });
+  assert.deepEqual(reported, [[{ start: 3, end: 3, hidden: true }], []]);
+  await assert.rejects(editor.fold({ start: 3, end: 3 }, { hidden: "yes" } as never), TypeError);
 });
 
 test("reveal top and bottom put the caret's line at that edge of the viewport", async () => {

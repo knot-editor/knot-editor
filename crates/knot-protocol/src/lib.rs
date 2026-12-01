@@ -1107,6 +1107,8 @@ pub enum EditorEvent {
     /// The user dismissed one of the owner's zones since the last
     /// acknowledged notification.
     ZonesClosed,
+    /// The editor's folds changed since the last acknowledged notification.
+    FoldsChanged,
 }
 impl EditorEvent {
     pub fn name(self) -> &'static str {
@@ -1116,6 +1118,7 @@ impl EditorEvent {
             Self::BarsEdited => "bars",
             Self::PopoversClosed => "popovers",
             Self::ZonesClosed => "zones",
+            Self::FoldsChanged => "folds",
         }
     }
 }

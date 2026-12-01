@@ -149,16 +149,23 @@ impl EditorState {
         valid
     }
 
-    /// The hidden folds as line ranges, in the order of [`Self::folds`].
-    pub fn hidden_folds(&self) -> Vec<Range<usize>> {
-        let mut folds: Vec<Range<usize>> = self
+    /// The folds as line ranges with whether each is hidden, in the order of
+    /// [`Self::folds`].
+    pub fn fold_list(&self) -> Vec<(Range<usize>, bool)> {
+        let mut folds: Vec<(Range<usize>, bool)> = self
             .folds
             .iter()
-            .filter(|fold| fold.hidden)
-            .filter_map(|fold| fold.lines.clone())
+            .filter_map(|fold| Some((fold.lines.clone()?, fold.hidden)))
             .collect();
-        folds.sort_by_key(|lines| (lines.start, std::cmp::Reverse(lines.end)));
+        folds.sort_by_key(|(lines, _)| (lines.start, std::cmp::Reverse(lines.end)));
         folds
+    }
+
+    /// The hidden folds as line ranges, in the order of [`Self::folds`].
+    pub fn hidden_folds(&self) -> Vec<Range<usize>> {
+        let mut folds = self.fold_list();
+        folds.retain(|(_, hidden)| *hidden);
+        folds.into_iter().map(|(lines, _)| lines).collect()
     }
 
     /// Show again `count` lines (at least one) of the hidden fold over
@@ -195,13 +202,25 @@ impl EditorState {
         self.after_fold_change(top, buffer);
     }
 
-    /// Collapse the lines an extension named, `start` through `last`
-    /// inclusive; see [`Self::fold`].
-    pub fn fold_through(&mut self, start: u64, last: u64, buffer: &mut BufferModel) -> bool {
+    /// Fold the lines an extension named, `start` through `last` inclusive,
+    /// hidden or collapsed; see [`Self::fold`] and [`Self::fold_hidden`].
+    pub fn fold_through(
+        &mut self,
+        start: u64,
+        last: u64,
+        hidden: bool,
+        buffer: &mut BufferModel,
+    ) -> bool {
         let lines = usize::try_from(start).ok().zip(usize::try_from(last).ok());
         lines
             .and_then(|(start, last)| Some(start..last.checked_add(1)?))
-            .is_some_and(|lines| self.fold(lines, buffer))
+            .is_some_and(|lines| {
+                if hidden {
+                    self.fold_hidden(lines, buffer)
+                } else {
+                    self.fold(lines, buffer)
+                }
+            })
     }
 
     /// Expand the fold over the lines `start` through `last` inclusive, if

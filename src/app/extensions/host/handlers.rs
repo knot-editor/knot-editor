@@ -4947,6 +4947,8 @@ pub(crate) struct FoldArguments {
     pub authority: EditorAuthority,
     pub start: u64,
     pub end: u64,
+    /// Whether the fold hides all its lines; only `editorFold` reads it.
+    pub hidden: bool,
 }
 impl HostArguments for FoldArguments {
     fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
@@ -4954,15 +4956,32 @@ impl HostArguments for FoldArguments {
             authority: EditorAuthority::decode(reader, 2)?,
             start: reader.integer(3)?,
             end: reader.integer(4)?,
+            hidden: reader
+                .optional_boolean(5, "hidden must be a boolean")?
+                .unwrap_or(false),
         })
     }
 }
 
-/// A collapsed fold's first and last buffer lines.
+/// A fold's first and last buffer lines, and whether it hides them all.
 #[derive(Clone, Copy, Debug, PartialEq, serde::Serialize)]
 pub(crate) struct FoldRange {
     pub start: usize,
     pub end: usize,
+    pub hidden: bool,
+}
+
+/// The folds of an editor, in the order of `EditorState::fold_list`.
+pub(crate) fn fold_ranges(editor: &crate::app::editor::Editor) -> Vec<FoldRange> {
+    editor
+        .fold_list()
+        .into_iter()
+        .map(|(lines, hidden)| FoldRange {
+            start: lines.start,
+            end: lines.end - 1,
+            hidden,
+        })
+        .collect()
 }
 
 /// Collapse a range of lines in the captured editor, keeping its first line
@@ -4976,7 +4995,7 @@ pub(crate) async fn editor_fold(
     context.foreground(|host, cx| {
         let editor = host.contextual_editor(&request, arguments.authority, cx)?;
         let folded = editor.update(cx, |editor, cx| {
-            editor.fold_through(arguments.start, arguments.end, cx)
+            editor.fold_through(arguments.start, arguments.end, arguments.hidden, cx)
         });
         folded.then_some(()).ok_or(EditorError::InvalidRange)
     })?
@@ -5009,15 +5028,7 @@ pub(crate) async fn editor_folds(
     let request = context.request;
     context.foreground(|host, cx| {
         let editor = host.contextual_editor(&request, arguments.authority, cx)?;
-        Ok(editor
-            .read(cx)
-            .folds()
-            .into_iter()
-            .map(|lines| FoldRange {
-                start: lines.start,
-                end: lines.end - 1,
-            })
-            .collect())
+        Ok(fold_ranges(editor.read(cx)))
     })?
 }
 
@@ -5039,9 +5050,42 @@ pub(crate) async fn editor_fold_regions(
             .map(|lines| FoldRange {
                 start: lines.start,
                 end: lines.end - 1,
+                hidden: false,
             })
             .collect())
     })?
+}
+
+/// Start notifications for changes of a handle's folds.
+#[host_operation("watchEditorFolds")]
+pub(crate) async fn watch_editor_folds(
+    context: HostContext,
+    arguments: EditorArguments,
+) -> Result<(), AccessError> {
+    let request = context.request;
+    context.foreground(|host, cx| host.watch_editor_folds(&request, arguments.authority, cx))?
+}
+
+/// The folds a notification carries; `None` once the handle is gone.
+#[derive(Clone, Debug, PartialEq, serde::Serialize)]
+pub(crate) struct AcknowledgedFolds(pub Option<Vec<FoldRange>>);
+impl HostSuccess for AcknowledgedFolds {
+    fn encode(self) -> Result<EncodedValue, DecodeError> {
+        encode_json(self)
+    }
+}
+
+/// A fold notification's listener turn began: returns the folds as of now;
+/// see `FoldWatch`.
+#[host_operation("acknowledgeEditorFolds")]
+pub(crate) async fn acknowledge_editor_folds(
+    context: HostContext,
+    arguments: EditorArguments,
+) -> Result<AcknowledgedFolds, AccessError> {
+    let owner = ExtensionKey::new(context.request.extension, context.request.lifecycle);
+    context.foreground(|host, cx| {
+        AcknowledgedFolds(host.acknowledge_editor_folds(owner, arguments.authority, cx))
+    })
 }
 
 #[derive(Clone, Debug, PartialEq)]

@@ -1962,11 +1962,13 @@ declare module "knot" {
   /** Where a document row starts: its 0-based buffer line and UTF-8 byte column. */
   export type RowStart = Readonly<{ line: number; column: number }>;
   /**
-   * A fold over buffer lines: the 0-based `start` line, which stays visible,
-   * through the `end` line, which is after it. Collapsed, it hides the lines
-   * after `start` through `end`.
+   * A fold over buffer lines: the 0-based `start` line through the `end` line.
+   * A collapsed fold keeps `start` visible and hides the lines after it
+   * through `end`; a hidden one hides them all, `start` included.
    */
   export type FoldRange = Readonly<{ start: number; end: number }>;
+  /** A fold as `folds` and `onDidChangeFolds` report it. */
+  export type Fold = Readonly<{ start: number; end: number; hidden: boolean }>;
   /** A selection's ends as UTF-8 byte offsets; equal for a bare caret. */
   export type EditorSelection = Readonly<{ anchor: number; caret: number }>;
   /** One line of a buffer: its 0-based number, the UTF-8 byte offset where it starts, and its text without the
@@ -2181,8 +2183,15 @@ declare module "knot" {
      * @throws HostError with InvalidRange for a range that ends past the last
      * line, or Cancelled/InvalidTarget as other editor calls; TypeError for a
      * range that is not a safe-integer `start` below `end`.
+     *
+     * With `hidden: true` the fold hides every line of `range`, `start`
+     * included, and the view shows one row, `⋯ N hidden lines`, in their
+     * place, with buttons that reveal lines above it, below it, or all
+     * (`editor.foldRevealLines` lines at a time). A hidden fold may span one
+     * line, so `start` may equal `end`. A caret in its lines moves to the line
+     * before it, or after it at the start of the text.
      */
-    fold(range: FoldRange): Promise<void>;
+    fold(range: FoldRange, options?: { hidden?: boolean }): Promise<void>;
     /**
      * Expand the collapsed fold over exactly the lines of `range`, if there is
      * one. Folds nested inside it stay collapsed.
@@ -2190,10 +2199,11 @@ declare module "knot" {
      */
     unfold(range: FoldRange): Promise<void>;
     /**
-     * The collapsed folds, ordered by first line and then outermost first.
+     * The folds, collapsed and hidden, ordered by first line and then
+     * outermost first.
      * @throws HostError with InvalidTarget or Cancelled.
      */
-    folds(): Promise<readonly FoldRange[]>;
+    folds(): Promise<readonly Fold[]>;
     /**
      * The regions of the text that can fold, ordered by first line and then
      * outermost first, from the language's `folds` query or, without one,
@@ -3782,6 +3792,15 @@ declare module "knot" {
       listener: (selection: EditorSelectionWithLines) => void | Promise<void>,
       options: { lines: number },
     ): Promise<Disposable>;
+    /**
+     * Runs after this editor's folds change, by this package, the user, an
+     * edit, or a reveal, with the folds as `folds` reports them when the
+     * listener turn starts. Notifications coalesce as `onDidChangeSelection`'s
+     * do. Resolves once the editor is being followed; changes before then are
+     * not reported.
+     * @throws HostError with InvalidTarget or Cancelled.
+     */
+    onDidChangeFolds(listener: (folds: readonly Fold[]) => void | Promise<void>): Promise<Disposable>;
     /**
      * Runs after the user edits a field of one of the caller's bars on this
      * editor, by typing, deleting, or pasting, with the bar's field texts at

@@ -925,6 +925,7 @@ struct EditorHandle {
     bars: Option<BarWatch>,
     popovers: Option<PopoverWatch>,
     zones: Option<ZoneWatch>,
+    folds: Option<FoldWatch>,
 }
 
 /// An undo group a lifecycle holds open on one buffer. `handle` is the
@@ -980,6 +981,14 @@ struct ZoneWatch {
     closed: Vec<String>,
     pending: bool,
     _subscription: Subscription,
+}
+
+/// Follows an editor's folds for one handle, as `SelectionWatch` follows the
+/// selection.
+struct FoldWatch {
+    last: Vec<handlers::FoldRange>,
+    pending: bool,
+    _observation: Subscription,
 }
 
 /// Owns the one process-wide extension pool and all foreground protocol state.
@@ -2399,6 +2408,7 @@ impl ProductExtensionHost {
                 bars: None,
                 popovers: None,
                 zones: None,
+                folds: None,
             },
         );
         Ok(handlers::EditorAuthority::handle_wire(id))
@@ -2719,6 +2729,81 @@ impl ProductExtensionHost {
         };
         watch.pending = false;
         std::mem::take(&mut watch.closed)
+    }
+
+    /// Start notifying the handle's owner when its editor's folds change.
+    /// Idempotent.
+    pub(super) fn watch_editor_folds(
+        &mut self,
+        request: &knot_protocol::RequestContext,
+        authority: handlers::EditorAuthority,
+        cx: &mut Context<Self>,
+    ) -> Result<(), handlers::AccessError> {
+        let editor = self.contextual_editor(request, authority, cx)?;
+        let handlers::EditorAuthority::Handle(id) = authority else {
+            return Err(handlers::AccessError::InvalidTarget);
+        };
+        let handle = self.editor_handles.get_mut(&id).expect("resolved handle");
+        if handle.folds.is_none() {
+            let last = handlers::fold_ranges(editor.read(cx));
+            let observation = cx.observe(&editor, move |host, editor, cx| {
+                host.editor_folds_observed(id, &editor, cx)
+            });
+            handle.folds = Some(FoldWatch {
+                last,
+                pending: false,
+                _observation: observation,
+            });
+        }
+        Ok(())
+    }
+
+    fn editor_folds_observed(
+        &mut self,
+        id: u64,
+        editor: &Entity<crate::app::editor::Editor>,
+        cx: &App,
+    ) {
+        let current = handlers::fold_ranges(editor.read(cx));
+        let Some(handle) = self.editor_handles.get_mut(&id) else {
+            return;
+        };
+        let Some(watch) = handle.folds.as_mut() else {
+            return;
+        };
+        if watch.last == current {
+            return;
+        }
+        watch.last = current;
+        if !watch.pending {
+            watch.pending = true;
+            let _ = self.pool.dispatch_editor_event(
+                handle.owner,
+                handlers::EditorAuthority::handle_wire(id),
+                knot_protocol::EditorEvent::FoldsChanged,
+            );
+        }
+    }
+
+    /// A fold notification's listener turn has started: returns the folds as
+    /// of now, `None` when the handle is gone, and later changes queue the
+    /// next notification.
+    pub(super) fn acknowledge_editor_folds(
+        &mut self,
+        owner: ExtensionKey,
+        authority: handlers::EditorAuthority,
+        cx: &App,
+    ) -> Option<Vec<handlers::FoldRange>> {
+        let handlers::EditorAuthority::Handle(id) = authority else {
+            return None;
+        };
+        let handle = self
+            .editor_handles
+            .get_mut(&id)
+            .filter(|handle| handle.owner == owner)?;
+        handle.folds.as_mut()?.pending = false;
+        let editor = handle.view.editor(cx)?;
+        Some(handlers::fold_ranges(editor.read(cx)))
     }
 
     pub(super) fn release_editor(&mut self, owner: ExtensionKey, id: u64, cx: &mut App) {

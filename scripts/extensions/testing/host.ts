@@ -33,8 +33,10 @@ type FakeTab = {
   /** How the last `setSelection` revealed the caret, if any did. */
   reveal: "nearest" | "center" | "always-center" | "top" | "bottom" | null;
   keyContexts: Set<string>;
-  /** The collapsed folds. The fake keeps them but still counts rows as lines. */
-  folds: Knot.FoldRange[];
+  /** The folds. The fake keeps them but still counts rows as lines. */
+  folds: Knot.Fold[];
+  /** Fold listeners of the long-lived handles bound to this tab. */
+  foldListeners: Set<(folds: readonly Knot.Fold[]) => void | Promise<void>>;
   /** Lines the viewport shows; the view's `top` is its first line. */
   viewportLines: number;
   /** The caret style the extension chose, or null for the default bar. */
@@ -1027,6 +1029,7 @@ export function present(target: Knot.WindowTarget, id: Knot.DocumentId) {
     view: { anchor: 0, caret: 0, top: 0, scrollX: 0 },
     keyContexts: new Set(),
     folds: [],
+    foldListeners: new Set(),
     cursorStyle: null,
     decorations: [],
     blocks: [],
@@ -1650,6 +1653,12 @@ export async function dismissPopover(
   for (const listener of [...tab.popoverListeners]) await listener(close);
 }
 
+/** Runs the fold listeners of the handles bound to `tab` with its folds. */
+async function notifyFolds(tab: FakeTab) {
+  const folds = [...tab.folds].sort((a, b) => a.start - b.start || b.end - a.end).map((fold) => ({ ...fold }));
+  for (const listener of [...tab.foldListeners]) await listener(folds);
+}
+
 /** Closes the caller's zone `id` on the window's selected editor as the user's
  * Escape would and runs the close listeners; a zone that is not open does
  * nothing. */
@@ -1833,17 +1842,24 @@ function editor(tab: FakeTab): Knot.Editor {
       }
       return line;
     },
-    fold: async ({ start, end }) => {
+    fold: async ({ start, end }, options) => {
       const tab = live();
-      if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start < 0 || start >= end) {
+      const hidden = options?.hidden === true;
+      if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start < 0 ||
+          (hidden ? start > end : start >= end)) {
         throw new TypeError("a fold needs a start below its end");
       }
       if (end >= lineRanges(document(tab.document).text).length) throw hostError("InvalidRange");
-      if (!tab.folds.some((fold) => fold.start === start && fold.end === end)) tab.folds.push({ start, end });
+      if (!tab.folds.some((fold) => fold.start === start && fold.end === end)) {
+        tab.folds.push({ start, end, hidden });
+        await notifyFolds(tab);
+      }
     },
     unfold: async ({ start, end }) => {
       const tab = live();
+      const before = tab.folds.length;
       tab.folds = tab.folds.filter((fold) => fold.start !== start || fold.end !== end);
+      if (tab.folds.length !== before) await notifyFolds(tab);
     },
     folds: async () =>
       [...live().folds].sort((a, b) => a.start - b.start || b.end - a.end).map((fold) => ({ ...fold })),
@@ -2026,6 +2042,7 @@ function editorHandle(target: Knot.ViewNodeTarget): Knot.EditorHandle {
   const barListeners = new Set<(edit: Knot.EditorBarEdit) => void | Promise<void>>();
   const popoverListeners = new Set<(close: Knot.EditorPopoverClose) => void | Promise<void>>();
   const zoneListeners = new Set<(close: Knot.EditorZoneClose) => void | Promise<void>>();
+  const foldListeners = new Set<(folds: readonly Knot.Fold[]) => void | Promise<void>>();
   let disposed = false;
   const live = editor(tab);
   const guard =
@@ -2110,6 +2127,17 @@ function editorHandle(target: Knot.ViewNodeTarget): Knot.EditorHandle {
         }),
       };
     },
+    async onDidChangeFolds(listener) {
+      if (disposed) throw hostError("InvalidTarget");
+      tab.foldListeners.add(listener);
+      foldListeners.add(listener);
+      return {
+        ...disposers(async () => {
+          tab.foldListeners.delete(listener);
+          foldListeners.delete(listener);
+        }),
+      };
+    },
     async onDidCloseZone(listener) {
       if (disposed) throw hostError("InvalidTarget");
       tab.zoneListeners.add(listener);
@@ -2130,6 +2158,8 @@ function editorHandle(target: Knot.ViewNodeTarget): Knot.EditorHandle {
       popoverListeners.clear();
       for (const listener of zoneListeners) tab.zoneListeners.delete(listener);
       zoneListeners.clear();
+      for (const listener of foldListeners) tab.foldListeners.delete(listener);
+      foldListeners.clear();
       listeners.clear();
       selectionListeners.clear();
       barListeners.clear();

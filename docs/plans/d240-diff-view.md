@@ -144,7 +144,7 @@ The tab's toolbar and the opener's actions are documented in
 [version control](../architecture/version-control.md#the-diff-package).
 Collapse Unchanged joins the toolbar with checkpoint 10.
 
-### 8. Hidden folds in the editor ✅
+### 8. Hidden folds in the editor
 
 - The native hidden fold: a `⋯ N hidden lines` row with reveal-above,
   reveal-below, and reveal-all, `editor.foldRevealLines`, native icon
@@ -166,10 +166,10 @@ for painting and pointer hits alike; it is documented in
 API changes.
 **Review gate:** a `Try:` command that hides ranges in the current editor.
 
-**Implementation context:** `FoldArguments` and `editor_fold` in
-`src/app/extensions/host/handlers.rs`; the handle and event in
-`crates/knot-host/src/js/bootstrap.ts` and `knot.d.ts`, mirroring
-`onDidChangeSelection` / `SelectionWatch` in `src/app/extensions/host.rs`.
+`folds()` and the event report `{ start, end, hidden }`; the event follows
+`onDidChangeSelection` (`FoldWatch` in `src/app/extensions/host.rs`). Review
+with `Try: hidden folds scratch`, `Try: hide ranges here`, and `Try: hide first
+and last lines`.
 
 ### 10. Collapse unchanged
 

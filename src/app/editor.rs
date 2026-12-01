@@ -705,13 +705,6 @@ impl Editor {
         self.update_state(cx, |editor, buffer| editor.fold(lines, buffer))
     }
 
-    /// Hide the lines `lines` behind a row of their own; see
-    /// [`EditorState::fold_hidden`].
-    #[cfg(test)]
-    pub(crate) fn fold_hidden(&mut self, lines: Range<usize>, cx: &mut Context<Self>) -> bool {
-        self.update_state(cx, |editor, buffer| editor.fold_hidden(lines, buffer))
-    }
-
     /// Show again the lines of the hidden fold over `lines` that `reveal`
     /// names, as many from an end as `editor.foldRevealLines` says.
     pub(crate) fn reveal_fold(
@@ -734,9 +727,15 @@ impl Editor {
 
     /// Collapse the lines `start` through `last` inclusive; see
     /// [`EditorState::fold_through`].
-    pub(crate) fn fold_through(&mut self, start: u64, last: u64, cx: &mut Context<Self>) -> bool {
+    pub(crate) fn fold_through(
+        &mut self,
+        start: u64,
+        last: u64,
+        hidden: bool,
+        cx: &mut Context<Self>,
+    ) -> bool {
         self.update_state(cx, |editor, buffer| {
-            editor.fold_through(start, last, buffer)
+            editor.fold_through(start, last, hidden, buffer)
         })
     }
 
@@ -745,6 +744,12 @@ impl Editor {
         self.update_state(cx, |editor, buffer| {
             editor.unfold_through(start, last, buffer)
         });
+    }
+
+    /// The folds as line ranges with whether each is hidden; see
+    /// [`EditorState::fold_list`].
+    pub(crate) fn fold_list(&self) -> Vec<(Range<usize>, bool)> {
+        self.state.fold_list()
     }
 
     /// The regions the language's `folds` query or, without one, the text's

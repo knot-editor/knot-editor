@@ -342,14 +342,25 @@ function barValue(value: unknown) {
     message,
   };
 }
-function foldRange(value: unknown) {
+function foldRange(value: unknown, hidden = false) {
   expectRecord(value, "fold range must be an object");
   const { start, end } = value;
   if (typeof start !== "number" || typeof end !== "number" ||
-      !Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start < 0 || start >= end) {
-    throw new TypeError("a fold needs a non-negative safe integer start below its end");
+      !Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start < 0 ||
+      (hidden ? start > end : start >= end)) {
+    throw new TypeError(hidden
+      ? "a hidden fold needs a non-negative safe integer start that is not past its end"
+      : "a fold needs a non-negative safe integer start below its end");
   }
   return [start, end];
+}
+function foldHidden(options: unknown) {
+  if (options === undefined) return false;
+  expectRecord(options, "fold options must be an object");
+  if (options.hidden !== undefined && typeof options.hidden !== "boolean") {
+    throw new TypeError("fold option hidden must be a boolean");
+  }
+  return options.hidden === true;
 }
 function byteRange(value: unknown) {
   expectRecord(value, "range must be an object");
@@ -976,9 +987,10 @@ function editorFor(authority: Native) {
       if (!isNonNegativeInteger(cells)) throw new TypeError("cells must be a non-negative safe integer");
       return request("editorColumnAtCells", authority, line, cells);
     },
-    async fold(range: unknown) {
-      const [start, end] = foldRange(range);
-      await request("editorFold", authority, start, end);
+    async fold(range: unknown, options?: unknown) {
+      const hidden = foldHidden(options);
+      const [start, end] = foldRange(range, hidden);
+      await request("editorFold", authority, start, end, hidden);
     },
     async unfold(range: unknown) {
       const [start, end] = foldRange(range);
@@ -986,7 +998,7 @@ function editorFor(authority: Native) {
     },
     async folds() {
       const folds = await request("editorFolds", authority);
-      return Object.freeze(folds.map(({ start, end }: Native) => Object.freeze({ start, end })));
+      return Object.freeze(folds.map(({ start, end, hidden }: Native) => Object.freeze({ start, end, hidden })));
     },
     async foldRegions() {
       const regions = await request("editorFoldRegions", authority);
@@ -1125,10 +1137,13 @@ type EditorEntry = {
   watchingPopovers: Promise<unknown> | null;
   zoneListeners: Set<Fn>;
   watchingZones: Promise<unknown> | null;
+  foldListeners: Set<Fn>;
+  watchingFolds: Promise<unknown> | null;
   selectionTurn?: Promise<unknown>;
   barsTurn?: Promise<unknown>;
   popoversTurn?: Promise<unknown>;
   zonesTurn?: Promise<unknown>;
+  foldsTurn?: Promise<unknown>;
 };
 const editorHandles = new Map<Native, EditorEntry>();
 
@@ -1141,6 +1156,7 @@ export async function openEditor(target: unknown) {
     barListeners: new Set(), watchingBars: null,
     popoverListeners: new Set(), watchingPopovers: null,
     zoneListeners: new Set(), watchingZones: null,
+    foldListeners: new Set(), watchingFolds: null,
   };
   editorHandles.set(authority, entry);
   const owned = ownership(() => {
@@ -1150,6 +1166,7 @@ export async function openEditor(target: unknown) {
     entry.barListeners.clear();
     entry.popoverListeners.clear();
     entry.zoneListeners.clear();
+    entry.foldListeners.clear();
   }, () => request("releaseEditor", authority));
   return Object.freeze({
     ...editorFor(authority),
@@ -1199,6 +1216,15 @@ export async function openEditor(target: unknown) {
       });
       return disposableHandle({ dispose: async () => { entry.zoneListeners.delete(listener); } });
     },
+    async onDidChangeFolds(listener: unknown) {
+      expectFunction(listener, "onDidChangeFolds requires a listener");
+      owned.assertActive();
+      await registerCallable(() => entry.foldListeners.add(listener), async () => {
+        entry.watchingFolds ??= request("watchEditorFolds", authority);
+        try { await entry.watchingFolds; } catch (error) { entry.watchingFolds = null; throw error; }
+      });
+      return disposableHandle({ dispose: async () => { entry.foldListeners.delete(listener); } });
+    },
     [Symbol.asyncDispose]: () => owned.dispose(),
   });
 }
@@ -1222,6 +1248,12 @@ globalThis.__knotDispatchEditorEvent = async (authority, kind) => {
     return inTurn(entry, "popoversTurn", async () => {
       await whenRegistered(() => entry.popoverListeners.size > 0);
       return dispatchPopovers(authority, entry);
+    });
+  }
+  if (kind === "folds") {
+    return inTurn(entry, "foldsTurn", async () => {
+      await whenRegistered(() => entry.foldListeners.size > 0);
+      return dispatchFolds(authority, entry);
     });
   }
   if (kind === "zones") {
@@ -1277,6 +1309,16 @@ async function dispatchPopovers(authority: Native, entry: EditorEntry) {
     for (const listener of [...entry.popoverListeners]) calls.push(Promise.resolve().then(() => listener(event)));
   }
   const results = await Promise.allSettled(calls);
+  const failure = results.find((result) => result.status === "rejected");
+  if (failure) throw failure.reason;
+}
+
+async function dispatchFolds(authority: Native, entry: EditorEntry) {
+  // Acknowledge first, so changes during the listeners queue one more turn.
+  const folds = await request("acknowledgeEditorFolds", authority);
+  if (folds === null) return;
+  const event = Object.freeze(folds.map(({ start, end, hidden }: Native) => Object.freeze({ start, end, hidden })));
+  const results = await Promise.allSettled([...entry.foldListeners].map((listener) => listener(event)));
   const failure = results.find((result) => result.status === "rejected");
   if (failure) throw failure.reason;
 }

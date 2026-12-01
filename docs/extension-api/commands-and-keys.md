@@ -36,6 +36,10 @@ A command run in a document editor also receives `context.editor`, a handle on
 that editor; it is null for terminals, trees, and text frames. It reads and
 moves the selection, saves and restores the view, and answers display queries
 for motions: rows and the viewport, display cells, and folds.
+`fold(range, { hidden: true })` hides every line of the range behind one row
+with buttons that reveal lines (`editor.foldRevealLines` at a time), and a
+handle's `onDidChangeFolds` reports the folds, collapsed and hidden, after any
+change.
 
 ```js
 await commands.register("example.go-to-start", async ({ editor, buffer }) => {

@@ -319,11 +319,11 @@ fn restored_folds_clamp_to_shorter_text_and_drop_when_empty() {
 #[test]
 fn extension_folds_take_inclusive_lines_and_reject_other_ranges() {
     let mut f = editor();
-    assert!(f.editor.fold_through(2, 4, &mut f.buffer));
+    assert!(f.editor.fold_through(2, 4, false, &mut f.buffer));
     assert_eq!(f.editor.folds(), vec![2..5]);
-    assert!(!f.editor.fold_through(2, 2, &mut f.buffer));
-    assert!(!f.editor.fold_through(8, 10, &mut f.buffer));
-    assert!(!f.editor.fold_through(1, u64::MAX, &mut f.buffer));
+    assert!(!f.editor.fold_through(2, 2, false, &mut f.buffer));
+    assert!(!f.editor.fold_through(8, 10, false, &mut f.buffer));
+    assert!(!f.editor.fold_through(1, u64::MAX, false, &mut f.buffer));
     f.editor.unfold_through(2, 4, &mut f.buffer);
     assert!(f.editor.folds().is_empty());
 }

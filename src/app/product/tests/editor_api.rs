@@ -938,12 +938,94 @@ fn editor_handle_folds_lines_and_counts_only_the_rows_left_visible(cx: &mut Test
         reported,
         concat!(
             "undefined|undefined|InvalidRange|TypeError|TypeError|",
-            r#"[{"start":1,"end":5},{"start":2,"end":3}]|"#,
+            r#"[{"start":1,"end":5,"hidden":false},{"start":2,"end":3,"hidden":false}]|"#,
             r#"{"line":7,"column":0}|"#,
-            r#"undefined|[{"start":2,"end":3}]|[]"#,
+            r#"undefined|[{"start":2,"end":3,"hidden":false}]|[]"#,
         )
     );
     cx.read(|cx| assert_eq!(editor.read(cx).folds(), [2..4]));
+}
+
+const FOLDS_SOURCE: &str = r#"
+import { commands, workbench } from "knot";
+let handle;
+await commands.register("folds.attach", async () => {
+  const { snapshot } = await workbench.observe(() => {});
+  handle = await workbench.editor(snapshot.windows[0].panes[0].tabs.find((tab) => tab.target === snapshot.windows[0].panes[0].selected).root.target);
+  await handle.onDidChangeFolds(async (folds) => {
+    await workbench.writeClipboardText(JSON.stringify(folds));
+  });
+});
+await commands.register("folds.hide", async () => {
+  await handle.fold({ start: 2, end: 5 }, { hidden: true });
+});
+await commands.register("folds.hide-one", async () => {
+  await handle.fold({ start: 7, end: 7 }, { hidden: true });
+});
+await commands.register("folds.hide-bad", async () => {
+  try { await handle.fold({ start: 1, end: 2 }, { hidden: "yes" }); } catch (error) {
+    await workbench.writeClipboardText(error.name);
+  }
+});
+"#;
+
+#[gpui::test]
+#[allow(clippy::single_range_in_vec_init)]
+fn hidden_folds_follow_the_api_and_every_fold_change_notifies(cx: &mut TestAppContext) {
+    use knot_protocol::ExtensionKey;
+    let documents = install_globals(cx);
+    let host = cx.update(super::super::super::extensions::host::install);
+    let key = ExtensionKey::new(ExtensionId::new(724), ExtensionLifecycleId::new(1));
+    host.update(cx, |host, cx| {
+        let execution = host.load_test_source(key, FOLDS_SOURCE).unwrap();
+        cx.spawn(async move |_, _| execution.await.unwrap())
+            .detach();
+    });
+    wait_for_api_condition(cx, |cx| {
+        cx.global::<ApplicationProductCommands>()
+            .0
+            .read(cx)
+            .catalog()
+            .borrow()
+            .resolve("folds.attach")
+            .is_ok()
+    });
+    let document = cx.update(|cx| create_untitled_document(&documents, cx));
+    let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
+    model.update(cx, |model, _| {
+        model.replace(0..0, &"line\n".repeat(10)).unwrap()
+    });
+    let window = headless_window(document, model, cx);
+    let native_window = Headless;
+    cx.run_until_parked();
+    let editor = active_editor(&window, cx);
+    let run = |name: &'static str, cx: &mut TestAppContext| {
+        let execution = dispatch_product_command(&window, native_window, name, cx);
+        assert_eq!(wait_for_command(execution, cx), CommandOutcome::Completed);
+    };
+    run("folds.attach", cx);
+
+    run("folds.hide", cx);
+    wait_for_api_condition(cx, |cx| {
+        clipboard_text(cx).as_deref() == Some(r#"[{"start":2,"end":5,"hidden":true}]"#)
+    });
+    cx.read(|cx| assert_eq!(editor.read(cx).hidden_folds(), [2..6]));
+
+    // A single line may hide, and a native reveal notifies too.
+    run("folds.hide-one", cx);
+    wait_for_api_condition(cx, |cx| {
+        clipboard_text(cx).as_deref()
+            == Some(r#"[{"start":2,"end":5,"hidden":true},{"start":7,"end":7,"hidden":true}]"#)
+    });
+    editor.update(cx, |editor, cx| {
+        editor.reveal_fold(&(2..6), crate::app::editor::FoldReveal::All, cx)
+    });
+    wait_for_api_condition(cx, |cx| {
+        clipboard_text(cx).as_deref() == Some(r#"[{"start":7,"end":7,"hidden":true}]"#)
+    });
+
+    run("folds.hide-bad", cx);
+    wait_for_api_condition(cx, |cx| clipboard_text(cx).as_deref() == Some("TypeError"));
 }
 
 const SELECTION_SOURCE: &str = r#"
