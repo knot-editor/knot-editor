@@ -100,6 +100,8 @@ type FakeView = {
   text: string;
   /** The dot on the tool's stripe button. */
   badge: "info" | "error" | null;
+  /** The toolbar actions of a tree view, as last set. */
+  actions: readonly Knot.TreeAction[];
   invalidations: number;
   /** The invalidated parents (null for the root), oldest first. */
   invalidated: { parent: string | null; window: Knot.WindowTarget | undefined }[];
@@ -3273,6 +3275,7 @@ export const api: KnotApi = {
         visible: contribution.placement?.visible ?? true,
         text: "",
         badge: null,
+        actions: (contribution as { actions?: readonly Knot.TreeAction[] }).actions ?? [],
         invalidations: 0,
         invalidated: [],
         reveals: [],
@@ -3299,6 +3302,9 @@ export const api: KnotApi = {
         },
         setBadge: async (badge) => {
           registered.badge = badge;
+        },
+        setActions: async (actions) => {
+          registered.actions = [...actions];
         },
         invalidate: async (parent, window) => {
           registered.invalidations += 1;

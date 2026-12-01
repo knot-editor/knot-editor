@@ -377,6 +377,36 @@ fn a_row_command_receives_the_gesture_and_the_row_arguments(cx: &mut TestAppCont
 }
 
 #[gpui::test]
+fn set_frame_actions_replaces_the_toolbar_and_drops_a_stale_focus(cx: &mut TestAppContext) {
+    let tree = tree(cx);
+    let action = |label: &str, toggled| TreeAction {
+        label: label.into(),
+        command: "example.run".into(),
+        arguments: CommandArgumentValue::Null,
+        icon: None,
+        menu_only: false,
+        show_on_hover: false,
+        toggled,
+    };
+    tree.update(cx, |tree, cx| {
+        tree.register_provider(
+            "example.git",
+            owner(TreeProviderRegistrationId::new(6)),
+            vec![action("A", false), action("B", false)],
+            cx,
+        )
+        .unwrap();
+        tree.enter_action_focus(cx);
+        assert_eq!(tree.action_focus_for_test(), Some((None, 0)));
+        tree.set_frame_actions(vec![action("C", true)], cx);
+        assert_eq!(tree.frame_actions_for_test(), vec![action("C", true)]);
+        assert_eq!(tree.action_focus_for_test(), Some((None, 0)));
+        tree.set_frame_actions(Vec::new(), cx);
+        assert_eq!(tree.action_focus_for_test(), None);
+    });
+}
+
+#[gpui::test]
 fn actions_carry_arguments_and_enter_keyboard_focus(cx: &mut TestAppContext) {
     let registration = TreeProviderRegistrationId::new(6);
     let tree = tree(cx);
@@ -388,6 +418,7 @@ fn actions_carry_arguments_and_enter_keyboard_focus(cx: &mut TestAppContext) {
         icon: None,
         menu_only: false,
         show_on_hover: false,
+        toggled: false,
     };
     let generation = tree.update(cx, |tree, cx| {
         tree.register_provider("example.git", owner(registration), vec![frame_action], cx)
@@ -408,6 +439,7 @@ fn actions_carry_arguments_and_enter_keyboard_focus(cx: &mut TestAppContext) {
         icon: Some("action.stage".into()),
         menu_only: false,
         show_on_hover: false,
+        toggled: false,
     };
     tree.update(cx, |tree, cx| {
         assert!(tree.apply_response(
@@ -1277,6 +1309,7 @@ fn a_hover_only_action_stays_an_inline_action(cx: &mut TestAppContext) {
         icon: None,
         menu_only: false,
         show_on_hover: true,
+        toggled: false,
     }];
     fixture.load(cx, vec![row]);
     // Only its button's visibility depends on the pointer, so keyboard action
@@ -1343,6 +1376,7 @@ fn inline_actions_of_a_row_with_detail_sit_under_its_text(cx: &mut TestAppContex
         icon: None,
         menu_only: false,
         show_on_hover,
+        toggled: false,
     };
     let mut with_button = detailed("with", "text", None);
     with_button.actions = vec![action(false)];

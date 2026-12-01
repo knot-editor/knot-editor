@@ -407,6 +407,19 @@ impl TreeView {
         Ok(())
     }
 
+    /// Replace the toolbar actions; the window's header repaints.
+    pub(crate) fn set_frame_actions(&mut self, actions: Vec<TreeAction>, cx: &mut Context<Self>) {
+        self.frame_actions = actions;
+        if self
+            .action_focus
+            .as_ref()
+            .is_some_and(|focus| focus.row.is_none() && focus.index >= self.frame_actions.len())
+        {
+            self.action_focus = None;
+        }
+        cx.notify();
+    }
+
     pub(crate) fn invalidate(
         &mut self,
         registration: TreeProviderRegistrationId,
@@ -1055,6 +1068,7 @@ impl TreeView {
         let text = theme.paint_color(color::TEXT);
         let focused_background = theme.paint_color(color::LIST_SELECTED_BACKGROUND);
         let hover = theme.paint_color(color::BUTTON_HOVER_BACKGROUND);
+        let pressed = theme.paint_color(color::LIST_SELECTED_BACKGROUND);
         let focused_index = tree
             .action_focus
             .as_ref()
@@ -1079,6 +1093,7 @@ impl TreeView {
                     .text_xs()
                     .text_color(text)
                     .cursor_pointer()
+                    .when(action.toggled, |button| button.bg(pressed))
                     .when(focused_index == Some(action_index), |button| {
                         button.bg(focused_background)
                     })

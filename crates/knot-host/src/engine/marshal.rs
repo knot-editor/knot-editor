@@ -1250,6 +1250,7 @@ pub(super) fn tree_action_from_v8<'s>(
         icon: icon_name_property(scope, object)?,
         menu_only: optional_flag_property(scope, object, "menuOnly")?,
         show_on_hover: optional_flag_property(scope, object, "showOnHover")?,
+        toggled: optional_flag_property(scope, object, "toggled")?,
     })
 }
 

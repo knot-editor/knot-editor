@@ -459,6 +459,31 @@ impl ExtensionSemanticBridge {
         Ok(id)
     }
 
+    /// Replace a tree view's toolbar actions in its definition, so windows
+    /// opened later start with them, and in every live instance.
+    pub(crate) fn set_view_actions(
+        &mut self,
+        request: &RequestContext,
+        registration: TreeProviderRegistrationId,
+        actions: Vec<TreeAction>,
+        cx: &mut App,
+    ) -> Result<(), SemanticError> {
+        self.validate(request)?;
+        let kind = self.owned_tree_kind(registration, request)?;
+        let entry = self
+            .tree_registrations
+            .get_mut(&registration)
+            .expect("owned registration exists");
+        if entry.definition.content != ViewContentKind::Tree {
+            return Err(SemanticError::ContentKindMismatch);
+        }
+        entry.definition.actions = actions.clone();
+        for view in self.live_tree_views(&kind, None) {
+            view.update(cx, |tree, cx| tree.set_frame_actions(actions.clone(), cx));
+        }
+        Ok(())
+    }
+
     pub(crate) fn invalidate_tree_provider(
         &mut self,
         request: &RequestContext,

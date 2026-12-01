@@ -53,7 +53,10 @@ disclosure, and keeps them visible. Items carry optional muted text under the la
 `detail`, an optional `statusText` at the row's top right, and a
 `badge` naming a [color key](languages-and-themes.md#register-a-theme-and-define-colors), such as
 `warning` or `text.muted`, and either kind may declare command-backed `actions`. A
-contribution's own `actions` populate the frame toolbar. An item or action may
+contribution's own `actions` populate the frame toolbar, and
+`view.setActions(actions)` replaces them in every window, including windows
+opened later. A toolbar action with `toggled: true` draws pressed, so a button
+can show a setting's state. An item or action may
 name an [icon](languages-and-themes.md#define-icons-packs-and-associations); an action with an `icon`
 renders as an icon button and shows its `label` as a tooltip.
 

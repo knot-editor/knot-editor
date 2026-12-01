@@ -1692,6 +1692,27 @@ impl HostArguments for ViewBadgeArguments {
 }
 
 #[derive(Clone, Debug, PartialEq)]
+pub(crate) struct ViewActionsArguments {
+    pub registration: TreeProviderRegistrationId,
+    pub actions: Vec<TreeAction>,
+}
+impl HostArguments for ViewActionsArguments {
+    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
+        let actions = serde_json::to_value(reader.command_arguments(3)?)
+            .ok()
+            .and_then(|value| serde_json::from_value::<Vec<TreeAction>>(value).ok())
+            .ok_or(DecodeError::Type("invalid view actions"))?;
+        Ok(Self {
+            registration: TreeProviderRegistrationId::new(reader.integer(2)?),
+            actions,
+        })
+    }
+    fn provider_mutation(&self) -> Option<ProviderIdentity> {
+        Some(ProviderIdentity::Tree(self.registration))
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
 pub(crate) struct ViewOperationArguments {
     pub registration: TreeProviderRegistrationId,
     pub window: Option<String>,
@@ -3085,6 +3106,18 @@ pub(crate) async fn set_view_badge(
 ) -> Result<(), SemanticError> {
     let request = context.request;
     context.foreground(|host, cx| host.set_view_badge(&request, arguments, cx))?
+}
+
+#[host_operation("setViewActions")]
+pub(crate) async fn set_view_actions(
+    context: HostContext,
+    arguments: ViewActionsArguments,
+) -> Result<(), SemanticError> {
+    let request = context.request;
+    context.foreground(|host, cx| {
+        host.semantics
+            .set_view_actions(&request, arguments.registration, arguments.actions, cx)
+    })?
 }
 
 #[host_operation("showView")]

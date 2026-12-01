@@ -79,6 +79,7 @@ fn the_header_hides_its_tool_and_shows_the_tree_frame_actions(cx: &mut TestAppCo
                 icon: None,
                 menu_only: false,
                 show_on_hover: false,
+                toggled: false,
             }],
             cx,
         )
@@ -160,6 +161,52 @@ fn the_header_hides_its_tool_and_shows_the_tree_frame_actions(cx: &mut TestAppCo
         let pane = window.maximized.unwrap();
         window.toggle_maximize(pane, cx);
     });
+    let mut visual = VisualTestContext::from_window(native_window, cx);
+
+    // Replacing the toolbar repaints the header with the new buttons.
+    assert!(
+        visual
+            .debug_bounds("extension-tree-frame-action-1")
+            .is_none()
+    );
+    drop(visual);
+    tree.update(cx, |tree, cx| {
+        let mut actions = tree.frame_actions_for_test();
+        actions.push(TreeAction {
+            label: "Compact".into(),
+            command: "example.compact".into(),
+            arguments: CommandArgumentValue::Null,
+            icon: None,
+            menu_only: false,
+            show_on_hover: false,
+            toggled: true,
+        });
+        tree.set_frame_actions(actions, cx);
+    });
+    settle(cx);
+    let mut visual = VisualTestContext::from_window(native_window, cx);
+    assert!(
+        visual
+            .debug_bounds("extension-tree-frame-action-1")
+            .is_some()
+    );
+    drop(visual);
+    tree.update(cx, |tree, cx| {
+        let mut actions = tree.frame_actions_for_test();
+        actions.pop();
+        tree.set_frame_actions(actions, cx);
+    });
+    settle(cx);
+    let mut visual = VisualTestContext::from_window(native_window, cx);
+    assert!(
+        visual
+            .debug_bounds("extension-tree-frame-action-1")
+            .is_none()
+    );
+    let action = visual
+        .debug_bounds("extension-tree-frame-action-0")
+        .unwrap();
+    drop(visual);
     let mut visual = VisualTestContext::from_window(native_window, cx);
 
     // Clicking it runs the command and leaves keyboard focus in the tree.

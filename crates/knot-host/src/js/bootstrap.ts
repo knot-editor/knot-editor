@@ -466,6 +466,7 @@ function treeAction(value: unknown) {
     icon: iconRef(value.icon),
     menuOnly: value.menuOnly == null ? false : flag(value.menuOnly, "tree action menuOnly must be a boolean"),
     showOnHover: value.showOnHover == null ? false : flag(value.showOnHover, "tree action showOnHover must be a boolean"),
+    toggled: value.toggled == null ? false : flag(value.toggled, "tree action toggled must be a boolean"),
     arguments: value.arguments === undefined ? null : validateJsonValue(value.arguments),
   };
 }
@@ -2082,6 +2083,10 @@ export async function registerView(contribution: unknown) {
         throw new TypeError("view badge must be info, error, or null");
       }
       await owned.track(request("setViewBadge", registration, badge));
+    },
+    async setActions(actions: unknown) {
+      owned.assertActive();
+      await owned.track(request("setViewActions", registration, treeActions(actions)));
     },
     async invalidate(parentId: unknown, window: unknown) {
       owned.assertActive();

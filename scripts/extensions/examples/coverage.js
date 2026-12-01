@@ -355,6 +355,7 @@ async function exerciseViewsAndDocuments() {
   await tree.show(); await tree.show(target); await tree.hide(target); await tree.toggle(); await tree.toggle(target);
   await tree.focus(); await tree.focus(target);
   await tree.setBadge("info"); await tree.setBadge("error"); await tree.setBadge(null);
+  await tree.setActions([{ label: "Pressed", icon: "action.refresh", command: "coverage.command", toggled: true }]);
   await tree.invalidate(); await tree.invalidate(null); await tree.invalidate("row", target);
   await tree.reveal(["row"]); await tree.reveal(["row"], target);
   const container = await workbench.registerView({

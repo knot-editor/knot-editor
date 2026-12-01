@@ -2500,6 +2500,8 @@ declare module "knot" {
     readonly menuOnly?: boolean;
     /** Show the button on a row only while the row is pointed at or selected. */
     readonly showOnHover?: boolean;
+    /** Draw the button pressed. It applies to the buttons of the view's toolbar. */
+    readonly toggled?: boolean;
   }
   /**
    * Native tree semantics. Optional description, icon and command are nullable.
@@ -2688,6 +2690,14 @@ declare module "knot" {
      * Cancelled on teardown.
      */
     setBadge(badge: "info" | "error" | null): Promise<void>;
+    /**
+     * Replace the toolbar actions of a tree view in every window, including
+     * windows opened later.
+     * @throws HostError with OwnershipDisposed after disposal starts,
+     * ContentKindMismatch for a view that isn't a tree, or Cancelled on
+     * teardown.
+     */
+    setActions(actions: readonly TreeAction[]): Promise<void>;
     /**
      * Invalidate root children when parentId is omitted/null, otherwise that
      * parent's children. Omitting window invalidates every live instance; an
