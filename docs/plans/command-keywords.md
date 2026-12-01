@@ -40,47 +40,16 @@ reach for.
 
 ### 1. Keywords in the command model and API ✅
 
-`keywords` flows from both declaration routes to `commands.list`.
+Done: `keywords` flows from `#[command(...)]` and `commands.register` to
+`commands.list`; registration rejects blank or non-text keywords. See
+[commands](../architecture/commands.md) and
+[commands and keys API](../extension-api/commands-and-keys.md).
 
-**Implementation context:**
-- `crates/knot-model/src/commands/catalog.rs`: add `keywords: Vec<String>` to
-  `CommandMetadata` (default empty in `From<&str>`) and `CommandDefinition`.
-- `crates/knot-handler-macros/src/lib.rs` (option parsing near line 93, and the
-  generated metadata near line 229) and `NativeCommandMetadata` in
-  `src/app/commands/declarations.rs` (a `&'static [&'static str]`; update
-  `titled`, and the assembly check that rejects conflicting metadata).
-- Extensions: `registerCommand` in `crates/knot-host/src/js/bootstrap.ts`
-  validates `keywords` (array of text) and passes it to the `registerCommand`
-  request; decode it in `RegisterCommandArguments`
-  (`src/app/extensions/host/handlers.rs` near line 3420); add it to
-  `CommandOptions` in `crates/knot-host/src/js/knot.d.ts`.
-- `knot_protocol::CommandInfo` (`crates/knot-protocol/src/lib.rs:905`) and the
-  `commands.list` handler (`handlers.rs` near line 3570) return `keywords`.
-- Docs: `docs/extension-api/commands-and-keys.md` and
-  `docs/architecture/commands.md`.
+### 2. The actions tab matches keywords ✅
 
-**Validation:** catalog test that keywords survive registration; macro test for
-the new option and its rejection of non-list values; host test for `register`
-validation and `commands.list` output.
-
-**Review gate:** API shape and names.
-
-### 2. The actions tab matches keywords ✅ (pending review gate)
-
-**Implementation context:** `extensions/@knot/search-everywhere/src/lists.ts`
-(the actions list near line 85): add the keywords as a third candidate group
-after titles and names, with the same index folding, so title and name hits
-rank above keyword hits; keyword rows carry no `labelMatches`. Mirror the
-tests in `extensions/@knot/search-everywhere/test/extension.test.ts` and
-`crates/knot-ext-workbench/tests/workbench/search_everywhere.rs`. Update the
-palette paragraph in `docs/architecture/commands.md`.
-
-**Validation:** extension test that a keyword finds its command, ranks below a
-title match, adds no highlight, and does not duplicate a row already found by
-title.
-
-**Review gate:** try it in the real app with a `post-init.js` registering
-`Try:` commands that carry keywords.
+Done: the Search Everywhere actions tab matches keywords below title and name
+hits, with no highlight and no duplicate row; checked in the real app. See
+[commands](../architecture/commands.md).
 
 ### 3. Review every command for keywords
 
