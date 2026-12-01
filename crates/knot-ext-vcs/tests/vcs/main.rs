@@ -29,3 +29,17 @@ pub(crate) fn texts(
         .unwrap();
     vec![(original.text, modified.text)]
 }
+
+/// Waits for `ready`, moving the clock on so the debounce of an edit elapses:
+/// the test clock otherwise moves only while something blocks on it.
+#[track_caller]
+pub(crate) fn wait_past_debounce(
+    cx: &mut gpui::TestAppContext,
+    mut ready: impl FnMut(&mut gpui::TestAppContext) -> bool,
+) {
+    knot::test_support::wait_until(cx, |cx| {
+        cx.executor()
+            .advance_clock(std::time::Duration::from_millis(50));
+        ready(cx)
+    });
+}

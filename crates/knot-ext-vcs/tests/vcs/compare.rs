@@ -4,6 +4,8 @@
 use gpui::TestAppContext;
 use knot::test_support::{CommandOutcome, FoldReveal, TestProduct, TestWindow};
 
+use super::wait_past_debounce as wait_until;
+
 const PROBE_MANIFEST: &str = r#"{ "name": "@knot/test-probe", "apiVersion": 1, "version": "0.1.0", "main": "dist/main.js", "requires": ["@knot/diff"] }"#;
 const PROBE: &str = r#"
 import { diffs } from "@knot/diff";
@@ -56,16 +58,6 @@ fn packages() -> &'static [knot_bundled::BundledSource] {
         sources: &[("dist/main.js", PROBE)],
     });
     Box::leak(packages.into_boxed_slice())
-}
-
-/// Waits for `ready`, moving the clock on so the debounce of an edit elapses.
-#[track_caller]
-fn wait_until(cx: &mut TestAppContext, mut ready: impl FnMut(&mut TestAppContext) -> bool) {
-    knot::test_support::wait_until(cx, |cx| {
-        cx.executor()
-            .advance_clock(std::time::Duration::from_millis(50));
-        ready(cx)
-    });
 }
 
 fn run(window: &TestWindow, command: &str, cx: &mut TestAppContext) {

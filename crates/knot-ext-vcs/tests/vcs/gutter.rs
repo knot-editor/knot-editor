@@ -144,7 +144,7 @@ fn a_file_equal_to_its_baseline_shows_nothing_until_it_is_edited(cx: &mut TestAp
     assert!(bars(&window, cx).is_empty());
 
     window.append("e\n", cx);
-    wait_until(cx, |cx| !bars(&window, cx).is_empty());
+    super::wait_past_debounce(cx, |cx| !bars(&window, cx).is_empty());
     assert_eq!(bars(&window, cx), [(4, "bar", "diff.added".to_owned())]);
 }
 
