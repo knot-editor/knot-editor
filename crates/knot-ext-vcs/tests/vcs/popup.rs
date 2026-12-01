@@ -35,7 +35,7 @@ fn changed(
 const BUTTONS: [&str; 4] = [
     "Previous Hunk",
     "Next Hunk",
-    "Revert Hunk",
+    "Discard Hunk",
     "Compare with Last Commit",
 ];
 const COPY: &str = "Copy Hunk";
@@ -129,11 +129,11 @@ fn alt_f5_moves_an_open_popup_and_does_not_open_one(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn reverting_restores_the_baseline_in_one_undo_step_and_closes_the_popup(cx: &mut TestAppContext) {
+fn discarding_restores_the_baseline_in_one_undo_step_and_closes_the_popup(cx: &mut TestAppContext) {
     let (_product, window, _directory) = changed(cx);
     window.click_gutter_bar(0, cx);
     wait_until(cx, |cx| !window.zones(cx).is_empty());
-    window.click_zone_button("Revert Hunk", cx);
+    window.click_zone_button("Discard Hunk", cx);
     wait_until(cx, |cx| text(&window, cx) == "a\nb\nd\ne\n");
     wait_until(cx, |cx| window.zones(cx).is_empty());
 
@@ -158,7 +158,7 @@ fn the_commands_work_on_the_hunk_at_the_caret(cx: &mut TestAppContext) {
     // The removal of `c`, and then the added line.
     window.set_view(5, 5, 0, cx);
     assert_eq!(
-        window.run_command("vcs.revertHunk", cx),
+        window.run_command("vcs.discardHunk", cx),
         CommandOutcome::Completed
     );
     wait_until(cx, |cx| text(&window, cx) == "A\nb\nc\nd\ne\n");
@@ -168,7 +168,7 @@ fn the_commands_work_on_the_hunk_at_the_caret(cx: &mut TestAppContext) {
 fn a_caret_on_no_change_leaves_the_commands_unavailable(cx: &mut TestAppContext) {
     let (_product, window, _directory) = changed(cx);
     window.set_view(2, 2, 0, cx);
-    for command in ["vcs.showHunk", "vcs.revertHunk"] {
+    for command in ["vcs.showHunk", "vcs.discardHunk"] {
         assert_eq!(window.run_command(command, cx), CommandOutcome::Unavailable);
     }
     assert!(window.zones(cx).is_empty());

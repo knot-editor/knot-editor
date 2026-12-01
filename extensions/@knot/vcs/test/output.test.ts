@@ -21,7 +21,7 @@ async function backend(id: string) {
     baseline: () => null,
     status: () => ({ files: [], groups: [] }),
    
-    rollback: () => {},
+    discard: () => {},
     commitOptions: () => [],
     commitMessage: () => null,
     commit: () => null,

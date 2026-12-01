@@ -64,9 +64,9 @@ baseline lines, so its zone is only the toolbar and has no strip. Changes inside
 a line are not highlighted. A deletion's wedge is clickable within half a row
 of the boundary it points at.
 
-The toolbar has Previous Hunk, Next Hunk, the backend's buttons (below), Revert Hunk, Compare with Last Commit
+The toolbar has Previous Hunk, Next Hunk, the backend's buttons (below), Discard Hunk, Compare with Last Commit
 (`vcs.showChanges` at the hunk's line), and Copy Hunk, which an insertion omits.
-`vcs.revertHunk` replaces the hunk's current lines with its baseline lines in
+`vcs.discardHunk` replaces the hunk's current lines with its baseline lines in
 one edit at the diffed revision, one undo step, restoring a missing final
 newline exactly. `vcs.copyHunk` copies the baseline lines. Both work from the
 palette on the hunk at the caret.
@@ -154,9 +154,9 @@ keeping it for double-click or Enter. When the repository's status is pulled aga
 the original and staged texts are replaced in place, so staging never closes or moves
 the tab; it closes only when the file has no diff left.
 
-`vcs.rollbackFile` (Rollback File) works from the palette on the focused editor's
+`vcs.discardFile` (Discard File) works from the palette on the focused editor's
 file. It confirms, saying that unsaved edits will be lost when the document is
-dirty, calls the backend's `rollback({ repository, path })`, which restores the
+dirty, calls the backend's `discard({ repository, path })`, which restores the
 path to its baseline on disk, and reloads the document from disk with no Reload or
 Keep prompt after it.
 
@@ -210,7 +210,7 @@ for the hunk at the caret of its modified editor, which is a view of the
 working document the gutter already follows. `@knot/vcs` records the tab each
 of its diffs opens in, and keeps a zone `vcs.hunk` open in that editor with
 only the toolbar: the badge, Previous and Next Hunk, the backend's buttons, and
-Revert Hunk, without Compare (it is a diff already) and Copy (the original
+Discard Hunk, without Compare (it is a diff already) and Copy (the original
 lines are on screen). The zone moves as the caret moves between hunks, closes
 on a line outside any hunk, and follows staging and edits. Inline, it sits
 above the hunk's original lines. A diff never opens the popup: Show Hunk (the
@@ -333,7 +333,7 @@ not register.
   `git` call over literal pathspecs: Stage (`git add`) on Unstaged, Conflicts, and
   Untracked; Unstage (`git restore --staged`) on Staged; Discard (`git restore`,
   or deleting untracked files) on Unstaged and Untracked, after a confirmation;
-  and Rollback (`git restore --source=HEAD --staged --worktree`) on Staged and
+  and Discard Including Staged (`git restore --source=HEAD --staged --worktree`) on Staged and
   Unstaged, menu only and after a confirmation. Each acts only on the files its
   group lists at or below the row's path, so a folder or header never touches
   another group's files. A file that is added but not in HEAD is unstaged and left

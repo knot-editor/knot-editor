@@ -49,7 +49,7 @@ async function backend(id: string, roots: string[], fake: Fake) {
       return { files: [], groups: groups as never };
     },
    
-    rollback: () => {},
+    discard: () => {},
     commitOptions: () => [
       { id: "amend", label: "Amend" },
       { id: "signoff", label: "Sign-off", tooltip: "Add a Signed-off-by line" },

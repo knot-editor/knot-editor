@@ -83,7 +83,7 @@ async function backend(id: string, answers: Answers) {
       const staged = answers.staged?.(repository, file);
       return staged === undefined ? { text } : { text, staged };
     },
-    status: () => ({ files: [], groups: [] }), rollback: () => {}, commitOptions: () => [], commitMessage: () => null, commit: () => null,
+    status: () => ({ files: [], groups: [] }), discard: () => {}, commitOptions: () => [], commitMessage: () => null, commit: () => null,
     hunkActions: () => [],
     ref: (repository) => (answers.ref ?? (() => null))(repository),
   });

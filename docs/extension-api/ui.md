@@ -557,7 +557,7 @@ const editor = await workbench.editor(target);
 await editor.openPopover("hunk", {
   anchor: { start: 10, end: 12 },
   width: "editor",
-  toolbar: [{ label: "Revert", icon: "vcs.revert", command: "vcs.revert-hunk" }],
+  toolbar: [{ label: "Discard", icon: "vcs.discardHunk", command: "vcs.discard-hunk" }],
   layout: { type: "column", children: [{ type: "editor", buffer: baseline, maxLines: 8 }] },
 });
 await editor.onDidClosePopover(({ popover, reason }) => forget(popover, reason));
@@ -601,7 +601,7 @@ const editor = await workbench.editor(target);
 await editor.openZone("hunk", {
   line: 10,
   focus: true,
-  toolbar: [{ label: "Revert", icon: "vcs.revert", command: "vcs.revert-hunk" }],
+  toolbar: [{ label: "Discard", icon: "vcs.discardHunk", command: "vcs.discard-hunk" }],
   layout: { type: "column", children: [{ type: "editor", buffer: baseline, maxLines: 8 }] },
 });
 await editor.onDidCloseZone(({ zone }) => forget(zone));

@@ -1,6 +1,6 @@
 import { icons, processes, workbench } from "knot";
 import { backendContract, vcs } from "@knot/vcs";
-import { registerActions, rollback } from "./actions.js";
+import { registerActions, discard } from "./actions.js";
 import { baseline } from "./baseline.js";
 import { commit, commitMessage, commitOptions } from "./commit.js";
 import { isMissingProgram } from "./git.js";
@@ -31,7 +31,7 @@ if (await available()) {
   await icons.define("git.stage", { lucide: "plus" });
   await icons.define("git.unstage", { lucide: "minus" });
   await icons.define("git.discard", { lucide: "undo-2" });
-  await icons.define("git.rollback", { lucide: "rotate-ccw" });
+  await icons.define("git.discardWithStaged", { lucide: "rotate-ccw" });
   await icons.define("git.stageHunk", { lucide: "plus" });
   await icons.define("git.unstageHunk", { lucide: "check" });
   await registerActions();
@@ -50,7 +50,7 @@ if (await available()) {
     },
     baseline: ({ repository, file }) => baseline(repository, file).catch(() => null),
     status: (repository) => status(repository).catch(() => ({ files: [], groups: [] })),
-    rollback: ({ repository, path }) => rollback(repository, path),
+    discard: ({ repository, path }) => discard(repository, path),
     commitOptions: () => commitOptions,
     commitMessage: ({ repository, options }) => commitMessage(repository, options),
     commit: ({ repository, message, options }, { window }) => commit(repository, message, options, window),

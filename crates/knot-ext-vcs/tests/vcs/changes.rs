@@ -341,13 +341,19 @@ fn discard_restores_tracked_files_and_deletes_untracked_ones_after_asking(cx: &m
 }
 
 #[gpui::test]
-fn rollback_restores_head_and_unstages_an_added_file(cx: &mut TestAppContext) {
+fn discard_including_staged_restores_head_and_unstages_an_added_file(cx: &mut TestAppContext) {
     let (_product, _window, tree, directory) = show_windowed(cx);
     let root = directory.path();
     git(root, &["add", "new.txt"]);
     wait_until(cx, |cx| !tree.labels(cx).contains(&"Untracked".to_owned()));
 
-    act(&tree, "Staged", "git.rollback", Some("Roll Back"), cx);
+    act(
+        &tree,
+        "Staged",
+        "git.discardWithStaged",
+        Some("Discard"),
+        cx,
+    );
     wait_porcelain(root, " M a.txt\n M src/b.txt\n?? new.txt\n", cx);
     assert_eq!(std::fs::read_to_string(root.join("s.txt")).unwrap(), "s1\n");
     assert_eq!(
@@ -357,7 +363,7 @@ fn rollback_restores_head_and_unstages_an_added_file(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn rollback_file_restores_the_focused_file_and_reloads_its_document(cx: &mut TestAppContext) {
+fn discard_file_restores_the_focused_file_and_reloads_its_document(cx: &mut TestAppContext) {
     let (_product, window, _tree, directory) = show_windowed(cx);
     let root = directory.path();
     window.open_path(&root.join("a.txt"), cx);
@@ -368,15 +374,15 @@ fn rollback_file_restores_the_focused_file_and_reloads_its_document(cx: &mut Tes
     window.append("unsaved\n", cx);
     window.focus_document(cx);
 
-    let command = window.start_command("vcs.rollbackFile", cx);
+    let command = window.start_command("vcs.discardFile", cx);
     wait_until(cx, |cx| cx.has_pending_prompt());
     cx.simulate_prompt_answer("Cancel");
     assert_eq!(command.finish(cx), CommandOutcome::Completed);
     assert_eq!(std::fs::read_to_string(root.join("a.txt")).unwrap(), "a2\n");
 
-    let command = window.start_command("vcs.rollbackFile", cx);
+    let command = window.start_command("vcs.discardFile", cx);
     wait_until(cx, |cx| cx.has_pending_prompt());
-    cx.simulate_prompt_answer("Roll Back");
+    cx.simulate_prompt_answer("Discard");
     assert_eq!(command.finish(cx), CommandOutcome::Completed);
     assert_eq!(std::fs::read_to_string(root.join("a.txt")).unwrap(), "a1\n");
     wait_until(cx, |cx| window.document_texts(cx) == ["a1\n"]);

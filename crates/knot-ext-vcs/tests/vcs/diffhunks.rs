@@ -16,7 +16,7 @@ const UNSTAGED: [&str; 5] = [
     "Previous Hunk",
     "Next Hunk",
     "Stage Hunk",
-    "Revert Hunk",
+    "Discard Hunk",
 ];
 
 fn git(directory: &Path, args: &[&str]) {
@@ -115,11 +115,11 @@ fn stage_hunk_from_the_toolbar_stages_it_and_swaps_the_button(cx: &mut TestAppCo
 }
 
 #[gpui::test]
-fn revert_hunk_from_the_toolbar_restores_the_baseline_lines(cx: &mut TestAppContext) {
+fn discard_hunk_from_the_toolbar_restores_the_baseline_lines(cx: &mut TestAppContext) {
     let (_product, window, _directory) = show(cx);
     window.set_composite_caret(1, 2, cx);
     wait_until(cx, |cx| !zones(&window, cx).is_empty());
-    window.click_composite_zone_button("Revert Hunk", cx);
+    window.click_composite_zone_button("Discard Hunk", cx);
     wait_until(cx, |cx| {
         window.composite_editors(cx)[1].text == "1\n2\n3\n4\n5\n6\n7\nEIGHT\n"
     });

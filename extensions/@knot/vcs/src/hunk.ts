@@ -1,7 +1,7 @@
-// What a hunk means for the popup: which hunk a line belongs to, its baseline text, and the edit that reverts it.
+// What a hunk means for the popup: which hunk a line belongs to, its baseline text, and the edit that discards it.
 import type { Buffer, ByteRange, DiffHunk } from "knot";
 
-/** The buffer reads the revert edit needs. */
+/** The buffer reads the discard edit needs. */
 export type Lines = Pick<Buffer, "lineCount" | "lineRange">;
 
 /** The hunk whose new lines contain `line`, else the removal at it. */
@@ -24,11 +24,11 @@ export function baselineText(baseline: string, { old }: DiffHunk): string {
 }
 
 /**
- * The edit that reverts a hunk: the byte range of its current lines, with
+ * The edit that discards a hunk: the byte range of its current lines, with
  * their terminators, and the baseline text to put there. A removal has an
  * empty range where the lines were.
  */
-export async function revertEdit(
+export async function discardEdit(
   baseline: string,
   hunk: DiffHunk,
   buffer: Lines,

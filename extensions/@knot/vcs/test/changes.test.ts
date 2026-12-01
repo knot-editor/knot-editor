@@ -70,7 +70,7 @@ type Answers = { groups: Group[]; files?: Entry[]; baseline?: (file: string) => 
 
 const STAGE: GroupAction = { label: "Stage", icon: "git.stage", command: "git.stage", on: ["file", "folder", "group"] as const, showOnHover: true };
 const DISCARD: GroupAction = { label: "Discard All Changes", icon: "git.discard", command: "git.discard", on: ["file"], showOnHover: true };
-const ROLLBACK: GroupAction = { label: "Rollback", command: "git.rollback", on: ["file"], menuOnly: true };
+const DISCARD_WITH_STAGED: GroupAction = { label: "Discard Including Staged", command: "git.discardWithStaged", on: ["file"], menuOnly: true };
 
 async function backend(id: string, answers: Answers, root = ROOT) {
   await running();
@@ -79,7 +79,7 @@ async function backend(id: string, answers: Answers, root = ROOT) {
     repositoryOf: () => null,
     baseline: ({ file }) => (answers.baseline ?? (() => null))(file),
     status: () => ({ files: answers.files ?? [], groups: answers.groups as never }),
-    rollback: () => {},
+    discard: () => {},
     commitOptions: () => [],
     commitMessage: () => null,
     commit: () => null,
@@ -150,7 +150,7 @@ test("the list layout is one ordered list, each file with its directory as detai
 });
 
 test("a file row carries its resource, ID, activation, and the actions of the backend then the menu", () => {
-  const unstaged = group("unstaged", "Unstaged", [`${ROOT}/a.txt`], [STAGE, ROLLBACK, { label: "Stage All", command: "git.stage", on: ["group"] as const }]);
+  const unstaged = group("unstaged", "Unstaged", [`${ROOT}/a.txt`], [STAGE, DISCARD_WITH_STAGED, { label: "Stage All", command: "git.stage", on: ["group"] as const }]);
   const [file] = folderChildren(REPOSITORY, unstaged, ROOT);
   assert.equal(file!.id, idOf(["file", "one", ROOT, "unstaged", `${ROOT}/a.txt`]));
   assert.equal(file!.resource, `${ROOT}/a.txt`);
@@ -158,7 +158,7 @@ test("a file row carries its resource, ID, activation, and the actions of the ba
   assert.deepEqual(file!.arguments, { backend: "one", repository: ROOT, group: "unstaged", file: `${ROOT}/a.txt` });
   assert.deepEqual(
     file!.actions!.map((action) => action.label),
-    ["Stage", "Rollback", "Show Diff", "Open File", "Copy Path", "Copy Relative Path", "Copy File Name", file!.actions!.at(-1)!.label],
+    ["Stage", "Discard Including Staged", "Show Diff", "Open File", "Copy Path", "Copy Relative Path", "Copy File Name", file!.actions!.at(-1)!.label],
   );
   const stage = file!.actions![0]!;
   assert.deepEqual(stage.arguments, { repository: ROOT, group: "unstaged", path: `${ROOT}/a.txt` });
@@ -308,7 +308,7 @@ test("the diff's toolbar actions are the backend's hover file actions, then open
   host.addDocument({ uri: FILE, text: "new\n" });
   const UNSTAGE: GroupAction = { label: "Unstage", icon: "git.unstage", command: "git.unstage", on: ["file", "folder"], showOnHover: true };
   const answers: Answers = {
-    groups: [group("unstaged", "Unstaged", [FILE], [STAGE, DISCARD, ROLLBACK])],
+    groups: [group("unstaged", "Unstaged", [FILE], [STAGE, DISCARD, DISCARD_WITH_STAGED])],
     files: [{ file: FILE, status: "modified" }],
     baseline: () => ({ text: "old\n" }),
   };

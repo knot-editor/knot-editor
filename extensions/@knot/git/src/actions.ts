@@ -1,4 +1,4 @@
-// The actions of the Changes view and `rollback`. Each acts on the exact
+// The actions of the Changes view and `discard`. Each acts on the exact
 // files that a group lists below the row's path, so a folder or a group header
 // never touches files that belong to another group, and runs one `git` call
 // per kind of change.
@@ -47,8 +47,8 @@ async function restore(repository: string, paths: readonly string[]) {
   if (added.length > 0) await unstage(repository, added);
 }
 
-/** Restores `path` to HEAD, as `vcs.rollbackFile` asks. */
-export async function rollback(repository: string, path: string) {
+/** Restores `path` to HEAD, as `vcs.discardFile` asks. */
+export async function discard(repository: string, path: string) {
   const paths = await listed(repository, path, ["staged", "unstaged"]);
   if (paths.length > 0) await restore(repository, paths);
 }
@@ -57,7 +57,7 @@ async function confirmed(title: string, message: string, confirmLabel: string) {
   return (await workbench.showConfirmation({ title, message, confirmLabel })).kind === "confirmed";
 }
 
-/** Registers `git.stage`, `git.unstage`, `git.discard`, and `git.rollback`. */
+/** Registers `git.stage`, `git.unstage`, `git.discard`, and `git.discardWithStaged`. */
 export async function registerActions() {
   const act = (
     name: string,
@@ -103,15 +103,15 @@ export async function registerActions() {
       }),
     ),
     await act(
-      "git.rollback",
-      "Git: Rollback",
+      "git.discardWithStaged",
+      "Git: Discard Including Staged Changes",
       "Restore a file, folder, or group to the last commit, in the index and on disk.",
       own,
       restore,
       (what) => ({
-        title: `Roll back ${what}?`,
+        title: `Discard ${what}?`,
         message: "Staged and unstaged changes are discarded and cannot be recovered.",
-        confirmLabel: "Roll Back",
+        confirmLabel: "Discard",
       }),
     ),
   ];

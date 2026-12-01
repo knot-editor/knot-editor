@@ -120,14 +120,14 @@ const UNSTAGE = [
   action("Unstage All", "git.unstage", "git.unstage", ["group"], { showOnHover: true }),
 ];
 const DISCARD = [action("Discard All Changes", "git.discard", "git.discard", ["group", "folder", "file"], { showOnHover: true })];
-const ROLLBACK = [action("Rollback", "git.rollback", "git.rollback", ["group", "folder", "file"], { menuOnly: true })];
+const DISCARD_WITH_STAGED = [action("Discard Including Staged", "git.discardWithStaged", "git.discardWithStaged", ["group", "folder", "file"], { menuOnly: true })];
 
 /** The groups of the repository, in order; Conflicts is listed only when there are any. */
 function groupsOf(repository: string, found: Groups) {
   const uris = (paths: string[]) => paths.map((path) => below(repository, path.replace(/\/+$/, "")));
   const groups = [
-    { id: "staged", label: "Staged", files: uris(found.staged), actions: [...UNSTAGE, ...ROLLBACK] },
-    { id: "unstaged", label: "Unstaged", files: uris(found.unstaged), actions: [...STAGE, ...DISCARD, ...ROLLBACK] },
+    { id: "staged", label: "Staged", files: uris(found.staged), actions: [...UNSTAGE, ...DISCARD_WITH_STAGED] },
+    { id: "unstaged", label: "Unstaged", files: uris(found.unstaged), actions: [...STAGE, ...DISCARD, ...DISCARD_WITH_STAGED] },
     { id: "conflicts", label: "Conflicts", files: uris(found.conflicts), actions: [...STAGE] },
     { id: "untracked", label: "Untracked", files: uris(found.untracked), actions: [...STAGE, ...DISCARD] },
   ];

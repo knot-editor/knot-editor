@@ -21,7 +21,7 @@ import type {
 } from "knot";
 import { backendContract, vcs } from "./contract.js";
 import { colorOf, contributionsOf, SHOW_HUNK, stagedFlags } from "./gutter.js";
-import { baselineText, hunkAt, revertEdit } from "./hunk.js";
+import { baselineText, discardEdit, hunkAt } from "./hunk.js";
 import { targetLine, type Direction } from "./navigation.js";
 import { createDiscovery, isGone, type Repository } from "./repositories.js";
 import { createRefs } from "./ref.js";
@@ -40,9 +40,9 @@ const ATTEMPTS = 5;
 /** The zone ID of the hunk popup. */
 const POPUP = "vcs.hunk";
 
-export const ROLLBACK_FILE = "vcs.rollbackFile";
+export const DISCARD_FILE = "vcs.discardFile";
 export const SHOW_CHANGES = "vcs.showChanges";
-export const REVERT_HUNK = "vcs.revertHunk";
+export const DISCARD_HUNK = "vcs.discardHunk";
 export const COPY_HUNK = "vcs.copyHunk";
 export const CLOSE_HUNK = "vcs.closeHunk";
 
@@ -454,7 +454,7 @@ export async function start(): Promise<Disposable> {
     }
   }
 
-  /** The toolbar of a hunk: its state, navigation, the backend's actions, revert, and optionally copy and compare. */
+  /** The toolbar of a hunk: its state, navigation, the backend's actions, discard, and optionally copy and compare. */
   async function toolbarOf(follow: Follow, hunk: DiffHunk, staged: boolean, { copy, compare }: { copy: boolean; compare: boolean }) {
     const line = Math.min(hunk.new.start, (await follow.buffer.lineCount()) - 1);
     const at = (await follow.buffer.lineRange(line)).startByteOffset;
@@ -468,7 +468,7 @@ export async function start(): Promise<Disposable> {
       { label: "Previous Hunk", icon: "vcs.previousHunk", command: PREVIOUS_HUNK },
       { label: "Next Hunk", icon: "vcs.nextHunk", command: NEXT_HUNK },
       ...backendActions,
-      { label: "Revert Hunk", icon: "vcs.revertHunk", command: REVERT_HUNK, arguments: here },
+      { label: "Discard Hunk", icon: "vcs.discardHunk", command: DISCARD_HUNK, arguments: here },
       ...(compare ? [{ label: "Compare with Last Commit", icon: "vcs.compare", command: SHOW_CHANGES, arguments: here }] : []),
       // An insertion has no baseline lines to copy.
       ...(copy ? [{ label: "Copy Hunk", icon: "vcs.copyHunk", command: COPY_HUNK, arguments: here }] : []),
@@ -656,9 +656,9 @@ export async function start(): Promise<Disposable> {
   };
 
   /** Replaces the hunk's current lines with its baseline lines. */
-  const revertHunk = async (context: CommandContext) => {
+  const discardHunk = async (context: CommandContext) => {
     const { buffer, hunk, baseline, revision } = await hunkOf(context);
-    await buffer.applyEdits([await revertEdit(baseline, hunk, buffer)], { ifRevision: revision });
+    await buffer.applyEdits([await discardEdit(baseline, hunk, buffer)], { ifRevision: revision });
   };
 
   /** Copies the baseline's lines that the hunk replaced. */
@@ -706,23 +706,23 @@ export async function start(): Promise<Disposable> {
   };
 
   /** Restores the focused file to its baseline after a confirmation, and reloads its document. */
-  const rollbackFile = async ({ buffer }: CommandContext) => {
+  const discardFile = async ({ buffer }: CommandContext) => {
     const follow = [...follows.values()].find((candidate) => candidate.buffer === buffer);
     if (follow === undefined || follow.uri === null || follow.repository === null) commands.unavailable();
     const { backend, root } = follow.repository;
     const name = decodeURIComponent(follow.uri.slice(follow.uri.lastIndexOf("/") + 1));
     const document = await documents.get(follow.id);
     const answer = await workbench.showConfirmation({
-      title: `Roll back ${name}?`,
+      title: `Discard ${name}?`,
       message:
         document?.dirty === true
           ? "Its changes, including unsaved edits, are discarded and cannot be recovered."
           : "Its changes are discarded and cannot be recovered.",
-      confirmLabel: "Roll Back",
+      confirmLabel: "Discard",
     });
     if (answer.kind !== "confirmed") return;
     try {
-      await (await backendContract(backend).client()).rollback({ repository: root, path: follow.uri });
+      await (await backendContract(backend).client()).discard({ repository: root, path: follow.uri });
     } catch (error) {
       if (!isGone(error)) throw error;
       drop(backend);
@@ -733,7 +733,7 @@ export async function start(): Promise<Disposable> {
 
   await icons.define("vcs.previousHunk", { lucide: "arrow-up" });
   await icons.define("vcs.nextHunk", { lucide: "arrow-down" });
-  await icons.define("vcs.revertHunk", { lucide: "undo-2" });
+  await icons.define("vcs.discardHunk", { lucide: "undo-2" });
   await icons.define("vcs.copyHunk", { lucide: "copy" });
   await icons.define("vcs.compare", { lucide: "git-compare" });
   await icons.define("vcs.openFile", { lucide: "square-pen" });
@@ -742,8 +742,8 @@ export async function start(): Promise<Disposable> {
       title: "Show Hunk",
       description: "Show the version control baseline's lines for the hunk at the cursor.",
     }),
-    await commands.register(REVERT_HUNK, revertHunk, {
-      title: "Revert Hunk",
+    await commands.register(DISCARD_HUNK, discardHunk, {
+      title: "Discard Hunk",
       description: "Replace the hunk at the cursor with its version control baseline.",
     }),
     await commands.register(CLOSE_HUNK, closeHunk, {
@@ -758,8 +758,8 @@ export async function start(): Promise<Disposable> {
       title: "Compare with Last Commit",
       description: "Open the file's differences from its version control baseline.",
     }),
-    await commands.register(ROLLBACK_FILE, rollbackFile, {
-      title: "Rollback File",
+    await commands.register(DISCARD_FILE, discardFile, {
+      title: "Discard File",
       description: "Restore the file to its version control baseline, discarding its changes.",
     }),
     await commands.register(NEXT_HUNK, go("next"), {

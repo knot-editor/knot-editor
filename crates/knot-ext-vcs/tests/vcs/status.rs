@@ -389,10 +389,18 @@ fn each_group_declares_its_actions(cx: &mut TestAppContext) {
             .map(|(label, _, _)| label)
             .collect::<Vec<_>>()
     };
-    assert_eq!(labels("staged"), ["Unstage", "Unstage All", "Rollback"]);
+    assert_eq!(
+        labels("staged"),
+        ["Unstage", "Unstage All", "Discard Including Staged"]
+    );
     assert_eq!(
         labels("unstaged"),
-        ["Stage", "Stage All", "Discard All Changes", "Rollback"]
+        [
+            "Stage",
+            "Stage All",
+            "Discard All Changes",
+            "Discard Including Staged"
+        ]
     );
     assert_eq!(
         labels("untracked"),
