@@ -29,6 +29,8 @@ pub struct CommandDefinition {
     pub description: Option<String>,
     /// False hides the command from the palette; it stays invocable.
     pub palette: bool,
+    /// Search hints the palette matches beside the title; never shown.
+    pub keywords: Vec<String>,
     pub owner: CommandOwner,
 }
 
@@ -38,6 +40,7 @@ pub struct CommandMetadata {
     pub title: String,
     pub description: Option<String>,
     pub palette: bool,
+    pub keywords: Vec<String>,
 }
 
 impl From<&str> for CommandMetadata {
@@ -46,6 +49,7 @@ impl From<&str> for CommandMetadata {
             title: title.to_owned(),
             description: None,
             palette: true,
+            keywords: Vec::new(),
         }
     }
 }
@@ -57,6 +61,7 @@ impl CommandDefinition {
             title: metadata.title,
             description: metadata.description,
             palette: metadata.palette,
+            keywords: metadata.keywords,
             owner,
         }
     }
@@ -410,7 +415,10 @@ mod tests {
         let registration = catalog
             .register_extension(
                 "knot.fixture.edit".into(),
-                "Edit fixture".into(),
+                CommandMetadata {
+                    keywords: vec!["change".into()],
+                    ..CommandMetadata::from("Edit fixture")
+                },
                 extension,
                 lifecycle,
             )
@@ -423,6 +431,7 @@ mod tests {
                 title: "Edit fixture".into(),
                 description: None,
                 palette: true,
+                keywords: vec!["change".into()],
                 owner: CommandOwner::Extension {
                     extension,
                     lifecycle,
@@ -533,6 +542,7 @@ mod tests {
                 title: "Copy".into(),
                 description: None,
                 palette: true,
+                keywords: Vec::new(),
                 owner: CommandOwner::Native,
             }]
         );
@@ -622,6 +632,7 @@ mod tests {
             title: "Copy".into(),
             description: None,
             palette: true,
+            keywords: Vec::new(),
             owner: CommandOwner::Native,
         };
         let extension = CommandDefinition {
@@ -629,6 +640,7 @@ mod tests {
             title: "Transform Selection".into(),
             description: None,
             palette: true,
+            keywords: Vec::new(),
             owner: CommandOwner::Extension {
                 extension: ExtensionId::new(7),
                 lifecycle: ExtensionLifecycleId::new(3),

@@ -86,6 +86,7 @@ mod tests {
             title: title.into(),
             description: Some("Described.".into()),
             palette: true,
+            keywords: Vec::new(),
             owner: CommandOwner::Native,
         }
     }

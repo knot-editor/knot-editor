@@ -3426,6 +3426,7 @@ impl HostArguments for RegisterCommandArguments {
                 title: reader.text(3, "UnsupportedOperation")?,
                 description: reader.optional_text(4, "UnsupportedOperation")?,
                 palette: reader.integer(5)? != 0,
+                keywords: reader.text_list(6)?,
             },
         })
     }
@@ -3575,6 +3576,7 @@ async fn list_commands(
                 name: definition.name.to_string(),
                 title: definition.title,
                 description: definition.description,
+                keywords: definition.keywords,
             })
             .collect::<Vec<_>>();
         commands.sort_by(|left, right| left.title.cmp(&right.title));

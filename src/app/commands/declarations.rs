@@ -5,7 +5,8 @@
 //! name, `title`, generated name constant `id`, and routing `participant`:
 //! `#[command("file.open", title = "Open…", description = "Open a file or folder.", id = OPEN_COMMAND, participant = Workbench)]`.
 //! An optional `description = "…"` is shown in the command palette, and
-//! `palette = false` hides a low-level input command from it.
+//! `palette = false` hides a low-level input command from it, and
+//! `keywords = ["a", "b"]` adds search hints the palette matches without showing.
 //! Repeated attributes share an implementation; `context.name` identifies its
 //! declaration. An optional `claim = path` predicate returns false to decline
 //! synchronously, preserving routing before any handler work starts.
@@ -210,6 +211,7 @@ pub(crate) struct NativeCommandMetadata {
     pub(crate) title: &'static str,
     pub(crate) description: Option<&'static str>,
     pub(crate) palette: bool,
+    pub(crate) keywords: &'static [&'static str],
 }
 
 pub(crate) struct CommandDescriptor {
@@ -393,6 +395,7 @@ mod tests {
             title,
             description: None,
             palette: true,
+            keywords: &[],
         }
     }
     static EDITOR: CommandDescriptor =

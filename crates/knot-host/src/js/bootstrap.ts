@@ -1382,9 +1382,13 @@ export async function registerCommand(name: unknown, handler: unknown, options: 
     throw new TypeError("command palette option must be a boolean");
   }
   const palette = fields.palette === false ? 0 : 1;
+  const keywords = textList(fields.keywords, "command keywords must be text");
+  if (keywords.some((keyword) => keyword.trim().length === 0)) {
+    throw new TypeError("command keywords must not be blank");
+  }
   const registration = await registerCallable(
     (registration: number) => commandHandlers.set(registration, handler),
-    () => request("registerCommand", name, title, description, palette));
+    () => request("registerCommand", name, title, description, palette, keywords));
   const owned = ownership(() => commandHandlers.delete(registration),
     () => request("unregisterCommand", registration));
   return disposableHandle(owned);

@@ -906,6 +906,8 @@ pub struct CommandInfo {
     pub name: String,
     pub title: String,
     pub description: Option<String>,
+    /// Search hints that are not part of the title.
+    pub keywords: Vec<String>,
     /// The key binding to show, formatted for display.
     pub key: Option<String>,
 }

@@ -4181,6 +4181,7 @@ impl ProductExtensionHost {
                     title: format!("Toggle {title}"),
                     description: Some(format!("Show and focus {title}, or hide it when focused.")),
                     palette: true,
+                    keywords: Vec::new(),
                 },
             );
         }

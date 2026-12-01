@@ -2448,6 +2448,11 @@ declare module "knot" {
     readonly description?: string | null;
     /** False hides the command from the palette; it stays invocable. */
     readonly palette?: boolean;
+    /**
+     * Search hints the palette matches beside the title, such as `revert` for
+     * a command titled Discard. Never shown, and never invoke anything.
+     */
+    readonly keywords?: readonly string[];
   }
   /**
    * Execution status rather than a semantic result. Unavailable includes declined

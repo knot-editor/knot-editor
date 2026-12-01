@@ -9,8 +9,8 @@ The application owns one foreground catalog for definitions, name ownership,
 and admission. Keys, palette, menus, and scripts invoke the same semantic commands
 and structured outcomes. The palette captures its origin before taking focus.
 
-Each definition carries a title, an optional description, and whether the
-palette lists it; native input commands such as cursor movement opt out, and
+Each definition carries a title, an optional description, search keywords
+(hints that are never shown), and whether the palette lists it; native input commands such as cursor movement opt out, and
 extensions pass the same metadata to `commands.register`. The palette is Search
 Everywhere's Actions tab (a bundled extension): `workbench.show-command-palette`
 runs `workspace.search-everywhere` with `{ tab: "actions" }` when it is

@@ -335,6 +335,11 @@ impl ProductCommandDispatcher {
                         title: metadata.title.to_owned(),
                         description: metadata.description.map(str::to_owned),
                         palette: metadata.palette,
+                        keywords: metadata
+                            .keywords
+                            .iter()
+                            .map(|word| (*word).to_owned())
+                            .collect(),
                     },
                 )
                 .expect("product command names are unique");

@@ -1056,12 +1056,19 @@ await commands.register("editor.custom", async (context) => {
   const custom = listed.find((command) => command.name === "editor.custom");
   if (custom?.title !== "Custom Title" || custom.description !== "About it") throw new Error("not listed");
   if (listed.some((command) => command.name === "picker.next-tab")) throw new Error("hidden command listed");
+  if (custom.keywords.join() !== "tweak,adjust") throw new Error("keywords missing");
+  if (listed.find((command) => command.name === "keymaps.show").keywords.length !== 0) throw new Error("unexpected keywords");
+  for (const keywords of [[" "], "tweak", [1]]) {
+    let rejected = false;
+    try { await commands.register("editor.bad", async () => {}, { keywords }); } catch (error) { rejected = error instanceof TypeError; }
+    if (!rejected) throw new Error("bad keywords accepted");
+  }
   if (typeof custom.key !== "string") throw new Error("global binding missing");
   if (listed.find((command) => command.name === "keymaps.show").key !== null) throw new Error("unbound command has a key");
   if (!listed.some((command) => command.name === "keymaps.show")) throw new Error("native missing");
   const titles = listed.map((command) => command.title);
   if (titles.join() !== [...titles].sort().join()) throw new Error("unsorted");
-}, { title: "Custom Title", description: "About it" });
+}, { title: "Custom Title", description: "About it", keywords: ["tweak", "adjust"] });
 "#,
             )
             .unwrap();

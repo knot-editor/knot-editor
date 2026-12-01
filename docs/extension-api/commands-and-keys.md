@@ -22,7 +22,10 @@ await commands.register("example.insert-greeting", async ({ buffer }) => {
 
 The command palette lists the title, which defaults to the command name, with
 its description and binding, and still matches the name as typed. Pass
-`palette: false` for a command that only makes sense from a key.
+`palette: false` for a command that only makes sense from a key. Pass
+`keywords: ["revert", "undo changes"]` for words a person would search for that
+the title lacks: they are search hints only, never shown, never invoke anything,
+and must not be blank.
 
 The buffer belongs to the command’s captured context. Focus changes during
 `await` do not select another buffer. Offsets are UTF-8 bytes; edits require
@@ -197,7 +200,7 @@ can return `unavailable` for a command unsupported by its captured surface. Call
 from activation or unrelated callbacks rejects `ContextUnavailable`.
 
 `await commands.list(view?)` returns the commands the palette lists as `{ name,
-title, description, key }`, sorted by title, so a package can offer them in its
+title, description, keywords, key }`, sorted by title, so a package can offer them in its
 own picker and run the chosen one with `invoke`. `key` is the binding shown for
 `view`'s kind of view, formatted for display, or null.
 

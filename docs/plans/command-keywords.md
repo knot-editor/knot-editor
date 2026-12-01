@@ -38,7 +38,7 @@ reach for.
 
 ## Checkpoints
 
-### 1. Keywords in the command model and API
+### 1. Keywords in the command model and API ✅
 
 `keywords` flows from both declaration routes to `commands.list`.
 
