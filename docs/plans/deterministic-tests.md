@@ -102,8 +102,8 @@ tests fail. `scripts/ci-flakes.sh` fetches the reports of recent runs with
 Validation: actionlint, run the script against a run with the artifact.
 
 Review gate: the artifact appears on a CI run and the script prints its
-failures. Pending: the artifact exists only after the first CI run of this
-commit; the script was checked against a synthetic report.
+failures. Verified on run 46696151977: the `junit` artifact uploaded and the script
+read it (no failures in that run).
 
 **Implementation context:** the `ci` profile in `.config/nextest.toml`; the
 `rust` job's Test step in `.github/workflows/ci.yml`; scripts style follows
