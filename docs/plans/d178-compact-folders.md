@@ -125,34 +125,15 @@ library; the layout is in
 button follows `explorer.compactFolders`
 ([settings](../settings.md)).
 
-### 5. Split one chain
+### 5. Split one chain ✅
 
-Deliverables:
-- The explorer keeps, per window, the folders whose chains the user split. A
-  folder in that set never joins and never starts a chain, so `chains.ts` and
-  `idPath` follow the same rule and reveal respects it.
-- "Show Folders Separately" in a joined row's context menu adds every folder of
-  its chain to the set and reloads the row above. The top folder of a split
-  chain offers "Compact Folders", which removes the chain from the set.
-- Splits last for the session. Toggling `explorer.compactFolders` and closing
-  the window or changing its workspace clear them.
-- Docs: the explorer decision says a chain can be split back into rows, and the
-  per-segment exclusion above is reworded to match.
-
-Validation:
-- Package tests: splitting one chain leaves the others joined, rejoining, reveal
-  below a split chain, and the reset on the setting.
-- `knot-ext-workbench` explorer test: Show Folders Separately on a joined row
-  shows its folders as separate rows.
-
-Review gate: in the real app, split one of several chains, reveal a file below
-it, rejoin it, and toggle the setting. Use `Try:` commands.
-
-**Implementation context:**
-- `extensions/@knot/explorer/src`: `chains.ts`, `rows.ts` (`menuActions`,
-  `idPath`), `state.ts`, `commands.ts`, and `extension.ts`.
-- Tests: `extensions/@knot/explorer/test/explorer.test.ts`, and
-  `crates/knot-ext-workbench/tests/workbench/explorer.rs`.
+The explorer keeps, per window, the folders whose chains the user split; they
+never join or start a chain, and `chains.ts`, `idPath`, and reveal follow that
+rule. "Show Folders Separately" on a joined row splits its chain and the top of
+a split chain offers "Compact Folders". Splits last for the session and clear
+when `explorer.compactFolders` toggles or the window closes or changes
+workspace. The rationale is in the
+[bundled explorer](../decisions/bundled-packages.md#bundled-explorer) decision.
 
 ### 6. One toolbar style
 
