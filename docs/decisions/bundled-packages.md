@@ -120,6 +120,9 @@ is roadmap item D177.
 Compact folders join a chain of folders that each hold only one folder into one
 row, as IntelliJ does: the row stands for the deepest folder, so every action,
 drop, and copied path on it means that folder, and segments are not clickable.
+A chain can be split back into its rows as a whole, from the row's menu; the
+split lasts for the session of the window, because remembering it needs
+storage per project.
 The package follows each chain from its listings when the parent loads, so the
 tree API stayed unchanged, at the cost of listing every visible subfolder.
 

@@ -23,6 +23,7 @@ export async function start() {
   await registerMenus();
   await settings.observe(SHOW_IGNORED, () => refreshAll(state));
   await settings.observe(COMPACT_FOLDERS, async () => {
+    state.split.clear();
     await syncToolbar(state);
     await refreshAll(state);
   });
@@ -37,12 +38,14 @@ export async function start() {
       case "windowClosed":
         state.loaded.delete(event.window);
         state.chains.delete(event.window);
+        state.split.delete(event.window);
         state.reveals.delete(event.window);
         await syncWatches(state);
         break;
       case "workspaceChanged":
         state.loaded.delete(event.workspace.window);
         state.chains.delete(event.workspace.window);
+        state.split.delete(event.workspace.window);
         await state.view?.invalidate(null, event.workspace.window).catch(() => {});
         await syncWatches(state);
         break;

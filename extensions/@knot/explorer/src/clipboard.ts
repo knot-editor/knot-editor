@@ -10,13 +10,13 @@ import type { ExplorerState } from "./state.js";
 import { refreshFolder } from "./watch.js";
 
 /** The row a command acts on and its URI, or null when nothing is selected. */
-async function rowOf(ctx: CommandContext, selected: boolean) {
-  const id = await rowFor(ctx, selected);
+async function rowOf(state: ExplorerState, ctx: CommandContext, selected: boolean) {
+  const id = await rowFor(state, ctx, selected);
   return id === null ? null : { id, ...parseRowId(id) };
 }
 
 async function take(state: ExplorerState, ctx: CommandContext, selected: boolean, cut: boolean) {
-  const row = await rowOf(ctx, selected);
+  const row = await rowOf(state, ctx, selected);
   const roots = await rootsOf(ctx.target.windowTarget);
   if (row === null || roots.some((root) => trimmed(root.uri) === trimmed(row.uri))) return commands.unavailable();
   state.taken = { uri: row.uri, cut };
@@ -35,7 +35,7 @@ async function paste(state: ExplorerState, ctx: CommandContext, selected: boolea
   if (taken === null) return commands.unavailable();
   const window = ctx.target.windowTarget;
   const roots = await rootsOf(window);
-  let row = await rowOf(ctx, selected);
+  let row = await rowOf(state, ctx, selected);
   if (row === null) {
     const [first] = roots;
     if (first === undefined) return report("Open a folder first");

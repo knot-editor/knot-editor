@@ -40,7 +40,7 @@ export async function revealFile(state: ExplorerState, window: WindowTarget, uri
   state.reveals.set(window, generation);
   const roots = (await workspaces.get(window))?.roots ?? [];
   const root = rootOf(roots, uri);
-  const path = root === null ? null : await idPath(root, uri, await chainLister());
+  const path = root === null ? null : await idPath(root, uri, await chainLister(state, window));
   if (path === null || state.view === null || state.reveals.get(window) !== generation) return false;
   try {
     await state.view.reveal(path, window);

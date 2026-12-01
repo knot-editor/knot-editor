@@ -1,10 +1,12 @@
 import { commands, documents, settings, workspaces } from "knot";
 import type { CommandContext, JsonValue } from "knot";
 import { activeFile, capturedUri, revealFile } from "./reveal.js";
-import { ACTIVATE, OPEN_FOLDER, REVEAL_ACTIVE, VIEW_ID } from "./rows.js";
+import { splitIn } from "./chains.js";
+import { ACTIVATE, JOIN_CHAIN, OPEN_FOLDER, parentOf, parseRowId, REVEAL_ACTIVE, SPLIT_CHAIN, VIEW_ID } from "./rows.js";
 import { COMPACT_FOLDERS, SHOW_IGNORED } from "./settings.js";
 import type { ExplorerState } from "./state.js";
 import { TOGGLE_COMPACT } from "./tree.js";
+import { refreshFolder } from "./watch.js";
 
 function object(value: JsonValue): Record<string, JsonValue> | null {
   return value !== null && typeof value === "object" && !Array.isArray(value)
@@ -55,6 +57,26 @@ async function workspacesPick(window: CommandContext["target"]["windowTarget"]):
   return result.kind === "selected" ? result.uri : null;
 }
 
+/** Splits the chain a row's menu names into separate rows, or joins it again. */
+async function changeChain({ target, arguments: args }: CommandContext, state: ExplorerState, split: boolean) {
+  const named = object(args);
+  const id = named?.id;
+  const folders = named?.folders;
+  if (typeof id !== "string" || typeof folders !== "string" || folders === "") return;
+  const uris = folders.split("\n");
+  const window = target.windowTarget;
+  const set = splitIn(state, window);
+  for (const uri of uris) {
+    if (split) {
+      set.add(uri);
+      state.chains.get(window)?.delete(uri);
+    } else {
+      set.delete(uri);
+    }
+  }
+  await refreshFolder(state, window, parseRowId(id).root, parentOf(uris[0]!));
+}
+
 export async function registerCommands(state: ExplorerState) {
   // The view handler of a row command needs the global command of its name,
   // which also serves the call without a row.
@@ -63,6 +85,8 @@ export async function registerCommands(state: ExplorerState) {
     if (typeof uri === "string") await documents.open(uri);
   }, { palette: false });
   await commands.registerForView(VIEW_ID, ACTIVATE, openRow);
+  await commands.register(SPLIT_CHAIN, (ctx) => changeChain(ctx, state, true), { palette: false });
+  await commands.register(JOIN_CHAIN, (ctx) => changeChain(ctx, state, false), { palette: false });
   await commands.register(OPEN_FOLDER, openFolder, {
     title: "Open Folder…",
     description: "Choose a folder to show in this window.",

@@ -4,7 +4,8 @@ import type { TreeItem, WindowTarget } from "knot";
 import * as host from "knot/testing";
 import { start } from "../src/extension.js";
 import { chainLister } from "../src/chains.js";
-import { ACTIVATE, OPEN_FOLDER, VIEW_ID, idPath, parseRowId, rowId } from "../src/rows.js";
+import { createState } from "../src/state.js";
+import { ACTIVATE, JOIN_CHAIN, OPEN_FOLDER, SPLIT_CHAIN, VIEW_ID, idPath, parseRowId, rowId } from "../src/rows.js";
 
 const ROOT = "file:///work/app";
 const OTHER = "file:///work/lib";
@@ -295,7 +296,7 @@ test("a folder inside a chain resolves to the joined row", async () => {
   await seedChain();
   const { app } = await libRow();
   const root = (await (await import("knot")).workspaces.get(window))!.roots[0]!;
-  const list = await chainLister();
+  const list = await chainLister(createState(), window);
   assert.deepEqual(await idPath(root, `${ROOT}/lib/main`, list), [app.id, rowId(root.id, JAVA)]);
   assert.deepEqual(await idPath(root, `${ROOT}/lib/main`, null), [
     app.id, rowId(root.id, `${ROOT}/lib`), rowId(root.id, `${ROOT}/lib/main`),
@@ -331,4 +332,60 @@ test("the latest reveal wins over an earlier one still resolving its rows", asyn
     host.emit({ type: "activeTargetChanged", activeWindow: window, activeTarget: host.tabTarget(window, 1) }),
   ]);
   assert.equal(view.reveals.at(-1)?.at(-1), rowId(parseRowId((await children())[0]!.id).root, `${ROOT}/README.md`));
+});
+
+const WEB = `${ROOT}/web/static/img`;
+
+const menuArguments = (item: TreeItem, command: string) =>
+  item.actions?.find((action) => action.command === command)?.arguments as Record<string, string> | undefined;
+
+test("Show Folders Separately splits one chain, and Compact Folders joins it again", async () => {
+  await seedChain();
+  host.seedFile(`${WEB}/logo.png`, "logo");
+  const { app, lib } = await libRow();
+  const view = host.view(VIEW_ID);
+  const rows = async () => labels((await children(app.id)).filter((item) => /^(lib|web)/.test(item.label)));
+  assert.deepEqual(await rows(), ["lib/main/java", "web/static/img"]);
+  assert.equal(menuArguments(lib, JOIN_CHAIN), undefined);
+
+  const args = menuArguments(lib, SPLIT_CHAIN)!;
+  assert.equal(args.id, lib.id);
+  view.invalidated.length = 0;
+  await host.run(SPLIT_CHAIN, { arguments: args });
+  assert.deepEqual(view.invalidated.map((call) => call.parent), [app.id]);
+  assert.deepEqual(await rows(), ["lib", "web/static/img"]);
+
+  const split = (await children(app.id)).find((item) => item.label === "lib")!;
+  assert.equal(menuArguments(split, SPLIT_CHAIN), undefined);
+  assert.deepEqual(menuArguments(split, JOIN_CHAIN)?.folders, args.folders);
+  const [main] = await children(split.id);
+  assert.equal(main?.label, "main");
+  assert.equal(menuArguments(main!, JOIN_CHAIN), undefined);
+  const [java] = await children(main!.id);
+  assert.equal(java?.label, "java");
+  assert.deepEqual(labels(await children(java!.id)), ["App.java", "Util.java"]);
+
+  await host.run(JOIN_CHAIN, { arguments: menuArguments(split, JOIN_CHAIN)! });
+  assert.deepEqual(await rows(), ["lib/main/java", "web/static/img"]);
+});
+
+test("reveal goes through the rows of a split chain, and the setting resets the splits", async () => {
+  await seedChain();
+  const { app, lib } = await libRow();
+  await host.run(SPLIT_CHAIN, { arguments: menuArguments(lib, SPLIT_CHAIN)! });
+  const root = parseRowId(app.id).root;
+  const id = host.addDocument({ uri: `${JAVA}/App.java`, text: "app" });
+  host.present(window, id);
+  await host.run("explorer.reveal-active-file");
+  assert.deepEqual(host.view(VIEW_ID).reveals.at(-1), [
+    app.id,
+    rowId(root, `${ROOT}/lib`),
+    rowId(root, `${ROOT}/lib/main`),
+    rowId(root, JAVA),
+    rowId(root, `${JAVA}/App.java`),
+  ]);
+
+  await host.run("explorer.toggle-compact-folders");
+  await host.run("explorer.toggle-compact-folders");
+  assert.equal((await libRow()).lib.label, "lib/main/java");
 });

@@ -75,8 +75,8 @@ really need shared libraries.
 ## Exclusions
 
 - Runtime library packages (D242).
-- Per-segment clicking, selection, or actions on a joined row. A chain can be
-  split back into its rows as a whole.
+- Per-segment clicking, selection, or actions on a joined row. A chain can only
+  be split back into its rows as a whole.
 - Compacting the Changes view's list layout, which has no folders.
 - Following ignored folders in the explorer.
 

@@ -15,18 +15,36 @@ export async function visibleEntries(uri: string): Promise<FileEntry[]> {
   return (await files.list(uri)).filter((entry) => showIgnored || !entry.ignored);
 }
 
-/** An entry as a chain sees it: ignored folders are never followed. */
-export function chainEntry(entry: FileEntry): ChainEntry {
-  return { uri: trimmed(entry.uri), name: entry.name, folder: entry.kind === "directory" && !entry.ignored };
+/** An entry as a chain sees it: ignored folders and the folders in `split`
+ * are never followed. */
+export function chainEntry(entry: FileEntry, split?: ReadonlySet<string>): ChainEntry {
+  const uri = trimmed(entry.uri);
+  return { uri, name: entry.name, folder: entry.kind === "directory" && !entry.ignored && !split?.has(uri) };
 }
 
-async function listChains(uri: string): Promise<readonly ChainEntry[]> {
-  return (await visibleEntries(uri)).map(chainEntry);
+/** The lister that follows every folder, whatever the user split. */
+export async function listChains(uri: string): Promise<readonly ChainEntry[]> {
+  return (await visibleEntries(uri)).map((entry) => chainEntry(entry));
 }
 
-/** The folder lister chains follow, or null when compact folders are off. */
-export async function chainLister(): Promise<Lister | null> {
-  return ((await settings.get(COMPACT_FOLDERS)) ?? true) ? listChains : null;
+/** The folder lister the chains of `window` follow, or null when compact
+ * folders are off. */
+export async function chainLister(state: ExplorerState, window: WindowTarget): Promise<Lister | null> {
+  if (!((await settings.get(COMPACT_FOLDERS)) ?? true)) return null;
+  return async (uri) => {
+    const split = state.split.get(window);
+    return (await visibleEntries(uri)).map((entry) => chainEntry(entry, split));
+  };
+}
+
+/** The folders whose chain `window`'s user split, as a set to change. */
+export function splitIn(state: ExplorerState, window: WindowTarget): Set<string> {
+  let folders = state.split.get(window);
+  if (folders === undefined) {
+    folders = new Set();
+    state.split.set(window, folders);
+  }
+  return folders;
 }
 
 /** The folder a chain continues into from a folder with `entries`, or null. */
@@ -66,19 +84,23 @@ export function chainParents(state: ExplorerState, window: WindowTarget, folder:
  * where a folder's listing no longer continues the chain as it did. */
 export async function brokenChains(state: ExplorerState, folders: Iterable<string>) {
   const broken: { window: WindowTarget; id: string }[] = [];
-  const listings = new Map<string, Promise<string | null>>();
-  const next = (folder: string) => {
+  const listings = new Map<string, Promise<FileEntry[]>>();
+  const next = async (window: WindowTarget, folder: string) => {
     let listing = listings.get(folder);
     if (listing === undefined) {
-      listing = listChains(folder).then(nextFolder, () => null);
+      listing = visibleEntries(folder);
       listings.set(folder, listing);
     }
-    return listing;
+    try {
+      return nextFolder((await listing).map((entry) => chainEntry(entry, state.split.get(window))));
+    } catch {
+      return null;
+    }
   };
   for (const [window, links] of state.chains) {
     for (const folder of folders) {
       const link = links.get(trimmed(folder));
-      if (link === undefined || (await next(trimmed(folder))) === link.next) continue;
+      if (link === undefined || (await next(window, trimmed(folder))) === link.next) continue;
       for (const id of link.parents) broken.push({ window, id });
     }
   }

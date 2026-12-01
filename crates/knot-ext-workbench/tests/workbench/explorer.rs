@@ -302,6 +302,23 @@ fn a_file_created_inside_a_chain_splits_its_row(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn show_folders_separately_splits_a_joined_row_and_compact_folders_joins_it_again(
+    cx: &mut TestAppContext,
+) {
+    let directory = chain_fixture();
+    let explorer = Explorer::start(&[&directory.path().join("app")], cx);
+    explorer.wait_for_labels(&["app", "docs", "lib/main/java", "src", "README.md"], cx);
+
+    let joined = explorer.tree.row_id("lib/main/java", cx).unwrap();
+    explorer.tree.invoke(&joined, "explorer.split-chain", cx);
+    explorer.wait_for_labels(&["app", "docs", "lib", "src", "README.md"], cx);
+
+    let lib = explorer.tree.row_id("lib", cx).unwrap();
+    explorer.tree.invoke(&lib, "explorer.join-chain", cx);
+    explorer.wait_for_labels(&["app", "docs", "lib/main/java", "src", "README.md"], cx);
+}
+
+#[gpui::test]
 fn new_file_on_a_joined_row_creates_the_file_in_the_deepest_folder(cx: &mut TestAppContext) {
     let directory = chain_fixture();
     let explorer = Explorer::start_windowed(&[&directory.path().join("app")], cx);

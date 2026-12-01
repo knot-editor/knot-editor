@@ -1,6 +1,7 @@
 // The explorer's rows: identities, ordering, and the tree items of a folder.
 import { platform } from "knot";
 import type { FileEntry, TreeAction, TreeItem, WorkspaceRoot } from "knot";
+import type { Lister } from "./chains.js";
 import { followChain, type Chain, type ChainEntry } from "../../../lib/tree/src/compact.js";
 import { nameOf, trimmed } from "../../../lib/tree/src/uri.js";
 
@@ -20,6 +21,8 @@ export const CUT = "explorer.cut";
 export const COPY = "explorer.copy";
 export const PASTE = "explorer.paste";
 export const DROP = "explorer.drop";
+export const SPLIT_CHAIN = "explorer.split-chain";
+export const JOIN_CHAIN = "explorer.join-chain";
 
 // The native commands on a file's path and location.
 const FILE_COPY_PATH = "file.copy-path";
@@ -32,8 +35,9 @@ export const REVEAL_LABEL =
   platform === "macos" ? "Reveal in Finder" : platform === "windows" ? "Reveal in File Explorer" : "Reveal in File Manager";
 
 /** What a row's context menu offers: new items in a folder, clipboard and
- * rename and delete for anything but a root, and copied paths. */
-function menuActions(id: string, uri: string, folder: boolean, root: boolean): TreeAction[] {
+ * rename and delete for anything but a root, copied paths, and, on a joined
+ * row, splitting its chain (or, on the top of a split chain, joining it). */
+function menuActions(id: string, uri: string, folder: boolean, root: boolean, chain: ChainChange | null = null): TreeAction[] {
   const action = (label: string, command: string, args: Record<string, string> = { id }): TreeAction => ({
     label,
     command,
@@ -49,8 +53,22 @@ function menuActions(id: string, uri: string, folder: boolean, root: boolean): T
     file("Copy Relative Path", FILE_COPY_RELATIVE_PATH),
     file("Copy File Name", FILE_COPY_NAME),
     ...(root ? [] : [action("Rename…", RENAME), action("Delete…", DELETE)]),
+    ...(chain === null
+      ? []
+      : [
+          action(chain.join ? "Compact Folders" : "Show Folders Separately", chain.join ? JOIN_CHAIN : SPLIT_CHAIN, {
+            id,
+            folders: chain.folders.join("\n"),
+          }),
+        ]),
     file(REVEAL_LABEL, FILE_REVEAL),
   ];
+}
+
+/** The folders of a chain a row's menu can split, or, when `join`, rejoin. */
+interface ChainChange {
+  readonly folders: readonly string[];
+  readonly join: boolean;
 }
 
 /**
@@ -73,14 +91,25 @@ export function compareEntries(left: FileEntry, right: FileEntry): number {
 }
 
 /** The row of `entry`, or, for a folder that starts `chain`, the joined row
- * that stands for the chain's deepest folder. */
-export function entryItem(root: string, entry: FileEntry, chain: Chain | null = null): TreeItem {
+ * that stands for the chain's deepest folder. `split` is the chain the user
+ * split at this folder, which its menu offers to join again. */
+export function entryItem(root: string, entry: FileEntry, chain: Chain | null = null, split: Chain | null = null): TreeItem {
   const directory = entry.kind === "directory";
   const uri = chain?.deepest.uri ?? entry.uri;
   const id = rowId(root, uri);
   return {
     id,
-    actions: menuActions(id, uri, directory, false),
+    actions: menuActions(
+      id,
+      uri,
+      directory,
+      false,
+      chain !== null
+        ? { folders: chain.folders.map((folder) => folder.uri), join: false }
+        : split !== null
+          ? { folders: split.folders.map((folder) => folder.uri), join: true }
+          : null,
+    ),
     label: chain?.label ?? entry.name,
     icon: directory ? { folder: entry.name } : { file: entry.name },
     collapsibleState: directory ? "collapsed" : "none",
@@ -136,11 +165,7 @@ export function displayPath(uri: string): string {
  * joins its only child folder has no row of its own, and a folder in a chain
  * resolves to the joined row.
  */
-export async function idPath(
-  root: WorkspaceRoot,
-  uri: string,
-  list: ((uri: string) => Promise<readonly ChainEntry[]>) | null,
-): Promise<string[] | null> {
+export async function idPath(root: WorkspaceRoot, uri: string, list: Lister | null): Promise<string[] | null> {
   const base = trimmed(root.uri);
   const target = trimmed(uri);
   if (target !== base && !target.startsWith(`${base}/`)) return null;

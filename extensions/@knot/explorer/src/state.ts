@@ -8,6 +8,9 @@ export interface ExplorerState {
    * through it, and the folder the chain continued into from it (null for the
    * deepest). */
   readonly chains: Map<WindowTarget, Map<string, ChainLink>>;
+  /** The folders, by URI, whose chains each window's user split: they never
+   * join a chain nor start one. */
+  readonly split: Map<WindowTarget, Set<string>>;
   /** The recursive watch of each root URI that some window shows. */
   readonly watches: Map<string, Disposable>;
   /** The latest reveal each window started; an earlier one still resolving
@@ -23,7 +26,7 @@ export interface ChainLink {
 }
 
 export function createState(): ExplorerState {
-  return { view: null, loaded: new Map(), chains: new Map(), watches: new Map(), reveals: new Map(), taken: null };
+  return { view: null, loaded: new Map(), chains: new Map(), split: new Map(), watches: new Map(), reveals: new Map(), taken: null };
 }
 
 export function loadedIn(state: ExplorerState, window: WindowTarget): Set<string> {

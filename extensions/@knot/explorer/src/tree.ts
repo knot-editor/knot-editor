@@ -1,8 +1,8 @@
 import { icons, settings, workbench, workspaces } from "knot";
 import type { TreeAction } from "knot";
 import { followChain } from "../../../lib/tree/src/compact.js";
-import { chainEntry, chainLister, recordChain, visibleEntries } from "./chains.js";
-import { DROP, NEW_FILE, NEW_FOLDER } from "./rows.js";
+import { chainEntry, chainLister, listChains, recordChain, visibleEntries } from "./chains.js";
+import { DROP, NEW_FILE, NEW_FOLDER, trimmed } from "./rows.js";
 import { COMPACT_FOLDERS } from "./settings.js";
 import { entryItem, compareEntries, openFolderItem, parseRowId, rootItem, VIEW_ID } from "./rows.js";
 import { loadedIn, type ExplorerState } from "./state.js";
@@ -46,12 +46,18 @@ export async function registerTree(state: ExplorerState) {
           }
           const { root, uri } = parseRowId(parentId);
           loadedIn(state, context.window).add(parentId);
-          const list = await chainLister();
+          const list = await chainLister(state, context.window);
+          const split = state.split.get(context.window);
           const entries = (await visibleEntries(uri)).sort(compareEntries);
           return Promise.all(
             entries.map(async (entry) => {
-              const start = chainEntry(entry);
-              if (list === null || !start.folder) return entryItem(root, entry);
+              const start = chainEntry(entry, split);
+              if (list === null || !start.folder) {
+                // The top of a split chain offers to join it again.
+                const top = list !== null && split?.has(start.uri) && !split.has(trimmed(uri));
+                const whole = top ? await followChain({ ...start, folder: true }, listChains) : null;
+                return entryItem(root, entry, null, whole !== null && whole.folders.length > 1 ? whole : null);
+              }
               const chain = await followChain(start, list);
               recordChain(state, context.window, parentId, chain.folders);
               return entryItem(root, entry, chain.folders.length > 1 ? chain : null);

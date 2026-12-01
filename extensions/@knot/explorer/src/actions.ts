@@ -41,7 +41,7 @@ export async function rootsOf(window: WindowTarget) {
 
 /** The row a command acts on: the one it names, else the selected one, else
  * the row of the captured tab's document, else the row of the active file. */
-export async function rowFor(ctx: CommandContext, selected: boolean): Promise<string | null> {
+export async function rowFor(state: ExplorerState, ctx: CommandContext, selected: boolean): Promise<string | null> {
   const named = idArgument(ctx.arguments);
   if (named !== null) return named;
   if (selected) {
@@ -51,7 +51,7 @@ export async function rowFor(ctx: CommandContext, selected: boolean): Promise<st
   const window = ctx.target.windowTarget;
   const uri = (await capturedUri(ctx)) ?? (await activeFile(window));
   const root = uri === null ? null : rootOf(await rootsOf(window), uri);
-  const path = root === null || uri === null ? null : await idPath(root, uri, await chainLister());
+  const path = root === null || uri === null ? null : await idPath(root, uri, await chainLister(state, window));
   return path === null ? null : path[path.length - 1]!;
 }
 
@@ -89,7 +89,7 @@ export async function showCreated(state: ExplorerState, window: WindowTarget, ro
 async function create(state: ExplorerState, ctx: CommandContext, directory: boolean, selected: boolean) {
   const window = ctx.target.windowTarget;
   const roots = await rootsOf(window);
-  let id = await rowFor(ctx, selected);
+  let id = await rowFor(state, ctx, selected);
   if (id === null) {
     const [first] = roots;
     if (first === undefined) return report("Open a folder first");
@@ -126,7 +126,7 @@ async function create(state: ExplorerState, ctx: CommandContext, directory: bool
 
 async function rename(state: ExplorerState, ctx: CommandContext, selected: boolean) {
   const window = ctx.target.windowTarget;
-  const id = await rowFor(ctx, selected);
+  const id = await rowFor(state, ctx, selected);
   if (id === null || (await isRoot(window, id))) return commands.unavailable();
   const { root, uri } = parseRowId(id);
   const stat = await files.stat(uri);
@@ -161,7 +161,7 @@ async function rename(state: ExplorerState, ctx: CommandContext, selected: boole
 
 async function remove(state: ExplorerState, ctx: CommandContext, selected: boolean, confirm: boolean) {
   const window = ctx.target.windowTarget;
-  const id = await rowFor(ctx, selected);
+  const id = await rowFor(state, ctx, selected);
   if (id === null || (await isRoot(window, id))) return commands.unavailable();
   const { root, uri } = parseRowId(id);
   const name = nameOf(uri);
