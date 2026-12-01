@@ -30,7 +30,7 @@ export const LANGUAGES: readonly LanguageDefinition[] = [
     id: "markdown",
     name: "Markdown",
     grammar: "markdown",
-    fileExtensions: ["md", "markdown", "mkd"],
+    fileExtensions: ["md", "markdown", "mkd", "mdown", "mkdn"],
     queries: { highlights: markdown.highlights, injections: injections.markdown, folds: folds.markdown },
     ...EDITING,
   },

@@ -10,6 +10,7 @@ export const LANGUAGES: readonly LanguageDefinition[] = [
     name: "YAML",
     grammar: "yaml",
     fileExtensions: ["yaml", "yml"],
+    fileNames: [".clang-format", ".clang-tidy", ".clangd", ".yamllint"],
     queries: { highlights: yaml.highlights },
   },
 ];

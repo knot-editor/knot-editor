@@ -1,4 +1,6 @@
 // Checks the languages every bundled language package registers, together.
+import assert from "node:assert/strict";
+import { test } from "node:test";
 import { LANGUAGES as css } from "../../../extensions/@knot/language-css/src/languages.js";
 import { LANGUAGES as go } from "../../../extensions/@knot/language-go/src/languages.js";
 import { LANGUAGES as html } from "../../../extensions/@knot/language-html/src/languages.js";
@@ -14,3 +16,25 @@ import { LANGUAGES as yaml } from "../../../extensions/@knot/language-yaml/src/l
 import { testLanguageSet } from "./languages.js";
 
 testLanguageSet([...css, ...go, ...html, ...java, ...json, ...markdown, ...python, ...rust, ...shellscript, ...toml, ...typescript, ...yaml]);
+
+const bundled = [...css, ...go, ...html, ...java, ...json, ...markdown, ...python, ...rust, ...shellscript, ...toml, ...typescript, ...yaml];
+
+test("common file names, extensions, and interpreters are claimed", () => {
+  const claimed = (key: "fileNames" | "fileExtensions" | "interpreters", value: string) =>
+    bundled.find((language) => language[key]?.includes(value))?.id;
+  const cases: [string, "fileNames" | "fileExtensions" | "interpreters", string][] = [
+    ["json", "fileExtensions", "geojson"],
+    ["json", "fileNames", "flake.lock"],
+    ["jsonc", "fileExtensions", "code-workspace"],
+    ["jsonc", "fileNames", ".swcrc"],
+    ["shellscript", "fileNames", ".envrc"],
+    ["shellscript", "fileNames", "PKGBUILD"],
+    ["yaml", "fileNames", ".clang-format"],
+    ["toml", "fileNames", "uv.lock"],
+    ["toml", "fileNames", "rust-toolchain"],
+    ["python", "interpreters", "uv"],
+    ["python", "interpreters", "pypy3"],
+    ["markdown", "fileExtensions", "mkdn"],
+  ];
+  for (const [id, key, value] of cases) assert.equal(claimed(key, value), id, `${key} ${value}`);
+});

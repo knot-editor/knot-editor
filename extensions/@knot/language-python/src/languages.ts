@@ -11,7 +11,7 @@ export const LANGUAGES: readonly LanguageDefinition[] = [
     name: "Python",
     grammar: "python",
     fileExtensions: ["py", "pyi", "pyw"],
-    interpreters: ["python", "python3"],
+    interpreters: ["python", "python3", "pypy", "pypy3", "uv"],
     queries: { highlights: python.highlights, indents: python.indents, folds: folds.python },
     // Docstrings are strings, not block comments.
     comments: { line: ["#"] },

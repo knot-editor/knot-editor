@@ -11,7 +11,7 @@ export const LANGUAGES: readonly LanguageDefinition[] = [
     name: "TOML",
     grammar: "toml",
     fileExtensions: ["toml"],
-    fileNames: ["Cargo.lock", "Pipfile"],
+    fileNames: ["Cargo.lock", "Pipfile", "poetry.lock", "uv.lock", "rust-toolchain"],
     queries: { highlights: toml.highlights, indents: toml.indents, folds: folds.toml },
     comments: { line: ["#"] },
     brackets: [
