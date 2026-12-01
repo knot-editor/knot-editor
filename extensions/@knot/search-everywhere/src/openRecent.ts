@@ -1,54 +1,9 @@
 // Open Recent: every recently active file, most recent first, wherever it
 // lives; files that no longer exist are dropped and forgotten.
-import { files, history } from "knot";
+import { history } from "knot";
 import type { PickerRow } from "knot";
-import { HISTORY } from "./recent.js";
+import { HISTORY, decoded, existing, parentOf, rootOf } from "./recent.js";
 import { rootName, rowFor } from "./rows.js";
-
-const parentOf = (uri: string) => uri.slice(0, uri.lastIndexOf("/"));
-
-/** The root containing `uri`, if any. */
-function rootOf(roots: readonly string[], uri: string): string | undefined {
-  return roots.find((root) => uri.startsWith(`${root.replace(/\/+$/, "")}/`));
-}
-
-/** The URIs among `uris` that exist. A provider failure keeps the entry. */
-async function existing(uris: readonly string[], roots: readonly string[]): Promise<Set<string>> {
-  // The workspace index answers listings but hides ignored entries, so a name
-  // in a listing proves existence and its absence proves nothing.
-  const confirmed = new Set<string>();
-  const directories = new Set(uris.filter((uri) => rootOf(roots, uri) !== undefined).map(parentOf));
-  await Promise.all(
-    [...directories].map(async (directory) => {
-      try {
-        for (const entry of await files.list(directory)) confirmed.add(entry.uri);
-      } catch {
-        // Left to the stat below.
-      }
-    }),
-  );
-  const present = new Set(confirmed);
-  await Promise.all(
-    uris
-      .filter((uri) => !confirmed.has(uri))
-      .map(async (uri) => {
-        try {
-          if ((await files.stat(uri)) !== null) present.add(uri);
-        } catch {
-          present.add(uri);
-        }
-      }),
-  );
-  return present;
-}
-
-function decoded(text: string): string {
-  try {
-    return decodeURIComponent(text);
-  } catch {
-    return text;
-  }
-}
 
 function rowOf(uri: string, roots: readonly string[], labelled: boolean): PickerRow {
   const root = rootOf(roots, uri);

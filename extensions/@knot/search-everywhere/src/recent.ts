@@ -1,6 +1,6 @@
 // Recently active files and documents: recorded when an editor tab becomes
 // active, whatever opened it, and ordered for the picker.
-import { completion, documents, history, windows } from "knot";
+import { completion, documents, files, history, windows } from "knot";
 import type { ApplicationEvent, DocumentInfo, ViewNodeTarget, ViewTarget, WindowTarget } from "knot";
 
 export const HISTORY = "recent-files";
@@ -38,6 +38,51 @@ export function recordActive(event: ApplicationEvent): Promise<void> {
   return run;
 }
 
+export const parentOf = (uri: string) => uri.slice(0, uri.lastIndexOf("/"));
+
+/** The root containing `uri`, if any. */
+export function rootOf(roots: readonly string[], uri: string): string | undefined {
+  return roots.find((root) => uri.startsWith(`${root.replace(/\/+$/, "")}/`));
+}
+
+/** The URIs among `uris` that exist. A provider failure keeps the entry. */
+export async function existing(uris: readonly string[], roots: readonly string[]): Promise<Set<string>> {
+  // The workspace index answers listings but hides ignored entries, so a name
+  // in a listing proves existence and its absence proves nothing.
+  const confirmed = new Set<string>();
+  const directories = new Set(uris.filter((uri) => rootOf(roots, uri) !== undefined).map(parentOf));
+  await Promise.all(
+    [...directories].map(async (directory) => {
+      try {
+        for (const entry of await files.list(directory)) confirmed.add(entry.uri);
+      } catch {
+        // Left to the stat below.
+      }
+    }),
+  );
+  const present = new Set(confirmed);
+  await Promise.all(
+    uris
+      .filter((uri) => !confirmed.has(uri))
+      .map(async (uri) => {
+        try {
+          if ((await files.stat(uri)) !== null) present.add(uri);
+        } catch {
+          present.add(uri);
+        }
+      }),
+  );
+  return present;
+}
+
+export function decoded(text: string): string {
+  try {
+    return decodeURIComponent(text);
+  } catch {
+    return text;
+  }
+}
+
 /** A recent file under one of the roots, with its path below that root. */
 export interface RecentFile {
   readonly uri: string;
@@ -52,14 +97,15 @@ export interface RecentFile {
 export async function recentFiles(window: WindowTarget, roots: readonly string[]): Promise<RecentFile[]> {
   const info = await windows.get(window);
   const current = info?.statusView ? await fileOf(info.statusView) : null;
-  const found: RecentFile[] = [];
-  for (const uri of await history.recent(HISTORY)) {
-    if (uri === current) continue;
-    const root = roots.find((root) => uri.startsWith(`${root.replace(/\/+$/, "")}/`));
-    if (root === undefined) continue;
-    found.push({ uri, root, path: uri.slice(root.replace(/\/+$/, "").length + 1) });
-  }
-  return found;
+  const inRoots = (await history.recent(HISTORY)).filter((uri) => uri !== current && rootOf(roots, uri) !== undefined);
+  const present = await existing(inRoots, roots);
+  await Promise.all(inRoots.filter((uri) => !present.has(uri)).map((uri) => history.forget(HISTORY, uri)));
+  return inRoots
+    .filter((uri) => present.has(uri))
+    .map((uri) => {
+      const root = rootOf(roots, uri)!;
+      return { uri, root, path: decoded(uri.slice(root.replace(/\/+$/, "").length + 1)) };
+    });
 }
 
 /** The recent files matching `query` on their path, best first. */

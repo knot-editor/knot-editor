@@ -62,3 +62,26 @@ test("files outside the roots are not listed", async () => {
   assert.equal(empty?.includes("file:///elsewhere/a.ts"), false);
   assert.equal(empty?.[0], "b.ts");
 });
+
+test("a recent file that no longer exists is not listed", async () => {
+  await activate(`${ROOT}/b.ts`);
+  await activate(`${ROOT}/c.ts`);
+  await activate(`${ROOT}/a.ts`);
+  host.removeFile(`${ROOT}/b.ts`);
+
+  const [empty] = await labels();
+  assert.equal(empty?.includes("b.ts"), false);
+  assert.equal(empty?.[0], "c.ts");
+});
+
+test("a recent file is shown by its decoded name", async () => {
+  host.seedFile(`${ROOT}/handler%20copy.ts`, "copy");
+  await activate(`${ROOT}/handler%20copy.ts`);
+  await activate(`${ROOT}/a.ts`);
+
+  host.query("");
+  host.answer("showPicker", { kind: "dismissed" });
+  await host.run(COMMAND);
+  const row = host.pickerRows()[0]?.find((row) => row.id.endsWith("handler%20copy.ts"));
+  assert.equal(row?.label, "handler copy.ts");
+});
