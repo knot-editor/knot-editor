@@ -327,7 +327,8 @@ fn discard_restores_tracked_files_and_deletes_untracked_ones_after_asking(cx: &m
 
     act(&tree, "a.txt", "git.discard", Some("Discard"), cx);
     wait_until(cx, |_| {
-        std::fs::read_to_string(root.join("a.txt")).unwrap() == "a1\n"
+        // `git restore` unlinks the file before it recreates it.
+        std::fs::read_to_string(root.join("a.txt")).is_ok_and(|text| text == "a1\n")
     });
     assert_eq!(porcelain(root), "M  s.txt\n M src/b.txt\n?? new.txt\n");
     wait_until(cx, |cx| !tree.labels(cx).contains(&"a.txt".to_owned()));
