@@ -88,7 +88,7 @@ tests fail. `scripts/ci-flakes.sh` fetches the reports of recent runs with
 
 ## Checkpoints
 
-### 1. Flake reports in CI
+### 1. Flake reports in CI ✅
 
 - `.config/nextest.toml`: `[profile.ci.junit] path = "junit.xml"`.
 - `.github/workflows/ci.yml`: upload `target/nextest/ci/junit.xml` with
@@ -102,7 +102,8 @@ tests fail. `scripts/ci-flakes.sh` fetches the reports of recent runs with
 Validation: actionlint, run the script against a run with the artifact.
 
 Review gate: the artifact appears on a CI run and the script prints its
-failures.
+failures. Pending: the artifact exists only after the first CI run of this
+commit; the script was checked against a synthetic report.
 
 **Implementation context:** the `ci` profile in `.config/nextest.toml`; the
 `rust` job's Test step in `.github/workflows/ci.yml`; scripts style follows

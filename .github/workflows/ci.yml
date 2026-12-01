@@ -47,6 +47,13 @@ jobs:
           tool: cargo-nextest
       - name: Test
         run: cargo nextest run --locked --workspace --all-targets --profile ci
+      - name: Upload test report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: junit
+          path: target/nextest/ci/junit.xml
+          if-no-files-found: ignore
 
   check-ci-setup:
     runs-on: ubuntu-24.04
