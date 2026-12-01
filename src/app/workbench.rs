@@ -217,6 +217,9 @@ impl ArrangedView {
 pub(crate) struct Workbench {
     layout: layout::Workbench,
     views: HashMap<PresentationId, PresentationView>,
+    /// The window's workspace roots, which its editors' breadcrumb strips
+    /// are relative to.
+    workspace_roots: Vec<super::resource::ResourceUri>,
 }
 
 impl Deref for Workbench {
@@ -238,6 +241,7 @@ impl Workbench {
         Self {
             layout: layout::Workbench::empty(),
             views: HashMap::new(),
+            workspace_roots: Vec::new(),
         }
     }
 
@@ -250,6 +254,7 @@ impl Workbench {
         let mut workbench = Self {
             layout: layout::Workbench::new_for_document(document_id),
             views: HashMap::new(),
+            workspace_roots: Vec::new(),
         };
         let tab = workbench
             .focused_pane()
@@ -405,8 +410,37 @@ impl Workbench {
         cx: &mut Context<Self>,
     ) {
         let editor = cx.new(|cx| EditorView::new(model, cx));
+        self.show_breadcrumbs(&editor, cx);
         self.views
             .insert(presentation, PresentationView::Editor(editor));
+    }
+
+    fn show_breadcrumbs(&self, editor: &Entity<EditorView>, cx: &mut Context<Self>) {
+        let roots = self.workspace_roots.clone();
+        editor.update(cx, |editor, cx| editor.set_workspace_roots(roots, cx));
+    }
+
+    /// Make the editors' breadcrumb strips relative to the window's `roots`.
+    pub(crate) fn set_workspace_roots(
+        &mut self,
+        roots: Vec<super::resource::ResourceUri>,
+        cx: &mut Context<Self>,
+    ) {
+        if self.workspace_roots == roots {
+            return;
+        }
+        self.workspace_roots = roots;
+        let editors: Vec<_> = self
+            .views
+            .values()
+            .filter_map(|view| match view {
+                PresentationView::Editor(editor) => Some(editor.clone()),
+                _ => None,
+            })
+            .collect();
+        for editor in editors {
+            self.show_breadcrumbs(&editor, cx);
+        }
     }
 
     /// Drop the views whose presentation no tab or tool still shows.
@@ -784,6 +818,9 @@ impl Workbench {
         let (pane, tab) = self.layout.insert_arranged(pane, index, surface, pinned);
         if let Some(view) = view {
             let view = view.create(cx);
+            if let PresentationView::Editor(editor) = &view {
+                self.show_breadcrumbs(editor, cx);
+            }
             self.views.insert(self.presentation_of(pane, tab), view);
         }
         (pane, tab)
@@ -804,6 +841,9 @@ impl Workbench {
         for (presentation, view) in installed {
             if let Some(view) = view {
                 let view = view.create(cx);
+                if let PresentationView::Editor(editor) = &view {
+                    self.show_breadcrumbs(editor, cx);
+                }
                 self.views.insert(presentation, view);
             }
         }

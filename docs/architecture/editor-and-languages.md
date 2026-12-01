@@ -320,6 +320,21 @@ the buffer's native `find` ([core and buffers](core-and-buffers.md#text-search))
 Because the decorations belong to the view, each split of a buffer shows only
 its own bar's matches.
 
+### Breadcrumbs
+
+An editor a window's tab presents shows a strip of path segments above its
+bars and text when its document has a resource a registered filesystem
+provider can list. `breadcrumbs.visible` and Toggle Breadcrumbs show or hide
+it everywhere. The segments are `knot_model::breadcrumbs::segments`: the
+innermost workspace root containing the file, named by its folder, then each
+folder, then the file; outside every root they run from `~` under the home
+directory and from the authority's `/` otherwise. `EditorView` derives them
+from the document and the window's roots, which the workbench hands its
+editors, each time it lays out, so renames, moves, and root changes need no
+bookkeeping. A strip too narrow for the path drops its leading segments and
+keeps the file's. Painting never calls JavaScript, and the colors are the
+`breadcrumbs.*` keys.
+
 ### Editor popovers
 
 An editor can float popovers over its text, anchored to a range of its lines.

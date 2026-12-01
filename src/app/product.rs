@@ -270,7 +270,7 @@ type ProtectedCloseCompletion = Box<
     dyn FnOnce(Result<knot_protocol::PresentationCloseOutcome, ProtectedCloseFailure>, &mut App),
 >;
 
-struct ApplicationFileSystems(Arc<FileSystemProviderRegistry>);
+pub(crate) struct ApplicationFileSystems(pub(crate) Arc<FileSystemProviderRegistry>);
 
 impl Global for ApplicationFileSystems {}
 

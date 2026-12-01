@@ -524,6 +524,9 @@ declare module "knot" {
     /** Whether the left and right window edges show stripes of tool
      * buttons. Native default true. */
     "workbench.toolStripes": boolean;
+    /** Whether editors of files show their path as a breadcrumb strip above
+     * the text. Native default true. */
+    "breadcrumbs.visible": boolean;
     /** Whether windows show the status bar. Native default true. */
     "statusBar.visible": boolean;
     /** IDs of status items the bar skips. Hidden items keep running, so a
@@ -669,6 +672,14 @@ declare module "knot" {
     readonly "border"?: string;
     /** A resizable divider under the pointer. */
     readonly "border.hover"?: string;
+    /** The file segment of the breadcrumb strip. */
+    readonly "breadcrumbs.active.foreground"?: string;
+    /** The strip of path segments above an editor's text. */
+    readonly "breadcrumbs.background"?: string;
+    /** Folder segments and separators of the breadcrumb strip. */
+    readonly "breadcrumbs.foreground"?: string;
+    /** The breadcrumb segment under the pointer. */
+    readonly "breadcrumbs.hover.background"?: string;
     /** Inline action buttons. */
     readonly "button.background"?: string;
     /** An inline action button under the pointer. */

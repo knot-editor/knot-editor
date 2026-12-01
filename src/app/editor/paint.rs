@@ -17,6 +17,7 @@ impl Render for EditorView {
         self.follow_bar_focus(window, cx);
         self.follow_content_focus(window, cx);
         self.measure_zones(cx);
+        let breadcrumbs = self.render_breadcrumbs(window, cx);
         let bars = self.render_bars(cx);
         let entity = cx.entity();
         let editor = self.editor.read(cx);
@@ -97,6 +98,7 @@ impl Render for EditorView {
             // ScrollEvent delta is positive for swipes upward (toward
             // content top), so we invert it here.
             .on_scroll(cx.listener(|this, ev: &ScrollEvent, _, cx| this.on_scroll(ev, cx)))
+            .children(breadcrumbs)
             .children(bars)
             .child(
                 div()

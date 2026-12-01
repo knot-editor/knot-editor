@@ -35,9 +35,10 @@ nested popup lists and keyboard entry.
 ## Design
 
 - **Per editor, native.** `EditorView` paints the strip above its bars and
-  text, so every split shows its own document's path. Only an editor of a
-  `file:` document shows it: untitled documents, other schemes, terminals, and
-  composite views have none. Painting and clicks never call JavaScript. The
+  text, so every split shows its own document's path. Only an editor a window's tab
+  presents shows it, and only when its document's scheme has a filesystem
+  provider that can list it (`file:`, and `mem:` in tests): untitled
+  documents, terminals, and composite views have none. Painting and clicks never call JavaScript. The
   `breadcrumbs.visible` setting (default on) and a Toggle Breadcrumbs command
   show or hide it everywhere.
 - **Segments are model policy.** A plain function in `knot-model` turns a
@@ -99,15 +100,15 @@ nested popup lists and keyboard entry.
 ### 1. Breadcrumb strip
 
 Deliverables:
-- The segment function in `knot-model` with tests: inside a root, nested
+- ✅ The segment function in `knot-model` with tests: inside a root, nested
   roots (the innermost wins), outside roots under home and not, a file at a
   root's top level.
-- The strip painted at the top of `EditorView`, with color keys for its text,
+- ✅ The strip painted at the top of `EditorView`, with color keys for its text,
   separators, and hovered segment, and their defaults in the built-in themes.
   Hovering highlights a segment; clicks do nothing yet.
-- `breadcrumbs.visible` and Toggle Breadcrumbs, mirroring the status bar's
+- ✅ `breadcrumbs.visible` and Toggle Breadcrumbs, mirroring the status bar's
   setting and command.
-- Docs: a Breadcrumbs section in
+- ✅ Docs: a Breadcrumbs section in
   `docs/architecture/editor-and-languages.md`, the setting in the settings
   reference that `docs/README.md` names.
 

@@ -71,6 +71,9 @@ pub struct EditorView {
     /// The bar field this view had the window focus as of the last render.
     pub(super) focused_field: Option<FocusHandle>,
     pub(super) history_was_focused: bool,
+    /// The roots of the window presenting this editor, which its breadcrumb
+    /// strip is relative to; `None` for an editor with no strip.
+    pub(super) workspace_roots: Option<Vec<knot_model::resource::ResourceUri>>,
     #[cfg(test)]
     pub(super) paint_count: u64,
     _editor_subscription: Subscription,
@@ -177,6 +180,7 @@ impl EditorView {
             focus: cx.focus_handle(),
             focused_field: None,
             history_was_focused: false,
+            workspace_roots: None,
             #[cfg(test)]
             paint_count: 0,
             _editor_subscription: editor_subscription,

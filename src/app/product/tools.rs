@@ -431,6 +431,13 @@ impl KnotWindow {
             }
         }
         self.file_index_leases = leases;
+        let roots = workspace
+            .roots()
+            .iter()
+            .map(|root| root.uri.clone())
+            .collect();
+        self.workbench
+            .update(cx, |workbench, cx| workbench.set_workspace_roots(roots, cx));
         cx.notify();
         workspace
     }

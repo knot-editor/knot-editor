@@ -11,6 +11,7 @@
 //! - Packages: [`extensions`] and [`contracts`].
 //! - Layout: [`workbench`].
 
+pub mod breadcrumbs;
 pub mod buffer;
 pub mod commands;
 pub mod completion;

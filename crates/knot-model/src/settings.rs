@@ -89,6 +89,8 @@ pub const WORKBENCH_BOTTOM_DOCK_LAYOUT: &str = "workbench.bottomDockLayout";
 pub const WORKBENCH_TOOL_STRIPES: &str = "workbench.toolStripes";
 /// Whether windows show the status bar.
 pub const STATUS_BAR_VISIBLE: &str = "statusBar.visible";
+/// Whether editors of files show the breadcrumb strip above their text.
+pub const BREADCRUMBS_VISIBLE: &str = "breadcrumbs.visible";
 /// IDs of status items the bar skips.
 pub const STATUS_BAR_HIDDEN_ITEMS: &str = "statusBar.hiddenItems";
 /// Whether notices pop up as cards in the window.
@@ -481,6 +483,12 @@ fn native_definitions() -> Vec<SettingDefinition> {
             value_type: SettingType::Boolean,
             default: true.into(),
             description: "Show the status bar below the workbench".into(),
+        },
+        SettingDefinition {
+            key: BREADCRUMBS_VISIBLE.into(),
+            value_type: SettingType::Boolean,
+            default: true.into(),
+            description: "Show the path of a file above its editor's text".into(),
         },
         SettingDefinition {
             key: STATUS_BAR_HIDDEN_ITEMS.into(),

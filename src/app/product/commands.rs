@@ -1270,6 +1270,25 @@ pub(crate) async fn toggle_status_bar(
         .await
 }
 
+#[command("workbench.toggle-breadcrumbs", title = "Toggle Breadcrumbs", description = "Show or hide the path above editors of files.", id = TOGGLE_BREADCRUMBS_COMMAND, participant = Workbench)]
+pub(crate) async fn toggle_breadcrumbs(
+    context: CommandContext,
+    (): (),
+) -> Result<(), CommandOutcome> {
+    context
+        .window(|_, _, cx| {
+            let visible =
+                crate::app::settings::boolean(crate::app::settings::BREADCRUMBS_VISIBLE, cx);
+            crate::app::settings::set_boolean(
+                crate::app::settings::BREADCRUMBS_VISIBLE,
+                !visible,
+                cx,
+            );
+            Ok(())
+        })
+        .await
+}
+
 #[command("workspace.add-folder", title = "Add Folder to Workspace…", description = "Add a folder to this window's workspace.", id = ADD_FOLDER_COMMAND, participant = Workbench)]
 pub(crate) async fn add_folder(context: CommandContext, (): ()) -> Result<(), CommandOutcome> {
     context

@@ -207,6 +207,7 @@ function emptyState() {
       ["chrome.toolbarTint", { key: "chrome.toolbarTint", type: "number", default: -1, description: "How much of a window's accent color tints its toolbar, from 0 (none) to 1. From 0 to 1; -1 follows the theme" }],
       ["icons.pack", { key: "icons.pack", type: "string", default: "", description: "The icon pack that restyles icons" }],
       ["keymap.preset", { key: "keymap.preset", type: "string", default: "knot", description: "The keymap preset that supplies default key bindings" }],
+      ["breadcrumbs.visible", { key: "breadcrumbs.visible", type: "boolean", default: true, description: "Show the path of a file above its editor's text" }],
       ["statusBar.visible", { key: "statusBar.visible", type: "boolean", default: true, description: "Show the status bar below the workbench" }],
       ["statusBar.hiddenItems", { key: "statusBar.hiddenItems", type: "strings", default: [], description: "IDs of status bar items the bar skips" }],
       ["notifications.popups", { key: "notifications.popups", type: "boolean", default: true, description: "Show notices as popup cards" }],
@@ -2350,7 +2351,7 @@ export const CAPTURE_NAMES: readonly string[] = [
 
 /** The color keys native code defines, as the native table lists them. */
 export const NATIVE_COLOR_KEYS: readonly string[] = [
-  "background", "border", "border.hover", "button.background", "button.hover.background",
+  "background", "border", "border.hover", "breadcrumbs.active.foreground", "breadcrumbs.background", "breadcrumbs.foreground", "breadcrumbs.hover.background", "button.background", "button.hover.background",
   "card.background", "card.focusedBorder", "diff.added", "diff.added.background", "diff.modified", "diff.modified.background", "diff.removed", "diff.removed.background", "dropTarget.background", "editor.background", "editor.bar.background", "editor.bar.border", "editor.bracketMatch", "editor.cursor", "editor.findMatch", "editor.findMatchCurrent", "editor.findScope", "editor.foldPlaceholder", "editor.foreground",
   "editor.gutter.background", "editor.lineHighlight", "editor.lineNumber", "editor.lineNumber.active",
   "editor.markedText", "editor.ruler", "editor.selection", "editor.selectionHighlight", "editor.wordHighlight", "error", "icon", "info", "input.background", "input.border", "input.focused.border", "list.group.background",

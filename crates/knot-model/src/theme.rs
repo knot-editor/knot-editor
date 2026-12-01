@@ -222,6 +222,10 @@ native_colors! {
     BACKGROUND = "background", "Window and pane background.", Rgb(0x2b2d30), Rgb(0xffffff);
     BORDER = "border", "Dividers and panel borders.", Rgb(0x393b40), Rgb(0xebecf0);
     BORDER_HOVER = "border.hover", "A resizable divider under the pointer.", Rgb(0x3574f0), Rgb(0x3574f0);
+    BREADCRUMBS_ACTIVE_FOREGROUND = "breadcrumbs.active.foreground", "The file segment of the breadcrumb strip.", Key(TEXT), Key(TEXT);
+    BREADCRUMBS_BACKGROUND = "breadcrumbs.background", "The strip of path segments above an editor's text.", Key(EDITOR_BACKGROUND), Key(EDITOR_BACKGROUND);
+    BREADCRUMBS_FOREGROUND = "breadcrumbs.foreground", "Folder segments and separators of the breadcrumb strip.", Key(TEXT_MUTED), Key(TEXT_MUTED);
+    BREADCRUMBS_HOVER_BACKGROUND = "breadcrumbs.hover.background", "The breadcrumb segment under the pointer.", Key(LIST_HOVER_BACKGROUND), Key(LIST_HOVER_BACKGROUND);
     BUTTON_BACKGROUND = "button.background", "Inline action buttons.", Rgb(0x393b40), Rgb(0xebecf0);
     BUTTON_HOVER_BACKGROUND = "button.hover.background", "An inline action button under the pointer.", Rgb(0x43454a), Rgb(0xdfe1e5);
     DIFF_ADDED = "diff.added", "Lines a text added, in the gutter and in diffs.", Key(SUCCESS), Key(SUCCESS);

@@ -7,6 +7,7 @@
 //! pointer hit testing uses shaped coordinates.
 
 mod bars;
+mod breadcrumbs;
 mod completion;
 mod gap;
 mod gutter;
