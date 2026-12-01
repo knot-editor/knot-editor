@@ -96,41 +96,12 @@ test (see [development](../development.md)). Verified on CI run 46696151977.
 
 ### 2. Every action settles; no bare parks; neutral keys ✅
 
-- `test_support::settle` (public, from `driver/mod.rs`, replacing the
-  `pub(super) park_packages`; keep `TestProduct::park_packages` delegating or
-  replace its callers).
-- Every driver method in `driver/{window,editor,editing,application,product}.rs`
-  that ends or loops with `cx.run_until_parked()` settles instead.
-- Replace the ~434 raw `run_until_parked` calls in `src/app/product/tests`, the
-  ones in `crates/knot-ext-*/tests`, and those in other `src` unit tests with
-  `settle`.
-- ✅ `scripts/check-parks.sh` (run by `just lint` and CI after Clippy) fails on
-  `run_until_parked` outside the driver. Clippy's `disallowed_methods` cannot
-  do it: `#[gpui::test]` expands to the call in every test. `test_support::park`
-  is the foreground-only park for the few tests that hold a package's turn on
-  purpose.
-- `TestWindow::press` and the editor's key paths reject `cmd-` and `super-`
-  with a message naming `secondary-`; the one remaining test that presses
-  `cmd-` moves to `secondary-`.
-- Run the workspace suite repeatedly with oversubscribed threads
-  (`cargo nextest run --workspace --all-targets -j 40`, several times) and fix
-  what fails.
-
-Validation: `just check`; the repeated runs pass.
-
-Review gate: review the driver diff and any test that needed more than the
-mechanical replacement. Verified: `just check`; five `-j 40` workspace runs
-passed. Tests that hold a package's turn on purpose (`key_hold`,
-`extension_restart`) use `test_support::park`; `<d-…>` in case keys now means
-`secondary-`.
-
-**Implementation context:** `wait_until`, `park_packages`, and `settle` live in
-`src/app/product/driver/mod.rs`; `src/test_support/mod.rs` re-exports driver
-items for the extension crates. `TestTree::gesture` (`driver/window.rs`)
-already parks before and after, which is the model. `press` is at
-`driver/window.rs` around `pub fn press`; editor key presses are in
-`driver/editor.rs`. Some parks sit inside per-key loops (`press`,
-`click_*_zone_button`); keep the loop and settle per step.
+Driver actions end with `test_support::settle`, tests never call
+`run_until_parked` (`scripts/check-parks.sh`, run by `just lint` and CI;
+Clippy can't enforce it because `#[gpui::test]` expands to the call), and the
+driver rejects `cmd-`/`super-` keys in favor of `secondary-`. Tests that hold a
+package's turn on purpose use `test_support::park`. Verified with `just check`
+and five `-j 40` workspace runs.
 
 ### 3. The fake clock moves only explicitly
 
