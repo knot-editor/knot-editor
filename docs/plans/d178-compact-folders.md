@@ -96,55 +96,17 @@ The explorer consumes it; the layout is in
 A root never joining is checked at the views, since a chain always starts at
 the folder it follows.
 
-### 2. Explorer
+### 2. Explorer ✅
 
-Implemented and tested; the review gate is pending.
-
-Deliverables:
-- ✅ `entryItem` builds a joined row for a chain. The listing in `tree.ts` follows
-  the chain of each visible directory child through the library, in parallel,
-  when `explorer.compactFolders` is on.
-- ✅ `idPath` becomes async. It lists each ancestor on the path and drops the IDs
-  of folders that fold into a deeper row, so reveal, auto-reveal, and `rowFor`
-  reach joined rows. Since reveals now await listings, a later reveal in a
-  window supersedes one still resolving, so quick tab switches can't leave an
-  older file selected.
-- ✅ The watcher reloads the parent row of a chain when any folder of the chain
-  changes. For example, a new file in `src/main` splits `src/main/java` back
-  into separate rows. It re-lists a chain folder the change touches and reloads
-  the parent row only when that folder no longer continues the chain as it
-  did, so saving a file below a row doesn't reload the folder above it.
-- ✅ The setting, defined and observed. Toggling it reloads the loaded rows, as
-  `explorer.showIgnored` does.
-- ✅ Docs: rows in `docs/settings.md`, and the explorer decision updated to say
-  compact folders exist.
-
-Validation:
-- Package tests: chains (an ignored folder ending a chain, hidden entries with
-  `showIgnored` off, the setting off), and `idPath` skipping folded ancestors.
-- `knot-ext-workbench` explorer tests:
-  - A joined row appears.
-  - Reveal selects a file below a chain.
-  - Creating a file in an intermediate folder splits the row.
-  - New File on a joined row creates the file in the deepest folder.
-
-Review gate: in the real app, open a Java-style tree and check the joined rows,
-reveal, rename, delete, drag and drop, and toggling the setting. Use `Try:`
-commands in `post-init.js`.
-
-**Implementation context:**
-- Files in `extensions/@knot/explorer/src`:
-  - `rows.ts`: `entryItem` and `idPath`.
-  - `tree.ts`: `getChildren`.
-  - `reveal.ts` and `actions.ts`: the callers of `idPath`.
-  - `watch.ts`: `refreshChanged`.
-  - `state.ts`: a map, per window and next to `loaded`, from each chain folder's
-    URI to the parent row IDs that built the chain.
-  - `settings.ts`, and `extension.ts`, which observes the setting.
-- Mirror `explorer.showIgnored`: its definition, the observer that calls
-  `refreshAll`, and the filtering in `getChildren`.
-- Tests: `extensions/@knot/explorer/test/explorer.test.ts`, and
-  `crates/knot-ext-workbench/tests/workbench/explorer.rs`.
+`@knot/explorer` joins chains when a folder loads (`chains.ts`), behind
+`explorer.compactFolders` ([settings](../settings.md)); the rationale is in the
+[bundled explorer](../decisions/bundled-packages.md#bundled-explorer) decision.
+Two choices go beyond the design above:
+- Reveal lists the folders on a path, so it is async, and a later reveal in a
+  window supersedes one still resolving.
+- The watcher reloads the row above a chain only when a changed chain folder no
+  longer continues the chain as it did, so saving a file below a row doesn't
+  reload the folder above it.
 
 ### 3. Changes view
 
