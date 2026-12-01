@@ -733,3 +733,25 @@ fn a_context_menu_click_keeps_a_selection_it_lands_in_and_replaces_one_it_misses
     assert_eq!(f.selection(), ((1, 2), (1, 2)));
     assert!(!f.editor.has_selection());
 }
+
+#[test]
+fn resizing_keeps_a_scroll_away_from_the_caret_but_follows_a_visible_caret() {
+    let mut f = hundred_lines();
+    let editor = &mut f.editor;
+    editor.lay_out(10., true);
+    editor.scroll_by_rows(50);
+    editor.lay_out(10., false);
+    assert_eq!(editor.scroll_top, 50.);
+
+    // The caret is at the top, out of view: a resize leaves the scroll alone.
+    editor.lay_out(20., true);
+    editor.lay_out(8., true);
+    assert_eq!(editor.scroll_top, 50.);
+
+    // A caret in view stays in view when the viewport shrinks.
+    editor.scroll_by_rows(-50);
+    editor.lay_out(8., false);
+    editor.cursor_line = 5;
+    editor.lay_out(3., true);
+    assert_eq!(editor.scroll_top, 3.);
+}

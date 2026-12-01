@@ -917,13 +917,19 @@ impl EditorState {
     }
 
     /// Record the viewport's height in rows, as the view laid it out, and
-    /// scroll the caret into view when it moved or the viewport resized
+    /// scroll the caret into view when it moved or the viewport resized with
+    /// the caret in view, so a resize keeps a scroll away from the caret
     /// unless a relocation kept the scroll. Returns whether the caret is to
     /// be revealed horizontally. Changes nothing the view paints from, so it
     /// does not notify.
     pub fn lay_out(&mut self, viewport_rows: f32, resized: bool) -> bool {
+        let caret_was_visible = self.viewport_rows <= 0. || {
+            let row = self.caret_row() as f32;
+            row >= self.scroll_top && row < self.scroll_top + self.viewport_rows
+        };
         self.viewport_rows = viewport_rows;
-        let reveal = self.reveal_caret || (resized && !self.preserve_scroll_on_layout);
+        let reveal =
+            self.reveal_caret || (resized && caret_was_visible && !self.preserve_scroll_on_layout);
         if reveal {
             self.ensure_cursor_visible();
         }
