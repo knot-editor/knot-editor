@@ -138,6 +138,19 @@ impl TestProduct {
             .collect()
     }
 
+    /// Every command that declares keywords, as `(title, keywords)`.
+    pub fn command_keywords(&self, cx: &mut TestAppContext) -> Vec<(String, Vec<String>)> {
+        cx.read(|cx| {
+            cx.global::<crate::app::product::ApplicationProductCommands>()
+                .0
+                .read(cx)
+                .definitions()
+                .filter(|definition| !definition.keywords.is_empty())
+                .map(|definition| (definition.title.clone(), definition.keywords.clone()))
+                .collect()
+        })
+    }
+
     /// Every registered language.
     pub fn languages(&self, cx: &mut TestAppContext) -> Vec<Language> {
         cx.read(|cx| {

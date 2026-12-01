@@ -1057,7 +1057,7 @@ await commands.register("editor.custom", async (context) => {
   if (custom?.title !== "Custom Title" || custom.description !== "About it") throw new Error("not listed");
   if (listed.some((command) => command.name === "picker.next-tab")) throw new Error("hidden command listed");
   if (custom.keywords.join() !== "tweak,adjust") throw new Error("keywords missing");
-  if (listed.find((command) => command.name === "keymaps.show").keywords.length !== 0) throw new Error("unexpected keywords");
+  if (listed.find((command) => command.name === "extensions.show-startup-report").keywords.length !== 0) throw new Error("unexpected keywords");
   for (const keywords of [[" "], "tweak", [1]]) {
     let rejected = false;
     try { await commands.register("editor.bad", async () => {}, { keywords }); } catch (error) { rejected = error instanceof TypeError; }

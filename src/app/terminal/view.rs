@@ -1479,7 +1479,7 @@ pub(crate) async fn terminal_paste(context: CommandContext, (): ()) -> Result<()
 pub(crate) async fn terminal_toggle(context: CommandContext, (): ()) -> Result<(), CommandOutcome> {
     execute_terminal(context, TerminalCommand::ToggleMouseReporting).await
 }
-#[command("terminal.restart", title = "Restart Terminal", description = "Restart the focused terminal session.", id = RESTART_TERMINAL_COMMAND, participant = Terminal, claim = claim_terminal)]
+#[command("terminal.restart", title = "Restart Terminal", keywords = ["shell", "console"], description = "Restart the focused terminal session.", id = RESTART_TERMINAL_COMMAND, participant = Terminal, claim = claim_terminal)]
 pub(crate) async fn terminal_restart(
     context: CommandContext,
     (): (),

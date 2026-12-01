@@ -78,7 +78,7 @@ export async function registerCommands(state: ExplorerState) {
 
   await commands.register("explorer.toggle", async ({ target }) => {
     await state.view?.toggle(target.windowTarget);
-  }, { title: "Toggle Explorer", description: "Show and focus the file explorer, or hide it when focused." });
+  }, { title: "Toggle Explorer", keywords: ["file tree"], description: "Show and focus the file explorer, or hide it when focused." });
 
   await commands.register("explorer.toggle-ignored", async () => {
     await settings.set(SHOW_IGNORED, !(await settings.get(SHOW_IGNORED)));

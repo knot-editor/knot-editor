@@ -49,10 +49,12 @@ export async function registerTerminal() {
   });
   await commands.register(NEW_TERMINAL, (context) => open(context, TERMINAL_VIEW), {
     title: "New Terminal",
+    keywords: ["shell", "console"],
     description: "Open a terminal beside the focused one in the Terminal window.",
   });
   await commands.register(NEW_TERMINAL_IN_EDITOR, (context) => open(context, "editor"), {
     title: "New Terminal in Editor",
+    keywords: ["shell", "console"],
     description: "Open a terminal in the last focused editor pane.",
   });
 }

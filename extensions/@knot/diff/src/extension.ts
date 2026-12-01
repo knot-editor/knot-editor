@@ -703,10 +703,12 @@ export async function start(): Promise<Disposable> {
   const navigation = [
     await commands.register(COMPARE_WITH_SAVED, compareWithSaved, {
       title: "Compare with Saved",
+      keywords: ["diff"],
       description: "Show the differences between the document and its file on disk.",
     }),
     await commands.register(TOGGLE_LAYOUT, toggleLayout, {
       title: "Toggle Diff Layout",
+      keywords: ["side by side"],
       description: "Switch the diff between side by side and inline.",
     }),
     await commands.register(TOGGLE_COLLAPSE, toggleCollapse, {

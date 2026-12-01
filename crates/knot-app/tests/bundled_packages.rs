@@ -65,6 +65,33 @@ fn bundled_packages_load_with_product_discovery(cx: &mut TestAppContext) {
     );
 }
 
+/// A keyword is a trimmed, unique search hint the title does not already say.
+#[gpui::test]
+fn command_keywords_add_words_the_title_lacks(cx: &mut TestAppContext) {
+    let product = TestProduct::start(packages(), cx);
+    let commands = product.command_keywords(cx);
+    assert!(!commands.is_empty(), "no bundled command declares keywords");
+    for (title, keywords) in commands {
+        let title = title.to_lowercase();
+        for (index, keyword) in keywords.iter().enumerate() {
+            assert_eq!(
+                keyword.trim(),
+                keyword,
+                "{title}: {keyword:?} is not trimmed"
+            );
+            assert!(!keyword.is_empty(), "{title}: blank keyword");
+            assert!(
+                !title.contains(&keyword.to_lowercase()),
+                "{title}: {keyword:?} is already in the title"
+            );
+            assert!(
+                !keywords[..index].contains(keyword),
+                "{title}: {keyword:?} is repeated"
+            );
+        }
+    }
+}
+
 /// Each bundled package's heap once startup settles, as Show Extension
 /// Memory reports it.
 #[gpui::test]

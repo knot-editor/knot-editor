@@ -51,6 +51,7 @@ export async function start() {
   }));
   await commands.register(COMMAND, goToFile, {
     title: "Go to File…",
+    keywords: ["quick open"],
     description: "Open a file by typing part of its path.",
   });
   await commands.register(SEARCH_EVERYWHERE_COMMAND, searchEverywhere, {
@@ -63,6 +64,7 @@ export async function start() {
   });
   await commands.register(GO_TO_LINE_COMMAND, goToLine, {
     title: "Go to Line…",
+    keywords: ["goto line"],
     description: "Move the cursor to a line and column.",
   });
   await commands.register(OPEN_RECENT_COMMAND, openRecent, {

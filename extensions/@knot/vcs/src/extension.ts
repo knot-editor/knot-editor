@@ -744,6 +744,7 @@ export async function start(): Promise<Disposable> {
     }),
     await commands.register(DISCARD_HUNK, discardHunk, {
       title: "Discard Hunk",
+      keywords: ["revert"],
       description: "Replace the hunk at the cursor with its version control baseline.",
     }),
     await commands.register(CLOSE_HUNK, closeHunk, {
@@ -756,10 +757,12 @@ export async function start(): Promise<Disposable> {
     }),
     await commands.register(SHOW_CHANGES, showChanges, {
       title: "Compare with Last Commit",
+      keywords: ["diff"],
       description: "Open the file's differences from its version control baseline.",
     }),
     await commands.register(DISCARD_FILE, discardFile, {
       title: "Discard File",
+      keywords: ["revert"],
       description: "Restore the file to its version control baseline, discarding its changes.",
     }),
     await commands.register(NEXT_HUNK, go("next"), {

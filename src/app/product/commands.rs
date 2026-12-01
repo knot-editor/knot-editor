@@ -57,7 +57,7 @@ async fn open_new_terminal(
 }
 
 #[cfg(test)]
-#[command("terminal.new", title = "New Terminal", description = "Open a terminal.", id = NEW_TERMINAL_COMMAND, participant = Workbench)]
+#[command("terminal.new", title = "New Terminal", keywords = ["shell", "console"], description = "Open a terminal.", id = NEW_TERMINAL_COMMAND, participant = Workbench)]
 pub(crate) async fn new_terminal(context: CommandContext, (): ()) -> Result<(), CommandOutcome> {
     open_new_terminal(
         context,
@@ -67,7 +67,7 @@ pub(crate) async fn new_terminal(context: CommandContext, (): ()) -> Result<(), 
 }
 
 #[cfg(test)]
-#[command("terminal.new-in-center", title = "New Terminal in Editor", description = "Open a terminal in the editor.", id = NEW_TERMINAL_IN_CENTER_COMMAND, participant = Workbench)]
+#[command("terminal.new-in-center", title = "New Terminal in Editor", keywords = ["shell", "console"], description = "Open a terminal in the editor.", id = NEW_TERMINAL_IN_CENTER_COMMAND, participant = Workbench)]
 pub(crate) async fn new_terminal_in_center(
     context: CommandContext,
     (): (),
@@ -76,7 +76,7 @@ pub(crate) async fn new_terminal_in_center(
 }
 
 #[cfg(test)]
-#[command("builtin.terminal.toggle", title = "Toggle Terminal", description = "Toggle the Terminal window.", id = TOGGLE_TERMINAL_COMMAND, participant = Workbench)]
+#[command("builtin.terminal.toggle", title = "Toggle Terminal", keywords = ["shell", "console"], description = "Toggle the Terminal window.", id = TOGGLE_TERMINAL_COMMAND, participant = Workbench)]
 pub(crate) async fn toggle_terminal(context: CommandContext, (): ()) -> Result<(), CommandOutcome> {
     context
         .window(|window, _, cx| {
@@ -699,7 +699,7 @@ pub(crate) async fn open_log(
         .await
 }
 
-#[command("app.open-personal-config", title = "Knot: Open Personal Configuration", description = "Open the post-init.js of the personal configuration directory.", id = OPEN_PERSONAL_CONFIG_COMMAND, participant = Workbench)]
+#[command("app.open-personal-config", title = "Knot: Open Personal Configuration", keywords = ["settings", "preferences"], description = "Open the post-init.js of the personal configuration directory.", id = OPEN_PERSONAL_CONFIG_COMMAND, participant = Workbench)]
 pub(crate) async fn open_personal_config(
     context: CommandContext,
     (): (),
@@ -912,7 +912,7 @@ async fn run_shell_command(
         .await
 }
 
-#[command("keymaps.show", title = "Show Keybindings", description = "List every key binding, who made it, and what it overrides.", id = SHOW_KEYBINDINGS_COMMAND, participant = Workbench)]
+#[command("keymaps.show", title = "Show Keybindings", keywords = ["shortcuts", "hotkeys"], description = "List every key binding, who made it, and what it overrides.", id = SHOW_KEYBINDINGS_COMMAND, participant = Workbench)]
 pub(crate) async fn show_keybindings(
     context: CommandContext,
     (): (),
@@ -1135,7 +1135,7 @@ pub(crate) async fn close_window(
     close_target(&context, ProtectedCloseKind::Window).await
 }
 
-#[command("application.quit", title = "Quit Knot", description = "Quit Knot, keeping unsaved text for the next launch.", id = QUIT_COMMAND, participant = Application)]
+#[command("application.quit", title = "Quit Knot", keywords = ["exit"], description = "Quit Knot, keeping unsaved text for the next launch.", id = QUIT_COMMAND, participant = Application)]
 pub(crate) async fn quit(
     context: CommandContext,
     (): (),

@@ -11,7 +11,7 @@ export async function start() {
   let selection = await restore();
   await commands.register("themes.select", async () => {
     selection = await select(selection);
-  }, { title: "Select Theme…", description: "Choose the color theme." });
+  }, { title: "Select Theme…", keywords: ["color scheme", "dark mode"], description: "Choose the color theme." });
   let pack = await restorePack();
   await commands.register("themes.selectIconPack", async () => {
     pack = await selectPack(pack);

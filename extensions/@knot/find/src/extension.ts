@@ -506,6 +506,7 @@ export async function start() {
   });
   await commands.register(REPLACE, (context) => open(context, true), {
     title: "Replace…",
+    keywords: ["search and replace"],
     description: "Search the current file and replace matches.",
   });
   await commands.register(REPLACE_CURRENT, replaceCurrent, { title: "Replace", palette: false });
