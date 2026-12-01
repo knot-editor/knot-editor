@@ -110,40 +110,12 @@ Two choices go beyond the design above:
   longer continues the chain as it did, so saving a file below a row doesn't
   reload the folder above it.
 
-### 3. Changes view (implemented; review gate pending)
+### 3. Changes view ✅
 
-Deliverables:
-- `@knot/vcs` consumes the library the way the explorer does: its tsconfig,
-  `main`, and the shared URI helpers in place of its own copies in `rows.ts`.
-- `folderChildren` joins chains in the tree layout when
-  `vcs.changes.compactFolders` is on. The folder row's ID, `resource`, and
-  backend actions carry the deepest folder, so Stage or Discard on a joined row
-  acts on that folder's path.
-- The setting, defined and observed. Toggling it reloads the view, as
-  `vcs.changes.layout` does.
-- Docs: rows in `docs/settings.md`, and the tree-layout sentence in
-  `docs/architecture/version-control.md` updated.
-
-Validation:
-- Package tests in `test/changes.test.ts`:
-  - A chain joins.
-  - A folder with a changed file of its own doesn't join.
-  - A chain can end at a folder the backend lists as one entry.
-  - Groups and repositories never join.
-  - Nothing joins with the setting off.
-- `knot-ext-vcs` changes tests: a joined row appears for a nested change, and a
-  backend action on it applies to the deepest folder.
-
-Review gate: in the real app, check joined rows in Unstaged and Staged, staging
-a joined folder, and toggling the setting. Use `Try:` commands.
-
-**Implementation context:**
-- `extensions/@knot/vcs/tsconfig.json` and `knot.jsonc`.
-- `src/rows.ts`: `folderChildren`, `folderItem`, and `childrenOf`.
-- `src/changes.ts`: the setting next to `LAYOUT`, passed to `childrenOf`, and
-  the `invalidate` observer.
-- Tests: `extensions/@knot/vcs/test/changes.test.ts`, and
-  `crates/knot-ext-vcs/tests/vcs/changes.rs`.
+`@knot/vcs` joins chains of changed folders in the tree layout behind
+`vcs.changes.compactFolders` ([settings](../settings.md)), using the shared tree
+library; the layout is in
+[version control](../architecture/version-control.md).
 
 ### 4. Toolbar toggle
 
