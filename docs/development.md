@@ -132,7 +132,7 @@ the consumer emits `dist/@knot/<package>/src` (where its manifest's `main`
 points) beside its own copy of `dist/lib/<name>/src`, and imports the library
 by a relative path that resolves the same way in `dist` and in the sources. The `knot` library never depends on compiled packages
 (`knot-app` hands them to `knot::run`), so a TypeScript edit rebuilds and retests
-only its group crate. `scripts/check-bundled-incremental.sh` verifies this. A new
+only its group crate. A new
 package joins the group of its domain, or starts a group crate. `knot-host`
 compiles its own modules (`bootstrap`, `knot`, and `contract` in
 `crates/knot-host/src/js`, strict TypeScript checked against `knot.d.ts`) the
@@ -235,14 +235,9 @@ in the repository's Pages settings, with DNS records managed in Cloudflare.
 
 ## Manual terminal fixtures
 
-Two scripts exercise terminal behavior that automated tests cannot judge. Run
-them in a Knot terminal tab:
-
-- `scripts/terminal-links-fixture.py` prints detected, wrapped, Unicode, and
-  OSC 8 links for checking hover, Command-click/Control-click opening, and
-  unsupported destinations.
-- `scripts/terminal-mouse-fixture.py` enables mouse reporting and prints each
-  decoded press, release, motion, and wheel report, for checking cell
-  coordinates over wide and combining text and Shift-held local selection.
-  `--tracking`, `--encoding`, and `--alternate` select the reporting mode,
-  report encoding, and alternate screen.
+`scripts/terminal-mouse-fixture.py` exercises terminal behavior that automated
+tests cannot judge. Run it in a Knot terminal tab. It enables mouse reporting
+and prints each decoded press, release, motion, and wheel report, for checking
+cell coordinates over wide and combining text and Shift-held local selection.
+`--tracking`, `--encoding`, and `--alternate` select the reporting mode, report
+encoding, and alternate screen.

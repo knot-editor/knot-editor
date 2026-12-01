@@ -779,8 +779,7 @@ program requested, legacy, the Kitty keyboard protocol, or modifyOtherKeys;
 Option acts as Alt, Option-Left and Option-Right send the shell word
 motions as in Ghostty, and Command and Super chords never reach the program
 ([keyboard input](../../src/app/terminal/input.rs),
-[encoders](../../crates/knot-terminal/src/input.rs), and the
-[keyboard fixture](../../scripts/terminal-keys-fixture.py)).
+[encoders](../../crates/knot-terminal/src/input.rs)).
 Focus reports require both exact view focus and native window activation. Detach
 reports focus loss before handoff; stopped or detached views cannot write input.
 Keyboard/paste reveals the live grid, while focus reports and emulator replies
