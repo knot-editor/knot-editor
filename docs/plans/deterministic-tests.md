@@ -33,8 +33,8 @@ waiting opt-in, so a forgotten wait passes on a fast Mac and fails on a
   loop. Foreground product logic reads time from the executor clock, never
   `Instant::now()`.
 - **Every driver action settles before returning**: the foreground parks and
-  no package has a turn to run. Tests never call `run_until_parked`; Clippy
-  forbids it outside the driver.
+  no package has a turn to run. Tests never call `run_until_parked`; a
+  lint script forbids it outside the driver.
 - **Platform-neutral keys.** The driver rejects `cmd-` and `super-`; tests
   press `secondary-`, which gpui maps to cmd on macOS and ctrl elsewhere.
 - **No retries.** A flake is a bug in the test or the product; CI keeps
@@ -94,7 +94,7 @@ The nextest `ci` profile writes JUnit, CI uploads it as the `junit` artifact
 under `if: always()`, and `scripts/ci-flakes.sh [runs]` counts failures per
 test (see [development](../development.md)). Verified on CI run 46696151977.
 
-### 2. Every action settles; no bare parks; neutral keys
+### 2. Every action settles; no bare parks; neutral keys ✅
 
 - `test_support::settle` (public, from `driver/mod.rs`, replacing the
   `pub(super) park_packages`; keep `TestProduct::park_packages` delegating or
@@ -104,12 +104,11 @@ test (see [development](../development.md)). Verified on CI run 46696151977.
 - Replace the ~434 raw `run_until_parked` calls in `src/app/product/tests`, the
   ones in `crates/knot-ext-*/tests`, and those in other `src` unit tests with
   `settle`.
-- `clippy.toml` at the workspace root: `disallowed-methods` for
-  `gpui::TestAppContext::run_until_parked`,
-  `gpui::VisualTestContext::run_until_parked`, and
-  `gpui::BackgroundExecutor::run_until_parked`, with a reason that points to
-  `settle`. The driver's calls carry the one `#[allow(clippy::disallowed_methods)]`
-  each.
+- ✅ `scripts/check-parks.sh` (run by `just lint` and CI after Clippy) fails on
+  `run_until_parked` outside the driver. Clippy's `disallowed_methods` cannot
+  do it: `#[gpui::test]` expands to the call in every test. `test_support::park`
+  is the foreground-only park for the few tests that hold a package's turn on
+  purpose.
 - `TestWindow::press` and the editor's key paths reject `cmd-` and `super-`
   with a message naming `secondary-`; the one remaining test that presses
   `cmd-` moves to `secondary-`.
@@ -120,7 +119,10 @@ test (see [development](../development.md)). Verified on CI run 46696151977.
 Validation: `just check`; the repeated runs pass.
 
 Review gate: review the driver diff and any test that needed more than the
-mechanical replacement.
+mechanical replacement. Verified: `just check`; five `-j 40` workspace runs
+passed. Tests that hold a package's turn on purpose (`key_hold`,
+`extension_restart`) use `test_support::park`; `<d-…>` in case keys now means
+`secondary-`.
 
 **Implementation context:** `wait_until`, `park_packages`, and `settle` live in
 `src/app/product/driver/mod.rs`; `src/test_support/mod.rs` re-exports driver

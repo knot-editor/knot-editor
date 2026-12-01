@@ -4,6 +4,7 @@ use super::*;
 use crate::app::product::Focus;
 use crate::app::product::surface_menu::SHOW_CONTEXT_MENU_COMMAND;
 use crate::app::tree_view::TreeView;
+use crate::test_support::settle;
 use knot_protocol::ExtensionKey;
 
 const SOURCE: &str = r#"
@@ -96,11 +97,11 @@ impl Fixture {
             focus_view(handle, native_window, cx);
         })
         .unwrap();
-        cx.run_until_parked();
+        settle(cx);
     }
 
     fn row(&self, index: usize, cx: &mut TestAppContext) -> gpui::Point<gpui::Pixels> {
-        cx.run_until_parked();
+        settle(cx);
         cx.refresh().unwrap();
         let selector = if index == 0 {
             "extension-tree-row-0"
@@ -118,7 +119,7 @@ impl Fixture {
         let mut window_cx = VisualTestContext::from_window(self.native_window, cx);
         window_cx.simulate_mouse_down(row, MouseButton::Right, Modifiers::default());
         window_cx.simulate_mouse_up(row, MouseButton::Right, Modifiers::default());
-        cx.run_until_parked();
+        settle(cx);
     }
 
     fn press(&self, keys: &str, cx: &mut TestAppContext) {
@@ -126,7 +127,7 @@ impl Fixture {
         cx.simulate_keystrokes(self.native_window, keys);
         // A key can run a command on the package's worker thread, whose
         // completion settles focus and the menu.
-        crate::app::product::driver::settle(&self.window, cx);
+        crate::app::product::driver::settle_window(&self.window, cx);
     }
 
     fn menu_open(&self, cx: &TestAppContext) -> bool {
@@ -303,7 +304,7 @@ fn a_window_without_a_native_window_opens_no_menu(cx: &mut TestAppContext) {
     assert_eq!(wait_for_command(execution, cx), CommandOutcome::Unavailable);
     let keystroke = crate::app::keys::Keystroke::parse("shift-f10").unwrap();
     window.update(cx, |window, cx| window.press_key(keystroke, cx));
-    cx.run_until_parked();
+    settle(cx);
     assert!(!cx.read(|cx| tree.read(cx).context_menu_open()));
 }
 
@@ -358,7 +359,7 @@ await workbench.registerView({
 #[gpui::test]
 fn tree_rows_are_inset_from_their_pane(cx: &mut TestAppContext) {
     let fixture = Fixture::start(cx);
-    cx.run_until_parked();
+    settle(cx);
     cx.refresh().unwrap();
     let mut visual = VisualTestContext::from_window(fixture.native_window, cx);
     let row = visual.debug_bounds("extension-tree-row-0").unwrap();

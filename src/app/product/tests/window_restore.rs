@@ -1,5 +1,7 @@
 //! Native window hot exit: recording, startup restoration, and precedence.
 
+use crate::test_support::settle;
+
 use crate::app::documents::DocumentDirty;
 use std::rc::Rc;
 
@@ -25,7 +27,7 @@ fn wait<T: 'static>(task: gpui::Task<T>, cx: &mut TestAppContext) -> T {
     let sink = result.clone();
     cx.spawn(async move |_| *sink.borrow_mut() = Some(task.await))
         .detach();
-    cx.run_until_parked();
+    settle(cx);
     result.borrow_mut().take().expect("task settled")
 }
 
@@ -82,7 +84,7 @@ impl Launch {
             }
         });
         assert!(wait_for_product_startup(cx));
-        cx.run_until_parked();
+        settle(cx);
     }
 
     /// Quit as a hot exit, then start a fresh application on the same stores.
@@ -114,7 +116,7 @@ impl Launch {
         for window in cx.read(crate::app::product::windows) {
             let _ = window.update(cx, |window, cx| window.close_window(cx));
         }
-        cx.run_until_parked();
+        settle(cx);
         let documents = cx.new(|_| DocumentCollection::new());
         cx.set_global(ApplicationDocuments(documents));
         let path = cx.read(|cx| {
@@ -342,7 +344,7 @@ fn several_windows_restore_with_splits_shared_views_docks_dirty_text_and_fresh_t
     edit(first_document(&second, cx), "notes", cx);
     launch.open_file(&second, "b/two.txt", cx);
     first.update(cx, |window, cx| window.activate(cx));
-    cx.run_until_parked();
+    settle(cx);
     let before = record(cx);
     assert_eq!(before.windows.len(), 2);
     assert_eq!(before.active, Some(0));
@@ -459,7 +461,7 @@ fn queued_requests_open_after_restoration_without_duplicating_documents(cx: &mut
 
     // A reopen after launch opens one empty window and restores nothing.
     cx.update(|cx| super::super::dispatch_launch_request(None, cx));
-    cx.run_until_parked();
+    settle(cx);
     let windows = windows_by_creation(cx);
     assert_eq!(windows.len(), 3);
     assert!(texts(&windows[2].1, cx).is_empty());
@@ -482,7 +484,7 @@ fn a_launch_batch_goes_to_the_windows_that_hold_its_paths(cx: &mut TestAppContex
             .map(|path| OpenRequest::from_uri_for_product(uri(path)))
             .collect::<Vec<_>>();
         cx.update(|cx| super::super::dispatch_launch_request(Some(LaunchBatch::new(requests)), cx));
-        cx.run_until_parked();
+        settle(cx);
     };
 
     // A file of a project opens in its window; the files nothing holds share
@@ -522,7 +524,7 @@ fn a_file_of_two_windows_projects_goes_to_the_most_recently_focused(cx: &mut Tes
     first.update(cx, |window, cx| window.activate(cx));
     let request = OpenRequest::from_uri_for_product(uri("a/one.txt"));
     cx.update(|cx| super::super::dispatch_launch_request(Some(request.into()), cx));
-    cx.run_until_parked();
+    settle(cx);
     assert_eq!(texts(&first, cx), ["one"]);
     assert!(texts(&second, cx).is_empty());
 }
@@ -624,7 +626,7 @@ fn closing_a_window_removes_it_and_quitting_without_windows_restores_none(cx: &m
     let window = cx.read(|cx| cx.windows())[0];
     cx.update_window(window, |_, native_window, _| native_window.remove_window())
         .unwrap();
-    cx.run_until_parked();
+    settle(cx);
     assert!(cx.read(window_record::current).unwrap().windows.is_empty());
     launch.restart(Vec::new(), cx);
     // With nothing recorded, the default window opens.
@@ -693,7 +695,7 @@ fn native_windows_and_recovery_restore_when_an_extension_fails_at_startup(cx: &m
         )
     });
     assert!(wait_for_product_startup(cx));
-    cx.run_until_parked();
+    settle(cx);
     let windows = windows_by_creation(cx);
     assert_eq!(windows.len(), 2);
     assert_eq!(texts(&windows[0].1, cx), ["one unsaved"]);
@@ -834,7 +836,7 @@ fn closing_the_last_window_quits_and_restores_it_where_that_quits(cx: &mut TestA
         window.update(cx, |window, cx| {
             window.dispatch_source(ProductCommandSource::new(name).command(), cx)
         });
-        cx.run_until_parked();
+        settle(cx);
     };
     run(NEW_COMMAND, cx);
     let model = cx.read(|cx| {

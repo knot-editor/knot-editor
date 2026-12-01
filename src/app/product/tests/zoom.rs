@@ -3,6 +3,7 @@ use super::*;
 use crate::app::commands::dispatch::{RESET_ZOOM_COMMAND, ZOOM_IN_COMMAND, ZOOM_OUT_COMMAND};
 use crate::app::workbench::CommandView;
 use crate::app::zoom;
+use crate::test_support::settle;
 
 fn active_editor(
     window: &Entity<KnotWindow>,
@@ -41,7 +42,7 @@ async fn zoom_commands_step_clamp_and_scale_every_window(cx: &mut TestAppContext
 
     let run = |name, cx: &mut TestAppContext| {
         let command = dispatch_product_command(&first, first_window, name, cx);
-        cx.run_until_parked();
+        settle(cx);
         command
     };
     let observed = |cx: &mut TestAppContext| {

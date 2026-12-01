@@ -1,3 +1,4 @@
+use crate::test_support::settle;
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -951,7 +952,7 @@ impl EditFixture {
         // The field is painted, so the window tracks its focus.
         draw(cx, self.window);
         // The window's focus listeners activate in the next effect cycle.
-        cx.run_until_parked();
+        settle(cx);
         session
     }
 
@@ -998,7 +999,7 @@ fn press_window(fixture: &EditFixture, cx: &mut TestAppContext, key: &str) {
         .window
         .update(cx, |tree, _, cx| tree.key_down(&keystroke, cx))
         .unwrap();
-    cx.run_until_parked();
+    settle(cx);
 }
 
 fn outcome(session: &mut EditSession) -> Option<crate::app::transient::TransientOutcome> {
@@ -1048,7 +1049,7 @@ fn escape_dismisses_and_focus_loss_commits(cx: &mut TestAppContext) {
         .update(cx, |tree, window, cx| tree.focus.focus(window, cx))
         .unwrap();
     draw(cx, fixture.window);
-    cx.run_until_parked();
+    settle(cx);
     assert_eq!(
         outcome(&mut session),
         Some(TransientOutcome::Input("kept".into(), None))
@@ -1173,7 +1174,7 @@ fn focus_loss_with_a_message_dismisses_and_a_vanished_row_ends_the_edit(cx: &mut
         .update(cx, |tree, window, cx| tree.focus.focus(window, cx))
         .unwrap();
     draw(cx, fixture.window);
-    cx.run_until_parked();
+    settle(cx);
     assert_eq!(outcome(&mut session), Some(TransientOutcome::Dismissed));
 
     let mut session = fixture
@@ -1482,7 +1483,7 @@ impl DragFixture {
         let end = self.center(cx, to);
         self.move_to(cx, end, modifiers);
         self.release(cx, end, modifiers);
-        cx.run_until_parked();
+        settle(cx);
     }
 
     fn dragging(&self, cx: &mut TestAppContext) -> bool {
@@ -1628,7 +1629,7 @@ fn resting_on_a_collapsed_target_expands_it(cx: &mut TestAppContext) {
     cx.executor().advance_clock(super::drag::EXPAND_DELAY / 2);
     assert!(!expanded(cx));
     cx.executor().advance_clock(super::drag::EXPAND_DELAY);
-    cx.run_until_parked();
+    settle(cx);
     assert!(expanded(cx));
     drag.release(cx, target, gpui::Modifiers::default());
 }
@@ -1650,7 +1651,7 @@ fn moving_on_before_the_delay_does_not_expand_the_target(cx: &mut TestAppContext
     drag.move_to(cx, target, gpui::Modifiers::default());
     cx.executor()
         .advance_clock(super::drag::EXPAND_DELAY * 3 / 4);
-    cx.run_until_parked();
+    settle(cx);
     let expanded = drag
         .fixture
         .window
@@ -1694,13 +1695,13 @@ fn a_drag_near_the_bottom_edge_scrolls_the_list(cx: &mut TestAppContext) {
     );
     for _ in 0..10 {
         cx.executor().advance_clock(super::drag::EDGE_TICK);
-        cx.run_until_parked();
+        settle(cx);
     }
     assert!(top(cx) > 0);
     // Letting go ends the scrolling.
     drag.release(cx, start, gpui::Modifiers::default());
     let settled = top(cx);
     cx.executor().advance_clock(super::drag::EDGE_TICK * 5);
-    cx.run_until_parked();
+    settle(cx);
     assert_eq!(top(cx), settled);
 }

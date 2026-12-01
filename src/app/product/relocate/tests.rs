@@ -8,6 +8,7 @@ use crate::app::{
     product::tests::{install_globals, product_window},
     workbench::{SplitEdge, TabMoveDestination, TabMovePlacement, TabSurfaceId},
 };
+use crate::test_support::settle;
 use gpui::{App, AppContext, Entity, Focusable, TestAppContext};
 use knot_protocol::CommandOutcome;
 use std::sync::Arc;
@@ -212,7 +213,7 @@ fn abandoning_an_inactive_tab_capture_keeps_focus_and_document_ownership(cx: &mu
         )
     });
     drop(attempt);
-    cx.run_until_parked();
+    settle(cx);
     cx.read(|cx| {
         let workbench = source.read(cx).workbench.read(cx);
         assert_eq!(workbench.tab_snapshots(), before);
@@ -458,7 +459,7 @@ fn tool_tear_out_and_cross_window_transfer_cancel_without_new_window(cx: &mut Te
         window.ensure_test_tool(false, cx);
         cx.notify();
     });
-    cx.run_until_parked();
+    settle(cx);
     let before = cx.read(|cx| source.read(cx).workbench.read(cx).tab_snapshots());
     let tool = cx.read(|cx| {
         let window = source.read(cx);

@@ -1,6 +1,7 @@
 //! Keyboard navigation between tabs and panes.
 use super::*;
 use crate::app::workbench::TabId;
+use crate::test_support::settle;
 
 /// A window whose one pane holds four views of one document, the last active.
 fn four_tabs(cx: &mut TestAppContext) -> (Entity<KnotWindow>, gpui::AnyWindowHandle) {
@@ -18,7 +19,7 @@ fn four_tabs(cx: &mut TestAppContext) -> (Entity<KnotWindow>, gpui::AnyWindowHan
             }
         });
     });
-    cx.run_until_parked();
+    settle(cx);
     (window, native_window)
 }
 
@@ -126,7 +127,7 @@ fn a_recent_tab_walk_commits_one_activation_when_ctrl_is_released(cx: &mut TestA
 
     let mut visual = VisualTestContext::from_window(native_window, cx);
     visual.simulate_modifiers_change(Modifiers::none());
-    visual.run_until_parked();
+    settle(&mut visual);
     assert_eq!(active(&window, cx), order[1]);
     assert_eq!(
         recent(&window, cx),
@@ -182,7 +183,7 @@ fn focus(
         })
     })
     .unwrap();
-    cx.run_until_parked();
+    settle(cx);
 }
 
 /// Whether the last frame painted `pane`.
@@ -191,7 +192,7 @@ fn painted(
     pane: crate::app::workbench::PaneId,
     cx: &mut TestAppContext,
 ) -> bool {
-    cx.run_until_parked();
+    settle(cx);
     cx.read(|cx| {
         window
             .read(cx)
@@ -213,7 +214,7 @@ fn docked_window(cx: &mut TestAppContext) -> (Entity<KnotWindow>, gpui::AnyWindo
             .update(cx, |workbench, _| workbench.focus_pane(pane));
         cx.notify();
     });
-    cx.run_until_parked();
+    settle(cx);
     (window, native_window)
 }
 
@@ -452,7 +453,7 @@ fn a_full_width_bottom_dock_runs_under_the_side_docks(cx: &mut TestAppContext) {
         cx.notify();
         bottom
     });
-    cx.run_until_parked();
+    settle(cx);
     let bounds = |cx: &mut TestAppContext| {
         let mut visual = VisualTestContext::from_window(native_window, cx);
         let side = visual.debug_bounds("dock-0").unwrap();
@@ -482,7 +483,7 @@ fn a_full_width_bottom_dock_runs_under_the_side_docks(cx: &mut TestAppContext) {
             .unwrap();
     });
     window.update(cx, |_, cx| cx.notify());
-    cx.run_until_parked();
+    settle(cx);
     let (side, under) = bounds(cx);
     assert!(side.bottom() <= under.top(), "{side:?} {under:?}");
     assert!(under.left() <= side.left());

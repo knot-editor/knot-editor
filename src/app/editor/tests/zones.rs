@@ -74,24 +74,24 @@ fn open(
     let (view, cx) = cx.add_window_view(|_, cx| EditorView::new(model, cx));
     cx.simulate_resize(size(px(400.), px(300.)));
     cx.update(|window, _| window.activate_window());
-    cx.run_until_parked();
+    crate::test_support::settle(cx);
     let shown = cx.new(|_| Buffer::new(BufferModel::from_text(lines(shown, "z"))));
     let state = cx.read(|cx| view.read(cx).editor().clone());
     state.update(cx, |state, cx| {
         state.open_zone(owner(), "z", "window", content(shown.clone(), line), cx);
     });
-    settle(cx);
+    draw(cx);
     (view, state, shown, cx)
 }
 
 /// Draw twice: a frame measures the zones against the viewport the frame
 /// before laid out, and repaints once it changed.
-fn settle(cx: &mut gpui::VisualTestContext) {
+fn draw(cx: &mut gpui::VisualTestContext) {
     for _ in 0..2 {
         cx.refresh().unwrap();
-        cx.run_until_parked();
+        crate::test_support::settle(cx);
         cx.update(|window, cx| window.simulate_next_frame(cx));
-        cx.run_until_parked();
+        crate::test_support::settle(cx);
     }
 }
 
@@ -149,20 +149,20 @@ fn measuring_again_follows_a_new_layout_and_a_change_of_content(cx: &mut TestApp
     state.update(cx, |state, cx| {
         state.open_zone(owner(), "z", "window", content(taller, 2), cx);
     });
-    settle(cx);
+    draw(cx);
     assert_eq!(row_count(&state, cx), 10 + 7);
     assert_eq!(frames(&view, cx)[0].3, 7. * LINE_HEIGHT);
     // Back to the first buffer, then its text grows.
     state.update(cx, |state, cx| {
         state.open_zone(owner(), "z", "window", content(shown.clone(), 2), cx);
     });
-    settle(cx);
+    draw(cx);
     assert_eq!(row_count(&state, cx), 14);
     shown.update(cx, |shown, cx| {
         shown.replace(0..0, "a\nb\n").unwrap();
         cx.notify();
     });
-    settle(cx);
+    draw(cx);
     assert_eq!(row_count(&state, cx), 10 + 6);
     assert_eq!(frames(&view, cx)[0].3, 6. * LINE_HEIGHT);
 }
@@ -181,10 +181,10 @@ fn a_resize_of_the_viewport_clamps_and_releases_the_rows(cx: &mut TestAppContext
     let (view, state, _, cx) = open(30, 2, 12, cx);
     assert_eq!(row_count(&state, cx), 30 + 13);
     cx.simulate_resize(size(px(400.), px(110.)));
-    settle(cx);
+    draw(cx);
     assert_eq!(row_count(&state, cx), 30 + 5);
     cx.simulate_resize(size(px(400.), px(300.)));
-    settle(cx);
+    draw(cx);
     assert_eq!(row_count(&state, cx), 30 + 13);
     assert_eq!(frames(&view, cx)[0].3, 13. * LINE_HEIGHT);
 }
@@ -221,11 +221,11 @@ fn a_zone_is_hidden_while_its_line_is_folded_away(cx: &mut TestAppContext) {
     assert_eq!(frames(&view, cx).len(), 1);
     let rows = row_count(&state, cx);
     state.update(cx, |state, cx| assert!(state.fold(2..8, cx)));
-    settle(cx);
+    draw(cx);
     assert!(frames(&view, cx).is_empty());
     assert!(row_count(&state, cx) < rows);
     state.update(cx, |state, cx| state.unfold(&(2..8), cx));
-    settle(cx);
+    draw(cx);
     assert_eq!(frames(&view, cx).len(), 1);
     assert_eq!(row_count(&state, cx), rows);
 }
@@ -235,7 +235,7 @@ fn closing_a_zone_frees_its_rows_and_drops_its_content(cx: &mut TestAppContext) 
     let (view, state, _, cx) = open(10, 2, 3, cx);
     assert_eq!(cx.read(|cx| state.read(cx).zone_contents().len()), 1);
     assert!(state.update(cx, |state, cx| state.close_zone(owner(), "z", cx)));
-    settle(cx);
+    draw(cx);
     assert_eq!(row_count(&state, cx), 10);
     assert!(frames(&view, cx).is_empty());
     assert!(cx.read(|cx| state.read(cx).zone_contents().is_empty()));
@@ -246,7 +246,7 @@ fn measuring_settles_after_one_change(cx: &mut TestAppContext) {
     let (_, state, _, cx) = open(10, 2, 3, cx);
     let rows = row_count(&state, cx);
     for _ in 0..3 {
-        settle(cx);
+        draw(cx);
         assert_eq!(row_count(&state, cx), rows);
     }
 }
@@ -269,7 +269,7 @@ fn reopen(
             cx,
         );
     });
-    settle(cx);
+    draw(cx);
 }
 
 /// Whether the zone's editor has focus.
@@ -308,7 +308,7 @@ fn a_zone_takes_focus_when_it_asks_and_edits_through_it(cx: &mut TestAppContext)
 fn a_zone_that_does_not_ask_leaves_focus_alone(cx: &mut TestAppContext) {
     let (view, state, _, cx) = open(10, 2, 3, cx);
     cx.update(|window, cx| window.focus(&view.read(cx).focus.clone(), cx));
-    settle(cx);
+    draw(cx);
     assert!(!member_focused(&state, cx));
     assert!(text_focused(&view, cx));
 }
@@ -344,7 +344,7 @@ fn escape_dismisses_the_focused_zone_and_returns_focus_to_the_text(cx: &mut Test
     assert!(!state.update(cx, |state, cx| state.dismiss_zone(cx)));
     reopen(&state, &shown, 2, true, 100, cx);
     assert!(state.update(cx, |state, cx| state.dismiss_zone(cx)));
-    settle(cx);
+    draw(cx);
     assert_eq!(row_count(&state, cx), 10);
     assert_eq!(
         *closed.borrow(),
@@ -361,7 +361,7 @@ fn an_explicit_close_returns_focus_without_reporting(cx: &mut TestAppContext) {
     let (view, state, shown, cx) = open(10, 2, 3, cx);
     reopen(&state, &shown, 2, true, 100, cx);
     state.update(cx, |state, cx| state.close_zone(owner(), "z", cx));
-    settle(cx);
+    draw(cx);
     assert!(text_focused(&view, cx));
     assert!(state.update(cx, |state, _| state.state.take_closed_zones().is_empty()));
 }
@@ -372,14 +372,14 @@ fn the_wheel_scrolls_a_member_that_can_scroll_else_the_editor(cx: &mut TestAppCo
     // The zone shows three of the member's twenty lines.
     reopen(&state, &shown, 5, false, 3, cx);
     state.update(cx, |state, cx| state.scroll_by_rows(3, cx));
-    settle(cx);
+    draw(cx);
     let wheel = |cx: &mut gpui::VisualTestContext, rows: f32| {
         cx.simulate_event(ScrollEvent {
             position: middle(&view, cx),
             delta: ScrollDelta::Pixels(point(px(0.), px(-rows * LINE_HEIGHT))),
             ..Default::default()
         });
-        settle(cx);
+        draw(cx);
     };
     let member_scroll = |cx: &gpui::VisualTestContext| {
         cx.read(|cx| {

@@ -1,5 +1,6 @@
 //! Keymap precedence and script keybindings across config, extensions, and native defaults.
 use super::*;
+use crate::test_support::settle;
 
 #[gpui::test]
 fn script_keybindings_follow_config_phases_and_runtime_replacement(cx: &mut TestAppContext) {
@@ -233,10 +234,10 @@ fn config_remaps_product_keys_without_changing_menu_or_palette_dispatch(cx: &mut
     cx.refresh().unwrap();
 
     cx.simulate_keystrokes(native_window, "cmd-n");
-    cx.run_until_parked();
+    settle(cx);
     cx.read(|cx| assert_eq!(window.read(cx).workbench.read(cx).tab_snapshots().len(), 0));
     cx.simulate_keystrokes(native_window, "cmd-g");
-    cx.run_until_parked();
+    settle(cx);
     cx.read(|cx| assert_eq!(window.read(cx).workbench.read(cx).tab_snapshots().len(), 1));
 
     cx.simulate_keystrokes(native_window, "cmd-r");
@@ -252,7 +253,7 @@ fn config_remaps_product_keys_without_changing_menu_or_palette_dispatch(cx: &mut
     .unwrap();
     cx.refresh().unwrap();
     cx.simulate_keystrokes(native_window, "n e w space d o c u m e n t enter");
-    cx.run_until_parked();
+    settle(cx);
     cx.read(|cx| assert_eq!(window.read(cx).workbench.read(cx).tab_snapshots().len(), 3));
 }
 
@@ -328,7 +329,7 @@ fn config_global_copy_binding_routes_to_editor_and_extension_view(cx: &mut TestA
     });
     // The launched window starts empty; a new document gives it an editor.
     cx.dispatch_action(native_window, ProductCommandSource::new(NEW_COMMAND));
-    cx.run_until_parked();
+    settle(cx);
 
     cx.update_window(native_window, |_, native_window, cx| {
         let editor = window
@@ -349,7 +350,7 @@ fn config_global_copy_binding_routes_to_editor_and_extension_view(cx: &mut TestA
     .unwrap();
     cx.refresh().unwrap();
     cx.simulate_keystrokes(native_window, "cmd-j");
-    cx.run_until_parked();
+    settle(cx);
     cx.read(|cx| {
         assert_eq!(
             cx.read_from_clipboard()
@@ -508,7 +509,7 @@ async fn keybinding_adapter_enters_the_product_dispatcher(cx: &mut TestAppContex
     .unwrap();
 
     cx.simulate_keystrokes(window_handle, "secondary-n");
-    cx.run_until_parked();
+    settle(cx);
 
     cx.read(|cx| {
         assert_eq!(
@@ -568,7 +569,7 @@ fn personal_global_binding_overrides_editor_default_in_every_window(cx: &mut Tes
     for (native_window, _) in &windows {
         cx.simulate_keystrokes(*native_window, "enter");
     }
-    cx.run_until_parked();
+    settle(cx);
     cx.read(|cx| {
         for (_, model) in &windows {
             assert_eq!(model.read(cx).text(), "    ");
@@ -598,7 +599,7 @@ fn unbinding_an_unmapped_letter_preserves_editor_input(cx: &mut TestAppContext) 
         super::super::super::commands::keymaps::rebuild(cx);
     });
     press_keys(&window, "a", cx);
-    cx.run_until_parked();
+    settle(cx);
     cx.read(|cx| assert_eq!(model.read(cx).text(), "a"));
 }
 
@@ -634,7 +635,7 @@ async fn editor_unbind_leaves_global_binding_available_in_terminal(cx: &mut Test
     });
     cx.refresh().unwrap();
     cx.simulate_keystrokes(native_window, "f9");
-    cx.run_until_parked();
+    settle(cx);
     cx.read(|cx| {
         assert_eq!(
             window.read(cx).workbench.read(cx).panes()[0].tabs().len(),
@@ -650,7 +651,7 @@ async fn editor_unbind_leaves_global_binding_available_in_terminal(cx: &mut Test
     );
     cx.refresh().unwrap();
     cx.simulate_keystrokes(native_window, "f9");
-    cx.run_until_parked();
+    settle(cx);
     cx.read(|cx| {
         assert_eq!(
             window.read(cx).workbench.read(cx).panes()[0].tabs().len(),
@@ -672,7 +673,7 @@ fn sequence_prefix_dispatches_the_product_command(cx: &mut TestAppContext) {
     .unwrap();
     cx.refresh().unwrap();
     cx.simulate_keystrokes(native_window, "secondary-k right");
-    cx.run_until_parked();
+    settle(cx);
     cx.read(|cx| assert_eq!(window.read(cx).workbench.read(cx).panes().len(), 2));
 }
 
@@ -706,7 +707,7 @@ fn unavailable_high_priority_binding_does_not_invoke_native_default(cx: &mut Tes
     });
     cx.refresh().unwrap();
     cx.simulate_keystrokes(native_window, "secondary-n");
-    cx.run_until_parked();
+    settle(cx);
     cx.read(|cx| {
         assert_eq!(
             window.read(cx).workbench.read(cx).panes()[0].tabs().len(),
@@ -736,7 +737,7 @@ fn windows_native_ctrl_shift_p_opens_command_palette(cx: &mut TestAppContext) {
     .unwrap();
     cx.refresh().unwrap();
     cx.simulate_keystrokes(native_window, "ctrl-shift-p");
-    cx.run_until_parked();
+    settle(cx);
     cx.read(|cx| assert!(window.read(cx).command_palette.is_some()));
 }
 
@@ -774,7 +775,7 @@ fn personal_config_ctrl_shift_p_opens_command_palette(cx: &mut TestAppContext) {
     .unwrap();
     cx.refresh().unwrap();
     cx.simulate_keystrokes(native_window, "ctrl-shift-p");
-    cx.run_until_parked();
+    settle(cx);
     cx.read(|cx| assert!(window.read(cx).command_palette.is_some()));
 }
 
@@ -796,7 +797,7 @@ fn macos_emacs_keys_edit_through_the_knot_preset(cx: &mut TestAppContext) {
         "ctrl-e ctrl-b ctrl-b ctrl-h ctrl-a ctrl-f ctrl-k",
         cx,
     );
-    cx.run_until_parked();
+    settle(cx);
     cx.read(|cx| assert_eq!(model.read(cx).text(), "h"));
 }
 
@@ -825,11 +826,11 @@ async fn linux_preset_leaves_plain_control_keys_to_the_terminal(cx: &mut TestApp
     };
     assert_eq!(tabs(cx), 2);
     cx.simulate_keystrokes(native_window, "ctrl-w");
-    cx.run_until_parked();
+    settle(cx);
     assert_eq!(tabs(cx), 2);
 
     cx.simulate_keystrokes(native_window, "ctrl-shift-p");
-    cx.run_until_parked();
+    settle(cx);
     cx.read(|cx| assert!(window.read(cx).command_palette.is_some()));
 }
 
@@ -890,7 +891,7 @@ fn selected_contributed_preset_replaces_knot_beneath_extension_bindings(cx: &mut
     let before = tabs(cx);
     cx.refresh().unwrap();
     cx.simulate_keystrokes(native_window, "cmd-r");
-    cx.run_until_parked();
+    settle(cx);
     assert_eq!(tabs(cx), before + 1);
 
     drop(dispatch_product_command(
@@ -952,7 +953,7 @@ fn show_keybindings_lists_owners_and_overrides_and_runs_the_accepted_command(
         cx,
     );
     assert_eq!(wait_for_command(execution, cx), CommandOutcome::Completed);
-    cx.run_until_parked();
+    settle(cx);
     cx.read(|cx| {
         let picker = match window.read(cx).transient.as_ref().unwrap().surface.as_ref() {
             Some(crate::app::transient::TransientSurface::Picker(picker)) => picker.read(cx),
@@ -995,7 +996,7 @@ fn show_keybindings_lists_owners_and_overrides_and_runs_the_accepted_command(
     let before = tabs(cx);
     cx.simulate_input(native_window, "New Document");
     cx.simulate_keystrokes(native_window, "enter");
-    cx.run_until_parked();
+    settle(cx);
     assert_eq!(tabs(cx), before + 1);
 }
 
@@ -1123,7 +1124,7 @@ fn measure_extension_key_latency(cx: &mut TestAppContext) {
     for _ in 0..KEYS {
         let start = Instant::now();
         cx.simulate_keystrokes(native_window, "f7");
-        cx.run_until_parked();
+        settle(cx);
         unbound.push(start.elapsed());
     }
     report("unbound key, test harness baseline", unbound);
@@ -1363,7 +1364,7 @@ fn an_unfinished_sequence_delivers_its_keys(cx: &mut TestAppContext) {
     press_keys(&window, "secondary-k", cx);
     cx.read(|cx| assert!(window.read(cx).has_pending_keys()));
     press_keys(&window, "x y", cx);
-    cx.run_until_parked();
+    settle(cx);
     cx.read(|cx| {
         assert!(!window.read(cx).has_pending_keys());
         assert_eq!(model.read(cx).text(), "abcxy");
@@ -1372,10 +1373,10 @@ fn an_unfinished_sequence_delivers_its_keys(cx: &mut TestAppContext) {
     press_keys(&window, "secondary-k", cx);
     cx.executor()
         .advance_clock(crate::app::commands::key_router::SEQUENCE_TIMEOUT);
-    cx.run_until_parked();
+    settle(cx);
     cx.read(|cx| assert!(!window.read(cx).has_pending_keys()));
     press_keys(&window, "z", cx);
-    cx.run_until_parked();
+    settle(cx);
     cx.read(|cx| assert_eq!(model.read(cx).text(), "abcxyz"));
 }
 
@@ -1392,7 +1393,7 @@ fn about_shows_the_compiled_build_identity(cx: &mut TestAppContext) {
         cx,
     );
     assert_eq!(wait_for_command(execution, cx), CommandOutcome::Completed);
-    cx.run_until_parked();
+    settle(cx);
     cx.read(|cx| {
         let picker = match window.read(cx).transient.as_ref().unwrap().surface.as_ref() {
             Some(crate::app::transient::TransientSurface::Picker(picker)) => picker.read(cx),

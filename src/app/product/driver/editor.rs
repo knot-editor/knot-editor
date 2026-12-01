@@ -15,8 +15,8 @@ use gpui::{
 use knot_protocol::{Command, CommandArgumentValue, CommandOutcome};
 use serde_json::Value;
 
-use super::settle;
 use super::setup::{headless_window, product_window};
+use super::{settle, settle_window};
 use crate::app::convert::keystroke_to_gpui;
 use crate::app::editor::{CaretShape, Editor, EditorView, Reveal};
 use crate::app::keys::Keystroke;
@@ -163,7 +163,7 @@ impl TestEditor {
 
     /// Run until the window holds no keys and every package is quiet.
     pub fn settle(&self, cx: &mut TestAppContext) {
-        settle(&self.window, cx);
+        settle_window(&self.window, cx);
     }
 
     /// Press `keys` without waiting between them, as fast typing arrives,
@@ -180,6 +180,7 @@ impl TestEditor {
     /// each key before the next, as a person typing leaves time for it.
     pub fn press_unsettled(&self, keys: &str, cx: &mut TestAppContext) {
         for key in parse_keys(keys) {
+            super::assert_portable_key(&key);
             self.wait_for_input_feedback(cx);
             let keystroke = Keystroke::parse(&key).unwrap();
             match &self.native_window {
@@ -198,7 +199,7 @@ impl TestEditor {
     pub fn outlast_key_hold(&self, cx: &mut TestAppContext) {
         cx.executor()
             .advance_clock(super::super::key_hold::KEY_HOLD_TIMEOUT);
-        cx.run_until_parked();
+        settle(cx);
         assert!(!cx.read(|cx| self.window.read(cx).holds_keys()));
     }
 
@@ -548,7 +549,7 @@ impl TestEditor {
             });
             window.focus_active_editor(cx);
         });
-        cx.run_until_parked();
+        settle(cx);
         let view = active_view(&self.window, cx);
         let editor = cx.read(|cx| view.read(cx).editor().clone());
         let split = Self {
@@ -784,7 +785,7 @@ impl TestEditor {
             window.ensure_test_tool(false, cx);
             window.toggle_tool(crate::app::product::tools::TEST_TOOL_ID, cx);
         });
-        cx.run_until_parked();
+        settle(cx);
     }
 
     /// How many panes the workbench holds.
@@ -947,11 +948,7 @@ mod tests {
         let text = (0..100)
             .map(|line| format!("line {line}\n"))
             .collect::<String>();
-        let undo = if cfg!(target_os = "macos") {
-            "<d-z>"
-        } else {
-            "<c-z>"
-        };
+        let undo = "<d-z>";
         let mut test_editor = product.editor(&text, None, (0, 0), cx);
         test_editor.press(&format!("x{undo}"), cx);
         assert!(!test_editor.is_dirty(cx), "undo is bound");

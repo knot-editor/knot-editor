@@ -9,6 +9,7 @@ use crate::app::{
     },
     status_bar::StatusCommand,
 };
+use crate::test_support::settle;
 use std::time::Duration;
 
 fn spec(message: &str, severity: Severity) -> NoticeSpec {
@@ -35,7 +36,7 @@ fn set_setting(key: &str, value: serde_json::Value, cx: &mut TestAppContext) {
 }
 
 fn shown(window: &Entity<KnotWindow>, cx: &mut TestAppContext) -> Vec<u64> {
-    cx.run_until_parked();
+    settle(cx);
     cx.read(|cx| window.read(cx).notices.shown())
 }
 
@@ -54,7 +55,7 @@ fn bounds(
     selector: &'static str,
     cx: &mut TestAppContext,
 ) -> Option<gpui::Bounds<gpui::Pixels>> {
-    cx.run_until_parked();
+    settle(cx);
     cx.update_window(native_window, |_, window, cx| window.draw(cx).clear(cx))
         .unwrap();
     VisualTestContext::from_window(native_window, cx).debug_bounds(selector)
@@ -125,7 +126,7 @@ fn an_info_popup_times_out_and_leaves_its_notice_unread(cx: &mut TestAppContext)
     // The card fades out before it leaves the stack.
     assert_eq!(cx.read(|cx| window.read(cx).notices.painted()), 2);
     cx.executor().advance_clock(Duration::from_millis(300));
-    cx.run_until_parked();
+    settle(cx);
     assert_eq!(cx.read(|cx| window.read(cx).notices.painted()), 1);
     assert!(!is_read(info, cx));
     assert!(!is_read(sticky, cx));
@@ -144,7 +145,7 @@ fn pointing_at_the_stack_pauses_its_timers(cx: &mut TestAppContext) {
         None,
         Modifiers::default(),
     );
-    cx.run_until_parked();
+    settle(cx);
     cx.executor().advance_clock(Duration::from_secs(30));
     assert_eq!(shown(&window, cx), [id]);
 
@@ -153,13 +154,13 @@ fn pointing_at_the_stack_pauses_its_timers(cx: &mut TestAppContext) {
         None,
         Modifiers::default(),
     );
-    cx.run_until_parked();
+    settle(cx);
     cx.executor().advance_clock(Duration::from_secs(6));
     assert_eq!(shown(&window, cx), Vec::<u64>::new());
 }
 
 fn remaining(window: &Entity<KnotWindow>, id: u64, cx: &mut TestAppContext) -> Option<f32> {
-    cx.run_until_parked();
+    settle(cx);
     let now = cx.executor().now();
     cx.read(|cx| window.read(cx).notices.remaining(id, now))
 }
@@ -174,7 +175,7 @@ fn point_at(
         None,
         Modifiers::default(),
     );
-    cx.run_until_parked();
+    settle(cx);
 }
 
 #[gpui::test]
@@ -245,7 +246,7 @@ fn an_action_runs_its_command_in_the_popups_window_and_closes_it(cx: &mut TestAp
     assert!(cx.read(|cx| crate::app::settings::boolean(STATUS_BAR_VISIBLE, cx)));
     let action = bounds(native_window, "notice-action-1-0", cx).expect("the action is painted");
     click(native_window, action.center(), cx);
-    cx.run_until_parked();
+    settle(cx);
     assert!(!cx.read(|cx| crate::app::settings::boolean(STATUS_BAR_VISIBLE, cx)));
     assert!(is_read(id, cx));
     assert_eq!(shown(&window, cx), Vec::<u64>::new());
@@ -385,7 +386,7 @@ fn extensions_raise_read_dismiss_and_clear_notices(cx: &mut TestAppContext) {
         assert!(careful.target.is_some());
     });
     // Observers see the whole history after each change.
-    cx.run_until_parked();
+    settle(cx);
     let events = host.update(cx, |host, _| host.take_test_application_events());
     let history = events
         .iter()
@@ -418,7 +419,7 @@ fn extensions_raise_read_dismiss_and_clear_notices(cx: &mut TestAppContext) {
 
     // Unloading the package leaves the history alone.
     host.update(cx, |host, cx| host.unload(key, cx).unwrap());
-    cx.run_until_parked();
+    settle(cx);
     cx.read(|cx| assert_eq!(cx.global::<ApplicationNotifications>().0.notices().len(), 1));
 }
 
@@ -467,7 +468,7 @@ fn a_missing_font_family_raises_one_sticky_notice(cx: &mut TestAppContext) {
                 cx,
             );
         });
-        cx.run_until_parked();
+        settle(cx);
     }
     let warnings = config_warnings(cx);
     assert_eq!(warnings.len(), 1, "{warnings:?}");
@@ -499,7 +500,7 @@ fn open_personal_configuration_opens_post_init(cx: &mut TestAppContext) {
     );
     assert_eq!(wait_for_command(execution, cx), CommandOutcome::Completed);
     *crate::app::personal_config::TEST_ROOT.lock().unwrap() = None;
-    cx.run_until_parked();
+    settle(cx);
     let texts = cx.read(|cx| {
         documents
             .read(cx)

@@ -1,6 +1,7 @@
 //! Open, Save, Save As, and external conflicts through product commands.
 use super::*;
 use crate::app::documents::DocumentDirty;
+use crate::test_support::settle;
 
 #[gpui::test]
 async fn cancelling_the_native_open_selection_settles_the_command(cx: &mut TestAppContext) {
@@ -458,7 +459,7 @@ async fn external_save_conflict_offers_reload_and_installs_the_external_version(
             )
         })
     });
-    cx.run_until_parked();
+    settle(cx);
     assert!(cx.has_pending_prompt());
     let notified = std::rc::Rc::new(std::cell::Cell::new(false));
     let _observer = cx.update(|cx| {
@@ -512,10 +513,10 @@ async fn external_conflict_reload_rejects_an_edit_racing_its_read(cx: &mut TestA
     model.update(cx, |model, _| model.replace(0..0, "local ").unwrap());
     let (window, window_handle) = product_window(document, model.clone(), cx);
     let execution = dispatch_product_command(&window, window_handle, SAVE_COMMAND, cx);
-    cx.run_until_parked();
+    settle(cx);
     assert!(cx.has_pending_prompt());
     cx.simulate_prompt_answer("Reload");
-    cx.run_until_parked();
+    settle(cx);
 
     model.update(cx, |model, _| model.replace(0..0, "newer ").unwrap());
     read_release.send(()).unwrap();
@@ -582,7 +583,7 @@ async fn cancelling_an_external_save_conflict_preserves_the_dirty_document(
             )
         })
     });
-    cx.run_until_parked();
+    settle(cx);
     assert!(cx.has_pending_prompt());
     cx.simulate_prompt_answer("Cancel");
 
@@ -651,7 +652,7 @@ async fn save_as_after_an_external_conflict_retargets_only_after_saving(cx: &mut
             )
         })
     });
-    cx.run_until_parked();
+    settle(cx);
     assert!(cx.has_pending_prompt());
     cx.read(|cx| {
         let document = documents.read(cx).get(document).unwrap();
@@ -700,7 +701,7 @@ async fn file_and_missing_file_open_replace_the_launch_placeholder(cx: &mut Test
             cx,
         );
     });
-    cx.run_until_parked();
+    settle(cx);
 
     cx.read(|cx| {
         let documents = documents.read(cx);
@@ -720,7 +721,7 @@ async fn file_and_missing_file_open_replace_the_launch_placeholder(cx: &mut Test
             cx,
         );
     });
-    cx.run_until_parked();
+    settle(cx);
     cx.read(|cx| {
         let documents = documents.read(cx);
         let id = documents
@@ -760,7 +761,7 @@ async fn open_deduplicates_resources_and_rejects_stale_completions(cx: &mut Test
             cx,
         );
     });
-    cx.run_until_parked();
+    settle(cx);
 
     cx.read(|cx| {
         let documents = documents.read(cx);
@@ -787,7 +788,7 @@ async fn open_deduplicates_resources_and_rejects_stale_completions(cx: &mut Test
             cx,
         );
     });
-    cx.run_until_parked();
+    settle(cx);
     cx.read(|cx| {
         assert_eq!(documents.read(cx).documents().count(), 1);
         assert_eq!(
@@ -826,7 +827,7 @@ async fn folder_open_installs_a_workspace_and_failures_preserve_the_document(
             cx,
         );
     });
-    cx.run_until_parked();
+    settle(cx);
     cx.read(|cx| {
         assert_eq!(documents.read(cx).documents().count(), 1);
         assert_eq!(
@@ -863,7 +864,7 @@ async fn folder_open_installs_a_workspace_and_failures_preserve_the_document(
             cx,
         );
     });
-    cx.run_until_parked();
+    settle(cx);
     cx.read(|cx| {
         let window = window.read(cx);
         assert_eq!(

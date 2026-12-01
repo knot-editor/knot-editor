@@ -1,6 +1,8 @@
 //! Layout tool windows: an embedded tree, an editor with a placeholder, and
 //! controls that run commands, which the package replaces per window.
 
+use crate::test_support::settle;
+
 use super::*;
 use crate::app::layout_view::LayoutView;
 use knot_protocol::ExtensionKey;
@@ -118,14 +120,14 @@ fn window_with_layout_tool(cx: &mut TestAppContext) -> (Entity<KnotWindow>, gpui
     let (window, native_window) = product_window(document, model, cx);
     load(&host, cx);
     cx.refresh().unwrap();
-    cx.run_until_parked();
+    settle(cx);
     wait_for_api_condition(cx, |cx| {
         window
             .read(cx)
             .contributed_views
             .contains_key("layout.tool")
     });
-    cx.run_until_parked();
+    settle(cx);
     (window, native_window)
 }
 
@@ -141,7 +143,7 @@ fn run(
         CommandOutcome::Completed,
         "{name}"
     );
-    cx.run_until_parked();
+    settle(cx);
 }
 
 fn tool(window: &Entity<KnotWindow>, cx: &TestAppContext) -> Entity<LayoutView> {
@@ -278,7 +280,7 @@ fn an_update_without_a_window_is_retained_for_windows_created_later(cx: &mut Tes
             .contributed_views
             .contains_key("layout.tool")
     });
-    cx.run_until_parked();
+    settle(cx);
     assert_eq!(leaf_ids(&second, cx).len(), 2);
     assert_eq!(placeholder(&second, cx).as_deref(), Some("Message"));
 }
@@ -302,7 +304,7 @@ fn an_update_to_one_window_is_not_retained_for_others(cx: &mut TestAppContext) {
             .contributed_views
             .contains_key("layout.tool")
     });
-    cx.run_until_parked();
+    settle(cx);
     assert!(leaf_ids(&second, cx).is_empty());
     assert_eq!(leaf_ids(&window, cx).len(), 2);
 }
@@ -319,9 +321,9 @@ fn dragging_a_resizable_members_handle_sets_and_remembers_its_height(cx: &mut Te
     let (window, native_window) = window_with_layout_tool(cx);
     run(&window, native_window, "layout.show", cx);
     window.update(cx, |window, cx| window.toggle_tool("layout.tool", cx));
-    cx.run_until_parked();
+    settle(cx);
     let mut visual = VisualTestContext::from_window(native_window, cx);
-    visual.run_until_parked();
+    settle(&mut visual);
     let view = tool(&window, cx);
     let height = |visual: &VisualTestContext| {
         let editor = visual.read(|cx| {
@@ -352,7 +354,7 @@ fn dragging_a_resizable_members_handle_sets_and_remembers_its_height(cx: &mut Te
         MouseButton::Left,
         Modifiers::default(),
     );
-    visual.run_until_parked();
+    settle(&mut visual);
     let remembered = visual.read(|cx| crate::app::layout_sizes::remembered("layout-message", cx));
     assert!(
         remembered.is_some_and(|size| size >= 116.),

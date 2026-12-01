@@ -1,5 +1,6 @@
 //! Launch gating, personal config phases, and installed-extension startup.
 use super::*;
+use crate::test_support::settle;
 
 #[test]
 fn launch_gate_keeps_requests_ordered_and_discards_them_on_failure() {
@@ -860,7 +861,7 @@ fn on_disk_extensions_load_in_order_invoke_dependencies_and_isolate_failures(
 
     let mut report_command =
         dispatch_product_command(&window, native_window, SHOW_EXTENSION_REPORT_COMMAND, cx);
-    cx.run_until_parked();
+    settle(cx);
     assert_eq!(
         report_command.completion.try_recv().unwrap(),
         CommandOutcome::Completed
@@ -879,7 +880,7 @@ fn on_disk_extensions_load_in_order_invoke_dependencies_and_isolate_failures(
     // Each run opens a new snapshot rather than toggling the first.
     let mut again =
         dispatch_product_command(&window, native_window, SHOW_EXTENSION_REPORT_COMMAND, cx);
-    cx.run_until_parked();
+    settle(cx);
     assert_eq!(
         again.completion.try_recv().unwrap(),
         CommandOutcome::Completed

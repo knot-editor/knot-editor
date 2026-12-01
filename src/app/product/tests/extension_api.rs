@@ -1,5 +1,6 @@
 //! Public extension API capture, target authority, ownership, and unload.
 use super::*;
+use crate::test_support::settle;
 
 #[gpui::test]
 fn public_api_capture_survives_focus_and_nested_handlers_without_leaking_to_callbacks(
@@ -600,7 +601,7 @@ await commands.register("api.owned-cleanup", async () => {
         drop(cx.remove_global::<super::super::super::extensions::host::ApplicationExtensionHost>())
     });
     cx.update(move |_| drop(host));
-    cx.run_until_parked();
+    settle(cx);
     cx.read(|cx| {
         assert!(model.read(cx).resolved_contributions().is_empty());
         assert!(window.read(cx).contributed_views.is_empty());
@@ -1289,7 +1290,7 @@ await commands.registerForView("example.outline", "copy", async () => {
     cx.read(|cx| assert_eq!(cx.read_from_clipboard().unwrap().text().unwrap(), "held"));
     let closed_view = cx.read(|cx| tree.read(cx).instance_id());
     drop(window);
-    cx.run_until_parked();
+    settle(cx);
     cx.read(|cx| {
         assert!(
             cx.global::<ApplicationProductCommands>()
@@ -1520,7 +1521,7 @@ await commands.register("test.failing", async () => {
         tree.read(cx).edit_message_for_test().as_deref() == Some("no slashes")
     });
     cx.simulate_keystrokes(native_window, "enter");
-    cx.run_until_parked();
+    settle(cx);
     assert!(
         cx.read(|cx| tree.read(cx).is_editing()),
         "the message blocks the commit"
@@ -1648,7 +1649,7 @@ await commands.register("timers.arm", async () => {
     // A command queues behind every expiry delivered before it, so its report
     // shows whether the timer has fired.
     let report = |cx: &mut TestAppContext| {
-        cx.run_until_parked();
+        settle(cx);
         let execution = dispatch_product_command(&window, native_window, "timers.report", cx);
         assert_eq!(wait_for_command(execution, cx), CommandOutcome::Completed);
         cx.read_from_clipboard().and_then(|item| item.text())
@@ -1665,7 +1666,7 @@ await commands.register("timers.arm", async () => {
     host.update(cx, |host, cx| host.unload(key, cx)).unwrap();
     cx.executor()
         .advance_clock(std::time::Duration::from_millis(10));
-    cx.run_until_parked();
+    settle(cx);
     assert_eq!(
         cx.read_from_clipboard()
             .and_then(|item| item.text())

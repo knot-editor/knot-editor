@@ -1,6 +1,7 @@
 //! The bundled notifications package: the panel and the bell, driven by
 //! notices raised in the launched product.
 use gpui::TestAppContext;
+use knot::test_support::settle;
 
 use super::bundled::only;
 use knot::test_support::{CommandOutcome, TestProduct, wait_until};
@@ -131,7 +132,7 @@ fn the_more_pill_opens_the_panel_in_its_window(cx: &mut TestAppContext) {
     for message in ["a", "b", "c", "d"] {
         product.raise_notice(message, "warning", None, cx);
     }
-    cx.run_until_parked();
+    settle(cx);
     let tree = editor.window(cx).tree(VIEW, cx);
     assert!(!tree.is_attached(cx));
     editor.click_more_notices(cx);

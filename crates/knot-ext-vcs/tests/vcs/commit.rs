@@ -109,7 +109,7 @@ fn the_panel_commits_the_index_and_clears_the_draft(cx: &mut TestAppContext) {
     write_message(&window, "Change s", cx);
     window.press(
         if cfg!(target_os = "macos") {
-            "cmd-enter"
+            "secondary-enter"
         } else {
             "ctrl-enter"
         },
@@ -223,7 +223,7 @@ fn the_focus_command_reaches_the_message_editor(cx: &mut TestAppContext) {
     assert!(!window.tool_editor_focused(TOOL, cx));
     window.press(
         if cfg!(target_os = "macos") {
-            "cmd-alt-c"
+            "secondary-alt-c"
         } else {
             "ctrl-alt-c"
         },

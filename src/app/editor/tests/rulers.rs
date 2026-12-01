@@ -1,3 +1,4 @@
+use crate::test_support::settle;
 use gpui::{AppContext, TestAppContext, px, size};
 
 use super::super::{Buffer, BufferModel, EditorView};
@@ -43,7 +44,7 @@ fn a_ruler_follows_the_character_width_under_zoom_scroll_and_wrapping(cx: &mut T
         let model = cx.new(|_| Buffer::new(BufferModel::from_text("text ".repeat(60))));
         let (view, cx) = cx.add_window_view(|_, cx| EditorView::new(model, cx));
         cx.simulate_resize(size(px(600.), px(300.)));
-        cx.run_until_parked();
+        settle(cx);
         let (cell, x) = cx.read(|cx| {
             let view = view.read(cx);
             (view.cell_width, view.ruler_x(72, 0.))
@@ -54,7 +55,7 @@ fn a_ruler_follows_the_character_width_under_zoom_scroll_and_wrapping(cx: &mut T
 
         cx.update(|_, cx| crate::app::zoom::set_level(2, cx));
         cx.simulate_resize(size(px(600.), px(301.)));
-        cx.run_until_parked();
+        settle(cx);
         let zoomed = cx.read(|cx| view.read(cx).cell_width);
         assert!(zoomed > cell);
         cx.read(|cx| assert_eq!(view.read(cx).ruler_x(72, 0.), px(72. * zoomed)));

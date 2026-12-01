@@ -5,6 +5,7 @@ use crate::app::commands::dispatch::{
 };
 use crate::app::documents::DocumentId;
 use crate::app::workbench::PaneId;
+use crate::test_support::settle;
 
 /// A window whose pane holds an untitled document followed by three files.
 fn files_window(
@@ -47,7 +48,7 @@ fn files_window(
             });
         });
     }
-    cx.run_until_parked();
+    settle(cx);
     (window, native_window, uris)
 }
 
@@ -92,7 +93,7 @@ fn run(
 ) -> CommandOutcome {
     let execution = dispatch_product_command(window, native_window, name, cx);
     let outcome = wait_for_command(execution, cx);
-    cx.run_until_parked();
+    settle(cx);
     outcome
 }
 
@@ -264,7 +265,7 @@ fn a_terminal_reopens_in_its_last_directory(cx: &mut TestAppContext) {
             workbench.open_terminal_tab(pane, id, view);
         });
     });
-    cx.run_until_parked();
+    settle(cx);
     assert_eq!(
         run(&window, native_window, CLOSE_TAB_COMMAND, cx),
         CommandOutcome::Completed

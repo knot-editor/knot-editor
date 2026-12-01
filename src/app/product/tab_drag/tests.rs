@@ -5,6 +5,7 @@ use crate::app::{
         Area, DockLocation, SplitEdge, TabMoveDestination, TabMovePlacement, TabSurfaceId,
     },
 };
+use crate::test_support::settle;
 use gpui::{
     AnyWindowHandle, AppContext, Entity, Focusable, Modifiers, MouseButton, TestAppContext,
     VisualTestContext, point, px,
@@ -31,7 +32,7 @@ fn fixture(cx: &mut TestAppContext) -> (Entity<KnotWindow>, AnyWindowHandle) {
         window.update(cx, |window, cx| window.focus_active_surface(cx));
     })
     .unwrap();
-    cx.run_until_parked();
+    settle(cx);
     (window, native_window)
 }
 
@@ -47,7 +48,7 @@ pub(super) fn start_drag(cx: &mut VisualTestContext, id: u64) {
         MouseButton::Left,
         Modifiers::default(),
     );
-    cx.run_until_parked();
+    settle(cx);
     cx.read(|cx| assert!(cx.has_active_drag()));
 }
 
@@ -62,7 +63,7 @@ fn tab_bar_reorder_and_release_position_drive_product_transition(cx: &mut TestAp
         .unwrap();
     let hover = tab.origin + point(px(1.), px(5.));
     visual.simulate_mouse_move(hover, MouseButton::Left, Modifiers::default());
-    visual.run_until_parked();
+    settle(&mut visual);
     window.read_with(&visual, |window, _| {
         let state = window.tab_drag.borrow();
         assert!(matches!(
@@ -80,7 +81,7 @@ fn tab_bar_reorder_and_release_position_drive_product_transition(cx: &mut TestAp
         MouseButton::Left,
         Modifiers::default(),
     );
-    visual.run_until_parked();
+    settle(&mut visual);
     visual.read(|cx| {
         let window = window.read(cx);
         let workbench = window.workbench.read(cx);
@@ -124,14 +125,14 @@ fn all_edges_split_then_center_move_collapses_source_and_focuses_editor(cx: &mut
             SplitEdge::Bottom => point(pane.center().x, pane.bottom() - px(5.)),
         };
         visual.simulate_mouse_move(destination, MouseButton::Left, Modifiers::default());
-        visual.run_until_parked();
+        settle(&mut visual);
         visual.read(|cx| {
             let window = window.read(cx);
             let preview = window.tab_drag.borrow().preview.unwrap();
             assert!(matches!(preview.tab, TabMoveDestination::At { placement: TabMovePlacement::Split(actual), .. } if actual == edge));
         });
         visual.simulate_mouse_up(destination, MouseButton::Left, Modifiers::default());
-        visual.run_until_parked();
+        settle(&mut visual);
         let moved = visual.read(|cx| {
             let workbench = window.read(cx).workbench.read(cx);
             assert_eq!(workbench.panes().len(), 2);
@@ -143,7 +144,7 @@ fn all_edges_split_then_center_move_collapses_source_and_focuses_editor(cx: &mut
         let center = visual.debug_bounds("pane-1").unwrap().center();
         visual.simulate_mouse_move(center, MouseButton::Left, Modifiers::default());
         visual.simulate_mouse_up(center, MouseButton::Left, Modifiers::default());
-        visual.run_until_parked();
+        settle(&mut visual);
         let editor = visual.read(|cx| {
             let window = window.read(cx);
             let workbench = window.workbench.read(cx);
@@ -175,7 +176,7 @@ fn escape_and_stale_source_leave_model_unchanged(cx: &mut TestAppContext) {
     visual.simulate_mouse_move(pane.center(), MouseButton::Left, Modifiers::default());
     visual.simulate_keystrokes("escape");
     visual.simulate_mouse_up(pane.center(), MouseButton::Left, Modifiers::default());
-    visual.run_until_parked();
+    settle(&mut visual);
     visual.read(|cx| {
         let window = window.read(cx);
         assert_eq!(window.workbench.read(cx).tab_snapshots(), before);
@@ -209,14 +210,14 @@ fn escape_and_stale_source_leave_model_unchanged(cx: &mut TestAppContext) {
             cx.new(|cx| crate::app::workbench::Workbench::new_for_document(document, model, cx));
         cx.notify();
     });
-    visual.run_until_parked();
+    settle(&mut visual);
     let pane = visual.debug_bounds("pane-1").unwrap();
     visual.simulate_mouse_up(
         point(pane.left() + px(5.), pane.center().y),
         MouseButton::Left,
         Modifiers::default(),
     );
-    visual.run_until_parked();
+    settle(&mut visual);
     visual.read(|cx| assert_eq!(window.read(cx).workbench.read(cx).tab_snapshots().len(), 1));
 }
 
@@ -239,7 +240,7 @@ fn terminal_drag_preserves_live_view_session_and_attachment(cx: &mut TestAppCont
         });
     })
     .unwrap();
-    cx.run_until_parked();
+    settle(cx);
     let (tab, view, session) = cx.read(|cx| {
         let workbench = window.read(cx).workbench.read(cx);
         let pane = workbench.focused_pane().unwrap();
@@ -263,7 +264,7 @@ fn terminal_drag_preserves_live_view_session_and_attachment(cx: &mut TestAppCont
     let destination = point(pane.right() - px(5.), pane.center().y);
     visual.simulate_mouse_move(destination, MouseButton::Left, Modifiers::default());
     visual.simulate_mouse_up(destination, MouseButton::Left, Modifiers::default());
-    visual.run_until_parked();
+    settle(&mut visual);
     visual.read(|cx| {
         let workbench = window.read(cx).workbench.read(cx);
         assert_eq!(workbench.panes().len(), 2);
@@ -282,7 +283,7 @@ fn tool_fixture(cx: &mut TestAppContext) -> (Entity<KnotWindow>, AnyWindowHandle
         window.ensure_test_tool(false, cx);
         cx.notify();
     });
-    cx.run_until_parked();
+    settle(cx);
     cx.update_window(native_window, |_, _, cx| {
         window.update(cx, |window, cx| window.focus_active_surface(cx));
     })
@@ -333,7 +334,7 @@ fn a_terminal_drags_between_the_center_and_its_window_and_a_tool_has_no_tab_to_d
         });
     })
     .unwrap();
-    cx.run_until_parked();
+    settle(cx);
     let (center_tab, window_tab, window_pane) = cx.read(|cx| {
         let workbench = window.read(cx).workbench.read(cx);
         let center = workbench.center_pane().unwrap();
@@ -375,12 +376,12 @@ fn a_terminal_drags_between_the_center_and_its_window_and_a_tool_has_no_tab_to_d
         .unwrap();
     let target = point(strip.right() - px(60.), strip.center().y);
     visual.simulate_mouse_move(target, MouseButton::Left, Modifiers::default());
-    visual.run_until_parked();
+    settle(&mut visual);
     window.read_with(&visual, |window, _| {
         assert!(window.tab_drag.borrow().preview.is_some());
     });
     visual.simulate_mouse_up(target, MouseButton::Left, Modifiers::default());
-    visual.run_until_parked();
+    settle(&mut visual);
     visual.read(|cx| {
         let workbench = window.read(cx).workbench.read(cx);
         assert_eq!(workbench.pane(window_pane).unwrap().tabs().len(), 2);
@@ -392,7 +393,7 @@ fn a_terminal_drags_between_the_center_and_its_window_and_a_tool_has_no_tab_to_d
     let target = center.center();
     visual.simulate_mouse_move(target, MouseButton::Left, Modifiers::default());
     visual.simulate_mouse_up(target, MouseButton::Left, Modifiers::default());
-    visual.run_until_parked();
+    settle(&mut visual);
     visual.read(|cx| {
         let workbench = window.read(cx).workbench.read(cx);
         let centre = workbench.center_pane().unwrap();
@@ -449,7 +450,7 @@ fn dock_divider_drag_resizes_and_escape_reverts(cx: &mut TestAppContext) {
         MouseButton::Left,
         Modifiers::default(),
     );
-    visual.run_until_parked();
+    settle(&mut visual);
     visual.read(|cx| {
         assert_eq!(
             window
@@ -466,7 +467,7 @@ fn dock_divider_drag_resizes_and_escape_reverts(cx: &mut TestAppContext) {
         MouseButton::Left,
         Modifiers::default(),
     );
-    visual.run_until_parked();
+    settle(&mut visual);
     visual.read(|cx| {
         assert_eq!(
             window
@@ -497,7 +498,7 @@ fn dock_divider_drag_resizes_and_escape_reverts(cx: &mut TestAppContext) {
         MouseButton::Left,
         Modifiers::default(),
     );
-    visual.run_until_parked();
+    settle(&mut visual);
     visual.read(|cx| {
         assert_eq!(
             window
@@ -530,7 +531,7 @@ fn ordinary_divider_drag_changes_the_split_ratio_and_escape_reverts(cx: &mut Tes
         split
     });
     let mut visual = VisualTestContext::from_window(native_window, cx);
-    visual.run_until_parked();
+    settle(&mut visual);
     let selector = format!("split-divider-{}", split.value());
     let selector: &'static str = Box::leak(selector.into_boxed_str());
     let left = visual.debug_bounds("pane-1").unwrap();
@@ -557,7 +558,7 @@ fn ordinary_divider_drag_changes_the_split_ratio_and_escape_reverts(cx: &mut Tes
         MouseButton::Left,
         Modifiers::default(),
     );
-    visual.run_until_parked();
+    settle(&mut visual);
     let dragged = ratio(&mut visual);
     assert!(dragged < 0.5, "{dragged}");
     let resized = visual.debug_bounds("pane-1").unwrap();
@@ -578,7 +579,7 @@ fn ordinary_divider_drag_changes_the_split_ratio_and_escape_reverts(cx: &mut Tes
         MouseButton::Left,
         Modifiers::default(),
     );
-    visual.run_until_parked();
+    settle(&mut visual);
     assert_eq!(ratio(&mut visual), dragged);
 }
 
@@ -605,12 +606,12 @@ fn document_drag_offers_no_tool_window_target(cx: &mut TestAppContext) {
     let target = explorer.center();
     start_drag(&mut visual, document_tab);
     visual.simulate_mouse_move(target, MouseButton::Left, Modifiers::default());
-    visual.run_until_parked();
+    settle(&mut visual);
     window.read_with(&visual, |window, _| {
         assert!(window.tab_drag.borrow().preview.is_none());
     });
     visual.simulate_mouse_up(target, MouseButton::Left, Modifiers::default());
-    visual.run_until_parked();
+    settle(&mut visual);
     visual.read(|cx| {
         assert_eq!(window.read(cx).workbench.read(cx).tab_snapshots(), before);
     });

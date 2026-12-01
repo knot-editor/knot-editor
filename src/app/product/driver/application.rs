@@ -12,6 +12,7 @@ use gpui::{AppContext, TestAppContext};
 use serde_json::Value;
 
 use super::product::TestProduct;
+use super::settle;
 use super::setup::{install_globals, install_launch_gate, wait_for_product_startup};
 use super::window::TestWindow;
 use crate::app::extensions::storage::{ExtensionStorage, StorageOwner};
@@ -108,7 +109,7 @@ impl TestProduct {
         cx.update(|cx| {
             crate::app::product::launch::dispatch_launch_request(Some(launch_batch(paths)), cx)
         });
-        cx.run_until_parked();
+        settle(cx);
     }
 
     fn launch_windows(
@@ -181,7 +182,7 @@ impl TestProduct {
         } else {
             super::setup::product_window(document, model, cx).0
         };
-        cx.run_until_parked();
+        settle(cx);
         TestWindow::of(window, cx)
     }
 
@@ -249,7 +250,7 @@ impl TestProduct {
             let host = crate::app::extensions::host::entity(cx).unwrap();
             host.update(cx, |host, cx| host.unload_package_for_test(name, cx));
         });
-        cx.run_until_parked();
+        settle(cx);
     }
 
     /// The application events packages were sent since the last call, as
@@ -419,7 +420,7 @@ fn activate_last_window(cx: &mut TestAppContext) {
             .unwrap(),
         None => window.update(cx, |window, cx| window.activate(cx)),
     }
-    cx.run_until_parked();
+    settle(cx);
 }
 
 /// Close every window, native or not.
@@ -429,7 +430,7 @@ pub(super) fn close_all_windows(cx: &mut TestAppContext) {
             let _ = window.close_window(cx);
         });
     }
-    cx.run_until_parked();
+    settle(cx);
 }
 
 /// Run `task` to completion on the test's executors.

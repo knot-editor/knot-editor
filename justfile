@@ -7,6 +7,7 @@ fmt:
 # Lint all Rust targets
 lint:
     cargo clippy --locked --workspace --all-targets -- -D warnings
+    scripts/check-parks.sh
 
 
 # Run all Rust tests, each in its own process

@@ -1,5 +1,7 @@
 #![allow(clippy::single_range_in_vec_init)]
 
+use crate::test_support::settle;
+
 use gpui::{
     AppContext, Entity, Modifiers, MouseButton, MouseDownEvent, Pixels, Point, TestAppContext,
     VisualTestContext, point, px, size,
@@ -16,13 +18,13 @@ fn hidden_view(cx: &mut TestAppContext) -> (Entity<EditorView>, &mut VisualTestC
     let model = cx.new(|_| Buffer::new(BufferModel::from_text(text)));
     let (view, cx) = cx.add_window_view(|_, cx| EditorView::new(model, cx));
     cx.simulate_resize(size(px(600.), px(1600.)));
-    cx.run_until_parked();
+    settle(cx);
     let editor = cx.read(|cx| view.read(cx).editor().clone());
     editor.update(cx, |editor, cx| {
         assert!(editor.fold_through(10, 89, true, cx))
     });
     cx.refresh().unwrap();
-    cx.run_until_parked();
+    settle(cx);
     (view, cx)
 }
 
@@ -60,7 +62,7 @@ fn press(view: &Entity<EditorView>, position: Point<Pixels>, cx: &mut VisualTest
             )
         })
     });
-    cx.run_until_parked();
+    settle(cx);
 }
 
 fn button_x(view: &Entity<EditorView>, reveal: FoldReveal, cx: &mut VisualTestContext) -> f32 {

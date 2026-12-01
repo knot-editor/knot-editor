@@ -1,3 +1,4 @@
+use crate::test_support::settle;
 use gpui::{Context, TestAppContext, px};
 
 use super::*;
@@ -55,7 +56,7 @@ fn tinted_and_full_color_icons_paint_at_the_text_size(cx: &mut TestAppContext) {
         IconDefinition::lucide("no-such-glyph"),
     ];
     let (_, cx) = cx.add_window_view(|_, _| Icons(definitions));
-    cx.run_until_parked();
+    settle(cx);
     for (index, id) in IDS.into_iter().enumerate() {
         let bounds = cx
             .debug_bounds(id)
@@ -94,7 +95,7 @@ fn the_pack_setting_selects_the_pack_and_follows_changes(cx: &mut TestAppContext
             .set(ICONS_PACK, "Red".into(), SettingsScope::default())
             .unwrap();
     });
-    cx.run_until_parked();
+    settle(cx);
     cx.update(|cx| {
         assert_eq!(
             file_definition(None, None, false, cx).color,
@@ -109,7 +110,7 @@ fn the_pack_setting_selects_the_pack_and_follows_changes(cx: &mut TestAppContext
             .set(ICONS_PACK, "".into(), SettingsScope::default())
             .unwrap();
     });
-    cx.run_until_parked();
+    settle(cx);
     cx.update(|cx| {
         assert_eq!(
             file_definition(None, None, false, cx),

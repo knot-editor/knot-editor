@@ -1,3 +1,4 @@
+use crate::test_support::settle;
 use gpui::{
     AppContext, EntityInputHandler, ScrollDelta, ScrollEvent, TestAppContext, point, px, size,
 };
@@ -77,7 +78,7 @@ fn wrapped_rows_place_the_caret_clicks_ime_bounds_and_line_numbers(cx: &mut Test
     });
     let (editor, cx) = cx.add_window_view(|_, cx| EditorView::new(model, cx));
     cx.simulate_resize(size(px(400.), px(300.)));
-    cx.run_until_parked();
+    settle(cx);
     let state = cx.read(|cx| editor.read(cx).editor().clone());
     let second = state.update(cx, |state, cx| {
         let width = state.wrap().width().expect("the view wraps");
@@ -144,7 +145,7 @@ fn scrolling_counts_rows_and_keeps_the_top_row_across_resizes(cx: &mut TestAppCo
     let model = cx.new(|_| Buffer::new(BufferModel::from_text(text)));
     let (editor, cx) = cx.add_window_view(|_, cx| EditorView::new(model, cx));
     cx.simulate_resize(size(px(400.), px(300.)));
-    cx.run_until_parked();
+    settle(cx);
     let state = cx.read(|cx| editor.read(cx).editor().clone());
     let top = state.update(cx, |view, cx| {
         let rows = view.wrap().rows(0).len();
@@ -176,13 +177,13 @@ fn scrolling_counts_rows_and_keeps_the_top_row_across_resizes(cx: &mut TestAppCo
         delta: ScrollDelta::Pixels(point(px(-200.), px(0.))),
         ..Default::default()
     });
-    cx.run_until_parked();
+    settle(cx);
     assert_eq!(cx.read(|cx| state.read(cx).scroll_x()), 0.);
 
     // Narrowing rewraps into more rows and keeps the top row's text on top.
     let rows = cx.read(|cx| state.read(cx).wrap().row_count());
     cx.simulate_resize(size(px(250.), px(300.)));
-    cx.run_until_parked();
+    settle(cx);
     cx.read(|cx| {
         let view = state.read(cx);
         assert!(view.wrap().row_count() > rows);
@@ -200,7 +201,7 @@ fn a_state_restored_before_the_first_layout_keeps_its_row(cx: &mut TestAppContex
     let text = vec![words(400); 30].join("\n");
     let model = cx.new(|_| Buffer::new(BufferModel::from_text(text)));
     let (measured, cx) = cx.add_window_view(|_, cx| EditorView::new(model.clone(), cx));
-    cx.run_until_parked();
+    settle(cx);
     let measured = cx.read(|cx| measured.read(cx).editor().clone());
     let state = measured.update(cx, |view, cx| {
         assert!(view.wrap().rows(0).len() > 2);
@@ -219,7 +220,7 @@ fn a_state_restored_before_the_first_layout_keeps_its_row(cx: &mut TestAppContex
         });
         view
     });
-    cx.run_until_parked();
+    settle(cx);
     cx.read(|cx| {
         let view = restored.read(cx).editor().read(cx);
         assert_eq!(view.view_state(cx).top, state.top);
@@ -244,7 +245,7 @@ fn toggle_soft_wrap_writes_the_document_value_every_view_follows(cx: &mut TestAp
             cx,
         )
     });
-    cx.run_until_parked();
+    settle(cx);
     let wraps = |cx: &mut TestAppContext| {
         [first, second, other].map(|window| {
             window
@@ -266,10 +267,10 @@ fn toggle_soft_wrap_writes_the_document_value_every_view_follows(cx: &mut TestAp
             .unwrap()
     };
     assert!(toggle(cx));
-    cx.run_until_parked();
+    settle(cx);
     assert_eq!(wraps(cx), [true, true, false]);
     assert!(toggle(cx));
-    cx.run_until_parked();
+    settle(cx);
     assert_eq!(wraps(cx), [false; 3]);
 
     // Releasing the document drops its value.
@@ -295,7 +296,7 @@ fn toggle_soft_wrap_writes_the_document_value_every_view_follows(cx: &mut TestAp
             cx,
         )
     });
-    cx.run_until_parked();
+    settle(cx);
     let wrapped = |cx: &mut TestAppContext, window: gpui::WindowHandle<EditorView>| {
         window
             .read_with(cx, |view, cx| {
@@ -312,7 +313,7 @@ fn toggle_soft_wrap_writes_the_document_value_every_view_follows(cx: &mut TestAp
             })
             .unwrap()
     );
-    cx.run_until_parked();
+    settle(cx);
     assert!(wrapped(cx, frame));
     assert!(!wrapped(cx, peer));
 }
@@ -337,7 +338,7 @@ fn visual_movement_follows_rows_and_logical_twins_follow_lines(cx: &mut TestAppC
     let model = cx.new(|_| Buffer::new(BufferModel::from_text(text)));
     let (editor, cx) = cx.add_window_view(|_, cx| EditorView::new(model, cx));
     cx.simulate_resize(size(px(400.), px(300.)));
-    cx.run_until_parked();
+    settle(cx);
     let state = cx.read(|cx| editor.read(cx).editor().clone());
     state.update(cx, |view, cx| {
         {
@@ -439,7 +440,7 @@ fn without_wrapping_each_movement_and_its_twin_agree(cx: &mut TestAppContext) {
     let model = cx.new(|_| Buffer::new(BufferModel::from_text(text)));
     let (editor, cx) = cx.add_window_view(|_, cx| EditorView::new(model, cx));
     cx.simulate_resize(size(px(400.), px(300.)));
-    cx.run_until_parked();
+    settle(cx);
     let state = cx.read(|cx| editor.read(cx).editor().clone());
     state.update(cx, |view, cx| {
         assert_eq!(view.wrap().width(), None);
@@ -473,7 +474,7 @@ fn row_queries_and_scrolling_follow_wrapped_rows(cx: &mut TestAppContext) {
     let model = cx.new(|_| Buffer::new(BufferModel::from_text(text)));
     let (editor, cx) = cx.add_window_view(|_, cx| EditorView::new(model, cx));
     cx.simulate_resize(size(px(400.), px(300.)));
-    cx.run_until_parked();
+    settle(cx);
     let state = cx.read(|cx| editor.read(cx).editor().clone());
     state.update(cx, |view, cx| {
         let long = view.wrap().rows(1).len();

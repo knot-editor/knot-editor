@@ -1,6 +1,8 @@
 //! Indentation that follows the application: detected and converted styles
 //! write the document's settings, and Enter waits for a background parse.
 
+use crate::test_support::settle;
+
 use std::time::Duration;
 
 use gpui::{AppContext, Entity, TestAppContext};
@@ -120,7 +122,7 @@ fn enter_indents_once_a_background_parse_covers_it(cx: &mut TestAppContext) {
     });
     cx.update(|cx| languages::set_language(&model, "rust".into(), cx));
     let editor = cx.new(|cx| Editor::new(model, crate::app::EDITOR_KEY_CONTEXT, cx));
-    cx.run_until_parked();
+    settle(cx);
 
     editor.update(cx, |editor, cx| {
         editor.set_selection(8, 8, Reveal::Nearest, cx)
@@ -128,7 +130,7 @@ fn enter_indents_once_a_background_parse_covers_it(cx: &mut TestAppContext) {
     run(&editor, "editor.insert-newline", cx);
     // The break keeps the line's indentation until the tree covers it.
     assert_eq!(text(&editor, cx), format!("fn a() {{\n\n}}\n{rest}"));
-    cx.run_until_parked();
+    settle(cx);
     assert_eq!(text(&editor, cx), format!("fn a() {{\n    \n}}\n{rest}"));
     assert_eq!(cx.read(|cx| editor.read(cx).caret()), (1, 4));
     run(&editor, "editor.undo", cx);
@@ -138,6 +140,6 @@ fn enter_indents_once_a_background_parse_covers_it(cx: &mut TestAppContext) {
     // An edit before the parse finishes drops the request.
     run(&editor, "editor.insert-newline", cx);
     editor.update(cx, |editor, cx| editor.type_text(None, "x", cx));
-    cx.run_until_parked();
+    settle(cx);
     assert_eq!(text(&editor, cx), format!("fn a() {{\nx\n}}\n{rest}"));
 }

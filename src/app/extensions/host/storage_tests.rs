@@ -1,4 +1,5 @@
 use super::*;
+use crate::test_support::settle;
 use gpui::TestAppContext;
 use std::{future::Future, path::Path};
 
@@ -114,7 +115,7 @@ fn installed_storage_is_usable_during_activation_and_survives_reload(cx: &mut Te
         drop(cx.remove_global::<ApplicationExtensionHost>());
     });
     drop(host);
-    cx.run_until_parked();
+    settle(cx);
     // A new application host and relocated installed directory use the same owner DB.
     let relocated = root.path().join("relocated");
     std::fs::rename(&packages, &relocated).unwrap();

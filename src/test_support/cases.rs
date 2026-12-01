@@ -292,13 +292,14 @@ pub fn parse_keys(keys: &str) -> Vec<String> {
         {
             let mut name = &rest[1..end];
             let mut keystroke = String::new();
-            // Modifier prefixes: c- control, d- command, s- shift, a- alt.
+            // Modifier prefixes: c- control, d- the platform's command key (cmd on
+            // macOS, ctrl elsewhere), s- shift, a- alt.
             while let Some((modifier, remainder)) = name.split_once('-')
                 && !remainder.is_empty()
             {
                 keystroke.push_str(match modifier {
                     "c" => "ctrl-",
-                    "d" => "cmd-",
+                    "d" => "secondary-",
                     "s" => "shift-",
                     "a" => "alt-",
                     _ => panic!("unknown key <{name}>"),

@@ -1,3 +1,4 @@
+use crate::test_support::settle;
 use std::{cell::RefCell, rc::Rc};
 
 use gpui::{
@@ -30,7 +31,7 @@ fn set_line_numbers(cx: &mut VisualTestContext, value: &str, view: Option<&str>)
             )
             .unwrap();
     });
-    cx.run_until_parked();
+    settle(cx);
 }
 
 fn gutter(cx: &mut VisualTestContext, editor: &Entity<EditorView>) -> GutterLayout {
@@ -42,7 +43,7 @@ fn line_numbers_follow_the_setting_for_the_view(cx: &mut TestAppContext) {
     cx.update(|cx| cx.set_global(ApplicationSettings::default()));
     let model = cx.new(|_| Buffer::new(BufferModel::from_text("a\nb\nc")));
     let (editor_view, cx) = cx.add_window_view(|_, cx| EditorView::new(model.clone(), cx));
-    cx.run_until_parked();
+    settle(cx);
     let on = gutter(cx, &editor_view);
     assert_eq!(on.line_numbers, LineNumbers::On);
 
@@ -75,7 +76,7 @@ fn the_number_lane_widens_with_the_line_count(cx: &mut TestAppContext) {
     let text = "x\n".repeat(98);
     let model = cx.new(|_| Buffer::new(BufferModel::from_text(text.as_str())));
     let (editor, cx) = cx.add_window_view(|_, cx| EditorView::new(model.clone(), cx));
-    cx.run_until_parked();
+    settle(cx);
     let two_digits = gutter(cx, &editor);
     assert_eq!(cx.read(|cx| model.read(cx).line_count()), 99);
 
@@ -84,7 +85,7 @@ fn the_number_lane_widens_with_the_line_count(cx: &mut TestAppContext) {
         model.replace(end..end, "\n").unwrap();
         cx.notify();
     });
-    cx.run_until_parked();
+    settle(cx);
     let three_digits = gutter(cx, &editor);
     assert!(three_digits.width > two_digits.width);
     assert!(
@@ -101,7 +102,7 @@ fn numbers_and_the_line_highlight_follow_the_cursor(cx: &mut TestAppContext) {
     cx.update(|cx| cx.set_global(ApplicationSettings::default()));
     let model = cx.new(|_| Buffer::new(BufferModel::from_text("a\nb\nc\nd\ne")));
     let (editor, cx) = cx.add_window_view(|_, cx| EditorView::new(model.clone(), cx));
-    cx.run_until_parked();
+    settle(cx);
     cx.update(|_, cx| {
         editor
             .read(cx)
@@ -309,7 +310,7 @@ fn the_marker_lane_runs_the_top_marker_command_and_selects_nothing(cx: &mut Test
 
     let at = lane_point(cx, &editor, GutterLane::Markers, 0);
     assert_eq!(press(cx, &editor, at, false), None);
-    cx.run_until_parked();
+    settle(cx);
     assert_eq!(*commands.borrow(), ["fixture.error"]);
 
     // A marker without a command, or no marker, leaves the selection alone.
@@ -331,7 +332,7 @@ fn set_setting(cx: &mut VisualTestContext, key: &str, value: serde_json::Value) 
             .set(key, value, SettingsScope::default())
             .unwrap();
     });
-    cx.run_until_parked();
+    settle(cx);
 }
 
 const NESTED: &str = "a\n  b\n    c\n      d\n    e\n  f\ng";
@@ -526,7 +527,7 @@ fn bars_cover_wrapped_rows_and_wedges_land_on_boundaries(cx: &mut TestAppContext
     });
     let (editor, cx) = cx.add_window_view(|_, cx| EditorView::new(model, cx));
     cx.simulate_resize(gpui::size(px(400.), px(300.)));
-    cx.run_until_parked();
+    settle(cx);
     let rows = cx.read(|cx| editor.read(cx).editor().read(cx).wrap().rows(0).len());
     assert!(rows > 2);
 
@@ -601,7 +602,7 @@ fn the_bar_lane_runs_a_mark_command_and_selects_nothing(cx: &mut TestAppContext)
     for line in [1, 2] {
         let at = lane_point(cx, &editor, GutterLane::Bars, line);
         assert_eq!(press(cx, &editor, at, false), None);
-        cx.run_until_parked();
+        settle(cx);
     }
     let range = |start, end| ByteRange {
         start_byte_offset: start,
@@ -697,7 +698,7 @@ fn hover_areas_skip_folded_lines_and_a_click_still_reaches_the_gutter(cx: &mut T
     });
     let at = lane_point(cx, &editor, GutterLane::Bars, 1);
     assert_eq!(press(cx, &editor, at, false), None);
-    cx.run_until_parked();
+    settle(cx);
     assert_eq!(*commands.borrow(), 1);
 
     let at = lane_point(cx, &editor, GutterLane::Folds, 0);

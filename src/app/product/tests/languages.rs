@@ -3,6 +3,7 @@
 //! paths.
 use super::*;
 use crate::app::workbench::ExtensionView;
+use crate::test_support::settle;
 use knot_protocol::ExtensionKey;
 
 const SOURCE: &str = r##"
@@ -186,7 +187,7 @@ fn registered_languages_detect_on_open_and_save_as_and_follow_teardown(cx: &mut 
     assert_eq!(wait_for_command(execution, cx), CommandOutcome::Completed);
     let opened = active_model(&window, cx);
     assert_eq!(language(&opened, cx), (Some("rust".into()), true));
-    cx.run_until_parked();
+    settle(cx);
     assert!(
         opened
             .read_with(cx, |model, _| model.syntax_highlights(0..model.len()))
@@ -207,7 +208,7 @@ fn registered_languages_detect_on_open_and_save_as_and_follow_teardown(cx: &mut 
     assert_eq!(wait_for_command(execution, cx), CommandOutcome::Completed);
     assert_eq!(language(&opened, cx), (Some("cobol".into()), false));
     assert_eq!(reported(&opened, cx), "plaintext");
-    cx.run_until_parked();
+    settle(cx);
     let events = host.update(cx, |host, _| host.take_test_application_events());
     assert!(events.iter().any(|event| {
         let change = serde_json::to_value(&event.change).unwrap();
@@ -234,7 +235,7 @@ fn registered_languages_detect_on_open_and_save_as_and_follow_teardown(cx: &mut 
     // Teardown removes the registrations; detected documents lose their
     // language while the frame keeps its fixed, now unregistered, one.
     host.update(cx, |host, cx| host.unload(key, cx)).unwrap();
-    cx.run_until_parked();
+    settle(cx);
     assert_eq!(language(&opened, cx), (None, false));
     assert_eq!(language(&untitled, cx), (None, false));
     assert_eq!(language(&log, cx), (Some("rust".into()), false));
@@ -275,7 +276,7 @@ fn set_language_mode_picks_an_explicit_language_or_returns_to_detection(cx: &mut
         wait_for_api_condition(cx, |cx| window.read(cx).transient.is_some());
         cx.simulate_input(native_window, label);
         cx.simulate_keystrokes(native_window, "enter");
-        cx.run_until_parked();
+        settle(cx);
     };
     pick("Python", cx);
     assert_eq!(language(&model, cx), (Some("python".into()), true));

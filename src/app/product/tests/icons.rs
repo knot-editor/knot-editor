@@ -1,6 +1,7 @@
 //! Icon definitions, packs, and overrides through the public extension API.
 use super::*;
 use crate::app::icons::{apply_at_startup, icon_definition};
+use crate::test_support::settle;
 use knot_model::icons::{IconColor, IconDefinition, IconSource};
 use knot_protocol::ExtensionKey;
 
@@ -82,7 +83,7 @@ fn definitions_packs_and_overrides_layer_and_teardown_reveals_the_previous_level
     let run = |name: &'static str, cx: &mut TestAppContext| {
         let execution = dispatch_product_command(&window, native_window, name, cx);
         assert_eq!(wait_for_command(execution, cx), CommandOutcome::Completed);
-        cx.run_until_parked();
+        settle(cx);
     };
     let select = |pack: &str, cx: &mut TestAppContext| {
         let execution = dispatch_product_command_with(
@@ -93,7 +94,7 @@ fn definitions_packs_and_overrides_layer_and_teardown_reveals_the_previous_level
             cx,
         );
         assert_eq!(wait_for_command(execution, cx), CommandOutcome::Completed);
-        cx.run_until_parked();
+        settle(cx);
     };
 
     // A package default is visible at once, and an unselected pack does not apply.
@@ -121,7 +122,7 @@ fn definitions_packs_and_overrides_layer_and_teardown_reveals_the_previous_level
     run("pack.add", cx);
     run("override.add", cx);
     host.update(cx, |host, cx| host.unload(key, cx)).unwrap();
-    cx.run_until_parked();
+    settle(cx);
     assert_eq!(
         current(cx),
         cx.read(|cx| icon_definition("fallback", cx)),
@@ -188,7 +189,7 @@ fn tab_icons_follow_the_language_and_associations(cx: &mut TestAppContext) {
     let run = |name: &'static str, cx: &mut TestAppContext| {
         let execution = dispatch_product_command(&window, native_window, name, cx);
         assert_eq!(wait_for_command(execution, cx), CommandOutcome::Completed);
-        cx.run_until_parked();
+        settle(cx);
     };
     let tab_icon = |cx: &mut TestAppContext| {
         cx.read(|cx| {
@@ -207,7 +208,7 @@ fn tab_icons_follow_the_language_and_associations(cx: &mut TestAppContext) {
             .value()
     });
     let mut visual = VisualTestContext::from_window(native_window, cx);
-    visual.run_until_parked();
+    settle(&mut visual);
     let bounds = visual
         .debug_bounds(format!("tab-icon-{tab}").leak())
         .expect("the document tab paints an icon");

@@ -263,10 +263,10 @@ fn restart_terminates_a_stuck_turn_and_rereads_the_installed_package(cx: &mut Te
         cx,
     );
     let spin = fixture.command("loop.spin", cx);
-    cx.run_until_parked();
+    crate::test_support::park(cx);
     // The stuck root holds the package's queue.
     let mut queued = fixture.command("loop.ping", cx);
-    cx.run_until_parked();
+    crate::test_support::park(cx);
     assert!(queued.completion.try_recv().is_err());
     let lifecycles = fixture.host.read_with(cx, |host, _| host.lifecycle_count());
 
@@ -307,7 +307,7 @@ fn show_extension_memory_lists_each_live_package(cx: &mut TestAppContext) {
         cx,
     );
     // Startup turns finish first, so only the spinning package reports a turn.
-    crate::app::product::driver::settle(&fixture.window, cx);
+    crate::app::product::driver::settle_window(&fixture.window, cx);
     let spin = fixture.command("loop.spin", cx);
     // The spin turn starts on a worker thread; wait until it is running.
     wait_for_api_condition(cx, |cx| {
@@ -408,7 +408,7 @@ fn a_switch_hung_before_its_commit_leaves_the_source_and_recovers_after_restart(
         cx.notify();
     });
     let hung = fixture.command("switch.hang", cx);
-    cx.run_until_parked();
+    crate::test_support::park(cx);
     assert_eq!(fixture.texts(cx), ["unsaved"]);
 
     let (title, _) = fixture.restart("@example/switcher", cx);

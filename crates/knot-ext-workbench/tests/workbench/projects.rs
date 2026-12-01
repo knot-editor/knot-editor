@@ -1,5 +1,7 @@
 //! `@knot/projects` registry behavior in the launched product.
 
+use knot::test_support::settle;
+
 use std::path::Path;
 
 use gpui::TestAppContext;
@@ -20,7 +22,7 @@ pub(super) fn wait_for_prompt(cx: &mut TestAppContext) {
 /// emptying the history.
 pub(super) fn take_notice(product: &TestProduct, cx: &mut TestAppContext) -> String {
     wait_until(cx, |cx| {
-        cx.run_until_parked();
+        settle(cx);
         !product.notice_messages(cx).is_empty()
     });
     let message = product.notice_messages(cx).pop().unwrap();
@@ -153,7 +155,7 @@ pub(super) fn create_project(
             product.has_active_window(cx) && product.active_window(cx).roots(cx) == [uri.clone()]
         });
     }
-    cx.run_until_parked();
+    settle(cx);
     if in_place {
         window.clone()
     } else {
@@ -277,7 +279,7 @@ fn a_project_whose_folder_is_gone_is_disabled_and_keeps_its_record_until_forgott
     projects.window.press("enter", cx);
     // Enter on a missing project does nothing: the picker stays open, and the
     // source window stays on its project.
-    cx.run_until_parked();
+    settle(cx);
     assert_eq!(projects.window.picker_labels(cx), ["Gone"]);
     assert!(!cx.has_pending_prompt());
     projects.window.press("escape", cx);

@@ -1,4 +1,5 @@
 use super::*;
+use crate::test_support::settle;
 
 #[gpui::test]
 fn handles_are_monotonic_and_invalidated_buffers_stay_invalid(cx: &mut gpui::TestAppContext) {
@@ -80,7 +81,7 @@ fn an_over_budget_parse_continues_in_the_background(cx: &mut gpui::TestAppContex
         buffer.replace(0..0, "// c\n").unwrap();
         cx.notify();
     });
-    cx.run_until_parked();
+    settle(cx);
     buffer.read_with(cx, |buffer, _| {
         assert!(buffer.syntax_is_current());
         let names: Vec<_> = buffer

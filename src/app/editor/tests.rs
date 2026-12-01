@@ -1,3 +1,4 @@
+use crate::test_support::settle;
 use gpui::{
     AppContext, EntityInputHandler, Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent,
     ScrollDelta, ScrollEvent, TestAppContext, point, px,
@@ -73,7 +74,7 @@ fn font_size_sets_line_height_visible_lines_hit_testing_and_gutter(cx: &mut Test
                 )
                 .unwrap();
         });
-        cx.run_until_parked();
+        settle(cx);
     };
     set(cx, Some("terminal"));
     cx.update(|_, cx| {
@@ -89,7 +90,7 @@ fn font_size_sets_line_height_visible_lines_hit_testing_and_gutter(cx: &mut Test
             )
             .unwrap();
     });
-    cx.run_until_parked();
+    settle(cx);
     assert_eq!(measure(cx).0, small);
 
     set(cx, None);
@@ -126,7 +127,7 @@ fn size_and_line_height_changes_keep_the_top_line(cx: &mut TestAppContext) {
                 .set(key, value, SettingsScope::default())
                 .unwrap();
         });
-        cx.run_until_parked();
+        settle(cx);
         cx.read(|cx| {
             assert_eq!(view.read(cx).metrics.line_height, line_height);
             assert_eq!(editor.read(cx).scroll_top(), 30.);
@@ -161,7 +162,7 @@ fn font_settings_reach_the_editor_font(cx: &mut TestAppContext) {
             )
             .unwrap();
     });
-    cx.run_until_parked();
+    settle(cx);
     cx.read(|cx| {
         let font = &view.read(cx).font;
         assert_eq!(font.family.as_ref(), "Monaco");
@@ -294,7 +295,7 @@ fn tab_stops_follow_the_settings_for_each_open_view(cx: &mut TestAppContext) {
                 )
                 .unwrap();
         });
-        cx.run_until_parked();
+        settle(cx);
     };
     let painted = cx.read(|cx| rust.read(cx).paint_count);
     set(cx, 8, None);
@@ -443,7 +444,7 @@ fn editing_a_large_buffer_never_reads_the_whole_text(cx: &mut TestAppContext) {
         ..Default::default()
     });
     cx.refresh().unwrap();
-    cx.run_until_parked();
+    settle(cx);
 
     cx.read(|cx| {
         assert!(other.read(cx).paint_count > 0);
@@ -474,7 +475,7 @@ fn horizontal_scroll_is_bounded_by_the_widest_shaped_line(cx: &mut TestAppContex
         model.replace(0..400, "x").unwrap();
         cx.notify();
     });
-    cx.run_until_parked();
+    settle(cx);
     // Text changes forget widths; the repaint measures the remaining lines.
     cx.read(|cx| assert!(editor.read(cx).max_line_width < long_width / 10.));
 }
@@ -570,7 +571,7 @@ fn read_only_text_keeps_normal_selection_copy_and_scroll_behavior(cx: &mut TestA
         delta: ScrollDelta::Lines(point(0., -5.)),
         ..Default::default()
     });
-    cx.run_until_parked();
+    settle(cx);
 
     cx.read(|cx| {
         let editor = editor.read(cx);
@@ -624,7 +625,7 @@ fn views_share_model_state_and_keep_presentation_state_independent(cx: &mut Test
             .unwrap();
         cx.notify();
     });
-    cx.run_until_parked();
+    settle(cx);
 
     cx.read(|cx| {
         let first = first.read(cx);
@@ -660,7 +661,7 @@ fn selection_tracks_a_deletion_from_another_view(cx: &mut TestAppContext) {
         assert!(model.replace(1..2, "").unwrap());
         cx.notify();
     });
-    cx.run_until_parked();
+    settle(cx);
 
     cx.read(|cx| {
         let first = first.read(cx);
@@ -860,7 +861,7 @@ fn overlapping_decorations_underline_with_the_most_severe(cx: &mut TestAppContex
             .unwrap();
         cx.notify();
     });
-    cx.run_until_parked();
+    settle(cx);
 
     cx.read(|cx| {
         let theme = theme(cx);
@@ -906,7 +907,7 @@ fn underline_styles_paint_as_separate_layers(cx: &mut TestAppContext) {
             .unwrap();
         cx.notify();
     });
-    cx.run_until_parked();
+    settle(cx);
 
     cx.read(|cx| {
         let color = Some(theme(cx).paint_color("diff.add"));
@@ -989,7 +990,7 @@ fn syntax_highlights_paint_beneath_decorations(cx: &mut TestAppContext) {
             .unwrap();
         cx.notify();
     });
-    cx.run_until_parked();
+    settle(cx);
 
     let runs = |cx: &mut TestAppContext| {
         cx.read(|cx| {
@@ -1030,7 +1031,7 @@ fn syntax_highlights_paint_beneath_decorations(cx: &mut TestAppContext) {
         model.replace(3..5, "abcd").unwrap();
         cx.notify();
     });
-    cx.run_until_parked();
+    settle(cx);
     assert_eq!(
         runs(cx),
         [
@@ -1056,7 +1057,7 @@ fn caret_geometry_and_painting_share_one_syntax_query(cx: &mut TestAppContext) {
             cx,
         );
     });
-    cx.run_until_parked();
+    settle(cx);
     let queries = |cx: &mut gpui::VisualTestContext| cx.read(|cx| model.read(cx).syntax_queries());
 
     // An edit invalidates the cache; caret geometry before the next paint
@@ -1071,7 +1072,7 @@ fn caret_geometry_and_painting_share_one_syntax_query(cx: &mut TestAppContext) {
         view.caret_x(view.editor.read(cx), window, cx);
     });
     cx.refresh().unwrap();
-    cx.run_until_parked();
+    settle(cx);
     assert_eq!(queries(cx), before + 1);
 
     // Scrolling by a line stays within the overscan.
@@ -1081,7 +1082,7 @@ fn caret_geometry_and_painting_share_one_syntax_query(cx: &mut TestAppContext) {
         state.scroll_to_for_test(top + 1.);
         cx.notify();
     });
-    cx.run_until_parked();
+    settle(cx);
     assert_eq!(queries(cx), before + 1);
 }
 
@@ -1097,10 +1098,10 @@ fn the_caret_blinks_while_focused_and_shows_again_after_typing(cx: &mut TestAppC
         let focus = editor.read(cx).focus.clone();
         focus.focus(window, cx);
     });
-    cx.run_until_parked();
+    settle(cx);
     assert!(visible(cx));
     cx.executor().advance_clock(super::CARET_BLINK_INTERVAL);
-    cx.run_until_parked();
+    settle(cx);
     assert!(!visible(cx));
 
     cx.update(|window, cx| {
@@ -1108,17 +1109,17 @@ fn the_caret_blinks_while_focused_and_shows_again_after_typing(cx: &mut TestAppC
             view.replace_text_in_range(None, "a", window, cx)
         });
     });
-    cx.run_until_parked();
+    settle(cx);
     assert!(visible(cx));
     cx.executor().advance_clock(super::CARET_BLINK_INTERVAL);
-    cx.run_until_parked();
+    settle(cx);
     assert!(!visible(cx));
     cx.executor().advance_clock(super::CARET_BLINK_INTERVAL);
-    cx.run_until_parked();
+    settle(cx);
     assert!(visible(cx));
 
     cx.update(|window, cx| window.blur(cx));
-    cx.run_until_parked();
+    settle(cx);
     assert!(!blinking(cx));
 }
 

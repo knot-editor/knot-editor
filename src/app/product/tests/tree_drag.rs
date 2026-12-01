@@ -1,6 +1,7 @@
 //! Dropping a row onto another row of an extension tree reaches the view's
 //! `drop` command with both rows and the copy flag.
 use super::*;
+use crate::test_support::settle;
 use knot_protocol::ExtensionKey;
 
 const SOURCE: &str = r#"
@@ -60,7 +61,7 @@ fn a_drop_reaches_the_view_command_with_both_rows_and_the_copy_flag(cx: &mut Tes
         focus_view(&handle, native_window, cx);
     })
     .unwrap();
-    cx.run_until_parked();
+    settle(cx);
     cx.refresh().unwrap();
 
     let center = |index: usize, cx: &mut TestAppContext| {

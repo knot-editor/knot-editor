@@ -1,6 +1,7 @@
 //! Composite views: opening, the view tree, tab updates, and closing.
 use super::*;
 use crate::app::commands::dispatch::CLOSE_TAB_COMMAND;
+use crate::test_support::settle;
 use knot_model::workbench::TabSurfaceId;
 use knot_protocol::SurfaceKind;
 
@@ -553,7 +554,7 @@ fn run(
         CommandOutcome::Completed,
         "{name}"
     );
-    cx.run_until_parked();
+    settle(cx);
 }
 
 /// Run `name` from the document's tab and then select the composite's, as an
@@ -579,7 +580,7 @@ fn run_elsewhere(
         });
         window.focus_active_surface(cx);
     });
-    cx.run_until_parked();
+    settle(cx);
 }
 
 fn focus_document_tab(window: &Entity<KnotWindow>, cx: &mut TestAppContext) {
@@ -770,7 +771,7 @@ async fn closing_the_final_dirty_view_of_a_document_through_its_composite_prompt
 
     // Closing the composite, the last view, asks about the dirty document.
     let execution = dispatch_product_command(&window, native_window, CLOSE_TAB_COMMAND, cx);
-    cx.run_until_parked();
+    settle(cx);
     assert!(cx.has_pending_prompt());
     cx.simulate_prompt_answer("Cancel");
     assert_eq!(
@@ -778,7 +779,7 @@ async fn closing_the_final_dirty_view_of_a_document_through_its_composite_prompt
         CommandOutcome::Cancelled
     );
     let execution = dispatch_product_command(&window, native_window, CLOSE_TAB_COMMAND, cx);
-    cx.run_until_parked();
+    settle(cx);
     cx.simulate_prompt_answer("Don't Save");
     assert_eq!(
         execution.completion.await.unwrap(),
@@ -838,7 +839,7 @@ fn closing_disposing_and_unloading_end_the_tab(cx: &mut TestAppContext) {
     run(&window, native_window, "composite.open", cx);
     assert_eq!(composite_tabs(&window, cx), 1);
     host.update(cx, |host, cx| host.unload(key, cx).unwrap());
-    cx.run_until_parked();
+    settle(cx);
     assert_eq!(composite_tabs(&window, cx), 0);
 }
 
@@ -932,7 +933,7 @@ fn editing_through_a_preview_composite_keeps_it(cx: &mut TestAppContext) {
         let editor = leaf.editor().unwrap().read(cx).editor().clone();
         editor.update(cx, |_, cx| cx.notify());
     });
-    cx.run_until_parked();
+    settle(cx);
     run_elsewhere(&window, native_window, "composite.preview-open", cx);
     assert_eq!(composite_tabs(&window, cx), 2);
 }
@@ -1005,7 +1006,7 @@ fn focus_leaf(
         focus_view(&handle, native_window, cx);
     })
     .unwrap();
-    cx.run_until_parked();
+    settle(cx);
 }
 
 /// The text of the editor that commands act on in the focused tab.
@@ -1101,7 +1102,7 @@ fn focus_moves_between_editors_and_reselecting_the_tab_restores_the_last(cx: &mu
         });
         window.focus_active_surface(cx);
     });
-    cx.run_until_parked();
+    settle(cx);
     let info_now = info(&window, cx);
     assert_eq!(
         info_now.focused_view.as_ref(),
@@ -1275,7 +1276,7 @@ fn clicking_a_tab_title_shows_its_member_and_focuses_it(cx: &mut TestAppContext)
     let title = visual.debug_bounds("composite-tab-1").unwrap().center();
     visual.simulate_mouse_down(title, gpui::MouseButton::Left, gpui::Modifiers::default());
     visual.simulate_mouse_up(title, gpui::MouseButton::Left, gpui::Modifiers::default());
-    cx.run_until_parked();
+    settle(cx);
     cx.refresh().unwrap();
     // The log tab shows its text, and its focus handle has focus.
     let text = leaf_of(&window, 2, cx);
@@ -1298,7 +1299,7 @@ pub(super) fn click_toolbar_button(
     let button = visual.debug_bounds(selector).unwrap().center();
     visual.simulate_mouse_down(button, gpui::MouseButton::Left, gpui::Modifiers::default());
     visual.simulate_mouse_up(button, gpui::MouseButton::Left, gpui::Modifiers::default());
-    cx.run_until_parked();
+    settle(cx);
 }
 
 #[gpui::test]
@@ -1337,7 +1338,7 @@ fn a_toolbar_button_targets_its_composite_when_focus_is_elsewhere(cx: &mut TestA
             cx,
         );
     });
-    cx.run_until_parked();
+    settle(cx);
     run(&window, native_window, "composite.toolbar-expect-one", cx);
 }
 
@@ -1656,7 +1657,7 @@ mod documents {
             });
             window.focus_active_surface(cx);
         });
-        cx.run_until_parked();
+        settle(cx);
         (window, native_window, a, b)
     }
 
@@ -1698,7 +1699,7 @@ mod documents {
         // Closing the document's tab leaves the composite its last view.
         focus_document_tab(&window, cx);
         let execution = dispatch_product_command(&window, native_window, CLOSE_TAB_COMMAND, cx);
-        cx.run_until_parked();
+        settle(cx);
         assert!(!cx.has_pending_prompt());
         drop(execution);
         assert!(marker(&window, cx));
@@ -1722,7 +1723,7 @@ mod documents {
 
         // Closing the composite asks once per document, not per editor.
         let execution = dispatch_product_command(&window, native_window, CLOSE_TAB_COMMAND, cx);
-        cx.run_until_parked();
+        settle(cx);
         assert!(cx.has_pending_prompt());
         cx.simulate_prompt_answer("Cancel");
         assert_eq!(
@@ -1732,9 +1733,9 @@ mod documents {
         assert_eq!(composite_tabs(&window, cx), 1);
 
         let execution = dispatch_product_command(&window, native_window, CLOSE_TAB_COMMAND, cx);
-        cx.run_until_parked();
+        settle(cx);
         cx.simulate_prompt_answer("Don't Save");
-        cx.run_until_parked();
+        settle(cx);
         cx.simulate_prompt_answer("Don't Save");
         assert_eq!(
             execution.completion.await.unwrap(),
@@ -1753,7 +1754,7 @@ mod documents {
         let (window, native_window, a, b) = window_with_composite(cx);
         dirty(a, cx);
         let execution = dispatch_product_command(&window, native_window, CLOSE_TAB_COMMAND, cx);
-        cx.run_until_parked();
+        settle(cx);
         // `b` is clean, and `a` still has its tab: nothing asks.
         assert!(!cx.has_pending_prompt());
         assert_eq!(
@@ -1830,7 +1831,7 @@ mod documents {
                 cx,
             )
         });
-        cx.run_until_parked();
+        settle(cx);
         result.map(|_| ())
     }
 
@@ -1891,7 +1892,7 @@ fn scroll_linked(window: &Entity<KnotWindow>, index: usize, line: f32, cx: &mut 
     };
     let editor = cx.read(|cx| view.read(cx).editor().clone());
     editor.update(cx, |editor, cx| editor.scroll_to_line(line, cx));
-    cx.run_until_parked();
+    settle(cx);
 }
 
 #[gpui::test]

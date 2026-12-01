@@ -1,6 +1,7 @@
 //! The extension editor handle and buffer line lookups, through registered
 //! extension commands.
 use super::*;
+use crate::test_support::settle;
 
 const SOURCE: &str = r#"
 import { commands, diff, workbench } from "knot";
@@ -341,7 +342,7 @@ fn editor_handle_reads_moves_and_restores_the_captured_view(cx: &mut TestAppCont
         documents.create_untitled("Long", model.clone(), cx)
     });
     let (window, native_window) = product_window(document, model.clone(), cx);
-    cx.run_until_parked();
+    settle(cx);
     let editor = active_editor(&window, cx);
     let original = crate::app::editor::EditorViewState {
         anchor: 2,
@@ -586,7 +587,7 @@ fn editor_handle_outlives_its_command_and_rejects_once_its_view_is_gone(cx: &mut
                 .unwrap();
         });
     });
-    cx.run_until_parked();
+    settle(cx);
     let editor = active_editor(&window, cx);
 
     let execution = dispatch_product_command(&window, native_window, "handle.attach", cx);
@@ -607,7 +608,7 @@ fn editor_handle_outlives_its_command_and_rejects_once_its_view_is_gone(cx: &mut
     let execution =
         dispatch_product_command(&window, native_window, "workbench.move-tab-right", cx);
     assert_eq!(wait_for_command(execution, cx), CommandOutcome::Completed);
-    cx.run_until_parked();
+    settle(cx);
     assert_eq!(
         handle_report(&window, native_window, cx),
         "ok:0:InvalidTarget"
@@ -616,7 +617,7 @@ fn editor_handle_outlives_its_command_and_rejects_once_its_view_is_gone(cx: &mut
     // Closing the tab ends the handle, once.
     let execution = dispatch_product_command(&window, native_window, "workbench.close-tab", cx);
     assert_eq!(wait_for_command(execution, cx), CommandOutcome::Completed);
-    cx.run_until_parked();
+    settle(cx);
     assert_eq!(
         handle_report(&window, native_window, cx),
         "InvalidTarget:1:InvalidTarget"
@@ -635,7 +636,7 @@ fn editor_handle_rejects_after_closure_replaces_its_tab(cx: &mut TestAppContext)
     let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
     let window = headless_window(document, model, cx);
     let native_window = Headless;
-    cx.run_until_parked();
+    settle(cx);
     let execution = dispatch_product_command(&window, native_window, "handle.attach", cx);
     assert_eq!(wait_for_command(execution, cx), CommandOutcome::Completed);
 
@@ -643,7 +644,7 @@ fn editor_handle_rejects_after_closure_replaces_its_tab(cx: &mut TestAppContext)
     // handle never follows it.
     let execution = dispatch_product_command(&window, native_window, "workbench.close-tab", cx);
     wait_for_command(execution, cx);
-    cx.run_until_parked();
+    settle(cx);
     assert_eq!(
         handle_report(&window, native_window, cx),
         "InvalidTarget:1:InvalidTarget"
@@ -658,7 +659,7 @@ fn editor_handle_key_contexts_end_with_their_lifecycle(cx: &mut TestAppContext) 
     let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
     let window = headless_window(document, model, cx);
     let native_window = Headless;
-    cx.run_until_parked();
+    settle(cx);
     let editor = active_editor(&window, cx);
     let execution = dispatch_product_command(&window, native_window, "handle.attach", cx);
     assert_eq!(wait_for_command(execution, cx), CommandOutcome::Completed);
@@ -678,7 +679,7 @@ fn editor_handle_cursor_style_follows_the_latest_choice_and_ends_with_its_lifecy
     let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
     let window = headless_window(document, model, cx);
     let native_window = Headless;
-    cx.run_until_parked();
+    settle(cx);
     let editor = active_editor(&window, cx);
     let run = |name: &'static str, cx: &mut TestAppContext| {
         let execution = dispatch_product_command(&window, native_window, name, cx);
@@ -707,7 +708,7 @@ fn view_decorations_paint_only_their_view_and_end_with_its_tab_or_lifecycle(
     let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
     let window = headless_window(document, model.clone(), cx);
     let native_window = Headless;
-    cx.run_until_parked();
+    settle(cx);
     cx.update(|cx| {
         model.update(cx, |model, cx| {
             model.replace(0..0, "foo bar").unwrap();
@@ -730,7 +731,7 @@ fn view_decorations_paint_only_their_view_and_end_with_its_tab_or_lifecycle(
     };
     let first = active_editor(&window, cx);
     run(SPLIT_HORIZONTAL_COMMAND, cx);
-    cx.run_until_parked();
+    settle(cx);
     let second = active_editor(&window, cx);
     assert_ne!(first.entity_id(), second.entity_id());
     let anchors = |cx: &mut TestAppContext| cx.read(|cx| model.read(cx).anchored_range_count());
@@ -749,7 +750,7 @@ fn view_decorations_paint_only_their_view_and_end_with_its_tab_or_lifecycle(
     let closed = second.downgrade();
     drop(second);
     run(CLOSE_TAB_COMMAND, cx);
-    cx.run_until_parked();
+    settle(cx);
     assert!(closed.upgrade().is_none());
     assert_eq!(anchors(cx), before - 1);
     assert_eq!(active_editor(&window, cx).entity_id(), first.entity_id());
@@ -770,7 +771,7 @@ fn block_rows_show_a_source_buffer_above_a_line_until_the_lifecycle_ends(cx: &mu
     let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
     let window = headless_window(document, model.clone(), cx);
     let native_window = Headless;
-    cx.run_until_parked();
+    settle(cx);
     cx.update(|cx| {
         model.update(cx, |model, cx| {
             model.replace(0..0, "foo\nbar").unwrap();
@@ -813,14 +814,14 @@ fn editor_handle_scrolls_and_reports_the_viewport(cx: &mut TestAppContext) {
     let document = cx.update(|cx| create_untitled_document(&documents, cx));
     let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
     let (window, native_window) = product_window(document, model.clone(), cx);
-    cx.run_until_parked();
+    settle(cx);
     cx.update(|cx| {
         model.update(cx, |model, cx| {
             model.replace(0..0, &"line\n".repeat(100)).unwrap();
             cx.notify();
         });
     });
-    cx.run_until_parked();
+    settle(cx);
     let run = |name: &'static str, cx: &mut TestAppContext| {
         let execution = dispatch_product_command(&window, native_window, name, cx);
         assert_eq!(wait_for_command(execution, cx), CommandOutcome::Completed);
@@ -844,14 +845,14 @@ fn editor_handle_measures_display_cells_and_rejects_bad_positions(cx: &mut TestA
     let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
     let window = headless_window(document, model.clone(), cx);
     let native_window = Headless;
-    cx.run_until_parked();
+    settle(cx);
     cx.update(|cx| {
         model.update(cx, |model, cx| {
             model.replace(0..0, "a漢b\n\tc").unwrap();
             cx.notify();
         });
     });
-    cx.run_until_parked();
+    settle(cx);
     let run = |name: &'static str, cx: &mut TestAppContext| {
         let execution = dispatch_product_command(&window, native_window, name, cx);
         assert_eq!(wait_for_command(execution, cx), CommandOutcome::Completed);
@@ -873,14 +874,14 @@ fn editor_handle_maps_rows_validates_arguments_and_always_centers(cx: &mut TestA
     let document = cx.update(|cx| create_untitled_document(&documents, cx));
     let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
     let (window, native_window) = product_window(document, model.clone(), cx);
-    cx.run_until_parked();
+    settle(cx);
     cx.update(|cx| {
         model.update(cx, |model, cx| {
             model.replace(0..0, "a漢b\n\tc").unwrap();
             cx.notify();
         });
     });
-    cx.run_until_parked();
+    settle(cx);
     let run = |name: &'static str, cx: &mut TestAppContext| {
         let execution = dispatch_product_command(&window, native_window, name, cx);
         assert_eq!(wait_for_command(execution, cx), CommandOutcome::Completed);
@@ -901,10 +902,10 @@ fn editor_handle_maps_rows_validates_arguments_and_always_centers(cx: &mut TestA
             cx.notify();
         });
     });
-    cx.run_until_parked();
+    settle(cx);
     let editor = active_editor(&window, cx);
     run("handle.center", cx);
-    cx.run_until_parked();
+    settle(cx);
     let top = cx.read(|cx| editor.read(cx).view_state(cx).top);
     assert!(top > 0, "line 50 centers a viewport that began at line 0");
 }
@@ -918,14 +919,14 @@ fn editor_handle_folds_lines_and_counts_only_the_rows_left_visible(cx: &mut Test
     let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
     let window = headless_window(document, model.clone(), cx);
     let native_window = Headless;
-    cx.run_until_parked();
+    settle(cx);
     cx.update(|cx| {
         model.update(cx, |model, cx| {
             model.replace(0..0, &"line\n".repeat(10)).unwrap();
             cx.notify();
         });
     });
-    cx.run_until_parked();
+    settle(cx);
     let editor = active_editor(&window, cx);
     let run = |name: &'static str, cx: &mut TestAppContext| {
         let execution = dispatch_product_command(&window, native_window, name, cx);
@@ -997,7 +998,7 @@ fn hidden_folds_follow_the_api_and_every_fold_change_notifies(cx: &mut TestAppCo
     });
     let window = headless_window(document, model, cx);
     let native_window = Headless;
-    cx.run_until_parked();
+    settle(cx);
     let editor = active_editor(&window, cx);
     let run = |name: &'static str, cx: &mut TestAppContext| {
         let execution = dispatch_product_command(&window, native_window, name, cx);
@@ -1075,7 +1076,7 @@ fn selection_notifications_coalesce_and_carry_the_selection_at_turn_start(cx: &m
     model.update(cx, |model, _| model.replace(0..0, "abcdefghij").unwrap());
     let window = headless_window(document, model.clone(), cx);
     let native_window = Headless;
-    cx.run_until_parked();
+    settle(cx);
     let editor = active_editor(&window, cx);
     let move_to = |caret: usize, cx: &mut TestAppContext| {
         editor.update(cx, |editor, cx| {
@@ -1087,7 +1088,7 @@ fn selection_notifications_coalesce_and_carry_the_selection_at_turn_start(cx: &m
 
     // An unchanged selection notifies nobody.
     move_to(0, cx);
-    cx.run_until_parked();
+    settle(cx);
     assert_eq!(cx.read(clipboard_text), None);
 
     // The first change starts a listener turn that stays busy; three more
@@ -1100,10 +1101,10 @@ fn selection_notifications_coalesce_and_carry_the_selection_at_turn_start(cx: &m
     for caret in [2, 3, 4] {
         move_to(caret, cx);
     }
-    cx.run_until_parked();
+    settle(cx);
     host.update(cx, |host, cx| host.release_view_requests(cx));
     wait_for_api_condition(cx, |cx| clipboard_text(cx).as_deref() == Some("1:4 4:4"));
-    cx.run_until_parked();
+    settle(cx);
     assert_eq!(cx.read(clipboard_text).as_deref(), Some("1:4 4:4"));
 
     // Typing moves the caret, which is a selection change too.
@@ -1163,7 +1164,7 @@ fn measure_selection_notification_latency(cx: &mut TestAppContext) {
     model.update(cx, |model, _| model.replace(0..0, "0123456789").unwrap());
     let window = headless_window(document, model, cx);
     let native_window = Headless;
-    cx.run_until_parked();
+    settle(cx);
     let editor = active_editor(&window, cx);
     let execution = dispatch_product_command(&window, native_window, "probe.attach", cx);
     assert_eq!(wait_for_command(execution, cx), CommandOutcome::Completed);
@@ -1219,7 +1220,7 @@ fn measure_selection_notification_latency(cx: &mut TestAppContext) {
                 editor.set_selection(caret, caret, crate::app::editor::Reveal::Nearest, cx)
             });
         }
-        cx.run_until_parked();
+        settle(cx);
         let now = tally(cx);
         runs.push(now - previous);
         previous = now;
@@ -1290,7 +1291,7 @@ fn undo_group_fixture(
     let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
     let window = headless_window(document, model.clone(), cx);
     let native_window = Headless;
-    cx.run_until_parked();
+    settle(cx);
     let editor = active_editor(&window, cx);
     let execution = dispatch_product_command(&window, native_window, "group.attach", cx);
     assert_eq!(wait_for_command(execution, cx), CommandOutcome::Completed);
@@ -1382,7 +1383,7 @@ fn an_undo_group_ends_when_its_tab_closes(cx: &mut TestAppContext) {
     host.read_with(cx, |host, _| assert_eq!(host.open_undo_group_count(), 1));
     let execution = dispatch_product_command(&window, native_window, "workbench.close-tab", cx);
     wait_for_command(execution, cx);
-    cx.run_until_parked();
+    settle(cx);
     host.read_with(cx, |host, _| assert_eq!(host.open_undo_group_count(), 0));
 }
 
@@ -1449,7 +1450,7 @@ fn recording_fixture(
     let document = cx.update(|cx| create_untitled_document(&documents, cx));
     let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
     let window = headless_window(document, model.clone(), cx);
-    cx.run_until_parked();
+    settle(cx);
     let editor = active_editor(&window, cx);
     run_recording_command(&window, "rec.attach", None, cx);
     (host, key, window, editor, model)
@@ -1532,7 +1533,7 @@ fn a_recording_keeps_only_its_own_editors_input(cx: &mut TestAppContext) {
     run_recording_command(&window, "rec.start", Some("a"), cx);
     let execution = dispatch_product_command(&window, Headless, "file.new", cx);
     wait_for_command(execution, cx);
-    cx.run_until_parked();
+    settle(cx);
     type_text(&window, "elsewhere", cx);
     press_keys(&window, "enter", cx);
     run_recording_command(&window, "rec.stop", Some("a"), cx);
@@ -1563,7 +1564,7 @@ fn a_recording_ends_with_its_lifecycle_or_its_tab(cx: &mut TestAppContext) {
     host.read_with(cx, |host, _| assert_eq!(host.open_recording_count(), 1));
     let execution = dispatch_product_command(&window, Headless, "workbench.close-tab", cx);
     wait_for_command(execution, cx);
-    cx.run_until_parked();
+    settle(cx);
     host.read_with(cx, |host, _| assert_eq!(host.open_recording_count(), 0));
     cx.read(|cx| assert!(!editor.read(cx).is_recording()));
 }

@@ -1,5 +1,7 @@
 //! `@knot/projects` sessions: switching, tracking, suspension, and removal.
 
+use knot::test_support::settle;
+
 use gpui::TestAppContext;
 use serde_json::Value;
 
@@ -286,7 +288,7 @@ fn quit_records_no_window_closure(cx: &mut TestAppContext) {
         projects.window.run_command("application.quit", cx),
         CommandOutcome::Completed
     );
-    cx.run_until_parked();
+    settle(cx);
     assert!(
         !projects
             .product

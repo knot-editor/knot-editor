@@ -4,6 +4,7 @@ use super::*;
 use crate::app::documents::{DocumentDirty, ExternalChange};
 use crate::app::product::document_watch;
 use crate::app::settings::{FILES_WATCH_DOCUMENTS, set_boolean};
+use crate::test_support::settle;
 use crate::test_support::wait_until;
 
 const TEXT: &str = "one\ntwo\n    three\n    four\nfive\n";
@@ -51,7 +52,7 @@ async fn fixture_with(cx: &mut TestAppContext, held_watches: bool) -> Fixture {
         native_window.activate_window()
     })
     .unwrap();
-    cx.run_until_parked();
+    settle(cx);
     Fixture {
         provider,
         uri,
@@ -94,7 +95,7 @@ impl Fixture {
     /// Give event batches, which arrive from another thread, time to land.
     fn settle(&self, cx: &mut TestAppContext) {
         std::thread::sleep(std::time::Duration::from_millis(400));
-        cx.run_until_parked();
+        settle(cx);
     }
 }
 
@@ -176,7 +177,7 @@ async fn activation_recheck_reloads_a_document_whose_event_was_missed(cx: &mut T
     f.provider.seed_file(f.uri.clone(), "changed\n").unwrap();
 
     cx.update(document_watch::recheck_all);
-    cx.run_until_parked();
+    settle(cx);
 
     assert_eq!(f.text(cx), "changed\n");
     assert!(!f.dirty(cx));
@@ -187,7 +188,7 @@ async fn a_change_while_the_watch_starts_reloads_once_it_runs(cx: &mut TestAppCo
     let f = fixture_with(cx, true).await;
     assert_eq!(f.provider.watch_count(), 1);
     f.provider.seed_file(f.uri.clone(), "changed\n").unwrap();
-    cx.run_until_parked();
+    settle(cx);
     assert_eq!(f.text(cx), TEXT);
 
     f.provider.start_watches();
@@ -224,10 +225,10 @@ async fn an_edit_racing_the_read_wins(cx: &mut TestAppContext) {
     let _window = headless_window(document, model.clone(), cx);
 
     cx.update(document_watch::recheck_all);
-    cx.run_until_parked();
+    settle(cx);
     model.update(cx, |model, _| model.replace(0..0, "newer ").unwrap());
     read_release.send(()).unwrap();
-    cx.run_until_parked();
+    settle(cx);
 
     assert_eq!(
         model.read_with(cx, |model, _| model.text()),
@@ -241,7 +242,7 @@ async fn turning_watch_documents_off_releases_watches_and_on_rechecks(cx: &mut T
     assert_eq!(f.provider.watch_count(), 1);
 
     cx.update(|cx| set_boolean(FILES_WATCH_DOCUMENTS, false, cx));
-    cx.run_until_parked();
+    settle(cx);
     assert_eq!(f.provider.watch_count(), 0);
     f.provider.seed_file(f.uri.clone(), "changed\n").unwrap();
     cx.update(document_watch::recheck_all);
@@ -249,7 +250,7 @@ async fn turning_watch_documents_off_releases_watches_and_on_rechecks(cx: &mut T
     assert_eq!(f.text(cx), TEXT);
 
     cx.update(|cx| set_boolean(FILES_WATCH_DOCUMENTS, true, cx));
-    cx.run_until_parked();
+    settle(cx);
     assert_eq!(f.provider.watch_count(), 1);
     assert_eq!(f.text(cx), "changed\n");
 }
@@ -288,7 +289,7 @@ async fn a_dirty_document_is_marked_and_asks_once_and_keep_leaves_the_text(
         Some(ExternalChange::Changed { .. })
     ));
     cx.simulate_prompt_answer("Keep");
-    cx.run_until_parked();
+    settle(cx);
     assert_eq!(f.text(cx), format!("local {TEXT}"));
 
     // The kept version is not asked about again, and the next save reaches
@@ -341,7 +342,7 @@ async fn the_prompt_waits_for_the_document_to_be_focused(cx: &mut TestAppContext
             });
             cx.notify();
         });
-        cx.run_until_parked();
+        settle(cx);
     };
     show(other, &other_model, cx);
 
@@ -403,7 +404,7 @@ async fn a_followed_rename_moves_the_documents_watch_with_it(cx: &mut TestAppCon
     .await
     .unwrap();
     cx.update(|cx| super::super::operations::follow_rename(&from, &to, cx));
-    cx.run_until_parked();
+    settle(cx);
     assert_eq!(f.provider.watch_count(), 1);
 
     let changed = format!("external\n{TEXT}");
@@ -453,7 +454,7 @@ async fn without_the_command_the_prompt_keeps_reload_and_keep(cx: &mut TestAppCo
     // The prompt offers only Reload and Keep, and answering one that is not
     // shown is an error.
     cx.simulate_prompt_answer("Keep");
-    cx.run_until_parked();
+    settle(cx);
     assert_eq!(f.text(cx), format!("local {TEXT}"));
     assert!(!compared(cx));
 }
@@ -492,7 +493,7 @@ async fn keep_still_keeps_after_show_difference(cx: &mut TestAppContext) {
     f.window
         .update(cx, |window, cx| window.prompt_external_change(cx));
     cx.simulate_prompt_answer("Keep");
-    cx.run_until_parked();
+    settle(cx);
     assert_eq!(f.text(cx), format!("local {TEXT}"));
     f.window
         .update(cx, |window, cx| window.prompt_external_change(cx));

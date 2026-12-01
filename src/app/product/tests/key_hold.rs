@@ -1,6 +1,7 @@
 //! Ordered key delivery around key-invoked extension commands.
 use super::*;
 use crate::app::editor::{EditorView, Reveal};
+use crate::test_support::settle;
 use gpui::EntityInputHandler;
 use knot_protocol::ExtensionKey;
 
@@ -150,7 +151,14 @@ impl Fixture {
     fn keys(&self, keys: &str, cx: &mut TestAppContext) {
         match self.native_window {
             Some(native_window) => cx.simulate_keystrokes(native_window, keys),
-            None => press_keys(&self.window, keys, cx),
+            None => {
+                for key in keys.split_whitespace() {
+                    let keystroke = crate::app::keys::Keystroke::parse(key).unwrap();
+                    self.window
+                        .update(cx, |window, cx| window.press_key(keystroke, cx));
+                    crate::test_support::park(cx);
+                }
+            }
         }
     }
 
@@ -260,7 +268,7 @@ fn keys_after_enter_on_pending_rows_reach_the_opened_document(cx: &mut TestAppCo
     // The timeout waits for the picker to confirm.
     cx.executor()
         .advance_clock(super::super::key_hold::KEY_HOLD_TIMEOUT * 2);
-    cx.run_until_parked();
+    crate::test_support::park(cx);
     assert!(fixture.holds_keys(cx));
     answer_query("a", cx);
     fixture.settle(cx);
@@ -278,7 +286,7 @@ fn escape_at_a_pending_picker_dismisses_it_and_drops_the_held_keys(cx: &mut Test
     cx.read(|cx| assert!(fixture.window.read(cx).transient.is_none()));
     fixture.keys("c", cx);
     answer_query("a", cx);
-    cx.run_until_parked();
+    settle(cx);
     assert_eq!(focused_editor(&fixture.window, cx), fixture.editor);
     assert_eq!(fixture.text(cx), "xyzc");
 }
@@ -317,13 +325,13 @@ fn the_timeout_releases_keys_held_after_accepting_an_input(cx: &mut TestAppConte
     assert!(fixture.holds_keys(cx));
     cx.executor()
         .advance_clock(super::super::key_hold::KEY_HOLD_TIMEOUT);
-    cx.run_until_parked();
+    settle(cx);
     assert!(!fixture.holds_keys(cx));
     assert_eq!(fixture.text(cx), "xyzb");
     fixture
         .host
         .update(cx, |host, cx| host.release_view_requests(cx));
-    cx.run_until_parked();
+    settle(cx);
 }
 
 #[gpui::test]
@@ -407,13 +415,13 @@ fn the_timeout_releases_keys_while_the_command_still_runs(cx: &mut TestAppContex
     assert_eq!(fixture.text(cx), "xyz");
     cx.executor()
         .advance_clock(super::super::key_hold::KEY_HOLD_TIMEOUT);
-    cx.run_until_parked();
+    settle(cx);
     assert!(!fixture.holds_keys(cx));
     assert_eq!(fixture.text(cx), "xyza");
     fixture
         .host
         .update(cx, |host, cx| host.release_view_requests(cx));
-    cx.run_until_parked();
+    settle(cx);
 }
 
 #[gpui::test]
@@ -442,13 +450,13 @@ fn a_key_after_focus_leaves_the_view_releases_the_held_keys(cx: &mut TestAppCont
     // The held key and the new one both go where focus now is.
     focus_editor(&other, 0, &fixture.window, cx);
     fixture.keys("b", cx);
-    cx.run_until_parked();
+    settle(cx);
     assert!(!fixture.holds_keys(cx));
     assert_eq!(fixture.text(cx), "abxyz");
     fixture
         .host
         .update(cx, |host, cx| host.release_view_requests(cx));
-    cx.run_until_parked();
+    settle(cx);
 }
 
 #[gpui::test]

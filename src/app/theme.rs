@@ -1,5 +1,4 @@
 //! The application theme: the installed global over the model's theme values.
-
 use std::sync::LazyLock;
 
 use gpui::{App, Global};
@@ -42,6 +41,7 @@ pub(crate) fn set_theme(theme: Theme, cx: &mut App) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::test_support::settle;
 
     /// Every surface takes its colors from the theme; tests, the color type, and
     /// its conversions may build colors.
@@ -105,7 +105,7 @@ mod tests {
             let renders = renders.clone();
             move |_, _| Probe(renders)
         });
-        cx.run_until_parked();
+        settle(cx);
         let before = renders.get();
         cx.update(|cx| {
             assert_eq!(theme(cx).appearance, Appearance::Dark);
@@ -114,7 +114,7 @@ mod tests {
                 cx,
             );
         });
-        cx.run_until_parked();
+        settle(cx);
         assert!(renders.get() > before);
         cx.update(|cx| assert_eq!(theme(cx).appearance, Appearance::Light));
     }

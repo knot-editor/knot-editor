@@ -4,6 +4,7 @@
 //! types them, and runs commands captured on its focused surface. Its
 //! documents, roots, layout, and contributed trees report as plain data.
 
+use super::settle;
 use std::path::Path;
 
 use gpui::{AnyWindowHandle, AppContext, Entity, Focusable, TestAppContext, VisualTestContext};
@@ -309,6 +310,7 @@ impl TestWindow {
 
     /// Press `keys`, such as `cmd-a enter`, in the window.
     pub fn press(&self, keys: &str, cx: &mut TestAppContext) {
+        keys.split_whitespace().for_each(super::assert_portable_key);
         match self.native_window {
             Some(native_window) => cx.simulate_keystrokes(native_window, keys),
             None => {
@@ -316,11 +318,11 @@ impl TestWindow {
                     let keystroke = Keystroke::parse(key).unwrap();
                     self.window
                         .update(cx, |window, cx| window.press_key(keystroke, cx));
-                    cx.run_until_parked();
+                    settle(cx);
                 }
             }
         }
-        cx.run_until_parked();
+        settle(cx);
     }
 
     /// Press each of `keys`, such as `j l`, after the command the one before
@@ -342,7 +344,7 @@ impl TestWindow {
                 .window
                 .update(cx, |window, cx| window.type_text(text, cx)),
         }
-        cx.run_until_parked();
+        settle(cx);
     }
 
     /// Whether a transient surface, such as a picker or an input, is open.
@@ -426,7 +428,7 @@ impl TestWindow {
             window.replace_workspace_roots(roots, cx);
             cx.notify();
         });
-        cx.run_until_parked();
+        settle(cx);
     }
 
     /// Wait until the workspace roots are `uris`.
@@ -563,7 +565,7 @@ impl TestWindow {
             self.window
                 .update(cx, |window, cx| window.focus_view(&handle, cx));
         });
-        super::park_packages(cx);
+        super::settle(cx);
     }
 
     /// Whether the first editor of the layout tool window `view` has focus.
@@ -604,14 +606,14 @@ impl TestWindow {
                 window.click_stripe_button(tool, cx);
             })
         });
-        cx.run_until_parked();
+        settle(cx);
     }
 
     /// Open an untitled document in the center.
     pub fn new_document(&self, cx: &mut TestAppContext) {
         self.window
             .update(cx, |window, cx| window.new_document_in_pane(None, cx));
-        cx.run_until_parked();
+        settle(cx);
     }
 
     /// Append `text` to the document active in the normal group.
@@ -627,7 +629,7 @@ impl TestWindow {
             model.replace(len..len, text).unwrap();
             cx.notify();
         });
-        cx.run_until_parked();
+        settle(cx);
     }
 
     /// The text of each document tab, in layout order.
@@ -865,7 +867,7 @@ impl TestWindow {
                 .expect("a hidden fold");
             editor.reveal_fold(&lines, reveal, cx)
         });
-        cx.run_until_parked();
+        settle(cx);
     }
 
     /// The links of the first composite tab's connectors, as the lines of
@@ -906,7 +908,7 @@ impl TestWindow {
             editor.read(cx).editor().clone()
         });
         editor.update(cx, |editor, cx| editor.scroll_to_line(line, cx));
-        cx.run_until_parked();
+        settle(cx);
     }
 
     /// Give focus to editor `index` of the first composite tab and select its tab.
@@ -944,7 +946,7 @@ impl TestWindow {
         });
         self.window
             .update(cx, |window, cx| window.focus_active_surface(cx));
-        super::park_packages(cx);
+        super::settle(cx);
     }
 
     /// The text of editor `index` of the first composite tab, with `‸` at its
@@ -1120,7 +1122,7 @@ impl TestWindow {
                 cx,
             )
         });
-        cx.run_until_parked();
+        settle(cx);
     }
 
     /// Click the toolbar button of the first composite tab's zone with the tooltip `label`.
@@ -1140,14 +1142,14 @@ impl TestWindow {
         for _ in 0..3 {
             cx.update_window(native_window, |_, window, _| window.refresh())
                 .unwrap();
-            cx.run_until_parked();
+            settle(cx);
             cx.refresh().unwrap();
         }
         let mut visual = VisualTestContext::from_window(native_window, cx);
         let at = visual.debug_bounds(selector).unwrap().center();
         visual.simulate_mouse_down(at, gpui::MouseButton::Left, gpui::Modifiers::default());
         visual.simulate_mouse_up(at, gpui::MouseButton::Left, gpui::Modifiers::default());
-        cx.run_until_parked();
+        settle(cx);
     }
 
     /// The first editor tab's open zones, in opening order.
@@ -1195,14 +1197,14 @@ impl TestWindow {
         for _ in 0..3 {
             cx.update_window(native_window, |_, window, _| window.refresh())
                 .unwrap();
-            cx.run_until_parked();
+            settle(cx);
             cx.refresh().unwrap();
         }
         let mut visual = VisualTestContext::from_window(native_window, cx);
         let at = visual.debug_bounds(selector).unwrap().center();
         visual.simulate_mouse_down(at, gpui::MouseButton::Left, gpui::Modifiers::default());
         visual.simulate_mouse_up(at, gpui::MouseButton::Left, gpui::Modifiers::default());
-        cx.run_until_parked();
+        settle(cx);
     }
 
     /// Click the toolbar button of the first editor's popover with the tooltip `label`.
@@ -1219,7 +1221,7 @@ impl TestWindow {
         let at = visual.debug_bounds(selector).unwrap().center();
         visual.simulate_mouse_down(at, gpui::MouseButton::Left, gpui::Modifiers::default());
         visual.simulate_mouse_up(at, gpui::MouseButton::Left, gpui::Modifiers::default());
-        cx.run_until_parked();
+        settle(cx);
     }
 
     /// Click the bar lane of the gutter just above `line` of the first editor
@@ -1246,7 +1248,7 @@ impl TestWindow {
         });
         let mut visual = VisualTestContext::from_window(native_window, cx);
         visual.simulate_click(at, gpui::Modifiers::default());
-        visual.run_until_parked();
+        settle(&mut visual);
     }
 
     /// Split the normal group's pane, moving focus to the new pane beside it.
@@ -1257,7 +1259,7 @@ impl TestWindow {
                 workbench.split_pane(pane, SplitDirection::Horizontal, SplitPlacement::After, cx);
             });
         });
-        cx.run_until_parked();
+        settle(cx);
     }
 
     /// Move the tool window `stable_id` to `slot` (such as `rightTop`), as a
@@ -1272,7 +1274,7 @@ impl TestWindow {
                 .expect("a registered tool window");
             window.move_tool_to_slot(tool, slot, cx);
         });
-        cx.run_until_parked();
+        settle(cx);
     }
 
     /// Size the dock `dock`, `left`, `right`, or `bottom`, to `size`.
@@ -1283,7 +1285,7 @@ impl TestWindow {
                 .workbench
                 .update(cx, |workbench, _| workbench.set_side_extent(location, size));
         });
-        cx.run_until_parked();
+        settle(cx);
     }
 
     /// Select from `anchor` to `caret` in the focused editor and scroll line
@@ -1312,7 +1314,7 @@ impl TestWindow {
                 cx,
             )
         });
-        cx.run_until_parked();
+        settle(cx);
     }
 
     /// The window's layout as packages read it.
@@ -1332,7 +1334,7 @@ impl TestWindow {
         let native = self.native_window.expect("a windowed product");
         cx.update_window(native, |_, window, _| window.activate_window())
             .unwrap();
-        cx.run_until_parked();
+        settle(cx);
     }
 
     pub fn focus_document(&self, cx: &mut TestAppContext) {
@@ -1344,7 +1346,7 @@ impl TestWindow {
         let (pane, tab) = located.expect("a normal pane");
         self.window
             .update(cx, |window, cx| window.activate_tab(pane, tab, cx));
-        cx.run_until_parked();
+        settle(cx);
     }
 
     /// The tree contributed as view `id`, waiting until it attaches.
@@ -1515,7 +1517,7 @@ impl TestTree {
                 .update(cx, |window, cx| window.focus_view(&handle, cx));
         });
         cx.refresh().unwrap();
-        cx.run_until_parked();
+        settle(cx);
     }
 
     /// Activate the row `row`, as Enter on it would.
@@ -1525,7 +1527,7 @@ impl TestTree {
             self.tree
                 .update(cx, |tree, cx| tree.activate_row_for_test(row, cx));
         });
-        cx.run_until_parked();
+        settle(cx);
     }
 
     /// Whether an inline edit is open in the tree.
@@ -1566,14 +1568,14 @@ impl TestTree {
             .unwrap_or_else(|| panic!("no visible row labelled {label}"));
         // An earlier gesture's command can still move focus (to the tab it
         // opens), and the tree takes a gesture only while it has focus.
-        super::park_packages(cx);
+        super::settle(cx);
         self.focus(cx);
         in_window(self.native_window, cx, |cx| {
             self.tree.update(cx, |tree, cx| {
                 tree.activate_row_as_for_test(&row, gesture, cx)
             });
         });
-        super::park_packages(cx);
+        super::settle(cx);
     }
 
     /// Invoke the row `row`'s action running `command`, as a click on it
@@ -1613,7 +1615,7 @@ impl TestTree {
         let (pane, tab) = cx.read(|cx| self.located(cx)).expect("the tree has a tab");
         self.window
             .update(cx, |window, cx| window.activate_tab(pane, tab, cx));
-        cx.run_until_parked();
+        settle(cx);
     }
 }
 

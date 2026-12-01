@@ -3,6 +3,7 @@ use super::operations::{empty_headless_window, empty_product_window};
 use super::*;
 use crate::app::documents::DocumentDirty;
 use crate::app::workbench::DockLocation;
+use crate::test_support::settle;
 
 #[gpui::test]
 fn a_docked_tool_opens_resources_beside_it_and_has_a_nontext_snapshot(cx: &mut TestAppContext) {
@@ -10,7 +11,7 @@ fn a_docked_tool_opens_resources_beside_it_and_has_a_nontext_snapshot(cx: &mut T
     cx.set_global(ApplicationFileSystems(memory_filesystems()));
     let (window, native_window) = empty_product_window(&documents, cx);
     window.update(cx, |window, cx| window.ensure_test_tool(true, cx));
-    cx.run_until_parked();
+    settle(cx);
     let tree = cx.read(|cx| window.read(cx).test_tool_tree(cx));
     let uri = ResourceUri::parse("mem://product/notes.txt").unwrap();
     cx.update_window(native_window, |_, native_window, cx| {
@@ -20,7 +21,7 @@ fn a_docked_tool_opens_resources_beside_it_and_has_a_nontext_snapshot(cx: &mut T
         });
     })
     .unwrap();
-    cx.run_until_parked();
+    settle(cx);
     cx.read(|cx| {
         let workbench = window.read(cx).workbench.read(cx);
         let pane = workbench.center_pane().unwrap();
@@ -181,7 +182,7 @@ async fn tools_do_not_bypass_dirty_document_or_terminal_protection(cx: &mut Test
     let (window, native_window) = product_window(document, model, cx);
     window.update(cx, |window, cx| window.ensure_test_tool(false, cx));
     let close = dispatch_product_command(&window, native_window, CLOSE_TAB_COMMAND, cx);
-    cx.run_until_parked();
+    settle(cx);
     assert!(cx.has_pending_prompt());
     cx.simulate_prompt_answer("Cancel");
     assert_eq!(close.completion.await.unwrap(), CommandOutcome::Cancelled);
@@ -214,7 +215,7 @@ async fn tools_do_not_bypass_dirty_document_or_terminal_protection(cx: &mut Test
     });
     for command in [CLOSE_WINDOW_COMMAND, QUIT_COMMAND] {
         let close = dispatch_product_command(&window, native_window, command, cx);
-        cx.run_until_parked();
+        settle(cx);
         assert!(cx.has_pending_prompt());
         cx.simulate_prompt_answer("Cancel");
         assert_eq!(close.completion.await.unwrap(), CommandOutcome::Cancelled);
@@ -270,7 +271,7 @@ fn docked_tools_have_visible_geometry(cx: &mut TestAppContext) {
             cx.notify();
             pane
         });
-        cx.run_until_parked();
+        settle(cx);
         let pane_selector: &'static str = Box::leak(format!("pane-{pane}").into_boxed_str());
         let mut visual = VisualTestContext::from_window(native_window, cx);
         let explorer = visual.debug_bounds(pane_selector).unwrap();
@@ -301,7 +302,7 @@ fn docked_tools_have_visible_geometry(cx: &mut TestAppContext) {
             });
             cx.notify();
         });
-        visual.run_until_parked();
+        settle(&mut visual);
         window.update(&mut visual, |window, cx| {
             let id = window.test_tool_frame(cx).unwrap();
             window.workbench.update(cx, |workbench, _| {
@@ -309,7 +310,7 @@ fn docked_tools_have_visible_geometry(cx: &mut TestAppContext) {
             });
             cx.notify();
         });
-        visual.run_until_parked();
+        settle(&mut visual);
         let reopened = visual.debug_bounds(pane_selector).unwrap();
         assert_eq!(reopened.size, explorer.size);
     }
@@ -324,7 +325,7 @@ fn status_target_follows_the_focused_or_last_visible_editor(cx: &mut TestAppCont
         window.install_workspace(ResourceUri::parse("mem://product/").unwrap(), cx);
         window.ensure_test_tool(false, cx);
     });
-    cx.run_until_parked();
+    settle(cx);
     let tree = cx.read(|cx| window.read(cx).test_tool_tree(cx));
     let state = |cx: &mut TestAppContext| {
         cx.update_window(native_window, |_, _, cx| {
@@ -341,7 +342,7 @@ fn status_target_follows_the_focused_or_last_visible_editor(cx: &mut TestAppCont
             native_window.draw(cx).clear(cx);
         })
         .unwrap();
-        cx.run_until_parked();
+        settle(cx);
     };
     let focus_editor = |cx: &mut TestAppContext| {
         cx.update_window(native_window, |_, native_window, cx| {
@@ -355,7 +356,7 @@ fn status_target_follows_the_focused_or_last_visible_editor(cx: &mut TestAppCont
             native_window.draw(cx).clear(cx);
         })
         .unwrap();
-        cx.run_until_parked();
+        settle(cx);
     };
 
     cx.update_window(native_window, |_, native_window, _| {
@@ -456,7 +457,7 @@ fn toggle_explorer_and_toggle_tool_show_focus_then_hide_to_the_center(cx: &mut T
         wait_for_api_condition(cx, |cx| window.read(cx).transient.is_some());
         cx.simulate_input(native_window, "Test Tool");
         cx.simulate_keystrokes(native_window, "enter");
-        cx.run_until_parked();
+        settle(cx);
         assert_eq!(state(cx), expected);
     }
 

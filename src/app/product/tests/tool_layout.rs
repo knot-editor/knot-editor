@@ -3,6 +3,7 @@ use super::operations::empty_headless_window;
 use super::*;
 use crate::app::tool_layout::{ApplicationToolLayout, ToolLayoutSnapshot};
 use crate::app::workbench::{DockLocation, Slot, ToolFrameId, WorkbenchLayout};
+use crate::test_support::settle;
 use knot_model::workbench::StoredTool;
 
 fn stored(cx: &TestAppContext) -> ToolLayoutSnapshot {
@@ -63,7 +64,7 @@ fn open_workspace(window: &Entity<KnotWindow>, cx: &mut TestAppContext) {
         window.install_workspace(ResourceUri::parse("mem://product/").unwrap(), cx);
         window.ensure_test_tool(false, cx);
     });
-    cx.run_until_parked();
+    settle(cx);
 }
 
 #[gpui::test]
@@ -122,7 +123,7 @@ fn existing_windows_keep_live_state_and_activation_does_not_publish(cx: &mut Tes
             window.focus_active_surface(cx);
         });
     });
-    cx.run_until_parked();
+    settle(cx);
     assert_eq!(stored(cx), published);
 }
 

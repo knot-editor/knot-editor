@@ -1,5 +1,6 @@
 //! One editing action run in a bare editor, without a window.
 
+use super::settle;
 use std::ops::Range;
 
 use gpui::{AppContext, TestAppContext};
@@ -65,7 +66,7 @@ pub fn run(
     cx.update(|cx| crate::app::languages::set_language(&model, language.into(), cx));
     // The first parse that overruns the foreground budget finishes in the
     // background; the action needs its tree.
-    cx.run_until_parked();
+    settle(cx);
     let editor = cx.new(|cx| Editor::new(model.clone(), crate::app::EDITOR_KEY_CONTEXT, cx));
     let (anchor, caret) = selection.unwrap_or((0, text.len()));
     editor.update(cx, |editor, cx| {
@@ -95,7 +96,7 @@ pub fn run(
             Action::Inspect => {}
         }
     });
-    cx.run_until_parked();
+    settle(cx);
     let (state, matched) = cx.read(|cx| {
         let editor = editor.read(cx);
         (editor.view_state(cx), editor.matched_brackets_for_test(cx))

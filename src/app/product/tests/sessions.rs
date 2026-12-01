@@ -262,7 +262,7 @@ fn wait<T: 'static>(task: gpui::Task<T>, cx: &mut TestAppContext) -> T {
     let sink = result.clone();
     cx.spawn(async move |_| *sink.borrow_mut() = Some(task.await))
         .detach();
-    cx.run_until_parked();
+    crate::test_support::settle(cx);
     result.borrow_mut().take().expect("task settled")
 }
 
@@ -664,7 +664,7 @@ fn stale_sources_reject_and_leave_everything_untouched(cx: &mut TestAppContext) 
     let (_, _, closed) = h.file_window("b/two.txt", cx);
     cx.update_window(closed, |_, native_window, _| native_window.remove_window())
         .unwrap();
-    cx.run_until_parked();
+    crate::test_support::settle(cx);
     assert!(matches!(
         h.replace(
             json!({ "suspend": [], "release": [window_id(closed)], "windows": [{ "roots": [], "entries": [] }] }),
@@ -693,7 +693,7 @@ fn concurrent_operations_and_caller_unload_during_staging_leave_the_source(
     h.host
         .update(cx, |host, _| host.take_test_application_events());
     let pending = h.start(request.clone(), cx);
-    cx.run_until_parked();
+    crate::test_support::settle(cx);
     assert!(pending.borrow().is_none());
     // Staging publishes no observation events.
     assert!(
@@ -724,7 +724,7 @@ fn concurrent_operations_and_caller_unload_during_staging_leave_the_source(
             cx,
         )
     });
-    cx.run_until_parked();
+    crate::test_support::settle(cx);
     assert_eq!(closed.try_recv().unwrap(), CommandOutcome::Unavailable);
     assert!(cx.read(|cx| cx.windows().contains(&native_window)));
 
@@ -748,7 +748,7 @@ fn concurrent_operations_and_caller_unload_during_staging_leave_the_source(
 fn committed_replacement_publishes_one_set_of_events(cx: &mut TestAppContext) {
     let h = harness(cx);
     let (one, _, window) = h.file_window("a/one.txt", cx);
-    cx.run_until_parked();
+    crate::test_support::settle(cx);
     h.host
         .update(cx, |host, _| host.take_test_application_events());
     h.replace(
@@ -917,7 +917,7 @@ fn interrupted_switch_restores_every_text_exactly_once(cx: &mut TestAppContext) 
         native_window.remove_window()
     })
     .unwrap();
-    cx.run_until_parked();
+    crate::test_support::settle(cx);
     let fresh = cx.new(|_| DocumentCollection::new());
     cx.set_global(ApplicationDocuments(fresh.clone()));
     let restore =

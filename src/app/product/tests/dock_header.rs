@@ -4,6 +4,7 @@ use super::operations::empty_product_window;
 use super::*;
 use crate::app::tree_view::{TreeProviderIdentity, TreeView, TreeViewEvent};
 use crate::app::workbench::{Area, SplitPlacement, ToolContent};
+use crate::test_support::settle;
 use gpui::{Modifiers, MouseButton, MouseDownEvent, MouseUpEvent, VisualTestContext, point};
 use knot_protocol::{
     CommandArgumentValue, ExtensionId, ExtensionLifecycleId, TreeAction, TreeProviderRegistrationId,
@@ -83,7 +84,7 @@ fn the_header_hides_its_tool_and_shows_the_tree_frame_actions(cx: &mut TestAppCo
         )
         .unwrap();
     });
-    cx.run_until_parked();
+    settle(cx);
 
     // The action renders in the pane's header, at its right.
     let mut visual = VisualTestContext::from_window(native_window, cx);
@@ -147,7 +148,7 @@ fn the_header_hides_its_tool_and_shows_the_tree_frame_actions(cx: &mut TestAppCo
             click_count,
         });
     }
-    visual.run_until_parked();
+    settle(&mut visual);
     assert_eq!(
         window.read_with(&visual, |window, _| window
             .maximized
@@ -163,7 +164,7 @@ fn the_header_hides_its_tool_and_shows_the_tree_frame_actions(cx: &mut TestAppCo
 
     // Clicking it runs the command and leaves keyboard focus in the tree.
     visual.simulate_click(action.center(), Modifiers::default());
-    visual.run_until_parked();
+    settle(&mut visual);
     assert_eq!(*commands.borrow(), ["example.new-file"]);
     let focus = cx.read(|cx| tree.read(cx).focus_handle(cx));
     assert!(
@@ -175,7 +176,7 @@ fn the_header_hides_its_tool_and_shows_the_tree_frame_actions(cx: &mut TestAppCo
     let mut visual = VisualTestContext::from_window(native_window, cx);
     let hide = visual.debug_bounds(hide_selector).unwrap();
     visual.simulate_click(hide.center(), Modifiers::default());
-    visual.run_until_parked();
+    settle(&mut visual);
     cx.read(|cx| {
         let workbench = window.read(cx).workbench.read(cx);
         let tool = workbench
@@ -204,7 +205,7 @@ fn a_container_shows_its_tab_strip_title_and_new_tab_button(cx: &mut TestAppCont
     window.update(cx, |window, cx| {
         window.toggle_tool(crate::app::terminal::TERMINAL_TOOL_ID, cx)
     });
-    cx.run_until_parked();
+    settle(cx);
     let (pane, tool) = terminal_pane(&window, cx);
     let count = cx.read(|cx| {
         window
@@ -252,7 +253,7 @@ fn a_container_shows_its_tab_strip_title_and_new_tab_button(cx: &mut TestAppCont
         ))
         .unwrap();
     visual.simulate_click(button.center(), Modifiers::default());
-    visual.run_until_parked();
+    settle(&mut visual);
     cx.read(|cx| {
         let workbench = window.read(cx).workbench.read(cx);
         assert_eq!(workbench.pane(pane).unwrap().tabs().len(), 2);
@@ -263,7 +264,7 @@ fn a_container_shows_its_tab_strip_title_and_new_tab_button(cx: &mut TestAppCont
     window.update(cx, |window, cx| {
         window.split_pane(pane, SplitDirection::Horizontal, SplitPlacement::After, cx);
     });
-    cx.run_until_parked();
+    settle(cx);
     let second = cx.read(|cx| {
         window
             .read(cx)
@@ -296,7 +297,7 @@ fn a_terminal_tab_has_a_close_button_and_a_shell_label(cx: &mut TestAppContext) 
     window.update(cx, |window, cx| {
         window.toggle_tool(crate::app::terminal::TERMINAL_TOOL_ID, cx)
     });
-    cx.run_until_parked();
+    settle(cx);
     let (pane, _) = terminal_pane(&window, cx);
     let tab = cx.read(|cx| {
         window
@@ -337,7 +338,7 @@ fn the_options_button_opens_the_windows_menu(cx: &mut TestAppContext) {
         ))
         .unwrap();
     visual.simulate_click(options.center(), Modifiers::default());
-    visual.run_until_parked();
+    settle(&mut visual);
     window.read_with(&visual, |window, _| assert!(window.stripe_menu.is_some()));
 }
 
@@ -357,7 +358,7 @@ fn two_windows_share_a_side_and_their_divider_sets_the_share(cx: &mut TestAppCon
         window.move_tool_to_slot(terminal, crate::app::workbench::Slot::LeftBottom, cx);
         window.toggle_tool(crate::app::terminal::TERMINAL_TOOL_ID, cx);
     });
-    cx.run_until_parked();
+    settle(cx);
     let share = |cx: &gpui::App| {
         window
             .read(cx)
@@ -375,12 +376,12 @@ fn two_windows_share_a_side_and_their_divider_sets_the_share(cx: &mut TestAppCon
         MouseButton::Left,
         Modifiers::default(),
     );
-    visual.run_until_parked();
+    settle(&mut visual);
     let dragged = visual.read(share);
     assert!(dragged.unwrap() > 0.5, "{dragged:?}");
     // Escape reverts an in-progress drag.
     visual.simulate_keystrokes("escape");
     visual.simulate_mouse_up(divider, MouseButton::Left, Modifiers::default());
-    visual.run_until_parked();
+    settle(&mut visual);
     assert_eq!(visual.read(share), Some(0.5));
 }

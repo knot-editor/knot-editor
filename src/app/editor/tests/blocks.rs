@@ -1,3 +1,4 @@
+use crate::test_support::settle;
 use gpui::{AppContext, TestAppContext, point, px, size};
 
 use std::sync::Arc;
@@ -12,7 +13,7 @@ fn block_rows_paint_apart_from_text_and_take_no_clicks(cx: &mut TestAppContext) 
     let model = cx.new(|_| Buffer::new(BufferModel::from_text("zero\none\ntwo")));
     let (editor, cx) = cx.add_window_view(|_, cx| EditorView::new(model, cx));
     cx.simulate_resize(size(px(400.), px(300.)));
-    cx.run_until_parked();
+    settle(cx);
     let source = cx.new(|_| Buffer::new(BufferModel::from_text("removed one\nremoved two")));
     let state = cx.read(|cx| editor.read(cx).editor().clone());
     state.update(cx, |state, cx| {
@@ -28,7 +29,7 @@ fn block_rows_paint_apart_from_text_and_take_no_clicks(cx: &mut TestAppContext) 
         );
     });
     cx.refresh().unwrap();
-    cx.run_until_parked();
+    settle(cx);
     cx.update(|window, cx| {
         editor.update(cx, |view, cx| {
             let state = view.editor().read(cx);
@@ -85,7 +86,7 @@ fn source_rows_show_lines_of_another_buffer_with_its_highlighting(cx: &mut TestA
             cx,
         )
     });
-    cx.run_until_parked();
+    settle(cx);
     let state = cx.read(|cx| editor.read(cx).editor().clone());
     let rows = |lines| BlockRows {
         line: 2,
@@ -177,6 +178,6 @@ fn source_rows_gain_highlights_when_the_sources_syntax_arrives(cx: &mut TestAppC
             cx,
         )
     });
-    cx.run_until_parked();
+    settle(cx);
     cx.read(|cx| assert_eq!(block_texts(state.read(cx))[0].3, 1));
 }

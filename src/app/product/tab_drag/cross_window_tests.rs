@@ -9,6 +9,7 @@ use crate::app::{
     product::tests::install_globals,
     workbench::{SplitEdge, TabMoveDestination, TabMovePlacement, TabSurfaceId, Workbench},
 };
+use crate::test_support::settle;
 use gpui::{
     AnyWindowHandle, AppContext, Bounds, Entity, Focusable, Modifiers, MouseButton, Pixels, Point,
     TestAppContext, VisualTestContext, WindowBounds, WindowOptions, point, px, size,
@@ -72,7 +73,7 @@ fn pair(
             })
             .collect::<Vec<_>>()
     });
-    cx.run_until_parked();
+    settle(cx);
     (
         shells[0].0.clone(),
         shells[0].1,
@@ -161,14 +162,14 @@ fn source_delivery_moves_dirty_documents_to_every_destination_target(cx: &mut Te
         let mut visual = VisualTestContext::from_window(source_window, cx);
         start_drag(&mut visual, old[0].tab_id.value());
         visual.simulate_mouse_move(target + offset, MouseButton::Left, Modifiers::default());
-        visual.run_until_parked();
+        settle(&mut visual);
         visual.read(|cx| {
             let preview = destination.read(cx).tab_drag.borrow().preview.unwrap();
             assert!(matches!(preview.tab, TabMoveDestination::At { placement: actual, .. } if actual == placement));
             assert_eq!(source.read(cx).workbench.read(cx).tab_snapshots(), old);
         });
         visual.simulate_mouse_up(target + offset, MouseButton::Left, Modifiers::default());
-        visual.run_until_parked();
+        settle(&mut visual);
         visual.read(|cx| {
             assert_eq!(source.read(cx).workbench.read(cx).tab_snapshots(), old[1..]);
             let workbench = destination.read(cx).workbench.read(cx);
@@ -214,7 +215,7 @@ fn source_delivery_moves_dirty_documents_to_every_destination_target(cx: &mut Te
             cx.update_window(window, |_, native_window, _| native_window.remove_window())
                 .unwrap();
         }
-        cx.run_until_parked();
+        settle(cx);
     }
 }
 
@@ -228,7 +229,7 @@ fn an_empty_center_takes_a_dropped_document(cx: &mut TestAppContext) {
             .update(cx, |workbench, _| workbench.remove_document_tabs());
         cx.notify();
     });
-    cx.run_until_parked();
+    settle(cx);
     let (moving, document) = cx.read(|cx| {
         assert!(destination.read(cx).workbench.read(cx).panes().is_empty());
         let tab = &source.read(cx).workbench.read(cx).tab_snapshots()[0];
@@ -242,13 +243,13 @@ fn an_empty_center_takes_a_dropped_document(cx: &mut TestAppContext) {
     let mut visual = VisualTestContext::from_window(source_window, cx);
     start_drag(&mut visual, moving.value());
     visual.simulate_mouse_move(target + offset, MouseButton::Left, Modifiers::default());
-    visual.run_until_parked();
+    settle(&mut visual);
     visual.read(|cx| {
         let preview = destination.read(cx).tab_drag.borrow().preview.unwrap();
         assert_eq!(preview.tab, TabMoveDestination::Empty);
     });
     visual.simulate_mouse_up(target + offset, MouseButton::Left, Modifiers::default());
-    visual.run_until_parked();
+    settle(&mut visual);
     visual.read(|cx| {
         let workbench = destination.read(cx).workbench.read(cx);
         let pane = workbench.focused_pane().unwrap();
@@ -275,7 +276,7 @@ fn destination_preview_tracks_source_pointer_and_either_receiver_can_drop_or_can
     let grab_offset = bounds.center() - bounds.origin + point(px(12.), px(0.));
     start_drag(&mut visual, 1);
     visual.simulate_mouse_move(target + offset, MouseButton::Left, Modifiers::default());
-    visual.run_until_parked();
+    settle(&mut visual);
     let first = VisualTestContext::from_window(destination_window, &visual)
         .debug_bounds("tab-drag-label")
         .unwrap();
@@ -287,7 +288,7 @@ fn destination_preview_tracks_source_pointer_and_either_receiver_can_drop_or_can
         MouseButton::Left,
         Modifiers::default(),
     );
-    visual.run_until_parked();
+    settle(&mut visual);
     let second = VisualTestContext::from_window(destination_window, &visual)
         .debug_bounds("tab-drag-label")
         .unwrap();
@@ -296,7 +297,7 @@ fn destination_preview_tracks_source_pointer_and_either_receiver_can_drop_or_can
     let mut destination_visual = VisualTestContext::from_window(destination_window, &visual);
     destination_visual.simulate_keystrokes("escape");
     destination_visual.simulate_mouse_up(target, MouseButton::Left, Modifiers::default());
-    destination_visual.run_until_parked();
+    settle(&mut destination_visual);
     assert_cleared(&destination_visual);
     destination_visual.read(|cx| {
         assert_eq!(source.read(cx).workbench.read(cx).tab_snapshots().len(), 3);
@@ -315,7 +316,7 @@ fn destination_preview_tracks_source_pointer_and_either_receiver_can_drop_or_can
     let mut destination_visual = VisualTestContext::from_window(destination_window, &visual);
     destination_visual.simulate_mouse_move(target, MouseButton::Left, Modifiers::default());
     destination_visual.simulate_mouse_up(target, MouseButton::Left, Modifiers::default());
-    destination_visual.run_until_parked();
+    settle(&mut destination_visual);
     destination_visual.read(|cx| {
         assert_eq!(source.read(cx).workbench.read(cx).tab_snapshots().len(), 2);
         assert_eq!(
@@ -349,7 +350,7 @@ fn destination_preview_tracks_source_pointer_and_either_receiver_can_drop_or_can
     let mut visual = VisualTestContext::from_window(destination_window, cx);
     start_drag(&mut visual, moved_id);
     visual.simulate_mouse_up(target - offset, MouseButton::Left, Modifiers::default());
-    visual.run_until_parked();
+    settle(&mut visual);
     visual.read(|cx| {
         assert_eq!(source.read(cx).workbench.read(cx).tab_snapshots().len(), 3);
         assert_eq!(
@@ -400,7 +401,7 @@ fn desktop_release_moves_dirty_last_view_and_replaces_source(cx: &mut TestAppCon
         MouseButton::Left,
         Modifiers::default(),
     );
-    visual.run_until_parked();
+    settle(&mut visual);
     let new_window = *visual
         .windows()
         .iter()
@@ -511,7 +512,7 @@ fn failed_tear_out_and_stale_or_closed_drop_preserve_source(cx: &mut TestAppCont
             cx.stop_active_drag(window);
             cx.defer(move |cx| commit_drop_with(active, action, cx, open_tab_tear_out_window));
         });
-        visual.run_until_parked();
+        settle(&mut visual);
         visual.read(|cx| assert_eq!(source.read(cx).workbench.read(cx).tab_snapshots(), original));
     }
 }
@@ -537,7 +538,7 @@ fn live_terminal_cross_window_and_desktop_drops_keep_session_and_sole_attachment
         })
     })
     .unwrap();
-    cx.run_until_parked();
+    settle(cx);
     let (id, original_view, session, grid) = cx.read(|cx| {
         let workbench = source.read(cx).workbench.read(cx);
         let tab = workbench.focused_pane().unwrap().active_tab();
@@ -565,7 +566,7 @@ fn live_terminal_cross_window_and_desktop_drops_keep_session_and_sole_attachment
     let mut visual = VisualTestContext::from_window(source_window, cx);
     start_drag(&mut visual, 2);
     visual.simulate_mouse_up(target + offset, MouseButton::Left, Modifiers::default());
-    visual.run_until_parked();
+    settle(&mut visual);
     let moved_view = visual.read(|cx| {
         let view = destination
             .read(cx)
@@ -596,7 +597,7 @@ fn live_terminal_cross_window_and_desktop_drops_keep_session_and_sole_attachment
         MouseButton::Left,
         Modifiers::default(),
     );
-    visual.run_until_parked();
+    settle(&mut visual);
     let new_window = *visual
         .windows()
         .iter()
@@ -648,7 +649,7 @@ fn source_window_closure_cancels_shared_drag_and_releases_geometry(cx: &mut Test
         native_window.remove_window()
     })
     .unwrap();
-    cx.run_until_parked();
+    settle(cx);
     assert_cleared(cx);
     cx.read(|cx| {
         let coordinator = cx.global::<ApplicationTabDrag>().0.borrow();
@@ -671,7 +672,7 @@ fn source_window_closure_cancels_shared_drag_and_releases_geometry(cx: &mut Test
     let mut visual = VisualTestContext::from_window(destination_window, cx);
     start_drag(&mut visual, 1);
     visual.simulate_keystrokes("escape");
-    visual.run_until_parked();
+    settle(&mut visual);
     drop(visual);
     assert_cleared(cx);
 }
@@ -719,14 +720,14 @@ fn destination_overlay_and_desktop_escape_do_not_move_or_create_windows(cx: &mut
         .center();
     let offset = offset(cx, source_window, destination_window);
     destination.update(cx, |window, cx| window.open_command_palette(cx));
-    cx.run_until_parked();
+    settle(cx);
     let mut visual = VisualTestContext::from_window(source_window, cx);
     start_drag(&mut visual, 1);
     visual.simulate_mouse_move(target + offset, MouseButton::Left, Modifiers::default());
-    visual.run_until_parked();
+    settle(&mut visual);
     visual.read(|cx| assert!(destination.read(cx).tab_drag.borrow().preview.is_none()));
     visual.simulate_mouse_up(target + offset, MouseButton::Left, Modifiers::default());
-    visual.run_until_parked();
+    settle(&mut visual);
     visual.read(|cx| {
         assert_eq!(source.read(cx).workbench.read(cx).tab_snapshots().len(), 1);
         assert_eq!(
@@ -744,7 +745,7 @@ fn destination_overlay_and_desktop_escape_do_not_move_or_create_windows(cx: &mut
     visual.simulate_mouse_move(desktop, MouseButton::Left, Modifiers::default());
     visual.simulate_keystrokes("escape");
     visual.simulate_mouse_up(desktop, MouseButton::Left, Modifiers::default());
-    visual.run_until_parked();
+    settle(&mut visual);
     visual.read(|cx| assert_eq!(cx.windows().len(), 2));
     drop(visual);
     assert_cleared(cx);
@@ -764,7 +765,7 @@ fn closing_final_source_window_clears_framework_drag_before_reopening(cx: &mut T
             })
         })
         .unwrap();
-    cx.run_until_parked();
+    settle(cx);
     let mut visual = VisualTestContext::from_window(native_window, cx);
     start_drag(&mut visual, 1);
     drop(visual);
@@ -776,7 +777,7 @@ fn closing_final_source_window_clears_framework_drag_before_reopening(cx: &mut T
             cx,
         );
     });
-    cx.run_until_parked();
+    settle(cx);
     assert!(cx.windows().is_empty());
     assert_cleared(cx);
     let document = cx.update(|cx| create_untitled_document(&documents, cx));
@@ -786,11 +787,11 @@ fn closing_final_source_window_clears_framework_drag_before_reopening(cx: &mut T
         window.update(cx, |window, cx| window.focus_active_surface(cx))
     })
     .unwrap();
-    cx.run_until_parked();
+    settle(cx);
     let mut visual = VisualTestContext::from_window(native_window, cx);
     start_drag(&mut visual, 1);
     visual.simulate_keystrokes("escape");
-    visual.run_until_parked();
+    settle(&mut visual);
     drop(visual);
     assert_cleared(cx);
 }

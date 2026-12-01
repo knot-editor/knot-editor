@@ -4,6 +4,7 @@ use super::*;
 use crate::app::documents::DocumentId;
 use crate::app::menus::{ApplicationMenus, MenuItem, MenuLocation, MenuOwner};
 use crate::app::product::Focus;
+use crate::test_support::settle;
 
 fn owner() -> MenuOwner {
     MenuOwner {
@@ -64,7 +65,7 @@ fn fixture(
         native_window.activate_window()
     })
     .unwrap();
-    cx.run_until_parked();
+    settle(cx);
     (window, native_window, created.map(|(document, _)| document))
 }
 
@@ -122,7 +123,7 @@ fn right_click_tab(
     let mut window_cx = VisualTestContext::from_window(native_window, cx);
     window_cx.simulate_mouse_down(center, MouseButton::Right, Modifiers::default());
     window_cx.simulate_mouse_up(center, MouseButton::Right, Modifiers::default());
-    cx.run_until_parked();
+    settle(cx);
 }
 
 fn press(
@@ -133,7 +134,7 @@ fn press(
 ) {
     cx.refresh().unwrap();
     cx.simulate_keystrokes(native_window, keys);
-    crate::app::product::driver::settle(window, cx);
+    crate::app::product::driver::settle_window(window, cx);
 }
 
 #[gpui::test]
@@ -174,7 +175,7 @@ fn items_show_only_on_the_surfaces_they_are_scoped_to(cx: &mut TestAppContext) {
             workbench.open_terminal_tab(pane, id, view);
         });
     });
-    cx.run_until_parked();
+    settle(cx);
     let commands = |index: usize, cx: &mut TestAppContext| {
         cx.update_window(native_window, |_, _, cx| {
             window.update(cx, |window, cx| {
@@ -216,7 +217,7 @@ fn closing_the_tabs_to_the_right_prompts_for_the_dirty_ones(cx: &mut TestAppCont
 
     // Cancelling leaves every tab; answering closes the two to the right.
     cx.simulate_prompt_answer("Cancel");
-    cx.run_until_parked();
+    settle(cx);
     assert_eq!(tab_documents(&window, cx).len(), 4);
     right_click_tab(&window, native_window, 1, cx);
     press(&window, native_window, "down enter", cx);
@@ -271,7 +272,7 @@ fn right_click_terminal(
         .center();
     window_cx.simulate_mouse_down(center, MouseButton::Right, Modifiers::default());
     window_cx.simulate_mouse_up(center, MouseButton::Right, Modifiers::default());
-    cx.run_until_parked();
+    settle(cx);
     cx.read(|cx| window.read(cx).focus == Focus::Popup)
 }
 
@@ -301,6 +302,6 @@ fn a_terminal_menu_opens_unless_the_program_owns_the_mouse(cx: &mut TestAppConte
         let session = view.read(cx).session().read(cx);
         crate::app::terminal::session::lock(session.terminal().unwrap()).write(b"\x1b[?1000h");
     });
-    cx.run_until_parked();
+    settle(cx);
     assert!(!right_click_terminal(&window, native_window, cx));
 }

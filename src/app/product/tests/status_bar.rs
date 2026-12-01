@@ -7,6 +7,7 @@ use crate::app::{
     status_bar::ApplicationStatusBar,
     theme::{color, theme},
 };
+use crate::test_support::settle;
 use knot_protocol::ExtensionKey;
 
 const SOURCE: &str = r##"
@@ -39,7 +40,7 @@ fn bounds(
     selector: &'static str,
     cx: &mut TestAppContext,
 ) -> Option<gpui::Bounds<gpui::Pixels>> {
-    cx.run_until_parked();
+    settle(cx);
     cx.update_window(native_window, |_, window, cx| window.draw(cx).clear(cx))
         .unwrap();
     VisualTestContext::from_window(native_window, cx).debug_bounds(selector)
@@ -68,7 +69,7 @@ fn run(
 ) {
     let execution = dispatch_product_command(window, native_window, command, cx);
     assert_eq!(wait_for_command(execution, cx), CommandOutcome::Completed);
-    cx.run_until_parked();
+    settle(cx);
 }
 
 #[gpui::test]
@@ -182,7 +183,7 @@ fn registered_items_paint_in_order_follow_settings_and_run_their_command(cx: &mu
         (vec!["main".into()], vec!["Rust".into()])
     );
     host.update(cx, |host, cx| host.unload(key, cx)).unwrap();
-    cx.run_until_parked();
+    settle(cx);
     assert_eq!(texts(native_window, cx), (vec![], vec![]));
 }
 
@@ -212,7 +213,7 @@ fn hovering_an_item_with_a_tooltip_shows_it_on_a_popover(cx: &mut TestAppContext
         .read(|cx| theme(cx).paint_color(color::POPOVER_BACKGROUND))
         .into();
     let popovers = |cx: &mut TestAppContext| {
-        cx.run_until_parked();
+        settle(cx);
         cx.update_window(window, |_, native_window, cx| {
             native_window.draw(cx).clear(cx);
             native_window
@@ -355,7 +356,7 @@ await commands.register("title.clear", async () => {
 "##;
 
 fn window_title(window: &Entity<KnotWindow>, cx: &mut TestAppContext) -> String {
-    cx.run_until_parked();
+    settle(cx);
     window.update(cx, |window, cx| window.window_title(cx))
 }
 

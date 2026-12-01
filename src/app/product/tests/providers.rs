@@ -2,6 +2,8 @@
 //! `completion` contributes, and the latest one serving a language's paste
 //! contract answers a paste.
 
+use crate::test_support::settle;
+
 use super::extension_restart::{Fixture, start_allowing_failures};
 use super::*;
 
@@ -277,7 +279,7 @@ fn an_incomplete_provider_is_asked_again_as_the_word_grows_and_its_stale_call_ab
     // The provider must have started the call, or the next keystroke drops it
     // before it runs and its signal never exists to abort.
     type_text(&window, "o", cx);
-    crate::app::product::driver::park_packages(cx);
+    settle(cx);
     cx.read(|cx| {
         let (_, pending, _, _) = editor.read(cx).completion_state().unwrap();
         assert_eq!(pending, 1);
@@ -372,7 +374,7 @@ fn typing_a_word_opens_the_list_after_the_delay_and_more_typing_restarts_it(
     let wait = |millis, cx: &mut TestAppContext| {
         cx.executor()
             .advance_clock(std::time::Duration::from_millis(millis));
-        cx.run_until_parked();
+        settle(cx);
     };
 
     type_text(&window, "a", cx);
@@ -419,7 +421,7 @@ fn completion_auto_off_keeps_typing_from_opening_the_list(cx: &mut TestAppContex
     type_text(&window, "ab", cx);
     cx.executor()
         .advance_clock(std::time::Duration::from_millis(500));
-    cx.run_until_parked();
+    settle(cx);
     cx.read(|cx| assert!(editor.read(cx).completion_surface().is_none()));
     // A trigger character still opens it.
     type_text(&window, ".", cx);
@@ -488,7 +490,7 @@ fn paste_over_selection(
         crate::app::languages::set_document_language(&model, None, language.map(str::to_owned), cx);
         cx.write_to_clipboard(gpui::ClipboardItem::new_string(clipboard.into()));
     });
-    cx.run_until_parked();
+    settle(cx);
     editor.update(cx, |editor, cx| {
         editor.set_selection(1, 3, crate::app::editor::Reveal::Nearest, cx)
     });
@@ -546,7 +548,7 @@ fn prepare_paste_answers_without_editing(cx: &mut TestAppContext) {
         model.update(cx, |model, _| model.reset_to_text("xaby"));
         crate::app::languages::set_document_language(&model, None, Some("rust".into()), cx);
     });
-    cx.run_until_parked();
+    settle(cx);
     editor.update(cx, |editor, cx| {
         editor.set_selection(1, 3, crate::app::editor::Reveal::Nearest, cx)
     });
@@ -566,7 +568,7 @@ fn prepare_paste_answers_without_editing(cx: &mut TestAppContext) {
 
     // Without a provider for the language, the text comes back as is.
     cx.update(|cx| crate::app::languages::set_document_language(&model, None, None, cx));
-    cx.run_until_parked();
+    settle(cx);
     let answer: serde_json::Value =
         serde_json::from_str(&fixture.clipboard_after("prepare.paste", cx)).unwrap();
     assert_eq!(answer["selection"], "url");

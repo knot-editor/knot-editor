@@ -1,5 +1,6 @@
 //! Center tab chrome: the dirty dot, the pinned icon, and the close button.
 use super::*;
+use crate::test_support::settle;
 use gpui::VisualTestContext;
 
 fn painted(visual: &mut VisualTestContext, name: &str, tab: u64) -> bool {
@@ -23,7 +24,7 @@ fn a_tab_shows_its_dirty_and_pinned_indicators(cx: &mut TestAppContext) {
     });
     let tab_value = tab.value();
     let mut visual = VisualTestContext::from_window(native_window, cx);
-    visual.run_until_parked();
+    settle(&mut visual);
     assert!(painted(&mut visual, "close-tab", tab_value));
     assert!(!painted(&mut visual, "dirty", tab_value));
     assert!(!painted(&mut visual, "pin", tab_value));
@@ -35,7 +36,7 @@ fn a_tab_shows_its_dirty_and_pinned_indicators(cx: &mut TestAppContext) {
             .update(cx, |workbench, _| workbench.toggle_pin(pane, tab).unwrap());
         cx.notify();
     });
-    visual.run_until_parked();
+    settle(&mut visual);
     assert!(painted(&mut visual, "dirty", tab_value));
     assert!(painted(&mut visual, "pin", tab_value));
     assert!(painted(&mut visual, "close-tab", tab_value));
@@ -118,7 +119,7 @@ fn a_decorated_document_tab_keeps_its_indicators_and_follows_the_registry(cx: &m
         cx.notify();
     });
     let mut visual = VisualTestContext::from_window(native_window, cx);
-    visual.run_until_parked();
+    settle(&mut visual);
     assert!(painted(&mut visual, "dirty", tab.value()));
     assert!(painted(&mut visual, "pin", tab.value()));
 
@@ -128,7 +129,7 @@ fn a_decorated_document_tab_keeps_its_indicators_and_follows_the_registry(cx: &m
             .remove_source(owner, source);
         cx.refresh_windows();
     });
-    visual.run_until_parked();
+    settle(&mut visual);
     assert_eq!(visual.read(|cx| decoration_of(&uri, cx)), None);
     assert!(painted(&mut visual, "dirty", tab.value()));
 }

@@ -1,5 +1,7 @@
 //! Semantic resource completion through the product owner.
 
+use crate::test_support::settle;
+
 use super::super::{OpenCommit, OpenFailure};
 use super::*;
 use crate::app::documents::DocumentDirty;
@@ -31,7 +33,7 @@ fn semantic_open_returns_the_actual_created_or_reused_presentation(cx: &mut Test
     let window = headless_window(placeholder, model, cx);
     let original = cx.read(|cx| current_open_target(&window, cx));
     let mut pending = begin_open(&window, "mem://product/notes.txt", cx);
-    cx.run_until_parked();
+    settle(cx);
     let OpenCommit::Document { document, target } = pending.try_recv().unwrap().unwrap() else {
         panic!("file Open returned a workspace");
     };
@@ -61,7 +63,7 @@ fn semantic_open_returns_the_actual_created_or_reused_presentation(cx: &mut Test
         })
     });
     let mut reopened = begin_open(&window, "mem://product/notes.txt", cx);
-    cx.run_until_parked();
+    settle(cx);
     let OpenCommit::Document {
         document: shared,
         target: selected,
@@ -91,14 +93,14 @@ fn opening_a_folder_in_a_window_with_roots_uses_a_new_window(cx: &mut TestAppCon
 
     // A window without roots takes the folder.
     let mut first = begin_open(&window, "mem://product/src", cx);
-    cx.run_until_parked();
+    settle(cx);
     assert!(first.try_recv().unwrap().is_ok());
     assert_eq!(cx.update(|cx| cx.windows().len()), windows);
 
     // A window with roots keeps them and its tabs; the folder opens elsewhere.
     let tabs = cx.read(|cx| window.read(cx).workbench.read(cx).tabs().count());
     let mut second = begin_open(&window, "mem://product/", cx);
-    cx.run_until_parked();
+    settle(cx);
     let OpenCommit::Workspace(workspace) = second.try_recv().unwrap().unwrap() else {
         panic!("folder Open returned a document");
     };
@@ -131,7 +133,7 @@ fn semantic_open_returns_committed_roots_and_preserves_resource_errors(cx: &mut 
     let model = cx.read(|cx| documents.read(cx).get(placeholder).unwrap().model().clone());
     let window = headless_window(placeholder, model, cx);
     let mut pending = begin_open(&window, "mem://product/src", cx);
-    cx.run_until_parked();
+    settle(cx);
     let OpenCommit::Workspace(workspace) = pending.try_recv().unwrap().unwrap() else {
         panic!("folder Open returned a document");
     };
@@ -142,13 +144,13 @@ fn semantic_open_returns_committed_roots_and_preserves_resource_errors(cx: &mut 
     );
     assert!(cx.read(|cx| window.read(cx).workspace.is_current(&workspace)));
     let mut invalid = begin_open(&window, "mem://product/invalid.txt", cx);
-    cx.run_until_parked();
+    settle(cx);
     assert!(matches!(
         invalid.try_recv().unwrap(),
         Err(OpenFailure::Resource(OpenResourceError::InvalidUtf8 { .. }))
     ));
     let mut unsupported = begin_open(&window, "other://product/notes.txt", cx);
-    cx.run_until_parked();
+    settle(cx);
     assert!(matches!(
         unsupported.try_recv().unwrap(),
         Err(OpenFailure::Resource(OpenResourceError::Provider(_)))
@@ -422,7 +424,7 @@ await commands.register("operations.stale", async () => {
                 CommandOutcome::InvalidTarget
             }
         );
-        cx.run_until_parked();
+        settle(cx);
         assert_eq!(cx.read(|cx| documents.read(cx).documents().count()), 1);
         if !unload {
             assert_eq!(
@@ -517,7 +519,7 @@ fn installed_open_command_consumes_the_committed_result_in_its_originating_windo
     );
     let (first, first_window) = empty_headless_window(&documents, cx);
     let mut opened = begin_open(&first, "mem://product/notes.txt", cx);
-    cx.run_until_parked();
+    settle(cx);
     let OpenCommit::Document { document, .. } = opened.try_recv().unwrap().unwrap() else {
         panic!("file open returned roots");
     };
@@ -828,7 +830,7 @@ await commands.register("operations.target-loss", async () => {
             },
             "{scenario}"
         );
-        cx.run_until_parked();
+        settle(cx);
         cx.read(|cx| {
             assert!(
                 documents
@@ -1077,7 +1079,7 @@ fn loading_a_document_opens_it_without_a_tab_and_it_closes_with_its_last_view(
                 cx,
             )
         });
-        cx.run_until_parked();
+        settle(cx);
         let Ok(OpenCommit::Loaded(document)) = receiver.try_recv().unwrap() else {
             panic!("a load commits a document without presenting it");
         };

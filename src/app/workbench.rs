@@ -5,7 +5,6 @@
 //! Transitions that open tabs or end presentations are methods here, which
 //! create and drop views; every other transition reaches the layout through
 //! `DerefMut` and leaves the views as they are.
-
 use std::collections::HashMap;
 use std::ops::{Deref, DerefMut};
 
@@ -813,6 +812,7 @@ impl Workbench {
 
 #[cfg(test)]
 mod tests {
+    use crate::test_support::settle;
     use gpui::{AppContext, TestAppContext};
 
     use super::*;
@@ -924,7 +924,7 @@ mod tests {
             ));
             (closed, replaced)
         });
-        cx.run_until_parked();
+        settle(cx);
         assert!(closed.upgrade().is_none());
         assert!(replaced.upgrade().is_none());
         workbench.read_with(cx, |workbench, _| {
@@ -961,7 +961,7 @@ mod tests {
             workbench.unregister_tool(id);
             assert!(workbench.tool_content(id).is_none());
         });
-        cx.run_until_parked();
+        settle(cx);
         assert!(weak.upgrade().is_none());
     }
 }

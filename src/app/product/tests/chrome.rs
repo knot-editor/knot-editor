@@ -4,6 +4,7 @@ use super::operations::empty_product_window;
 use super::*;
 use crate::app::settings::{ApplicationSettings, SettingsScope};
 use crate::app::theme::Chrome;
+use crate::test_support::settle;
 use gpui::{Pixels, VisualTestContext, px};
 use knot_model::workbench::{Area, PaneId};
 
@@ -27,7 +28,7 @@ fn measure(
     native_window: gpui::AnyWindowHandle,
     cx: &mut TestAppContext,
 ) -> (Pixels, Pixels, Pixels) {
-    cx.run_until_parked();
+    settle(cx);
     cx.update_window(native_window, |_, window, cx| window.draw(cx).clear(cx))
         .unwrap();
     let mut visual = VisualTestContext::from_window(native_window, cx);
@@ -111,7 +112,7 @@ fn only_the_focused_pane_draws_the_focus_ring(cx: &mut TestAppContext) {
                 .update(cx, |workbench, _| workbench.focus_pane(focused));
             cx.notify();
         });
-        cx.run_until_parked();
+        settle(cx);
         cx.update_window(native_window, |_, window, cx| window.draw(cx).clear(cx))
             .unwrap();
         let mut visual = VisualTestContext::from_window(native_window, cx);

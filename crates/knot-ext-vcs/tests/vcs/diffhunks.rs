@@ -1,4 +1,5 @@
 //! The hunk toolbar in a file's diff tab, over a temporary repository made with `git`.
+use knot::test_support::settle;
 use std::path::Path;
 use std::process::Command;
 
@@ -151,7 +152,7 @@ fn show_hunk_in_a_diff_leaves_the_toolbar_without_the_baseline_lines(cx: &mut Te
     );
     // Let anything the command started finish.
     for _ in 0..30 {
-        cx.executor().run_until_parked();
+        settle(cx);
         std::thread::sleep(std::time::Duration::from_millis(30));
     }
     let zones = window.composite_zones(cx).pop().unwrap();

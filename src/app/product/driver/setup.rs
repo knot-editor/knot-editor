@@ -1,6 +1,7 @@
 //! The application globals and windows tests start from, shared by the
 //! driver and the library's own tests.
 
+use super::settle;
 use std::{cell::RefCell, sync::Arc};
 
 use knot_model::filesystem::{FileSystemProviderRegistry, LocalFileSystemProvider};
@@ -90,7 +91,7 @@ pub(crate) fn product_window(
     });
     let window = handle.root(cx).unwrap();
     let native_window = gpui::AnyWindowHandle::from(handle);
-    cx.run_until_parked();
+    settle(cx);
     cx.update_window(native_window, |_, native_window, cx| {
         window.update(cx, |window, cx| {
             window.observe_extension_host(native_window, cx)

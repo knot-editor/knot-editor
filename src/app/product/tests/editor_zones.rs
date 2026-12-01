@@ -2,6 +2,7 @@
 //! place, the ways a zone closes, and its place in the view tree.
 use super::*;
 use crate::app::editor::Editor;
+use crate::test_support::settle;
 use knot_protocol::ExtensionKey;
 
 /// A package whose commands, named after `LABEL`, open and close zones named
@@ -131,7 +132,7 @@ impl Fixture {
         });
         cx.update(super::super::super::extensions::host::install);
         let (window, native_window) = product_window(document, model, cx);
-        cx.run_until_parked();
+        settle(cx);
         let editor = super::editor_api::active_editor(&window, cx);
         Self {
             native_window,
@@ -143,13 +144,13 @@ impl Fixture {
     fn run(&self, name: &'static str, cx: &mut TestAppContext) {
         let execution = dispatch_product_command(&self.window, self.native_window, name, cx);
         assert_eq!(wait_for_command(execution, cx), CommandOutcome::Completed);
-        cx.run_until_parked();
+        settle(cx);
     }
 
     fn refresh(&self, cx: &mut TestAppContext) {
         cx.update_window(self.native_window, |_, window, _| window.refresh())
             .unwrap();
-        cx.run_until_parked();
+        settle(cx);
     }
 
     /// Each zone's owner, ID, and line, in opening order.
@@ -230,7 +231,7 @@ fn escape_in_a_focused_zone_closes_it_and_tells_its_owner(cx: &mut TestAppContex
     let content = cx.read(|cx| fixture.editor.read(cx).zone_contents()[0].clone());
     content.update(cx, |content, cx| content.focus_leaf(0, cx));
     cx.simulate_keystrokes(fixture.native_window, "escape");
-    cx.run_until_parked();
+    settle(cx);
     assert_eq!(
         fixture
             .zones(cx)
@@ -290,7 +291,7 @@ fn a_binding_for_escape_in_a_zone_keeps_it_open(cx: &mut TestAppContext) {
 
     // The zone's context binds Escape, so the key does that and nothing else.
     cx.simulate_keystrokes(fixture.native_window, "escape");
-    cx.run_until_parked();
+    settle(cx);
     wait_for_api_condition(cx, |cx| {
         cx.read_from_clipboard().and_then(|item| item.text()) == Some("keep:shadow".to_owned())
     });

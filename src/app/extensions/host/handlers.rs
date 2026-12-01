@@ -12,7 +12,6 @@
 //! Retain captured authority across native awaits and revalidate it before commit.
 //! Keep V8 conversion in the host adapters and update the checked TypeScript
 //! facade/declarations when exposing or changing a public capability.
-
 use super::*;
 use crate::app::extensions::storage::{OwnerStorage, StorageError};
 use gpui::WeakEntity;
@@ -7455,6 +7454,7 @@ async fn define_color(context: HostContext, arguments: DefinedColor) -> Result<(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::test_support::settle;
     use gpui::TestAppContext;
     use knot_protocol::RequestId;
 
@@ -7771,7 +7771,7 @@ mod tests {
             .unwrap();
         cx.update(quit_after_storage);
         cx.update(quit_after_storage);
-        cx.run_until_parked();
+        settle(cx);
         cx.update(|cx| {
             cx.write_to_clipboard(gpui::ClipboardItem::new_string(
                 "foreground remains responsive".into(),
@@ -7784,7 +7784,7 @@ mod tests {
         ));
         resume.send(()).unwrap();
         pollster::block_on(pending).unwrap();
-        cx.run_until_parked();
+        settle(cx);
     }
 }
 

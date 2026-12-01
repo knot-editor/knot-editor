@@ -1,5 +1,7 @@
 //! Product commit-boundary regressions for application metadata observation.
 
+use crate::test_support::settle;
+
 use super::*;
 use crate::app::documents::DocumentDirty;
 use crate::app::{
@@ -12,7 +14,7 @@ fn take_events(
     host: &Entity<ProductExtensionHost>,
     cx: &mut TestAppContext,
 ) -> Vec<ApplicationEvent> {
-    cx.run_until_parked();
+    settle(cx);
     host.update(cx, |host, _| host.take_test_application_events())
 }
 
@@ -399,10 +401,10 @@ async fn completed_save_remains_observable_when_a_later_close_prompt_is_cancelle
         super::super::CLOSE_WINDOW_COMMAND,
         cx,
     );
-    cx.run_until_parked();
+    settle(cx);
     assert!(cx.has_pending_prompt());
     cx.simulate_prompt_answer("Save");
-    cx.run_until_parked();
+    settle(cx);
     assert!(cx.has_pending_prompt());
     cx.simulate_prompt_answer("Cancel");
     assert_eq!(close.completion.await.unwrap(), CommandOutcome::Cancelled);
@@ -1589,12 +1591,12 @@ await commands.register("track.dispose", async () => { await tracker[Symbol.asyn
     step(cx);
     cx.update(|cx| documents.update(cx, |documents, cx| documents.remove(second, cx)));
     step(cx);
-    cx.run_until_parked();
+    settle(cx);
     assert_eq!(run("track.streams", cx), CommandOutcome::Completed);
     // Disposal ends tracking and releases what is still followed.
     assert_eq!(run("track.dispose", cx), CommandOutcome::Completed);
     step(cx);
-    cx.run_until_parked();
+    settle(cx);
     cx.read(|cx| assert_eq!(host.read(cx).application_observer_count(), 1));
     cx.update(|cx| create_untitled_document(&documents, cx));
     step(cx);
@@ -1627,9 +1629,9 @@ await commands.register("track.ready", () => {});
         ),
         CommandOutcome::Completed
     );
-    cx.run_until_parked();
+    settle(cx);
     cx.read(|cx| assert_eq!(host.read(cx).application_observer_count(), 1));
     host.update(cx, |host, cx| host.unload(key, cx).unwrap());
-    cx.run_until_parked();
+    settle(cx);
     cx.read(|cx| assert_eq!(host.read(cx).application_observer_count(), 0));
 }

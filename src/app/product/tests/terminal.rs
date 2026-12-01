@@ -2,6 +2,7 @@
 use super::*;
 use crate::app::documents::DocumentDirty;
 use crate::app::product::relocate::TabRelocationSource;
+use crate::test_support::settle;
 
 fn capture_active_tab(window: &Entity<KnotWindow>, cx: &TestAppContext) -> TabRelocationSource {
     cx.read(|cx| {
@@ -132,7 +133,7 @@ async fn terminal_mouse_reporting_toggle_routes_to_the_focused_session_and_plain
             "ctrl-shift-c"
         },
     );
-    cx.run_until_parked();
+    settle(cx);
     cx.update(|cx| {
         assert_eq!(
             cx.read_from_clipboard().unwrap().text().as_deref(),
@@ -321,7 +322,7 @@ async fn mixed_window_and_quit_cancellation_preserve_every_surface(cx: &mut Test
     .unwrap();
     for command in [CLOSE_WINDOW_COMMAND, QUIT_COMMAND] {
         let execution = dispatch_product_command(&window, native_window, command, cx);
-        cx.run_until_parked();
+        settle(cx);
         assert!(cx.has_pending_prompt());
         cx.simulate_prompt_answer("Cancel");
         assert_eq!(
@@ -703,7 +704,7 @@ async fn mixed_window_save_failure_keeps_terminal_running(cx: &mut TestAppContex
         )
     });
     let execution = dispatch_product_command(&window, native_window, CLOSE_WINDOW_COMMAND, cx);
-    cx.run_until_parked();
+    settle(cx);
     assert!(cx.has_pending_prompt());
     cx.simulate_prompt_answer("Save");
     assert!(matches!(
@@ -1116,7 +1117,7 @@ async fn process_exit_during_terminal_handoff_keeps_final_grid(cx: &mut TestAppC
     assert_eq!(outcome, CommandOutcome::Completed);
     let deadline = Instant::now() + Duration::from_secs(5);
     loop {
-        cx.run_until_parked();
+        settle(cx);
         if cx.read(|cx| {
             matches!(
                 session.read(cx).status(),
@@ -1203,7 +1204,7 @@ fn focus_document(
     .unwrap();
     // Focus events are delivered when the window draws.
     cx.refresh().unwrap();
-    cx.run_until_parked();
+    settle(cx);
 }
 
 #[gpui::test]
@@ -1609,7 +1610,7 @@ async fn toggle_terminal_restores_a_maximized_window_terminal(cx: &mut TestAppCo
         dispatch_product_command(&window, native_window, command, cx)
     };
     let painted_panes = |cx: &mut TestAppContext| {
-        cx.run_until_parked();
+        settle(cx);
         cx.read(|cx| window.read(cx).tab_drag.borrow().painted_panes().len())
     };
 
@@ -1876,7 +1877,7 @@ fn a_program_title_labels_the_tab_and_rename_wins(cx: &mut TestAppContext) {
                 "label {:?}",
                 label(cx)
             );
-            cx.run_until_parked();
+            settle(cx);
             std::thread::sleep(std::time::Duration::from_millis(10));
         }
     };
@@ -1900,9 +1901,9 @@ fn a_program_title_labels_the_tab_and_rename_wins(cx: &mut TestAppContext) {
     type_text(&window, "build", cx);
     press_keys(&window, "enter", cx);
     send_title(b"vim: notes", cx);
-    cx.run_until_parked();
+    settle(cx);
     std::thread::sleep(std::time::Duration::from_millis(100));
-    cx.run_until_parked();
+    settle(cx);
     assert_eq!(label(cx).as_deref(), Some("build"));
     let layout = cx.read(|cx| window.read(cx).capture_layout(None, cx));
     let json = serde_json::to_string(&layout).unwrap();
@@ -1954,7 +1955,7 @@ fn a_bell_marks_background_tabs_and_hidden_tool_windows(cx: &mut TestAppContext)
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
         while !marked(id, cx) {
             assert!(std::time::Instant::now() < deadline, "no mark");
-            cx.run_until_parked();
+            settle(cx);
             std::thread::sleep(std::time::Duration::from_millis(10));
         }
     };
@@ -1974,7 +1975,7 @@ fn a_bell_marks_background_tabs_and_hidden_tool_windows(cx: &mut TestAppContext)
     assert!(has_selector(format!("bell-{}", first_tab.value()), cx));
     assert!(!has_selector(format!("bell-{}", second_tab.value()), cx));
     window.update(cx, |window, cx| window.activate_tab(pane, first_tab, cx));
-    cx.run_until_parked();
+    settle(cx);
     assert!(!marked(first, cx));
     assert!(!has_selector(format!("bell-{}", first_tab.value()), cx));
 
@@ -1983,7 +1984,7 @@ fn a_bell_marks_background_tabs_and_hidden_tool_windows(cx: &mut TestAppContext)
     window.update(cx, |window, cx| {
         window.toggle_tool(crate::app::terminal::TERMINAL_TOOL_ID, cx)
     });
-    cx.run_until_parked();
+    settle(cx);
     assert!(!has_selector(badge.clone(), cx));
     ring(first, cx);
     wait_for_mark(first, cx);
@@ -1991,7 +1992,7 @@ fn a_bell_marks_background_tabs_and_hidden_tool_windows(cx: &mut TestAppContext)
     window.update(cx, |window, cx| {
         window.toggle_tool(crate::app::terminal::TERMINAL_TOOL_ID, cx)
     });
-    cx.run_until_parked();
+    settle(cx);
     assert!(!marked(first, cx));
     assert!(!has_selector(badge, cx));
 }
@@ -2035,7 +2036,7 @@ fn a_terminal_notification_becomes_a_notice_that_shows_the_terminal(cx: &mut Tes
     let notices = |count: usize, cx: &mut TestAppContext| {
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
         loop {
-            cx.run_until_parked();
+            settle(cx);
             let notices = cx.read(|cx| {
                 let store = &cx.global::<ApplicationNotifications>().0;
                 let mut terminal = store.notices().to_vec();

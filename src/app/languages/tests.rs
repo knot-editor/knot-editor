@@ -1,3 +1,4 @@
+use crate::test_support::settle;
 use gpui::{AppContext, TestAppContext};
 
 use super::*;
@@ -234,7 +235,7 @@ fn injecting_languages_reparse_when_registrations_change(cx: &mut TestAppContext
     let text = "```rust\nlet x = 1;\n```\n";
     let model = persisted(&documents, "mem://workspace/README.md", text, cx);
     let unchanged = persisted(&documents, "mem://workspace/main.rs", "", cx);
-    cx.run_until_parked();
+    settle(cx);
     let highlights = |cx: &TestAppContext| {
         model.read_with(cx, |model, _| model.syntax_highlights(0..text.len()))
     };
@@ -247,7 +248,7 @@ fn injecting_languages_reparse_when_registrations_change(cx: &mut TestAppContext
     register(cx, owner(1), claiming("rust", &["rs"], &[], &[]));
     let rust_generation = unchanged.read_with(cx, |model, _| model.syntax_generation());
     assert!(rust_generation.is_some());
-    cx.run_until_parked();
+    settle(cx);
     let variable = Highlight::resolve("variable").unwrap();
     assert!(
         highlights(cx)

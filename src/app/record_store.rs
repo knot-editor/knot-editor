@@ -1,7 +1,6 @@
 //! The application state database: the plain
 //! [`knot_model::state_database`] with the executor that waits out debounces
 //! and runs writes off the foreground.
-
 use std::{path::PathBuf, time::Duration};
 
 use gpui::{BackgroundExecutor, Global, Task};
@@ -138,6 +137,7 @@ pub(crate) fn test_schema(table: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::test_support::settle;
 
     #[derive(Clone, Debug, PartialEq, Serialize, serde::Deserialize)]
     struct Value(u32);
@@ -159,7 +159,7 @@ mod tests {
 
         flushed.flush().await.unwrap();
         cx.background_executor.advance_clock(DEBOUNCE);
-        cx.run_until_parked();
+        settle(cx);
         assert_eq!(debounced.last_error(), None);
 
         let reopened = StateDatabase::open(path, cx.background_executor.clone());

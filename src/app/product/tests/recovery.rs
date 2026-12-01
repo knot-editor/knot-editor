@@ -5,6 +5,7 @@ use crate::app::recovery::{
     ApplicationRecovery, RecoveryService, RecoveryStore, RestoreError, RestoreOutcome,
     RestoredResource, SnapshotDraft, SnapshotKind, SnapshotState, StartupRecovery,
 };
+use crate::test_support::settle;
 
 fn recovery_store(cx: &TestAppContext) -> crate::app::recovery::RecoveryStore {
     cx.read(|cx| cx.global::<ApplicationRecovery>().0.store().clone())
@@ -37,7 +38,7 @@ async fn dirty_documents_are_captured_and_persistence_retires_the_record(cx: &mu
         model.replace(0..7, "dirty").unwrap();
         cx.notify();
     });
-    cx.run_until_parked();
+    settle(cx);
     flush(cx).await;
     let stored = recovery_store(cx)
         .automatic(identity)
@@ -82,7 +83,7 @@ async fn dirty_documents_are_captured_and_persistence_retires_the_record(cx: &mu
         model.replace(0..5, "again").unwrap();
         cx.notify();
     });
-    cx.run_until_parked();
+    settle(cx);
     flush(cx).await;
     let stored = recovery_store(cx)
         .automatic(identity)
@@ -112,7 +113,7 @@ async fn repeated_edits_keep_one_record_per_document(cx: &mut TestAppContext) {
             model.replace(0..len, text).unwrap();
             cx.notify();
         });
-        cx.run_until_parked();
+        settle(cx);
     }
     flush(cx).await;
     let snapshots = recovery_store(cx).snapshots().await.unwrap();
@@ -364,7 +365,7 @@ async fn changed_and_deleted_resources_restore_dirty_and_save_reaches_the_confli
     // Saving compares the capture-time version and offers the conflict prompt.
     let (window, native_window) = product_window(document, model.clone(), cx);
     let execution = dispatch_product_command(&window, native_window, SAVE_COMMAND, cx);
-    cx.run_until_parked();
+    settle(cx);
     assert!(cx.has_pending_prompt());
     cx.simulate_prompt_answer("Cancel");
     assert_eq!(wait_for_command(execution, cx), CommandOutcome::Cancelled);
@@ -585,7 +586,7 @@ async fn multiple_views_of_a_restored_document_keep_one_record(cx: &mut TestAppC
         model.replace(0..0, "more ").unwrap();
         cx.notify();
     });
-    cx.run_until_parked();
+    settle(cx);
     flush(cx).await;
     let snapshots = recovery_store(cx).snapshots().await.unwrap();
     assert_eq!(snapshots.len(), 1);
@@ -610,7 +611,7 @@ async fn native_listing_restores_and_discards_with_no_extension_host(cx: &mut Te
         model.replace(0..0, "live").unwrap();
         cx.notify();
     });
-    cx.run_until_parked();
+    settle(cx);
     let restored = snapshot_draft(
         "Restore me",
         None,
@@ -643,7 +644,7 @@ async fn native_listing_restores_and_discards_with_no_extension_host(cx: &mut Te
     // The newest snapshot is first; Enter selects it and the prompt restores it.
     open_listing(cx);
     cx.simulate_keystrokes(native_window, "enter");
-    cx.run_until_parked();
+    settle(cx);
     assert!(cx.has_pending_prompt());
     cx.simulate_prompt_answer("Restore");
     crate::test_support::wait_until(cx, |cx| {
@@ -665,7 +666,7 @@ async fn native_listing_restores_and_discards_with_no_extension_host(cx: &mut Te
     // The remaining snapshot is discarded explicitly.
     open_listing(cx);
     cx.simulate_keystrokes(native_window, "enter");
-    cx.run_until_parked();
+    settle(cx);
     cx.simulate_prompt_answer("Discard");
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
     while recovery_store(cx)
@@ -678,7 +679,7 @@ async fn native_listing_restores_and_discards_with_no_extension_host(cx: &mut Te
             std::time::Instant::now() < deadline,
             "discard did not commit"
         );
-        cx.run_until_parked();
+        settle(cx);
         std::thread::sleep(std::time::Duration::from_millis(1));
     }
     assert!(
@@ -714,7 +715,7 @@ async fn discard_command_deletes_every_unsaved_snapshot_after_confirmation(
 
     discard(cx);
     cx.simulate_prompt_answer("Cancel");
-    cx.run_until_parked();
+    settle(cx);
     assert_eq!(
         cx.update(crate::app::recovery::recoverable)
             .await
@@ -736,7 +737,7 @@ async fn discard_command_deletes_every_unsaved_snapshot_after_confirmation(
             std::time::Instant::now() < deadline,
             "discard did not commit"
         );
-        cx.run_until_parked();
+        settle(cx);
         std::thread::sleep(std::time::Duration::from_millis(1));
     }
 }
@@ -819,7 +820,7 @@ async fn unavailable_recovery_store_never_blocks_startup(cx: &mut TestAppContext
     cx.update(|cx| super::super::finish_product_startup(Ok(()), cx));
     assert!(wait_for_product_startup(cx));
     assert_eq!(cx.windows().len(), 1);
-    cx.run_until_parked();
+    settle(cx);
     assert!(!cx.has_pending_prompt());
     let notice = latest_notice(cx).unwrap();
     assert_eq!(
@@ -919,7 +920,7 @@ async fn launch_requests_open_alongside_recovery_when_an_extension_fails(cx: &mu
     });
     assert_eq!(std::fs::read_to_string(&file).unwrap(), "on disk");
     // The snapshot left for the listing is announced.
-    cx.run_until_parked();
+    settle(cx);
     assert!(!cx.has_pending_prompt());
     let notice = latest_notice(cx).unwrap();
     assert_eq!(
@@ -1084,7 +1085,7 @@ fn retained_text(id: &str, cx: &mut TestAppContext) -> Option<String> {
         let _ = sender.send(read.await);
     })
     .detach();
-    cx.run_until_parked();
+    settle(cx);
     receiver
         .recv()
         .unwrap()
@@ -1306,7 +1307,7 @@ fn extension_captures_are_owner_isolated_durable_and_survive_failure_and_restart
         let _ = sender.send(listed.await);
     })
     .detach();
-    cx.run_until_parked();
+    settle(cx);
     let listed = receiver.recv().unwrap().unwrap();
     assert_eq!(listed.len(), 1);
     assert_eq!(listed[0].capture_key, second_id);

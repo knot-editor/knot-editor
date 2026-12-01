@@ -17,6 +17,25 @@ use super::KnotWindow;
 /// How long a run may take to settle before the test fails.
 const SETTLE_TIMEOUT: Duration = Duration::from_secs(10);
 
+/// Fail on a key that names the platform modifier directly: `cmd-` is the
+/// super key on Linux, so a test would pass on macOS and fail on CI.
+/// `secondary-` is cmd on macOS and ctrl elsewhere.
+#[track_caller]
+pub(super) fn assert_portable_key(key: &str) {
+    let mut parts = key.split('-').peekable();
+    while let Some(part) = parts.next() {
+        if parts.peek().is_none() {
+            return;
+        }
+        assert!(
+            !["cmd", "super", "win"]
+                .iter()
+                .any(|name| part.eq_ignore_ascii_case(name)),
+            "the key `{key}` names the platform modifier; press `secondary-` instead",
+        );
+    }
+}
+
 /// Run until `ready` holds, failing after ten seconds.
 ///
 /// Between checks the thread blocks instead of spinning: on the extension
@@ -44,9 +63,17 @@ pub fn wait_until(cx: &mut TestAppContext, mut ready: impl FnMut(&mut TestAppCon
     }
 }
 
-/// Run until no package has a turn to run, although some may still await
-/// host work, such as a request a test holds.
-pub(super) fn park_packages(cx: &mut TestAppContext) {
+/// Run until the foreground is parked, without waiting for the packages: for
+/// a test that holds a package's turn on purpose, which `settle` would wait
+/// for until it timed out.
+pub fn park(cx: &mut TestAppContext) {
+    cx.run_until_parked();
+}
+
+/// Run until the foreground is parked and no package has a turn to run,
+/// although some may still await host work, such as a request a test holds.
+/// Without an extension pool it is a plain park, so any gpui test can use it.
+pub fn settle(cx: &mut TestAppContext) {
     let Some(pool) = cx.read(crate::app::extensions::host::pool) else {
         cx.run_until_parked();
         return;
@@ -72,7 +99,7 @@ pub(super) fn park_packages(cx: &mut TestAppContext) {
 /// Run until `window` holds no keys and the extension pool is quiet: no
 /// package has work in progress, and none finished a turn while the
 /// foreground ran what it had.
-pub(super) fn settle(window: &Entity<KnotWindow>, cx: &mut TestAppContext) {
+pub(crate) fn settle_window(window: &Entity<KnotWindow>, cx: &mut TestAppContext) {
     let pool = cx.read(crate::app::extensions::host::pool);
     let Some(pool) = pool else {
         cx.run_until_parked();

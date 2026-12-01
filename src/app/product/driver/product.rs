@@ -9,6 +9,7 @@ use gpui::{AppContext, Hsla, TestAppContext};
 use serde_json::Value;
 
 use super::editor::TestEditor;
+use super::settle;
 use super::setup::{install_globals, install_launch_gate, wait_for_product_startup};
 use crate::app::extensions::load::LoadResult;
 use crate::app::filesystem::{
@@ -225,7 +226,7 @@ impl TestProduct {
             crate::app::application_observation::changed(cx);
             cx.refresh_windows();
         });
-        cx.run_until_parked();
+        settle(cx);
     }
 
     /// A color in theme notation, such as `#282c34`.
@@ -268,7 +269,7 @@ impl TestProduct {
         let deadline = std::time::Instant::now() + Duration::from_secs(5);
         while pool.heap_usage().iter().any(|(_, usage)| usage.is_none()) {
             assert!(std::time::Instant::now() < deadline, "packages never idled");
-            cx.run_until_parked();
+            settle(cx);
             std::thread::sleep(Duration::from_millis(10));
         }
         cx.read(crate::app::extensions::host::memory_report)
@@ -294,12 +295,6 @@ impl TestProduct {
                     == count
             })
         });
-    }
-
-    /// Run until no package has a turn to run, although some may still
-    /// await host work, such as the held clipboard writes.
-    pub fn park_packages(&self, cx: &mut TestAppContext) {
-        super::park_packages(cx);
     }
 
     /// Run the held requests and stop holding new ones.

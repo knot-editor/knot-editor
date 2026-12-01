@@ -1,5 +1,6 @@
 use super::{TerminalSession, TerminalStatus, TerminalView};
 use crate::app::terminal::session::lock;
+use crate::test_support::settle;
 use gpui::{
     App, AppContext, Entity, Modifiers, MouseButton, MouseDownEvent, Pixels, Point, ScrollDelta,
     ScrollEvent, TestAppContext, point, px,
@@ -19,7 +20,7 @@ struct Fixture {
 fn wait(cx: &mut TestAppContext, condition: impl Fn(&App) -> bool) {
     let deadline = Instant::now() + Duration::from_secs(5);
     while Instant::now() < deadline {
-        cx.run_until_parked();
+        settle(cx);
         if cx.read(&condition) {
             return;
         }
@@ -85,7 +86,7 @@ fn show(fixture: &Fixture, bytes: &[u8], cx: &mut gpui::VisualTestContext) {
         parse(fixture, bytes, cx);
         fixture.session.update(cx, |_, cx| cx.notify());
     });
-    cx.run_until_parked();
+    settle(cx);
 }
 
 fn selection(fixture: &Fixture, cx: &App) -> Option<String> {
@@ -589,7 +590,7 @@ fn geometry_and_focus_changes_cancel_owned_reports_and_reset_releases(cx: &mut T
     let position = cx.read(|cx| cell(&view, cx, 1, 0));
     cx.simulate_mouse_down(position, MouseButton::Right, Modifiers::default());
     cx.update(|window, cx| window.blur(cx));
-    cx.run_until_parked();
+    settle(cx);
     cx.simulate_mouse_up(position, MouseButton::Right, Modifiers::default());
     finish(&fixture, expected, cx);
 }
@@ -781,7 +782,7 @@ fn detected_link_activation_and_cancelled_lifecycle_gestures(cx: &mut TestAppCon
     // Repaint/output notifications invalidate even an unchanged destination.
     cx.simulate_mouse_down(start, MouseButton::Left, link_modifiers());
     fixture.session.update(cx, |_, cx| cx.notify());
-    cx.run_until_parked();
+    settle(cx);
     cx.simulate_mouse_up(start, MouseButton::Left, link_modifiers());
     assert!(opened.borrow().is_empty());
 
@@ -870,7 +871,7 @@ fn modifier_click_opens_current_scrollback_url(cx: &mut TestAppContext) {
         scroll_to_top(&fixture, cx);
         fixture.session.update(cx, |_, cx| cx.notify());
     });
-    cx.run_until_parked();
+    settle(cx);
     let position = cx.read(|cx| cell(&view, cx, 1, 0));
     cx.simulate_mouse_down(position, MouseButton::Left, link_modifiers());
     cx.read(|cx| assert!(view.read(cx).armed_link.is_some(), "press not armed"));

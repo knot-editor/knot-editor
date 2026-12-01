@@ -1,5 +1,6 @@
 //! Tabs, splits, blank replacements, and view lifetime across windows.
 use super::*;
+use crate::test_support::settle;
 
 #[gpui::test]
 fn window_actions_render_tabs_and_both_split_directions(cx: &mut TestAppContext) {
@@ -18,7 +19,7 @@ fn window_actions_render_tabs_and_both_split_directions(cx: &mut TestAppContext)
         });
         window.update(cx, |window, cx| window.split(SplitDirection::Vertical, cx));
     });
-    cx.run_until_parked();
+    settle(cx);
 
     cx.read(|cx| {
         let workbench = window.read(cx).workbench.read(cx);
@@ -63,7 +64,7 @@ fn new_tab_targets_the_pane_whose_editor_has_focus(cx: &mut TestAppContext) {
             window.split(SplitDirection::Horizontal, cx)
         });
     });
-    cx.run_until_parked();
+    settle(cx);
     cx.refresh().unwrap();
 
     let (first_pane, first_editor, second_editor) = cx.read(|cx| {
@@ -83,18 +84,18 @@ fn new_tab_targets_the_pane_whose_editor_has_focus(cx: &mut TestAppContext) {
         )
     });
     cx.update(|window, cx| focus_view(&second_editor.focus_handle(cx), window, cx));
-    cx.run_until_parked();
+    settle(cx);
     cx.refresh().unwrap();
     assert!(cx.update(|window, cx| second_editor.focus_handle(cx).is_focused(window)));
     cx.update(|window, cx| focus_view(&first_editor.focus_handle(cx), window, cx));
-    cx.run_until_parked();
+    settle(cx);
     cx.refresh().unwrap();
     assert!(cx.update(|window, cx| first_editor.focus_handle(cx).is_focused(window)));
 
     cx.update(|_, cx| {
         window.update(cx, |window, cx| window.new_tab(cx));
     });
-    cx.run_until_parked();
+    settle(cx);
 
     cx.read(|cx| {
         let workbench = window.read(cx).workbench.read(cx);
@@ -127,7 +128,7 @@ fn closing_the_final_clean_tab_leaves_an_empty_center_that_takes_new_documents(
     cx.update(|native_window, cx| {
         window.update(cx, |window, cx| window.close_active_tab(native_window, cx));
     });
-    cx.run_until_parked();
+    settle(cx);
 
     cx.read(|cx| {
         let workbench = window.read(cx).workbench.read(cx);
@@ -136,10 +137,10 @@ fn closing_the_final_clean_tab_leaves_an_empty_center_that_takes_new_documents(
         assert_eq!(documents.read(cx).documents().count(), 0);
     });
     // The empty center paints and still opens documents.
-    cx.run_until_parked();
+    settle(cx);
     assert!(cx.debug_bounds("empty-center").is_some());
     window.update(cx, |window, cx| window.new_tab(cx));
-    cx.run_until_parked();
+    settle(cx);
     cx.read(|cx| {
         let workbench = window.read(cx).workbench.read(cx);
         let pane = workbench.focused_pane().unwrap();

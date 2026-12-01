@@ -7,7 +7,7 @@ use super::projects::file_uri;
 use knot::test_support::{TestProduct, wait_until};
 
 const KEY: &str = if cfg!(target_os = "macos") {
-    "cmd-p"
+    "secondary-p"
 } else {
     "ctrl-p"
 };
@@ -136,7 +136,7 @@ const PICKER_KEYSTROKE: &str = if cfg!(target_os = "macos") {
 };
 
 const RECENT_KEY: &str = if cfg!(target_os = "macos") {
-    "cmd-e"
+    "secondary-e"
 } else {
     "ctrl-e"
 };

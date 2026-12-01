@@ -1,5 +1,6 @@
 //! Editor input, clipboard, motion, and undo routing through product commands.
 use super::*;
+use crate::test_support::settle;
 
 #[gpui::test]
 async fn editing_commands_keep_the_captured_view_and_native_clipboard(cx: &mut TestAppContext) {
@@ -145,7 +146,7 @@ async fn copy_requires_focused_selection_and_declines_on_terminal(cx: &mut TestA
     .unwrap();
     cx.refresh().unwrap();
     cx.simulate_keystrokes(native_window, "c o p y enter");
-    cx.run_until_parked();
+    settle(cx);
     cx.update(|cx| {
         assert_eq!(
             cx.read_from_clipboard().unwrap().text().unwrap(),
@@ -394,7 +395,7 @@ fn editing_keybindings_use_semantic_commands(cx: &mut TestAppContext) {
         window.update(cx, |window, cx| window.focus_active_editor(cx))
     });
     press_keys(&window, "enter", cx);
-    cx.run_until_parked();
+    settle(cx);
     cx.read(|cx| {
         assert_eq!(model.read(cx).text(), "\n");
         assert_eq!(
@@ -406,7 +407,7 @@ fn editing_keybindings_use_semantic_commands(cx: &mut TestAppContext) {
         );
     });
     press_keys(&window, "shift-up backspace tab", cx);
-    cx.run_until_parked();
+    settle(cx);
     cx.read(|cx| assert_eq!(model.read(cx).text(), "    "));
     type_text(&window, "café👩‍💻", cx);
     press_keys(&window, "enter", cx);
@@ -416,10 +417,10 @@ fn editing_keybindings_use_semantic_commands(cx: &mut TestAppContext) {
     press_keys(&window, "end", cx);
     type_text(&window, "<", cx);
     press_keys(&window, "shift-home secondary-c", cx);
-    cx.run_until_parked();
+    settle(cx);
     cx.update(|cx| assert_eq!(cx.read_from_clipboard().unwrap().text().unwrap(), ">tail<"));
     press_keys(&window, "secondary-a secondary-c", cx);
-    cx.run_until_parked();
+    settle(cx);
     cx.update(|cx| {
         assert_eq!(
             cx.read_from_clipboard().unwrap().text().unwrap(),
@@ -427,7 +428,7 @@ fn editing_keybindings_use_semantic_commands(cx: &mut TestAppContext) {
         )
     });
     press_keys(&window, "secondary-x secondary-v", cx);
-    cx.run_until_parked();
+    settle(cx);
     cx.read(|cx| assert_eq!(model.read(cx).text(), "    café👩‍💻\n    >tail<"));
 }
 
@@ -442,7 +443,7 @@ fn product_editor_captures_mouse_selection_outside_its_pane(cx: &mut TestAppCont
     });
     let (window, window_handle) = product_window(document, model, cx);
     cx.refresh().unwrap();
-    cx.run_until_parked();
+    settle(cx);
 
     let editor = cx.read(|cx| {
         window
@@ -677,7 +678,7 @@ fn focus_transfer_and_distinct_views_break_typing_groups(cx: &mut TestAppContext
     })
     .unwrap();
     cx.refresh().unwrap();
-    cx.run_until_parked();
+    settle(cx);
     let (first, second) = cx.read(|cx| {
         let workbench = window.read(cx).workbench.read(cx);
         (
@@ -702,27 +703,27 @@ fn focus_transfer_and_distinct_views_break_typing_groups(cx: &mut TestAppContext
     })
     .unwrap();
     cx.refresh().unwrap();
-    cx.run_until_parked();
+    settle(cx);
     cx.update_window(window_handle, |_, native_window, cx| {
         focus_view(&first.focus_handle(cx), native_window, cx);
     })
     .unwrap();
     cx.refresh().unwrap();
-    cx.run_until_parked();
+    settle(cx);
     cx.simulate_input(window_handle, "b");
     cx.refresh().unwrap();
     cx.simulate_keystrokes(window_handle, "secondary-z");
-    cx.run_until_parked();
+    settle(cx);
     cx.read(|cx| assert_eq!(model.read(cx).text(), "a"));
 
     cx.simulate_keystrokes(window_handle, "secondary-shift-z");
-    cx.run_until_parked();
+    settle(cx);
     cx.update_window(window_handle, |_, native_window, cx| {
         focus_view(&second.focus_handle(cx), native_window, cx)
     })
     .unwrap();
     cx.refresh().unwrap();
-    cx.run_until_parked();
+    settle(cx);
     cx.simulate_input(window_handle, "X");
     cx.update_window(window_handle, |_, native_window, cx| {
         focus_view(&first.focus_handle(cx), native_window, cx)
@@ -730,6 +731,6 @@ fn focus_transfer_and_distinct_views_break_typing_groups(cx: &mut TestAppContext
     .unwrap();
     cx.refresh().unwrap();
     cx.simulate_keystrokes(window_handle, "secondary-z");
-    cx.run_until_parked();
+    settle(cx);
     cx.read(|cx| assert_eq!(model.read(cx).text(), "ab"));
 }

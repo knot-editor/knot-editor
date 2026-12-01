@@ -57,6 +57,7 @@ mod window_restore;
 mod workbench;
 mod workspaces;
 mod zoom;
+use crate::test_support::settle;
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 
@@ -453,13 +454,13 @@ fn press_keys(window: &Entity<KnotWindow>, keys: &str, cx: &mut TestAppContext) 
     for key in keys.split_whitespace() {
         let keystroke = crate::app::keys::Keystroke::parse(key).unwrap();
         window.update(cx, |window, cx| window.press_key(keystroke, cx));
-        cx.run_until_parked();
+        settle(cx);
     }
 }
 
 fn type_text(window: &Entity<KnotWindow>, text: &str, cx: &mut TestAppContext) {
     window.update(cx, |window, cx| window.type_text(text, cx));
-    cx.run_until_parked();
+    settle(cx);
 }
 
 fn install_extension(root: &Path, name: &str, requires: &[&str], files: &[(&str, &str)]) {
@@ -639,5 +640,5 @@ fn toggle_test_tool(window: &Entity<KnotWindow>, cx: &mut TestAppContext) {
         window.ensure_test_tool(false, cx);
         window.toggle_tool(crate::app::product::tools::TEST_TOOL_ID, cx);
     });
-    cx.run_until_parked();
+    settle(cx);
 }

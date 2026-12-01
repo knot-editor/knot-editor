@@ -7,7 +7,6 @@ mod declaration_tests;
 mod engine_tests;
 pub(crate) mod extension_buffers;
 pub(crate) mod handlers;
-
 use crate::app::documents::DocumentDirty;
 use std::{
     collections::{HashMap, HashSet},
@@ -4534,6 +4533,7 @@ fn application_document_info(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::test_support::settle;
     use gpui::TestAppContext;
 
     #[gpui::test]
@@ -4641,7 +4641,7 @@ mod tests {
             drop(cx.remove_global::<ApplicationExtensionHost>());
             pool
         });
-        cx.run_until_parked();
+        settle(cx);
         assert!(pool.upgrade().is_none());
     }
 
@@ -4738,7 +4738,7 @@ mod tests {
             drop(cx.remove_global::<ApplicationExtensionHost>());
         });
         drop(host);
-        cx.run_until_parked();
+        settle(cx);
     }
 
     #[test]

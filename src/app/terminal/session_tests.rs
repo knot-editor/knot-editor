@@ -1,5 +1,7 @@
 #![cfg(unix)]
 
+use crate::test_support::settle;
+
 use std::{
     fs,
     path::Path,
@@ -41,7 +43,7 @@ fn wait_for(
 ) {
     let deadline = Instant::now() + Duration::from_secs(5);
     while Instant::now() < deadline {
-        cx.run_until_parked();
+        settle(cx);
         if session.read_with(cx, |session, _| condition(session)) {
             return;
         }
@@ -380,7 +382,7 @@ fn restart_ignores_prior_process_exit(cx: &mut TestAppContext) {
             && !std::sync::Arc::ptr_eq(&first_terminal, session.terminal().unwrap())
     });
     thread::sleep(Duration::from_millis(100));
-    cx.run_until_parked();
+    settle(cx);
     assert!(session.read_with(cx, |session, _| {
         matches!(session.status(), TerminalStatus::Running)
     }));
@@ -572,7 +574,7 @@ fn focus_reports_follow_gpui_focus_activation_and_detachment(cx: &mut TestAppCon
         window.activate_window();
         view.read(cx).focus_handle(cx).focus(window, cx);
     });
-    cx.run_until_parked();
+    settle(cx);
     // Repaint and repeated focus do not describe a new focus transition.
     cx.refresh().unwrap();
     cx.update(|window, cx| {
@@ -581,14 +583,14 @@ fn focus_reports_follow_gpui_focus_activation_and_detachment(cx: &mut TestAppCon
     });
     cx.deactivate_window();
     cx.update(|window, _| window.activate_window());
-    cx.run_until_parked();
+    settle(cx);
     cx.update(|window, cx| window.blur(cx));
-    cx.run_until_parked();
+    settle(cx);
     cx.update(|window, cx| {
         let focus = view.read(cx).focus_handle(cx).clone();
         focus.focus(window, cx);
     });
-    cx.run_until_parked();
+    settle(cx);
     cx.update(|_, cx| view.update(cx, |view, cx| view.detach(cx)));
     wait_for(cx, &session, |session| {
         matches!(session.status(), TerminalStatus::Exited(_))
@@ -622,7 +624,7 @@ fn focus_handoff_reports_each_owner_once_and_detached_keys_are_ignored(cx: &mut 
         source.read(cx).focus_handle(cx).focus(window, cx);
         window.window_handle()
     });
-    cx.run_until_parked();
+    settle(cx);
     cx.update(|_, cx| source.update(cx, |view, cx| view.detach(cx)));
     let (target, cx) = cx.add_window_view(|_, cx| TerminalView::new(session.clone(), cx));
     cx.refresh().unwrap();
@@ -630,7 +632,7 @@ fn focus_handoff_reports_each_owner_once_and_detached_keys_are_ignored(cx: &mut 
         window.activate_window();
         target.read(cx).focus_handle(cx).focus(window, cx);
     });
-    cx.run_until_parked();
+    settle(cx);
     cx.cx.simulate_keystrokes(source_window, "ctrl-z");
     cx.update(|_, cx| target.update(cx, |view, cx| view.detach(cx)));
     cx.update(|_, cx| session.read(cx).send(b"X".to_vec()));
@@ -925,7 +927,7 @@ fn program_titles_label_the_session_until_cleared_or_renamed(cx: &mut TestAppCon
     wait_for(cx, &session, |session| session.label() == "again");
     session.update(cx, |session, _| session.rename("build".into()));
     set_title(cx, b"\x1b]2;later\x07");
-    cx.run_until_parked();
+    settle(cx);
     session.read_with(cx, |session, _| {
         assert_eq!(session.label(), "build");
         assert_eq!(session.explicit_name(), Some("build"));

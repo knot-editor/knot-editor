@@ -1,3 +1,4 @@
+use crate::test_support::settle;
 use gpui::{TestAppContext, WindowAppearance};
 
 use super::*;
@@ -44,7 +45,7 @@ fn startup_applies_the_selection_and_settings_writes_switch_it(cx: &mut TestAppC
             .unwrap();
         settings.set(THEME_MODE, "light".into(), scope).unwrap();
     });
-    cx.run_until_parked();
+    settle(cx);
     cx.update(|cx| {
         assert_eq!(theme(cx).appearance, Appearance::Light);
         assert_eq!(theme(cx).color(color::BACKGROUND), Color::rgb(0xfefefe));

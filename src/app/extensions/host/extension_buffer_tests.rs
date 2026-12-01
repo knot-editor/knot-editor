@@ -1,5 +1,7 @@
 //! Buffers that packages create: ownership, lifecycle, and persisted text.
 
+use crate::test_support::settle;
+
 use super::storage_tests::{finish, host};
 use super::*;
 use gpui::TestAppContext;
@@ -28,7 +30,7 @@ fn run(host: &Entity<ProductExtensionHost>, lifecycle: u64, source: &str, cx: &m
 
 fn unload(host: &Entity<ProductExtensionHost>, lifecycle: u64, cx: &mut TestAppContext) {
     host.update(cx, |host, cx| host.unload(key(lifecycle), cx).unwrap());
-    cx.run_until_parked();
+    settle(cx);
 }
 
 fn stored(data: &Path, record: &str) -> Option<String> {
@@ -176,7 +178,7 @@ fn persisted_text_is_written_after_edits_and_starts_a_later_buffer(cx: &mut Test
     assert_eq!(stored(&data, "knot.buffer:message"), None, "debounced");
     cx.executor()
         .advance_clock(std::time::Duration::from_millis(600));
-    cx.run_until_parked();
+    settle(cx);
     wait_for_record(&data, "knot.buffer:message", Some("adraft"), cx);
     unload(&host, 1, cx);
     // Disposal and unload keep the text; a new buffer starts from it.
@@ -231,7 +233,7 @@ fn persisted_text_is_written_after_edits_and_starts_a_later_buffer(cx: &mut Test
     );
     cx.executor()
         .advance_clock(std::time::Duration::from_millis(600));
-    cx.run_until_parked();
+    settle(cx);
     assert_eq!(
         stored(&data, "knot.buffer:message"),
         None,

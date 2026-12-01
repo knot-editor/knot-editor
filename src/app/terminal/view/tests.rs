@@ -1,4 +1,5 @@
 use crate::app::keys::{Keystroke, Modifiers};
+use crate::test_support::settle;
 use gpui::TestAppContext;
 
 use super::terminal_key_bytes;
@@ -175,7 +176,7 @@ fn terminal_font_size_resizes_the_grid(cx: &mut TestAppContext) {
             .set(FONT_SIZE, 10.into(), SettingsScope::default())
             .unwrap();
     });
-    cx.run_until_parked();
+    settle(cx);
     cx.refresh().unwrap();
     let (font_size, larger_columns, larger_lines) = grid(cx);
     assert_eq!(font_size, px(28.));
@@ -222,7 +223,7 @@ fn terminal_line_height_resizes_the_rows(cx: &mut TestAppContext) {
             )
             .unwrap();
     });
-    cx.run_until_parked();
+    settle(cx);
     cx.refresh().unwrap();
     let (taller, same_columns, fewer_rows) = grid(cx);
     assert_eq!(taller, px(36.5));
@@ -261,7 +262,7 @@ fn terminal_font_family_follows_the_terminal_scope(cx: &mut TestAppContext) {
                 )
                 .unwrap();
         });
-        cx.run_until_parked();
+        settle(cx);
         cx.refresh().unwrap();
     };
 
@@ -314,7 +315,7 @@ fn zoom_scales_the_terminal_font_size(cx: &mut TestAppContext) {
     cx.refresh().unwrap();
     let columns = cx.read(|cx| session.read(cx).size().columns);
     cx.update(|_, cx| crate::app::zoom::set_level(2, cx));
-    cx.run_until_parked();
+    settle(cx);
     cx.refresh().unwrap();
     cx.read(|cx| {
         let font_size = f32::from(view.read(cx).layout.unwrap().font_size);

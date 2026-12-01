@@ -2,6 +2,7 @@
 //! against the clicked view, with its current range.
 use super::*;
 use crate::app::editor::EditorView;
+use crate::test_support::settle;
 use gpui::{Modifiers, Pixels, Point, VisualTestContext};
 use knot_protocol::ExtensionKey;
 
@@ -61,7 +62,7 @@ impl Clicks {
         model.update(cx, |model, _| model.replace(0..0, TEXT).unwrap());
         let (window, native_window) = product_window(document, model.clone(), cx);
         cx.refresh().unwrap();
-        cx.run_until_parked();
+        settle(cx);
         let view = cx.read(|cx| {
             let workbench = window.read(cx).workbench.read(cx);
             let pane = workbench.focused_pane().unwrap();
@@ -79,7 +80,7 @@ impl Clicks {
         load(cx);
         let execution = dispatch_product_command(&self.window, self.native_window, "marks.set", cx);
         assert_eq!(wait_for_command(execution, cx), CommandOutcome::Completed);
-        cx.run_until_parked();
+        settle(cx);
     }
 
     /// Click at `point(view)` and report what the command saw.
@@ -93,7 +94,7 @@ impl Clicks {
         let at: Point<Pixels> = cx.read(|cx| self.view.read(cx).click_point_for_test(lane, line));
         let mut visual = VisualTestContext::from_window(self.native_window, cx);
         visual.simulate_click(at, Modifiers::default());
-        visual.run_until_parked();
+        settle(&mut visual);
         let mut seen = None;
         crate::test_support::wait_until(cx, |cx| {
             seen = cx
@@ -120,7 +121,7 @@ fn clicks_run_the_command_in_the_clicked_editor_with_the_current_range(cx: &mut 
         cx.notify();
     });
     cx.refresh().unwrap();
-    cx.run_until_parked();
+    settle(cx);
     let selection = clicks.selection(cx);
 
     let range = |start, end| serde_json::json!({ "startByteOffset": start, "endByteOffset": end });
@@ -165,7 +166,7 @@ fn a_click_on_an_unregistered_command_reports_like_other_unknown_commands(cx: &m
     let at = cx.read(|cx| clicks.view.read(cx).click_point_for_test(Some(false), 0));
     let mut visual = VisualTestContext::from_window(clicks.native_window, cx);
     visual.simulate_click(at, Modifiers::default());
-    visual.run_until_parked();
+    settle(&mut visual);
     assert_eq!(clicks.selection(cx), selection);
     crate::test_support::wait_until(cx, |cx| {
         cx.read(|cx| {
@@ -209,7 +210,7 @@ await commands.register("frame.click", async ({ editor, buffer, arguments: args 
             .is_ok()
     });
     cx.refresh().unwrap();
-    cx.run_until_parked();
+    settle(cx);
     let view =
         cx.read(
             |cx| match &clicks.window.read(cx).contributed_views["frame.marks"].content {
@@ -260,14 +261,14 @@ await commands.register("frame.click", async ({ editor, buffer, arguments: args 
         cx.notify();
     });
     cx.refresh().unwrap();
-    cx.run_until_parked();
+    settle(cx);
 
     for (lane, line, id, range) in [(Some(false), 0, "one", (0, 3)), (None, 1, "two", (4, 7))] {
         cx.update(|cx| cx.write_to_clipboard(gpui::ClipboardItem::new_string(String::new())));
         let at = cx.read(|cx| editor.read(cx).click_point_for_test(lane, line));
         let mut visual = VisualTestContext::from_window(clicks.native_window, cx);
         visual.simulate_click(at, Modifiers::default());
-        visual.run_until_parked();
+        settle(&mut visual);
         let mut seen = None;
         crate::test_support::wait_until(cx, |cx| {
             seen = cx

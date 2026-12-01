@@ -1,5 +1,7 @@
 //! Protected closure of tabs, windows, and quit: native prompts and the public host.
 
+use crate::test_support::settle;
+
 use super::operations::{empty_headless_window, empty_product_window, install_operation_fixture};
 use super::*;
 use crate::app::documents::DocumentDirty;
@@ -598,7 +600,7 @@ async fn dirty_final_tab_close_cancel_preserves_the_document_and_view(cx: &mut T
     let (window, native_window) = product_window(document, model, cx);
 
     let execution = dispatch_product_command(&window, native_window, CLOSE_TAB_COMMAND, cx);
-    cx.run_until_parked();
+    settle(cx);
     assert!(cx.has_pending_prompt());
     cx.simulate_prompt_answer("Cancel");
 
@@ -623,7 +625,7 @@ async fn discarding_a_dirty_final_tab_leaves_an_empty_center_that_close_tab_clos
     let (window, native_window) = product_window(document, model, cx);
 
     let execution = dispatch_product_command(&window, native_window, CLOSE_TAB_COMMAND, cx);
-    cx.run_until_parked();
+    settle(cx);
     cx.simulate_prompt_answer("Don't Save");
 
     assert_eq!(
@@ -664,7 +666,7 @@ fn middle_clicking_an_inactive_dirty_tab_closes_it_after_its_save_decision(
             .id()
     });
     let mut visual = VisualTestContext::from_window(native_window, cx);
-    visual.run_until_parked();
+    settle(&mut visual);
     let tab = visual
         .debug_bounds(format!("tab-{}", first_tab.value()).leak())
         .unwrap()
@@ -673,7 +675,7 @@ fn middle_clicking_an_inactive_dirty_tab_closes_it_after_its_save_decision(
     visual.simulate_mouse_up(tab, MouseButton::Middle, Modifiers::default());
     wait_prompt(&mut visual);
     visual.simulate_prompt_answer("Don't Save");
-    visual.run_until_parked();
+    settle(&mut visual);
 
     visual.read(|cx| {
         assert!(documents.read(cx).get(first).is_none());
@@ -708,7 +710,7 @@ async fn saving_a_dirty_tab_uses_existing_persistence_before_closing(cx: &mut Te
     let (window, native_window) = product_window(document, model, cx);
 
     let execution = dispatch_product_command(&window, native_window, CLOSE_TAB_COMMAND, cx);
-    cx.run_until_parked();
+    settle(cx);
     cx.simulate_prompt_answer("Save");
 
     assert_eq!(
@@ -764,10 +766,10 @@ async fn edit_racing_protected_close_save_preserves_the_document_and_every_view(
     .unwrap();
 
     let execution = dispatch_product_command(&window, native_window, CLOSE_WINDOW_COMMAND, cx);
-    cx.run_until_parked();
+    settle(cx);
     assert!(cx.has_pending_prompt());
     cx.simulate_prompt_answer("Save");
-    cx.run_until_parked();
+    settle(cx);
 
     model.update(cx, |model, _| model.replace(0..0, "newer ").unwrap());
     replace_release.send(()).unwrap();
@@ -831,7 +833,7 @@ async fn window_close_prompts_once_for_a_multiply_viewed_dirty_document(cx: &mut
     .unwrap();
 
     let execution = dispatch_product_command(&window, native_window, CLOSE_WINDOW_COMMAND, cx);
-    cx.run_until_parked();
+    settle(cx);
     assert!(cx.has_pending_prompt());
     cx.simulate_prompt_answer("Don't Save");
 
@@ -882,7 +884,7 @@ async fn quit_prompts_once_for_a_document_shared_across_windows(cx: &mut TestApp
     let _second = product_window(document, model, cx);
 
     let execution = dispatch_product_command(&first_window, first_native_window, QUIT_COMMAND, cx);
-    cx.run_until_parked();
+    settle(cx);
     assert!(cx.has_pending_prompt());
     cx.simulate_prompt_answer("Don't Save");
 
@@ -930,10 +932,10 @@ async fn multi_document_quit_applies_serial_save_and_discard_decisions(cx: &mut 
     });
 
     let execution = dispatch_product_command(&window, native_window, QUIT_COMMAND, cx);
-    cx.run_until_parked();
+    settle(cx);
     assert!(cx.has_pending_prompt());
     cx.simulate_prompt_answer("Save");
-    cx.run_until_parked();
+    settle(cx);
     assert!(cx.has_pending_prompt());
     cx.simulate_prompt_answer("Don't Save");
 
@@ -956,9 +958,9 @@ async fn later_quit_cancellation_preserves_every_document_and_view(cx: &mut Test
         two_dirty_untitled_documents_in_one_window(&documents, cx);
 
     let execution = dispatch_product_command(&window, native_window, QUIT_COMMAND, cx);
-    cx.run_until_parked();
+    settle(cx);
     cx.simulate_prompt_answer("Don't Save");
-    cx.run_until_parked();
+    settle(cx);
     assert!(cx.has_pending_prompt());
     cx.simulate_prompt_answer("Cancel");
 
@@ -986,9 +988,9 @@ async fn later_quit_save_failure_preserves_every_document_and_view(cx: &mut Test
         two_dirty_untitled_documents_in_one_window(&documents, cx);
 
     let execution = dispatch_product_command(&window, native_window, QUIT_COMMAND, cx);
-    cx.run_until_parked();
+    settle(cx);
     cx.simulate_prompt_answer("Don't Save");
-    cx.run_until_parked();
+    settle(cx);
     assert!(cx.has_pending_prompt());
     cx.simulate_prompt_answer("Save");
 
@@ -1028,9 +1030,9 @@ async fn later_window_close_cancellation_preserves_every_tab(cx: &mut TestAppCon
     });
 
     let execution = dispatch_product_command(&window, native_window, CLOSE_WINDOW_COMMAND, cx);
-    cx.run_until_parked();
+    settle(cx);
     cx.simulate_prompt_answer("Don't Save");
-    cx.run_until_parked();
+    settle(cx);
     assert!(cx.has_pending_prompt());
     cx.simulate_prompt_answer("Cancel");
 
@@ -1059,7 +1061,7 @@ async fn close_save_failure_preserves_the_dirty_tab(cx: &mut TestAppContext) {
     let (window, native_window) = product_window(document, model, cx);
 
     let execution = dispatch_product_command(&window, native_window, CLOSE_TAB_COMMAND, cx);
-    cx.run_until_parked();
+    settle(cx);
     cx.simulate_prompt_answer("Save");
 
     assert!(matches!(
@@ -1081,7 +1083,7 @@ async fn edit_while_discard_prompt_is_open_rejects_the_close(cx: &mut TestAppCon
     let (window, native_window) = product_window(document, model.clone(), cx);
 
     let execution = dispatch_product_command(&window, native_window, CLOSE_TAB_COMMAND, cx);
-    cx.run_until_parked();
+    settle(cx);
     assert!(cx.has_pending_prompt());
     model.update(cx, |model, _| model.replace(0..0, "racing edit ").unwrap());
     cx.simulate_prompt_answer("Don't Save");
@@ -1104,7 +1106,7 @@ async fn scope_change_while_prompting_rejects_window_close(cx: &mut TestAppConte
     model.update(cx, |model, _| model.replace(0..0, "unsaved").unwrap());
     let (window, native_window) = product_window(document, model, cx);
     let execution = dispatch_product_command(&window, native_window, CLOSE_WINDOW_COMMAND, cx);
-    cx.run_until_parked();
+    settle(cx);
     assert!(cx.has_pending_prompt());
 
     let added = cx.update(|cx| create_untitled_document(&documents, cx));
@@ -1157,7 +1159,7 @@ async fn concurrent_close_is_rejected_without_a_second_prompt(cx: &mut TestAppCo
             cx,
         )
     });
-    cx.run_until_parked();
+    settle(cx);
     assert!(cx.has_pending_prompt());
     let second = dispatcher.update(cx, |dispatcher, cx| {
         dispatcher.dispatch(
@@ -1196,10 +1198,10 @@ async fn native_window_close_is_vetoed_until_protected_closure_finishes(cx: &mut
     });
 
     assert!(!window_cx.simulate_close());
-    window_cx.run_until_parked();
+    settle(window_cx);
     assert!(window_cx.has_pending_prompt());
     window_cx.simulate_prompt_answer("Don't Save");
-    window_cx.run_until_parked();
+    settle(window_cx);
 
     window_cx.read(|cx| {
         assert!(cx.windows().is_empty());
@@ -1240,7 +1242,7 @@ fn bulk_close_fixture(
             workbench.toggle_pin(pane, pinned).unwrap();
         });
     });
-    cx.run_until_parked();
+    settle(cx);
     (window, native_window, created.map(|(document, _)| document))
 }
 
@@ -1431,7 +1433,7 @@ fn clicking_a_tab_close_button_closes_that_tab_after_its_save_decision(cx: &mut 
             .id()
     });
     let mut visual = VisualTestContext::from_window(native_window, cx);
-    visual.run_until_parked();
+    settle(&mut visual);
     let close = visual
         .debug_bounds(format!("close-tab-{}", first_tab.value()).leak())
         .unwrap()
@@ -1439,7 +1441,7 @@ fn clicking_a_tab_close_button_closes_that_tab_after_its_save_decision(cx: &mut 
     visual.simulate_click(close, Modifiers::default());
     wait_prompt(&mut visual);
     visual.simulate_prompt_answer("Don't Save");
-    visual.run_until_parked();
+    settle(&mut visual);
 
     visual.read(|cx| {
         assert!(documents.read(cx).get(first).is_none());
@@ -1473,7 +1475,7 @@ fn close_discarding(
         );
         between(cx);
     });
-    cx.run_until_parked();
+    settle(cx);
     assert!(!cx.has_pending_prompt());
     result.borrow_mut().take().expect("the close settled")
 }
@@ -1501,7 +1503,7 @@ async fn a_discarding_close_skips_the_prompt_and_recovery_keeps_the_text_until_i
         cx.notify();
     });
     let (window, _) = product_window(document, model.clone(), cx);
-    cx.run_until_parked();
+    settle(cx);
 
     // An edit racing the close keeps the document and its recovered text.
     let raced = close_discarding(
@@ -1519,7 +1521,7 @@ async fn a_discarding_close_skips_the_prompt_and_recovery_keeps_the_text_until_i
         assert!(documents.read(cx).get(document).unwrap().is_dirty(cx));
         assert_eq!(window.read(cx).workbench.read(cx).view_count(document), 1);
     });
-    cx.run_until_parked();
+    settle(cx);
     recovery(cx).flush().await.unwrap();
     let kept = recovery(cx).automatic(identity).await.unwrap().unwrap();
     assert_eq!(kept.text, "more unsaved");
@@ -1548,7 +1550,7 @@ fn closing_the_last_window_quits_through_the_storage_drain(cx: &mut TestAppConte
             native_window.remove_window()
         })
         .unwrap();
-        cx.run_until_parked();
+        settle(cx);
     };
     let windows = cx.windows();
 

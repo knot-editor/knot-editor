@@ -1,5 +1,4 @@
 //! Foreground dispatch for extension buffer requests.
-
 use std::collections::HashSet;
 
 use gpui::{App, Entity};
@@ -454,6 +453,7 @@ fn map_contribution_error(error: ContributionError) -> BufferError {
 
 #[cfg(test)]
 mod tests {
+    use crate::test_support::settle;
     use std::cell::Cell;
 
     use gpui::{AppContext, TestAppContext};
@@ -620,7 +620,7 @@ mod tests {
             assert_eq!((done.count, done.revision, done.more), (3, 1, false));
             assert_eq!(model.read(cx).text(), "b b b");
         });
-        cx.run_until_parked();
+        settle(cx);
         assert_eq!(*notified.borrow(), 1);
 
         let generated = cx.new(|_| Buffer::new(BufferModel::from_read_only_text("a")));

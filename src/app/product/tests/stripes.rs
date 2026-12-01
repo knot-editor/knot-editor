@@ -4,6 +4,7 @@ use super::operations::empty_product_window;
 use super::*;
 use crate::app::product::Focus;
 use crate::app::workbench::{DockLocation, Slot};
+use crate::test_support::settle;
 use gpui::{Modifiers, MouseButton, VisualTestContext, point, px};
 
 const EXPLORER_BUTTON: &str = "stripe-button-test.tool";
@@ -23,7 +24,7 @@ fn click(native_window: gpui::AnyWindowHandle, selector: &'static str, cx: &mut 
     let mut visual = VisualTestContext::from_window(native_window, cx);
     let center = visual.debug_bounds(selector).unwrap().center();
     visual.simulate_click(center, Modifiers::default());
-    visual.run_until_parked();
+    settle(&mut visual);
 }
 
 #[gpui::test]
@@ -32,7 +33,7 @@ fn stripes_group_tools_by_slot_toggle_on_click_and_move_by_drag(cx: &mut TestApp
     cx.set_global(ApplicationFileSystems(memory_filesystems()));
     let (window, native_window) = empty_product_window(&documents, cx);
     toggle_test_tool(&window, cx);
-    cx.run_until_parked();
+    settle(cx);
     assert!(explorer_shown(&window, cx));
 
     // The explorer's button sits in the left stripe's top group, and the
@@ -88,7 +89,7 @@ fn stripes_group_tools_by_slot_toggle_on_click_and_move_by_drag(cx: &mut TestApp
         .center();
     visual.simulate_mouse_move(to, MouseButton::Left, Modifiers::default());
     visual.simulate_mouse_up(to, MouseButton::Left, Modifiers::default());
-    visual.run_until_parked();
+    settle(&mut visual);
     drop(visual);
     cx.read(|cx| {
         let workbench = window.read(cx).workbench.read(cx);
@@ -121,7 +122,7 @@ fn stripes_group_tools_by_slot_toggle_on_click_and_move_by_drag(cx: &mut TestApp
     );
     visual.simulate_mouse_move(to, MouseButton::Left, Modifiers::default());
     visual.simulate_mouse_up(to, MouseButton::Left, Modifiers::default());
-    visual.run_until_parked();
+    settle(&mut visual);
     drop(visual);
     cx.read(|cx| {
         let workbench = window.read(cx).workbench.read(cx);
@@ -139,7 +140,7 @@ fn a_badge_paints_a_dot_on_its_stripe_button(cx: &mut TestAppContext) {
     cx.set_global(ApplicationFileSystems(memory_filesystems()));
     let (window, native_window) = empty_product_window(&documents, cx);
     toggle_test_tool(&window, cx);
-    cx.run_until_parked();
+    settle(cx);
     let dot = "stripe-badge-test.tool";
     let set = |badge: Option<ToolBadge>, cx: &mut TestAppContext| {
         window.update(cx, |window, cx| {
@@ -171,7 +172,7 @@ fn the_tool_stripes_setting_hides_both_stripes(cx: &mut TestAppContext) {
     visual.update(|_, cx| {
         crate::app::settings::set_boolean(crate::app::settings::WORKBENCH_TOOL_STRIPES, false, cx);
     });
-    visual.run_until_parked();
+    settle(&mut visual);
     assert!(visual.debug_bounds("stripe-left").is_none());
     assert!(visual.debug_bounds("stripe-right").is_none());
 }
@@ -214,7 +215,7 @@ await workbench.registerView({
             .is_some()
     });
     toggle_test_tool(&window, cx);
-    cx.run_until_parked();
+    settle(cx);
     let shown = |cx: &TestAppContext| {
         cx.read(|cx| {
             let workbench = window.read(cx).workbench.read(cx);
@@ -240,7 +241,7 @@ await workbench.registerView({
         .unwrap()
         .center();
     visual.simulate_mouse_down(at, MouseButton::Right, Modifiers::default());
-    visual.run_until_parked();
+    settle(&mut visual);
     window.read_with(&visual, |window, _| {
         assert!(window.stripe_menu.is_some());
         assert_eq!(window.focus, Focus::Popup);
@@ -259,7 +260,7 @@ await workbench.registerView({
             .unwrap()
     });
     window.update(cx, |window, cx| window.remove_tool_from_sidebar(notes, cx));
-    cx.run_until_parked();
+    settle(cx);
     let mut visual = VisualTestContext::from_window(native_window, cx);
     assert!(visual.debug_bounds("stripe-button-example.notes").is_none());
     assert!(visual.debug_bounds("stripe-more").is_some());
@@ -267,7 +268,7 @@ await workbench.registerView({
     click(native_window, "stripe-more", cx);
     window.read_with(cx, |window, _| assert!(window.stripe_menu.is_some()));
     window.update(cx, |window, cx| window.restore_tool_to_sidebar(notes, cx));
-    cx.run_until_parked();
+    settle(cx);
     assert_eq!(shown(cx), [false, true]);
     let mut visual = VisualTestContext::from_window(native_window, cx);
     assert!(visual.debug_bounds("stripe-button-example.notes").is_some());

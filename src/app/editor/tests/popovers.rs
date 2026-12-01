@@ -1,6 +1,8 @@
 //! Popover sizing and placement against an editor's scrolling, folding, and
 //! the application zoom.
 
+use crate::test_support::settle;
+
 use gpui::{AppContext, TestAppContext, px, size};
 
 use knot_model::editor::popovers::{PopoverSpec, PopoverWidth};
@@ -78,7 +80,7 @@ fn open(
         );
     });
     cx.refresh().unwrap();
-    cx.run_until_parked();
+    settle(cx);
     (view, state, cx)
 }
 
@@ -180,7 +182,7 @@ fn zoom_scales_the_width_and_the_lines_and_relays_out_an_open_popover(cx: &mut T
     let lh = line_height(&view, cx);
     assert_eq!(before.1, 100.);
     cx.update(|_, cx| crate::app::zoom::set_level(2, cx));
-    cx.run_until_parked();
+    settle(cx);
     let factor = cx.read(crate::app::zoom::factor);
     let after = frames(&view, cx)[0];
     assert_eq!(after.1, 100. * factor);

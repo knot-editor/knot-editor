@@ -4,6 +4,7 @@
 use super::*;
 use crate::app::editor::{Editor, EditorView};
 use crate::app::keys::Keystroke;
+use crate::test_support::settle;
 use knot_model::editor::bars::{BarField, BarFieldRef, BarSpec};
 use knot_protocol::ExtensionKey;
 
@@ -109,7 +110,7 @@ impl Fixture {
         model.update(cx, |model, _| model.replace(0..0, "text").unwrap());
         cx.update(super::super::super::extensions::host::install);
         let (window, native_window) = product_window(document, model.clone(), cx);
-        cx.run_until_parked();
+        settle(cx);
         let editor = super::editor_api::active_editor(&window, cx);
         Self {
             native_window,
@@ -122,7 +123,7 @@ impl Fixture {
     fn run(&self, name: &'static str, cx: &mut TestAppContext) {
         let execution = dispatch_product_command(&self.window, self.native_window, name, cx);
         assert_eq!(wait_for_command(execution, cx), CommandOutcome::Completed);
-        cx.run_until_parked();
+        settle(cx);
     }
 
     fn view(&self, cx: &TestAppContext) -> Entity<EditorView> {
@@ -269,7 +270,7 @@ fn typing_in_a_focused_field_reaches_the_listener_and_clicks_move_focus(cx: &mut
     wait_for_api_condition(cx, |cx| host.read(cx).pending_view_request_count() == 1);
     cx.simulate_input(fixture.native_window, "c");
     cx.simulate_input(fixture.native_window, "d");
-    cx.run_until_parked();
+    settle(cx);
     host.update(cx, |host, cx| host.release_view_requests(cx));
     wait_for_api_condition(cx, |cx| {
         cx.read_from_clipboard().and_then(|item| item.text()) == Some("find:find:abcd:3".to_owned())
@@ -280,10 +281,10 @@ fn typing_in_a_focused_field_reaches_the_listener_and_clicks_move_focus(cx: &mut
     // The clipboard and select-all keys edit the field, not the editor's text.
     cx.update(|cx| cx.write_to_clipboard(gpui::ClipboardItem::new_string("Z".into())));
     cx.simulate_keystrokes(fixture.native_window, "secondary-v");
-    cx.run_until_parked();
+    settle(cx);
     assert_eq!(fixture.field_text(owner, cx), "abcdZ");
     cx.simulate_keystrokes(fixture.native_window, "secondary-a secondary-x");
-    cx.run_until_parked();
+    settle(cx);
     assert_eq!(fixture.field_text(owner, cx), "");
     assert_eq!(cx.read(|cx| fixture.model.read(cx).text()), "text");
 
@@ -293,7 +294,7 @@ fn typing_in_a_focused_field_reaches_the_listener_and_clicks_move_focus(cx: &mut
     let text = cx.read(|cx| view.read(cx).text_bounds());
     let mut visual = VisualTestContext::from_window(fixture.native_window, cx);
     visual.simulate_click(text.center(), Modifiers::default());
-    visual.run_until_parked();
+    settle(&mut visual);
     assert_eq!(fixture.field_focus(owner, cx), (false, false));
     assert!(fixture.text_focused(cx));
     assert_eq!(fixture.bars(cx).len(), 1);
@@ -309,7 +310,7 @@ fn typing_in_a_focused_field_reaches_the_listener_and_clicks_move_focus(cx: &mut
     });
     let mut visual = VisualTestContext::from_window(fixture.native_window, cx);
     visual.simulate_click(field.center(), Modifiers::default());
-    visual.run_until_parked();
+    settle(&mut visual);
     assert_eq!(fixture.field_focus(owner, cx), (true, true));
 
     // Closing the bar returns focus to the text, where the click left the caret.
@@ -445,7 +446,7 @@ fn bar_toggles_and_buttons_paint_and_run_their_commands_in_the_bars_editor(
 
     let mut visual = VisualTestContext::from_window(fixture.native_window, cx);
     visual.simulate_click(button.center(), Modifiers::default());
-    visual.run_until_parked();
+    settle(&mut visual);
     wait_for_api_condition(cx, |cx| {
         cx.read_from_clipboard().and_then(|item| item.text()) == Some("press:next:editor".into())
     });
@@ -454,7 +455,7 @@ fn bar_toggles_and_buttons_paint_and_run_their_commands_in_the_bars_editor(
     // A toggle runs its command, which shows the new state.
     let mut visual = VisualTestContext::from_window(fixture.native_window, cx);
     visual.simulate_click(toggle.center(), Modifiers::default());
-    visual.run_until_parked();
+    settle(&mut visual);
     wait_for_api_condition(cx, |cx| {
         cx.read_from_clipboard().and_then(|item| item.text())
             == Some("toggle:case:editor:buffer".into())
@@ -529,7 +530,7 @@ fn bar_fields_resolve_keys_against_the_bar_kind_and_cycle_with_tab(cx: &mut Test
     // The editor kind stops applying, and a bar's context-bound key runs its
     // command in the bar's editor.
     cx.simulate_keystrokes(fixture.native_window, "f7");
-    cx.run_until_parked();
+    settle(cx);
     assert_eq!(clipboard(cx), None);
     cx.simulate_keystrokes(fixture.native_window, "enter");
     wait_for_api_condition(cx, |cx| {
@@ -565,7 +566,7 @@ fn bar_fields_resolve_keys_against_the_bar_kind_and_cycle_with_tab(cx: &mut Test
     assert_eq!(focused(cx), Some(("find".into(), "other".into())));
     assert_eq!(cx.read(|cx| fixture.model.read(cx).text()), "text");
     cx.simulate_keystrokes(fixture.native_window, "f6");
-    cx.run_until_parked();
+    settle(cx);
     assert_eq!(
         cx.read_from_clipboard().and_then(|item| item.text()),
         Some("global:text:editor".into()),

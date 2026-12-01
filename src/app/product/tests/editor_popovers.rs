@@ -3,6 +3,7 @@
 //! closes.
 use super::*;
 use crate::app::editor::Editor;
+use crate::test_support::settle;
 use knot_model::editor::popovers::PopoverWidth;
 use knot_protocol::ExtensionKey;
 use std::ops::Range;
@@ -183,7 +184,7 @@ impl Fixture {
         });
         cx.update(super::super::super::extensions::host::install);
         let (window, native_window) = product_window(document, model.clone(), cx);
-        cx.run_until_parked();
+        settle(cx);
         let editor = super::editor_api::active_editor(&window, cx);
         Self {
             native_window,
@@ -196,7 +197,7 @@ impl Fixture {
     fn run(&self, name: &'static str, cx: &mut TestAppContext) {
         let execution = dispatch_product_command(&self.window, self.native_window, name, cx);
         assert_eq!(wait_for_command(execution, cx), CommandOutcome::Completed);
-        cx.run_until_parked();
+        settle(cx);
     }
 
     /// Each popover's owner, ID, anchored lines, and width, bottom to top.
@@ -243,7 +244,7 @@ impl Fixture {
             model.replace(range, text).unwrap();
             cx.notify();
         });
-        cx.run_until_parked();
+        settle(cx);
     }
 }
 
@@ -305,7 +306,7 @@ fn an_edit_closes_the_popovers_and_deleting_the_anchor_says_so(cx: &mut TestAppC
         model.replace(5..9, "").unwrap();
         cx.notify();
     });
-    cx.run_until_parked();
+    settle(cx);
     assert!(fixture.popovers(cx).is_empty());
     wait_for_api_condition(cx, |cx| {
         cx.read_from_clipboard().and_then(|item| item.text())
@@ -388,7 +389,7 @@ fn escape_closes_the_focused_popover_else_the_newest(cx: &mut TestAppContext) {
         .unwrap();
 
     cx.simulate_keystrokes(fixture.native_window, "escape");
-    cx.run_until_parked();
+    settle(cx);
     assert_eq!(fixture.popovers(cx).len(), 1);
     wait_for_api_condition(cx, |cx| {
         cx.read_from_clipboard().and_then(|item| item.text())
@@ -402,7 +403,7 @@ fn escape_closes_the_focused_popover_else_the_newest(cx: &mut TestAppContext) {
     let content = cx.read(|cx| fixture.editor.read(cx).popover_contents()[0].clone());
     content.update(cx, |content, cx| content.focus_leaf(0, cx));
     cx.simulate_keystrokes(fixture.native_window, "escape");
-    cx.run_until_parked();
+    settle(cx);
     assert_eq!(
         fixture
             .popovers(cx)
@@ -419,7 +420,7 @@ fn escape_closes_the_focused_popover_else_the_newest(cx: &mut TestAppContext) {
     // The last one closes, and Escape with none open reaches the modal
     // package's binding.
     cx.simulate_keystrokes(fixture.native_window, "escape");
-    cx.run_until_parked();
+    settle(cx);
     assert!(fixture.popovers(cx).is_empty());
     // The owner's close report is written first, so it cannot overwrite the
     // binding's mark below.
@@ -428,7 +429,7 @@ fn escape_closes_the_focused_popover_else_the_newest(cx: &mut TestAppContext) {
             == Some("esc:hover:escape:3".to_owned())
     });
     cx.simulate_keystrokes(fixture.native_window, "escape");
-    cx.run_until_parked();
+    settle(cx);
     wait_for_api_condition(cx, |cx| {
         cx.read_from_clipboard().and_then(|item| item.text()) == Some("esc:shadow".to_owned())
     });
@@ -447,7 +448,7 @@ fn a_click_outside_every_popover_closes_them_and_one_inside_none(cx: &mut TestAp
     fixture.run("click.hover", cx);
     cx.update_window(fixture.native_window, |_, window, _| window.refresh())
         .unwrap();
-    cx.run_until_parked();
+    settle(cx);
     let view = cx.read(|cx| {
         fixture
             .window
@@ -468,13 +469,13 @@ fn a_click_outside_every_popover_closes_them_and_one_inside_none(cx: &mut TestAp
     });
     let mut visual = VisualTestContext::from_window(fixture.native_window, cx);
     visual.simulate_click(inside.center(), Modifiers::default());
-    visual.run_until_parked();
+    settle(&mut visual);
     assert_eq!(fixture.popovers(cx).len(), 2);
 
     let text = cx.read(|cx| view.read(cx).text_bounds());
     let mut visual = VisualTestContext::from_window(fixture.native_window, cx);
     visual.simulate_click(text.origin + point(px(4.), px(4.)), Modifiers::default());
-    visual.run_until_parked();
+    settle(&mut visual);
     assert!(fixture.popovers(cx).is_empty());
     wait_for_api_condition(cx, |cx| {
         cx.read_from_clipboard().and_then(|item| item.text())
@@ -498,7 +499,7 @@ fn a_popover_takes_focus_only_when_it_asks(cx: &mut TestAppContext) {
         for _ in 0..2 {
             cx.update_window(fixture.native_window, |_, window, _| window.refresh())
                 .unwrap();
-            cx.run_until_parked();
+            settle(cx);
         }
     };
     fixture.run("focus.open", cx);
@@ -525,7 +526,7 @@ fn the_popover_paints_over_the_text_below_its_anchor(cx: &mut TestAppContext) {
     fixture.run("paint.open", cx);
     cx.update_window(fixture.native_window, |_, window, _| window.refresh())
         .unwrap();
-    cx.run_until_parked();
+    settle(cx);
     let view = cx.read(|cx| {
         fixture
             .window

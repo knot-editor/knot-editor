@@ -2,6 +2,7 @@
 use super::operations::empty_product_window;
 use super::*;
 use crate::app::settings::{ApplicationSettings, SettingsStore, WORKBENCH_PREVIEW_TABS};
+use crate::test_support::settle;
 
 fn explorer_window(cx: &mut TestAppContext) -> (Entity<KnotWindow>, gpui::AnyWindowHandle) {
     let documents = install_globals(cx);
@@ -18,7 +19,7 @@ fn explorer_window(cx: &mut TestAppContext) -> (Entity<KnotWindow>, gpui::AnyWin
         window.install_workspace(ResourceUri::parse("mem://product/").unwrap(), cx);
         window.ensure_test_tool(true, cx);
     });
-    cx.run_until_parked();
+    settle(cx);
     (window, native_window)
 }
 
@@ -39,7 +40,7 @@ fn click(
         });
     })
     .unwrap();
-    cx.run_until_parked();
+    settle(cx);
 }
 
 /// The normal group's file tabs as names with whether each is a preview.
@@ -102,14 +103,14 @@ async fn explorer_clicks_replace_one_preview_and_double_clicks_or_edits_keep_tab
     );
 
     // Keep Tab Open makes the focused preview regular.
-    cx.run_until_parked();
+    settle(cx);
     let kept = dispatch_product_command(
         &window,
         native_window,
         crate::app::commands::dispatch::KEEP_TAB_OPEN_COMMAND,
         cx,
     );
-    cx.run_until_parked();
+    settle(cx);
     assert_eq!(kept.completion.await.unwrap(), CommandOutcome::Completed);
     assert_eq!(
         file_tabs(&window, cx),
@@ -138,7 +139,7 @@ async fn explorer_clicks_replace_one_preview_and_double_clicks_or_edits_keep_tab
         let editor = window.workbench.read(cx).focused_editor().unwrap().clone();
         editor.update(cx, |_, cx| cx.notify());
     });
-    cx.run_until_parked();
+    settle(cx);
     assert_eq!(
         file_tabs(&window, cx),
         [("other.txt".into(), false), ("notes.txt".into(), false)]

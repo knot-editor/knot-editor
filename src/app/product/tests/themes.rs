@@ -3,6 +3,7 @@
 use super::*;
 use crate::app::convert::ThemePaint as _;
 use crate::app::theme::{Appearance, color, theme};
+use crate::test_support::settle;
 use knot_protocol::ExtensionKey;
 
 const SOURCE: &str = r##"
@@ -90,7 +91,7 @@ fn registered_themes_apply_at_startup_and_follow_the_selection_settings(cx: &mut
     // Registering changes nothing until startup resolves the selection.
     assert_eq!(background(cx), gpui::rgb(0x2b2d30).into());
     cx.update(crate::app::themes::apply_at_startup);
-    cx.run_until_parked();
+    settle(cx);
     assert_eq!(background(cx), gpui::rgb(0x101010).into());
     cx.read(|cx| {
         // An extension key defaults to a native key the theme sets.
@@ -117,7 +118,7 @@ fn registered_themes_apply_at_startup_and_follow_the_selection_settings(cx: &mut
             cx,
         );
         assert_eq!(wait_for_command(execution, cx), CommandOutcome::Completed);
-        cx.run_until_parked();
+        settle(cx);
     };
     select("theme.dark", "My Dark", cx);
     assert_eq!(background(cx), gpui::rgb(0x000001).into());
@@ -150,7 +151,7 @@ fn registered_themes_apply_at_startup_and_follow_the_selection_settings(cx: &mut
     select("theme.mode", "dark", cx);
     let execution = dispatch_product_command(&window, native_window, "theme.dropDerived", cx);
     assert_eq!(wait_for_command(execution, cx), CommandOutcome::Completed);
-    cx.run_until_parked();
+    settle(cx);
     assert_eq!(background(cx), gpui::rgb(0x000001).into());
     select("theme.dark", "My Dark ", cx);
     assert_eq!(background(cx), gpui::rgb(0x2b2d30).into());
@@ -159,7 +160,7 @@ fn registered_themes_apply_at_startup_and_follow_the_selection_settings(cx: &mut
     select("theme.dark", "Knot Islands Dark", cx);
     assert_eq!(background(cx), gpui::rgb(0x101010).into());
     host.update(cx, |host, cx| host.unload(key, cx)).unwrap();
-    cx.run_until_parked();
+    settle(cx);
     cx.update(crate::app::themes::selection_changed);
     assert_eq!(background(cx), gpui::rgb(0x101010).into());
     cx.update(crate::app::themes::apply_at_startup);
@@ -213,7 +214,7 @@ await commands.register("green", async () => { await settings.set("theme.dark", 
     cx.update(crate::app::themes::apply_at_startup);
     let execution = dispatch_product_command(&window, native_window, "decorate", cx);
     assert_eq!(wait_for_command(execution, cx), CommandOutcome::Completed);
-    cx.run_until_parked();
+    settle(cx);
 
     let painted = |cx: &mut TestAppContext| {
         cx.read(|cx| {
@@ -241,7 +242,7 @@ await commands.register("green", async () => { await settings.set("theme.dark", 
     // A theme that sets the key repaints it.
     let execution = dispatch_product_command(&window, native_window, "green", cx);
     assert_eq!(wait_for_command(execution, cx), CommandOutcome::Completed);
-    cx.run_until_parked();
+    settle(cx);
     let green = gpui::rgb(0x00ff00).into();
     assert_eq!(
         painted(cx),

@@ -1,5 +1,7 @@
 //! The extension file API through the public host.
 
+use crate::test_support::settle;
+
 use super::operations::{empty_headless_window, install_operation_fixture};
 use super::*;
 use crate::app::documents::{DocumentDirty as _, ExternalChange};
@@ -212,7 +214,7 @@ await commands.register("files.unwatch", async () => { await handle[Symbol.async
     // Give the extension worker time to finish the command if it could.
     for _ in 0..10 {
         std::thread::sleep(std::time::Duration::from_millis(5));
-        cx.run_until_parked();
+        settle(cx);
     }
     assert!(matches!(
         execution.completion.try_recv(),
@@ -306,7 +308,7 @@ await commands.register("files.report", async () => {
         window.replace_workspace_roots(vec![root.clone()], cx)
     });
     assert_eq!(provider.watch_count(), 1);
-    cx.run_until_parked();
+    settle(cx);
     // The watch does not report this change: it is not running yet.
     provider
         .seed_file(
@@ -404,7 +406,7 @@ await commands.register("files.report", async () => {
         std::thread::sleep(std::time::Duration::from_millis(5));
         cx.executor()
             .advance_clock(std::time::Duration::from_millis(100));
-        cx.run_until_parked();
+        settle(cx);
         seen = report(cx);
     }
     assert_eq!(
@@ -672,7 +674,7 @@ fn open_log_opens_the_log_file_as_a_document(cx: &mut TestAppContext) {
     );
     assert_eq!(wait_for_command(execution, cx), CommandOutcome::Completed);
     *crate::app::logging::TEST_DIRECTORY.lock().unwrap() = None;
-    cx.run_until_parked();
+    settle(cx);
     let texts = cx.read(|cx| {
         documents
             .read(cx)

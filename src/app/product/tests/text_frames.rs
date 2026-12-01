@@ -1,5 +1,7 @@
 //! Contributed text frames: the editor gutter and the end they follow when they opt in.
 
+use crate::test_support::settle;
+
 use super::*;
 use crate::app::workbench::ExtensionView;
 use knot_protocol::ExtensionKey;
@@ -66,7 +68,7 @@ fn text_frames_that_follow_show_the_end_of_new_text(cx: &mut TestAppContext) {
     wait_for_api_condition(cx, |_| loaded.lock().unwrap().is_some());
     loaded.lock().unwrap().take().unwrap().unwrap();
     cx.refresh().unwrap();
-    cx.run_until_parked();
+    settle(cx);
 
     cx.read(
         |cx| match &window.read(cx).contributed_views["frame.log"].content {
@@ -105,7 +107,7 @@ fn text_frames_show_the_gutter_only_when_registered_with_one(cx: &mut TestAppCon
     wait_for_api_condition(cx, |_| loaded.lock().unwrap().is_some());
     loaded.lock().unwrap().take().unwrap().unwrap();
     cx.refresh().unwrap();
-    cx.run_until_parked();
+    settle(cx);
 
     let text_offset = |id: &str, cx: &mut TestAppContext| {
         cx.read(|cx| match &window.read(cx).contributed_views[id].content {

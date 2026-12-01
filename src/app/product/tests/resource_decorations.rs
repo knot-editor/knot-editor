@@ -2,6 +2,7 @@
 use super::*;
 use crate::app::resource::ResourceUri;
 use crate::app::resource_decorations::{ApplicationResourceDecorations, Badge};
+use crate::test_support::settle;
 use crate::test_support::{TestWindow, wait_until};
 use knot_protocol::ExtensionKey;
 
@@ -74,7 +75,7 @@ fn run(
 ) {
     let execution = dispatch_product_command(window, native_window, command, cx);
     assert_eq!(wait_for_command(execution, cx), CommandOutcome::Completed);
-    cx.run_until_parked();
+    settle(cx);
 }
 
 #[gpui::test]
@@ -157,7 +158,7 @@ await source.set({ "file:///repo/z.rs": { color: "error" } });
     loaded.lock().unwrap().take().unwrap().unwrap();
     assert!(lookup("file:///repo/z.rs", cx).is_some());
     host.update(cx, |host, cx| host.unload(second, cx)).unwrap();
-    cx.run_until_parked();
+    settle(cx);
     assert_eq!(lookup("file:///repo/z.rs", cx), None);
 }
 

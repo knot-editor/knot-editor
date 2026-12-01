@@ -1,5 +1,6 @@
 //! The product command catalog, captured targets, palette, and dispatch.
 use super::*;
+use crate::test_support::settle;
 
 #[gpui::test]
 fn product_catalog_registers_every_slice_command(cx: &mut TestAppContext) {
@@ -53,7 +54,7 @@ fn pooled_fixture_commands_and_completions_use_the_product_target(cx: &mut TestA
         super::super::super::commands::dispatch::SHOW_COMPLETIONS_COMMAND,
         cx,
     );
-    cx.run_until_parked();
+    settle(cx);
     assert_eq!(
         completion.completion.try_recv().unwrap(),
         CommandOutcome::Completed
@@ -85,7 +86,7 @@ fn pooled_fixture_commands_and_completions_use_the_product_target(cx: &mut TestA
     cx.update(|cx| {
         drop(cx.remove_global::<super::super::super::extensions::host::ApplicationExtensionHost>())
     });
-    cx.run_until_parked();
+    settle(cx);
 }
 
 #[gpui::test]
@@ -101,7 +102,7 @@ async fn dispatch_completion_preserves_the_captured_pane(cx: &mut TestAppContext
         });
     })
     .unwrap();
-    cx.run_until_parked();
+    settle(cx);
     cx.refresh().unwrap();
 
     let (first_pane, second_pane, first_editor, second_editor) = cx.read(|cx| {
@@ -256,7 +257,7 @@ async fn palette_discovers_commands_and_keeps_its_opening_target(cx: &mut TestAp
     })
     .unwrap();
     cx.simulate_keystrokes(window_handle, "secondary-shift-p");
-    cx.run_until_parked();
+    settle(cx);
     cx.update_window(window_handle, |_, _, cx| {
         assert!(window.read(cx).command_palette.is_some());
         let workbench = window.read(cx).workbench.clone();
@@ -474,22 +475,22 @@ fn closing_the_palette_returns_focus_to_its_origin(cx: &mut TestAppContext) {
     };
 
     cx.simulate_keystrokes(native_window, palette_key);
-    cx.run_until_parked();
+    settle(cx);
     cx.simulate_keystrokes(native_window, "escape");
-    cx.run_until_parked();
+    settle(cx);
     cx.read(|cx| assert!(window.read(cx).command_palette.is_none()));
     assert!(editor_focused(cx));
 
     cx.simulate_keystrokes(native_window, palette_key);
-    cx.run_until_parked();
+    settle(cx);
     cx.read(|cx| assert!(window.read(cx).command_palette.is_some()));
     cx.simulate_keystrokes(native_window, "t o g g l e p i n enter");
-    cx.run_until_parked();
+    settle(cx);
     cx.read(|cx| assert!(window.read(cx).command_palette.is_none()));
     assert!(editor_focused(cx));
 
     cx.simulate_keystrokes(native_window, "a");
-    cx.run_until_parked();
+    settle(cx);
     cx.read(|cx| assert_eq!(model.read(cx).text(), "a"));
 }
 
@@ -580,12 +581,12 @@ async fn open_runs_in_a_new_blank_window_without_a_focused_tab(cx: &mut TestAppC
         window.update(cx, |window, cx| window.focus_active_editor(cx));
     })
     .unwrap();
-    cx.run_until_parked();
+    settle(cx);
 
     cx.simulate_keystrokes(first, "secondary-shift-p");
-    cx.run_until_parked();
+    settle(cx);
     cx.simulate_keystrokes(first, "b l a n k enter");
-    cx.run_until_parked();
+    settle(cx);
     let second = cx
         .windows()
         .into_iter()
@@ -595,10 +596,10 @@ async fn open_runs_in_a_new_blank_window_without_a_focused_tab(cx: &mut TestAppC
         native_window.activate_window()
     })
     .unwrap();
-    cx.run_until_parked();
+    settle(cx);
 
     cx.simulate_keystrokes(second, "secondary-o");
-    cx.run_until_parked();
+    settle(cx);
     assert_eq!(opened.load(std::sync::atomic::Ordering::SeqCst), 1);
 }
 
@@ -630,7 +631,7 @@ async fn windowless_menu_commands_run_after_the_last_window_closes(cx: &mut Test
             cx.update_window(window, |_, native_window, _| native_window.remove_window())
                 .unwrap();
         }
-        cx.run_until_parked();
+        settle(cx);
         assert!(cx.windows().is_empty());
     };
 
@@ -640,12 +641,12 @@ async fn windowless_menu_commands_run_after_the_last_window_closes(cx: &mut Test
     });
 
     cx.update(|cx| cx.dispatch_action(&menu(NEW_WINDOW_COMMAND)));
-    cx.run_until_parked();
+    settle(cx);
     assert_eq!(cx.windows().len(), 1);
     close_all(cx);
 
     cx.update(|cx| cx.dispatch_action(&menu(NEW_COMMAND)));
-    cx.run_until_parked();
+    settle(cx);
     let window = cx.windows()[0].downcast::<KnotWindow>().unwrap();
     cx.read(|cx| {
         let window = window.entity(cx).unwrap();
@@ -655,7 +656,7 @@ async fn windowless_menu_commands_run_after_the_last_window_closes(cx: &mut Test
     close_all(cx);
 
     cx.update(|cx| cx.dispatch_action(&menu(OPEN_COMMAND)));
-    cx.run_until_parked();
+    settle(cx);
     assert_eq!(cx.windows().len(), 1);
     assert_eq!(opened.load(std::sync::atomic::Ordering::SeqCst), 1);
 }

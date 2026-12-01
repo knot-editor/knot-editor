@@ -3,6 +3,7 @@ use super::operations::empty_product_window;
 use super::*;
 use crate::app::tree_view::TreeProviderIdentity;
 use crate::app::workbench::Area;
+use crate::test_support::settle;
 use gpui::{Modifiers, MouseButton, VisualTestContext, point, px};
 use knot_protocol::{
     ExtensionId, ExtensionLifecycleId, TreeChildrenResponse, TreeCollapsibleState, TreeItem,
@@ -48,7 +49,7 @@ fn fixture(cx: &mut TestAppContext) -> (Entity<KnotWindow>, gpui::AnyWindowHandl
     cx.set_global(ApplicationFileSystems(filesystems));
     let (window, native_window) = empty_product_window(&documents, cx);
     window.update(cx, |window, cx| window.ensure_test_tool(true, cx));
-    cx.run_until_parked();
+    settle(cx);
     let tree = cx.read(|cx| window.read(cx).test_tool_tree(cx));
     let registration = TreeProviderRegistrationId::new(3);
     cx.update_window(native_window, |_, _, cx| {
@@ -81,9 +82,9 @@ fn fixture(cx: &mut TestAppContext) -> (Entity<KnotWindow>, gpui::AnyWindowHandl
         });
     })
     .unwrap();
-    cx.run_until_parked();
+    settle(cx);
     cx.refresh().unwrap();
-    cx.run_until_parked();
+    settle(cx);
     cx.refresh().unwrap();
     (window, native_window)
 }
@@ -124,7 +125,7 @@ fn drag_row(
 ) -> bool {
     let mut visual = VisualTestContext::from_window(native_window, cx);
     visual.update(|window, _| window.refresh());
-    visual.run_until_parked();
+    settle(&mut visual);
     let selector: &'static str = Box::leak(format!("extension-tree-row-{index}").into_boxed_str());
     let from = visual.debug_bounds(selector).unwrap().center();
     visual.simulate_mouse_down(from, MouseButton::Left, Modifiers::default());
@@ -135,10 +136,10 @@ fn drag_row(
     );
     let to = to(&mut visual);
     visual.simulate_mouse_move(to, MouseButton::Left, Modifiers::default());
-    visual.run_until_parked();
+    settle(&mut visual);
     let previewed = visual.read(|cx| window.read(cx).tab_drag.borrow().resource_preview.is_some());
     visual.simulate_mouse_up(to, MouseButton::Left, Modifiers::default());
-    visual.run_until_parked();
+    settle(&mut visual);
     previewed
 }
 
@@ -224,7 +225,7 @@ fn a_resource_that_fails_to_open_reports_through_the_open_notice(cx: &mut TestAp
         });
     })
     .unwrap();
-    cx.run_until_parked();
+    settle(cx);
     cx.refresh().unwrap();
     let before = open_files(&window, cx);
     drag_row(
@@ -261,7 +262,7 @@ fn a_resource_row_dropped_in_the_empty_center_opens_there(cx: &mut TestAppContex
         });
     })
     .unwrap();
-    cx.run_until_parked();
+    settle(cx);
     cx.read(|cx| assert!(window.read(cx).workbench.read(cx).center_pane().is_none()));
     let previewed = drag_row(
         &window,

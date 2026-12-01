@@ -101,7 +101,7 @@ fn picker_filters_accepts_keyboard_selection_and_restores_focus(cx: &mut TestApp
     assert!(matches!(overlap, Err(TransientError::OperationInProgress)));
 
     let mut visual = gpui::VisualTestContext::from_window(native_window, cx);
-    visual.run_until_parked();
+    crate::test_support::settle(&mut visual);
     assert!(visual.debug_bounds("picker-icon-0").is_some());
     assert!(visual.debug_bounds("picker-icon-1").is_none());
     assert!(visual.debug_bounds("picker-search-icon").is_some());
@@ -276,7 +276,7 @@ fn cancellation_matches_the_owner_and_two_windows_stay_independent(cx: &mut Test
         invocation: None,
     };
     first_window.update(cx, |window, cx| window.cancel_transient(other, cx));
-    cx.run_until_parked();
+    crate::test_support::settle(cx);
     assert!(first.try_recv().is_err());
 
     first_window.update(cx, |window, cx| window.cancel_transient(owner(None), cx));
@@ -303,7 +303,7 @@ fn window_closure_releases_the_pending_interaction(cx: &mut TestAppContext) {
         })
         .unwrap();
     window.update(cx, |window, cx| window.end(cx));
-    cx.run_until_parked();
+    crate::test_support::settle(cx);
     assert_eq!(settle(&mut receiver, cx), TransientOutcome::Cancelled);
 }
 
@@ -343,7 +343,7 @@ await commands.register("transient.await-picker", async () => {
     let pending = dispatch_product_command(&window, native_window, "transient.await-picker", cx);
     wait_for_api_condition(cx, |cx| window.read(cx).transient.is_some());
     host.update(cx, |host, cx| host.unload(key, cx).unwrap());
-    cx.run_until_parked();
+    crate::test_support::settle(cx);
     cx.read(|cx| assert!(window.read(cx).transient.is_none()));
     assert_ne!(wait_for_command(pending, cx), CommandOutcome::Completed);
 }
@@ -428,7 +428,7 @@ await workbench.observe(async (event) => {
     cx.read(|cx| assert!(window.read(cx).transient.is_some()));
 
     host.update(cx, |host, cx| host.unload(picker, cx).unwrap());
-    cx.run_until_parked();
+    crate::test_support::settle(cx);
     assert_ne!(wait_for_command(pending, cx), CommandOutcome::Completed);
 }
 
@@ -613,7 +613,7 @@ fn picker_previews_settle_on_dismissal_and_unload(cx: &mut TestAppContext) {
     let pending = dispatch_product_command(&window, native_window, "transient.preview", cx);
     wait_for_api_condition(cx, |cx| window.read(cx).transient.is_some());
     host.update(cx, |host, cx| host.unload(key, cx).unwrap());
-    cx.run_until_parked();
+    crate::test_support::settle(cx);
     cx.read(|cx| assert!(window.read(cx).transient.is_none()));
     assert_ne!(wait_for_command(pending, cx), CommandOutcome::Completed);
 }
@@ -1150,7 +1150,7 @@ fn a_throwing_change_callback_stops_and_rethrows_once_the_input_settles(cx: &mut
     // The input stays open and later values reach no callback.
     cx.read(|cx| assert!(window.read(cx).transient.is_some()));
     type_into(&input, &["y"], cx);
-    cx.run_until_parked();
+    crate::test_support::settle(cx);
     input.update(cx, |_, cx| {
         cx.emit(crate::app::transient::InputEvent::Dismissed)
     });
@@ -1186,7 +1186,7 @@ fn live_input_settles_on_dismissal_and_unload(cx: &mut TestAppContext) {
     let pending = dispatch_product_command(&window, native_window, "transient.live-input", cx);
     wait_for_api_condition(cx, |cx| window.read(cx).transient.is_some());
     host.update(cx, |host, cx| host.unload(key, cx).unwrap());
-    cx.run_until_parked();
+    crate::test_support::settle(cx);
     cx.read(|cx| assert!(window.read(cx).transient.is_none()));
     assert_ne!(wait_for_command(pending, cx), CommandOutcome::Completed);
 }
@@ -1214,7 +1214,7 @@ fn input_completions_show_and_an_empty_answer_hides_them(cx: &mut TestAppContext
         );
     });
     let mut visual = gpui::VisualTestContext::from_window(native_window, cx);
-    visual.run_until_parked();
+    crate::test_support::settle(&mut visual);
     for index in 0..2 {
         assert!(
             visual
@@ -1388,7 +1388,7 @@ fn a_throwing_query_callback_stops_and_rethrows_once_the_picker_settles(cx: &mut
     // The picker stays open and later queries reach no callback.
     cx.read(|cx| assert!(window.read(cx).transient.is_some()));
     picker.update(cx, |picker, cx| picker.set_query("y", cx));
-    cx.run_until_parked();
+    crate::test_support::settle(cx);
     picker.update(cx, |_, cx| {
         cx.emit(crate::app::picker::PickerEvent::Dismissed)
     });
@@ -1407,7 +1407,7 @@ fn rows_for_an_older_query_are_dropped(cx: &mut TestAppContext) {
     cx.write_to_clipboard(gpui::ClipboardItem::new_string("[al]".into()));
     wait_for_api_condition(cx, |cx| picker_labels(&picker, cx) == ["row al"]);
     cx.write_to_clipboard(gpui::ClipboardItem::new_string("[al][]".into()));
-    crate::app::product::driver::park_packages(cx);
+    crate::test_support::settle(cx);
     assert_eq!(cx.read(|cx| picker_labels(&picker, cx)), ["row al"]);
 }
 
@@ -1419,7 +1419,7 @@ fn a_throw_from_a_superseded_query_is_dropped(cx: &mut TestAppContext) {
     picker.update(cx, |picker, cx| picker.set_query("ab", cx));
     wait_for_api_condition(cx, |cx| picker_labels(&picker, cx) == ["row ab"]);
     cx.write_to_clipboard(gpui::ClipboardItem::new_string("[]".into()));
-    crate::app::product::driver::park_packages(cx);
+    crate::test_support::settle(cx);
     // Later queries still reach the callback.
     picker.update(cx, |picker, cx| picker.set_query("cd", cx));
     wait_for_api_condition(cx, |cx| picker_labels(&picker, cx) == ["row cd"]);
@@ -1453,7 +1453,7 @@ fn a_slow_query_blocks_neither_later_queries_nor_selection(cx: &mut TestAppConte
     let picker = transient_picker(&window, cx);
     wait_for_api_condition(cx, |cx| picker_labels(&picker, cx) == ["row "]);
     picker.update(cx, |picker, cx| picker.set_query("slow", cx));
-    crate::app::product::driver::park_packages(cx);
+    crate::test_support::settle(cx);
     picker.update(cx, |picker, cx| picker.set_query("ab", cx));
     wait_for_api_condition(cx, |cx| picker_labels(&picker, cx) == ["row ab"]);
     // The command resumes although the answer for "slow" never came.
@@ -1476,7 +1476,7 @@ fn a_malformed_completion_answer_rejects_the_call(cx: &mut TestAppContext) {
     let (_host, _key, window, _window, completion) =
         start_live_input("transient.malformed-input", cx);
     let input = transient_input(&window, cx);
-    cx.run_until_parked();
+    crate::test_support::settle(cx);
     input.update(cx, |_, cx| {
         cx.emit(crate::app::transient::InputEvent::Dismissed)
     });
@@ -1587,7 +1587,7 @@ fn tab_keys_filter_the_items_of_a_local_picker_and_global_bindings_stay_blocked(
     );
     // The strip lists every tab, and clicking one switches to it.
     let mut visual = gpui::VisualTestContext::from_window(native_window, cx);
-    visual.run_until_parked();
+    crate::test_support::settle(&mut visual);
     let actions = visual.debug_bounds("picker-tab-2").unwrap();
     visual.simulate_click(actions.center(), gpui::Modifiers::none());
     assert_eq!(
@@ -1602,7 +1602,7 @@ fn tab_keys_filter_the_items_of_a_local_picker_and_global_bindings_stay_blocked(
     );
     // A global binding does not run while a picker with tabs has focus.
     cx.simulate_keystrokes(native_window, "cmd-n");
-    cx.run_until_parked();
+    crate::test_support::settle(cx);
     cx.read(|cx| assert!(window.read(cx).transient.is_some()));
     cx.simulate_keystrokes(native_window, "down enter");
     wait_for_api_condition(cx, clipboard_has_outcome);

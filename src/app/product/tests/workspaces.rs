@@ -1,5 +1,7 @@
 //! Window-owned workspace operations through the public host.
 
+use crate::test_support::settle;
+
 use super::operations::{empty_product_window, install_operation_fixture};
 use super::*;
 use crate::app::extensions;
@@ -195,7 +197,7 @@ await commands.register("workspaces.pending", async () => {
                 _ => CommandOutcome::Completed,
             }
         );
-        cx.run_until_parked();
+        settle(cx);
         let snapshot = cx.read(|cx| first.read(cx).workspace.snapshot());
         match scenario {
             "focus" => {

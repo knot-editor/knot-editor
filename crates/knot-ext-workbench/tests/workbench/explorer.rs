@@ -1,4 +1,5 @@
 //! The bundled explorer, browsing the roots of a window in the launched product.
+use knot::test_support::settle;
 use std::path::Path;
 
 use gpui::TestAppContext;
@@ -131,7 +132,7 @@ fn click_previews_and_double_click_or_enter_open_tabs_and_middle_click_keeps_foc
     explorer.wait_for_labels(&["app", "docs", "guide.md", "src", "README.md"], cx);
     tree.focus(cx);
     tree.gesture("guide.md", "rightClick", cx);
-    cx.run_until_parked();
+    settle(cx);
     assert_eq!(window.document_tabs(cx).len(), 1);
 
     // A middle click opens a regular tab and leaves the explorer focused.
@@ -443,7 +444,7 @@ fn delete_asks_first_then_moves_the_entry_to_the_trash(cx: &mut TestAppContext) 
     window.press("delete", cx);
     wait_until(cx, |cx| cx.has_pending_prompt());
     cx.simulate_prompt_answer("Cancel");
-    cx.run_until_parked();
+    settle(cx);
     assert!(directory.path().join("app/README.md").exists());
 
     window.press("delete", cx);

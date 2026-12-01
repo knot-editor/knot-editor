@@ -1,6 +1,7 @@
 //! The hunk popup, a zone, in the launched product: `@knot/vcs` over a test backend
 //! whose baseline is `a`, `b`, `c`, `d` on lines of their own.
 use gpui::TestAppContext;
+use knot::test_support::settle;
 use knot::test_support::{CommandOutcome, TestWindow, wait_until};
 
 use super::gutter::show_windowed;
@@ -176,7 +177,7 @@ fn a_caret_on_no_change_leaves_the_commands_unavailable(cx: &mut TestAppContext)
 
 #[gpui::test]
 fn a_new_baseline_keeps_the_popup_on_a_hunk_it_still_has(cx: &mut TestAppContext) {
-    let (product, window, _directory) = changed(cx);
+    let (_product, window, _directory) = changed(cx);
     // The added hunk grows to cover `e` and `f`, a bar on each line.
     window.append("f\n", cx);
     super::wait_past_debounce(cx, |cx| window.gutter_bars(0, cx).len() == 4);
@@ -187,7 +188,7 @@ fn a_new_baseline_keeps_the_popup_on_a_hunk_it_still_has(cx: &mut TestAppContext
         window.run_command("file.save", cx),
         CommandOutcome::Completed
     );
-    product.park_packages(cx);
+    settle(cx);
     assert_eq!(window.gutter_bars(0, cx).len(), 4);
     assert_eq!(window.zones(cx).len(), 1);
     assert_eq!(window.zones(cx)[0].texts, ["a"]);
@@ -240,7 +241,7 @@ fn clicking_the_gutter_beside_the_zone_closes_it(cx: &mut TestAppContext) {
     wait_until(cx, |cx| !window.zones(cx).is_empty());
     for _ in 0..2 {
         cx.refresh().unwrap();
-        cx.run_until_parked();
+        settle(cx);
     }
     // Row 2 is the zone's first row.
     window.click_gutter_bar(2, cx);
