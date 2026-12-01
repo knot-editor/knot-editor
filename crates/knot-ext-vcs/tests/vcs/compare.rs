@@ -599,6 +599,7 @@ fn a_comparison_expands_the_folds_a_new_change_touches_and_refolds_nothing(
     let window = open_long(&product, cx);
     wait_until(cx, |cx| !hidden(&window, cx)[0].is_empty());
     run(&window, "probe.touch", cx);
+    advance(cx, super::DEBOUNCE);
     // The new change at line 40 of the original and 50 of the modified text lies in the hidden runs.
     wait_until(cx, |cx| window.composite_links(cx).len() == 2);
     wait_until(cx, |cx| hidden(&window, cx) == [vec![0..7], vec![0..7]]);
