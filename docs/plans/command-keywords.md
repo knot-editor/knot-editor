@@ -65,7 +65,7 @@ validation and `commands.list` output.
 
 **Review gate:** API shape and names.
 
-### 2. The actions tab matches keywords
+### 2. The actions tab matches keywords ✅ (pending review gate)
 
 **Implementation context:** `extensions/@knot/search-everywhere/src/lists.ts`
 (the actions list near line 85): add the keywords as a third candidate group

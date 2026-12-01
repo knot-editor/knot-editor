@@ -17,7 +17,8 @@ runs `workspace.search-everywhere` with `{ tab: "actions" }` when it is
 registered. The tab shows each command's title, description, and the binding
 shown for the origin's view kind (`commands.list` reports it: the argument-less
 binding with the fewest keystrokes, then the shortest text, then the latest
-write), matches titles and names, and orders commands chosen there first through
+write), matches titles, names, and keywords (a keyword hit ranks below
+title and name hits and highlights nothing), and orders commands chosen there first through
 `history`. When the command is not registered, because extensions failed to
 load or the package is disabled, a minimal native palette lists the commands by
 title only, matched natively, so a failure remains diagnosable.

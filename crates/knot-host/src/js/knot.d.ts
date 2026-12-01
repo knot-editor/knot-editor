@@ -3305,6 +3305,8 @@ declare module "knot" {
     readonly name: string;
     readonly title: string;
     readonly description: string | null;
+    /** Search hints the title lacks; never shown. */
+    readonly keywords: readonly string[];
     /** The key binding shown for the view given to `commands.list`, formatted
      * for display; null when it has none. */
     readonly key: string | null;

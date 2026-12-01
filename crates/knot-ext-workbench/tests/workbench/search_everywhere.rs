@@ -198,6 +198,13 @@ await commands.register("lists.buffers", async () => {
 await commands.register("lists.actions", async () => {
   await workbench.writeClipboardText(JSON.stringify(await call("actions", "open rec")));
 });
+await commands.register("lists.keyworded", async () => {}, {
+  title: "Zebra Crossing",
+  keywords: ["giraffe"],
+});
+await commands.register("lists.keyword", async () => {
+  await workbench.writeClipboardText(JSON.stringify(await call("actions", "giraffe")));
+});
 "#;
     let mut packages = only(&["@knot/search-everywhere"]).to_vec();
     packages.push(knot_bundled::BundledSource {
@@ -248,4 +255,14 @@ fn the_lists_are_offered_to_other_packages_with_plain_row_ids(cx: &mut TestAppCo
     let actions = rows_of("lists.actions", &window, cx);
     assert_eq!(actions[0]["id"], "workspace.open-recent");
     assert_eq!(actions[0]["label"], "Open Recent…");
+
+    let keyword = rows_of("lists.keyword", &window, cx);
+    assert_eq!(keyword.len(), 1);
+    assert_eq!(keyword[0]["id"], "lists.keyworded");
+    assert_eq!(keyword[0]["label"], "Zebra Crossing");
+    assert!(
+        keyword[0]["labelMatches"]
+            .as_array()
+            .is_none_or(|ranges| ranges.is_empty())
+    );
 }

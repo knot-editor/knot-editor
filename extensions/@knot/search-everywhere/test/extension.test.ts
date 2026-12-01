@@ -118,6 +118,25 @@ test("typing lists matching files, then actions, in the All tab", async () => {
   assert.equal(typed?.[1]?.icon, undefined);
 });
 
+test("a keyword finds its command below title hits, with no highlight and no duplicate row", async () => {
+  await commands.register("demo.discard", async () => {}, { title: "Discard Everywhere", keywords: ["revert", "undo changes"] });
+  await commands.register("demo.revert-file", async () => {}, { title: "Revert File" });
+  host.selectTab("actions");
+  host.query("revert");
+  host.answer("showPicker", { kind: "dismissed" });
+  await host.run(SEARCH_EVERYWHERE_COMMAND);
+
+  const [rows] = host.pickerRows().slice(-1);
+  assert.deepEqual(rows?.map((row) => row.label), ["Revert File", "Discard Everywhere"]);
+  assert.deepEqual(rows?.[1]?.labelMatches, []);
+
+  host.query("discard");
+  host.answer("showPicker", { kind: "dismissed" });
+  await host.run(SEARCH_EVERYWHERE_COMMAND);
+  const [titled] = host.pickerRows().slice(-1);
+  assert.deepEqual(titled?.map((row) => row.label), ["Discard Everywhere"]);
+});
+
 test("choosing an action runs it and choosing a file opens it", async () => {
   let ran = 0;
   await commands.register("demo.run", async () => { ran += 1; }, { title: "Run Me" });

@@ -76,21 +76,25 @@ export async function buffersRows(lists: WindowLists, text: string): Promise<Pic
 }
 
 /**
- * The actions matching `query` on their title or name, best first, recently
+ * The actions matching `query` on their title, name, or keywords, best first, recently
  * run ones first among equals. Only a title match has ranges to highlight.
  */
 export async function actionRows(all: readonly CommandInfo[], query: string): Promise<PickerRow[]> {
   const ordered = await history.order(ACTION_HISTORY, all, (command) => command.name);
-  // Titles, then names, as one candidate list: the first hit of a command is
-  // its best, and the shared matcher ranks both the way it ranks everything.
+  // Titles, then names, then keywords, as one candidate list: the first hit of
+  // a command is its best, and the shared matcher ranks all three the way it
+  // ranks everything.
+  const count = ordered.length;
+  const keywords = ordered.flatMap((command, at) => command.keywords.map((keyword) => ({ at, keyword })));
   const found = await completion.match(query, [
     ...ordered.map((command) => command.title),
     ...ordered.map((command) => command.name),
+    ...keywords.map(({ keyword }) => keyword),
   ]);
   const rows: PickerRow[] = [];
   const seen = new Set<number>();
   for (const { index, ranges } of found) {
-    const at = index % ordered.length;
+    const at = index < 2 * count ? index % count : keywords[index - 2 * count]!.at;
     if (seen.has(at)) continue;
     seen.add(at);
     const command = ordered[at]!;
@@ -99,7 +103,7 @@ export async function actionRows(all: readonly CommandInfo[], query: string): Pr
       label: command.title,
       description: command.description,
       hint: command.key,
-      labelMatches: index < ordered.length ? ranges : [],
+      labelMatches: index < count ? ranges : [],
     });
   }
   return rows;

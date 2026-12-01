@@ -3458,6 +3458,7 @@ export const api: KnotApi = {
             name,
             title: options?.title ?? name,
             description: options?.description ?? null,
+            keywords: options?.keywords ?? [],
             key: state.commandKeys.get(`${view === undefined ? "" : "view"}:${name}`) ?? null,
           };
         })
