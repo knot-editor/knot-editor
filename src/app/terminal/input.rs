@@ -53,10 +53,17 @@ impl InputModes {
 /// The bytes `stroke` sends to the program; empty for Command or Super
 /// chords, which stay with the editor, and for keys with no encoding.
 pub(crate) fn terminal_key_bytes(stroke: &Keystroke, terminal: &Terminal) -> Vec<u8> {
-    if stroke.modifiers.platform {
-        return Vec::new();
-    }
     let name = stroke.key.to_lowercase();
+    if stroke.modifiers.platform {
+        // As in Ghostty on macOS, Command-Left and Command-Right move to the
+        // start and end of the line (Control-A and Control-E).
+        let plain = !stroke.modifiers.shift && !stroke.modifiers.control && !stroke.modifiers.alt;
+        return match name.as_str() {
+            "left" if cfg!(target_os = "macos") && plain => vec![0x01],
+            "right" if cfg!(target_os = "macos") && plain => vec![0x05],
+            _ => Vec::new(),
+        };
+    }
     let key = named_key(&name).or_else(|| single_char(&name).map(Key::Character));
     let modifiers = Modifiers {
         shift: stroke.modifiers.shift,
@@ -322,6 +329,26 @@ mod tests {
             ..Default::default()
         };
         assert_eq!(encode(&stroke, b""), b"2");
+    }
+
+    #[test]
+    fn command_arrows_move_to_line_edges_on_macos() {
+        let stroke = |key: &str| Keystroke {
+            modifiers: Modifiers {
+                platform: true,
+                ..Default::default()
+            },
+            key: key.into(),
+            ..Default::default()
+        };
+        let (left, right): (&[u8], &[u8]) = if cfg!(target_os = "macos") {
+            (b"\x01", b"\x05")
+        } else {
+            (b"", b"")
+        };
+        assert_eq!(encode(&stroke("left"), b""), left);
+        assert_eq!(encode(&stroke("right"), b""), right);
+        assert!(encode(&stroke("c"), b"").is_empty());
     }
 
     #[test]
