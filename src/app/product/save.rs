@@ -31,7 +31,7 @@ impl KnotWindow {
             return;
         }
         let documents = Self::documents(cx);
-        let Some(document_id) = target_document(&target) else {
+        let Some(document_id) = target.document_id(cx).ok() else {
             self.finish_save_command(completion, knot_protocol::CommandOutcome::Unavailable, cx);
             return;
         };
@@ -54,9 +54,10 @@ impl KnotWindow {
         completion: CommandCompletion,
         cx: &mut Context<Self>,
     ) {
-        let suggested_name = Self::documents(cx)
-            .read(cx)
-            .get(target_document(&target).expect("save target is a document"))
+        let suggested_name = target
+            .document_id(cx)
+            .ok()
+            .and_then(|document| Self::documents(cx).read(cx).get(document))
             .map(|document| document.title().to_owned())
             .unwrap_or_else(|| "Untitled".into());
         let selection = if let Some(dialog) = cx.try_global::<ApplicationSaveDialog>() {
@@ -131,12 +132,14 @@ impl KnotWindow {
             self.finish_save_command(completion, knot_protocol::CommandOutcome::InvalidTarget, cx);
             return;
         }
+        let Some(document_id) = target.document_id(cx).ok() else {
+            self.finish_save_command(completion, knot_protocol::CommandOutcome::InvalidTarget, cx);
+            return;
+        };
         let documents = Self::documents(cx);
         let (model, title, state) = {
             let documents = documents.read(cx);
-            let Some(document) =
-                documents.get(target_document(&target).expect("save target is a document"))
-            else {
+            let Some(document) = documents.get(document_id) else {
                 self.finish_save_command(
                     completion,
                     knot_protocol::CommandOutcome::InvalidTarget,
@@ -153,7 +156,7 @@ impl KnotWindow {
         if documents
             .read(cx)
             .document_for_resource(&uri)
-            .is_some_and(|document| Some(document) != target_document(&target))
+            .is_some_and(|document| document != document_id)
         {
             let message = format!("another open document already owns {uri}");
             self.raise_notice(
@@ -181,10 +184,7 @@ impl KnotWindow {
         }
         let (text, revision) = model.read_with(cx, |model, _| (model.text(), model.revision()));
         let Some(capture) = documents.update(cx, |documents, _| {
-            documents.begin_persistence(
-                target_document(&target).expect("save target is a document"),
-                &model,
-            )
+            documents.begin_persistence(document_id, &model)
         }) else {
             self.finish_save_command(completion, knot_protocol::CommandOutcome::InvalidTarget, cx);
             return;
@@ -200,7 +200,7 @@ impl KnotWindow {
                     Ok((uri, version)) if this.target_is_live(&target, cx) => {
                         let committed = Self::documents(cx).update(cx, |documents, cx| {
                             documents.finish_persistence(
-                                target_document(&target).expect("save target is a document"),
+                                document_id,
                                 &model,
                                 &capture,
                                 (title, uri.clone()),
@@ -329,10 +329,14 @@ impl KnotWindow {
             self.finish_save_command(completion, knot_protocol::CommandOutcome::InvalidTarget, cx);
             return;
         }
+        let Some(document_id) = target.document_id(cx).ok() else {
+            self.finish_save_command(completion, knot_protocol::CommandOutcome::InvalidTarget, cx);
+            return;
+        };
         let documents = Self::documents(cx);
         let Some((model, title)) = documents
             .read(cx)
-            .get(target_document(&target).expect("save target is a document"))
+            .get(document_id)
             .map(|document| (document.model().clone(), document.title().to_owned()))
         else {
             self.finish_save_command(completion, knot_protocol::CommandOutcome::InvalidTarget, cx);
@@ -340,10 +344,7 @@ impl KnotWindow {
         };
         let revision = model.read(cx).revision();
         let Some(capture) = documents.update(cx, |documents, _| {
-            documents.begin_persistence(
-                target_document(&target).expect("save target is a document"),
-                &model,
-            )
+            documents.begin_persistence(document_id, &model)
         }) else {
             self.finish_save_command(completion, knot_protocol::CommandOutcome::InvalidTarget, cx);
             return;
@@ -362,7 +363,7 @@ impl KnotWindow {
                         {
                             if Self::documents(cx).update(cx, |documents, cx| {
                                 documents.finish_reload(
-                                    target_document(&target).expect("save target is a document"),
+                                    document_id,
                                     &model,
                                     &capture,
                                     &text,

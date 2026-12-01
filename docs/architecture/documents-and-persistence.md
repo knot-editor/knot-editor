@@ -214,7 +214,8 @@ containment.
 
 ## Saving
 
-Save and Save As require a document presentation. Save captures document/model,
+Save and Save As require a document presentation: a document tab, or an editor
+in a composite tab, such as a diff side, whose buffer is a document's. Save captures document/model,
 resource, text, content revision, provider version, and persistence generation.
 Successful create/conditional replacement records the new provider version and
 only the captured content state after revalidating the presentation, native window,

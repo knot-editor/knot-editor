@@ -673,13 +673,6 @@ impl OpenFailure {
     }
 }
 
-fn target_document(target: &ProductCommandTarget) -> Option<DocumentId> {
-    match target.surface()? {
-        TabSurfaceId::Document(document) => Some(document),
-        TabSurfaceId::Terminal(_) | TabSurfaceId::Composite(_) | TabSurfaceId::Tool(_) => None,
-    }
-}
-
 /// The extension command that is the command palette's Actions tab.
 const SEARCH_EVERYWHERE_COMMAND: &str = "workspace.search-everywhere";
 /// The title of the untitled document Show Extension Startup Report opens.

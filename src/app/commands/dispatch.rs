@@ -193,8 +193,20 @@ impl ProductCommandTarget {
     ) -> Result<crate::app::documents::DocumentId, CommandOutcome> {
         match self.validate_tab(cx)?.surface {
             crate::app::workbench::TabSurfaceId::Document(document) => Ok(document),
+            // A composite's editor shows a document when one owns its buffer.
+            crate::app::workbench::TabSurfaceId::Composite(_) => {
+                let Some(crate::app::workbench::CommandView::Editor(view)) = self.command_view(cx)
+                else {
+                    return Err(CommandOutcome::Unavailable);
+                };
+                let model = view.read(cx).model().clone();
+                cx.global::<crate::app::documents::ApplicationDocuments>()
+                    .0
+                    .read(cx)
+                    .document_for_model(&model)
+                    .ok_or(CommandOutcome::Unavailable)
+            }
             crate::app::workbench::TabSurfaceId::Terminal(_)
-            | crate::app::workbench::TabSurfaceId::Composite(_)
             | crate::app::workbench::TabSurfaceId::Tool(_) => Err(CommandOutcome::Unavailable),
         }
     }

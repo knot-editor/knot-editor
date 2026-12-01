@@ -265,6 +265,14 @@ impl<M: PartialEq> DocumentCollection<M> {
         self.resources.get(uri).copied()
     }
 
+    /// The document whose model is `model`.
+    pub fn document_for_model(&self, model: &M) -> Option<DocumentId> {
+        self.documents
+            .iter()
+            .find(|document| &document.model == model)
+            .map(|document| document.id)
+    }
+
     /// Remove a document and release its resource.
     pub fn take(&mut self, id: DocumentId) -> Option<Document<M>> {
         let index = self
@@ -541,6 +549,17 @@ mod tests {
 
     fn uri(text: &str) -> ResourceUri {
         ResourceUri::parse(text).unwrap()
+    }
+
+    #[test]
+    fn a_model_finds_the_document_that_owns_it() {
+        let mut documents = DocumentCollection::new();
+        let first = documents.insert_untitled("First", 1u32, 0);
+        let second = documents.insert_destination("notes.txt", 2, uri("mem://workspace/notes.txt"));
+
+        assert_eq!(documents.document_for_model(&1), Some(first));
+        assert_eq!(documents.document_for_model(&2), Some(second.id()));
+        assert_eq!(documents.document_for_model(&3), None);
     }
 
     #[test]

@@ -2030,3 +2030,49 @@ fn a_band_spans_both_editors_and_is_skipped_when_both_ends_are_off_screen() {
     assert!(band(below, below, x, visible).is_none());
     assert!(band(above, below, x, visible).is_some());
 }
+
+#[gpui::test]
+async fn save_in_a_composite_saves_the_document_of_the_focused_editor(cx: &mut TestAppContext) {
+    let (window, native_window, _, _) = window_with_extension(cx);
+    let (filesystems, provider) = memory_filesystems_with_provider();
+    cx.set_global(ApplicationFileSystems(filesystems));
+    let destination = ResourceUri::parse("mem://product/composite.txt").unwrap();
+    cx.set_global(ApplicationSaveDialog(Arc::new(FixedSaveDialog(
+        SaveDialogOutcome::Selected(destination.clone()),
+    ))));
+    run(&window, native_window, "composite.open-document", cx);
+    assert!(active_tab_is_composite(&window, cx));
+    let document = cx.read(|cx| {
+        let workbench = window.read(cx).workbench.read(cx);
+        workbench.tabs().next().unwrap().document_id().unwrap()
+    });
+    let model = cx.read(|cx| {
+        KnotWindow::documents(cx)
+            .read(cx)
+            .get(document)
+            .unwrap()
+            .model()
+            .clone()
+    });
+    model.update(cx, |model, _| model.replace(0..0, "one\n").unwrap());
+
+    run(&window, native_window, SAVE_COMMAND, cx);
+
+    assert_eq!(provider.read(destination).await.unwrap().bytes, b"one\n");
+    cx.read(|cx| {
+        use crate::app::documents::DocumentDirty;
+        let document = KnotWindow::documents(cx).read(cx).get(document).unwrap();
+        assert!(matches!(document.state(), DocumentState::Persisted { .. }));
+        assert!(!document.is_dirty(cx));
+    });
+}
+
+#[gpui::test]
+fn save_in_a_composite_editor_without_a_document_is_unavailable(cx: &mut TestAppContext) {
+    let (window, native_window, _, _) = window_with_extension(cx);
+    run(&window, native_window, "composite.open-keyed", cx);
+    assert!(active_tab_is_composite(&window, cx));
+
+    let execution = dispatch_product_command(&window, native_window, SAVE_COMMAND, cx);
+    assert_eq!(wait_for_command(execution, cx), CommandOutcome::Unavailable);
+}

@@ -242,7 +242,7 @@ async fn save_completion_rejects_a_closed_captured_tab(cx: &mut TestAppContext) 
                 window.close_tab(
                     target.tab.unwrap().pane,
                     target.tab.unwrap().tab,
-                    super::super::target_document(&target).unwrap(),
+                    target.document_id(cx).unwrap(),
                     native_window,
                     cx
                 ),
