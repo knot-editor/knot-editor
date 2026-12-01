@@ -253,8 +253,8 @@ A hidden fold hides every line of its range, the first included, and the wrap
 map gives the whole run one row, a gap that belongs to no line (its position
 is the first row below it). The row paints natively: a band with a reveal
 above button, a reveal below button, and a label, `⋯ N hidden lines`, that
-reveals all, using the `fold.reveal-above`, `fold.reveal-below`, and
-`fold.reveal-all` icons. A fold at the start of the text has no reveal above,
+reveals all, using the `fold.reveal-above` and `fold.reveal-below` icons.
+Each button highlights under the pointer and has a tooltip. A fold at the start of the text has no reveal above,
 and one at the end none below. Revealing shrinks the fold from that end by
 `editor.foldRevealLines` lines, and the fold goes once none stay hidden. A
 hidden fold is never recorded in view state, `Unfold All` removes it, and

@@ -46,6 +46,26 @@ impl Render for EditorView {
                     })
             },
         );
+        let gap_color = theme(cx).paint_color(color::EDITOR_FOLD_PLACEHOLDER);
+        let gap_cells =
+            self.gap_hover_cells(cx)
+                .into_iter()
+                .enumerate()
+                .map(|(index, (bounds, message))| {
+                    div()
+                        .id(("gap-hover", index))
+                        .absolute()
+                        .left(bounds.origin.x)
+                        .top(bounds.origin.y)
+                        .w(bounds.size.width)
+                        .h(bounds.size.height)
+                        .hover(move |style| style.bg(gap_color.opacity(0.25)))
+                        .tooltip(move |window, cx| {
+                            gpui_component::tooltip::Tooltip::new(message.clone())
+                                .text_xs()
+                                .build(window, cx)
+                        })
+                });
         div()
             .id(("editor", self.element_id))
             .size_full()
@@ -85,6 +105,7 @@ impl Render for EditorView {
                     .relative()
                     .child(EditorElement { entity })
                     .children(hover_cells)
+                    .children(gap_cells)
                     .child(
                         div()
                             .absolute()
@@ -825,20 +846,20 @@ impl Element for EditorElement {
                     scale,
                 ) {
                     let left = bounds.origin.x + px(button.x.start + gap_padding(scale));
-                    if let Some(svg) = crate::app::icons::icon_svg(button.icon, cx) {
-                        let _ = window.paint_svg(
-                            Bounds {
-                                origin: point(left, top(gap.index) + (line_height - icon) / 2.),
-                                size: size(icon, icon),
-                            },
-                            button.icon.into(),
-                            Some(&svg),
-                            TransformationMatrix::unit(),
-                            colors.fold_placeholder,
-                            cx,
-                        );
-                    }
-                    if button.reveal != FoldReveal::All {
+                    if let Some(name) = button.icon {
+                        if let Some(svg) = crate::app::icons::icon_svg(name, cx) {
+                            let _ = window.paint_svg(
+                                Bounds {
+                                    origin: point(left, top(gap.index) + (line_height - icon) / 2.),
+                                    size: size(icon, icon),
+                                },
+                                name.into(),
+                                Some(&svg),
+                                TransformationMatrix::unit(),
+                                colors.fold_placeholder,
+                                cx,
+                            );
+                        }
                         continue;
                     }
                     let label = SharedString::from(gap_label(&gap.lines));
@@ -854,7 +875,7 @@ impl Element for EditorElement {
                         .text_system()
                         .shape_line(label, font_size, &[run], None);
                     let _ = glyphs.paint(
-                        point(left + icon + px(gap_padding(scale)), top(gap.index)),
+                        point(left, top(gap.index)),
                         line_height,
                         TextAlign::Left,
                         None,

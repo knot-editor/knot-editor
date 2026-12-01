@@ -2378,7 +2378,7 @@ export function iconAssociations(): readonly Knot.IconAssociations[] {
 }
 
 /** The native icon names; defining one is a DuplicateIcon. */
-const NATIVE_ICON_NAMES = ["file", "folder", "folder.open", "symbol", "tree.collapsed", "tree.expanded", "fold.reveal-above", "fold.reveal-below", "fold.reveal-all", "fallback"];
+const NATIVE_ICON_NAMES = ["file", "folder", "folder.open", "symbol", "tree.collapsed", "tree.expanded", "fold.reveal-above", "fold.reveal-below", "fallback"];
 
 /** The definition `name` has: an override, else the pack `icons.pack`
  * selects, else a package default; null for a native or unknown name. */

@@ -713,11 +713,15 @@ impl Editor {
         reveal: FoldReveal,
         cx: &mut Context<Self>,
     ) {
-        let count =
-            settings::editor_fold_reveal_lines(&self.settings_scope(self.model.read(cx), cx), cx);
+        let count = self.fold_reveal_lines(cx);
         self.update_state(cx, |editor, buffer| {
             editor.reveal_fold(lines, reveal, count, buffer)
         });
+    }
+
+    /// How many lines a reveal button of a hidden fold shows.
+    pub(crate) fn fold_reveal_lines(&self, cx: &App) -> usize {
+        settings::editor_fold_reveal_lines(&self.settings_scope(self.model.read(cx), cx), cx)
     }
 
     /// Expand the collapsed fold over exactly `lines`, if there is one.

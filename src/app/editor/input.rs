@@ -176,6 +176,39 @@ impl EditorView {
         Some((lines, reveal))
     }
 
+    /// The tooltip hit areas over the visible gap rows' buttons: each a box
+    /// in the view's coordinates and what the button does.
+    pub(super) fn gap_hover_cells(&self, cx: &App) -> Vec<(Bounds<Pixels>, SharedString)> {
+        let editor = self.editor.read(cx);
+        let count = editor.fold_reveal_lines(cx);
+        let line_height = self.metrics.line_height;
+        let text = self.text_bounds();
+        let mut cells = Vec::new();
+        for row in editor.visible_rows() {
+            let Some(lines) = editor.wrap().gap_row(row) else {
+                continue;
+            };
+            let buttons = super::gap::gap_buttons(
+                &lines,
+                editor.line_count(),
+                line_height,
+                self.cell_width,
+                self.metrics.scale(),
+            );
+            let y = px((row as f32 - editor.scroll_top()) * line_height);
+            for button in buttons {
+                cells.push((
+                    Bounds {
+                        origin: point(text.origin.x - self.bounds.origin.x + px(button.x.start), y),
+                        size: size(px(button.x.end - button.x.start), px(line_height)),
+                    },
+                    super::gap::gap_tooltip(button.reveal, &lines, count).into(),
+                ));
+            }
+        }
+        cells
+    }
+
     /// The URL written under `position`, if it is over the text.
     fn link_at(&self, position: Point<Pixels>, window: &Window, cx: &App) -> Option<LinkHover> {
         if !self.text_bounds().contains(&position) {

@@ -153,7 +153,6 @@ pub const NATIVE_ICONS: &[(&str, &str)] = &[
     ("completion.reference", "link"),
     ("fold.reveal-above", "arrow-up-from-line"),
     ("fold.reveal-below", "arrow-down-from-line"),
-    ("fold.reveal-all", "unfold-vertical"),
     ("tree.collapsed", "chevron-right"),
     ("tree.expanded", "chevron-down"),
     (FALLBACK, "circle-question-mark"),

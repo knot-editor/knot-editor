@@ -1,6 +1,6 @@
-//! The row a hidden fold shows in place of its lines: a band with a button
-//! that reveals lines above it, one that reveals lines below it, and the
-//! label, which reveals them all. Painting and pointer hits share this
+//! The row a hidden fold shows in place of its lines: a band with an icon
+//! button that reveals lines above it, one that reveals lines below it, and
+//! the label, a text button that reveals them all. Painting and pointer hits share this
 //! layout, in pixels from the left of the text area.
 
 use std::ops::Range;
@@ -20,8 +20,8 @@ pub(super) struct GapPaint {
 #[derive(Clone, Debug, PartialEq)]
 pub(super) struct GapButton {
     pub(super) reveal: FoldReveal,
-    /// The icon the button paints.
-    pub(super) icon: &'static str,
+    /// The icon the button paints; the label button has none.
+    pub(super) icon: Option<&'static str>,
     /// The button's extent across the row, the label's included.
     pub(super) x: Range<f32>,
 }
@@ -65,14 +65,33 @@ pub(super) fn gap_buttons(
         x += width;
     };
     if lines.start > 0 {
-        push(FoldReveal::Above, "fold.reveal-above", icon);
+        push(FoldReveal::Above, Some("fold.reveal-above"), icon);
     }
     if lines.end < line_count {
-        push(FoldReveal::Below, "fold.reveal-below", icon);
+        push(FoldReveal::Below, Some("fold.reveal-below"), icon);
     }
-    let label = gap_label(lines).chars().count() as f32 * cell_width + gap_padding(scale);
-    push(FoldReveal::All, "fold.reveal-all", icon + label);
+    let label = gap_label(lines).chars().count() as f32 * cell_width + 2. * gap_padding(scale);
+    push(FoldReveal::All, None, label);
     buttons
+}
+
+/// What a button's tooltip says when it reveals `count` lines at a time.
+pub(super) fn gap_tooltip(reveal: FoldReveal, lines: &Range<usize>, count: usize) -> String {
+    let plural = |n: usize| if n == 1 { "line" } else { "lines" };
+    match reveal {
+        FoldReveal::Above => {
+            let n = count.min(lines.len());
+            format!("Show {n} more {} above", plural(n))
+        }
+        FoldReveal::Below => {
+            let n = count.min(lines.len());
+            format!("Show {n} more {} below", plural(n))
+        }
+        FoldReveal::All => {
+            let n = lines.len();
+            format!("Show all {n} hidden {}", plural(n))
+        }
+    }
 }
 
 /// The reveal the button at `x` runs, if one is there.
@@ -114,12 +133,34 @@ mod tests {
         );
         let last = buttons.last().unwrap();
         assert!(last.x.end - last.x.start > 15. * 8.);
+        assert_eq!(last.icon, None);
         assert_eq!(
             gap_button_at(&buttons, buttons[1].x.start),
             Some(FoldReveal::Below)
         );
         assert_eq!(gap_button_at(&buttons, last.x.end), None);
         assert_eq!(gap_button_at(&buttons, 1.), None);
+    }
+
+    #[test]
+    fn tooltips_say_how_many_lines_a_button_shows() {
+        let lines = 5..30;
+        assert_eq!(
+            gap_tooltip(FoldReveal::Above, &lines, 20),
+            "Show 20 more lines above"
+        );
+        assert_eq!(
+            gap_tooltip(FoldReveal::Below, &(5..8), 20),
+            "Show 3 more lines below"
+        );
+        assert_eq!(
+            gap_tooltip(FoldReveal::All, &lines, 20),
+            "Show all 25 hidden lines"
+        );
+        assert_eq!(
+            gap_tooltip(FoldReveal::All, &(5..6), 20),
+            "Show all 1 hidden line"
+        );
     }
 
     #[test]

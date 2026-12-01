@@ -59,7 +59,7 @@ and previous keep the plain up and down arrows.
 `editor.fold(range, { hidden: true })` hides every line of the range and
 shows one native row `⋯ N hidden lines` with reveal-above
 (`arrow-up-from-line`), reveal-below (`arrow-down-from-line`), and a click on
-the label revealing all (`unfold-vertical`); a fold at the start of the text
+the label revealing all; a fold at the start of the text
 offers only reveal-below, one at the end only reveal-above. Revealing shrinks
 the fold by `editor.foldRevealLines` lines (default 20) from that end. Ordinary
 fold rules apply otherwise (the caret never rests inside; putting it there
@@ -147,7 +147,7 @@ Collapse Unchanged joins the toolbar with checkpoint 10.
 ### 8. Hidden folds in the editor
 
 - The native hidden fold: a `⋯ N hidden lines` row with reveal-above,
-  reveal-below, and reveal-all, `editor.foldRevealLines`, native icon
+  reveal-below, and a reveal-all label, `editor.foldRevealLines`, native icon
   defaults. Native only, exercised through model and view tests.
 
 **Validation:** model tests for hidden-fold rows, reveal from each end, edge
