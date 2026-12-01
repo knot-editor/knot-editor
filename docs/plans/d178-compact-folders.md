@@ -86,44 +86,15 @@ really need shared libraries.
 
 ## Checkpoints
 
-### 1. Shared source and the tree library
+### 1. Shared source and the tree library ✅
 
-Deliverables:
-
-- ✅ `extensions/lib/tree/src/compact.ts` with the chain-following function and the
-  joined label, plus its tests.
-- ✅ `extensions/lib/tree/src/uri.ts` with the URI helpers that the explorer and
-  `@knot/vcs` each duplicate today (`trimmed`, `nameOf`, `parentOf`).
-- ✅ The build support: `knot-bundled` fingerprints the `extensions/lib` sources
-  that a package's tsconfig includes, and collects them from its `dist` as it
-  already collects every emitted module.
-- ✅ The explorer becomes the first consumer. Its tsconfig includes the library
-  and sets `rootDir` to `extensions/`, `main` moves, and `rows.ts` imports the
-  URI helpers from the library instead of defining them. That way, the bundled
-  explorer loads a shared module at runtime, and its rows don't change.
-- ✅ Docs:
-  - A decision entry for shared source in `docs/decisions/bundled-packages.md`
-    and its index line.
-  - ✅ The layout in the extension development guide that covers bundled
-    packages. Check `docs/README.md` for which one.
-  - ✅ The `extensions/*` test glob in `scripts/extensions/tsconfig.test.json`
-    covers `extensions/lib/*/src` and `test` too. Confirm the library's tests
-    run in `just ext`.
-
-Validation:
-- Library tests: a chain ending at a branch, at a file, at an empty folder, a
-  root never joining, and labels.
-- `just ext`, and `just check`. The `knot-ext-workbench` explorer tests pass
-  unchanged with the explorer importing the shared module.
-
-Review gate: the mechanism, the layout under `dist`, and the decision text.
-
-**Implementation context:**
-- `crates/knot-bundled/src/build.rs` (`compile_packages`: the fingerprint inputs
-  per package, and `collect_modules`, which already walks all of `dist`).
-- `extensions/@knot/explorer/tsconfig.json` and `knot.jsonc`.
-- `scripts/extensions/tsconfig.test.json` (the include globs) and
-  `scripts/check-extensions.sh`.
+`extensions/lib/tree` holds the chain-following function and label
+(`compact.ts`) and the shared URI helpers (`uri.ts`), with tests in `just ext`.
+The explorer consumes it; the layout is in
+[development](../development.md) and the rationale in
+[shared source](../decisions/bundled-packages.md#shared-source-between-bundled-packages).
+A root never joining is checked at the views, since a chain always starts at
+the folder it follows.
 
 ### 2. Explorer
 
