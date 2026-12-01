@@ -192,6 +192,14 @@ Inline shows the modified document with each hunk's original lines as read-only
 block rows in the wrap map, the counterpart of the zero-row lines folds already
 use, so the text stays one editable editor.
 
+A file has one diff tab, HEAD against the working copy, as in Zed, so staging
+refreshes its dimmed hunks in place instead of reopening a tab and losing the
+caret and scroll. Unchanged runs collapse as the editor's per-view hidden
+folds, mirrored between the sides by the package, not as a diff-specific
+mechanism, so any package can hide ranges. The row that stands for a hidden
+fold is a gap in the wrap map: a zone is an extension-owned popover, and a
+block row needs a following line, which a fold at the end of the text lacks.
+
 Reference: [composite views](../architecture/workbench-and-lifecycle.md#composite-views)
 and the [diff package](../architecture/version-control.md#the-diff-package).
 

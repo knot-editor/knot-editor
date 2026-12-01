@@ -223,7 +223,8 @@ touches.
 - [Composite views and the diff package](decisions/workbench-and-lifecycle.md#composite-views-and-the-diff-package):
   views lay out their own contents as data with identified children; the diff is
   a package on public parts; editability follows content; IntelliJ-style
-  alignment without filler rows; inline as block rows.
+  alignment without filler rows; inline as block rows; one diff per file;
+  unchanged runs as mirrored hidden folds.
 - [Window layouts and restoration by position](decisions/workbench-and-lifecycle.md#window-layouts-and-restoration-by-position):
   one versioned JSON layout for hot exit and project sessions.
 - [Session replacement contract](decisions/workbench-and-lifecycle.md#session-replacement-contract):
