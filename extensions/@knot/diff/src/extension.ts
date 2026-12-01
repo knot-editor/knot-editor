@@ -103,8 +103,8 @@ type Open = {
   collapsed: boolean;
   /** The hidden folds each side was last left with by this package, so their notifications are not mirrored back. */
   applied: Partial<Record<Side, string>>;
-  /** The side whose fold change waits for the next comparison, which knows where the lines now lie. */
-  dirty: Side | null;
+  /** The sides whose fold change waits for the next comparison, which knows where the lines now lie. */
+  dirty: Set<Side>;
   /** Fold mirroring runs one change at a time. */
   mirroring: Promise<void>;
   timer: ReturnType<typeof setTimeout> | null;
@@ -407,7 +407,8 @@ export async function start(): Promise<Disposable> {
       if (from.editor === null || to.editor === null || diffView.closed) return;
       const hidden = hiddenOf(await from.editor.folds());
       if (!forced && diffView.applied[side] === foldKey(hidden)) return;
-      delete diffView.applied[side];
+      // A repeat notification of these folds must not mirror them over a later change of the other side.
+      diffView.applied[side] = foldKey(hidden);
       const wanted = mirroredFolds(diffView.hunks, side, hidden);
       await setHidden(to.editor, wanted);
       diffView.applied[side === "original" ? "modified" : "original"] = foldKey(wanted);
@@ -422,7 +423,7 @@ export async function start(): Promise<Disposable> {
     }
     // While the sides are compared again the hunks are out of date, so the lines would be mirrored wrongly.
     if (diffView.timer !== null || diffView.running) {
-      diffView.dirty = side;
+      diffView.dirty.add(side);
       return;
     }
     await mirror(diffView, side);
@@ -490,10 +491,11 @@ export async function start(): Promise<Disposable> {
         }
         if (!diffView.pending) break;
       }
-      if (diffView.dirty !== null && diffView.timer === null && !diffView.closed) {
-        const side = diffView.dirty;
-        diffView.dirty = null;
-        await mirror(diffView, side);
+      // A fold change that arrives while this mirrors is noted again, so keep going until none is left.
+      while (diffView.dirty.size > 0 && diffView.timer === null && !diffView.closed) {
+        const [side] = diffView.dirty;
+        diffView.dirty.delete(side!);
+        await mirror(diffView, side!);
       }
     } finally {
       diffView.running = false;
@@ -558,7 +560,7 @@ export async function start(): Promise<Disposable> {
         caret: state.caret,
         collapsed: false,
         applied: {},
-        dirty: null,
+        dirty: new Set(),
         mirroring: Promise.resolve(),
         timer: null,
         running: false,
