@@ -117,42 +117,13 @@ Two choices go beyond the design above:
 library; the layout is in
 [version control](../architecture/version-control.md).
 
-### 4. Toolbar toggle ✅ (pending review gate)
+### 4. Toolbar toggle ✅
 
-A tree view's toolbar buttons can't show a pressed state or change after the
-view registers, so the explorer can't offer a button that follows
-`explorer.compactFolders`. The header already puts them at the right.
-
-Deliverables:
-- `toggled` on a tree action, drawn pressed in `frame_actions_bar` the way a
-  composite toolbar button is.
-- `ViewRegistration.setActions(actions)`, wired like `setBadge`: `knot.d.ts`,
-  `bootstrap.ts`, a host operation, the registration's definition, and the live
-  tree views' frame actions.
-- The explorer adds a Compact Folders button, pressed while the setting is on.
-  It runs a command that flips `explorer.compactFolders` and re-sends its
-  actions when the setting changes, wherever the change came from.
-- Docs: the extension API guide's tree toolbar text, and the testing host in
-  `scripts/extensions/testing/host.ts`.
-
-Validation:
-- Rust tree view and dock header tests: a toggled action draws pressed, and
-  `setActions` replaces the toolbar of live views and of views that open later.
-- Explorer package tests: the button's state follows the setting, from the
-  button and from a direct write.
-
-Review gate: in the real app, click the button, flip the setting from the
-palette, and check the button follows. Use `Try:` commands if needed.
-
-**Implementation context:**
-- `TreeAction` in `crates/knot-protocol/src/lib.rs`, `TreeView::frame_actions_bar`
-  and `register_provider` in `src/app/tree_view.rs`.
-- `setViewBadge` as the model: `crates/knot-host/src/js/bootstrap.ts`,
-  `src/app/extensions/host/handlers.rs`, `src/app/extensions/host.rs`, and
-  `src/app/extensions/semantics.rs`.
-- Tests: `src/app/tree_view/tests.rs`,
-  `src/app/product/tests/dock_header.rs`, and
-  `extensions/@knot/explorer/test/explorer.test.ts`.
+`TreeAction.toggled` draws a frame action pressed, and
+`ViewRegistration.setActions` replaces a tree view's toolbar in every window
+([extension API](../extension-api/ui.md)). The explorer's Compact Folders
+button follows `explorer.compactFolders`
+([settings](../settings.md)).
 
 ### 5. Split one chain
 
