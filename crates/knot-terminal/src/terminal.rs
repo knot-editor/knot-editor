@@ -321,6 +321,15 @@ impl Terminal {
         self.get(ffi::GHOSTTY_TERMINAL_DATA_MOUSE_TRACKING, "mouse tracking")
     }
 
+    /// Whether the program has requested the kitty keyboard protocol.
+    pub fn kitty_keyboard(&self) -> bool {
+        let flags: ffi::GhosttyKittyKeyFlags = self.get(
+            ffi::GHOSTTY_TERMINAL_DATA_KITTY_KEYBOARD_FLAGS,
+            "the kitty keyboard flags",
+        );
+        flags != 0
+    }
+
     /// Whether the alternate screen is active.
     pub fn alternate_screen(&self) -> bool {
         let screen: ffi::GhosttyTerminalScreen = self.get(

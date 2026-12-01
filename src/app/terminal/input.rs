@@ -86,6 +86,19 @@ pub(crate) fn terminal_key_bytes(stroke: &Keystroke, terminal: &Terminal) -> Vec
             _ => {}
         }
     }
+    // As in Ghostty, Shift-Enter is Escape Enter unless the program uses the
+    // kitty protocol, which encodes it distinctly; shells read it as a
+    // newline that doesn't submit.
+    if key == Some(Key::Enter)
+        && modifiers
+            == (Modifiers {
+                shift: true,
+                ..Modifiers::default()
+            })
+        && !terminal.kitty_keyboard()
+    {
+        return b"\x1b\r".to_vec();
+    }
     let unshifted = if key == Some(Key::Space) {
         Some(' ')
     } else {
@@ -299,7 +312,7 @@ mod tests {
             ("ctrl-i", "\x1b[105;5u"),
             ("ctrl-shift-a", "\x1b[97;6u"),
             ("ctrl-enter", "\x1b[27;5;13~"),
-            ("shift-enter", "\x1b[27;2;13~"),
+            ("shift-enter", "\x1b\r"),
         ] {
             assert_eq!(
                 String::from_utf8_lossy(&parsed(key, b"")),
@@ -409,5 +422,6 @@ mod tests {
             );
         }
         assert_eq!(parsed("ctrl-a", b"\x1b[>4;2m\x1b[>4m"), [1]);
+        assert_eq!(parsed("shift-enter", b"\x1b[>1u"), b"\x1b[13;2u");
     }
 }
