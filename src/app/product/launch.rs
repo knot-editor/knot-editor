@@ -813,6 +813,14 @@ pub(super) fn product_menus(cx: &App) -> Vec<Menu> {
                     vec![
                         item("Open…", OPEN_COMMAND),
                         item("Add Folder to Workspace…", commands::ADD_FOLDER_COMMAND),
+                        item(
+                            "Remove Folder from Workspace…",
+                            commands::REMOVE_FOLDER_COMMAND,
+                        ),
+                        item(
+                            "Make Folder the First Root…",
+                            commands::MAKE_FIRST_FOLDER_COMMAND,
+                        ),
                     ],
                 ),
                 (

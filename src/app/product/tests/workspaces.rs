@@ -342,6 +342,72 @@ fn add_folder_appends_a_root_and_open_leaves_a_window_with_roots_alone(cx: &mut 
 }
 
 #[gpui::test]
+fn remove_and_make_first_edit_the_roots_and_keep_retained_identity(cx: &mut TestAppContext) {
+    let dirs = [(); 3].map(|_| tempfile::tempdir().unwrap());
+    let uris = dirs.each_ref().map(|dir| {
+        ResourceUri::parse(url::Url::from_file_path(dir.path()).unwrap().as_str()).unwrap()
+    });
+    let documents = install_globals(cx);
+    let (window, native_window) = empty_product_window(&documents, cx);
+    window.update(cx, |window, cx| {
+        window.replace_workspace_roots(uris.to_vec(), cx);
+    });
+    let roots = |cx: &TestAppContext| {
+        cx.read(|cx| {
+            window
+                .read(cx)
+                .workspace
+                .snapshot()
+                .roots()
+                .iter()
+                .map(|root| (root.id, root.uri.clone()))
+                .collect::<Vec<_>>()
+        })
+    };
+    let installed = roots(cx);
+    let choose = |command: &'static str, uri: &ResourceUri, cx: &mut TestAppContext| {
+        let pending = dispatch_product_command(&window, native_window, command, cx);
+        settle(cx);
+        window.update(cx, |window, cx| {
+            window.finish_transient(
+                crate::app::transient::TransientOutcome::Picker(
+                    uri.as_url().to_string(),
+                    Vec::new(),
+                ),
+                cx,
+            )
+        });
+        assert_eq!(wait_for_command(pending, cx), CommandOutcome::Completed);
+        settle(cx);
+    };
+    let remove = super::super::commands::REMOVE_FOLDER_COMMAND;
+    let make_first = super::super::commands::MAKE_FIRST_FOLDER_COMMAND;
+
+    choose(make_first, &uris[2], cx);
+    let moved = roots(cx);
+    assert_eq!(
+        moved,
+        vec![
+            installed[2].clone(),
+            installed[0].clone(),
+            installed[1].clone()
+        ]
+    );
+
+    choose(remove, &uris[0], cx);
+    assert_eq!(roots(cx), vec![installed[2].clone(), installed[1].clone()]);
+
+    choose(remove, &uris[2], cx);
+    assert_eq!(roots(cx), vec![installed[1].clone()]);
+
+    // The only root is not offered: the command says so and opens no picker.
+    let pending = dispatch_product_command(&window, native_window, remove, cx);
+    assert_eq!(wait_for_command(pending, cx), CommandOutcome::Completed);
+    assert!(cx.read(|cx| window.read(cx).transient.is_none()));
+    assert_eq!(roots(cx), vec![installed[1].clone()]);
+}
+
+#[gpui::test]
 fn opening_a_window_applies_its_roots_or_closes_it_again(cx: &mut TestAppContext) {
     let documents = install_globals(cx);
     let (filesystems, _) = memory_filesystems_with_provider();

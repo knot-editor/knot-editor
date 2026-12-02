@@ -31,6 +31,34 @@ impl WorkspaceSnapshot {
     }
 }
 
+/// The roots left after removing `chosen`, or `None` when `chosen` is not a
+/// root or is the only one.
+pub fn roots_without(roots: &[ResourceUri], chosen: &ResourceUri) -> Option<Vec<ResourceUri>> {
+    if roots.len() < 2 || !roots.contains(chosen) {
+        return None;
+    }
+    Some(
+        roots
+            .iter()
+            .filter(|root| *root != chosen)
+            .cloned()
+            .collect(),
+    )
+}
+
+/// The roots with `chosen` moved to the front, or `None` when `chosen` is not
+/// a root or already first.
+pub fn roots_with_first(roots: &[ResourceUri], chosen: &ResourceUri) -> Option<Vec<ResourceUri>> {
+    let position = roots.iter().position(|root| root == chosen)?;
+    if position == 0 {
+        return None;
+    }
+    let mut reordered = roots.to_vec();
+    let root = reordered.remove(position);
+    reordered.insert(0, root);
+    Some(reordered)
+}
+
 /// Foreground-owned roots and generation for the entire lifetime of a window.
 #[derive(Default)]
 pub struct WorkspaceState {
@@ -95,6 +123,29 @@ mod tests {
 
     fn uri(value: &str) -> ResourceUri {
         ResourceUri::parse(value).unwrap()
+    }
+
+    #[test]
+    fn removing_a_root_keeps_the_order_of_the_rest() {
+        let (a, b, c) = (uri("mem://a/"), uri("mem://b/"), uri("mem://c/"));
+        let roots = [a.clone(), b.clone(), c.clone()];
+        assert_eq!(roots_without(&roots, &a), Some(vec![b.clone(), c.clone()]));
+        assert_eq!(roots_without(&roots, &b), Some(vec![a.clone(), c.clone()]));
+        assert_eq!(roots_without(&roots, &c), Some(vec![a.clone(), b.clone()]));
+        assert_eq!(roots_without(&roots, &uri("mem://d/")), None);
+        assert_eq!(roots_without(std::slice::from_ref(&a), &a), None);
+    }
+
+    #[test]
+    fn moving_a_root_to_the_front_keeps_the_order_of_the_rest() {
+        let (a, b, c) = (uri("mem://a/"), uri("mem://b/"), uri("mem://c/"));
+        let roots = [a.clone(), b.clone(), c.clone()];
+        assert_eq!(
+            roots_with_first(&roots, &c),
+            Some(vec![c.clone(), a.clone(), b.clone()])
+        );
+        assert_eq!(roots_with_first(&roots, &a), None);
+        assert_eq!(roots_with_first(&roots, &uri("mem://d/")), None);
     }
 
     #[test]

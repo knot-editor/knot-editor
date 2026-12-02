@@ -57,7 +57,7 @@ A folder that is not a local directory reports the command unavailable.
 
 ## Checkpoints
 
-### 1. Remove and reorder roots
+### 1. Remove and reorder roots ✅ (pending review gate)
 
 Deliverables: `workspace.remove-folder` and `workspace.make-first-folder`,
 their File menu entries, and the model function for both edits.

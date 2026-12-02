@@ -1320,6 +1320,29 @@ pub(crate) async fn add_folder(context: CommandContext, (): ()) -> Result<(), Co
         .await
 }
 
+#[command("workspace.remove-folder", title = "Remove Folder from Workspace…", description = "Choose a folder to remove from this window's workspace.", id = REMOVE_FOLDER_COMMAND, participant = Workbench)]
+pub(crate) async fn remove_folder(context: CommandContext, (): ()) -> Result<(), CommandOutcome> {
+    context
+        .window(|window, _, cx| {
+            window.start_remove_folder(cx);
+            Ok(())
+        })
+        .await
+}
+
+#[command("workspace.make-first-folder", title = "Make Folder the First Root…", description = "Choose a folder to move to the front of this window's workspace.", id = MAKE_FIRST_FOLDER_COMMAND, participant = Workbench)]
+pub(crate) async fn make_first_folder(
+    context: CommandContext,
+    (): (),
+) -> Result<(), CommandOutcome> {
+    context
+        .window(|window, _, cx| {
+            window.start_make_first_folder(cx);
+            Ok(())
+        })
+        .await
+}
+
 #[command("workbench.hide-active-tool", title = "Hide Active Tool Window", description = "Hide the focused tool window, or the one used last.", id = HIDE_ACTIVE_TOOL_COMMAND, participant = Workbench)]
 pub(crate) async fn hide_active_tool(
     context: CommandContext,
