@@ -536,6 +536,7 @@ impl Picker {
     pub(crate) fn trail(&self) -> Vec<SharedString> {
         self.levels
             .iter()
+            .chain(self.in_actions.as_deref())
             .map(|level| level.title.clone().unwrap_or_default())
             .collect()
     }
@@ -1388,7 +1389,7 @@ impl Render for Picker {
         let rows = self.matches.len();
         let badge_slot = self.entries.iter().any(|entry| entry.badge.is_some());
         let list_height = (self.lines.len() as f32 * row_height).min(PANEL_MAX_HEIGHT * zoom);
-        let nested = !self.levels.is_empty();
+        let nested = !self.levels.is_empty() || self.in_actions.is_some();
         let trail = self
             .trail()
             .iter()
@@ -2368,6 +2369,26 @@ mod tests {
             assert_eq!(picker.query(cx), "a");
             assert_eq!(picker.selected_entry(), Some(2));
             assert!(!picker.pop_level(cx));
+        });
+    }
+
+    #[gpui::test]
+    fn the_trail_includes_the_list_whose_actions_show(cx: &mut TestAppContext) {
+        let picker = picker(vec![opening("fruit")], cx);
+        picker.update(cx, |picker, cx| {
+            picker.confirm(cx);
+            picker.push_level(
+                &path(&["fruit"]),
+                PickerLevel {
+                    actions: vec![action("eat")],
+                    ..level("Fruit", Some(vec![with_actions("apple", &["eat"])]))
+                },
+                cx,
+            );
+            assert!(picker.show_actions(false, cx));
+            assert_eq!(picker.trail(), ["Pick", "Fruit"]);
+            assert!(picker.go_back(cx));
+            assert_eq!(picker.trail(), ["Pick"]);
         });
     }
 
