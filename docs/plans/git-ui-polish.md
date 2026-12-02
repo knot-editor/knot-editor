@@ -127,6 +127,8 @@ The file watches keep reporting changes made outside Knot.
 - Repository rows in the changes view or other repository-aware surfaces
   beyond the ones above.
 - Nested lists in the project selector or other existing pickers.
+- A loading indicator in the Changes view while a repository's first status
+  pull runs (deferred; needs a `loading` mark on tree items).
 
 ## Checkpoints
 
