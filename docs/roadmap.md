@@ -52,17 +52,13 @@ hold the analyses that support some items.
 - **B001 — Explorer rename test flakes under load**
   - Depends on: none
   - Description: `explorer::rename_selects_the_stem_and_open_documents_follow`
-    failed once in about 4,400 runs under heavy load (hundreds of
-    `yes > /dev/null` processes beside 30 to 60 parallel runs of the test
-    binary): the "docs
-    already exists here" message never appeared after renaming `src` to
-    `docs`. A suspected cause, not confirmed: renaming an open file reveals
-    it twice, from the rename and from the document move, and the later
-    reveal can reselect `NOTES.md` after the test clicks `src`, so F2
-    renames the wrong row. It still fails after the tests became
-    deterministic: 5 of 4,500 runs with 40 parallel runs of the test binary
-    beside 100 `yes > /dev/null` processes. Print the edited row when the
-    wait times out, and stress until it fails.
+    fails about once in 1,000 runs under heavy load (40 parallel runs of the
+    test binary beside 100 `yes > /dev/null` processes): the "docs already
+    exists here" message never appears after renaming `src` to `docs`. A
+    suspected cause, not confirmed: renaming an open file reveals it twice,
+    and the later reveal can reselect `NOTES.md` after the test clicks `src`,
+    so F2 renames the wrong row. Print the edited row when the wait times
+    out, and stress until it fails.
 
 ## Architecture and technical debt
 
