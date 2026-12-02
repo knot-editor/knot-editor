@@ -72,6 +72,6 @@ command names freely, with no migrations or compatibility shims.
 - Don't write doc tests (code blocks in doc comments); write unit tests.
 - Keep the design simple: no abstractions "just in case", and no handling of
   extremely unlikely edge cases. This is a text editor used by humans.
-- Be brief and direct. The user knows the repo rules; don't recite them or ask
+- Be **BRIEF** and direct. The user knows the repo rules; don't recite them or ask
   permission for what was already asked.
 
