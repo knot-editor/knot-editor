@@ -532,13 +532,19 @@ impl Picker {
         self.levels.iter().map(|level| level.item.clone()).collect()
     }
 
-    /// The titles of the lists above the one shown, from the top.
+    /// The titles of the lists from the top down to the one shown; the action
+    /// list shows under the title of the list it belongs to.
     pub(crate) fn trail(&self) -> Vec<SharedString> {
-        self.levels
+        let mut trail: Vec<SharedString> = self
+            .levels
             .iter()
             .chain(self.in_actions.as_deref())
             .map(|level| level.title.clone().unwrap_or_default())
-            .collect()
+            .collect();
+        if self.in_actions.is_none() && !self.levels.is_empty() {
+            trail.push(self.title.clone().unwrap_or_default());
+        }
+        trail
     }
 
     /// Step back out of the action list or the level shown, as ← and Esc do.
@@ -2388,12 +2394,14 @@ mod tests {
             assert!(picker.show_actions(false, cx));
             assert_eq!(picker.trail(), ["Pick", "Fruit"]);
             assert!(picker.go_back(cx));
-            assert_eq!(picker.trail(), ["Pick"]);
+            assert_eq!(picker.trail(), ["Pick", "Fruit"]);
         });
     }
 
     #[gpui::test]
-    fn the_trail_names_the_lists_above_and_going_back_pops_one(cx: &mut TestAppContext) {
+    fn the_trail_names_the_lists_down_to_the_one_shown_and_going_back_pops_one(
+        cx: &mut TestAppContext,
+    ) {
         let picker = picker(vec![opening("fruit")], cx);
         picker.update(cx, |picker, cx| {
             assert!(picker.trail().is_empty());
@@ -2403,16 +2411,16 @@ mod tests {
                 level("Fruit", Some(vec![opening("apple")])),
                 cx,
             );
-            assert_eq!(picker.trail(), ["Pick"]);
+            assert_eq!(picker.trail(), ["Pick", "Fruit"]);
             picker.confirm(cx);
             picker.push_level(
                 &path(&["fruit", "apple"]),
                 level("Apple", Some(vec![leaf("gala")])),
                 cx,
             );
-            assert_eq!(picker.trail(), ["Pick", "Fruit"]);
+            assert_eq!(picker.trail(), ["Pick", "Fruit", "Apple"]);
             assert!(picker.go_back(cx));
-            assert_eq!(picker.trail(), ["Pick"]);
+            assert_eq!(picker.trail(), ["Pick", "Fruit"]);
             assert!(picker.go_back(cx));
             assert!(picker.trail().is_empty());
             assert!(!picker.go_back(cx));

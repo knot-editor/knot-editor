@@ -525,7 +525,7 @@ with its query, highlight, rows, and declarations, and the Cmd+K action list
 sits on top of the current one. ← on an empty query or Esc pops one level and
 restores it; Esc at the top level dismisses. In a nested list the search icon
 is a `‹` button that pops one level, and a muted line under the field gives the
-titles of the lists above (`Top › Fruit`) with `← back` at its right. The field is frozen while the
+titles of the lists from the top down to the one shown (`Top › Fruit`) with `← back` at its right. The field is frozen while the
 answer is pending. The owner's callback answers three kinds of asks over one
 channel: rows for a query, a level to open, and the highlight, each naming the
 `path` of IDs of the rows opened. A level's `onQuery` and rows are routed by that
