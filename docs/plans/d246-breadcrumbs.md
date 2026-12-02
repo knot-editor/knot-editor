@@ -108,54 +108,19 @@ app, `mem:` in tests), not only for `file:`. Later checkpoints open dropdowns
 from `breadcrumb-N` segments of `EditorView`'s strip, which has no click
 handling yet.
 
-### 2. Single-level dropdown (implemented, awaiting review)
+### 2. Single-level dropdown ✅
 
-Deliverables:
-- The popup model in `knot-model` with one level: the rows in entry order,
-  selection, query and filtered rows, and listing generations. Tests for each
-  transition and for stale listings.
-- The native popup in `src/app`: one level anchored below a segment, rows with
-  icons and dimmed ignored entries, pointer hover and clicks, keys in the
-  `Popup` focus layer, Escape clearing the query and then closing, dismissal
-  on an outside click or blur, and refocusing the editor.
-- Listing through `files::list` off the foreground, applying a result only
-  while its popup and generation are live, with an error row on failure.
-- Opening a file through `open_document` in the editor's pane (preview as the
-  explorer does), Shift+Enter to the right. Folder rows do nothing yet.
-- Docs: the dropdown in the Breadcrumbs section, the popup in
-  `docs/architecture/commands.md` next to context menus, and a decision entry
-  in `docs/decisions/semantic-ui.md` (native anchored popup over the centered
-  picker; nested lists over a tree) with its index line.
-
-Validation: model tests; app tests that clicking a segment lists a memory
-filesystem directory with folders first, the file segment selects the current
-file, typing filters, Enter opens the file as a preview in the same pane,
-Shift+Enter splits, Escape clears and then closes, and a listing that arrives
-after the popup closed changes nothing; `just check`.
-
-Review gate: the look and feel of one dropdown in a real project: anchoring,
-rows, filtering, and opening files.
-
-Implementation note: the dropdown opens files through
-`start_resource_operation` directly, since `open_document` needs an extension
-caller that a native click does not have; the path and preview behavior are
-the same.
-
-**Implementation context:**
-- Popup focus layer and dismissal: `Focus::Popup` in `src/app/product.rs`
-  and the helper in `src/app/context_menu.rs`, whose dismissal and refocus
-  flow the new popup follows (it is not a gpui-component menu, since it needs
-  filtering, nesting, and async rows).
-- Anchored native surfaces to mirror: `src/app/completion.rs`
-  (`render_completion` positioned from an anchor) and
-  `src/app/editor/popovers.rs`.
-- Listing: `knot_model::files::list` in `crates/knot-model/src/files.rs`,
-  `files_ignore_policy` in `src/app/settings.rs`.
-- Icons: `src/app/icons.rs` and the icon registry used by tree rows in
-  `src/app/tree_view.rs`.
-- Matching: `crates/knot-model/src/matching.rs`.
-- Opening: `open_document` in `src/app/product/operations.rs` with a
-  `DocumentDestination` for the editor's pane.
+Done and approved. The dropdown, its keys, and opening are described in
+[Breadcrumbs](../architecture/editor-and-languages.md#breadcrumbs), the popup
+focus layer in [context menus](../architecture/commands.md#context-menus), and
+the rationale in the
+[decision](../decisions/semantic-ui.md#breadcrumb-dropdowns). Material
+decisions: files open through `start_resource_operation` directly, since
+`open_document` needs an extension caller a native click lacks, with the same
+path and preview behavior; `picker_row` gained a `compact` mode, which the
+dropdown uses with the strip's text size. Later checkpoints extend
+`ListPopup` in `knot-model` and `src/app/product/breadcrumbs.rs`, which hold
+one level.
 
 ### 3. Nested levels
 
