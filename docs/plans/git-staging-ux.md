@@ -48,7 +48,7 @@ Done: `vcs.stageFile` and `vcs.unstageFile` call the backend's `stage` and
 when there is nothing to do, until D250 and D251 give commands an availability
 condition and a lighter banner.
 
-### 2. Ignore Whitespace
+### 2. Ignore Whitespace ✅
 
 Implementation context: `extensions/@knot/diff/src/extension.ts` (setting
 beside `diff.layout`, a per-tab flag in `Open`, a command like

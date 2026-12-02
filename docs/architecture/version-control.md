@@ -265,6 +265,11 @@ inline blocks of a staged hunk use the dimmer `diff.added.staged`,
 `diff.modified.staged`, `diff.removed.staged`, and the `.background.staged` forms
 of the three band colors, all defined by the package.
 
+The `diff.ignoreWhitespace` setting picks whether a tab opens ignoring
+whitespace-only differences, and `diff.toggleIgnoreWhitespace` (a toolbar
+button, pressed while on) switches an open one; every comparison of the tab
+passes it to `diff()`.
+
 The `diff.layout` setting picks how a tab opens, and `diff.toggleLayout` (a
 toolbar button) switches an open one. Inline keeps only the `modified`
 editor and drops the strip and the scroll link; the package shows each hunk's

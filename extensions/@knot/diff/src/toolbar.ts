@@ -1,5 +1,6 @@
 // The diff tab's toolbar: the position among the differences, navigation, the
-// unchanged-run toggle, the layout switch, and the actions the opener supplies.
+// unchanged-run toggle, the whitespace and layout switches, and the actions the
+// opener supplies.
 import type { CompositeToolbarItem, DiffHunk, JsonValue } from "knot";
 import type { Side } from "./hunks.js";
 
@@ -24,11 +25,11 @@ export function positionOf(hunks: readonly DiffHunk[], side: Side, line: number)
 
 /** The toolbar's items; the layout button shows the layout it switches to, and the fold button what it does next. */
 export function toolbarOf(
-  state: { hunks: readonly DiffHunk[]; position: number; layout: "sideBySide" | "inline"; collapsed: boolean },
+  state: { hunks: readonly DiffHunk[]; position: number; layout: "sideBySide" | "inline"; collapsed: boolean; ignoreWhitespace: boolean },
   actions: readonly OpenerAction[],
-  commands: { previous: string; next: string; layout: string; collapse: string },
+  commands: { previous: string; next: string; layout: string; collapse: string; ignoreWhitespace: string },
 ): CompositeToolbarItem[] {
-  const { hunks, position, layout, collapsed } = state;
+  const { hunks, position, layout, collapsed, ignoreWhitespace } = state;
   return [
     {
       badge: {
@@ -49,8 +50,14 @@ export function toolbarOf(
       command,
       ...(given === undefined ? {} : { arguments: given }),
     })),
-    // How the diff is shown sits apart, at the right.
+    // How the diff is compared and shown sits apart, at the right.
     { spacer: true },
+    {
+      label: "Ignore Whitespace",
+      icon: "diff.ignoreWhitespace",
+      command: commands.ignoreWhitespace,
+      toggled: ignoreWhitespace,
+    },
     {
       label: layout === "inline" ? "Show Side by Side" : "Show Inline",
       icon: `diff.layout.${layout}`,

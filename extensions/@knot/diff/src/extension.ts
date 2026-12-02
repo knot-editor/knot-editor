@@ -50,6 +50,8 @@ declare module "knot" {
     "diff.layout": "sideBySide" | "inline";
     /** Whether a diff opens with its long unchanged runs hidden. */
     "diff.collapseUnchanged": boolean;
+    /** Whether a diff opens ignoring whitespace-only differences. */
+    "diff.ignoreWhitespace": boolean;
     /** Unchanged lines kept beside each change when runs are hidden. */
     "diff.contextLines": number;
   }
@@ -59,6 +61,7 @@ export const NEXT_HUNK = "diff.nextHunk";
 export const PREVIOUS_HUNK = "diff.previousHunk";
 export const TOGGLE_LAYOUT = "diff.toggleLayout";
 export const TOGGLE_COLLAPSE = "diff.toggleCollapseUnchanged";
+export const TOGGLE_IGNORE_WHITESPACE = "diff.toggleIgnoreWhitespace";
 export const COMPARE_WITH_SAVED = "diff.compareWithSaved";
 
 type Layout = "sideBySide" | "inline";
@@ -90,6 +93,8 @@ type Open = {
   composite: CompositeInstance;
   parts: [Part, Part];
   layout: Layout;
+  /** Whether whitespace-only differences are left out of the comparison. */
+  ignoreWhitespace: boolean;
   hunks: readonly DiffHunk[];
   /** The text between the sides whose changes are drawn dimmer, null when there is none. */
   staged: string | null;
@@ -178,6 +183,12 @@ export async function start(): Promise<Disposable> {
     description: "Whether a diff opens with each long run of unchanged lines hidden behind a row that reveals them.",
   });
   await settings.define({
+    key: "diff.ignoreWhitespace",
+    type: "boolean",
+    default: false,
+    description: "Whether a diff opens ignoring differences in whitespace; the toolbar's Ignore Whitespace button changes one open tab.",
+  });
+  await settings.define({
     key: "diff.contextLines",
     type: "integer",
     default: 3,
@@ -189,6 +200,7 @@ export async function start(): Promise<Disposable> {
   await icons.define("diff.next", { lucide: "arrow-down" });
   await icons.define("diff.collapse", { lucide: "fold-vertical" });
   await icons.define("diff.expand", { lucide: "unfold-vertical" });
+  await icons.define("diff.ignoreWhitespace", { lucide: "space" });
   await icons.define("diff.layout.sideBySide", { lucide: "rows-2" });
   await icons.define("diff.layout.inline", { lucide: "columns-2" });
   const registration: CompositeRegistration = await workbench.registerComposite({ id: "diff.view" });
@@ -223,16 +235,23 @@ export async function start(): Promise<Disposable> {
     layout === "inline" ? null : scrollLink(hunks);
 
   /** The tab's toolbar for the diff's current hunks, caret, layout, and actions. */
-  const toolbar = (diffView: Pick<Open, "hunks" | "caret" | "layout" | "actions" | "collapsed">, style = diffView.layout) =>
+  const toolbar = (diffView: Pick<Open, "hunks" | "caret" | "layout" | "actions" | "collapsed" | "ignoreWhitespace">, style = diffView.layout) =>
     toolbarOf(
       {
         hunks: diffView.hunks,
         position: positionOf(diffView.hunks, diffView.caret.side, diffView.caret.line),
         layout: style,
         collapsed: diffView.collapsed,
+        ignoreWhitespace: diffView.ignoreWhitespace,
       },
       diffView.actions,
-      { previous: PREVIOUS_HUNK, next: NEXT_HUNK, layout: TOGGLE_LAYOUT, collapse: TOGGLE_COLLAPSE },
+      {
+        previous: PREVIOUS_HUNK,
+        next: NEXT_HUNK,
+        layout: TOGGLE_LAYOUT,
+        collapse: TOGGLE_COLLAPSE,
+        ignoreWhitespace: TOGGLE_IGNORE_WHITESPACE,
+      },
     );
 
   async function makePart(spec: SideSpec): Promise<Part> {
@@ -452,7 +471,7 @@ export async function start(): Promise<Disposable> {
   /** Compares the sides and shows the result; an edit that raced it is compared again by its own notification. */
   async function refresh(diffView: Open) {
     const [original, modified] = diffView.parts;
-    const result = await diff(original.buffer, modified.buffer);
+    const result = await diff(original.buffer, modified.buffer, { ignoreWhitespace: diffView.ignoreWhitespace });
     const flags = await flagsOf(result.hunks, diffView.staged, modified.buffer);
     const changed = !same(result.hunks, diffView.hunks) || !same(flags, diffView.flags);
     diffView.hunks = result.hunks;
@@ -531,12 +550,13 @@ export async function start(): Promise<Disposable> {
   }) {
     const parts: [Part, Part] = [await makePart(options.original), await makePart(options.modified)];
     try {
-      const { hunks } = await diff(parts[0].buffer, parts[1].buffer);
+      const ignoreWhitespace = (await settings.get("diff.ignoreWhitespace")) === true;
+      const { hunks } = await diff(parts[0].buffer, parts[1].buffer, { ignoreWhitespace });
       const style: Layout = (await settings.get("diff.layout")) === "inline" ? "inline" : "sideBySide";
       const staged = options.staged ?? null;
       const flags = await flagsOf(hunks, staged, parts[1].buffer);
       const shape = { parts, hunks, flags, layout: style };
-      const state = { hunks, layout: style, collapsed: false, actions: options.actions ?? [], caret: { side: "modified" as Side, line: options.line ?? 0 } };
+      const state = { hunks, layout: style, collapsed: false, ignoreWhitespace, actions: options.actions ?? [], caret: { side: "modified" as Side, line: options.line ?? 0 } };
       const scroll = link(shape);
       const composite = await registration.open({
         title: options.title ?? titleOf(parts),
@@ -553,6 +573,7 @@ export async function start(): Promise<Disposable> {
         composite,
         parts,
         layout: style,
+        ignoreWhitespace,
         hunks,
         staged,
         flags,
@@ -661,6 +682,15 @@ export async function start(): Promise<Disposable> {
     kick(diffView);
   };
 
+  /** Switches the focused diff between comparing whitespace and ignoring it. */
+  const toggleIgnoreWhitespace = async ({ target }: CommandContext) => {
+    const diffView = [...open.values()].find((candidate) => candidate.composite.target === target.viewTarget);
+    if (diffView === undefined) commands.unavailable();
+    diffView.ignoreWhitespace = !diffView.ignoreWhitespace;
+    await refresh(diffView);
+    await showToolbar(diffView);
+  };
+
   /** Hides the unchanged runs of the focused diff, or shows them all when some are hidden. */
   const toggleCollapse = async ({ target }: CommandContext) => {
     const diffView = [...open.values()].find((candidate) => candidate.composite.target === target.viewTarget);
@@ -712,6 +742,10 @@ export async function start(): Promise<Disposable> {
       title: "Toggle Diff Layout",
       keywords: ["side by side"],
       description: "Switch the diff between side by side and inline.",
+    }),
+    await commands.register(TOGGLE_IGNORE_WHITESPACE, toggleIgnoreWhitespace, {
+      title: "Toggle Diff Ignore Whitespace",
+      description: "Switch the diff between showing and ignoring differences in whitespace.",
     }),
     await commands.register(TOGGLE_COLLAPSE, toggleCollapse, {
       title: "Toggle Collapse Unchanged",

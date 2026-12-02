@@ -46,6 +46,12 @@ await commands.register("probe.document", async () => {
 await commands.register("probe.replace", async () => {
   await (await diffs.client()).setText({ id: open, side: "original", text: "a\nb\nc\nd\ne\nf\ng\nh\ni\n" });
 });
+await commands.register("probe.spaces", async () => {
+  open = await (await diffs.client()).open({
+    original: { label: "HEAD", text: "a\n\tb\nc\n" },
+    modified: { label: "Now", text: "a\n    b\nc\n" },
+  });
+});
 await commands.register("probe.close", async () => {
   await (await diffs.client()).close(open);
 });
@@ -137,6 +143,7 @@ fn a_diff_of_snapshots_shows_bands_wedges_and_a_strip_in_a_composite_tab(cx: &mu
             "diff.nextHunk",
             "diff.toggleCollapseUnchanged",
             "",
+            "diff.toggleIgnoreWhitespace",
             "diff.toggleLayout"
         ]
     );
@@ -216,6 +223,7 @@ fn the_diff_layout_setting_opens_a_diff_inline_and_hunk_commands_follow_the_modi
             "diff.nextHunk",
             "diff.toggleCollapseUnchanged",
             "",
+            "diff.toggleIgnoreWhitespace",
             "diff.toggleLayout"
         ]
     );
@@ -589,6 +597,30 @@ fn inline_hides_only_the_modified_side_and_the_original_follows_when_it_returns(
     wait_until(cx, |cx| window.composite_editors(cx).len() == 2);
     wait_until(cx, |cx| !hidden(&window, cx)[0].is_empty());
     assert_eq!(hidden(&window, cx), [vec![13..101], vec![23..111]]);
+}
+
+#[gpui::test]
+fn the_toolbar_button_compares_without_whitespace_for_the_open_tab_only(cx: &mut TestAppContext) {
+    let product = TestProduct::launch(packages(), cx);
+    let window = product.active_window(cx);
+    run(&window, "probe.spaces", cx);
+    wait_until(cx, |cx| !window.composite_links(cx).is_empty());
+    assert_eq!(window.composite_links(cx).len(), 1);
+
+    run(&window, "diff.toggleIgnoreWhitespace", cx);
+    wait_until(cx, |cx| window.composite_links(cx).is_empty());
+
+    run(&window, "diff.toggleIgnoreWhitespace", cx);
+    wait_until(cx, |cx| window.composite_links(cx).len() == 1);
+
+    // The setting picks how a tab opens.
+    product.set_setting("diff.ignoreWhitespace", true.into(), cx);
+    // The tab closing under the command is what rejects it.
+    window.run_command("probe.close", cx);
+    wait_until(cx, |cx| window.composite_titles(cx).is_empty());
+    run(&window, "probe.spaces", cx);
+    wait_until(cx, |cx| !window.composite_editors(cx).is_empty());
+    assert!(window.composite_links(cx).is_empty());
 }
 
 #[gpui::test]
