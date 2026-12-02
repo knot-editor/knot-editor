@@ -1,5 +1,5 @@
 // The explorer's rows: identities, ordering, and the tree items of a folder.
-import { platform } from "knot";
+import { homeUri, platform } from "knot";
 import type { FileEntry, TreeAction, TreeItem, WorkspaceRoot } from "knot";
 import type { Lister } from "./chains.js";
 import { followChain, type Chain, type ChainEntry } from "../../../lib/tree/src/compact.js";
@@ -121,7 +121,7 @@ export function entryItem(root: string, entry: FileEntry, chain: Chain | null = 
   };
 }
 
-/** A root's row, expanded, labelled by its folder name and described by its path. */
+/** A root's row, expanded, labelled by its folder name and described by its parent folder. */
 export function rootItem(root: WorkspaceRoot): TreeItem {
   const name = nameOf(root.uri);
   const id = rowId(root.id, root.uri);
@@ -129,7 +129,7 @@ export function rootItem(root: WorkspaceRoot): TreeItem {
     id,
     actions: menuActions(id, root.uri, true, true),
     label: name === "" ? root.uri : name,
-    description: displayPath(root.uri),
+    description: parentPath(root.uri, homeUri),
     icon: { folder: name },
     collapsibleState: "expanded",
     dropTarget: true,
@@ -149,6 +149,20 @@ export function openFolderItem(): TreeItem {
 }
 
 /** The path of a file URI, else the URI. */
+/**
+ * The folder holding `uri` as a path, with the home folder shown as `~`. The
+ * row's label already names the folder itself.
+ */
+export function parentPath(uri: string, home: string | null): string {
+  const path = displayPath(uri).replace(/\/+$/, "");
+  const parent = path.slice(0, path.lastIndexOf("/")) || "/";
+  if (home === null) return parent;
+  const homePath = displayPath(home).replace(/\/+$/, "");
+  if (homePath === "") return parent;
+  if (parent === homePath) return "~";
+  return parent.startsWith(`${homePath}/`) ? `~${parent.slice(homePath.length)}` : parent;
+}
+
 export function displayPath(uri: string): string {
   const match = /^file:\/\/[^/]*(\/.*)$/.exec(trimmed(uri));
   if (match === null) return uri;

@@ -5,7 +5,7 @@ import * as host from "knot/testing";
 import { start } from "../src/extension.js";
 import { chainLister } from "../src/chains.js";
 import { createState } from "../src/state.js";
-import { ACTIVATE, JOIN_CHAIN, OPEN_FOLDER, SPLIT_CHAIN, VIEW_ID, idPath, parseRowId, rowId } from "../src/rows.js";
+import { ACTIVATE, JOIN_CHAIN, OPEN_FOLDER, parentPath, SPLIT_CHAIN, VIEW_ID, idPath, parseRowId, rowId } from "../src/rows.js";
 
 const ROOT = "file:///work/app";
 const OTHER = "file:///work/lib";
@@ -35,7 +35,7 @@ test("every root of the window is a top-level row", async () => {
   const [app, lib] = await children();
   assert.deepEqual(labels([app!, lib!]), ["app", "lib"]);
   assert.equal(app?.collapsibleState, "expanded");
-  assert.equal(app?.description, "/work/app");
+  assert.equal(app?.description, "/work");
   assert.deepEqual(app?.icon, { folder: "app" });
   assert.notEqual(app?.id, lib?.id);
 });
@@ -388,4 +388,14 @@ test("reveal goes through the rows of a split chain, and the setting resets the 
   await host.run("explorer.toggle-compact-folders");
   await host.run("explorer.toggle-compact-folders");
   assert.equal((await libRow()).lib.label, "lib/main/java");
+});
+
+test("a root is described by its parent folder, with the home folder as a tilde", () => {
+  const home = "file:///Users/me";
+  assert.equal(parentPath("file:///Users/me/src/app", home), "~/src");
+  assert.equal(parentPath("file:///Users/me/app", home), "~");
+  assert.equal(parentPath("file:///Users/mem/app", home), "/Users/mem");
+  assert.equal(parentPath("file:///work/app/", home), "/work");
+  assert.equal(parentPath("file:///app", null), "/");
+  assert.equal(parentPath("file:///Users/me/src/app", null), "/Users/me/src");
 });
