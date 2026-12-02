@@ -406,6 +406,22 @@ is a separate action, as in Zed, Sublime Text, Emacs, Vim, and JetBrains.
 
 Reference: [status bar](../architecture/workbench-and-lifecycle.md#status-bar).
 
+## Breadcrumb dropdowns
+
+A breadcrumb segment opens a native anchored popup rather than the centered
+picker or a gpui-component menu. The list belongs under the segment that was
+clicked, as in VS Code, Xcode, and IntelliJ, and it needs type-to-narrow with
+the shared matcher, rows that arrive after an asynchronous listing, and
+nesting, which neither a menu nor a centered picker offers. Folders open
+nested lists rather than expanding a tree, as IntelliJ and Xcode do, so a
+list never grows taller than the window and each level keeps one query. Rows
+come from `files::list` with the window's ignore policy, which dims ignored
+entries instead of hiding them from a path the user is already on. The popup
+state is model data with no file-specific policy, so the symbol segments of
+D236 can reuse it.
+
+Reference: [breadcrumbs](../architecture/editor-and-languages.md#breadcrumbs).
+
 ## Generated text surfaces
 
 Generated output that benefits from text interaction uses ordinary buffers and

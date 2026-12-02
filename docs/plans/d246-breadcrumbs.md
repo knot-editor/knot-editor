@@ -108,7 +108,7 @@ app, `mem:` in tests), not only for `file:`. Later checkpoints open dropdowns
 from `breadcrumb-N` segments of `EditorView`'s strip, which has no click
 handling yet.
 
-### 2. Single-level dropdown
+### 2. Single-level dropdown (implemented, awaiting review)
 
 Deliverables:
 - The popup model in `knot-model` with one level: the rows in entry order,
@@ -135,6 +135,11 @@ after the popup closed changes nothing; `just check`.
 
 Review gate: the look and feel of one dropdown in a real project: anchoring,
 rows, filtering, and opening files.
+
+Implementation note: the dropdown opens files through
+`start_resource_operation` directly, since `open_document` needs an extension
+caller that a native click does not have; the path and preview behavior are
+the same.
 
 **Implementation context:**
 - Popup focus layer and dismissal: `Focus::Popup` in `src/app/product.rs`

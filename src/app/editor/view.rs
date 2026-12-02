@@ -74,6 +74,9 @@ pub struct EditorView {
     /// The roots of the window presenting this editor, which its breadcrumb
     /// strip is relative to; `None` for an editor with no strip.
     pub(super) workspace_roots: Option<Vec<knot_model::resource::ResourceUri>>,
+    /// Where each breadcrumb segment of the last layout sits in the window,
+    /// by its index in the strip.
+    pub(super) breadcrumb_bounds: std::rc::Rc<std::cell::RefCell<Vec<Bounds<Pixels>>>>,
     #[cfg(test)]
     pub(super) paint_count: u64,
     _editor_subscription: Subscription,
@@ -181,6 +184,7 @@ impl EditorView {
             focused_field: None,
             history_was_focused: false,
             workspace_roots: None,
+            breadcrumb_bounds: Default::default(),
             #[cfg(test)]
             paint_count: 0,
             _editor_subscription: editor_subscription,

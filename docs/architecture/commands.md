@@ -291,6 +291,11 @@ Shift, keeps it from opening. While a menu is open the window's focus is
 `Focus::Popup`: only global bindings match, and other keys reach the menu's own
 actions.
 
+The breadcrumb dropdown ([breadcrumbs](editor-and-languages.md#breadcrumbs))
+takes the same `Focus::Popup` layer but is native: it handles its own key
+downs for typing and selection, because it filters and loads rows
+asynchronously, which gpui-component's menu does not.
+
 ### File commands
 
 `file.copy-path`, `file.copy-relative-path`, `file.copy-name`, and `file.reveal`

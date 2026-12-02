@@ -2,7 +2,11 @@
 
 use super::*;
 use crate::app::convert::ThemePaint as _;
-use knot_model::{breadcrumbs::segments, resource::ResourceUri};
+use gpui_component::ElementExt as _;
+use knot_model::{
+    breadcrumbs::{Segment, segments},
+    resource::ResourceUri,
+};
 
 /// The home directory as a resource, which paths outside the workspace roots
 /// start from when they are under it.
@@ -15,6 +19,21 @@ fn home() -> Option<&'static ResourceUri> {
     });
     HOME.as_ref()
 }
+
+/// A click on a breadcrumb segment, which opens its dropdown in the window
+/// holding the editor.
+#[derive(Clone)]
+pub(crate) struct BreadcrumbClick {
+    pub segment: Segment,
+    /// The file the editor shows.
+    pub current: ResourceUri,
+    /// The bottom-left corner of the clicked segment, in the window.
+    pub anchor: Point<Pixels>,
+    pub window: AnyWindowHandle,
+    pub focus: WeakFocusHandle,
+}
+
+impl EventEmitter<BreadcrumbClick> for EditorView {}
 
 const SEPARATOR: &str = "›";
 /// Padding on each side of a segment's label, at 100% zoom.
@@ -92,11 +111,37 @@ impl EditorView {
             path.drain(..dropped);
         }
         let last = path.len() - 1;
+        let bounds = self.breadcrumb_bounds.clone();
+        bounds.borrow_mut().resize(path.len(), Bounds::default());
         let children = path.into_iter().enumerate().flat_map(|(index, segment)| {
             let selector = format!("breadcrumb-{index}");
+            let place = bounds.clone();
+            let clicked = segment.clone();
+            let current = uri.clone();
             let label = div()
                 .id(SharedString::from(selector.clone()))
                 .debug_selector(move || selector)
+                .on_prepaint(move |bounds, _, _| {
+                    if let Some(slot) = place.borrow_mut().get_mut(index) {
+                        *slot = bounds;
+                    }
+                })
+                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    let Some(bounds) = this.breadcrumb_bounds.borrow().get(index).copied() else {
+                        return;
+                    };
+                    let click = BreadcrumbClick {
+                        segment: clicked.clone(),
+                        current: current.clone(),
+                        anchor: bounds.bottom_left(),
+                        window: window.window_handle(),
+                        focus: this.focus.downgrade(),
+                    };
+                    cx.emit(click.clone());
+                    // Open it once this event has been handled.
+                    cx.defer(move |cx| crate::app::product::open_breadcrumb_dropdown(click, cx));
+                }))
                 .flex_shrink_0()
                 .px(crate::app::zoom::rems(SEGMENT_PADDING))
                 .rounded(crate::app::zoom::rems(crate::app::tokens::radius::SM))

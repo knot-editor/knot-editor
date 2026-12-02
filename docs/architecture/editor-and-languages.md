@@ -335,6 +335,22 @@ bookkeeping. A strip too narrow for the path drops its leading segments and
 keeps the file's. Painting never calls JavaScript, and the colors are the
 `breadcrumbs.*` keys.
 
+Clicking a segment opens a dropdown under it, owned by the window
+(`src/app/product/breadcrumbs.rs`), listing the segment's folder, or for the
+file's segment the file's siblings with the file selected. Folders come first,
+then files, each sorted by name with the icon registry's icons; the window's
+ignore policy hides entries and the dropdown dims ignored ones. The list is
+`knot_model::popup_list::ListPopup`: rows, selection, and a query that narrows
+them through the shared matcher, plus the generation of the listing it awaits,
+so a result applies only while its dropdown is open. The window reads the
+folder with `files::list` off the foreground and shows a message row when it
+fails. While it is open the window's focus layer is `Focus::Popup`: typing
+narrows the rows, Up and Down move, Escape clears the query and then closes,
+and a click outside or a blur closes. Enter or a click on a file opens it in
+the editor's pane through the open path, as a preview when preview tabs are on;
+Shift+Enter opens it in a split to the right. Closing returns focus to the
+editor.
+
 ### Editor popovers
 
 An editor can float popovers over its text, anchored to a range of its lines.

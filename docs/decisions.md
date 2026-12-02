@@ -108,6 +108,9 @@ touches.
   to the keymap first; a gutter strip names the lines it explains.
 - [Status bar](decisions/semantic-ui.md#status-bar): native bar, extension
   items with per-window values.
+- [Breadcrumb dropdowns](decisions/semantic-ui.md#breadcrumb-dropdowns):
+  native anchored popup over the centered picker; nested lists over a tree;
+  ignored entries dimmed.
 - [Generated text surfaces](decisions/semantic-ui.md#generated-text-surfaces):
   ordinary buffers and views; documents have no generated state; diagnostic
   reports are clean untitled Markdown documents, not overlays.

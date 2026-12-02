@@ -8,6 +8,7 @@
 
 mod bars;
 mod breadcrumbs;
+pub(crate) use breadcrumbs::BreadcrumbClick;
 mod completion;
 mod gap;
 mod gutter;
