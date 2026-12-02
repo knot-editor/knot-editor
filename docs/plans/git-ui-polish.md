@@ -137,42 +137,17 @@ multi-repo window and always adds the path to the tooltip;
 `extensions/@knot/git/src/operation.ts` (`nameInMultiRepo`) names the
 repository in `remotes.ts`.
 
-### 2. Nested picker lists (implemented; awaiting review gate)
+### 2. Nested picker lists ✅
 
-Deliverables: `opens`, `onOpen(path)`, level stack navigation, `path` on
-results, `PickerOptions.path`, and `onHighlight(id, path)`, typed in
-`knot.d.ts` and documented in the semantic UI reference.
+Done and reviewed. Behavior is in [semantic UI](../architecture/semantic-ui.md)
+and `docs/extension-api/ui.md`; the level stack lives in `src/app/picker.rs`.
 
-**Implementation context**: `src/app/picker.rs` already sets rows aside for
-the Cmd+K list (`SavedRows`, `in_actions`, `show_actions`); generalize that to
-a stack of levels of which the action list is one. `src/app/picker_queries.rs`
-for `onQuery` levels, `src/app/transient.rs` for showing and settling,
-`crates/knot-protocol/src/lib.rs` for the transport types, the picker handler
-in `src/app/extensions/host/handlers.rs`, and
-`crates/knot-host/src/js/bootstrap.ts` / `knot.d.ts` for the API, where
-`onOpen` is a callback like `onQuery`. Mirror the existing picker tests in
-`src/app/product/tests` and `scripts/extensions/testing`.
+### 3. Nested picker navigation affordance ✅
 
-Validation: three-level navigation with items and `onQuery` levels, ← and Esc
-restoring query and highlight, action lists inside a nested level, results
-carrying `path`, a deep initial `path`; `just check`.
+Done and reviewed. A nested list, or an action list, replaces the search icon
+with a `‹` back button and shows the titles of the lists above with `← back`;
+see [semantic UI](../architecture/semantic-ui.md).
 
-Review gate: `Try:` commands opening a three-level picker.
-
-### 3. Nested picker navigation affordance (implemented; awaiting review gate)
-
-Review of checkpoint 2 showed a nested list gives no sign that ← goes back.
-
-Deliverables: in a nested list, the search icon becomes a clickable `‹` that
-pops one level; a muted line under the field shows the titles of the lists
-above, `Top › Fruit`, with `← back` at its right; nothing extra at the top
-level. The level titles come from the stack, so the line follows ← and a deep
-`PickerOptions.path`. Document it in the semantic UI reference.
-
-Validation: picker tests for the line's titles and the button popping a level;
-`just check`.
-
-Review gate: `Try:` commands from checkpoint 2, including the deep one.
 
 ### 4. Git pickers
 
