@@ -2,7 +2,7 @@
 // deleting local ones.
 import { workbench } from "knot";
 import { git, gitLogged } from "./git.js";
-import { fail, perform, reason } from "./operation.js";
+import { fail, perform, reason, saveAll } from "./operation.js";
 
 export type Branches = {
   /** The checked out branch, or null when HEAD is detached. */
@@ -37,6 +37,7 @@ export async function branches(repository: string): Promise<Branches> {
 
 /** Checks out a local branch, or a remote one by its local namesake or a new tracking branch. */
 export async function checkout(repository: string, name: string, remote: boolean) {
+  if (!(await saveAll())) return;
   if (!remote) {
     await perform(repository, ["switch", name]);
     return;

@@ -3,7 +3,7 @@
 import { workbench } from "knot";
 import { vcs } from "@knot/vcs";
 import { git, gitLogged } from "./git.js";
-import { fail, reason } from "./operation.js";
+import { fail, reason, saveAll } from "./operation.js";
 
 /** Shows `label` on the repository's ref item while `run` runs. */
 export async function busy<T>(repository: string, label: string, run: () => Promise<T>): Promise<T> {
@@ -37,11 +37,13 @@ export async function fetch(repository: string) {
 
 /** Pulls the current branch from its upstream, as the user's `pull.*` configuration says. */
 export async function pull(repository: string) {
+  if (!(await saveAll())) return;
   await remote(repository, "Pulling…", ["pull"], "Pulled.");
 }
 
 /** Pushes the current branch; with no upstream, to a remote the user picks when there are several, setting it. */
 export async function push(repository: string) {
+  if (!(await saveAll())) return;
   const upstream = await git(repository, ["rev-parse", "--abbrev-ref", "@{u}"]);
   if (upstream?.exitCode === 0) {
     await remote(repository, "Pushing…", ["push"], "Pushed.");

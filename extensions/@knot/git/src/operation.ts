@@ -28,6 +28,13 @@ export async function fail(message: string) {
   });
 }
 
+/** Saves every modified document, so the repository action sees saved files; raises an error notice and resolves false when a save fails. */
+export async function saveAll(): Promise<boolean> {
+  if ((await commands.invoke("file.save-all")).kind === "completed") return true;
+  await fail("Saving the modified files failed; nothing was done.");
+  return false;
+}
+
 /**
  * Runs `git args` in `repository` through the log. On failure it raises the
  * error notice and resolves null; `args[0]` names the operation otherwise.

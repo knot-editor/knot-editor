@@ -259,3 +259,63 @@ fn delete_branch_confirms_before_forcing_an_unmerged_one(cx: &mut TestAppContext
     assert_eq!(command.finish(cx), CommandOutcome::Completed);
     assert_eq!(branches(directory.path()), ["main"]);
 }
+
+/// Opens `a.txt` of `directory` and types `text` at its start, unsaved.
+fn edit_a(window: &TestWindow, directory: &Path, text: &str, cx: &mut TestAppContext) {
+    window.open_path(&directory.join("a.txt"), cx);
+    window.type_input(text, cx);
+}
+
+#[gpui::test]
+fn a_checkout_saves_the_modified_files_first(cx: &mut TestAppContext) {
+    let directory = resolved_tempdir();
+    repository(directory.path(), None);
+    let (product, window) = launch(cx);
+    product.set_setting("files.autoSave.onFocusChange", false.into(), cx);
+    edit_a(&window, directory.path(), "typed ", cx);
+    assert_eq!(
+        std::fs::read_to_string(directory.path().join("a.txt")).unwrap(),
+        "a\n"
+    );
+    let command = window.start_command_with_text(
+        "git.checkout",
+        &[("repository", &uri(directory.path()))],
+        cx,
+    );
+    wait_until(cx, |cx| !window.picker_labels(cx).is_empty());
+    window.type_input("other", cx);
+    wait_until(cx, |cx| window.picker_labels(cx) == ["other"]);
+    window.press("enter", cx);
+    assert_eq!(command.finish(cx), CommandOutcome::Completed);
+    assert_eq!(current(directory.path()), "other");
+    assert_eq!(
+        std::fs::read_to_string(directory.path().join("a.txt")).unwrap(),
+        "typed a\n"
+    );
+}
+
+#[gpui::test]
+fn a_checkout_stops_when_a_file_cannot_be_saved(cx: &mut TestAppContext) {
+    use std::os::unix::fs::PermissionsExt;
+    let directory = resolved_tempdir();
+    repository(directory.path(), None);
+    let (product, window) = launch(cx);
+    product.set_setting("files.autoSave.onFocusChange", false.into(), cx);
+    edit_a(&window, directory.path(), "typed ", cx);
+    let permissions =
+        |mode| std::fs::set_permissions(directory.path(), PermissionsExt::from_mode(mode));
+    permissions(0o555).unwrap();
+    let command = window.start_command_with_text(
+        "git.checkout",
+        &[("repository", &uri(directory.path()))],
+        cx,
+    );
+    wait_until(cx, |cx| !window.picker_labels(cx).is_empty());
+    window.type_input("other", cx);
+    wait_until(cx, |cx| window.picker_labels(cx) == ["other"]);
+    window.press("enter", cx);
+    command.finish(cx);
+    permissions(0o755).unwrap();
+    assert_eq!(current(directory.path()), "main");
+    wait_until(cx, |cx| !product.notice_messages(cx).is_empty());
+}

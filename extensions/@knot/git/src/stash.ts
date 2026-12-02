@@ -1,7 +1,7 @@
 // Stashes: saving the working changes, and applying, popping, or dropping a saved one.
 import { workbench } from "knot";
 import { gitLogged } from "./git.js";
-import { fail, reason } from "./operation.js";
+import { fail, reason, saveAll } from "./operation.js";
 
 /** Asks for an optional message and stashes; `untracked` includes untracked files. */
 async function save(repository: string, untracked: boolean) {
@@ -9,7 +9,7 @@ async function save(repository: string, untracked: boolean) {
     title: untracked ? "Stash Including Untracked" : "Stash",
     placeholder: "Message (optional)",
   });
-  if (answer.kind !== "accepted") return;
+  if (answer.kind !== "accepted" || !(await saveAll())) return;
   const message = answer.value.trim();
   const args = ["stash", "push", ...(untracked ? ["-u"] : []), ...(message === "" ? [] : ["-m", message])];
   const output = await gitLogged(repository, args, undefined, { GIT_LITERAL_PATHSPECS: "0" });

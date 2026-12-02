@@ -247,6 +247,10 @@ export async function createPanel(deps: PanelDeps): Promise<Panel> {
       await notice({ message: "Enter a commit message." });
       return;
     }
+    if ((await commands.invoke("file.save-all")).kind !== "completed") {
+      await notice({ message: "Commit failed: saving the modified files failed.", severity: "error" });
+      return;
+    }
     let result: { summary: string } | null;
     try {
       result = await (await backendContract(repository.backend).client()).commit({

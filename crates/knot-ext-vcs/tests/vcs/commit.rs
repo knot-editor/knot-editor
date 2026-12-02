@@ -256,3 +256,41 @@ fn the_history_picker_recalls_an_earlier_message(cx: &mut TestAppContext) {
     window.press("enter", cx);
     wait_until(cx, |cx| window.tool_editors(TOOL, cx)[0] == "First");
 }
+
+/// Opens `a.txt` and types `text` at its start, unsaved.
+fn edit_a(window: &TestWindow, root: &Path, text: &str, cx: &mut TestAppContext) {
+    window.open_path(&root.join("a.txt"), cx);
+    window.type_input(text, cx);
+}
+
+#[gpui::test]
+fn a_commit_saves_the_modified_files_first(cx: &mut TestAppContext) {
+    let (product, window, _tree, directory) = show(false, cx);
+    let root = directory.path();
+    product.set_setting("files.autoSave.onFocusChange", false.into(), cx);
+    edit_a(&window, root, "typed ", cx);
+    write_message(&window, "Everything", cx);
+    let command = window.start_command("vcs.commit", cx);
+    wait_until(cx, |cx| cx.has_pending_prompt());
+    cx.simulate_prompt_answer("Commit");
+    command.finish(cx);
+    wait_until(cx, |_| subjects(root) == ["Everything", "base"]);
+    assert_eq!(git(root, &["show", "HEAD:a.txt"]), "typed a2\n");
+}
+
+#[gpui::test]
+fn a_commit_stops_when_a_file_cannot_be_saved(cx: &mut TestAppContext) {
+    use std::os::unix::fs::PermissionsExt;
+    let (product, window, _tree, directory) = show(true, cx);
+    let root = directory.path();
+    product.set_setting("files.autoSave.onFocusChange", false.into(), cx);
+    edit_a(&window, root, "typed ", cx);
+    write_message(&window, "Blocked", cx);
+    let permissions = |mode| std::fs::set_permissions(root, PermissionsExt::from_mode(mode));
+    permissions(0o555).unwrap();
+    window.run_command("vcs.commit", cx);
+    permissions(0o755).unwrap();
+    wait_until(cx, |cx| !product.notice_messages(cx).is_empty());
+    assert_eq!(subjects(root), ["base"]);
+    assert_eq!(window.tool_editors(TOOL, cx)[0], "Blocked");
+}
