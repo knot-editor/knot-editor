@@ -182,5 +182,8 @@ pub fn run(
         )
         .ok();
     typography::disable_font_smoothing();
-    product::run(create_application(), batch, listener, packages);
+    // gpui-component widgets load their glyphs, such as a checkbox's check,
+    // by asset path.
+    let application = create_application().with_assets(gpui_kit_assets::AllAssets);
+    product::run(application, batch, listener, packages);
 }

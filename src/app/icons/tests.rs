@@ -17,6 +17,17 @@ fn every_native_default_names_an_existing_lucide_glyph() {
     }
 }
 
+#[test]
+fn the_application_asset_source_serves_gpui_component_glyphs() {
+    use gpui::AssetSource;
+    use gpui_component::IconNamed;
+    let path = gpui_component::IconName::Check.path();
+    assert!(
+        AllAssets.load(&path).unwrap().is_some(),
+        "{path} is missing"
+    );
+}
+
 const IDS: [&str; 4] = ["icon-0", "icon-1", "icon-2", "icon-3"];
 
 struct Icons(Vec<IconDefinition>);
