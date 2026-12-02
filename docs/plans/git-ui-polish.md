@@ -151,6 +151,8 @@ see [semantic UI](../architecture/semantic-ui.md).
 
 ### 4. Git pickers
 
+Implemented; the review gate is pending.
+
 Deliverables: the repository list, the sectioned repository menu with branch
 actions and the nested Stash… level, and the entry points above.
 

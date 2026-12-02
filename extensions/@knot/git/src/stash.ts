@@ -74,7 +74,7 @@ export async function dropStash(repository: string) {
   if (output.exitCode !== 0) await fail(reason(output.stderr + output.stdout, "git stash drop failed"));
 }
 
-/** The Stash… picker's entries. */
+/** The choices of the menu's Stash… level. */
 export const stashActions: readonly { id: string; label: string; run(repository: string): Promise<void> }[] = [
   { id: "stash", label: "Stash", run: stash },
   { id: "untracked", label: "Stash Including Untracked", run: stashUntracked },
@@ -82,12 +82,3 @@ export const stashActions: readonly { id: string; label: string; run(repository:
   { id: "pop", label: "Pop Stash…", run: popStash },
   { id: "drop", label: "Drop Stash…", run: dropStash },
 ];
-
-/** Picks a stash operation. */
-export async function stashMenu(repository: string) {
-  const picked = await workbench.showPicker({
-    title: "Stash",
-    items: stashActions.map(({ id, label }) => ({ id, label })),
-  });
-  if (picked.kind === "selected") await stashActions.find((action) => action.id === picked.id)?.run(repository);
-}

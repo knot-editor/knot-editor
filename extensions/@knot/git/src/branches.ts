@@ -77,13 +77,18 @@ export async function renameBranch(repository: string) {
     await workbench.showNotice({ title: "Git", message: "HEAD is detached, so there is no branch to rename." });
     return;
   }
-  const name = await askName(repository, "Rename Branch", current);
-  if (name !== null && name !== current && (await invalid(repository, name)) === null) {
-    await perform(repository, ["branch", "-m", current, name]);
+  await renameNamed(repository, current);
+}
+
+/** Asks for a new name for the local branch `from` and renames it. */
+export async function renameNamed(repository: string, from: string) {
+  const name = await askName(repository, "Rename Branch", from);
+  if (name !== null && name !== from && (await invalid(repository, name)) === null) {
+    await perform(repository, ["branch", "-m", from, name]);
   }
 }
 
-/** Deletes a local branch other than the current one, forcing it only when the user confirms. */
+/** Deletes a local branch other than the current one that the user picks. */
 export async function deleteBranch(repository: string) {
   const { current, local } = await branches(repository);
   const others = local.filter((name) => name !== current);
@@ -95,8 +100,12 @@ export async function deleteBranch(repository: string) {
     title: "Delete Branch",
     items: others.map((name) => ({ id: name, label: name })),
   });
-  if (picked.kind !== "selected") return;
-  const output = await gitLogged(repository, ["branch", "-d", picked.id]);
+  if (picked.kind === "selected") await deleteNamed(repository, picked.id);
+}
+
+/** Deletes the local branch `name`, forcing it only when the user confirms. */
+export async function deleteNamed(repository: string, name: string) {
+  const output = await gitLogged(repository, ["branch", "-d", name]);
   if (output.exitCode === 0) return;
   const why = reason(output.stderr + output.stdout, "git branch failed");
   if (!/not fully merged/.test(output.stderr + output.stdout)) {
@@ -104,9 +113,19 @@ export async function deleteBranch(repository: string) {
     return;
   }
   const answer = await workbench.showConfirmation({
-    title: `Delete ${picked.id}?`,
-    message: `${picked.id} is not fully merged. Its unmerged commits may be lost.`,
+    title: `Delete ${name}?`,
+    message: `${name} is not fully merged. Its unmerged commits may be lost.`,
     confirmLabel: "Delete",
   });
-  if (answer.kind === "confirmed") await perform(repository, ["branch", "-D", picked.id]);
+  if (answer.kind === "confirmed") await perform(repository, ["branch", "-D", name]);
+}
+
+/** Merges `name`, a local or remote branch, into the current one; conflicts stay in the working tree. */
+export async function mergeBranch(repository: string, name: string) {
+  if (!(await saveAll())) return;
+  const output = await gitLogged(repository, ["merge", name]);
+  const text = output.stderr + output.stdout;
+  if (output.exitCode === 0) await workbench.showNotice({ title: "Git", message: `Merged ${name}.` });
+  else if (/CONFLICT/.test(text)) await fail(`Merging ${name} conflicts. Resolve the conflicts in the changes view.`);
+  else await fail(reason(text, "git merge failed"));
 }

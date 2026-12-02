@@ -1,10 +1,11 @@
 // Running a Git command the user started: it is logged, and a failure raises an
 // error notice with Show Output. Operations act on the repository of the
-// command's `repository` argument, else of the window's focused editor's file,
-// else of its first root.
+// command's `repository` argument; without one, on the window's only
+// repository, or on the one the user picks when its roots hold several.
 import { commands, documents, windows, workbench } from "knot";
 import type { CommandContext } from "knot";
 import { gitLogged, type Output } from "./git.js";
+import { ref } from "./ref.js";
 import { repositories, repositoryOf } from "./repositories.js";
 import { ancestor, trimmed } from "./uri.js";
 
@@ -46,23 +47,71 @@ export async function perform(repository: string, args: readonly string[]): Prom
   return null;
 }
 
-/** The repository a command acts on; the command is unavailable when there is none. */
-export async function repositoryFor(context: CommandContext): Promise<string> {
+/** The repositories of a window's roots and the one a command acts on by default. */
+export type Scope = {
+  /** The repositories, trimmed URIs, the current one first when it is among them. */
+  readonly repositories: readonly string[];
+  /** The focused editor's file's repository, else the first one; null when there is none. */
+  readonly current: string | null;
+};
+
+/** The `repository` argument of a command, when it has one. */
+export function givenRepository(context: CommandContext): string | null {
   const given = (context.arguments as { repository?: unknown } | null)?.repository;
-  if (typeof given === "string") return given;
+  return typeof given === "string" ? given : null;
+}
+
+/** The repositories of the command's window and its current one; the command is unavailable without a window. */
+export async function scopeOf(context: CommandContext): Promise<Scope> {
   const window = (await windows.list()).find((candidate) => candidate.target === context.target.windowTarget);
   if (window === undefined) commands.unavailable();
+  const found: string[] = [];
+  for (const root of window.workspace.roots) {
+    for (const uri of await repositories(root.uri).catch(() => [])) {
+      if (!found.includes(trimmed(uri))) found.push(trimmed(uri));
+    }
+  }
   const view = window.statusView === null ? null : windows.findView(window, window.statusView)?.view;
   const document = view?.document == null ? null : await documents.get(view.document);
   const file = document?.resourceUri ?? null;
-  if (file !== null) {
-    const found = await repositoryOf(ancestor(file, 1)).catch(() => null);
-    if (found !== null) return found;
+  const of = file === null ? null : await repositoryOf(ancestor(file, 1)).catch(() => null);
+  const current = of ?? found[0] ?? null;
+  const ordered = current !== null && found.includes(current) ? [current, ...found.filter((uri) => uri !== current)] : found;
+  return { repositories: ordered, current };
+}
+
+/** The picker rows of repositories, as `name  branch ↑↓` with the path as detail; the first is highlighted. */
+export async function repositoryRows(list: readonly string[]) {
+  return Promise.all(
+    list.map(async (uri, index) => {
+      const shown = await ref(uri).catch(() => null);
+      return {
+        id: uri,
+        label: repositoryName(uri),
+        description: shown?.label ?? null,
+        detail: decodeURI(trimmed(uri).replace(/^file:\/\//, "")),
+        ...(index === 0 ? { selected: true } : {}),
+      };
+    }),
+  );
+}
+
+/**
+ * The repository a command acts on: its `repository` argument, else the only
+ * repository, else the one the user picks from a list titled `title`, the
+ * current one first. Null when the user dismisses the list; the command is
+ * unavailable when there is no repository.
+ */
+export async function repositoryFor(context: CommandContext, title: string): Promise<string | null> {
+  const given = givenRepository(context);
+  if (given !== null) return given;
+  const { repositories: list, current } = await scopeOf(context);
+  if (list.length > 1) {
+    const picked = await workbench.showPicker({ title, items: await repositoryRows(list) });
+    return picked.kind === "selected" ? picked.id : null;
   }
-  const root = window.workspace.roots[0]?.uri;
-  const first = root === undefined ? undefined : (await repositories(root).catch(() => []))[0];
-  if (first === undefined) commands.unavailable();
-  return first;
+  if (current === null) commands.unavailable();
+  return current;
 }
 
 /** The folder name of a repository root URI. */

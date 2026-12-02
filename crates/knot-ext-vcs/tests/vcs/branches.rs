@@ -89,6 +89,195 @@ fn the_picker_lists_actions_then_local_then_remote_branches(cx: &mut TestAppCont
     );
 }
 
+/// Opens the menu of `directory` and types `filter`, which leaves its rows.
+fn open_menu(
+    window: &TestWindow,
+    directory: &Path,
+    filter: &str,
+    cx: &mut TestAppContext,
+) -> knot::test_support::TestCommand {
+    let command =
+        window.start_command_with_text("git.menu", &[("repository", &uri(directory))], cx);
+    wait_until(cx, |cx| !window.picker_labels(cx).is_empty());
+    window.type_input(filter, cx);
+    command
+}
+
+#[gpui::test]
+fn a_branch_row_lists_its_actions_and_the_current_branch_only_renames(cx: &mut TestAppContext) {
+    let directory = resolved_tempdir();
+    let remote = resolved_tempdir();
+    repository(directory.path(), Some(remote.path()));
+    let (_product, window) = launch(cx);
+    let _command = open_menu(&window, directory.path(), "other", cx);
+    wait_until(cx, |cx| window.picker_labels(cx) == ["other"]);
+    window.press("secondary-k", cx);
+    assert_eq!(
+        window.picker_labels(cx),
+        ["Checkout", "Rename…", "Delete", "Merge into Current"]
+    );
+    window.press("escape", cx);
+    window.press("secondary-a", cx);
+    window.type_input("origin/remote-only", cx);
+    wait_until(cx, |cx| window.picker_labels(cx) == ["origin/remote-only"]);
+    window.press("secondary-k", cx);
+    assert_eq!(window.picker_labels(cx), ["Checkout", "Merge into Current"]);
+}
+
+#[gpui::test]
+fn the_merge_action_merges_the_branch_into_the_current_one(cx: &mut TestAppContext) {
+    let directory = resolved_tempdir();
+    repository(directory.path(), None);
+    git(directory.path(), &["switch", "-q", "other"]);
+    std::fs::write(directory.path().join("b.txt"), "b\n").unwrap();
+    git(directory.path(), &["add", "."]);
+    git(directory.path(), &["commit", "-q", "-m", "unmerged"]);
+    git(directory.path(), &["switch", "-q", "main"]);
+    let (_product, window) = launch(cx);
+    let command = open_menu(&window, directory.path(), "other", cx);
+    wait_until(cx, |cx| window.picker_labels(cx) == ["other"]);
+    window.press("secondary-k", cx);
+    window.press_each("down down down", cx);
+    window.press("enter", cx);
+    assert_eq!(command.finish(cx), CommandOutcome::Completed);
+    assert!(directory.path().join("b.txt").exists());
+}
+
+#[gpui::test]
+fn the_delete_action_removes_the_branch(cx: &mut TestAppContext) {
+    let directory = resolved_tempdir();
+    repository(directory.path(), None);
+    let (_product, window) = launch(cx);
+    let command = open_menu(&window, directory.path(), "other", cx);
+    wait_until(cx, |cx| window.picker_labels(cx) == ["other"]);
+    window.press("secondary-k", cx);
+    window.press_each("down down", cx);
+    window.press("enter", cx);
+    assert_eq!(command.finish(cx), CommandOutcome::Completed);
+    assert_eq!(branches(directory.path()), ["main"]);
+}
+
+#[gpui::test]
+fn the_rename_action_renames_a_branch_that_is_not_current(cx: &mut TestAppContext) {
+    let directory = resolved_tempdir();
+    repository(directory.path(), None);
+    let (_product, window) = launch(cx);
+    let command = open_menu(&window, directory.path(), "other", cx);
+    wait_until(cx, |cx| window.picker_labels(cx) == ["other"]);
+    window.press("secondary-k", cx);
+    window.press("down", cx);
+    window.press("enter", cx);
+    wait_until(cx, |cx| window.transient_open(cx));
+    window.press("secondary-a", cx);
+    window.type_input("renamed", cx);
+    window.press("enter", cx);
+    assert_eq!(command.finish(cx), CommandOutcome::Completed);
+    assert_eq!(branches(directory.path()), ["main", "renamed"]);
+    assert_eq!(current(directory.path()), "main");
+}
+
+#[gpui::test]
+fn stash_opens_its_choices_as_a_nested_level(cx: &mut TestAppContext) {
+    let directory = resolved_tempdir();
+    repository(directory.path(), None);
+    let (_product, window) = launch(cx);
+    let _command = open_menu(&window, directory.path(), "Stash…", cx);
+    wait_until(cx, |cx| window.picker_labels(cx) == ["Stash…"]);
+    window.press("enter", cx);
+    wait_until(cx, |cx| window.picker_labels(cx).len() == 5);
+    assert_eq!(
+        window.picker_labels(cx),
+        [
+            "Stash",
+            "Stash Including Untracked",
+            "Apply Stash…",
+            "Pop Stash…",
+            "Drop Stash…"
+        ]
+    );
+    window.press("escape", cx);
+    wait_until(cx, |cx| window.picker_labels(cx) == ["Stash…"]);
+}
+
+/// Two repositories as the roots of the window.
+fn two_repositories(
+    cx: &mut TestAppContext,
+) -> (
+    TestProduct,
+    TestWindow,
+    tempfile::TempDir,
+    tempfile::TempDir,
+) {
+    let first = resolved_tempdir();
+    let second = resolved_tempdir();
+    repository(first.path(), None);
+    repository(second.path(), None);
+    git(second.path(), &["switch", "-q", "other"]);
+    let (product, window) = launch(cx);
+    window.set_roots(&[&uri(first.path()), &uri(second.path())], cx);
+    (product, window, first, second)
+}
+
+fn name_of(directory: &Path) -> String {
+    directory.file_name().unwrap().to_str().unwrap().to_owned()
+}
+
+#[gpui::test]
+fn the_menu_of_a_multi_repo_window_lists_the_repositories_first(cx: &mut TestAppContext) {
+    let (_product, window, first, second) = two_repositories(cx);
+    let _command = window.start_command_with_text("git.menu", &[], cx);
+    wait_until(cx, |cx| window.picker_labels(cx).len() == 2);
+    assert_eq!(
+        window.picker_labels(cx),
+        [name_of(first.path()), name_of(second.path())]
+    );
+    window.press("down", cx);
+    window.press("enter", cx);
+    wait_until(cx, |cx| window.picker_labels(cx).len() > 2);
+    assert_eq!(window.picker_labels(cx)[0], "Pull");
+    // The second repository is on `other`, so it is the current branch there.
+    assert!(window.picker_labels(cx).contains(&"main".to_owned()));
+    window.press("left", cx);
+    wait_until(cx, |cx| window.picker_labels(cx).len() == 2);
+}
+
+#[gpui::test]
+fn the_ref_click_opens_the_menu_of_its_repository_above_the_list(cx: &mut TestAppContext) {
+    let (_product, window, first, _second) = two_repositories(cx);
+    let _command =
+        window.start_command_with_text("git.menu", &[("repository", &uri(first.path()))], cx);
+    wait_until(cx, |cx| {
+        window
+            .picker_labels(cx)
+            .first()
+            .is_some_and(|label| label == "Pull")
+    });
+    window.press("left", cx);
+    wait_until(cx, |cx| window.picker_labels(cx).len() == 2);
+}
+
+#[gpui::test]
+fn a_palette_command_asks_which_repository_in_a_multi_repo_window(cx: &mut TestAppContext) {
+    let (_product, window, _first, second) = two_repositories(cx);
+    let command = window.start_command_with_text("git.checkout", &[], cx);
+    wait_until(cx, |cx| window.picker_labels(cx).len() == 2);
+    window.press("down", cx);
+    window.press("enter", cx);
+    wait_until(cx, |cx| window.picker_labels(cx) == ["other", "main"]);
+    window.press("down", cx);
+    window.press("enter", cx);
+    assert_eq!(command.finish(cx), CommandOutcome::Completed);
+    assert_eq!(current(second.path()), "main");
+}
+
+#[gpui::test]
+fn a_command_with_a_repository_argument_never_asks(cx: &mut TestAppContext) {
+    let (_product, window, first, _second) = two_repositories(cx);
+    let _command =
+        window.start_command_with_text("git.checkout", &[("repository", &uri(first.path()))], cx);
+    wait_until(cx, |cx| window.picker_labels(cx) == ["main", "other"]);
+}
+
 #[gpui::test]
 fn choosing_a_local_branch_checks_it_out(cx: &mut TestAppContext) {
     let directory = resolved_tempdir();
