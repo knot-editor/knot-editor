@@ -32,6 +32,9 @@ pub struct VisibleRow {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum EscapeOutcome {
     ClearedQuery,
+    /// The innermost of several lists closed.
+    ClosedLevel,
+    /// The only list is done: the whole popup should close.
     Close,
 }
 
@@ -72,6 +75,11 @@ impl ListPopup {
 
     pub fn directory(&self) -> &ResourceUri {
         &self.directory
+    }
+
+    /// A list of `directory` that shares this list's match styles.
+    fn child(&self, directory: ResourceUri, generation: u64) -> Self {
+        Self::new(directory, None, generation, self.styles.clone())
     }
 
     pub fn generation(&self) -> u64 {
@@ -157,15 +165,14 @@ impl ListPopup {
         }
     }
 
-    /// Clear the query, or when it is empty say the list should close.
-    pub fn escape(&mut self) -> EscapeOutcome {
+    /// Clear the query. Returns whether there was one.
+    fn clear_query(&mut self) -> bool {
         if self.query.is_empty() {
-            EscapeOutcome::Close
-        } else {
-            self.query.clear();
-            self.refilter();
-            EscapeOutcome::ClearedQuery
+            return false;
         }
+        self.query.clear();
+        self.refilter();
+        true
     }
 
     /// Move the selection by `delta` rows, stopping at the ends.
@@ -210,6 +217,85 @@ impl ListPopup {
                 .collect()
         };
         self.selected = 0;
+    }
+}
+
+/// The lists of a popup, outermost first. Each folder opened from a list adds
+/// a list after it; keys and the query act on the innermost.
+#[derive(Debug)]
+pub struct PopupStack {
+    levels: Vec<ListPopup>,
+}
+
+impl PopupStack {
+    pub fn new(root: ListPopup) -> Self {
+        Self { levels: vec![root] }
+    }
+
+    pub fn levels(&self) -> &[ListPopup] {
+        &self.levels
+    }
+
+    pub fn innermost(&self) -> &ListPopup {
+        self.levels.last().expect("a stack has a level")
+    }
+
+    pub fn innermost_mut(&mut self) -> &mut ListPopup {
+        self.levels.last_mut().expect("a stack has a level")
+    }
+
+    /// Open the folder of the visible row `row` of list `level` as a list
+    /// awaiting the listing `generation`, closing the lists beyond `level`.
+    /// The row becomes selected. Returns false for a file row.
+    pub fn open_folder(&mut self, level: usize, row: usize, generation: u64) -> bool {
+        if level >= self.levels.len() {
+            return false;
+        }
+        self.levels.truncate(level + 1);
+        let parent = &mut self.levels[level];
+        parent.select(row);
+        let Some(listed) = parent.selected_entry() else {
+            return false;
+        };
+        if listed.entry.kind != ResourceKind::Directory {
+            return false;
+        }
+        let child = parent.child(listed.entry.uri.clone(), generation);
+        self.levels.push(child);
+        true
+    }
+
+    /// Close the innermost list unless it is the only one.
+    pub fn close_innermost(&mut self) -> bool {
+        let nested = self.levels.len() > 1;
+        if nested {
+            self.levels.pop();
+        }
+        nested
+    }
+
+    /// Clear the innermost query, else close the innermost list.
+    pub fn escape(&mut self) -> EscapeOutcome {
+        if self.innermost_mut().clear_query() {
+            EscapeOutcome::ClearedQuery
+        } else if self.close_innermost() {
+            EscapeOutcome::ClosedLevel
+        } else {
+            EscapeOutcome::Close
+        }
+    }
+
+    /// Show a finished listing in the list awaiting its generation. A list
+    /// that has since closed ignores it.
+    pub fn apply_listing(
+        &mut self,
+        generation: u64,
+        result: Result<Vec<ListedEntry>, String>,
+    ) -> bool {
+        self.levels
+            .iter_mut()
+            .find(|level| level.generation == generation)
+            .is_some_and(|level| level.apply_listing(generation, result))
     }
 }
 
@@ -301,11 +387,11 @@ mod tests {
 
     #[test]
     fn escape_clears_the_query_and_then_closes() {
-        let mut popup = popup(None);
-        popup.type_text("zeta");
-        assert_eq!(popup.escape(), EscapeOutcome::ClearedQuery);
-        assert_eq!(popup.visible().len(), 5);
-        assert_eq!(popup.escape(), EscapeOutcome::Close);
+        let mut stack = PopupStack::new(popup(None));
+        stack.innermost_mut().type_text("zeta");
+        assert_eq!(stack.escape(), EscapeOutcome::ClearedQuery);
+        assert_eq!(stack.innermost().visible().len(), 5);
+        assert_eq!(stack.escape(), EscapeOutcome::Close);
     }
 
     #[test]
@@ -336,5 +422,75 @@ mod tests {
         assert!(popup.visible().is_empty());
         popup.type_text("x");
         assert!(popup.visible().is_empty());
+    }
+
+    fn nested() -> PopupStack {
+        let mut stack = PopupStack::new(popup(None));
+        assert!(stack.open_folder(0, 1, 8));
+        stack
+    }
+
+    #[test]
+    fn a_folder_row_opens_a_level_and_a_file_row_does_not() {
+        let mut stack = PopupStack::new(popup(None));
+        assert!(!stack.open_folder(0, 2, 8));
+        assert_eq!(stack.levels().len(), 1);
+        assert_eq!(stack.levels()[0].selected(), Some(2));
+        assert!(!stack.open_folder(5, 0, 8));
+
+        assert!(stack.open_folder(0, 1, 8));
+        assert_eq!(stack.levels().len(), 2);
+        assert_eq!(stack.innermost().directory(), &uri("d/src"));
+        assert_eq!(stack.innermost().listing(), &Listing::Loading);
+        assert_eq!(stack.levels()[0].selected(), Some(1));
+    }
+
+    #[test]
+    fn opening_from_an_outer_level_closes_the_levels_after_it() {
+        let mut stack = nested();
+        assert!(stack.apply_listing(8, Ok(entries())));
+        assert!(stack.open_folder(1, 0, 9));
+        assert_eq!(stack.levels().len(), 3);
+        assert!(stack.open_folder(0, 0, 10));
+        assert_eq!(stack.levels().len(), 2);
+        assert_eq!(stack.innermost().directory(), &uri("d/Docs"));
+    }
+
+    #[test]
+    fn the_query_belongs_to_the_innermost_level() {
+        let mut stack = nested();
+        assert!(stack.apply_listing(8, Ok(entries())));
+        stack.innermost_mut().type_text("zeta");
+        assert_eq!(stack.innermost().visible().len(), 1);
+        assert_eq!(stack.levels()[0].query(), "");
+        assert_eq!(stack.levels()[0].visible().len(), 5);
+        // Escape clears it, then closes the level, then the popup.
+        assert_eq!(stack.escape(), EscapeOutcome::ClearedQuery);
+        assert_eq!(stack.escape(), EscapeOutcome::ClosedLevel);
+        assert_eq!(stack.levels().len(), 1);
+        assert_eq!(stack.escape(), EscapeOutcome::Close);
+    }
+
+    #[test]
+    fn close_innermost_keeps_the_outermost_level() {
+        let mut stack = nested();
+        assert!(stack.close_innermost());
+        assert!(!stack.close_innermost());
+        assert_eq!(stack.levels().len(), 1);
+    }
+
+    #[test]
+    fn a_listing_reaches_only_its_own_level() {
+        let mut stack = nested();
+        assert!(!stack.apply_listing(7, Ok(Vec::new())));
+        assert_eq!(stack.levels()[0].visible().len(), 5);
+        assert_eq!(stack.innermost().listing(), &Listing::Loading);
+        assert!(stack.apply_listing(8, Err("no access".into())));
+        assert_eq!(stack.innermost().listing(), &Listing::Failed("no access".into()));
+
+        // A listing for a closed level changes nothing.
+        let mut stack = nested();
+        stack.close_innermost();
+        assert!(!stack.apply_listing(8, Ok(entries())));
     }
 }
