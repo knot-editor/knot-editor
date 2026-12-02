@@ -43,7 +43,7 @@ pub(crate) mod list {
     /// The gap between a picker panel's edge and its rows, and above and below them.
     pub(crate) const PICKER_INSET: f32 = 6.;
     /// The inset of a compact list's rows.
-    pub(crate) const COMPACT_INSET: f32 = 3.;
+    pub(crate) const COMPACT_INSET: f32 = 4.;
     /// The picker query field's text size.
     pub(crate) const PICKER_INPUT_SIZE: f32 = 14.;
     /// The text size of a picker section header.

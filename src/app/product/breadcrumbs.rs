@@ -15,7 +15,7 @@ use knot_model::{
 const MIN_WIDTH: f32 = 180.;
 const MAX_WIDTH: f32 = 360.;
 /// The height of a row, at 100% zoom.
-const ROW_HEIGHT: f32 = 22.;
+const ROW_HEIGHT: f32 = 24.;
 /// The most rows a dropdown shows before it scrolls.
 const MAX_ROWS: f32 = 14.;
 
@@ -345,7 +345,7 @@ impl KnotWindow {
             )
             .min_w(crate::app::zoom::rems(MIN_WIDTH))
             .max_w(crate::app::zoom::rems(MAX_WIDTH))
-            .py_0p5()
+            .py_1()
             .rounded_md()
             .border_1()
             .border_color(theme.paint_color(color::POPOVER_BORDER))

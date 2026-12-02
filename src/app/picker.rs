@@ -988,7 +988,7 @@ pub(crate) fn picker_row(
                 .id(("picker-row", index))
                 .debug_selector(move || format!("picker-row-{index}"))
                 .size_full()
-                .when(compact, |row| row.px_1p5())
+                .when(compact, |row| row.px_2())
                 .when(!compact, |row| row.px_2())
                 .rounded(zoom::rems(if compact {
                     tokens::radius::SM
