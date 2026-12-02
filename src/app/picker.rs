@@ -864,6 +864,9 @@ pub(crate) struct PickerRowContent<'a> {
     pub(crate) description_matches: &'a [Range<usize>],
     /// Rows without a badge keep its slot empty, so labels line up.
     pub(crate) badge_slot: bool,
+    /// Tighter spacing for a list set in small text; the caller sets the
+    /// text size and the row height.
+    pub(crate) compact: bool,
 }
 
 /// One row of a list of picker rows, painted the same wherever one shows:
@@ -883,6 +886,7 @@ pub(crate) fn picker_row(
         label_matches,
         description_matches,
         badge_slot,
+        compact,
     } = content;
     let theme = theme(cx);
     let muted = theme.paint_color(color::TEXT_MUTED);
@@ -891,7 +895,8 @@ pub(crate) fn picker_row(
         .flex()
         .flex_row()
         .items_center()
-        .gap_4()
+        .when(compact, |line| line.gap_2())
+        .when(!compact, |line| line.gap_4())
         .when_some(entry.badge.as_ref(), |line, badge| {
             let tint = theme.paint_color(&badge.color);
             line.child(
@@ -973,14 +978,23 @@ pub(crate) fn picker_row(
         });
     div()
         .h(px(row_height))
-        .px(zoom::rems(tokens::list::PICKER_INSET))
+        .px(zoom::rems(if compact {
+            tokens::list::COMPACT_INSET
+        } else {
+            tokens::list::PICKER_INSET
+        }))
         .child(
             div()
                 .id(("picker-row", index))
                 .debug_selector(move || format!("picker-row-{index}"))
                 .size_full()
-                .px_2()
-                .rounded(zoom::rems(tokens::radius::MD))
+                .when(compact, |row| row.px_1p5())
+                .when(!compact, |row| row.px_2())
+                .rounded(zoom::rems(if compact {
+                    tokens::radius::SM
+                } else {
+                    tokens::radius::MD
+                }))
                 .flex()
                 .flex_col()
                 .justify_center()
@@ -1049,6 +1063,7 @@ impl Picker {
                 label_matches: &found.label,
                 description_matches: &found.description,
                 badge_slot,
+                compact: false,
             },
             index,
             index == self.selected,

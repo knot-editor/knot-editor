@@ -4,15 +4,18 @@
 //! the chosen row.
 
 use super::*;
-use crate::app::picker::{PickerEntry, PickerRowContent, picker_row, row_height};
+use crate::app::picker::{PickerEntry, PickerRowContent, picker_row};
 use knot_model::{
     breadcrumbs::Segment,
     filesystem::ResourceKind,
     popup_list::{EscapeOutcome, ListPopup, Listing},
 };
 
-/// The widest a dropdown grows, at 100% zoom.
-const WIDTH: f32 = 320.;
+/// The narrowest and widest a dropdown is, at 100% zoom.
+const MIN_WIDTH: f32 = 180.;
+const MAX_WIDTH: f32 = 360.;
+/// The height of a row, at 100% zoom.
+const ROW_HEIGHT: f32 = 22.;
 /// The most rows a dropdown shows before it scrolls.
 const MAX_ROWS: f32 = 14.;
 
@@ -265,7 +268,7 @@ impl KnotWindow {
         let dropdown = self.breadcrumb_dropdown.as_ref()?;
         let theme = theme(cx);
         let muted = theme.paint_color(color::TEXT_MUTED);
-        let height = row_height(false, crate::app::zoom::factor(cx));
+        let height = ROW_HEIGHT * crate::app::zoom::factor(cx);
         let list = &dropdown.list;
         let rows: Vec<AnyElement> = match list.listing() {
             Listing::Loading => vec![message("Loading…", muted)],
@@ -304,6 +307,7 @@ impl KnotWindow {
                             label_matches: &row.ranges,
                             description_matches: &[],
                             badge_slot: false,
+                            compact: true,
                         },
                         index,
                         list.selected() == Some(index),
@@ -328,8 +332,7 @@ impl KnotWindow {
             div()
                 .debug_selector(|| "breadcrumb-query".to_owned())
                 .px_3()
-                .py_1()
-                .text_xs()
+                .py_0p5()
                 .text_color(muted)
                 .child(list.query().to_owned())
         });
@@ -340,13 +343,16 @@ impl KnotWindow {
             .on_key_down(
                 cx.listener(|this, event, window, cx| this.breadcrumb_key_down(event, window, cx)),
             )
-            .w(crate::app::zoom::rems(WIDTH))
-            .py_1()
+            .min_w(crate::app::zoom::rems(MIN_WIDTH))
+            .max_w(crate::app::zoom::rems(MAX_WIDTH))
+            .py_0p5()
             .rounded_md()
             .border_1()
             .border_color(theme.paint_color(color::POPOVER_BORDER))
             .bg(theme.paint_color(color::POPOVER_BACKGROUND))
-            .text_sm()
+            .text_size(crate::app::zoom::rems(
+                crate::app::editor::BREADCRUMB_TEXT_SIZE,
+            ))
             .shadow_md()
             .on_mouse_down_out(
                 cx.listener(|this, _, _, cx| this.close_breadcrumb_dropdown(false, cx)),
@@ -376,7 +382,7 @@ impl KnotWindow {
 fn message(text: impl Into<SharedString>, color: Hsla) -> AnyElement {
     div()
         .px_3()
-        .py_1()
+        .py_0p5()
         .text_color(color)
         .child(text.into())
         .into_any_element()

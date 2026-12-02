@@ -38,7 +38,8 @@ impl EventEmitter<BreadcrumbClick> for EditorView {}
 const SEPARATOR: &str = "›";
 /// Padding on each side of a segment's label, at 100% zoom.
 const SEGMENT_PADDING: f32 = 6.;
-const TEXT_SIZE: f32 = 12.;
+/// The text size of the strip and of its dropdowns, at 100% zoom.
+pub(crate) const TEXT_SIZE: f32 = 12.;
 
 impl EditorView {
     /// Show the path of the editor's file, relative to `roots`, above the

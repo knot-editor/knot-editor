@@ -397,6 +397,7 @@ impl Render for InputView {
                                 label_matches: &label_matches,
                                 description_matches: &description_matches,
                                 badge_slot: false,
+                                compact: false,
                             },
                             index,
                             index == view.selected,

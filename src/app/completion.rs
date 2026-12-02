@@ -42,6 +42,7 @@ pub(crate) fn render_completion(
                     label_matches: &item.label_matches,
                     description_matches: &[],
                     badge_slot: false,
+                    compact: false,
                 },
                 index,
                 Some(item.id) == selected,
