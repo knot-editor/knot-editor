@@ -156,34 +156,10 @@ and the nested Stash… level, and the entry points are in
 [version control](../architecture/version-control.md) (`extensions/@knot/git/src/menu.ts`,
 `operation.ts`). The picker's trail also shows the current list's title.
 
-### 5. Running state
+### 5. Running state ✅
 
-Implemented, awaiting the review gate: `src/app/running.rs` (tracking and `Completion`), the spinner in
-`icons.rs`, and the owners in `view_controls.rs`, `view_layout.rs` toolbars,
-`tree_view.rs`; behavior is in [semantic UI](../architecture/semantic-ui.md#running-controls).
-The review gate's `Try:` commands are in the personal `post-init.js`.
-
-Deliverables: the per-owner running state on controls members (buttons and
-checkboxes), tree rows and their context menus, and editor-zone and popover
-toolbars, with spinners and disabled siblings.
-
-**Implementation context**: command completion is the
-`tokio::sync::oneshot::Receiver<CommandOutcome>` in `src/app/mod.rs`, reached
-through `dispatch_command` in `src/app/product.rs`. Owners:
-`src/app/view_controls.rs` (gpui-component `Button::loading`, `Checkbox`
-disabled), `src/app/tree_view.rs` (row actions, action focus) and
-`src/app/context_menu.rs`, and the toolbar paths `run_toolbar_command`,
-`run_layout_command`, and `run_popover_command` in `src/app/product.rs` with
-`src/app/composite_view.rs`. The spinner is the `vcs.busy`-style
-`loader-circle` glyph rotating with a gpui animation. Document the behavior in
-the semantic UI reference.
-
-Validation: product tests that a slow command marks its control and disables
-its siblings, that the context menu reflects it both ways, that state ends on
-completion, failure, and a removed row; `just check`.
-
-Review gate: `Try:` commands registering a slow command on a tree row, a
-controls member, and a toolbar.
+Done and reviewed. Behavior is in [semantic UI](../architecture/semantic-ui.md#running-controls);
+the tracking lives in `src/app/running.rs`.
 
 ### 6. Git actions finish with their result
 
