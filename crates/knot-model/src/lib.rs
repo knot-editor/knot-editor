@@ -40,6 +40,7 @@ pub mod notifications;
 pub mod observation;
 pub mod open;
 pub mod picker_queries;
+pub mod popup_list;
 pub mod providers;
 pub mod reload;
 pub mod resource;
