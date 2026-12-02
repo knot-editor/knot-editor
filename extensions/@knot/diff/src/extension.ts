@@ -102,6 +102,8 @@ type Open = {
   flags: readonly boolean[];
   /** The buttons the opener supplied. */
   actions: readonly OpenerAction[];
+  /** The tab's tooltip without the side labels, which follow `setText`. */
+  path: string | undefined;
   /** The side and line the caret last rested on, which the toolbar's position follows. */
   caret: { side: Side; line: number };
   /** Whether the modified editor hides any unchanged lines. */
@@ -538,6 +540,9 @@ export async function start(): Promise<Disposable> {
 
   const titleOf = ([original, modified]: [Part, Part]) => `${original.label} ↔ ${modified.label}`;
 
+  const tooltipOf = (path: string | undefined, parts: [Part, Part]) =>
+    [path?.replace(/^file:\/\//, ""), titleOf(parts)].filter((line) => line !== undefined).join("\n");
+
   async function openDiff(options: {
     original: SideSpec;
     modified: SideSpec;
@@ -560,7 +565,7 @@ export async function start(): Promise<Disposable> {
       const scroll = link(shape);
       const composite = await registration.open({
         title: options.title ?? titleOf(parts),
-        tooltip: [options.path?.replace(/^file:\/\//, ""), titleOf(parts)].filter((line) => line !== undefined).join("\n"),
+        tooltip: tooltipOf(options.path, parts),
         icon: "diff.tab",
         layout: layout(shape),
         ...(scroll === null ? {} : { scrollLink: scroll }),
@@ -578,6 +583,7 @@ export async function start(): Promise<Disposable> {
         staged,
         flags,
         actions: state.actions,
+        path: options.path,
         caret: state.caret,
         collapsed: false,
         applied: {},
@@ -618,7 +624,7 @@ export async function start(): Promise<Disposable> {
     async open(options) {
       return (await openDiff(options)).id;
     },
-    async setText({ id, side, text }) {
+    async setText({ id, side, text, label }) {
       const diffView = openOf(id);
       if (side === "staged") {
         if (diffView.staged === text) return;
@@ -628,6 +634,10 @@ export async function start(): Promise<Disposable> {
       }
       const part = diffView.parts[SIDES.indexOf(side)]!;
       if (part.owned === null) throw new Error("a document side has no text to replace");
+      if (label !== undefined && label !== part.label) {
+        part.label = label;
+        await diffView.composite.update({ layout: layout(diffView), scrollLink: link(diffView), tooltip: tooltipOf(diffView.path, diffView.parts) });
+      }
       // One edit of what differs, so the editor keeps its caret, scroll, and folds.
       await part.owned.setText(text);
       kick(diffView);

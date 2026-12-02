@@ -16,6 +16,10 @@ const action = s.object({
   icon: s.string(),
   command: s.string(),
   arguments: s.optional(s.json()),
+  /** Draws the button pressed or unpressed; absent for a plain button. */
+  toggled: s.optional(s.boolean()),
+  /** `end` puts the button at the right, among the switches of how the diff is shown. */
+  placement: s.optional(s.enum(["start", "end"])),
 });
 
 /** Served by `@knot/diff`. */
@@ -49,10 +53,16 @@ export const diffs = defineContract("diff", {
   setActions: s.fn(s.object({ id: s.string(), actions: s.array(action) }), s.void()),
   /**
    * Replaces the text of a snapshot side, for example with a new baseline, or
-   * the `staged` text. A document side or a closed diff rejects it.
+   * the `staged` text. A document side or a closed diff rejects it. `label`
+   * renames the side; the `staged` text has none.
    */
   setText: s.fn(
-    s.object({ id: s.string(), side: s.enum(["original", "modified", "staged"]), text: s.string() }),
+    s.object({
+      id: s.string(),
+      side: s.enum(["original", "modified", "staged"]),
+      text: s.string(),
+      label: s.optional(s.string()),
+    }),
     s.void(),
   ),
   /** Makes a preview diff a regular tab; a regular one stays as it is. */

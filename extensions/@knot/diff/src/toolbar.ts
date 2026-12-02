@@ -10,6 +10,8 @@ export type OpenerAction = {
   readonly icon: string;
   readonly command: string;
   readonly arguments?: JsonValue | undefined;
+  readonly toggled?: boolean | undefined;
+  readonly placement?: "start" | "end" | undefined;
 };
 
 /** The 1-based index of the hunk holding `line` of `side`, else of the next one, clamped to the last; 0 without hunks. */
@@ -22,6 +24,14 @@ export function positionOf(hunks: readonly DiffHunk[], side: Side, line: number)
   });
   return index < 0 ? hunks.length : index + 1;
 }
+
+const buttonOf = ({ label, icon, command, arguments: given, toggled }: OpenerAction): CompositeToolbarItem => ({
+  label,
+  icon,
+  command,
+  ...(given === undefined ? {} : { arguments: given }),
+  ...(toggled === undefined ? {} : { toggled }),
+});
 
 /** The toolbar's items; the layout button shows the layout it switches to, and the fold button what it does next. */
 export function toolbarOf(
@@ -44,14 +54,10 @@ export function toolbarOf(
       icon: collapsed ? "diff.expand" : "diff.collapse",
       command: commands.collapse,
     },
-    ...actions.map(({ label, icon, command, arguments: given }) => ({
-      label,
-      icon,
-      command,
-      ...(given === undefined ? {} : { arguments: given }),
-    })),
+    ...actions.filter((action) => action.placement !== "end").map(buttonOf),
     // How the diff is compared and shown sits apart, at the right.
     { spacer: true },
+    ...actions.filter((action) => action.placement === "end").map(buttonOf),
     {
       label: "Ignore Whitespace",
       icon: "diff.ignoreWhitespace",

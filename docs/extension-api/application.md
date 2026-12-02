@@ -176,7 +176,9 @@ between hunks. The tab keeps its bands, strip, and scrolling current as either
 side changes, and is not restored with its window. `setText` throws for a
 document side or a closed tab, and unloading the package closes its tabs. An
 optional `staged` text between the sides, which `setText` replaces with
-`side: "staged"`, makes the hunks the modified side already matches draw dimmer.
+`side: "staged"`, makes the hunks the modified side already matches draw dimmer,
+and `setText` takes a `label` to rename the side. The opener's toolbar `actions` can be
+`toggled` (drawn pressed) and take `placement: "end"` to sit at the right.
 
 ```js
 import { diffs } from "@knot/diff";

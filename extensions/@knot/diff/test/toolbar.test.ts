@@ -36,3 +36,17 @@ test("the toolbar shows the position, navigation, the opener's actions, then the
   assert.deepEqual(inline[5], { label: "Ignore Whitespace", icon: "diff.ignoreWhitespace", command: "w", toggled: true });
   assert.equal((inline[6] as { label: string }).label, "Show Side by Side");
 });
+
+test("a toggled action is drawn pressed, and an end action sits after the spacer before Ignore Whitespace", () => {
+  const actions = [
+    { label: "Open File", icon: "o", command: "o" },
+    { label: "Compare with Staged", icon: "s", command: "s", toggled: true, placement: "end" as const },
+  ];
+  const items = toolbarOf({ hunks: [], position: 0, layout: "sideBySide", collapsed: false, ignoreWhitespace: false }, actions, commands);
+  assert.deepEqual(items.slice(4, 8), [
+    { label: "Open File", icon: "o", command: "o" },
+    { spacer: true },
+    { label: "Compare with Staged", icon: "s", command: "s", toggled: true },
+    { label: "Ignore Whitespace", icon: "diff.ignoreWhitespace", command: "w", toggled: false },
+  ]);
+});
