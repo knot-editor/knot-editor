@@ -50,13 +50,8 @@ condition and a lighter banner.
 
 ### 2. Ignore Whitespace ✅
 
-Implementation context: `extensions/@knot/diff/src/extension.ts` (setting
-beside `diff.layout`, a per-tab flag in `Open`, a command like
-`toggleLayout`, every `diff()` call), `toolbar.ts` (button after the spacer).
-Tests: `extensions/@knot/diff/test/toolbar.test.ts`,
-`crates/knot-ext-vcs/tests/vcs/diff.rs`.
-
-Review gate: toggle it on a diff with whitespace-only changes.
+Done: `diff.ignoreWhitespace` and the per-tab toolbar button are described in
+[version control](../architecture/version-control.md).
 
 ### 3. Diff base
 
