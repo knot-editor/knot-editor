@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 import { diffs } from "@knot/diff";
+import { commands } from "knot";
 import * as host from "knot/testing";
 import { backendContract, vcs } from "../src/contract.js";
 import { start } from "../src/extension.js";
@@ -17,9 +18,13 @@ const settle = async () => {
   for (let turn = 0; turn < 10; turn += 1) await new Promise((resolve) => setImmediate(resolve));
 };
 
+let saveAll: () => Promise<void> = async () => {};
+
 beforeEach(async () => {
   host.reset();
   started = null;
+  saveAll = async () => {};
+  await commands.register("file.save-all", () => saveAll());
   await diffs.serve({
     open: () => "diff",
     setActions: () => {},
@@ -285,4 +290,19 @@ test("the history keeps 50 messages per repository, and Ctrl+M recalls only from
   assert.equal(picker.items.length, 50);
   assert.equal(picker.items[0]!.label, "message 54");
   assert.ok(host.bindings().some((binding) => binding.key === "ctrl-m" && binding.command === "vcs.commitMessageHistory.fromMessage"));
+});
+
+test("a commit saves the modified files first, and stops when that fails", async () => {
+  host.openWindow({ roots: [ROOT] });
+  const calls = fake();
+  await backend("one", [ROOT], calls);
+  await type("Message");
+  let saved = 0;
+  saveAll = async () => {
+    saved += 1;
+    commands.unavailable();
+  };
+  await host.run("vcs.commit.fromMessage", { view: "vcs.changes" });
+  assert.equal(saved, 1);
+  assert.equal(calls.calls.length, 0);
 });
