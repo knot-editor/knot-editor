@@ -116,17 +116,21 @@ export type StatusDeps = {
   fetch(repository: Repository): Promise<Report>;
   /** A backend whose contract no longer binds. */
   gone(backend: string): void;
-  /** A repository's snapshot was replaced, or null when the shown repositories changed. */
-  changed(repository: Repository | null): void;
+  /**
+   * A repository's snapshot was replaced, or null when the shown repositories
+   * changed. Resolves once the views show it.
+   */
+  changed(repository: Repository | null): void | Promise<void>;
 };
 
 export type Statuses = {
   /**
    * The known repositories, or one repository's status, may have changed;
    * `key` is `keyOf` of that repository. Without a key, the repositories are
-   * found again and those not shown yet are pulled.
+   * found again and those not shown yet are pulled. Resolves once the pull,
+   * and the views showing its result, are done.
    */
-  request(key?: string): void;
+  request(key?: string): Promise<void>;
   /** What the backend last reported of a repository, if it has been pulled. */
   snapshot(repository: Repository): Snapshot | undefined;
   [Symbol.asyncDispose](): Promise<void>;
@@ -136,7 +140,7 @@ export type Statuses = {
 export const keyOf = (repository: Repository) => `${repository.backend}\0${repository.root.replace(/\/+$/, "")}`;
 
 /** One repository's pulls: one in flight and at most one more queued. */
-type Slot = { running: boolean; pending: boolean };
+type Slot = { running: boolean; pending: boolean; loop: Promise<void> };
 
 /** Keeps the decorations in step with the known repositories' status. */
 export function createStatuses(deps: StatusDeps): Statuses {
@@ -187,26 +191,29 @@ export function createStatuses(deps: StatusDeps): Statuses {
     }
   }
 
-  async function pull(repository: Repository) {
+  function pull(repository: Repository): Promise<void> {
     const key = keyOf(repository);
-    const slot = slots.get(key) ?? { running: false, pending: false };
+    const slot = slots.get(key) ?? { running: false, pending: false, loop: Promise.resolve() };
     slots.set(key, slot);
     if (slot.running) {
       slot.pending = true;
-      return;
+      return slot.loop;
     }
     slot.running = true;
-    try {
-      do {
-        slot.pending = false;
-        if (closed) break;
-        await fetch(repository);
-        rebuild();
-        deps.changed(repository);
-      } while (slot.pending);
-    } finally {
-      slot.running = false;
-    }
+    slot.loop = (async () => {
+      try {
+        do {
+          slot.pending = false;
+          if (closed) break;
+          await fetch(repository);
+          rebuild();
+          await deps.changed(repository);
+        } while (slot.pending);
+      } finally {
+        slot.running = false;
+      }
+    })();
+    return slot.loop;
   }
 
   async function discover() {
@@ -224,7 +231,7 @@ export function createStatuses(deps: StatusDeps): Statuses {
         for (const key of [...snapshots.keys()]) if (!keys.has(key)) snapshots.delete(key);
         for (const key of [...slots.keys()]) if (!keys.has(key) && !slots.get(key)?.running) slots.delete(key);
         rebuild();
-        deps.changed(null);
+        await deps.changed(null);
         await Promise.all(current.filter((repository) => !snapshots.has(keyOf(repository))).map(pull));
       } while (rediscover);
     } finally {
@@ -234,9 +241,9 @@ export function createStatuses(deps: StatusDeps): Statuses {
 
   return {
     snapshot: (repository) => snapshots.get(keyOf(repository)),
-    request(key) {
+    async request(key) {
       const known = key === undefined ? undefined : current.find((repository) => keyOf(repository) === key);
-      void (known === undefined ? discover() : pull(known)).catch(() => {});
+      await (known === undefined ? discover() : pull(known)).catch(() => {});
     },
     async [Symbol.asyncDispose]() {
       closed = true;

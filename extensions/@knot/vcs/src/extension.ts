@@ -99,6 +99,8 @@ type Follow = {
   running: boolean;
   /** A request arrived while a run was in flight, joined into one more run. */
   pending: boolean;
+  /** The runs in flight, including the one a request joined. */
+  loop: Promise<void>;
   closed: boolean;
   disposables: Disposable[];
 };
@@ -148,9 +150,8 @@ export async function start(): Promise<Disposable> {
     },
     fetch: async (repository) => (await backendContract(repository.backend).client()).status(repository.root),
     gone: drop,
-    changed: (repository) => {
-      void changes.refresh(repository).catch(() => {});
-      void panel.render().catch(() => {});
+    changed: async (repository) => {
+      await Promise.all([changes.refresh(repository).catch(() => {}), panel.render().catch(() => {})]);
     },
   });
   await defineColors();
@@ -296,32 +297,35 @@ export async function start(): Promise<Disposable> {
     await forgetPopup(follow);
   }
 
-  async function run(follow: Follow) {
+  function run(follow: Follow): Promise<void> {
     if (follow.running) {
       follow.pending = true;
-      return;
+      return follow.loop;
     }
     follow.running = true;
-    try {
-      do {
-        follow.pending = false;
-        if (follow.closed) break;
-        await update(follow);
-      } while (follow.pending);
-    } catch (error) {
-      if (!isBufferGone(error)) throw error;
-    } finally {
-      follow.running = false;
-    }
+    follow.loop = (async () => {
+      try {
+        do {
+          follow.pending = false;
+          if (follow.closed) break;
+          await update(follow);
+        } while (follow.pending);
+      } catch (error) {
+        if (!isBufferGone(error)) throw error;
+      } finally {
+        follow.running = false;
+      }
+    })();
+    return follow.loop;
   }
 
   /** Runs in the background: a failure is a mark not painted, never a failed callback. */
-  const kick = (follow: Follow) => void run(follow).catch(() => {});
+  const kick = (follow: Follow) => run(follow).catch(() => {});
 
   function invalidate(follow: Follow, what: { resolve?: boolean; fetch?: boolean }) {
     if (what.resolve) follow.resolve = true;
     if (what.fetch) follow.fetch = true;
-    kick(follow);
+    return kick(follow);
   }
 
   function schedule(follow: Follow) {
@@ -362,15 +366,14 @@ export async function start(): Promise<Disposable> {
     unregister(id) {
       drop(id);
     },
-    changed({ backend, repository }) {
+    async changed({ backend, repository }) {
       discovery.invalidate(backend);
-      statuses.request(keyOf({ backend, root: repository }));
-      statuses.request();
-      refs.refresh();
+      const done = [statuses.request(keyOf({ backend, root: repository })), statuses.request(), refs.refresh()];
       for (const follow of follows.values()) {
         const mine = follow.repository?.backend === backend && follow.repository.root === repository;
-        if (mine || follow.repository === null) invalidate(follow, { resolve: true, fetch: true });
+        if (mine || follow.repository === null) done.push(invalidate(follow, { resolve: true, fetch: true }));
       }
+      await Promise.all(done);
     },
     statusChanged({ backend, repository }) {
       statuses.request(keyOf({ backend, root: repository }));
@@ -410,6 +413,7 @@ export async function start(): Promise<Disposable> {
       timer: null,
       running: false,
       pending: false,
+      loop: Promise.resolve(),
       closed: false,
       disposables: [],
     };

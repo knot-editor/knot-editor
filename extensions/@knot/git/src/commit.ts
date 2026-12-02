@@ -3,6 +3,7 @@
 import { workbench } from "knot";
 import type { WindowTarget } from "knot";
 import { git, gitLogged } from "./git.js";
+import { changed } from "./operation.js";
 
 export const commitOptions = [
   { id: "amend", label: "Amend", tooltip: "Replace the last commit" },
@@ -54,6 +55,7 @@ export async function commit(
   }
   const output = await gitLogged(repository, args, message);
   if (output.exitCode !== 0) throw new Error(reason(output.stderr + output.stdout));
+  await changed(repository);
   const head = await git(repository, ["log", "-1", "--format=%h: %s"]);
   return { summary: head?.stdout.trim() ?? "" };
 }

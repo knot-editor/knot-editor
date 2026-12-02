@@ -4,6 +4,7 @@
 // per kind of change.
 import { commands, workbench } from "knot";
 import { git, gitLogged } from "./git.js";
+import { changed } from "./operation.js";
 import { parseGroups, type Groups } from "./status.js";
 import { relative } from "./uri.js";
 
@@ -26,6 +27,7 @@ async function listed(repository: string, path: string, groups: readonly (keyof 
 async function run(repository: string, args: readonly string[]) {
   const output = await gitLogged(repository, args);
   if (output.exitCode !== 0) throw new Error(`git ${args[0]} failed`);
+  await changed(repository);
 }
 
 /** The paths of `paths` that HEAD has. */

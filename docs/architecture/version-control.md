@@ -118,7 +118,10 @@ runs never save.
 Status reflects files on disk only; unsaved edits show in the gutter. Pulls are
 coalesced per repository: one in flight and at most one more queued. A backend
 reports `changed` when baselines and status may differ, and `statusChanged`
-when only the working tree did, which pulls status alone.
+when only the working tree did, which pulls status alone. `changed` resolves
+once the repository's status, baselines, and ref have been pulled again and
+handed to the changes view, the status decorations, the gutter, and the ref
+item.
 
 ## Changes view
 
@@ -357,7 +360,11 @@ not register.
   that repository watches again. The repository's working tree is watched
   recursively too, and a batch with any file the ignore policy keeps reports
   `statusChanged`; a batch of only ignored files, such as a build's output, is
-  skipped.
+  skipped. The actions that change a repository (stage, unstage, discard,
+  the hunk actions, commit, branch operations, stash, fetch, pull, push) do
+  not wait for the watches: after `git` exits they call `changed` and await it,
+  so a control's [running state](semantic-ui.md#running-controls) lasts until
+  the change shows.
 - **Status** is `git status --porcelain=v2` against HEAD: a staged file edited
   again is `modified`, and a staged rename is `renamed` at the new path. Git's
   two columns collapse into one HEAD-relative status, so a file added to the
@@ -376,8 +383,7 @@ not register.
   Unstaged, menu only and after a confirmation. Each acts only on the files its
   group lists at or below the row's path, so a folder or header never touches
   another group's files. A file that is added but not in HEAD is unstaged and left
-  on disk as untracked. The index and working tree watches report the change, so
-  an action needs no refresh of its own.
+  on disk as untracked.
 - **Stage and Unstage Hunk** (`git.stageHunk`, `git.unstageHunk`) are the
   backend's `hunkActions`, also on the palette for the hunk at the caret. They
   read HEAD, the index entry, and the buffer's text, find the hunk of HEAD

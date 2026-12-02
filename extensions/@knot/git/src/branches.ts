@@ -2,7 +2,7 @@
 // deleting local ones.
 import { workbench } from "knot";
 import { git, gitLogged } from "./git.js";
-import { fail, perform, reason, saveAll } from "./operation.js";
+import { changed, fail, perform, reason, saveAll } from "./operation.js";
 
 export type Branches = {
   /** The checked out branch, or null when HEAD is detached. */
@@ -106,7 +106,10 @@ export async function deleteBranch(repository: string) {
 /** Deletes the local branch `name`, forcing it only when the user confirms. */
 export async function deleteNamed(repository: string, name: string) {
   const output = await gitLogged(repository, ["branch", "-d", name]);
-  if (output.exitCode === 0) return;
+  if (output.exitCode === 0) {
+    await changed(repository);
+    return;
+  }
   const why = reason(output.stderr + output.stdout, "git branch failed");
   if (!/not fully merged/.test(output.stderr + output.stdout)) {
     await fail(why);
@@ -124,6 +127,7 @@ export async function deleteNamed(repository: string, name: string) {
 export async function mergeBranch(repository: string, name: string) {
   if (!(await saveAll())) return;
   const output = await gitLogged(repository, ["merge", name]);
+  await changed(repository);
   const text = output.stderr + output.stdout;
   if (output.exitCode === 0) await workbench.showNotice({ title: "Git", message: `Merged ${name}.` });
   else if (/CONFLICT/.test(text)) await fail(`Merging ${name} conflicts. Resolve the conflicts in the changes view.`);

@@ -282,6 +282,30 @@ test("a backend that unregisters loses its decorations", async () => {
   assert.equal(shown(`${ROOT}/a.txt`), null);
 });
 
+test("changed resolves once the new status is in the views, and not before", async () => {
+  openRoot();
+  let release: () => void = () => {};
+  let gate: Promise<void> = Promise.resolve();
+  let status: Entry[] = [{ file: `${ROOT}/a.txt`, status: "modified" }];
+  await backend("one", {
+    repositories: () => [ROOT],
+    status: async () => {
+      await gate;
+      return status;
+    },
+  });
+  await settle();
+  gate = new Promise<void>((resolve) => (release = resolve));
+  status = [{ file: `${ROOT}/a.txt`, status: "added" }];
+  let done = false;
+  const call = (await vcs.client()).changed({ backend: "one", repository: ROOT }).then(() => (done = true));
+  await settle();
+  assert.equal(done, false);
+  release();
+  await call;
+  assert.equal(colorOf(`${ROOT}/a.txt`), "vcs.added");
+});
+
 test("a failing status call keeps what was shown", async () => {
   openRoot();
   let fail = false;
@@ -317,11 +341,13 @@ test("a burst of notifications makes at most two status pulls per repository", a
   let release: () => void = () => {};
   gate = new Promise<void>((resolve) => (release = resolve));
   const client = await vcs.client();
+  const calls: Promise<void>[] = [];
   for (let index = 0; index < 10; index += 1) {
     await client.statusChanged({ backend: "one", repository: ROOT });
-    await client.changed({ backend: "one", repository: ROOT });
+    calls.push(client.changed({ backend: "one", repository: ROOT }));
   }
   release();
+  await Promise.all(calls);
   await settle();
   assert.equal(pulls - before, 2);
 });

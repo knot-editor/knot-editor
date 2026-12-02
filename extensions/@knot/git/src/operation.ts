@@ -4,6 +4,7 @@
 // repository, or on the one the user picks when its roots hold several.
 import { commands, documents, windows, workbench } from "knot";
 import type { CommandContext } from "knot";
+import { vcs } from "@knot/vcs";
 import { gitLogged, type Output } from "./git.js";
 import { ref } from "./ref.js";
 import { repositories, repositoryOf } from "./repositories.js";
@@ -37,12 +38,28 @@ export async function saveAll(): Promise<boolean> {
 }
 
 /**
+ * Tells `@knot/vcs` that a command changed `repository`, and resolves once
+ * the status, baselines, and ref views show it, so an action's spinner lasts
+ * until the change is visible.
+ */
+export async function changed(repository: string) {
+  try {
+    await (await vcs.client()).changed({ backend: "git", repository });
+  } catch {
+    // `@knot/vcs` stopped: the next lookup finds the repository again.
+  }
+}
+
+/**
  * Runs `git args` in `repository` through the log. On failure it raises the
  * error notice and resolves null; `args[0]` names the operation otherwise.
  */
 export async function perform(repository: string, args: readonly string[]): Promise<Output | null> {
   const output = await gitLogged(repository, args);
-  if (output.exitCode === 0) return output;
+  if (output.exitCode === 0) {
+    await changed(repository);
+    return output;
+  }
   await fail(reason(output.stderr + output.stdout, `git ${args[0]} failed`));
   return null;
 }

@@ -4,6 +4,7 @@ import { commands, diff } from "knot";
 import type { CommandContext } from "knot";
 import { hunkAt, stagedText, unstagedText } from "./hunks.js";
 import { git, gitLogged } from "./git.js";
+import { changed } from "./operation.js";
 import { relative } from "./uri.js";
 
 type Arguments = { readonly repository: string; readonly file: string; readonly line: number };
@@ -33,6 +34,7 @@ async function writeIndex(repository: string, path: string, text: string) {
   const entry = `${mode},${hash.stdout.trim()},${path}`;
   const update = await gitLogged(repository, ["update-index", "--add", "--cacheinfo", entry]);
   if (update.exitCode !== 0) throw new Error("git update-index failed");
+  await changed(repository);
 }
 
 /** Writes `text` as the staged text of the file at `path`, as `vcs.stageFile` asks. */

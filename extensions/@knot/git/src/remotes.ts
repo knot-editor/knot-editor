@@ -3,7 +3,7 @@
 import { workbench } from "knot";
 import { vcs } from "@knot/vcs";
 import { git, gitLogged } from "./git.js";
-import { fail, nameInMultiRepo, reason, saveAll } from "./operation.js";
+import { changed, fail, nameInMultiRepo, reason, saveAll } from "./operation.js";
 
 /** Shows `label` on the repository's ref item while `run` runs. */
 export async function busy<T>(repository: string, label: string, run: () => Promise<T>): Promise<T> {
@@ -33,6 +33,7 @@ async function remote(repository: string, verb: string, past: string, args: read
     await fail(reason(output.stderr + output.stdout, `git ${args[0]} failed`));
     return;
   }
+  await changed(repository);
   await workbench.showNotice({ title: "Git", message: done });
 }
 

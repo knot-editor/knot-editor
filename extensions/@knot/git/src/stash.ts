@@ -1,7 +1,7 @@
 // Stashes: saving the working changes, and applying, popping, or dropping a saved one.
 import { workbench } from "knot";
 import { gitLogged } from "./git.js";
-import { fail, reason, saveAll } from "./operation.js";
+import { changed, fail, reason, saveAll } from "./operation.js";
 
 /** Asks for an optional message and stashes; `untracked` includes untracked files. */
 async function save(repository: string, untracked: boolean) {
@@ -17,6 +17,7 @@ async function save(repository: string, untracked: boolean) {
     await fail(reason(output.stderr + output.stdout, "git stash failed"));
     return;
   }
+  await changed(repository);
   const none = output.stdout.includes("No local changes");
   await workbench.showNotice({ title: "Git", message: none ? "There are no changes to stash." : "Stashed." });
 }
@@ -48,6 +49,7 @@ async function restore(repository: string, verb: "apply" | "pop") {
   if (id === null) return;
   const output = await gitLogged(repository, ["stash", verb, id]);
   const text = output.stderr + output.stdout;
+  await changed(repository);
   if (output.exitCode === 0) {
     await workbench.showNotice({ title: "Git", message: verb === "apply" ? "Applied." : "Popped." });
   } else if (/CONFLICT/.test(text)) {
@@ -72,6 +74,7 @@ export async function dropStash(repository: string) {
   if (answer.kind !== "confirmed") return;
   const output = await gitLogged(repository, ["stash", "drop", id]);
   if (output.exitCode !== 0) await fail(reason(output.stderr + output.stdout, "git stash drop failed"));
+  else await changed(repository);
 }
 
 /** The choices of the menu's Stash… level. */

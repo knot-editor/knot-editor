@@ -26,8 +26,8 @@ export type RefDeps = {
 };
 
 export type Refs = {
-  /** The repositories or what they have checked out may have changed. */
-  refresh(): void;
+  /** The repositories or what they have checked out may have changed; resolves once the item shows it. */
+  refresh(): Promise<void>;
   /** Shows `label` on the repository's item while an operation runs; null clears it. */
   busy(repository: Repository, label: string | null): void;
   [Symbol.asyncDispose](): Promise<void>;
@@ -102,12 +102,19 @@ export async function createRefs(deps: RefDeps): Promise<Refs> {
     );
   }
 
-  async function run() {
+  let loop: Promise<void> = Promise.resolve();
+
+  function run(): Promise<void> {
     if (running) {
       pending = true;
-      return;
+      return loop;
     }
     running = true;
+    loop = work();
+    return loop;
+  }
+
+  async function work() {
     try {
       do {
         pending = false;
@@ -128,7 +135,7 @@ export async function createRefs(deps: RefDeps): Promise<Refs> {
   }
 
   return {
-    refresh: () => void run().catch(() => {}),
+    refresh: () => run().catch(() => {}),
     busy(repository, label) {
       if (label === null) busy.delete(keyOf(repository));
       else busy.set(keyOf(repository), label);

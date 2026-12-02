@@ -247,6 +247,18 @@ test("the view is invalidated when a snapshot arrives, and shows what the backen
   assert.equal(header!.statusText, "2");
 });
 
+test("changed resolves once the changes view has been invalidated for the new groups", async () => {
+  const window = host.openWindow({ roots: [ROOT] });
+  const answers: Answers = { groups: [group("unstaged", "Unstaged", [`${ROOT}/a.txt`])] };
+  await backend("one", answers);
+  await rootRows(window);
+  const before = host.view(VIEW).invalidated.length;
+  answers.groups = [group("staged", "Staged", [`${ROOT}/a.txt`])];
+  await (await vcs.client()).changed({ backend: "one", repository: ROOT });
+  assert.ok(host.view(VIEW).invalidated.length > before);
+  assert.deepEqual(labels(await rootRows(window)), ["Staged"]);
+});
+
 const showArguments = (groupId: string, file: string) => ({ backend: "one", repository: ROOT, group: groupId, file });
 const FILE = `${ROOT}/a.txt`;
 
