@@ -109,7 +109,7 @@ rows toggle on click and Enter instead. A command bound to a key with
 `keymaps.bind(key, command, { view })` learns the selected row from
 `workbench.selectedTreeItem()`. `ViewRegistration.reveal(idPath)` expands each
 ancestor, waiting for its children, then selects and scrolls to the last ID. A
-row may be `muted` or `bold`, and an action `menuOnly` or `showOnHover`. Every
+row may be `muted` or `bold`, or `loading`, which shows the running spinner in place of its icon, and an action `menuOnly` or `showOnHover`. Every
 tree has speed search: typing on a focused tree highlights and jumps to
 matching loaded rows.
 

@@ -1123,6 +1123,7 @@ pub(super) fn tree_item_from_v8<'s>(
         kind,
         muted: optional_flag_property(scope, object, "muted")?,
         bold: optional_flag_property(scope, object, "bold")?,
+        loading: optional_flag_property(scope, object, "loading")?,
         status_text: optional_text_property(scope, object, "statusText")?,
         badge: optional_text_property(scope, object, "badge")?,
         actions: tree_actions_from_v8(scope, object, "actions")?,

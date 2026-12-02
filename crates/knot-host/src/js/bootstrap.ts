@@ -492,6 +492,7 @@ function treeItem(value: unknown) {
     kind: kind === null ? "item" : kind,
     muted: value.muted == null ? false : flag(value.muted, "tree item muted must be a boolean"),
     bold: value.bold == null ? false : flag(value.bold, "tree item bold must be a boolean"),
+    loading: value.loading == null ? false : flag(value.loading, "tree item loading must be a boolean"),
     statusText: optionalText(value.statusText),
     badge: optionalText(value.badge),
     actions: treeActions(value.actions),

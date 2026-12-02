@@ -503,6 +503,9 @@ pub struct TreeItem {
     /// Paint the label in a heavier weight, as for an unread entry.
     #[serde(default)]
     pub bold: bool,
+    /// Show a spinner in place of the row's icon while its content loads.
+    #[serde(default)]
+    pub loading: bool,
     #[serde(default)]
     pub status_text: Option<String>,
     /// The theme color key of the row's badge.

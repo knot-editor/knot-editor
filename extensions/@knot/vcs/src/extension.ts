@@ -150,6 +150,7 @@ export async function start(): Promise<Disposable> {
     },
     fetch: async (repository) => (await backendContract(repository.backend).client()).status(repository.root),
     gone: drop,
+    loadingChanged: () => changes.refreshLoading(),
     changed: async (repository) => {
       await Promise.all([changes.refresh(repository).catch(() => {}), panel.render().catch(() => {})]);
     },
@@ -176,6 +177,7 @@ export async function start(): Promise<Disposable> {
   const changes = await registerChanges({
     covering: (rootUris) => discovery.covering(rootUris),
     snapshot: (repository) => statuses.snapshot(repository),
+    loading: (repository) => statuses.loading(repository),
     fileDiffs,
     selected: (window, repository) => panel.select(window, repository),
   });

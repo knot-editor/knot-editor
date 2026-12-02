@@ -871,6 +871,7 @@ mod tests {
                         detail: None,
                         detail_max_lines: None,
                         bold: false,
+                        loading: false,
                         icon: None,
                         collapsible_state: TreeCollapsibleState::None,
                         command: None,

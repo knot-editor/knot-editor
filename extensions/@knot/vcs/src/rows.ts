@@ -15,6 +15,7 @@ export const SHOW_FILE_CHANGES = "vcs.showFileChanges";
 export const OPEN_FILE = "vcs.changes.openFile";
 export const NO_REPOSITORY = "vcs.changes.none";
 export const NO_CHANGES = "vcs.changes.clean";
+export const LOADING = "vcs.changes.loading";
 
 export { nameOf };
 
@@ -97,7 +98,7 @@ export const changesArguments = (repository: Repository, group: string, file: st
   file,
 });
 
-export function repositoryItem(repository: Repository): TreeItem {
+export function repositoryItem(repository: Repository, loading = false): TreeItem {
   const name = nameOf(repository.root);
   return {
     id: idOf(["repository", repository.backend, repository.root]),
@@ -105,6 +106,7 @@ export function repositoryItem(repository: Repository): TreeItem {
     icon: { folder: name },
     collapsibleState: "expanded",
     resource: repository.root,
+    ...(loading ? { loading } : {}),
   };
 }
 
@@ -123,6 +125,15 @@ export const noRepositoryItem = (): TreeItem => ({
   label: "No repository",
   collapsibleState: "none",
   muted: true,
+});
+
+/** The row shown in place of a repository's groups until its first status arrives. */
+export const loadingItem = (): TreeItem => ({
+  id: LOADING,
+  label: "Loading changes…",
+  collapsibleState: "none",
+  muted: true,
+  loading: true,
 });
 
 export const noChangesItem = (): TreeItem => ({

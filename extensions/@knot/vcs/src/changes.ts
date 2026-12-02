@@ -12,6 +12,7 @@ import {
   TREE_ID,
   childrenOf,
   groupItem,
+  loadingItem,
   noChangesItem,
   noRepositoryItem,
   parseId,
@@ -38,6 +39,8 @@ export type ChangesDeps = {
   covering(roots: readonly string[]): Promise<Repository[]>;
   /** What a repository's backend last reported. */
   snapshot(repository: Repository): Snapshot | undefined;
+  /** Whether a repository's status is being pulled. */
+  loading(repository: Repository): boolean;
   /** The per-file diffs the rows open. */
   readonly fileDiffs: FileDiffs;
   /** A file of the repository was chosen in the tree of the window. */
@@ -49,6 +52,8 @@ export type Changes = Disposable & {
   readonly tree: ViewRegistration;
   /** A repository's snapshot was replaced, or the shown repositories changed (null). */
   refresh(repository: Repository | null): Promise<void>;
+  /** The repositories being pulled changed. */
+  refreshLoading(): Promise<void>;
 };
 
 type Request = { readonly repository: Repository; readonly file: string; readonly base?: Base };
@@ -92,6 +97,7 @@ export async function registerChanges(deps: ChangesDeps): Promise<Changes> {
   /** A repository's non-empty groups. */
   const groupsOf = (repository: Repository): TreeItem[] => {
     const groups = (deps.snapshot(repository)?.groups ?? []).filter((group) => group.files.length > 0);
+    if (deps.snapshot(repository) === undefined && deps.loading(repository)) return [loadingItem()];
     return groups.length === 0 && deps.snapshot(repository) !== undefined
       ? [noChangesItem()]
       : groups.map((group) => groupItem(repository, group));
@@ -102,7 +108,7 @@ export async function registerChanges(deps: ChangesDeps): Promise<Changes> {
       const roots = ((await workspaces.get(window))?.roots ?? []).map((root) => root.uri);
       const repositories = await deps.covering(roots);
       if (repositories.length === 0) return [noRepositoryItem()];
-      if (repositories.length > 1) return repositories.map(repositoryItem);
+      if (repositories.length > 1) return repositories.map((repository) => repositoryItem(repository, deps.loading(repository)));
       return groupsOf(repositories[0]!);
     }
     loaded.add(parentId);
@@ -193,6 +199,7 @@ export async function registerChanges(deps: ChangesDeps): Promise<Changes> {
 
   return {
     tree: view,
+    refreshLoading: invalidate,
     async refresh(repository) {
       await invalidate();
       await deps.fileDiffs.refresh(repository);

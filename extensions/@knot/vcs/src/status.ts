@@ -121,6 +121,8 @@ export type StatusDeps = {
    * changed. Resolves once the views show it.
    */
   changed(repository: Repository | null): void | Promise<void>;
+  /** Which repositories are being pulled changed; resolves once the views show it. */
+  loadingChanged(): void | Promise<void>;
 };
 
 export type Statuses = {
@@ -131,6 +133,8 @@ export type Statuses = {
    * and the views showing its result, are done.
    */
   request(key?: string): Promise<void>;
+  /** Whether a pull of the repository's status is in flight. */
+  loading(repository: Repository): boolean;
   /** What the backend last reported of a repository, if it has been pulled. */
   snapshot(repository: Repository): Snapshot | undefined;
   [Symbol.asyncDispose](): Promise<void>;
@@ -146,6 +150,8 @@ type Slot = { running: boolean; pending: boolean; loop: Promise<void> };
 export function createStatuses(deps: StatusDeps): Statuses {
   const snapshots = new Map<string, Snapshot>();
   const slots = new Map<string, Slot>();
+  /** The repositories whose status is being pulled. */
+  const loading = new Set<string>();
   /** The repositories found by the last discovery. */
   let current: Repository[] = [];
   /** What the source holds now, as JSON by URI. */
@@ -205,11 +211,15 @@ export function createStatuses(deps: StatusDeps): Statuses {
         do {
           slot.pending = false;
           if (closed) break;
+          loading.add(key);
+          await Promise.resolve(deps.loadingChanged()).catch(() => {});
           await fetch(repository);
           rebuild();
+          loading.delete(key);
           await deps.changed(repository);
         } while (slot.pending);
       } finally {
+        loading.delete(key);
         slot.running = false;
       }
     })();
@@ -240,6 +250,7 @@ export function createStatuses(deps: StatusDeps): Statuses {
   }
 
   return {
+    loading: (repository) => loading.has(keyOf(repository)),
     snapshot: (repository) => snapshots.get(keyOf(repository)),
     async request(key) {
       const known = key === undefined ? undefined : current.find((repository) => keyOf(repository) === key);

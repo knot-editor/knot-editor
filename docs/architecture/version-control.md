@@ -134,6 +134,10 @@ expanded row named after its root. A window with none shows a "No repository"
 row. Each new status snapshot invalidates the view, and row IDs (repository,
 group, path) are stable, so selection and expansion survive.
 
+While a repository's status is being pulled, its row shows the running spinner
+in place of its icon (`loading`); a single repository with no snapshot yet shows
+a "Loading changes…" row instead, so a slow repository does not look empty.
+
 The backend's `status` answer is `{ files, groups }`. `groups` are ordered
 `{ id, label, files, actions }`, with `files` as file URIs; a file can be in
 several groups, and order and membership are the backend's. The view lists only

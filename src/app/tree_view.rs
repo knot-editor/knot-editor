@@ -1645,7 +1645,14 @@ impl Render for TreeView {
                                 .into_any_element(),
                         ))
                         .children(
-                            Self::icon(item, expanded.contains(&item.id), cx).map(|icon| {
+                            // A loading row shows the spinner where its icon would be.
+                            if item.loading {
+                                Some(Spinner.into_any_element())
+                            } else {
+                                Self::icon(item, expanded.contains(&item.id), cx)
+                                    .map(IntoElement::into_any_element)
+                            }
+                            .map(|icon| {
                                 // The icon of a card is larger than text.
                                 first_line(if has_detail {
                                     div()
@@ -1655,7 +1662,7 @@ impl Render for TreeView {
                                         .child(icon)
                                         .into_any_element()
                                 } else {
-                                    icon.into_any_element()
+                                    icon
                                 })
                             }),
                         )

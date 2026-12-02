@@ -2563,6 +2563,8 @@ declare module "knot" {
     readonly muted?: boolean;
     /** Paint the label in a heavier weight, as for an unread entry. */
     readonly bold?: boolean;
+    /** Show a spinner in place of the row's icon while its content loads. */
+    readonly loading?: boolean;
     /** Right-aligned short status text, e.g. a Git change letter. */
     readonly statusText?: string | null;
     /** A badge dot in this key's color; put any short label in statusText. */

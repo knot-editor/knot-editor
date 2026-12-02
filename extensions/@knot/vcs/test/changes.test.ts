@@ -71,7 +71,7 @@ const settle = async () => {
   for (let turn = 0; turn < 8; turn += 1) await new Promise((resolve) => setImmediate(resolve));
 };
 
-type Answers = { groups: Group[]; files?: Entry[]; baseline?: (file: string) => Baseline; ref?: string };
+type Answers = { groups: Group[]; files?: Entry[]; baseline?: (file: string) => Baseline; ref?: string; hold?: Promise<void> };
 
 const STAGE: GroupAction = { label: "Stage", icon: "git.stage", command: "git.stage", on: ["file", "folder", "group"] as const, showOnHover: true };
 const DISCARD: GroupAction = { label: "Discard All Changes", icon: "git.discard", command: "git.discard", on: ["file"], showOnHover: true };
@@ -83,7 +83,10 @@ async function backend(id: string, answers: Answers, root = ROOT) {
     repositories: () => [root],
     repositoryOf: () => null,
     baseline: ({ file }) => (answers.baseline ?? (() => null))(file),
-    status: () => ({ files: answers.files ?? [], groups: answers.groups as never }),
+    status: async () => {
+      await answers.hold;
+      return { files: answers.files ?? [], groups: answers.groups as never };
+    },
     discard: () => {}, stage: () => {}, unstage: () => {},
     commitOptions: () => [],
     commitMessage: () => null,
@@ -120,6 +123,22 @@ test("a window without a repository shows one row, and a clean repository says s
   const window = host.openWindow({ roots: [ROOT] });
   await backend("one", { groups: [group("staged", "Staged", [])] });
   assert.deepEqual(labels(await rootRows(window)), ["No changes"]);
+});
+
+test("a repository whose status is being pulled shows loading until the groups arrive", async () => {
+  let release = () => {};
+  const hold = new Promise<void>((resolve) => (release = resolve));
+  const window = host.openWindow({ roots: [ROOT] });
+  const pending = backend("one", { groups: [group("unstaged", "Unstaged", [`${ROOT}/a.txt`])], hold });
+  await settle();
+  const waiting = await rootRows(window);
+  assert.deepEqual(waiting.map((row) => [row.label, row.loading]), [["Loading changes…", true]]);
+  release();
+  await pending;
+  await settle();
+  const shown = await rootRows(window);
+  assert.deepEqual(labels(shown), ["Unstaged"]);
+  assert.ok(!shown[0]!.loading);
 });
 
 test("several repositories are rows named after their roots, with their groups under them", async () => {
