@@ -128,11 +128,6 @@ The file watches keep reporting changes made outside Knot.
   beyond the ones above.
 - Nested lists in the project selector or other existing pickers.
 
-## Deferred
-
-- Whether a deep `PickerOptions.path` shows the levels above it as a
-  breadcrumb in the title.
-
 ## Checkpoints
 
 ### 1. Repository naming ✅
@@ -164,7 +159,22 @@ carrying `path`, a deep initial `path`; `just check`.
 
 Review gate: `Try:` commands opening a three-level picker.
 
-### 3. Git pickers
+### 3. Nested picker navigation affordance
+
+Review of checkpoint 2 showed a nested list gives no sign that ← goes back.
+
+Deliverables: in a nested list, the search icon becomes a clickable `‹` that
+pops one level; a muted line under the field shows the titles of the lists
+above, `Top › Fruit`, with `← back` at its right; nothing extra at the top
+level. The level titles come from the stack, so the line follows ← and a deep
+`PickerOptions.path`. Document it in the semantic UI reference.
+
+Validation: picker tests for the line's titles and the button popping a level;
+`just check`.
+
+Review gate: `Try:` commands from checkpoint 2, including the deep one.
+
+### 4. Git pickers
 
 Deliverables: the repository list, the sectioned repository menu with branch
 actions and the nested Stash… level, and the entry points above.
@@ -183,7 +193,7 @@ rows, the stash level, ← from a menu opened by `vcs.ref`; `just check`.
 
 Review gate: `Try:` commands over a two-repo workspace.
 
-### 4. Running state
+### 5. Running state
 
 Deliverables: the per-owner running state on controls members (buttons and
 checkboxes), tree rows and their context menus, and editor-zone and popover
@@ -207,7 +217,7 @@ completion, failure, and a removed row; `just check`.
 Review gate: `Try:` commands registering a slow command on a tree row, a
 controls member, and a toolbar.
 
-### 5. Git actions finish with their result
+### 6. Git actions finish with their result
 
 Deliverables: `changed` resolving after the views have the new state, and
 Git's repository-changing actions awaiting it.
