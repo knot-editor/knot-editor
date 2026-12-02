@@ -77,38 +77,13 @@ it saves, through the focused editor showing the document when there is one
 
 ## Checkpoints
 
-### 1. Automatic save path and the delay trigger
+### 1. Automatic save path and the delay trigger ✅
 
-Deliverables:
-
-- ✅ The three settings, declared with their defaults and documented in the
-  settings typings.
-- ✅ An automatic save of one document: skips the documents above, writes
-  without cleanup or prompts, logs failures, and leaves a conflicting document
-  untouched.
-- ✅ The `afterDelay` debounce per document.
-
-Validation: model tests for the skip rules; product tests that an idle dirty
-document saves after the delay without cleanup, that an edit restarts the
-delay, that `0` disables it, that untitled, read-only, and changed-on-disk
-documents stay dirty, and that a failing write leaves the document dirty with
-no notice.
-
-Implementation context:
-
-- Settings: constants and declarations beside `FILES_AUTO_RELOAD` in
-  `crates/knot-model/src/settings.rs` (declaration near line 440); typings in
-  `crates/knot-host/src/js/knot.d.ts` next to `files.autoReload`.
-- Save path: `save_document` in `src/app/product/operations.rs` already
-  saves without a dialog, cleanup, or prompts; build the automatic save on it,
-  adding the skip checks (`DocumentState::Untitled`, the model's read-only
-  flag, `external_change()`) and logging instead of returning failures.
-- Debounce: mirror the per-document trailing debounce of `src/app/recovery.rs`
-  (the timer loop near line 639), which already observes every document
-  commit.
-- Docs: the Saving section of `docs/architecture/documents-and-persistence.md`.
-
-Review gate: the user tries the delay in the app through `Try:` commands.
+The three settings, the automatic save, and the per-document `afterDelay`
+debounce are in place; see the Automatic saves part of
+[documents and persistence](../architecture/documents-and-persistence.md#automatic-saves).
+The `onFocusChange` and `onWindowChange` settings are declared and do nothing
+until checkpoint 2.
 
 ### 2. Focus and window triggers
 
