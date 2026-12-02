@@ -29,6 +29,7 @@ const FILE_COPY_PATH = "file.copy-path";
 const FILE_COPY_RELATIVE_PATH = "file.copy-relative-path";
 const FILE_COPY_NAME = "file.copy-name";
 const FILE_REVEAL = "file.reveal";
+const TERMINAL_HERE = "terminal.new-here";
 
 /** The name of the platform's file manager action. */
 export const REVEAL_LABEL =
@@ -62,6 +63,7 @@ function menuActions(id: string, uri: string, folder: boolean, root: boolean, ch
           }),
         ]),
     file(REVEAL_LABEL, FILE_REVEAL),
+    ...(folder ? [file("Open in Terminal", TERMINAL_HERE)] : []),
   ];
 }
 

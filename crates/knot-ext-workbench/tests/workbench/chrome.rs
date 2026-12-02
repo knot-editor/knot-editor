@@ -133,6 +133,45 @@ fn new_terminal_opens_in_the_terminal_window_in_the_root_of_the_last_document(
 }
 
 #[gpui::test]
+fn new_terminal_here_starts_in_the_given_folder_and_refuses_other_resources(
+    cx: &mut TestAppContext,
+) {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path().join("root");
+    let nested = root.join("nested");
+    std::fs::create_dir_all(&nested).unwrap();
+    std::fs::write(root.join("file.txt"), "").unwrap();
+    let product = TestProduct::launch(only(&["@knot/chrome"]), cx);
+    let window = product.active_window(cx);
+    window.set_roots(&[&file_uri(&root)], cx);
+
+    for refused in [
+        file_uri(&root.join("file.txt")),
+        file_uri(&root.join("missing")),
+        "untitled:1".to_owned(),
+    ] {
+        assert_eq!(
+            window.run_command_on("terminal.new-here", &refused, cx),
+            CommandOutcome::Unavailable,
+            "{refused}"
+        );
+    }
+    assert!(window.terminals(TERMINAL, cx).is_empty());
+
+    assert_eq!(
+        window.run_command_on("terminal.new-here", &file_uri(&nested), cx),
+        CommandOutcome::Completed
+    );
+    wait_until(cx, |cx| !window.terminals(TERMINAL, cx).is_empty());
+    let terminals = window.terminals(TERMINAL, cx);
+    assert!(terminals[0].0, "the terminal is in the Terminal window");
+    assert_eq!(
+        terminals[0].1.as_deref().map(canonical),
+        Some(canonical(&nested))
+    );
+}
+
+#[gpui::test]
 fn new_terminal_in_editor_opens_in_the_center(cx: &mut TestAppContext) {
     let temp = tempfile::tempdir().unwrap();
     let product = TestProduct::launch(only(&["@knot/chrome"]), cx);

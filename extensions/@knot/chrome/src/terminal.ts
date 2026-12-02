@@ -1,11 +1,13 @@
 // The Terminal tool window and its commands: New Terminal and New Terminal in
-// Editor. New Terminal owns where a shell starts.
+// Editor. New Terminal owns where a shell starts; New Terminal Here starts in
+// the folder it is given.
 import { commands, files, icons, terminals, windows, workbench } from "knot";
 import type { CommandContext, WindowInfo } from "knot";
 
 export const TERMINAL_VIEW = "builtin.terminal";
 export const NEW_TERMINAL = "terminal.new";
 export const NEW_TERMINAL_IN_EDITOR = "terminal.new-in-center";
+export const NEW_TERMINAL_HERE = "terminal.new-here";
 
 const withSlash = (uri: string) => (uri.endsWith("/") ? uri : `${uri}/`);
 
@@ -39,6 +41,16 @@ async function open(context: CommandContext, location: string) {
   await terminals.open(cwd === undefined ? { location } : { location, cwd });
 }
 
+/** Opens a terminal in the Terminal tool window, starting in the local
+ * directory named by the command's `uri` argument. */
+async function openHere({ arguments: args }: CommandContext) {
+  const uri = typeof args === "object" && args !== null && !Array.isArray(args) ? (args as { uri?: unknown }).uri : null;
+  if (typeof uri !== "string" || !uri.startsWith("file:") || (await files.stat(uri))?.kind !== "directory") {
+    commands.unavailable();
+  }
+  await terminals.open({ location: TERMINAL_VIEW, cwd: uri });
+}
+
 export async function registerTerminal() {
   await icons.define(`tool.${TERMINAL_VIEW}`, { lucide: "square-terminal" });
   await workbench.registerView({
@@ -56,5 +68,10 @@ export async function registerTerminal() {
     title: "New Terminal in Editor",
     keywords: ["shell", "console"],
     description: "Open a terminal in the last focused editor pane.",
+  });
+  await commands.register(NEW_TERMINAL_HERE, openHere, {
+    title: "New Terminal Here",
+    description: "Open a terminal in a folder.",
+    palette: false,
   });
 }

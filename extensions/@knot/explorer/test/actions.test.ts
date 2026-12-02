@@ -39,12 +39,13 @@ test("names split into path segments and refuse empty, absolute, and relative on
 
 const PATHS = ["file.copy-path", "file.copy-relative-path", "file.copy-name"];
 const REVEAL = "file.reveal";
+const TERMINAL = "terminal.new-here";
 
 test("rows offer new items in folders and rename and delete below the roots", async () => {
   const [src, readme] = await rows(rootRow);
   const commands = (item: typeof src) => item?.actions?.map((action) => action.command);
-  assert.deepEqual(commands((await rows())[0]), [NEW_FILE, NEW_FOLDER, PASTE, ...PATHS, REVEAL]);
-  assert.deepEqual(commands(src), [NEW_FILE, NEW_FOLDER, CUT, COPY, PASTE, ...PATHS, RENAME, DELETE, REVEAL]);
+  assert.deepEqual(commands((await rows())[0]), [NEW_FILE, NEW_FOLDER, PASTE, ...PATHS, REVEAL, TERMINAL]);
+  assert.deepEqual(commands(src), [NEW_FILE, NEW_FOLDER, CUT, COPY, PASTE, ...PATHS, RENAME, DELETE, REVEAL, TERMINAL]);
   assert.deepEqual(commands(readme), [CUT, COPY, PASTE, ...PATHS, RENAME, DELETE, REVEAL]);
   assert.ok(src?.actions?.every((action) => action.menuOnly === true));
   assert.deepEqual(src?.actions?.[0]?.arguments, { id: src?.id });

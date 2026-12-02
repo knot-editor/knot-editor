@@ -73,7 +73,9 @@ await terminals.open({ cwd: "file:///Users/me/project/" });
 Without `cwd` the shell starts in the home directory; choosing a better
 directory is the caller's policy. `@knot/chrome`'s New Terminal uses the focused
 terminal's directory (`PresentationInfo.directory`), else the root containing
-`workbench.lastFocusedDocument(window)`, else the first root.
+`workbench.lastFocusedDocument(window)`, else the first root. Its New Terminal
+Here takes a local directory's `uri` argument and starts there, and is
+unavailable for anything else.
 
 `location` chooses where the tab opens. `"editor"`, the default, opens it in
 the last focused center pane. A container view's ID opens it beside the

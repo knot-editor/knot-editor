@@ -65,7 +65,7 @@ transient picker over the roots) edit the root set through
 in `knot-model`'s `workspace.rs`. Described in
 [workbench and lifecycle](../architecture/workbench-and-lifecycle.md).
 
-### 2. Open Terminal Here
+### 2. Open Terminal Here ✅
 
 Deliverables: `terminal.new-here` and the Explorer folder-row menu entry.
 
