@@ -55,14 +55,11 @@ command names freely, with no migrations or compatibility shims.
   agree on the way forward before editing any code or documentation.
 - Plan a task, including any roadmap `D###` item, with the `brainstorm-plan`
   skill, and execute a plan with `implement-plan`.
-- Whenever the user needs to verify something in the real app, such as a
-  manual review gate, write a personal-config `post-init.js` that registers
-  `try.*` commands (palette titles starting with `Try:`) exercising the
-  change, and tell the user which commands to run. The config directory is
-  the one `user_config_root` in `src/app/personal_config.rs` selects
-  (`~/Library/Application Support/Knot` on macOS unless `~/.config/knot`
-  exists). Look at the existing file first; replace it only when it tests
-  finished work.
+- For a manual review gate, name the existing commands to run. Only for setup
+  the app can't do itself (a prepared window or fixture), add `Try:` commands
+  to the personal-config `post-init.js` (`user_config_root` in
+  `src/app/personal_config.rs`); never wrap existing commands, and keep the
+  existing file unless it tests finished work.
 - At the end of every plan checkpoint, and before reporting Rust work as
   done, run `just check` and fix everything it reports, warnings included. It
   covers what CI covers.
