@@ -122,30 +122,15 @@ dropdown uses with the strip's text size. Later checkpoints extend
 `ListPopup` in `knot-model` and `src/app/product/breadcrumbs.rs`, which hold
 one level.
 
-### 3. Nested levels
+### 3. Nested levels ✅
 
-Deliverables:
-- The popup model becomes a stack of levels: Right or a click on a folder row
-  opens its level, Left closes the innermost, the query and filter belong to
-  the innermost level, Escape unwinds one level at a time, and each level's
-  listing carries its own generation. Tests for each transition and for a
-  listing that arrives for a closed level.
-- The native popup anchors a child level beside its row, keeps the parent
-  rows visible with the opened folder marked, and dismisses all levels on an
-  outside click.
-- Docs: nesting in the Breadcrumbs section.
-
-Validation: model tests; app tests that Right and a click open a nested level
-listing that folder, Left and Escape unwind, typing filters only the innermost
-level, opening a file from a nested level opens it and closes every level, and
-a late listing for a closed level changes nothing; `just check`.
-
-Review gate: browsing deep folders with the mouse and keys.
-
-**Implementation context:**
-- The single-level model and popup from checkpoint 2.
-- Positioning beside a row: the anchoring code from checkpoint 2, kept inside
-  the window bounds the way `src/app/completion.rs` places its list.
+Done and approved. Nested lists, their keys, and dismissal are described in
+[Breadcrumbs](../architecture/editor-and-languages.md#breadcrumbs). Material
+decisions: `PopupStack` in `knot-model` holds the `ListPopup` levels; the app
+nests each list's element inside its parent's so the dropdown stays one focus
+scope, and places a nested list from the parent row's bounds painted the
+frame before. Later checkpoints add the keyboard entry on top of
+`src/app/product/breadcrumbs.rs`.
 
 ### 4. Keyboard entry
 
