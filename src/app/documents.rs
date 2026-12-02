@@ -117,6 +117,7 @@ impl DocumentCollection {
         });
         super::settings::release_document(document.identity(), cx);
         super::recovery::forget_document(document.identity(), cx);
+        super::autosave::forget_document(document.identity(), cx);
         super::application_observation::changed(cx);
         true
     }
@@ -250,6 +251,7 @@ impl DocumentCollection {
             detect_indentation(model, cx);
         }
         super::recovery::observe_document(model, identity, cx);
+        super::autosave::observe_document(model, identity, cx);
         super::application_observation::changed(cx);
     }
 }

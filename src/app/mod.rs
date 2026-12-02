@@ -7,6 +7,7 @@ use knot_protocol::CommandOutcome;
 use gpui::*;
 
 mod application_observation;
+mod autosave;
 mod build_info;
 mod command_palette;
 mod commands;

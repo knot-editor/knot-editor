@@ -229,6 +229,18 @@ is one ordinary undo step, so the written text is what the editor shows, Undo
 restores it, and the document is dirty again until the next save. Recovery
 snapshots never run it.
 
+### Automatic saves
+
+A document that has gone `files.autoSave.afterDelay` milliseconds without an
+edit saves itself: one trailing timer per document, restarted by each commit,
+resolved for the document, and off at `0`. An automatic save runs the same
+write as Save in place but never the cleanup, a prompt, or a notice, so it
+never edits what the user is typing. It skips untitled documents, read-only
+models, documents marked changed or deleted on disk, and documents already being
+saved automatically. A version conflict leaves the document as it is and a
+write failure goes to the log; the document stays unsaved and the next trigger
+retries.
+
 Save As uses the native panel, checks application-wide URI ownership, and changes
 resource association only after successful I/O. Overwrite consent does not bypass
 provider-version checks. Conflicts offer Reload, Save As, and Cancel; Reload also

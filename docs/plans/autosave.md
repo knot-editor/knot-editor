@@ -81,12 +81,12 @@ it saves, through the focused editor showing the document when there is one
 
 Deliverables:
 
-- The three settings, declared with their defaults and documented in the
+- ✅ The three settings, declared with their defaults and documented in the
   settings typings.
-- An automatic save of one document: skips the documents above, writes
+- ✅ An automatic save of one document: skips the documents above, writes
   without cleanup or prompts, logs failures, and leaves a conflicting document
   untouched.
-- The `afterDelay` debounce per document.
+- ✅ The `afterDelay` debounce per document.
 
 Validation: model tests for the skip rules; product tests that an idle dirty
 document saves after the delay without cleanup, that an edit restarts the

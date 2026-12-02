@@ -565,6 +565,16 @@ declare module "knot" {
      * once. When false it is marked and, once focused, asks Reload or Keep
      * like a document with unsaved changes. Native default true. */
     "files.autoReload": boolean;
+    /** Whether a document saves itself when its editor loses Knot-side focus
+     * to another tab, pane, tool window, or editor. Automatic saves skip the
+     * save cleanup and never prompt. Native default true. */
+    "files.autoSave.onFocusChange": boolean;
+    /** Whether every unsaved document saves itself when a Knot window stops
+     * being active. Native default true. */
+    "files.autoSave.onWindowChange": boolean;
+    /** Milliseconds without an edit after which a document saves itself; 0
+     * disables it. Native default 15000. */
+    "files.autoSave.afterDelay": number;
     /** Whether typing opens the editor's completion list by itself; Show
      * Completions and a provider's trigger characters still open it. Native
      * default true. */

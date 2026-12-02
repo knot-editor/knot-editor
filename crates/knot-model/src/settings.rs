@@ -71,6 +71,12 @@ pub const FILES_RESPECT_GITIGNORE: &str = "files.respectGitignore";
 pub const FILES_WATCH_DOCUMENTS: &str = "files.watchDocuments";
 /// Whether a clean document reloads when its file changes, rather than asking.
 pub const FILES_AUTO_RELOAD: &str = "files.autoReload";
+/// Whether a document saves itself when its editor loses Knot-side focus.
+pub const FILES_AUTO_SAVE_ON_FOCUS_CHANGE: &str = "files.autoSave.onFocusChange";
+/// Whether every unsaved document saves when a Knot window stops being active.
+pub const FILES_AUTO_SAVE_ON_WINDOW_CHANGE: &str = "files.autoSave.onWindowChange";
+/// Milliseconds without an edit after which a document saves itself; 0 disables it.
+pub const FILES_AUTO_SAVE_AFTER_DELAY: &str = "files.autoSave.afterDelay";
 /// Which appearance's theme applies: `dark`, `light`, or `system`.
 pub const THEME_MODE: &str = "theme.mode";
 /// The theme name used in dark mode.
@@ -443,6 +449,24 @@ fn native_definitions() -> Vec<SettingDefinition> {
             value_type: SettingType::Boolean,
             default: true.into(),
             description: "Reload a clean document whose file changed outside Knot instead of asking".into(),
+        },
+        SettingDefinition {
+            key: FILES_AUTO_SAVE_ON_FOCUS_CHANGE.into(),
+            value_type: SettingType::Boolean,
+            default: true.into(),
+            description: "Save a document when its editor loses focus to another tab, pane, tool window, or editor".into(),
+        },
+        SettingDefinition {
+            key: FILES_AUTO_SAVE_ON_WINDOW_CHANGE.into(),
+            value_type: SettingType::Boolean,
+            default: true.into(),
+            description: "Save every unsaved document when a Knot window stops being active".into(),
+        },
+        SettingDefinition {
+            key: FILES_AUTO_SAVE_AFTER_DELAY.into(),
+            value_type: SettingType::Integer,
+            default: 15000.into(),
+            description: "Milliseconds without an edit after which a document saves itself; 0 disables it".into(),
         },
         text(
             THEME_MODE,

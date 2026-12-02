@@ -186,6 +186,14 @@ pub(crate) fn files_insert_final_newline(context: &SettingsScope, cx: &App) -> b
         .expect("files.insertFinalNewline is a native boolean setting")
 }
 
+/// Milliseconds a document in `context` waits without an edit before it saves
+/// itself; zero disables the delay.
+pub(crate) fn files_auto_save_after_delay(context: &SettingsScope, cx: &App) -> i64 {
+    resolve(FILES_AUTO_SAVE_AFTER_DELAY, context, cx, Value::as_i64)
+        .expect("files.autoSave.afterDelay is a native integer setting")
+        .max(0)
+}
+
 /// How many lines revealing above or below a hidden fold shows in an editor
 /// in `context`.
 pub(crate) fn editor_fold_reveal_lines(context: &SettingsScope, cx: &App) -> usize {

@@ -122,6 +122,13 @@ impl<M> Document<M> {
         self.state.resource_uri()
     }
 
+    /// Whether an automatic save leaves the document alone regardless of its
+    /// text: it has no file yet, its model is read-only, or its file changed
+    /// on disk.
+    pub fn skips_automatic_save(&self, editable: bool) -> bool {
+        matches!(self.state, DocumentState::Untitled { .. }) || !editable || self.external.is_some()
+    }
+
     /// Whether the document differs from its clean baseline. `content_matches`
     /// says whether the model's content equals its content at a revision.
     pub fn is_dirty_with(&self, content_matches: impl FnOnce(&M, u64) -> bool) -> bool {
@@ -616,6 +623,25 @@ mod tests {
                 .unwrap()
                 .is_dirty_with(|_, _| false)
         );
+    }
+
+    #[test]
+    fn automatic_save_skips_untitled_read_only_and_externally_changed_documents() {
+        let mut documents = DocumentCollection::new();
+        let untitled = documents.insert_untitled("Untitled", 1u32, 5);
+        let persisted = documents
+            .insert_persisted("b.txt", 3, uri("mem://w/b.txt"), 7, version(1))
+            .id();
+        assert!(documents.get(untitled).unwrap().skips_automatic_save(true));
+        assert!(!documents.get(persisted).unwrap().skips_automatic_save(true));
+        assert!(
+            documents
+                .get(persisted)
+                .unwrap()
+                .skips_automatic_save(false)
+        );
+        assert!(documents.mark_deleted(persisted));
+        assert!(documents.get(persisted).unwrap().skips_automatic_save(true));
     }
 
     #[test]

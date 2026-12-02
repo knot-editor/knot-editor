@@ -1,5 +1,6 @@
 //! Product window integration tests and their shared fixtures.
 
+mod autosave;
 mod breadcrumbs;
 mod chrome;
 mod closure;
