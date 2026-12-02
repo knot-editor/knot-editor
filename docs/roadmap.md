@@ -13,7 +13,7 @@ Every item has the same shape:
 - **Description** says what is missing today and when it becomes worth doing,
   then what to build.
 
-The next unused ID is **D250**, and for bugs **B002**; take it for a new item and bump this line.
+The next unused ID is **D252**, and for bugs **B002**; take it for a new item and bump this line.
 
 Each section is ordered so that an item comes after the items it depends on,
 wherever the sections allow it. Items with no dependencies are ordered by
@@ -195,6 +195,25 @@ hold the analyses that support some items.
     first. Do it when platform interaction becomes a selected product slice.
 
 ### Extension platform and language tooling
+
+- **D250 — Command availability for the palette**
+  - Depends on: none
+  - Description: A command reports itself unavailable only when it runs, so
+    the palette lists every command whatever the focused editor or file, such as
+    Stage File and Unstage File on an unchanged file. Add a `when`-style
+    condition that extensions set, such as context keys that a command
+    registration names, so the palette and keymaps skip commands whose
+    condition is false, and move commands that check availability by
+    throwing onto it.
+
+- **D251 — Transient banners**
+  - Depends on: none
+  - Description: Extensions have notifications for what needs attention, and
+    nothing lighter for the outcome of a command such as "Nothing to stage."
+    Add a short-lived banner (a status-bar or editor-bottom message with no
+    history, no stacking, and no actions) with an extension API such as
+    `workbench.showMessage`, and use it for no-op results. Routine successes
+    stay silent, since their effect is visible.
 
 - **D226 — Optional package dependencies**
   - Depends on: none
