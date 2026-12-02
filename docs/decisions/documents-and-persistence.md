@@ -257,3 +257,25 @@ inspectable. Release and discard are the same deletion, so the public API
 exposes only release.
 
 Reference: [retained captures](../architecture/documents-and-persistence.md#retained-captures).
+
+## Autosave
+
+Three independent settings (`onFocusChange`, `onWindowChange`, `afterDelay`)
+rather than one `files.autoSave` enum as in VS Code and Zed, because the
+triggers combine freely. Overlays such as the palette and pickers never count
+as a focus change, so opening one does not save.
+
+An automatic save skips the save cleanup: trimming as the user switches focus
+would remove indentation they just typed, as IntelliJ does, and would add undo
+steps they did not make. It raises no notice on a write failure, since repeated
+focus changes would repeat it and recovery already keeps the text; an explicit
+Save reports the real error.
+
+The Git package saves before commit, checkout, pull, push, and stash with no
+setting, as IntelliJ does, so repository actions always see saved files.
+Saving before any process spawn was rejected: the Git package polls
+`git status`, which would save constantly. Save All is an explicit save and
+runs the cleanup.
+
+Reference: [automatic saves](../architecture/documents-and-persistence.md#automatic-saves),
+[version control](../architecture/version-control.md).

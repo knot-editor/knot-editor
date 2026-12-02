@@ -276,3 +276,6 @@ touches.
   recovered text applied as one edit; quit is a hot exit.
 - [Retained recovery captures](decisions/documents-and-persistence.md#retained-recovery-captures):
   application-stamped owners and immutable captures.
+- [Autosave](decisions/documents-and-persistence.md#autosave):
+  independent triggers, no cleanup or notices on automatic saves, and Git
+  actions that always save first.
