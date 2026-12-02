@@ -1175,6 +1175,7 @@ fn ex_wa_writes_every_modified_file_and_wqa_saves_before_quitting(cx: &mut TestA
     let product = start(cx);
     let files = serve_files(&product, cx);
     let test_editor = product.open_file(&files, "mem://product/dir/a.txt", cx);
+    test_editor.set_setting("files.autoSave.onFocusChange", false.into(), cx);
     test_editor.press("x:e b.txt<cr>", cx);
     test_editor.press("x", cx);
     assert_eq!(files.read("mem://product/dir/a.txt"), "one");

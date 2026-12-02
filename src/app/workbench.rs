@@ -638,6 +638,8 @@ impl Workbench {
             }),
             cx.subscribe(&view, |_, _, _: &ViewFocusChanged, cx| {
                 super::extensions::host::application_changed(cx);
+                // The window follows which editor has focus.
+                cx.notify();
             }),
         );
         self.views.insert(

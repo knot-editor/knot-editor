@@ -186,6 +186,24 @@ pub(crate) fn files_insert_final_newline(context: &SettingsScope, cx: &App) -> b
         .expect("files.insertFinalNewline is a native boolean setting")
 }
 
+/// Whether a document in `context` saves itself when its editor loses focus.
+pub(crate) fn files_auto_save_on_focus_change(context: &SettingsScope, cx: &App) -> bool {
+    resolve(FILES_AUTO_SAVE_ON_FOCUS_CHANGE, context, cx, Value::as_bool)
+        .expect("files.autoSave.onFocusChange is a native boolean setting")
+}
+
+/// Whether a document in `context` saves itself when a window stops being
+/// active.
+pub(crate) fn files_auto_save_on_window_change(context: &SettingsScope, cx: &App) -> bool {
+    resolve(
+        FILES_AUTO_SAVE_ON_WINDOW_CHANGE,
+        context,
+        cx,
+        Value::as_bool,
+    )
+    .expect("files.autoSave.onWindowChange is a native boolean setting")
+}
+
 /// Milliseconds a document in `context` waits without an edit before it saves
 /// itself; zero disables the delay.
 pub(crate) fn files_auto_save_after_delay(context: &SettingsScope, cx: &App) -> i64 {

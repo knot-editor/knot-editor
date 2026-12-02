@@ -325,6 +325,7 @@ async fn reload_from_the_prompt_discards_changes_and_undo_restores_them(cx: &mut
 #[gpui::test]
 async fn the_prompt_waits_for_the_document_to_be_focused(cx: &mut TestAppContext) {
     let f = fixture(cx).await;
+    disable_focus_autosave(cx);
     edit_locally(&f, cx);
     let other_model = cx.new(|_| Buffer::new(BufferModel::from_text("other")));
     let other = f.documents.update(cx, |documents, cx| {

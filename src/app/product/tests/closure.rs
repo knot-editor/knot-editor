@@ -900,6 +900,7 @@ async fn multi_document_quit_applies_serial_save_and_discard_decisions(cx: &mut 
     let documents = install_globals(cx);
     cx.set_global(save_without_cleanup());
     install_failing_recovery(cx);
+    disable_focus_autosave(cx);
     let (filesystems, provider) = memory_filesystems_with_provider();
     cx.set_global(ApplicationFileSystems(filesystems));
     let uri = ResourceUri::parse("mem://product/notes.txt").unwrap();

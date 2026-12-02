@@ -103,6 +103,10 @@ impl Projects {
 #[gpui::test]
 fn switching_suspends_and_restores_unsaved_documents_across_windows(cx: &mut TestAppContext) {
     let mut projects = Projects::start(cx);
+    // Unsaved text stays unsaved when focus moves to the new document.
+    projects
+        .product
+        .set_setting("files.autoSave.onFocusChange", false.into(), cx);
     let a = project_dir("one.txt", "one");
     std::fs::write(a.path().join("two.txt"), "two").unwrap();
     let b = project_dir("b.txt", "bee");

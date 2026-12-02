@@ -82,8 +82,6 @@ it saves, through the focused editor showing the document when there is one
 The three settings, the automatic save, and the per-document `afterDelay`
 debounce are in place; see the Automatic saves part of
 [documents and persistence](../architecture/documents-and-persistence.md#automatic-saves).
-The `onFocusChange` and `onWindowChange` settings are declared and do nothing
-until checkpoint 2.
 
 ### 2. Focus and window triggers
 

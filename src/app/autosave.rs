@@ -68,21 +68,56 @@ pub(crate) fn document_committed(identity: uuid::Uuid, cx: &mut App) {
     .detach();
 }
 
-/// The idle delay that applies to a document; `None` when it is off.
-fn after_delay(identity: uuid::Uuid, cx: &App) -> Option<Duration> {
+/// The settings scope of a document.
+fn document_scope(identity: uuid::Uuid, cx: &App) -> Option<SettingsScope> {
     let documents = cx.try_global::<ApplicationDocuments>()?.0.clone();
     let documents = documents.read(cx);
     let document = documents.document_by_identity(identity)?;
-    let scope = SettingsScope {
+    Some(SettingsScope {
         language: Some(super::languages::effective_language(
             document.model().read(cx),
             cx,
         )),
         view: None,
         document: Some(identity.to_string()),
-    };
+    })
+}
+
+/// The idle delay that applies to a document; `None` when it is off.
+fn after_delay(identity: uuid::Uuid, cx: &App) -> Option<Duration> {
+    let scope = document_scope(identity, cx)?;
     let millis = settings::files_auto_save_after_delay(&scope, cx);
     (millis > 0).then(|| Duration::from_millis(millis as u64))
+}
+
+/// Save a document whose editor lost Knot-side focus, if its setting is on.
+pub(crate) fn focus_lost(identity: uuid::Uuid, cx: &mut App) {
+    let on = document_scope(identity, cx)
+        .is_some_and(|scope| settings::files_auto_save_on_focus_change(&scope, cx));
+    if on {
+        save_automatically(identity, cx);
+    }
+}
+
+/// Save every unsaved document whose setting is on, as a window stops being
+/// active.
+pub(crate) fn window_deactivated(cx: &mut App) {
+    let Some(documents) = cx.try_global::<ApplicationDocuments>().map(|g| g.0.clone()) else {
+        return;
+    };
+    let dirty: Vec<uuid::Uuid> = documents
+        .read(cx)
+        .documents()
+        .filter(|document| document.is_dirty(cx))
+        .map(|document| document.identity())
+        .collect();
+    for identity in dirty {
+        let on = document_scope(identity, cx)
+            .is_some_and(|scope| settings::files_auto_save_on_window_change(&scope, cx));
+        if on {
+            save_automatically(identity, cx);
+        }
+    }
 }
 
 /// Save a document as it is, unless it is clean, skipped, or already being

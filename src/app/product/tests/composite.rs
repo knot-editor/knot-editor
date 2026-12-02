@@ -1055,6 +1055,31 @@ fn rows_and_columns_nest_as_composite_views_and_the_layout_names_the_focus(
 }
 
 #[gpui::test]
+fn the_window_follows_the_document_of_the_focused_editor(cx: &mut TestAppContext) {
+    let (window, native_window, _, _) = window_with_extension(cx);
+    run(&window, native_window, "composite.open-nested", cx);
+    let followed = |window: &Entity<KnotWindow>, cx: &TestAppContext| {
+        cx.read(|cx| {
+            let window = window.read(cx);
+            let documents = cx.global::<ApplicationDocuments>().0.read(cx);
+            let document = |text: &str| {
+                documents
+                    .documents()
+                    .find(|document| document.model().read(cx).text() == text)
+                    .map(|document| document.identity())
+            };
+            (window.focus_document, document("a\n"), document("b\n"))
+        })
+    };
+    focus_leaf(&window, native_window, 1, cx);
+    let (focused, _, b) = followed(&window, cx);
+    assert_eq!(focused, b);
+    focus_leaf(&window, native_window, 0, cx);
+    let (focused, a, _) = followed(&window, cx);
+    assert_eq!(focused, a);
+}
+
+#[gpui::test]
 fn the_first_editor_has_focus_when_the_layout_names_none(cx: &mut TestAppContext) {
     let (window, native_window, _, _) = window_with_extension(cx);
     run(&window, native_window, "composite.open-default", cx);

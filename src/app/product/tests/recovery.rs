@@ -949,6 +949,7 @@ async fn launch_requests_open_alongside_recovery_when_an_extension_fails(cx: &mu
 #[gpui::test]
 async fn quit_is_a_hot_exit_that_restores_dirty_documents_on_relaunch(cx: &mut TestAppContext) {
     let documents = install_globals(cx);
+    disable_focus_autosave(cx);
     let (filesystems, provider) = memory_filesystems_with_provider();
     cx.set_global(ApplicationFileSystems(filesystems.clone()));
     let uri = ResourceUri::parse("mem://product/notes.txt").unwrap();

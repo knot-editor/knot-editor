@@ -721,6 +721,10 @@ pub(crate) struct KnotWindow {
     /// while its tab stays visible and focus is elsewhere.
     last_focused_editor_tab: Option<super::workbench::TabId>,
     application_observer: Option<Subscription>,
+    /// The document of the editor that last had Knot-side focus, which saves
+    /// when focus moves elsewhere.
+    focus_document: Option<uuid::Uuid>,
+    workbench_observer: Option<Subscription>,
     application_activation: Option<Subscription>,
     _appearance_observer: Option<Subscription>,
     /// Repaints the status bar when its items or settings change.
@@ -915,6 +919,8 @@ impl KnotWindow {
             file_index_leases: Vec::new(),
             last_focused_document: None,
             last_focused_editor_tab: None,
+            focus_document: None,
+            workbench_observer: None,
             application_observer: None,
             application_activation: None,
             _appearance_observer: None,
@@ -1065,6 +1071,8 @@ impl KnotWindow {
                 if window.is_window_active() {
                     cx.global::<ApplicationWindows>().activate(cx.entity_id());
                     document_watch::recheck_all(cx);
+                } else {
+                    super::autosave::window_deactivated(cx);
                 }
             },
         ));
@@ -1106,7 +1114,12 @@ impl KnotWindow {
             super::extensions::host::application_changed(cx);
             this.schedule_view_state(cx);
             this.prompt_external_change(cx);
+            this.save_unfocused_document(cx);
         }));
+        self.workbench_observer = Some(cx.observe(&self.workbench, |this, _, cx| {
+            this.save_unfocused_document(cx);
+        }));
+        self.save_unfocused_document(cx);
         super::extensions::host::application_changed(cx);
         if let Some(host) = super::extensions::host::entity(cx) {
             self.extension_host_subscription = Some(cx.observe(&host, |this, _, cx| {
@@ -1241,6 +1254,7 @@ impl KnotWindow {
         if leaf_is_editor {
             self.last_focused_editor_tab = Some(tab);
         }
+        self.save_unfocused_document(cx);
         self.follow_focus(cx);
     }
 
@@ -1655,6 +1669,7 @@ impl KnotWindow {
     /// Give Knot-side focus to `focus` and have the window follow.
     fn set_focus(&mut self, focus: Focus, cx: &mut Context<Self>) {
         self.focus = focus;
+        self.save_unfocused_document(cx);
         self.follow_focus(cx);
         // After the window follows, so released keys reach what took focus.
         self.release_keys_for_focus(cx);
@@ -1671,6 +1686,31 @@ impl KnotWindow {
     /// Focus the focused pane's active surface.
     pub(super) fn focus_active_surface(&mut self, cx: &mut Context<Self>) {
         self.set_focus(Focus::Workbench, cx);
+    }
+
+    /// Save the document of the editor that had Knot-side focus when focus has
+    /// moved to something else. Overlays and menus are not a move: the
+    /// editor keeps its place until focus returns to the workbench.
+    fn save_unfocused_document(&mut self, cx: &mut Context<Self>) {
+        if self.focus != Focus::Workbench {
+            return;
+        }
+        let workbench = self.workbench.read(cx);
+        let current = workbench
+            .focused_pane()
+            .and_then(|pane| workbench.view_node(pane.active_tab(), cx))
+            .and_then(|root| root.focused_leaf().editor.clone())
+            .and_then(|view| {
+                let model = view.read(cx).editor().read(cx).model().clone();
+                let documents = cx.try_global::<ApplicationDocuments>()?.0.clone();
+                let documents = documents.read(cx);
+                let id = documents.document_for_model(&model)?;
+                Some(documents.get(id)?.identity())
+            });
+        let previous = std::mem::replace(&mut self.focus_document, current);
+        if let Some(previous) = previous.filter(|previous| Some(*previous) != current) {
+            super::autosave::focus_lost(previous, cx);
+        }
     }
 
     /// Focus `pane`'s active surface.

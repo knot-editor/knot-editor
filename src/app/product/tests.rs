@@ -413,6 +413,24 @@ impl WindowHandle for Headless {
     }
 }
 
+/// Stop editors saving their documents when focus leaves them, for tests
+/// that switch tabs over unsaved text.
+fn disable_focus_autosave(cx: &mut TestAppContext) {
+    cx.update(|cx| {
+        if !cx.has_global::<crate::app::settings::ApplicationSettings>() {
+            cx.set_global(crate::app::settings::ApplicationSettings::default());
+        }
+        cx.global_mut::<crate::app::settings::ApplicationSettings>()
+            .0
+            .set(
+                crate::app::settings::FILES_AUTO_SAVE_ON_FOCUS_CHANGE,
+                false.into(),
+                crate::app::settings::SettingsScope::default(),
+            )
+            .unwrap()
+    });
+}
+
 fn dispatch_product_command(
     window: &Entity<KnotWindow>,
     window_handle: impl WindowHandle,

@@ -64,6 +64,7 @@ fn open_entry_points_share_document_identity_and_publish_only_committed_resource
     cx: &mut TestAppContext,
 ) {
     let documents = install_globals(cx);
+    disable_focus_autosave(cx);
     let host = cx.update(extensions::host::install);
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("notes.txt");

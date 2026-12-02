@@ -231,9 +231,21 @@ snapshots never run it.
 
 ### Automatic saves
 
-A document that has gone `files.autoSave.afterDelay` milliseconds without an
-edit saves itself: one trailing timer per document, restarted by each commit,
-resolved for the document, and off at `0`. An automatic save runs the same
+A document saves itself on three triggers, each setting resolved for the
+document:
+
+- `files.autoSave.afterDelay` milliseconds without an edit: one trailing timer
+  per document, restarted by each commit, off at `0`.
+- `files.autoSave.onFocusChange`: Knot-side focus leaves its editor for another
+  tab, pane, tool window, terminal, or editor, including the other side of a
+  diff. Each window remembers the document of the editor that last had focus
+  and compares it whenever the window or workbench changes; a palette, picker,
+  or menu holds the comparison until focus returns to the workbench, so
+  opening one never saves.
+- `files.autoSave.onWindowChange`: a window stops being active, which saves
+  every unsaved document in the application.
+
+An automatic save runs the same
 write as Save in place but never the cleanup, a prompt, or a notice, so it
 never edits what the user is typing. It skips untitled documents, read-only
 models, documents marked changed or deleted on disk, and documents already being
