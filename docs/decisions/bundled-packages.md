@@ -380,8 +380,7 @@ A file's diff compares the working copy with either HEAD or the index, and a
 toolbar button switches the open tab without writing the setting: the
 choice is usually made for one file at a time, while `vcs.diff.base` stays the
 default for new tabs. Against the index the hunk toolbar follows the index's
-hunks, so Stage Hunk and Discard Hunk act on what the tab shows. Diffs between
-HEAD and the index are left to the Staged group's own diff.
+hunks, so Stage Hunk and Discard Hunk act on what the tab shows.
 
 Every Git call passes `--literal-pathspecs`, so a file name is never read as a
 pattern. `git stash -u` is the exception: with the flag it saves untracked
