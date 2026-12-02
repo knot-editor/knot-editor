@@ -41,17 +41,12 @@ the index.
 
 ## Checkpoints
 
-### 1. Stage and unstage a file
+### 1. Stage and unstage a file ✅
 
-Implementation context: `extensions/@knot/vcs/src/contract.ts` (add the
-methods beside `discard`), `extension.ts` (mirror `discardFile` and its
-registration; availability from the follow's `baseline` and `staged`),
-`extensions/@knot/git/src/main.ts` serving the contract, `staging.ts`
-(`writeIndex`) and `actions.ts` (`unstage`). Tests: `extensions/@knot/vcs/test/extension.test.ts`,
-`crates/knot-ext-vcs/tests/vcs/git.rs`.
-
-Review gate: run both commands from the palette on clean, dirty, staged, and
-untracked files.
+Done: `vcs.stageFile` and `vcs.unstageFile` call the backend's `stage` and
+`unstage`. They stay listed in the palette for every file and show a notice
+when there is nothing to do, until D250 and D251 give commands an availability
+condition and a lighter banner.
 
 ### 2. Ignore Whitespace
 
