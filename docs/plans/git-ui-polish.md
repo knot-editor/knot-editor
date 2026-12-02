@@ -135,7 +135,7 @@ The file watches keep reporting changes made outside Knot.
 
 ## Checkpoints
 
-### 1. Repository naming
+### 1. Repository naming ✅ (pending review gate)
 
 Deliverables: the multi-repo `vcs.ref` label and tooltip, and the repository
 named in fetch, pull, and push labels, notices, and the remote picker title.
