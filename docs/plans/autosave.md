@@ -83,34 +83,10 @@ The three settings, the automatic save, and the per-document `afterDelay`
 debounce are in place; see the Automatic saves part of
 [documents and persistence](../architecture/documents-and-persistence.md#automatic-saves).
 
-### 2. Focus and window triggers
+### 2. Focus and window triggers ✅
 
-Deliverables:
-
-- `onFocusChange`: when Knot-side focus leaves an editor for another tab,
-  pane, tool window, or editor, the editor's document saves automatically.
-  Overlays do not count.
-- `onWindowChange`: when a Knot window stops being active, every dirty
-  document saves automatically.
-
-Validation: product tests for switching tabs, panes, a tool window, a terminal,
-and diff sides; opening the palette and a picker does not save; deactivating
-the window saves documents shown in other windows too; each setting off
-disables its trigger.
-
-Implementation context:
-
-- Focus: Knot-side focus in `src/app/workbench.rs` (`focused_editor`, the
-  `ViewFocusChanged` subscription near line 606) and
-  `KnotWindow::focus_pane_surface` in `src/app/product.rs`; compare the
-  focused editor before and after, ignoring transient-slot and popover focus
-  (`src/app/product/key_routing.rs` distinguishes them).
-- Window: the `observe_window_activation` callback in
-  `KnotWindow::observe_extension_host` (`src/app/product.rs` near line 1061),
-  on the inactive edge.
-- Docs: the Saving section of `docs/architecture/documents-and-persistence.md`.
-
-Review gate: the user tries switching focus and windows in the app.
+The focus and window triggers are in place; see the Automatic saves part of
+[documents and persistence](../architecture/documents-and-persistence.md#automatic-saves).
 
 ### 3. Save before Git actions, with cleanup in Save All
 
