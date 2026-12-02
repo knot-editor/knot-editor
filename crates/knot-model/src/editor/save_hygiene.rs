@@ -8,9 +8,19 @@ impl EditorState {
     /// ask. The line of the cursor keeps its trailing whitespace, so saving
     /// mid-line never eats indentation just typed.
     pub fn clean_up_for_save(&mut self, buffer: &mut BufferModel) {
+        self.clean_up(Some(self.cursor_line), buffer);
+    }
+
+    /// Clean the text up as [`Self::clean_up_for_save`], trimming every line:
+    /// for a document with no editor showing it.
+    pub fn clean_up_all_for_save(&mut self, buffer: &mut BufferModel) {
+        self.clean_up(None, buffer);
+    }
+
+    fn clean_up(&mut self, skip: Option<usize>, buffer: &mut BufferModel) {
         let model = &*buffer;
         let mut edits = if self.settings.trim_trailing_whitespace {
-            trailing_whitespace_edits(model, Some(self.cursor_line))
+            trailing_whitespace_edits(model, skip)
         } else {
             Vec::new()
         };

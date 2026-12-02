@@ -145,3 +145,48 @@ fn a_read_only_document_saves_unchanged(cx: &mut TestAppContext) {
     save(&saved, cx);
     assert_eq!(written(&saved), DIRTY.as_bytes());
 }
+
+fn save_all(saved: &Saved, cx: &mut TestAppContext) {
+    let execution = dispatch_product_command(
+        &saved.window,
+        saved.native_window,
+        crate::app::product::commands::SAVE_ALL_COMMAND,
+        cx,
+    );
+    assert_eq!(wait_for_command(execution, cx), CommandOutcome::Completed);
+}
+
+#[gpui::test]
+fn save_all_cleans_up_through_the_focused_editor_and_keeps_its_cursor_line(
+    cx: &mut TestAppContext,
+) {
+    // The caret starts on the first line.
+    let saved = saved_document(cx, BufferModel::from_text("x  \na  \nb"));
+    save_all(&saved, cx);
+    assert_eq!(written(&saved), b"x  \na\nb\n");
+}
+
+#[gpui::test]
+fn save_all_cleans_up_a_document_without_an_editor_on_every_line(cx: &mut TestAppContext) {
+    let saved = saved_document(cx, BufferModel::from_text("clean\n"));
+    let documents = cx.read(|cx| cx.global::<ApplicationDocuments>().0.clone());
+    let uri = ResourceUri::parse("mem://product/background.txt").unwrap();
+    saved.provider.seed_file(uri.clone(), b"old").unwrap();
+    let opened = pollster::block_on(saved.provider.read(uri.clone())).unwrap();
+    let model = cx.new(|_| Buffer::new(BufferModel::from_text("x")));
+    let id = documents.update(cx, |documents, cx| {
+        documents.create_persisted(
+            "background.txt",
+            model.clone(),
+            uri.clone(),
+            0,
+            opened.version,
+            cx,
+        )
+    });
+    model.update(cx, |model, _| model.replace(1..1, "  \na  \nb").unwrap());
+    cx.read(|cx| assert!(documents.read(cx).get(id).unwrap().is_dirty(cx)));
+    save_all(&saved, cx);
+    let bytes = pollster::block_on(saved.provider.read(uri)).unwrap().bytes;
+    assert_eq!(bytes, b"x\na\nb\n");
+}

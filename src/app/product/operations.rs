@@ -832,8 +832,8 @@ pub(crate) fn reload_document(
     Ok(())
 }
 
-/// Save every dirty document that has a file, without a dialog or cleanup;
-/// untitled documents are skipped. Completes with the first failure, once
+/// Save every dirty document that has a file, without a dialog, cleaning each
+/// up first; untitled documents are skipped. Completes with the first failure, once
 /// every save has finished.
 pub(crate) fn save_all(
     completion: impl FnOnce(Result<(), OpenError>, &mut App) + 'static,
@@ -872,9 +872,35 @@ pub(crate) fn save_all(
     }
     for id in ids {
         let finish = finish.clone();
+        clean_up_for_save(&id, cx);
         if let Err(error) = save_document(&id, None, finish.clone(), cx) {
             finish(Err(error), cx);
         }
+    }
+}
+
+/// Clean the document's text up for an explicit save: through the focused
+/// editor showing it, which keeps its cursor line, or else over every line.
+fn clean_up_for_save(id: &str, cx: &mut App) {
+    let Ok((_, model)) = document_model(id, cx) else {
+        return;
+    };
+    let focused = super::windows_by_activation(cx)
+        .into_iter()
+        .find_map(|window| {
+            let workbench = window.read(cx).workbench.read(cx);
+            let pane = workbench.focused_pane()?;
+            let editor = workbench
+                .view_node(pane.active_tab(), cx)?
+                .focused_leaf()
+                .editor
+                .clone()?;
+            let editor = editor.read(cx).editor().clone();
+            (editor.read(cx).model() == &model).then_some(editor)
+        });
+    match focused {
+        Some(editor) => editor.update(cx, |editor, cx| editor.clean_up_for_save(cx)),
+        None => crate::app::editor::clean_up_model_for_save(&model, cx),
     }
 }
 

@@ -969,6 +969,21 @@ impl Editor {
     }
 }
 
+/// Clean `model`'s text up for a save with no editor showing it: every line is
+/// trimmed, as the document's settings ask.
+pub(crate) fn clean_up_model_for_save(model: &Entity<Buffer>, cx: &mut App) {
+    let settings = editor_settings("editor", model.read(cx), cx);
+    model.update(cx, |buffer, cx| {
+        let revision = buffer.revision();
+        let mut editor = EditorState::new("editor", settings, buffer);
+        editor.clean_up_all_for_save(buffer);
+        editor.release(buffer);
+        if buffer.revision() != revision {
+            cx.notify();
+        }
+    });
+}
+
 /// The settings scope of an editor of view `kind` over `model`.
 fn settings_scope(kind: &str, model: &BufferModel, cx: &App) -> SettingsScope {
     SettingsScope {
