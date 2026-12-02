@@ -17,6 +17,8 @@ export type RefDeps = {
   fileOf(window: WindowInfo): Promise<string | null>;
   /** The repository of a file URI, given the window's roots. */
   find(file: string, roots: readonly string[]): Promise<Repository | null>;
+  /** Every repository covering the window roots. */
+  covering(roots: readonly string[]): Promise<Repository[]>;
   /** What the backend shows for a repository. */
   fetch(repository: Repository): Promise<Ref | null>;
   /** A backend whose contract no longer binds. */
@@ -34,6 +36,21 @@ export type Refs = {
 const ID = "vcs.ref";
 /** The right end of the bar, after the editor's items, where items that come and go never move it. */
 const PLACE = { text: "", side: "right", priority: -100 } as const;
+
+/** The folder name of a repository root URI. */
+export function repositoryName(root: string): string {
+  const trimmed = root.replace(/\/+$/, "");
+  return decodeURIComponent(trimmed.slice(trimmed.lastIndexOf("/") + 1));
+}
+
+/** The path a file URI names, for display. */
+function pathOf(uri: string): string {
+  try {
+    return decodeURIComponent(uri.replace(/^file:\/\//, "").replace(/\/+$/, ""));
+  } catch {
+    return uri;
+  }
+}
 
 /** Keeps the item in step with every window. */
 export async function createRefs(deps: RefDeps): Promise<Refs> {
@@ -63,7 +80,15 @@ export async function createRefs(deps: RefDeps): Promise<Refs> {
       }
     }
     const working = repository === null ? undefined : busy.get(keyOf(repository));
-    if (ref !== null && working !== undefined) ref = { ...ref, tooltip: working };
+    if (ref !== null && repository !== null) {
+      const multi = (await deps.covering(roots)).length > 1;
+      const path = pathOf(repository.root);
+      ref = {
+        ...ref,
+        label: multi ? `${repositoryName(repository.root)} › ${ref.label}` : ref.label,
+        tooltip: [working ?? ref.tooltip, path].filter((line) => line !== undefined).join("\n"),
+      };
+    }
     const key = JSON.stringify([ref, working !== undefined]);
     if (shown.get(window.target) === key) return;
     shown.set(window.target, key);

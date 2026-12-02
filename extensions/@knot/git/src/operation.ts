@@ -6,7 +6,7 @@ import { commands, documents, windows, workbench } from "knot";
 import type { CommandContext } from "knot";
 import { gitLogged, type Output } from "./git.js";
 import { repositories, repositoryOf } from "./repositories.js";
-import { ancestor } from "./uri.js";
+import { ancestor, trimmed } from "./uri.js";
 
 /** The first line of a failed command's output that says why. */
 export function reason(output: string, fallback: string): string {
@@ -63,4 +63,22 @@ export async function repositoryFor(context: CommandContext): Promise<string> {
   const first = root === undefined ? undefined : (await repositories(root).catch(() => []))[0];
   if (first === undefined) commands.unavailable();
   return first;
+}
+
+/** The folder name of a repository root URI. */
+export function repositoryName(repository: string): string {
+  const path = trimmed(repository);
+  return decodeURIComponent(path.slice(path.lastIndexOf("/") + 1));
+}
+
+/** The repository's name when a window whose roots cover it has several repositories, else null. */
+export async function nameInMultiRepo(repository: string): Promise<string | null> {
+  for (const window of await windows.list()) {
+    const found = new Set<string>();
+    for (const root of window.workspace.roots) {
+      for (const uri of await repositories(root.uri).catch(() => [])) found.add(trimmed(uri));
+    }
+    if (found.size > 1 && found.has(trimmed(repository))) return repositoryName(repository);
+  }
+  return null;
 }

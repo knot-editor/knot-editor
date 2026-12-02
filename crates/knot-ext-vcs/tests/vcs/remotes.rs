@@ -248,3 +248,23 @@ fn pull_without_an_upstream_raises_an_error_notice(cx: &mut TestAppContext) {
             .all(|message| !message.contains("Pulled"))
     );
 }
+
+#[gpui::test]
+fn a_workspace_with_several_repositories_names_the_repository_pushed(cx: &mut TestAppContext) {
+    let directory = resolved_tempdir();
+    let remote = resolved_tempdir();
+    let other = resolved_tempdir();
+    let other_remote = resolved_tempdir();
+    repository(directory.path(), remote.path());
+    repository(other.path(), other_remote.path());
+    std::fs::write(directory.path().join("b.txt"), "b\n").unwrap();
+    git(directory.path(), &["add", "."]);
+    git(directory.path(), &["commit", "-q", "-m", "local"]);
+    let (product, window) = launch(cx);
+    window.set_roots(&[&uri(directory.path()), &uri(other.path())], cx);
+    let command =
+        window.start_command_with_text("git.push", &[("repository", &uri(directory.path()))], cx);
+    assert_eq!(command.finish(cx), CommandOutcome::Completed);
+    let name = directory.path().file_name().unwrap().to_str().unwrap();
+    notice_containing(&product, cx, &format!("Pushed {name}."));
+}

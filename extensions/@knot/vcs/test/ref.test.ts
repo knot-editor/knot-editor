@@ -46,7 +46,7 @@ test("a window shows the ref of its first root", async () => {
   const window = host.openWindow({ roots: [A] });
   await backend({ [A]: { label: "main", tooltip: "Branch main" } });
   await settle();
-  assert.deepEqual(shown(window), { text: "main", icon: "vcs.branch", tooltip: "Branch main", command: undefined });
+  assert.deepEqual(shown(window), { text: "main", icon: "vcs.branch", tooltip: "Branch main\n/a", command: undefined });
 });
 
 test("the ref's command is what a click on the item runs", async () => {
@@ -62,7 +62,7 @@ test("the focused editor's repository wins over the first root's", async () => {
   const window = host.openWindow({ roots: [A, B], documents: [document] });
   await backend({ [A]: { label: "first" }, [B]: { label: "second" } });
   await settle();
-  assert.equal(shown(window)?.text, "second");
+  assert.equal(shown(window)?.text, "b › second");
 });
 
 test("a focused file outside every repository falls back to the first root", async () => {
@@ -104,12 +104,12 @@ test("the ref follows the focused editor", async () => {
   const window = host.openWindow({ roots: [A, B], documents: [inA] });
   await backend({ [A]: { label: "one" }, [B]: { label: "two" } });
   await settle();
-  assert.equal(shown(window)?.text, "one");
+  assert.equal(shown(window)?.text, "a › one");
 
   host.present(window, inB);
   await host.emit({ type: "activeTargetChanged", activeWindow: window, activeTarget: host.tabTarget(window, 1) });
   await settle();
-  assert.equal(shown(window)?.text, "two");
+  assert.equal(shown(window)?.text, "b › two");
 });
 
 test("the ref follows the roots of the window", async () => {
@@ -161,11 +161,11 @@ test("a busy repository shows its label and a busy icon until it is cleared", as
 
   await client.busy({ backend: "one", repository: A, label: "Pushing…" });
   await settle();
-  assert.deepEqual(shown(window), { text: "main", icon: "vcs.busy", tooltip: "Pushing…", command: undefined });
+  assert.deepEqual(shown(window), { text: "main", icon: "vcs.busy", tooltip: "Pushing…\n/a", command: undefined });
 
   await client.busy({ backend: "one", repository: A, label: null });
   await settle();
-  assert.deepEqual(shown(window), { text: "main", icon: "vcs.branch", tooltip: "Branch main", command: undefined });
+  assert.deepEqual(shown(window), { text: "main", icon: "vcs.branch", tooltip: "Branch main\n/a", command: undefined });
 });
 
 test("a busy repository leaves other repositories' items alone", async () => {

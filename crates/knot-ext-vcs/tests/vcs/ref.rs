@@ -173,3 +173,23 @@ fn the_label_counts_commits_ahead_of_and_behind_the_upstream(cx: &mut TestAppCon
         "Branch main, 1 ahead, 2 behind of origin/main"
     );
 }
+
+#[gpui::test]
+fn a_workspace_with_several_repositories_names_the_repository(cx: &mut TestAppContext) {
+    let first = resolved_tempdir();
+    let second = resolved_tempdir();
+    repository(first.path());
+    repository(second.path());
+    let (product, window) = launch(cx);
+    product.watch_files(cx);
+    window.set_roots(&[&uri(first.path()), &uri(second.path())], cx);
+    let name = first.path().file_name().unwrap().to_str().unwrap();
+    let expected = format!("{name} › main");
+    wait_until(cx, |cx| {
+        window
+            .status_bar(cx)
+            .1
+            .last()
+            .is_some_and(|item| *item == expected)
+    });
+}

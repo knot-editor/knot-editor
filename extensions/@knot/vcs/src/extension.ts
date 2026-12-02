@@ -161,6 +161,7 @@ export async function start(): Promise<Disposable> {
       return (await documents.get(view.document))?.resourceUri ?? null;
     },
     find: (file, roots) => discovery.find(file, roots),
+    covering: (roots) => discovery.covering(roots),
     fetch: async (repository) => (await backendContract(repository.backend).client()).ref(repository.root),
     gone: drop,
   });
