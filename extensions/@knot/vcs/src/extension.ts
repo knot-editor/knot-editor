@@ -368,10 +368,13 @@ export async function start(): Promise<Disposable> {
     },
     async changed({ backend, repository }) {
       discovery.invalidate(backend);
-      const done = [statuses.request(keyOf({ backend, root: repository })), statuses.request(), refs.refresh()];
+      // The followed documents update on their own: a hunk action's popup is open while it waits on this call.
+      // Finding the repositories again is not part of the result either.
+      void statuses.request();
+      const done = [statuses.request(keyOf({ backend, root: repository })), refs.refresh()];
       for (const follow of follows.values()) {
         const mine = follow.repository?.backend === backend && follow.repository.root === repository;
-        if (mine || follow.repository === null) done.push(invalidate(follow, { resolve: true, fetch: true }));
+        if (mine || follow.repository === null) void invalidate(follow, { resolve: true, fetch: true });
       }
       await Promise.all(done);
     },

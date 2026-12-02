@@ -119,9 +119,10 @@ Status reflects files on disk only; unsaved edits show in the gutter. Pulls are
 coalesced per repository: one in flight and at most one more queued. A backend
 reports `changed` when baselines and status may differ, and `statusChanged`
 when only the working tree did, which pulls status alone. `changed` resolves
-once the repository's status, baselines, and ref have been pulled again and
-handed to the changes view, the status decorations, the gutter, and the ref
-item.
+once the repository's status and ref have been pulled again and handed to the
+changes view, the status decorations, and the ref item. The gutter marks and
+the hunk popup follow right after, since the popup is open while the hunk
+action that waits on `changed` runs.
 
 ## Changes view
 

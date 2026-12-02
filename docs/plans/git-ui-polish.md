@@ -112,8 +112,8 @@ completion resolves. Packages declare nothing.
 
 ### Git actions finish with their result
 
-`vcs`'s `changed(backend, repository)` resolves once the repository's status,
-baselines, and ref have been pulled again and handed to their views. Git's
+`vcs`'s `changed(backend, repository)` resolves once the repository's status
+and ref have been pulled again and handed to their views; the gutter follows. Git's
 actions that change the repository (stage, unstage, discard, the hunk
 actions, commit, checkout, stash, branch operations, pull, push, fetch) call
 it after `git` exits and await it, so the spinner lasts until the change shows.
