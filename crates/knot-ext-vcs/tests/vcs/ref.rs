@@ -102,7 +102,7 @@ fn a_detached_head_is_the_short_commit(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn the_status_bar_follows_a_checkout_made_with_git(cx: &mut TestAppContext) {
+fn the_status_bar_follows_a_checkout_made_with_git_at_its_right_end(cx: &mut TestAppContext) {
     let directory = resolved_tempdir();
     let root = directory.path();
     repository(root);
@@ -111,8 +111,8 @@ fn the_status_bar_follows_a_checkout_made_with_git(cx: &mut TestAppContext) {
     product.watch_files(cx);
     window.set_roots(&[&uri(root)], cx);
     let shows = |text: &str, cx: &mut TestAppContext| {
-        let (left, right) = window.status_bar(cx);
-        left.iter().chain(&right).any(|item| item == text)
+        let (_, right) = window.status_bar(cx);
+        right.last().is_some_and(|item| item == text)
     };
     wait_until(cx, |cx| shows("main", cx));
 

@@ -1,4 +1,4 @@
-// The current ref: one status bar item that shows, in each window, what is
+// The current ref: one status bar item, at the right end of the bar, that shows, in each window, what is
 // checked out in the repository of the window's focused editor's file, or of
 // its first root when no editor has a file. A window with neither shows nothing.
 import { icons, windows, workbench } from "knot";
@@ -32,12 +32,14 @@ export type Refs = {
 };
 
 const ID = "vcs.ref";
+/** The right end of the bar, after the editor's items, where items that come and go never move it. */
+const PLACE = { text: "", side: "right", priority: -100 } as const;
 
 /** Keeps the item in step with every window. */
 export async function createRefs(deps: RefDeps): Promise<Refs> {
   await icons.define("vcs.branch", { lucide: "git-branch" });
   await icons.define("vcs.busy", { lucide: "loader-circle" });
-  const item: StatusItem = await workbench.registerStatusItem(ID, { text: "" });
+  const item: StatusItem = await workbench.registerStatusItem(ID, PLACE);
   /** The text each window shows now, so an unchanged value sends nothing. */
   const shown = new Map<WindowTarget, string>();
   /** The label of the operation each repository is running. */
@@ -67,8 +69,8 @@ export async function createRefs(deps: RefDeps): Promise<Refs> {
     shown.set(window.target, key);
     await item.update(
       ref === null
-        ? { text: "" }
-        : { text: ref.label, icon: working === undefined ? "vcs.branch" : "vcs.busy", ...(ref.tooltip === undefined ? {} : { tooltip: ref.tooltip }),
+        ? PLACE
+        : { ...PLACE, text: ref.label, icon: working === undefined ? "vcs.branch" : "vcs.busy", ...(ref.tooltip === undefined ? {} : { tooltip: ref.tooltip }),
           ...(ref.command === undefined ? {} : { command: ref.command }),
         },
       { window: window.target },
