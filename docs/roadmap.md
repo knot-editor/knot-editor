@@ -13,7 +13,7 @@ Every item has the same shape:
 - **Description** says what is missing today and when it becomes worth doing,
   then what to build.
 
-The next unused ID is **D246**, and for bugs **B002**; take it for a new item and bump this line.
+The next unused ID is **D247**, and for bugs **B002**; take it for a new item and bump this line.
 
 Each section is ordered so that an item comes after the items it depends on,
 wherever the sections allow it. Items with no dependencies are ordered by
@@ -516,6 +516,15 @@ These build on [version control](architecture/version-control.md).
     kind alone. Do it when a consumer needs a modal tree, terminal, or
     contributed view, such as Vim keys in the explorer: extend the same
     lifecycle-owned contexts and fact-count resolution to that view.
+
+- **D246 — Render whitespace**
+  - Depends on: none
+  - Description: Editors draw spaces and tabs as blank space, so trailing
+    whitespace, mixed indentation, and whitespace-only diff changes are
+    invisible. Do it when that hides a real problem in daily editing: an
+    `editor.renderWhitespace` setting (`none`, `trailing`, `all`) that paints a
+    dimmed dot for each space and an arrow for each tab in a theme color, with
+    a command to toggle it, and the same in diff editors.
 
 ### Vim mode
 
