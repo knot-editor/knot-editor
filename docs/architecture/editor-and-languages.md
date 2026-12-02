@@ -356,6 +356,13 @@ closes all of them. Enter or a click on a file opens it in the editor's pane
 through the open path, as a preview when preview tabs are on; Shift+Enter
 opens it in a split to the right. Closing returns focus to the editor.
 
+Jump to Breadcrumbs (`workbench.jump-to-breadcrumbs`, Alt+Home in the Knot
+preset while an editor has focus) opens the file segment's dropdown on the
+captured tab's editor. The editor builds the same request a click does, with
+an anchor per segment: under the segment, or at the top of the editor when the
+strip is hidden or has dropped the segment. At the outermost list, Left and
+Right on a file row replace the dropdown with the previous or next segment's.
+
 ### Editor popovers
 
 An editor can float popovers over its text, anchored to a range of its lines.

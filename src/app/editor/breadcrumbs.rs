@@ -20,15 +20,19 @@ fn home() -> Option<&'static ResourceUri> {
     HOME.as_ref()
 }
 
-/// A click on a breadcrumb segment, which opens its dropdown in the window
-/// holding the editor.
+/// A request to open the dropdown of a breadcrumb segment in the window
+/// holding the editor: from a click, or from a command.
 #[derive(Clone)]
 pub(crate) struct BreadcrumbClick {
-    pub segment: Segment,
+    /// Every segment of the editor's path, outermost first.
+    pub path: Vec<Segment>,
+    /// The segment whose dropdown opens.
+    pub index: usize,
     /// The file the editor shows.
     pub current: ResourceUri,
-    /// The bottom-left corner of the clicked segment, in the window.
-    pub anchor: Point<Pixels>,
+    /// Where each segment's dropdown is anchored in the window: below the
+    /// segment, or at the top of the editor for one the strip does not show.
+    pub anchors: Vec<Point<Pixels>>,
     pub window: AnyWindowHandle,
     pub focus: WeakFocusHandle,
 }
@@ -58,20 +62,10 @@ impl EditorView {
         window: &Window,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
-        let roots = self.workspace_roots.as_ref()?;
         if !crate::app::settings::boolean(crate::app::settings::BREADCRUMBS_VISIBLE, cx) {
             return None;
         }
-        let uri = self.document_uri(cx)?;
-        // Only a resource a provider can list has a path to browse.
-        cx.try_global::<crate::app::product::ApplicationFileSystems>()?
-            .0
-            .provider(&uri)
-            .ok()?;
-        let mut path = segments(&uri, roots, home());
-        if path.is_empty() {
-            return None;
-        }
+        let (mut path, _) = self.breadcrumb_path(cx)?;
         let theme = theme(cx);
         let muted = theme.paint_color(color::BREADCRUMBS_FOREGROUND);
         let active = theme.paint_color(color::BREADCRUMBS_ACTIVE_FOREGROUND);
@@ -97,6 +91,8 @@ impl EditorView {
         // A strip too narrow for the path drops its leading segments; the
         // file's segment always stays.
         let available = self.bounds.size.width;
+        let full = path.len();
+        let mut dropped = 0;
         if available > px(0.) {
             let separator = measure(SEPARATOR);
             let widths: Vec<Pixels> = path
@@ -104,7 +100,6 @@ impl EditorView {
                 .map(|segment| measure(&segment.label) + padding * 2. + separator)
                 .collect();
             let mut total: Pixels = widths.iter().copied().sum();
-            let mut dropped = 0;
             while dropped + 1 < path.len() && total > available - padding * 2. {
                 total -= widths[dropped];
                 dropped += 1;
@@ -113,12 +108,15 @@ impl EditorView {
         }
         let last = path.len() - 1;
         let bounds = self.breadcrumb_bounds.clone();
-        bounds.borrow_mut().resize(path.len(), Bounds::default());
-        let children = path.into_iter().enumerate().flat_map(|(index, segment)| {
+        {
+            let mut bounds = bounds.borrow_mut();
+            bounds.clear();
+            bounds.resize(full, Bounds::default());
+        }
+        let children = path.into_iter().enumerate().flat_map(|(shown, segment)| {
+            let index = dropped + shown;
             let selector = format!("breadcrumb-{index}");
             let place = bounds.clone();
-            let clicked = segment.clone();
-            let current = uri.clone();
             let label = div()
                 .id(SharedString::from(selector.clone()))
                 .debug_selector(move || selector)
@@ -129,15 +127,8 @@ impl EditorView {
                 })
                 .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                 .on_click(cx.listener(move |this, _, window, cx| {
-                    let Some(bounds) = this.breadcrumb_bounds.borrow().get(index).copied() else {
+                    let Some(click) = this.breadcrumb_click(Some(index), window, cx) else {
                         return;
-                    };
-                    let click = BreadcrumbClick {
-                        segment: clicked.clone(),
-                        current: current.clone(),
-                        anchor: bounds.bottom_left(),
-                        window: window.window_handle(),
-                        focus: this.focus.downgrade(),
                     };
                     cx.emit(click.clone());
                     // Open it once this event has been handled.
@@ -146,11 +137,11 @@ impl EditorView {
                 .flex_shrink_0()
                 .px(crate::app::zoom::rems(SEGMENT_PADDING))
                 .rounded(crate::app::zoom::rems(crate::app::tokens::radius::SM))
-                .text_color(if index == last { active } else { muted })
+                .text_color(if shown == last { active } else { muted })
                 .hover(move |style| style.bg(hover))
                 .child(segment.label)
                 .into_any_element();
-            let separator = (index != last).then(|| {
+            let separator = (shown != last).then(|| {
                 div()
                     .flex_shrink_0()
                     .text_color(muted)
@@ -176,6 +167,47 @@ impl EditorView {
                 .children(children)
                 .into_any_element(),
         )
+    }
+
+    /// The segments of the editor's path and the file's resource, when the
+    /// editor shows a file a provider can list.
+    fn breadcrumb_path(&self, cx: &App) -> Option<(Vec<Segment>, ResourceUri)> {
+        let roots = self.workspace_roots.as_ref()?;
+        let uri = self.document_uri(cx)?;
+        // Only a resource a provider can list has a path to browse.
+        cx.try_global::<crate::app::product::ApplicationFileSystems>()?
+            .0
+            .provider(&uri)
+            .ok()?;
+        let path = segments(&uri, roots, home());
+        (!path.is_empty()).then_some((path, uri))
+    }
+
+    /// A request to open the dropdown of segment `index`, or of the file's
+    /// segment, whether or not the strip is shown.
+    pub(crate) fn breadcrumb_click(
+        &self,
+        index: Option<usize>,
+        window: &Window,
+        cx: &App,
+    ) -> Option<BreadcrumbClick> {
+        let (path, current) = self.breadcrumb_path(cx)?;
+        let shown = crate::app::settings::boolean(crate::app::settings::BREADCRUMBS_VISIBLE, cx);
+        let bounds = self.breadcrumb_bounds.borrow();
+        let anchors = (0..path.len())
+            .map(|segment| match bounds.get(segment) {
+                Some(bounds) if shown && bounds.size.width > px(0.) => bounds.bottom_left(),
+                _ => self.bounds.origin,
+            })
+            .collect();
+        Some(BreadcrumbClick {
+            index: index.unwrap_or(path.len() - 1),
+            path,
+            current,
+            anchors,
+            window: window.window_handle(),
+            focus: self.focus.downgrade(),
+        })
     }
 
     /// The resource of the document this editor shows, if it has one.

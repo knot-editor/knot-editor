@@ -431,3 +431,114 @@ fn a_listing_for_a_closed_level_changes_nothing(cx: &mut TestAppContext) {
     assert_eq!(levels(&window, cx).len(), 1);
     assert_eq!(rows(&window, cx).len(), 4);
 }
+
+fn jump(
+    window: &Entity<KnotWindow>,
+    native_window: gpui::AnyWindowHandle,
+    cx: &mut TestAppContext,
+) {
+    let execution =
+        dispatch_product_command(window, native_window, "workbench.jump-to-breadcrumbs", cx);
+    assert_eq!(wait_for_command(execution, cx), CommandOutcome::Completed);
+    settle(cx);
+}
+
+fn segment(window: &Entity<KnotWindow>, cx: &TestAppContext) -> usize {
+    cx.read(|cx| {
+        window
+            .read(cx)
+            .breadcrumb_dropdown
+            .as_ref()
+            .unwrap()
+            .click
+            .index
+    })
+}
+
+#[gpui::test]
+fn jumping_opens_the_files_siblings_and_left_and_right_move_along_the_path(
+    cx: &mut TestAppContext,
+) {
+    let (window, native_window) = dropdown_fixture(cx);
+    jump(&window, native_window, cx);
+    assert_eq!(focus(&window, cx), crate::app::product::Focus::Popup);
+    assert_eq!(
+        rows(&window, cx),
+        ["util", "lib.txt", "main.txt", "Zed.txt"]
+    );
+    assert_eq!(selected_row(&window, cx).as_deref(), Some("main.txt"));
+    // The list sits under the file's segment.
+    let file = bounds(native_window, "breadcrumb-2", cx).unwrap();
+    let list = bounds(native_window, "breadcrumb-dropdown-0", cx).unwrap();
+    assert!(list.top() >= file.bottom() && list.left() <= file.right());
+
+    // Left moves out to `src`, then the root, and stops there.
+    press(&window, native_window, "left", cx);
+    assert_eq!(segment(&window, cx), 1);
+    assert_eq!(selected_row(&window, cx).as_deref(), Some("util"));
+    press(&window, native_window, "left", cx);
+    assert_eq!(segment(&window, cx), 0);
+    assert_eq!(
+        rows(&window, cx),
+        ["src", "invalid.txt", "notes.txt", "README.txt"]
+    );
+    press(&window, native_window, "left", cx);
+    assert_eq!(segment(&window, cx), 0);
+
+    // Right on a folder opens it; on a file it moves to the next segment,
+    // which stops at the file's own.
+    press(&window, native_window, "right", cx);
+    assert_eq!(levels(&window, cx).len(), 2);
+    press(&window, native_window, "left down right", cx);
+    assert_eq!(segment(&window, cx), 1);
+    assert_eq!(levels(&window, cx).len(), 1);
+    press(&window, native_window, "down down right right", cx);
+    assert_eq!(segment(&window, cx), 2);
+
+    // Escape closes the dropdown and returns focus to the text.
+    press(&window, native_window, "escape", cx);
+    assert!(levels(&window, cx).is_empty());
+    assert_eq!(focus(&window, cx), crate::app::product::Focus::Workbench);
+}
+
+#[gpui::test]
+fn jumping_works_with_the_strip_hidden(cx: &mut TestAppContext) {
+    let (window, native_window) = dropdown_fixture(cx);
+    let execution =
+        dispatch_product_command(&window, native_window, "workbench.toggle-breadcrumbs", cx);
+    assert_eq!(wait_for_command(execution, cx), CommandOutcome::Completed);
+    settle(cx);
+    assert!(bounds(native_window, "breadcrumbs", cx).is_none());
+
+    jump(&window, native_window, cx);
+    assert_eq!(selected_row(&window, cx).as_deref(), Some("main.txt"));
+    let editor = cx.read(|cx| {
+        let workbench = window.read(cx).workbench.read(cx);
+        workbench
+            .focused_editor()
+            .unwrap()
+            .read(cx)
+            .interaction_bounds()
+            .origin
+    });
+    let list = bounds(native_window, "breadcrumb-dropdown-0", cx).unwrap();
+    assert!(list.top() >= editor.y);
+
+    // Opening a file closes the dropdown and shows the file.
+    press(&window, native_window, "up enter", cx);
+    assert!(levels(&window, cx).is_empty());
+    assert_eq!(active_uri(&window, cx), "mem://product/src/lib.txt");
+}
+
+#[gpui::test]
+fn jumping_with_no_file_editor_does_nothing(cx: &mut TestAppContext) {
+    let documents = install_globals(cx);
+    let (filesystems, _) = memory_filesystems_with_provider();
+    cx.set_global(ApplicationFileSystems(filesystems));
+    let (window, native_window) = empty_product_window(&documents, cx);
+    settle(cx);
+    let execution =
+        dispatch_product_command(&window, native_window, "workbench.jump-to-breadcrumbs", cx);
+    assert_ne!(wait_for_command(execution, cx), CommandOutcome::Completed);
+    assert!(levels(&window, cx).is_empty());
+}

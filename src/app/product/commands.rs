@@ -1289,6 +1289,27 @@ pub(crate) async fn toggle_breadcrumbs(
         .await
 }
 
+#[command("workbench.jump-to-breadcrumbs", title = "Jump to Breadcrumbs", keywords = ["navigation bar", "path"], description = "Open the dropdown of the editor's file in its breadcrumbs, to browse its folders by keyboard.", id = JUMP_TO_BREADCRUMBS_COMMAND, participant = Workbench)]
+pub(crate) async fn jump_to_breadcrumbs(
+    context: CommandContext,
+    (): (),
+) -> Result<(), CommandOutcome> {
+    context
+        .foreground(|target, cx| {
+            let tab = target.tab()?;
+            let window = target.window(cx).ok_or(CommandOutcome::InvalidTarget)?;
+            let handle = target
+                .native_window(cx)
+                .ok_or(CommandOutcome::InvalidTarget)?;
+            handle
+                .update(cx, |_, native, cx| {
+                    window.update(cx, |window, cx| window.jump_to_breadcrumbs(tab, native, cx))
+                })
+                .map_err(|_| CommandOutcome::InvalidTarget)?
+        })
+        .await
+}
+
 #[command("workspace.add-folder", title = "Add Folder to Workspace…", description = "Add a folder to this window's workspace.", id = ADD_FOLDER_COMMAND, participant = Workbench)]
 pub(crate) async fn add_folder(context: CommandContext, (): ()) -> Result<(), CommandOutcome> {
     context

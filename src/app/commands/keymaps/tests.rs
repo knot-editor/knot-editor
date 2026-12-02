@@ -95,6 +95,10 @@ fn the_completion_list_keys_apply_only_while_the_list_shows() {
             resolved(&registry, "alt-escape", Some("editor")).as_deref(),
             Some(SHOW_COMPLETIONS_COMMAND)
         );
+        assert_eq!(
+            resolved(&registry, "alt-home", Some("editor")).as_deref(),
+            Some(JUMP_TO_BREADCRUMBS_COMMAND)
+        );
     }
 }
 

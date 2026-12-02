@@ -225,6 +225,7 @@ const SHARED_BINDINGS: &[PresetEntry] = &[
     ("ctrl-space", SHOW_COMPLETIONS_COMMAND, Some("editor")),
     // macOS reserves ctrl-space for switching input sources.
     ("alt-escape", SHOW_COMPLETIONS_COMMAND, Some("editor")),
+    ("alt-home", JUMP_TO_BREADCRUMBS_COMMAND, Some("editor")),
     ("ctrl-g", GO_TO_LINE_COMMAND, Some("editor")),
     ("secondary-f", FIND_COMMAND, Some("editor")),
     ("secondary-f", FIND_COMMAND, Some("bar")),
