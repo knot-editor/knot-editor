@@ -13,7 +13,7 @@ Every item has the same shape:
 - **Description** says what is missing today and when it becomes worth doing,
   then what to build.
 
-The next unused ID is **D247**, and for bugs **B002**; take it for a new item and bump this line.
+The next unused ID is **D250**, and for bugs **B002**; take it for a new item and bump this line.
 
 Each section is ordered so that an item comes after the items it depends on,
 wherever the sections allow it. Items with no dependencies are ordered by
@@ -32,6 +32,7 @@ point.
 - D085 — Cross-file search.
 - D244 — Make, Dockerfile, and justfile languages.
 - D243 — Git languages and Knot as the git editor.
+- D247 — Changes inside a line.
 
 Remove an item from this list when it is done or dropped.
 
@@ -378,6 +379,28 @@ These build on [version control](architecture/version-control.md).
     document, as an ordinary undoable edit that refreshes the diff; then
     controls on the hunks themselves, as IntelliJ's gutter arrows do. Shares
     the hunk model with D219.
+
+- **D247 — Changes inside a line**
+  - Depends on: none
+  - Description: Diffs and the hunk popup band whole lines, so a one-character
+    fix shows the entire line as changed. Highlight the changed characters
+    within each modified line pair, on both sides of a diff, in inline blocks,
+    and in the hunk popup, with stronger `diff.*` background colors, computed
+    natively alongside the line diff.
+
+- **D248 — Stage selected lines**
+  - Depends on: none
+  - Description: Stage Hunk and Unstage Hunk act on a whole hunk, so splitting
+    one hunk across commits means editing the file. Do it when that comes up in
+    daily committing: stage or unstage only the lines the selection covers, from
+    the editor and from a file's diff, as JetBrains and VS Code do.
+
+- **D249 — Staged changes only**
+  - Depends on: none
+  - Description: A file's diff compares the working copy with the last commit
+    or the staged text; nothing shows the last commit against the staged text
+    alone. Do it when reviewing exactly what a commit will contain needs more
+    than dimmed staged hunks: a third base, both sides read-only.
 
 ### Package manager
 
