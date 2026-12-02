@@ -10,6 +10,7 @@ use knot_protocol::ExtensionKey;
 
 use super::*;
 use crate::app::convert::ThemePaint as _;
+use crate::app::running::track_index;
 use crate::app::view_layout::{GroupSpec, Layout, Sizing, TOOLBAR_HEIGHT, ToolbarButton, toolbar};
 use crate::app::view_tree::{ViewKind, ViewNode};
 use crate::app::workbench::ExtensionView;
@@ -45,6 +46,8 @@ pub(crate) struct PopoverContentSpec {
 /// The views of one open popover: its toolbar over its layout.
 pub(crate) struct PopoverContent {
     toolbar: Vec<ToolbarButton>,
+    /// The toolbar button whose command is running.
+    running: Option<usize>,
     /// None when the popover holds no view, leaving the toolbar alone.
     pub(super) layout: Option<Layout>,
     /// Whether one of its views has focus.
@@ -79,6 +82,7 @@ impl PopoverContent {
         .detach();
         Self {
             toolbar,
+            running: None,
             layout,
             inside: false,
             focus_subscriptions: Vec::new(),
@@ -229,11 +233,20 @@ impl Render for PopoverContent {
             }
         }
         let id = cx.entity_id();
+        let owner = cx.weak_entity();
         let toolbar = toolbar(
             &self.toolbar,
             "popover-toolbar",
-            move |window, command, cx| {
-                crate::app::product::run_popover_command(window, id, command, cx);
+            self.running,
+            move |window, index, command, cx| {
+                let completion = crate::app::product::run_popover_command(window, id, command, cx);
+                track_index(
+                    owner.clone(),
+                    index,
+                    completion,
+                    |this| &mut this.running,
+                    cx,
+                );
             },
             cx,
         );

@@ -465,7 +465,7 @@ fn actions_carry_arguments_and_enter_keyboard_focus(cx: &mut TestAppContext) {
             tree.action_focus_for_test(),
             Some((Some("notes".into()), 0))
         );
-        tree.invoke_action(stage.clone(), cx);
+        tree.invoke_action(Some("notes".into()), stage.clone(), cx);
     });
     let events = events.borrow();
     assert_eq!(events.len(), 1);

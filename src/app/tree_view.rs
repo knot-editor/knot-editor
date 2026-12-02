@@ -27,7 +27,7 @@ use edit::TreeEdit;
 pub(crate) use edit::{EditSession, EditTarget};
 
 use super::TREE_KEY_CONTEXT;
-use super::icons::{AppIcon, icon_definition, ref_definition};
+use super::icons::{AppIcon, Spinner, icon_definition, ref_definition};
 use super::resource_decorations::{ApplicationResourceDecorations, Badge, ResolvedDecoration};
 use super::theme::{color, theme};
 use super::tokens;
@@ -101,6 +101,8 @@ pub(crate) enum TreeViewEvent {
         window: String,
         /// The tree, which must still have focus there.
         view: ViewId,
+        /// Told the command's completion once it started.
+        started: Option<crate::app::running::Started>,
     },
     /// The row context menu opened and took focus.
     ContextMenuOpened,
@@ -206,6 +208,9 @@ pub(crate) struct TreeView {
     search: Option<SpeedSearch>,
     edit: Option<TreeEdit>,
     action_focus: Option<ActionFocus>,
+    /// The command each row is running, by row ID and command name; the
+    /// row's other actions wait for it.
+    running: HashMap<String, String>,
     context_menu: Option<crate::app::context_menu::ContextMenu>,
     /// The selected row and its bounds when last painted.
     selected_bounds: Rc<RefCell<RowBounds>>,
@@ -243,6 +248,7 @@ impl TreeView {
             search: None,
             edit: None,
             action_focus: None,
+            running: HashMap::new(),
             context_menu: None,
             selected_bounds: Rc::default(),
             focus: cx.focus_handle(),
@@ -939,6 +945,7 @@ impl TreeView {
                         arguments,
                         window: self.window.clone(),
                         view: self.instance_id,
+                        started: None,
                     });
                 }
             }
@@ -999,6 +1006,12 @@ impl TreeView {
         self.item(id).and_then(|item| item.detail.clone())
     }
 
+    /// The command row `row` is running.
+    #[cfg(test)]
+    pub(crate) fn running_for_test(&self, row: &str) -> Option<String> {
+        self.running.get(row).cloned()
+    }
+
     #[cfg(test)]
     pub(crate) fn action_focus_for_test(&self) -> Option<(Option<String>, usize)> {
         self.action_focus
@@ -1034,6 +1047,7 @@ impl TreeView {
     /// frame's toolbar when that row exposes no actions.
     fn enter_action_focus(&mut self, cx: &mut Context<Self>) {
         if let Some(selected) = self.selected.clone()
+            && !self.running.contains_key(&selected)
             && !self.inline_actions_for_row(&selected).is_empty()
         {
             self.action_focus = Some(ActionFocus {
@@ -1094,7 +1108,7 @@ impl TreeView {
                 .on_click(move |_, window, cx| {
                     entity.update(cx, |tree, cx| {
                         tree.focus_handle(cx).focus(window, cx);
-                        tree.invoke_action(target.clone(), cx);
+                        tree.invoke_action(None, target.clone(), cx);
                     });
                     cx.stop_propagation();
                 }),
@@ -1103,16 +1117,51 @@ impl TreeView {
         Some(bar)
     }
 
-    pub(crate) fn invoke_action(&mut self, action: TreeAction, cx: &mut Context<Self>) {
+    /// Run `action`, which belongs to the row `row`, or to the frame when
+    /// none. The row shows the action running until its command completes,
+    /// and runs nothing else meanwhile.
+    pub(crate) fn invoke_action(
+        &mut self,
+        row: Option<String>,
+        action: TreeAction,
+        cx: &mut Context<Self>,
+    ) {
         let Some(provider) = self.provider else {
             return;
         };
+        if row
+            .as_ref()
+            .is_some_and(|row| self.running.contains_key(row))
+        {
+            return;
+        }
+        let started = row.map(|row| {
+            let tree = cx.weak_entity();
+            let command = action.command.clone();
+            Rc::new(move |completion, cx: &mut App| {
+                let (begin, end) = ((row.clone(), command.clone()), row.clone());
+                crate::app::running::track(
+                    tree.clone(),
+                    Some(completion),
+                    move |this: &mut Self, cx| {
+                        this.running.insert(begin.0, begin.1);
+                        cx.notify();
+                    },
+                    move |this, cx| {
+                        this.running.remove(&end);
+                        cx.notify();
+                    },
+                    cx,
+                );
+            }) as crate::app::running::Started
+        });
         cx.emit(TreeViewEvent::InvokeCommand {
             provider,
             command: action.command,
             arguments: action.arguments,
             window: self.window.clone(),
             view: self.instance_id,
+            started,
         });
     }
 
@@ -1145,6 +1194,8 @@ impl TreeView {
         if actions.is_empty() {
             return false;
         }
+        let running = self.running.get(id).cloned();
+        let row = id.to_owned();
         self.selected = Some(id.to_owned());
         self.action_focus = None;
         let tree = cx.entity().downgrade();
@@ -1156,13 +1207,26 @@ impl TreeView {
             Some(focus),
             move |menu| {
                 actions.into_iter().fold(menu, |menu, action| {
-                    let tree = tree.clone();
-                    menu.item(
-                        PopupMenuItem::new(action.label.clone()).on_click(move |_, _, cx| {
-                            let _ =
-                                tree.update(cx, |tree, cx| tree.invoke_action(action.clone(), cx));
-                        }),
-                    )
+                    let (tree, row) = (tree.clone(), row.clone());
+                    let started = running.as_deref() == Some(action.command.as_str());
+                    let item = if started {
+                        let label = SharedString::from(action.label.clone());
+                        PopupMenuItem::element(move |_, _| {
+                            div()
+                                .flex()
+                                .items_center()
+                                .gap_2()
+                                .child(Spinner)
+                                .child(label.clone())
+                        })
+                    } else {
+                        PopupMenuItem::new(action.label.clone())
+                    };
+                    menu.item(item.disabled(running.is_some()).on_click(move |_, _, cx| {
+                        let _ = tree.update(cx, |tree, cx| {
+                            tree.invoke_action(Some(row.clone()), action.clone(), cx)
+                        });
+                    }))
                 })
             },
             Self::close_context_menu,
@@ -1213,8 +1277,15 @@ impl TreeView {
         let key = keystroke.key.to_lowercase();
         if let Some(focus) = self.action_focus.clone() {
             let actions = self.focused_actions();
+            // A running row's actions are all disabled: there is nothing to
+            // move to or run.
+            let busy = focus
+                .row
+                .as_ref()
+                .is_some_and(|row| self.running.contains_key(row));
             if !actions.is_empty() {
                 match key.as_str() {
+                    "up" | "down" | "enter" | "space" if busy => {}
                     "up" => {
                         self.action_focus = Some(ActionFocus {
                             row: focus.row,
@@ -1231,7 +1302,7 @@ impl TreeView {
                     }
                     "enter" | "space" => {
                         let action = actions[focus.index.min(actions.len() - 1)].clone();
-                        self.invoke_action(action, cx);
+                        self.invoke_action(focus.row, action, cx);
                     }
                     "escape" | "left" => {
                         self.action_focus = None;
@@ -1374,6 +1445,7 @@ impl Render for TreeView {
         let selected = self.selected.clone();
         let expanded = self.expanded.clone();
         let action_focus = self.action_focus.clone();
+        let running = self.running.clone();
         let selected_bounds = self.selected_bounds.clone();
         let search_ranges = self
             .search
@@ -1440,6 +1512,7 @@ impl Render for TreeView {
                     let row_action_focus = action_focus.as_ref().and_then(|focus| {
                         (focus.row.as_deref() == Some(item.id.as_str())).then_some(focus.index)
                     });
+                    let row_running = running.get(&item.id);
                     // On a row with detail text, the buttons sit under the text as
                     // in a notification popup; hover-only ones stay at the top right.
                     let mut trailing = Vec::new();
@@ -1451,7 +1524,10 @@ impl Render for TreeView {
                         .enumerate()
                     {
                         let focused = row_action_focus == Some(action_index);
+                        let started = row_running == Some(&action.command);
+                        let waiting = row_running.is_some() && !started;
                         let target = action.clone();
+                        let row_id = item.id.clone();
                         let entity = entity.clone();
                         let under = has_detail && !action.show_on_hover;
                         let hidden = action.show_on_hover && !focused && !is_selected;
@@ -1486,17 +1562,24 @@ impl Render for TreeView {
                             .when(focused, |button| {
                                 button.bg(theme.paint_color(color::LIST_SELECTED_BACKGROUND))
                             })
-                            .hover(|style| {
-                                style.bg(theme.paint_color(color::BUTTON_HOVER_BACKGROUND))
+                            .when(row_running.is_none(), |button| {
+                                button.hover(|style| {
+                                    style.bg(theme.paint_color(color::BUTTON_HOVER_BACKGROUND))
+                                })
                             })
-                            .child(action_content(action, cx))
+                            .when(waiting, |button| button.opacity(0.4))
+                            .child(if started {
+                                Spinner.into_any_element()
+                            } else {
+                                action_content(action, cx)
+                            })
                             .when_some(action_tooltip(action), |button, tooltip| {
                                 button.tooltip(tooltip)
                             })
                             .on_click(move |_, window, cx| {
                                 entity.update(cx, |tree, cx| {
                                     tree.focus_handle(cx).focus(window, cx);
-                                    tree.invoke_action(target.clone(), cx);
+                                    tree.invoke_action(Some(row_id.clone()), target.clone(), cx);
                                 });
                                 cx.stop_propagation();
                             })

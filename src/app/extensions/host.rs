@@ -3399,6 +3399,7 @@ impl ProductExtensionHost {
                 arguments,
                 window,
                 view,
+                started,
             } => {
                 if !self
                     .lifecycles
@@ -3416,7 +3417,7 @@ impl ProductExtensionHost {
                     return;
                 }
                 let dispatcher = cx.global::<ApplicationProductCommands>().0.clone();
-                dispatcher.update(cx, |dispatcher, cx| {
+                let execution = dispatcher.update(cx, |dispatcher, cx| {
                     dispatcher.dispatch(
                         Command {
                             name: command.clone().into(),
@@ -3424,8 +3425,11 @@ impl ProductExtensionHost {
                         },
                         target,
                         cx,
-                    );
+                    )
                 });
+                if let Some(started) = started {
+                    started(execution.completion, cx);
+                }
             }
             // The window owning the tree handles its menu's focus.
             TreeViewEvent::ContextMenuOpened | TreeViewEvent::ContextMenuClosed => {}

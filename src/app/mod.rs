@@ -46,6 +46,7 @@ mod notifications;
 mod record_store;
 mod recovery;
 mod resource_decorations;
+mod running;
 mod scrollbar;
 mod settings;
 mod status_bar;
@@ -134,10 +135,7 @@ impl CommandCompletion {
 
 #[cfg_attr(
     not(test),
-    allow(
-        dead_code,
-        reason = "product callers discard it; tests await the outcome"
-    )
+    allow(dead_code, reason = "product callers read only the completion")
 )]
 struct CommandExecution {
     id: knot_protocol::CommandInvocationId,

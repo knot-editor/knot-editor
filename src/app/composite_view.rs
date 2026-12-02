@@ -16,6 +16,7 @@ use knot_protocol::IconRef;
 
 use super::editor::{Editor, Scrolled};
 use super::resource::ResourceUri;
+use super::running::track_index;
 use super::view_layout::{
     GroupSpec, Layout, LayoutChange, RunCommand, Shared, Sizing, ToolbarButton, toolbar,
 };
@@ -118,6 +119,8 @@ pub(crate) struct CompositeView {
     /// The editors the tab's scroll link joins, when it names two the layout
     /// has.
     linked: Option<Linked>,
+    /// The toolbar button whose command is running.
+    running: Option<usize>,
 }
 
 impl CompositeView {
@@ -131,9 +134,8 @@ impl CompositeView {
     ) -> Self {
         let this = cx.weak_entity();
         let run: RunCommand = Rc::new(move |window, command, cx| {
-            if let Some(view) = this.upgrade() {
-                crate::app::product::run_toolbar_command(window, view, command, cx);
-            }
+            let view = this.upgrade()?;
+            crate::app::product::run_toolbar_command(window, view, command, cx)
         });
         let layout = Layout::new(layout, window, Sizing::Fill, run, cx);
         cx.on_release(|this, cx| {
@@ -145,6 +147,7 @@ impl CompositeView {
             tab,
             layout,
             linked: None,
+            running: None,
         };
         view.relink(Lead::Second, cx);
         view
@@ -328,8 +331,17 @@ impl Render for CompositeView {
         let toolbar = toolbar(
             &self.tab.toolbar,
             "composite-toolbar",
-            move |window, command, cx| {
-                crate::app::product::run_toolbar_command(window, view.clone(), command, cx);
+            self.running,
+            move |window, index, command, cx| {
+                let completion =
+                    crate::app::product::run_toolbar_command(window, view.clone(), command, cx);
+                track_index(
+                    view.downgrade(),
+                    index,
+                    completion,
+                    |this| &mut this.running,
+                    cx,
+                );
             },
             cx,
         );

@@ -1588,8 +1588,9 @@ impl TestTree {
             .unwrap_or_else(|| panic!("{row} has no {command} action"));
         self.focus(cx);
         in_window(self.native_window, cx, |cx| {
-            self.tree
-                .update(cx, |tree, cx| tree.invoke_action(action, cx));
+            self.tree.update(cx, |tree, cx| {
+                tree.invoke_action(Some(row.to_owned()), action, cx)
+            });
         });
     }
 

@@ -423,6 +423,25 @@ also removes that provider's already-completed aggregate results; other provider
 retain their state. Tree invalidation acknowledges native acceptance separately
 from later fetch/paint. Invalid provider results fail only their request.
 
+## Running controls
+
+The native control that starts a command is marked running until the command's
+completion resolves, however it resolves, and packages declare nothing. Controls
+are grouped by owner: a tree row, a toolbar (a layout tool window's, a
+composite's, an editor zone's or popover's), or a layout's controls member. While
+a command started from an owner runs, its control shows a spinner in place of its
+icon (a button without an icon shows one beside its label) and ignores clicks,
+and the owner's other controls are disabled, a controls member's checkboxes
+included. Commands from the palette, keys, or menus outside an owner show
+nothing.
+
+A row's running state is keyed by its row ID, so it survives invalidations and
+ends when the command completes even if the row moved or went away. The row's
+context menu is built from that state when it opens: the running entry shows the
+spinner and is disabled, and the row's other entries are disabled. An entry
+chosen from the menu marks the row's inline control the same way, and keyboard
+action focus does not enter a running row.
+
 ## Extension transient interactions
 
 Pickers and text prompts are window-local overlays owned by the window,

@@ -537,16 +537,13 @@ pub(crate) fn run_toolbar_command(
     composite: Entity<super::composite_view::CompositeView>,
     command: knot_protocol::Command,
     cx: &mut App,
-) {
-    let Some(window) = cx
+) -> Option<crate::app::running::Completion> {
+    let window = cx
         .try_global::<ApplicationWindows>()
-        .and_then(|windows| windows.in_native_window(native_window))
-    else {
-        return;
-    };
+        .and_then(|windows| windows.in_native_window(native_window))?;
     window.update(cx, |window, cx| {
         window.run_toolbar_command(&composite, command, cx)
-    });
+    })
 }
 
 /// Run the command of a clicked control or toolbar button of the layout tool
@@ -556,16 +553,13 @@ pub(crate) fn run_layout_command(
     layout: Entity<super::layout_view::LayoutView>,
     command: knot_protocol::Command,
     cx: &mut App,
-) {
-    let Some(window) = cx
+) -> Option<crate::app::running::Completion> {
+    let window = cx
         .try_global::<ApplicationWindows>()
-        .and_then(|windows| windows.in_native_window(native_window))
-    else {
-        return;
-    };
+        .and_then(|windows| windows.in_native_window(native_window))?;
     window.update(cx, |window, cx| {
         window.run_layout_command(&layout, command, cx)
-    });
+    })
 }
 
 /// Run the command of a clicked toolbar button of the popover whose content
@@ -575,16 +569,13 @@ pub(crate) fn run_popover_command(
     popover: EntityId,
     command: knot_protocol::Command,
     cx: &mut App,
-) {
-    let Some(window) = cx
+) -> Option<crate::app::running::Completion> {
+    let window = cx
         .try_global::<ApplicationWindows>()
-        .and_then(|windows| windows.in_native_window(native_window))
-    else {
-        return;
-    };
+        .and_then(|windows| windows.in_native_window(native_window))?;
     window.update(cx, |window, cx| {
         window.run_popover_command(popover, command, cx)
-    });
+    })
 }
 
 /// The native window an open window is shown in, without reading the window.
@@ -1923,7 +1914,7 @@ impl KnotWindow {
         composite: &Entity<super::composite_view::CompositeView>,
         command: knot_protocol::Command,
         cx: &mut Context<Self>,
-    ) {
+    ) -> Option<crate::app::running::Completion> {
         let workbench = self.workbench.read(cx);
         let found = workbench.panes().iter().find_map(|pane| {
             let tab = pane
@@ -1932,11 +1923,9 @@ impl KnotWindow {
                 .find(|tab| workbench.composite_view(tab) == Some(composite))?;
             Some((pane.id(), tab, workbench.focused_leaf(tab, cx)))
         });
-        let Some((pane, tab, leaf)) = found else {
-            return;
-        };
+        let (pane, tab, leaf) = found?;
         let target = self.tab_command_target(pane, tab, leaf, cx);
-        self.dispatch_command(command, target, cx);
+        Some(self.dispatch_command(command, target, cx))
     }
 
     /// Run `command` with the layout tool window `layout` as its target and
@@ -1946,7 +1935,7 @@ impl KnotWindow {
         layout: &Entity<super::layout_view::LayoutView>,
         command: knot_protocol::Command,
         cx: &mut Context<Self>,
-    ) {
+    ) -> Option<crate::app::running::Completion> {
         let workbench = self.workbench.read(cx);
         let found = workbench
             .tool_presenting(layout.entity_id())
@@ -1955,11 +1944,9 @@ impl KnotWindow {
                 let tab = workbench.tab(pane, tab)?;
                 Some((pane, tab, workbench.focused_leaf(tab, cx)))
             });
-        let Some((pane, tab, leaf)) = found else {
-            return;
-        };
+        let (pane, tab, leaf) = found?;
         let target = self.tab_command_target(pane, tab, leaf, cx);
-        self.dispatch_command(command, target, cx);
+        Some(self.dispatch_command(command, target, cx))
     }
 
     /// Run `command` with the tab of the editor `popover` floats over as its
@@ -1969,7 +1956,7 @@ impl KnotWindow {
         popover: EntityId,
         command: knot_protocol::Command,
         cx: &mut Context<Self>,
-    ) {
+    ) -> Option<crate::app::running::Completion> {
         let workbench = self.workbench.read(cx);
         let found = workbench.panes().iter().find_map(|pane| {
             pane.tabs().iter().find_map(|tab| {
@@ -1979,11 +1966,9 @@ impl KnotWindow {
                 Some((pane.id(), tab, Some(editor)))
             })
         });
-        let Some((pane, tab, leaf)) = found else {
-            return;
-        };
+        let (pane, tab, leaf) = found?;
         let target = self.tab_command_target(pane, tab, leaf, cx);
-        self.dispatch_command(command, target, cx);
+        Some(self.dispatch_command(command, target, cx))
     }
 
     /// The target of a command run in `tab`, which holds the view `leaf`.
@@ -2020,10 +2005,12 @@ impl KnotWindow {
         command: knot_protocol::Command,
         target: ProductCommandTarget,
         cx: &mut Context<Self>,
-    ) {
-        Self::command_dispatcher(cx).update(cx, |dispatcher, cx| {
-            dispatcher.dispatch(command, target, cx);
-        });
+    ) -> crate::app::running::Completion {
+        Self::command_dispatcher(cx)
+            .update(cx, |dispatcher, cx| {
+                dispatcher.dispatch(command, target, cx)
+            })
+            .completion
     }
 
     pub(crate) fn dispatch_source(

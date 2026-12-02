@@ -266,6 +266,7 @@ impl TreeView {
             arguments,
             window: self.window.clone(),
             view: self.instance_id,
+            started: None,
         });
     }
 

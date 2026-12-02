@@ -56,6 +56,36 @@ await commands.register("layout.expect-none", async () => {
 await commands.register("layout.expect-amend-commit-output", async () => {
   check(JSON.stringify(clicks) === '["amend","commit","output"]', `clicks: ${JSON.stringify(clicks)}`);
 });
+let gate = null;
+let slowCalls = 0;
+const slow = (fail) => async () => {
+  slowCalls++;
+  await new Promise((resolve) => { gate = resolve; });
+  if (fail) throw new Error("slow failure");
+};
+await commands.register("layout.slow", slow(false));
+await commands.register("layout.slow-fail", slow(true));
+await commands.register("layout.release", async () => { gate(); });
+await commands.register("layout.expect-one-slow", async () => {
+  check(slowCalls === 1, `slow calls: ${slowCalls}`);
+  slowCalls = 0;
+});
+await commands.register("layout.show-slow", async () => {
+  await tool.update({
+    layout: { type: "column", children: [
+      { type: "tree", key: "files", view: files },
+      { type: "controls", items: [
+        { type: "checkbox", label: "Amend", command: "layout.slow" },
+        { type: "button", label: "Commit", command: "layout.slow" },
+        { type: "button", label: "Fail", command: "layout.slow-fail" },
+      ] },
+    ] },
+    toolbar: [
+      { label: "Slow", icon: "file", command: "layout.slow" },
+      { label: "Other", icon: "file", command: "layout.click", arguments: "other" },
+    ],
+  });
+});
 await commands.register("layout.show", async () => {
   message = await buffers.create();
   await tool.update({ layout: layoutOf(false, "Message"), toolbar: [button] });
@@ -257,6 +287,47 @@ fn controls_and_toolbar_buttons_run_their_commands_with_the_tool_window_as_targe
         "layout.expect-amend-commit-output",
         cx,
     );
+}
+
+#[gpui::test]
+fn a_started_control_runs_until_its_command_completes_and_the_others_wait(cx: &mut TestAppContext) {
+    use super::composite::click_toolbar_button;
+
+    let (window, native_window) = window_with_layout_tool(cx);
+    run(&window, native_window, "layout.show-slow", cx);
+    let view = tool(&window, cx);
+    let running = |cx: &mut TestAppContext| cx.read(|cx| view.read(cx).running_for_test(cx));
+
+    // A button runs until its command finishes; clicks on the others and on
+    // itself start nothing.
+    click_toolbar_button(native_window, "control-1", cx);
+    wait_for_api_condition(cx, |cx| view.read(cx).running_for_test(cx).1 == [Some(1)]);
+    click_toolbar_button(native_window, "control-0", cx);
+    click_toolbar_button(native_window, "control-1", cx);
+    run(&window, native_window, "layout.expect-one-slow", cx);
+    run(&window, native_window, "layout.release", cx);
+    wait_for_api_condition(cx, |cx| view.read(cx).running_for_test(cx).1 == [None]);
+
+    // A checkbox is a control like the buttons.
+    click_toolbar_button(native_window, "control-0", cx);
+    wait_for_api_condition(cx, |cx| view.read(cx).running_for_test(cx).1 == [Some(0)]);
+    run(&window, native_window, "layout.release", cx);
+    wait_for_api_condition(cx, |cx| view.read(cx).running_for_test(cx).1 == [None]);
+
+    // A failing command ends the state too.
+    click_toolbar_button(native_window, "control-2", cx);
+    wait_for_api_condition(cx, |cx| view.read(cx).running_for_test(cx).1 == [Some(2)]);
+    run(&window, native_window, "layout.release", cx);
+    wait_for_api_condition(cx, |cx| view.read(cx).running_for_test(cx).1 == [None]);
+
+    // The toolbar is an owner of its own.
+    click_toolbar_button(native_window, "layout-toolbar-0", cx);
+    wait_for_api_condition(cx, |cx| view.read(cx).running_for_test(cx).0 == Some(0));
+    assert_eq!(running(cx).1, [None]);
+    click_toolbar_button(native_window, "layout-toolbar-1", cx);
+    run(&window, native_window, "layout.expect-none", cx);
+    run(&window, native_window, "layout.release", cx);
+    wait_for_api_condition(cx, |cx| view.read(cx).running_for_test(cx).0.is_none());
 }
 
 #[gpui::test]

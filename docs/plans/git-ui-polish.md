@@ -158,6 +158,11 @@ and the nested Stash… level, and the entry points are in
 
 ### 5. Running state
 
+Implemented, awaiting the review gate: `src/app/running.rs` (tracking and `Completion`), the spinner in
+`icons.rs`, and the owners in `view_controls.rs`, `view_layout.rs` toolbars,
+`tree_view.rs`; behavior is in [semantic UI](../architecture/semantic-ui.md#running-controls).
+The review gate's `Try:` commands are in the personal `post-init.js`.
+
 Deliverables: the per-owner running state on controls members (buttons and
 checkboxes), tree rows and their context menus, and editor-zone and popover
 toolbars, with spinners and disabled siblings.

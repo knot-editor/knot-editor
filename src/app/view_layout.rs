@@ -17,7 +17,7 @@ use knot_protocol::{Command, CommandArgumentValue, IconRef, ViewId};
 
 use super::convert::ThemePaint as _;
 use super::editor::EditorView;
-use super::icons::{AppIcon, ref_definition};
+use super::icons::{AppIcon, Spinner, ref_definition};
 use super::layout_sizes;
 use super::model::Buffer;
 use super::text_view::TextView;
@@ -72,11 +72,13 @@ fn no_arguments() -> CommandArgumentValue {
 
 /// Runs the command of a clicked control with the window it was clicked in,
 /// once the foreground is free.
-pub(crate) type RunCommand = Rc<dyn Fn(AnyWindowHandle, Command, &mut App)>;
+/// It answers the command's completion when the command started.
+pub(crate) type RunCommand =
+    Rc<dyn Fn(AnyWindowHandle, Command, &mut App) -> Option<super::running::Completion>>;
 
 /// A command runner for a layout that has no controls.
 pub(crate) fn ignore_commands() -> RunCommand {
-    Rc::new(|_, _, _| {})
+    Rc::new(|_, _, _| None)
 }
 
 /// How much of a group's main axis a member takes.
@@ -722,6 +724,19 @@ impl Group {
             .collect()
     }
 
+    /// The running control of every controls member, in layout order.
+    #[cfg(test)]
+    fn controls_running(&self, cx: &App) -> Vec<Option<usize>> {
+        self.members
+            .iter()
+            .flat_map(|member| match &member.content {
+                Content::Controls(controls) => vec![controls.read(cx).running()],
+                Content::Group(group) => group.read(cx).0.controls_running(cx),
+                Content::Leaf(_) | Content::Connector(_) => Vec::new(),
+            })
+            .collect()
+    }
+
     /// Point each connector at the editors its keys name.
     fn connect(&self, cx: &mut App) {
         for connector in self.connectors(cx) {
@@ -1333,6 +1348,12 @@ impl Layout {
         self.root.control_labels(cx)
     }
 
+    /// The running control of every controls member, in layout order.
+    #[cfg(test)]
+    pub(crate) fn controls_running(&self, cx: &App) -> Vec<Option<usize>> {
+        self.root.controls_running(cx)
+    }
+
     /// The editors each connector joins, in layout order.
     #[cfg(test)]
     pub(crate) fn connected_editors(&self, cx: &App) -> Vec<Option<[EntityId; 2]>> {
@@ -1421,11 +1442,14 @@ pub(crate) fn toolbar_tooltip(
 
 /// The items of a toolbar: buttons, badges, and spacers. A click runs `run`
 /// with the window it was in and the button's command, once the foreground is
-/// free. `name` prefixes the element IDs and test selectors.
+/// free, and the button's index. `name` prefixes the element IDs and test
+/// selectors. The button at `running` shows a spinner and ignores clicks, and
+/// the others are disabled.
 pub(crate) fn toolbar_items(
     buttons: &[ToolbarButton],
     name: &'static str,
-    run: impl Fn(AnyWindowHandle, Command, &mut App) + Clone + 'static,
+    running: Option<usize>,
+    run: impl Fn(AnyWindowHandle, usize, Command, &mut App) + Clone + 'static,
     cx: &App,
 ) -> Vec<Stateful<Div>> {
     let theme = theme(cx);
@@ -1460,28 +1484,35 @@ pub(crate) fn toolbar_items(
                 arguments: button.arguments.clone(),
             };
             let run = run.clone();
+            let started = running == Some(index);
+            let disabled = button.disabled || (running.is_some() && !started);
             toolbar_button_face(
                 div()
                     .id((name, index))
                     .debug_selector(move || format!("{name}-{index}")),
                 button.toggled,
-                button.disabled,
+                disabled,
                 false,
                 cx,
             )
-            .when(!button.disabled, |button| {
+            .when(!disabled && !started, |button| {
                 button.on_click(move |_, window, cx| {
                     let handle = window.window_handle();
                     let (run, command) = (run.clone(), command.clone());
-                    cx.defer(move |cx| run(handle, command, cx));
+                    cx.defer(move |cx| {
+                        run(handle, index, command, cx);
+                    });
                 })
             })
-            .children(
-                button
-                    .icon
-                    .as_ref()
-                    .map(|icon| AppIcon::new(ref_definition(icon, false, cx))),
-            )
+            .when(started, |face| face.child(Spinner))
+            .when(!started, |face| {
+                face.children(
+                    button
+                        .icon
+                        .as_ref()
+                        .map(|icon| AppIcon::new(ref_definition(icon, false, cx))),
+                )
+            })
             .tooltip(toolbar_tooltip(SharedString::from(button.label.clone())))
         })
         .collect()
@@ -1491,7 +1522,8 @@ pub(crate) fn toolbar_items(
 pub(crate) fn toolbar(
     buttons: &[ToolbarButton],
     name: &'static str,
-    run: impl Fn(AnyWindowHandle, Command, &mut App) + Clone + 'static,
+    running: Option<usize>,
+    run: impl Fn(AnyWindowHandle, usize, Command, &mut App) + Clone + 'static,
     cx: &App,
 ) -> Option<Stateful<Div>> {
     if buttons.is_empty() {
@@ -1512,6 +1544,6 @@ pub(crate) fn toolbar(
             .bg(theme.paint_color(color::EDITOR_BAR_BACKGROUND))
             .border_b_1()
             .border_color(theme.paint_color(color::BORDER))
-            .children(toolbar_items(buttons, name, run, cx)),
+            .children(toolbar_items(buttons, name, running, run, cx)),
     )
 }

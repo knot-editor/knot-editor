@@ -13,6 +13,7 @@ use std::sync::atomic::Ordering;
 use gpui::{prelude::*, *};
 use knot_protocol::ViewId;
 
+use super::running::track_index;
 use super::view_layout::{
     GroupSpec, Layout, LayoutChange, RunCommand, Shared, Sizing, ToolbarButton, toolbar_items,
 };
@@ -37,6 +38,8 @@ pub(crate) struct LayoutView {
     instance_id: ViewId,
     window: String,
     toolbar: Vec<ToolbarButton>,
+    /// The toolbar button whose command is running.
+    running: Option<usize>,
     layout: Option<Layout>,
     target: LayoutTarget,
     focus: FocusHandle,
@@ -62,10 +65,22 @@ impl LayoutView {
             ),
             window: window.into(),
             toolbar: Vec::new(),
+            running: None,
             layout: None,
             target: LayoutTarget::default(),
             focus: cx.focus_handle(),
         }
+    }
+
+    /// The running toolbar button and the running control of each controls
+    /// member.
+    #[cfg(test)]
+    pub(crate) fn running_for_test(&self, cx: &App) -> (Option<usize>, Vec<Option<usize>>) {
+        let controls = self
+            .layout
+            .as_ref()
+            .map_or_else(Vec::new, |layout| layout.controls_running(cx));
+        (self.running, controls)
     }
 
     pub(crate) fn kind(&self) -> &str {
@@ -90,9 +105,8 @@ impl LayoutView {
     ) -> Option<LayoutChange> {
         let this = cx.weak_entity();
         let run: RunCommand = Rc::new(move |window, command, cx| {
-            if let Some(view) = this.upgrade() {
-                crate::app::product::run_layout_command(window, view, command, cx);
-            }
+            let view = this.upgrade()?;
+            crate::app::product::run_layout_command(window, view, command, cx)
         });
         if let Some(toolbar) = toolbar {
             self.toolbar = toolbar;
@@ -217,8 +231,17 @@ impl LayoutView {
         let items = toolbar_items(
             &view.toolbar,
             "layout-toolbar",
-            move |window, command, cx| {
-                crate::app::product::run_layout_command(window, entity.clone(), command, cx);
+            view.running,
+            move |window, index, command, cx| {
+                let completion =
+                    crate::app::product::run_layout_command(window, entity.clone(), command, cx);
+                track_index(
+                    entity.downgrade(),
+                    index,
+                    completion,
+                    |this| &mut this.running,
+                    cx,
+                );
             },
             cx,
         );

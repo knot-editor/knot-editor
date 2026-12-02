@@ -14,8 +14,8 @@ use std::{
 };
 
 use gpui::{
-    App, Global, Image, ImageFormat, IntoElement, ObjectFit, RenderOnce, Styled, Window, div, img,
-    prelude::*,
+    Animation, AnimationExt as _, App, Global, Image, ImageFormat, IntoElement, ObjectFit,
+    RenderOnce, Styled, Transformation, Window, div, img, percentage, prelude::*,
 };
 use gpui_component::Icon;
 use gpui_kit_assets::AllAssets;
@@ -216,6 +216,27 @@ impl RenderOnce for AppIcon {
             .size(size)
             .text_color(tint)
             .into_any_element()
+    }
+}
+
+/// A rotating circle at the size of the text around it, for a control whose
+/// command is running.
+#[derive(IntoElement)]
+pub(crate) struct Spinner;
+
+impl RenderOnce for Spinner {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let size = window.text_style().font_size.to_pixels(window.rem_size());
+        let bytes = svg_bytes(&IconSource::Lucide("loader-circle".to_owned())).unwrap_or_default();
+        Icon::default()
+            .data(&bytes)
+            .size(size)
+            .text_color(theme(cx).paint_color(color::ICON))
+            .with_animation(
+                "spinner",
+                Animation::new(std::time::Duration::from_millis(900)).repeat(),
+                |icon, delta| icon.transform(Transformation::rotate(percentage(delta))),
+            )
     }
 }
 

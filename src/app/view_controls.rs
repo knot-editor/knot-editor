@@ -11,6 +11,8 @@ use gpui_component::checkbox::Checkbox;
 use gpui_component::{Disableable as _, Sizable as _};
 use knot_protocol::{Command, CommandArgumentValue};
 
+use super::icons::Spinner;
+use super::running::track_index;
 use super::theme::{color, theme};
 use super::view_layout::RunCommand;
 use super::zoom;
@@ -78,6 +80,8 @@ impl ControlItem {
 pub(crate) struct ControlsView {
     items: Vec<ControlItem>,
     run: RunCommand,
+    /// The item whose command is running; the other controls wait for it.
+    running: Option<usize>,
 }
 
 impl ControlsView {
@@ -92,22 +96,38 @@ impl ControlsView {
             .collect()
     }
 
+    #[cfg(test)]
+    pub(crate) fn running(&self) -> Option<usize> {
+        self.running
+    }
+
     pub(crate) fn new(items: Vec<ControlItem>, run: RunCommand) -> Self {
-        Self { items, run }
+        Self {
+            items,
+            run,
+            running: None,
+        }
     }
 }
 
 impl Render for ControlsView {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let running = self.running;
+        let owner = cx.weak_entity();
         let items = self.items.iter().enumerate().map(|(index, item)| {
-            let (run, command) = (self.run.clone(), item.command());
+            let (run, command, owner) = (self.run.clone(), item.command(), owner.clone());
             let click = move |window: &mut Window, cx: &mut App| {
                 let handle = window.window_handle();
-                let (run, Some(command)) = (run.clone(), command.clone()) else {
+                let (run, Some(command), owner) = (run.clone(), command.clone(), owner.clone())
+                else {
                     return;
                 };
-                cx.defer(move |cx| run(handle, command, cx));
+                cx.defer(move |cx| {
+                    let completion = run(handle, command, cx);
+                    track_index(owner, index, completion, |this| &mut this.running, cx);
+                });
             };
+            let started = running == Some(index);
             let control = match item {
                 ControlItem::Label { text } => div()
                     .text_color(theme(cx).paint_color(color::TEXT_MUTED))
@@ -123,12 +143,19 @@ impl Render for ControlsView {
                         .small()
                         .label(label.clone())
                         .checked(*checked)
+                        .disabled(running.is_some())
                         .on_click(move |_, window, cx| click(window, cx));
-                    match tooltip {
+                    let checkbox = match tooltip {
                         Some(tooltip) => checkbox.tooltip(tooltip.clone()),
                         None => checkbox,
-                    }
-                    .into_any_element()
+                    };
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(zoom::rems(4.))
+                        .child(checkbox)
+                        .when(started, |row| row.child(Spinner))
+                        .into_any_element()
                 }
                 ControlItem::Button {
                     label,
@@ -139,7 +166,8 @@ impl Render for ControlsView {
                     let button = Button::new(("control", index))
                         .small()
                         .label(label.clone())
-                        .disabled(*disabled)
+                        .disabled(*disabled || (running.is_some() && !started))
+                        .loading(started)
                         .on_click(move |_, window, cx| click(window, cx));
                     if *primary { button.primary() } else { button }.into_any_element()
                 }

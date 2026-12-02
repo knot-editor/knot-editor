@@ -55,6 +55,7 @@ mod tools;
 mod transient;
 mod tree_context_menu;
 mod tree_drag;
+mod tree_running;
 mod window_restore;
 mod workbench;
 mod workspaces;
