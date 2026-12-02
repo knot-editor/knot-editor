@@ -135,24 +135,12 @@ The file watches keep reporting changes made outside Knot.
 
 ## Checkpoints
 
-### 1. Repository naming ✅ (pending review gate)
+### 1. Repository naming ✅
 
-Deliverables: the multi-repo `vcs.ref` label and tooltip, and the repository
-named in fetch, pull, and push labels, notices, and the remote picker title.
-
-**Implementation context**: `extensions/@knot/vcs/src/ref.ts` (`show` computes
-the label per window; the window's roots and the repository URI are already
-there), `extensions/@knot/git/src/remotes.ts` (`remote`, `push`). A shared
-helper answers whether a window is multi-repo and a repository's display name;
-`extensions/@knot/git/src/operation.ts` (`repositoryFor`, `repositories`)
-finds repositories under a root. Tests: `crates/knot-ext-vcs/tests/vcs/ref.rs`,
-`remotes.rs`, and package tests under `extensions/@knot/git/test`.
-
-Validation: two-repo and single-repo cases for the label, tooltip, labels, and
-notices; `just check`.
-
-Review gate: run `Try:` commands that open a two-repo workspace and push and
-pull.
+Done and reviewed. `extensions/@knot/vcs/src/ref.ts` prefixes the label in a
+multi-repo window and always adds the path to the tooltip;
+`extensions/@knot/git/src/operation.ts` (`nameInMultiRepo`) names the
+repository in `remotes.ts`.
 
 ### 2. Nested picker lists
 
