@@ -57,28 +57,13 @@ A folder that is not a local directory reports the command unavailable.
 
 ## Checkpoints
 
-### 1. Remove and reorder roots ✅ (pending review gate)
+### 1. Remove and reorder roots ✅
 
-Deliverables: `workspace.remove-folder` and `workspace.make-primary-folder`,
-their File menu entries, and the model function for both edits.
-
-**Implementation context**: `src/app/product/roots.rs` (`add_workspace_root`,
-`replace_workspace_roots`, `root_uris`) is where each edit goes, and
-`src/app/product/commands.rs:1313` (`add_folder`, `ADD_FOLDER_COMMAND`) is the
-command to mirror; menu entry next to `item("Add Folder to Workspace…", …)` in
-`src/app/product/launch.rs`. Root choice reuses the transient picker the
-window already shows (`begin_folder_picker` in the same module shows what a
-transient slot looks like). The edit functions live in `knot-model` with the
-workspace root types. Tests mirror `src/app/product/tests/workspaces.rs`
-(`add_folder_appends_a_root…`).
-
-Validation: removing a middle, first, and last root; refusing the only root;
-moving a root to the front keeps retained root IDs; a project bound to the
-window follows both edits; `just check`.
-
-Review gate: `Try:` commands that open a two-folder window and run both
-commands; confirm a terminal opened with no file focus starts in the new first
-root.
+`workspace.remove-folder` and `workspace.make-primary-folder` (File menu, flat
+transient picker over the roots) edit the root set through
+`replace_workspace_roots`; the edits are `roots_without` and `roots_with_first`
+in `knot-model`'s `workspace.rs`. Described in
+[workbench and lifecycle](../architecture/workbench-and-lifecycle.md).
 
 ### 2. Open Terminal Here
 

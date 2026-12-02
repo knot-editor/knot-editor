@@ -698,8 +698,11 @@ the bundled `@knot/explorer` package, an ordinary extension tool; see
 Native Open retains its captured target through the picker. Platforms unable to
 select files and folders together first ask which kind to open; cancellation
 leaves the workbench intact. Opening a folder replaces every root. Add Folder to
-Workspace appends one through the window's transient folder prompt. Each edit
-replaces the whole set computed from live foreground state.
+Workspace appends one through the window's transient folder prompt. Remove
+Folder from Workspace and Make Primary Folder choose a root in the transient
+picker; the primary root is the first, the fallback of terminals, Git, and
+other surfaces. Each edit replaces the whole set computed from live foreground
+state.
 
 ## Terminal sessions and views
 
