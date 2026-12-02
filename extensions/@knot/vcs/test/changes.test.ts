@@ -20,6 +20,8 @@ type Shown = {
   options: { original: Side; modified: { label: string; document?: string; text?: string }; preview?: boolean; actions?: { label: string; icon: string; command: string; arguments?: unknown }[] };
   actions?: { label: string; icon: string; command: string; arguments?: unknown }[];
   original: string;
+  /** The label the original side was last given with `setText`. */
+  label?: string;
   staged?: string;
   closed: boolean;
   kept: boolean;
@@ -39,10 +41,13 @@ beforeEach(async () => {
       shown.push({ options: options as Shown["options"], original: (options.original as Side).text, closed: false, kept: false, activated: 0 });
       return `diff-${shown.length}`;
     },
-    setText: ({ id, side, text }) => {
+    setText: ({ id, side, text, label }) => {
       const diff = shown[Number(id.slice(5)) - 1]!;
       if (diff.closed) throw new Error("closed");
-      if (side === "original") diff.original = text;
+      if (side === "original") {
+        diff.original = text;
+        if (label !== undefined) diff.label = label;
+      }
       if (side === "staged") diff.staged = text;
     },
     setActions: ({ id, actions }) => {
@@ -354,6 +359,14 @@ test("the diff's toolbar actions are the backend's hover file actions, then open
   await host.run("vcs.showFileChanges", { window, arguments: showArguments("unstaged", FILE) });
   const tail = [
     { label: "Open File", icon: "vcs.openFile", command: "vcs.changes.openFile", arguments: { uri: FILE } },
+    {
+      label: "Compare with Staged",
+      icon: "vcs.compareStaged",
+      command: "vcs.toggleDiffBase",
+      arguments: { backend: "one", repository: ROOT, file: FILE },
+      toggled: false,
+      placement: "end",
+    },
   ];
   assert.deepEqual(shown[0]!.options.actions, [
     { label: "Stage", icon: "git.stage", command: "git.stage", arguments: { repository: ROOT, group: "unstaged", path: FILE } },
@@ -368,4 +381,65 @@ test("the diff's toolbar actions are the backend's hover file actions, then open
     { label: "Unstage", icon: "git.unstage", command: "git.unstage", arguments: { repository: ROOT, group: "staged", path: FILE } },
     ...tail,
   ]);
+});
+
+test("the diff base setting picks what a file's diff compares with, and a request's base overrides it", async () => {
+  const window = host.openWindow({ roots: [ROOT] });
+  host.addDocument({ uri: FILE, text: "new\n" });
+  const second = `${ROOT}/b.txt`;
+  host.addDocument({ uri: second, text: "new\n" });
+  await backend("one", {
+    groups: [group("unstaged", "Unstaged", [FILE, second])],
+    files: [{ file: FILE, status: "modified" }, { file: second, status: "modified" }],
+    baseline: () => ({ text: "old\n", staged: "mid\n" }),
+  });
+  await settings.set("vcs.diff.base", "index");
+  await host.run("vcs.showFileChanges", { window, arguments: showArguments("unstaged", FILE) });
+  assert.deepEqual(shown[0]!.options.original, { label: "Staged", text: "mid\n", language: "plaintext" });
+  // Nothing is dimmed against the staged text.
+  assert.equal((shown[0]!.options as { staged?: string }).staged, undefined);
+  assert.equal((shown[0]!.options.actions!.at(-1) as { toggled?: boolean }).toggled, true);
+  await host.run("vcs.showFileChanges", { window, arguments: { ...showArguments("unstaged", second), base: "head" } });
+  assert.deepEqual(shown[1]!.options.original, { label: "main", text: "old\n", language: "plaintext" });
+  assert.equal((shown[1]!.options as { staged?: string }).staged, "mid\n");
+});
+
+test("a request with another base switches the open diff, and one without keeps its base", async () => {
+  const window = host.openWindow({ roots: [ROOT] });
+  host.addDocument({ uri: FILE, text: "new\n" });
+  await backend("one", {
+    groups: [group("unstaged", "Unstaged", [FILE])],
+    files: [{ file: FILE, status: "modified" }],
+    baseline: () => ({ text: "old\n", staged: "mid\n" }),
+  });
+  await host.run("vcs.showFileChanges", { window, arguments: showArguments("unstaged", FILE) });
+  await host.run("vcs.showFileChanges", { window, arguments: { ...showArguments("unstaged", FILE), base: "index" } });
+  assert.equal(shown.length, 1);
+  assert.deepEqual([shown[0]!.original, shown[0]!.label, shown[0]!.staged], ["mid\n", "Staged", "mid\n"]);
+  assert.equal((shown[0]!.actions!.at(-1) as { toggled?: boolean }).toggled, true);
+  // Opened again without a base, it stays on Staged, and the setting is untouched.
+  await host.run("vcs.showFileChanges", { window, arguments: showArguments("unstaged", FILE) });
+  assert.equal(shown[0]!.label, "Staged");
+  assert.equal(await settings.get("vcs.diff.base"), "head");
+  // A refresh keeps the base.
+  await (await vcs.client()).changed({ backend: "one", repository: ROOT });
+  await settle();
+  assert.equal(shown[0]!.original, "mid\n");
+});
+
+test("Compare with Staged switches the open tab between the bases without writing the setting", async () => {
+  const window = host.openWindow({ roots: [ROOT] });
+  host.addDocument({ uri: FILE, text: "new\n" });
+  await backend("one", {
+    groups: [group("unstaged", "Unstaged", [FILE])],
+    files: [{ file: FILE, status: "modified" }],
+    baseline: () => ({ text: "old\n", staged: "mid\n" }),
+  });
+  await host.run("vcs.showFileChanges", { window, arguments: showArguments("unstaged", FILE) });
+  const toggle = { backend: "one", repository: ROOT, file: FILE };
+  await host.run("vcs.toggleDiffBase", { window, arguments: toggle });
+  assert.deepEqual([shown[0]!.original, shown[0]!.label, shown[0]!.closed], ["mid\n", "Staged", false]);
+  await host.run("vcs.toggleDiffBase", { window, arguments: toggle });
+  assert.deepEqual([shown[0]!.original, shown[0]!.label, shown[0]!.staged], ["old\n", "main", "mid\n"]);
+  assert.equal(await settings.get("vcs.diff.base"), "head");
 });

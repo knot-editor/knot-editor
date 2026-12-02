@@ -418,7 +418,7 @@ test("Show Changes hands the diff the staged text, and a refetch updates it", as
   assert.equal(diff!.staged, "a\nb\nc\nd\n");
 });
 
-test("Compare with Last Commit says so when nothing changed", async () => {
+test("Show Diff says so when nothing changed", async () => {
   open("a\nb\n");
   await backend("one", { repositories: () => [ROOT], baseline: () => "a\nb\n" });
   await rest();
@@ -520,4 +520,16 @@ test("a change of the staged text is fetched with the baseline", async () => {
   await (await vcs.client()).changed({ backend: "one", repository: ROOT });
   await settle();
   assert.deepEqual(marks(id), [[2, 3, "diff.modified", "bar"]]);
+});
+
+test("Show Diff against the staged text opens the staged side and says so when nothing differs from it", async () => {
+  const id = open("a\nB\n");
+  await backend("one", { repositories: () => [ROOT], baseline: () => "a\nb\n", staged: () => "a\nB\n", ref: () => ({ label: "main" }) });
+  await rest();
+  await host.run("vcs.showChanges", { arguments: { base: "index" } });
+  assert.equal(shown.length, 0);
+  assert.equal(host.notices().length, 1);
+  await host.run("vcs.showChanges", { arguments: { base: "head" } });
+  assert.deepEqual(shown[0]!.options.original, { label: "main", text: "a\nb\n", language: "plaintext" });
+  assert.deepEqual(shown[0]!.options.modified, { label: "Working Copy", document: id });
 });

@@ -53,7 +53,7 @@ condition and a lighter banner.
 Done: `diff.ignoreWhitespace` and the per-tab toolbar button are described in
 [version control](../architecture/version-control.md).
 
-### 3. Diff base
+### 3. Diff base (implemented; review gate pending)
 
 Implementation context: `extensions/@knot/diff/src/contract.ts` and
 `toolbar.ts` (`toggled`, `placement`, `setText` label);

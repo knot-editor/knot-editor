@@ -4,7 +4,7 @@
 // opens its diff (filediff.ts), the one tab per file whichever group lists it.
 import { commands, documents, settings, workbench, workspaces } from "knot";
 import type { CommandContext, Disposable, JsonValue, TreeItem, ViewRegistration, WindowTarget } from "knot";
-import type { FileDiffs } from "./filediff.js";
+import { DIFF_BASE, TOGGLE_DIFF_BASE, type Base, type FileDiffs } from "./filediff.js";
 import type { Repository } from "./repositories.js";
 import {
   OPEN_FILE,
@@ -51,7 +51,7 @@ export type Changes = Disposable & {
   refresh(repository: Repository | null): Promise<void>;
 };
 
-type Request = { readonly repository: Repository; readonly file: string };
+type Request = { readonly repository: Repository; readonly file: string; readonly base?: Base };
 
 function object(value: JsonValue | undefined): Record<string, JsonValue> | null {
   return value !== null && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, JsonValue>) : null;
@@ -70,11 +70,11 @@ function requestOf(args: JsonValue): (Request & { readonly preview: boolean }) |
     preview = given.gesture === "click";
     given = object(given.arguments);
   }
-  const { backend, repository, file } = given ?? {};
+  const { backend, repository, file, base } = given ?? {};
   if (typeof backend !== "string" || typeof repository !== "string" || typeof file !== "string") {
     commands.unavailable();
   }
-  return { repository: { backend, root: repository }, file, preview };
+  return { repository: { backend, root: repository }, file, preview, ...(base === "head" || base === "index" ? { base } : {}) };
 }
 
 export async function registerChanges(deps: ChangesDeps): Promise<Changes> {
@@ -132,7 +132,20 @@ export async function registerChanges(deps: ChangesDeps): Promise<Changes> {
     }
   }
 
+  /** Switches the open diff the toolbar button belongs to, without writing the setting. */
+  async function toggleDiffBase({ arguments: args }: CommandContext) {
+    const request = requestOf(args);
+    if (request === null) return;
+    await deps.fileDiffs.toggleBase(request.repository, request.file);
+  }
+
   const registrations: Disposable[] = [];
+  await settings.define({
+    key: DIFF_BASE,
+    type: "string",
+    default: "head",
+    description: "What a file's diff compares the working copy with: `head` for the last commit, with staged hunks dimmed, or `index` for the staged text.",
+  });
   await settings.define({
     key: LAYOUT,
     type: "string",
@@ -160,6 +173,7 @@ export async function registerChanges(deps: ChangesDeps): Promise<Changes> {
       palette: false,
     }),
     await commands.registerForView(TREE_ID, SHOW_FILE_CHANGES, showFileChanges),
+    await commands.register(TOGGLE_DIFF_BASE, toggleDiffBase, { title: "Compare with Staged", palette: false }),
     await commands.register(
       OPEN_FILE,
       async ({ target, arguments: args }) => {

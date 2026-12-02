@@ -18,7 +18,7 @@ use knot_protocol::{ExtensionId, ExtensionLifecycleId};
 /// reports it unavailable while its package is not running.
 pub(crate) const GO_TO_LINE_COMMAND: &str = "editor.go-to-line";
 pub(crate) const GO_TO_FILE_COMMAND: &str = "workspace.go-to-file";
-pub(crate) const COMPARE_WITH_LAST_COMMIT_COMMAND: &str = "vcs.showChanges";
+pub(crate) const SHOW_DIFF_COMMAND: &str = "vcs.showChanges";
 pub(crate) const COMPARE_WITH_SAVED_COMMAND: &str = "diff.compareWithSaved";
 pub(crate) const GO_TO_BUFFER_COMMAND: &str = "workspace.go-to-buffer";
 pub(crate) const OPEN_RECENT_COMMAND: &str = "workspace.open-recent";
@@ -35,7 +35,7 @@ pub(crate) const BUNDLED_PACKAGE_COMMANDS: &[&str] = &[
     TOGGLE_CHANGES_COMMAND,
     GO_TO_LINE_COMMAND,
     GO_TO_FILE_COMMAND,
-    COMPARE_WITH_LAST_COMMIT_COMMAND,
+    SHOW_DIFF_COMMAND,
     COMPARE_WITH_SAVED_COMMAND,
     GO_TO_BUFFER_COMMAND,
     OPEN_RECENT_COMMAND,
@@ -260,11 +260,7 @@ const SHARED_BINDINGS: &[PresetEntry] = &[
     ("secondary-o", OPEN_COMMAND, None),
     ("secondary-p", GO_TO_FILE_COMMAND, None),
     ("secondary-alt-p", GO_TO_BUFFER_COMMAND, None),
-    (
-        "secondary-d",
-        COMPARE_WITH_LAST_COMMIT_COMMAND,
-        Some("editor"),
-    ),
+    ("secondary-d", SHOW_DIFF_COMMAND, Some("editor")),
     ("secondary-e", OPEN_RECENT_COMMAND, None),
     ("secondary-s", SAVE_COMMAND, None),
     ("secondary-shift-s", SAVE_AS_COMMAND, None),

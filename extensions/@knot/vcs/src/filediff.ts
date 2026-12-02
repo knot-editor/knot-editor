@@ -1,16 +1,35 @@
 // The diff of a file: its baseline against the working copy, with staged hunks
-// dimmed through the diff's `staged` text. A file has one such diff tab, shared
-// by the Changes view and Compare with Last Commit, which each new snapshot of
-// its repository refreshes in place, so staging never moves or closes it. A
-// deleted file has an empty modified side and an untracked one an empty
+// dimmed through the diff's `staged` text, or its staged text against the
+// working copy. A file has one such diff tab, shared by the Changes view and
+// Show Diff, which each new snapshot of its repository refreshes in place, so
+// staging never moves or closes it. A request for the other base switches the
+// tab. A deleted file has an empty modified side and an untracked one an empty
 // original.
-import { documents, windows } from "knot";
+import { documents, settings, windows } from "knot";
 import type { Disposable, DocumentId, ViewNodeInfo, ViewTarget, WindowTarget } from "knot";
 import { diffs } from "@knot/diff";
 import { backendContract } from "./contract.js";
 import { isGone, type Repository } from "./repositories.js";
 import { OPEN_FILE } from "./rows.js";
 import type { Group, Snapshot, Status } from "./status.js";
+
+/** What a file's diff compares the working copy with: the baseline (`head`) or the staged text (`index`). */
+export type Base = "head" | "index";
+
+declare module "knot" {
+  interface Settings {
+    /** What a file's diff compares the working copy with: `head`, the last commit, or `index`, the staged text. */
+    "vcs.diff.base": string;
+  }
+}
+
+export const DIFF_BASE = "vcs.diff.base";
+export const TOGGLE_DIFF_BASE = "vcs.toggleDiffBase";
+
+/** The base the setting names. */
+export async function configuredBase(): Promise<Base> {
+  return (await settings.get(DIFF_BASE)) === "index" ? "index" : "head";
+}
 
 export type FileDiffDeps = {
   /** What a repository's backend last reported. */
@@ -29,6 +48,8 @@ export type ShowRequest = {
   readonly target: WindowTarget;
   /** The line to open at, 0-based. */
   readonly line?: number;
+  /** What to compare with; absent, the open diff keeps its base and a new one takes the `vcs.diff.base` setting. */
+  readonly base?: Base;
 };
 
 export type FileDiffs = Disposable & {
@@ -36,8 +57,10 @@ export type FileDiffs = Disposable & {
   show(request: ShowRequest): Promise<boolean>;
   /** Brings the diffs of a repository, or of all (null), up to what its backend now reports. */
   refresh(repository: Repository | null): Promise<void>;
-  /** The open diffs whose modified side is a document: the document and the tab that shows it. */
-  views(): readonly { readonly document: DocumentId; readonly tab: ViewTarget }[];
+  /** Switches the open diff of the file to the other base; one not open is ignored. */
+  toggleBase(repository: Repository, file: string): Promise<void>;
+  /** The open diffs whose modified side is a document: the document, the tab that shows it, and its base. */
+  views(): readonly { readonly document: DocumentId; readonly tab: ViewTarget; readonly base: Base }[];
 };
 
 /** The texts of a file's diff. */
@@ -55,6 +78,7 @@ type Open = {
   readonly deleted: boolean;
   /** The working document and the tab showing it, null when the file has no working copy. */
   readonly view: { readonly document: DocumentId; readonly tab: ViewTarget } | null;
+  base: Base;
   /** The tab was kept, not a preview. */
   kept: boolean;
 };
@@ -71,8 +95,8 @@ async function compositeTabs() {
   );
 }
 
-/** The toolbar buttons of a file's diff: the backend's hover actions on files in the groups listing it, then open. */
-function actionsOf(repository: Repository, file: string, groups: readonly Group[]) {
+/** The toolbar buttons of a file's diff: the backend's hover actions on files in the groups listing it, then open, and the base switch at the right. */
+function actionsOf(repository: Repository, file: string, groups: readonly Group[], base: Base) {
   const backend = groups
     .filter((group) => group.files.includes(file))
     .flatMap((group) =>
@@ -88,6 +112,14 @@ function actionsOf(repository: Repository, file: string, groups: readonly Group[
   return [
     ...backend,
     { label: "Open File", icon: "vcs.openFile", command: OPEN_FILE, arguments: { uri: file } },
+    {
+      label: "Compare with Staged",
+      icon: "vcs.compareStaged",
+      command: TOGGLE_DIFF_BASE,
+      arguments: { backend: repository.backend, repository: repository.root, file },
+      toggled: base === "index",
+      placement: "end" as const,
+    },
   ];
 }
 
@@ -108,7 +140,7 @@ export function createFileDiffs(deps: FileDiffDeps): FileDiffs {
   }
 
   /** The sides of the file's diff, or null when it has none. */
-  async function sidesOf(repository: Repository, file: string): Promise<Sides | null> {
+  async function sidesOf(repository: Repository, file: string, base: Base): Promise<Sides | null> {
     const status: Status | undefined = deps.snapshot(repository)?.entries.find((entry) => entry.file === file)?.status;
     let answer;
     try {
@@ -122,13 +154,15 @@ export function createFileDiffs(deps: FileDiffDeps): FileDiffs {
     if (answer === null) {
       return status === "untracked" || status === "added" ? { original: { label: "Empty", text: "" }, staged: "", deleted } : null;
     }
+    const staged = answer.staged ?? answer.text;
+    if (base === "index") return { original: { label: "Staged", text: staged }, staged, deleted };
     const label = status === "added" ? "Empty" : await refLabel(repository);
-    return { original: { label, text: answer.text }, staged: answer.staged ?? answer.text, deleted };
+    return { original: { label, text: answer.text }, staged, deleted };
   }
 
   /** The toolbar buttons for the file as its repository's groups list it now. */
-  const buttonsOf = (repository: Repository, file: string) =>
-    actionsOf(repository, file, deps.snapshot(repository)?.groups ?? []);
+  const buttonsOf = (repository: Repository, file: string, base: Base) =>
+    actionsOf(repository, file, deps.snapshot(repository)?.groups ?? [], base);
 
   async function close(key: string) {
     const shown = open.get(key);
@@ -137,11 +171,12 @@ export function createFileDiffs(deps: FileDiffDeps): FileDiffs {
     deps.changed();
   }
 
-  /** Shows the diff open for `key`, keeping it unless `preview`; false when it is gone. */
-  async function reuse(key: string, preview: boolean) {
+  /** Shows the diff open for `key`, keeping it unless `preview`, on `base` when given; false when it is gone. */
+  async function reuse(key: string, preview: boolean, base: Base | undefined) {
     const shown = open.get(key);
     if (shown === undefined) return false;
     try {
+      if (base !== undefined && shown.base !== base) await switchTo(key, shown, base);
       const client = await diffs.client();
       if (!preview) {
         await client.keep(shown.id);
@@ -159,10 +194,29 @@ export function createFileDiffs(deps: FileDiffDeps): FileDiffs {
 
   let showing: Promise<unknown> = Promise.resolve();
 
-  async function run({ repository, file, preview, target, line }: ShowRequest) {
+  /** Brings the open diff up to what its backend reports for `base`. */
+  async function update(shown: Open, base: Base) {
+    const sides = await sidesOf(shown.repository, shown.file, base);
+    if (sides === null || sides.deleted !== shown.deleted) return false;
+    const client = await diffs.client();
+    await client.setText({ id: shown.id, side: "original", text: sides.original.text, label: sides.original.label });
+    await client.setText({ id: shown.id, side: "staged", text: sides.staged });
+    shown.base = base;
+    await client.setActions({ id: shown.id, actions: buttonsOf(shown.repository, shown.file, base) });
+    return true;
+  }
+
+  /** Switches the open diff to `base`, closing it when the file has no diff there. */
+  async function switchTo(key: string, shown: Open, base: Base) {
+    if (await update(shown, base)) deps.changed();
+    else await close(key);
+  }
+
+  async function run({ repository, file, preview, target, line, base: requested }: ShowRequest) {
     const key = keyOf(repository, file);
-    if (await reuse(key, preview)) return true;
-    const sides = await sidesOf(repository, file);
+    if (await reuse(key, preview, requested)) return true;
+    const base = requested ?? (await configuredBase());
+    const sides = await sidesOf(repository, file, base);
     if (sides === null) return false;
     // The file's language, so snapshot sides wrap and highlight like the document;
     // a file that no longer exists has none.
@@ -178,12 +232,12 @@ export function createFileDiffs(deps: FileDiffDeps): FileDiffs {
       ...(line === undefined ? {} : { line }),
       ...(preview ? { preview } : {}),
       ...(sides.staged === sides.original.text ? {} : { staged: sides.staged }),
-      actions: buttonsOf(repository, file),
+      actions: buttonsOf(repository, file, base),
     });
     // The tab the diff opened is the new one that shows the working document.
     const tab = loaded === null ? undefined : (await compositeTabs()).find((candidate) => !before.has(candidate.target) && showsDocument(candidate.root, loaded.id));
     const view = loaded === null || tab === undefined ? null : { document: loaded.id, tab: tab.target };
-    open.set(key, { id, repository, file, deleted: sides.deleted, view, kept: !preview });
+    open.set(key, { id, repository, file, deleted: sides.deleted, view, base, kept: !preview });
     deps.changed();
     return true;
   }
@@ -196,21 +250,24 @@ export function createFileDiffs(deps: FileDiffDeps): FileDiffs {
       return result;
     },
     views() {
-      return [...open.values()].flatMap(({ view }) => (view === null ? [] : [view]));
+      return [...open.values()].flatMap(({ view, base }) => (view === null ? [] : [{ ...view, base }]));
+    },
+    async toggleBase(repository, file) {
+      const key = keyOf(repository, file);
+      const shown = open.get(key);
+      if (shown === undefined) return;
+      try {
+        await switchTo(key, shown, shown.base === "index" ? "head" : "index");
+      } catch {
+        // The tab was closed.
+        open.delete(key);
+      }
     },
     async refresh(repository) {
       for (const [key, shown] of [...open]) {
         if (repository !== null && (shown.repository.backend !== repository.backend || shown.repository.root !== repository.root)) continue;
         try {
-          const sides = await sidesOf(shown.repository, shown.file);
-          if (sides === null || sides.deleted !== shown.deleted) {
-            await close(key);
-            continue;
-          }
-          const client = await diffs.client();
-          await client.setText({ id: shown.id, side: "original", text: sides.original.text });
-          await client.setText({ id: shown.id, side: "staged", text: sides.staged });
-          await client.setActions({ id: shown.id, actions: buttonsOf(shown.repository, shown.file) });
+          if (!(await update(shown, shown.base))) await close(key);
         } catch {
           // The tab was closed.
           open.delete(key);

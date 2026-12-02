@@ -33,12 +33,7 @@ fn changed(
     shown
 }
 
-const BUTTONS: [&str; 4] = [
-    "Previous Hunk",
-    "Next Hunk",
-    "Discard Hunk",
-    "Compare with Last Commit",
-];
+const BUTTONS: [&str; 4] = ["Previous Hunk", "Next Hunk", "Discard Hunk", "Show Diff"];
 const COPY: &str = "Copy Hunk";
 
 #[gpui::test]

@@ -38,12 +38,25 @@ fn show(cx: &mut TestAppContext) -> (TestProduct, TestWindow, tempfile::TempDir)
 
 /// `show` with the diff opening in `layout`.
 fn show_in(layout: &str, cx: &mut TestAppContext) -> (TestProduct, TestWindow, tempfile::TempDir) {
+    show_staged(layout, None, cx)
+}
+
+/// `show_in` with `staged`, when given, as the staged text of the file.
+fn show_staged(
+    layout: &str,
+    staged: Option<&str>,
+    cx: &mut TestAppContext,
+) -> (TestProduct, TestWindow, tempfile::TempDir) {
     let directory = resolved_tempdir();
     let root = directory.path();
     git(root, &["init", "-q", "-b", "main"]);
     std::fs::write(root.join("f.txt"), BASE).unwrap();
     git(root, &["add", "."]);
     git(root, &["commit", "-q", "-m", "base"]);
+    if let Some(staged) = staged {
+        std::fs::write(root.join("f.txt"), staged).unwrap();
+        git(root, &["add", "."]);
+    }
     std::fs::write(root.join("f.txt"), CHANGED).unwrap();
 
     let product = TestProduct::launch_windowed(knot_ext_vcs::PACKAGES, cx);
@@ -52,7 +65,7 @@ fn show_in(layout: &str, cx: &mut TestAppContext) -> (TestProduct, TestWindow, t
     let window = product.active_window(cx);
     window.set_roots(&[url::Url::from_directory_path(root).unwrap().as_str()], cx);
     let tree = window.tree("vcs.changes.tree", cx);
-    wait_until(cx, |cx| tree.labels(cx) == ["Unstaged", "f.txt"]);
+    wait_until(cx, |cx| tree.labels(cx).contains(&"f.txt".to_owned()));
     tree.gesture("f.txt", "doubleClick", cx);
     wait_until(cx, |cx| !window.composite_titles(cx).is_empty());
     // The file's change marks, which the toolbar follows, are ready.
@@ -159,4 +172,50 @@ fn show_hunk_in_a_diff_leaves_the_toolbar_without_the_baseline_lines(cx: &mut Te
     assert_eq!(zones.len(), 1);
     assert_eq!(zones[0].buttons, UNSTAGED);
     assert!(zones[0].texts.is_empty());
+}
+
+#[gpui::test]
+fn against_the_staged_text_the_toolbar_follows_the_hunks_of_the_staged_text(
+    cx: &mut TestAppContext,
+) {
+    // The first change is staged, the second is not.
+    let (_product, window, directory) =
+        show_staged("sideBySide", Some("1\nTWO\n3\n4\n5\n6\n7\n8\n"), cx);
+    let root = url::Url::from_file_path(directory.path())
+        .unwrap()
+        .to_string();
+    let file = url::Url::from_file_path(directory.path().join("f.txt"))
+        .unwrap()
+        .to_string();
+    let arguments = [("backend", "git"), ("repository", &root), ("file", &file)];
+    assert_eq!(
+        window.run_command_with("vcs.toggleDiffBase", &arguments, cx),
+        CommandOutcome::Completed
+    );
+    wait_until(cx, |cx| {
+        window.composite_labels(cx).contains(&"Staged".to_owned())
+    });
+    // Only the unstaged change differs from the staged text, and it has no badge or Unstage.
+    window.set_composite_caret(1, CHANGED.find("EIGHT").unwrap(), cx);
+    let buttons: Vec<String> = ["Previous Hunk", "Next Hunk", "Stage Hunk", "Discard Hunk"]
+        .map(str::to_owned)
+        .to_vec();
+    wait_until(cx, |cx| zones(&window, cx) == [(7, buttons.clone())]);
+    window.set_composite_caret(1, 2, cx);
+    wait_until(cx, |cx| zones(&window, cx).is_empty());
+    // Discarding restores the staged text's lines, not the last commit's.
+    window.set_composite_caret(1, CHANGED.find("EIGHT").unwrap(), cx);
+    wait_until(cx, |cx| !zones(&window, cx).is_empty());
+    window.click_composite_zone_button("Discard Hunk", cx);
+    wait_until(cx, |cx| {
+        window.composite_editors(cx)[1].text == "1\nTWO\n3\n4\n5\n6\n7\n8\n"
+    });
+    // The setting is untouched: the button switches back.
+    assert_eq!(
+        window.run_command_with("vcs.toggleDiffBase", &arguments, cx),
+        CommandOutcome::Completed
+    );
+    wait_until(cx, |cx| {
+        window.composite_labels(cx).contains(&"main".to_owned())
+    });
 }

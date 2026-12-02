@@ -26,7 +26,7 @@ import { targetLine, type Direction } from "./navigation.js";
 import { createDiscovery, isGone, type Repository } from "./repositories.js";
 import { createRefs } from "./ref.js";
 import { registerChanges, TOGGLE_LAYOUT } from "./changes.js";
-import { createFileDiffs } from "./filediff.js";
+import { configuredBase, createFileDiffs, type Base } from "./filediff.js";
 import { createPanel } from "./commit.js";
 import { createOutput } from "./output.js";
 import { createStatuses, defineColors, keyOf } from "./status.js";
@@ -68,6 +68,8 @@ type Popup = {
 /** The hunk toolbar in a diff's editor of a followed document: a zone with only the toolbar of the hunk at the caret. */
 type DiffToolbar = {
   readonly follow: Follow;
+  /** What the tab compares with; against the staged text its hunks are the staged text's against the buffer. */
+  base: Base;
   readonly editor: EditorHandle;
   readonly listeners: Disposable[];
   /** What the zone shows, null when none is open. */
@@ -456,22 +458,32 @@ export async function start(): Promise<Disposable> {
     }
   }
 
+  /** The text a diff on `base` compares the buffer with, null when there is none. */
+  function textOf(follow: Follow, base: Base) {
+    return base === "index" ? (follow.staged ?? follow.baseline) : follow.baseline;
+  }
+
   /** The toolbar of a hunk: its state, navigation, the backend's actions, discard, and optionally copy and compare. */
-  async function toolbarOf(follow: Follow, hunk: DiffHunk, staged: boolean, { copy, compare }: { copy: boolean; compare: boolean }) {
+  async function toolbarOf(
+    follow: Follow,
+    hunk: DiffHunk,
+    staged: boolean,
+    { copy, compare, badge = true }: { copy: boolean; compare: boolean; badge?: boolean },
+  ) {
     const line = Math.min(hunk.new.start, (await follow.buffer.lineCount()) - 1);
     const at = (await follow.buffer.lineRange(line)).startByteOffset;
     const here = { range: { startByteOffset: at, endByteOffset: at } };
     const backendActions = await hunkActionsOf(follow, staged, line);
     return [
       // A backend with staging says which state the hunk is in.
-      ...(backendActions.length === 0
+      ...(!badge || backendActions.length === 0
         ? []
         : [{ badge: staged ? { text: "Staged", color: "success" } : { text: "Unstaged", color: "text.muted" } }]),
       { label: "Previous Hunk", icon: "vcs.previousHunk", command: PREVIOUS_HUNK },
       { label: "Next Hunk", icon: "vcs.nextHunk", command: NEXT_HUNK },
       ...backendActions,
       { label: "Discard Hunk", icon: "vcs.discardHunk", command: DISCARD_HUNK, arguments: here },
-      ...(compare ? [{ label: "Compare with Last Commit", icon: "vcs.compare", command: SHOW_CHANGES, arguments: here }] : []),
+      ...(compare ? [{ label: "Show Diff", icon: "vcs.compare", command: SHOW_CHANGES, arguments: here }] : []),
       // An insertion has no baseline lines to copy.
       ...(copy ? [{ label: "Copy Hunk", icon: "vcs.copyHunk", command: COPY_HUNK, arguments: here }] : []),
     ];
@@ -543,10 +555,11 @@ export async function start(): Promise<Disposable> {
 
   /** Shows the toolbar zone of the hunk at the caret, moves it, or closes it where none is. */
   async function showToolbar(toolbar: DiffToolbar) {
-    const { follow, editor } = toolbar;
+    const { follow, editor, base } = toolbar;
+    const compared = textOf(follow, base);
     const hunk = await (async () => {
-      if (follow.baseline === null) return null;
-      const { hunks } = await diff(follow.baseline, follow.buffer);
+      if (compared === null) return null;
+      const { hunks } = await diff(compared, follow.buffer);
       const line = await follow.buffer.lineAt((await editor.selection()).caret);
       return hunkAt(hunks, line, (await follow.buffer.lineCount()) - 1);
     })();
@@ -555,8 +568,9 @@ export async function start(): Promise<Disposable> {
       toolbar.shown = null;
       return;
     }
-    const [staged = false] = await stagedOf(follow, [hunk]);
-    const items = await toolbarOf(follow, hunk, staged, { copy: false, compare: false });
+    // Against the staged text nothing is staged: the hunk is the buffer's change from it.
+    const [staged = false] = base === "index" ? [false] : await stagedOf(follow, [hunk]);
+    const items = await toolbarOf(follow, hunk, staged, { copy: false, compare: false, badge: base === "head" });
     const shown = JSON.stringify([hunk, items]);
     if (toolbar.shown === shown) return;
     await editor.openZone(POPUP, { line: Math.min(hunk.new.start, await follow.buffer.lineCount()), toolbar: items, layout: { type: "column", children: [] } });
@@ -574,26 +588,26 @@ export async function start(): Promise<Disposable> {
 
   /** Brings the diff toolbars up to the open diffs and the followed documents' hunks. */
   async function syncNow() {
-    const wanted = new Map<ViewNodeTarget, Follow>();
+    const wanted = new Map<ViewNodeTarget, { follow: Follow; base: Base }>();
     const shownWindows = await windows.list();
-    for (const { document, tab } of fileDiffs.views()) {
+    for (const { document, tab, base } of fileDiffs.views()) {
       const follow = follows.get(document);
       if (follow === undefined || follow.closed) continue;
       for (const window of shownWindows) {
         const found = windows.findView(window, tab);
         const view = found === null ? null : editorOf(found.view, document);
-        if (view !== null) wanted.set(view.target, follow);
+        if (view !== null) wanted.set(view.target, { follow, base });
       }
     }
     for (const view of [...toolbars.keys()]) {
       if (!wanted.has(view)) await dropToolbar(view);
     }
-    for (const [view, follow] of wanted) {
+    for (const [view, { follow, base }] of wanted) {
       try {
         let toolbar = toolbars.get(view);
         if (toolbar === undefined) {
           const editor = await workbench.editor(view);
-          const created: DiffToolbar = { follow, editor, listeners: [], shown: null };
+          const created: DiffToolbar = { follow, base, editor, listeners: [], shown: null };
           toolbars.set(view, created);
           toolbar = created;
           created.listeners.push(
@@ -603,6 +617,7 @@ export async function start(): Promise<Disposable> {
             }),
           );
         }
+        toolbar.base = base;
         await showToolbar(toolbar);
       } catch (error) {
         if (!isBufferGone(error)) throw error;
@@ -622,16 +637,22 @@ export async function start(): Promise<Disposable> {
   }
 
   /** The follow, buffer, and hunk of the clicked mark, or of the caret. */
-  async function hunkOf({ editor, buffer, arguments: given }: CommandContext) {
+  async function hunkOf(context: CommandContext) {
+    const { editor, buffer, arguments: given } = context;
     if (editor === null || buffer === null) commands.unavailable();
     const follow = [...follows.values()].find((candidate) => candidate.buffer === buffer);
-    if (follow === undefined || follow.baseline === null) commands.unavailable();
+    if (follow === undefined) commands.unavailable();
+    // A diff tab against the staged text takes its hunks from the staged text.
+    const view = context.target.focusedView;
+    const base = (view === null ? undefined : toolbars.get(view))?.base ?? "head";
+    const baseline = textOf(follow, base);
+    if (baseline === null) commands.unavailable();
     const range = (given as { range?: { startByteOffset?: number } } | null)?.range;
     const offset = typeof range?.startByteOffset === "number" ? range.startByteOffset : (await editor.selection()).caret;
-    const { hunks, newRevision } = await diff(follow.baseline, buffer);
+    const { hunks, newRevision } = await diff(baseline, buffer);
     const hunk = hunkAt(hunks, await buffer.lineAt(offset), (await buffer.lineCount()) - 1);
     if (hunk === null) commands.unavailable();
-    return { follow, buffer, hunk, baseline: follow.baseline, revision: newRevision! };
+    return { follow, buffer, hunk, baseline, revision: newRevision! };
   }
 
   /** Opens the popup of the clicked mark's hunk, or of the hunk at the caret; closes it if that hunk's is open. */
@@ -694,17 +715,29 @@ export async function start(): Promise<Disposable> {
     if (editor === null || buffer === null) commands.unavailable();
     const follow = [...follows.values()].find((candidate) => candidate.buffer === buffer);
     if (follow === undefined || follow.baseline === null) commands.unavailable();
-    const range = (given as { range?: { startByteOffset?: number } } | null)?.range;
+    const arguments_ = given as { range?: { startByteOffset?: number }; base?: unknown } | null;
+    const range = arguments_?.range;
     const offset = typeof range?.startByteOffset === "number" ? range.startByteOffset : (await editor.selection()).caret;
     const line = await buffer.lineAt(offset);
-    const { hunks } = await diff(follow.baseline, buffer);
+    const base: Base = arguments_?.base === "head" || arguments_?.base === "index" ? arguments_.base : await configuredBase();
+    const { hunks } = await diff(textOf(follow, base)!, buffer);
     if (hunks.length === 0) {
-      await workbench.showNotice({ title: "Version Control", message: "No changes from the last commit." });
+      await workbench.showNotice({
+        title: "Version Control",
+        message: base === "index" ? "No changes from the staged text." : "No changes from the last commit.",
+      });
       return;
     }
     const { repository, uri } = follow;
     if (repository === null || uri === null) commands.unavailable();
-    await fileDiffs.show({ repository, file: uri, preview: true, target: context.target.windowTarget, line });
+    await fileDiffs.show({
+      repository,
+      file: uri,
+      preview: true,
+      target: context.target.windowTarget,
+      line,
+      ...(arguments_?.base === "head" || arguments_?.base === "index" ? { base: arguments_.base } : {}),
+    });
   };
 
   /** Restores the focused file to its baseline after a confirmation, and reloads its document. */
@@ -759,6 +792,7 @@ export async function start(): Promise<Disposable> {
   await icons.define("vcs.discardHunk", { lucide: "undo-2" });
   await icons.define("vcs.copyHunk", { lucide: "copy" });
   await icons.define("vcs.compare", { lucide: "git-compare" });
+  await icons.define("vcs.compareStaged", { lucide: "diff" });
   await icons.define("vcs.openFile", { lucide: "square-pen" });
   const navigation = [
     await commands.register(SHOW_HUNK, showHunk, {
@@ -779,9 +813,9 @@ export async function start(): Promise<Disposable> {
       description: "Copy the version control baseline's lines for the hunk at the cursor.",
     }),
     await commands.register(SHOW_CHANGES, showChanges, {
-      title: "Compare with Last Commit",
-      keywords: ["diff"],
-      description: "Open the file's differences from its version control baseline.",
+      title: "Show Diff",
+      keywords: ["compare"],
+      description: "Open the file's differences from its version control baseline, or from its staged text.",
     }),
     await commands.register(DISCARD_FILE, discardFile, {
       title: "Discard File",

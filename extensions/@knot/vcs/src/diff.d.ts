@@ -7,7 +7,7 @@ declare module "@knot/diff" {
   import type { JsonValue } from "knot";
 
   type Snapshot = { readonly label: string; readonly text: string; readonly language?: string };
-  type Action = { readonly label: string; readonly icon: string; readonly command: string; readonly arguments?: JsonValue };
+  type Action = { readonly label: string; readonly icon: string; readonly command: string; readonly arguments?: JsonValue; readonly toggled?: boolean; readonly placement?: "start" | "end" };
   type Open = { readonly label: string; readonly document: string };
 
   export const diffs: Contract<{
@@ -16,7 +16,7 @@ declare module "@knot/diff" {
       string
     >;
     setActions: FnSchema<{ readonly id: string; readonly actions: readonly Action[] }, void>;
-    setText: FnSchema<{ readonly id: string; readonly side: "original" | "modified" | "staged"; readonly text: string }, void>;
+    setText: FnSchema<{ readonly id: string; readonly side: "original" | "modified" | "staged"; readonly text: string; readonly label?: string }, void>;
     keep: FnSchema<string, void>;
     activate: FnSchema<string, void>;
     close: FnSchema<string, void>;

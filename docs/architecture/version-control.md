@@ -64,7 +64,7 @@ baseline lines, so its zone is only the toolbar and has no strip. Changes inside
 a line are not highlighted. A deletion's wedge is clickable within half a row
 of the boundary it points at.
 
-The toolbar has Previous Hunk, Next Hunk, the backend's buttons (below), Discard Hunk, Compare with Last Commit
+The toolbar has Previous Hunk, Next Hunk, the backend's buttons (below), Discard Hunk, Show Diff
 (`vcs.showChanges` at the hunk's line), and Copy Hunk, which an insertion omits.
 `vcs.discardHunk` replaces the hunk's current lines with its baseline lines in
 one edit at the diffed revision, one undo step, restoring a missing final
@@ -149,8 +149,8 @@ lists the backend's actions, then Show Diff (files) and Open File, then the
 A click on a file runs `vcs.showFileChanges` as a preview diff, and double-click or Enter as
 a regular one. Whichever group lists the file, it opens the one diff the file has,
 HEAD against the working file's document (editable, loaded without a tab of its own),
-with staged hunks dimmed through the diff's `staged` text; Compare with Last Commit
-shares that tab. A deleted file has an empty read-only modified side and an
+with staged hunks dimmed through the diff's `staged` text; Show Diff
+shares that tab (see [Diff base](#diff-base)). A deleted file has an empty read-only modified side and an
 untracked one an empty "Empty" original. A second request shows the open tab,
 keeping it for double-click or Enter. When the repository's status is pulled again,
 the original and staged texts are replaced in place, so staging never closes or moves
@@ -230,7 +230,7 @@ hunk. A document without a baseline or changes leaves the caret where it is.
 
 ## Showing changes
 
-`vcs.showChanges`, titled Compare with Last Commit and bound to Cmd+D
+`vcs.showChanges`, titled Show Diff and bound to Cmd+D
 (Ctrl+D elsewhere) in editors, opens the focused file's diff through the `diff` contract of
 [`@knot/diff`](#the-diff-package), which `@knot/vcs` requires: the baseline as
 a snapshot labeled with the backend's ref (or "Baseline" without one), against
@@ -243,6 +243,20 @@ is replaced when the baseline is fetched again, and the tab closes when the file
 has no baseline any more or the document closes. The diff also gets the baseline's `staged` text, which
 the diff package uses to draw staged hunks dimmer; a refetch replaces it too, with the
 baseline when nothing is staged.
+
+### Diff base
+
+A file's diff compares the working copy with the baseline (`head`) or with the
+staged text (`index`). The `vcs.diff.base` setting picks the base a new tab opens
+with, and `vcs.showChanges` and `vcs.showFileChanges` take an optional `base`
+argument that overrides it. A request with a base other than the open tab's
+switches that tab in place; one without a base shows the tab as it is. The
+toolbar's Compare with Staged button, pressed while the base is `index`, switches
+the open tab through `vcs.toggleDiffBase` and never writes the setting. Against
+`index` the original side is labeled "Staged" and nothing is dimmed. The diff's
+hunk toolbar then follows the staged text's hunks against the buffer: it has no
+Staged or Unstaged badge and no Unstage Hunk, Stage Hunk acts as before, and
+Discard Hunk restores the staged text's lines. A refresh keeps each tab's base.
 
 ## The diff package
 
@@ -299,9 +313,9 @@ hidden run, or collapses afresh when none is hidden.
 
 The tab's toolbar shows the position of the caret's hunk (`2 / 5`), Previous and
 Next Difference, Collapse or Expand Unchanged, the `actions` the opener passes to `open` or replaces with
-`setActions`, and, after a spacer at the right, the layout switch. For a file's diff `@knot/vcs` supplies the backend's hover actions on files for the
+`setActions` (those with `placement: "end"` go after the spacer, and `toggled` draws a button pressed), and, after a spacer at the right, the opener's end actions, Ignore Whitespace, and the layout switch. For a file's diff `@knot/vcs` supplies the backend's hover actions on files for the
 groups listing the file (Stage or Unstage, Discard All Changes), then Open File, and
-refreshes them with each snapshot.
+Compare with Staged at the right, and refreshes them with each snapshot.
 
 A diff tab is titled `Diff: <file name>`; its tooltip lists the file's path and
 both side labels, and a header above each editor (one above the inline editor,
