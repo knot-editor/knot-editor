@@ -65,6 +65,8 @@ command names freely, with no migrations or compatibility shims.
   covers what CI covers.
 - Run `cargo fmt` once at the end of Rust work, before committing. Do not use
   `cargo fmt --check` or manually format individual files.
+- Deferring work means either add a new checkpoint in the current plan, or
+  create a new task in the roadmap. If unclear which, ask, don't guess.
 
 - Don't write doc tests (code blocks in doc comments); write unit tests.
 - Keep the design simple: no abstractions "just in case", and no handling of
