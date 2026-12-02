@@ -157,21 +157,18 @@ the menu registry ([context menus](commands.md#context-menus)). The bundled
 Close All, Split Right, and Split Down, and the `content` items: Cut, Copy,
 and Paste for editors, and Copy and Paste for terminals.
 
-The same package registers the built-in status items on the right:
-the cursor position with the selection size, counted in characters up to
-1 MiB and in kilobytes beyond, the document's indentation, and its language. It follows each window's `statusView` with an editor handle and
-sets the three items as that window's own values, so two windows show their own
-editors; a window with no target has no values, and the items' empty shared
-text hides them. Position updates from selection notifications, and indentation
-and language from `documentChanged`, which every settings write publishes. Each
-item's click runs a command: Go to Line, Change Indentation, and Set Language
-Mode. Change Indentation offers VS Code's actions. Change Tab Display Size asks
-for a size from 1 to 8 and writes the document's own `editor.tabSize`, which
-works with focus anywhere. The others run the detect, convert, and reindent
-commands on the focused editor, as the other two clicks do. Its "Indent Using"
-entries are absent, since Convert Indentation also makes the style the
-document's own. The package's tests run against the fake host and a product test
-drives it through the real host.
+The same package registers the built-in status items on the right: the cursor
+position with the selection size (characters up to 1 MiB, kilobytes beyond), the
+document's indentation, and its language. It follows each window's `statusView`
+and sets the items as that window's own values, so two windows show their own
+editors; a window with no target has no values, which hides the items. Position
+updates from selection notifications, indentation and language from
+`documentChanged`. Each item's click runs a command: Go to Line, Change
+Indentation, or Set Language Mode. Change Indentation offers VS Code's actions;
+Change Tab Display Size asks for a size from 1 to 8 and writes the document's own
+`editor.tabSize`, and the rest run the detect, convert, and reindent commands on
+the focused editor. There are no "Indent Using" entries, since Convert
+Indentation also makes the style the document's own.
 
 ## Notifications
 
@@ -694,6 +691,12 @@ Root and directory request validation belongs to
 [documents and workspaces](documents-and-persistence.md). The file explorer is
 the bundled `@knot/explorer` package, an ordinary extension tool; see
 [extension trees](semantic-ui.md#extension-trees) for the surface it uses.
+With `explorer.compactFolders`, a chain of folders that each hold only one
+folder is one row for the deepest folder, so every action, drop, and copied
+path on it means that folder, and its segments are not clickable. The row's
+menu splits a chain back into its rows; the split lasts for the window's
+session. The package follows each chain from its listings when the parent
+loads.
 
 Native Open retains its captured target through the picker. Platforms unable to
 select files and folders together first ask which kind to open; cancellation
