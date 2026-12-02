@@ -5,8 +5,8 @@ in the Explorer can open a terminal.
 
 - **Remove Folder from Workspace…** picks one of the window's roots and drops
   it.
-- **Make Folder the First Root…** picks a root and moves it to the front. The
-  first root is the fallback of several surfaces: where a new terminal starts
+- **Make Primary Folder…** picks a root and moves it to the front. The
+  primary (first) root is the fallback of several surfaces: where a new terminal starts
   when no file has focus, the repository Git and `vcs.ref` use when no editor
   has a file, the folder an untitled document in Vim's command line resolves
   against, and an unnamed project's display name.
@@ -59,7 +59,7 @@ A folder that is not a local directory reports the command unavailable.
 
 ### 1. Remove and reorder roots ✅ (pending review gate)
 
-Deliverables: `workspace.remove-folder` and `workspace.make-first-folder`,
+Deliverables: `workspace.remove-folder` and `workspace.make-primary-folder`,
 their File menu entries, and the model function for both edits.
 
 **Implementation context**: `src/app/product/roots.rs` (`add_workspace_root`,

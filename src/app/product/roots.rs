@@ -67,9 +67,9 @@ impl KnotWindow {
     }
 
     /// Choose one of the window's roots and move it to the front.
-    pub(super) fn start_make_first_folder(&mut self, cx: &mut Context<Self>) {
+    pub(super) fn start_make_primary_folder(&mut self, cx: &mut Context<Self>) {
         self.start_root_edit(
-            "Make Folder the First Root",
+            "Make Primary Folder",
             knot_model::workspace::roots_with_first,
             cx,
         );

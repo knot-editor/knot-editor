@@ -342,7 +342,7 @@ fn add_folder_appends_a_root_and_open_leaves_a_window_with_roots_alone(cx: &mut 
 }
 
 #[gpui::test]
-fn remove_and_make_first_edit_the_roots_and_keep_retained_identity(cx: &mut TestAppContext) {
+fn remove_and_make_primary_edit_the_roots_and_keep_retained_identity(cx: &mut TestAppContext) {
     let dirs = [(); 3].map(|_| tempfile::tempdir().unwrap());
     let uris = dirs.each_ref().map(|dir| {
         ResourceUri::parse(url::Url::from_file_path(dir.path()).unwrap().as_str()).unwrap()
@@ -381,9 +381,9 @@ fn remove_and_make_first_edit_the_roots_and_keep_retained_identity(cx: &mut Test
         settle(cx);
     };
     let remove = super::super::commands::REMOVE_FOLDER_COMMAND;
-    let make_first = super::super::commands::MAKE_FIRST_FOLDER_COMMAND;
+    let make_primary = super::super::commands::MAKE_PRIMARY_FOLDER_COMMAND;
 
-    choose(make_first, &uris[2], cx);
+    choose(make_primary, &uris[2], cx);
     let moved = roots(cx);
     assert_eq!(
         moved,

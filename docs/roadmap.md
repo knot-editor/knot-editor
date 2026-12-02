@@ -215,8 +215,8 @@ hold the analyses that support some items.
     condition that extensions set, such as context keys that a command
     registration names, so the palette and keymaps skip commands whose
     condition is false, and move commands that check availability by
-    throwing onto it. Also hide Remove Folder from Workspace… and Make Folder
-    the First Root… unless the window has more than one root; see
+    throwing onto it. Also hide Remove Folder from Workspace… and Make
+    Primary Folder… unless the window has more than one root; see
     [workspace folders and terminals](plans/workspace-root-editing.md).
 
 - **D251 — Transient banners**

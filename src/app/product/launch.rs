@@ -818,8 +818,8 @@ pub(super) fn product_menus(cx: &App) -> Vec<Menu> {
                             commands::REMOVE_FOLDER_COMMAND,
                         ),
                         item(
-                            "Make Folder the First Root…",
-                            commands::MAKE_FIRST_FOLDER_COMMAND,
+                            "Make Primary Folder…",
+                            commands::MAKE_PRIMARY_FOLDER_COMMAND,
                         ),
                     ],
                 ),

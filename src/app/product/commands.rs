@@ -1330,14 +1330,14 @@ pub(crate) async fn remove_folder(context: CommandContext, (): ()) -> Result<(),
         .await
 }
 
-#[command("workspace.make-first-folder", title = "Make Folder the First Root…", description = "Choose a folder to move to the front of this window's workspace.", id = MAKE_FIRST_FOLDER_COMMAND, participant = Workbench)]
-pub(crate) async fn make_first_folder(
+#[command("workspace.make-primary-folder", title = "Make Primary Folder…", description = "Choose the folder that terminals, Git, and other fallbacks use first.", id = MAKE_PRIMARY_FOLDER_COMMAND, participant = Workbench)]
+pub(crate) async fn make_primary_folder(
     context: CommandContext,
     (): (),
 ) -> Result<(), CommandOutcome> {
     context
         .window(|window, _, cx| {
-            window.start_make_first_folder(cx);
+            window.start_make_primary_folder(cx);
             Ok(())
         })
         .await
