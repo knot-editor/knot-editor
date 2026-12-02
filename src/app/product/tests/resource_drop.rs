@@ -15,6 +15,7 @@ fn row(id: &str, resource: Option<&str>) -> TreeItem {
         id: id.into(),
         label: id.into(),
         description: None,
+        tooltip: None,
         detail: None,
         detail_max_lines: None,
         bold: false,

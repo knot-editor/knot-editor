@@ -1113,6 +1113,7 @@ pub(super) fn tree_item_from_v8<'s>(
         id: string_property(scope, object, "id")?,
         label: string_property(scope, object, "label")?,
         description: optional_text_property(scope, object, "description")?,
+        tooltip: optional_text_property(scope, object, "tooltip")?,
         detail: optional_text_property(scope, object, "detail")?,
         detail_max_lines: optional_detail_max_lines(scope, object)?,
         collapsible_state,

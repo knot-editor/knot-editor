@@ -50,7 +50,8 @@ when no tab was focused.
 An item is `item` by default. A `group` is a non-activatable header that
 organizes child rows: the native view fetches its children immediately, shows no
 disclosure, and keeps them visible. Items carry optional muted text under the label,
-`detail`, an optional `statusText` at the row's top right, and a
+`detail`, an optional `statusText` at the row's top right, an optional plain-text
+`tooltip` shown while the pointer is over the row, and a
 `badge` naming a [color key](languages-and-themes.md#register-a-theme-and-define-colors), such as
 `warning` or `text.muted`, and either kind may declare command-backed `actions`. A
 contribution's own `actions` populate the frame toolbar, and

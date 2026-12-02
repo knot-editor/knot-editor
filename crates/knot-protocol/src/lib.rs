@@ -475,6 +475,9 @@ pub struct TreeItem {
     pub label: String,
     #[serde(default)]
     pub description: Option<String>,
+    /// Plain text shown while the pointer is over the row.
+    #[serde(default)]
+    pub tooltip: Option<String>,
     /// Muted text under the label; it wraps, and the row grows to fit it.
     #[serde(default)]
     pub detail: Option<String>,
@@ -1371,8 +1374,22 @@ pub struct BufferChange {
 mod tests {
     use super::{
         ByteRange, Command, CommandArgumentValue, CommandInvocationId, CommandInvokeDispatch,
-        CommandOutcome, CommandRegistrationId, TextEdit,
+        CommandOutcome, CommandRegistrationId, TextEdit, TreeItem,
     };
+
+    #[test]
+    fn tree_item_tooltip_round_trips_and_defaults_to_none() {
+        let item: TreeItem = serde_json::from_str(
+            r#"{"id":"a","label":"a","tooltip":"/work/a","collapsibleState":"none"}"#,
+        )
+        .unwrap();
+        assert_eq!(item.tooltip.as_deref(), Some("/work/a"));
+        let json = serde_json::to_string(&item).unwrap();
+        assert_eq!(serde_json::from_str::<TreeItem>(&json).unwrap(), item);
+        let bare: TreeItem =
+            serde_json::from_str(r#"{"id":"a","label":"a","collapsibleState":"none"}"#).unwrap();
+        assert_eq!(bare.tooltip, None);
+    }
 
     #[test]
     fn command_round_trips_json_compatible_arguments() {

@@ -1322,6 +1322,55 @@ fn tree_results_require_iterables_and_validate_only_recognized_item_fields() {
 }
 
 #[test]
+fn tree_item_tooltip_reaches_native_and_must_be_text() {
+    let pool = RuntimePool::new(PoolConfig::single_worker());
+    let runtime = key(197);
+    pool.load(runtime, IsolateConfig::default()).unwrap();
+    let setup = pool.execute_fixture_module(runtime, "file:///fixtures/tooltip.js", r#"
+      import { workbench } from "knot";
+      await workbench.registerView({ id: "example.outline", title: "Outline", content: { kind: "tree", provider: {
+        getChildren(parent) {
+          const tooltip = parent === "bad" ? 4 : "/work/app";
+          return [{ id: "id", label: "label", collapsibleState: "none", tooltip }];
+        },
+      } } });
+    "#).unwrap();
+    let request = pool.receive_request().unwrap();
+    pool.respond(HostResponse {
+        extension: runtime.extension,
+        lifecycle: runtime.lifecycle,
+        id: request.id,
+        result: Ok(success::<declared::register_tree_provider>(
+            TreeProviderRegistrationId::new(909),
+        )),
+    })
+    .unwrap();
+    setup.wait().unwrap();
+    for (parent, expected) in [("good", Some("/work/app")), ("bad", None)] {
+        let result = pool
+            .request_tree_children(
+                runtime,
+                TreeChildrenRequest {
+                    registration: TreeProviderRegistrationId::new(909),
+                    window: "1".into(),
+                    view: knot_protocol::ViewId::new(1),
+                    parent_id: Some(parent.into()),
+                    generation: 1,
+                },
+            )
+            .unwrap()
+            .wait()
+            .unwrap()
+            .result;
+        match expected {
+            Some(tooltip) => assert_eq!(result.unwrap()[0].tooltip.as_deref(), Some(tooltip)),
+            None => assert!(result.is_err()),
+        }
+    }
+    pool.shutdown();
+}
+
+#[test]
 fn registration_response_racing_unload_cannot_publish_late_ownership() {
     for operation in [
         "commands.register('late', () => {})",

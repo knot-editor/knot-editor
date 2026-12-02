@@ -482,6 +482,7 @@ function treeItem(value: unknown) {
     id: string(value.id, "tree item ID must be text"),
     label: string(value.label, "tree item label must be text"),
     description: optionalText(value.description),
+    tooltip: optionalText(value.tooltip),
     detail: optionalText(value.detail),
     detailMaxLines: value.detailMaxLines == null ? null : safeInteger(value.detailMaxLines),
     icon: iconRef(value.icon),

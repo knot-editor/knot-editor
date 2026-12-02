@@ -1692,6 +1692,18 @@ impl Render for TreeView {
                             });
                         }
                     }
+                    if let Some(tooltip) = item
+                        .tooltip
+                        .clone()
+                        .filter(|_| decoration.as_ref().is_none_or(|d| d.tooltip.is_none()))
+                    {
+                        let tooltip = SharedString::from(tooltip);
+                        row = row.tooltip(move |window, cx| {
+                            gpui_component::tooltip::Tooltip::new(tooltip.clone())
+                                .text_xs()
+                                .build(window, cx)
+                        });
+                    }
                     if let Some(badge) = &item.badge {
                         row = row.child(first_line(
                             div()

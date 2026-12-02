@@ -2534,6 +2534,8 @@ declare module "knot" {
     readonly id: string;
     readonly label: string;
     readonly description?: string | null;
+    /** Plain text shown while the pointer is over the row. */
+    readonly tooltip?: string | null;
     /** Muted text under the label. It wraps, and the row grows to fit it. */
     readonly detail?: string | null;
     /** How many lines `detail` may wrap over before it is cut off, 1 to 255;

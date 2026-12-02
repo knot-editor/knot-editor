@@ -867,6 +867,7 @@ mod tests {
                         id: "root".into(),
                         label: "Root".into(),
                         description: None,
+                        tooltip: None,
                         detail: None,
                         detail_max_lines: None,
                         bold: false,
