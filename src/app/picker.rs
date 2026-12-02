@@ -532,6 +532,19 @@ impl Picker {
         self.levels.iter().map(|level| level.item.clone()).collect()
     }
 
+    /// The titles of the lists above the one shown, from the top.
+    pub(crate) fn trail(&self) -> Vec<SharedString> {
+        self.levels
+            .iter()
+            .map(|level| level.title.clone().unwrap_or_default())
+            .collect()
+    }
+
+    /// Step back out of the action list or the level shown, as ← and Esc do.
+    fn go_back(&mut self, cx: &mut Context<Self>) -> bool {
+        self.leave_actions(cx) || self.pop_level(cx)
+    }
+
     /// Show the list above the current one again, with its query and
     /// highlight. False at the top level.
     pub(crate) fn pop_level(&mut self, cx: &mut Context<Self>) -> bool {
@@ -1029,14 +1042,8 @@ impl Picker {
             return true;
         }
         let key = keystroke.key.to_lowercase();
-        if key == "escape" || (key == "left" && self.query(cx).is_empty()) {
-            if self.in_actions.is_some() {
-                self.leave_actions(cx);
-                return true;
-            }
-            if self.pop_level(cx) {
-                return true;
-            }
+        if (key == "escape" || (key == "left" && self.query(cx).is_empty())) && self.go_back(cx) {
+            return true;
         }
         if self
             .input
@@ -1374,12 +1381,20 @@ impl Picker {
 impl Render for Picker {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let entity = cx.entity();
+        let back_entity = entity.clone();
         let has_detail = self.entries.iter().any(|entry| entry.detail.is_some());
         let zoom = crate::app::zoom::factor(cx);
         let row_height = row_height(has_detail, zoom);
         let rows = self.matches.len();
         let badge_slot = self.entries.iter().any(|entry| entry.badge.is_some());
         let list_height = (self.lines.len() as f32 * row_height).min(PANEL_MAX_HEIGHT * zoom);
+        let nested = !self.levels.is_empty();
+        let trail = self
+            .trail()
+            .iter()
+            .map(|title| title.as_ref())
+            .collect::<Vec<_>>()
+            .join(" › ");
         let list = if self.sections.is_empty() {
             uniform_list("picker-rows", self.lines.len(), move |range, _, cx| {
                 let picker = entity.read(cx);
@@ -1430,16 +1445,54 @@ impl Render for Picker {
                     .gap_2()
                     .border_b_1()
                     .border_color(theme(cx).paint_color(color::BORDER))
-                    .child(
+                    .child(if nested {
+                        let entity = back_entity;
+                        div()
+                            .id("picker-back")
+                            .debug_selector(|| "picker-back".to_owned())
+                            .cursor_pointer()
+                            .rounded(zoom::rems(tokens::radius::MD))
+                            .hover(|style| {
+                                style.bg(theme(cx).paint_color(color::LIST_HOVER_BACKGROUND))
+                            })
+                            .child(
+                                AppIcon::new(IconDefinition::lucide("chevron-left"))
+                                    .tinted(Some(color::TEXT_MUTED.to_owned())),
+                            )
+                            .on_click(move |_, _, cx| {
+                                entity.update(cx, |picker, cx| {
+                                    picker.go_back(cx);
+                                });
+                            })
+                            .into_any_element()
+                    } else {
                         div()
                             .debug_selector(|| "picker-search-icon".to_owned())
                             .child(
                                 AppIcon::new(IconDefinition::lucide("search"))
                                     .tinted(Some(color::TEXT_MUTED.to_owned())),
-                            ),
-                    )
+                            )
+                            .into_any_element()
+                    })
                     .child(div().flex_1().child(self.input.clone())),
             )
+            .when(nested, |panel| {
+                panel.child(
+                    div()
+                        .debug_selector(|| "picker-trail".to_owned())
+                        .px_4()
+                        .py_1()
+                        .flex()
+                        .flex_row()
+                        .justify_between()
+                        .text_xs()
+                        .text_color(theme(cx).paint_color(color::TEXT_MUTED))
+                        .border_b_1()
+                        .border_color(theme(cx).paint_color(color::BORDER))
+                        .child(trail)
+                        .child("← back"),
+                )
+            })
             .when(self.tabs.len() > 1, |panel| {
                 panel.child(self.render_tabs(cx))
             })
@@ -2315,6 +2368,33 @@ mod tests {
             assert_eq!(picker.query(cx), "a");
             assert_eq!(picker.selected_entry(), Some(2));
             assert!(!picker.pop_level(cx));
+        });
+    }
+
+    #[gpui::test]
+    fn the_trail_names_the_lists_above_and_going_back_pops_one(cx: &mut TestAppContext) {
+        let picker = picker(vec![opening("fruit")], cx);
+        picker.update(cx, |picker, cx| {
+            assert!(picker.trail().is_empty());
+            picker.confirm(cx);
+            picker.push_level(
+                &path(&["fruit"]),
+                level("Fruit", Some(vec![opening("apple")])),
+                cx,
+            );
+            assert_eq!(picker.trail(), ["Pick"]);
+            picker.confirm(cx);
+            picker.push_level(
+                &path(&["fruit", "apple"]),
+                level("Apple", Some(vec![leaf("gala")])),
+                cx,
+            );
+            assert_eq!(picker.trail(), ["Pick", "Fruit"]);
+            assert!(picker.go_back(cx));
+            assert_eq!(picker.trail(), ["Pick"]);
+            assert!(picker.go_back(cx));
+            assert!(picker.trail().is_empty());
+            assert!(!picker.go_back(cx));
         });
     }
 

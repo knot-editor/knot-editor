@@ -159,7 +159,7 @@ carrying `path`, a deep initial `path`; `just check`.
 
 Review gate: `Try:` commands opening a three-level picker.
 
-### 3. Nested picker navigation affordance
+### 3. Nested picker navigation affordance (implemented; awaiting review gate)
 
 Review of checkpoint 2 showed a nested list gives no sign that ← goes back.
 
