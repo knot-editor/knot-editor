@@ -22,6 +22,7 @@ impl KnotWindow {
                 section: None,
                 badge: None,
                 actions: Vec::new(),
+                opens: false,
                 disabled: false,
                 detail: None,
                 hint: None,
@@ -38,7 +39,7 @@ impl KnotWindow {
             return;
         };
         let task = cx.spawn(async move |this, cx| {
-            let Ok(TransientOutcome::Picker(choice)) = receiver.await else {
+            let Ok(TransientOutcome::Picker(choice, _)) = receiver.await else {
                 return;
             };
             let _ = this.update(cx, |window, cx| window.toggle_tool(&choice, cx));

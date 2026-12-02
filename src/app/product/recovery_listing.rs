@@ -56,6 +56,7 @@ impl KnotWindow {
             section: None,
             badge: None,
             actions: Vec::new(),
+            opens: false,
             disabled: false,
                     detail: None,
                     hint: None,
@@ -71,7 +72,7 @@ impl KnotWindow {
             }) else {
                 return;
             };
-            let Ok(TransientOutcome::Picker(id)) = receiver.await else {
+            let Ok(TransientOutcome::Picker(id, _)) = receiver.await else {
                 return;
             };
             let Some(snapshot) = id.parse::<usize>().ok().and_then(|index| snapshots.get(index))

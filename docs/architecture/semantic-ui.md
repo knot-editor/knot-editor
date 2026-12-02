@@ -518,6 +518,20 @@ action, query }`, so a package that needs more input runs it after the picker cl
 Every extension picker resolves keys through the `picker` view
 ([keymaps](commands.md#picker-keys)).
 
+A row marked `opens` shows a `›` and, on Enter or → at the end of the query,
+asks the owner's `onOpen(path)` for a nested list and shows it in place under a
+fresh query, to any depth. The picker keeps the lists above on a stack, each
+with its query, highlight, rows, and declarations, and the Cmd+K action list
+sits on top of the current one. ← on an empty query or Esc pops one level and
+restores it; Esc at the top level dismisses. The field is frozen while the
+answer is pending. The owner's callback answers three kinds of asks over one
+channel: rows for a query, a level to open, and the highlight, each naming the
+`path` of IDs of the rows opened. A level's `onQuery` and rows are routed by that
+path, so an answer for a list the user has left is dropped. Results, actions,
+and highlights carry the `path` of the list they happened in, and
+`PickerOptions.path` pushes levels before the picker shows. The query remembered
+under `picker.restoreQuery` is the top level's.
+
 The bundled `@knot/search-everywhere` package builds the workbench's one navigation
 picker on tabs: Search Everywhere (`workspace.search-everywhere`, optional
 `{ tab }`) over All, Buffers, Files, and Actions, plus Line when the origin view has an

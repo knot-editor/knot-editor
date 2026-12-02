@@ -64,6 +64,7 @@ fn a_transient_picker_and_input_settle_from_keys(cx: &mut TestAppContext) {
             section: None,
             badge: None,
             actions: Vec::new(),
+            opens: false,
             disabled: false,
             id: label.to_uppercase(),
             label: label.into(),
@@ -86,14 +87,14 @@ fn a_transient_picker_and_input_settle_from_keys(cx: &mut TestAppContext) {
     press_keys(&window, "down down up enter", cx);
     assert_eq!(
         picked.try_recv(),
-        Ok(TransientOutcome::Picker("TWO".into()))
+        Ok(TransientOutcome::Picker("TWO".into(), vec![]))
     );
     let mut picked = pick(items, cx);
     type_text(&window, "thr", cx);
     press_keys(&window, "enter", cx);
     assert_eq!(
         picked.try_recv(),
-        Ok(TransientOutcome::Picker("THREE".into()))
+        Ok(TransientOutcome::Picker("THREE".into(), vec![]))
     );
 
     let (mut input, _) = window

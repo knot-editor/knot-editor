@@ -35,6 +35,7 @@ impl KnotWindow {
                     section: None,
                     badge: None,
                     actions: Vec::new(),
+                    opens: false,
                     disabled: false,
                     detail: None,
                     hint: None,
@@ -60,7 +61,7 @@ impl KnotWindow {
         };
         let window = cx.weak_entity();
         let task = cx.spawn(async move |this, cx| {
-            let Ok(TransientOutcome::Picker(name)) = receiver.await else {
+            let Ok(TransientOutcome::Picker(name, _)) = receiver.await else {
                 return;
             };
             let restart = cx.update(|cx| {

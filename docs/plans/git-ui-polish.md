@@ -142,7 +142,7 @@ multi-repo window and always adds the path to the tooltip;
 `extensions/@knot/git/src/operation.ts` (`nameInMultiRepo`) names the
 repository in `remotes.ts`.
 
-### 2. Nested picker lists
+### 2. Nested picker lists (implemented; awaiting review gate)
 
 Deliverables: `opens`, `onOpen(path)`, level stack navigation, `path` on
 results, `PickerOptions.path`, and `onHighlight(id, path)`, typed in

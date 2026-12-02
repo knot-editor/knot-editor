@@ -1444,6 +1444,7 @@ function pickerItem(value: unknown) {
     badge: pickerBadge(value.badge),
     actions: value.actions == null
       ? [] : arrayItems(value.actions, (action: unknown) => string(action, "picker item action must be text")),
+    opens: value.opens === true,
   };
 }
 
@@ -1530,15 +1531,33 @@ function pickerRow(value: unknown) {
   };
 }
 
-export async function showPicker(options: Opts) {
-  const target = transientTarget(options);
+// The validated description of one list of a picker: the top level's options
+// or what `onOpen` answered.
+type PickerSpec = {
+  title: string;
+  onQuery: ((query: string, tab: string | null) => unknown) | undefined;
+  items: ReturnType<typeof pickerItem>[];
+  tabs: ReturnType<typeof pickerTab>[];
+  initialTab: number;
+  sections: ReturnType<typeof pickerSection>[];
+  actions: ReturnType<typeof pickerAction>[];
+  checkOpens: (rows: { opens: boolean }[]) => void;
+};
+
+function pickerSpec(options: Opts, hasOnOpen: boolean): PickerSpec {
   const title = string(options.title, "picker title must be text");
   const onQuery = options.onQuery;
   if (onQuery != null) {
     if (options.items != null) throw new TypeError("picker onQuery must be a function and excludes items");
     expectFunction(onQuery, "picker onQuery must be a function and excludes items");
   }
+  const checkOpens = (rows: { opens: boolean }[]) => {
+    if (!hasOnOpen && rows.some((row) => row.opens)) {
+      throw new TypeError("picker items that open require onOpen");
+    }
+  };
   const items = onQuery == null ? arrayItems(options.items, pickerItem) : [];
+  checkOpens(items);
   const tabs = options.tabs == null ? [] : arrayItems(options.tabs, pickerTab);
   if (new Set(tabs.map((tab) => tab.id)).size !== tabs.length) {
     throw new TypeError("picker tab IDs must be unique");
@@ -1566,20 +1585,64 @@ export async function showPicker(options: Opts) {
       throw new TypeError("picker item actions must name the picker's actions");
     }
   }
+  return { title, onQuery, items, tabs, initialTab, sections, actions, checkOpens };
+}
+
+function pickerLevelDescriptor(spec: PickerSpec) {
+  return {
+    title: spec.title,
+    items: spec.items,
+    queried: spec.onQuery != null,
+    tabs: spec.tabs,
+    initialTab: spec.tabs[spec.initialTab]?.id ?? null,
+    sections: spec.sections,
+    actions: spec.actions,
+  };
+}
+
+export async function showPicker(options: Opts) {
+  const target = transientTarget(options);
+  const onOpen = options.onOpen;
+  if (onOpen != null) expectFunction(onOpen, "picker onOpen must be a function");
+  const path = options.path == null
+    ? [] : arrayItems(options.path, (id: unknown) => string(id, "picker path must be row IDs"));
+  if (path.length > 0 && onOpen == null) throw new TypeError("picker path requires onOpen");
+  const top = pickerSpec(options, onOpen != null);
+  const { title, items, tabs, initialTab, sections, actions } = top;
   const onHighlight = options.onHighlight;
   const query = options.query == null ? "" : string(options.query, "picker query must be text");
-  if (onHighlight == null && onQuery == null && tabs.length === 0 && sections.length === 0
-    && actions.length === 0 && query === "") {
+  // The lists opened so far, by the path that opened them.
+  const specs = new Map<string, PickerSpec>([["[]", top]]);
+  const openLevel = async (at: readonly string[]) => {
+    const level = await (onOpen as (path: readonly string[]) => unknown)(Object.freeze([...at]));
+    expectRecord(level, "picker onOpen must return a picker level");
+    const spec = pickerSpec(level, true);
+    specs.set(JSON.stringify(at), spec);
+    return spec;
+  };
+  const levels: ReturnType<typeof pickerLevelDescriptor>[] = [];
+  for (let depth = 1; depth <= path.length; depth++) {
+    levels.push(pickerLevelDescriptor(await openLevel(path.slice(0, depth))));
+  }
+  if (onHighlight == null && top.onQuery == null && onOpen == null && tabs.length === 0
+    && sections.length === 0 && actions.length === 0 && query === "") {
     return request("showPicker", title, items, target);
   }
   if (onHighlight != null) expectFunction(onHighlight, "picker onHighlight must be a function");
   const result = await withSurfaceCallback(async (event: Native) => {
-    if (event.kind === "query") return arrayItems(await onQuery!(event.query, event.tab), pickerRow);
-    await onHighlight!(event.id);
+    if (event.kind === "query") {
+      const spec = specs.get(JSON.stringify(event.path))!;
+      const rows = arrayItems(await spec.onQuery!(event.query, event.tab), pickerRow);
+      spec.checkOpens(rows);
+      return rows;
+    }
+    if (event.kind === "open") return pickerLevelDescriptor(await openLevel(event.path));
+    await onHighlight!(event.id, Object.freeze(event.path));
     return null;
   }, (session: number) => request(
     "followPicker", title, items, target, session,
-    onQuery == null ? 0 : 1, onHighlight == null ? 0 : 1, tabs, initialTab, sections, actions, query,
+    top.onQuery == null ? 0 : 1, onHighlight == null ? 0 : 1, tabs, initialTab, sections, actions, query,
+    onOpen == null ? 0 : 1, path, levels,
   ), (event: Native) => event.kind === "query");
   return Object.freeze(result);
 }

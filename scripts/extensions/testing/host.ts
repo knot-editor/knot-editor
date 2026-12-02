@@ -117,8 +117,15 @@ type FakeView = {
   updates: { layout?: Knot.CompositeGroup; toolbar?: readonly Knot.CompositeToolbarItem[]; window: Knot.WindowTarget | undefined }[];
 };
 
+/** A scripted picker result; `path` defaults to empty, the top level. */
+type PickerAnswer = Knot.PickerResult extends infer Result
+  ? Result extends { path: readonly string[] }
+    ? Omit<Result, "path"> & { path?: readonly string[] }
+    : Result
+  : never;
+
 type Answers = {
-  showPicker: Knot.PickerResult;
+  showPicker: PickerAnswer;
   showInput: Knot.InputResult;
   showConfirmation: Knot.ConfirmationResult;
   pickFolder: Knot.FolderPickerResult;
@@ -3338,7 +3345,8 @@ export const api: KnotApi = {
       };
     },
     showPicker: async (options) => {
-      const result = prompt("showPicker", options);
+      const answered = prompt("showPicker", options);
+      const result = (answered.kind === "dismissed" ? answered : { ...answered, path: answered.path ?? [] }) as Knot.PickerResult;
       const highlights = state.pickerHighlights;
       state.pickerHighlights = [];
       const asks = state.pickerQueries;
@@ -3354,7 +3362,7 @@ export const api: KnotApi = {
         }
       }
       if (options.onHighlight !== undefined) {
-        for (const id of highlights) await options.onHighlight(id);
+        for (const id of highlights) await options.onHighlight(id, []);
       }
       return result;
     },

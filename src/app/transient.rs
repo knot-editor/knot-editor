@@ -51,11 +51,13 @@ pub(crate) enum TransientSurface {
 /// typed value.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) enum TransientOutcome {
-    Picker(String),
+    /// The row with the ID, in the list reached by the path of opened rows.
+    Picker(String, Vec<String>),
     /// A row accepted with the alternate accept key.
-    PickerAlternate(String),
-    /// The action with the second ID chosen on the row with the first.
-    PickerAction(String, String, String),
+    PickerAlternate(String, Vec<String>),
+    /// The action with the second ID chosen on the row with the first, with
+    /// the query of the list and the path of its list.
+    PickerAction(String, String, String, Vec<String>),
     /// Accepted text and the index of the completion highlighted for it.
     Input(String, Option<usize>),
     Confirmed,

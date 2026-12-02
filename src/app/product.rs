@@ -89,7 +89,10 @@ use super::{
     },
     model::{Buffer, BufferModel},
     open::{OpenResource, load_resource},
-    picker::{Picker, PickerAction, PickerAsk, PickerEntry, PickerEvent, PickerSection, PickerTab},
+    picker::{
+        Picker, PickerAction, PickerEntry, PickerEvent, PickerHighlight, PickerRequest,
+        PickerSection, PickerTab,
+    },
     terminal::session::{TerminalSession, TerminalSessionEvent},
     terminal::view::TerminalView,
     transient::{
@@ -874,8 +877,12 @@ pub(crate) struct PickerScope {
     pub(crate) initial_tab: usize,
     pub(crate) sections: Vec<knot_protocol::PickerSection>,
     pub(crate) actions: Vec<knot_protocol::PickerAction>,
-    /// The text the field starts with.
+    /// The text the field starts with, in the list the path ends at.
     pub(crate) query: String,
+    /// The IDs of the rows already opened, outermost first, with the list
+    /// each opened.
+    pub(crate) path: Vec<String>,
+    pub(crate) levels: Vec<knot_protocol::PickerLevel>,
 }
 
 impl KnotWindow {
@@ -2133,8 +2140,8 @@ impl KnotWindow {
         };
         let accepted = matches!(
             outcome,
-            TransientOutcome::Picker(_)
-                | TransientOutcome::PickerAlternate(_)
+            TransientOutcome::Picker(..)
+                | TransientOutcome::PickerAlternate(..)
                 | TransientOutcome::PickerAction(..)
                 | TransientOutcome::Input(..)
         );
@@ -2225,7 +2232,7 @@ impl KnotWindow {
         owner: TransientOwner,
         title: String,
         items: Vec<knot_protocol::PickerItem>,
-        highlights: Option<tokio::sync::watch::Sender<Option<String>>>,
+        highlights: Option<tokio::sync::watch::Sender<PickerHighlight>>,
         cx: &mut Context<Self>,
     ) -> Result<tokio::sync::oneshot::Receiver<TransientOutcome>, TransientError> {
         self.begin_owned_picker(Some(owner), title, items, highlights, cx)
@@ -2238,10 +2245,19 @@ impl KnotWindow {
         title: String,
         items: Vec<knot_protocol::PickerItem>,
         scope: PickerScope,
-        highlights: Option<tokio::sync::watch::Sender<Option<String>>>,
+        channels: (
+            Option<tokio::sync::watch::Sender<PickerHighlight>>,
+            Option<tokio::sync::watch::Sender<Option<PickerRequest>>>,
+        ),
         cx: &mut Context<Self>,
-    ) -> Result<tokio::sync::oneshot::Receiver<TransientOutcome>, TransientError> {
-        self.present_entries(Some(owner), title, items, scope, highlights, cx)
+    ) -> Result<
+        (
+            tokio::sync::oneshot::Receiver<TransientOutcome>,
+            WeakEntity<Picker>,
+        ),
+        TransientError,
+    > {
+        self.present_entries(Some(owner), title, items, scope, channels, cx)
     }
 
     /// Present a picker in the transient slot. With `highlights`, the ID of
@@ -2252,10 +2268,18 @@ impl KnotWindow {
         owner: Option<TransientOwner>,
         title: String,
         items: Vec<knot_protocol::PickerItem>,
-        highlights: Option<tokio::sync::watch::Sender<Option<String>>>,
+        highlights: Option<tokio::sync::watch::Sender<PickerHighlight>>,
         cx: &mut Context<Self>,
     ) -> Result<tokio::sync::oneshot::Receiver<TransientOutcome>, TransientError> {
-        self.present_entries(owner, title, items, PickerScope::default(), highlights, cx)
+        self.present_entries(
+            owner,
+            title,
+            items,
+            PickerScope::default(),
+            (highlights, None),
+            cx,
+        )
+        .map(|(receiver, _)| receiver)
     }
 
     fn present_entries(
@@ -2264,28 +2288,27 @@ impl KnotWindow {
         title: String,
         items: Vec<knot_protocol::PickerItem>,
         scope: PickerScope,
-        highlights: Option<tokio::sync::watch::Sender<Option<String>>>,
+        (highlights, queries): (
+            Option<tokio::sync::watch::Sender<PickerHighlight>>,
+            Option<tokio::sync::watch::Sender<Option<PickerRequest>>>,
+        ),
         cx: &mut Context<Self>,
-    ) -> Result<tokio::sync::oneshot::Receiver<TransientOutcome>, TransientError> {
-        let entries = items
-            .into_iter()
-            .map(|item| PickerEntry {
-                id: Some(item.id),
-                description: item.description,
-                detail: item.detail,
-                hint: item.hint,
-                icon: item.icon,
-                selected: item.selected,
-                tabs: item.tabs,
-                section: item.section,
-                badge: item.badge,
-                disabled: item.disabled,
-                actions: item.actions,
-                ..PickerEntry::new(item.label)
-            })
-            .collect();
-        self.present_picker(owner, title, (Some(entries), scope), highlights, None, cx)
-            .map(|(receiver, _)| receiver)
+    ) -> Result<
+        (
+            tokio::sync::oneshot::Receiver<TransientOutcome>,
+            WeakEntity<Picker>,
+        ),
+        TransientError,
+    > {
+        let entries = items.into_iter().map(PickerEntry::from).collect();
+        self.present_picker(
+            owner,
+            title,
+            (Some(entries), scope),
+            highlights,
+            queries,
+            cx,
+        )
     }
 
     /// Present a lifecycle-authorized picker whose rows the owner supplies:
@@ -2296,8 +2319,8 @@ impl KnotWindow {
         owner: TransientOwner,
         title: String,
         scope: PickerScope,
-        highlights: tokio::sync::watch::Sender<Option<String>>,
-        queries: tokio::sync::watch::Sender<Option<PickerAsk>>,
+        highlights: tokio::sync::watch::Sender<PickerHighlight>,
+        queries: tokio::sync::watch::Sender<Option<PickerRequest>>,
         cx: &mut Context<Self>,
     ) -> Result<
         (
@@ -2323,8 +2346,8 @@ impl KnotWindow {
         owner: Option<TransientOwner>,
         title: String,
         (entries, scope): (Option<Vec<PickerEntry>>, PickerScope),
-        highlights: Option<tokio::sync::watch::Sender<Option<String>>>,
-        queries: Option<tokio::sync::watch::Sender<Option<PickerAsk>>>,
+        highlights: Option<tokio::sync::watch::Sender<PickerHighlight>>,
+        queries: Option<tokio::sync::watch::Sender<Option<PickerRequest>>>,
         cx: &mut Context<Self>,
     ) -> Result<
         (
@@ -2345,6 +2368,8 @@ impl KnotWindow {
             sections,
             actions,
             query,
+            path,
+            levels,
         } = scope;
         if !tabs.is_empty() {
             view.update(cx, |picker, cx| {
@@ -2394,7 +2419,7 @@ impl KnotWindow {
         // reopens with the last one it held in this workspace, selected.
         let workspace_key = knot_model::picker_queries::workspace_key(&self.workspace.snapshot());
         let picker_title = view.read(cx).title().map(str::to_owned);
-        let remembered = if query.is_empty() {
+        let remembered = if query.is_empty() && path.is_empty() {
             workspace_key
                 .as_deref()
                 .zip(picker_title.as_deref())
@@ -2402,7 +2427,7 @@ impl KnotWindow {
         } else {
             None
         };
-        if !query.is_empty() {
+        if path.is_empty() && !query.is_empty() {
             view.update(cx, |picker, cx| picker.set_query(&query, cx));
         } else if let Some(remembered) = remembered {
             view.update(cx, |picker, cx| {
@@ -2410,18 +2435,36 @@ impl KnotWindow {
                 picker.select_query(cx);
             });
         }
+        for (item, level) in path.iter().zip(levels) {
+            view.update(cx, |picker, cx| {
+                picker.open_level(item.clone(), level.into(), cx)
+            });
+        }
+        if !path.is_empty() && !query.is_empty() {
+            view.update(cx, |picker, cx| picker.set_query(&query, cx));
+        }
         let weak = view.downgrade();
         let focus = view.read(cx).focus_handle(cx);
-        let id_of = |picker: &Picker, entry: Option<usize>| {
+        fn id_of(picker: &Picker, entry: Option<usize>) -> Option<String> {
             entry.and_then(|entry| picker.entry(entry).id.clone())
-        };
+        }
+        fn highlight_of(picker: &Picker, entry: Option<usize>) -> PickerHighlight {
+            PickerHighlight {
+                id: id_of(picker, entry),
+                path: picker.path(),
+            }
+        }
         if let Some(highlights) = &highlights {
             let picker = view.read(cx);
-            highlights.send_replace(id_of(picker, picker.selected_entry()));
+            highlights.send_replace(highlight_of(picker, picker.selected_entry()));
         }
-        if let Some(queries) = &queries {
+        if let Some(queries) = queries.as_ref().filter(|_| view.read(cx).is_supplied()) {
             let picker = view.read(cx);
-            queries.send_replace(Some((picker.query(cx), picker.active_tab_id())));
+            queries.send_replace(Some(PickerRequest::Rows {
+                query: picker.query(cx),
+                tab: picker.active_tab_id(),
+                path: picker.path(),
+            }));
         }
         let subscription = cx.subscribe(
             &view,
@@ -2429,13 +2472,23 @@ impl KnotWindow {
                 let outcome = match event {
                     PickerEvent::Highlighted(entry) => {
                         if let Some(highlights) = &highlights {
-                            highlights.send_replace(id_of(view.read(cx), *entry));
+                            highlights.send_replace(highlight_of(view.read(cx), *entry));
                         }
                         return;
                     }
                     PickerEvent::Queried(query, tab) => {
                         if let Some(queries) = &queries {
-                            queries.send_replace(Some((query.clone(), tab.clone())));
+                            queries.send_replace(Some(PickerRequest::Rows {
+                                query: query.clone(),
+                                tab: tab.clone(),
+                                path: view.read(cx).path(),
+                            }));
+                        }
+                        return;
+                    }
+                    PickerEvent::Open(path) => {
+                        if let Some(queries) = &queries {
+                            queries.send_replace(Some(PickerRequest::Open(path.clone())));
                         }
                         return;
                     }
@@ -2448,20 +2501,25 @@ impl KnotWindow {
                     }
                     PickerEvent::Confirmed(entry) => TransientOutcome::Picker(
                         id_of(view.read(cx), Some(*entry)).expect("confirmed entry"),
+                        view.read(cx).path(),
                     ),
                     // Only extension pickers tell the alternate accept key
                     // from Enter.
                     PickerEvent::Alternate(entry) => {
                         let id = id_of(view.read(cx), Some(*entry)).expect("confirmed entry");
+                        let path = view.read(cx).path();
                         if owner.is_some() {
-                            TransientOutcome::PickerAlternate(id)
+                            TransientOutcome::PickerAlternate(id, path)
                         } else {
-                            TransientOutcome::Picker(id)
+                            TransientOutcome::Picker(id, path)
                         }
                     }
-                    PickerEvent::Action(item, action, query) => {
-                        TransientOutcome::PickerAction(item.clone(), action.clone(), query.clone())
-                    }
+                    PickerEvent::Action(item, action, query) => TransientOutcome::PickerAction(
+                        item.clone(),
+                        action.clone(),
+                        query.clone(),
+                        view.read(cx).path(),
+                    ),
                     PickerEvent::Dismissed => TransientOutcome::Dismissed,
                 };
                 if let Some((workspace, title)) =

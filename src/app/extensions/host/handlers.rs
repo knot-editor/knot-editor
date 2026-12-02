@@ -1531,6 +1531,7 @@ use knot_protocol::{
     ViewContentKind,
 };
 
+use crate::app::picker::{PickerHighlight, PickerRequest};
 use crate::app::product::PickerScope;
 use crate::app::transient::{InputSpec, PromptText, TransientOutcome, TransientOwner};
 
@@ -1828,17 +1829,22 @@ pub(crate) async fn show_picker(
 /// The public result of a settled picker.
 fn picker_result(outcome: TransientOutcome) -> Result<PickerResult, TransientError> {
     match outcome {
-        TransientOutcome::Picker(id) => Ok(PickerResult::Selected {
+        TransientOutcome::Picker(id, path) => Ok(PickerResult::Selected {
             id,
             alternate: false,
+            path,
         }),
-        TransientOutcome::PickerAlternate(id) => Ok(PickerResult::Selected {
+        TransientOutcome::PickerAlternate(id, path) => Ok(PickerResult::Selected {
             id,
             alternate: true,
+            path,
         }),
-        TransientOutcome::PickerAction(id, action, query) => {
-            Ok(PickerResult::Action { id, action, query })
-        }
+        TransientOutcome::PickerAction(id, action, query, path) => Ok(PickerResult::Action {
+            id,
+            action,
+            query,
+            path,
+        }),
         TransientOutcome::Dismissed => Ok(PickerResult::Dismissed),
         _ => Err(TransientError::Cancelled),
     }
@@ -1875,7 +1881,7 @@ async fn follow_surface<Q: Clone>(
     session: u64,
     mut completion: tokio::sync::oneshot::Receiver<TransientOutcome>,
     answered: Answered<Q>,
-    mut highlights: Option<tokio::sync::watch::Receiver<Option<String>>>,
+    mut highlights: Option<tokio::sync::watch::Receiver<PickerHighlight>>,
 ) -> Result<TransientOutcome, TransientError> {
     use futures::{FutureExt as _, StreamExt as _, future::LocalBoxFuture};
     use std::task::Poll;
@@ -1982,12 +1988,14 @@ async fn follow_surface<Q: Clone>(
             }
             Next::Highlight(false) => highlights = None,
             Next::Highlight(true) => {
-                let id = highlights
+                let PickerHighlight { id, path } = highlights
                     .as_mut()
                     .expect("highlights")
                     .borrow_and_update()
                     .clone();
-                highlight = Some(call(serde_json::json!({ "kind": "highlight", "id": id })));
+                highlight = Some(call(
+                    serde_json::json!({ "kind": "highlight", "id": id, "path": path }),
+                ));
             }
         }
     };
@@ -2016,6 +2024,11 @@ pub(crate) struct FollowPickerArguments {
     actions: Vec<knot_protocol::PickerAction>,
     /// The text the field starts with.
     query: String,
+    /// Whether the callback answers the rows that open lists.
+    opens: bool,
+    /// The IDs of the rows already opened, with the list each opened.
+    path: Vec<String>,
+    levels: Vec<knot_protocol::PickerLevel>,
 }
 impl HostArguments for FollowPickerArguments {
     fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
@@ -2038,6 +2051,12 @@ impl HostArguments for FollowPickerArguments {
                 .and_then(|value| serde_json::from_value(value).ok())
                 .ok_or(DecodeError::Type("invalid picker actions"))?,
             query: reader.text(12, "picker query must be text")?,
+            opens: reader.integer(13)? != 0,
+            path: reader.text_list(14)?,
+            levels: serde_json::to_value(reader.command_arguments(15)?)
+                .ok()
+                .and_then(|value| serde_json::from_value(value).ok())
+                .ok_or(DecodeError::Type("invalid picker levels"))?,
         })
     }
 }
@@ -2066,6 +2085,9 @@ pub(crate) async fn follow_picker(
         sections,
         actions,
         query,
+        opens,
+        path,
+        levels,
     } = arguments;
     let scope = PickerScope {
         tabs,
@@ -2073,8 +2095,10 @@ pub(crate) async fn follow_picker(
         sections,
         actions,
         query,
+        path,
+        levels,
     };
-    let (sender, changes) = tokio::sync::watch::channel(None);
+    let (sender, changes) = tokio::sync::watch::channel(PickerHighlight::default());
     let (query_sender, queries) = tokio::sync::watch::channel(None);
     let (completion, picker) = context.foreground(|host, cx| {
         host.with_transient_window(
@@ -2082,46 +2106,54 @@ pub(crate) async fn follow_picker(
             target.as_deref(),
             move |window, cx| {
                 if queried {
-                    let (completion, picker) = window.begin_queried_picker(
+                    window.begin_queried_picker(owner, title, scope, sender, query_sender, cx)
+                } else {
+                    window.begin_tabbed_picker(
                         owner,
                         title,
+                        items,
                         scope,
-                        sender,
-                        query_sender,
+                        (Some(sender), opens.then_some(query_sender)),
                         cx,
-                    )?;
-                    Ok((completion, Some(picker)))
-                } else {
-                    let completion =
-                        window.begin_tabbed_picker(owner, title, items, scope, Some(sender), cx)?;
-                    Ok((completion, None))
+                    )
                 }
             },
             cx,
         )
     })??;
     let answered = Answered {
-        values: picker.is_some().then_some(queries),
+        values: (queried || opens).then_some(queries),
         concurrent: true,
-        argument: |ask: &Option<crate::app::picker::PickerAsk>| {
-            let (query, tab) = ask.clone().unwrap_or_default();
-            serde_json::json!({ "kind": "query", "query": query, "tab": tab })
+        argument: |ask: &Option<PickerRequest>| match ask {
+            Some(PickerRequest::Open(path)) => serde_json::json!({ "kind": "open", "path": path }),
+            Some(PickerRequest::Rows { query, tab, path }) => {
+                serde_json::json!({ "kind": "query", "query": query, "tab": tab, "path": path })
+            }
+            None => serde_json::json!({ "kind": "query", "query": "", "tab": null, "path": [] }),
         },
         apply: Box::new(
-            move |context: &HostContext,
-                  ask: &Option<crate::app::picker::PickerAsk>,
-                  rows: Option<String>| {
-                let (Some(picker), Some(Ok(rows))) = (
-                    picker.as_ref().and_then(WeakEntity::upgrade),
-                    rows.map(|rows| serde_json::from_str::<Vec<PickerRow>>(&rows)),
-                ) else {
+            move |context: &HostContext, ask: &Option<PickerRequest>, answer: Option<String>| {
+                let (Some(picker), Some(ask)) = (picker.upgrade(), ask.clone()) else {
                     return;
                 };
-                let (query, tab) = ask.clone().unwrap_or_default();
-                let entries = rows.into_iter().map(picker_entry).collect();
                 let _ = context.foreground(|_, cx| {
-                    picker.update(cx, |picker, cx| {
-                        picker.supply(&query, tab.as_deref(), entries, cx)
+                    picker.update(cx, |picker, cx| match ask {
+                        PickerRequest::Rows { query, tab, path } => {
+                            if let Some(Ok(rows)) =
+                                answer.map(|rows| serde_json::from_str::<Vec<PickerRow>>(&rows))
+                            {
+                                let entries = rows.into_iter().map(picker_entry).collect();
+                                picker.supply(&path, &query, tab.as_deref(), entries, cx);
+                            }
+                        }
+                        PickerRequest::Open(path) => {
+                            match answer.and_then(|level| {
+                                serde_json::from_str::<knot_protocol::PickerLevel>(&level).ok()
+                            }) {
+                                Some(level) => picker.push_level(&path, level.into(), cx),
+                                None => picker.cancel_open(cx),
+                            }
+                        }
                     })
                 });
             },
@@ -2143,22 +2175,12 @@ fn picker_entry(row: PickerRow) -> crate::app::picker::PickerEntry {
         })
     };
     crate::app::picker::PickerEntry {
-        id: Some(item.id),
         label_matches: ranges(&item.label, label_matches),
         description_matches: item
             .description
             .as_deref()
             .map_or_else(Vec::new, |text| ranges(text, description_matches)),
-        description: item.description,
-        detail: item.detail,
-        hint: item.hint,
-        icon: item.icon,
-        tabs: item.tabs,
-        section: item.section,
-        badge: item.badge,
-        disabled: item.disabled,
-        actions: item.actions,
-        ..crate::app::picker::PickerEntry::new(item.label)
+        ..item.into()
     }
 }
 

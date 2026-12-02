@@ -20,6 +20,7 @@ fn picker_items() -> Vec<PickerItem> {
             section: None,
             badge: None,
             actions: Vec::new(),
+            opens: false,
             disabled: false,
             detail: None,
             hint: None,
@@ -37,6 +38,7 @@ fn picker_items() -> Vec<PickerItem> {
             section: None,
             badge: None,
             actions: Vec::new(),
+            opens: false,
             disabled: false,
             detail: None,
             hint: None,
@@ -112,7 +114,7 @@ fn picker_filters_accepts_keyboard_selection_and_restores_focus(cx: &mut TestApp
     cx.simulate_keystrokes(native_window, "enter");
     assert_eq!(
         settle(&mut receiver, cx),
-        TransientOutcome::Picker("beta".into())
+        TransientOutcome::Picker("beta".into(), vec![])
     );
     let after = cx
         .update_window(native_window, |_, native_window, cx| {
@@ -287,7 +289,7 @@ fn cancellation_matches_the_owner_and_two_windows_stay_independent(cx: &mut Test
     press_keys(&second_window, "enter", cx);
     assert_eq!(
         settle(&mut second, cx),
-        TransientOutcome::Picker("alpha".into())
+        TransientOutcome::Picker("alpha".into(), vec![])
     );
 }
 
@@ -586,7 +588,7 @@ fn picker_previews_report_the_latest_highlight_then_the_selection(cx: &mut TestA
     // The confirmation settles the picker; the highlight it raced is dropped.
     assert_eq!(
         clipboard(cx).as_deref(),
-        Some(r#"a,c,|{"kind":"selected","id":"b"}"#)
+        Some(r#"a,c,|{"kind":"selected","id":"b","path":[]}"#)
     );
     assert_eq!(wait_for_command(completion, cx), CommandOutcome::Completed);
 }
@@ -921,6 +923,47 @@ await commands.register("transient.actions", async () => {
     ],
   });
   await workbench.writeClipboardText(`|${JSON.stringify(result)}`);
+});
+await commands.register("transient.nested", async () => {
+  const highlights = [];
+  const result = await workbench.showPicker({
+    title: "Top",
+    items: [{ id: "repo", label: "Repo", opens: true }, { id: "leaf", label: "Leaf" }],
+    onHighlight: (id, path) => { highlights.push(`${id}@${path.join("/")}`); },
+    onOpen: (path) => {
+      if (path.join("/") === "repo") {
+        return {
+          title: "Repo",
+          actions: [{ id: "drop", label: "Drop" }],
+          items: [
+            { id: "pull", label: "Pull" },
+            { id: "branches", label: "Branches", opens: true, actions: ["drop"] },
+          ],
+        };
+      }
+      return { title: "Branches", onQuery: (query) => [{ id: `b:${query}`, label: `branch ${query}` }] };
+    },
+  });
+  await workbench.writeClipboardText(`${highlights.join(",")}|${JSON.stringify(result)}`);
+});
+await commands.register("transient.deep", async () => {
+  const result = await workbench.showPicker({
+    title: "Top",
+    query: "q",
+    path: ["repo", "branches"],
+    items: [{ id: "repo", label: "Repo", opens: true }],
+    onOpen: (path) => path.length === 1
+      ? { title: "Repo", items: [{ id: "branches", label: "Branches", opens: true }] }
+      : { title: "Branches", items: [{ id: "main", label: "main" }, { id: "qux", label: "qux" }] },
+  });
+  await workbench.writeClipboardText(`|${JSON.stringify(result)}`);
+});
+await commands.register("transient.opens-without-handler", async () => {
+  try {
+    await workbench.showPicker({ title: "Top", items: [{ id: "a", label: "A", opens: true }] });
+  } catch (error) {
+    await workbench.writeClipboardText(`|${error.message}`);
+  }
 });
 await commands.register("transient.disabled", async () => {
   const result = await workbench.showPicker({
@@ -1370,7 +1413,7 @@ fn a_queried_picker_shows_the_rows_answering_each_query(cx: &mut TestAppContext)
     wait_for_api_condition(cx, clipboard_has_outcome);
     let text = clipboard(cx).unwrap();
     assert!(
-        text.ends_with(r#"|{"kind":"selected","id":"ab-2"}"#),
+        text.ends_with(r#"|{"kind":"selected","id":"ab-2","path":[]}"#),
         "{text}"
     );
     assert!(text.starts_with(',') && text.contains("ab|"), "{text}");
@@ -1427,7 +1470,7 @@ fn a_throw_from_a_superseded_query_is_dropped(cx: &mut TestAppContext) {
     assert_eq!(wait_for_command(completion, cx), CommandOutcome::Completed);
     assert_eq!(
         clipboard(cx).as_deref(),
-        Some(r#"|{"kind":"selected","id":"cd"}"#)
+        Some(r#"|{"kind":"selected","id":"cd","path":[]}"#)
     );
 }
 
@@ -1461,7 +1504,7 @@ fn a_slow_query_blocks_neither_later_queries_nor_selection(cx: &mut TestAppConte
     assert_eq!(wait_for_command(completion, cx), CommandOutcome::Completed);
     assert_eq!(
         clipboard(cx).as_deref(),
-        Some(r#"|{"kind":"selected","id":"ab"}"#)
+        Some(r#"|{"kind":"selected","id":"ab","path":[]}"#)
     );
 }
 
@@ -1554,7 +1597,7 @@ fn tab_keys_switch_the_tab_a_queried_picker_asks_for(cx: &mut TestAppContext) {
     wait_for_api_condition(cx, clipboard_has_outcome);
     assert_eq!(
         clipboard(cx).as_deref(),
-        Some(r#"|{"kind":"selected","id":"actions:x"}"#)
+        Some(r#"|{"kind":"selected","id":"actions:x","path":[]}"#)
     );
     assert_eq!(wait_for_command(completion, cx), CommandOutcome::Completed);
 }
@@ -1569,7 +1612,7 @@ fn a_queried_picker_starts_on_its_initial_tab(cx: &mut TestAppContext) {
     wait_for_api_condition(cx, clipboard_has_outcome);
     assert_eq!(
         clipboard(cx).as_deref(),
-        Some(r#"|{"kind":"selected","id":"files:"}"#)
+        Some(r#"|{"kind":"selected","id":"files:","path":[]}"#)
     );
     assert_eq!(wait_for_command(completion, cx), CommandOutcome::Completed);
 }
@@ -1608,7 +1651,7 @@ fn tab_keys_filter_the_items_of_a_local_picker_and_global_bindings_stay_blocked(
     wait_for_api_condition(cx, clipboard_has_outcome);
     assert_eq!(
         clipboard(cx).as_deref(),
-        Some(r#"|{"kind":"selected","id":"f"}"#)
+        Some(r#"|{"kind":"selected","id":"f","path":[]}"#)
     );
     assert_eq!(wait_for_command(completion, cx), CommandOutcome::Completed);
 }
@@ -1633,7 +1676,7 @@ fn a_sectioned_picker_groups_rows_inside_tabs_and_skips_headers(cx: &mut TestApp
     wait_for_api_condition(cx, clipboard_has_outcome);
     assert_eq!(
         clipboard(cx).as_deref(),
-        Some(r#"|{"kind":"selected","id":"a"}"#)
+        Some(r#"|{"kind":"selected","id":"a","path":[]}"#)
     );
     assert_eq!(wait_for_command(completion, cx), CommandOutcome::Completed);
 }
@@ -1660,7 +1703,10 @@ fn settled_with(expected: &str, cx: &mut TestAppContext) {
 fn the_alternate_accept_key_settles_the_row_as_alternate(cx: &mut TestAppContext) {
     let (_picker, native_window, completion) = start_actions_picker(cx);
     cx.simulate_keystrokes(native_window, "down secondary-enter");
-    settled_with(r#"|{"kind":"selected","id":"b","alternate":true}"#, cx);
+    settled_with(
+        r#"|{"kind":"selected","id":"b","alternate":true,"path":[]}"#,
+        cx,
+    );
     assert_eq!(wait_for_command(completion, cx), CommandOutcome::Completed);
 }
 
@@ -1672,7 +1718,7 @@ fn the_actions_list_replaces_the_rows_and_choosing_one_settles_the_picker(cx: &m
     assert_eq!(cx.read(|cx| picker.read(cx).placeholder(cx)), "alpha");
     cx.simulate_keystrokes(native_window, "down enter");
     settled_with(
-        r#"|{"kind":"action","id":"a","action":"rename","query":""}"#,
+        r#"|{"kind":"action","id":"a","action":"rename","query":"","path":[]}"#,
         cx,
     );
     assert_eq!(wait_for_command(completion, cx), CommandOutcome::Completed);
@@ -1724,7 +1770,7 @@ fn run_action_chooses_an_action_on_the_highlighted_row(cx: &mut TestAppContext) 
     // beta offers no action, so the key does nothing there.
     cx.simulate_keystrokes(native_window, "down ctrl-r up ctrl-r");
     settled_with(
-        r#"|{"kind":"action","id":"a","action":"rename","query":""}"#,
+        r#"|{"kind":"action","id":"a","action":"rename","query":"","path":[]}"#,
         cx,
     );
     assert_eq!(wait_for_command(completion, cx), CommandOutcome::Completed);
@@ -1844,7 +1890,7 @@ fn a_picker_starts_with_its_query_filtering_the_rows(cx: &mut TestAppContext) {
     assert_eq!(cx.read(|cx| picker.read(cx).query(cx)), "be");
     assert_eq!(cx.read(|cx| picker_labels(&picker, cx)), ["beta"]);
     cx.simulate_keystrokes(native_window, "enter");
-    settled_with(r#"|{"kind":"selected","id":"b"}"#, cx);
+    settled_with(r#"|{"kind":"selected","id":"b","path":[]}"#, cx);
     assert_eq!(wait_for_command(completion, cx), CommandOutcome::Completed);
 }
 
@@ -1858,8 +1904,99 @@ fn a_disabled_row_ignores_accepting_but_keeps_its_actions(cx: &mut TestAppContex
     assert_eq!(cx.read(|cx| picker_labels(&picker, cx)), ["alpha", "beta"]);
     cx.simulate_keystrokes(native_window, "secondary-k enter");
     settled_with(
-        r#"|{"kind":"action","id":"a","action":"forget","query":""}"#,
+        r#"|{"kind":"action","id":"a","action":"forget","query":"","path":[]}"#,
         cx,
     );
     assert_eq!(wait_for_command(completion, cx), CommandOutcome::Completed);
+}
+
+#[gpui::test]
+fn a_row_opens_nested_lists_and_back_restores_each_one(cx: &mut TestAppContext) {
+    let (_host, _key, window, native_window, completion) = start_live_input("transient.nested", cx);
+    let picker = transient_picker(&window, cx);
+    wait_for_api_condition(cx, |cx| picker_labels(&picker, cx) == ["Repo", "Leaf"]);
+    cx.simulate_keystrokes(native_window, "enter");
+    wait_for_api_condition(cx, |cx| picker_labels(&picker, cx) == ["Pull", "Branches"]);
+    cx.simulate_keystrokes(native_window, "down enter");
+    wait_for_api_condition(cx, |cx| picker_labels(&picker, cx) == ["branch "]);
+    cx.simulate_input(native_window, "x");
+    wait_for_api_condition(cx, |cx| picker_labels(&picker, cx) == ["branch x"]);
+    // Esc climbs one level, to the highlight it left.
+    cx.simulate_keystrokes(native_window, "escape");
+    wait_for_api_condition(cx, |cx| picker_labels(&picker, cx) == ["Pull", "Branches"]);
+    picker.read_with(cx, |picker, _| {
+        assert_eq!(picker.selected_entry(), Some(1));
+        assert_eq!(picker.path(), ["repo"]);
+    });
+    // → on an opening row opens it again, under a fresh query.
+    cx.simulate_keystrokes(native_window, "right");
+    wait_for_api_condition(cx, |cx| picker_labels(&picker, cx) == ["branch "]);
+    cx.simulate_input(native_window, "y");
+    wait_for_api_condition(cx, |cx| picker_labels(&picker, cx) == ["branch y"]);
+    cx.simulate_keystrokes(native_window, "enter");
+    wait_for_api_condition(cx, clipboard_has_outcome);
+    let text = clipboard(cx).unwrap();
+    // Highlights name the row and the path of its list.
+    assert!(text.starts_with("repo@,pull@repo,branches@repo,"), "{text}");
+    assert!(
+        text.ends_with(r#"|{"kind":"selected","id":"b:y","path":["repo","branches"]}"#),
+        "{text}"
+    );
+    assert_eq!(wait_for_command(completion, cx), CommandOutcome::Completed);
+}
+
+#[gpui::test]
+fn an_action_chosen_inside_a_nested_list_reports_its_path(cx: &mut TestAppContext) {
+    let (_host, _key, window, native_window, completion) = start_live_input("transient.nested", cx);
+    let picker = transient_picker(&window, cx);
+    wait_for_api_condition(cx, |cx| picker_labels(&picker, cx) == ["Repo", "Leaf"]);
+    cx.simulate_keystrokes(native_window, "enter");
+    wait_for_api_condition(cx, |cx| picker_labels(&picker, cx) == ["Pull", "Branches"]);
+    cx.simulate_keystrokes(native_window, "down secondary-k");
+    wait_for_api_condition(cx, |cx| picker_labels(&picker, cx) == ["Drop"]);
+    cx.simulate_keystrokes(native_window, "enter");
+    wait_for_api_condition(cx, clipboard_has_outcome);
+    let text = clipboard(cx).unwrap();
+    assert!(
+        text.ends_with(
+            r#"|{"kind":"action","id":"branches","action":"drop","query":"","path":["repo"]}"#
+        ),
+        "{text}"
+    );
+    assert_eq!(wait_for_command(completion, cx), CommandOutcome::Completed);
+}
+
+#[gpui::test]
+fn a_deep_initial_path_shows_the_list_and_back_climbs(cx: &mut TestAppContext) {
+    let (_host, _key, window, native_window, completion) = start_live_input("transient.deep", cx);
+    let picker = transient_picker(&window, cx);
+    // The query filters the deepest list.
+    wait_for_api_condition(cx, |cx| picker_labels(&picker, cx) == ["qux"]);
+    picker.read_with(cx, |picker, _| {
+        assert_eq!(picker.path(), ["repo", "branches"]);
+        assert_eq!(picker.title(), Some("Branches"));
+    });
+    cx.simulate_keystrokes(native_window, "backspace");
+    cx.simulate_keystrokes(native_window, "left");
+    wait_for_api_condition(cx, |cx| picker_labels(&picker, cx) == ["Branches"]);
+    cx.simulate_keystrokes(native_window, "escape escape");
+    wait_for_api_condition(cx, clipboard_has_outcome);
+    settled_with(r#"|{"kind":"dismissed"}"#, cx);
+    assert_eq!(wait_for_command(completion, cx), CommandOutcome::Completed);
+}
+
+#[gpui::test]
+fn an_opening_row_without_on_open_is_rejected(cx: &mut TestAppContext) {
+    let (_host, _key, window, native_window) = live_window(cx);
+    let pending = dispatch_product_command(
+        &window,
+        native_window,
+        "transient.opens-without-handler",
+        cx,
+    );
+    assert_eq!(wait_for_command(pending, cx), CommandOutcome::Completed);
+    assert_eq!(
+        clipboard(cx).as_deref(),
+        Some("|picker items that open require onOpen")
+    );
 }

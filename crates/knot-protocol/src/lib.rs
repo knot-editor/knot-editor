@@ -609,6 +609,31 @@ pub struct PickerItem {
     /// with its default.
     #[serde(default)]
     pub actions: Vec<String>,
+    /// Accepting the row opens a nested list in place of this one.
+    #[serde(default)]
+    pub opens: bool,
+}
+
+/// A nested list a picker shows after a row opens it: the rows and
+/// declarations of a picker, with `queried` when a callback answers each
+/// query instead of `items`.
+#[derive(Clone, Debug, Default, PartialEq, serde::Deserialize, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PickerLevel {
+    pub title: String,
+    #[serde(default)]
+    pub items: Vec<PickerItem>,
+    #[serde(default)]
+    pub queried: bool,
+    #[serde(default)]
+    pub tabs: Vec<PickerTab>,
+    /// The ID of the tab that starts active; the first when absent.
+    #[serde(default)]
+    pub initial_tab: Option<String>,
+    #[serde(default)]
+    pub sections: Vec<PickerSection>,
+    #[serde(default)]
+    pub actions: Vec<PickerAction>,
 }
 
 /// One row a query-driven picker is given for a query: an item with the
@@ -634,6 +659,9 @@ pub enum PickerResult {
         id: String,
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         alternate: bool,
+        /// The IDs of the rows opened to reach the list the row was in.
+        #[serde(default)]
+        path: Vec<String>,
     },
     /// An action was chosen on the row `id`.
     Action {
@@ -641,6 +669,9 @@ pub enum PickerResult {
         action: String,
         /// The text of the field when the picker's rows were last shown.
         query: String,
+        /// The IDs of the rows opened to reach the list the row was in.
+        #[serde(default)]
+        path: Vec<String>,
     },
     Dismissed,
 }

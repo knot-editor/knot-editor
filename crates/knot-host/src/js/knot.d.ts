@@ -2834,6 +2834,24 @@ declare module "knot" {
      * no `hint` of its own.
      * @throws TypeError when an ID names none of `actions`. */
     readonly actions?: readonly string[] | null;
+    /** Accepting the row (Enter, → with the caret at the end of the query, or
+     * a click) opens a list of its own in place, answered by the picker's
+     * `onOpen`, instead of settling; the row shows a "›". Cmd+K still lists
+     * its `actions`.
+     * @throws TypeError when the picker has no `onOpen`. */
+    readonly opens?: boolean;
+  }
+  /** A list a row opens: the options of a picker that describe one list. Its
+   * rows may open further lists. Exactly one of `items` and `onQuery` gives
+   * the rows. */
+  export interface PickerLevel {
+    readonly title: string;
+    readonly items?: readonly PickerItem[];
+    readonly onQuery?: PickerOptions["onQuery"];
+    readonly sections?: readonly PickerSection[];
+    readonly actions?: readonly PickerAction[];
+    readonly tabs?: readonly PickerTab[];
+    readonly initialTab?: string;
   }
   /** One action a picker offers on its rows. */
   export interface PickerAction {
@@ -2864,10 +2882,12 @@ declare module "knot" {
   }
   /** Selection, an action chosen on a row, or explicit dismissal; dismissal
    * is not an operational failure. `alternate` is true when the row was
-   * accepted with the alternate accept key, and is absent otherwise. */
+   * accepted with the alternate accept key, and is absent otherwise. `path`
+   * is the IDs of the rows opened to reach the list the row was in, empty at
+   * the top level. */
   export type PickerResult = Readonly<
-    | { kind: "selected"; id: string; alternate?: true }
-    | { kind: "action"; id: string; action: string; query: string }
+    | { kind: "selected"; id: string; path: readonly string[]; alternate?: true }
+    | { kind: "action"; id: string; action: string; query: string; path: readonly string[] }
     | { kind: "dismissed" }>;
   /** Accepted text or explicit dismissal. `highlighted` is the index of the
    * completion highlighted when the text was accepted, or null when none was:
@@ -2956,7 +2976,25 @@ declare module "knot" {
      * a preview after dismissal is the caller's job. A throw stops further
      * calls and is rethrown once the picker settles.
      */
-    readonly onHighlight?: (id: string | null) => void | Promise<void>;
+    readonly onHighlight?: (id: string | null, path: readonly string[]) => void | Promise<void>;
+    /**
+     * Answers the list a row with `opens` shows. `path` is the IDs of the
+     * rows opened from the top, the last being the row just opened. Enter or
+     * → on such a row calls it, freezes the field until the answer applies,
+     * and shows the list in place under a fresh query; ← on an empty query or
+     * Esc returns to the list above with its query and highlight, and Esc at
+     * the top level dismisses. A list's `onQuery`, `onHighlight`, and the
+     * `path` of results work as at the top level. A throw is rethrown once
+     * the picker settles.
+     */
+    readonly onOpen?: (path: readonly string[]) => PickerLevel | Promise<PickerLevel>;
+    /**
+     * The IDs of rows to open when the picker shows, outermost first, so a
+     * caller can start deep and still let ← climb. Calls `onOpen` for each
+     * prefix before showing. `query` starts in the deepest list.
+     * @throws TypeError without `onOpen`.
+     */
+    readonly path?: readonly string[];
   }
   /** One completion listed under an input. */
   export interface InputCompletion {

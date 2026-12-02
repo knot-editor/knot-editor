@@ -433,6 +433,26 @@ if (picked.kind === "action" && picked.action === "rename") {
 }
 ```
 
+A row with `opens: true` shows a "›" and, on Enter or → at the end of the
+query, opens a list of its own in place instead of settling. `onOpen(path)`
+answers it with a level, `{ title, items | onQuery, sections?, actions?, tabs? }`,
+whose rows may open further levels; `path` is the IDs of the rows opened from
+the top. ← on an empty query or Esc goes back with the earlier query and
+highlight, and Esc at the top dismisses. Results carry the `path` of the list
+the row was in (empty at the top), and `onHighlight(id, path)` reports it too.
+Pass `path` to open the levels when the picker shows, so ← still climbs.
+
+```js
+const picked = await workbench.showPicker({
+  title: "Repositories",
+  items: [{ id: "knot", label: "knot", opens: true }],
+  onOpen: (path) => ({
+    title: path[0],
+    items: [{ id: "pull", label: "Pull" }, { id: "branches", label: "Branches", opens: true }],
+  }),
+});
+```
+
 Pass `onHighlight` to preview the highlighted item as the user moves through
 the list. The callback runs inside the awaiting command, one call at a time, and
 undoing a preview after dismissal is the caller's job:

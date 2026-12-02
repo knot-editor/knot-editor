@@ -72,9 +72,31 @@ pub(crate) struct PickerEntry {
     pub(crate) disabled: bool,
     /// The IDs of the picker's actions the row offers, in order.
     pub(crate) actions: Vec<String>,
+    /// Accepting the row opens a nested list of its own.
+    pub(crate) opens: bool,
     /// Byte ranges of the label and description a supplied row highlights.
     pub(crate) label_matches: Vec<Range<usize>>,
     pub(crate) description_matches: Vec<Range<usize>>,
+}
+
+impl From<knot_protocol::PickerItem> for PickerEntry {
+    fn from(item: knot_protocol::PickerItem) -> Self {
+        Self {
+            id: Some(item.id),
+            description: item.description,
+            detail: item.detail,
+            hint: item.hint,
+            icon: item.icon,
+            selected: item.selected,
+            tabs: item.tabs,
+            section: item.section,
+            badge: item.badge,
+            disabled: item.disabled,
+            actions: item.actions,
+            opens: item.opens,
+            ..Self::new(item.label)
+        }
+    }
 }
 
 impl PickerEntry {
@@ -104,6 +126,82 @@ pub(crate) enum PickerEvent {
     /// ID is given, changed and the owner should answer with
     /// [`Picker::supply`].
     Queried(String, Option<String>),
+    /// The row with the last ID of the path was accepted and opens a list:
+    /// the owner should answer with [`Picker::push_level`], or
+    /// [`Picker::cancel_open`] when it cannot.
+    Open(Vec<String>),
+}
+
+/// What the owner of a picker is asked to answer.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) enum PickerRequest {
+    /// The rows for a query and tab of the list at `path`.
+    Rows {
+        query: String,
+        tab: Option<String>,
+        path: Vec<String>,
+    },
+    /// The list the row at the end of `path` opens.
+    Open(Vec<String>),
+}
+
+/// The highlighted row's ID, `None` when nothing matches, and the path of
+/// the list it is in.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct PickerHighlight {
+    pub(crate) id: Option<String>,
+    pub(crate) path: Vec<String>,
+}
+
+/// A list a row opens: its rows, or none when the owner supplies them per
+/// query, and what the list declares.
+pub(crate) struct PickerLevel {
+    pub(crate) title: String,
+    pub(crate) entries: Option<Vec<PickerEntry>>,
+    pub(crate) tabs: Vec<PickerTab>,
+    pub(crate) initial_tab: usize,
+    pub(crate) sections: Vec<PickerSection>,
+    pub(crate) actions: Vec<PickerAction>,
+}
+
+impl From<knot_protocol::PickerLevel> for PickerLevel {
+    fn from(level: knot_protocol::PickerLevel) -> Self {
+        let initial_tab = level
+            .initial_tab
+            .and_then(|id| level.tabs.iter().position(|tab| tab.id == id))
+            .unwrap_or(0);
+        Self {
+            title: level.title,
+            entries: (!level.queried).then(|| level.items.into_iter().map(Into::into).collect()),
+            tabs: level
+                .tabs
+                .into_iter()
+                .map(|tab| PickerTab {
+                    id: tab.id,
+                    label: tab.label,
+                    placeholder: tab.placeholder,
+                })
+                .collect(),
+            initial_tab,
+            sections: level
+                .sections
+                .into_iter()
+                .map(|section| PickerSection {
+                    id: section.id,
+                    label: section.label,
+                })
+                .collect(),
+            actions: level
+                .actions
+                .into_iter()
+                .map(|action| PickerAction {
+                    id: action.id,
+                    label: action.label,
+                    icon: action.icon,
+                })
+                .collect(),
+        }
+    }
 }
 
 /// One scope tab of a picker.
@@ -130,10 +228,13 @@ pub(crate) struct PickerAction {
     pub(crate) icon: Option<knot_protocol::IconRef>,
 }
 
-/// The rows of a picker while it shows one row's actions in their place.
+/// The rows of a picker while another list is shown in their place: one
+/// row's actions, or the list that row opened.
 struct SavedRows {
-    /// The ID and label of the row the actions belong to.
+    /// The ID of the row the other list belongs to.
     item: String,
+    title: Option<SharedString>,
+    actions: Vec<PickerAction>,
     query: String,
     entries: Vec<PickerEntry>,
     matches: Vec<PickerMatch>,
@@ -178,6 +279,12 @@ pub(crate) struct Picker {
     actions: Vec<PickerAction>,
     /// The rows set aside while the list shows one row's actions.
     in_actions: Option<Box<SavedRows>>,
+    /// The lists above the one shown, outermost first; each set aside while
+    /// the row it opened is shown.
+    levels: Vec<SavedRows>,
+    /// The path of the row accepted to open a list the owner has not
+    /// answered yet. The field is frozen meanwhile.
+    opening: Option<Vec<String>>,
     /// The highlighted entry last reported.
     highlighted: Option<usize>,
     input: Entity<TextInput>,
@@ -251,6 +358,8 @@ impl Picker {
             selected: 0,
             actions: Vec::new(),
             in_actions: None,
+            levels: Vec::new(),
+            opening: None,
             highlighted: None,
             input,
             scroll: UniformListScrollHandle::new(),
@@ -330,7 +439,7 @@ impl Picker {
     /// the row offers none, or the list already shows actions.
     pub(crate) fn show_actions(&mut self, only_at_end: bool, cx: &mut Context<Self>) -> bool {
         if self.in_actions.is_some()
-            || self.confirm_pending
+            || self.frozen()
             || (only_at_end && !self.input.read(cx).caret_at_end())
         {
             return false;
@@ -338,6 +447,10 @@ impl Picker {
         let Some(entry) = self.selected_entry() else {
             return false;
         };
+        if only_at_end && self.entries[entry].opens {
+            self.confirm_entry(entry, cx);
+            return true;
+        }
         let item = &self.entries[entry];
         let offered: Vec<PickerEntry> = item
             .actions
@@ -353,19 +466,7 @@ impl Picker {
         let Some(id) = item.id.clone().filter(|_| !offered.is_empty()) else {
             return false;
         };
-        let saved = SavedRows {
-            item: id,
-            query: self.query(cx),
-            entries: std::mem::replace(&mut self.entries, offered),
-            matches: std::mem::take(&mut self.matches),
-            lines: std::mem::take(&mut self.lines),
-            sections: std::mem::take(&mut self.sections),
-            tabs: std::mem::take(&mut self.tabs),
-            active_tab: std::mem::take(&mut self.active_tab),
-            selected: self.selected,
-            supplied: std::mem::take(&mut self.supplied),
-            answered: self.answered.take(),
-        };
+        let saved = self.set_aside(id, offered, cx);
         let placeholder = SharedString::from(item_label);
         self.in_actions = Some(Box::new(saved));
         self.input.update(cx, |input, cx| {
@@ -377,13 +478,29 @@ impl Picker {
         true
     }
 
-    /// Put the rows, query, and highlight back after the actions. False
-    /// when the list does not show actions.
-    pub(crate) fn leave_actions(&mut self, cx: &mut Context<Self>) -> bool {
-        let Some(saved) = self.in_actions.take() else {
-            return false;
-        };
-        let saved = *saved;
+    /// Set the shown rows aside, leaving `entries` unsectioned and untabbed.
+    fn set_aside(&mut self, item: String, entries: Vec<PickerEntry>, cx: &App) -> SavedRows {
+        SavedRows {
+            item,
+            title: self.title.clone(),
+            actions: self.actions.clone(),
+            query: self.query(cx),
+            entries: std::mem::replace(&mut self.entries, entries),
+            matches: std::mem::take(&mut self.matches),
+            lines: std::mem::take(&mut self.lines),
+            sections: std::mem::take(&mut self.sections),
+            tabs: std::mem::take(&mut self.tabs),
+            active_tab: std::mem::take(&mut self.active_tab),
+            selected: self.selected,
+            supplied: std::mem::take(&mut self.supplied),
+            answered: self.answered.take(),
+        }
+    }
+
+    /// Put set-aside rows, query, and highlight back.
+    fn restore(&mut self, saved: SavedRows, cx: &mut Context<Self>) {
+        self.title = saved.title;
+        self.actions = saved.actions;
         self.entries = saved.entries;
         self.matches = saved.matches;
         self.lines = saved.lines;
@@ -398,13 +515,126 @@ impl Picker {
         self.update_placeholder(cx);
         self.scroll_to_selected(ScrollStrategy::Center);
         cx.notify();
+    }
+
+    /// Put the rows, query, and highlight back after the actions. False
+    /// when the list does not show actions.
+    pub(crate) fn leave_actions(&mut self, cx: &mut Context<Self>) -> bool {
+        let Some(saved) = self.in_actions.take() else {
+            return false;
+        };
+        self.restore(*saved, cx);
         true
+    }
+
+    /// The IDs of the rows opened to reach the list shown.
+    pub(crate) fn path(&self) -> Vec<String> {
+        self.levels.iter().map(|level| level.item.clone()).collect()
+    }
+
+    /// Show the list above the current one again, with its query and
+    /// highlight. False at the top level.
+    pub(crate) fn pop_level(&mut self, cx: &mut Context<Self>) -> bool {
+        let Some(saved) = self.levels.pop() else {
+            return false;
+        };
+        self.restore(saved, cx);
+        if self.supplied && self.answered.is_none() {
+            cx.emit(PickerEvent::Queried(self.query(cx), self.active_tab_id()));
+        }
+        self.highlighted = self.selected_entry();
+        cx.emit(PickerEvent::Highlighted(self.highlighted));
+        true
+    }
+
+    /// Show `level` in place of the list, under the row accepted to open it
+    /// at `path`, and highlight the row `path` names in the list left, when
+    /// it is there. Ignored unless that row was accepted and awaits it.
+    pub(crate) fn push_level(
+        &mut self,
+        path: &[String],
+        level: PickerLevel,
+        cx: &mut Context<Self>,
+    ) {
+        if self.opening.as_deref() != Some(path) {
+            return;
+        }
+        self.opening = None;
+        self.open_level(path.last().cloned().unwrap_or_default(), level, cx);
+    }
+
+    /// Show `level` for the row `item` of the list shown.
+    pub(crate) fn open_level(&mut self, item: String, level: PickerLevel, cx: &mut Context<Self>) {
+        let PickerLevel {
+            title,
+            entries,
+            tabs,
+            initial_tab,
+            sections,
+            actions,
+        } = level;
+        if let Some(row) = self
+            .matches
+            .iter()
+            .position(|found| self.entries[found.entry].id.as_deref() == Some(item.as_str()))
+        {
+            self.selected = row;
+        }
+        let supplied = entries.is_none();
+        let saved = self.set_aside(item, entries.unwrap_or_default(), cx);
+        self.levels.push(saved);
+        self.title = Some(title.into());
+        self.supplied = supplied;
+        self.actions = actions;
+        self.sections = sections;
+        self.tabs = tabs;
+        self.active_tab = if initial_tab < self.tabs.len() {
+            initial_tab
+        } else {
+            0
+        };
+        self.input
+            .update(cx, |input, cx| input.set_text_quietly("", cx));
+        self.update_placeholder(cx);
+        self.mark_actions();
+        self.refilter("", cx);
+        if let Some(row) = self
+            .matches
+            .iter()
+            .position(|found| self.entries[found.entry].selected)
+        {
+            self.selected = row;
+            self.scroll_to_selected(ScrollStrategy::Center);
+        }
+        if self.supplied {
+            cx.emit(PickerEvent::Queried(String::new(), self.active_tab_id()));
+        }
+        self.highlighted = self.selected_entry();
+        cx.emit(PickerEvent::Highlighted(self.highlighted));
+        cx.notify();
+    }
+
+    /// Stop waiting for the list a row was to open.
+    pub(crate) fn cancel_open(&mut self, cx: &mut Context<Self>) {
+        if self.opening.take().is_some() {
+            cx.notify();
+        }
+    }
+
+    /// Whether the owner supplies the rows shown.
+    pub(crate) fn is_supplied(&self) -> bool {
+        self.supplied
+    }
+
+    /// Whether the field is frozen until the owner answers.
+    fn frozen(&self) -> bool {
+        self.confirm_pending || self.opening.is_some()
     }
 
     /// Choose `action` on the highlighted row; false when it does not offer
     /// it.
     pub(crate) fn run_action(&mut self, action: &str, cx: &mut Context<Self>) -> bool {
-        if self.in_actions.is_some() || self.confirm_pending {
+        if self.in_actions.is_some() || self.frozen() {
             return false;
         }
         let Some(entry) = self.selected_entry().map(|entry| &self.entries[entry]) else {
@@ -427,7 +657,7 @@ impl Picker {
     pub(crate) fn confirm_alternate(&mut self, cx: &mut Context<Self>) {
         if self.in_actions.is_some() {
             self.confirm(cx);
-        } else if !self.confirm_pending
+        } else if !self.frozen()
             && (!self.supplied || self.answered == Some((self.query(cx), self.active_tab_id())))
             && let Some(entry) = self
                 .selected_entry()
@@ -449,6 +679,12 @@ impl Picker {
                 ));
             }
             None if self.entries[entry].disabled => {}
+            None if self.entries[entry].opens => {
+                let mut path = self.path();
+                path.extend(self.entries[entry].id.clone());
+                self.opening = Some(path.clone());
+                cx.emit(PickerEvent::Open(path));
+            }
             None => cx.emit(PickerEvent::Confirmed(entry)),
         }
     }
@@ -511,11 +747,11 @@ impl Picker {
     /// Whether → at the caret would show the highlighted row's actions.
     pub(crate) fn right_shows_actions(&self, cx: &App) -> bool {
         self.in_actions.is_none()
-            && !self.confirm_pending
+            && !self.frozen()
             && self.input.read(cx).caret_at_end()
-            && self
-                .selected_entry()
-                .is_some_and(|entry| !self.entries[entry].actions.is_empty())
+            && self.selected_entry().is_some_and(|entry| {
+                !self.entries[entry].actions.is_empty() || self.entries[entry].opens
+            })
     }
 
     /// The active tab's ID, when the picker has tabs.
@@ -530,7 +766,7 @@ impl Picker {
         if count < 2 {
             return false;
         }
-        if !self.confirm_pending {
+        if !self.frozen() {
             let next = (self.active_tab as isize + delta).rem_euclid(count as isize);
             self.select_tab(next as usize, cx);
         }
@@ -538,7 +774,7 @@ impl Picker {
     }
 
     fn select_tab(&mut self, tab: usize, cx: &mut Context<Self>) {
-        if tab >= self.tabs.len() || tab == self.active_tab || self.confirm_pending {
+        if tab >= self.tabs.len() || tab == self.active_tab || self.frozen() {
             return;
         }
         self.active_tab = tab;
@@ -610,9 +846,12 @@ impl Picker {
         });
     }
 
-    /// The query of the rows: the one set aside while the list shows a
-    /// row's actions.
+    /// The query of the top-level list: the one set aside while the picker
+    /// shows a row's actions or a nested list.
     pub(crate) fn rows_query(&self, cx: &App) -> String {
+        if let Some(root) = self.levels.first() {
+            return root.query.clone();
+        }
         match &self.in_actions {
             Some(saved) => saved.query.clone(),
             None => self.query(cx),
@@ -630,12 +869,21 @@ impl Picker {
     /// may now name another row.
     pub(crate) fn supply(
         &mut self,
+        path: &[String],
         query: &str,
         tab: Option<&str>,
         entries: Vec<PickerEntry>,
         cx: &mut Context<Self>,
     ) {
-        if !self.supplied || self.query(cx) != query || self.active_tab_id().as_deref() != tab {
+        if !self.supplied
+            || self.query(cx) != query
+            || self.active_tab_id().as_deref() != tab
+            || self
+                .levels
+                .iter()
+                .map(|level| level.item.as_str())
+                .ne(path.iter().map(String::as_str))
+        {
             return;
         }
         self.matches = entries
@@ -757,6 +1005,9 @@ impl Picker {
     }
 
     pub(crate) fn confirm(&mut self, cx: &mut Context<Self>) {
+        if self.opening.is_some() {
+            return;
+        }
         if self.supplied && self.answered != Some((self.query(cx), self.active_tab_id())) {
             if !std::mem::replace(&mut self.confirm_pending, true) {
                 cx.emit(PickerEvent::Pending);
@@ -771,18 +1022,21 @@ impl Picker {
     /// Handle a key the keymap left unclaimed, the query field first; false
     /// when the picker ignores it.
     pub(crate) fn key_down(&mut self, keystroke: &Keystroke, cx: &mut Context<Self>) -> bool {
-        if self.confirm_pending {
+        if self.frozen() {
             if keystroke.key.eq_ignore_ascii_case("escape") {
                 cx.emit(PickerEvent::Dismissed);
             }
             return true;
         }
         let key = keystroke.key.to_lowercase();
-        if self.in_actions.is_some()
-            && (key == "escape" || (key == "left" && self.query(cx).is_empty()))
-        {
-            self.leave_actions(cx);
-            return true;
+        if key == "escape" || (key == "left" && self.query(cx).is_empty()) {
+            if self.in_actions.is_some() {
+                self.leave_actions(cx);
+                return true;
+            }
+            if self.pop_level(cx) {
+                return true;
+            }
         }
         if self
             .input
@@ -804,7 +1058,7 @@ impl Picker {
 
     /// Type `text` into the query.
     pub(crate) fn insert_text(&mut self, text: &str, cx: &mut Context<Self>) {
-        if self.confirm_pending {
+        if self.frozen() {
             return;
         }
         self.input
@@ -975,6 +1229,9 @@ pub(crate) fn picker_row(
                     .text_color(muted)
                     .child(hint),
             )
+        })
+        .when(entry.opens, |line| {
+            line.child(div().flex_shrink_0().text_color(muted).child("›"))
         });
     div()
         .h(px(row_height))
@@ -1209,7 +1466,8 @@ mod tests {
     use gpui::{AppContext as _, Entity, TestAppContext};
 
     use super::{
-        ListLine, Picker, PickerAction, PickerEntry, PickerEvent, PickerSection, PickerTab,
+        ListLine, Picker, PickerAction, PickerEntry, PickerEvent, PickerLevel, PickerSection,
+        PickerTab,
     };
 
     fn entry(label: &str, description: Option<&str>) -> PickerEntry {
@@ -1418,6 +1676,7 @@ mod tests {
         };
         picker.update(cx, |picker, cx| {
             picker.supply(
+                &[],
                 "",
                 None,
                 vec![row("zed", vec![]), row("alpha", vec![0..2])],
@@ -1433,10 +1692,11 @@ mod tests {
         });
         picker.update(cx, |picker, cx| {
             // An answer to an earlier query is dropped.
-            picker.supply("", None, vec![row("stale", vec![])], cx);
+            picker.supply(&[], "", None, vec![row("stale", vec![])], cx);
             assert_eq!(labels(picker), ["zed", "alpha"]);
             // The matcher plays no part: a row the query cannot match shows.
             picker.supply(
+                &[],
                 "a",
                 None,
                 vec![row("beta", vec![]), row("omega", vec![])],
@@ -1477,7 +1737,7 @@ mod tests {
             ..PickerEntry::new(label)
         };
         picker.update(cx, |picker, cx| {
-            picker.supply("", None, vec![row("old")], cx);
+            picker.supply(&[], "", None, vec![row("old")], cx);
             picker.insert_text("ab", cx);
             picker.confirm(cx);
             // A second Enter while waiting announces nothing new; the
@@ -1497,8 +1757,8 @@ mod tests {
         );
         picker.update(cx, |picker, cx| {
             // An answer to an older query does not release it.
-            picker.supply("", None, vec![row("stale")], cx);
-            picker.supply("ab", None, vec![row("new")], cx);
+            picker.supply(&[], "", None, vec![row("stale")], cx);
+            picker.supply(&[], "ab", None, vec![row("new")], cx);
         });
         assert!(events.borrow().contains(&PickerEvent::Confirmed(0)));
         assert_eq!(labels_of(&picker, cx), ["new"]);
@@ -1756,6 +2016,7 @@ mod tests {
         picker.update(cx, |picker, cx| {
             picker.set_sections(vec![section("a", Some("A")), section("b", Some("B"))], cx);
             picker.supply(
+                &[],
                 "",
                 None,
                 vec![
@@ -1917,13 +2178,13 @@ mod tests {
         };
         picker.update(cx, |picker, cx| {
             picker.set_tabs(tabs(), 0, cx);
-            picker.supply("", Some("all"), vec![row("everything")], cx);
+            picker.supply(&[], "", Some("all"), vec![row("everything")], cx);
             assert!(picker.cycle_tab(1, cx));
             // The old rows stay until the new tab is answered.
             assert_eq!(picker.visible_labels(), ["everything"]);
-            picker.supply("", Some("all"), vec![row("stale")], cx);
+            picker.supply(&[], "", Some("all"), vec![row("stale")], cx);
             assert_eq!(picker.visible_labels(), ["everything"]);
-            picker.supply("", Some("files"), vec![row("main.rs")], cx);
+            picker.supply(&[], "", Some("files"), vec![row("main.rs")], cx);
             assert_eq!(picker.visible_labels(), ["main.rs"]);
             // Enter on rows for another tab waits for the answer.
             assert!(picker.cycle_tab(1, cx));
@@ -1938,6 +2199,240 @@ mod tests {
             !events
                 .iter()
                 .any(|event| matches!(event, PickerEvent::Confirmed(_)))
+        );
+    }
+    fn opening(label: &str) -> PickerEntry {
+        PickerEntry {
+            id: Some(label.to_owned()),
+            opens: true,
+            ..PickerEntry::new(label)
+        }
+    }
+
+    fn leaf(label: &str) -> PickerEntry {
+        PickerEntry {
+            id: Some(label.to_owned()),
+            ..PickerEntry::new(label)
+        }
+    }
+
+    fn level(title: &str, entries: Option<Vec<PickerEntry>>) -> PickerLevel {
+        PickerLevel {
+            title: title.to_owned(),
+            entries,
+            tabs: Vec::new(),
+            initial_tab: 0,
+            sections: Vec::new(),
+            actions: Vec::new(),
+        }
+    }
+
+    fn path(ids: &[&str]) -> Vec<String> {
+        ids.iter().map(|id| (*id).to_owned()).collect()
+    }
+
+    fn recorded(picker: &Entity<Picker>, cx: &mut TestAppContext) -> Rc<RefCell<Vec<PickerEvent>>> {
+        let events = Rc::new(RefCell::new(Vec::new()));
+        let seen = events.clone();
+        let subscription = cx.update(|cx| {
+            cx.subscribe(picker, move |_, event: &PickerEvent, _| {
+                seen.borrow_mut().push(event.clone());
+            })
+        });
+        std::mem::forget(subscription);
+        events
+    }
+
+    #[gpui::test]
+    fn an_opening_row_asks_for_its_list_and_freezes_until_it_is_answered(cx: &mut TestAppContext) {
+        let picker = picker(vec![leaf("plain"), opening("repo")], cx);
+        let events = recorded(&picker, cx);
+        picker.update(cx, |picker, cx| {
+            picker.move_selection(1, cx);
+            picker.confirm(cx);
+            // Frozen: typing and a second Enter do nothing.
+            picker.insert_text("x", cx);
+            assert_eq!(picker.query(cx), "");
+            picker.confirm(cx);
+            // An answer for another row is ignored.
+            picker.push_level(&path(&["other"]), level("Other", Some(vec![])), cx);
+            assert_eq!(picker.path(), Vec::<String>::new());
+            picker.push_level(
+                &path(&["repo"]),
+                level("Repo", Some(vec![leaf("pull"), opening("stash")])),
+                cx,
+            );
+            assert_eq!(picker.path(), path(&["repo"]));
+            assert_eq!(picker.title(), Some("Repo"));
+            assert_eq!(labels(picker), ["pull", "stash"]);
+        });
+        assert_eq!(
+            events
+                .borrow()
+                .iter()
+                .filter(|event| matches!(event, PickerEvent::Open(_)))
+                .count(),
+            1
+        );
+        assert!(
+            events
+                .borrow()
+                .contains(&PickerEvent::Open(path(&["repo"])))
+        );
+    }
+
+    #[gpui::test]
+    fn going_back_restores_each_level_with_its_query_and_highlight(cx: &mut TestAppContext) {
+        let picker = picker(vec![leaf("alpha"), opening("beta"), opening("gamma")], cx);
+        picker.update(cx, |picker, cx| {
+            picker.set_query("a", cx);
+            assert_eq!(labels(picker), ["alpha", "beta", "gamma"]);
+            picker.move_selection(2, cx);
+            assert_eq!(picker.selected_entry(), Some(2));
+            picker.confirm(cx);
+            picker.push_level(
+                &path(&["gamma"]),
+                level("Gamma", Some(vec![leaf("one"), opening("two")])),
+                cx,
+            );
+            assert_eq!(picker.query(cx), "");
+            picker.move_selection(1, cx);
+            picker.confirm(cx);
+            picker.push_level(
+                &path(&["gamma", "two"]),
+                level("Two", Some(vec![leaf("deep")])),
+                cx,
+            );
+            assert_eq!(picker.path(), path(&["gamma", "two"]));
+            // The top level's query is the one remembered.
+            assert_eq!(picker.rows_query(cx), "a");
+            assert!(picker.pop_level(cx));
+            assert_eq!(picker.path(), path(&["gamma"]));
+            assert_eq!(labels(picker), ["one", "two"]);
+            assert_eq!(picker.selected_entry(), Some(1));
+            assert!(picker.pop_level(cx));
+            assert_eq!(picker.title(), Some("Pick"));
+            assert_eq!(picker.query(cx), "a");
+            assert_eq!(picker.selected_entry(), Some(2));
+            assert!(!picker.pop_level(cx));
+        });
+    }
+
+    #[gpui::test]
+    fn left_and_escape_pop_a_level_and_escape_at_the_top_dismisses(cx: &mut TestAppContext) {
+        let picker = picker(vec![opening("repo")], cx);
+        let events = recorded(&picker, cx);
+        let key = |name: &str| Keystroke::parse(name).unwrap();
+        picker.update(cx, |picker, cx| {
+            picker.confirm(cx);
+            picker.push_level(
+                &path(&["repo"]),
+                level("Repo", Some(vec![leaf("pull")])),
+                cx,
+            );
+            // ← with text in the field moves the caret instead.
+            picker.insert_text("p", cx);
+            picker.key_down(&key("left"), cx);
+            assert_eq!(picker.path(), path(&["repo"]));
+            picker.set_query("", cx);
+            picker.key_down(&key("left"), cx);
+            assert_eq!(picker.path(), Vec::<String>::new());
+            picker.confirm(cx);
+            picker.push_level(
+                &path(&["repo"]),
+                level("Repo", Some(vec![leaf("pull")])),
+                cx,
+            );
+            picker.key_down(&key("escape"), cx);
+            assert_eq!(picker.path(), Vec::<String>::new());
+            picker.key_down(&key("escape"), cx);
+        });
+        assert!(events.borrow().contains(&PickerEvent::Dismissed));
+    }
+
+    #[gpui::test]
+    fn actions_inside_a_level_come_from_that_level_and_settle_with_its_path(
+        cx: &mut TestAppContext,
+    ) {
+        let picker = picker(vec![opening("repo")], cx);
+        let events = recorded(&picker, cx);
+        picker.update(cx, |picker, cx| {
+            picker.confirm(cx);
+            let mut branches = level(
+                "Branches",
+                Some(vec![with_actions("main", &["checkout"]), leaf("plain")]),
+            );
+            branches.actions = vec![action("checkout")];
+            picker.push_level(&path(&["repo"]), branches, cx);
+            assert!(picker.show_actions(false, cx));
+            assert_eq!(labels(picker), ["CHECKOUT"]);
+            assert_eq!(picker.path(), path(&["repo"]));
+            picker.confirm(cx);
+        });
+        assert!(events.borrow().contains(&PickerEvent::Action(
+            "main".into(),
+            "checkout".into(),
+            String::new()
+        )));
+        // Leaving the action list returns to the level, not above it.
+        picker.update(cx, |picker, cx| {
+            assert!(picker.leave_actions(cx));
+            assert_eq!(picker.path(), path(&["repo"]));
+            assert_eq!(labels(picker), ["main", "plain"]);
+        });
+    }
+
+    #[gpui::test]
+    fn a_queried_level_asks_for_its_rows_and_drops_answers_for_other_levels(
+        cx: &mut TestAppContext,
+    ) {
+        let picker = picker(vec![opening("repo")], cx);
+        let events = recorded(&picker, cx);
+        picker.update(cx, |picker, cx| {
+            picker.confirm(cx);
+            picker.push_level(&path(&["repo"]), level("Files", None), cx);
+            // An answer meant for the top level does not apply.
+            picker.supply(&[], "", None, vec![leaf("stale")], cx);
+            assert!(labels(picker).is_empty());
+            picker.supply(&path(&["repo"]), "", None, vec![leaf("main.rs")], cx);
+            assert_eq!(labels(picker), ["main.rs"]);
+            assert!(picker.pop_level(cx));
+            assert_eq!(labels(picker), ["repo"]);
+        });
+        assert!(
+            events
+                .borrow()
+                .contains(&PickerEvent::Queried(String::new(), None))
+        );
+    }
+
+    #[gpui::test]
+    fn an_open_that_fails_unfreezes_the_picker(cx: &mut TestAppContext) {
+        let picker = picker(vec![opening("repo")], cx);
+        picker.update(cx, |picker, cx| {
+            picker.confirm(cx);
+            picker.cancel_open(cx);
+            picker.insert_text("r", cx);
+            assert_eq!(picker.query(cx), "r");
+        });
+    }
+
+    #[gpui::test]
+    fn right_opens_a_row_that_opens_and_cmd_k_still_lists_its_actions(cx: &mut TestAppContext) {
+        let mut row = opening("repo");
+        row.actions = vec!["more".into()];
+        let picker = picker(vec![row], cx);
+        let events = recorded(&picker, cx);
+        picker.update(cx, |picker, cx| {
+            picker.set_actions(vec![action("more")], cx);
+            assert!(picker.show_actions(false, cx));
+            assert!(picker.leave_actions(cx));
+            assert!(picker.show_actions(true, cx));
+        });
+        assert!(
+            events
+                .borrow()
+                .contains(&PickerEvent::Open(path(&["repo"])))
         );
     }
 }

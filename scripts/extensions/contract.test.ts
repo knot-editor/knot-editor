@@ -340,6 +340,26 @@ await workbench.showPicker({
   tabs: [{ id: "all", label: "All" }],
   items: [{ id: "a", label: "A", tabs: ["all"] }],
 });
+await workbench.showPicker({
+  title: "Nested",
+  path: ["a"],
+  items: [{ id: "a", label: "A", opens: true }],
+  onHighlight: (id: string | null, path: readonly string[]) => void [id, path],
+  onOpen: async (path: readonly string[]) => ({
+    title: path.join("/"),
+    onQuery: (query: string) => [{ id: query, label: query, opens: true }],
+    actions: [{ id: "go", label: "Go" }],
+  }),
+});
+const nested: import("knot").PickerResult = await workbench.showPicker({ title: "Nested", items: [] });
+if (nested.kind === "selected") {
+  const path: readonly string[] = nested.path;
+  void path;
+}
+// @ts-expect-error onOpen receives the path of opened rows
+await workbench.showPicker({ title: "Bad", items: [], onOpen: (path: string) => ({ title: path, items: [] }) });
+// @ts-expect-error a level needs a title
+await workbench.showPicker({ title: "Bad", items: [], onOpen: () => ({ items: [] }) });
 const typed: import("knot").InputResult = await workbench.showInput({
   title: "Name", value: "seed", target: opened.presentation.target.window,
 });

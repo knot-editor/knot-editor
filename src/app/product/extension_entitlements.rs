@@ -53,6 +53,7 @@ impl KnotWindow {
                         section: None,
                         badge: None,
                         actions: Vec::new(),
+                        opens: false,
                         disabled: false,
                         detail: None,
                         hint: None,
@@ -70,7 +71,8 @@ impl KnotWindow {
             let Ok(Ok(receiver)) = receiver else {
                 return;
             };
-            let Ok(crate::app::transient::TransientOutcome::Picker(name)) = receiver.await else {
+            let Ok(crate::app::transient::TransientOutcome::Picker(name, _)) = receiver.await
+            else {
                 return;
             };
             let toggled = host.update(cx, |host, cx| {

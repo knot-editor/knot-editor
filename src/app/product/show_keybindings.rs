@@ -41,7 +41,7 @@ impl KnotWindow {
             return;
         };
         let task = cx.spawn(async move |this, cx| {
-            let Ok(TransientOutcome::Picker(id)) = receiver.await else {
+            let Ok(TransientOutcome::Picker(id, _)) = receiver.await else {
                 return;
             };
             let Some(command) = id
@@ -85,6 +85,7 @@ fn keybinding_item(
         section: None,
         badge: None,
         actions: Vec::new(),
+        opens: false,
         disabled: false,
         icon: None,
         selected: false,
