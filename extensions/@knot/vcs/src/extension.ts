@@ -740,7 +740,10 @@ export async function start(): Promise<Disposable> {
     const { backend, root } = follow.repository;
     const { text } = await buffer.snapshot();
     // The staged text is the baseline when the backend reports none; an untracked file has neither.
-    if (staging ? text === (follow.staged ?? follow.baseline) : follow.staged === null) commands.unavailable();
+    if (staging ? text === (follow.staged ?? follow.baseline) : follow.staged === null) {
+      await workbench.showNotice({ title: "Version Control", message: staging ? "Nothing to stage." : "Nothing to unstage." });
+      return;
+    }
     try {
       const client = await backendContract(backend).client();
       if (staging) await client.stage({ repository: root, path: follow.uri, text });

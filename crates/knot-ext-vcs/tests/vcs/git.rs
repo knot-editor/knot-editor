@@ -471,11 +471,12 @@ fn stage_file_and_unstage_file_move_the_whole_file_through_the_index(cx: &mut Te
     wait_until(cx, |cx| bars(&window, 0, cx) == both("diff.modified"));
     window.focus_document(cx);
 
-    // Nothing is staged yet, so there is nothing to unstage.
+    // Nothing is staged yet: unstaging only shows a notice.
     assert_eq!(
         window.run_command("vcs.unstageFile", cx),
-        CommandOutcome::Unavailable
+        CommandOutcome::Completed
     );
+    assert!(cached_changes(directory.path()).is_empty());
     assert_eq!(
         window.run_command("vcs.stageFile", cx),
         CommandOutcome::Completed
@@ -486,7 +487,7 @@ fn stage_file_and_unstage_file_move_the_whole_file_through_the_index(cx: &mut Te
     assert_eq!(cached_changes(directory.path()), ["-b", "+B", "-d", "+D"]);
     assert_eq!(
         window.run_command("vcs.stageFile", cx),
-        CommandOutcome::Unavailable
+        CommandOutcome::Completed
     );
 
     assert_eq!(
