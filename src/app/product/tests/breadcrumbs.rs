@@ -72,7 +72,18 @@ fn a_files_editor_lays_out_the_strip_and_an_untitled_one_does_not(cx: &mut TestA
 fn dropdown_fixture(cx: &mut TestAppContext) -> (Entity<KnotWindow>, gpui::AnyWindowHandle) {
     let documents = install_globals(cx);
     let (filesystems, provider) = memory_filesystems_with_provider();
-    for file in ["src/main.txt", "src/lib.txt", "src/Zed.txt", "README.txt"] {
+    for directory in ["src/util", "src/util/inner"] {
+        provider
+            .seed_directory(ResourceUri::parse(&format!("mem://product/{directory}")).unwrap())
+            .unwrap();
+    }
+    for file in [
+        "src/main.txt",
+        "src/lib.txt",
+        "src/Zed.txt",
+        "src/util/deep.txt",
+        "README.txt",
+    ] {
         provider
             .seed_file(
                 ResourceUri::parse(&format!("mem://product/{file}")).unwrap(),
@@ -80,9 +91,6 @@ fn dropdown_fixture(cx: &mut TestAppContext) -> (Entity<KnotWindow>, gpui::AnyWi
             )
             .unwrap();
     }
-    provider
-        .seed_directory(ResourceUri::parse("mem://product/src/util").unwrap())
-        .unwrap();
     cx.set_global(ApplicationFileSystems(filesystems));
     let (window, native_window) = empty_product_window(&documents, cx);
     window.update(cx, |window, cx| {
@@ -108,21 +116,42 @@ fn click_segment(
     settle(cx);
 }
 
-fn rows(window: &Entity<KnotWindow>, cx: &TestAppContext) -> Vec<String> {
+/// The row names of every list of the dropdown, outermost first.
+fn levels(window: &Entity<KnotWindow>, cx: &TestAppContext) -> Vec<Vec<String>> {
     cx.read(|cx| {
         let Some(dropdown) = window.read(cx).breadcrumb_dropdown.as_ref() else {
             return Vec::new();
         };
-        (0..dropdown.list.visible().len())
-            .map(|index| dropdown.list.entry(index).unwrap().entry.name.clone())
+        dropdown
+            .list
+            .levels()
+            .iter()
+            .map(|list| {
+                (0..list.visible().len())
+                    .map(|index| list.entry(index).unwrap().entry.name.clone())
+                    .collect()
+            })
             .collect()
     })
+}
+
+/// The row names of the innermost list.
+fn rows(window: &Entity<KnotWindow>, cx: &TestAppContext) -> Vec<String> {
+    levels(window, cx).pop().unwrap_or_default()
 }
 
 fn selected_row(window: &Entity<KnotWindow>, cx: &TestAppContext) -> Option<String> {
     cx.read(|cx| {
         let dropdown = window.read(cx).breadcrumb_dropdown.as_ref()?;
-        Some(dropdown.list.selected_entry()?.entry.name.clone())
+        Some(
+            dropdown
+                .list
+                .innermost()
+                .selected_entry()?
+                .entry
+                .name
+                .clone(),
+        )
     })
 }
 
@@ -190,7 +219,7 @@ fn a_folder_segment_lists_its_entries_and_the_file_segment_selects_the_file(
         rows(&window, cx),
         ["src", "invalid.txt", "notes.txt", "README.txt"]
     );
-    assert!(bounds(native_window, "breadcrumb-dropdown", cx).is_some());
+    assert!(bounds(native_window, "breadcrumb-dropdown-0", cx).is_some());
     assert!(bounds(native_window, "picker-row-1", cx).is_some());
 
     // Escape closes the list and returns focus to the text.
@@ -213,7 +242,7 @@ fn typing_filters_rows_and_escape_clears_the_query_before_closing(cx: &mut TestA
 
     press(&window, native_window, "z e", cx);
     assert_eq!(rows(&window, cx), ["Zed.txt"]);
-    assert!(bounds(native_window, "breadcrumb-query", cx).is_some());
+    assert!(bounds(native_window, "breadcrumb-query-0", cx).is_some());
     press(&window, native_window, "backspace backspace", cx);
     assert_eq!(rows(&window, cx).len(), 4);
 
@@ -240,10 +269,7 @@ fn enter_opens_the_file_as_a_preview_and_shift_enter_splits(cx: &mut TestAppCont
     click_segment(native_window, "breadcrumb-2", cx);
     press(&window, native_window, "up", cx);
     assert_eq!(selected_row(&window, cx).as_deref(), Some("lib.txt"));
-    // A folder row does nothing yet.
-    press(&window, native_window, "up enter", cx);
-    assert_eq!(selected_row(&window, cx).as_deref(), Some("util"));
-    press(&window, native_window, "down enter", cx);
+    press(&window, native_window, "enter", cx);
     assert!(rows(&window, cx).is_empty());
     assert_eq!(active_uri(&window, cx), "mem://product/src/lib.txt");
     assert_eq!(layout(&window, cx), (panes, tabs + 1, true));
@@ -285,4 +311,123 @@ fn a_listing_after_the_dropdown_closed_changes_nothing(cx: &mut TestAppContext) 
         .simulate_click(gpui::point(px(700.), px(500.)), Modifiers::default());
     settle(cx);
     assert!(rows(&window, cx).is_empty());
+}
+
+#[gpui::test]
+fn right_and_left_open_and_close_nested_levels_and_typing_filters_the_innermost(
+    cx: &mut TestAppContext,
+) {
+    let (window, native_window) = dropdown_fixture(cx);
+    click_segment(native_window, "breadcrumb-0", cx);
+    assert_eq!(levels(&window, cx).len(), 1);
+
+    // Right opens the selected folder, `src`, beside its row.
+    press(&window, native_window, "right", cx);
+    assert_eq!(
+        levels(&window, cx),
+        [
+            vec!["src", "invalid.txt", "notes.txt", "README.txt"],
+            vec!["util", "lib.txt", "main.txt", "Zed.txt"],
+        ]
+    );
+    let parent = bounds(native_window, "breadcrumb-dropdown-0", cx).unwrap();
+    let nested = bounds(native_window, "breadcrumb-dropdown-1", cx).unwrap();
+    assert!(nested.left() >= parent.right());
+    assert!(bounds(native_window, "breadcrumb-dropdown-0", cx).is_some());
+
+    // Right again opens `util`; Right on a file does nothing.
+    press(&window, native_window, "right", cx);
+    assert_eq!(levels(&window, cx)[2], ["inner", "deep.txt"]);
+    press(&window, native_window, "down right", cx);
+    assert_eq!(levels(&window, cx).len(), 3);
+
+    // Typing narrows only the innermost list.
+    press(&window, native_window, "d e", cx);
+    let all = levels(&window, cx);
+    assert_eq!(all[2], ["deep.txt"]);
+    assert_eq!(all[1].len(), 4);
+    assert_eq!(all[0].len(), 4);
+
+    // Escape clears the query, then closes one level at a time; Left too.
+    press(&window, native_window, "escape", cx);
+    assert_eq!(levels(&window, cx)[2].len(), 2);
+    press(&window, native_window, "escape", cx);
+    assert_eq!(levels(&window, cx).len(), 2);
+    press(&window, native_window, "left", cx);
+    assert_eq!(levels(&window, cx).len(), 1);
+    press(&window, native_window, "left", cx);
+    assert_eq!(levels(&window, cx).len(), 1, "the outermost list stays");
+    assert_eq!(focus(&window, cx), crate::app::product::Focus::Popup);
+    press(&window, native_window, "escape", cx);
+    assert!(levels(&window, cx).is_empty());
+    assert_eq!(focus(&window, cx), crate::app::product::Focus::Workbench);
+}
+
+/// Click the row `index` of list `level`, from where it was last painted.
+fn click_row(
+    window: &Entity<KnotWindow>,
+    native_window: gpui::AnyWindowHandle,
+    level: usize,
+    index: usize,
+    cx: &mut TestAppContext,
+) {
+    let center = cx.read(|cx| {
+        let dropdown = window.read(cx).breadcrumb_dropdown.as_ref().unwrap();
+        dropdown.layout.borrow()[level].rows[index].center()
+    });
+    VisualTestContext::from_window(native_window, cx).simulate_click(center, Modifiers::default());
+    settle(cx);
+}
+
+#[gpui::test]
+fn clicking_a_folder_opens_a_level_and_a_file_from_a_nested_level_opens_and_closes_all(
+    cx: &mut TestAppContext,
+) {
+    let (window, native_window) = dropdown_fixture(cx);
+    let (panes, tabs, _) = layout(&window, cx);
+    click_segment(native_window, "breadcrumb-0", cx);
+    cx.refresh().unwrap();
+    click_row(&window, native_window, 0, 0, cx);
+    assert_eq!(levels(&window, cx).len(), 2);
+    assert_eq!(levels(&window, cx)[1][0], "util");
+
+    // A folder of the nested list opens a third list.
+    cx.refresh().unwrap();
+    click_row(&window, native_window, 1, 0, cx);
+    assert_eq!(levels(&window, cx).len(), 3);
+    assert_eq!(levels(&window, cx)[2], ["inner", "deep.txt"]);
+
+    // A folder of the first list closes the lists after it.
+    cx.refresh().unwrap();
+    click_row(&window, native_window, 0, 0, cx);
+    assert_eq!(levels(&window, cx).len(), 2);
+
+    // A click outside every list dismisses them all.
+    VisualTestContext::from_window(native_window, cx)
+        .simulate_click(gpui::point(px(700.), px(500.)), Modifiers::default());
+    settle(cx);
+    assert!(levels(&window, cx).is_empty());
+
+    // A file of a nested list opens in the tab and closes every list.
+    click_segment(native_window, "breadcrumb-0", cx);
+    press(&window, native_window, "right", cx);
+    click_row(&window, native_window, 1, 1, cx);
+    assert!(levels(&window, cx).is_empty());
+    assert_eq!(active_uri(&window, cx), "mem://product/src/lib.txt");
+    assert_eq!(layout(&window, cx), (panes, tabs + 1, true));
+    assert_eq!(focus(&window, cx), crate::app::product::Focus::Workbench);
+}
+
+#[gpui::test]
+fn a_listing_for_a_closed_level_changes_nothing(cx: &mut TestAppContext) {
+    let (window, native_window) = dropdown_fixture(cx);
+    click_segment(native_window, "breadcrumb-0", cx);
+    press(&window, native_window, "right", cx);
+    let generation = cx.read(|cx| window.read(cx).breadcrumb_generation);
+    press(&window, native_window, "left", cx);
+    window.update(cx, |window, cx| {
+        window.apply_breadcrumb_listing(generation, Ok(Vec::new()), cx)
+    });
+    assert_eq!(levels(&window, cx).len(), 1);
+    assert_eq!(rows(&window, cx).len(), 4);
 }

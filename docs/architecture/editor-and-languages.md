@@ -340,16 +340,21 @@ Clicking a segment opens a dropdown under it, owned by the window
 file's segment the file's siblings with the file selected. Folders come first,
 then files, each sorted by name with the icon registry's icons; the window's
 ignore policy hides entries and the dropdown dims ignored ones. The list is
-`knot_model::popup_list::ListPopup`: rows, selection, and a query that narrows
-them through the shared matcher, plus the generation of the listing it awaits,
-so a result applies only while its dropdown is open. The window reads the
-folder with `files::list` off the foreground and shows a message row when it
-fails. While it is open the window's focus layer is `Focus::Popup`: typing
-narrows the rows, Up and Down move, Escape clears the query and then closes,
-and a click outside or a blur closes. Enter or a click on a file opens it in
-the editor's pane through the open path, as a preview when preview tabs are on;
-Shift+Enter opens it in a split to the right. Closing returns focus to the
-editor.
+`knot_model::popup_list::PopupStack`, a stack of
+`ListPopup` lists: each holds rows, selection, a query that narrows them
+through the shared matcher, and the generation of the listing it awaits, so a
+result applies only to a list that is still open. The window reads each folder
+with `files::list` off the foreground and shows a message row when it fails.
+Right, Enter, or a click on a folder row opens that folder as a nested list
+beside the row, on the left when the right has no room, and closes the lists
+after the one clicked; the parent keeps its rows and its opened row selected.
+The query and the keys act on the innermost list. Left closes it, and Escape
+clears its query and then closes it, the last one ending the dropdown. While
+the dropdown is open the window's focus layer is `Focus::Popup`: typing
+narrows the rows and Up and Down move. A click outside every list or a blur
+closes all of them. Enter or a click on a file opens it in the editor's pane
+through the open path, as a preview when preview tabs are on; Shift+Enter
+opens it in a split to the right. Closing returns focus to the editor.
 
 ### Editor popovers
 

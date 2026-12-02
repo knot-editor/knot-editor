@@ -486,7 +486,10 @@ mod tests {
         assert_eq!(stack.levels()[0].visible().len(), 5);
         assert_eq!(stack.innermost().listing(), &Listing::Loading);
         assert!(stack.apply_listing(8, Err("no access".into())));
-        assert_eq!(stack.innermost().listing(), &Listing::Failed("no access".into()));
+        assert_eq!(
+            stack.innermost().listing(),
+            &Listing::Failed("no access".into())
+        );
 
         // A listing for a closed level changes nothing.
         let mut stack = nested();

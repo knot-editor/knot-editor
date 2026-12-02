@@ -1110,7 +1110,7 @@ impl Render for KnotWindow {
         let (left_stripe, right_stripe) = self.render_stripes(cx);
         let stripe_menu = self.stripe_menu.as_ref().map(|open| open.element());
         let surface_menu = self.surface_menu.as_ref().map(|open| open.element());
-        let breadcrumb_dropdown = self.render_breadcrumb_dropdown(cx);
+        let breadcrumb_dropdown = self.render_breadcrumb_dropdown(window, cx);
         let command_palette = self
             .command_palette
             .as_ref()
