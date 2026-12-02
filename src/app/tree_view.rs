@@ -1578,7 +1578,7 @@ impl Render for TreeView {
                         )
                         .child(
                             div()
-                                .flex_1()
+                                .flex_auto()
                                 .min_w_0()
                                 .flex()
                                 .flex_col()
@@ -1643,12 +1643,15 @@ impl Render for TreeView {
                                 }),
                         )
                         .when_some(item.description.clone(), |row, description| {
-                            row.child(first_line(
-                                div()
-                                    .text_color(theme.paint_color(color::TEXT_MUTED))
-                                    .child(description)
-                                    .into_any_element(),
-                            ))
+                            // The description gives up its width before the
+                            // label does.
+                            let mut description_cell = div()
+                                .min_w_0()
+                                .truncate()
+                                .text_color(theme.paint_color(color::TEXT_MUTED))
+                                .child(description);
+                            description_cell.style().flex_shrink = Some(1000.);
+                            row.child(first_line(description_cell.into_any_element()))
                         });
                     if is_selected {
                         let selected_bounds = selected_bounds.clone();
