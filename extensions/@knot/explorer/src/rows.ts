@@ -130,6 +130,7 @@ export function rootItem(root: WorkspaceRoot): TreeItem {
     actions: menuActions(id, root.uri, true, true),
     label: name === "" ? root.uri : name,
     description: parentPath(root.uri, homeUri),
+    tooltip: displayPath(root.uri),
     icon: { folder: name },
     collapsibleState: "expanded",
     dropTarget: true,

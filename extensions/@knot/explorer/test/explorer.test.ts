@@ -36,6 +36,7 @@ test("every root of the window is a top-level row", async () => {
   assert.deepEqual(labels([app!, lib!]), ["app", "lib"]);
   assert.equal(app?.collapsibleState, "expanded");
   assert.equal(app?.description, "/work");
+  assert.equal(app?.tooltip, "/work/app");
   assert.deepEqual(app?.icon, { folder: "app" });
   assert.notEqual(app?.id, lib?.id);
 });
