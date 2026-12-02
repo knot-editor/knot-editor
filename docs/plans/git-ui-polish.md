@@ -149,26 +149,12 @@ with a `‹` back button and shows the titles of the lists above with `← back`
 see [semantic UI](../architecture/semantic-ui.md).
 
 
-### 4. Git pickers
+### 4. Git pickers ✅
 
-Implemented; the review gate is pending.
-
-Deliverables: the repository list, the sectioned repository menu with branch
-actions and the nested Stash… level, and the entry points above.
-
-**Implementation context**: `extensions/@knot/git/src/menu.ts` (the menu, the
-`act` registration, `branchItems`), `branches.ts`, `stash.ts` (or wherever the
-stash picker lives), `operation.ts` (`repositoryFor` becomes the repository
-list in a multi-repo window when no `repository` argument is given),
-`extensions/@knot/git/src/ref.ts` (the click's command arguments). Update the
-Git sections of `docs/architecture/version-control.md`. Tests:
-`crates/knot-ext-vcs/tests/vcs/branches.rs`, `stash.rs`, `remotes.rs`, and
-package tests.
-
-Validation: single-repo and two-repo entry points, Enter and Cmd+K on branch
-rows, the stash level, ← from a menu opened by `vcs.ref`; `just check`.
-
-Review gate: `Try:` commands over a two-repo workspace.
+Done and reviewed. The repository list, the sectioned menu with branch actions
+and the nested Stash… level, and the entry points are in
+[version control](../architecture/version-control.md) (`extensions/@knot/git/src/menu.ts`,
+`operation.ts`). The picker's trail also shows the current list's title.
 
 ### 5. Running state
 
