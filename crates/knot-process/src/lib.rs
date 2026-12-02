@@ -13,7 +13,7 @@ use std::{
     process::{Command, Stdio},
     sync::{Arc, Mutex, mpsc},
     thread,
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 use futures::{SinkExt as _, channel};
@@ -214,6 +214,14 @@ fn signal_group(group: u32, signal: i32) {
     }
 }
 
+/// The command line as one string, for the log.
+fn describe(command: &str, args: &[String]) -> String {
+    std::iter::once(command)
+        .chain(args.iter().map(String::as_str))
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
 impl Process {
     pub fn spawn(spec: &ProcessSpec) -> Result<Self, SpawnError> {
         if !spec.cwd.is_dir() {
@@ -240,6 +248,14 @@ impl Process {
             }
         })?;
         let group = child.id();
+        let started = Instant::now();
+        tracing::info!(
+            target: "knot::process",
+            pid = group,
+            cwd = %spec.cwd.display(),
+            "spawn {}",
+            describe(&spec.command, &spec.args)
+        );
         let stdout = child.stdout.take().expect("stdout is piped");
         let stderr = child.stderr.take().expect("stderr is piped");
         let stdin = child.stdin.take().expect("stdin is piped");
@@ -254,6 +270,14 @@ impl Process {
                 code: None,
                 signal: None,
             });
+            tracing::info!(
+                target: "knot::process",
+                pid = group,
+                code = ?status.code,
+                signal = ?status.signal,
+                elapsed_ms = started.elapsed().as_millis() as u64,
+                "exit"
+            );
             let _ = report.send(status);
         });
         Ok(Self {
@@ -396,6 +420,13 @@ mod tests {
             }
             text
         })
+    }
+
+    #[test]
+    fn describes_a_command_line_for_the_log() {
+        let args = vec!["status".to_string(), "--short".to_string()];
+        assert_eq!(describe("git", &args), "git status --short");
+        assert_eq!(describe("git", &[]), "git");
     }
 
     #[test]
