@@ -10,15 +10,13 @@ use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 use std::time::Duration;
 
-use gpui::{App, Entity, Global, Subscription};
+use gpui::{App, Global};
 
 use super::documents::{ApplicationDocuments, DocumentDirty};
-use super::model::Buffer;
 use super::settings::{self, SettingsScope};
 
 #[derive(Default)]
 struct State {
-    subscriptions: HashMap<uuid::Uuid, Subscription>,
     /// The latest delay timer of each document; an older timer does nothing.
     timers: HashMap<uuid::Uuid, u64>,
     next_timer: u64,
@@ -30,27 +28,17 @@ struct ApplicationAutosave(Rc<RefCell<State>>);
 
 impl Global for ApplicationAutosave {}
 
-/// Restart the idle delay of a document on each of its commits.
-pub(crate) fn observe_document(model: &Entity<Buffer>, identity: uuid::Uuid, cx: &mut App) {
-    let state = cx.default_global::<ApplicationAutosave>().0.clone();
-    let subscription = cx.observe(model, move |_model, cx| restart_delay(identity, cx));
-    state
-        .borrow_mut()
-        .subscriptions
-        .insert(identity, subscription);
-}
-
 /// Drop what a removed document holds.
 pub(crate) fn forget_document(identity: uuid::Uuid, cx: &mut App) {
     let state = cx.default_global::<ApplicationAutosave>().0.clone();
     let mut state = state.borrow_mut();
-    state.subscriptions.remove(&identity);
     state.timers.remove(&identity);
     state.in_flight.remove(&identity);
 }
 
-fn restart_delay(identity: uuid::Uuid, cx: &mut App) {
-    let state = cx.global::<ApplicationAutosave>().0.clone();
+/// Restart the idle delay of a document on each of its commits.
+pub(crate) fn document_committed(identity: uuid::Uuid, cx: &mut App) {
+    let state = cx.default_global::<ApplicationAutosave>().0.clone();
     let Some(delay) = after_delay(identity, cx) else {
         state.borrow_mut().timers.remove(&identity);
         return;

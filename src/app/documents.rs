@@ -4,7 +4,9 @@
 
 use std::sync::Arc;
 
-use gpui::{App, Entity, Global};
+use std::collections::HashMap;
+
+use gpui::{App, Entity, Global, Subscription};
 
 use super::model::Buffer;
 use super::resource::ResourceUri;
@@ -30,7 +32,11 @@ impl DocumentDirty for Document {
 /// The application-owned lifetime and persistence registry for documents. The
 /// plain collection decides; this wrapper stamps the model, detects its
 /// language and indentation, and tells recovery and observation.
-pub(crate) struct DocumentCollection(knot_model::documents::DocumentCollection<Entity<Buffer>>);
+pub(crate) struct DocumentCollection(
+    knot_model::documents::DocumentCollection<Entity<Buffer>>,
+    /// The one observation of each document's model, by identity.
+    HashMap<uuid::Uuid, Subscription>,
+);
 
 impl std::ops::Deref for DocumentCollection {
     type Target = knot_model::documents::DocumentCollection<Entity<Buffer>>;
@@ -48,7 +54,10 @@ impl std::ops::DerefMut for DocumentCollection {
 
 impl DocumentCollection {
     pub(crate) fn new() -> Self {
-        Self(knot_model::documents::DocumentCollection::new())
+        Self(
+            knot_model::documents::DocumentCollection::new(),
+            HashMap::new(),
+        )
     }
 
     pub(crate) fn create_untitled(
@@ -116,6 +125,7 @@ impl DocumentCollection {
             cx.notify();
         });
         super::settings::release_document(document.identity(), cx);
+        self.1.remove(&document.identity());
         super::recovery::forget_document(document.identity(), cx);
         super::autosave::forget_document(document.identity(), cx);
         super::application_observation::changed(cx);
@@ -242,7 +252,7 @@ impl DocumentCollection {
 
     /// Stamp a new document's model with its identity and tell the rest of the
     /// application about it.
-    fn attach(&self, id: DocumentId, model: &Entity<Buffer>, cx: &mut App) {
+    fn attach(&mut self, id: DocumentId, model: &Entity<Buffer>, cx: &mut App) {
         let document = self.0.get(id).expect("an inserted document is live");
         let identity = document.identity();
         super::languages::detect_document(model, document.resource_uri(), cx);
@@ -250,8 +260,11 @@ impl DocumentCollection {
         if document.resource_uri().is_some() {
             detect_indentation(model, cx);
         }
-        super::recovery::observe_document(model, identity, cx);
-        super::autosave::observe_document(model, identity, cx);
+        let subscription = cx.observe(model, move |_model, cx| {
+            super::recovery::document_committed(identity, cx);
+            super::autosave::document_committed(identity, cx);
+        });
+        self.1.insert(identity, subscription);
         super::application_observation::changed(cx);
     }
 }

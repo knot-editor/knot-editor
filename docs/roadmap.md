@@ -13,7 +13,7 @@ Every item has the same shape:
 - **Description** says what is missing today and when it becomes worth doing,
   then what to build.
 
-The next unused ID is **D252**, and for bugs **B002**; take it for a new item and bump this line.
+The next unused ID is **D253**, and for bugs **B002**; take it for a new item and bump this line.
 
 Each section is ordered so that an item comes after the items it depends on,
 wherever the sections allow it. Items with no dependencies are ordered by
@@ -87,6 +87,16 @@ hold the analyses that support some items.
     Write proper Rust benchmarks, with a `just` recipe, for the budgets worth
     guarding, such as parsing and typing on `large_documents`, when a change
     could regress them.
+
+- **D252 — Rethink how document events reach their consumers**
+  - Depends on: none
+  - Description: The document collection observes each document's model once
+    and calls recovery and autosave directly from that callback, while
+    application observation is a separate signal and each consumer keeps its
+    own per-document state and removal hook. Consumers are added by editing
+    the collection, and the callback fires on every buffer notification, not
+    only text commits. This is clumsy; find a design where a consumer
+    declares what it needs (text commits, persistence, removal) in one place.
 
 - **D054 — Dedicated read-only generated text surface**
   - Depends on: none

@@ -7,7 +7,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 allowed=src/app/product/driver/mod.rs
 
-if hits=$(git grep -n 'run_until_parked' -- '*.rs' ":(exclude)$allowed"); then
+if hits=$(git grep -n --untracked 'run_until_parked' -- '*.rs' ":(exclude)$allowed"); then
     echo "$hits"
     echo "error: call test_support::settle instead of run_until_parked" >&2
     exit 1

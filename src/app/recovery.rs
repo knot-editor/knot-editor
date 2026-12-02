@@ -42,9 +42,7 @@ use std::{
 };
 
 use anyhow::{Context as _, ensure};
-use gpui::{
-    App, AppContext as _, AsyncApp, BackgroundExecutor, Entity, Global, Subscription, Task,
-};
+use gpui::{App, AppContext as _, AsyncApp, BackgroundExecutor, Global, Task};
 use rusqlite::{Connection, OpenFlags, params, types::ToSql};
 
 use super::{
@@ -830,15 +828,15 @@ fn display_error(error: anyhow::Error) -> String {
     format!("recovery: {error:#}")
 }
 
-/// Attach recovery observation to a newly created document.
-pub(crate) fn observe_document(model: &Entity<Buffer>, identity: uuid::Uuid, cx: &mut App) {
+/// Capture a document after one of its commits.
+pub(crate) fn document_committed(identity: uuid::Uuid, cx: &mut App) {
     let Some(service) = cx
         .try_global::<ApplicationRecovery>()
         .map(|global| global.0.clone())
     else {
         return;
     };
-    service.observe(model, identity, cx);
+    service.capture_registered(identity, cx);
 }
 
 /// Publish a document's current dirty state or retire its automatic record.
@@ -874,7 +872,6 @@ pub(crate) fn forget_document(identity: uuid::Uuid, cx: &mut App) {
     else {
         return;
     };
-    service.subscriptions.borrow_mut().remove(&identity);
     service.store.retire_automatic(identity);
 }
 
@@ -1425,11 +1422,10 @@ struct CapturedRevision {
     revision: u64,
 }
 
-/// Foreground recovery service: the store plus lifecycle-scoped model observers.
+/// Foreground recovery service: the store and the captured revisions.
 #[derive(Clone)]
 pub(crate) struct RecoveryService {
     store: RecoveryStore,
-    subscriptions: Rc<RefCell<HashMap<uuid::Uuid, Subscription>>>,
     revisions: Rc<RefCell<HashMap<String, CapturedRevision>>>,
 }
 
@@ -1437,23 +1433,12 @@ impl RecoveryService {
     pub(crate) fn new(store: RecoveryStore) -> Self {
         Self {
             store,
-            subscriptions: Rc::new(RefCell::new(HashMap::new())),
             revisions: Rc::new(RefCell::new(HashMap::new())),
         }
     }
 
     pub(crate) fn store(&self) -> &RecoveryStore {
         &self.store
-    }
-
-    fn observe(&self, model: &Entity<Buffer>, identity: uuid::Uuid, cx: &mut App) {
-        let service = self.clone();
-        let subscription = cx.observe(model, move |_model, cx| {
-            service.capture_registered(identity, cx);
-        });
-        self.subscriptions
-            .borrow_mut()
-            .insert(identity, subscription);
     }
 
     fn capture_registered(&self, identity: uuid::Uuid, cx: &mut App) {
