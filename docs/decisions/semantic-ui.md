@@ -34,7 +34,7 @@ in 206 ms and reparsed at p50 5.4 ms, p99 13.4 ms. Typing that leaves an unclose
 therefore keeps ordinary files inline and moves huge files and broken syntax off
 the foreground. Injections are nested layers rather than one combined tree; a
 1,400-line, 21 KiB Markdown file reparsed after typing at p50 115–150 µs. Typing
-in the 50,000-line, 15,001-layer Markdown benchmark document cost 45 ms per key
+in the 50,000-line, 15,001-layer generated Markdown document cost 45 ms per key
 before three choices, and at most 2.4 ms at p99 after them, as did Rust,
 TypeScript, and Python files of 35,000 to 40,000 lines:
 

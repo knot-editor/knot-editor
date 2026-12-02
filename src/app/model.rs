@@ -45,14 +45,7 @@ impl Buffer {
             return;
         };
         cx.spawn(async move |this, cx| {
-            let parsed = cx
-                .background_spawn(async move {
-                    #[cfg(any(test, feature = "test-support"))]
-                    return crate::app::work_counts::background_parse(|| parse.run());
-                    #[cfg(not(any(test, feature = "test-support")))]
-                    parse.run()
-                })
-                .await;
+            let parsed = cx.background_spawn(async move { parse.run() }).await;
             let Some(parsed) = parsed else {
                 return Ok(());
             };
@@ -65,13 +58,7 @@ impl Buffer {
                 replaced
             })?;
             if let Some(replaced) = replaced {
-                cx.background_spawn(async move {
-                    #[cfg(any(test, feature = "test-support"))]
-                    crate::app::work_counts::background_parse(|| drop(replaced));
-                    #[cfg(not(any(test, feature = "test-support")))]
-                    drop(replaced);
-                })
-                .detach();
+                cx.background_spawn(async move { drop(replaced) }).detach();
             }
             anyhow::Ok(())
         })

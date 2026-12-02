@@ -13,7 +13,7 @@ Every item has the same shape:
 - **Description** says what is missing today and when it becomes worth doing,
   then what to build.
 
-The next unused ID is **D245**, and for bugs **B002**; take it for a new item and bump this line.
+The next unused ID is **D246**, and for bugs **B002**; take it for a new item and bump this line.
 
 Each section is ordered so that an item comes after the items it depends on,
 wherever the sections allow it. Items with no dependencies are ordered by
@@ -70,6 +70,21 @@ hold the analyses that support some items.
     first. Do it before the public launch ([plan](plans/launch.md)): measure
     startup time, opening and editing very large files, and opening a large
     repository, compare with other native editors, and fix what stands out.
+
+- **D245 — Benchmarks for the foreground budgets**
+  - Depends on: none
+  - Description: The 1 ms syntax foreground budget, the indent budget, and
+    typing latency on large documents came from ignored measurement tests that
+    nothing ran, and they were deleted. Commit `6cce7791` still has them
+    (`syntax_costs_on_large_rust_files`, `indent_reparse_costs_on_large_files`,
+    `injection_costs_on_a_large_markdown_file`,
+    `typing_stage_costs_on_the_large_markdown_document`,
+    `typing_costs_on_large_documents`, `snapshot_cost_on_large_buffer`,
+    `measure_isolate_cost`, `measure_bundled_package_memory`,
+    `measure_extension_key_latency`, `measure_selection_notification_latency`).
+    Write proper Rust benchmarks, with a `just` recipe, for the budgets worth
+    guarding, such as parsing and typing on `large_documents`, when a change
+    could regress them.
 
 - **D054 — Dedicated read-only generated text surface**
   - Depends on: none

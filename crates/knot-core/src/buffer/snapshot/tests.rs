@@ -1,23 +1,5 @@
-use std::time::{Duration, Instant};
-
 use super::*;
 use crate::buffer::ADD_CHUNK_SIZE;
-
-/// Deterministic xorshift generator for edit sequences.
-struct Rng(u64);
-
-impl Rng {
-    fn next(&mut self) -> u64 {
-        self.0 ^= self.0 << 13;
-        self.0 ^= self.0 >> 7;
-        self.0 ^= self.0 << 17;
-        self.0
-    }
-
-    fn below(&mut self, bound: usize) -> usize {
-        (self.next() % bound as u64) as usize
-    }
-}
 
 fn whole(snapshot: &TextSnapshot) -> String {
     snapshot.read_range(0..snapshot.len())
@@ -78,73 +60,4 @@ fn chunk_at_reads_from_inside_a_piece() {
     assert_eq!(snapshot.chunk_at(5), ",");
     assert_eq!(snapshot.chunk_at(8), "orld");
     assert_eq!(snapshot.chunk_at(12), "");
-}
-
-/// Measures snapshot and streamed-read cost on a 29 MiB, million-line
-/// buffer after a long editing session.
-///
-/// Run with `cargo test --release -p knot snapshot_cost -- --ignored --nocapture`.
-#[test]
-#[ignore = "measurement; run in release with --nocapture"]
-fn snapshot_cost_on_large_buffer() {
-    let mut text = String::new();
-    for line in 0..1_001_395 {
-        text.push_str(&format!("    let v{line} = f(&x, {line});\n"));
-        if text.len() >= 29 * 1024 * 1024 {
-            break;
-        }
-    }
-    let mut b = TextBuffer::from_text(text);
-    let mut rng = Rng(0xfeed_f00d);
-
-    // Bursts of typing at random lines, with occasional word deletion and
-    // pastes, as in a long session.
-    for burst in 0..5_000 {
-        let line = rng.below(b.line_count());
-        let mut at = b.line_start(line);
-        for ch in "let x = 1;".chars() {
-            b.insert(at, &ch.to_string());
-            at += ch.len_utf8();
-        }
-        if burst % 3 == 0 {
-            b.delete(at..(at + 6).min(b.len()));
-        }
-        if burst % 500 == 0 {
-            b.insert(at, &"pasted line\n".repeat(400));
-        }
-    }
-
-    let mut timings = Vec::new();
-    for _ in 0..200 {
-        let started = Instant::now();
-        let snapshot = b.snapshot();
-        timings.push(started.elapsed());
-        std::hint::black_box(snapshot);
-    }
-    timings.sort();
-    let percentile = |p: usize| timings[timings.len() * p / 100];
-
-    let snapshot = b.snapshot();
-    let started = Instant::now();
-    let mut offset = 0;
-    while offset < snapshot.len() {
-        offset += snapshot.chunk_at(offset).len();
-    }
-    let streamed = started.elapsed();
-
-    println!(
-        "{} bytes, {} lines, {} pieces, {} sealed chunks, {} tail bytes",
-        b.len(),
-        b.line_count(),
-        b.pieces().len(),
-        b.backings.sealed.len(),
-        b.backings.tail.len()
-    );
-    println!(
-        "snapshot p50 {:?}, p99 {:?}, max {:?}; streamed read {:?}",
-        percentile(50),
-        percentile(99),
-        timings.last().copied().unwrap_or(Duration::ZERO),
-        streamed
-    );
 }

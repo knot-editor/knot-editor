@@ -90,12 +90,3 @@ fn command_keywords_add_words_the_title_lacks(cx: &mut TestAppContext) {
         }
     }
 }
-
-/// Each bundled package's heap once startup settles, as Show Extension
-/// Memory reports it.
-#[gpui::test]
-#[ignore = "measurement: run in release with --ignored --nocapture"]
-fn measure_bundled_package_memory(cx: &mut TestAppContext) {
-    let product = TestProduct::start(packages(), cx);
-    println!("{}", product.memory_report(cx));
-}

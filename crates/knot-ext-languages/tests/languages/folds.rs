@@ -52,7 +52,7 @@ pub fn check(product: &TestProduct, cx: &mut TestAppContext) {
         .filter(|language| language.folds && !tested.contains(&language.id))
         .map(|language| language.id)
         .collect();
-    // The benchmark documents, shortened, add every shape of each unit and
+    // The large documents, shortened, add every shape of each unit and
     // many injections.
     for document in large_documents::all() {
         if let Some(language) = document.language {

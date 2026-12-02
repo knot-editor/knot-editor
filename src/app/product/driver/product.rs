@@ -262,19 +262,6 @@ impl TestProduct {
         })
     }
 
-    /// Each package's heap once every package is between turns, as Show
-    /// Extension Memory reports it.
-    pub fn memory_report(&self, cx: &mut TestAppContext) -> String {
-        let pool = cx.read(crate::app::extensions::host::pool).unwrap();
-        let deadline = std::time::Instant::now() + Duration::from_secs(5);
-        while pool.heap_usage().iter().any(|(_, usage)| usage.is_none()) {
-            assert!(std::time::Instant::now() < deadline, "packages never idled");
-            settle(cx);
-            std::thread::sleep(Duration::from_millis(10));
-        }
-        cx.read(crate::app::extensions::host::memory_report)
-    }
-
     /// Hold every package's requests of the host operation `operation`,
     /// such as `writeClipboardText`, until [`Self::release_held_requests`].
     pub fn hold_requests(&self, operation: &'static str, cx: &mut TestAppContext) {

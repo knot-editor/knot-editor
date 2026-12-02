@@ -13,7 +13,7 @@
 pub mod cases;
 
 pub use crate::app::driver::application::{HeldReads, Retained};
-pub use crate::app::driver::editor::{KeyCost, TestEditor, Work};
+pub use crate::app::driver::editor::{TestEditor, Work};
 pub use crate::app::driver::product::{Language, LoadEntry, ServedFiles, TestProduct};
 pub use crate::app::driver::window::{
     CompositeEditor, EditorTab, TestCommand, TestTree, TestWindow,
