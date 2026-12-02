@@ -229,6 +229,11 @@ is one ordinary undo step, so the written text is what the editor shows, Undo
 restores it, and the document is dirty again until the next save. Recovery
 snapshots never run it.
 
+Save All (`file.save-all`) is an explicit save of every modified document that
+has a file, cleaning each up first: through the focused editor showing the
+document, which keeps its cursor line, or, when none shows it, over every line
+by a temporary editor state with the document's settings.
+
 ### Automatic saves
 
 A document saves itself on three triggers, each setting resolved for the

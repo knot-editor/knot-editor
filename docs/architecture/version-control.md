@@ -110,6 +110,11 @@ important change, in the order conflicted, deleted, modified, renamed, added,
 untracked. `@knot/vcs` sets these folder colors itself, because colors that
 propagate from one source onto the same folder have no defined order.
 
+Commit, checkout, pull, push, and stash first run `file.save-all` and stop with
+an error notice when it fails, so repository actions always see saved files.
+Discard does not, and staging already stages editor text; background status
+runs never save.
+
 Status reflects files on disk only; unsaved edits show in the gutter. Pulls are
 coalesced per repository: one in flight and at most one more queued. A backend
 reports `changed` when baselines and status may differ, and `statusChanged`

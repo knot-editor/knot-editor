@@ -113,4 +113,8 @@ Implementation context:
 - Docs: `docs/architecture/version-control.md` and the Saving section of
   `docs/architecture/documents-and-persistence.md`.
 
+Implemented and tested; see the Saving part of
+[documents and persistence](../architecture/documents-and-persistence.md#saving)
+and [version control](../architecture/version-control.md).
+
 Review gate: the user commits and checks out with unsaved edits in the app.
