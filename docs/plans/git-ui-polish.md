@@ -161,7 +161,10 @@ and the nested Stash… level, and the entry points are in
 Done and reviewed. Behavior is in [semantic UI](../architecture/semantic-ui.md#running-controls);
 the tracking lives in `src/app/running.rs`.
 
-### 6. Git actions finish with their result
+### 6. Git actions finish with their result ✅
+
+Done and reviewed. Behavior is in [version control](../architecture/version-control.md);
+the `changed` handler is in `extensions/@knot/vcs/src`.
 
 Deliverables: `changed` resolving after the views have the new state, and
 Git's repository-changing actions awaiting it.

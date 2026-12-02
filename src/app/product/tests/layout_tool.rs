@@ -305,8 +305,18 @@ fn a_started_control_runs_until_its_command_completes_and_the_others_wait(cx: &m
     click_toolbar_button(native_window, "control-0", cx);
     click_toolbar_button(native_window, "control-1", cx);
     run(&window, native_window, "layout.expect-one-slow", cx);
+    // The running button shows a spinner beside its label.
+    cx.refresh().unwrap();
+    let spinner = |cx: &mut TestAppContext| {
+        gpui::VisualTestContext::from_window(native_window, cx)
+            .debug_bounds("control-spinner-1")
+            .is_some()
+    };
+    assert!(spinner(cx));
     run(&window, native_window, "layout.release", cx);
     wait_for_api_condition(cx, |cx| view.read(cx).running_for_test(cx).1 == [None]);
+    cx.refresh().unwrap();
+    assert!(!spinner(cx));
 
     // A checkbox is a control like the buttons.
     click_toolbar_button(native_window, "control-0", cx);

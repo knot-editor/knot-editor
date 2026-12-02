@@ -167,8 +167,18 @@ impl Render for ControlsView {
                         .small()
                         .label(label.clone())
                         .disabled(*disabled || (running.is_some() && !started))
-                        .loading(started)
-                        .on_click(move |_, window, cx| click(window, cx));
+                        .when(started, |button| {
+                            button.opacity(0.7).child(
+                                div()
+                                    .debug_selector(move || format!("control-spinner-{index}"))
+                                    .child(Spinner),
+                            )
+                        })
+                        .on_click(move |_, window, cx| {
+                            if !started {
+                                click(window, cx);
+                            }
+                        });
                     if *primary { button.primary() } else { button }.into_any_element()
                 }
             };
