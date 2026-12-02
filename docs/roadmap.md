@@ -33,6 +33,7 @@ point.
 - D244 — Make, Dockerfile, and justfile languages.
 - D243 — Git languages and Knot as the git editor.
 - D247 — Changes inside a line.
+- D251 — Transient banners.
 
 Remove an item from this list when it is done or dropped.
 
