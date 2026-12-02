@@ -53,6 +53,12 @@ export async function discard(repository: string, path: string) {
   if (paths.length > 0) await restore(repository, paths);
 }
 
+/** Resets the index entry of the file at `path` to HEAD, as `vcs.unstageFile` asks. */
+export async function unstageFile(repository: string, path: string) {
+  const file = relative(repository, path);
+  if (file !== null) await unstage(repository, [file]);
+}
+
 async function confirmed(title: string, message: string, confirmLabel: string) {
   return (await workbench.showConfirmation({ title, message, confirmLabel })).kind === "confirmed";
 }

@@ -4,7 +4,7 @@ use std::path::Path;
 use std::process::Command;
 
 use gpui::TestAppContext;
-use knot::test_support::{TestProduct, TestWindow, resolved_tempdir, wait_until};
+use knot::test_support::{CommandOutcome, TestProduct, TestWindow, resolved_tempdir, wait_until};
 
 const BASE: &str = "a\nb\nc\nd\n";
 
@@ -456,4 +456,78 @@ fn stage_hunk_stores_the_index_entry_as_the_clean_filters_make_it(cx: &mut TestA
     });
     // The index holds LF text, so the staged change is the one line.
     assert_eq!(cached_changes(directory.path()), ["-b", "+B"]);
+}
+
+#[gpui::test]
+fn stage_file_and_unstage_file_move_the_whole_file_through_the_index(cx: &mut TestAppContext) {
+    let directory = resolved_tempdir();
+    repository(directory.path(), &[("file.txt", BASE.as_bytes())]);
+    std::fs::write(directory.path().join("file.txt"), "a\nB\nc\nD\n").unwrap();
+    let (product, window) = windowed_product(cx);
+    product.watch_files(cx);
+    window.set_roots(&[&uri(directory.path())], cx);
+    window.open_path(&directory.path().join("file.txt"), cx);
+    let both = |color: &str| vec![(1, "bar", color.to_owned()), (3, "bar", color.to_owned())];
+    wait_until(cx, |cx| bars(&window, 0, cx) == both("diff.modified"));
+    window.focus_document(cx);
+
+    // Nothing is staged yet, so there is nothing to unstage.
+    assert_eq!(
+        window.run_command("vcs.unstageFile", cx),
+        CommandOutcome::Unavailable
+    );
+    assert_eq!(
+        window.run_command("vcs.stageFile", cx),
+        CommandOutcome::Completed
+    );
+    wait_until(cx, |cx| {
+        bars(&window, 0, cx) == both("diff.modified.staged")
+    });
+    assert_eq!(cached_changes(directory.path()), ["-b", "+B", "-d", "+D"]);
+    assert_eq!(
+        window.run_command("vcs.stageFile", cx),
+        CommandOutcome::Unavailable
+    );
+
+    assert_eq!(
+        window.run_command("vcs.unstageFile", cx),
+        CommandOutcome::Completed
+    );
+    wait_until(cx, |cx| bars(&window, 0, cx) == both("diff.modified"));
+    assert!(cached_changes(directory.path()).is_empty());
+}
+
+#[gpui::test]
+fn stage_file_stages_an_unsaved_edit_and_an_untracked_file(cx: &mut TestAppContext) {
+    let directory = resolved_tempdir();
+    repository(directory.path(), &[("file.txt", BASE.as_bytes())]);
+    std::fs::write(directory.path().join("new.txt"), "n\n").unwrap();
+    let (product, window) = windowed_product(cx);
+    product.watch_files(cx);
+    window.set_roots(&[&uri(directory.path())], cx);
+    window.open_path(&directory.path().join("file.txt"), cx);
+    window.focus_document(cx);
+    window.press("X", cx);
+    wait_until(cx, |cx| !bars(&window, 0, cx).is_empty());
+    assert_eq!(
+        window.run_command("vcs.stageFile", cx),
+        CommandOutcome::Completed
+    );
+    wait_until(cx, |_cx| cached_changes(directory.path()) == ["-a", "+Xa"]);
+    assert_eq!(
+        std::fs::read_to_string(directory.path().join("file.txt")).unwrap(),
+        BASE
+    );
+
+    window.open_path(&directory.path().join("new.txt"), cx);
+    window.focus_document(cx);
+    wait_until(cx, |cx| {
+        window.run_command("vcs.stageFile", cx) == CommandOutcome::Completed
+    });
+    let staged = Command::new("git")
+        .args(["ls-files", "--stage", "--", "new.txt"])
+        .current_dir(directory.path())
+        .output()
+        .unwrap();
+    assert!(!staged.stdout.is_empty());
 }

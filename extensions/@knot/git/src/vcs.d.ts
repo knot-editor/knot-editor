@@ -42,6 +42,8 @@ declare module "@knot/vcs" {
       }
     >;
     discard: FnSchema<{ repository: string; path: string }, void>;
+    stage: FnSchema<{ repository: string; path: string; text: string }, void>;
+    unstage: FnSchema<{ repository: string; path: string }, void>;
     commitOptions: FnSchema<string, readonly { id: string; label: string; tooltip?: string }[]>;
     commitMessage: FnSchema<{ repository: string; options: readonly string[] }, string | null>;
     commit: FnSchema<

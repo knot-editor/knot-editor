@@ -79,7 +79,7 @@ async function backend(id: string, answers: Answers, root = ROOT) {
     repositoryOf: () => null,
     baseline: ({ file }) => (answers.baseline ?? (() => null))(file),
     status: () => ({ files: answers.files ?? [], groups: answers.groups as never }),
-    discard: () => {},
+    discard: () => {}, stage: () => {}, unstage: () => {},
     commitOptions: () => [],
     commitMessage: () => null,
     commit: () => null,

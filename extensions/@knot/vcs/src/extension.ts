@@ -41,6 +41,8 @@ const ATTEMPTS = 5;
 const POPUP = "vcs.hunk";
 
 export const DISCARD_FILE = "vcs.discardFile";
+export const STAGE_FILE = "vcs.stageFile";
+export const UNSTAGE_FILE = "vcs.unstageFile";
 export const SHOW_CHANGES = "vcs.showChanges";
 export const DISCARD_HUNK = "vcs.discardHunk";
 export const COPY_HUNK = "vcs.copyHunk";
@@ -731,6 +733,24 @@ export async function start(): Promise<Disposable> {
     await documents.reload(follow.id);
   };
 
+  /** Writes the focused buffer's text as its file's staged text, or resets the staged text to the baseline. */
+  const stageCommand = (staging: boolean) => async ({ buffer }: CommandContext) => {
+    const follow = [...follows.values()].find((candidate) => candidate.buffer === buffer);
+    if (buffer === null || follow === undefined || follow.uri === null || follow.repository === null) commands.unavailable();
+    const { backend, root } = follow.repository;
+    const { text } = await buffer.snapshot();
+    // The staged text is the baseline when the backend reports none; an untracked file has neither.
+    if (staging ? text === (follow.staged ?? follow.baseline) : follow.staged === null) commands.unavailable();
+    try {
+      const client = await backendContract(backend).client();
+      if (staging) await client.stage({ repository: root, path: follow.uri, text });
+      else await client.unstage({ repository: root, path: follow.uri });
+    } catch (error) {
+      if (!isGone(error)) throw error;
+      drop(backend);
+    }
+  };
+
   await icons.define("vcs.previousHunk", { lucide: "arrow-up" });
   await icons.define("vcs.nextHunk", { lucide: "arrow-down" });
   await icons.define("vcs.discardHunk", { lucide: "undo-2" });
@@ -764,6 +784,14 @@ export async function start(): Promise<Disposable> {
       title: "Discard File",
       keywords: ["revert"],
       description: "Restore the file to its version control baseline, discarding its changes.",
+    }),
+    await commands.register(STAGE_FILE, stageCommand(true), {
+      title: "Stage File",
+      description: "Stage the file as the editor shows it.",
+    }),
+    await commands.register(UNSTAGE_FILE, stageCommand(false), {
+      title: "Unstage File",
+      description: "Reset the file's staged changes to its version control baseline.",
     }),
     await commands.register(NEXT_HUNK, go("next"), {
       title: "Go to Next Hunk",

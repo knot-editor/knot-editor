@@ -35,6 +35,12 @@ async function writeIndex(repository: string, path: string, text: string) {
   if (update.exitCode !== 0) throw new Error("git update-index failed");
 }
 
+/** Writes `text` as the staged text of the file at `path`, as `vcs.stageFile` asks. */
+export async function stageFile(repository: string, path: string, text: string) {
+  const file = relative(repository, path);
+  if (file !== null) await writeIndex(repository, file, text);
+}
+
 /** Stages or unstages the hunk at `line` of the buffer's file. */
 const act = (staging: boolean) => async ({ buffer, arguments: given }: CommandContext) => {
   const { repository, file, line } = (given ?? {}) as Partial<Arguments>;

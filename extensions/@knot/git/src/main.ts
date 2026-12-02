@@ -1,12 +1,12 @@
 import { icons, processes, workbench } from "knot";
 import { backendContract, vcs } from "@knot/vcs";
-import { registerActions, discard } from "./actions.js";
+import { registerActions, discard, unstageFile } from "./actions.js";
 import { baseline } from "./baseline.js";
 import { commit, commitMessage, commitOptions } from "./commit.js";
 import { isMissingProgram } from "./git.js";
 import { registerMenu } from "./menu.js";
 import { ref } from "./ref.js";
-import { hunkActions, registerStaging } from "./staging.js";
+import { hunkActions, registerStaging, stageFile } from "./staging.js";
 import { status } from "./status.js";
 import { repositories, repositoryOf } from "./repositories.js";
 import { watch } from "./watch.js";
@@ -51,6 +51,8 @@ if (await available()) {
     baseline: ({ repository, file }) => baseline(repository, file).catch(() => null),
     status: (repository) => status(repository).catch(() => ({ files: [], groups: [] })),
     discard: ({ repository, path }) => discard(repository, path),
+    stage: ({ repository, path, text }) => stageFile(repository, path, text),
+    unstage: ({ repository, path }) => unstageFile(repository, path),
     commitOptions: () => commitOptions,
     commitMessage: ({ repository, options }) => commitMessage(repository, options),
     commit: ({ repository, message, options }, { window }) => commit(repository, message, options, window),

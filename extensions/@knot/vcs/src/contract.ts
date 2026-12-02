@@ -116,6 +116,10 @@ function defineBackend(id: string) {
     ),
     /** Restores the path, a file or folder URI, to its baseline on disk, after confirming with the user. */
     discard: s.fn(s.object({ repository: s.string(), path: s.string() }), s.void()),
+    /** Writes `text`, the buffer's, as the path's staged text; the path is a file URI. */
+    stage: s.fn(s.object({ repository: s.string(), path: s.string(), text: s.string() }), s.void()),
+    /** Resets the path's staged text to its baseline. */
+    unstage: s.fn(s.object({ repository: s.string(), path: s.string() }), s.void()),
     /** The toggles the commit panel offers for the repository, all off by default. */
     commitOptions: s.fn(
       s.string(),
