@@ -127,8 +127,6 @@ The file watches keep reporting changes made outside Knot.
 - Repository rows in the changes view or other repository-aware surfaces
   beyond the ones above.
 - Nested lists in the project selector or other existing pickers.
-- A loading indicator in the Changes view while a repository's first status
-  pull runs (deferred; needs a `loading` mark on tree items).
 
 ## Checkpoints
 
@@ -181,3 +179,22 @@ then; `just check`.
 
 Review gate: stage a file and a hunk in a slow repository and watch the
 spinner hold until the row moves.
+
+### 7. Changes view loading indicator
+
+Deliverables: the Changes view shows that a repository's status is being
+pulled, so a slow repository does not look empty. A tree item can carry a
+`loading` mark that the native tree draws with the running-state spinner; the
+view marks the repository row (or a "Loading changes…" row before its first
+snapshot) from the start of a status pull until the snapshot is handed to the
+view.
+
+**Implementation context**: `extensions/@knot/vcs/src/changes.ts` and
+`status.ts` (the pull), the tree item type in `docs/extension-api/ui.md` and
+`src/app/tree_view.rs`, and `Spinner` in `src/app/icons.rs`.
+
+Validation: a test that the row shows loading during a held pull and not
+after it; `just check`.
+
+Review gate: open a slow repository and watch the indicator until the groups
+appear.
