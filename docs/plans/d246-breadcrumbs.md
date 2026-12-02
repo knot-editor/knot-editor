@@ -97,45 +97,16 @@ nested popup lists and keyboard entry.
 
 ## Checkpoints
 
-### 1. Breadcrumb strip
+### 1. Breadcrumb strip ✅
 
-Deliverables:
-- ✅ The segment function in `knot-model` with tests: inside a root, nested
-  roots (the innermost wins), outside roots under home and not, a file at a
-  root's top level.
-- ✅ The strip painted at the top of `EditorView`, with color keys for its text,
-  separators, and hovered segment, and their defaults in the built-in themes.
-  Hovering highlights a segment; clicks do nothing yet.
-- ✅ `breadcrumbs.visible` and Toggle Breadcrumbs, mirroring the status bar's
-  setting and command.
-- ✅ Docs: a Breadcrumbs section in
-  `docs/architecture/editor-and-languages.md`, the setting in the settings
-  reference that `docs/README.md` names.
-
-Validation: model tests for segments; an app test that an editor of a file
-lays out the strip, an untitled one doesn't, and toggling the setting hides
-it; `just check`.
-
-Review gate: the look of the strip in the real app (`Try:` commands open files
-inside and outside roots and toggle the setting), the colors, and narrow
-editors.
-
-**Implementation context:**
-- Segments: next to `ResourceUri::relative_path` in
-  `crates/knot-model/src/resource.rs`, or a new
-  `crates/knot-model/src/breadcrumbs.rs` exported from `lib.rs`.
-- Painting: `src/app/editor/paint.rs` (`Render for EditorView`, where
-  `render_bars` builds the strips above the text) and `src/app/editor/layout.rs`
-  for the height the text loses.
-- Workspace roots: the window's roots as `src/app/workbench.rs` and the
-  [workspace roots](../architecture/workbench-and-lifecycle.md#workspace-roots)
-  section expose them.
-- Setting and command: `STATUS_BAR_VISIBLE` in
-  `crates/knot-model/src/settings.rs`, `toggle_status_bar` in
-  `src/app/product/commands.rs`, and `src/app/product/tests/status_bar.rs` for
-  the test shape.
-- Colors: `crates/knot-model/src/theme.rs` color keys and the bundled themes
-  in `extensions/@knot/themes`.
+Done and approved. The strip, its `breadcrumbs.visible` setting and Toggle
+Breadcrumbs command, and the `breadcrumbs.*` colors are described in
+[Breadcrumbs](../architecture/editor-and-languages.md#breadcrumbs) and the
+[settings reference](../settings.md). Material decision: an editor shows a
+strip when its document's scheme has a filesystem provider (`file:` in the
+app, `mem:` in tests), not only for `file:`. Later checkpoints open dropdowns
+from `breadcrumb-N` segments of `EditorView`'s strip, which has no click
+handling yet.
 
 ### 2. Single-level dropdown
 
