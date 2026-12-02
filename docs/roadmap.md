@@ -173,13 +173,6 @@ hold the analyses that support some items.
     select several rows, return them from the selected-item API, and apply
     explorer actions to all of them.
 
-- **D246 — Breadcrumbs** 🚧
-  - Depends on: none
-  - Description: [Plan](plans/d246-breadcrumbs.md). Nothing shows a file's
-    path in its editor or lets you browse its folder from it. Add an
-    IntelliJ-style breadcrumb strip to each editor whose segments open nested
-    folder dropdowns, and Jump to Breadcrumbs on Alt+Home.
-
 - **D006 — File drag and drop**
   - Depends on: none
   - Description: Open and Save As establish workspace-independent documents
