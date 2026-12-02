@@ -181,7 +181,7 @@ impl KnotWindow {
             "home" => dropdown.list.select(0),
             "end" => dropdown
                 .list
-                .select(usize::MAX.min(dropdown.list.visible().len().saturating_sub(1))),
+                .select(dropdown.list.visible().len().saturating_sub(1)),
             "backspace" => dropdown.list.backspace(),
             "enter" => {
                 let selected = dropdown.list.selected();

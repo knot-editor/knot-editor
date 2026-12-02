@@ -285,7 +285,8 @@ mod tests {
         let mut popup = popup(None);
         popup.type_text("be");
         assert_eq!(names(&popup), ["beta.rs"]);
-        assert_eq!(popup.visible()[0].ranges, [0..2]);
+        assert_eq!(popup.visible()[0].ranges.len(), 1);
+        assert_eq!(popup.visible()[0].ranges[0], 0..2);
         assert_eq!(popup.selected(), Some(0));
         popup.type_text("q");
         assert!(popup.visible().is_empty());
