@@ -108,7 +108,7 @@ key and drops highlighting (checkpoint 3); small-file typing is about 30 ms
 slower than the other editors, after the main thread is done
 ([D259](../roadmap.md)); startup and the double read wait for checkpoint 4.
 
-### 3. Large-file typing
+### 3. Large-file typing ✅
 
 Typing in the 10 MB fixture comes back to small-file latency and keeps its
 highlighting.
@@ -129,8 +129,9 @@ highlighting.
   `fold_starts_after_top_level_error`: 3.8 ms and 3.0 ms before, 82 µs and
   43 µs after ✅.
 
-Validation: `just perf-latency knot` on the 10 MB fixture before and after,
-in the report; the new bench in `benchmarks.md`.
+Validation ✅: `just perf-latency knot` on the 10 MB fixture went from about
+635 ms median a press to 69 ms (`a`) and 48 ms (Backspace), with highlighting
+intact; in the report, and the benches in `benchmarks.md`.
 
 Implementation context: the paint path is `EditorView::cache_syntax`
 (`src/app/editor/layout.rs`) → `SyntaxState::highlights`

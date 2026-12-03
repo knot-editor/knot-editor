@@ -52,30 +52,27 @@ editor. Knot and Zed only.
 | Knot | `1ed649f8` | Backspace | 636.8 ms | 693.5 ms | 51.4 ms | 871.0 ms |
 | Zed | 1.31.0 | `a` | 25.1 ms | 28.8 ms | 16.4 ms | 32.3 ms |
 | Zed | 1.31.0 | Backspace | 24.0 ms | 26.2 ms | 18.4 ms | 37.3 ms |
+| Knot | `eb2db899` | `a` | 68.7 ms | 84.4 ms | 48.6 ms | 92.2 ms |
+| Knot | `eb2db899` | Backspace | 48.0 ms | 58.2 ms | 43.1 ms | 60.5 ms |
 
-Knot's first presses after opening took 51–69 ms, as in the small file; from
-about the twelfth press on (counting warmup), every press took 595–871 ms.
+At `1ed649f8`, Knot's first presses after opening took 51–69 ms, as in the
+small file; from about the twelfth press on (counting warmup), every press
+took 595–871 ms. The `eb2db899` rows are 40 presses started 10 s after
+opening, with highlighting intact throughout.
 
-A samply profile (recorded and read as in the next section, on this file)
-has 10 s of main-thread CPU in the 900 ms after 26 keys, nearly all of it in
-the editor's paint running tree-sitter queries. Both are limited to the
-visible lines, yet cost what the file size makes them cost:
-
-| Path | CPU |
-|---|---|
-| `EditorView::cache_syntax` → `SyntaxState::highlights` → `Layer::paint_highlights` (highlight query) | 6.7 s |
-| `EditorState::fold_marks` → `SyntaxState::fold_regions_starting_in` → `fold::collect` (injection query) | 2.3 s |
-
-`ts_query_cursor__advance` alone is 7.2 s of self time. Both paths need the
-syntax tree, which is why typing is fast until the background parse lands.
-The `syntax_50k_rust` benchmarks for the same work stay small (82 µs for
-visible highlights) on a 50,000-line file, so the cost grows with the file,
-not with the visible window.
-
-While typing in this file, highlighting disappeared for a while and came
-back (seen during the profiled run). Presses painted without highlights are
-the likely source of the fast presses mixed into that run (12–63 ms against
-600–730 ms), not yet checked.
+A samply profile at `1ed649f8` (recorded and read as in the next section)
+had nearly all main-thread CPU in the editor's paint running tree-sitter
+queries: the highlight query (`Layer::paint_highlights`, 6.7 s over 26 keys)
+and the fold query (`fold::collect`, 2.3 s). The cause was the probe's own
+edit: an `a` before the first `fn` makes tree-sitter-rust's error recovery
+nest the rest of the file one level per function, 140,000 levels deep. Every
+query near the top walked that chain, and past about 65,000 levels the query
+cursor returned no captures, which dropped highlighting. Each such reparse
+also took about 10 s in the background. Knot now rejects a parse that nests
+an error that deeply and keeps the previous tree, and a new edit cancels a
+running reparse (see
+[core and buffers](../architecture/core-and-buffers.md)); the
+`*_after_top_level_error` benches in [benchmarks](benchmarks.md) guard it.
 
 ### Where Knot's typing time goes
 
@@ -102,11 +99,9 @@ a local patch left typing unchanged (56.5 ms median), so it is not the cause.
 
 Ranked by what a user feels.
 
-1. **Typing in a 10 MB file takes about 640 ms per key**, against 25 ms in
-   Zed. It starts at small-file speed and degrades once the syntax tree
-   lands: each paint runs highlight (about 260 ms a key) and fold (about
-   90 ms) tree-sitter queries whose cost grows with the file.
-   Highlighting also disappears for a while during typing and comes back.
+1. **Fixed: typing in a 10 MB file took about 640 ms per key** and dropped
+   highlighting, against 25 ms in Zed; it is now 48–69 ms median, as in the
+   small file.
 2. **Typing is about 30 ms slower than in the other editors.** Knot's median
    keystroke-to-frame latency in a small file is 56–58 ms against 25–32 ms
    for Zed, Sublime Text, and VS Code, almost two frames at 60 Hz. The model
