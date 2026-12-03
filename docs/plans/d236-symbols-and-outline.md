@@ -95,7 +95,7 @@ Each `language-*` package's `symbols.ts` holds its query, with cases in
 `crates/knot-ext-languages/tests/languages/symbols.rs`. Setext headings are
 flat inside their ATX section, and two impls of one type share a name.
 
-### 3. Symbols API
+### 3. Symbols API (awaiting review)
 
 Deliverables: `documents.symbols(id)` resolving to the symbols and the
 revision they describe, and a coalesced change notification that fires when a
@@ -108,6 +108,14 @@ notification after an edit and after a language change, closed documents, and
 teardown.
 
 Review gate: the API reads naturally for the picker and outline.
+
+Delivered: `documents.symbols(id)` and `documents.onDidChangeSymbols(id,
+listener)` (the listener takes no arguments; read inside it), documented in
+[application](../extension-api/application.md). The foreground query costs
+36 ms on the 50,000-line benchmark, once per revision (see the
+[benchmarks](../reports/benchmarks.md)), so it stays on the foreground; the
+notification waits until the syntax tree is current. The testing fake returns
+no symbols and never notifies.
 
 **Implementation context**: mirror the editor folds read and its
 watch/acknowledge notification (`editor_folds`, `watch_editor_folds`,

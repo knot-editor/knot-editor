@@ -41,9 +41,9 @@ use knot_protocol::{
     CommandOutcome, ContributionCommand, Decoration, DecorationStyle, EditorContribution,
     EditorEvent, ExtensionId, GutterMark, GutterStyle, HostRequest, HostResponse,
     KeybindingMutation, ProviderCallRequest, ProviderCallResponse, ProviderIdentity, RequestId,
-    SettingsSubscriptionId, SnapshotText, SurfaceCallbackRequest, TextEdit, TextSnapshot,
-    TreeAction, TreeChildrenRequest, TreeChildrenResponse, TreeCollapsibleState, TreeItem,
-    TreeItemKind, TreeProviderError, WatchSubscriptionId, WorkbenchSubscriptionId,
+    SettingsSubscriptionId, SnapshotText, SurfaceCallbackRequest, SymbolsSubscriptionId, TextEdit,
+    TextSnapshot, TreeAction, TreeChildrenRequest, TreeChildrenResponse, TreeCollapsibleState,
+    TreeItem, TreeItemKind, TreeProviderError, WatchSubscriptionId, WorkbenchSubscriptionId,
 };
 
 static V8_INITIALIZATION: Once = Once::new();
@@ -267,6 +267,7 @@ enum RuntimeCallback {
     BufferChange,
     SettingChange,
     WatchChange,
+    SymbolsChange,
     EditorEvent,
     Timer,
     Command,

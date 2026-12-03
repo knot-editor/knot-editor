@@ -121,6 +121,17 @@ one at a time, but are not ordered against a separate `workbench.observe` of
 the same package, so reconcile against live queries, not event order. Tracking
 does not wait for `launched`.
 
+`documents.symbols(id)` reads a document's symbols, nested by containment and
+in document order, with the `revision` of the text they describe: each symbol
+has a `name`, a `kind`, its whole `range`, its `nameRange` (byte ranges), and
+its `children`. A language without a `symbols` query has none. A document that
+is gone rejects with `DocumentNotFound`. `documents.onDidChangeSymbols(id,
+listener)` calls the listener, without arguments, once the symbols may have
+changed: after an edit once the syntax tree is current, and after a language
+change. Notifications coalesce while a listener turn runs, so read the symbols
+inside the listener; compare `revision` with the text you hold to tell whether
+they are current.
+
 The bundled [project registry](../../extensions/@knot/projects/src/) is a
 complete observer: it waits for `launched`, then tracks windows with `workbench.observe` and documents with `documents.track`.
 

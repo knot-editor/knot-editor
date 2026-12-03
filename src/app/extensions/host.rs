@@ -235,6 +235,11 @@ struct FileWatch {
 }
 
 #[cfg(test)]
+pub(crate) fn symbol_watch_count(cx: &App) -> usize {
+    entity(cx).map_or(0, |host| host.read(cx).symbol_watches.len())
+}
+
+#[cfg(test)]
 pub(crate) fn file_watch_count(cx: &App) -> usize {
     entity(cx).map_or(0, |host| host.read(cx).file_watches.len())
 }
@@ -985,6 +990,15 @@ struct FoldWatch {
     _observation: Subscription,
 }
 
+/// Follows one document's symbols for one subscription, as `FoldWatch` follows
+/// an editor's folds.
+struct SymbolsWatch {
+    owner: ExtensionKey,
+    last: (u64, Option<u64>),
+    pending: bool,
+    _observation: Subscription,
+}
+
 /// Owns the one process-wide extension pool and all foreground protocol state.
 pub(crate) struct ProductExtensionHost {
     pool: Arc<ExtensionPool>,
@@ -1009,6 +1023,9 @@ pub(crate) struct ProductExtensionHost {
     /// Lifecycle-owned file watches.
     file_watches: HashMap<knot_protocol::WatchSubscriptionId, FileWatch>,
     next_file_watch: u64,
+    /// Lifecycle-owned watches of document symbols.
+    symbol_watches: HashMap<knot_protocol::SymbolsSubscriptionId, SymbolsWatch>,
+    next_symbols_watch: u64,
     /// Values dropped because a later definition gave their key another type.
     setting_warnings: Vec<String>,
     /// Editors each lifecycle set a key context or caret shape on or opened a
@@ -1117,6 +1134,8 @@ impl ProductExtensionHost {
             setting_observers: HashMap::new(),
             file_watches: HashMap::new(),
             next_file_watch: 0,
+            symbol_watches: HashMap::new(),
+            next_symbols_watch: 0,
             next_setting_observer: 0,
             setting_warnings: Vec::new(),
             #[cfg(any(test, feature = "test-support"))]
@@ -2817,6 +2836,82 @@ impl ProductExtensionHost {
         Some(handlers::fold_ranges(editor.read(cx)))
     }
 
+    /// Notify `owner` when `buffer`'s symbols may have changed: when its text
+    /// or syntax tree moves on and the tree has caught up with the text.
+    /// Notifications coalesce until the listener's turn acknowledges one.
+    pub(super) fn watch_document_symbols(
+        &mut self,
+        owner: ExtensionKey,
+        buffer: &Entity<crate::app::model::Buffer>,
+        cx: &mut Context<Self>,
+    ) -> knot_protocol::SymbolsSubscriptionId {
+        self.next_symbols_watch += 1;
+        let id = knot_protocol::SymbolsSubscriptionId::new(self.next_symbols_watch);
+        let last = buffer.read(cx).symbols_version();
+        let observation = cx.observe(buffer, move |host, buffer, cx| {
+            host.document_symbols_observed(id, &buffer, cx)
+        });
+        self.symbol_watches.insert(
+            id,
+            SymbolsWatch {
+                owner,
+                last,
+                pending: false,
+                _observation: observation,
+            },
+        );
+        id
+    }
+
+    fn document_symbols_observed(
+        &mut self,
+        id: knot_protocol::SymbolsSubscriptionId,
+        buffer: &Entity<crate::app::model::Buffer>,
+        cx: &App,
+    ) {
+        let model = buffer.read(cx);
+        let Some(watch) = self.symbol_watches.get_mut(&id) else {
+            return;
+        };
+        let version = model.symbols_version();
+        if watch.last == version || !model.syntax_is_current() {
+            return;
+        }
+        watch.last = version;
+        if !watch.pending {
+            watch.pending = true;
+            let _ = self.pool.dispatch_symbols_change(watch.owner, id);
+        }
+    }
+
+    pub(super) fn unwatch_document_symbols(
+        &mut self,
+        id: knot_protocol::SymbolsSubscriptionId,
+        owner: ExtensionKey,
+    ) {
+        if self
+            .symbol_watches
+            .get(&id)
+            .is_some_and(|watch| watch.owner == owner)
+        {
+            self.symbol_watches.remove(&id);
+        }
+    }
+
+    pub(super) fn acknowledge_document_symbols(
+        &mut self,
+        id: knot_protocol::SymbolsSubscriptionId,
+        owner: ExtensionKey,
+    ) {
+        if let Some(watch) = self
+            .symbol_watches
+            .get_mut(&id)
+            .filter(|watch| watch.owner == owner)
+        {
+            watch.pending = false;
+        }
+    }
+
     pub(super) fn release_editor(&mut self, owner: ExtensionKey, id: u64, cx: &mut App) {
         if self
             .editor_handles
@@ -4471,6 +4566,7 @@ impl ProductExtensionHost {
         self.application_observation.remove_lifecycle(key);
         self.setting_observers.retain(|_, (_, owner)| *owner != key);
         self.file_watches.retain(|_, watch| watch.owner != key);
+        self.symbol_watches.retain(|_, watch| watch.owner != key);
         if cx.has_global::<crate::app::commands::keymaps::ApplicationKeymaps>() {
             let owner = crate::app::commands::keymaps::BindingOwner::Extension(
                 key.extension,

@@ -2673,6 +2673,17 @@ export const api: KnotApi = {
       // The fake neither detects nor checks registration.
       document.language = language ?? "plaintext";
     },
+    // The fake parses nothing: a document has no symbols and never notifies.
+    symbols: async (id) => {
+      const document = state.documents.get(id);
+      if (document === undefined) throw hostError("DocumentNotFound");
+      return Object.freeze({ revision: 0, symbols: Object.freeze([]) });
+    },
+    onDidChangeSymbols: async (id, listener) => {
+      if (typeof listener !== "function") throw new TypeError("onDidChangeSymbols requires a listener");
+      if (!state.documents.has(id)) throw hostError("DocumentNotFound");
+      return disposers(async () => {});
+    },
   },
   languages: {
     // Queries are not compiled; product tests cover InvalidQuery.

@@ -542,6 +542,15 @@ documents.setLanguage / Set Language Mode --> explicit ID   |
   state. Packages keep region cases in `test/cases/folds.jsonc`, which a
   product test runs through an editor view; a language with a folds query
   must have cases.
+- An optional `symbols` query lists the document's named definitions in the
+  tree-sitter tags convention (`@definition.<kind>` with a `@name`), over the
+  root layer only; a symbol nests under the nearest symbol that contains it.
+  The symbols are cached per text revision and syntax generation on the
+  buffer model, like fold regions, and computed on the foreground. A symbols
+  notification for an extension waits until the syntax tree is current with
+  the text, and coalesces until its listener turn starts. Packages keep their
+  cases in `test/cases/symbols.jsonc`, which a product test runs; a language
+  with a symbols query must have cases.
 - The native Set Language Mode command offers the registered languages, or Auto
   Detect, in the window's transient picker. Extension buffers take a fixed
   language when created.

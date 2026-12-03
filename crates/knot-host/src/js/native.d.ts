@@ -40,4 +40,5 @@ declare var __knotCancelProvider: (root: number) => void;
 declare var __knotCallProvider: (registration: number, method: string, argument: string, window: Native) => Promise<Native>;
 declare var __knotDispatchSettingChange: (subscription: number, key: string) => Promise<void>;
 declare var __knotDispatchWatchChange: (subscription: number, uris: Native) => Promise<void>;
+declare var __knotDispatchSymbolsChange: (subscription: number) => Promise<void>;
 declare var __knotDispatchApplicationChange: (subscription: number, value: Native) => Promise<void>;

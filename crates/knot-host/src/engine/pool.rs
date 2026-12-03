@@ -708,6 +708,22 @@ impl RuntimePool {
         Ok(())
     }
 
+    pub fn dispatch_symbols_change(
+        &self,
+        key: ExtensionKey,
+        subscription: SymbolsSubscriptionId,
+    ) -> Result<(), RuntimePoolError> {
+        let capsule = self.capsule(key)?;
+        self.scheduler_handle.enqueue_root(
+            key,
+            EngineTurn {
+                capsule,
+                work: EngineWork::SymbolsChange { subscription },
+            },
+        )?;
+        Ok(())
+    }
+
     pub fn dispatch_editor_event(
         &self,
         key: ExtensionKey,
@@ -950,6 +966,10 @@ pub(super) fn initialize_extension_context(
             "__knotDispatchSettingChange",
         ),
         (RuntimeCallback::WatchChange, "__knotDispatchWatchChange"),
+        (
+            RuntimeCallback::SymbolsChange,
+            "__knotDispatchSymbolsChange",
+        ),
         (RuntimeCallback::EditorEvent, "__knotDispatchEditorEvent"),
         (RuntimeCallback::Timer, "__knotDispatchTimer"),
         (RuntimeCallback::Command, "__knotInvokeCommand"),

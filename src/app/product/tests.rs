@@ -48,6 +48,7 @@ mod settings;
 mod startup;
 mod status_bar;
 mod stripes;
+mod symbols_api;
 mod terminal;
 mod themes;
 mod tool_layout;

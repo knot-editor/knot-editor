@@ -1204,6 +1204,18 @@ impl WatchSubscriptionId {
     }
 }
 
+/// One lifecycle-owned watch of a document's symbols.
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, serde::Serialize)]
+pub struct SymbolsSubscriptionId(u64);
+impl SymbolsSubscriptionId {
+    pub fn new(value: u64) -> Self {
+        Self(value)
+    }
+    pub fn value(self) -> u64 {
+        self.0
+    }
+}
+
 /// A payload-free notification about a long-lived editor handle.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum EditorEvent {

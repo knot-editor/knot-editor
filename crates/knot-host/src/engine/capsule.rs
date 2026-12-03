@@ -350,6 +350,11 @@ impl RuntimeCapsule {
                 "knot:watch-change",
                 "watch-change listener",
             ),
+            ListenerNotification::Symbols => (
+                RuntimeCallback::SymbolsChange,
+                "knot:symbols-change",
+                "symbols-change listener",
+            ),
             ListenerNotification::Editor(_) => (
                 RuntimeCallback::EditorEvent,
                 "knot:editor-event",
@@ -401,7 +406,9 @@ impl RuntimeCapsule {
                 ListenerNotification::Editor(event) => v8::String::new(try_catch, event.name())
                     .map(Into::into)
                     .ok_or("UnsupportedOperation"),
-                ListenerNotification::Timer => Ok(v8::undefined(try_catch).into()),
+                ListenerNotification::Symbols | ListenerNotification::Timer => {
+                    Ok(v8::undefined(try_catch).into())
+                }
             }
             .ok()?;
             function.call(
@@ -1759,6 +1766,12 @@ pub(super) fn execute_engine_turn(
             root(),
             subscription.value(),
             ListenerNotification::Watch(uris),
+            Instant::now(),
+        ),
+        EngineWork::SymbolsChange { subscription } => capsule.start_notification_turn(
+            root(),
+            subscription.value(),
+            ListenerNotification::Symbols,
             Instant::now(),
         ),
         EngineWork::CommandInvocation {

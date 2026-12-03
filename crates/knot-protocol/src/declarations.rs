@@ -199,6 +199,11 @@ impl HostSuccess for crate::WatchSubscriptionId {
         encode_json(self)
     }
 }
+impl HostSuccess for crate::SymbolsSubscriptionId {
+    fn encode(self) -> Result<EncodedValue, DecodeError> {
+        encode_json(self)
+    }
+}
 impl HostSuccess for crate::TextSnapshot {
     fn encode(self) -> Result<EncodedValue, DecodeError> {
         Ok(EncodedValue::Snapshot(self))

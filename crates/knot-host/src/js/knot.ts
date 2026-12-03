@@ -4,7 +4,7 @@ import {
   storageRead, storageWrite, storageDelete, storageList,
   historyRecent, historyRecord, historyForget, historyOrder,
   recoveryList, recoveryRetain, recoveryRelease, recoveryRestore,
-  observeWorkbench, trackDocuments, closePresentation, registerComposite, openEditor, replaceWindows, captureLayout,
+  observeWorkbench, trackDocuments, documentSymbols, onDidChangeDocumentSymbols, closePresentation, registerComposite, openEditor, replaceWindows, captureLayout,
   openDocument, loadDocument, createUntitled, presentDocument, reloadDocument, saveDocument, listDocuments, getDocument, setDocumentLanguage, listWindows, getWindow, findView, openWindow, focusWindow, setWindowTitle, setWindowAccent, getWorkspace, openFolder, replaceWorkspaceRoots, pickFolder, readFileText, listFiles, searchFiles, searchText, isFileIgnored, statFile, writeFileText, createFile, createDirectory, renameFile, copyFile, revealFile, deleteFile, watchFiles, runProcess, spawnProcess, openTerminal,
   invalidCommandArguments,
   unavailableCommand,
@@ -101,7 +101,7 @@ export const decorations = Object.freeze({ createSource: createDecorationSource 
 export const menus = Object.freeze({ add: addMenuItem }) satisfies typeof Declared.menus;
 export const completion = Object.freeze({ match: matchCandidates }) satisfies typeof Declared.completion;
 export { completionContract, pasteContract };
-export const documents = Object.freeze({ list: listDocuments, get: getDocument, open: openDocument, load: loadDocument, createUntitled, present: presentDocument, reload: reloadDocument, save: saveDocument, setLanguage: setDocumentLanguage, track: trackDocuments }) satisfies typeof Declared.documents;
+export const documents = Object.freeze({ list: listDocuments, get: getDocument, open: openDocument, load: loadDocument, createUntitled, present: presentDocument, reload: reloadDocument, save: saveDocument, setLanguage: setDocumentLanguage, track: trackDocuments, symbols: documentSymbols, onDidChangeSymbols: onDidChangeDocumentSymbols }) satisfies typeof Declared.documents;
 export const languages = Object.freeze({ register: registerLanguage, associate: associateLanguage, get: getLanguage, list: listLanguages, grammars: listGrammars }) satisfies typeof Declared.languages;
 export const settings = Object.freeze({ define: defineSetting, set: setSettings, get: getSetting, reset: resetSetting, observe: observeSetting }) satisfies typeof Declared.settings;
 export const terminals = Object.freeze({ open: openTerminal }) satisfies typeof Declared.terminals;

@@ -6559,6 +6559,136 @@ async fn set_document_language(
     })?
 }
 
+/// A document's open buffer, by the identity extensions know it by.
+fn document_buffer(id: &str, cx: &App) -> Result<Entity<crate::app::model::Buffer>, OpenError> {
+    let documents = cx
+        .try_global::<crate::app::documents::ApplicationDocuments>()
+        .ok_or(OpenError::DocumentNotFound)?
+        .0
+        .clone();
+    let identity = uuid::Uuid::parse_str(id).map_err(|_| OpenError::DocumentNotFound)?;
+    let documents = documents.read(cx);
+    documents
+        .document_by_identity(identity)
+        .map(|document| document.model().clone())
+        .ok_or(OpenError::DocumentNotFound)
+}
+
+/// One symbol as extensions read it: byte ranges and nested children.
+#[derive(Clone, Debug, PartialEq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct SymbolInfo {
+    name: String,
+    kind: &'static str,
+    range: knot_protocol::ByteRange,
+    name_range: knot_protocol::ByteRange,
+    children: Vec<SymbolInfo>,
+}
+
+fn byte_range(range: &std::ops::Range<usize>) -> knot_protocol::ByteRange {
+    knot_protocol::ByteRange {
+        start_byte_offset: range.start,
+        end_byte_offset: range.end,
+    }
+}
+
+impl SymbolInfo {
+    fn from_symbols(symbols: &[knot_model::syntax::symbols::DocumentSymbol]) -> Vec<Self> {
+        symbols
+            .iter()
+            .map(|symbol| Self {
+                name: symbol.name.clone(),
+                kind: symbol.kind.name(),
+                range: byte_range(&symbol.range),
+                name_range: byte_range(&symbol.name_range),
+                children: Self::from_symbols(&symbol.children),
+            })
+            .collect()
+    }
+}
+
+/// A document's symbols and the revision of the text they describe.
+#[derive(Clone, Debug, PartialEq, serde::Serialize)]
+pub(crate) struct DocumentSymbols {
+    revision: u64,
+    symbols: Vec<SymbolInfo>,
+}
+
+impl HostSuccess for DocumentSymbols {
+    fn encode(self) -> Result<EncodedValue, DecodeError> {
+        encode_json(self)
+    }
+}
+
+/// The symbols of a document, nested by containment and in document order.
+#[host_operation("documentSymbols")]
+async fn document_symbols(
+    context: HostContext,
+    arguments: DocumentIdArguments,
+) -> Result<DocumentSymbols, OpenError> {
+    context.foreground(|_, cx| {
+        let buffer = document_buffer(&arguments.id, cx)?;
+        let model = buffer.read(cx);
+        Ok(DocumentSymbols {
+            revision: model.revision(),
+            symbols: SymbolInfo::from_symbols(&model.document_symbols()),
+        })
+    })?
+}
+
+/// Start notifications for changes of a document's symbols.
+#[host_operation("watchDocumentSymbols")]
+async fn watch_document_symbols(
+    context: HostContext,
+    arguments: DocumentIdArguments,
+) -> Result<knot_protocol::SymbolsSubscriptionId, OpenError> {
+    let owner = ExtensionKey::new(context.request.extension, context.request.lifecycle);
+    context.foreground(|host, cx| {
+        let buffer = document_buffer(&arguments.id, cx)?;
+        Ok(host.watch_document_symbols(owner, &buffer, cx))
+    })?
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct SymbolsSubscriptionArguments {
+    subscription: knot_protocol::SymbolsSubscriptionId,
+}
+
+impl HostArguments for SymbolsSubscriptionArguments {
+    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
+        Ok(Self {
+            subscription: knot_protocol::SymbolsSubscriptionId::new(reader.integer(2)?),
+        })
+    }
+}
+
+#[host_operation("unwatchDocumentSymbols")]
+async fn unwatch_document_symbols(
+    context: HostContext,
+    arguments: SymbolsSubscriptionArguments,
+) -> Result<(), AccessError> {
+    let owner = ExtensionKey::new(context.request.extension, context.request.lifecycle);
+    context.foreground(|host, _| {
+        // A subscription the host already released is as good as disposed.
+        host.unwatch_document_symbols(arguments.subscription, owner);
+        Ok(())
+    })?
+}
+
+/// A symbols notification's listener turn began: later changes queue the
+/// next notification.
+#[host_operation("acknowledgeDocumentSymbols")]
+async fn acknowledge_document_symbols(
+    context: HostContext,
+    arguments: SymbolsSubscriptionArguments,
+) -> Result<(), AccessError> {
+    let owner = ExtensionKey::new(context.request.extension, context.request.lifecycle);
+    context.foreground(|host, _| {
+        host.acknowledge_document_symbols(arguments.subscription, owner);
+        Ok(())
+    })?
+}
+
 use crate::app::settings::{
     ApplicationSettings, SettingDefinition, SettingOwner, SettingType, SettingsError, SettingsScope,
 };

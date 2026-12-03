@@ -242,6 +242,14 @@ impl ExtensionPool {
         self.engine.dispatch_watch_change(key, subscription, uris)
     }
 
+    pub fn dispatch_symbols_change(
+        &self,
+        key: ExtensionKey,
+        subscription: knot_protocol::SymbolsSubscriptionId,
+    ) -> Result<(), ExtensionPoolError> {
+        self.engine.dispatch_symbols_change(key, subscription)
+    }
+
     pub fn dispatch_editor_event(
         &self,
         key: ExtensionKey,

@@ -57,6 +57,8 @@ pub(super) enum ListenerNotification {
     Setting(String),
     /// The URIs one file watch reports.
     Watch(Vec<String>),
+    /// A watched document's symbols may have changed.
+    Symbols,
     Editor(EditorEvent),
     Timer,
 }
@@ -74,6 +76,9 @@ pub(super) enum EngineWork {
     WatchChange {
         subscription: WatchSubscriptionId,
         uris: Vec<String>,
+    },
+    SymbolsChange {
+        subscription: SymbolsSubscriptionId,
     },
     EditorEvent {
         handle: u64,

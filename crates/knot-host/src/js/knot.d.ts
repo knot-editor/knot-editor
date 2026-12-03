@@ -262,7 +262,35 @@ declare module "knot" {
      * @throws TypeError for a non-text language; HostError with
      * DocumentNotFound or Cancelled. */
     setLanguage(id: DocumentId, language: string | null): Promise<void>;
+    /** The symbols of a document's language's `symbols` query, nested by
+     * containment (a symbol's children are the ones inside it) and in document
+     * order, with the revision of the text they describe. A language without a
+     * query, or a document whose syntax is not parsed, has none. Ranges are byte
+     * ranges of that revision.
+     * @throws HostError with DocumentNotFound. */
+    symbols(id: DocumentId): Promise<DocumentSymbols>;
+    /** Calls `listener` once the document's symbols may have changed: after an
+     * edit once its syntax tree is current, and after a language change.
+     * Notifications coalesce while a listener turn runs; read the symbols with
+     * `symbols`. The subscription ends with the returned disposable or the
+     * package's lifecycle.
+     * @throws TypeError for a nonfunction; HostError with DocumentNotFound or
+     * Cancelled. */
+    onDidChangeSymbols(id: DocumentId, listener: () => void | Promise<void>): Promise<Disposable>;
   }>;
+  export interface DocumentSymbol {
+    readonly name: string;
+    readonly kind: SymbolKind;
+    /** The whole definition. */
+    readonly range: ByteRange;
+    /** The name within it. */
+    readonly nameRange: ByteRange;
+    readonly children: readonly DocumentSymbol[];
+  }
+  export interface DocumentSymbols {
+    readonly revision: number;
+    readonly symbols: readonly DocumentSymbol[];
+  }
 
   export interface TerminalOptions extends DocumentDestinationOptions {
     /** Existing local directory URI the shell starts in. Omission starts it in

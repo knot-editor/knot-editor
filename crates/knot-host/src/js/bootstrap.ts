@@ -3684,6 +3684,39 @@ globalThis.__knotDispatchApplicationChange = async (subscription, value) => {
 
 // Follows every open document over one private workbench observation. A
 // document's callbacks take turns with the listener, in observation order.
+function symbolFromNative(symbol: Native): Native {
+  const range = (value: Native) => Object.freeze({
+    startByteOffset: value.startByteOffset, endByteOffset: value.endByteOffset,
+  });
+  return Object.freeze({
+    name: symbol.name, kind: symbol.kind, range: range(symbol.range), nameRange: range(symbol.nameRange),
+    children: Object.freeze(symbol.children.map(symbolFromNative)),
+  });
+}
+export async function documentSymbols(id: unknown) {
+  const result = await request("documentSymbols", string(id, "document identity must be text"));
+  return Object.freeze({ revision: result.revision, symbols: Object.freeze(result.symbols.map(symbolFromNative)) });
+}
+const symbolsListeners = new Map<number, { listener: Fn; turn?: Promise<unknown> }>();
+export async function onDidChangeDocumentSymbols(id: unknown, listener: unknown) {
+  const document = string(id, "document identity must be text");
+  expectFunction(listener, "onDidChangeSymbols requires a listener");
+  const subscription = await registerCallable(
+    (subscription: number) => symbolsListeners.set(subscription, { listener: listener as Fn }),
+    () => request("watchDocumentSymbols", document));
+  const owned = ownership(() => symbolsListeners.delete(subscription),
+    () => request("unwatchDocumentSymbols", subscription));
+  return disposableHandle(owned);
+}
+globalThis.__knotDispatchSymbolsChange = async (subscription) => {
+  const entry = await callable(symbolsListeners, subscription);
+  if (!entry) return;
+  await inTurn(entry, "turn", async () => {
+    await request("acknowledgeDocumentSymbols", subscription);
+    await entry.listener();
+  });
+};
+
 export async function trackDocuments(listener: unknown) {
   expectFunction(listener, "documents.track requires a listener");
   type Entry = { info: Native; changed: Set<Fn>; closed: Set<Fn> };
