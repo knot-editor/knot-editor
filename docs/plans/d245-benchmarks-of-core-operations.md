@@ -115,40 +115,15 @@ settling). The review gate decided record-only: no optimization
 before checkpoint 2. The numbers move to the persistent report at
 close-out (checkpoint 3).
 
-### 2. Stage and operation benchmarks (implemented; review gate pending)
+### 2. ✅ Stage and operation benchmarks
 
-The supporting set listed above, added per crate.
-
-**Implementation context**: `crates/knot-core/benches/` over
-`TextBuffer` and its snapshot (`crates/knot-core/src/buffer.rs`);
-`crates/knot-model/benches/` over `SyntaxState`
-(`parse_in_foreground`, `highlights`, `line_indent`, fold regions),
-buffer find (`crates/knot-model/src/buffer/find.rs`), and
-`files::walk`, the file index, and `search_text_in`
-(`crates/knot-model/src/files/`), reusing the provider setup pattern
-from `crates/knot-model/examples/walk_bench.rs` and
-`grep_bench.rs`. The directory-tree fixture is generated once per
-benchmark group in a temporary directory.
-
-**Implemented**: `knot-core/benches/buffer.rs`, and
-`knot-model/benches/stages.rs` and `files.rs`, with the Rust fixture
-shared in `benches/common`. `just bench` runs both crates' benches
-(the libraries set `bench = false` so smoke mode skips unit tests).
-Measured on 2026-12-03: insert+delete char 0.5 µs, snapshot 63 ns; full
-parse 85 ms, incremental reparse (two edits) 6.3 ms, indent line 8 µs,
-highlights over 60 lines 82 µs, fold regions 38 ms (includes an edit and
-its reparse), Markdown parse with injections 135 ms; find-all literal
-0.56 ms, regex 2.2 ms; 5,000-file walk 5.7 ms, index query 0.4 ms, text
-search 54 ms. The reparse dominates the headline 3.4 ms, as expected.
-
-**Validation**: `just bench` runs the whole suite in a tolerable time
-(minutes, not tens of minutes); smoke mode still passes in
-`just check`.
-
-**Review gate**: every supporting number is present and plausible
-against its stage's share of the headline latency; drop or rescope
-any benchmark that duplicates another's signal or makes the suite
-slow enough that nobody runs it.
+Done: `crates/knot-core/benches/buffer.rs` and
+`crates/knot-model/benches/{stages,files}.rs`, run by `just bench` and
+smoke-tested in `just check`. Every supporting number is plausible
+against the headline: the incremental reparse accounts for the ~3.4 ms
+keystroke. Fold regions (~38 ms) include an edit and its reparse because
+the model caches them by revision. Numbers move to the persistent
+report at close-out (checkpoint 3).
 
 ### 3. Close out
 
