@@ -124,9 +124,9 @@ hold the analyses that support some items.
     the `@knot/projects` record. Workspace trust (D124) stays deferred, so
     project settings must not run code until it exists.
 
-- **D085 — Cross-file search**
+- **D085 — Cross-file search** 🚧
   - Depends on: none
-  - Description: A bundled extension that wraps ripgrep through process
+  - Description: [Plan](plans/d085-cross-file-search.md). A bundled extension that wraps ripgrep through process
     spawning and parses its `--json` output, passing the effective ignore
     rules. It provides a query input with case, regex, whole-word, and glob
     options; streamed results in a tree grouped by file (contributed tree
