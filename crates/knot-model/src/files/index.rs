@@ -499,10 +499,13 @@ impl FileIndex {
             if matches!(name.as_str(), ".gitignore" | ".ignore" | ".git") {
                 rescans.insert(parent.to_vec());
             }
-            // Hidden entries are not stored, so the exclude file is found by
-            // its path.
+            // Hidden entries are not stored, so the exclude file, or the
+            // `info` directory holding it, is found by its path.
             if let Some(git) = path.iter().rposition(|name| name == ".git")
-                && path[git + 1..] == ["info", "exclude"]
+                && let tail = &path[git + 1..]
+                && !tail.is_empty()
+                && tail.len() <= 2
+                && tail.iter().zip(["info", "exclude"]).all(|(a, b)| a == b)
             {
                 rescans.insert(path[..git].to_vec());
             }

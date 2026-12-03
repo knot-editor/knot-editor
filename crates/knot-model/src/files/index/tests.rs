@@ -788,3 +788,23 @@ fn searching_several_directories_ranks_them_as_one() {
     assert_eq!(paths(&limited), expected[..2]);
     assert!(limited.more);
 }
+
+#[test]
+fn removing_the_info_directory_reclassifies_what_its_exclude_file_hid() {
+    let fixture = Fixture::new();
+    fixture.memory.seed_directory(uri(".git")).unwrap();
+    fixture.file(".git/info/exclude");
+    fixture
+        .memory
+        .seed_file(uri(".git/info/exclude"), b"b.txt\n")
+        .unwrap();
+    fixture.file("b.txt");
+    let index = fixture.scanned("");
+    let policy = IgnorePolicy::default();
+    assert_matches_disk(&fixture, &index, &policy, "scanned");
+
+    fixture.memory.remove(uri(".git/info")).unwrap();
+    run(index.apply(&[uri(".git/info")]));
+    assert_eq!(run(index.is_ignored(&uri("b.txt"), &policy)), Some(false));
+    assert_matches_disk(&fixture, &index, &policy, "info removed");
+}
