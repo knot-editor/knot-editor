@@ -89,34 +89,13 @@ Buffer find and the file scanner share one `FindQuery` over grep-regex's
 A regular expression match in a scoped buffer range cannot run past the range,
 and is dropped rather than shortened.
 
-### 4. Generated text view (D027 slice)
+### 4. Generated text view (D027 slice) ✅
 
-Status: implemented, awaiting the review gate. Built from existing pieces: a
-read-only package buffer in a composite editor member, with line actions given
-to `ExtensionBuffer.setText` (see
-[generated text](../architecture/semantic-ui.md#generated-text)). Match
-decorations are ordinary contributions. A click runs a line's action on
-mouse-up when it selected nothing, so dragging still selects.
-
-Deliverables: an extension creates a center tab over a private read-only
-buffer that it replaces whole, with per-line actions (Enter or click run a
-command with the line's arguments), match decorations, and no persistence
-identity: no closure prompt, left out of hot exit and Reopen Closed Tab. It
-can open as a preview tab.
-
-Validation: model tests for the line-action map across replacements; product
-tests for lifecycle (closing, unload, window closure) and activation.
-
-Review gate: a test view opened from `post-init.js` shows lines whose actions
-run.
-
-Implementation context: build on contributed text frames (private
-`BufferModel` in `EditorView`, [generated text](../architecture/semantic-ui.md#generated-text))
-and composite views (`src/app/composite_view.rs`,
-`src/app/extensions/host/composites.rs`), which already provide center tabs
-without persistence and preview behavior. Keep semantic identities beside the
-buffer, as the generated-text design prescribes. Update D027 in the roadmap to
-say what remains.
+A read-only package buffer in a composite editor member, whose lines carry
+commands given to `ExtensionBuffer.setText` (`lineActions`); a click that
+selects nothing or Enter runs them, Enter through the native `lineAction` key
+context, which outranks Vim's. Match decorations are ordinary contributions.
+See [generated text](../architecture/semantic-ui.md#generated-text).
 
 ### 5. Results tab and search bar
 
