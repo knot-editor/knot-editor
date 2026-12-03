@@ -1,0 +1,11 @@
+{
+  // Bundled outline: the symbols of the active editor as a tree.
+  "name": "@knot/outline",
+  "apiVersion": 1,
+  "version": "0.1.0",
+  "main": "dist/main.js",
+  "displayName": "Outline",
+  "description": "Browse the functions, types, and headings of the active editor and follow the caret through them.",
+  "author": "Knot",
+  "license": "GPL-3.0-or-later",
+}

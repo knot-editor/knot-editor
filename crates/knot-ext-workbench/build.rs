@@ -8,6 +8,7 @@ fn main() {
         "search-everywhere",
         "search",
         "explorer",
+        "outline",
         "themes",
         "notifications",
     ]);
