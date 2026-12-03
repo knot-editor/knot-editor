@@ -7,10 +7,11 @@
 
 use std::{
     cell::RefCell,
+    collections::HashMap,
     ops::Range,
     sync::{
         Arc, Mutex,
-        atomic::{AtomicUsize, Ordering},
+        atomic::{AtomicBool, AtomicUsize, Ordering},
     },
 };
 
@@ -44,6 +45,8 @@ pub enum TextSearchError {
     InvalidQuery(String),
     /// An include or exclude glob did not parse; carries the parser's message.
     InvalidGlob(String),
+    /// The search was cancelled before it finished.
+    Cancelled,
     Provider(ResourceError),
 }
 
@@ -58,7 +61,9 @@ impl From<ResourceError> for TextSearchError {
 pub struct TextSearchLine {
     /// The zero-based line number.
     pub line: usize,
-    /// The line without its terminator, invalid UTF-8 replaced.
+    /// The line without its terminator, invalid UTF-8 replaced, and cut to
+    /// [`MAX_LINE_BYTES`]: a match that does not start in what is kept is not
+    /// reported.
     pub text: String,
     /// The matched byte ranges of `text`, ascending and disjoint.
     pub ranges: Vec<Range<usize>>,
@@ -81,6 +86,9 @@ pub struct TextSearchResults {
     pub files: Vec<TextSearchFile>,
     pub more: bool,
 }
+
+/// The most bytes of a matching line a result keeps.
+pub const MAX_LINE_BYTES: usize = 4096;
 
 /// A compiled query and file filter.
 pub struct TextQuery {
@@ -166,52 +174,64 @@ pub async fn search_text(
 ) -> Result<TextSearchResults, TextSearchError> {
     let directory = providers.normalize(parse(uri)?).await?;
     let files = walk(providers.clone(), uri, policy).await?;
-    search_text_in(providers, &directory, files, query, limit).await
+    search_text_in(
+        providers,
+        &directory,
+        files,
+        query,
+        limit,
+        &HashMap::new(),
+        &Arc::new(AtomicBool::new(false)),
+    )
+    .await
 }
 
 /// The lines of `files`, all below `directory`, that match `query`, up to
-/// `limit`. Files that cannot be read and binary files are skipped.
+/// `limit`. A file in `unsaved` is searched as the text given, in place of
+/// its stored bytes. Files that cannot be read and binary files are skipped.
+/// Setting `cancel` stops the search with [`TextSearchError::Cancelled`].
 pub async fn search_text_in(
     providers: Arc<FileSystemProviderRegistry>,
     directory: &ResourceUri,
     files: Vec<ResourceEntry>,
     query: &TextQuery,
     limit: usize,
+    unsaved: &HashMap<ResourceUri, String>,
+    cancel: &Arc<AtomicBool>,
 ) -> Result<TextSearchResults, TextSearchError> {
     let Some(matcher) = query.query.clone() else {
         return Ok(TextSearchResults::default());
     };
     let provider = providers.provider(directory)?;
     let depth = segments(directory).len();
-    let uris = files
+    let (buffered, stored): (Vec<_>, Vec<_>) = files
         .into_iter()
         .filter(|file| query.admits(&segments(&file.uri)[depth..].join("/")))
         .map(|file| file.uri)
-        .collect();
+        .partition(|uri| unsaved.contains_key(uri));
     let job = Arc::new(Job {
         query: matcher,
         found: AtomicUsize::new(0),
         limit,
+        depth,
+        cancel: cancel.clone(),
         files: Mutex::new(Vec::new()),
     });
+    for uri in &buffered {
+        if !job.visit(uri, unsaved[uri].as_bytes()) {
+            break;
+        }
+    }
     let visitor = job.clone();
     provider
         .visit_files(
-            uris,
-            Arc::new(move |uri, bytes| {
-                let lines = visitor.search(bytes);
-                if !lines.is_empty() {
-                    let path = segments(uri)[depth..].join("/");
-                    visitor.files.lock().unwrap().push(TextSearchFile {
-                        uri: uri.clone(),
-                        path,
-                        lines,
-                    });
-                }
-                visitor.found.load(Ordering::Relaxed) <= visitor.limit
-            }),
+            stored,
+            Arc::new(move |uri, bytes| visitor.visit(uri, bytes)),
         )
         .await?;
+    if cancel.load(Ordering::Relaxed) {
+        return Err(TextSearchError::Cancelled);
+    }
     let mut results = TextSearchResults {
         files: std::mem::take(&mut job.files.lock().unwrap()),
         more: false,
@@ -236,10 +256,27 @@ struct Job {
     /// The lines found so far by every worker; searching stops past `limit`.
     found: AtomicUsize,
     limit: usize,
+    /// The segments of the searched directory.
+    depth: usize,
+    /// Set to stop the search.
+    cancel: Arc<AtomicBool>,
     files: Mutex<Vec<TextSearchFile>>,
 }
 
 impl Job {
+    /// Searches the bytes of one file; whether the search goes on.
+    fn visit(&self, uri: &ResourceUri, bytes: &[u8]) -> bool {
+        let lines = self.search(bytes);
+        if !lines.is_empty() {
+            self.files.lock().unwrap().push(TextSearchFile {
+                uri: uri.clone(),
+                path: segments(uri)[self.depth..].join("/"),
+                lines,
+            });
+        }
+        self.found.load(Ordering::Relaxed) <= self.limit && !self.cancel.load(Ordering::Relaxed)
+    }
+
     fn search(&self, bytes: &[u8]) -> Vec<TextSearchLine> {
         thread_local! {
             static SEARCHER: RefCell<Searcher> = RefCell::new(
@@ -274,8 +311,19 @@ impl Sink for Collect<'_> {
         let bytes = found.bytes();
         let bytes = bytes.strip_suffix(b"\n").unwrap_or(bytes);
         let bytes = bytes.strip_suffix(b"\r").unwrap_or(bytes);
-        let text = String::from_utf8_lossy(bytes).into_owned();
-        let ranges = line_ranges(&job.query, &text);
+        let mut text = String::from_utf8_lossy(bytes).into_owned();
+        let mut ranges = line_ranges(&job.query, &text);
+        if text.len() > MAX_LINE_BYTES {
+            let cut = (0..=MAX_LINE_BYTES)
+                .rev()
+                .find(|&at| text.is_char_boundary(at))
+                .unwrap_or(0);
+            text.truncate(cut);
+            ranges.retain(|range| range.start < cut);
+            if let Some(last) = ranges.last_mut() {
+                last.end = last.end.min(cut);
+            }
+        }
         if ranges.is_empty() {
             return Ok(true);
         }
@@ -518,6 +566,77 @@ mod tests {
         assert_eq!(rows(&capped), ["a.txt:0:[x]", "a.txt:1:[x]", "b.txt:0:[x]"]);
         assert!(capped.more);
         assert_eq!(search(&providers, "x", sensitive(), 0).files, []);
+    }
+
+    fn run_in(
+        providers: &Arc<FileSystemProviderRegistry>,
+        query: &TextQuery,
+        unsaved: &HashMap<ResourceUri, String>,
+        cancel: &Arc<AtomicBool>,
+    ) -> Result<TextSearchResults, TextSearchError> {
+        let files = pollster::block_on(walk(
+            providers.clone(),
+            "mem://t/",
+            &IgnorePolicy::default(),
+        ))
+        .unwrap();
+        pollster::block_on(search_text_in(
+            providers.clone(),
+            &ResourceUri::parse("mem://t/").unwrap(),
+            files,
+            query,
+            100,
+            unsaved,
+            cancel,
+        ))
+    }
+
+    #[test]
+    fn unsaved_text_replaces_the_stored_file() {
+        let providers = memory(&[("a.txt", b"stored needle\n"), ("b.txt", b"other\n")]);
+        let query = TextQuery::new("needle", sensitive(), &FileFilter::default()).unwrap();
+        let unsaved = HashMap::from([
+            (
+                ResourceUri::parse("mem://t/a.txt").unwrap(),
+                "edited\nneedle again\n".to_owned(),
+            ),
+            (
+                ResourceUri::parse("mem://t/b.txt").unwrap(),
+                "no more\r\nneedle\n".to_owned(),
+            ),
+            (
+                ResourceUri::parse("mem://t/new.txt").unwrap(),
+                "needle in an unknown file".to_owned(),
+            ),
+        ]);
+        let results = run_in(&providers, &query, &unsaved, &Arc::default()).unwrap();
+        assert_eq!(
+            rows(&results),
+            ["a.txt:1:[needle] again", "b.txt:1:[needle]"]
+        );
+    }
+
+    #[test]
+    fn a_cancelled_search_fails() {
+        let providers = memory(&[("a.txt", b"needle\n")]);
+        let query = TextQuery::new("needle", sensitive(), &FileFilter::default()).unwrap();
+        let cancel = Arc::new(AtomicBool::new(true));
+        assert_eq!(
+            run_in(&providers, &query, &HashMap::new(), &cancel),
+            Err(TextSearchError::Cancelled)
+        );
+    }
+
+    #[test]
+    fn long_lines_are_cut_and_lose_the_matches_past_the_cut() {
+        let long = format!("needle {}é needle", "x".repeat(MAX_LINE_BYTES));
+        let only_far = format!("{} needle", "y".repeat(MAX_LINE_BYTES + 10));
+        let providers = memory(&[("a.txt", long.as_bytes()), ("b.txt", only_far.as_bytes())]);
+        let results = search(&providers, "needle", sensitive(), 100);
+        assert_eq!(results.files.len(), 1);
+        let line = &results.files[0].lines[0];
+        assert_eq!(line.text.len(), MAX_LINE_BYTES);
+        assert_eq!(line.ranges, vec![0..6]);
     }
 
     #[test]

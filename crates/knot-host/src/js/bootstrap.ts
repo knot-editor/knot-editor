@@ -3427,6 +3427,7 @@ export async function searchText(uri: unknown, query: unknown, options?: Opts) {
     globs(settings.include),
     globs(settings.exclude),
     limit,
+    settings.group == null ? null : string(settings.group, "search group must be text"),
   );
   return Object.freeze({
     files: Object.freeze(found.files.map((file: Native) => Object.freeze({

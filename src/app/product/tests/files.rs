@@ -8,7 +8,9 @@ use crate::app::documents::{DocumentDirty as _, ExternalChange};
 use crate::app::extensions;
 
 #[gpui::test]
-fn files_read_list_and_stat_stored_resources_and_ignore_unsaved_edits(cx: &mut TestAppContext) {
+fn files_read_list_and_stat_stored_resources_but_search_sees_unsaved_edits(
+    cx: &mut TestAppContext,
+) {
     let documents = install_globals(cx);
     let (filesystems, _) = memory_filesystems_with_provider();
     cx.set_global(ApplicationFileSystems(filesystems));
@@ -50,6 +52,8 @@ await commands.register("files.api", async () => {
   await opened.document.buffer.applyEdits([{ range: { startByteOffset: 0, endByteOffset: 0 }, text: "unsaved " }], { ifRevision: 0 });
   if ((await opened.document.buffer.snapshot()).text !== "unsaved loaded text") throw new Error("edit");
   if (await files.readText("mem://product/notes.txt") !== "loaded text") throw new Error("read saw unsaved edits");
+  const unsaved = await files.searchText("mem://product/", "unsaved");
+  if (unsaved.files.map(file => `${file.path}:${file.lines[0].text}`).join() !== "notes.txt:unsaved loaded text") throw new Error("search missed unsaved edits");
 });
 "#,
         "files.api",

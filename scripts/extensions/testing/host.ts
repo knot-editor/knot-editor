@@ -184,6 +184,7 @@ function emptyState() {
     revealed: [] as string[],
     files: new Map<string, string>(),
     directories: new Set<string>(),
+    textSearchGroups: [] as (string | undefined)[],
     fileWatches: [] as { uri: string; recursive: boolean; listener: (uris: readonly string[]) => void | Promise<void> }[],
     /** The `documents.open` calls, oldest first. */
     opens: [] as { uri: string; options: Knot.OpenDocumentOptions }[],
@@ -1498,6 +1499,11 @@ export function seedFile(uri: string, text: string) {
 /** Makes `commands.list` report `key` for `command`, as listed for a view when `forView` is true. */
 export function bindKey(command: string, key: string, forView = true) {
   state.commandKeys.set(`${forView ? "view" : ""}:${command}`, key);
+}
+
+/** The `group` of each `files.searchText` call, in order. */
+export function textSearchGroups(): (string | undefined)[] {
+  return [...state.textSearchGroups];
 }
 
 /** The URIs with a live file watch. */
@@ -2944,6 +2950,7 @@ export const api: KnotApi = {
     },
     searchText: async (uri, query, options) => {
       maybeFail("files.searchText");
+      state.textSearchGroups.push(options?.group);
       if (options?.limit !== undefined && (!Number.isInteger(options.limit) || options.limit < 1)) {
         throw new TypeError("search limit must be a positive integer");
       }

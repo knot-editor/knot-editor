@@ -1142,12 +1142,18 @@ declare module "knot" {
     readonly exclude?: readonly string[];
     /** The most lines to return; 1000 by default, at most 100000. */
     readonly limit?: number;
+    /** Names a series of searches, such as the ones a field's changing text
+     * asks for. Starting a search in a group cancels the one the group still
+     * runs, which rejects with Cancelled. */
+    readonly group?: string;
   }
   /** One line `files.searchText` matched. */
   export interface TextSearchLine {
     /** The zero-based line number. */
     readonly line: number;
-    /** The line without its terminator, invalid UTF-8 replaced. */
+    /** The line without its terminator, invalid UTF-8 replaced, and cut to
+     * 4096 bytes: a match that does not start in what is kept is not
+     * reported, and a line with no such match is left out. */
     readonly text: string;
     /** UTF-16 ranges of `text` that matched, sorted and disjoint. */
     readonly ranges: readonly (readonly [start: number, end: number])[];
@@ -1238,9 +1244,10 @@ declare module "knot" {
      * ignored files are left out. Binary files and files that cannot be read
      * are skipped, and no match spans lines. When the limit cuts the search
      * short, which files fill the result is unspecified. An empty query
-     * matches nothing. Like the other operations, it reads stored files, not
-     * open documents' unsaved edits.
-     * @throws TypeError for invalid options; HostError with InvalidQuery for
+     * matches nothing. An open document with unsaved edits is searched as its
+     * buffer reads, in place of its stored file.
+     * @throws TypeError for invalid options; HostError with Cancelled when a
+     * later search in the same `group` started, InvalidQuery for
      * an invalid regular expression (`details.message`), InvalidGlob for an
      * invalid include or exclude glob, InvalidUri, ResourceNotFound,
      * ResourceWrongKind for a file, or ProviderFailure. */

@@ -2777,6 +2777,7 @@ pub(crate) struct SearchTextArguments {
     options: knot_model::buffer::FindOptions,
     filter: knot_model::files::FileFilter,
     limit: Option<u64>,
+    group: Option<String>,
 }
 
 impl HostArguments for SearchTextArguments {
@@ -2801,6 +2802,7 @@ impl HostArguments for SearchTextArguments {
                 exclude: reader.text_list(8)?,
             },
             limit: reader.optional_integer(9)?,
+            group: reader.optional_text(10, "search group must be text")?,
         })
     }
 }
@@ -2831,6 +2833,7 @@ impl From<knot_model::files::TextSearchError> for TextSearchError {
         match error {
             Model::InvalidQuery(message) => Self::InvalidQuery { message },
             Model::InvalidGlob(message) => Self::InvalidGlob { message },
+            Model::Cancelled => Self::Open(AccessError::Cancelled.into()),
             Model::Provider(error) => Self::Open(product::operations::resource_error(error.into())),
         }
     }
@@ -2841,14 +2844,58 @@ async fn search_text(
     context: HostContext,
     arguments: SearchTextArguments,
 ) -> Result<knot_protocol::TextSearchResult, TextSearchError> {
-    use knot_model::matching::utf16_ranges;
+    use std::sync::atomic::AtomicBool;
 
-    let (providers, policy) = context.foreground(|_, cx| {
+    let key = ExtensionKey::new(context.request.extension, context.request.lifecycle);
+    let (providers, policy, unsaved, cancel) = context.foreground(|host, cx| {
+        let cancel = match &arguments.group {
+            Some(group) => host.begin_text_search(key, group),
+            None => Arc::new(AtomicBool::new(false)),
+        };
         (
             KnotWindow::filesystems(cx),
             crate::app::settings::files_ignore_policy(cx),
+            unsaved_texts(cx),
+            cancel,
         )
     })?;
+    let result =
+        search_text_in_directories(&context, &providers, &policy, &unsaved, &cancel, &arguments)
+            .await;
+    if let Some(group) = &arguments.group {
+        let _ = context.foreground(|host, _| host.end_text_search(key, group, &cancel));
+    }
+    result
+}
+
+/// The text of each open document that has unsaved edits, by its resource.
+fn unsaved_texts(
+    cx: &gpui::App,
+) -> std::collections::HashMap<knot_model::resource::ResourceUri, String> {
+    use crate::app::documents::DocumentDirty;
+
+    cx.global::<crate::app::documents::ApplicationDocuments>()
+        .0
+        .read(cx)
+        .documents()
+        .filter(|document| document.is_dirty(cx))
+        .filter_map(|document| {
+            let uri = document.resource_uri()?.clone();
+            Some((uri, document.model().read(cx).text()))
+        })
+        .collect()
+}
+
+async fn search_text_in_directories(
+    context: &HostContext,
+    providers: &Arc<knot_model::filesystem::FileSystemProviderRegistry>,
+    policy: &knot_model::files::IgnorePolicy,
+    unsaved: &std::collections::HashMap<knot_model::resource::ResourceUri, String>,
+    cancel: &Arc<std::sync::atomic::AtomicBool>,
+    arguments: &SearchTextArguments,
+) -> Result<knot_protocol::TextSearchResult, TextSearchError> {
+    use knot_model::matching::utf16_ranges;
+
     let query =
         knot_model::files::TextQuery::new(&arguments.query, arguments.options, &arguments.filter)?;
     let mut remaining = arguments
@@ -2860,22 +2907,29 @@ async fn search_text(
         more: false,
     };
     for directory in &arguments.directories {
-        let uri = knot_model::files::normalize(&providers, directory)
+        let uri = knot_model::files::normalize(providers, directory)
             .await
             .map_err(knot_model::files::TextSearchError::from)?;
-        let indexed = match indexed_uri(&context, &providers, directory).await {
-            Some((index, uri)) => index.walk(&uri, &policy).await,
+        let indexed = match indexed_uri(context, providers, directory).await {
+            Some((index, uri)) => index.walk(&uri, policy).await,
             None => None,
         };
         let files = match indexed {
             Some(files) => files,
-            None => knot_model::files::walk(providers.clone(), directory, &policy)
+            None => knot_model::files::walk(providers.clone(), directory, policy)
                 .await
                 .map_err(knot_model::files::TextSearchError::from)?,
         };
-        let found =
-            knot_model::files::search_text_in(providers.clone(), &uri, files, &query, remaining)
-                .await?;
+        let found = knot_model::files::search_text_in(
+            providers.clone(),
+            &uri,
+            files,
+            &query,
+            remaining,
+            unsaved,
+            cancel,
+        )
+        .await?;
         for file in found.files {
             remaining -= file.lines.len();
             result.files.push(knot_protocol::TextSearchFile {

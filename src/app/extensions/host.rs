@@ -996,6 +996,9 @@ pub(crate) struct ProductExtensionHost {
     /// The compiled-in packages product discovery admits beside installed ones.
     bundled: &'static [knot_bundled::BundledSource],
     lifecycles: HashSet<ExtensionKey>,
+    /// The cancellation flag of the text search running in each group of an
+    /// extension.
+    text_searches: HashMap<(ExtensionKey, String), Arc<std::sync::atomic::AtomicBool>>,
     storage: Result<crate::app::extensions::storage::ExtensionStorage, String>,
     storage_owners: HashMap<ExtensionKey, crate::app::extensions::storage::StorageOwner>,
     storage_stopping: bool,
@@ -1102,6 +1105,7 @@ impl ProductExtensionHost {
             pool,
             bundled: &[],
             lifecycles: HashSet::new(),
+            text_searches: HashMap::new(),
             owned_editors: HashMap::new(),
             editor_handles: HashMap::new(),
             undo_groups: HashMap::new(),
@@ -4067,6 +4071,41 @@ impl ProductExtensionHost {
         crate::app::notifications::raise_config_warning(warning.clone(), cx);
         self.setting_warnings.push(warning);
         cx.notify();
+    }
+
+    /// Starts a text search of `group`, cancelling the one the group still
+    /// runs; returns the flag that cancels this one.
+    pub(crate) fn begin_text_search(
+        &mut self,
+        key: ExtensionKey,
+        group: &str,
+    ) -> Arc<std::sync::atomic::AtomicBool> {
+        let cancel = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        if let Some(previous) = self
+            .text_searches
+            .insert((key, group.to_owned()), cancel.clone())
+        {
+            previous.store(true, std::sync::atomic::Ordering::Relaxed);
+        }
+        cancel
+    }
+
+    /// Forgets the text search `cancel` belongs to, unless its group already
+    /// runs a newer one.
+    pub(crate) fn end_text_search(
+        &mut self,
+        key: ExtensionKey,
+        group: &str,
+        cancel: &Arc<std::sync::atomic::AtomicBool>,
+    ) {
+        let entry = (key, group.to_owned());
+        if self
+            .text_searches
+            .get(&entry)
+            .is_some_and(|current| Arc::ptr_eq(current, cancel))
+        {
+            self.text_searches.remove(&entry);
+        }
     }
 
     pub(crate) fn operation_is_live(

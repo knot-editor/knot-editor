@@ -54,6 +54,8 @@ fn main() {
         files,
         &query,
         usize::MAX,
+        &Default::default(),
+        &Default::default(),
     ))
     .expect("search");
     let searched = start.elapsed() - walked;
