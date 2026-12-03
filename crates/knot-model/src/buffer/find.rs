@@ -339,7 +339,7 @@ fn match_at(text: &str, start: usize, query: &[char], options: FindOptions) -> O
 /// Whether the match `start..end` of `text` sits at word boundaries, with
 /// `before` and `after` the buffer characters just outside `text`. A match
 /// edge that is not itself a word character is a boundary.
-fn bounded(
+pub(crate) fn bounded(
     text: &str,
     start: usize,
     end: usize,

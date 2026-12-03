@@ -159,10 +159,51 @@ pub type WatchSink = Arc<dyn Fn(WatchEvent) + Send + Sync>;
 /// Holds one provider watch; dropping it releases the watch.
 pub type WatchGuard = Box<dyn Send + Sync>;
 
+/// Receives the bytes of one file of [`FileSystemProvider::visit_files`],
+/// possibly from another thread; returns whether to go on.
+pub type FileVisitor = Arc<dyn Fn(&ResourceUri, &[u8]) -> bool + Send + Sync>;
+
+/// How many files the default [`FileSystemProvider::visit_files`] reads at
+/// once.
+const VISIT_CONCURRENCY: usize = 16;
+
 pub trait FileSystemProvider: Send + Sync {
     fn normalize(&self, uri: ResourceUri) -> ProviderFuture<'_, ResourceUri>;
     fn enumerate(&self, uri: ResourceUri) -> ProviderFuture<'_, Vec<ResourceEntry>>;
     fn read(&self, uri: ResourceUri) -> ProviderFuture<'_, ResourceFile>;
+
+    /// Reads every file and calls `visit` with its bytes, in any order and
+    /// possibly on several threads at once. Once `visit` returns `false` no
+    /// further file starts, though visits already running finish. Files that
+    /// cannot be read are skipped. A provider that can read
+    /// faster without versions, or visit on its own threads, overrides it.
+    fn visit_files(&self, uris: Vec<ResourceUri>, visit: FileVisitor) -> ProviderFuture<'_, ()> {
+        Box::pin(async move {
+            use futures::{StreamExt, stream::FuturesUnordered};
+            let mut waiting = uris.into_iter();
+            let mut pending = FuturesUnordered::new();
+            loop {
+                while pending.len() < VISIT_CONCURRENCY {
+                    let Some(uri) = waiting.next() else {
+                        break;
+                    };
+                    pending.push(async move {
+                        let file = self.read(uri.clone()).await;
+                        (uri, file)
+                    });
+                }
+                let Some((uri, file)) = pending.next().await else {
+                    return Ok(());
+                };
+                if let Ok(file) = file
+                    && !visit(&uri, &file.bytes)
+                {
+                    return Ok(());
+                }
+            }
+        })
+    }
+
     fn create(&self, uri: ResourceUri, bytes: Vec<u8>) -> ProviderFuture<'_, ResourceVersion>;
     fn replace(
         &self,

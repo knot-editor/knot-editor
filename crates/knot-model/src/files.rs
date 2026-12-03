@@ -9,11 +9,16 @@ mod equivalence;
 mod ignore;
 mod index;
 mod search;
+mod text_search;
 
 use ignore::{Classifier, Scope, Visibility, segments};
 pub use ignore::{DEFAULT_HIDDEN, IgnorePolicy};
 pub use index::FileIndex;
 pub use search::{Search, SearchHit, SearchResults};
+pub use text_search::{
+    TextQuery, TextSearchError, TextSearchFile, TextSearchLine, TextSearchOptions,
+    TextSearchResults, search_text, search_text_in,
+};
 
 use std::sync::Arc;
 

@@ -1525,6 +1525,7 @@ pub enum BufferAccessError {
 mod find;
 mod folds;
 
+pub(crate) use find::bounded;
 pub use find::{
     FindError, FindMatches, FindOptions, MAX_FIND_MATCHES, ReplaceOutcome, Replacements,
 };

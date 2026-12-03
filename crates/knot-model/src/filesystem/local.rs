@@ -7,8 +7,8 @@ use std::{
 use url::Url;
 
 use super::{
-    FileSystemProvider, ProviderFuture, ResourceEntry, ResourceError, ResourceFile, ResourceKind,
-    ResourceStat, ResourceVersion, WatchEvent, WatchGuard, WatchSink, child_uri,
+    FileSystemProvider, FileVisitor, ProviderFuture, ResourceEntry, ResourceError, ResourceFile,
+    ResourceKind, ResourceStat, ResourceVersion, WatchEvent, WatchGuard, WatchSink, child_uri,
     validate_and_normalize_uri,
 };
 use crate::resource::ResourceUri;
@@ -324,6 +324,37 @@ impl FileSystemProvider for LocalFileSystemProvider {
                 bytes,
                 version: after,
             })
+        })
+    }
+
+    /// Reads and visits on the shared rayon pool, one file per task, without
+    /// the stats a version needs.
+    fn visit_files(&self, uris: Vec<ResourceUri>, visit: FileVisitor) -> ProviderFuture<'_, ()> {
+        use rayon::iter::{IntoParallelIterator, ParallelIterator};
+        let scoped = uris
+            .into_iter()
+            .map(|uri| self.normalize_scoped(uri))
+            .collect::<Vec<_>>();
+        let (sender, receiver) = tokio::sync::oneshot::channel();
+        rayon::spawn(move || {
+            let _ = scoped.into_par_iter().try_for_each(|uri| {
+                let Ok(uri) = uri else {
+                    return Ok(());
+                };
+                let Ok(path) = uri.as_url().to_file_path() else {
+                    return Ok(());
+                };
+                match std::fs::read(path) {
+                    Ok(bytes) if !visit(&uri, &bytes) => Err(()),
+                    _ => Ok(()),
+                }
+            });
+            let _ = sender.send(());
+        });
+        Box::pin(async move {
+            receiver
+                .await
+                .map_err(|error| ResourceError::io("visit task", error))
         })
     }
 
@@ -793,6 +824,37 @@ mod tests {
                 symlink: false
             }]
         );
+    }
+
+    #[test]
+    fn visit_files_reads_each_file_until_the_visitor_stops() {
+        let temporary = tempfile::tempdir().unwrap();
+        let names = (0..200).map(|n| n.to_string()).collect::<Vec<_>>();
+        for name in &names {
+            fs::write(temporary.path().join(name), name).unwrap();
+        }
+        let provider = LocalFileSystemProvider::new(temporary.path()).unwrap();
+        let uri = |name: &str| provider.path_to_uri(&temporary.path().join(name)).unwrap();
+        let visited = Arc::new(Mutex::new(Vec::new()));
+        let visit = |stop_after: usize| -> FileVisitor {
+            let visited = visited.clone();
+            Arc::new(move |_, bytes| {
+                let mut visited = visited.lock().unwrap();
+                visited.push(String::from_utf8(bytes.to_vec()).unwrap());
+                visited.len() < stop_after
+            })
+        };
+        let mut all = names.iter().map(|name| uri(name)).collect::<Vec<_>>();
+        all.push(uri("missing"));
+        run(provider.visit_files(all.clone(), visit(usize::MAX))).unwrap();
+        let mut seen = std::mem::take(&mut *visited.lock().unwrap());
+        seen.sort();
+        let mut expected = names.clone();
+        expected.sort();
+        assert_eq!(seen, expected);
+
+        run(provider.visit_files(all, visit(1))).unwrap();
+        assert!(visited.lock().unwrap().len() < names.len());
     }
 
     #[test]
