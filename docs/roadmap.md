@@ -13,7 +13,7 @@ Every item has the same shape:
 - **Description** says what is missing today and when it becomes worth doing,
   then what to build.
 
-The next unused ID is **D258**, and for bugs **B002**; take it for a new item and bump this line.
+The next unused ID is **D259**, and for bugs **B002**; take it for a new item and bump this line.
 
 Each section is ordered so that an item comes after the items it depends on,
 wherever the sections allow it. Items with no dependencies are ordered by
@@ -28,6 +28,7 @@ point.
 
 ## Next up
 
+- D258 — Migrate tree-sitter crates to self-built grammars.
 - D054 — Dedicated read-only generated text surface.
 - D244 — Make, Dockerfile, and justfile languages.
 - D243 — Git languages and Knot as the git editor.
@@ -61,6 +62,15 @@ hold the analyses that support some items.
     out, and stress until it fails.
 
 ## Architecture and technical debt
+
+- **D258 — Migrate tree-sitter crates to self-built grammars**
+  - Depends on: none
+  - Description: Grammars come from upstream `tree-sitter-*` crates, so one
+    bad version pin keeps a language out: SQL is missing because its crate
+    pins `cc ~1.2.1` for the whole build. Vendor each grammar's generated
+    `parser.c` (plus `scanner.c` where needed) and compile it with Knot's own
+    build script instead. Do it now: it unblocks SQL and removes the pin risk
+    for the rest of the set.
 
 - **D237 — Performance pass**
   - Depends on: none
