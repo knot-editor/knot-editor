@@ -45,43 +45,9 @@ release, and SQL files open with syntax highlighting and editing support.
 
 ### 1. Grammar crate with Rust ✅
 
-Rust was already at its latest release (v0.24.2), so no query changes were needed.
-
-Deliverables:
-
-- `crates/knot-grammars` with build script, bindings, and manifest, holding
-  the Rust grammar (parser and scanner) at its latest release.
-- `just vendor-grammar` recipe and `.gitattributes` entry.
-- `knot-model` takes `rust` from `knot-grammars`; `tree-sitter-rust` leaves
-  the workspace. The other grammars still come from their crates.
-- Rust queries, editing data, and test cases adjusted to the updated grammar.
-- Docs: the system map in `architecture.md` and
-  `architecture/editor-and-languages.md` name `knot-grammars`;
-  `docs/development.md` documents `just vendor-grammar`.
-
-Validation: `grammars.rs` tests (sorted IDs, fake host list, every grammar
-loads and parses), the Rust cases in the bundled language suite, and
-`just check`.
-
-Review gate: rerun `just vendor-grammar rust` and confirm a clean diff; open a
-Rust file in `just run` and check highlighting, folding, and indentation.
-
-Implementation context:
-
-- Mirror the upstream bindings' `build.rs` (e.g.
-  `~/.cargo/registry/src/*/tree-sitter-rust-*/bindings/rust/build.rs`) for
-  include paths and flags (`-std=c11`, unused-parameter warnings off), and
-  their `lib.rs` for the `extern "C"` declaration and `LanguageFn::from_raw`.
-- Add the crate to the workspace members; grammar C should build optimized in
-  dev like `[profile.dev.package.tree-sitter]` in the root `Cargo.toml`.
-- `crates/knot-model/src/syntax/grammars.rs` keeps its `GRAMMARS` table and
-  tests; only the constructors change.
-- Query breakage shows up in `crates/knot-ext-languages/tests/languages/`
-  (`highlights.rs`, `folds.rs`, `indents.rs`, `brackets.rs`, `editing.rs`)
-  over the packages in `extensions/@knot/language-*`; queries live in each
-  package's `src/queries/`.
-- Add the recipe to `justfile` next to `libghostty-bindings`, with its logic in
-  a script under `scripts/` like `scripts/libghostty-bindings.sh`.
+`knot-grammars` holds the Rust grammar at v0.24.2, already its latest release,
+so no queries changed. See [development](../development.md#tree-sitter-grammars)
+for the recipe and [architecture](../architecture.md#system-map) for the crate.
 
 ### 2. Remaining grammars
 
