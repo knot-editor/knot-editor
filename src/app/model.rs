@@ -7,7 +7,8 @@ use std::{
 };
 
 use gpui::{AppContext, Context, Entity, Subscription, WeakEntity};
-use knot_protocol::{BufferHandle, ExtensionId, ExtensionLifecycleId};
+use knot_model::line_actions::LineActions;
+use knot_protocol::{BufferHandle, ContributionCommand, ExtensionId, ExtensionLifecycleId};
 
 pub use knot_model::buffer::*;
 
@@ -21,6 +22,9 @@ pub struct Buffer {
     /// Starts a background parse after any notify that leaves the tree
     /// behind the text, so commits need no gpui context.
     syntax_driver: Option<Subscription>,
+    /// The commands the lines of a read-only buffer's text run, given with
+    /// that text by its owner.
+    line_actions: LineActions,
 }
 
 impl Buffer {
@@ -28,7 +32,27 @@ impl Buffer {
         Self {
             model,
             syntax_driver: None,
+            line_actions: LineActions::default(),
         }
+    }
+
+    /// The command line `line` runs when activated, if it has one.
+    pub(crate) fn line_action(&self, line: usize) -> Option<&ContributionCommand> {
+        self.line_actions.get(line)
+    }
+
+    /// Replace the text as its owner does (see
+    /// [`BufferModel::replace_with_text`]) together with the command each of
+    /// its lines runs. Returns whether either changed.
+    pub(crate) fn replace_with_text_and_actions(
+        &mut self,
+        text: &str,
+        actions: LineActions,
+    ) -> bool {
+        let changed = self.model.replace_with_text(text);
+        let actions_changed = self.line_actions != actions;
+        self.line_actions = actions;
+        changed || actions_changed
     }
 
     /// Parse this buffer with a fresh `syntax`, or stop parsing with `None`.

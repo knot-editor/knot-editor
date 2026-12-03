@@ -129,6 +129,10 @@ pub enum EditorEffect {
 /// The key context an editor holds while its completion list shows.
 pub const COMPLETION_KEY_CONTEXT: &str = "completion";
 
+/// The key context an editor holds while the caret's line has a line action
+/// (see [`crate::line_actions`]).
+pub const LINE_ACTION_KEY_CONTEXT: &str = "lineAction";
+
 static NEXT_HISTORY_CONTEXT: AtomicU64 = AtomicU64::new(1);
 
 /// One contributed decoration segment, painted in `style` and the color of

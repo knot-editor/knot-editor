@@ -14,7 +14,7 @@ mod gap;
 mod gutter;
 mod input;
 mod layout;
-pub(super) mod native_commands;
+pub(crate) mod native_commands;
 mod paint;
 mod popovers;
 mod view;
@@ -397,7 +397,25 @@ impl Editor {
     pub(crate) fn text_command(&self, cx: &App) -> Option<knot_protocol::CommandName> {
         cx.try_global::<crate::app::commands::keymaps::ApplicationKeymaps>()?
             .0
-            .resolve_text(self.state.view_kind(), &self.state.key_contexts())
+            .resolve_text(self.state.view_kind(), &self.live_key_contexts(cx))
+    }
+
+    /// The key contexts keys resolve against: the state's, and
+    /// [`LINE_ACTION_KEY_CONTEXT`] while the caret's line has a line action.
+    pub(crate) fn live_key_contexts(&self, cx: &App) -> Vec<&str> {
+        let mut contexts = self.state.key_contexts();
+        if self.line_action(cx).is_some() {
+            contexts.push(knot_model::editor::LINE_ACTION_KEY_CONTEXT);
+        }
+        contexts
+    }
+
+    /// The command of the caret's line, if the buffer gives it one.
+    pub(crate) fn line_action(&self, cx: &App) -> Option<knot_protocol::ContributionCommand> {
+        self.model
+            .read(cx)
+            .line_action(self.state.caret().0)
+            .cloned()
     }
 
     /// Clear every key context, caret shape, bar, and decoration `owner` set.

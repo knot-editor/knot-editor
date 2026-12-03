@@ -355,12 +355,9 @@ impl Element for EditorElement {
                 drag_listener(event, window, cx);
             }
         });
-        let release_listener =
-            window.listener_for(&self.entity, |view, _: &MouseUpEvent, _, cx| {
-                view.drag_anchor = None;
-                if view.scrollbar_drag.take().is_some() {
-                    cx.notify();
-                }
+        let release_listener = window
+            .listener_for(&self.entity, |view, _: &MouseUpEvent, window, cx| {
+                view.on_mouse_up(window, cx)
             });
         window.on_mouse_event(move |event: &MouseUpEvent, phase, window, cx| {
             if phase == DispatchPhase::Bubble {

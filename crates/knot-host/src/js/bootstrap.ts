@@ -783,7 +783,16 @@ export async function createBuffer(options?: unknown) {
   const owned = ownership(() => {}, () => request("disposeBuffer", handle));
   const buffer = Object.freeze({
     ...bufferFor(handle),
-    setText: (text: unknown) => request("setBufferText", handle, string(text, "buffer text must be text")),
+    setText: (text: unknown, options?: unknown) => {
+      const given = options == null ? {} : record(options, "setText options must be an object");
+      let lineActions = null;
+      if (given.lineActions != null) {
+        if (!readOnly) throw new TypeError("line actions need a read-only buffer");
+        if (!Array.isArray(given.lineActions)) throw new TypeError("lineActions must be a list of commands and nulls");
+        lineActions = given.lineActions.map(contributionCommand);
+      }
+      return request("setBufferText", handle, string(text, "buffer text must be text"), lineActions);
+    },
     clearPersisted: () => request("clearPersistedBuffer", handle),
     [Symbol.asyncDispose]: () => owned.dispose(),
   });

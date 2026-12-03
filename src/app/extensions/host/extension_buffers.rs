@@ -9,6 +9,7 @@
 use std::time::Duration;
 
 use gpui::{App, AppContext, Context, Entity, Task};
+use knot_model::line_actions::LineActions;
 use knot_protocol::{BufferHandle, ExtensionKey, RequestContext};
 use serde_json::Value;
 
@@ -122,17 +123,18 @@ impl ProductExtensionHost {
     }
 
     /// Replace the text of a buffer the caller owns, read-only or not, as the
-    /// one edit of what differs.
+    /// one edit of what differs, and the command each of its lines runs.
     pub(crate) fn set_extension_buffer_text(
         &mut self,
         request: &RequestContext,
         handle: BufferHandle,
         text: &str,
+        line_actions: LineActions,
         cx: &mut Context<Self>,
     ) -> Result<(), BufferError> {
         let model = self.owned_extension_buffer(request, handle)?.model.clone();
         model.update(cx, |model, cx| {
-            if model.replace_with_text(text) {
+            if model.replace_with_text_and_actions(text, line_actions) {
                 cx.notify();
             }
         });

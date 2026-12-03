@@ -19,6 +19,7 @@ impl EditorView {
         cx: &mut Context<Self>,
     ) {
         self.drag_anchor = None;
+        self.pressed_line_action = None;
         if let Some((drag, offset)) = self.scrollbars.iter().find_map(|&(axis, bounds, scroll)| {
             scrollbar::press(axis, bounds, scroll, ev.position, cx)
         }) {
@@ -122,6 +123,12 @@ impl EditorView {
             return;
         }
         self.suppress_drag_selection = false;
+        if ev.click_count == 1
+            && !ev.modifiers.modified()
+            && self.model.read(cx).line_action(line).is_some()
+        {
+            self.pressed_line_action = Some(line);
+        }
         let unit = match ev.click_count {
             _ if ev.modifiers.shift => SelectionUnit::Character,
             0 | 1 => SelectionUnit::Character,
@@ -148,6 +155,28 @@ impl EditorView {
         });
         self.editor
             .update(cx, |editor, cx| editor.select_from(anchor, (line, col), cx));
+    }
+
+    /// Mouse-up ends a press: a plain click on a line with a line action that
+    /// selected nothing runs the line's command against this view.
+    pub(super) fn on_mouse_up(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.drag_anchor = None;
+        if self.scrollbar_drag.take().is_some() {
+            cx.notify();
+        }
+        let Some(line) = self.pressed_line_action.take() else {
+            return;
+        };
+        let editor = self.editor.read(cx);
+        if editor.has_selection() || editor.caret().0 != line {
+            return;
+        }
+        let Some(action) = self.model.read(cx).line_action(line).cloned() else {
+            return;
+        };
+        let native_window = window.window_handle();
+        let focus = self.focus.downgrade();
+        cx.defer(move |cx| crate::app::product::run_line_action(native_window, focus, action, cx));
     }
 
     /// The hidden fold's lines and the reveal its button under `position` runs.

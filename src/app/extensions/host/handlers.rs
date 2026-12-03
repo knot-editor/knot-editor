@@ -5682,17 +5682,33 @@ async fn dispose_buffer(
 pub(crate) struct BufferTextArguments {
     buffer: BufferHandle,
     text: String,
+    line_actions: knot_model::line_actions::LineActions,
 }
 impl HostArguments for BufferTextArguments {
     fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
+        use knot_model::line_actions::{LineActions, LineActionsError};
+        let text = reader.text(3, "buffer text must be text")?;
+        let line_actions = match reader.command_arguments(4)? {
+            knot_protocol::CommandArgumentValue::Null => LineActions::default(),
+            value => LineActions::decode(&value, text.split('\n').count()).map_err(|error| {
+                DecodeError::Type(match error {
+                    LineActionsError::Malformed => {
+                        "lineActions must be a list of commands and nulls"
+                    }
+                    LineActionsError::TooManyLines => "lineActions has more entries than lines",
+                })
+            })?,
+        };
         Ok(Self {
             buffer: BufferHandle::new(reader.integer(2)?),
-            text: reader.text(3, "buffer text must be text")?,
+            text,
+            line_actions,
         })
     }
 }
 
-/// Replace the text of a buffer the package owns.
+/// Replace the text of a buffer the package owns, with the command each line
+/// of a read-only buffer runs.
 #[host_operation("setBufferText")]
 async fn set_buffer_text(
     context: HostContext,
@@ -5700,7 +5716,13 @@ async fn set_buffer_text(
 ) -> Result<(), BufferError> {
     let request = context.request;
     context.foreground(|host, cx| {
-        host.set_extension_buffer_text(&request, arguments.buffer, &arguments.text, cx)
+        host.set_extension_buffer_text(
+            &request,
+            arguments.buffer,
+            &arguments.text,
+            arguments.line_actions,
+            cx,
+        )
     })?
 }
 

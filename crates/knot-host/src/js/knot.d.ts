@@ -2004,6 +2004,18 @@ declare module "knot" {
      * restarts. Not for a read-only buffer. */
     readonly persist?: string;
   }
+  /** Options of `ExtensionBuffer.setText`. */
+  export interface SetTextOptions {
+    /**
+     * The command each line of the new text runs in an editor on the buffer,
+     * on a click on the line that selects nothing or on Enter with the caret
+     * on it; entry `i` is line `i`, and a null or missing entry leaves a line
+     * without one. Enter runs it ahead of a package's own key contexts. The
+     * command receives its `arguments` as given. Read-only buffers only.
+     * Each `setText` replaces the actions, so leaving this out removes them.
+     */
+    readonly lineActions?: readonly (ContributionCommand | null)[];
+  }
   /**
    * A buffer this package owns. It belongs to no document: it is never dirty,
    * has no closing prompt, and Save does not touch it. Ending it, by disposal
@@ -2014,9 +2026,11 @@ declare module "knot" {
      * Makes the text `text`, even for a read-only buffer, which only its
      * owner can change this way. It is one edit of what differs, so editors
      * on the buffer keep their caret, scroll, and folds outside it.
-     * @throws HostError with BufferClosed, or Cancelled on teardown.
+     * @throws TypeError for `lineActions` on a buffer that is not read-only,
+     * or with more entries than `text` has lines; HostError with
+     * BufferClosed, or Cancelled on teardown.
      */
-    setText(text: string): Promise<void>;
+    setText(text: string, options?: SetTextOptions): Promise<void>;
     /**
      * Removes the text stored under the `persist` key and cancels a pending
      * write; later edits persist again. Does nothing without a key. Disposal

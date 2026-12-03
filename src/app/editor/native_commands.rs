@@ -240,3 +240,40 @@ pub(crate) async fn completion(context: CommandContext, (): ()) -> Result<(), Co
         })
         .await
 }
+
+/// Run the command the buffer gives the caret's line, with this command's
+/// target, as a click on the line does.
+#[command(knot_model::editor::commands::RUN_LINE_ACTION_COMMAND, title = "Run Line Action", palette = false, participant = Workbench)]
+pub(crate) async fn run_line_action(context: CommandContext, (): ()) -> Result<(), CommandOutcome> {
+    context
+        .foreground(move |target, cx| {
+            let Some(crate::app::workbench::CommandView::Editor(view)) = target.command_view(cx)
+            else {
+                return Err(CommandOutcome::InvalidTarget);
+            };
+            let action = view
+                .read(cx)
+                .editor()
+                .read(cx)
+                .line_action(cx)
+                .ok_or(CommandOutcome::Unavailable)?;
+            let window = target.window(cx).ok_or(CommandOutcome::InvalidTarget)?;
+            let target = target.clone();
+            // The dispatcher is running this command.
+            cx.defer(move |cx| {
+                window.update(cx, |window, cx| {
+                    window.dispatch_command(line_command(action), target, cx);
+                });
+            });
+            Ok(())
+        })
+        .await
+}
+
+/// The command a line action runs: its name, with its arguments as given.
+pub(crate) fn line_command(action: knot_protocol::ContributionCommand) -> Command {
+    Command {
+        name: action.name.as_str().into(),
+        arguments: CommandArgumentValue::Object(action.arguments),
+    }
+}

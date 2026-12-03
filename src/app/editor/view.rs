@@ -57,6 +57,9 @@ pub struct EditorView {
     /// An action-region press owns the gesture through mouse-up; pointer
     /// jitter must not turn it into a text drag from the old caret.
     pub(super) suppress_drag_selection: bool,
+    /// The line whose line action a plain click pressed, which mouse-up runs
+    /// unless the press became a selection.
+    pub(super) pressed_line_action: Option<usize>,
     /// The URL under the pointer while the link modifier is held.
     pub(super) link_hover: Option<LinkHover>,
     /// Muted text shown while the buffer is empty.
@@ -175,6 +178,7 @@ impl EditorView {
             scrollbar_hover: None,
             scrollbar_drag: None,
             suppress_drag_selection: false,
+            pressed_line_action: None,
             link_hover: None,
             placeholder: None,
             rulers: None,

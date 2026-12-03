@@ -846,6 +846,37 @@ fn the_completion_context_outranks_an_extensions_context_while_it_shows() {
 }
 
 #[test]
+fn the_line_action_context_outranks_an_extensions_context_but_not_completion() {
+    let mut registry = BindingRegistry::new();
+    let owner = BindingOwner::Extension(ExtensionId::new(1), ExtensionLifecycleId::new(1));
+    for (owner, context, name) in [
+        (BindingOwner::Preset, "lineAction", "run"),
+        (BindingOwner::Preset, "completion", "accept"),
+        (owner, "vim.normal", "down"),
+    ] {
+        registry
+            .set_in_context(
+                owner,
+                "enter",
+                Some("editor"),
+                Some(context),
+                Some(command(name)),
+            )
+            .unwrap();
+    }
+    let resolved = |contexts: &[&str]| resolved_in(&registry, "enter", Some("editor"), contexts);
+    assert_eq!(
+        resolved(&["lineAction", "vim.normal"]).as_deref(),
+        Some("run")
+    );
+    assert_eq!(
+        resolved(&["completion", "lineAction", "vim.normal"]).as_deref(),
+        Some("accept")
+    );
+    assert_eq!(resolved(&["vim.normal"]).as_deref(), Some("down"));
+}
+
+#[test]
 fn context_slots_win_by_fact_count_then_latest_write() {
     let mut registry = BindingRegistry::new();
     let modal = BindingOwner::Extension(ExtensionId::new(1), ExtensionLifecycleId::new(1));

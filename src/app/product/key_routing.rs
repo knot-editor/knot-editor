@@ -401,7 +401,7 @@ impl KnotWindow {
                     // A bar field's keys resolve against the bar alone.
                     Some(bar) => vec![bar.id.clone()],
                     None => state
-                        .key_contexts()
+                        .live_key_contexts(cx)
                         .into_iter()
                         .map(str::to_owned)
                         .collect(),

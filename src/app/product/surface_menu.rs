@@ -59,7 +59,7 @@ impl KnotWindow {
                     .read(cx)
                     .editor()
                     .read(cx)
-                    .key_contexts()
+                    .live_key_contexts(cx)
                     .into_iter()
                     .map(str::to_owned)
                     .collect();

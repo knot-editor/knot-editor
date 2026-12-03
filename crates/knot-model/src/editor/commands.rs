@@ -92,3 +92,5 @@ pub const COMPLETION_ACCEPT_COMMAND: &str = "editor.completion-accept";
 /// Replaces the typed prefix and the rest of the word with the selected item.
 pub const COMPLETION_ACCEPT_REPLACE_COMMAND: &str = "editor.completion-accept-replace";
 pub const COMPLETION_DISMISS_COMMAND: &str = "editor.completion-dismiss";
+/// Runs the command of the caret's line in a buffer with line actions.
+pub const RUN_LINE_ACTION_COMMAND: &str = "editor.run-line-action";

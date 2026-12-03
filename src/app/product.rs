@@ -530,6 +530,28 @@ pub(crate) fn run_contribution_action(
     window.update(cx, |window, cx| window.run_contribution_action(&action, cx));
 }
 
+/// Run the command of a clicked line, in the window the click happened in,
+/// against the view holding `focus`.
+pub(crate) fn run_line_action(
+    native_window: AnyWindowHandle,
+    focus: WeakFocusHandle,
+    action: knot_protocol::ContributionCommand,
+    cx: &mut App,
+) {
+    let Some(window) = cx
+        .try_global::<ApplicationWindows>()
+        .and_then(|windows| windows.in_native_window(native_window))
+    else {
+        return;
+    };
+    window.update(cx, |window, cx| {
+        if let Some(target) = window.clicked_view_target(&focus, cx) {
+            let command = super::editor::native_commands::line_command(action);
+            window.dispatch_command(command, target, cx);
+        }
+    });
+}
+
 /// Run the command of a clicked toolbar button of `composite`, in the window
 /// it was clicked in.
 pub(crate) fn run_toolbar_command(
@@ -1850,36 +1872,8 @@ impl KnotWindow {
         action: &super::editor::EditorContributionAction,
         cx: &mut Context<Self>,
     ) {
-        let Some(focus) = action.focus.upgrade() else {
+        let Some(target) = self.clicked_view_target(&action.focus, cx) else {
             return;
-        };
-        let workbench = self.workbench.read(cx);
-        let clicked = workbench.panes().iter().find_map(|pane| {
-            pane.tabs().iter().find_map(|tab| {
-                let view = workbench.command_view(tab)?;
-                (view.focus_handle(cx) == focus).then(|| (pane.id(), tab, view))
-            })
-        });
-        let Some((pane, tab, view)) = clicked else {
-            return;
-        };
-        let target = ProductCommandTarget {
-            window: cx.entity().downgrade(),
-            workbench: self.workbench.downgrade(),
-            tab: Some(TargetTab {
-                pane,
-                tab: tab.id(),
-                surface: tab.surface_id(),
-                presentation: tab.presentation(),
-            }),
-            focused: true,
-            view: match &view {
-                super::workbench::CommandView::Extension(extension) => {
-                    Some(extension.instance_id(cx))
-                }
-                _ => None,
-            },
-            leaf: workbench.focused_leaf(tab, cx),
         };
         let mut arguments = action.command.arguments.clone();
         arguments.insert(
@@ -1907,6 +1901,41 @@ impl KnotWindow {
             arguments: knot_protocol::CommandArgumentValue::Object(arguments),
         };
         self.dispatch_command(command, target, cx);
+    }
+
+    /// The target of a command a click runs in the view holding `focus`: its
+    /// tab, and that view as the focused one.
+    fn clicked_view_target(
+        &self,
+        focus: &WeakFocusHandle,
+        cx: &Context<Self>,
+    ) -> Option<ProductCommandTarget> {
+        let focus = focus.upgrade()?;
+        let workbench = self.workbench.read(cx);
+        let (pane, tab, view) = workbench.panes().iter().find_map(|pane| {
+            pane.tabs().iter().find_map(|tab| {
+                let view = workbench.command_view(tab)?;
+                (view.focus_handle(cx) == focus).then(|| (pane.id(), tab, view))
+            })
+        })?;
+        Some(ProductCommandTarget {
+            window: cx.entity().downgrade(),
+            workbench: self.workbench.downgrade(),
+            tab: Some(TargetTab {
+                pane,
+                tab: tab.id(),
+                surface: tab.surface_id(),
+                presentation: tab.presentation(),
+            }),
+            focused: true,
+            view: match &view {
+                super::workbench::CommandView::Extension(extension) => {
+                    Some(extension.instance_id(cx))
+                }
+                _ => None,
+            },
+            leaf: workbench.focused_leaf(tab, cx),
+        })
     }
 
     /// Run `command` with the tab of `composite` as its target and the view
@@ -2002,7 +2031,7 @@ impl KnotWindow {
         }
     }
 
-    fn dispatch_command(
+    pub(crate) fn dispatch_command(
         &mut self,
         command: knot_protocol::Command,
         target: ProductCommandTarget,

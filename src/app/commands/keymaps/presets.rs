@@ -132,6 +132,14 @@ pub(crate) fn knot_preset(platform: Platform) -> Vec<PresetBinding> {
         PresetBinding::new(key.into(), Some(command), Some("editor"))
             .in_context(knot_model::editor::COMPLETION_KEY_CONTEXT)
     }));
+    preset.push(
+        PresetBinding::new(
+            "enter".into(),
+            Some(RUN_LINE_ACTION_COMMAND),
+            Some("editor"),
+        )
+        .in_context(knot_model::editor::LINE_ACTION_KEY_CONTEXT),
+    );
     if platform != Platform::MacOs {
         let mut pass_through = preset
             .iter()

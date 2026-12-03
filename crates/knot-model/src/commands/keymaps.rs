@@ -92,9 +92,20 @@ pub enum BindingResolution {
     Unbound,
 }
 
-/// Whether a context slot is the completion list's, whether an extension
-/// wrote it, and its write order.
-type SlotRank = (bool, bool, u64);
+/// The rank of a context slot's native context (see [`native_context_rank`]),
+/// whether an extension wrote it, and its write order.
+type SlotRank = (u8, bool, u64);
+
+/// How a native modal context ranks above the other contexts an editor holds:
+/// the completion list's first, then a line action's, so their keys win over
+/// extension contexts such as a modal package's while they apply.
+fn native_context_rank(context: &str) -> u8 {
+    match context {
+        crate::editor::COMPLETION_KEY_CONTEXT => 2,
+        crate::editor::LINE_ACTION_KEY_CONTEXT => 1,
+        _ => 0,
+    }
+}
 
 #[derive(Clone, Debug, Default, PartialEq)]
 struct EffectiveKey {
@@ -102,8 +113,8 @@ struct EffectiveKey {
     views: HashMap<String, BindingResolution>,
     /// The latest context-scoped write for each view and context, with its
     /// order, so a view holding several contexts picks the latest of them.
-    /// The completion list's context ranks first: it is modal, so its keys
-    /// win over the other contexts while the list shows.
+    /// Native modal contexts rank first, so their keys win over the other
+    /// contexts while they apply.
     contexts: HashMap<(String, String), (SlotRank, BindingResolution)>,
 }
 
@@ -665,7 +676,7 @@ impl BindingRegistry {
             .filter_map(|(slot_key, slot)| {
                 let context = slot_key.context.clone()?;
                 let rank = (
-                    context == crate::editor::COMPLETION_KEY_CONTEXT,
+                    native_context_rank(&context),
                     !slot_key.owner.is_default(),
                     slot.order,
                 );
