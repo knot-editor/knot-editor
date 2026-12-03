@@ -29,7 +29,6 @@ point.
 ## Next up
 
 - D258 — Migrate tree-sitter crates to self-built grammars.
-- D054 — Dedicated read-only generated text surface.
 - D244 — Make, Dockerfile, and justfile languages.
 - D243 — Git languages and Knot as the git editor.
 - D247 — Changes inside a line.
@@ -108,16 +107,6 @@ hold the analyses that support some items.
     the collection, and the callback fires on every buffer notification, not
     only text commits. This is clumsy; find a design where a consumer
     declares what it needs (text commits, persistence, removal) in one place.
-
-- **D054 — Dedicated read-only generated text surface** 🚧
-  - Depends on: none
-  - Description: [Plan](plans/d054-generated-text.md). Contributed text frames embed the ordinary editor view over a
-    private read-only buffer. This reuses selection, copy, scrolling, and
-    rendering without a second renderer, but couples tool frames to the editor
-    key context and command surface. Do it when a text frame needs behavior
-    the editor surface cannot express, or tool-focused keymaps and editor
-    commands conflict: extract a dedicated read-only presentation over the same
-    buffer layer.
 
 ## Features
 
