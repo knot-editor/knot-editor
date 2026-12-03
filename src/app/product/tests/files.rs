@@ -54,6 +54,17 @@ await commands.register("files.api", async () => {
   if (await files.readText("mem://product/notes.txt") !== "loaded text") throw new Error("read saw unsaved edits");
   const unsaved = await files.searchText("mem://product/", "unsaved");
   if (unsaved.files.map(file => `${file.path}:${file.lines[0].text}`).join() !== "notes.txt:unsaved loaded text") throw new Error("search missed unsaved edits");
+
+  const untitled = await documents.createUntitled({ target: wins[0].target });
+  await untitled.document.buffer.applyEdits([{ range: { startByteOffset: 0, endByteOffset: 0 }, text: "first\nan unsaved note\n" }], { ifRevision: 0 });
+  const both = await files.searchText("mem://product/", "unsaved");
+  const [fromDocument, fromFile] = both.files;
+  if (fromDocument.document !== untitled.document.id || fromDocument.uri !== null || fromDocument.directory !== null || fromDocument.path !== "Untitled") throw new Error("untitled file shape");
+  if (fromDocument.lines.map(line => `${line.line}:${line.text}:${line.ranges.join("-")}`).join() !== "1:an unsaved note:3,10") throw new Error("untitled lines");
+  if (fromFile.document !== null || fromFile.uri !== "mem://product/notes.txt") throw new Error("file shape");
+  if ((await files.searchText("mem://product/", "unsaved", { include: ["*.txt"] })).files.some(file => file.document !== null)) throw new Error("globs include untitled text");
+  const capped = await files.searchText("mem://product/", "unsaved", { limit: 1 });
+  if (capped.files.length !== 1 || capped.files[0].document === null || !capped.more) throw new Error("cap");
 });
 "#,
         "files.api",

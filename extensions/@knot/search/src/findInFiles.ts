@@ -40,7 +40,7 @@ function toggles(): PickerToggle[] {
 async function openMatch(id: string) {
   const match = parseRowId(id);
   if (match === null) return;
-  await openLocated(match.uri, (lines) => ({ line: Math.min(match.line, lines.length - 1), start: match.start, end: match.end }));
+  await openLocated(match, (lines) => ({ line: Math.min(match.line, lines.length - 1), start: match.start, end: match.end }));
 }
 
 export async function findInFiles({ target }: CommandContext) {

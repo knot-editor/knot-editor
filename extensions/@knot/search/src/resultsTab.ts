@@ -8,6 +8,8 @@ import type {
   CommandContext,
   CompositeInstance,
   CompositeRegistration,
+  DocumentId,
+  DocumentPresentation,
   EditorHandle,
   ExtensionBuffer,
   ViewNodeInfo,
@@ -16,7 +18,7 @@ import type {
 import { CASE, REGEX, searchFailure, searchOptions, shortcut, WORD } from "./options.js";
 import { globs, relocate, render, summary } from "./results.js";
 import type { RenderedResults, ResultMatch } from "./results.js";
-import type { Match } from "./rows.js";
+import type { Match, Source } from "./rows.js";
 
 export const RESULTS_BAR = "search";
 export const QUERY_FIELD = "query";
@@ -78,13 +80,23 @@ function tabOf(context: CommandContext): Tab | null {
   return [...tabs].find((tab) => tab.composite.target === context.target.viewTarget) ?? null;
 }
 
-/** Opens the file of a match and selects the match where `locate` finds it
- * among the file's lines. */
+/** Opens the file or the document of a match and selects the match where
+ * `locate` finds it among its lines. A document that was closed opens
+ * nothing. */
 export async function openLocated(
-  uri: string,
+  source: Source,
   locate: (lines: readonly string[]) => { line: number; start: number; end: number },
 ) {
-  const opened = await documents.open(uri);
+  let opened: DocumentPresentation;
+  if (source.uri !== null) opened = await documents.open(source.uri);
+  else {
+    try {
+      opened = await documents.present(source.document as DocumentId);
+    } catch (error) {
+      if ((error as { code?: unknown }).code === "DocumentNotFound") return;
+      throw error;
+    }
+  }
   const buffer = opened.presentation.buffer;
   if (buffer === null) return;
   const lines = (await buffer.snapshot()).text.split("\n").map((line) => line.replace(/\r$/, ""));
@@ -97,7 +109,7 @@ export async function openLocated(
 }
 
 async function openResult(match: ResultMatch) {
-  await openLocated(match.uri, (lines) => relocate(lines, match));
+  await openLocated(match, (lines) => relocate(lines, match));
 }
 
 async function showBar(tab: Tab) {
@@ -239,7 +251,8 @@ export async function openResults(
     return;
   }
   const index = (tab.rendered?.matches ?? []).findIndex(
-    ({ match }) => match.uri === highlighted?.uri && match.line === highlighted.line,
+    ({ match }) =>
+      match.uri === highlighted?.uri && match.document === highlighted?.document && match.line === highlighted.line,
   );
   await placeCaret(tab, Math.max(index, 0));
 }

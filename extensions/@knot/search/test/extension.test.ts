@@ -53,7 +53,7 @@ test("an invalid regular expression lists its message", async () => {
 
 test("choosing a row opens the file with the match selected", async () => {
   // "Main" on the second line, after the two-byte "é".
-  host.answer("showPicker", { kind: "selected", id: `1:12:16:${ROOT}/src/main.rs` });
+  host.answer("showPicker", { kind: "selected", id: `1:12:16::${ROOT}/src/main.rs` });
   await host.run(FIND_IN_FILES_COMMAND);
 
   assert.deepEqual(host.documentIds().map((id) => host.document(id).resourceUri), [`${ROOT}/src/main.rs`]);

@@ -250,6 +250,55 @@ pub async fn search_text_in(
     Ok(results)
 }
 
+/// The matching lines of one text, with the key that names it.
+pub type TextLines<K> = (K, Vec<TextSearchLine>);
+
+/// The lines of the texts of open documents that have no file, as extra
+/// inputs beside the files [`search_text_in`] reads: each text with the key
+/// that names it, searched in order up to `limit` lines, with whether more
+/// lines matched. They are skipped when the query has include globs, which
+/// match paths.
+pub fn search_texts<K>(
+    query: &TextQuery,
+    texts: impl IntoIterator<Item = (K, String)>,
+    limit: usize,
+    cancel: &Arc<AtomicBool>,
+) -> Result<(Vec<TextLines<K>>, bool), TextSearchError> {
+    let Some(matcher) = query.query.clone().filter(|_| query.include.is_none()) else {
+        return Ok((Vec::new(), false));
+    };
+    let job = Job {
+        query: matcher,
+        found: AtomicUsize::new(0),
+        limit,
+        depth: 0,
+        cancel: cancel.clone(),
+        files: Mutex::new(Vec::new()),
+    };
+    let mut found = Vec::new();
+    let mut kept = 0;
+    let mut more = false;
+    for (key, text) in texts {
+        if cancel.load(Ordering::Relaxed) {
+            return Err(TextSearchError::Cancelled);
+        }
+        let mut lines = job.search(text.as_bytes());
+        let room = limit - kept;
+        if lines.len() > room {
+            lines.truncate(room);
+            more = true;
+        }
+        kept += lines.len();
+        if !lines.is_empty() {
+            found.push((key, lines));
+        }
+        if more {
+            break;
+        }
+    }
+    Ok((found, more))
+}
+
 /// One search, shared by the threads that visit its files.
 struct Job {
     query: FindQuery,
@@ -613,6 +662,52 @@ mod tests {
         assert_eq!(
             rows(&results),
             ["a.txt:1:[needle] again", "b.txt:1:[needle]"]
+        );
+    }
+
+    #[test]
+    fn texts_without_files_are_searched_in_order_up_to_the_limit() {
+        let query = TextQuery::new("needle", sensitive(), &FileFilter::default()).unwrap();
+        let cancel = Arc::new(AtomicBool::new(false));
+        let texts = || {
+            [
+                (1, "needle\nno\nneedle".to_owned()),
+                (2, "none".to_owned()),
+                (3, "a needle\r\n".to_owned()),
+            ]
+        };
+        let (found, more) = search_texts(&query, texts(), 10, &cancel).unwrap();
+        let lines = |found: &[(i32, Vec<TextSearchLine>)]| {
+            found
+                .iter()
+                .map(|(key, lines)| (*key, lines.iter().map(|line| line.line).collect::<Vec<_>>()))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(lines(&found), [(1, vec![0, 2]), (3, vec![0])]);
+        assert!(!more);
+        let (found, more) = search_texts(&query, texts(), 2, &cancel).unwrap();
+        assert_eq!(lines(&found), [(1, vec![0, 2])]);
+        assert!(more);
+        let (found, more) = search_texts(&query, texts(), 3, &cancel).unwrap();
+        assert_eq!(lines(&found).len(), 2);
+        assert!(!more);
+        let (found, more) = search_texts(&query, texts(), 1, &cancel).unwrap();
+        assert_eq!(lines(&found), [(1, vec![0])]);
+        assert!(more);
+        let included = FileFilter {
+            include: vec!["*.txt".into()],
+            ..FileFilter::default()
+        };
+        let query = TextQuery::new("needle", sensitive(), &included).unwrap();
+        assert_eq!(
+            search_texts(&query, texts(), 10, &cancel),
+            Ok((Vec::new(), false))
+        );
+        cancel.store(true, Ordering::Relaxed);
+        let query = TextQuery::new("needle", sensitive(), &FileFilter::default()).unwrap();
+        assert_eq!(
+            search_texts(&query, texts(), 10, &cancel),
+            Err(TextSearchError::Cancelled)
         );
     }
 

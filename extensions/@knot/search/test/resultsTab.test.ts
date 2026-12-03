@@ -49,7 +49,7 @@ test("the popup's footer offers the tab and counts the lines it lists", async ()
 });
 
 test("Cmd+Enter opens a tab listing the results, the caret on the highlighted match", async () => {
-  const highlighted = rowId({ uri: MAIN, line: 1, start: 12, end: 16 });
+  const highlighted = rowId({ uri: MAIN, document: null, line: 1, start: 12, end: 16 });
   const { composite, buffer } = await openTab("main", highlighted);
   assert.equal(composite.tab.title, "Find: main");
   assert.equal(composite.kind, "search.results");
@@ -149,4 +149,23 @@ test("closing the tab stops the result keys", async () => {
   const { composite } = await openTab("main");
   await host.closeComposite(composite);
   assert.equal(await host.run(NEXT_RESULT), "unavailable");
+});
+
+test("an untitled document is listed in a tab and its match opens by focusing its tab", async () => {
+  const id = host.addDocument({ text: "first\nAndrea was here\n" });
+  const { buffer } = await openTab("andrea");
+  assert.equal(await text(buffer), "[Untitled]\n  2: Andrea was here\n");
+  const action = host.lineActions(buffer)[1] as { name: string; arguments: ResultMatch };
+  assert.deepEqual([action.arguments.uri, action.arguments.document], [null, id]);
+  await host.run(action.name, { arguments: action.arguments });
+  assert.deepEqual([host.editorView().anchor, host.editorView().caret], [6, 12]);
+});
+
+test("a match of a closed untitled document opens nothing", async () => {
+  const id = host.addDocument({ text: "andrea" });
+  const { buffer } = await openTab("andrea");
+  host.closeDocument(id);
+  const action = host.lineActions(buffer)[1] as { name: string; arguments: ResultMatch };
+  await host.run(action.name, { arguments: action.arguments });
+  assert.deepEqual(host.documentIds(), []);
 });

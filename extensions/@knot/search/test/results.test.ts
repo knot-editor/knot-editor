@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import type { DocumentId } from "knot";
 import { globs, relocate, render, summary, utf8Length } from "../src/results.js";
 
 const ranges = (...pairs: [number, number][]) => pairs;
@@ -8,6 +9,7 @@ const result = {
   files: [
     {
       uri: "file:///work/app/src/main.rs",
+      document: null,
       directory: "file:///work/app",
       path: "src/main.rs",
       lines: [
@@ -17,6 +19,7 @@ const result = {
     },
     {
       uri: "file:///work/app/README.md",
+      document: null,
       directory: "file:///work/app",
       path: "README.md",
       lines: [{ line: 2, text: "main main", ranges: ranges([0, 4], [5, 9]) }],
@@ -80,7 +83,7 @@ test("UTF-8 lengths count surrogate pairs as four bytes", () => {
 });
 
 test("a match is found again on its line, the nearest line reading the same, or holding its text", () => {
-  const match = { uri: "u", line: 2, start: 4, end: 8, text: "let main = 1;" };
+  const match = { uri: "u", document: null, line: 2, start: 4, end: 8, text: "let main = 1;" };
   assert.deepEqual(relocate(["a", "b", "let main = 1;"], match), { line: 2, start: 4, end: 8 });
   assert.deepEqual(relocate(["let main = 1;", "x", "y", "let main = 1;"], match), { line: 3, start: 4, end: 8 });
   assert.deepEqual(relocate(["x", "call(main);"], match), { line: 1, start: 5, end: 9 });
@@ -91,4 +94,24 @@ test("a match is found again on its line, the nearest line reading the same, or 
 test("the files field is comma-separated globs, an exclude starting with !", () => {
   assert.deepEqual(globs(" *.rs, !target ,, src/** ,!"), { include: ["*.rs", "src/**"], exclude: ["target"] });
   assert.deepEqual(globs(""), { include: [], exclude: [] });
+});
+
+test("a document without a file is headed in brackets, colored apart, and opens by its identity", () => {
+  const untitled = (document: string) => ({
+    uri: null,
+    document: document as DocumentId,
+    directory: null,
+    path: "Untitled",
+    lines: [{ line: 0, text: "andrea", ranges: ranges([0, 6]) }],
+  });
+  const rendered = render({ files: [untitled("d1"), untitled("d2")], more: false }, false);
+  assert.equal(rendered.text, "[Untitled]\n  1: andrea\n\n[Untitled 2]\n  1: andrea\n");
+  assert.deepEqual(rendered.contributions.filter(({ decoration }) => decoration?.style === "bold").map(({ decoration }) => decoration?.color), [
+    "search.untitled",
+    "search.untitled",
+  ]);
+  assert.deepEqual(
+    rendered.matches.map(({ match }) => [match.uri, match.document]),
+    [[null, "d1"], [null, "d2"]],
+  );
 });

@@ -4,17 +4,19 @@
 // the header the file's first. File names are bold, line numbers and matches
 // colored, as decorations of the buffer.
 import type { ByteRange, ContributionCommand, EditorContribution, TextSearchResult } from "knot";
-import { rootName } from "./rows.js";
+import { headings, sourceOf } from "./rows.js";
+import type { Source } from "./rows.js";
 
 export const OPEN_RESULT = "search.open-result";
 export const FILE_NAME_COLOR = "search.fileName";
+export const UNTITLED_COLOR = "search.untitled";
 export const LINE_NUMBER_COLOR = "search.lineNumber";
 export const MATCH_COLOR = "editor.findMatch";
 
-/** A match a line of the results opens: the file, the zero-based line, the
+/** A match a line of the results opens: its source, the zero-based line, the
  * UTF-16 range of the line's text that matched, and that text as searched, to
  * find the line again once the file changed. */
-export type ResultMatch = { uri: string; line: number; start: number; end: number; text: string };
+export type ResultMatch = Source & { line: number; start: number; end: number; text: string };
 
 export type RenderedResults = {
   text: string;
@@ -67,15 +69,16 @@ export function render(result: TextSearchResult, severalRoots: boolean): Rendere
     actions.push(action);
     offset += utf8Length(text) + 1;
   };
-  for (const file of result.files) {
+  const names = headings(result, severalRoots);
+  for (const [index, file] of result.files.entries()) {
     if (lines.length > 0) add("", null);
     const first = file.lines[0];
-    const header = severalRoots ? `${rootName(file.directory)}/${file.path}` : file.path;
+    const header = names[index]!;
     contributions.push({
       range: { startByteOffset: offset, endByteOffset: offset + utf8Length(header) },
-      decoration: { color: FILE_NAME_COLOR, style: "bold" },
+      decoration: { color: file.document === null ? FILE_NAME_COLOR : UNTITLED_COLOR, style: "bold" },
     });
-    add(header, first === undefined ? null : openCommand(matchOf(file.uri, first)));
+    add(header, first === undefined ? null : openCommand(matchOf(sourceOf(file), first)));
     for (const line of file.lines) {
       const number = String(line.line + 1).padStart(width + 2);
       const prefix = `${number}: `;
@@ -99,7 +102,7 @@ export function render(result: TextSearchResult, severalRoots: boolean): Rendere
         firstRange ??= range;
         contributions.push({ range, decoration: { color: MATCH_COLOR, style: "background" } });
       }
-      const match = matchOf(file.uri, line);
+      const match = matchOf(sourceOf(file), line);
       matches.push({ line: lines.length, match, range: firstRange ?? { startByteOffset: textStart, endByteOffset: textStart } });
       add(prefix + shown, openCommand(match));
     }
@@ -115,9 +118,9 @@ export function render(result: TextSearchResult, severalRoots: boolean): Rendere
   };
 }
 
-function matchOf(uri: string, line: TextSearchResult["files"][number]["lines"][number]): ResultMatch {
+function matchOf(source: Source, line: TextSearchResult["files"][number]["lines"][number]): ResultMatch {
   const [start, end] = line.ranges[0] ?? [0, 0];
-  return { uri, line: line.line, start, end, text: line.text };
+  return { ...source, line: line.line, start, end, text: line.text };
 }
 
 /** What the results tab's bar says about them. */

@@ -2847,7 +2847,7 @@ async fn search_text(
     use std::sync::atomic::AtomicBool;
 
     let key = ExtensionKey::new(context.request.extension, context.request.lifecycle);
-    let (providers, policy, unsaved, cancel) = context.foreground(|host, cx| {
+    let (providers, policy, texts, cancel) = context.foreground(|host, cx| {
         let cancel = match &arguments.group {
             Some(group) => host.begin_text_search(key, group),
             None => Arc::new(AtomicBool::new(false)),
@@ -2855,47 +2855,60 @@ async fn search_text(
         (
             KnotWindow::filesystems(cx),
             crate::app::settings::files_ignore_policy(cx),
-            unsaved_texts(cx),
+            open_texts(cx),
             cancel,
         )
     })?;
     let result =
-        search_text_in_directories(&context, &providers, &policy, &unsaved, &cancel, &arguments)
-            .await;
+        search_text_in_directories(&context, &providers, &policy, texts, &cancel, &arguments).await;
     if let Some(group) = &arguments.group {
         let _ = context.foreground(|host, _| host.end_text_search(key, group, &cancel));
     }
     result
 }
 
-/// The text of each open document that has unsaved edits, by its resource.
-fn unsaved_texts(
-    cx: &gpui::App,
-) -> std::collections::HashMap<knot_model::resource::ResourceUri, String> {
+/// The texts of open documents a search reads in place of their files.
+struct OpenTexts {
+    /// The text of each document with unsaved edits, by its resource.
+    unsaved: std::collections::HashMap<knot_model::resource::ResourceUri, String>,
+    /// The identity, title, and text of each document that has no file.
+    untitled: Vec<(String, String, String)>,
+}
+
+fn open_texts(cx: &gpui::App) -> OpenTexts {
     use crate::app::documents::DocumentDirty;
 
-    cx.global::<crate::app::documents::ApplicationDocuments>()
+    let documents = cx
+        .global::<crate::app::documents::ApplicationDocuments>()
         .0
-        .read(cx)
-        .documents()
-        .filter(|document| document.is_dirty(cx))
-        .filter_map(|document| {
-            let uri = document.resource_uri()?.clone();
-            Some((uri, document.model().read(cx).text()))
-        })
-        .collect()
+        .read(cx);
+    let mut unsaved = std::collections::HashMap::new();
+    let mut untitled = Vec::new();
+    for document in documents.documents() {
+        let text = || document.model().read(cx).text();
+        match document.resource_uri() {
+            Some(uri) if document.is_dirty(cx) => {
+                unsaved.insert(uri.clone(), text());
+            }
+            Some(_) => {}
+            None => untitled.push((
+                document.identity().to_string(),
+                document.title().to_owned(),
+                text(),
+            )),
+        }
+    }
+    OpenTexts { unsaved, untitled }
 }
 
 async fn search_text_in_directories(
     context: &HostContext,
     providers: &Arc<knot_model::filesystem::FileSystemProviderRegistry>,
     policy: &knot_model::files::IgnorePolicy,
-    unsaved: &std::collections::HashMap<knot_model::resource::ResourceUri, String>,
+    texts: OpenTexts,
     cancel: &Arc<std::sync::atomic::AtomicBool>,
     arguments: &SearchTextArguments,
 ) -> Result<knot_protocol::TextSearchResult, TextSearchError> {
-    use knot_model::matching::utf16_ranges;
-
     let query =
         knot_model::files::TextQuery::new(&arguments.query, arguments.options, &arguments.filter)?;
     let mut remaining = arguments
@@ -2906,6 +2919,31 @@ async fn search_text_in_directories(
         files: Vec::new(),
         more: false,
     };
+    // Open documents without a file come first: they are cheap, and a full
+    // limit must not hide them.
+    let (documents, more) = knot_model::files::search_texts(
+        &query,
+        texts
+            .untitled
+            .into_iter()
+            .map(|(identity, title, text)| ((identity, title), text)),
+        remaining,
+        cancel,
+    )?;
+    for ((identity, title), lines) in documents {
+        remaining -= lines.len();
+        result.files.push(knot_protocol::TextSearchFile {
+            uri: None,
+            document: Some(identity),
+            directory: None,
+            path: title,
+            lines: protocol_lines(lines),
+        });
+    }
+    if more {
+        result.more = true;
+        return Ok(result);
+    }
     for directory in &arguments.directories {
         let uri = knot_model::files::normalize(providers, directory)
             .await
@@ -2926,25 +2964,18 @@ async fn search_text_in_directories(
             files,
             &query,
             remaining,
-            unsaved,
+            &texts.unsaved,
             cancel,
         )
         .await?;
         for file in found.files {
             remaining -= file.lines.len();
             result.files.push(knot_protocol::TextSearchFile {
-                uri: file.uri.to_string(),
-                directory: uri.to_string(),
+                uri: Some(file.uri.to_string()),
+                document: None,
+                directory: Some(uri.to_string()),
                 path: file.path,
-                lines: file
-                    .lines
-                    .into_iter()
-                    .map(|line| knot_protocol::TextSearchLine {
-                        ranges: utf16_ranges(&line.text, &line.ranges),
-                        line: line.line,
-                        text: line.text,
-                    })
-                    .collect(),
+                lines: protocol_lines(file.lines),
             });
         }
         // Once the limit is reached, a later directory is searched with a
@@ -2955,6 +2986,19 @@ async fn search_text_in_directories(
         }
     }
     Ok(result)
+}
+
+fn protocol_lines(
+    lines: Vec<knot_model::files::TextSearchLine>,
+) -> Vec<knot_protocol::TextSearchLine> {
+    lines
+        .into_iter()
+        .map(|line| knot_protocol::TextSearchLine {
+            ranges: knot_model::matching::utf16_ranges(&line.text, &line.ranges),
+            line: line.line,
+            text: line.text,
+        })
+        .collect()
 }
 
 #[host_operation("isFileIgnored")]

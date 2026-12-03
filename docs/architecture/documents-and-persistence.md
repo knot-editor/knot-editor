@@ -200,7 +200,10 @@ Binary files, recognized by a NUL byte, and unreadable files are skipped.
 
 The handler collects the text of every open document with unsaved edits on the
 foreground, and the scanner searches that text in place of the stored file; a
-document whose file the walk does not list is not searched. Searching stops
+document whose file the walk does not list is not searched. An open document
+with no file, such as an untitled one, is searched from its buffer ahead of the
+files, when the filter has no include globs, and its result file carries the
+document's identity and title in place of a URI and directory. Searching stops
 once the lines found pass the limit, and a capped result keeps the first lines
 in path order, so which files fill it is unspecified. A result keeps at most
 4,096 bytes of a line and leaves out a match that does not start in them.

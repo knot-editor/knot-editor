@@ -977,6 +977,11 @@ export function document(id: Knot.DocumentId): FakeDocument {
   return found;
 }
 
+/** Closes a live document, as its last tab closing does. */
+export function closeDocument(id: Knot.DocumentId) {
+  state.documents.delete(id);
+}
+
 export function documentIds(): Knot.DocumentId[] {
   return [...state.documents.keys()];
 }
@@ -2971,7 +2976,26 @@ export const api: KnotApi = {
       const found: Knot.TextSearchFile[] = [];
       let count = 0;
       let more = false;
-      for (const searched of typeof uri === "string" ? [uri] : uri) {
+      // Documents without a file come first, and only when nothing is included.
+      if (include.length === 0 && query !== "") {
+        for (const document of state.documents.values()) {
+          if (document.resourceUri !== null) continue;
+          const lines: Knot.TextSearchLine[] = [];
+          for (const [line, text] of document.text.split(/\r?\n/).entries()) {
+            const ranges = findMatches(text, query, options ?? {}, 0, text.length);
+            if (ranges.length === 0) continue;
+            if (count === limit) {
+              more = true;
+              break;
+            }
+            count += 1;
+            lines.push({ line, text, ranges });
+          }
+          if (lines.length > 0) found.push({ uri: null, document: document.id, directory: null, path: document.title, lines });
+          if (more) break;
+        }
+      }
+      for (const searched of more ? [] : typeof uri === "string" ? [uri] : uri) {
         const checked = checkedFileUri(searched);
         const kind = fileKind(checked);
         if (kind === null) throw hostError("ResourceNotFound");
@@ -2994,7 +3018,7 @@ export const api: KnotApi = {
             count += 1;
             lines.push({ line, text, ranges });
           }
-          if (lines.length > 0) found.push({ uri: file, directory: checked, path, lines });
+          if (lines.length > 0) found.push({ uri: file, document: null, directory: checked, path, lines });
           if (more) break;
         }
         if (more) break;

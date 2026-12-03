@@ -3432,6 +3432,7 @@ export async function searchText(uri: unknown, query: unknown, options?: Opts) {
   return Object.freeze({
     files: Object.freeze(found.files.map((file: Native) => Object.freeze({
       uri: file.uri,
+      document: file.document,
       directory: file.directory,
       path: file.path,
       lines: Object.freeze(file.lines.map((line: Native) => Object.freeze({

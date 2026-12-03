@@ -1160,10 +1160,17 @@ declare module "knot" {
   }
   /** The matching lines of one file, in line order. */
   export interface TextSearchFile {
-    readonly uri: string;
-    /** The searched directory the file was found in, as normalized. */
-    readonly directory: string;
-    /** The path below `directory`, with `/` separators. */
+    /** The file's resource; null for an open document that has none. */
+    readonly uri: string | null;
+    /** The identity of an open document that has no file, such as an untitled
+     * one, otherwise null. Such documents are searched, ahead of the files,
+     * only when `include` is empty, and by their text as edited. */
+    readonly document: DocumentId | null;
+    /** The searched directory the file was found in, as normalized; null for
+     * a document without a file. */
+    readonly directory: string | null;
+    /** The path below `directory`, with `/` separators; the title of a
+     * document without a file. */
     readonly path: string;
     readonly lines: readonly TextSearchLine[];
   }

@@ -17,7 +17,7 @@ pub use index::FileIndex;
 pub use search::{Search, SearchHit, SearchResults};
 pub use text_search::{
     FileFilter, TextQuery, TextSearchError, TextSearchFile, TextSearchLine, TextSearchResults,
-    search_text, search_text_in,
+    search_text, search_text_in, search_texts,
 };
 
 use std::sync::Arc;

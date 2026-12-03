@@ -852,10 +852,15 @@ pub struct TextSearchLine {
 /// The matching lines of one file of a `files.searchText`.
 #[derive(Clone, Debug, Eq, PartialEq, serde::Deserialize, serde::Serialize)]
 pub struct TextSearchFile {
-    pub uri: String,
-    /// The searched directory the file was found in.
-    pub directory: String,
-    /// The path below `directory`, with `/` separators.
+    /// The file's resource; null for an open document that has none.
+    pub uri: Option<String>,
+    /// The identity of the open document that has no file, otherwise null.
+    pub document: Option<String>,
+    /// The searched directory the file was found in; null for a document
+    /// without a file.
+    pub directory: Option<String>,
+    /// The path below `directory`, with `/` separators; the title of a
+    /// document without a file.
     pub path: String,
     pub lines: Vec<TextSearchLine>,
 }

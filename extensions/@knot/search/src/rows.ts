@@ -1,23 +1,52 @@
 // Turns a text search's results into picker rows: a section per file headed
 // by its path, and a row per matching line with its line number as the hint
 // and the matches highlighted. A row's ID names the match it opens.
-import type { PickerAnswer, PickerRow, PickerSection, TextSearchResult } from "knot";
+import type { PickerAnswer, PickerRow, PickerSection, TextSearchFile, TextSearchResult } from "knot";
 
 /** The most UTF-16 units of a line a row shows. */
 export const MAX_LABEL = 200;
 
-/** A match a row opens: the file, the zero-based line, and the UTF-16 range
- * of the line's text that matched. */
-export type Match = { uri: string; line: number; start: number; end: number };
+/** What a match is in: a file, or an open document that has none. */
+export type Source = { uri: string | null; document: string | null };
+
+/** A match a row opens: its source, the zero-based line, and the UTF-16
+ * range of the line's text that matched. */
+export type Match = Source & { line: number; start: number; end: number };
+
+export function sourceOf(file: TextSearchFile): Source {
+  return { uri: file.uri, document: file.document };
+}
 
 export function rowId(match: Match): string {
-  return `${match.line}:${match.start}:${match.end}:${match.uri}`;
+  return `${match.line}:${match.start}:${match.end}:${match.document ?? ""}:${match.uri ?? ""}`;
 }
 
 export function parseRowId(id: string): Match | null {
-  const found = /^(\d+):(\d+):(\d+):([^]+)$/.exec(id);
+  const found = /^(\d+):(\d+):(\d+):([^:]*):([^]*)$/.exec(id);
   if (found === null) return null;
-  return { line: Number(found[1]), start: Number(found[2]), end: Number(found[3]), uri: found[4]! };
+  const [, line, start, end, document, uri] = found;
+  return {
+    line: Number(line),
+    start: Number(start),
+    end: Number(end),
+    document: document === "" ? null : document!,
+    uri: uri === "" ? null : uri!,
+  };
+}
+
+/** The heading of each file of a result: its path, started with its root's
+ * name when there are several roots. A document without a file is its title
+ * in brackets, numbered from the second, since every untitled one has the
+ * same title. */
+export function headings(result: TextSearchResult, severalRoots: boolean): string[] {
+  let documents = 0;
+  return result.files.map((file) => {
+    if (file.document !== null) {
+      documents += 1;
+      return `[${file.path}${documents > 1 ? ` ${documents}` : ""}]`;
+    }
+    return severalRoots ? `${rootName(file.directory ?? "")}/${file.path}` : file.path;
+  });
 }
 
 /** The last segment of a directory URI. */
@@ -56,14 +85,15 @@ export function labelFor(text: string, ranges: readonly (readonly [number, numbe
 export function answerFor(result: TextSearchResult, severalRoots: boolean, key: string): PickerAnswer {
   const rows: PickerRow[] = [];
   const sections: PickerSection[] = [];
-  for (const file of result.files) {
-    const section = file.uri;
-    sections.push({ id: section, label: severalRoots ? `${rootName(file.directory)}/${file.path}` : file.path });
+  const names = headings(result, severalRoots);
+  for (const [index, file] of result.files.entries()) {
+    const section = file.uri ?? file.document ?? "";
+    sections.push({ id: section, label: names[index]! });
     for (const line of file.lines) {
       const { label, matches } = labelFor(line.text, line.ranges);
       const [start, end] = line.ranges[0] ?? [0, 0];
       rows.push({
-        id: rowId({ uri: file.uri, line: line.line, start, end }),
+        id: rowId({ ...sourceOf(file), line: line.line, start, end }),
         label,
         labelMatches: matches,
         hint: `${line.line + 1}`,
