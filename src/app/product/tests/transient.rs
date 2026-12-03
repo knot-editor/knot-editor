@@ -912,6 +912,24 @@ await commands.register("transient.sectioned", async () => {
   });
   await workbench.writeClipboardText(`|${JSON.stringify(result)}`);
 });
+await commands.register("transient.answered-sections", async () => {
+  const result = await workbench.showPicker({
+    title: "Answered sections",
+    sections: [{ id: "declared", label: "Declared" }],
+    onQuery: (query) => {
+      if (query === "") return [{ id: "d", label: "declared row", section: "declared" }];
+      return {
+        rows: [
+          { id: "a1", label: `a ${query}`, section: "a.rs" },
+          { id: "a2", label: `a2 ${query}`, section: "a.rs" },
+          { id: "b1", label: `b ${query}`, section: "b.rs" },
+        ],
+        sections: [{ id: "a.rs", label: "a.rs" }, { id: "b.rs", label: "src/b.rs" }],
+      };
+    },
+  });
+  await workbench.writeClipboardText(`|${JSON.stringify(result)}`);
+});
 await commands.register("transient.actions", async () => {
   keymaps.bind("ctrl-r", { name: "picker.run-action", arguments: { action: "rename" } }, { view: "picker" });
   const result = await workbench.showPicker({
@@ -1417,6 +1435,28 @@ fn a_queried_picker_shows_the_rows_answering_each_query(cx: &mut TestAppContext)
         "{text}"
     );
     assert!(text.starts_with(',') && text.contains("ab|"), "{text}");
+    assert_eq!(wait_for_command(completion, cx), CommandOutcome::Completed);
+}
+
+#[gpui::test]
+fn an_answer_with_sections_replaces_the_pickers_sections(cx: &mut TestAppContext) {
+    let (_host, _key, window, native_window, completion) =
+        start_live_input("transient.answered-sections", cx);
+    let picker = transient_picker(&window, cx);
+    let shown = |cx: &gpui::App| picker.read(cx).shown_lines();
+    // Rows alone group by the declared sections.
+    wait_for_api_condition(cx, |cx| shown(cx) == ["# Declared", "declared row"]);
+    picker.update(cx, |picker, cx| picker.set_query("x", cx));
+    wait_for_api_condition(cx, |cx| {
+        shown(cx) == ["# a.rs", "a x", "a2 x", "# src/b.rs", "b x"]
+    });
+    // The highlight skips the header between the answer's sections.
+    cx.simulate_keystrokes(native_window, "down down enter");
+    wait_for_api_condition(cx, clipboard_has_outcome);
+    assert_eq!(
+        clipboard(cx).as_deref(),
+        Some(r#"|{"kind":"selected","id":"b1","path":[]}"#)
+    );
     assert_eq!(wait_for_command(completion, cx), CommandOutcome::Completed);
 }
 

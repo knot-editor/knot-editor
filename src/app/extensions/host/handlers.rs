@@ -2139,11 +2139,26 @@ pub(crate) async fn follow_picker(
                 let _ = context.foreground(|_, cx| {
                     picker.update(cx, |picker, cx| match ask {
                         PickerRequest::Rows { query, tab, path } => {
-                            if let Some(Ok(rows)) =
-                                answer.map(|rows| serde_json::from_str::<Vec<PickerRow>>(&rows))
-                            {
-                                let entries = rows.into_iter().map(picker_entry).collect();
-                                picker.supply(&path, &query, tab.as_deref(), entries, cx);
+                            if let Some(Ok(answer)) = answer.map(|answer| {
+                                serde_json::from_str::<knot_protocol::PickerAnswer>(&answer)
+                            }) {
+                                let entries = answer.rows.into_iter().map(picker_entry).collect();
+                                let sections = answer
+                                    .sections
+                                    .into_iter()
+                                    .map(|section| crate::app::picker::PickerSection {
+                                        id: section.id,
+                                        label: section.label,
+                                    })
+                                    .collect();
+                                picker.supply(
+                                    &path,
+                                    &query,
+                                    tab.as_deref(),
+                                    entries,
+                                    Some(sections),
+                                    cx,
+                                );
                             }
                         }
                         PickerRequest::Open(path) => {

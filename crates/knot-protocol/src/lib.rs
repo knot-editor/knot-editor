@@ -652,6 +652,14 @@ pub struct PickerRow {
     pub description_matches: Option<Vec<[usize; 2]>>,
 }
 
+/// What a picker's `onQuery` answers: the rows, and the sections they group
+/// into, which replace the list's.
+#[derive(Clone, Debug, PartialEq, serde::Deserialize, serde::Serialize)]
+pub struct PickerAnswer {
+    pub rows: Vec<PickerRow>,
+    pub sections: Vec<PickerSection>,
+}
+
 /// Settled outcome of a picker interaction.
 #[derive(Clone, Debug, PartialEq, serde::Deserialize, serde::Serialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]

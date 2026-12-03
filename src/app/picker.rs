@@ -747,6 +747,18 @@ impl Picker {
         self.section_scroll.scroll_to_item(line);
     }
 
+    /// The shown lines, headers as `# label`.
+    #[cfg(test)]
+    pub(crate) fn shown_lines(&self) -> Vec<String> {
+        self.lines
+            .iter()
+            .map(|line| match line {
+                ListLine::Header(label) => format!("# {label}"),
+                ListLine::Match(index) => self.entries[self.matches[*index].entry].label.clone(),
+            })
+            .collect()
+    }
+
     /// Show the active tab's placeholder in the query field, or the title.
     fn update_placeholder(&mut self, cx: &mut Context<Self>) {
         let placeholder = self
@@ -885,14 +897,16 @@ impl Picker {
 
     /// Show `entries` in the given order as the rows for `query` in the tab
     /// with ID `tab`, unless the field or the active tab has changed since.
-    /// The highlight is reported even when it keeps its index, because it
-    /// may now name another row.
+    /// `sections`, when given, replace the list's sections. The highlight is
+    /// reported even when it keeps its index, because it may now name
+    /// another row.
     pub(crate) fn supply(
         &mut self,
         path: &[String],
         query: &str,
         tab: Option<&str>,
         entries: Vec<PickerEntry>,
+        sections: Option<Vec<PickerSection>>,
         cx: &mut Context<Self>,
     ) {
         if !self.supplied
@@ -916,6 +930,9 @@ impl Picker {
             })
             .collect();
         self.entries = entries;
+        if let Some(sections) = sections {
+            self.sections = sections;
+        }
         self.mark_actions();
         self.answered = Some((query.to_owned(), tab.map(str::to_owned)));
         self.selected = 0;
@@ -1740,6 +1757,7 @@ mod tests {
                 "",
                 None,
                 vec![row("zed", vec![]), row("alpha", vec![0..2])],
+                None,
                 cx,
             );
             assert_eq!(labels(picker), ["zed", "alpha"]);
@@ -1752,7 +1770,7 @@ mod tests {
         });
         picker.update(cx, |picker, cx| {
             // An answer to an earlier query is dropped.
-            picker.supply(&[], "", None, vec![row("stale", vec![])], cx);
+            picker.supply(&[], "", None, vec![row("stale", vec![])], None, cx);
             assert_eq!(labels(picker), ["zed", "alpha"]);
             // The matcher plays no part: a row the query cannot match shows.
             picker.supply(
@@ -1760,6 +1778,7 @@ mod tests {
                 "a",
                 None,
                 vec![row("beta", vec![]), row("omega", vec![])],
+                None,
                 cx,
             );
             assert_eq!(labels(picker), ["beta", "omega"]);
@@ -1797,7 +1816,7 @@ mod tests {
             ..PickerEntry::new(label)
         };
         picker.update(cx, |picker, cx| {
-            picker.supply(&[], "", None, vec![row("old")], cx);
+            picker.supply(&[], "", None, vec![row("old")], None, cx);
             picker.insert_text("ab", cx);
             picker.confirm(cx);
             // A second Enter while waiting announces nothing new; the
@@ -1817,8 +1836,8 @@ mod tests {
         );
         picker.update(cx, |picker, cx| {
             // An answer to an older query does not release it.
-            picker.supply(&[], "", None, vec![row("stale")], cx);
-            picker.supply(&[], "ab", None, vec![row("new")], cx);
+            picker.supply(&[], "", None, vec![row("stale")], None, cx);
+            picker.supply(&[], "ab", None, vec![row("new")], None, cx);
         });
         assert!(events.borrow().contains(&PickerEvent::Confirmed(0)));
         assert_eq!(labels_of(&picker, cx), ["new"]);
@@ -1970,18 +1989,8 @@ mod tests {
         }
     }
 
-    /// The shown lines, headers as `# label`.
     fn shown(picker: &Picker) -> Vec<String> {
-        picker
-            .lines
-            .iter()
-            .map(|line| match line {
-                ListLine::Header(label) => format!("# {label}"),
-                ListLine::Match(index) => {
-                    picker.entries[picker.matches[*index].entry].label.clone()
-                }
-            })
-            .collect()
+        picker.shown_lines()
     }
 
     #[gpui::test]
@@ -2084,6 +2093,7 @@ mod tests {
                     in_section("two", Some("b")),
                     in_section("three", Some("a")),
                 ],
+                None,
                 cx,
             );
             assert_eq!(shown(picker), ["# B", "one", "two", "# A", "three"]);
@@ -2238,13 +2248,13 @@ mod tests {
         };
         picker.update(cx, |picker, cx| {
             picker.set_tabs(tabs(), 0, cx);
-            picker.supply(&[], "", Some("all"), vec![row("everything")], cx);
+            picker.supply(&[], "", Some("all"), vec![row("everything")], None, cx);
             assert!(picker.cycle_tab(1, cx));
             // The old rows stay until the new tab is answered.
             assert_eq!(picker.visible_labels(), ["everything"]);
-            picker.supply(&[], "", Some("all"), vec![row("stale")], cx);
+            picker.supply(&[], "", Some("all"), vec![row("stale")], None, cx);
             assert_eq!(picker.visible_labels(), ["everything"]);
-            picker.supply(&[], "", Some("files"), vec![row("main.rs")], cx);
+            picker.supply(&[], "", Some("files"), vec![row("main.rs")], None, cx);
             assert_eq!(picker.visible_labels(), ["main.rs"]);
             // Enter on rows for another tab waits for the answer.
             assert!(picker.cycle_tab(1, cx));
@@ -2501,9 +2511,9 @@ mod tests {
             picker.confirm(cx);
             picker.push_level(&path(&["repo"]), level("Files", None), cx);
             // An answer meant for the top level does not apply.
-            picker.supply(&[], "", None, vec![leaf("stale")], cx);
+            picker.supply(&[], "", None, vec![leaf("stale")], None, cx);
             assert!(labels(picker).is_empty());
-            picker.supply(&path(&["repo"]), "", None, vec![leaf("main.rs")], cx);
+            picker.supply(&path(&["repo"]), "", None, vec![leaf("main.rs")], None, cx);
             assert_eq!(labels(picker), ["main.rs"]);
             assert!(picker.pop_level(cx));
             assert_eq!(labels(picker), ["repo"]);

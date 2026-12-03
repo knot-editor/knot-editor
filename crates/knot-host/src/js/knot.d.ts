@@ -2973,6 +2973,15 @@ declare module "knot" {
     /** UTF-16 ranges of `description` to highlight as matched. */
     readonly descriptionMatches?: readonly (readonly [start: number, end: number])[] | null;
   }
+  /** Rows an `onQuery` answers with the sections they group into, such as
+   * one per file of a search; the sections replace the picker's for these
+   * rows.
+   * @throws TypeError for repeated section IDs, or a row whose `section`
+   * names none of them. */
+  export interface PickerAnswer {
+    readonly rows: readonly PickerRow[];
+    readonly sections?: readonly PickerSection[];
+  }
   export interface PickerOptions extends TransientTargetOptions {
     readonly title: string;
     /** The rows to match locally; exclusive with `onQuery`. */
@@ -2990,12 +2999,14 @@ declare module "knot" {
      * target. `tab` is the active tab's ID,
      * or null without `tabs`; a tab change calls it again, and an answer
      * applies only while the field and the tab still hold what it answers.
-     * `onHighlight` works as it does with `items`.
+     * An answer of rows groups them by the picker's `sections`; a
+     * `PickerAnswer` brings its own. `onHighlight` works as it does with
+     * `items`.
      */
     readonly onQuery?: (
       query: string,
       tab: string | null,
-    ) => readonly PickerRow[] | Promise<readonly PickerRow[]>;
+    ) => readonly PickerRow[] | PickerAnswer | Promise<readonly PickerRow[] | PickerAnswer>;
     /**
      * Scope tabs shown under the field, the first active; by convention an
      * "All" tab leads. The IDs must be unique. Tab and Shift+Tab switch

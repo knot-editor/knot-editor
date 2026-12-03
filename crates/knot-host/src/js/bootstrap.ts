@@ -1532,6 +1532,24 @@ function pickerRow(value: unknown) {
   };
 }
 
+// The rows an `onQuery` answered and the sections they group into: the
+// answer's own, or the list's when it answered with rows alone.
+function pickerAnswer(value: unknown, declared: ReturnType<typeof pickerSection>[]) {
+  if (Array.isArray(value)) return { rows: arrayItems(value, pickerRow), sections: declared };
+  expectRecord(value, "picker onQuery must return rows or an object with rows");
+  const rows = arrayItems(value.rows, pickerRow);
+  const sections = value.sections == null ? declared : arrayItems(value.sections, pickerSection);
+  if (new Set(sections.map((section) => section.id)).size !== sections.length) {
+    throw new TypeError("picker section IDs must be unique");
+  }
+  for (const row of rows) {
+    if (row.section != null && !sections.some((section) => section.id === row.section)) {
+      throw new TypeError("picker item section must name one of the picker's sections");
+    }
+  }
+  return { rows, sections };
+}
+
 // The validated description of one list of a picker: the top level's options
 // or what `onOpen` answered.
 type PickerSpec = {
@@ -1633,9 +1651,9 @@ export async function showPicker(options: Opts) {
   const result = await withSurfaceCallback(async (event: Native) => {
     if (event.kind === "query") {
       const spec = specs.get(JSON.stringify(event.path))!;
-      const rows = arrayItems(await spec.onQuery!(event.query, event.tab), pickerRow);
-      spec.checkOpens(rows);
-      return rows;
+      const answer = pickerAnswer(await spec.onQuery!(event.query, event.tab), spec.sections);
+      spec.checkOpens(answer.rows);
+      return answer;
     }
     if (event.kind === "open") return pickerLevelDescriptor(await openLevel(event.path));
     await onHighlight!(event.id, Object.freeze(event.path));
