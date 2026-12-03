@@ -60,6 +60,11 @@ See [development](../development.md#tree-sitter-grammars).
 
 ### 3. SQL language
 
+Implemented; manual review gate pending. v0.3.13 commits no `parser.c`, so
+the recipe generated it with tree-sitter CLI 0.27.2 (47 MB). The nvim
+highlights' `#not-has-parent?` became pattern order (a later pattern paints
+over an earlier one), and `#lua-match?` became `#match?`.
+
 Deliverables:
 
 - `sql` grammar vendored from `DerekStride/tree-sitter-sql` at its latest
