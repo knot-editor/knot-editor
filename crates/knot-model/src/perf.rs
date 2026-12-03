@@ -1,4 +1,4 @@
-//! Startup and document-open milestones: `tracing` events under the target
+//! Startup, document-open, and file-index milestones: `tracing` events under the target
 //! `knot::perf`, each carrying the milliseconds since process start.
 //! `KNOT_LOG=knot::perf=info` shows them; the default log filter hides them.
 

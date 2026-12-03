@@ -353,6 +353,8 @@ impl FileIndex {
         for waker in state.waiting.drain(..) {
             waker.wake();
         }
+        drop(state);
+        crate::perf::document_milestone("file index scanned", self.root.as_url().as_str());
     }
 
     /// Waits for the first scan, scans again when `policy` differs from the
