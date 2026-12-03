@@ -11,10 +11,11 @@ extensions contribute language definitions as data. Running a grammar is a
 mechanic like shaping: the tree must follow every commit synchronously and
 painting never calls JavaScript, while the definition is data that personal
 config and packages replace through the same API the bundled packages use.
-Grammars come from upstream crates over the `tree-sitter` crate rather than
-arborium, whose whole-string highlighter has no tree editing, old-tree reuse,
-chunked input, progress callback, or byte-range query. SQL is left out because
-its crate pins `cc ~1.2.1` for the whole build; runtime grammar loading is D065.
+Grammars are vendored upstream C sources compiled by `knot-grammars` over the
+`tree-sitter` crate, so no grammar crate pins the build's `cc` version; this
+rather than arborium, whose whole-string highlighter has no tree editing,
+old-tree reuse, chunked input, progress callback, or byte-range query. Runtime
+grammar loading is D065.
 
 LSP language IDs and nvim-treesitter's capture names mean the vocabulary a
 language client needs already exists: IDs pass through unchanged and semantic

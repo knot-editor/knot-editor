@@ -5,3 +5,73 @@
 [rust]
 repo = "https://github.com/tree-sitter/tree-sitter-rust"
 tag = "v0.24.2"
+
+[bash]
+repo = "https://github.com/tree-sitter/tree-sitter-bash"
+tag = "v0.25.1"
+
+[css]
+repo = "https://github.com/tree-sitter/tree-sitter-css"
+tag = "v0.25.0"
+
+[dtd]
+repo = "https://github.com/tree-sitter-grammars/tree-sitter-xml"
+tag = "v0.7.0"
+dir = "dtd"
+
+[go]
+repo = "https://github.com/tree-sitter/tree-sitter-go"
+tag = "v0.25.0"
+
+[html]
+repo = "https://github.com/tree-sitter/tree-sitter-html"
+tag = "v0.23.2"
+
+[java]
+repo = "https://github.com/tree-sitter/tree-sitter-java"
+tag = "v0.23.5"
+
+[javascript]
+repo = "https://github.com/tree-sitter/tree-sitter-javascript"
+tag = "v0.25.0"
+
+[json]
+repo = "https://github.com/tree-sitter/tree-sitter-json"
+tag = "v0.24.8"
+
+[markdown]
+repo = "https://github.com/tree-sitter-grammars/tree-sitter-markdown"
+tag = "v0.5.4"
+dir = "tree-sitter-markdown"
+
+[markdown_inline]
+repo = "https://github.com/tree-sitter-grammars/tree-sitter-markdown"
+tag = "v0.5.4"
+dir = "tree-sitter-markdown-inline"
+
+[python]
+repo = "https://github.com/tree-sitter/tree-sitter-python"
+tag = "v0.25.0"
+
+[toml]
+repo = "https://github.com/tree-sitter-grammars/tree-sitter-toml"
+tag = "v0.7.0"
+
+[tsx]
+repo = "https://github.com/tree-sitter/tree-sitter-typescript"
+tag = "v0.23.2"
+dir = "tsx"
+
+[typescript]
+repo = "https://github.com/tree-sitter/tree-sitter-typescript"
+tag = "v0.23.2"
+dir = "typescript"
+
+[xml]
+repo = "https://github.com/tree-sitter-grammars/tree-sitter-xml"
+tag = "v0.7.0"
+dir = "xml"
+
+[yaml]
+repo = "https://github.com/tree-sitter-grammars/tree-sitter-yaml"
+tag = "v0.7.2"

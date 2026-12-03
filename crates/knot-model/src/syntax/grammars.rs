@@ -10,25 +10,23 @@ type Grammar = (&'static str, fn() -> Language);
 
 /// Sorted by ID.
 const GRAMMARS: &[Grammar] = &[
-    ("bash", || tree_sitter_bash::LANGUAGE.into()),
-    ("css", || tree_sitter_css::LANGUAGE.into()),
-    ("dtd", || tree_sitter_xml::LANGUAGE_DTD.into()),
-    ("go", || tree_sitter_go::LANGUAGE.into()),
-    ("html", || tree_sitter_html::LANGUAGE.into()),
-    ("java", || tree_sitter_java::LANGUAGE.into()),
-    ("javascript", || tree_sitter_javascript::LANGUAGE.into()),
-    ("json", || tree_sitter_json::LANGUAGE.into()),
-    ("markdown", || tree_sitter_md::LANGUAGE.into()),
-    ("markdown_inline", || tree_sitter_md::INLINE_LANGUAGE.into()),
-    ("python", || tree_sitter_python::LANGUAGE.into()),
+    ("bash", || knot_grammars::BASH.into()),
+    ("css", || knot_grammars::CSS.into()),
+    ("dtd", || knot_grammars::DTD.into()),
+    ("go", || knot_grammars::GO.into()),
+    ("html", || knot_grammars::HTML.into()),
+    ("java", || knot_grammars::JAVA.into()),
+    ("javascript", || knot_grammars::JAVASCRIPT.into()),
+    ("json", || knot_grammars::JSON.into()),
+    ("markdown", || knot_grammars::MARKDOWN.into()),
+    ("markdown_inline", || knot_grammars::MARKDOWN_INLINE.into()),
+    ("python", || knot_grammars::PYTHON.into()),
     ("rust", || knot_grammars::RUST.into()),
-    ("toml", || tree_sitter_toml_ng::LANGUAGE.into()),
-    ("tsx", || tree_sitter_typescript::LANGUAGE_TSX.into()),
-    ("typescript", || {
-        tree_sitter_typescript::LANGUAGE_TYPESCRIPT.into()
-    }),
-    ("xml", || tree_sitter_xml::LANGUAGE_XML.into()),
-    ("yaml", || tree_sitter_yaml::LANGUAGE.into()),
+    ("toml", || knot_grammars::TOML.into()),
+    ("tsx", || knot_grammars::TSX.into()),
+    ("typescript", || knot_grammars::TYPESCRIPT.into()),
+    ("xml", || knot_grammars::XML.into()),
+    ("yaml", || knot_grammars::YAML.into()),
 ];
 
 /// The grammar named `id`.

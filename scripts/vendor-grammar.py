@@ -33,9 +33,16 @@ def main(grammar_id: str) -> None:
         dest = base / grammar_id
         shutil.rmtree(dest, ignore_errors=True)
         (dest / "tree_sitter").mkdir(parents=True)
-        for name in ("parser.c", "scanner.c"):
-            if (src / name).exists():
-                shutil.copy(src / name, dest / name)
+        # parser.c, scanner.c, and the files the scanner includes.
+        for file in [*src.glob("*.c"), *src.glob("*.h")]:
+            shutil.copy(file, dest / file.name)
+        # Scanners shared between sibling grammars include the common header
+        # from outside src/; vendor it next to the scanner.
+        shared = "../../common/scanner.h"
+        scanner = dest / "scanner.c"
+        if scanner.exists() and shared in scanner.read_text():
+            shutil.copy(grammar.parent / "common/scanner.h", dest / "scanner.h")
+            scanner.write_text(scanner.read_text().replace(shared, "scanner.h"))
         for header in (src / "tree_sitter").glob("*.h"):
             shutil.copy(header, dest / "tree_sitter" / header.name)
         license = next(

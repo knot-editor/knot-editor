@@ -49,7 +49,7 @@ release, and SQL files open with syntax highlighting and editing support.
 so no queries changed. See [development](../development.md#tree-sitter-grammars)
 for the recipe and [architecture](../architecture.md#system-map) for the crate.
 
-### 2. Remaining grammars
+### 2. Remaining grammars ✅
 
 Deliverables:
 
@@ -63,6 +63,9 @@ Deliverables:
   grammars.
 - Docs: the syntax decision in `decisions/semantic-ui.md` says grammars are
   vendored and drops the SQL note.
+
+All 13 were already at their latest release, so no queries, editing data, or
+tests changed.
 
 Validation: `grammars.rs` tests, the bundled language case suite, and
 `just check`.

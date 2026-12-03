@@ -13,7 +13,87 @@ macro_rules! grammar {
 }
 
 grammar!(
-    /// The Rust grammar.
+    /// The bash grammar.
+    BASH,
+    tree_sitter_bash
+);
+grammar!(
+    /// The css grammar.
+    CSS,
+    tree_sitter_css
+);
+grammar!(
+    /// The dtd grammar.
+    DTD,
+    tree_sitter_dtd
+);
+grammar!(
+    /// The go grammar.
+    GO,
+    tree_sitter_go
+);
+grammar!(
+    /// The html grammar.
+    HTML,
+    tree_sitter_html
+);
+grammar!(
+    /// The java grammar.
+    JAVA,
+    tree_sitter_java
+);
+grammar!(
+    /// The javascript grammar.
+    JAVASCRIPT,
+    tree_sitter_javascript
+);
+grammar!(
+    /// The json grammar.
+    JSON,
+    tree_sitter_json
+);
+grammar!(
+    /// The markdown grammar.
+    MARKDOWN,
+    tree_sitter_markdown
+);
+grammar!(
+    /// The markdown_inline grammar.
+    MARKDOWN_INLINE,
+    tree_sitter_markdown_inline
+);
+grammar!(
+    /// The python grammar.
+    PYTHON,
+    tree_sitter_python
+);
+grammar!(
+    /// The rust grammar.
     RUST,
     tree_sitter_rust
+);
+grammar!(
+    /// The toml grammar.
+    TOML,
+    tree_sitter_toml
+);
+grammar!(
+    /// The tsx grammar.
+    TSX,
+    tree_sitter_tsx
+);
+grammar!(
+    /// The typescript grammar.
+    TYPESCRIPT,
+    tree_sitter_typescript
+);
+grammar!(
+    /// The xml grammar.
+    XML,
+    tree_sitter_xml
+);
+grammar!(
+    /// The yaml grammar.
+    YAML,
+    tree_sitter_yaml
 );
