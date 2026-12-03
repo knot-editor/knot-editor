@@ -105,6 +105,21 @@ test("the bar searches again as its query, files, and toggles change", async () 
   assert.match(message() ?? "", /regular expression|unclosed|group/i);
 });
 
+test("each tab and the popup search in a group of their own, so a new search cancels the last", async () => {
+  host.query("main");
+  host.answer("showPicker", { kind: "dismissed" });
+  await host.run(FIND_IN_FILES_COMMAND);
+  const { composite } = await openTab("main");
+  await host.typeInBar(RESULTS_BAR, "query", "Main");
+  await openTab("main");
+  const [popup, ...tabs] = host.textSearchGroups();
+  assert.equal(popup, "popup");
+  assert.equal(tabs.length >= 3, true);
+  assert.equal(tabs[0], tabs[1]);
+  assert.notEqual(tabs[1], tabs.at(-1));
+  assert.equal(composite.tab.title, "Find: Main");
+});
+
 test("Refresh searches again for the files as they are now", async () => {
   const { buffer } = await openTab("Run");
   host.seedFile(`${ROOT}/README.md`, "Run main.\nRun it.\n");

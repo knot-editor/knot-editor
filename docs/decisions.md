@@ -263,6 +263,10 @@ touches.
   one native, setting-driven policy for hidden and ignored entries; one
   classifier for walks rather than `rg --files` or a `WalkBuilder` fast path;
   no rule registration.
+- [Workspace text search](decisions/documents-and-persistence.md#workspace-text-search):
+  a native scanner on ripgrep's library crates over the shared walk and
+  policy, not the `rg` binary; files read through `visit_files`, not one
+  provider read each.
 - [Workspace file index](decisions/documents-and-persistence.md#workspace-file-index):
   a native tree per root shared by root URI; queries wait for the first scan;
   bounded native search with tiered ranking instead of a full file list; no

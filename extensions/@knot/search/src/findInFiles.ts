@@ -12,6 +12,9 @@ import { answerFor, messageAnswer, parseRowId } from "./rows.js";
 /** The most lines the picker lists. */
 export const POPUP_LIMIT = 200;
 
+/** The search group of the popup: a query cancels the one before it. */
+const POPUP_GROUP = "popup";
+
 /** The toggles on in the last search. */
 let toggled: readonly string[] = [];
 
@@ -53,7 +56,7 @@ export async function findInFiles({ target }: CommandContext) {
       if (roots.length === 0) return messageAnswer("Open a folder to search its files");
       if (query === "") return { rows: [], footer: `${key} Open a search tab` };
       try {
-        const found = await files.searchText(roots, query, { ...searchOptions(on), limit: POPUP_LIMIT });
+        const found = await files.searchText(roots, query, { ...searchOptions(on), limit: POPUP_LIMIT, group: POPUP_GROUP });
         if (found.files.length === 0) return messageAnswer("No matches");
         return answerFor(found, roots.length > 1, key);
       } catch (error) {

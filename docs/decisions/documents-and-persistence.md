@@ -110,8 +110,8 @@ One native policy, set by three global settings, decides what `files.list`,
 caller passes; ignored entries still appear in listings, marked, so the
 explorer can dim them, and searches skip them. Defaults match VS Code and Zed.
 Both pattern lists use gitignore syntax, so there is no second pattern
-language, and repository ignore files follow ripgrep's semantics, which is what
-D085 gets by running `rg` with only `files.ignored` as globs.
+language, and repository ignore files follow ripgrep's semantics, so the
+[text search](#workspace-text-search) agrees with the explorer and with `rg`.
 
 Evaluation is native so that watching, walking, and listing never call
 JavaScript. The walk is native rather than `rg --files` because the policy must
@@ -125,12 +125,35 @@ closes most of the gap: on a 97,336-file kernel checkout (release build, Apple
 Silicon, warm) the walk takes about 0.26 s against 0.11 s for `rg --files`,
 where one task classifying every entry took 1.14 s. Settings
 replace an extension-contributed rule registration, which waits for a real
-consumer, and no API exposes the effective rules, since `rg` reads repository
-ignore files itself. The policy is global and tied to the filesystem, not to
+consumer, and no API exposes the effective rules, since the classifier reads
+repository ignore files itself. The policy is global and tied to the filesystem, not to
 workspace roots; project-local overrides wait for D089.
 
 Reference: [URI providers](../architecture/documents-and-persistence.md#uri-providers),
 [settings](../settings.md).
+
+## Workspace text search
+
+Cross-file search runs natively in `knot-model` over the same walk, file index,
+and ignore policy as listings, built on ripgrep's library crates
+(`grep-searcher`, `grep-regex`) rather than the `rg` binary. Results then
+agree with the explorer, nothing is shipped per platform, and buffer find and
+the file scanner share one matcher. Wrapping `rg` was rejected: it would apply
+its own ignore rules, so hidden and ignored files would need translating into
+globs, and it cannot search unsaved buffers.
+
+Files are read by the provider operation `visit_files`, which the local
+provider runs on rayon workers, rather than one provider `read` per file. On a
+97,390-file kernel checkout (release build, Apple Silicon, 10 cores, warm), one
+read per file took 3.5 s because of thread handoffs through the I/O pool;
+`visit_files` takes 1.54–1.56 s against `rg --json` at 1.07 s (1.4–1.5×) for
+literal, case-insensitive, whole-word, and regular expression searches,
+including a 0.30 s walk, and about 1.15× without the walk, as the file index
+allows. Results agree with `rg --hidden -g '!.git'` except for symlinked files,
+which the walk includes. Cold numbers were not taken. Peak memory is 130–185 MiB
+against 13 MiB, which D253 tracks.
+
+Reference: [workspace text search](../architecture/documents-and-persistence.md#workspace-text-search).
 
 ## Workspace file index
 

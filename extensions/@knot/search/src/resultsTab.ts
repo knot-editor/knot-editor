@@ -41,11 +41,16 @@ type Tab = {
   search: Search;
   rendered: RenderedResults | null;
   message: string | null;
-  /** A search was asked for while one ran; it runs once that one ends. */
-  stale: boolean;
-  running: boolean;
+  /** The search group of the tab: starting a search cancels the previous one. */
+  group: string;
+  /** Counts the searches asked for; only the last one's results are shown. */
+  generation: number;
+  /** Ends when the results shown last are in the buffer. */
+  showing: Promise<void>;
   closed: boolean;
 };
+
+let tabCount = 0;
 
 let registration: CompositeRegistration | null = null;
 const tabs = new Set<Tab>();
@@ -122,24 +127,23 @@ async function showBar(tab: Tab) {
   });
 }
 
-/** Searches again; a search asked for while one runs runs once it ends. */
+/** Searches again. A search asked for while one runs cancels it, and only the
+ * last one's results are shown. */
 async function refresh(tab: Tab) {
-  tab.stale = true;
-  if (tab.running) return;
-  tab.running = true;
-  try {
-    while (tab.stale && !tab.closed) {
-      tab.stale = false;
-      await searchOnce(tab);
-    }
-  } finally {
-    tab.running = false;
-  }
+  const generation = ++tab.generation;
+  const outcome = await searchOnce(tab);
+  if (outcome === null) return;
+  const shown = tab.showing.catch(() => {}).then(() => show(tab, outcome, generation));
+  tab.showing = shown;
+  await shown;
 }
 
-async function searchOnce(tab: Tab) {
+type Outcome = { search: Search; found: Parameters<typeof render>[0]; message: string | null };
+
+/** The results of the tab's search, or null when a later search cancelled it. */
+async function searchOnce(tab: Tab): Promise<Outcome | null> {
   const search = tab.search;
-  let found = { files: [], more: false } as Parameters<typeof render>[0];
+  let found = { files: [], more: false } as Outcome["found"];
   let message: string | null = null;
   if (tab.roots.length === 0) message = "Open a folder to search its files";
   else if (search.query !== "") {
@@ -148,14 +152,19 @@ async function searchOnce(tab: Tab) {
         ...searchOptions(search.toggled),
         ...globs(search.files),
         limit: TAB_LIMIT,
+        group: tab.group,
       });
     } catch (error) {
+      if ((error as { code?: unknown }).code === "Cancelled") return null;
       message = searchFailure(error);
       if (message === null) throw error;
     }
   }
-  // A newer search shows its own results.
-  if (tab.stale || tab.closed) return;
+  return { search, found, message };
+}
+
+async function show(tab: Tab, { search, found, message }: Outcome, generation: number) {
+  if (generation !== tab.generation || tab.closed) return;
   const rendered = render(found, tab.roots.length > 1);
   await tab.buffer.setText(rendered.text, { lineActions: rendered.actions });
   const { revision } = await tab.buffer.snapshot({ startByteOffset: 0, endByteOffset: 0 });
@@ -206,8 +215,9 @@ export async function openResults(
     search,
     rendered: null,
     message: null,
-    stale: false,
-    running: false,
+    group: `results:${tabCount++}`,
+    generation: 0,
+    showing: Promise.resolve(),
     closed: false,
   };
   tabs.add(tab);

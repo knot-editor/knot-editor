@@ -109,12 +109,14 @@ settles Cmd+Enter as `{ kind: "query" }`, with `onQuery` answers carrying a
 `footer`, and a new bar field may start with `text` (see the
 [UI guide](../extension-api/ui.md)). A tab lists up to 10,000 lines.
 
-### 6. Hardening and docs
+### 6. Hardening and docs ✅
 
-Deliverables: open documents with unsaved edits searched from their buffers,
-cancellation of superseded searches end to end, limits and long-line
-trimming, and documentation. That covers the architecture references
-(documents and persistence, semantic UI), a decision entry for the native
-scanner and the generated view, and the updated ignore-policy decision.
+Open documents with unsaved edits are searched from their buffers; a search
+that names a `group` cancels the running one of its group (the popup has one,
+each results tab its own); a line is cut to 4,096 bytes. See [workspace text
+search](../architecture/documents-and-persistence.md#workspace-text-search) and
+its [decision](../decisions/documents-and-persistence.md#workspace-text-search).
 
-Review gate: `just check`, and the user's final pass.
+Review gate: the user's final pass. Try: type in a results tab's bar while a
+search over a large folder runs, and search for text typed into an unsaved
+document.

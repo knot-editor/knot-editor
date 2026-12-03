@@ -79,10 +79,11 @@ Enumeration skips entries a listing cannot represent: broken symlinks, special
 files, and names that are not UTF-8 or contain `\`. Other I/O errors reject the
 directory.
 
-Extensions read through `knot.files` (`readText`, `list`, `search`, `isIgnored`, `stat`),
-which runs the `knot-model` file operations over the same unscoped providers off
-the foreground. Reads see only stored content, never an open document's buffer,
-and no entitlement gates them.
+Extensions read through `knot.files` (`readText`, `list`, `search`, `searchText`,
+`isIgnored`, `stat`), which runs the `knot-model` file operations over the same
+unscoped providers off the foreground. Reads see only stored content, never an
+open document's buffer, except that `searchText` reads the buffers of documents
+with unsaved edits; no entitlement gates them.
 
 `knot.files` also creates files and directories, renames, copies, and deletes
 through the same operations, which create missing parents and never overwrite.
@@ -185,6 +186,28 @@ and the handlers then read the disk. A nested root has its own index.
 Product documents use unscoped providers so user-selected resources need not lie
 inside workspace roots. Scoped local providers remain trusted application
 boundaries, not sandboxes; symlinks may lead outside the lexical root.
+
+### Workspace text search
+
+`files.searchText` (`crates/knot-model/src/files/text_search.rs`) matches the
+lines of the visible files below one or more directories, taking each
+directory's files from the file index where it covers a root and from a walk
+otherwise. The provider's `visit_files` reads the files and hands their bytes to
+a visitor, on parallel workers for the local provider. The visitor scans line
+by line with ripgrep's `grep-searcher` through the `FindQuery` that
+[buffer find](core-and-buffers.md#text-search) uses, so no match spans lines.
+Binary files, recognized by a NUL byte, and unreadable files are skipped.
+
+The handler collects the text of every open document with unsaved edits on the
+foreground, and the scanner searches that text in place of the stored file; a
+document whose file the walk does not list is not searched. Searching stops
+once the lines found pass the limit, and a capped result keeps the first lines
+in path order, so which files fill it is unspecified. A result keeps at most
+4,096 bytes of a line and leaves out a match that does not start in them.
+
+A search that names a `group` cancels the extension's running search of that
+group: the handler keeps one cancellation flag per group, which the visitor
+checks after each file, and the cancelled call rejects with `Cancelled`.
 
 ## Workspaces and resource trees
 
