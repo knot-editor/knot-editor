@@ -91,6 +91,13 @@ and is dropped rather than shortened.
 
 ### 4. Generated text view (D027 slice)
 
+Status: implemented, awaiting the review gate. Built from existing pieces: a
+read-only package buffer in a composite editor member, with line actions given
+to `ExtensionBuffer.setText` (see
+[generated text](../architecture/semantic-ui.md#generated-text)). Match
+decorations are ordinary contributions. A click runs a line's action on
+mouse-up when it selected nothing, so dragging still selects.
+
 Deliverables: an extension creates a center tab over a private read-only
 buffer that it replaces whole, with per-line actions (Enter or click run a
 command with the line's arguments), match decorations, and no persistence

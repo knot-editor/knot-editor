@@ -144,6 +144,20 @@ const draft = await buffers.create({ language: "markdown", persist: "commit-mess
 await draft.clearPersisted();
 ```
 
+A read-only buffer in a [composite view](ui.md#open-a-composite-view) makes a generated view, such as
+a list of results: `setText` takes `lineActions`, the command each line runs
+when clicked or on Enter. Each `setText` replaces them, and contributions mark
+ranges such as matches.
+
+```js
+const results = await buffers.create({ readOnly: true });
+await results.setText("src/main.rs\n  3: let x = 1;\n", {
+  lineActions: [null, { name: "example.open", arguments: { file: "src/main.rs", line: 3 } }],
+});
+await kind.open({ title: "Results", preview: true,
+  layout: { type: "column", children: [{ type: "editor", buffer: results, gutter: false }] } });
+```
+
 ## Compare texts
 
 `diff(old, updated, options?)` returns the line hunks that turn one text into

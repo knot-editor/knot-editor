@@ -432,8 +432,14 @@ semantics to buffers or a second presentation model.
 Documents have no generated state: cross-file search is a bundled extension and
 text frames use private buffers, so no product path created a generated
 document, and removing the state dropped its recovery, closure, Save, and
-`DocumentInfo.kind` special cases. Interactive generated views return as an
-extension-facing contract (D027) rather than a native document kind.
+`DocumentInfo.kind` special cases. Interactive generated views are an
+extension-facing contract rather than a native document kind: a package's
+read-only buffer, whose lines carry commands, shown in a composite view.
+Composites already give a center tab without persistence and with previews,
+and an editor gives selection, copying, Find, and Vim motions. Extending text
+frames was rejected because a frame registration shows one instance shared by
+every composite, while each search wants its own tab. Actions are keyed by
+line rather than anchored ranges because only the owner changes the text.
 
 Native diagnostic reports, such as the extension startup and memory reports,
 open as clean untitled Markdown documents. A bespoke window overlay was

@@ -351,16 +351,13 @@ hold the analyses that support some items.
 
 - **D027 — Interactive generated text views**
   - Depends on: none
-  - Description: Contributed text frames cover read-only generated output, and
-    no product path creates a generated document. The extension-facing use
-    case is an interactive generated view in the style of magit: a text surface
-    whose ranges carry semantic actions (stage, open, expand), that refreshes
-    in place with stable positions, and that has no persistence identity. Do it
-    when a concrete extension workflow such as Git status or search results
-    needs interactive generated text beyond a read-only frame: define how an
-    extension creates and refreshes the view, attaches per-range actions, and
-    how such views behave in closure, recovery, and restoration. It builds on
-    the editor handle's cursor and selection access and the decoration styles.
+  - Description: A package's read-only buffer shown in a composite is a
+    generated view whose lines run commands on Enter or a click
+    ([generated text](architecture/semantic-ui.md#generated-text)). The
+    magit-style parts remain: actions on ranges finer than a line and several
+    per line (stage a hunk, expand a section), sections that fold and expand
+    in place, and keys other than Enter bound to the line under the caret. Do
+    it when a concrete workflow such as a Git status view needs them.
 
 - **D180 — Modal surface for informational views**
   - Depends on: none

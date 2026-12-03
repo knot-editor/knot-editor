@@ -149,6 +149,9 @@ context `completion`, and the Knot preset binds there:
 
 The `completion` context outranks every other context the editor holds, extension
 contexts such as a modal package's included, so the list's keys win while it shows.
+The native `lineAction` context of a
+[generated view](semantic-ui.md#generated-text) ranks next, so Enter runs the
+caret line's command in Vim's normal mode too.
 
 Ctrl+Space and Alt+Escape run `editor.show-completions` in any editor
 (macOS can reserve Ctrl+Space for input-source switching). The list commands are

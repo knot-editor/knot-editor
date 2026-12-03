@@ -619,7 +619,22 @@ surface; their private buffers stay outside document identity and persistence.
 Feature controllers keep semantic identities beside the buffer instead of
 recovering them from displayed text, so `knot-core` and `BufferModel` carry no
 feature semantics. Every application document is a user document with
-persistence state; interactive generated views remain D027.
+persistence state.
+
+An interactive generated view is a package's read-only buffer
+([`buffers.create`](extension-host.md#extension-buffers)) shown by an editor
+member of a [composite view](workbench-and-lifecycle.md#composite-views), which
+gives it a center tab with preview behavior and no persistence, closure
+prompt, hot exit, or Reopen Closed Tab. The package replaces the text whole
+with `setText`, together with the command each line runs. The application
+`Buffer` keeps those line actions beside its `BufferModel` as a
+`knot_model::line_actions::LineActions` map by line, replaced with every
+`setText`; only the owner changes a read-only buffer's text, so lines never
+move under them. A plain click that ends without a selection on a line with an
+action runs its command against the clicked view's tab, and an editor whose
+caret line has one holds the native key context `lineAction`, where Enter runs
+`editor.run-line-action` (see [keymaps](commands.md#keymaps)). Matches and
+other marks are ordinary [contributions](#semantic-extension-ui).
 
 Contributed text frames are a separate content kind. Each instance owns a
 private read-only `BufferModel` rendered by the ordinary `EditorView`; it is not

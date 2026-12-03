@@ -112,7 +112,8 @@ touches.
   native anchored popup over the centered picker; nested lists over a tree;
   ignored entries dimmed.
 - [Generated text surfaces](decisions/semantic-ui.md#generated-text-surfaces):
-  ordinary buffers and views; documents have no generated state; diagnostic
+  ordinary buffers and views; documents have no generated state; interactive
+  views are package buffers with line actions in composites; diagnostic
   reports are clean untitled Markdown documents, not overlays.
 - [Capability aggregation](decisions/semantic-ui.md#capability-aggregation):
   feature-specific and view-owned merging; native refiltering over one-shot
