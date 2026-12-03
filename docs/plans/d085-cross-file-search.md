@@ -97,46 +97,17 @@ selects nothing or Enter runs them, Enter through the native `lineAction` key
 context, which outranks Vim's. Match decorations are ordinary contributions.
 See [generated text](../architecture/semantic-ui.md#generated-text).
 
-### 5. Results tab and search bar
+### 5. Results tab and search bar ✅
 
-Deliverables: Cmd+Enter in the popup opens a results tab for its query and
-toggles, with the caret on the highlighted match; on an empty query, a tab
-with its bar focused. A picker result carries the query and toggles the
-picker showed, as an action result already carries the query, and a picker
-`footer` option shows the hint and the match count under the rows, which
-replaces the disabled "Showing the first N matches" row. A bar on the tab
-(query, toggles, glob field), filled in from the popup, re-searches it. Enter
-or click on a match opens it at the match, re-locating it if the file
-changed. Refresh, and Next/Previous Result.
-
-Validation: product tests for the picker footer and the result's query and
-toggles; extension tests for opening the tab from the popup, rendering
-results into lines, opening, re-locating, and re-searching from the bar.
-
-Review gate: the user runs a search, opens the tab, edits a file, and
-refreshes.
-
-Implementation context: the tab is a composite holding the generated view
-from checkpoint 4. File names are `bold` and line numbers, right-aligned,
-`text` decorations in colors the package defines (`search.fileName`,
-`search.lineNumber`), as the checkpoint 4 test view showed.
-
-Scope decisions while implementing:
-
-- The search bar is an editor bar on the results editor (fields, toggles, a
-  message, and buttons, as `@knot/find` uses), not separate layout members.
-  A new bar field may start with `text`, so the bar starts filled in without
-  taking focus.
-- The popup's Cmd+Enter is a new picker result rather than extra fields on
-  `selected`: with `acceptsQuery`, the alternate accept key settles
-  `{ kind: "query", query, toggled, highlighted }`, even on an empty query
-  or a disabled row. `onQuery` answers carry the `footer`.
-- The bar searches as it is typed in, one search at a time, the latest
-  edit searched once the running one ends. The files field takes
-  comma-separated globs, an exclude starting with `!`. A tab lists up to
-  10,000 lines.
-- Next/Previous Result (F4, Shift+F4) step through the tab used last, from
-  anywhere, and open each match. A header line opens its file's first match.
+Cmd+Enter in the popup opens a results tab (`@knot/search`,
+`resultsTab.ts`): the generated view from checkpoint 4 with an editor bar
+for the query, files globs (`!` excludes), and toggles, which searches as it
+is typed in. Lines open their match, found again by line text when the file
+changed; Refresh, and Next/Previous Result (F4, Shift+F4) through the tab
+used last. It needed two API additions: a picker with `acceptsQuery`
+settles Cmd+Enter as `{ kind: "query" }`, with `onQuery` answers carrying a
+`footer`, and a new bar field may start with `text` (see the
+[UI guide](../extension-api/ui.md)). A tab lists up to 10,000 lines.
 
 ### 6. Hardening and docs
 
