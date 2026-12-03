@@ -1,0 +1,11 @@
+// Fold region cases; see the Rust package's folds.jsonc for the format.
+{
+  "languages": ["sql"],
+  "regions": [
+    {
+      "name": "multi-line statements fold and one-line statements do not",
+      "before": ["SELECT a", "FROM t", "WHERE b;", "", "SELECT 1;", "CREATE TABLE t (", "    id INT", ");"],
+      "after": ["0-2", "5-7"]
+    }
+  ]
+}

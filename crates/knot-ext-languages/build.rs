@@ -9,6 +9,7 @@ fn main() {
         "language-python",
         "language-rust",
         "language-shellscript",
+        "language-sql",
         "language-toml",
         "language-typescript",
         "language-xml",

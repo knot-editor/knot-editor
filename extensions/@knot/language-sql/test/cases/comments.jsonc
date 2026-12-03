@@ -1,0 +1,21 @@
+// Comment toggling cases; see the TOML package's comments.jsonc for the format.
+{
+  "languages": ["sql"],
+  "cases": [
+    {
+      "name": "commenting a statement inserts -- and a space",
+      "before": ["SELECT a", "FROM t;"],
+      "after": ["-- SELECT a", "-- FROM t;"]
+    },
+    {
+      "name": "uncommenting removes -- and one space",
+      "before": ["-- SELECT a", "-- FROM t;"],
+      "after": ["SELECT a", "FROM t;"]
+    },
+    { "name": "commenting goes at the shallowest indentation", "before": ["  a,", "    b"], "after": ["  -- a,", "  --   b"] }
+  ],
+  "block": [
+    { "name": "wrapping adds /* and */ with spaces", "before": "a, b", "after": "/* a, b */" },
+    { "name": "unwrapping removes the delimiters and one space each", "before": "/* a, b */", "after": "a, b" }
+  ]
+}

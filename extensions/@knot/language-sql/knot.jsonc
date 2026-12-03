@@ -1,0 +1,11 @@
+{
+  // Bundled SQL syntax highlighting.
+  "name": "@knot/language-sql",
+  "apiVersion": 1,
+  "version": "0.1.0",
+  "main": "dist/main.js",
+  "displayName": "SQL",
+  "description": "Syntax highlighting for SQL.",
+  "author": "Knot",
+  "license": "GPL-3.0-or-later AND Apache-2.0",
+}

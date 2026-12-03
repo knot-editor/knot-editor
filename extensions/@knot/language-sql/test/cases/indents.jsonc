@@ -1,0 +1,51 @@
+// Indentation cases; see the TOML package's indents.jsonc for the format.
+{
+  "languages": ["sql"],
+  "enter": [
+    {
+      "name": "between column definition parentheses",
+      "before": ["CREATE TABLE t (‸)"],
+      "after": ["CREATE TABLE t (", "    ‸", ")"]
+    },
+    {
+      "name": "after a column definition",
+      "before": ["CREATE TABLE t (", "    id INT,‸", ")"],
+      "after": ["CREATE TABLE t (", "    id INT,", "    ‸", ")"]
+    },
+    {
+      "name": "after a finished statement",
+      "before": ["SELECT 1;‸"],
+      "after": ["SELECT 1;", "‸"]
+    }
+  ],
+  "type": [
+    {
+      "name": "a closing parenthesis outdents",
+      "before": ["CREATE TABLE t (", "    id INT", "    ‸"],
+      "text": ")",
+      "after": ["CREATE TABLE t (", "    id INT", ")‸"]
+    }
+  ],
+  "reindent": [
+    {
+      "name": "select columns continue under SELECT and clauses stay at the statement",
+      "before": ["SELECT a,", "b", "  FROM t", "  WHERE c;"],
+      "after": ["SELECT a,", "    b", "FROM t", "WHERE c;"]
+    },
+    {
+      "name": "column definitions",
+      "before": ["CREATE TABLE t (", "id INT,", "name TEXT", ");"],
+      "after": ["CREATE TABLE t (", "    id INT,", "    name TEXT", ");"]
+    },
+    {
+      "name": "a subquery",
+      "before": ["SELECT * FROM (", "SELECT 1", ") AS s;"],
+      "after": ["SELECT * FROM (", "    SELECT 1", ") AS s;"]
+    },
+    {
+      "name": "VALUES aligns with INSERT",
+      "before": ["INSERT INTO t", "  VALUES (1);"],
+      "after": ["INSERT INTO t", "VALUES (1);"]
+    }
+  ]
+}

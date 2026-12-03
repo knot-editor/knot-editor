@@ -1,0 +1,17 @@
+// Bracket cases; see the TOML package's brackets.jsonc for the format.
+{
+  "languages": ["sql"],
+  "type": [
+    {"name": "a parenthesis closes", "before": ["SELECT count‸"], "text": "(", "after": ["SELECT count(‸)"]},
+    {"name": "a string closes", "before": ["WHERE a = ‸"], "text": "'", "after": ["WHERE a = '‸'"]},
+    {"name": "a quoted identifier closes", "before": ["SELECT ‸"], "text": "\"", "after": ["SELECT \"‸\""]},
+    {"name": "a quote does not close inside a comment", "before": ["-- it‸"], "text": "'", "after": ["-- it'‸"]},
+    {"name": "an opener before a value does not close", "before": ["SELECT (‸a)"], "text": "(", "after": ["SELECT ((‸a)"]}
+  ],
+  "jump": [
+    {"name": "away from brackets to the enclosing closer", "before": ["SELECT f(a, ‸b)"], "after": ["SELECT f(a, b‸)"]}
+  ],
+  "match": [
+    {"name": "a nested call", "before": ["SELECT f(1, ‸(2))"], "after": ["SELECT f(1, «(»2«)»)"]}
+  ]
+}
