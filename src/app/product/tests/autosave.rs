@@ -303,6 +303,58 @@ fn a_window_deactivating_saves_every_dirty_document(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn a_recovered_document_waits_for_an_explicit_save(cx: &mut TestAppContext) {
+    let f = fixture(cx, BufferModel::from_text("one\n"));
+    let uri = ResourceUri::parse("mem://product/recovered.txt").unwrap();
+    f.provider.seed_file(uri.clone(), "one\n").unwrap();
+    let opened = pollster::block_on(f.provider.read(uri.clone())).unwrap();
+    let model =
+        cx.new(|_| Buffer::new(BufferModel::from_recovered_text("one\n", "one\nrecovered")));
+    let document = f.documents.update(cx, |documents, cx| {
+        documents
+            .create_recovered(
+                "recovered.txt",
+                model.clone(),
+                DocumentState::Persisted {
+                    uri: uri.clone(),
+                    persisted_revision: 0,
+                    version: opened.version,
+                },
+                None,
+                cx,
+            )
+            .unwrap()
+    });
+    let recovered = Fixture {
+        documents: f.documents.clone(),
+        document,
+        model,
+        provider: f.provider.clone(),
+        uri,
+    };
+    let identity = cx.read(|cx| f.documents.read(cx).get(document).unwrap().identity());
+    // Neither a window change, a focus change, nor an idle edit saves it.
+    cx.update(crate::app::autosave::window_deactivated);
+    cx.update(|cx| crate::app::autosave::focus_lost(identity, cx));
+    recovered.edit("!", cx);
+    advance(cx, Duration::from_millis(DELAY));
+    assert!(recovered.dirty(cx));
+    assert_eq!(recovered.file(), "one\n");
+    // Once saved explicitly, it saves automatically like any document.
+    let id = identity.to_string();
+    cx.update(|cx| {
+        crate::app::product::operations::save_document(&id, None, |result, _| result.unwrap(), cx)
+    })
+    .unwrap();
+    crate::test_support::settle(cx);
+    assert_eq!(recovered.file(), "one\nrecovered!");
+    recovered.edit("?", cx);
+    advance(cx, Duration::from_millis(DELAY));
+    assert!(!recovered.dirty(cx));
+    assert_eq!(recovered.file(), "one\nrecovered!?");
+}
+
+#[gpui::test]
 fn the_window_setting_off_keeps_documents_dirty(cx: &mut TestAppContext) {
     let f = fixture(cx, BufferModel::from_text("one\n"));
     set(FILES_AUTO_SAVE_AFTER_DELAY, 0.into(), cx);

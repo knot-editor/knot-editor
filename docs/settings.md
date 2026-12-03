@@ -52,7 +52,7 @@ values take effect.
 | `files.autoReload` | boolean | `true` | Global | native | Reload a clean document whose file changed outside Knot. When off, the document is marked changed on disk and asks Reload or Keep once focused, like a document with unsaved changes. |
 | `files.autoSave.onFocusChange` | boolean | `true` | Any | native | Save a document when its editor loses Knot-side focus to another tab, pane, tool window, or editor. Overlays such as the palette and pickers do not count. |
 | `files.autoSave.onWindowChange` | boolean | `true` | Any | native | Save every unsaved document when a Knot window stops being active. |
-| `files.autoSave.afterDelay` | integer | `15000` | Any | native | Milliseconds without an edit after which a document saves itself; `0` disables it. Automatic saves skip the save cleanup, never prompt, and skip untitled, read-only, and changed-on-disk documents. |
+| `files.autoSave.afterDelay` | integer | `15000` | Any | native | Milliseconds without an edit after which a document saves itself; `0` disables it. Automatic saves skip the save cleanup, never prompt, and skip untitled, read-only, and changed-on-disk documents, and recovered documents until they are saved explicitly. |
 
 ## Appearance
 

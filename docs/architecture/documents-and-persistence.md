@@ -253,8 +253,9 @@ document:
 An automatic save runs the same
 write as Save in place but never the cleanup, a prompt, or a notice, so it
 never edits what the user is typing. It skips untitled documents, read-only
-models, documents marked changed or deleted on disk, and documents already being
-saved automatically. A version conflict leaves the document as it is and a
+models, documents marked changed or deleted on disk, documents restored from
+recovery until an explicit save, and documents already being saved
+automatically. A version conflict leaves the document as it is and a
 write failure goes to the log; the document stays unsaved and the next trigger
 retries.
 

@@ -271,6 +271,10 @@ steps they did not make. It raises no notice on a write failure, since repeated
 focus changes would repeat it and recovery already keeps the text; an explicit
 Save reports the real error.
 
+A document restored from recovery never saves itself until the user saves it
+explicitly: restoring shows the text, it does not approve writing it over the
+file.
+
 The Git package saves before commit, checkout, pull, push, and stash with no
 setting, as IntelliJ does, so repository actions always see saved files.
 Saving before any process spawn was rejected: the Git package polls

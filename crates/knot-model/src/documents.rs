@@ -90,6 +90,9 @@ pub struct Document<M> {
     state: DocumentState,
     persistence_generation: u64,
     external: Option<ExternalChange>,
+    /// Restored from a recovery snapshot and not saved since: its text was
+    /// never approved for its file.
+    recovered: bool,
 }
 
 impl<M> Document<M> {
@@ -123,10 +126,13 @@ impl<M> Document<M> {
     }
 
     /// Whether an automatic save leaves the document alone regardless of its
-    /// text: it has no file yet, its model is read-only, or its file changed
-    /// on disk.
+    /// text: it has no file yet, its model is read-only, its file changed on
+    /// disk, or it was recovered and has not been saved explicitly since.
     pub fn skips_automatic_save(&self, editable: bool) -> bool {
-        matches!(self.state, DocumentState::Untitled { .. }) || !editable || self.external.is_some()
+        matches!(self.state, DocumentState::Untitled { .. })
+            || !editable
+            || self.external.is_some()
+            || self.recovered
     }
 
     /// Whether the document differs from its clean baseline. `content_matches`
@@ -248,6 +254,7 @@ impl<M: PartialEq> DocumentCollection<M> {
             state,
             identity.unwrap_or_else(uuid::Uuid::new_v4),
         );
+        self.documents.last_mut().expect("just inserted").recovered = true;
         if let Some(uri) = uri {
             self.resources.insert(uri, id);
         }
@@ -430,6 +437,7 @@ impl<M: PartialEq> DocumentCollection<M> {
             } => *persisted_revision = revision,
             DocumentState::Destination { .. } => return false,
         }
+        document.recovered = false;
         true
     }
 
@@ -494,6 +502,7 @@ impl<M: PartialEq> DocumentCollection<M> {
         }
         document.title = title.into();
         document.external = None;
+        document.recovered = false;
         document.state = DocumentState::Persisted {
             uri: uri.clone(),
             persisted_revision: revision,
@@ -541,6 +550,7 @@ impl<M: PartialEq> DocumentCollection<M> {
             state,
             persistence_generation: 0,
             external: None,
+            recovered: false,
         });
         id
     }
@@ -642,6 +652,31 @@ mod tests {
         );
         assert!(documents.mark_deleted(persisted));
         assert!(documents.get(persisted).unwrap().skips_automatic_save(true));
+    }
+
+    #[test]
+    fn automatic_save_skips_a_recovered_document_until_it_is_saved() {
+        let mut documents = DocumentCollection::new();
+        let state = DocumentState::Persisted {
+            uri: uri("mem://w/b.txt"),
+            persisted_revision: 0,
+            version: version(1),
+        };
+        let recovered = documents
+            .insert_recovered("b.txt", 3u32, state, None)
+            .unwrap();
+        assert!(documents.get(recovered).unwrap().skips_automatic_save(true));
+        let capture = documents.begin_persistence(recovered, &3).unwrap();
+        documents
+            .complete_persistence(
+                recovered,
+                &3,
+                &capture,
+                ("b.txt", uri("mem://w/b.txt")),
+                (version(2), 1),
+            )
+            .unwrap();
+        assert!(!documents.get(recovered).unwrap().skips_automatic_save(true));
     }
 
     #[test]
