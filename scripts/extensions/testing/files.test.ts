@@ -181,3 +181,23 @@ test("deleting removes a tree and notifies watchers", async () => {
   assert.deepEqual(seen, [["file:///p/dir/a.txt"]]);
   await assert.rejects(files.delete("file:///p/dir"), { code: "ResourceNotFound" });
 });
+
+test("searching text lists matching lines by path, filtered by globs and capped by the limit", async () => {
+  host.seedFile("file:///p/src/lib.rs", "fn main() {}\n// Main\n");
+  host.seedFile("file:///p/a.md", "main");
+  host.seedFile("file:///p/.git/HEAD", "main");
+
+  const found = await files.searchText("file:///p", "main");
+  assert.deepEqual(
+    found.files.map((file) => [file.path, file.lines.map((line) => [line.line, line.ranges])]),
+    [["a.md", [[0, [[0, 4]]]]], ["src/lib.rs", [[0, [[3, 7]]], [1, [[3, 7]]]]]],
+  );
+  assert.equal(found.more, false);
+  const exact = await files.searchText("file:///p", "main", { caseSensitive: true, include: ["*.rs"] });
+  assert.deepEqual(exact.files.flatMap((file) => file.lines.map((line) => line.text)), ["fn main() {}"]);
+  assert.deepEqual((await files.searchText("file:///p", "main", { exclude: ["src"] })).files.map((file) => file.path), ["a.md"]);
+  const capped = await files.searchText("file:///p", "main", { limit: 2 });
+  assert.equal(capped.files.flatMap((file) => file.lines).length, 2);
+  assert.equal(capped.more, true);
+  assert.deepEqual((await files.searchText("file:///p", "")).files, []);
+});

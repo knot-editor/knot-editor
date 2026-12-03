@@ -259,6 +259,7 @@ pub(crate) struct PickerAsk {
 }
 
 impl PickerAsk {
+    #[cfg(test)]
     pub(crate) fn new(query: &str, tab: Option<&str>) -> Self {
         Self {
             query: query.to_owned(),

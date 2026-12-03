@@ -143,5 +143,5 @@ and `icons.pack` when the user runs Select Icon Pack.
 | `vcs.changes.compactFolders` | boolean | `true` | Global | `@knot/vcs` | In the Changes view tree layout, show a chain of folders that each hold only one changed folder as one row, such as `src/main/java`. |
 | `projects.rememberedLimit` | integer | `30` | Global | `@knot/projects` | How many unnamed projects to remember. The least recently opened are forgotten first; named and active projects, and projects holding unsaved text, are kept. |
 
-The other bundled packages (`find`, `search-everywhere`, `language-*`, `chrome`, `notifications`, `themes`) define no settings; some write native keys, as noted
+The other bundled packages (`find`, `search`, `search-everywhere`, `language-*`, `chrome`, `notifications`, `themes`) define no settings; some write native keys, as noted
 above.

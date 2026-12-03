@@ -164,8 +164,9 @@ function emptyState() {
     answers: new Map<keyof Answers, unknown[]>(),
     prompts: [] as Prompt[],
     pickerHighlights: [] as (string | null)[],
-    pickerQueries: [] as ({ query: string } | { tab: string })[],
+    pickerQueries: [] as ({ query: string } | { tab: string } | { toggle: string })[],
     pickerRows: [] as (readonly Knot.PickerRow[])[],
+    pickerSections: [] as (readonly Knot.PickerSection[] | null)[],
     inputValues: [] as string[],
     inputMessages: [] as (string | null)[],
     inputFeedback: [] as (readonly Knot.InputCompletion[])[],
@@ -1218,9 +1219,21 @@ export function selectTab(...ids: string[]) {
   state.pickerQueries.push(...ids.map((tab) => ({ tab })));
 }
 
+/** Toggles the next picker with `toggles` and `onQuery` flips after the
+ * empty query, in order, interleaved with `query`; each asks again. */
+export function flipToggle(...ids: string[]) {
+  state.pickerQueries.push(...ids.map((toggle) => ({ toggle })));
+}
+
 /** The rows each `onQuery` call returned, in order. */
 export function pickerRows(): readonly (readonly Knot.PickerRow[])[] {
   return state.pickerRows;
+}
+
+/** The sections each `onQuery` answer brought, in order; null for an answer
+ * of rows alone. */
+export function pickerSections(): readonly (readonly Knot.PickerSection[] | null)[] {
+  return state.pickerSections;
 }
 
 /** Values the next input reports to its `onChange` after its initial value,
@@ -2873,6 +2886,58 @@ export const api: KnotApi = {
         more: ranked.length > limit,
       };
     },
+    searchText: async (uri, query, options) => {
+      maybeFail("files.searchText");
+      if (options?.limit !== undefined && (!Number.isInteger(options.limit) || options.limit < 1)) {
+        throw new TypeError("search limit must be a positive integer");
+      }
+      const globs = (patterns: readonly string[] | undefined) =>
+        (patterns ?? []).map((pattern) => pattern.trim().replace(/\/+$/, "")).filter((pattern) => pattern !== "").map((pattern) => {
+          const anchored = pattern.includes("/") ? pattern : `**/${pattern}`;
+          const source = anchored.split(/(\*\*\/|\*\*|\*|\?)/).map((part) =>
+            part === "**/" ? "(?:.*/)?" : part === "**" ? ".*" : part === "*" ? "[^/]*" : part === "?" ? "[^/]" : part.replace(/[.+^${}()|[\]\\]/g, "\\$&")).join("");
+          return new RegExp(`^${source}$`);
+        });
+      const admits = (path: string, set: RegExp[]) => {
+        const prefixes = path.split("/").map((_, index, parts) => parts.slice(0, index + 1).join("/"));
+        return prefixes.some((prefix) => set.some((glob) => glob.test(prefix)));
+      };
+      const include = globs(options?.include);
+      const exclude = globs(options?.exclude);
+      const limit = Math.min(options?.limit ?? 1000, 100_000);
+      const found: Knot.TextSearchFile[] = [];
+      let count = 0;
+      let more = false;
+      for (const searched of typeof uri === "string" ? [uri] : uri) {
+        const checked = checkedFileUri(searched);
+        const kind = fileKind(checked);
+        if (kind === null) throw hostError("ResourceNotFound");
+        if (kind === "file") throw hostError("ResourceWrongKind");
+        if (isIgnoredUri(checked) || query === "") continue;
+        const files = [...state.files.keys()]
+          .filter((file) => file.startsWith(`${checked}/`) && !isIgnoredUri(file.slice(checked.length)))
+          .sort();
+        for (const file of files) {
+          const path = file.slice(checked.length + 1);
+          if ((include.length > 0 && !admits(path, include)) || admits(path, exclude)) continue;
+          const lines: Knot.TextSearchLine[] = [];
+          for (const [line, text] of state.files.get(file)!.split(/\r?\n/).entries()) {
+            const ranges = findMatches(text, query, options ?? {}, 0, text.length);
+            if (ranges.length === 0) continue;
+            if (count === limit) {
+              more = true;
+              break;
+            }
+            count += 1;
+            lines.push({ line, text, ranges });
+          }
+          if (lines.length > 0) found.push({ uri: file, directory: checked, path, lines });
+          if (more) break;
+        }
+        if (more) break;
+      }
+      return { files: found, more };
+    },
     isIgnored: async (uri) => {
       maybeFail("files.isIgnored");
       return isIgnoredUri(checkedFileUri(uri));
@@ -3352,13 +3417,24 @@ export const api: KnotApi = {
       const asks = state.pickerQueries;
       state.pickerQueries = [];
       if (options.onQuery !== undefined) {
+        const onQuery = options.onQuery;
         let text = "";
         let tab = options.initialTab ?? options.tabs?.[0]?.id ?? null;
-        state.pickerRows.push(await options.onQuery(text, tab));
-        for (const ask of asks) {
-          if ("query" in ask) text = ask.query;
-          else tab = ask.tab;
-          state.pickerRows.push(await options.onQuery(text, tab));
+        const on = new Set((options.toggles ?? []).filter((toggle) => toggle.toggled === true).map((toggle) => toggle.id));
+        const ask = async () => {
+          const toggled = (options.toggles ?? []).map((toggle) => toggle.id).filter((id) => on.has(id));
+          const answer = await onQuery(text, tab, Object.freeze(toggled));
+          const rows = "rows" in answer ? answer.rows : answer;
+          state.pickerRows.push(rows);
+          state.pickerSections.push("rows" in answer ? (answer.sections ?? null) : null);
+        };
+        await ask();
+        for (const next of asks) {
+          if ("query" in next) text = next.query;
+          else if ("tab" in next) tab = next.tab;
+          else if (on.has(next.toggle)) on.delete(next.toggle);
+          else on.add(next.toggle);
+          await ask();
         }
       }
       if (options.onHighlight !== undefined) {

@@ -1,0 +1,77 @@
+import assert from "node:assert/strict";
+import { beforeEach, test } from "node:test";
+import * as host from "knot/testing";
+import { FIND_IN_FILES_COMMAND, start } from "../src/extension.js";
+
+const ROOT = "file:///work/app";
+
+beforeEach(async () => {
+  host.reset();
+  host.seedFile(`${ROOT}/src/main.rs`, "fn main() {\n    let é = Main;\n}\n");
+  host.seedFile(`${ROOT}/README.md`, "Run main.\n");
+  host.openWindow({ roots: [ROOT] });
+  await start();
+});
+
+test("each query lists the matching lines under a header per file", async () => {
+  host.query("main");
+  host.answer("showPicker", { kind: "dismissed" });
+  await host.run(FIND_IN_FILES_COMMAND);
+
+  const [empty, matched] = host.pickerRows();
+  assert.deepEqual(empty, []);
+  assert.deepEqual(matched?.map((row) => [row.label, row.hint, row.labelMatches]), [
+    ["Run main.", "1", [[4, 8]]],
+    ["fn main() {", "1", [[3, 7]]],
+    ["let é = Main;", "2", [[8, 12]]],
+  ]);
+  assert.deepEqual(host.pickerSections()[1]?.map((section) => section.label), ["README.md", "src/main.rs"]);
+});
+
+test("the toggles set the search's options and stay set for the next search", async () => {
+  host.query("main");
+  host.flipToggle("case");
+  host.answer("showPicker", { kind: "dismissed" });
+  await host.run(FIND_IN_FILES_COMMAND);
+  assert.deepEqual(host.pickerRows()[2]?.map((row) => row.label), ["Run main.", "fn main() {"]);
+
+  host.answer("showPicker", { kind: "dismissed" });
+  await host.run(FIND_IN_FILES_COMMAND);
+  const toggles = (host.prompts().at(-1)?.options as { toggles: { id: string; toggled: boolean }[] }).toggles;
+  assert.deepEqual(toggles.map((toggle) => [toggle.id, toggle.toggled]), [["case", true], ["word", false], ["regex", false]]);
+});
+
+test("an invalid regular expression lists its message", async () => {
+  host.query("(");
+  host.flipToggle("regex");
+  host.answer("showPicker", { kind: "dismissed" });
+  await host.run(FIND_IN_FILES_COMMAND);
+  const [row] = host.pickerRows()[2] ?? [];
+  assert.equal(row?.disabled, true);
+  assert.match(row?.label ?? "", /regular expression/);
+});
+
+test("choosing a row opens the file with the match selected", async () => {
+  // "Main" on the second line, after the two-byte "é".
+  host.answer("showPicker", { kind: "selected", id: `1:12:16:${ROOT}/src/main.rs` });
+  await host.run(FIND_IN_FILES_COMMAND);
+
+  assert.deepEqual(host.documentIds().map((id) => host.document(id).resourceUri), [`${ROOT}/src/main.rs`]);
+  const start = "fn main() {\n    let é = ".length + 1;
+  assert.deepEqual([host.editorView().anchor, host.editorView().caret], [start, start + 4]);
+});
+
+test("a window without roots says so", async () => {
+  host.reset();
+  host.openWindow({ roots: [] });
+  await start();
+  host.answer("showPicker", { kind: "dismissed" });
+  await host.run(FIND_IN_FILES_COMMAND);
+  assert.equal(host.pickerRows()[0]?.[0]?.label, "Open a folder to search its files");
+});
+
+test("the command and the toggle keys are bound", () => {
+  const keys = host.bindings().map((binding) => binding.key ?? "");
+  assert.ok(keys.some((key) => key.endsWith("-shift-f")));
+  assert.equal(keys.filter((key) => /-alt-[cwr]$/.test(key)).length, 3);
+});

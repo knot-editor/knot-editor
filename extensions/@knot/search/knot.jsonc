@@ -1,0 +1,11 @@
+{
+  // Bundled cross-file search package.
+  "name": "@knot/search",
+  "apiVersion": 1,
+  "version": "0.1.0",
+  "main": "dist/main.js",
+  "displayName": "Search",
+  "description": "Search the text of every file in the window's roots and open a match.",
+  "author": "Knot",
+  "license": "GPL-3.0-or-later",
+}

@@ -7,6 +7,7 @@ mod notifications;
 mod project_inference;
 mod project_sessions;
 mod projects;
+mod search;
 mod search_everywhere;
 mod themes;
 mod word_highlight;
