@@ -3068,12 +3068,9 @@ fn install_semantic_providers(
             location: crate::app::workbench::Slot::LeftTop,
             order: None,
             visible: true,
-            language: None,
-            gutter: false,
             new_tab: None,
             drop: None,
             embedded: false,
-            follow: false,
         })
     );
     pool.respond(HostResponse {

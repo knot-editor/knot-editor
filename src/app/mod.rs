@@ -52,7 +52,6 @@ mod settings;
 mod status_bar;
 mod terminal;
 mod text_input;
-mod text_view;
 mod theme;
 mod themes;
 mod tokens;

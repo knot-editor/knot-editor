@@ -36,7 +36,7 @@ never crosses the boundary whole. `buffer.createMark(offset)` returns a mark
 that follows edits.
 
 A command run in a document editor also receives `context.editor`, a handle on
-that editor; it is null for terminals, trees, and text frames. It reads and
+that editor; it is null for terminals and trees. It reads and
 moves the selection, saves and restores the view, and answers display queries
 for motions: rows and the viewport, display cells, and folds.
 `fold(range, { hidden: true })` hides every line of the range behind one row

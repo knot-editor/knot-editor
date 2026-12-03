@@ -108,8 +108,8 @@ declare module "knot" {
   /** One view of a tab's view tree. */
   export interface ViewNodeInfo {
     readonly target: ViewNodeTarget;
-    /** `editor`, `terminal`, `tree`, `text`, `composite`, `popover`, or `zone`. */
-    readonly kind: "editor" | "terminal" | "tree" | "text" | "composite" | "popover" | "zone";
+    /** `editor`, `terminal`, `tree`, `composite`, `popover`, or `zone`. */
+    readonly kind: "editor" | "terminal" | "tree" | "composite" | "popover" | "zone";
     /** The views this one contains, in layout order; empty for a leaf. An
      * editor's children are the popovers floating over it and the zones in
      * it, whose own children are their layouts' members. */
@@ -407,12 +407,12 @@ declare module "knot" {
    * `declare module "knot" { interface Settings { "lsp.timeout.launch": number } }`.
    */
   export interface Settings {
-    /** Text size in pixels of editors and text frames, and of terminals
+    /** Text size in pixels of editors and of terminals
      * when read in the { view: "terminal" } scope, so a terminal-scoped
      * value sizes terminals separately. Native default 14; views use at
      * least 6 and at most 72. */
     "font.size": number;
-    /** Primary font family of editors, text frames, text inputs, and
+    /** Primary font family of editors, text inputs, and
      * terminals; scope it to { view: "terminal" } or a language to vary it.
      * Text inputs read the unscoped value. Native default is the platform's
      * code font, "Menlo" on macOS. */
@@ -424,7 +424,7 @@ declare module "knot" {
     /** Base font weight; bold text stays at 700. Native default 400; views
      * use at least 100 and at most 900. */
     "font.weight": number;
-    /** Row height of editors, text frames, and terminals as a multiple of
+    /** Row height of editors and terminals as a multiple of
      * the font's ascent plus descent, rounded up to whole physical pixels.
      * Native default 1.2; views use at least 0.8 and at most 3. */
     "font.lineHeight": number;
@@ -2164,7 +2164,7 @@ declare module "knot" {
     /** How wide the popover is: logical pixels, which zoom scales, or
      * `"editor"` for the editor's text-area width (the default). It never
      * exceeds the text area. The height is the content's, up to the room
-     * beside the anchor: an editor or text member is as tall as its lines up
+     * beside the anchor: an editor member is as tall as its lines up
      * to `maxLines`, a tree as its rows up to `maxRows`, a row as its tallest
      * member, a column the sum of its members, plus the toolbar. A member's
      * `size.pixels` in the popover are logical pixels as well. */
@@ -2722,12 +2722,10 @@ declare module "knot" {
   }
   /**
    * Native content for one contributed view. A tree is populated through its
-   * provider; a text frame starts empty and is replaced with setText; a
-   * layout tool window starts empty and is replaced with update.
+   * provider; a layout tool window starts empty and is replaced with update.
    */
   export type ViewContent =
     | Readonly<{ kind: "tree"; provider: TreeDataProvider }>
-    | Readonly<{ kind: "text" }>
     | Readonly<{ kind: "layout" }>;
   /** One lifecycle-owned native view definition. */
   export interface ViewContribution {
@@ -2747,21 +2745,12 @@ declare module "knot" {
     /** Actions shown in the frame toolbar; only meaningful for tree frames. */
     readonly actions?: readonly TreeAction[];
     readonly placement?: ViewPlacement;
-    /** Language ID a text frame's content is highlighted as; text frames only. */
-    readonly language?: string;
-    /** Whether a text frame shows the editor gutter of markers and line
-     * numbers, which then follow `editor.lineNumbers` under the view's ID.
-     * Text frames only; defaults to false. */
-    readonly gutter?: boolean;
     /** Whether composite views host this view instead of a tool window:
      * `show`, `hide`, `focus`, and `toggle` do nothing. A composite's `tree`
-     * or `text` member takes the registration, and each composite holding it
-     * shows one instance, so they share its content. Tree and text frames
-     * only; defaults to false. */
+     * member takes the registration, and each composite holding it shows one
+     * instance, so they share its content. Tree views only; defaults to
+     * false. */
     readonly embedded?: boolean;
-    /** Whether a text frame scrolls to show the end of its text after each
-     * `setText`. Text frames only; defaults to false. */
-    readonly follow?: boolean;
   }
   export interface TreeEditOptions {
     /** The initial text; defaults to empty. */
@@ -2853,19 +2842,10 @@ declare module "knot" {
      * not the expansion. Tree frames only.
      * @throws HostError with OwnershipDisposed after disposal starts,
      * ViewRegistrationNotFound for stale native ownership, ViewNotFound for a
-     * window without a live instance, ContentKindMismatch for a text frame, or
+     * window without a live instance, ContentKindMismatch for a non-tree view, or
      * Cancelled on teardown.
      */
     reveal(idPath: readonly string[], window?: WindowTarget): Promise<void>;
-    /**
-     * Replace the complete text of a text frame in every live window, or in
-     * one explicit window. Tree frames reject with ContentKindMismatch.
-     * The last text is retained for windows created later; this is not an
-     * editable document and has no persistence or backing resource.
-     * @throws HostError with ContentKindMismatch, ViewNotFound (explicit window
-     * without a live instance), OwnershipDisposed, or Cancelled on teardown.
-     */
-    setText(text: string, window?: WindowTarget): Promise<void>;
     /**
      * Replace what a layout tool window shows: its `layout`, a row or column
      * as in a composite view's, and the `toolbar` of buttons above it, each
@@ -3658,11 +3638,6 @@ declare module "knot" {
     | { readonly buffer: ExtensionBuffer; readonly document?: never }
     | { readonly document: DocumentId; readonly buffer?: never }
   );
-  /** A text frame of a view registered with `embedded`. */
-  export interface CompositeText extends CompositeLayoutMember {
-    readonly type: "text";
-    readonly view: ViewRegistration;
-  }
   /** A tree of a view registered with `embedded`. */
   export interface CompositeTree extends CompositeLayoutMember {
     readonly type: "tree";
@@ -3750,7 +3725,7 @@ declare module "knot" {
     readonly type: "controls";
     readonly items: readonly (CompositeControlLabel | CompositeCheckbox | CompositeControlButton)[];
   }
-  export type CompositeLayout = CompositeEditor | CompositeText | CompositeTree | CompositeGroup | CompositeTabs | CompositeConnector | CompositeControls;
+  export type CompositeLayout = CompositeEditor | CompositeTree | CompositeGroup | CompositeTabs | CompositeConnector | CompositeControls;
   /** Which lines of two editors lie side by side, so scrolling one scrolls
    * the other to the same place. */
   export interface CompositeScrollLink {
@@ -3773,7 +3748,7 @@ declare module "knot" {
      * is an InvalidTarget. */
     readonly scrollLink?: CompositeScrollLink;
     /** The layout, which the user cannot rearrange: a row or column holding at
-     * least one editor, text frame, or tree at any depth. */
+     * least one editor or tree at any depth. */
     readonly layout: CompositeGroup;
     /** The buttons of a bar above the layout, in order; none shows no bar. */
     readonly toolbar?: readonly CompositeToolbarItem[];
@@ -3793,7 +3768,7 @@ declare module "knot" {
      * Change what the tab shows; a field left out keeps its value and a
      * `null` icon or resource clears it. A `layout` replaces the old one:
      * a keyed member that shows the same thing, the same buffer or document
-     * for an editor and the same embedded view for a text frame or tree,
+     * for an editor and the same embedded view for a tree,
      * keeps its view, and a group keeps its identity with its members
      * replaced the same way. Other members are new views, and views left out
      * close. The view that had focus keeps it; when it closes, the new
@@ -4161,16 +4136,6 @@ declare module "knot" {
      * @throws TypeError for invalid options; HostError with Cancelled.
      */
     registerStatusItem(id: string, options: StatusItemOptions): Promise<StatusItem>;
-    /**
-     * Read the selection of an admitted text-frame view handler; no selection
-     * is null. Omission uses its current capture; explicit target must be
-     * authorized for that invocation. Native editor/terminal selection is not
-     * exposed here, and a tree view uses `selectedTreeItem`.
-     * @throws HostError with ContextUnavailable outside a command, InvalidTarget
-     * for invalid captures, UnsupportedOperation for unsupported surfaces,
-     * or Cancelled after cancellation.
-     */
-    selectedText(target?: CommandTarget): Promise<string | null>;
     /**
      * The ID of the selected row of the tree view an admitted view-scoped
      * command handler runs in; no selection is null. Omission uses its current

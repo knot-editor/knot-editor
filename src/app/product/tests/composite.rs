@@ -66,7 +66,7 @@ await commands.register("composite.open-default", async () => {
     },
   });
 });
-// A tree and a text frame beside tabs of an editor and another text frame;
+// A tree beside tabs of an editor and a read-only log editor;
 // the layout names the log tab as focused when `which` says so.
 let embedded;
 const openViews = async (focusLog) => {
@@ -84,11 +84,10 @@ const openViews = async (focusLog) => {
         ] },
       },
     });
-    const log = await workbench.registerView({ id: "example.log", title: "Log", embedded: true, content: { kind: "text" } });
-    await log.setText("log text\n");
-    embedded = { tree, log };
+    embedded = { tree };
   }
   const buffer = await buffers.create({ text: "code\n" });
+  const log = await buffers.create({ text: "log text\n", readOnly: true });
   instance = await kind.open({
     title: "Views",
     layout: {
@@ -99,7 +98,7 @@ const openViews = async (focusLog) => {
           type: "tabs",
           children: [
             { type: "editor", title: "Code", buffer },
-            { type: "text", title: "Log", view: embedded.log, focused: focusLog },
+            { type: "editor", title: "Log", buffer: log, focused: focusLog },
           ],
         },
       ],
@@ -242,22 +241,22 @@ await commands.register("composite.relayout-tabs", async () => {
     { type: "editor", key: "x", title: "X", buffer: a },
   ] }] } });
 });
-// A tree and a text frame; the update keeps the tree, drops the text frame,
-// and adds an editor.
+// A tree and a read-only editor; the update keeps the tree, drops the log
+// editor, and adds another editor.
 await commands.register("composite.open-keyed-views", async () => {
   const kind = await keyedKind();
   const tree = await workbench.registerView({
     id: "example.keyed-files", title: "Files", embedded: true,
     content: { kind: "tree", provider: { getChildren: () => [{ id: "a", label: "Alpha", collapsibleState: "none" }] } },
   });
-  const log = await workbench.registerView({ id: "example.keyed-log", title: "Log", embedded: true, content: { kind: "text" } });
+  const log = await buffers.create({ text: "log\n", readOnly: true });
   const buffer = await buffers.create({ text: "code\n" });
   keyed = { tree, log, buffer };
   instance = await kind.open({
     title: "Keyed views",
     layout: { type: "row", children: [
       { type: "tree", key: "files", view: tree },
-      { type: "text", key: "log", view: log },
+      { type: "editor", key: "log", buffer: log },
     ] },
   });
 });
@@ -290,13 +289,12 @@ await commands.register("composite.invalid-layouts", async () => {
   await rejected({ type: "tabs", children: [{ ...editor, title: "A" }] }, "root tabs");
   await rejected({ type: "row", children: [{ type: "tabs", children: [editor] }] }, "tab without title");
   await rejected({ type: "row", children: [{ ...editor, title: "A" }] }, "title outside tabs");
-  const plain = await workbench.registerView({ id: "example.plain", title: "Plain", content: { kind: "text" } });
-  await rejected({ type: "row", children: [{ type: "text", view: plain }] }, "view not embedded");
-  const tree = await workbench.registerView({
-    id: "example.other-tree", title: "T", embedded: true,
+  const plain = await workbench.registerView({
+    id: "example.plain", title: "Plain",
     content: { kind: "tree", provider: { getChildren: () => [] } },
   });
-  await rejected({ type: "row", children: [{ type: "text", view: tree }] }, "wrong content kind");
+  await rejected({ type: "row", children: [{ type: "tree", view: plain }] }, "view not embedded");
+  await rejected({ type: "row", children: [{ type: "text", view: plain }] }, "text member");
   await rejected({ type: "row", children: [{ type: "editor", buffer: {} }] }, "foreign buffer");
   const [document] = await documents.list();
   const scratch = await buffers.create({ text: "x" });
@@ -1205,7 +1203,6 @@ fn command_view_kind(window: &Entity<KnotWindow>, cx: &TestAppContext) -> &'stat
         {
             CommandView::Editor(_) => "editor",
             CommandView::Extension(ExtensionView::Tree(_)) => "tree",
-            CommandView::Extension(ExtensionView::Text(_)) => "text",
             CommandView::Extension(ExtensionView::Layout(..)) => "layout",
             CommandView::Terminal(_) => "terminal",
         }
@@ -1213,7 +1210,7 @@ fn command_view_kind(window: &Entity<KnotWindow>, cx: &TestAppContext) -> &'stat
 }
 
 #[gpui::test]
-fn trees_and_text_frames_are_views_beside_tabs_of_views(cx: &mut TestAppContext) {
+fn trees_and_editors_are_views_beside_tabs_of_views(cx: &mut TestAppContext) {
     let (window, native_window, _, _) = window_with_extension(cx);
     run(&window, native_window, "composite.open-views", cx);
     // An embedded view has no tool window.
@@ -1232,14 +1229,14 @@ fn trees_and_text_frames_are_views_beside_tabs_of_views(cx: &mut TestAppContext)
             .iter()
             .map(|c| c.kind.as_str())
             .collect::<Vec<_>>(),
-        ["editor", "text"]
+        ["editor", "editor"]
     );
     // The first view has focus, and it is not an editor.
     assert_eq!(info.focused_view.as_ref(), Some(&root.children[0].target));
     assert_eq!(info.status_view, None);
     assert_eq!(command_view_kind(&window, cx), "tree");
 
-    // The provider filled the tree, and the text frame has its text.
+    // The provider filled the tree, and the log editor has its text.
     let crate::app::view_layout::Leaf::Tree(tree) = leaf_of(&window, 0, cx) else {
         panic!("the first view is a tree");
     };
@@ -1247,10 +1244,13 @@ fn trees_and_text_frames_are_views_beside_tabs_of_views(cx: &mut TestAppContext)
         cx.read(|cx| tree.read(cx).visible_labels()),
         ["Alpha", "Beta"]
     );
-    let crate::app::view_layout::Leaf::Text(text) = leaf_of(&window, 2, cx) else {
-        panic!("the third view is a text frame");
+    let crate::app::view_layout::Leaf::Editor(log) = leaf_of(&window, 2, cx) else {
+        panic!("the third view is an editor");
     };
-    assert_eq!(cx.read(|cx| text.read(cx).text(cx)), "log text\n");
+    assert_eq!(
+        cx.read(|cx| log.read(cx).model().read(cx).text()),
+        "log text\n"
+    );
 }
 
 #[gpui::test]
@@ -1265,7 +1265,7 @@ fn selecting_a_tab_shows_its_member_and_moves_focus_into_it(cx: &mut TestAppCont
         info_now.focused_view.as_ref(),
         Some(&tabs.children[1].target)
     );
-    assert_eq!(command_view_kind(&window, cx), "text");
+    assert_eq!(command_view_kind(&window, cx), "editor");
 
     select_tab(&window, native_window, 0, cx);
     let info_now = info(&window, cx);
@@ -1289,7 +1289,7 @@ fn a_focused_member_of_tabs_is_shown_and_has_focus_on_open(cx: &mut TestAppConte
     let info = info(&window, cx);
     let tabs = &composite_root(&info).children[1];
     assert_eq!(info.focused_view.as_ref(), Some(&tabs.children[1].target));
-    assert_eq!(command_view_kind(&window, cx), "text");
+    assert_eq!(command_view_kind(&window, cx), "editor");
 }
 
 #[gpui::test]
@@ -1595,8 +1595,8 @@ fn contributed_views_are_kept_dropped_and_unbound_by_an_update(cx: &mut TestAppC
     let (window, native_window, _, _) = window_with_extension(cx);
     run(&window, native_window, "composite.open-keyed-views", cx);
     let tree = leaf_of(&window, 0, cx);
-    let crate::app::view_layout::Leaf::Text(log) = leaf_of(&window, 1, cx) else {
-        panic!("the second view is a text frame");
+    let crate::app::view_layout::Leaf::Editor(log) = leaf_of(&window, 1, cx) else {
+        panic!("the second view is an editor");
     };
     let weak_log = log.downgrade();
     drop(log);

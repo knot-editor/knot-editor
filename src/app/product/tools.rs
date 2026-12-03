@@ -98,7 +98,6 @@ impl KnotWindow {
                     .detach();
                 cx.observe(tree, |_, _, cx| cx.notify()).detach();
             }
-            ExtensionView::Text(text) => cx.observe(text, |_, _, cx| cx.notify()).detach(),
             ExtensionView::Layout(layout, _) => cx.observe(layout, |_, _, cx| cx.notify()).detach(),
         }
     }
@@ -163,17 +162,6 @@ impl KnotWindow {
                 (
                     crate::app::workbench::ExtensionView::Layout(view, target),
                     Some(Subscription::join(tree_changed, focus_changed)),
-                    observer,
-                )
-            }
-            knot_protocol::ViewContentKind::Text => {
-                let view = cx.new(|cx| {
-                    crate::app::text_view::TextView::new(definition.id.clone(), window.clone(), cx)
-                });
-                let observer = cx.observe(&view, |_, _, cx| cx.notify());
-                (
-                    crate::app::workbench::ExtensionView::Text(view),
-                    None,
                     observer,
                 )
             }
@@ -340,8 +328,7 @@ impl KnotWindow {
             crate::app::workbench::ExtensionView::Tree(tree) => {
                 Some((tree.clone(), self.native_window?))
             }
-            crate::app::workbench::ExtensionView::Text(_)
-            | crate::app::workbench::ExtensionView::Layout(..) => None,
+            crate::app::workbench::ExtensionView::Layout(..) => None,
         }
     }
 

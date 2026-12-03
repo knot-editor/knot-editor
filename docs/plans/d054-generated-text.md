@@ -66,7 +66,7 @@ views](../architecture/workbench-and-lifecycle.md#composite-views)), and the
 `@knot/vcs` output is a layout tool window with a following editor on a
 read-only buffer. Text frames still exist until checkpoint 2.
 
-### 2. Remove text frames
+### 2. Remove text frames ✅
 
 Deliverables:
 

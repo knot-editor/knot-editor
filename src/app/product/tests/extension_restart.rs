@@ -9,14 +9,14 @@ const LOOP_V1: &str = r#"
 import { commands, workbench } from "knot";
 await commands.register("loop.spin", async () => { while (true) {} });
 await commands.register("loop.ping", async () => { await workbench.writeClipboardText("v1"); });
-await workbench.registerView({ id: "@example/loop.view", title: "Loop", content: { kind: "text" } });
+await workbench.registerView({ id: "@example/loop.view", title: "Loop", content: { kind: "layout" } });
 "#;
 
 const LOOP_V2: &str = r#"
 import { commands, workbench } from "knot";
 await commands.register("loop.ping", async () => { await workbench.writeClipboardText("v2"); });
 await commands.register("loop.added", async () => {});
-await workbench.registerView({ id: "@example/loop.view", title: "Loop", content: { kind: "text" } });
+await workbench.registerView({ id: "@example/loop.view", title: "Loop", content: { kind: "layout" } });
 "#;
 
 const DEPENDENT: &str = r#"

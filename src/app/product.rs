@@ -842,8 +842,7 @@ impl ContributedView {
     fn tree(&self) -> &Entity<super::tree_view::TreeView> {
         match &self.content {
             super::workbench::ExtensionView::Tree(view) => view,
-            super::workbench::ExtensionView::Text(_)
-            | super::workbench::ExtensionView::Layout(..) => {
+            super::workbench::ExtensionView::Layout(..) => {
                 panic!("contributed view is not a tree")
             }
         }

@@ -20,9 +20,9 @@ use serde_json::Value;
 
 use knot_protocol::{ExtensionId, ExtensionLifecycleId};
 
-/// Base text size in pixels of editors, text frames, and terminals.
+/// Base text size in pixels of editors and terminals.
 pub const FONT_SIZE: &str = "font.size";
-/// Primary font family of editors, text frames, text inputs, and terminals.
+/// Primary font family of editors, text inputs, and terminals.
 pub const FONT_FAMILY: &str = "font.family";
 /// Families tried for glyphs the primary family lacks.
 pub const FONT_FALLBACKS: &str = "font.fallbacks";

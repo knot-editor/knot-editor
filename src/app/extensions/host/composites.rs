@@ -115,12 +115,6 @@ enum ContentWire {
         #[serde(default)]
         follow: bool,
     },
-    /// A text frame of the embedded view of this ID.
-    Text {
-        view: String,
-        #[serde(default)]
-        max_lines: Option<u32>,
-    },
     /// A tree of the embedded view of this ID.
     Tree {
         view: String,
@@ -297,9 +291,7 @@ impl LayoutWire {
             title: self.title.clone(),
             resize: self.resize.clone(),
             limit: match self.content {
-                ContentWire::Editor { max_lines, .. } | ContentWire::Text { max_lines, .. } => {
-                    max_lines
-                }
+                ContentWire::Editor { max_lines, .. } => max_lines,
                 ContentWire::Tree { max_rows, .. } => max_rows,
                 _ => None,
             },
@@ -419,9 +411,6 @@ impl ProductExtensionHost {
                 }
             }),
             ContentWire::Editor { .. } => Err(AccessError::InvalidTarget.into()),
-            ContentWire::Text { view, .. } => self
-                .embedded_view(view, owner, ViewContentKind::Text)
-                .map(|_| ContentSpec::Text(view.clone())),
             ContentWire::Tree { view, .. } => self
                 .embedded_view(view, owner, ViewContentKind::Tree)
                 .map(|_| ContentSpec::Tree(view.clone())),
@@ -613,15 +602,13 @@ mod tests {
             r#"{"type":"column","children":[
                 {"type":"editor","buffer":1,"maxLines":5},
                 {"type":"tree","view":"t","maxRows":7},
-                {"type":"text","view":"x"}]}"#,
+                {"type":"editor","buffer":2}]}"#,
         )
         .unwrap();
         let ContentSpec::Group(group) = wire
             .spec(&mut |content| match content {
-                ContentWire::Tree { view, .. } | ContentWire::Text { view, .. } => {
-                    Ok::<_, ()>(ContentSpec::Text(view.clone()))
-                }
-                _ => Ok(ContentSpec::Text(String::new())),
+                ContentWire::Tree { view, .. } => Ok::<_, ()>(ContentSpec::Tree(view.clone())),
+                _ => Ok(ContentSpec::Tree(String::new())),
             })
             .unwrap()
             .content

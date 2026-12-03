@@ -86,7 +86,7 @@ touches.
   default, fallback layers; associations apart from packs; native Lucide
   defaults; live application; file and folder references resolved natively.
 - [Extension tree content and actions](decisions/semantic-ui.md#extension-tree-content-and-actions):
-  one frame registration; text frames reuse the editor surface; general
+  one frame registration; general
   gesture, reveal, speed search, and inline editing rather than explorer-only;
   drops run a command on rows only.
 - [Resource decorations](decisions/semantic-ui.md#resource-decorations): push
@@ -113,7 +113,8 @@ touches.
   ignored entries dimmed.
 - [Generated text surfaces](decisions/semantic-ui.md#generated-text-surfaces):
   ordinary buffers and views; documents have no generated state; interactive
-  views are package buffers with line actions in composites; diagnostic
+  views are package buffers with line actions in composites; tool windows show
+  generated text as a following editor on a read-only buffer; diagnostic
   reports are clean untitled Markdown documents, not overlays.
 - [Capability aggregation](decisions/semantic-ui.md#capability-aggregation):
   feature-specific and view-owned merging; native refiltering over one-shot

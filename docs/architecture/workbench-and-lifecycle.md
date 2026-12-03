@@ -392,11 +392,11 @@ the lifecycle that registered a kind owns it and its instances, which close
 when the instance, the kind, or the lifecycle ends. Instances are left out of
 window layouts, hot exit, and Reopen Closed Tab.
 
-The layout is a tree of groups (row, column, tabs) whose leaves are editors,
-trees, and text frames. Each nested group is a view of its own in the
+The layout is a tree of groups (row, column, tabs) whose leaves are editors
+and trees. Each nested group is a view of its own in the
 [view tree](#view-tree), so every view has an identity, and focus and command
 captures name the leaf. A composite has no state of its own beyond which leaf
-has focus, which reselecting the tab restores. Tree and text leaves are
+has focus, which reselecting the tab restores. Tree leaves are
 instances of a view registered `embedded`, which no tool window hosts; the
 composite binds each as a contributed view of its window and unbinds it when
 the view leaves the layout or the composite is released. An editor on a

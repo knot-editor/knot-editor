@@ -153,11 +153,6 @@ need no parallel dispatch path. Row status names a color key rather than a
 feature's change-state taxonomy, and glyphs stay out of the boundary: items and
 actions name [icons](#icons).
 
-Text frames push read-only text into a private buffer rendered by the ordinary
-editor surface, which avoids a second text renderer and reuses selection, copy,
-and scrolling. The embedding is provisional; a dedicated read-only presentation
-is D054.
-
 Trees also carry what a file browser needs, generally rather than for the
 explorer alone: row activation reports its gesture, rows carry their own
 arguments, and `reveal` takes the ID path so the extension derives it from a URI
@@ -328,7 +323,7 @@ References: [editor bars](../architecture/editor-and-languages.md#editor-bars),
 
 Content anchored to lines of an editor, such as a hunk's baseline or a hover,
 is a floating popover described as data, not a new kind of surface. It takes
-the composite layout (a toolbar over editors, text frames, and trees) rather
+the composite layout (a toolbar over editors and trees) rather
 than text and trees only, so one layout builder serves composites and popovers,
 the views are ordinary views of the view tree, and Vim and other editor-driven
 packages work inside them. Content that must push lines apart is an
@@ -429,17 +424,20 @@ views, and controllers keep semantic identities rather than parsing displayed
 text. A native search probe validated this boundary without adding feature
 semantics to buffers or a second presentation model.
 
-Documents have no generated state: cross-file search is a bundled extension and
-text frames use private buffers, so no product path created a generated
+Documents have no generated state: cross-file search is a bundled extension over
+read-only extension buffers, so no product path created a generated
 document, and removing the state dropped its recovery, closure, Save, and
 `DocumentInfo.kind` special cases. Interactive generated views are an
 extension-facing contract rather than a native document kind: a package's
 read-only buffer, whose lines carry commands, shown in a composite view.
 Composites already give a center tab without persistence and with previews,
-and an editor gives selection, copying, Find, and Vim motions. Extending text
-frames was rejected because a frame registration shows one instance shared by
-every composite, while each search wants its own tab. Actions are keyed by
-line rather than anchored ranges because only the owner changes the text.
+and an editor gives selection, copying, Find, and Vim motions. A separate
+text-frame view kind was removed: its frame routed keys under its own view ID,
+so no editor binding reached it, and a registration showed one instance shared
+by every composite while each search wants its own tab. A tool window shows
+generated text as a layout tool window with a following editor on a read-only
+buffer, so one surface serves every placement. Actions are keyed by line rather
+than anchored ranges because only the owner changes the text.
 
 Native diagnostic reports, such as the extension startup and memory reports,
 open as clean untitled Markdown documents. A bespoke window overlay was

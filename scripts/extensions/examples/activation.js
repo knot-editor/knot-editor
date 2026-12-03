@@ -1,5 +1,5 @@
 // API version 1 authoring example.
-import { commands, documents, editor, workbench, keymaps, completionContract } from "knot";
+import { buffers, commands, documents, editor, workbench, keymaps, completionContract } from "knot";
 
 /** @type {Set<import("knot").Disposable>} */
 const bufferOwnership = new Set();
@@ -66,14 +66,15 @@ const tree = await workbench.registerView({
 });
 await tree.invalidate();
 
+const logBuffer = await buffers.create({ text: "guide: activated\n", readOnly: true });
 const log = await workbench.registerView({
   id: "guide.log",
   title: "Guide log",
-  content: { kind: "text" },
+  content: { kind: "layout" },
   placement: { location: "bottomLeft", visible: false },
 });
-await log.setText("guide: activated\n");
-await log.setText("guide: ready\n");
+await log.update({ layout: { type: "column", children: [{ type: "editor", buffer: logBuffer, follow: true }] } });
+await logBuffer.setText("guide: ready\n");
 
 const viewCommand = await commands.registerForView("guide.outline", "copy", async ({ target }) => {
   const selected = await workbench.selectedTreeItem(target);

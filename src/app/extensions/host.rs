@@ -724,11 +724,6 @@ impl ProductExtensionHost {
                 .semantics
                 .add_tree_view(stable_id, window_id, tree.clone(), cx)
                 .is_ok(),
-            ExtensionView::Text(text) => {
-                self.semantics
-                    .add_text_view(stable_id, window_id, text.clone(), cx);
-                true
-            }
             ExtensionView::Layout(layout, _) => {
                 self.semantics
                     .add_layout_view(stable_id, window_id, layout.clone());
@@ -3154,22 +3149,6 @@ impl ProductExtensionHost {
         }
     }
 
-    fn contextual_selected_text(
-        &self,
-        request: &knot_protocol::RequestContext,
-        explicit: Option<CommandInvocationId>,
-        cx: &App,
-    ) -> Result<Option<String>, handlers::ContextError> {
-        use crate::app::workbench::ExtensionView;
-        let view = self.contextual_extension_view(request, explicit, cx)?;
-        match view {
-            ExtensionView::Text(_) => Ok(view.selected_text(cx)),
-            ExtensionView::Tree(_) | ExtensionView::Layout(..) => {
-                Err(handlers::ContextError::UnsupportedOperation)
-            }
-        }
-    }
-
     fn contextual_selected_tree_item(
         &self,
         request: &knot_protocol::RequestContext,
@@ -3180,9 +3159,7 @@ impl ProductExtensionHost {
         let view = self.contextual_extension_view(request, explicit, cx)?;
         match view {
             ExtensionView::Tree(_) => Ok(view.selected_tree_item(cx)),
-            ExtensionView::Text(_) | ExtensionView::Layout(..) => {
-                Err(handlers::ContextError::UnsupportedOperation)
-            }
+            ExtensionView::Layout(..) => Err(handlers::ContextError::UnsupportedOperation),
         }
     }
 
@@ -4612,12 +4589,6 @@ mod tests {
                     host.contextual_buffer(&request, None, cx),
                     Err(handlers::AccessError::ContextUnavailable)
                 );
-                assert!(matches!(
-                    host.contextual_selected_text(&request, None, cx),
-                    Err(handlers::ContextError::Access(
-                        handlers::AccessError::ContextUnavailable
-                    ))
-                ));
                 assert_eq!(
                     host.contextual_buffer(&request, Some(CommandInvocationId::new(1)), cx),
                     Err(handlers::AccessError::InvalidTarget)

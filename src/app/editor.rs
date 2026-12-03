@@ -357,6 +357,7 @@ impl Editor {
         settings::editor_tab_size(&self.settings_scope(model, cx), cx)
     }
 
+    #[cfg(test)]
     pub(crate) fn selected_byte_range(&self, cx: &App) -> Option<Range<usize>> {
         self.state.selected_byte_range(self.model.read(cx))
     }

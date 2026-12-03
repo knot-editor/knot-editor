@@ -101,22 +101,6 @@ impl EditorView {
         )
     }
 
-    /// Build a view of a new editor over `model` inside the contributed view
-    /// `kind`, without a gutter until the view asks for one.
-    pub(crate) fn for_contributed_view(
-        model: Entity<Buffer>,
-        kind: impl Into<Arc<str>>,
-        cx: &mut Context<Self>,
-    ) -> Self {
-        Self::with_rendering(
-            model,
-            0,
-            EditorRenderingOptions { show_gutter: false },
-            kind,
-            cx,
-        )
-    }
-
     #[cfg(test)]
     pub(crate) fn new_with_options(
         model: Entity<Buffer>,

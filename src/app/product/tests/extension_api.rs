@@ -14,7 +14,6 @@ async function expectCode(operation, code) {
   throw new Error(`expected ${code}`);
 }
 await expectCode(() => editor.activeBuffer(), "ContextUnavailable");
-await expectCode(() => workbench.selectedText(), "ContextUnavailable");
 await expectCode(() => commands.invoke("file.new"), "ContextUnavailable");
 await workbench.writeClipboardText("activation");
 let origin;
@@ -25,15 +24,13 @@ await workbench.registerView({
   content: { kind: "tree", provider: {
 async getChildren(parentId) {
   await expectCode(() => editor.activeBuffer(), "ContextUnavailable");
-  await expectCode(() => workbench.selectedText(), "ContextUnavailable");
-  return parentId === null ? [{ id: "provider", label: "context-free", collapsibleState: "none" }] : [];
+    return parentId === null ? [{ id: "provider", label: "context-free", collapsibleState: "none" }] : [];
 },
   } },
 });
 await completionContract.serve({
   async provideCompletions(request, context) {
 await expectCode(() => editor.activeBuffer(), "ContextUnavailable");
-await expectCode(() => workbench.selectedText(), "ContextUnavailable");
 await expectCode(() => editor.activeBuffer(origin.target), "InvalidTarget");
 if (context.window === null) throw new Error("completion without its window");
 await (await documents.get(request.document)).buffer.snapshot();
@@ -50,7 +47,6 @@ await commands.register("api.capture", async (context) => {
   previous = context.target;
   origin = context;
   await expectCode(() => editor.activeBuffer({ ...context.target }), "InvalidTarget");
-  await expectCode(() => workbench.selectedText(context.target), "UnsupportedOperation");
   await workbench.writeClipboardText("awaiting");
   if (await editor.activeBuffer() !== context.buffer || await editor.activeBuffer(context.target) !== context.buffer) throw new Error("focus redirected capture");
   const snapshot = await context.buffer.snapshot();
@@ -61,7 +57,6 @@ await commands.register("api.capture", async (context) => {
   await context.buffer.onDidChange(async (change) => {
 await expectCode(() => editor.activeBuffer(), "ContextUnavailable");
 await expectCode(() => editor.activeBuffer(context.target), "InvalidTarget");
-await expectCode(() => workbench.selectedText(), "ContextUnavailable");
 await workbench.writeClipboardText((await change.buffer.snapshot()).text);
   });
 });
@@ -214,7 +209,7 @@ fn public_api_context_rejects_replaced_closed_and_transferred_presentations(
 import { commands, editor, workbench } from "knot";
 await commands.register("api.stale", async (context) => {
   await workbench.writeClipboardText("waiting");
-  for (const operation of [() => editor.activeBuffer(), () => editor.activeBuffer(context.target), () => workbench.selectedText(context.target)]) {
+  for (const operation of [() => editor.activeBuffer(), () => editor.activeBuffer(context.target), () => workbench.selectedTreeItem(context.target)]) {
 let rejected = false;
 try { await operation(); } catch (error) { if (error.code !== "InvalidTarget") throw error; rejected = true; }
 if (!rejected) throw new Error("stale presentation accepted");
@@ -225,7 +220,7 @@ if (!rejected) throw new Error("stale presentation accepted");
 });
 await commands.register("api.nontext", async (context) => {
   if (context.buffer !== null || await editor.activeBuffer() !== null || await editor.activeBuffer(context.target) !== null) throw new Error("nontext buffer");
-  try { await workbench.selectedText(); } catch (error) { if (error.code === "UnsupportedOperation") return; throw error; }
+  try { await workbench.selectedTreeItem(); } catch (error) { if (error.code === "UnsupportedOperation") return; throw error; }
   throw new Error("unsupported selection accepted");
 });
 "#;

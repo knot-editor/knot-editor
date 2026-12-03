@@ -532,7 +532,6 @@ pub struct TreeItem {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ViewContentKind {
     Tree,
-    Text,
     /// A layout of views and controls the package describes and replaces
     /// per window.
     Layout,

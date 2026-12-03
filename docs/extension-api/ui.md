@@ -132,38 +132,34 @@ also be dropped onto the editor area, which opens it as a tab in the pane or
 new split under the pointer. The explorer moves files by dropping them on
 folders and copies them with Option.
 
-### Read-only text frames
+### Read-only generated text
 
-A text frame owns a private read-only buffer rendered by the native editor; it is
-not a document and has no resource, persistence, or document tab. Replace the
-whole text with `setText`. The last text is retained for windows created later.
+Generated text is an ordinary editor on a read-only buffer, so it has selection,
+copy, Find, and Vim motions. Create the buffer with `buffers.create`, replace
+its whole text with `setText`, and show it in a [layout tool
+window](#layout-tool-windows) or a composite view. An editor member's `follow:
+true` shows the end of the buffer after each `setText`, as a log wants.
 
 ```js
+const buffer = await buffers.create({ readOnly: true });
 const log = await workbench.registerView({
   id: "example.log",
   title: "Log",
-  content: { kind: "text" },
+  content: { kind: "layout" },
   placement: { location: "bottomRight" },
 });
+await log.update({
+  layout: { type: "column", children: [{ type: "editor", buffer, gutter: false, follow: true }] },
+});
 
-await log.setText("first line\n");
-await log.setText("replacement text\n");
+await buffer.setText("first line\n");
+await buffer.setText("replacement text\n");
 ```
 
-`invalidate` applies to tree frames and `setText` to text frames; the wrong kind
-rejects with `ContentKindMismatch`. Selection and copy work through the normal
-editor surface, but edits are rejected. Pass `language` with the registration to
-highlight the frame's text as a registered language. A frame has no gutter
-unless the registration passes `gutter: true`; its line numbers then follow
-`editor.lineNumbers` scoped to the frame's view ID, so
-`settings.set("editor.lineNumbers", "off", { view: "example.log" })` drops the
-numbers, and `editor.folding` set to `false` the fold lane; with both off, only
-the marker lane remains.
+The editor resolves its settings like any other, so `editor.lineNumbers` and
+`editor.folding` apply unless the member passes `gutter: false`.
 
-Pass `follow: true` to scroll the frame to the end of its text after each
-`setText`, as a log wants.
-
-In any editor, text frames included, holding Command (Control off macOS)
+In any editor, holding Command (Control off macOS)
 underlines the http(s) URL under the pointer and clicking opens it in the
 browser; without the modifier a click places the caret.
 
@@ -301,8 +297,7 @@ A click runs the item's `command` with `arguments`, with the tab as the
 command's target and the view focused in it as its focus, as a toolbar button
 does; it holds no state, so send the layout again to change `checked` or
 `disabled`. Controls have no `key`, `size`, or `focus`, are not members of
-`tabs`, and do not count as a view, so a layout still needs an editor, text
-frame, or tree. An `editor` member takes a `placeholder`, shown muted while its
+`tabs`, and do not count as a view, so a layout still needs an editor or tree. An `editor` member takes a `placeholder`, shown muted while its
 buffer is empty, `gutter: false` to drop its line numbers, markers, and
 current line highlight, and `rulers: [72]` to draw vertical guides at those
 columns in place of the `editor.rulers` setting.
@@ -334,7 +329,7 @@ control or toolbar button runs its command with the tool window as target.
 `update(changes, { window })` changes one window; without a window it changes
 every window and is kept for windows created later, which an update to one
 window is not. `embedded` and the other content options do not apply to a
-layout, and `update` on a tree or text view rejects `ContentKindMismatch`.
+layout, and `update` on a tree view rejects `ContentKindMismatch`.
 `view.focus(window, { member })` shows the tool window and focuses the editor
 member with that key, instead of the view that had focus last.
 
@@ -580,7 +575,7 @@ precise contracts are in `knot.d.ts`.
 A popover floats over an editor's text, anchored to a range of its lines, for
 content that belongs to a spot in the text, such as a hunk's baseline. It
 shows what a [composite view](#open-a-composite-view) shows, a toolbar over a
-layout of editors, text frames, and trees, and it does not move the text. Open
+layout of editors and trees, and it does not move the text. Open
 it on an editor handle; opening the same ID again updates it in place and keeps
 the views of keyed members.
 
@@ -596,7 +591,7 @@ await editor.onDidClosePopover(({ popover, reason }) => forget(popover, reason))
 ```
 
 The popover is as wide as `width` (`"editor"`, the default, or `{ pixels }`),
-never wider than the text, and as tall as its content: an editor or text member
+never wider than the text, and as tall as its content: an editor member
 as its lines up to `maxLines`, a tree up to `maxRows` (both default to 12), a
 row as its tallest member, a column the sum of its members. What does not fit
 beside the anchor scrolls. `pixels` in a popover are logical pixels that zoom

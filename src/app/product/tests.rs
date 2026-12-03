@@ -49,7 +49,6 @@ mod startup;
 mod status_bar;
 mod stripes;
 mod terminal;
-mod text_frames;
 mod themes;
 mod tool_layout;
 mod tools;

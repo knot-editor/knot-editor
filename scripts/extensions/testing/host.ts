@@ -100,7 +100,6 @@ type FakeWindow = {
 type FakeView = {
   contribution: Knot.ViewContribution;
   visible: boolean;
-  text: string;
   /** The dot on the tool's stripe button. */
   badge: "info" | "error" | null;
   /** The toolbar actions of a tree view, as last set. */
@@ -192,7 +191,6 @@ function emptyState() {
     /** The composite kinds registered, and the instances opened of them, oldest first. */
     compositeKinds: new Set<string>(),
     composites: [] as FakeComposite[],
-    selectedText: null as string | null,
     selectedTreeItem: null as string | null,
     failures: new Map<string, HostErrorCode[]>(),
     replaced: [] as Knot.ReplaceWindowsOptions[],
@@ -344,7 +342,7 @@ function checkConnectors(layout: Knot.CompositeLayout) {
   }
 }
 
-/** Throws a TypeError for a text or tree member whose view was not registered with `embedded`. */
+/** Throws a TypeError for a tree member whose view was not registered with `embedded`. */
 function checkEmbedded(layout: Knot.CompositeLayout, views: Map<string, FakeView>) {
   if ("children" in layout) {
     for (const child of layout.children) checkEmbedded(child, views);
@@ -1645,10 +1643,6 @@ export function loads(): readonly string[] {
 /** Sets the fake `homeUri` seen by extension code; `reset()` restores null. */
 export function setHomeUri(uri: string | null) {
   homeUri = uri;
-}
-
-export function setSelectedText(text: string | null) {
-  state.selectedText = text;
 }
 
 export function setSelectedTreeItem(id: string | null) {
@@ -3456,7 +3450,6 @@ export const api: KnotApi = {
       const registered: FakeView = {
         contribution,
         visible: contribution.placement?.visible ?? true,
-        text: "",
         badge: null,
         actions: (contribution as { actions?: readonly Knot.TreeAction[] }).actions ?? [],
         invalidations: 0,
@@ -3498,9 +3491,6 @@ export const api: KnotApi = {
         },
         editLabel: (id, options) => editTree("editLabel", id, options),
         editNewItem: (parentId, options) => editTree("editNewItem", parentId, options),
-        setText: async (text) => {
-          registered.text = text;
-        },
         update: async (changes, options) => {
           if (contribution.content?.kind !== "layout") throw hostError("ContentKindMismatch");
           if (changes.layout !== undefined) {
@@ -3624,7 +3614,6 @@ export const api: KnotApi = {
         }),
       };
     },
-    selectedText: async () => state.selectedText,
     selectedTreeItem: async () => state.selectedTreeItem,
     readClipboardText: async () => state.clipboard,
     writeClipboardText: async (text) => {

@@ -125,19 +125,8 @@ await tree.show();
 await tree.hide();
 await tree.focus();
 
-const text = await workbench.registerView({
-  id: "check.log",
-  title: "Check log",
-  content: { kind: "text" },
-});
-const replacement: Promise<void> = text.setText("first line\n");
-void replacement;
-await text.setText("second line\n");
-await text.setText("third line\n", undefined);
-await text[Symbol.asyncDispose]();
-
-// @ts-expect-error text frames have no tree provider
-const badContent: import("knot").ViewContent = { kind: "text", provider: {} };
+// @ts-expect-error there is no text content kind
+const badContent: import("knot").ViewContent = { kind: "text" };
 // @ts-expect-error tree action command is required
 const badAction: import("knot").TreeAction = { label: "Missing" };
 void [badContent, badAction];
@@ -248,7 +237,6 @@ if (effective) await languages.register({ ...effective, comments: { line: ["#"] 
 await languages.register({ id: "bad", name: "Bad", grammar: "rust", queries: { highlights: "" }, comments: { block: ["/*"] } });
 // @ts-expect-error notIn names syntax families
 await languages.register({ id: "bad", name: "Bad", grammar: "rust", queries: { highlights: "" }, brackets: [{ open: "(", close: ")", notIn: ["code"] }] });
-await workbench.registerView({ id: "check.rust-log", title: "Log", content: { kind: "text" }, language: "rust" });
 for (const window of await windows.list()) {
   const target: WindowTarget = window.target;
   await windows.get(target);

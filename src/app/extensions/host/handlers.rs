@@ -1544,17 +1544,12 @@ pub(crate) struct TreeArguments {
     pub location: crate::app::workbench::Slot,
     pub order: Option<u64>,
     pub visible: bool,
-    pub language: Option<String>,
-    /// Whether a text frame shows the editor gutter.
-    pub gutter: bool,
     /// A container's command that opens a tab in it.
     pub new_tab: Option<String>,
     /// A tree's command that runs when a row is dropped onto another.
     pub drop: Option<String>,
     /// Whether composites host the view instead of a tool window.
     pub embedded: bool,
-    /// Whether a text frame shows its end after each replacement.
-    pub follow: bool,
 }
 impl HostArguments for TreeArguments {
     fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
@@ -1569,7 +1564,6 @@ impl HostArguments for TreeArguments {
         };
         let content = match reader.text(7, "view content kind must be text")?.as_str() {
             "tree" => ViewContentKind::Tree,
-            "text" => ViewContentKind::Text,
             "layout" => ViewContentKind::Layout,
             "container" => ViewContentKind::Container,
             _ => return Err(DecodeError::Type("invalid view content kind")),
@@ -1586,12 +1580,9 @@ impl HostArguments for TreeArguments {
             location,
             order: reader.optional_integer(5)?,
             visible: reader.integer(6)? != 0,
-            language: reader.optional_text(9, "view language must be text or null")?,
-            gutter: reader.integer(10)? != 0,
-            new_tab: reader.optional_text(11, "view new tab command must be text or null")?,
-            drop: reader.optional_text(12, "view drop command must be text or null")?,
-            embedded: reader.integer(13)? != 0,
-            follow: reader.integer(14)? != 0,
+            new_tab: reader.optional_text(9, "view new tab command must be text or null")?,
+            drop: reader.optional_text(10, "view drop command must be text or null")?,
+            embedded: reader.integer(11)? != 0,
         })
     }
 }
@@ -1638,25 +1629,6 @@ impl HostArguments for TreeRevealArguments {
         Ok(Self {
             registration: TreeProviderRegistrationId::new(reader.integer(2)?),
             id_path: reader.text_list(3)?,
-            window: reader.optional_text(4, "window target must be text")?,
-        })
-    }
-    fn provider_mutation(&self) -> Option<ProviderIdentity> {
-        Some(ProviderIdentity::Tree(self.registration))
-    }
-}
-
-#[derive(Clone, Debug, PartialEq)]
-pub(crate) struct ReplaceViewTextArguments {
-    pub registration: TreeProviderRegistrationId,
-    pub text: String,
-    pub window: Option<String>,
-}
-impl HostArguments for ReplaceViewTextArguments {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        Ok(Self {
-            registration: TreeProviderRegistrationId::new(reader.integer(2)?),
-            text: reader.text(3, "view text must be text")?,
             window: reader.optional_text(4, "window target must be text")?,
         })
     }
@@ -3298,15 +3270,6 @@ pub(crate) async fn register_tree_provider(
     context.foreground(|host, cx| host.register_view(&request, arguments, cx))?
 }
 
-#[host_operation("replaceViewText")]
-pub(crate) async fn replace_view_text(
-    context: HostContext,
-    arguments: ReplaceViewTextArguments,
-) -> Result<(), SemanticError> {
-    let request = context.request;
-    context.foreground(|host, cx| host.semantics.replace_view_text(&request, arguments, cx))?
-}
-
 /// What `updateView` replaces in a layout view.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct UpdateViewArguments {
@@ -3966,15 +3929,6 @@ pub(crate) async fn active_buffer(
     let request = context.request;
     context.foreground(|host, cx| host.contextual_buffer(&request, arguments.target, cx))?
 }
-#[host_operation("selectedViewText")]
-pub(crate) async fn selected_view_text(
-    context: HostContext,
-    arguments: ContextArguments,
-) -> Result<Option<String>, ContextError> {
-    let request = context.request;
-    context.foreground(|host, cx| host.contextual_selected_text(&request, arguments.target, cx))?
-}
-
 #[host_operation("selectedTreeItem")]
 pub(crate) async fn selected_tree_item(
     context: HostContext,

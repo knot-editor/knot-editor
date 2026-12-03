@@ -24,7 +24,6 @@ use super::{
     layout_view::{LayoutTarget, LayoutView},
     model::Buffer,
     terminal::view::TerminalView,
-    text_view::TextView,
     tree_view::TreeView,
     view_layout::GroupSpec,
     view_tree::{ViewFocusChanged, ViewNode, ViewTree, ViewTreeChanged},
@@ -34,7 +33,6 @@ use super::{
 #[derive(Clone)]
 pub(crate) enum ExtensionView {
     Tree(Entity<TreeView>),
-    Text(Entity<TextView>),
     /// A layout of views, and what commands act on in it.
     Layout(Entity<LayoutView>, LayoutTarget),
 }
@@ -43,7 +41,6 @@ impl ExtensionView {
     pub(crate) fn focus_handle(&self, cx: &App) -> FocusHandle {
         match self {
             Self::Tree(view) => view.read(cx).focus_handle(cx),
-            Self::Text(view) => view.read(cx).focus_handle(cx),
             Self::Layout(view, _) => view.read(cx).focus_handle(cx),
         }
     }
@@ -51,7 +48,6 @@ impl ExtensionView {
     pub(crate) fn kind(&self, cx: &App) -> String {
         match self {
             Self::Tree(view) => view.read(cx).kind().to_owned(),
-            Self::Text(view) => view.read(cx).kind().to_owned(),
             Self::Layout(view, _) => view.read(cx).kind().to_owned(),
         }
     }
@@ -59,7 +55,6 @@ impl ExtensionView {
     pub(crate) fn instance_id(&self, cx: &App) -> knot_protocol::ViewId {
         match self {
             Self::Tree(view) => view.read(cx).instance_id(),
-            Self::Text(view) => view.read(cx).instance_id(),
             Self::Layout(view, _) => view.read(cx).instance_id(),
         }
     }
@@ -71,15 +66,7 @@ impl ExtensionView {
     ) -> super::commands::dispatch::CommandClaim {
         match self {
             Self::Tree(view) => view.update(cx, |view, cx| view.handle_command(command, cx)),
-            Self::Text(view) => view.update(cx, |view, cx| view.handle_command(command, cx)),
             Self::Layout(..) => super::commands::dispatch::CommandClaim::Declined,
-        }
-    }
-
-    pub(crate) fn selected_text(&self, cx: &App) -> Option<String> {
-        match self {
-            Self::Tree(_) | Self::Layout(..) => None,
-            Self::Text(view) => view.read(cx).selected_text(cx),
         }
     }
 
@@ -87,7 +74,7 @@ impl ExtensionView {
     pub(crate) fn selected_tree_item(&self, cx: &App) -> Option<String> {
         match self {
             Self::Tree(view) => view.read(cx).selected_item_id(),
-            Self::Text(_) | Self::Layout(..) => None,
+            Self::Layout(..) => None,
         }
     }
 
@@ -95,14 +82,13 @@ impl ExtensionView {
     pub(crate) fn selected_tree_resource(&self, cx: &App) -> Option<String> {
         match self {
             Self::Tree(view) => view.read(cx).selected_resource(),
-            Self::Text(_) | Self::Layout(..) => None,
+            Self::Layout(..) => None,
         }
     }
 
     fn entity_id(&self) -> EntityId {
         match self {
             Self::Tree(view) => view.entity_id(),
-            Self::Text(view) => view.entity_id(),
             Self::Layout(view, _) => view.entity_id(),
         }
     }

@@ -18,15 +18,14 @@ use knot_protocol::{
 };
 
 use crate::app::extensions::host::handlers::{
-    AccessError, ReplaceViewTextArguments, TreeArguments, TreeInvalidationArguments,
-    TreeRegistrationArguments, TreeRevealArguments,
+    AccessError, TreeArguments, TreeInvalidationArguments, TreeRegistrationArguments,
+    TreeRevealArguments,
 };
 use crate::app::workbench::Slot;
 use knot_protocol::declarations::HostError;
 
 use crate::app::{
     layout_view::LayoutView,
-    text_view::TextView,
     tree_view::{TreeProviderIdentity, TreeView, TreeViewRegistrationError},
 };
 
@@ -91,15 +90,6 @@ pub(crate) struct ViewDefinition {
 struct TreeRegistration {
     definition: ViewDefinition,
     identity: TreeProviderIdentity,
-    /// Last text pushed for a text frame, retained so windows created later
-    /// still present current content without another JavaScript turn.
-    text: Option<String>,
-    /// The language a text frame's content is highlighted as.
-    language: Option<String>,
-    /// Whether a text frame shows the editor gutter.
-    gutter: bool,
-    /// Whether a text frame shows its end after each replacement.
-    follow: bool,
     /// A tree's command that runs when a row is dropped onto another.
     drop: Option<String>,
     /// What the last update to every window set on a layout, which windows
@@ -118,7 +108,6 @@ pub(crate) struct RetainedLayout {
 pub(crate) struct ExtensionSemanticBridge {
     lifecycles: HashSet<Lifecycle>,
     tree_views: HashMap<String, Vec<(String, WeakEntity<TreeView>)>>,
-    text_views: HashMap<String, Vec<(String, WeakEntity<TextView>)>>,
     layout_views: HashMap<String, Vec<(String, WeakEntity<LayoutView>)>>,
     tree_registrations: HashMap<TreeProviderRegistrationId, TreeRegistration>,
     next_tree_registration: u64,
@@ -131,7 +120,6 @@ impl ExtensionSemanticBridge {
         Self {
             lifecycles: HashSet::new(),
             tree_views: HashMap::new(),
-            text_views: HashMap::new(),
             layout_views: HashMap::new(),
             tree_registrations: HashMap::new(),
             next_tree_registration: 1,
@@ -178,40 +166,6 @@ impl ExtensionSemanticBridge {
         Ok(())
     }
 
-    /// Attach a native text instance, seeding it with the last pushed content,
-    /// the registration's language, and whether it shows the gutter.
-    pub(crate) fn add_text_view(
-        &mut self,
-        kind: impl Into<String>,
-        window: impl Into<String>,
-        view: Entity<TextView>,
-        cx: &mut App,
-    ) {
-        let kind = kind.into();
-        if let Some(registration) = self
-            .tree_registrations
-            .values()
-            .find(|entry| entry.definition.id == kind)
-        {
-            let (gutter, follow) = (registration.gutter, registration.follow);
-            view.update(cx, |view, cx| {
-                view.set_show_gutter(gutter, cx);
-                view.set_follow(follow);
-            });
-            if let Some(text) = registration.text.clone() {
-                view.update(cx, |view, cx| view.replace_text(&text, cx));
-            }
-            if let Some(language) = registration.language.clone() {
-                let model = view.read(cx).model().clone();
-                crate::app::languages::set_language(&model, language, cx);
-            }
-        }
-        self.text_views
-            .entry(kind)
-            .or_default()
-            .push((window.into(), view.downgrade()));
-    }
-
     /// Attach a native layout instance of the definition `kind`.
     pub(crate) fn add_layout_view(
         &mut self,
@@ -234,13 +188,6 @@ impl ExtensionSemanticBridge {
             });
         }
         for views in self.tree_views.values_mut() {
-            views.retain(|(_, candidate)| {
-                candidate
-                    .upgrade()
-                    .is_some_and(|entity| entity.read(cx).instance_id() != view)
-            });
-        }
-        for views in self.text_views.values_mut() {
             views.retain(|(_, candidate)| {
                 candidate
                     .upgrade()
@@ -275,12 +222,9 @@ impl ExtensionSemanticBridge {
             location,
             order,
             visible,
-            language,
-            gutter,
             new_tab,
             drop,
             embedded,
-            follow,
         } = arguments;
 
         if id.is_empty() || id.starts_with("knot.") {
@@ -338,46 +282,11 @@ impl ExtensionSemanticBridge {
             TreeRegistration {
                 definition,
                 identity,
-                text: None,
-                language,
-                gutter,
-                follow,
                 drop,
                 layout: RetainedLayout::default(),
             },
         );
         Ok(registration)
-    }
-
-    pub(crate) fn replace_view_text(
-        &mut self,
-        request: &RequestContext,
-        arguments: ReplaceViewTextArguments,
-        cx: &mut App,
-    ) -> Result<(), SemanticError> {
-        self.validate(request)?;
-        let ReplaceViewTextArguments {
-            registration,
-            text,
-            window,
-        } = arguments;
-        let kind = self.owned_tree_kind(registration, request)?;
-        let entry = self
-            .tree_registrations
-            .get_mut(&registration)
-            .expect("owned registration exists");
-        if entry.definition.content != ViewContentKind::Text {
-            return Err(SemanticError::ContentKindMismatch);
-        }
-        entry.text = Some(text.clone());
-        let views = self.live_text_views(&kind, window.as_deref());
-        if window.is_some() && views.is_empty() {
-            return Err(SemanticError::ViewNotFound);
-        }
-        for view in views {
-            view.update(cx, |view, cx| view.replace_text(&text, cx));
-        }
-        Ok(())
     }
 
     /// The ID of the layout view `registration` that the requester owns.
@@ -705,16 +614,6 @@ impl ExtensionSemanticBridge {
             .collect()
     }
 
-    fn live_text_views(&self, kind: &str, window: Option<&str>) -> Vec<Entity<TextView>> {
-        self.text_views
-            .get(kind)
-            .into_iter()
-            .flatten()
-            .filter(|(candidate, _)| window.is_none_or(|window| candidate == window))
-            .filter_map(|(_, view)| view.upgrade())
-            .collect()
-    }
-
     pub(crate) fn remove_lifecycle(
         &mut self,
         extension: ExtensionId,
@@ -736,9 +635,6 @@ impl ExtensionSemanticBridge {
                 view.update(cx, |tree, cx| {
                     tree.remove_lifecycle(extension, lifecycle, cx)
                 });
-            }
-            for view in self.live_text_views(&kind, None) {
-                view.update(cx, |view, cx| view.replace_text("", cx));
             }
             for (_, view) in self.live_layout_views(&kind, None) {
                 view.update(cx, |view, cx| view.clear(cx));
@@ -768,7 +664,6 @@ fn map_tree_error(error: TreeViewRegistrationError) -> SemanticError {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::app::text_view::TextView;
     use gpui::{AppContext, TestAppContext};
     use knot_protocol::{RequestId, TreeCollapsibleState, TreeItem, TreeProviderError};
 
@@ -790,42 +685,9 @@ mod tests {
             location: Slot::LeftTop,
             order: None,
             visible: true,
-            language: None,
-            gutter: false,
             new_tab: None,
             drop: None,
             embedded: false,
-            follow: false,
-        }
-    }
-
-    fn text_arguments(id: &str) -> TreeArguments {
-        TreeArguments {
-            id: id.into(),
-            title: "Log".into(),
-            content: ViewContentKind::Text,
-            actions: Vec::new(),
-            location: Slot::BottomLeft,
-            order: None,
-            visible: true,
-            language: None,
-            gutter: false,
-            new_tab: None,
-            drop: None,
-            embedded: false,
-            follow: false,
-        }
-    }
-
-    fn replace(
-        registration: TreeProviderRegistrationId,
-        text: &str,
-        window: Option<&str>,
-    ) -> ReplaceViewTextArguments {
-        ReplaceViewTextArguments {
-            registration,
-            text: text.into(),
-            window: window.map(str::to_owned),
         }
     }
 
@@ -979,88 +841,6 @@ mod tests {
                 ),
                 Err(SemanticError::ViewNotFound)
             );
-        });
-    }
-
-    #[gpui::test]
-    fn text_frames_retain_last_text_and_target_windows(cx: &mut TestAppContext) {
-        let extension = ExtensionId::new(12);
-        let lifecycle = ExtensionLifecycleId::new(6);
-        cx.update(|cx| {
-            let mut bridge = ExtensionSemanticBridge::new();
-            bridge.admit_lifecycle(extension, lifecycle);
-            let registration = bridge
-                .register_tree_provider(
-                    &request(extension, lifecycle, 1),
-                    text_arguments("example.log"),
-                    cx,
-                )
-                .unwrap();
-            let first = cx.new(|cx| TextView::new("example.log", "1", cx));
-            bridge.add_text_view("example.log", "1", first.clone(), cx);
-            bridge
-                .replace_view_text(
-                    &request(extension, lifecycle, 2),
-                    replace(registration, "hello", None),
-                    cx,
-                )
-                .unwrap();
-            assert_eq!(first.read(cx).text(cx), "hello");
-
-            // A window created after the push receives the retained text.
-            let second = cx.new(|cx| TextView::new("example.log", "2", cx));
-            bridge.add_text_view("example.log", "2", second.clone(), cx);
-            assert_eq!(second.read(cx).text(cx), "hello");
-
-            bridge
-                .replace_view_text(
-                    &request(extension, lifecycle, 3),
-                    replace(registration, "only first", Some("1")),
-                    cx,
-                )
-                .unwrap();
-            assert_eq!(first.read(cx).text(cx), "only first");
-            assert_eq!(second.read(cx).text(cx), "hello");
-            assert_eq!(
-                bridge.replace_view_text(
-                    &request(extension, lifecycle, 4),
-                    replace(registration, "missing", Some("missing")),
-                    cx,
-                ),
-                Err(SemanticError::ViewNotFound)
-            );
-
-            let tree = bridge
-                .register_tree_provider(
-                    &request(extension, lifecycle, 5),
-                    arguments("example.outline"),
-                    cx,
-                )
-                .unwrap();
-            assert_eq!(
-                bridge.replace_view_text(
-                    &request(extension, lifecycle, 6),
-                    replace(tree, "wrong kind", None),
-                    cx,
-                ),
-                Err(SemanticError::ContentKindMismatch)
-            );
-            assert_eq!(
-                bridge.invalidate_tree_provider(
-                    &request(extension, lifecycle, 7),
-                    TreeInvalidationArguments {
-                        registration,
-                        parent_id: None,
-                        window: None,
-                    },
-                    cx,
-                ),
-                Err(SemanticError::ContentKindMismatch)
-            );
-
-            bridge.remove_lifecycle(extension, lifecycle, cx);
-            assert_eq!(first.read(cx).text(cx), "");
-            assert_eq!(second.read(cx).text(cx), "");
         });
     }
 

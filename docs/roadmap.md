@@ -585,7 +585,7 @@ These build on [version control](architecture/version-control.md).
 - **D147 — Key contexts on non-editor views**
   - Depends on: none
   - Description: Extensions set key contexts on editor views only. Terminals,
-    the explorer, and contributed tree and text views resolve bindings by view
+    the explorer, and contributed tree views resolve bindings by view
     kind alone. Do it when a consumer needs a modal tree, terminal, or
     contributed view, such as Vim keys in the explorer: extend the same
     lifecycle-owned contexts and fact-count resolution to that view.
@@ -775,8 +775,8 @@ and may move into a section above when daily use asks for them.
   - Depends on: none
   - Description: The Ex line covers files, buffers, windows, line ranges, and
     `:sort`, but `:g` and `:v`, `:normal`, `/pat/` and `?pat?` addresses and `;`
-    between addresses, `:reg`, `:marks` and `:jumps` (they need a list surface,
-    D054), `:map` and its variants, `:command`, `:!cmd`, `:r`, range filters,
+    between addresses, `:reg`, `:marks` and `:jumps` (they need a generated view with
+    line actions), `:map` and its variants, `:command`, `:!cmd`, `:r`, range filters,
     `:cd`, `:h`, `:&`, `:pu`, `:sort` with a pattern, and Vim buffer numbers in
     `:b` and `:bd` are missing. `:normal` and `:g` with a normal-mode command
     need replaying keys through the mode, as macros do, and `:g` and `:v` can

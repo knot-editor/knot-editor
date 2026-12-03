@@ -9,7 +9,6 @@ use gpui::{App, Entity, EntityId};
 
 use super::editor::EditorView;
 use super::terminal::view::TerminalView;
-use super::text_view::TextView;
 use super::tree_view::TreeView;
 use super::workbench::ExtensionView;
 
@@ -24,7 +23,6 @@ pub(crate) enum ViewKind {
     Editor,
     Terminal,
     Tree,
-    Text,
     Composite,
     Popover,
     Zone,
@@ -36,7 +34,6 @@ impl ViewKind {
             Self::Editor => "editor",
             Self::Terminal => "terminal",
             Self::Tree => "tree",
-            Self::Text => "text",
             Self::Composite => "composite",
             Self::Popover => "popover",
             Self::Zone => "zone",
@@ -142,17 +139,10 @@ impl ViewTree for Entity<TreeView> {
     }
 }
 
-impl ViewTree for Entity<TextView> {
-    fn view_node(&self, _: &App) -> ViewNode {
-        ViewNode::leaf(self.entity_id(), ViewKind::Text)
-    }
-}
-
 impl ViewTree for ExtensionView {
     fn view_node(&self, cx: &App) -> ViewNode {
         match self {
             Self::Tree(view) => view.view_node(cx),
-            Self::Text(view) => view.view_node(cx),
             Self::Layout(view, _) => view.view_node(cx),
         }
     }

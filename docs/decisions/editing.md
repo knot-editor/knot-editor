@@ -105,9 +105,8 @@ Relative line numbers exist because they cost one subtraction and a Vim mode
 needs them. The cursor-line highlight has no setting because a theme can make
 its color transparent.
 
-Documents show the gutter and text frames opt in through their registration,
-because a setting cannot express that split: the store has one default per key,
-and a frame's view ID scope exists only once someone writes it.
+Documents show the gutter and an editor member opts out with `gutter: false`,
+because a setting cannot express that split: the store has one default per key.
 
 References: [editor views](../architecture/editor-and-languages.md#editor-views)
 and [extension guide](../extension-api/ui.md#read-only-text-frames).

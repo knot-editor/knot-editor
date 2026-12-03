@@ -1421,9 +1421,6 @@ export async function registerViewCommand(viewKind: unknown, name: unknown, hand
   return disposableHandle(owned);
 }
 
-export async function selectedViewText(target: unknown) {
-  return request("selectedViewText", contextualAuthority(target));
-}
 
 export async function selectedTreeItem(target: unknown) {
   return request("selectedTreeItem", contextualAuthority(target));
@@ -2077,7 +2074,7 @@ export async function registerView(contribution: unknown) {
     : record(value.content, "view content must be an object");
   let provider: { getChildren: Fn } | null = null;
   if (content.kind === "container" && value.content !== undefined) {
-    throw new TypeError("view content kind must be \"tree\", \"text\", or \"layout\"");
+    throw new TypeError("view content kind must be \"tree\" or \"layout\"");
   }
   if (content.kind === "tree") {
     const candidate = record(content.provider, "tree content requires a provider object");
@@ -2085,8 +2082,8 @@ export async function registerView(contribution: unknown) {
       throw new TypeError("tree provider requires a getChildren method");
     }
     provider = candidate as { getChildren: Fn };
-  } else if (content.kind !== "text" && content.kind !== "layout" && content.kind !== "container") {
-    throw new TypeError("view content kind must be \"tree\", \"text\", or \"layout\"");
+  } else if (content.kind !== "layout" && content.kind !== "container") {
+    throw new TypeError("view content kind must be \"tree\" or \"layout\"");
   }
   const newTab = optionalText(value.newTab);
   if (newTab !== null && content.kind !== "container") {
@@ -2097,31 +2094,11 @@ export async function registerView(contribution: unknown) {
     throw new TypeError("view drop applies only to a tree");
   }
   const actions = treeActions(value.actions);
-  const language = optionalText(value.language);
-  if (language !== null && content.kind !== "text") {
-    throw new TypeError("view language applies only to text content");
-  }
-  let gutter = false;
-  if (value.gutter !== undefined) {
-    if (typeof value.gutter !== "boolean") {
-      throw new TypeError("view gutter must be a boolean");
-    }
-    if (content.kind !== "text") {
-      throw new TypeError("view gutter applies only to text content");
-    }
-    gutter = value.gutter;
-  }
-  let follow = false;
-  if (value.follow !== undefined) {
-    if (typeof value.follow !== "boolean") throw new TypeError("view follow must be a boolean");
-    if (content.kind !== "text") throw new TypeError("view follow applies only to text content");
-    follow = value.follow;
-  }
   let embedded = false;
   if (value.embedded !== undefined) {
     if (typeof value.embedded !== "boolean") throw new TypeError("view embedded must be a boolean");
-    if (content.kind === "container" || content.kind === "layout") {
-      throw new TypeError("view embedded applies only to tree or text content");
+    if (content.kind !== "tree") {
+      throw new TypeError("view embedded applies only to tree content");
     }
     embedded = value.embedded;
   }
@@ -2161,12 +2138,9 @@ export async function registerView(contribution: unknown) {
     visible ? 1 : 0,
     content.kind,
     actions,
-    language,
-    gutter ? 1 : 0,
     newTab,
     drop,
     embedded ? 1 : 0,
-    follow ? 1 : 0,
   ));
   const owned = ownership(() => treeProviders.delete(registration),
     () => request("unregisterView", registration));
@@ -2226,15 +2200,6 @@ export async function registerView(contribution: unknown) {
     async editNewItem(parentId: unknown, options?: Opts) {
       owned.assertActive();
       return owned.track(editTree(registration, true, string(parentId, "tree item ID must be text"), options));
-    },
-    async setText(text: unknown, window: unknown) {
-      owned.assertActive();
-      await owned.track(request(
-        "replaceViewText",
-        registration,
-        string(text, "view text must be text"),
-        optionalWindowAuthority(window),
-      ));
     },
     async update(changes: unknown, options: unknown) {
       owned.assertActive();
@@ -2745,7 +2710,7 @@ function compositeConnector(given: Rec, seen: CompositeSeen): Rec {
 function compositeLayout(node: unknown, root: boolean, inTabs: boolean, seen: CompositeSeen): Rec {
   const given = record(node, "composite layout must be an object");
   const { type, size, focused, title, key } = given;
-  if (type !== "row" && type !== "column" && type !== "tabs" && type !== "editor" && type !== "text" && type !== "tree" && type !== "connector" && type !== "controls") {
+  if (type !== "row" && type !== "column" && type !== "tabs" && type !== "editor" && type !== "tree" && type !== "connector" && type !== "controls") {
     throw new TypeError("composite layout type must be row, column, tabs, editor, text, tree, connector, or controls");
   }
   if (root && type !== "row" && type !== "column") throw new TypeError("composite layout must be a row or column");
@@ -2777,8 +2742,8 @@ function compositeLayout(node: unknown, root: boolean, inTabs: boolean, seen: Co
   const limit = type === "tree" ? "maxRows" : "maxLines";
   for (const name of ["maxLines", "maxRows"]) {
     if (given[name] === undefined) continue;
-    if (!seen.popover || name !== limit || (type !== "editor" && type !== "text" && type !== "tree")) {
-      throw new TypeError(`${name} limits ${name === "maxRows" ? "a tree" : "an editor or text frame"} of a popover`);
+    if (!seen.popover || name !== limit || (type !== "editor" && type !== "tree")) {
+      throw new TypeError(`${name} limits ${name === "maxRows" ? "a tree" : "an editor"} of a popover`);
     }
     const value = given[name];
     if (typeof value !== "number" || !Number.isSafeInteger(value) || value <= 0) {
@@ -2836,10 +2801,10 @@ function compositeLayout(node: unknown, root: boolean, inTabs: boolean, seen: Co
     const buffer = isObject(given.buffer) ? bufferHandles.get(given.buffer) : undefined;
     if (buffer === undefined) throw new TypeError("composite buffer must be a buffer of buffers.create");
     wire.buffer = buffer;
-  } else if (type === "text" || type === "tree") {
+  } else if (type === "tree") {
     const embedded = isObject(given.view) ? embeddedViews.get(given.view) : undefined;
-    if (embedded === undefined || embedded.content !== type) {
-      throw new TypeError(`composite ${type} must be a ${type} view registered with embedded`);
+    if (embedded === undefined || embedded.content !== "tree") {
+      throw new TypeError("composite tree must be a tree view registered with embedded");
     }
     embedded.owned.assertActive();
     wire.view = embedded.id;

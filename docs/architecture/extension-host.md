@@ -449,7 +449,7 @@ A scope's `document` fact holds a document's UUID. Entries carrying it belong
 to that document: `ApplicationDocuments::remove` drops them when the document
 is released. The buffer is stamped with its document's identity when the
 document is created, and a view reads that stamp into its read context; a
-buffer no document owns, such as a contributed text frame's, has none and so
+buffer no document owns, such as an extension buffer's, has none and so
 matches only scopes without the fact. `DocumentInfo.indentation` resolves
 `editor.insertSpaces` and `editor.tabSize` for the document, and every write
 or reset recompares the snapshot, so a change publishes `documentChanged`.

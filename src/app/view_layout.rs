@@ -1,6 +1,6 @@
 //! The layout of views a package describes, which composite tabs and editor
 //! popovers share: a toolbar of command buttons over rows, columns, and tabs
-//! of editors, text frames, and trees.
+//! of editors and trees.
 //!
 //! A [`Layout`] owns the views of its members. Each is an ordinary view, so
 //! commands, keymaps, and editor-driven packages work in it as anywhere else.
@@ -20,7 +20,6 @@ use super::editor::EditorView;
 use super::icons::{AppIcon, Spinner, ref_definition};
 use super::layout_sizes;
 use super::model::Buffer;
-use super::text_view::TextView;
 use super::theme::{color, theme};
 use super::tokens;
 use super::tree_view::TreeView;
@@ -139,7 +138,7 @@ pub(crate) enum Sizing {
     Natural,
 }
 
-/// The lines an editor or text frame and the rows a tree show before
+/// The lines an editor and the rows a tree show before
 /// scrolling, unless a member sets its own limit.
 const DEFAULT_LIMIT: u32 = 12;
 
@@ -166,7 +165,7 @@ pub(crate) struct MemberSpec {
     pub focused: bool,
     /// The label of the member's tab, for a member of tabs.
     pub title: Option<String>,
-    /// The most lines an editor or text frame, or rows a tree, shows before
+    /// The most lines an editor, or rows a tree, shows before
     /// it scrolls, when the layout is sized to its content.
     pub limit: Option<u32>,
     /// The name the user's dragged size is remembered under. A member of a
@@ -191,8 +190,6 @@ pub(crate) enum ContentSpec {
         /// Whether the editor shows the end of its text after each change.
         follow: bool,
     },
-    /// A text frame of the contributed view of this kind.
-    Text(String),
     /// A tree of the contributed view of this kind.
     Tree(String),
     Connector(ConnectorSpec),
@@ -276,7 +273,6 @@ impl GroupSpec {
 #[derive(Clone)]
 pub(crate) enum Leaf {
     Editor(Entity<EditorView>),
-    Text(Entity<TextView>),
     Tree(Entity<TreeView>),
 }
 
@@ -291,7 +287,6 @@ impl Leaf {
     pub(crate) fn focus_handle(&self, cx: &App) -> FocusHandle {
         match self {
             Self::Editor(view) => view.focus_handle(cx),
-            Self::Text(view) => view.focus_handle(cx),
             Self::Tree(view) => view.focus_handle(cx),
         }
     }
@@ -305,7 +300,6 @@ impl Leaf {
     ) -> Subscription {
         match self {
             Self::Editor(view) => cx.observe(view, move |this, _, cx| changed(this, cx)),
-            Self::Text(view) => cx.observe(view, move |this, _, cx| changed(this, cx)),
             Self::Tree(view) => cx.observe(view, move |this, _, cx| changed(this, cx)),
         }
     }
@@ -313,7 +307,6 @@ impl Leaf {
     pub(crate) fn entity_id(&self) -> EntityId {
         match self {
             Self::Editor(view) => view.entity_id(),
-            Self::Text(view) => view.entity_id(),
             Self::Tree(view) => view.entity_id(),
         }
     }
@@ -321,7 +314,6 @@ impl Leaf {
     pub(crate) fn view_node(&self, cx: &App) -> ViewNode {
         match self {
             Self::Editor(view) => view.view_node(cx),
-            Self::Text(view) => view.view_node(cx),
             Self::Tree(view) => view.view_node(cx),
         }
     }
@@ -329,7 +321,6 @@ impl Leaf {
     pub(crate) fn command_view(&self) -> CommandView {
         match self {
             Self::Editor(view) => CommandView::Editor(view.clone()),
-            Self::Text(view) => CommandView::Extension(ExtensionView::Text(view.clone())),
             Self::Tree(view) => CommandView::Extension(ExtensionView::Tree(view.clone())),
         }
     }
@@ -344,7 +335,6 @@ impl Leaf {
         };
         match self {
             Self::Editor(view) => lines(view),
-            Self::Text(view) => lines(view.read(cx).editor()),
             Self::Tree(view) => {
                 let rows = view.read(cx).row_count().min(limit as usize);
                 rows as f32 * tokens::list::ROW_HEIGHT * zoom::factor(cx)
@@ -355,7 +345,6 @@ impl Leaf {
     fn element(&self) -> AnyElement {
         match self {
             Self::Editor(view) => view.clone().into_any_element(),
-            Self::Text(view) => view.clone().into_any_element(),
             Self::Tree(view) => view.clone().into_any_element(),
         }
     }
@@ -364,7 +353,6 @@ impl Leaf {
     fn hosted(&self) -> Option<ExtensionView> {
         match self {
             Self::Editor(_) => None,
-            Self::Text(view) => Some(ExtensionView::Text(view.clone())),
             Self::Tree(view) => Some(ExtensionView::Tree(view.clone())),
         }
     }
@@ -375,7 +363,6 @@ impl Leaf {
 #[derive(Clone, PartialEq)]
 enum Source {
     Buffer(Entity<Buffer>),
-    Text(String),
     Tree(String),
     Connector,
     Controls,
@@ -386,7 +373,6 @@ impl Source {
     fn of(content: &ContentSpec) -> Self {
         match content {
             ContentSpec::Editor { buffer, .. } => Self::Buffer(buffer.clone()),
-            ContentSpec::Text(kind) => Self::Text(kind.clone()),
             ContentSpec::Tree(kind) => Self::Tree(kind.clone()),
             ContentSpec::Connector(_) => Self::Connector,
             ContentSpec::Controls(_) => Self::Controls,
@@ -632,9 +618,6 @@ impl Group {
                         view.set_follow(follow);
                         view
                     }))),
-                    (ContentSpec::Text(kind), None) => Content::Leaf(Leaf::Text(
-                        cx.new(|cx| TextView::new(kind, window.to_owned(), cx)),
-                    )),
                     (ContentSpec::Tree(kind), None) => Content::Leaf(Leaf::Tree(
                         cx.new(|cx| TreeView::new(kind, window.to_owned(), cx)),
                     )),

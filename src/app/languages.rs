@@ -162,7 +162,7 @@ pub(crate) fn set_document_language(
     detect_document(model, uri, cx);
 }
 
-/// Give a buffer that is not a document, such as a text frame's, a fixed
+/// Give a buffer that is not a document, such as an extension buffer, a fixed
 /// language.
 pub(crate) fn set_language(model: &Entity<Buffer>, language: String, cx: &mut App) {
     model.update(cx, |model, _| model.set_language(Some(language), true));

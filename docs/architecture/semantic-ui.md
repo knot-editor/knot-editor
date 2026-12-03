@@ -618,9 +618,9 @@ when the overlay closes and that surface is still live.
 
 Generated output that benefits from ordinary selection, scrolling, and copying
 uses a `BufferModel` rendered by `EditorView` rather than a second presentation
-model. Contributed text frames are the current generated
-surface; their private buffers stay outside document identity and persistence.
-Feature controllers keep semantic identities beside the buffer instead of
+model. Generated text is a package's read-only
+[extension buffer](extension-host.md#extension-buffers), which stays outside
+document identity and persistence. Feature controllers keep semantic identities beside the buffer instead of
 recovering them from displayed text, so `knot-core` and `BufferModel` carry no
 feature semantics. Every application document is a user document with
 persistence state.
@@ -640,11 +640,9 @@ caret line has one holds the native key context `lineAction`, where Enter runs
 `editor.run-line-action` (see [keymaps](commands.md#keymaps)). Matches and
 other marks are ordinary [contributions](#semantic-extension-ui).
 
-Contributed text frames are a separate content kind. Each instance owns a
-private read-only `BufferModel` rendered by the ordinary `EditorView`; it is not
-registered with the document collection and has no resource or persistence.
-The extension replaces the whole text through a foreground request, and the
-bridge keeps the last text so a window created later presents current content.
-A frame's editor has no gutter unless its registration asks for one.
-Wrapping the editor surface is provisional; the [roadmap](../roadmap.md) tracks a
-dedicated read-only presentation (D054).
+A tool window shows generated text the same way: a [layout tool
+window](workbench-and-lifecycle.md#layout-tool-windows) with one editor member
+on a read-only buffer. An editor member's `follow` shows the end of the buffer
+after each replacement of its text, as a log wants. There is no separate
+text-frame view kind, so every generated text is an ordinary editor with
+selection, Find, and Vim motions.

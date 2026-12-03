@@ -2,7 +2,6 @@
 //! languages through the public extension API and the native Open and Save As
 //! paths.
 use super::*;
-use crate::app::workbench::ExtensionView;
 use crate::test_support::settle;
 use knot_protocol::ExtensionKey;
 
@@ -97,10 +96,6 @@ if (listed.map((language) => language.id).join() !== "edited,python,rust"
     || listed[1].interpreters[0] !== "python" || !Object.isFrozen(listed[1].fileExtensions)) {
   throw new Error(JSON.stringify(listed));
 }
-await workbench.registerView({
-  id: "lang.log", title: "Log", content: { kind: "text" }, language: "rust",
-  placement: { location: "bottomLeft" },
-});
 await commands.register("lang.set", async ({ buffer, arguments: language }) => {
   const document = (await documents.list()).find((candidate) => candidate.buffer === buffer);
   await documents.setLanguage(document.id, language);
@@ -224,22 +219,13 @@ fn registered_languages_detect_on_open_and_save_as_and_follow_teardown(cx: &mut 
     assert_eq!(wait_for_command(execution, cx), CommandOutcome::Completed);
     assert_eq!(language(&opened, cx), (Some("rust".into()), true));
 
-    let log = cx.read(
-        |cx| match &window.read(cx).contributed_views["lang.log"].content {
-            ExtensionView::Text(view) => view.read(cx).model().clone(),
-            ExtensionView::Tree(_) | ExtensionView::Layout(..) => panic!("log is a text frame"),
-        },
-    );
-    assert_eq!(language(&log, cx), (Some("rust".into()), true));
-
     // Teardown removes the registrations; detected documents lose their
-    // language while the frame keeps its fixed, now unregistered, one.
+    // language.
     host.update(cx, |host, cx| host.unload(key, cx)).unwrap();
     settle(cx);
     assert_eq!(language(&opened, cx), (None, false));
     assert_eq!(language(&untitled, cx), (None, false));
-    assert_eq!(language(&log, cx), (Some("rust".into()), false));
-    for model in [&opened, &untitled, &log] {
+    for model in [&opened, &untitled] {
         assert_eq!(reported(model, cx), "plaintext");
     }
 }

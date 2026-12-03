@@ -311,8 +311,7 @@ export async function exerciseEditor(context) {
   await recording.stop();
   const state = await editor.viewState();
   await editor.restoreViewState(state);
-  // An editor is neither a text frame nor a tree view.
-  await rejectsWith(() => workbench.selectedText(context.target), "UnsupportedOperation");
+  // An editor is not a tree view.
   await rejectsWith(() => workbench.selectedTreeItem(context.target), "UnsupportedOperation");
   check((await editor.selection()).caret >= 0, "selection after the edits");
   const view = (await windows.list())[0]?.focusedView ?? null;
@@ -363,10 +362,9 @@ async function exerciseViewsAndDocuments() {
     placement: { location: "bottomLeft", order: 1, visible: false },
   });
   const text = await workbench.registerView({
-    id: "coverage.text", title: "Text", content: { kind: "text" }, language: "plaintext", gutter: true,
+    id: "coverage.text", title: "Text", content: { kind: "layout" },
     placement: { location: "bottomRight" },
   });
-  await text.setText("one"); await text.setText("two", target);
   const viewCommand = await commands.registerForView("coverage.tree", "copy", async () => {});
   const options = await commands.register("coverage.options", async () => {},
     { title: "Options", description: null, palette: false });

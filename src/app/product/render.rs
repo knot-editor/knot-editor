@@ -349,9 +349,6 @@ impl KnotWindow {
                 ToolContent::Extension(crate::app::workbench::ExtensionView::Tree(view)) => {
                     view.clone().into_any_element()
                 }
-                ToolContent::Extension(crate::app::workbench::ExtensionView::Text(view)) => {
-                    view.clone().into_any_element()
-                }
                 ToolContent::Extension(crate::app::workbench::ExtensionView::Layout(view, _)) => {
                     view.clone().into_any_element()
                 }

@@ -30,7 +30,8 @@ const tool = await workbench.registerView({
   placement: { location: "rightTop" },
 });
 const plain = await workbench.registerView({
-  id: "layout.plain", title: "Plain", content: { kind: "text" },
+  id: "layout.plain", title: "Plain",
+  content: { kind: "tree", provider: { getChildren: () => [] } },
   placement: { location: "bottomLeft" },
 });
 let message;
@@ -122,14 +123,11 @@ await commands.register("layout.invalid", async () => {
     { type: "editor", buffer: message, resize: "x" },
   ] } }), "resize without pixels");
   await rejected(() => tool.update({ layout: { type: "row", children: [
-    { type: "text", view: plain },
+    { type: "tree", view: plain },
   ] } }), "view not embedded");
   await rejected(() => workbench.registerView({
     id: "layout.bad", title: "Bad", content: { kind: "layout" }, embedded: true,
   }), "embedded layout");
-  await rejected(() => workbench.registerView({
-    id: "layout.bad", title: "Bad", content: { kind: "layout" }, language: "plaintext",
-  }), "language on a layout");
   await expectCode(() => plain.update({ layout: layoutOf(false) }), "ContentKindMismatch");
 });
 "#;

@@ -66,8 +66,7 @@ until the last row is the first visible one, or only to the bottom edge when
 `editor.scrollBeyondLastLine` resolves false. Clipboard operations use
 source text; expanded tabs are only a rendering projection. Tab stops follow
 `editor.tabSize`, which the view resolves while laying out for its scope: its
-document's effective language and the `editor` view kind, or a contributed
-text frame's view ID. Views observe the settings store and repaint on any
+document's effective language and the `editor` view kind. Views observe the settings store and repaint on any
 change. Text size is `font.size` in the same scope times the zoom factor, and
 line height is the font's ascent plus descent times `font.lineHeight`, rounded
 up to whole physical pixels, with the baseline centered in the row; a size or
@@ -210,8 +209,8 @@ the pointer is over the gutter, or always when `editor.showFoldingControls` is
 for the view's scope, turns the lane off. The lane asks only for the lines in
 view, which query just the layers reaching them, so painting costs the same
 in any file size. Documents always
-have the gutter, while a contributed text frame has none unless its
-registration asks for one.
+have the gutter, while an extension editor member shows it unless its layout
+says `gutter: false`.
 A view without a gutter and a terminal leave a small inset before the text.
 Editors and terminals draw a thin overlay scrollbar at the right edge that
 shows while the content moves and fades out shortly after.
@@ -534,5 +533,5 @@ documents.setLanguage / Set Language Mode --> explicit ID   |
   product test runs through an editor view; a language with a folds query
   must have cases.
 - The native Set Language Mode command offers the registered languages, or Auto
-  Detect, in the window's transient picker. Contributed text frames take a
-  fixed language at registration.
+  Detect, in the window's transient picker. Extension buffers take a fixed
+  language when created.
