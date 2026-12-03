@@ -57,9 +57,8 @@ about one key in two draws a second frame. So roughly 37 ms of the 57 ms
 comes after Knot's draw, in presenting the frame.
 
 gpui-pre 0.3.11 paces frames with `CAMetalDisplayLink` on macOS 14 and later
-and leaves its `preferredFrameLatency` at the default, which presents each
-frame some refreshes after it is drawn; Zed paces with `CVDisplayLink`. That
-is the leading suspect for the gap, not yet confirmed.
+and leaves its `preferredFrameLatency` at the default, 2. Setting it to 1 in
+a local patch left typing unchanged (56.5 ms median), so it is not the cause.
 
 ## Findings
 
@@ -70,8 +69,7 @@ Ranked by what a user feels.
    for Zed, Sublime Text, and VS Code, almost two frames at 60 Hz. The model
    work is 3.4 ms (`keystroke` in [benchmarks](benchmarks.md)) and the main
    thread is done about 20 ms after the key; the rest is frame presentation
-   (see above). Next: confirm by setting `preferredFrameLatency` to 1 in a
-   local gpui patch and re-measuring.
+   (see above), cause not yet found.
 2. **An empty session takes about 960 ms to its first frame**, about 670 ms
    of it in config and extension admission (`just perf-startup`, one run).
 3. **Opening one file reads it twice.**
