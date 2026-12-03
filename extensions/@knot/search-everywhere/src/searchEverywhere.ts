@@ -27,6 +27,9 @@ const TABS = [
 const SYMBOLS_TAB = { id: "symbols", label: "Symbols", placeholder: "Search symbols" };
 const LINE_TAB = { id: "line", label: "Line" };
 
+/** What a query starts with to move the picker to a tab. */
+const PREFIXES: Record<string, string> = { symbols: "@", line: ":" };
+
 type Kind = "buffer" | "file" | "line" | "command" | "symbol";
 
 /** A row ID: what the row is, the line to go to after opening it, and its target. */
@@ -151,22 +154,37 @@ export async function searchEverywhere({ target, arguments: argument }: CommandC
   const tabs =
     lineMode === null ? TABS : [...TABS, SYMBOLS_TAB, { ...LINE_TAB, placeholder: lineMode.placeholder }];
 
+  // The tab a prefix moved the picker from, while it is on the tab it moved
+  // to: deleting the prefix goes back.
+  let switched: { to: string; from: string } | null = null;
+  const moveTo = (to: string, from: string, rows: PickerRow[]): PickerAnswer => {
+    switched = { to, from };
+    return { rows, tab: to };
+  };
+
   const rows = async (query: string, tab: string | null): Promise<PickerRow[] | PickerAnswer> => {
     const { text, line, jump, location } = parseQuery(query);
     const scope = tab ?? "all";
+    if (switched !== null && scope !== switched.to) switched = null;
+    if (switched !== null && !query.startsWith(PREFIXES[switched.to]!)) {
+      const { from } = switched;
+      switched = null;
+      const back = await rows(query, from);
+      return { rows: Array.isArray(back) ? back : back.rows, tab: from };
+    }
     if (lineMode !== null && (scope === "symbols" || query.startsWith("@"))) {
       const symbols = (await symbolRows(lists, query.replace(/^@/, ""))).map((row) => ({
         ...row,
         id: rowId("symbol", null, row.id),
       }));
       // The `@` prefix moves any other tab to Symbols.
-      return scope === "symbols" ? symbols : { rows: symbols, tab: SYMBOLS_TAB.id };
+      return scope === "symbols" ? symbols : moveTo(SYMBOLS_TAB.id, scope, symbols);
     }
     if (lineMode !== null && (scope === "line" || jump)) {
       const typed = scope === "line" ? query.trim().replace(/^:/, "") : location;
       const row = { id: rowId("line", null, typed), label: await lineMode.show(typed), labelMatches: [] };
       // A leading `:` moves any other tab to Line.
-      return scope === "line" ? [row] : { rows: [row], tab: LINE_TAB.id };
+      return scope === "line" ? [row] : moveTo(LINE_TAB.id, scope, [row]);
     }
     if (jump) return [];
     await lineMode?.show(null);

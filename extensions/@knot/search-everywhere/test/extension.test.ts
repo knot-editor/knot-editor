@@ -370,14 +370,13 @@ test("the placeholder is the caret position in scalar values", async () => {
   assert.equal(host.pickerRows()[0]?.[0]?.label, "2 of 4 lines");
 });
 
-test("a bare :N previews in any tab and moves the picker to Line", async () => {
+test("a bare :N previews in any tab and moves the picker to Line, and deleting the colon goes back", async () => {
   await lineEditor();
   host.query(":3", "butt");
   host.answer("showPicker", { kind: "dismissed" });
   await host.run(SEARCH_EVERYWHERE_COMMAND, { arguments: { tab: "files" } });
-  // Text that is no location, typed after the switch, restores the view.
-  assert.deepEqual(host.pickerRows().map((rows) => rows[0]?.label), ["README.md", "Go to line 3", "1 of 4 lines"]);
-  assert.deepEqual(host.pickerTabs(), ["files", "line", "line"]);
+  assert.deepEqual(host.pickerRows().map((rows) => rows[0]?.label), ["README.md", "Go to line 3", "button.ts"]);
+  assert.deepEqual(host.pickerTabs(), ["files", "line", "files"]);
   assert.deepEqual(host.editorView(), ORIGINAL);
 
   host.query(":3");
@@ -448,12 +447,13 @@ test("typing matches symbols on their names, and `@` does so in any tab", async 
   assert.deepEqual(prefixed?.map((row) => row.label), ["name"]);
   assert.equal(bare?.length, 5);
 
-  host.query("@main", "mai");
+  host.query("@main", "mai", "@");
   host.answer("showPicker", { kind: "dismissed" });
   await host.run(SEARCH_EVERYWHERE_COMMAND, { arguments: { tab: "files" } });
-  assert.deepEqual(host.pickerRows().at(-2)?.map((row) => row.id), [symbolRow(SYMBOLS_TEXT.indexOf("main"))]);
-  // The prefix switches the picker to the Symbols tab, which then keeps it.
-  assert.deepEqual(host.pickerTabs().slice(-3), ["files", "symbols", "symbols"]);
+  assert.deepEqual(host.pickerRows().at(-3)?.map((row) => row.id), [symbolRow(SYMBOLS_TEXT.indexOf("main"))]);
+  // The prefix switches the picker to Symbols, deleting it goes back to the
+  // tab it came from, and a second prefix switches again.
+  assert.deepEqual(host.pickerTabs().slice(-4), ["files", "symbols", "files", "symbols"]);
 });
 
 test("highlighting a symbol previews it, Enter keeps it, and dismissing restores the view", async () => {

@@ -573,7 +573,8 @@ and Symbols. Buffers lists open documents by recent activity, current
 last; All lists buffers, then files that are not open buffers, then at most
 eight actions once something is typed. A query of only `:N` or `:N:C` in any tab, or
 `N`, `N:C`, or `N,C` in Line, moves the caret there while typing and lists
-a single row with the message, switching the picker to Line from another tab; Enter keeps the position and dismissing restores
+a single row with the message, switching the picker to Line from another tab (and likewise `@` to Symbols), and
+deleting that prefix goes back to the tab it came from; Enter keeps the position and dismissing restores
 the view. Symbols lists the origin document's symbols from `documents.symbols`
 in document order, with the containing symbols as each row's description; a query
 starting with `@` does so in any tab, answering with the Symbols tab so the header follows. Highlighting a symbol moves the caret to its
