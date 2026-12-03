@@ -118,6 +118,27 @@ window does not answer accessibility queries, and the probe cannot run. A
 collects every glyph of the line on each call; turning a click into a
 position calls it once per character. Other editors were not measured.
 
+### Where large-file memory goes
+
+`just syntax-memory <file>` opens a file in a `BufferModel` without the app
+and prints malloc's live bytes after each step, which include tree-sitter's
+C allocations. For the 10 MB file:
+
+| Step | Live memory added |
+|---|---|
+| Text | 10 MB |
+| Buffer | 16 MB |
+| Parse | 483 MB |
+| Folds and highlights | 4 MB |
+
+The parse is tree-sitter's tree alone: 4.3M visible nodes in 5.1M malloc
+blocks of about 95 bytes, one parse and no second tree. That is 47 bytes per
+source byte for this dense fixture and 22–35 for Knot's own Rust and
+TypeScript files, linear in size, which matches the 100 MB file. Node size is
+tree-sitter's, so the fix is not to hold a whole-file tree for large files.
+The remaining ~40 MB of the 560 MB the app adds over a small file is
+app-side, by difference.
+
 ## Startup
 
 `just perf-startup [path]`, 10 runs after 2 warmups, Knot at `8c5eb057`:
@@ -150,7 +171,8 @@ Ranked by what a user feels.
    (see above), cause not yet found.
 3. **A file with one multi-megabyte line makes Knot unresponsive.**
 4. **Large files use far too much memory**: 736 MB with the 10 MB file open
-   and 5.4 GB with the 100 MB one, against 178 MB with a small file.
+   and 5.4 GB with the 100 MB one, against 178 MB with a small file; almost
+   all of it is the syntax tree.
 5. **Highlighting a large file takes long**: 2.5 s for 10 MB, 17 s for
    100 MB, 31 s for the minified file.
 6. **An empty session takes about 1 s to its first frame**, 580–710 ms of it

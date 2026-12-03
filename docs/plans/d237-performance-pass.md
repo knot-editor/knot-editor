@@ -74,8 +74,6 @@ Whatever stands out gets fixed, and every fix gets a guard against regressions.
 ### Deferred decisions
 
 - Which findings of checkpoint 4 get fixed here and which go to the roadmap.
-- Whether very large files need a degraded mode (no syntax, no wrapping) or a
-  size limit.
 
 ## Checkpoints
 
@@ -129,25 +127,50 @@ Knot alone ([report](../reports/performance.md)): open time, highlighting,
 memory, and typing for the 100 MB and minified files, startup, and the
 kernel's file walk and text search. Measuring stopped at the review, as in
 checkpoint 2, on two findings: the minified file makes Knot unresponsive
-(checkpoint 6), and large files use far too much memory, 736 MB with the
-10 MB file open (checkpoint 5). Launching the other editors from a script
-was refused by the session's permission check; what was not measured moved
-to checkpoint 7.
+(checkpoint 7), and large files use far too much memory, 736 MB with the
+10 MB file open (checkpoints 5 and 6). Launching the other editors from a
+script was refused by the session's permission check; what was not measured
+moved to checkpoint 8.
 
 Each fix checkpoint states the before and after numbers, adds its Criterion
 bench or focused test, and updates the report (and `benchmarks.md` when it
 adds a bench).
 
-### 5. Large-file memory
+### 5. Large-file memory breakdown ✅
 
-Find where the memory goes with a large file open: the 10 MB file adds about
-560 MB over a small one, the 100 MB file about 5.2 GB. Break it down (text,
-tree-sitter trees, line layouts, per-line indexes) before choosing fixes,
-then fix the biggest parts.
+Measured headless with `just syntax-memory <file>`
+([report](../reports/performance.md#where-large-file-memory-goes)): of the
+560 MB the 10 MB file adds, 483 MB is tree-sitter's whole-file tree (about
+100 bytes a node, 22–47 bytes per source byte), 26 MB text and buffer, and
+about 40 MB app-side by difference. Node size is tree-sitter's, so the fix
+is not to hold a whole-file tree for large files (checkpoint 6).
 
-Review gate: the breakdown and the fixes, with before and after memory.
+### 6. Windowed parsing for large files
 
-### 6. Long lines
+Above 1 MB of text (a whole-file tree of up to about 50 MB), the root layer
+parses only the text editors show instead of the whole file.
+
+- **Window**: each editor of the buffer reports its visible byte range when
+  it lays out; the window is the union of those ranges plus a margin of about
+  64 KB on each side, as several included ranges of one tree. A range's
+  start snaps back to a line beginning at column 0 with content, so a parse
+  rarely starts inside a construct. An editor's range goes when the editor
+  does, so splits far apart don't fight over one window.
+- **Re-windowing**: when a view moves outside the inner part of its range,
+  the model picks a new window and parses it within the foreground budget,
+  else through the existing background path. Edits inside the window reparse
+  incrementally as now; edits outside only shift it.
+- **Outside the window**: no highlights until the new parse lands; brackets,
+  indentation, and the syntax family behave as with no syntax. Injections
+  work inside the window. Folds of a windowed buffer come from indentation.
+- **Guards**: a model test that tree memory stays bounded as views scroll and
+  that highlights are right after scrolling and editing, and a Criterion
+  bench for re-windowing.
+
+Review gate: memory and highlighting with the 10 MB and 100 MB files open,
+before and after, including two splits of one file and scrolling.
+
+### 7. Long lines
 
 A file with one multi-megabyte line must open, scroll, and type like any
 other. Confirm the cause with a profile first; the sample points at
@@ -157,7 +180,7 @@ position).
 
 Review gate: the minified file in the real app, plus its typing latency.
 
-### 7. Remaining measurements
+### 8. Remaining measurements
 
 On the fixed build: the other editors (memory and open time on the large
 files, startup), scrolling and find in the large files, file-picker queries

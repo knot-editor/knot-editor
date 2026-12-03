@@ -44,6 +44,10 @@ perf-fixtures:
     target=$(cargo metadata --format-version 1 --no-deps | python3 -c 'import json, sys; print(json.load(sys.stdin)["target_directory"])') && \
     cargo run --release -p knot-model --example perf_fixtures -- "$target/perf/fixtures"
 
+# Print memory after each step of opening a Rust file in a buffer model (text, buffer, parse, queries)
+syntax-memory path:
+    cargo run --release -p knot-model --example syntax_memory -- {{quote(join(invocation_directory(), path))}}
+
 # Time a release launch until it has painted (and shown path) in a throwaway profile, then print one run's milestones; KNOT_PERF_PROFILE names a profile to copy in before each run
 perf-startup path="":
     cargo build --release -p knot-app
