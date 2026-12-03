@@ -1,0 +1,42 @@
+// Symbol outline cases, run through an editor on each listed language. An
+// outline case lists the symbols of `before` in document order, one `kind
+// name` per line, indented two spaces per level of nesting.
+{
+  "languages": ["go"],
+  "outline": [
+    {
+      "name": "types, functions, methods, and values",
+      "before": [
+        "package p",
+        "",
+        "const C = 1",
+        "var V = 2",
+        "",
+        "type Point struct {",
+        "\tX int",
+        "}",
+        "",
+        "type Shape interface {",
+        "\tArea() float64",
+        "}",
+        "",
+        "type ID int",
+        "",
+        "func (p Point) Dist() int { return 0 }",
+        "",
+        "func main() {}"
+      ],
+      "after": [
+        "constant C",
+        "variable V",
+        "struct Point",
+        "  field X",
+        "interface Shape",
+        "  method Area",
+        "type ID",
+        "method Dist",
+        "function main"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+// Symbol outline cases, run through an editor on each listed language. An
+// outline case lists the symbols of `before` in document order, one `kind
+// name` per line, indented two spaces per level of nesting.
+{
+  "languages": ["markdown"],
+  "outline": [
+    {
+      "name": "headings nest by level",
+      "before": ["# One", "", "text", "", "## Two", "", "### Three", "", "## Two B", "", "# Other", "", "Setext", "------", "", "after"],
+      "after": ["heading One", "  heading Two", "    heading Three", "  heading Two B", "heading Other", "  heading Setext"]
+    }
+  ]
+}

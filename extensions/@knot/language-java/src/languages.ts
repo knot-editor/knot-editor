@@ -3,6 +3,7 @@
 // matches.
 import type { LanguageDefinition } from "knot";
 import * as java from "./queries/java.js";
+import * as symbols from "./queries/symbols.js";
 
 export const LANGUAGES: readonly LanguageDefinition[] = [
   {
@@ -10,7 +11,7 @@ export const LANGUAGES: readonly LanguageDefinition[] = [
     name: "Java",
     grammar: "java",
     fileExtensions: ["java"],
-    queries: { highlights: java.highlights },
+    queries: { highlights: java.highlights, symbols: symbols.java },
   },
 ];
 

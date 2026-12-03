@@ -5,6 +5,7 @@ import type { LanguageDefinition } from "knot";
 import * as folds from "./queries/folds.js";
 import * as injections from "./queries/injections.js";
 import * as markdown from "./queries/markdown.js";
+import * as symbols from "./queries/symbols.js";
 import * as markdownInline from "./queries/markdown_inline.js";
 
 // Editing data both languages share: comments and brackets apply with the
@@ -31,7 +32,7 @@ export const LANGUAGES: readonly LanguageDefinition[] = [
     name: "Markdown",
     grammar: "markdown",
     fileExtensions: ["md", "markdown", "mkd", "mdown", "mkdn"],
-    queries: { highlights: markdown.highlights, injections: injections.markdown, folds: folds.markdown },
+    queries: { highlights: markdown.highlights, injections: injections.markdown, folds: folds.markdown, symbols: symbols.markdown },
     ...EDITING,
   },
   {

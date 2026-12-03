@@ -1,0 +1,65 @@
+// Symbol outline cases, run through an editor on each listed language. An
+// outline case lists the symbols of `before` in document order, one `kind
+// name` per line, indented two spaces per level of nesting.
+{
+  "languages": ["rust"],
+  "outline": [
+    {
+      "name": "items nest by containment and impls hold their methods",
+      "before": [
+        "mod m {",
+        "    pub fn inner() {}",
+        "}",
+        "struct S {",
+        "    a: u8,",
+        "}",
+        "enum E {",
+        "    A,",
+        "    B(u8),",
+        "}",
+        "trait T {",
+        "    fn needed(&self);",
+        "    fn provided(&self) {}",
+        "}",
+        "impl S {",
+        "    const N: u8 = 1;",
+        "    fn new() -> S {",
+        "        fn helper() {}",
+        "        S { a: 0 }",
+        "    }",
+        "}",
+        "impl T for S {",
+        "    fn needed(&self) {}",
+        "}",
+        "type Alias = u8;",
+        "const C: u8 = 0;",
+        "static ST: u8 = 0;",
+        "macro_rules! mac { () => {} }",
+        "fn main() {}"
+      ],
+      "after": [
+        "module m",
+        "  function inner",
+        "struct S",
+        "  field a",
+        "enum E",
+        "  enum-member A",
+        "  enum-member B",
+        "interface T",
+        "  method needed",
+        "  method provided",
+        "implementation S",
+        "  constant N",
+        "  method new",
+        "    function helper",
+        "implementation S",
+        "  method needed",
+        "type Alias",
+        "constant C",
+        "constant ST",
+        "macro mac",
+        "function main"
+      ]
+    }
+  ]
+}

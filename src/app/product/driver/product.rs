@@ -53,6 +53,8 @@ pub struct Language {
     pub brackets: bool,
     /// It registers a folds query.
     pub folds: bool,
+    /// It registers a symbols query.
+    pub symbols: bool,
 }
 
 /// Files served from memory to the product's file-system providers.
@@ -179,6 +181,8 @@ impl TestProduct {
                                 .is_some_and(|brackets| !brackets.is_empty())
                         }),
                         folds: language.is_some_and(|language| !language.queries.folds.is_empty()),
+                        symbols: language
+                            .is_some_and(|language| !language.queries.symbols.is_empty()),
                         id,
                     }
                 })

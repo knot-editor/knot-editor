@@ -1,0 +1,42 @@
+// Symbol outline cases, run through an editor on each listed language. An
+// outline case lists the symbols of `before` in document order, one `kind
+// name` per line, indented two spaces per level of nesting.
+{
+  "languages": ["python"],
+  "outline": [
+    {
+      "name": "classes hold methods and functions nest",
+      "before": [
+        "def top():",
+        "    def inner():",
+        "        pass",
+        "",
+        "@decorator",
+        "def decorated():",
+        "    pass",
+        "",
+        "class A:",
+        "    def method(self):",
+        "        pass",
+        "",
+        "    @property",
+        "    def prop(self):",
+        "        pass",
+        "",
+        "    class Nested:",
+        "        def deep(self):",
+        "            pass"
+      ],
+      "after": [
+        "function top",
+        "  function inner",
+        "function decorated",
+        "class A",
+        "  method method",
+        "  method prop",
+        "  class Nested",
+        "    method deep"
+      ]
+    }
+  ]
+}

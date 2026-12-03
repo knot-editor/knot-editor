@@ -1,0 +1,65 @@
+// Symbol outline cases, run through an editor on each listed language. An
+// outline case lists the symbols of `before` in document order, one `kind
+// name` per line, indented two spaces per level of nesting.
+[
+{
+  "languages": ["javascript", "javascriptreact", "typescript", "typescriptreact"],
+  "outline": [
+    {
+      "name": "functions, classes, and methods",
+      "before": [
+        "function f() {",
+        "  function g() {}",
+        "}",
+        "const h = () => {};",
+        "const n = 1;",
+        "class C {",
+        "  m() {}",
+        "  static s() {}",
+        "}"
+      ],
+      "after": ["function f", "  function g", "function h", "class C", "  method m", "  method s"]
+    }
+  ]
+},
+{
+  "languages": ["typescript", "typescriptreact"],
+  "outline": [
+    {
+      "name": "types and members",
+      "before": [
+        "interface I {",
+        "  a: number;",
+        "  m(): void;",
+        "}",
+        "enum E {",
+        "  A,",
+        "  B = 2,",
+        "}",
+        "type T = string;",
+        "namespace N {",
+        "  export function f() {}",
+        "}",
+        "abstract class K {",
+        "  x = 1;",
+        "  abstract y(): void;",
+        "}"
+      ],
+      "after": [
+        "interface I",
+        "  property a",
+        "  method m",
+        "enum E",
+        "  enum-member A",
+        "  enum-member B",
+        "type T",
+        "namespace N",
+        "  function f",
+        "class K",
+        "  field x",
+        "  method y"
+      ]
+    }
+  ]
+}
+]

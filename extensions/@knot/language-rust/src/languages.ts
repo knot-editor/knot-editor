@@ -6,6 +6,7 @@ import * as folds from "./queries/folds.js";
 import * as indents from "./queries/indents.js";
 import * as injections from "./queries/injections.js";
 import * as rust from "./queries/rust.js";
+import * as symbols from "./queries/symbols.js";
 
 export const LANGUAGES: readonly LanguageDefinition[] = [
   {
@@ -13,7 +14,7 @@ export const LANGUAGES: readonly LanguageDefinition[] = [
     name: "Rust",
     grammar: "rust",
     fileExtensions: ["rs"],
-    queries: { highlights: rust.highlights, injections: injections.rust, indents: indents.rust, folds: folds.rust },
+    queries: { highlights: rust.highlights, injections: injections.rust, indents: indents.rust, folds: folds.rust, symbols: symbols.rust },
     comments: { line: ["//", "///", "//!"], block: ["/*", "*/"] },
     // No single quote: lifetimes and labels outnumber character literals.
     // No angle brackets: comparisons, shifts, and arrows would mismatch.

@@ -3,6 +3,7 @@
 // matches.
 import type { LanguageDefinition } from "knot";
 import * as go from "./queries/go.js";
+import * as symbols from "./queries/symbols.js";
 
 export const LANGUAGES: readonly LanguageDefinition[] = [
   {
@@ -10,7 +11,7 @@ export const LANGUAGES: readonly LanguageDefinition[] = [
     name: "Go",
     grammar: "go",
     fileExtensions: ["go"],
-    queries: { highlights: go.highlights },
+    queries: { highlights: go.highlights, symbols: symbols.go },
   },
 ];
 

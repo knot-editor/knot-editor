@@ -4,6 +4,7 @@ use super::settle;
 use std::ops::Range;
 
 use gpui::{AppContext, TestAppContext};
+use knot_model::syntax::symbols::DocumentSymbol;
 
 use crate::app::editor::{Editor, EditorViewState};
 use crate::app::model::{Buffer, BufferModel};
@@ -34,6 +35,22 @@ pub struct Outcome {
     /// The first lines of the fold regions, asked for three lines at a time
     /// the way the gutter asks for its visible lines.
     pub fold_starts: Vec<usize>,
+    /// The document symbols as `kind name` lines, indented two spaces per
+    /// level of nesting.
+    pub symbols: Vec<String>,
+}
+
+/// `symbols` as indented `kind name` lines.
+fn outline(symbols: &[DocumentSymbol], depth: usize, lines: &mut Vec<String>) {
+    for symbol in symbols {
+        lines.push(format!(
+            "{}{} {}",
+            "  ".repeat(depth),
+            symbol.kind.name(),
+            symbol.name
+        ));
+        outline(&symbol.children, depth + 1, lines);
+    }
 }
 
 impl Outcome {
@@ -112,6 +129,11 @@ pub fn run(
                 .step_by(3)
                 .flat_map(|first| model.fold_starts(first..first + 3))
                 .collect()
+        }),
+        symbols: model.read_with(cx, |model, _| {
+            let mut lines = Vec::new();
+            outline(&model.document_symbols(), 0, &mut lines);
+            lines
         }),
     }
 }

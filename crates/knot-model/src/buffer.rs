@@ -28,6 +28,7 @@ use crate::{
         SyntaxState,
         brackets::BracketPair,
         indent::{LineIndent, LineSource},
+        symbols::DocumentSymbol,
     },
     theme::{Highlight, color},
 };
@@ -878,6 +879,14 @@ impl BufferModel {
         self.syntax
             .as_ref()?
             .family_at(&self.buffer.snapshot(), offset)
+    }
+
+    /// The document's symbols from its language's `symbols` query, nested by
+    /// containment; empty without a syntax state or query.
+    pub fn document_symbols(&self) -> Vec<DocumentSymbol> {
+        self.syntax
+            .as_ref()
+            .map_or_else(Vec::new, |syntax| syntax.symbols(&self.buffer.snapshot()))
     }
 
     /// The innermost bracket pair around `offset`.

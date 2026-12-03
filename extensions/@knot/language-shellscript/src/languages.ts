@@ -3,6 +3,7 @@
 // matches.
 import type { LanguageDefinition } from "knot";
 import * as bash from "./queries/bash.js";
+import * as symbols from "./queries/symbols.js";
 
 export const LANGUAGES: readonly LanguageDefinition[] = [
   {
@@ -27,7 +28,7 @@ export const LANGUAGES: readonly LanguageDefinition[] = [
       "APKBUILD",
     ],
     interpreters: ["sh", "bash", "zsh", "dash", "ksh"],
-    queries: { highlights: bash.highlights },
+    queries: { highlights: bash.highlights, symbols: symbols.bash },
   },
 ];
 

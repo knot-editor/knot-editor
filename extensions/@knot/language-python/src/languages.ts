@@ -4,6 +4,7 @@
 import type { LanguageDefinition } from "knot";
 import * as folds from "./queries/folds.js";
 import * as python from "./queries/python.js";
+import * as symbols from "./queries/symbols.js";
 
 export const LANGUAGES: readonly LanguageDefinition[] = [
   {
@@ -12,7 +13,7 @@ export const LANGUAGES: readonly LanguageDefinition[] = [
     grammar: "python",
     fileExtensions: ["py", "pyi", "pyw"],
     interpreters: ["python", "python3", "pypy", "pypy3", "uv"],
-    queries: { highlights: python.highlights, indents: python.indents, folds: folds.python },
+    queries: { highlights: python.highlights, indents: python.indents, folds: folds.python, symbols: symbols.python },
     // Docstrings are strings, not block comments.
     comments: { line: ["#"] },
     brackets: [

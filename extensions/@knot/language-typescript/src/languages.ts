@@ -9,11 +9,13 @@ import * as ecma from "./queries/ecma.js";
 import * as folds from "./queries/folds.js";
 import * as javascript from "./queries/javascript.js";
 import * as jsx from "./queries/jsx.js";
+import * as symbols from "./queries/symbols.js";
 import * as typescript from "./queries/typescript.js";
 
 const javascriptHighlights = ecma.highlights + jsx.highlights + javascript.highlights;
 const javascriptIndents = ecma.indents + jsx.indents;
 const javascriptFolds = folds.ecma + folds.jsx;
+const javascriptSymbols = symbols.ecma + symbols.javascript;
 
 // Editing data every ECMAScript language shares. JSX children comment with
 // `{/* */}`, which needs syntax-scoped configuration.
@@ -38,7 +40,7 @@ export const LANGUAGES: readonly LanguageDefinition[] = [
     grammar: "javascript",
     fileExtensions: ["js", "mjs", "cjs"],
     interpreters: ["node"],
-    queries: { highlights: javascriptHighlights, indents: javascriptIndents, folds: javascriptFolds },
+    queries: { highlights: javascriptHighlights, indents: javascriptIndents, folds: javascriptFolds, symbols: javascriptSymbols },
     ...EDITING,
   },
   {
@@ -46,7 +48,7 @@ export const LANGUAGES: readonly LanguageDefinition[] = [
     name: "JavaScript JSX",
     grammar: "javascript",
     fileExtensions: ["jsx"],
-    queries: { highlights: javascriptHighlights, indents: javascriptIndents, folds: javascriptFolds },
+    queries: { highlights: javascriptHighlights, indents: javascriptIndents, folds: javascriptFolds, symbols: javascriptSymbols },
     ...EDITING,
   },
   {
@@ -59,6 +61,7 @@ export const LANGUAGES: readonly LanguageDefinition[] = [
       highlights: ecma.highlights + typescript.highlights,
       indents: ecma.indents + typescript.indents,
       folds: folds.ecma + folds.typescript,
+      symbols: symbols.ecma + symbols.typescript,
     },
     ...EDITING,
   },
@@ -71,6 +74,7 @@ export const LANGUAGES: readonly LanguageDefinition[] = [
       highlights: ecma.highlights + typescript.highlights + jsx.highlights,
       indents: ecma.indents + typescript.indents + jsx.indents,
       folds: folds.ecma + folds.typescript + folds.jsx,
+      symbols: symbols.ecma + symbols.typescript,
     },
     ...EDITING,
   },
