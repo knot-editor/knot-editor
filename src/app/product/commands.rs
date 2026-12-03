@@ -1,4 +1,5 @@
 //! Workbench and application command declarations.
+use super::reports::Report;
 use super::*;
 use crate::app::commands::declarations::{CommandContext, command};
 use crate::app::workbench::{PaneId, Slot, SplitDirection, SplitEdge, Workbench};
@@ -972,12 +973,7 @@ pub(crate) async fn show_extension_report(
     context: CommandContext,
     (): (),
 ) -> Result<(), CommandOutcome> {
-    open_report(
-        context,
-        STARTUP_REPORT_TITLE,
-        super::super::extensions::host::startup_report_text,
-    )
-    .await
+    show_report(context, Report::Startup).await
 }
 
 #[command("extensions.show-memory", title = "Developer: Show Extension Memory", description = "Show the process's resident size and each package's JavaScript heap.", id = SHOW_EXTENSION_MEMORY_COMMAND, participant = Workbench)]
@@ -985,27 +981,31 @@ pub(crate) async fn show_extension_memory(
     context: CommandContext,
     (): (),
 ) -> Result<(), CommandOutcome> {
-    open_report(
-        context,
-        EXTENSION_MEMORY_TITLE,
-        super::super::extensions::host::memory_report,
-    )
-    .await
+    show_report(context, Report::Memory).await
 }
 
-/// Open the Markdown `text` renders as a report titled `title` beside the
-/// command's pane.
-async fn open_report(
+#[command("extensions.refresh-memory", title = "Refresh Extension Memory", description = "Re-read the heap statistics into the open memory report.", palette = false, id = REFRESH_EXTENSION_MEMORY_COMMAND, participant = Workbench)]
+pub(crate) async fn refresh_extension_memory(
     context: CommandContext,
-    title: &'static str,
-    text: fn(&App) -> String,
+    (): (),
 ) -> Result<(), CommandOutcome> {
     context
-        .window(move |window, target, cx| {
-            let text = text(cx);
+        .window(move |window, _, cx| {
             window
-                .open_report(target.tab.map(|tab| tab.pane), title, &text, cx)
-                .map(|_| ())
+                .refresh_memory_report(cx)
+                .then_some(())
+                .ok_or(CommandOutcome::Unavailable)
+        })
+        .await
+}
+
+/// Show `report` in the command's window, focusing its tab when open.
+async fn show_report(context: CommandContext, report: Report) -> Result<(), CommandOutcome> {
+    context
+        .window(move |window, _, cx| {
+            window
+                .show_report(report, cx)
+                .then_some(())
                 .ok_or(CommandOutcome::InvalidTarget)
         })
         .await

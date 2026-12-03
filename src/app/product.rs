@@ -37,6 +37,7 @@ mod recovery_listing;
 mod relocate;
 mod render;
 mod reopen;
+mod reports;
 mod roots;
 mod save;
 pub(super) mod sessions;
@@ -693,11 +694,11 @@ impl OpenFailure {
 
 /// The extension command that is the command palette's Actions tab.
 const SEARCH_EVERYWHERE_COMMAND: &str = "workspace.search-everywhere";
-/// The title of the untitled document Show Extension Startup Report opens.
+/// The title of the Show Extension Startup Report tab.
 pub(crate) const STARTUP_REPORT_TITLE: &str = "Extension Startup Report";
-/// The language reports open in.
+/// The language reports show in.
 const MARKDOWN: &str = "markdown";
-/// The title of the untitled document Show Extension Memory opens.
+/// The title of the Show Extension Memory tab.
 pub(crate) const EXTENSION_MEMORY_TITLE: &str = "Extension Memory";
 
 pub(crate) struct KnotWindow {
@@ -724,6 +725,8 @@ pub(crate) struct KnotWindow {
     hidden_maximized: Vec<(ToolFrameId, PaneId)>,
     /// Closed tabs Reopen Closed Tab recreates, most recent last.
     closed_tabs: knot_model::workbench::RecentlyClosed<reopen::ClosedTab>,
+    /// The open tab of each report.
+    reports: HashMap<reports::Report, reports::ReportTab>,
     command_palette: Option<CommandPalette<ProductCommandTarget>>,
     command_palette_subscription: Option<Subscription>,
     transient: Option<ActiveTransient>,
@@ -935,6 +938,7 @@ impl KnotWindow {
             maximized: None,
             hidden_maximized: Vec::new(),
             closed_tabs: knot_model::workbench::RecentlyClosed::new(reopen::CLOSED_TAB_LIMIT),
+            reports: HashMap::new(),
             command_palette: None,
             command_palette_subscription: None,
             transient: None,
@@ -2787,21 +2791,6 @@ impl KnotWindow {
             },
             None => Ok(workbench.center_pane()),
         }
-    }
-
-    /// Open a generated Markdown report as a clean untitled document beside
-    /// `pane`, focused.
-    fn open_report(
-        &mut self,
-        pane: Option<PaneId>,
-        title: &str,
-        markdown: &str,
-        cx: &mut Context<Self>,
-    ) -> Option<DocumentId> {
-        let (document, _) = self.new_untitled_in_pane(pane, title, markdown, cx)?;
-        let model = Self::documents(cx).read(cx).get(document)?.model().clone();
-        super::languages::set_document_language(&model, None, Some(MARKDOWN.into()), cx);
-        Some(document)
     }
 
     /// Open an untitled document holding `text` beside `pane`, in the center,

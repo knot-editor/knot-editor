@@ -2,7 +2,6 @@
 
 use super::operations::empty_product_window;
 use super::*;
-use crate::app::documents::DocumentDirty;
 use crate::app::extensions::load::LoadResult;
 
 const LOOP_V1: &str = r#"
@@ -317,27 +316,14 @@ fn show_extension_memory_lists_each_live_package(cx: &mut TestAppContext) {
     let execution = fixture.command(super::super::commands::SHOW_EXTENSION_MEMORY_COMMAND, cx);
     assert_eq!(wait_for_command(execution, cx), CommandOutcome::Completed);
     assert!(!cx.has_pending_prompt());
-    // The report opens as a clean untitled document, so closing it never asks.
-    let detail = cx.read(|cx| {
-        let documents = fixture.documents.read(cx);
-        let report = fixture
-            .window
-            .read(cx)
-            .workbench
-            .read(cx)
-            .tab_snapshots()
-            .into_iter()
-            .find_map(|tab| match tab.surface {
-                TabSurfaceId::Document(document) => documents.get(document).filter(|document| {
-                    document.title() == crate::app::product::EXTENSION_MEMORY_TITLE
-                }),
-                _ => None,
-            })
-            .expect("the report opens in a tab");
-        assert!(!report.is_dirty(cx));
-        assert_eq!(report.model().read(cx).language(), Some("markdown"));
-        report.model().read(cx).text()
-    });
+    assert!(!cx.has_pending_prompt());
+    let (reports, focused) = super::report_tab(
+        &fixture.window,
+        crate::app::product::reports::Report::Memory,
+        cx,
+    );
+    assert!(focused);
+    let detail = reports[0].clone();
     assert!(
         detail.ends_with('\n') && !detail.ends_with("\n\n"),
         "{detail:?}"
@@ -424,4 +410,74 @@ fn a_switch_hung_before_its_commit_leaves_the_source_and_recovers_after_restart(
         CommandOutcome::Completed | CommandOutcome::InvalidTarget
     ));
     assert!(!fixture.texts(cx).contains(&"unsaved".to_owned()));
+}
+
+#[gpui::test]
+fn the_memory_report_has_one_tab_that_refresh_updates_and_closing_never_asks(
+    cx: &mut TestAppContext,
+) {
+    use crate::app::product::reports::Report;
+    let fixture = start(&[("@example/loop", &[], LOOP_V1)], cx);
+    crate::app::product::driver::settle_window(&fixture.window, cx);
+    for _ in 0..2 {
+        let show = fixture.command(super::super::commands::SHOW_EXTENSION_MEMORY_COMMAND, cx);
+        assert_eq!(wait_for_command(show, cx), CommandOutcome::Completed);
+    }
+    let composites = |cx: &TestAppContext| {
+        cx.read(|cx| {
+            let workbench = fixture.window.read(cx).workbench.read(cx);
+            workbench
+                .tabs()
+                .filter(|tab| matches!(tab.surface_id(), TabSurfaceId::Composite(_)))
+                .count()
+        })
+    };
+    assert_eq!(composites(cx), 1);
+
+    // Refresh replaces the text with the current heap statistics.
+    let buffer = cx.read(|cx| {
+        fixture.window.read(cx).reports[&Report::Memory]
+            .buffer
+            .clone()
+    });
+    cx.update(|cx| {
+        buffer.update(cx, |buffer, _| {
+            buffer.replace_with_text("stale\n");
+        })
+    });
+    let refresh = fixture.command(super::super::commands::REFRESH_EXTENSION_MEMORY_COMMAND, cx);
+    assert_eq!(wait_for_command(refresh, cx), CommandOutcome::Completed);
+    let text = cx.read(|cx| buffer.read(cx).text());
+    assert!(text.starts_with("# Extension memory"), "{text}");
+
+    // Closing the tab never prompts and the next Show opens a new one.
+    let close = fixture.command(super::super::commands::CLOSE_TAB_COMMAND, cx);
+    assert_eq!(wait_for_command(close, cx), CommandOutcome::Completed);
+    assert!(!cx.has_pending_prompt());
+    assert_eq!(composites(cx), 0);
+    let show = fixture.command(super::super::commands::SHOW_EXTENSION_MEMORY_COMMAND, cx);
+    assert_eq!(wait_for_command(show, cx), CommandOutcome::Completed);
+    assert_eq!(composites(cx), 1);
+}
+
+#[gpui::test]
+fn an_open_startup_report_follows_a_package_restart(cx: &mut TestAppContext) {
+    use crate::app::product::reports::Report;
+    let fixture = start(&[("@example/loop", &[], LOOP_V1)], cx);
+    crate::app::product::driver::settle_window(&fixture.window, cx);
+    let show = fixture.command(super::super::commands::SHOW_EXTENSION_REPORT_COMMAND, cx);
+    assert_eq!(wait_for_command(show, cx), CommandOutcome::Completed);
+    let buffer = cx.read(|cx| {
+        fixture.window.read(cx).reports[&Report::Startup]
+            .buffer
+            .clone()
+    });
+    cx.update(|cx| {
+        buffer.update(cx, |buffer, _| {
+            buffer.replace_with_text("stale\n");
+        })
+    });
+    fixture.restart("@example/loop", cx);
+    let text = cx.read(|cx| buffer.read(cx).text());
+    assert!(text.contains("- `@example/loop`"), "{text}");
 }

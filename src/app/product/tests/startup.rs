@@ -109,12 +109,7 @@ fn personal_config_gates_product_windows_and_keeps_extension_failures_independen
     let (launch_reports, focused) = reports(launch_window, cx);
     assert_eq!(launch_reports.len(), 1);
     assert!(focused);
-    let text = cx.read(|cx| {
-        let documents = KnotWindow::documents(cx).read(cx);
-        let report = documents.get(launch_reports[0]).unwrap();
-        assert!(!crate::app::documents::DocumentDirty::is_dirty(report, cx));
-        report.model().read(cx).text()
-    });
+    let text = &launch_reports[0];
     assert!(text.contains("- `@example/bad`"), "{text}");
     assert!(text.contains("- `@example/good`"), "{text}");
     cx.update(|cx| super::super::dispatch_launch_request(None, cx));
@@ -869,15 +864,8 @@ fn on_disk_extensions_load_in_order_invoke_dependencies_and_isolate_failures(
     let (reports, focused) = super::startup_reports(&window, cx);
     assert_eq!(reports.len(), 1);
     assert!(focused);
-    cx.read(|cx| {
-        let documents = KnotWindow::documents(cx).read(cx);
-        let report = documents.get(reports[0]).unwrap();
-        assert!(!crate::app::documents::DocumentDirty::is_dirty(report, cx));
-        let model = report.model().read(cx);
-        assert_eq!(model.language(), Some("markdown"));
-        assert!(model.text().contains("- `@example/dependent`"));
-    });
-    // Each run opens a new snapshot rather than toggling the first.
+    assert!(reports[0].contains("- `@example/dependent`"));
+    // A second run focuses the open report rather than opening another.
     let mut again =
         dispatch_product_command(&window, native_window, SHOW_EXTENSION_REPORT_COMMAND, cx);
     settle(cx);
@@ -885,7 +873,7 @@ fn on_disk_extensions_load_in_order_invoke_dependencies_and_isolate_failures(
         again.completion.try_recv().unwrap(),
         CommandOutcome::Completed
     );
-    assert_eq!(super::startup_reports(&window, cx).0.len(), 2);
+    assert_eq!(super::startup_reports(&window, cx).0.len(), 1);
 }
 
 #[gpui::test]

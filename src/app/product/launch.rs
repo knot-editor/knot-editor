@@ -554,8 +554,7 @@ pub(super) fn open_report_after_failed_startup(focus: Option<Entity<KnotWindow>>
     }
     if let Some(window) = focus.or_else(|| windows_by_activation(cx).into_iter().next()) {
         window.update(cx, |window, cx| {
-            let report = crate::app::extensions::host::startup_report_text(cx);
-            window.open_report(None, STARTUP_REPORT_TITLE, &report, cx);
+            window.show_report(super::reports::Report::Startup, cx);
         });
     }
 }

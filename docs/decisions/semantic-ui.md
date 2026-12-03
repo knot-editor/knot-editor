@@ -440,13 +440,13 @@ buffer, so one surface serves every placement. Actions are keyed by line rather
 than anchored ranges because only the owner changes the text.
 
 Native diagnostic reports, such as the extension startup and memory reports,
-open as clean untitled Markdown documents. A bespoke window overlay was
-rejected: it could not be selected, copied, searched, or compared across runs,
-and it needed its own rendering and input guards. Markdown gets highlighting
-from a bundled grammar; YAML was rejected because causes containing colons
-would not parse, and a dedicated grammar is too much for developer reports. A
-report is a snapshot rather than a live view until a read-only surface exists
-(D054).
+open as read-only Markdown in an editor, so they can be selected, copied, and
+searched, which a bespoke window overlay could not, and it needed its own
+rendering and input guards. They are tabs the window owns rather than untitled
+documents, so they stay live and are not a document to save. Markdown gets
+highlighting from a bundled grammar; YAML was rejected because causes
+containing colons would not parse, and a dedicated grammar is too much for
+developer reports.
 
 Reference: [semantic UI](../architecture/semantic-ui.md#generated-text).
 

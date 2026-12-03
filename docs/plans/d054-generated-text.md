@@ -100,7 +100,7 @@ content), `docs/decisions/semantic-ui.md` (the text-frame paragraph of
 extension tree content, and generated views), D206's "list surface, D054" in
 `docs/roadmap.md`.
 
-### 3. Live native reports
+### 3. Live native reports ✅
 
 Deliverables:
 

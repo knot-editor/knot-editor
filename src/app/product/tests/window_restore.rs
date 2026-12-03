@@ -703,7 +703,7 @@ fn native_windows_and_recovery_restore_when_an_extension_fails_at_startup(cx: &m
     let (reports, focused) = super::startup_reports(&windows[1].1, cx);
     assert_eq!(reports.len(), 1);
     assert!(focused);
-    let report = texts(&windows[1].1, cx).pop().unwrap();
+    let report = reports[0].clone();
     assert!(
         report.contains("## Failed\n\n- `@example/broken`"),
         "{report}"

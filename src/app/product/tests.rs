@@ -85,9 +85,9 @@ use super::{
     NEW_COMMAND, NEW_TERMINAL_COMMAND, OpenDialogFuture, OpenDialogOutcome, OpenRequest,
     OpenTarget, ProductCommandSource, ProductOpenDialog, ProductSaveDialog, QUIT_COMMAND,
     REDO_COMMAND, RefCell, SAVE_AS_COMMAND, SAVE_COMMAND, SPLIT_HORIZONTAL_COMMAND,
-    STARTUP_REPORT_TITLE, SaveDialogFuture, SaveDialogOutcome, SplitDirection, UNDO_COMMAND,
-    Workbench, WorkbenchLayout, create_untitled_document, install_protected_window_close,
-    open_tab_transfer_window, product_filesystems,
+    SaveDialogFuture, SaveDialogOutcome, SplitDirection, UNDO_COMMAND, Workbench, WorkbenchLayout,
+    create_untitled_document, install_protected_window_close, open_tab_transfer_window,
+    product_filesystems,
 };
 use crate::app::commands::dispatch::{NEW_TERMINAL_IN_CENTER_COMMAND, TOGGLE_TERMINAL_COMMAND};
 use crate::app::{
@@ -533,33 +533,38 @@ fn wait_for_extension_report(
     complete.unwrap()
 }
 
-/// The startup report documents `window` shows, in tab order, and whether
-/// one is its focused pane's active tab.
-fn startup_reports(
+/// The text of the startup report tab `window` shows, as at most one entry,
+/// and whether it is the focused pane's active tab.
+fn startup_reports(window: &Entity<KnotWindow>, cx: &TestAppContext) -> (Vec<String>, bool) {
+    report_tab(window, super::reports::Report::Startup, cx)
+}
+
+/// The text of `report`'s tab in `window`, as at most one entry, and whether
+/// it is the focused pane's active tab.
+fn report_tab(
     window: &Entity<KnotWindow>,
+    report: super::reports::Report,
     cx: &TestAppContext,
-) -> (Vec<super::DocumentId>, bool) {
+) -> (Vec<String>, bool) {
     cx.read(|cx| {
-        let documents = KnotWindow::documents(cx).read(cx);
-        let workbench = window.read(cx).workbench.read(cx);
-        let reports = workbench
-            .tab_snapshots()
-            .into_iter()
-            .filter_map(|tab| match tab.surface {
-                TabSurfaceId::Document(document) => Some(document),
-                _ => None,
-            })
-            .filter(|document| {
-                documents
-                    .get(*document)
-                    .is_some_and(|document| document.title() == STARTUP_REPORT_TITLE)
-            })
-            .collect::<Vec<_>>();
+        let window = window.read(cx);
+        let workbench = window.workbench.read(cx);
+        let Some(open) = window.reports.get(&report) else {
+            return (Vec::new(), false);
+        };
+        let Some(view) = open.view.upgrade() else {
+            return (Vec::new(), false);
+        };
+        let shown = workbench
+            .tabs()
+            .any(|tab| workbench.composite_view(tab) == Some(&view));
+        if !shown {
+            return (Vec::new(), false);
+        }
         let focused = workbench
             .focused_pane()
-            .and_then(|pane| pane.active_tab().document_id())
-            .is_some_and(|document| reports.contains(&document));
-        (reports, focused)
+            .is_some_and(|pane| workbench.composite_view(pane.active_tab()) == Some(&view));
+        (vec![open.buffer.read(cx).text()], focused)
     })
 }
 

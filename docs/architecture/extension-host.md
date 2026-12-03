@@ -52,9 +52,11 @@ dependents like any other package, without stopping product startup.
 
 The application retains an ordered startup report, publishing outcomes as they
 become known so one pending entry does not hide earlier failures. Developer:
-Show Extension Startup Report opens it, with any setting warnings, as a report
-document like the [memory report](#memory-diagnostics), failures first. When a
-package failed, launch opens one report in the window it focuses: the window a
+Show Extension Startup Report opens it, with any setting warnings, failures
+first, as a [live report tab](semantic-ui.md#generated-text) that replaces its
+text whenever the retained report changes, such as when an outcome publishes or
+a package restarts. When a package failed, launch opens the report in the
+window it focuses: the window a
 queued request names, else the previously active restored window. A failed or
 cancelled entry rolls back its runtime and foreground registrations before the
 next package starts; independent packages remain eligible.
@@ -155,10 +157,9 @@ path. Per-turn timeouts remain [D019](../roadmap.md).
 ### Memory diagnostics
 
 Developer: Show Extension Memory opens the process's resident size and each
-live lifecycle's V8 heap (used, total, external) as a report document: a new
-untitled Markdown document holding a snapshot, one per run. Its text is the
-document's clean state, so closing it unedited never prompts and hot exit does
-not keep it. Heap statistics are read between turns: a turn holds its
+live lifecycle's V8 heap (used, total, external) as a [live report
+tab](semantic-ui.md#generated-text) holding a snapshot, which its toolbar's
+Refresh button replaces. Heap statistics are read between turns: a turn holds its
 capsule's isolate data for its whole duration, so a package inside a turn is
 listed as running rather than waited for, and a stuck package never blocks the
 report.

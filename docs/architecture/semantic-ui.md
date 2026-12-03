@@ -646,3 +646,10 @@ on a read-only buffer. An editor member's `follow` shows the end of the buffer
 after each replacement of its text, as a log wants. There is no separate
 text-frame view kind, so every generated text is an ordinary editor with
 selection, Find, and Vim motions.
+
+The extension startup and memory reports are native generated text: a composite
+tab the window owns, with one editor member on a read-only Markdown buffer, and
+no lifecycle behind it. Each window keeps at most one tab per report, and
+showing a report focuses its open tab. The startup report replaces its text as
+the retained report changes; the memory report's Refresh toolbar button runs a
+native command that re-reads the heap statistics.
