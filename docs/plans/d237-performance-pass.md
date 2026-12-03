@@ -172,24 +172,13 @@ build; scrolling a capped row is slow in the debug build, where each x
 lookup sorts the row's glyphs again. Typing latency on the minified file
 was not measured.
 
-### 8. Remaining measurements
+### 8. Remaining measurements ✅
 
-On the fixed build: the other editors (memory and open time on the large
-files, startup), scrolling and find in the large files, file-picker queries
-and Git status on the kernel, and the long session. Re-measure memory and
-the minified file. Profile with samply as in the report (launch Knot
-directly, not through `env`); the file index is in `src/app/file_index.rs`,
-Git under `knot-ext-vcs`.
-
-Measured ([report](../reports/performance.md#next-to-the-other-editors)):
-open time, highlighting, and memory for the three large files in all four
-editors, the small file and startup in Knot and Zed, with `just perf-open`
-(`scripts/perf-open.swift`), and the kernel's file index (`file index
-scanned` milestone). The rest moved to [D265](../roadmap.md) when the session
-was cut short. New: the minified file highlights at 3.3 s and 630–790 MB with
-the display on (checkpoint 7's 0.8 s and 256 MB were measured with it
-asleep).
-
-Review gate: decide which findings become further checkpoints and which go
-to the roadmap (the minified file, startup admission and the title bar
-shift, search against rg, and the double read are ranked there).
+Open time, highlighting, and memory for the large files in all four editors
+with `just perf-open`, startup in Knot and Zed, and the kernel's file index
+([report](../reports/performance.md#next-to-the-other-editors)). Knot
+highlights the 10 MB and 100 MB files sooner than any other editor, at a
+fraction of Zed's and VS Code's memory. The rest of the measurements went to
+D264; at the review gate the minified file became D265, the double read B002,
+and D259 joined Next up; startup admission, the title bar shift, and search
+against rg were left as they are.

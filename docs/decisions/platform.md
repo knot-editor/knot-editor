@@ -205,3 +205,18 @@ a notice itself, so the log stays a plain `tracing` sink with no bridge that
 turns records into notices.
 
 Reference: [development](../development.md#application-log).
+
+## Performance measurement
+
+Knot is compared with other editors from outside: scripts post system key
+events and capture the editor's window with ScreenCaptureKit, timing keystroke
+to frame and launch to settled content the same way for every editor, and read
+memory as `phys_footprint`. An input-to-paint harness inside Knot was rejected
+because it cannot measure the others; one is worth adding only if the outside
+probe shows a problem it cannot locate. Startup and document-open milestones
+are `tracing` events, so the same build is profiled without a special mode.
+Timing does not gate CI, which is too noisy for it; a fixed hotspot gets a
+Criterion bench or focused test at the lowest boundary that catches it.
+
+Reference: [development](../development.md),
+[performance](../reports/performance.md).

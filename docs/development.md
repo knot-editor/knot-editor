@@ -34,7 +34,10 @@ holds the recorded baseline.
 times a release launch to its first frame; `just perf-latency <app>` times
 keystroke to frame in any running editor's window, `-v` printing each press
 (it needs Screen Recording, Accessibility, and System Events automation for
-the terminal); `scripts/perf-profile.py` reads a samply profile of such a run.
+the terminal); `just perf-open <app> [file]` times any editor's launch to its
+window and to settled content and reads its memory (`just perf-open-knot
+[path]` for a release Knot in a throwaway profile, `-f <dir>` saving the
+frames); `scripts/perf-profile.py` reads a samply profile of such a run.
 [Performance](reports/performance.md) holds the comparison with other editors.
 `just test-timings` runs the suite under the `timings` profile and prints the
 slowest tests and the totals per binary and module; compare runs on one

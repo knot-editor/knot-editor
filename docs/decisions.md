@@ -31,6 +31,9 @@ touches.
 - [Application log](decisions/platform.md#application-log): `tracing` with a
   rotating file instead of an in-memory viewer; `knot::config` marks warnings
   the user can fix, and each site raises its own notice.
+- [Performance measurement](decisions/platform.md#performance-measurement):
+  outside probes that time every editor alike, not an in-app harness; no
+  timing in CI, a bench or test per fixed hotspot.
 - [Nightly distribution](decisions/platform.md#nightly-distribution):
   unsigned prereleases through a versioned cask in a separate tap; one build
   identity; Apple Silicon only.
@@ -74,7 +77,8 @@ touches.
 
 - [Syntax highlighting](decisions/semantic-ui.md#syntax-highlighting): native
   tree-sitter over compiled-in grammars; languages contributed as data, one
-  flat-named package per query family.
+  flat-named package per query family; files above 1 MB parse only around
+  what editors show.
 - [Themes](decisions/semantic-ui.md#themes): registered contributions, native
   color-key defaults, selection through settings.
 - [Decoration styles](decisions/semantic-ui.md#decoration-styles): a color key

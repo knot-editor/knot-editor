@@ -52,6 +52,19 @@ TypeScript, and Python files of 35,000 to 40,000 lines:
   regions on every paint were 82% of the foreground while typing, in every
   language.
 
+Above 1 MB the root layer parses only around what editors show, because a
+whole-file tree costs about 100 bytes a node, 22–47 bytes per source byte: the
+10 MB fixture's tree alone was 483 MB, and the app held 736 MB with it open and
+5.4 GB with the 100 MB fixture. Windowed, they need 261 MB and 632 MB and
+highlight 1.2–1.3 s after launch. Holding the whole tree, as Zed does, took
+14.8 s and 7.3 GB to highlight the 100 MB file; dropping highlighting above a
+size, as VS Code and Sublime Text do, was rejected because these files still
+deserve it ([report](../reports/performance.md#large-files)). A parse whose
+error recovery nests more than 1,000 levels is rejected: an `a` typed before
+the first `fn` of the 10 MB file nested the rest 140,000 levels deep, every
+query walked that chain, and typing took about 635 ms a key against 48–69 ms
+once such trees were refused.
+
 The background path is cheap because snapshots share the original text and
 sealed 16 KiB add-buffer chunks as `Arc<str>` and copy only the piece list. On a
 29 MiB, 932k-line buffer with 9,988 pieces after 5,000 typing bursts, a snapshot
