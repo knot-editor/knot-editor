@@ -1475,6 +1475,19 @@ function pickerAction(value: unknown) {
   };
 }
 
+function pickerToggle(value: unknown) {
+  expectRecord(value, "picker toggle must be an object");
+  const icon = iconRef(value.icon);
+  if (icon == null) throw new TypeError("picker toggle icon is required");
+  if (value.toggled != null && typeof value.toggled !== "boolean") throw new TypeError("picker toggle toggled must be a boolean");
+  return {
+    id: string(value.id, "picker toggle ID must be text"),
+    icon,
+    tooltip: optionalText(value.tooltip),
+    toggled: value.toggled === true,
+  };
+}
+
 function pickerTab(value: unknown) {
   expectRecord(value, "picker tab must be an object");
   return {
@@ -1554,7 +1567,7 @@ function pickerAnswer(value: unknown, declared: ReturnType<typeof pickerSection>
 // or what `onOpen` answered.
 type PickerSpec = {
   title: string;
-  onQuery: ((query: string, tab: string | null) => unknown) | undefined;
+  onQuery: ((query: string, tab: string | null, toggled: readonly string[]) => unknown) | undefined;
   items: ReturnType<typeof pickerItem>[];
   tabs: ReturnType<typeof pickerTab>[];
   initialTab: number;
@@ -1629,6 +1642,11 @@ export async function showPicker(options: Opts) {
   const top = pickerSpec(options, onOpen != null);
   const { title, items, tabs, initialTab, sections, actions } = top;
   const onHighlight = options.onHighlight;
+  const toggles = options.toggles == null ? [] : arrayItems(options.toggles, pickerToggle);
+  if (new Set(toggles.map((toggle) => toggle.id)).size !== toggles.length) {
+    throw new TypeError("picker toggle IDs must be unique");
+  }
+  if (toggles.length > 0 && top.onQuery == null) throw new TypeError("picker toggles require onQuery");
   const query = options.query == null ? "" : string(options.query, "picker query must be text");
   // The lists opened so far, by the path that opened them.
   const specs = new Map<string, PickerSpec>([["[]", top]]);
@@ -1651,7 +1669,8 @@ export async function showPicker(options: Opts) {
   const result = await withSurfaceCallback(async (event: Native) => {
     if (event.kind === "query") {
       const spec = specs.get(JSON.stringify(event.path))!;
-      const answer = pickerAnswer(await spec.onQuery!(event.query, event.tab), spec.sections);
+      const answer = pickerAnswer(
+        await spec.onQuery!(event.query, event.tab, Object.freeze([...event.toggled])), spec.sections);
       spec.checkOpens(answer.rows);
       return answer;
     }
@@ -1661,7 +1680,7 @@ export async function showPicker(options: Opts) {
   }, (session: number) => request(
     "followPicker", title, items, target, session,
     top.onQuery == null ? 0 : 1, onHighlight == null ? 0 : 1, tabs, initialTab, sections, actions, query,
-    onOpen == null ? 0 : 1, path, levels,
+    onOpen == null ? 0 : 1, path, levels, toggles,
   ), (event: Native) => event.kind === "query");
   return Object.freeze(result);
 }

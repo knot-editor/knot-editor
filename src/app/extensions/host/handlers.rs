@@ -2022,6 +2022,7 @@ pub(crate) struct FollowPickerArguments {
     initial_tab: usize,
     sections: Vec<PickerSection>,
     actions: Vec<knot_protocol::PickerAction>,
+    toggles: Vec<knot_protocol::PickerToggle>,
     /// The text the field starts with.
     query: String,
     /// Whether the callback answers the rows that open lists.
@@ -2057,6 +2058,10 @@ impl HostArguments for FollowPickerArguments {
                 .ok()
                 .and_then(|value| serde_json::from_value(value).ok())
                 .ok_or(DecodeError::Type("invalid picker levels"))?,
+            toggles: serde_json::to_value(reader.command_arguments(16)?)
+                .ok()
+                .and_then(|value| serde_json::from_value(value).ok())
+                .ok_or(DecodeError::Type("invalid picker toggles"))?,
         })
     }
 }
@@ -2084,6 +2089,7 @@ pub(crate) async fn follow_picker(
         initial_tab,
         sections,
         actions,
+        toggles,
         query,
         opens,
         path,
@@ -2094,6 +2100,7 @@ pub(crate) async fn follow_picker(
         initial_tab,
         sections,
         actions,
+        toggles,
         query,
         path,
         levels,
@@ -2126,10 +2133,16 @@ pub(crate) async fn follow_picker(
         concurrent: true,
         argument: |ask: &Option<PickerRequest>| match ask {
             Some(PickerRequest::Open(path)) => serde_json::json!({ "kind": "open", "path": path }),
-            Some(PickerRequest::Rows { query, tab, path }) => {
-                serde_json::json!({ "kind": "query", "query": query, "tab": tab, "path": path })
-            }
-            None => serde_json::json!({ "kind": "query", "query": "", "tab": null, "path": [] }),
+            Some(PickerRequest::Rows { ask, path }) => serde_json::json!({
+                "kind": "query",
+                "query": ask.query,
+                "tab": ask.tab,
+                "toggled": ask.toggled,
+                "path": path,
+            }),
+            None => serde_json::json!({
+                "kind": "query", "query": "", "tab": null, "toggled": [], "path": [],
+            }),
         },
         apply: Box::new(
             move |context: &HostContext, ask: &Option<PickerRequest>, answer: Option<String>| {
@@ -2138,7 +2151,7 @@ pub(crate) async fn follow_picker(
                 };
                 let _ = context.foreground(|_, cx| {
                     picker.update(cx, |picker, cx| match ask {
-                        PickerRequest::Rows { query, tab, path } => {
+                        PickerRequest::Rows { ask, path } => {
                             if let Some(Ok(answer)) = answer.map(|answer| {
                                 serde_json::from_str::<knot_protocol::PickerAnswer>(&answer)
                             }) {
@@ -2151,14 +2164,7 @@ pub(crate) async fn follow_picker(
                                         label: section.label,
                                     })
                                     .collect();
-                                picker.supply(
-                                    &path,
-                                    &query,
-                                    tab.as_deref(),
-                                    entries,
-                                    Some(sections),
-                                    cx,
-                                );
+                                picker.supply(&path, &ask, entries, Some(sections), cx);
                             }
                         }
                         PickerRequest::Open(path) => {

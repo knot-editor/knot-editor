@@ -496,8 +496,8 @@ showPicker({ onHighlight, onQuery })
 With `onQuery` the picker is created without rows and does no matching: each
 query is passed as it changes, calls overlap, and only the answer to the
 latest applies. The picker shows its rows in the order given with the supplied
-ranges, and applies them only while the field and the active tab still hold
-the query and tab asked; otherwise they are dropped, as are answers still
+ranges, and applies them only while the field, the active tab, and the
+toggles still hold what was asked; otherwise they are dropped, as are answers still
 pending when the picker settles. Enter on
 rows that do not answer the field waits for the rows that do, freezing the
 field meanwhile, and then confirms the highlighted row; the window holds the
@@ -519,11 +519,17 @@ query change. Tab and Shift+Tab run `picker.next-tab` and
 `picker.previous-tab`, bound in the native `picker` view
 ([keymaps](commands.md#picker-keys)); clicking a tab switches to it.
 
+A picker with `onQuery` may show toggles, icons at the end of its field such
+as match case. The IDs of those on travel with each query, and flipping one,
+by a click or `picker.toggle { toggle }`, asks again. Every list a row opens
+shares them.
+
 A picker may group its rows into sections, each with an optional header.
 Local rows group by their section in the declared order (a row naming none
 belongs to the first), matching and ranking happen inside each section, and
 tabs filter before grouping; supplied rows keep their order and get a header
-wherever the section changes. A section with no match shows nothing, and the
+wherever the section changes, and an answer may bring sections of its own,
+such as one per file of a search. A section with no match shows nothing, and the
 highlight skips headers. A row's badge, an initials pill tinted with a theme
 color, replaces its icon.
 

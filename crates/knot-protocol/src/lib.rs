@@ -547,6 +547,19 @@ pub struct PickerTab {
     pub placeholder: Option<String>,
 }
 
+/// An option an extension picker shows beside its field, on or off; its
+/// `onQuery` reads it with each query.
+#[derive(Clone, Debug, PartialEq, serde::Deserialize, serde::Serialize)]
+pub struct PickerToggle {
+    pub id: String,
+    pub icon: IconRef,
+    #[serde(default)]
+    pub tooltip: Option<String>,
+    /// Whether it starts on.
+    #[serde(default)]
+    pub toggled: bool,
+}
+
 /// One section of an extension picker: a group of rows under an optional
 /// header.
 #[derive(Clone, Debug, PartialEq, serde::Deserialize, serde::Serialize)]

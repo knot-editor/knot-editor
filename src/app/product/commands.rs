@@ -1105,6 +1105,33 @@ pub(crate) async fn picker_run_action(
     picker_command(context, move |picker, cx| picker.run_action(&action.0, cx)).await
 }
 
+/// The ID of the picker toggle `picker.toggle` flips.
+pub(crate) struct PickerToggleArgument(String);
+
+impl crate::app::commands::declarations::CommandArguments for PickerToggleArgument {
+    fn decode(value: &CommandArgumentValue) -> Result<Self, CommandOutcome> {
+        match value {
+            CommandArgumentValue::Object(fields) => match fields.get("toggle") {
+                Some(CommandArgumentValue::String(toggle)) => Ok(Self(toggle.clone())),
+                _ => Err(CommandOutcome::InvalidArgument {
+                    message: "toggle must be text".into(),
+                }),
+            },
+            _ => Err(CommandOutcome::InvalidArgument {
+                message: "expected an object with a toggle".into(),
+            }),
+        }
+    }
+}
+
+#[command("picker.toggle", title = "Flip Picker Toggle", description = "Turn an option beside the open picker's field on or off.", palette = false, id = PICKER_TOGGLE_COMMAND, participant = Application)]
+pub(crate) async fn picker_toggle(
+    context: CommandContext,
+    toggle: PickerToggleArgument,
+) -> Result<(), CommandOutcome> {
+    picker_command(context, move |picker, cx| picker.flip_toggle(&toggle.0, cx)).await
+}
+
 #[command("window.new", title = "New Blank Window", description = "Open a window without folders.", id = NEW_WINDOW_COMMAND, participant = Application)]
 pub(crate) async fn new_window(context: CommandContext, (): ()) -> Result<(), CommandOutcome> {
     context

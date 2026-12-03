@@ -2934,6 +2934,14 @@ declare module "knot" {
      * starts a new group with no header. */
     readonly label?: string | null;
   }
+  /** An option a picker shows beside its field. */
+  export interface PickerToggle {
+    readonly id: string;
+    readonly icon: IconRef;
+    readonly tooltip?: string | null;
+    /** Whether it starts on. */
+    readonly toggled?: boolean;
+  }
   /** One scope tab of a picker. */
   export interface PickerTab {
     readonly id: string;
@@ -3000,12 +3008,15 @@ declare module "knot" {
      * or null without `tabs`; a tab change calls it again, and an answer
      * applies only while the field and the tab still hold what it answers.
      * An answer of rows groups them by the picker's `sections`; a
-     * `PickerAnswer` brings its own. `onHighlight` works as it does with
-     * `items`.
+     * `PickerAnswer` brings its own. `toggled` is the IDs of the `toggles`
+     * that are on, in their order; flipping one calls it again, and an
+     * answer applies only while the toggles still hold what it answers.
+     * `onHighlight` works as it does with `items`.
      */
     readonly onQuery?: (
       query: string,
       tab: string | null,
+      toggled: readonly string[],
     ) => readonly PickerRow[] | PickerAnswer | Promise<readonly PickerRow[] | PickerAnswer>;
     /**
      * Scope tabs shown under the field, the first active; by convention an
@@ -3035,6 +3046,14 @@ declare module "knot" {
      * unique.
      */
     readonly actions?: readonly PickerAction[];
+    /**
+     * Options shown as icons at the end of the field, such as match case,
+     * which `onQuery` reads. A click flips one, as does the command
+     * `picker.toggle { toggle }`, which a package binds in the `picker`
+     * view. Every list a row opens shares them. The IDs must be unique.
+     * @throws TypeError without `onQuery`.
+     */
+    readonly toggles?: readonly PickerToggle[];
     /** The ID of the tab that starts active; the first by default.
      * @throws TypeError when it names none of `tabs`. */
     readonly initialTab?: string;

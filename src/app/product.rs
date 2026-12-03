@@ -868,6 +868,8 @@ pub(crate) struct PickerScope {
     pub(crate) initial_tab: usize,
     pub(crate) sections: Vec<knot_protocol::PickerSection>,
     pub(crate) actions: Vec<knot_protocol::PickerAction>,
+    /// The options beside the field, which every list shares.
+    pub(crate) toggles: Vec<knot_protocol::PickerToggle>,
     /// The text the field starts with, in the list the path ends at.
     pub(crate) query: String,
     /// The IDs of the rows already opened, outermost first, with the list
@@ -2354,10 +2356,27 @@ impl KnotWindow {
             initial_tab,
             sections,
             actions,
+            toggles,
             query,
             path,
             levels,
         } = scope;
+        if !toggles.is_empty() {
+            view.update(cx, |picker, cx| {
+                picker.set_toggles(
+                    toggles
+                        .into_iter()
+                        .map(|toggle| crate::app::picker::PickerToggle {
+                            id: toggle.id,
+                            icon: toggle.icon,
+                            tooltip: toggle.tooltip,
+                            on: toggle.toggled,
+                        })
+                        .collect(),
+                    cx,
+                )
+            });
+        }
         if !tabs.is_empty() {
             view.update(cx, |picker, cx| {
                 picker.set_tabs(
@@ -2448,8 +2467,7 @@ impl KnotWindow {
         if let Some(queries) = queries.as_ref().filter(|_| view.read(cx).is_supplied()) {
             let picker = view.read(cx);
             queries.send_replace(Some(PickerRequest::Rows {
-                query: picker.query(cx),
-                tab: picker.active_tab_id(),
+                ask: picker.ask(cx),
                 path: picker.path(),
             }));
         }
@@ -2463,11 +2481,10 @@ impl KnotWindow {
                         }
                         return;
                     }
-                    PickerEvent::Queried(query, tab) => {
+                    PickerEvent::Queried(ask) => {
                         if let Some(queries) = &queries {
                             queries.send_replace(Some(PickerRequest::Rows {
-                                query: query.clone(),
-                                tab: tab.clone(),
+                                ask: ask.clone(),
                                 path: view.read(cx).path(),
                             }));
                         }

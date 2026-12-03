@@ -930,6 +930,18 @@ await commands.register("transient.answered-sections", async () => {
   });
   await workbench.writeClipboardText(`|${JSON.stringify(result)}`);
 });
+await commands.register("transient.toggles", async () => {
+  keymaps.bind("ctrl-c", { name: "picker.toggle", arguments: { toggle: "case" } }, { view: "picker" });
+  const result = await workbench.showPicker({
+    title: "Toggles",
+    toggles: [
+      { id: "case", icon: "toggle.case", tooltip: "Match Case" },
+      { id: "word", icon: "toggle.word", toggled: true },
+    ],
+    onQuery: (query, tab, toggled) => [{ id: toggled.join("+") || "none", label: `${query}:${toggled.join("+")}` }],
+  });
+  await workbench.writeClipboardText(`|${JSON.stringify(result)}`);
+});
 await commands.register("transient.actions", async () => {
   keymaps.bind("ctrl-r", { name: "picker.run-action", arguments: { action: "rename" } }, { view: "picker" });
   const result = await workbench.showPicker({
@@ -1456,6 +1468,32 @@ fn an_answer_with_sections_replaces_the_pickers_sections(cx: &mut TestAppContext
     assert_eq!(
         clipboard(cx).as_deref(),
         Some(r#"|{"kind":"selected","id":"b1","path":[]}"#)
+    );
+    assert_eq!(wait_for_command(completion, cx), CommandOutcome::Completed);
+}
+
+#[gpui::test]
+fn picker_toggles_flip_by_key_or_click_and_ask_for_the_rows_again(cx: &mut TestAppContext) {
+    let (_host, _key, window, native_window, completion) =
+        start_live_input("transient.toggles", cx);
+    let picker = transient_picker(&window, cx);
+    // A toggle may start on.
+    wait_for_api_condition(cx, |cx| picker_labels(&picker, cx) == [":word"]);
+    cx.simulate_keystrokes(native_window, "ctrl-c");
+    wait_for_api_condition(cx, |cx| picker_labels(&picker, cx) == [":case+word"]);
+    let mut visual = gpui::VisualTestContext::from_window(native_window, cx);
+    crate::test_support::settle(&mut visual);
+    let word = visual.debug_bounds("picker-toggle-word").unwrap();
+    visual.simulate_click(word.center(), gpui::Modifiers::none());
+    wait_for_api_condition(cx, |cx| picker_labels(&picker, cx) == [":case"]);
+    // The query is asked with the toggles as they stand.
+    picker.update(cx, |picker, cx| picker.set_query("q", cx));
+    wait_for_api_condition(cx, |cx| picker_labels(&picker, cx) == ["q:case"]);
+    cx.simulate_keystrokes(native_window, "enter");
+    wait_for_api_condition(cx, clipboard_has_outcome);
+    assert_eq!(
+        clipboard(cx).as_deref(),
+        Some(r#"|{"kind":"selected","id":"case","path":[]}"#)
     );
     assert_eq!(wait_for_command(completion, cx), CommandOutcome::Completed);
 }
