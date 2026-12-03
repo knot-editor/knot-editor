@@ -571,6 +571,9 @@ declare module "knot" {
     /** Whether editors of files show their path as a breadcrumb strip above
      * the text. Native default true. */
     "breadcrumbs.visible": boolean;
+    /** Whether breadcrumb segments show an icon before their label. Native
+     * default true. */
+    "breadcrumbs.icons": boolean;
     /** Whether windows show the status bar. Native default true. */
     "statusBar.visible": boolean;
     /** IDs of status items the bar skips. Hidden items keep running, so a

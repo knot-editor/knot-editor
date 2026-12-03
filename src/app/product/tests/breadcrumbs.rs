@@ -29,6 +29,20 @@ fn open(
     settle(cx);
 }
 
+fn set_icons(value: bool, cx: &mut TestAppContext) {
+    cx.update(|cx| {
+        cx.default_global::<crate::app::settings::ApplicationSettings>();
+        cx.global_mut::<crate::app::settings::ApplicationSettings>()
+            .0
+            .set(
+                crate::app::settings::BREADCRUMBS_ICONS,
+                value.into(),
+                crate::app::settings::SettingsScope::default(),
+            )
+            .unwrap();
+    });
+}
+
 #[gpui::test]
 fn a_files_editor_lays_out_the_strip_and_an_untitled_one_does_not(cx: &mut TestAppContext) {
     let documents = install_globals(cx);
@@ -57,6 +71,30 @@ fn a_files_editor_lays_out_the_strip_and_an_untitled_one_does_not(cx: &mut TestA
     assert!(root.right() <= folder.left() && folder.right() <= file.left());
     assert!(strip.contains(&file.center()));
     assert!(bounds(native_window, "breadcrumb-3", cx).is_none());
+
+    // Each segment has an icon before its label until the setting is off.
+    for index in 0..3 {
+        let icon = bounds(
+            native_window,
+            [
+                "breadcrumb-icon-0",
+                "breadcrumb-icon-1",
+                "breadcrumb-icon-2",
+            ][index],
+            cx,
+        )
+        .expect("the segment has an icon");
+        let segment = bounds(
+            native_window,
+            ["breadcrumb-0", "breadcrumb-1", "breadcrumb-2"][index],
+            cx,
+        )
+        .unwrap();
+        assert!(icon.left() >= segment.left() && icon.right() < segment.right());
+    }
+    set_icons(false, cx);
+    assert!(bounds(native_window, "breadcrumb-icon-0", cx).is_none());
+    set_icons(true, cx);
 
     // Toggle Breadcrumbs flips the setting and the strip leaves the layout.
     assert!(cx.read(|cx| crate::app::settings::boolean(BREADCRUMBS_VISIBLE, cx)));

@@ -8,6 +8,7 @@ use knot_model::{
     resource::ResourceUri,
     syntax::symbols::DocumentSymbol,
 };
+use knot_protocol::IconRef;
 use std::{sync::Arc, time::Duration};
 
 /// How long after the last change the strip waits before reading symbols.
@@ -57,6 +58,8 @@ pub(crate) struct BreadcrumbClick {
 impl EventEmitter<BreadcrumbClick> for EditorView {}
 
 const SEPARATOR: &str = "›";
+/// The space between a segment's icon and its label, at 100% zoom.
+const ICON_GAP: f32 = 4.;
 /// Padding on each side of a segment's label, at 100% zoom.
 const SEGMENT_PADDING: f32 = 6.;
 /// The text size of the strip and of its dropdowns, at 100% zoom.
@@ -122,12 +125,27 @@ impl EditorView {
         }
         let (path, _) = self.breadcrumb_path(cx)?;
         let files = path.len();
-        let mut labels: Vec<String> = path.into_iter().map(|segment| segment.label).collect();
+        let mut labels: Vec<(String, IconRef)> = path
+            .into_iter()
+            .map(|segment| {
+                let icon = if segment.file {
+                    IconRef::File {
+                        file: segment.label.clone(),
+                    }
+                } else {
+                    IconRef::Folder {
+                        folder: segment.label.clone(),
+                    }
+                };
+                (segment.label, icon)
+            })
+            .collect();
         labels.extend(
             self.symbol_segments(cx)
                 .into_iter()
-                .map(|symbol| symbol.label),
+                .map(|symbol| (symbol.label, IconRef::Name(symbol.kind.icon()))),
         );
+        let icons = crate::app::settings::boolean(crate::app::settings::BREADCRUMBS_ICONS, cx);
         let theme = theme(cx);
         let muted = theme.paint_color(color::BREADCRUMBS_FOREGROUND);
         let active = theme.paint_color(color::BREADCRUMBS_ACTIVE_FOREGROUND);
@@ -157,9 +175,14 @@ impl EditorView {
         let mut dropped = 0;
         if available > px(0.) {
             let separator = measure(SEPARATOR);
+            let icon = if icons {
+                size + crate::app::zoom::rems(ICON_GAP).to_pixels(rem)
+            } else {
+                px(0.)
+            };
             let widths: Vec<Pixels> = labels
                 .iter()
-                .map(|label| measure(label) + padding * 2. + separator)
+                .map(|(label, _)| measure(label) + padding * 2. + separator + icon)
                 .collect();
             let mut total: Pixels = widths.iter().copied().sum();
             while dropped + 1 < files && total > available - padding * 2. {
@@ -175,43 +198,61 @@ impl EditorView {
             bounds.clear();
             bounds.resize(full, Bounds::default());
         }
-        let children = labels.into_iter().enumerate().flat_map(|(shown, label)| {
-            let index = dropped + shown;
-            let selector = format!("breadcrumb-{index}");
-            let place = bounds.clone();
-            let segment = div()
-                .id(SharedString::from(selector.clone()))
-                .debug_selector(move || selector)
-                .on_prepaint(move |bounds, _, _| {
-                    if let Some(slot) = place.borrow_mut().get_mut(index) {
-                        *slot = bounds;
-                    }
-                })
-                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                .on_click(cx.listener(move |this, _, window, cx| {
-                    let Some(click) = this.breadcrumb_click(Some(index), window, cx) else {
-                        return;
-                    };
-                    cx.emit(click.clone());
-                    // Open it once this event has been handled.
-                    cx.defer(move |cx| crate::app::product::open_breadcrumb_dropdown(click, cx));
-                }))
-                .flex_shrink_0()
-                .px(crate::app::zoom::rems(SEGMENT_PADDING))
-                .rounded(crate::app::zoom::rems(crate::app::tokens::radius::SM))
-                .text_color(if shown == last { active } else { muted })
-                .hover(move |style| style.bg(hover))
-                .child(label)
-                .into_any_element();
-            let separator = (shown != last).then(|| {
-                div()
+        let children = labels
+            .into_iter()
+            .enumerate()
+            .flat_map(|(shown, (label, icon))| {
+                let index = dropped + shown;
+                let selector = format!("breadcrumb-{index}");
+                let place = bounds.clone();
+                let segment = div()
+                    .id(SharedString::from(selector.clone()))
+                    .debug_selector(move || selector)
+                    .on_prepaint(move |bounds, _, _| {
+                        if let Some(slot) = place.borrow_mut().get_mut(index) {
+                            *slot = bounds;
+                        }
+                    })
+                    .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        let Some(click) = this.breadcrumb_click(Some(index), window, cx) else {
+                            return;
+                        };
+                        cx.emit(click.clone());
+                        // Open it once this event has been handled.
+                        cx.defer(move |cx| {
+                            crate::app::product::open_breadcrumb_dropdown(click, cx)
+                        });
+                    }))
                     .flex_shrink_0()
-                    .text_color(muted)
-                    .child(SEPARATOR)
-                    .into_any_element()
+                    .flex()
+                    .flex_row()
+                    .items_center()
+                    .gap(crate::app::zoom::rems(ICON_GAP))
+                    .px(crate::app::zoom::rems(SEGMENT_PADDING))
+                    .rounded(crate::app::zoom::rems(crate::app::tokens::radius::SM))
+                    .text_color(if shown == last { active } else { muted })
+                    .hover(move |style| style.bg(hover))
+                    .when(icons, |segment| {
+                        segment.child(
+                            div()
+                                .debug_selector(move || format!("breadcrumb-icon-{index}"))
+                                .child(crate::app::icons::AppIcon::new(
+                                    crate::app::icons::ref_definition(&icon, false, cx),
+                                )),
+                        )
+                    })
+                    .child(label)
+                    .into_any_element();
+                let separator = (shown != last).then(|| {
+                    div()
+                        .flex_shrink_0()
+                        .text_color(muted)
+                        .child(SEPARATOR)
+                        .into_any_element()
+                });
+                [Some(segment), separator].into_iter().flatten()
             });
-            [Some(segment), separator].into_iter().flatten()
-        });
         Some(
             div()
                 .id("breadcrumbs")

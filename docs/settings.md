@@ -92,6 +92,7 @@ and `icons.pack` when the user runs Select Icon Pack.
 | `workbench.bottomDockLayout` | string | `"contained"` | Global; an unknown value is `contained` | native | Where the bottom slots sit: `"contained"` under the center between the side slots, or `"full"` across the window width under them. |
 | `workbench.toolStripes` | boolean | `true` | Global | native | Show a stripe of tool buttons on the left and right window edges. |
 | `breadcrumbs.visible` | boolean | `true` | Global | native | Show the path of a file above its editor's text. |
+| `breadcrumbs.icons` | boolean | `true` | Global | native | Show an icon before each breadcrumb segment. |
 | `statusBar.visible` | boolean | `true` | Global | native | Show the status bar below the workbench. |
 | `statusBar.hiddenItems` | strings | `[]` | Global | native | IDs of status bar items the bar skips; hidden items keep running. |
 | `notifications.popups` | boolean | `true` | Global | native | Show notices as popup cards; with `false` they are only recorded. |

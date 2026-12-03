@@ -97,6 +97,8 @@ pub const WORKBENCH_TOOL_STRIPES: &str = "workbench.toolStripes";
 pub const STATUS_BAR_VISIBLE: &str = "statusBar.visible";
 /// Whether editors of files show the breadcrumb strip above their text.
 pub const BREADCRUMBS_VISIBLE: &str = "breadcrumbs.visible";
+/// Whether breadcrumb segments show an icon before their label.
+pub const BREADCRUMBS_ICONS: &str = "breadcrumbs.icons";
 /// IDs of status items the bar skips.
 pub const STATUS_BAR_HIDDEN_ITEMS: &str = "statusBar.hiddenItems";
 /// Whether notices pop up as cards in the window.
@@ -513,6 +515,12 @@ fn native_definitions() -> Vec<SettingDefinition> {
             value_type: SettingType::Boolean,
             default: true.into(),
             description: "Show the path of a file above its editor's text".into(),
+        },
+        SettingDefinition {
+            key: BREADCRUMBS_ICONS.into(),
+            value_type: SettingType::Boolean,
+            default: true.into(),
+            description: "Show an icon before each breadcrumb segment".into(),
         },
         SettingDefinition {
             key: STATUS_BAR_HIDDEN_ITEMS.into(),

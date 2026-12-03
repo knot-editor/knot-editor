@@ -345,7 +345,9 @@ keeps the file's. After the file's segment come the names of the symbols
 around the caret, outermost first (`breadcrumbs::symbol_chain`). `EditorView`
 reads the document's symbols 150 ms after a change and keeps the last ones
 until it has newer, so the strip does not flicker while a parse runs. Painting
-never calls JavaScript, and the colors are the `breadcrumbs.*` keys.
+never calls JavaScript, and the colors are the `breadcrumbs.*` keys. Each
+segment has an icon before its label (a folder's, the file's, or the symbol
+kind's) unless `breadcrumbs.icons` is off.
 
 Clicking a segment opens a dropdown under it, owned by the window
 (`src/app/product/breadcrumbs.rs`), listing the segment's folder, or for the
