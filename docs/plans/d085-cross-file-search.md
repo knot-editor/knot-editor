@@ -45,7 +45,7 @@ Each search gets its own tab, and a bar on the tab changes its search.
 - A preview pane in the popup.
 - Replace across files.
 
-## Decided at checkpoint 3
+## Decided at checkpoint 4
 
 - Whether the picker gets native option toggles or another way to set them.
 - Whether the popup streams results or answers each query with a capped set.
@@ -82,7 +82,7 @@ Validation: an extension test of the operation and of opening a match;
 prototype-level otherwise.
 
 Review gate: the user tries the popup on real projects (`Find in Files` from
-the palette) and settles the "Decided at checkpoint 3" points.
+the palette) and settles the "Decided at checkpoint 4" points.
 
 Implementation context: the operation goes in
 `src/app/extensions/host/handlers.rs` beside `search_files` (`searchFiles`),
@@ -93,14 +93,37 @@ rows (`extensions/@knot/search-everywhere/src/searchEverywhere.ts`, `rows.ts`,
 `location.ts` for opening at a position). Picker rendering is in
 `src/app/picker.rs`, with transient plumbing in `src/app/transient.rs`.
 
-### 3. Decide the final shape
+### 3. One find implementation
+
+Deliverables: one compiled query, built from a pattern and `FindOptions` on
+grep-regex's `RegexMatcher`, serves both buffer find and the file scanner.
+`FindOptions` is the only matching options type; the scanner's include and
+exclude globs become a separate file filter argument. One function yields the
+matches in a text, applying whole words by the editor's word classes and
+`per_line`. Buffers compile it so a regular expression can span lines; files
+compile it with a line terminator for grep-searcher, so a pattern that needs a
+line break is invalid there. `BufferModel::find` and `replace_matches` use it,
+with replacement templates over grep-matcher's captures, and the hand-written
+literal matcher and its case fold go away: case-insensitive literals fold as
+the regex engine does.
+
+Validation: the existing find and replace tests pass, adjusted only where the
+engine's case folding differs, and the text search tests pass unchanged.
+
+Review gate: the user reviews the unified implementation.
+
+Implementation context: `crates/knot-model/src/buffer/find.rs` and
+`crates/knot-model/src/files/text_search.rs`; move the query to its own module
+if both callers make that clearer.
+
+### 4. Decide the final shape
 
 Deliverables: this plan updated with the decisions, and the later checkpoints
 adjusted. Add any deferred items to the roadmap.
 
 Review gate: the user approves the revised plan.
 
-### 4. Generated text view (D027 slice)
+### 5. Generated text view (D027 slice)
 
 Deliverables: an extension creates a center tab over a private read-only
 buffer that it replaces whole, with per-line actions (Enter or click run a
@@ -122,7 +145,7 @@ without persistence and preview behavior. Keep semantic identities beside the
 buffer, as the generated-text design prescribes. Update D027 in the roadmap to
 say what remains.
 
-### 5. Results tab and search bar
+### 6. Results tab and search bar
 
 Deliverables: Cmd+Enter in the popup opens a results tab. A bar on the tab
 (query, toggles, glob field) re-searches it. Enter or click on a match opens
@@ -137,13 +160,13 @@ refreshes.
 
 Implementation context: the tab is a composite whose layout is an editor
 member for the query (`gutter: false`), a toolbar with `toggled` actions, an
-editor for globs, and the generated view from checkpoint 4. Mirror the
+editor for globs, and the generated view from checkpoint 5. Mirror the
 `@knot/find` toggles (`extensions/@knot/find/src/extension.ts`).
 
-### 6. Hardening and docs
+### 7. Hardening and docs
 
 Deliverables: cancellation of superseded searches end to end, limits and
-long-line trimming, the checkpoint 3 choices on unsaved documents and
+long-line trimming, the checkpoint 4 choices on unsaved documents and
 streaming, and documentation. That covers the architecture references
 (documents and persistence, semantic UI), a decision entry for the native
 scanner and the generated view, and the updated ignore-policy decision.
