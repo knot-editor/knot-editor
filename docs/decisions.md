@@ -111,6 +111,9 @@ touches.
 - [Breadcrumb dropdowns](decisions/semantic-ui.md#breadcrumb-dropdowns):
   native anchored popup over the centered picker; nested lists over a tree;
   ignored entries dimmed.
+- [Document symbols](decisions/semantic-ui.md#document-symbols): one
+  asynchronous revision-tagged read with a native fallback for future language
+  servers; tree-sitter tags queries.
 - [Generated text surfaces](decisions/semantic-ui.md#generated-text-surfaces):
   ordinary buffers and views; documents have no generated state; interactive
   views are package buffers with line actions in composites; tool windows show

@@ -413,10 +413,36 @@ nested lists rather than expanding a tree, as IntelliJ and Xcode do, so a
 list never grows taller than the window and each level keeps one query. Rows
 come from `files::list` with the window's ignore policy, which dims ignored
 entries instead of hiding them from a path the user is already on. The popup
-state is model data with no file-specific policy, so the symbol segments of
-D236 can reuse it.
+state is model data with no file-specific policy, so the symbol segments hold
+symbol rows in the same stack.
 
 Reference: [breadcrumbs](../architecture/editor-and-languages.md#breadcrumbs).
+
+## Document symbols
+
+Every surface (Go to Symbol, the outline, breadcrumb segments) reads symbols
+through one asynchronous, revision-tagged read and one change notification, and
+none learns where they came from. Today the source is a per-language `symbols`
+query over the syntax tree. Language servers can later answer the same read,
+with the tree-sitter symbols as the fallback when none serves the language, as
+Emacs's imenu takes eglot's symbols when a server runs and tree-sitter's
+otherwise. The provider contract is not built: nothing would serve it, and
+the asynchronous, revision-tagged shape is what keeps a server from changing
+consumers. A symbol is shaped like a language server's document symbol so both
+sources map onto it.
+
+Queries follow the tree-sitter tags convention (`@definition.<kind>` and
+`@name`), as Helix and GitHub do, rather than a Knot-specific capture scheme, so
+upstream `tags.scm` files adapt with light edits. Upstream has no Rust `impl`
+blocks, so Knot's query captures them as symbols named after their type.
+Kinds are one Knot list covering language servers' kinds, the tags kinds
+without an equivalent, and what non-code languages need; an unknown kind fails
+the query. The query runs on the foreground and is cached per revision
+(36 ms on the 50,000-line benchmark, see [benchmarks](../reports/benchmarks.md)),
+so consumers debounce their reads instead of the model moving the work off it.
+
+Reference: [syntax highlighting and languages](../architecture/editor-and-languages.md),
+[breadcrumbs](../architecture/editor-and-languages.md#breadcrumbs).
 
 ## Generated text surfaces
 
