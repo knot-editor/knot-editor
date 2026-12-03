@@ -7,9 +7,10 @@ Related: [benchmarks](../reports/benchmarks.md) (model-level Criterion suite),
 
 ## Outcome
 
-Before the public launch, Knot has numbers for what a new user tries first:
-how long it takes to start, how it handles very large files, and how it handles
-a large repository. Those numbers sit next to Zed, Sublime Text, and VS Code.
+Before the public launch, Knot has numbers for what someone feels while
+working in it: typing latency, very large files, a large repository, and how
+it holds up after a long session, plus a single startup comparison for first
+impressions. Those numbers sit next to Zed, Sublime Text, and VS Code.
 Whatever stands out gets fixed, and every fix gets a guard against regressions.
 
 ## Design
@@ -25,10 +26,11 @@ Whatever stands out gets fixed, and every fix gets a guard against regressions.
   repeatably. A `just` recipe wraps this, like `walk-bench` and `grep-bench`.
 - **Hotspots** are found with samply (or Instruments) on a release build. No
   profiler integration is built into Knot.
-- **Comparisons** use one outside method for every editor: a 60 fps screen
-  recording, counting frames from launch to readable content, plus
-  `hyperfine` where an editor can be timed to completion. Memory is read with
-  `footprint` / Activity Monitor. Methods and editor versions go in the report.
+- **Comparisons** use one outside method for every editor: a high-speed
+  screen or camera recording, counting frames from launch to readable content
+  and from keystroke to the glyph on screen, plus `hyperfine` where an editor
+  can be timed to completion. Memory is read with `footprint` / Activity
+  Monitor. Methods and editor versions go in the report.
 - **No timing in CI**, because it's too noisy. Each fixed hotspot gets a
   Criterion bench in the existing suite or a focused test at the lowest
   boundary that catches it. The instrumentation and recipes stay so the report
@@ -38,20 +40,29 @@ Whatever stands out gets fixed, and every fix gets a guard against regressions.
 
 ### Cases
 
-- **Startup** (warm cache): an empty session; a restored session with about
-  10 tabs across two windows; and `knot <file>` launching straight into a file.
+- **Startup** (warm cache), one comparison only: an empty session and
+  `knot <file>` launching straight into a file. No deep dive; a cost that
+  stands out becomes a roadmap item.
+- **Typing latency**: keystroke to glyph in a small file, in a large
+  highlighted file, and with completion and other extension activity running.
 - **Large files**: generated 10 MB and 100 MB source files, plus a minified
   file whose single line is several MB. For each: time to open (readable and
   highlighted), typing, scrolling top to bottom, find, and memory.
 - **Large repository**: something the size of the Linux kernel (about 80k
   files). Measure time until the file index is ready, file-picker queries,
   workspace text search, and Git status and change gutter on open.
+- **Long session**: a working day's soak with many files open, edits, a
+  terminal, and searches, scripted where Knot's own commands allow and manual
+  otherwise. Memory (`footprint`) and typing latency at the start and the end,
+  plus whatever grows in between (extension isolates, recovery and state
+  databases).
 
 ### Exclusions
 
 - A scripted harness that drives the real app and measures input-to-paint
-  latency. It's added only if checkpoint 2 shows typing latency is a real
-  problem.
+  latency. Typing latency is measured from recordings; the harness is added
+  only if those show a real problem.
+- A restored-session startup case (`KNOT_PERF_PROFILE` keeps it possible).
 - JetBrains IDEs (hard to compare like for like), Emacs, and other editors.
 - Cold-cache startup and files of 1 GB and larger, unless checkpoint 2 shows a
   reason to cover them.
