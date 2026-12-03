@@ -53,7 +53,7 @@ libghostty-bindings:
 
 # Vendor a grammar from its release in crates/knot-grammars/grammars/sources.toml (needs the tree-sitter CLI when the tag lacks parser.c)
 vendor-grammar id:
-    scripts/vendor-grammar.sh {{id}}
+    scripts/vendor-grammar.py {{id}}
 
 # Run Knot
 run:
