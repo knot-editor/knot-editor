@@ -69,20 +69,23 @@ hold the analyses that support some items.
     startup time, opening and editing very large files, and opening a large
     repository, compare with other native editors, and fix what stands out.
 
-- **D245 — Benchmarks for the foreground budgets**
+- **D245 — Benchmarks of core operations**
   - Depends on: none
-  - Description: The 1 ms syntax foreground budget, the indent budget, and
-    typing latency on large documents came from ignored measurement tests that
-    nothing ran, and they were deleted. Commit `6cce7791` still has them
+  - Description: Core operations have no benchmarks, only ad hoc example
+    programs (`walk_bench`, `grep_bench`) that print timings. The 1 ms syntax
+    foreground budget, the indent budget, and typing latency on large
+    documents came from ignored measurement tests that nothing ran, and they
+    were deleted. Commit `6cce7791` still has them
     (`syntax_costs_on_large_rust_files`, `indent_reparse_costs_on_large_files`,
     `injection_costs_on_a_large_markdown_file`,
     `typing_stage_costs_on_the_large_markdown_document`,
     `typing_costs_on_large_documents`, `snapshot_cost_on_large_buffer`,
     `measure_isolate_cost`, `measure_bundled_package_memory`,
     `measure_extension_key_latency`, `measure_selection_notification_latency`).
-    Write proper Rust benchmarks, with a `just` recipe, for the budgets worth
-    guarding, such as parsing and typing on `large_documents`, when a change
-    could regress them.
+    Write benchmarks with a real harness (criterion or divan) and a `just`
+    recipe for the operations worth guarding: parsing and typing on
+    `large_documents`, buffer edits and snapshots, find, the file walk and
+    index, and text search. Do it when a change could regress them.
 
 - **D252 — Rethink how document events reach their consumers**
   - Depends on: none
