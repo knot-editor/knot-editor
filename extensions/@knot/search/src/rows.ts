@@ -6,9 +6,6 @@ import type { PickerAnswer, PickerRow, PickerSection, TextSearchResult } from "k
 /** The most UTF-16 units of a line a row shows. */
 export const MAX_LABEL = 200;
 
-/** The section of the row that says more lines matched than are shown. */
-const MORE_SECTION = "more:";
-
 /** A match a row opens: the file, the zero-based line, and the UTF-16 range
  * of the line's text that matched. */
 export type Match = { uri: string; line: number; start: number; end: number };
@@ -53,9 +50,10 @@ export function labelFor(text: string, ranges: readonly (readonly [number, numbe
 
 /**
  * The picker answer for a search's results. With several roots a file's
- * header starts with its root's name.
+ * header starts with its root's name. The footer names `key`, which opens the
+ * results in a tab, and how many lines are listed.
  */
-export function answerFor(result: TextSearchResult, severalRoots: boolean): PickerAnswer {
+export function answerFor(result: TextSearchResult, severalRoots: boolean, key: string): PickerAnswer {
   const rows: PickerRow[] = [];
   const sections: PickerSection[] = [];
   for (const file of result.files) {
@@ -73,12 +71,8 @@ export function answerFor(result: TextSearchResult, severalRoots: boolean): Pick
       });
     }
   }
-  if (result.more) {
-    sections.push({ id: MORE_SECTION, label: null });
-    const shown = rows.length;
-    rows.push({ id: MORE_SECTION, label: `Showing the first ${shown} matches`, disabled: true, section: MORE_SECTION });
-  }
-  return { rows, sections };
+  const lines = `${rows.length} matching ${rows.length === 1 ? "line" : "lines"}`;
+  return { rows, sections, footer: `${key} Open results in a tab · ${result.more ? `first ${lines}` : lines}` };
 }
 
 /** An answer of one disabled row saying why nothing is listed. */

@@ -1,0 +1,137 @@
+import assert from "node:assert/strict";
+import { beforeEach, test } from "node:test";
+import type { ExtensionBuffer } from "knot";
+import * as host from "knot/testing";
+import { FIND_IN_FILES_COMMAND, start } from "../src/extension.js";
+import { NEXT_RESULT, PREVIOUS_RESULT, REFRESH_RESULTS, RESULTS_BAR } from "../src/resultsTab.js";
+import type { ResultMatch } from "../src/results.js";
+import { rowId } from "../src/rows.js";
+
+const ROOT = "file:///work/app";
+const MAIN = `${ROOT}/src/main.rs`;
+
+beforeEach(async () => {
+  host.reset();
+  host.seedFile(MAIN, "fn main() {\n    let é = Main;\n    main();\n}\n");
+  host.seedFile(`${ROOT}/README.md`, "Run main.\n");
+  host.openWindow({ roots: [ROOT] });
+  await start();
+});
+
+/** Opens a results tab from the popup as Cmd+Enter would. */
+async function openTab(query: string, highlighted: string | null = null, toggled: string[] = []) {
+  host.answer("showPicker", { kind: "query", query, toggled, highlighted });
+  await host.run(FIND_IN_FILES_COMMAND);
+  const composite = host.composites().at(-1)!;
+  const editor = composite.layout.children[0] as { buffer: ExtensionBuffer };
+  return { composite, buffer: editor.buffer };
+}
+
+async function text(buffer: ExtensionBuffer) {
+  return (await buffer.snapshot()).text;
+}
+
+function field(id: string) {
+  return host.editorBars().bars.find((bar) => bar.id === RESULTS_BAR)?.fields.find((candidate) => candidate.id === id)?.text;
+}
+
+function message() {
+  return host.editorBars().bars.find((bar) => bar.id === RESULTS_BAR)?.message;
+}
+
+test("the popup's footer offers the tab and counts the lines it lists", async () => {
+  host.query("main");
+  host.answer("showPicker", { kind: "dismissed" });
+  await host.run(FIND_IN_FILES_COMMAND);
+  const [empty, matched] = host.pickerFooters();
+  assert.match(empty ?? "", /Open a search tab$/);
+  assert.match(matched ?? "", /Open results in a tab · 4 matching lines$/);
+});
+
+test("Cmd+Enter opens a tab listing the results, the caret on the highlighted match", async () => {
+  const highlighted = rowId({ uri: MAIN, line: 1, start: 12, end: 16 });
+  const { composite, buffer } = await openTab("main", highlighted);
+  assert.equal(composite.tab.title, "Find: main");
+  assert.equal(composite.kind, "search.results");
+  assert.equal(
+    await text(buffer),
+    "README.md\n  1: Run main.\n\nsrc/main.rs\n  1: fn main() {\n  2: let é = Main;\n  3: main();\n",
+  );
+  assert.equal(message(), "4 matches in 2 files");
+  // The bar starts with the popup's search, and the text keeps the focus.
+  assert.equal(field("query"), "main");
+  assert.equal(host.editorBars().focus, null);
+  // The caret starts on "Main", after "  2: let é = ".
+  const caret = Buffer.byteLength("README.md\n  1: Run main.\n\nsrc/main.rs\n  1: fn main() {\n  2: let é = ");
+  assert.equal(host.editorView().caret, caret);
+  const actions = host.lineActions(buffer);
+  assert.equal(actions[3] === null || typeof actions[3] === "string" ? null : actions[3]!.name, "search.open-result");
+  assert.equal(actions[2], null);
+});
+
+test("an empty query opens a tab with the bar's query field focused", async () => {
+  const { composite, buffer } = await openTab("");
+  assert.equal(composite.tab.title, "Find in Files");
+  assert.equal(await text(buffer), "");
+  assert.deepEqual(host.editorBars().focus, { bar: RESULTS_BAR, field: "query" });
+});
+
+test("a line opens its match, found again when the file changed", async () => {
+  const { buffer } = await openTab("main", null, ["case"]);
+  // "main();" on the third line moves down one line, and its indent changes.
+  host.seedFile(MAIN, "fn main() {\n    let é = Main;\n\n  main();\n}\n");
+  const action = host.lineActions(buffer)[5] as { name: string; arguments: ResultMatch };
+  assert.equal(action.arguments.line, 2);
+  await host.run(action.name, { arguments: action.arguments });
+  const opened = host.documentIds().map((id) => host.document(id).resourceUri);
+  assert.deepEqual(opened, [MAIN]);
+  const start = Buffer.byteLength("fn main() {\n    let é = Main;\n\n  ");
+  assert.deepEqual([host.editorView().anchor, host.editorView().caret], [start, start + 4]);
+});
+
+test("the bar searches again as its query, files, and toggles change", async () => {
+  const { composite, buffer } = await openTab("main");
+  await host.typeInBar(RESULTS_BAR, "query", "Main");
+  assert.equal(composite.tab.title, "Find: Main");
+  await host.clickBarControl(RESULTS_BAR, "case");
+  assert.equal(await text(buffer), "src/main.rs\n  2: let é = Main;\n");
+  assert.equal(host.editorBars().bars[0]!.toggles.find((toggle) => toggle.id === "case")!.active, true);
+  await host.clickBarControl(RESULTS_BAR, "case");
+  await host.typeInBar(RESULTS_BAR, "files", "!*.rs");
+  assert.equal(await text(buffer), "README.md\n  1: Run main.\n");
+  await host.typeInBar(RESULTS_BAR, "query", "(");
+  await host.clickBarControl(RESULTS_BAR, "regex");
+  assert.equal(await text(buffer), "");
+  assert.match(message() ?? "", /regular expression|unclosed|group/i);
+});
+
+test("Refresh searches again for the files as they are now", async () => {
+  const { buffer } = await openTab("Run");
+  host.seedFile(`${ROOT}/README.md`, "Run main.\nRun it.\n");
+  await host.run(REFRESH_RESULTS);
+  assert.equal(await text(buffer), "README.md\n  1: Run main.\n  2: Run it.\n");
+  assert.equal(message(), "2 matches in 1 file");
+});
+
+test("Next and Previous Result step through the last tab's matches, wrapping, and open each", async () => {
+  await openTab("main", null, ["case"]);
+  const selected = () => [host.editorView().anchor, host.editorView().caret];
+  const third = Buffer.byteLength("fn main() {\n    let é = Main;\n    ");
+  // The caret starts on the first match, in README.md; Next opens the second.
+  await host.run(NEXT_RESULT);
+  assert.deepEqual(selected(), [3, 7]);
+  // From the opened file, the keys step on through the tab used last.
+  await host.run(NEXT_RESULT);
+  assert.deepEqual(selected(), [third, third + 4]);
+  await host.run(NEXT_RESULT);
+  assert.equal(host.document(host.documentIds().at(-1)!).resourceUri, `${ROOT}/README.md`);
+  assert.deepEqual(selected(), [4, 8]);
+  await host.run(PREVIOUS_RESULT);
+  assert.deepEqual(selected(), [third, third + 4]);
+});
+
+test("closing the tab stops the result keys", async () => {
+  const { composite } = await openTab("main");
+  await host.closeComposite(composite);
+  assert.equal(await host.run(NEXT_RESULT), "unavailable");
+});

@@ -116,13 +116,27 @@ results into lines, opening, re-locating, and re-searching from the bar.
 Review gate: the user runs a search, opens the tab, edits a file, and
 refreshes.
 
-Implementation context: the tab is a composite whose layout is an editor
-member for the query (`gutter: false`), a toolbar with `toggled` actions, an
-editor for globs, and the generated view from checkpoint 4. File names are
-`bold` and line numbers, right-aligned, `text` decorations in colors the
-package defines (`search.fileName`, `search.lineNumber`), as the checkpoint 4
-test view showed. Mirror the
-`@knot/find` toggles (`extensions/@knot/find/src/extension.ts`).
+Implementation context: the tab is a composite holding the generated view
+from checkpoint 4. File names are `bold` and line numbers, right-aligned,
+`text` decorations in colors the package defines (`search.fileName`,
+`search.lineNumber`), as the checkpoint 4 test view showed.
+
+Scope decisions while implementing:
+
+- The search bar is an editor bar on the results editor (fields, toggles, a
+  message, and buttons, as `@knot/find` uses), not separate layout members.
+  A new bar field may start with `text`, so the bar starts filled in without
+  taking focus.
+- The popup's Cmd+Enter is a new picker result rather than extra fields on
+  `selected`: with `acceptsQuery`, the alternate accept key settles
+  `{ kind: "query", query, toggled, highlighted }`, even on an empty query
+  or a disabled row. `onQuery` answers carry the `footer`.
+- The bar searches as it is typed in, one search at a time, the latest
+  edit searched once the running one ends. The files field takes
+  comma-separated globs, an exclude starting with `!`. A tab lists up to
+  10,000 lines.
+- Next/Previous Result (F4, Shift+F4) step through the tab used last, from
+  anywhere, and open each match. A header line opens its file's first match.
 
 ### 6. Hardening and docs
 

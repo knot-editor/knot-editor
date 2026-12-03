@@ -174,6 +174,7 @@ function emptyState() {
     pickerQueries: [] as ({ query: string } | { tab: string } | { toggle: string })[],
     pickerRows: [] as (readonly Knot.PickerRow[])[],
     pickerSections: [] as (readonly Knot.PickerSection[] | null)[],
+    pickerFooters: [] as (string | null)[],
     inputValues: [] as string[],
     inputMessages: [] as (string | null)[],
     inputFeedback: [] as (readonly Knot.InputCompletion[])[],
@@ -1248,6 +1249,11 @@ export function flipToggle(...ids: string[]) {
 /** The rows each `onQuery` call returned, in order. */
 export function pickerRows(): readonly (readonly Knot.PickerRow[])[] {
   return state.pickerRows;
+}
+
+/** The footer each `onQuery` answer brought, in order; null for none. */
+export function pickerFooters(): readonly (string | null)[] {
+  return state.pickerFooters;
 }
 
 /** The sections each `onQuery` answer brought, in order; null for an answer
@@ -3500,6 +3506,7 @@ export const api: KnotApi = {
           const rows = "rows" in answer ? answer.rows : answer;
           state.pickerRows.push(rows);
           state.pickerSections.push("rows" in answer ? (answer.sections ?? null) : null);
+          state.pickerFooters.push("rows" in answer ? (answer.footer ?? null) : null);
         };
         await ask();
         for (const next of asks) {

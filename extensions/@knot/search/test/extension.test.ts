@@ -70,8 +70,12 @@ test("a window without roots says so", async () => {
   assert.equal(host.pickerRows()[0]?.[0]?.label, "Open a folder to search its files");
 });
 
-test("the command and the toggle keys are bound", () => {
-  const keys = host.bindings().map((binding) => binding.key ?? "");
+test("the command, the result, and the toggle keys are bound", () => {
+  const bindings = host.bindings();
+  const keys = bindings.map((binding) => binding.key ?? "");
   assert.ok(keys.some((key) => key.endsWith("-shift-f")));
-  assert.equal(keys.filter((key) => /-alt-[cwr]$/.test(key)).length, 3);
+  assert.ok(keys.includes("f4") && keys.includes("shift-f4"));
+  // The toggles of the popup and of a results tab's bar.
+  const toggles = bindings.filter((binding) => /-alt-[cwr]$/.test(binding.key ?? ""));
+  assert.deepEqual(toggles.map((binding) => binding.view), ["picker", "bar", "picker", "bar", "picker", "bar"]);
 });

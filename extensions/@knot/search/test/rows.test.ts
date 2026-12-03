@@ -24,7 +24,7 @@ const result = {
 };
 
 test("each file is a section headed by its path, with a row per line", () => {
-  const answer = answerFor(result, false);
+  const answer = answerFor(result, false, "⌘↵");
   assert.deepEqual(answer.sections, [
     { id: "file:///work/app/src/main.rs", label: "src/main.rs" },
     { id: "file:///work/app/README.md", label: "README.md" },
@@ -40,7 +40,7 @@ test("each file is a section headed by its path, with a row per line", () => {
 });
 
 test("a row's ID names the file, line, and first match", () => {
-  const [, second] = answerFor(result, false).rows;
+  const [, second] = answerFor(result, false, "⌘↵").rows;
   assert.deepEqual(parseRowId(second!.id), { uri: "file:///work/app/src/main.rs", line: 4, start: 4, end: 8 });
   const match = { uri: "file:///a:b/c.rs", line: 10, start: 0, end: 2 };
   assert.deepEqual(parseRowId(rowId(match)), match);
@@ -48,15 +48,14 @@ test("a row's ID names the file, line, and first match", () => {
 });
 
 test("with several roots a header starts with its root's name", () => {
-  assert.equal(answerFor(result, true).sections?.[0]?.label, "app/src/main.rs");
+  assert.equal(answerFor(result, true, "⌘↵").sections?.[0]?.label, "app/src/main.rs");
 });
 
-test("a capped result ends with a disabled row", () => {
-  const answer = answerFor({ ...result, more: true }, false);
-  const last = answer.rows.at(-1)!;
-  assert.equal(last.label, "Showing the first 3 matches");
-  assert.equal(last.disabled, true);
-  assert.equal(answer.sections?.at(-1)?.label, null);
+test("the footer names the key that opens a tab and how many lines are listed", () => {
+  assert.equal(answerFor(result, false, "⌘↵").footer, "⌘↵ Open results in a tab · 3 matching lines");
+  const capped = answerFor({ ...result, more: true }, false, "⌘↵");
+  assert.equal(capped.footer, "⌘↵ Open results in a tab · first 3 matching lines");
+  assert.equal(capped.rows.length, 3);
 });
 
 test("a long line is cut, starting near a match far into it", () => {
