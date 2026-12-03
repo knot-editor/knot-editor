@@ -4884,6 +4884,37 @@ pub(crate) async fn editor_close_popover(
 }
 
 #[derive(Clone, Debug, PartialEq)]
+pub(crate) struct EditorFocusArguments {
+    pub authority: EditorAuthority,
+}
+impl HostArguments for EditorFocusArguments {
+    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
+        Ok(Self {
+            authority: EditorAuthority::decode(reader, 2)?,
+        })
+    }
+}
+
+/// Make the captured editor's tab its pane's active tab and focus it.
+#[host_operation("editorFocus")]
+pub(crate) async fn editor_focus(
+    context: HostContext,
+    arguments: EditorFocusArguments,
+) -> Result<(), AccessError> {
+    let request = context.request;
+    context.foreground(|host, cx| {
+        let (editor, window) =
+            host.contextual_editor_in_window(&request, arguments.authority, cx)?;
+        let window =
+            crate::app::product::find_window(&window, cx).ok_or(AccessError::InvalidTarget)?;
+        window
+            .update(cx, |window, cx| window.focus_editor(&editor, cx))
+            .then_some(())
+            .ok_or(AccessError::InvalidTarget)
+    })?
+}
+
+#[derive(Clone, Debug, PartialEq)]
 pub(crate) struct FocusBarFieldArguments {
     pub authority: EditorAuthority,
     pub id: String,

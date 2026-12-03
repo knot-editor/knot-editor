@@ -82,7 +82,9 @@ follows focus or a replacement, and rejects a tab target or a view that is not
 an editor, so a mode obtains a new handle from the next observation, and
 `onDidClose` runs once when the view leaves its tab's tree or its tab closes.
 A handle also sets the editor's key context and cursor style, as a modal
-package does, and listens for selection changes.
+package does, listens for selection changes, and `editor.focus()` moves focus
+to the editor: its tab becomes its pane's active tab, and an editor inside a
+composite becomes the composite's focused member.
 
 ```js
 const { snapshot } = await workbench.observe(() => {});

@@ -1091,6 +1091,9 @@ function editorFor(authority: Native) {
     async closeZone(id: unknown) {
       await request("editorCloseZone", authority, zoneId(id));
     },
+    async focus() {
+      await request("editorFocus", authority);
+    },
     async focusBarField(id: unknown, field: unknown, options?: Opts) {
       const text = options?.text ?? null;
       if (text !== null && typeof text !== "string") throw new TypeError("bar field text must be a string");

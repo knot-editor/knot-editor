@@ -62,6 +62,8 @@ type FakeTab = {
   /** The open popovers, bottom to top. */
   popovers: { id: string; anchor: { start: number; end: number } }[];
   barFocus: { bar: string; field: string } | null;
+  /** How many times an extension called `focus` on the editor. */
+  focusCount: number;
   /** Bar edit listeners of the long-lived handles bound to this tab, run
    * once per `typeInBar`. */
   barListeners: Set<(edit: Knot.EditorBarEdit) => void | Promise<void>>;
@@ -1067,6 +1069,7 @@ export function present(target: Knot.WindowTarget, id: Knot.DocumentId) {
     bars: [],
     popovers: [],
     barFocus: null,
+    focusCount: 0,
     barListeners: new Set(),
     popoverListeners: new Set(),
     zones: [],
@@ -1700,6 +1703,11 @@ export function editorReveal(window: Knot.WindowTarget = state.windows[0]!.targe
   return selectedTab(window).reveal;
 }
 
+/** How many times an extension focused the window's selected document editor. */
+export function editorFocusCount(window: Knot.WindowTarget = state.windows[0]!.target) {
+  return selectedTab(window).focusCount;
+}
+
 /** The key contexts set on the window's selected document editor, sorted. */
 export function keyContexts(window: Knot.WindowTarget = state.windows[0]!.target): string[] {
   return [...selectedTab(window).keyContexts].sort();
@@ -2082,6 +2090,9 @@ function editor(tab: FakeTab): Knot.Editor {
       const tab = live();
       tab.zones = tab.zones.filter((zone) => zone.id !== id);
     },
+    focus: async () => {
+      live().focusCount += 1;
+    },
     focusBarField: async (id, field, options) => {
       const tab = live();
       const target = tab.bars.find((bar) => bar.id === id)?.fields.find((f) => f.id === field);
@@ -2178,6 +2189,7 @@ function editorHandle(target: Knot.ViewNodeTarget): Knot.EditorHandle {
     closePopover: guard(live.closePopover),
     openZone: guard(live.openZone),
     closeZone: guard(live.closeZone),
+    focus: guard(live.focus),
     focusBarField: guard(live.focusBarField),
     barFields: guard(live.barFields),
     viewState: guard(live.viewState),

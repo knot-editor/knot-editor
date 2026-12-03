@@ -59,7 +59,7 @@ async function goToSymbol({ target, arguments: argument }: CommandContext) {
   const editor = await workbench.editor(info.statusView);
   await editor.setSelection({ anchor: offset, caret: offset }, { reveal: "center" });
   const gesture = (argument as { gesture?: unknown } | null)?.gesture;
-  if (gesture === "enter" || gesture === "doubleClick") await windows.focus(window);
+  if (gesture === "enter" || gesture === "doubleClick") await editor.focus();
 }
 
 export async function start() {

@@ -521,6 +521,11 @@ await commands.register("handle.captured", async (context) => {
 await commands.register("handle.move", async () => {
   await handle.setSelection({ anchor: 1, caret: 1 });
 });
+await commands.register("handle.focus", async () => {
+  let code = "ok";
+  try { await handle.focus(); } catch (error) { code = error.code; }
+  await workbench.writeClipboardText(code);
+});
 await commands.register("handle.report", async () => {
   let code = "ok";
   try { await handle.selection(); } catch (error) { code = error.code; }
@@ -554,6 +559,16 @@ fn load_handle_extension(
             .is_ok()
     });
     (host, key)
+}
+
+fn handle_focus(
+    window: &Entity<KnotWindow>,
+    native_window: impl WindowHandle,
+    cx: &mut TestAppContext,
+) -> String {
+    let execution = dispatch_product_command(window, native_window, "handle.focus", cx);
+    assert_eq!(wait_for_command(execution, cx), CommandOutcome::Completed);
+    cx.read(|cx| cx.read_from_clipboard().unwrap().text().unwrap())
 }
 
 fn handle_report(
@@ -614,6 +629,20 @@ fn editor_handle_outlives_its_command_and_rejects_once_its_view_is_gone(cx: &mut
         "ok:0:InvalidTarget"
     );
 
+    // Focusing the handle's editor returns to its pane after focus left it.
+    window.update(cx, |window, cx| {
+        let (pane, tab) = {
+            let workbench = window.workbench.read(cx);
+            let first = &workbench.panes()[0];
+            (first.id(), first.active_tab_id())
+        };
+        window.activate_tab(pane, tab, cx);
+    });
+    settle(cx);
+    assert_ne!(active_editor(&window, cx), editor);
+    assert_eq!(handle_focus(&window, native_window, cx), "ok");
+    assert_eq!(active_editor(&window, cx), editor);
+
     // Closing the tab ends the handle, once.
     let execution = dispatch_product_command(&window, native_window, "workbench.close-tab", cx);
     assert_eq!(wait_for_command(execution, cx), CommandOutcome::Completed);
@@ -626,6 +655,7 @@ fn editor_handle_outlives_its_command_and_rejects_once_its_view_is_gone(cx: &mut
         handle_report(&window, native_window, cx),
         "InvalidTarget:1:InvalidTarget"
     );
+    assert_eq!(handle_focus(&window, native_window, cx), "InvalidTarget");
 }
 
 #[gpui::test]

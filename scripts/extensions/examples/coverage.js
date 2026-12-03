@@ -304,6 +304,7 @@ export async function exerciseEditor(context) {
   await editor.focusBarField("coverage", "query", { text: "typed" });
   check((await editor.barFields("coverage")).query === "typed", "bar fields");
   await editor.focusBarField("coverage", "query");
+  await editor.focus();
   await editor.closeBar("coverage");
   const group = await editor.beginUndoGroup();
   await group[Symbol.asyncDispose]();

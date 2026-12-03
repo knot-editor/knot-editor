@@ -22,7 +22,7 @@ outline itself.
 Excluded: a generic `workbench.focus(target)` for trees and terminals; nothing
 needs it yet.
 
-## Checkpoint 1 — Editor focus API and the outline
+## Checkpoint 1 — Editor focus API and the outline ✅ (review gate pending)
 
 Deliverables: the `editorFocus` host operation and `EditorHandle.focus()`; the
 outline focuses the editor on double-click and Enter.

@@ -276,7 +276,6 @@ impl CompositeView {
 
     /// Treat the `index`th view as the one with focus, as its gaining focus
     /// does.
-    #[cfg(any(test, feature = "test-support"))]
     pub(crate) fn set_focused_leaf(&mut self, index: usize, cx: &mut Context<Self>) {
         if self.layout.set_focused_leaf(index) {
             cx.emit(ViewFocusChanged);

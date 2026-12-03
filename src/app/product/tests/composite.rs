@@ -107,6 +107,17 @@ const openViews = async (focusLog) => {
 };
 await commands.register("composite.open-views", () => openViews(false));
 await commands.register("composite.open-views-log", () => openViews(true));
+// Focuses the editor member `index` of the composite through a handle.
+const focusMember = (index) => async () => {
+  const { snapshot } = await workbench.observe(() => {});
+  const tab = snapshot.windows[0].panes.flatMap((pane) => pane.tabs).find((tab) => tab.kind === "composite");
+  const editors = [];
+  const collect = (node) => { if (node.kind === "editor") editors.push(node); node.children.forEach(collect); };
+  collect(tab.root);
+  await (await workbench.editor(editors[index].target)).focus();
+};
+await commands.register("composite.focus-member-0", focusMember(0));
+await commands.register("composite.focus-member-1", focusMember(1));
 await commands.register("composite.capture", async (context) => {
   check(context.editor !== null && context.buffer !== null, "editor and buffer captured");
   check(context.target.focusedView !== null, "focused view");
@@ -1050,6 +1061,33 @@ fn rows_and_columns_nest_as_composite_views_and_the_layout_names_the_focus(
     // The layout names the last editor, which is where the caret is.
     assert_eq!(info.focused_view.as_ref(), Some(&nested.children[1].target));
     assert_eq!(command_text(&window, cx), "c\n");
+}
+
+#[gpui::test]
+fn focusing_a_composite_editor_selects_its_tab_and_makes_it_the_focused_member(
+    cx: &mut TestAppContext,
+) {
+    let (window, native_window, _, _) = window_with_extension(cx);
+    run(&window, native_window, "composite.open-nested", cx);
+    focus_document_tab(&window, cx);
+    assert!(!active_tab_is_composite(&window, cx));
+    run(&window, native_window, "composite.focus-member-1", cx);
+    assert!(active_tab_is_composite(&window, cx));
+    let now = info(&window, cx);
+    assert_eq!(
+        now.focused_view.as_ref(),
+        Some(&composite_root(&now).children[1].children[0].target)
+    );
+    assert_eq!(command_text(&window, cx), "b\n");
+
+    focus_document_tab(&window, cx);
+    run(&window, native_window, "composite.focus-member-0", cx);
+    let now = info(&window, cx);
+    assert_eq!(
+        now.focused_view.as_ref(),
+        Some(&composite_root(&now).children[0].target)
+    );
+    assert_eq!(command_text(&window, cx), "a\n");
 }
 
 #[gpui::test]

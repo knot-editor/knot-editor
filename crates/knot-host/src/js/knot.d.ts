@@ -2498,6 +2498,12 @@ declare module "knot" {
      * @throws HostError with InvalidTarget or Cancelled. */
     closeZone(id: string): Promise<void>;
     /**
+     * Make the editor's tab its pane's active tab and focus it; for an editor
+     * in a composite, also make it the composite's focused member.
+     * @throws HostError with InvalidTarget or Cancelled.
+     */
+    focus(): Promise<void>;
+    /**
      * Give a field of the caller's bar `id` the editor's focus in place of its
      * text, first replacing the field's text with `text`, all selected, when
      * given; line breaks are dropped. Clicking the text or a field moves focus

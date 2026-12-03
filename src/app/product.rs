@@ -3030,6 +3030,45 @@ impl KnotWindow {
         cx.notify();
     }
 
+    /// Focus `editor`: its tab becomes its pane's active tab, and within a
+    /// composite it becomes the focused member. Whether a tab shows it.
+    pub(crate) fn focus_editor(
+        &mut self,
+        editor: &Entity<crate::app::editor::Editor>,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let workbench = self.workbench.read(cx);
+        let Some((pane, tab, composite)) = workbench.panes().iter().find_map(|pane| {
+            pane.tabs().iter().find_map(|tab| {
+                let shown = workbench
+                    .view_node(tab, cx)?
+                    .descendants()
+                    .iter()
+                    .any(|node| {
+                        node.editor
+                            .as_ref()
+                            .is_some_and(|view| view.read(cx).editor() == editor)
+                    });
+                shown.then(|| (pane.id(), tab.id(), workbench.composite_view(tab).cloned()))
+            })
+        }) else {
+            return false;
+        };
+        if let Some(composite) = composite {
+            composite.update(cx, |composite, cx| {
+                let index = composite.leaves().iter().position(|leaf| {
+                    leaf.editor()
+                        .is_some_and(|view| view.read(cx).editor() == editor)
+                });
+                if let Some(index) = index {
+                    composite.set_focused_leaf(index, cx);
+                }
+            });
+        }
+        self.activate_tab(pane, tab, cx);
+        true
+    }
+
     #[cfg(any(test, feature = "test-support"))]
     fn focus_active_editor(&mut self, cx: &mut Context<Self>) {
         self.focus_active_surface(cx);

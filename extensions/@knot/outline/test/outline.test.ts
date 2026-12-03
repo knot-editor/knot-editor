@@ -81,8 +81,12 @@ test("activating a row puts the caret at its symbol, and Enter focuses the edito
   await host.run(GO_TO_SYMBOL, { window, view: VIEW_ID, arguments: { gesture: "click", arguments: name!.arguments ?? null } });
   assert.equal((await editor.selection()).caret, at("name"));
   assert.equal(host.editorReveal(window), "center");
+  assert.equal(host.editorFocusCount(window), 0);
   await host.run(GO_TO_SYMBOL, { window, view: VIEW_ID, arguments: { gesture: "enter", arguments: { offset: 0 } } });
   assert.equal((await editor.selection()).caret, 0);
+  assert.equal(host.editorFocusCount(window), 1);
+  await host.run(GO_TO_SYMBOL, { window, view: VIEW_ID, arguments: { gesture: "doubleClick", arguments: { offset: 0 } } });
+  assert.equal(host.editorFocusCount(window), 2);
 });
 
 test("the tree selects the innermost symbol around the caret once it rests", async () => {
