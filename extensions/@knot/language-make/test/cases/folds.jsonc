@@ -1,0 +1,11 @@
+// Fold region cases; see the Rust package's folds.jsonc for the format.
+{
+  "languages": ["make"],
+  "regions": [
+    {
+      "name": "rules, conditionals, and defines fold",
+      "before": ["all: a.o", "\tcc a.o", "\tcc b.o", "", "B = 0", "ifeq ($(X),1)", "A = 1", "endif", "", "define V", "x", "endef"],
+      "after": ["0-2", "5-7", "9-11"]
+    }
+  ]
+}

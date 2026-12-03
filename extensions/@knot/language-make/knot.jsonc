@@ -1,0 +1,11 @@
+{
+  // Bundled Make syntax highlighting.
+  "name": "@knot/language-make",
+  "apiVersion": 1,
+  "version": "0.1.0",
+  "main": "dist/main.js",
+  "displayName": "Make",
+  "description": "Syntax highlighting and editing for Makefiles.",
+  "author": "Knot",
+  "license": "GPL-3.0-or-later AND Apache-2.0",
+}

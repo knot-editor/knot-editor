@@ -147,13 +147,15 @@ below any user entry with at least one fact and above global user values; see
 [languages API](../extension-api/languages-and-themes.md#setting-defaults).
 The architecture doc is updated in the wrap-up.
 
-### 2. Make
+### 2. Make ✅
 
 The `make` language claims `Makefile`, `makefile`, `GNUmakefile`, and `*.mk`,
 and sets `editor.insertSpaces: false`. It gets comments, brackets, folds where
 the grammar has rule and conditional nodes, and symbols for targets and
 variables. Bash is injected into recipes if the grammar exposes shell text.
-Use `tree-sitter-make`.
+Use `tree-sitter-make` (v1.1.1, 216 KB compiled). The grammar has no indents
+query: Enter keeps the recipe's tab. Bash is injected into recipe lines and
+`$(shell …)` calls.
 
 Review gate: `just check`, then open a sample Makefile. Check highlighting,
 Toggle Comment, that Enter in a recipe inserts a tab, and the symbols picker.

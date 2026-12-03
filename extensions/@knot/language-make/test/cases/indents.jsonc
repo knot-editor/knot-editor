@@ -1,0 +1,13 @@
+// Indentation cases, run through an editor view on each listed language; see
+// the TOML package's indents.jsonc for the format. Make has no indents query,
+// so Enter keeps the previous line's tab.
+{
+  "languages": ["make"],
+  "enter": [
+    {
+      "name": "after a recipe line",
+      "before": ["all:", "\tcc a.o‸"],
+      "after": ["all:", "\tcc a.o", "\t‸"]
+    }
+  ]
+}

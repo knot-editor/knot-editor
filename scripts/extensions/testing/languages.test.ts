@@ -6,6 +6,7 @@ import { LANGUAGES as go } from "../../../extensions/@knot/language-go/src/langu
 import { LANGUAGES as html } from "../../../extensions/@knot/language-html/src/languages.js";
 import { LANGUAGES as java } from "../../../extensions/@knot/language-java/src/languages.js";
 import { LANGUAGES as json } from "../../../extensions/@knot/language-json/src/languages.js";
+import { LANGUAGES as make } from "../../../extensions/@knot/language-make/src/languages.js";
 import { LANGUAGES as markdown } from "../../../extensions/@knot/language-markdown/src/languages.js";
 import { LANGUAGES as python } from "../../../extensions/@knot/language-python/src/languages.js";
 import { LANGUAGES as rust } from "../../../extensions/@knot/language-rust/src/languages.js";
@@ -17,9 +18,9 @@ import { LANGUAGES as xml } from "../../../extensions/@knot/language-xml/src/lan
 import { LANGUAGES as yaml } from "../../../extensions/@knot/language-yaml/src/languages.js";
 import { testLanguageSet } from "./languages.js";
 
-testLanguageSet([...css, ...go, ...html, ...java, ...json, ...markdown, ...python, ...rust, ...shellscript, ...sql, ...toml, ...typescript, ...xml, ...yaml]);
+testLanguageSet([...css, ...go, ...html, ...java, ...json, ...make, ...markdown, ...python, ...rust, ...shellscript, ...sql, ...toml, ...typescript, ...xml, ...yaml]);
 
-const bundled = [...css, ...go, ...html, ...java, ...json, ...markdown, ...python, ...rust, ...shellscript, ...sql, ...toml, ...typescript, ...xml, ...yaml];
+const bundled = [...css, ...go, ...html, ...java, ...json, ...make, ...markdown, ...python, ...rust, ...shellscript, ...sql, ...toml, ...typescript, ...xml, ...yaml];
 
 test("common file names, extensions, and interpreters are claimed", () => {
   const claimed = (key: "fileNames" | "fileExtensions" | "interpreters", value: string) =>
@@ -32,6 +33,8 @@ test("common file names, extensions, and interpreters are claimed", () => {
     ["shellscript", "fileNames", ".envrc"],
     ["shellscript", "fileNames", "PKGBUILD"],
     ["yaml", "fileNames", ".clang-format"],
+    ["make", "fileNames", "GNUmakefile"],
+    ["make", "fileExtensions", "mk"],
     ["toml", "fileNames", "uv.lock"],
     ["toml", "fileNames", "rust-toolchain"],
     ["python", "interpreters", "uv"],

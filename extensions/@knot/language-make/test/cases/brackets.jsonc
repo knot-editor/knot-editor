@@ -1,0 +1,17 @@
+// Bracket cases, run through an editor view on each group's languages; see
+// the TOML package's brackets.jsonc for the format.
+{
+  "languages": ["make"],
+  "type": [
+    {"name": "a variable reference closes", "before": ["a = $‸"], "text": "(", "after": ["a = $(‸)"]},
+    {"name": "a brace reference closes", "before": ["a = $‸"], "text": "{", "after": ["a = ${‸}"]},
+    {"name": "a string closes", "before": ["a = ‸"], "text": "\"", "after": ["a = \"‸\""]},
+    {"name": "a quote does not close inside a comment", "before": ["# say ‸"], "text": "\"", "after": ["# say \"‸"]}
+  ],
+  "jump": [
+    {"name": "away from brackets to the enclosing closer", "before": ["a = $(f ‸x)"], "after": ["a = $(f x‸)"]}
+  ],
+  "match": [
+    {"name": "a nested reference", "before": ["a = $(f $‸(x))"], "after": ["a = $(f $«(»x«)»)"]}
+  ]
+}

@@ -1,0 +1,20 @@
+// Comment toggling cases, run through the native toggle on the registered
+// configuration of each listed language. Each case toggles comments on
+// `before` and expects `after`.
+{
+  "languages": ["make"],
+  "cases": [
+    {
+      "name": "commenting a rule inserts # and a space",
+      "before": ["all: main.o", "\tcc -o app main.o"],
+      "after": ["# all: main.o", "# \tcc -o app main.o"]
+    },
+    {
+      "name": "uncommenting removes # and one space",
+      "before": ["# all: main.o", "# \tcc -o app main.o"],
+      "after": ["all: main.o", "\tcc -o app main.o"]
+    },
+    { "name": "a token without a space is stripped alone", "before": ["#x"], "after": ["x"] },
+    { "name": "blank lines are left alone", "before": ["# a", "", "#b"], "after": ["a", "", "b"] }
+  ]
+}

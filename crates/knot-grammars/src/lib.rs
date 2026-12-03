@@ -53,6 +53,11 @@ grammar!(
     tree_sitter_json
 );
 grammar!(
+    /// The make grammar.
+    MAKE,
+    tree_sitter_make
+);
+grammar!(
     /// The markdown grammar.
     MARKDOWN,
     tree_sitter_markdown

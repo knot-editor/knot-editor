@@ -5,6 +5,7 @@ fn main() {
         "language-html",
         "language-java",
         "language-json",
+        "language-make",
         "language-markdown",
         "language-python",
         "language-rust",
