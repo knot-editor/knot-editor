@@ -79,16 +79,17 @@ hold the analyses that support some items.
     startup time, opening and editing very large files, and opening a large
     repository, compare with other native editors, and fix what stands out.
 
-- **D257 — Evaluate a different global allocator**
+- **D257 — Measure the global allocator on Linux**
   - Depends on: none
-  - Description: Knot uses the system allocator. glibc malloc fragments and
-    holds memory on Linux, which a long-running editor with many buffers,
-    isolates, and terminal frames could feel; macOS gains little. With the
-    [benchmarks](reports/benchmarks.md), compare mimalloc against the system allocator on them
-    and on resident memory after many open and close cycles, and adopt it in
-    `knot-app` (`#[global_allocator]`) only if the gain is measurable. V8 and
-    libghostty-vt allocate natively, so the Rust allocator doesn't affect
-    them.
+  - Description: Knot uses the system allocator. On macOS mimalloc showed no
+    gain on the [benchmarks](reports/benchmarks.md#global-allocator), so it
+    isn't adopted. glibc malloc fragments and holds memory on Linux, which a
+    long-running editor with many buffers, isolates, and terminal frames could
+    feel. Repeat the comparison on Linux, temporarily setting mimalloc as the
+    `#[global_allocator]` in the benches, and measure resident memory after
+    many open and close cycles. Adopt it in `knot-app` only if the gain is
+    measurable. V8 and libghostty-vt allocate natively, so the Rust allocator
+    doesn't affect them.
 
 - **D253 — Leaner text search memory**
   - Depends on: none

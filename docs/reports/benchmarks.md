@@ -58,3 +58,13 @@ only once the background parse lands, so the indent is not foreground work.
 
 Walk and search run against the warm file cache. For timing a real directory
 or comparing with `rg`, use `just walk-bench` and `just grep-bench`.
+
+## Global allocator
+
+mimalloc against the system allocator on this suite (macOS, 2026-12-03): no
+measurable gain. Most benchmarks moved by less than 5% in either direction,
+which is run-to-run noise; `type_char_settled` was about 7% slower and
+`snapshot_edited` about 21% faster (51 ns). Parsing, highlighting, indent, and
+folds were unchanged. Knot keeps the system allocator. The case for mimalloc
+is glibc fragmentation on Linux, which has not been measured
+([D257](../roadmap.md)).
