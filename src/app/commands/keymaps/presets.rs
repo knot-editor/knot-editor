@@ -23,6 +23,7 @@ pub(crate) const SHOW_DIFF_COMMAND: &str = "vcs.showChanges";
 pub(crate) const COMPARE_WITH_SAVED_COMMAND: &str = "diff.compareWithSaved";
 pub(crate) const GO_TO_BUFFER_COMMAND: &str = "workspace.go-to-buffer";
 pub(crate) const OPEN_RECENT_COMMAND: &str = "workspace.open-recent";
+pub(crate) const OPEN_RECENT_ALL_COMMAND: &str = "workspace.open-recent-all";
 /// The generated Toggle <View> commands the Knot preset binds.
 pub(crate) const TOGGLE_EXPLORER_COMMAND: &str = "builtin.explorer.toggle";
 pub(crate) const TOGGLE_OUTLINE_COMMAND: &str = "builtin.outline.toggle";
@@ -43,6 +44,7 @@ pub(crate) const BUNDLED_PACKAGE_COMMANDS: &[&str] = &[
     COMPARE_WITH_SAVED_COMMAND,
     GO_TO_BUFFER_COMMAND,
     OPEN_RECENT_COMMAND,
+    OPEN_RECENT_ALL_COMMAND,
     FIND_COMMAND,
     REPLACE_COMMAND,
     FIND_NEXT_COMMAND,
@@ -276,6 +278,7 @@ const SHARED_BINDINGS: &[PresetEntry] = &[
     ("secondary-alt-p", GO_TO_BUFFER_COMMAND, None),
     ("secondary-d", SHOW_DIFF_COMMAND, Some("editor")),
     ("secondary-e", OPEN_RECENT_COMMAND, None),
+    ("secondary-shift-e", OPEN_RECENT_ALL_COMMAND, None),
     ("secondary-s", SAVE_COMMAND, None),
     ("secondary-shift-s", SAVE_AS_COMMAND, None),
     ("secondary-w", CLOSE_TAB_COMMAND, None),

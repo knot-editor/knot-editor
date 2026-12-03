@@ -29,7 +29,7 @@ for files outside the window's roots have no icon.
 Excluded: the colored project badge on All Projects rows (D263), and any
 filtering by query beyond what the picker already does.
 
-## Checkpoint 1 — The tabbed Open Recent
+## Checkpoint 1 — The tabbed Open Recent ✅ (review gate pending)
 
 Deliverables: both tabs with icons on every row, the `tab` argument, the
 All Projects command, the keymap entries, and the docs.

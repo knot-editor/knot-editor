@@ -13,11 +13,12 @@ import { workspace } from "./contract.js";
 import { actionRows, buffersRows, filesRows, listProvider } from "./lists.js";
 import { recordActive } from "./recent.js";
 import { searchEverywhere } from "./searchEverywhere.js";
-import { clearRecent, recentRows } from "./openRecent.js";
+import { ALL_TAB, RECENT_TABS, clearRecent, recentRows } from "./openRecent.js";
 
 export const COMMAND = "workspace.go-to-file";
 export const GO_TO_BUFFER_COMMAND = "workspace.go-to-buffer";
 export const OPEN_RECENT_COMMAND = "workspace.open-recent";
+export const OPEN_RECENT_ALL_COMMAND = "workspace.open-recent-all";
 export const SEARCH_EVERYWHERE_COMMAND = "workspace.search-everywhere";
 export const GO_TO_LINE_COMMAND = "editor.go-to-line";
 export const GO_TO_SYMBOL_COMMAND = "editor.go-to-symbol";
@@ -42,10 +43,17 @@ function goToSymbol(context: CommandContext) {
   return searchEverywhere({ ...context, arguments: { tab: "symbols" } });
 }
 
-async function openRecent({ target }: CommandContext) {
+async function openRecent({ target, arguments: argument }: CommandContext) {
   const workspace = await workspaces.get(target.windowTarget);
   const items = await recentRows((workspace?.roots ?? []).map((root) => root.uri));
-  const result = await workbench.showPicker({ title: "Open Recent", items });
+  const tab = (argument as { readonly tab?: unknown } | null)?.tab;
+  const initialTab = RECENT_TABS.find((candidate) => candidate.id === tab)?.id;
+  const result = await workbench.showPicker({
+    title: "Open Recent",
+    items,
+    tabs: RECENT_TABS,
+    ...(initialTab === undefined ? {} : { initialTab }),
+  });
   if (result.kind === "selected") await documents.open(result.id);
 }
 
@@ -82,6 +90,10 @@ export async function start() {
   await commands.register(OPEN_RECENT_COMMAND, openRecent, {
     title: "Open Recent…",
     description: "Open one of the recently active files.",
+  });
+  await commands.register(OPEN_RECENT_ALL_COMMAND, (context) => openRecent({ ...context, arguments: { tab: ALL_TAB.id } }), {
+    title: "Open Recent in All Projects…",
+    description: "Open one of the recently active files of every project.",
   });
   await commands.register(CLEAR_RECENT_COMMAND, () => clearRecent(), {
     title: "Clear Recent Files",

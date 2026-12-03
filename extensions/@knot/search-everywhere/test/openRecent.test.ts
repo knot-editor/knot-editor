@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
-import type { PickerRow } from "knot";
+import type { JsonValue, PickerRow } from "knot";
 import * as host from "knot/testing";
-import { CLEAR_RECENT_COMMAND, OPEN_RECENT_COMMAND, start } from "../src/extension.js";
+import { CLEAR_RECENT_COMMAND, OPEN_RECENT_ALL_COMMAND, OPEN_RECENT_COMMAND, start } from "../src/extension.js";
 
 const ROOT = "file:///work/app";
 let window: ReturnType<typeof host.openWindow>;
@@ -18,13 +18,22 @@ async function activate(uri: string) {
   });
 }
 
-async function rows() {
+type Shown = { title: string; items?: readonly PickerRow[]; initialTab?: string };
+
+async function shown(command = OPEN_RECENT_COMMAND, argument: JsonValue = null): Promise<Shown> {
   host.answer("showPicker", { kind: "dismissed" });
-  await host.run(OPEN_RECENT_COMMAND);
-  const shown = host.prompts().at(-1)?.options as { title: string; items?: readonly PickerRow[] };
-  assert.equal(shown.title, "Open Recent");
-  return shown.items ?? [];
+  await host.run(command, { arguments: argument });
+  const options = host.prompts().at(-1)?.options as Shown;
+  assert.equal(options.title, "Open Recent");
+  return options;
 }
+
+async function rows() {
+  return (await shown()).items ?? [];
+}
+
+const inTab = (items: readonly PickerRow[], tab: string) =>
+  items.filter((row) => row.tabs?.includes(tab)).map((row) => row.label);
 
 beforeEach(async () => {
   host.reset();
@@ -107,4 +116,29 @@ test("Clear Recent Files empties the list", async () => {
   await host.run(CLEAR_RECENT_COMMAND);
 
   assert.deepEqual(await rows(), []);
+});
+
+test("every row has a file icon", async () => {
+  await activate(`${ROOT}/a.ts`);
+  await activate("file:///elsewhere/my%20dir/x.ts");
+
+  assert.deepEqual((await rows()).map((row) => row.icon), [{ file: "x.ts" }, { file: "a.ts" }]);
+});
+
+test("This Project lists the files under the roots and All Projects lists all", async () => {
+  await activate(`${ROOT}/a.ts`);
+  await activate("file:///elsewhere/my%20dir/x.ts");
+  await activate(`${ROOT}/src/c.ts`);
+
+  const items = await rows();
+  assert.deepEqual(inTab(items, "project"), ["c.ts", "a.ts"]);
+  assert.deepEqual(inTab(items, "all"), ["c.ts", "x.ts", "a.ts"]);
+});
+
+test("the tab argument picks the initial tab and the All Projects command starts on it", async () => {
+  await activate(`${ROOT}/a.ts`);
+
+  assert.equal((await shown()).initialTab, undefined);
+  assert.equal((await shown(OPEN_RECENT_COMMAND, { tab: "all" })).initialTab, "all");
+  assert.equal((await shown(OPEN_RECENT_ALL_COMMAND)).initialTab, "all");
 });

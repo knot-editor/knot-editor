@@ -244,6 +244,7 @@ fn macos_preset_binds_cocoa_editing_keys_in_the_editor_only() {
     for (key, command_name) in [
         ("cmd-s", SAVE_COMMAND),
         ("cmd-e", presets::OPEN_RECENT_COMMAND),
+        ("cmd-shift-e", presets::OPEN_RECENT_ALL_COMMAND),
         ("cmd-shift-z", REDO_COMMAND),
         ("alt-left", MOVE_WORD_LEFT_COMMAND),
         ("cmd-up", MOVE_DOCUMENT_START_COMMAND),

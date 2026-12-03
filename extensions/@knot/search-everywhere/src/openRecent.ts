@@ -1,19 +1,26 @@
 // Open Recent: every recently active file, most recent first, wherever it
-// lives; files that no longer exist are dropped and forgotten.
+// lives, on two tabs: the files under the window's roots and all of them.
+// Files that no longer exist are dropped and forgotten.
 import { history } from "knot";
 import type { PickerRow } from "knot";
 import { HISTORY, decoded, existing, parentOf, rootOf } from "./recent.js";
 import { rootName, rowFor } from "./rows.js";
+
+export const PROJECT_TAB = { id: "project", label: "This Project" };
+export const ALL_TAB = { id: "all", label: "All Projects" };
+export const RECENT_TABS = [PROJECT_TAB, ALL_TAB];
 
 function rowOf(uri: string, roots: readonly string[], labelled: boolean): PickerRow {
   const root = rootOf(roots, uri);
   const name = decoded(uri.slice(uri.lastIndexOf("/") + 1));
   if (root !== undefined) {
     const path = decoded(uri.slice(root.replace(/\/+$/, "").length + 1));
-    return rowFor({ uri, directory: root, path, name, ranges: [] }, labelled ? rootName(root) : null);
+    const row = rowFor({ uri, directory: root, path, name, ranges: [] }, labelled ? rootName(root) : null);
+    return { ...row, tabs: [PROJECT_TAB.id, ALL_TAB.id] };
   }
   const directory = decoded(parentOf(uri).replace(/^[a-z][a-z0-9+.-]*:\/\/[^/]*/i, ""));
-  return { id: uri, label: name, description: directory === "" ? null : directory };
+  const path = directory === "" ? name : `${directory}/${name}`;
+  return { ...rowFor({ uri, directory, path, name, ranges: [] }, null), tabs: [ALL_TAB.id] };
 }
 
 /** The rows of the recent files that still exist, forgetting the others. */

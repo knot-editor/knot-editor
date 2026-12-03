@@ -562,6 +562,6 @@ test("the workspace contract's actions matches the picker's tab with command nam
   const tab = host.pickerRows().at(-1);
 
   const rows = await providerRows("actions", "open rec");
-  assert.equal(rows[0]?.id, "workspace.open-recent");
+  assert.ok(rows.some((row) => row.id === "workspace.open-recent"));
   assert.deepEqual(rows, tab?.map((row) => ({ ...row, id: row.id.replace(/^command::/, "") })));
 });

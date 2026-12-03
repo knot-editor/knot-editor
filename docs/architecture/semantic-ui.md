@@ -596,6 +596,12 @@ and `actions` methods take a query and return the rows of the matching tab for
 the caller's window, with plain row IDs (a file URI, a document ID, a command
 name); the picker builds its tabs from the same functions.
 
+Open Recent (`workspace.open-recent`, cmd-E, optional `{ tab }`) is a separate
+picker with Search Everywhere's rows over two tabs: This Project, the recent
+files under the window's roots, and All Projects, every recent file, newest
+first. `workspace.open-recent-all` (cmd-shift-E) starts it on All Projects.
+Files that no longer exist are dropped and forgotten.
+
 The matcher serves every list that filters by a typed query. Its styles
 (`prefix`, `substring`, `flex`, `orderless`) are the user's ordered
 `completion.styles` setting: a candidate matches if any listed style matches

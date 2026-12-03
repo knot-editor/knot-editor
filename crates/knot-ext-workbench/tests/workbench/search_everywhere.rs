@@ -176,6 +176,46 @@ fn open_recent_lists_active_files_newest_first_and_drops_deleted_ones(cx: &mut T
     });
 }
 
+const RECENT_ALL_KEY: &str = if cfg!(target_os = "macos") {
+    "secondary-shift-e"
+} else {
+    "ctrl-shift-e"
+};
+
+#[gpui::test]
+fn open_recent_keys_start_on_this_project_and_all_projects(cx: &mut TestAppContext) {
+    let project = tempfile::tempdir().unwrap();
+    let elsewhere = tempfile::tempdir().unwrap();
+    std::fs::write(project.path().join("inside.rs"), "inside").unwrap();
+    std::fs::write(elsewhere.path().join("outside.rs"), "outside").unwrap();
+
+    let product = TestProduct::launch(only(&["@knot/search-everywhere"]), cx);
+    product.watch_files(cx);
+    let window = product.active_window(cx);
+    window.set_roots(&[&file_uri(project.path())], cx);
+    window.open_path(&elsewhere.path().join("outside.rs"), cx);
+    window.open_path(&project.path().join("inside.rs"), cx);
+
+    wait_until(cx, |cx| {
+        window.press(RECENT_KEY, cx);
+        let listed = window.transient_open(cx) && window.picker_labels(cx) == ["inside.rs"];
+        if !listed && window.transient_open(cx) {
+            window.press("escape", cx);
+        }
+        listed
+    });
+    window.press("escape", cx);
+    wait_until(cx, |cx| {
+        window.press(RECENT_ALL_KEY, cx);
+        let listed =
+            window.transient_open(cx) && window.picker_labels(cx) == ["inside.rs", "outside.rs"];
+        if !listed && window.transient_open(cx) {
+            window.press("escape", cx);
+        }
+        listed
+    });
+}
+
 /// Go to File plus a package that calls its three list providers.
 fn with_consumer() -> &'static [knot_bundled::BundledSource] {
     const MANIFEST: &str = r#"{
@@ -253,8 +293,11 @@ fn the_lists_are_offered_to_other_packages_with_plain_row_ids(cx: &mut TestAppCo
     assert!(!buffers[0]["id"].as_str().unwrap().contains(':'));
 
     let actions = rows_of("lists.actions", &window, cx);
-    assert_eq!(actions[0]["id"], "workspace.open-recent");
-    assert_eq!(actions[0]["label"], "Open Recent…");
+    let recent = actions
+        .iter()
+        .find(|row| row["id"] == "workspace.open-recent")
+        .expect("the Open Recent action is listed");
+    assert_eq!(recent["label"], "Open Recent…");
 
     let keyword = rows_of("lists.keyword", &window, cx);
     assert_eq!(keyword.len(), 1);
