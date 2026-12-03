@@ -28,7 +28,6 @@ point.
 
 ## Next up
 
-- D258 — Migrate tree-sitter crates to self-built grammars.
 - D244 — Make, Dockerfile, and justfile languages.
 - D243 — Git languages and Knot as the git editor.
 - D247 — Changes inside a line.
@@ -61,15 +60,6 @@ hold the analyses that support some items.
     out, and stress until it fails.
 
 ## Architecture and technical debt
-
-- **D258 — Migrate tree-sitter crates to self-built grammars** 🚧
-  - Depends on: none
-  - Description: [Plan](plans/d258-vendored-grammars.md). Grammars come from upstream `tree-sitter-*` crates, so one
-    bad version pin keeps a language out: SQL is missing because its crate
-    pins `cc ~1.2.1` for the whole build. Vendor each grammar's generated
-    `parser.c` (plus `scanner.c` where needed) and compile it with Knot's own
-    build script instead. Do it now: it unblocks SQL and removes the pin risk
-    for the rest of the set.
 
 - **D237 — Performance pass**
   - Depends on: none
