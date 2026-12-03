@@ -118,6 +118,30 @@ fn syntax(c: &mut Criterion) {
     group.bench_function("highlights_visible_window", |bencher| {
         bencher.iter(|| black_box(buffer.syntax_highlights(window.clone())));
     });
+    // A stray identifier before the first `fn` makes error recovery nest the
+    // rest of the document thousands of levels deep.
+    let mut buffer = rust_buffer();
+    let revision = buffer.revision();
+    buffer
+        .apply_edits(
+            &[TextEdit {
+                range: ByteRange {
+                    start_byte_offset: 0,
+                    end_byte_offset: 0,
+                },
+                text: "a".to_string(),
+            }],
+            revision,
+        )
+        .unwrap();
+    settle(&mut buffer);
+    let top = 0..buffer.line_range(60).start;
+    group.bench_function("highlights_after_top_level_error", |bencher| {
+        bencher.iter(|| black_box(buffer.syntax_highlights(top.clone())));
+    });
+    group.bench_function("fold_starts_after_top_level_error", |bencher| {
+        bencher.iter(|| black_box(buffer.fold_starts(0..60)));
+    });
     // `fold_regions` caches by revision, so each iteration edits first; the
     // number includes that edit and its reparse (about the incremental
     // reparse above, halved).

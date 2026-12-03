@@ -11,10 +11,13 @@
 //! so node positions always describe the current text even before a reparse.
 //! After a commit the foreground reparses within a small budget; a parse that
 //! runs out of budget continues as a `BackgroundParse` over a `TextSnapshot`
-//! while highlights keep coming from the edited previous layers. A background
-//! result is rebased over the edits committed while it ran, and a result for a
-//! replaced state is rejected, so a tree is never applied to text it did not
-//! see. Dropping a state cancels its running parse.
+//! while highlights keep coming from the edited previous layers. A commit
+//! cancels a running reparse, so the next one starts from the current text; a
+//! first parse instead runs on and its result is rebased over the edits
+//! committed while it ran. A result for a replaced state is rejected, so a
+//! tree is never applied to text it did not see. Dropping a state cancels its
+//! running parse. A parse that nests a syntax error too deeply is rejected
+//! too, and the layer keeps its edited previous tree.
 //!
 //! A reparse runs a layer's injection query again only where an edit or the
 //! reparse changed that layer; injections elsewhere keep their trees. An
@@ -65,6 +68,12 @@ const MAX_INJECTION_DEPTH: usize = 8;
 
 /// How many edits a layer collects before its injections catch up with them.
 const MAX_PENDING_EDITS: usize = 64;
+
+/// How deeply a parse may nest the nodes holding a syntax error. Some
+/// grammars recover from one stray token by nesting the rest of the text a
+/// level per item, and every query walks that depth, so a deeper parse is
+/// rejected and the layer keeps its edited previous tree.
+const MAX_ERROR_DEPTH: usize = 1_000;
 
 /// Issues the identity that matches a background result to the parse that
 /// started it.
@@ -270,8 +279,9 @@ pub struct SyntaxState {
     /// Ranges of the current text that edits touched since `root` was last a
     /// parse of the text, where injections must be found again.
     edited: Vec<Range<usize>>,
-    /// Whether `root` is a parse of the current text rather than an edited
-    /// parse of older text.
+    /// Whether the last parse saw the current text: `root` parses it, or
+    /// keeps an edited parse of older text where the parse was rejected
+    /// (see [`MAX_ERROR_DEPTH`]).
     current: bool,
     /// The budget the last foreground attempt ran out of. Further attempts
     /// would fail the same way, so parsing goes straight to the background
@@ -346,6 +356,9 @@ impl Stop<'_> {
 struct RunningParse {
     id: u64,
     cancelled: Arc<AtomicBool>,
+    /// Whether it reparses an earlier tree, rather than parsing for the
+    /// first time.
+    reparse: bool,
     /// The edits committed since the parse took its snapshot.
     pending: Vec<InputEdit>,
 }
@@ -533,8 +546,8 @@ impl SyntaxState {
         found
     }
 
-    /// Whether the tree is a parse of the current text rather than an edited
-    /// parse of older text.
+    /// Whether the last parse saw the current text, so another would change
+    /// nothing. A layer whose parse was rejected keeps its edited older tree.
     pub fn is_current(&self) -> bool {
         self.current
     }
@@ -546,8 +559,15 @@ impl SyntaxState {
     }
 
     /// Apply committed primitive edits, in log order, to the layers and to
-    /// the running background parse's pending edits.
+    /// the running background parse's pending edits. A running reparse of an
+    /// earlier tree is cancelled, so the next parse starts from the current
+    /// text; a first parse keeps running and is rebased over them.
     pub fn edit(&mut self, edits: &[BufferEdit]) {
+        if !edits.is_empty()
+            && let Some(running) = self.background.take_if(|running| running.reparse)
+        {
+            running.cancelled.store(true, Ordering::Relaxed);
+        }
         for edit in edits {
             let edit = input_edit(edit);
             Arc::make_mut(&mut self.root).edit(&edit);
@@ -601,6 +621,7 @@ impl SyntaxState {
         self.background = Some(RunningParse {
             id,
             cancelled: Arc::clone(&cancelled),
+            reparse: self.root.tree.is_some(),
             pending: Vec::new(),
         });
         BackgroundParse {
@@ -846,6 +867,9 @@ impl Layer {
             parser.reset();
             return None;
         };
+        if nests_errors_too_deeply(&tree) {
+            return Some(());
+        }
         let old = self.tree.replace(tree);
         // Comparing trees costs as much as a small reparse, so only a layer
         // that can inject does it.
@@ -1065,6 +1089,31 @@ fn tree_range(start: (usize, Point), end: (usize, Point)) -> TreeRange {
         end_byte: end.0,
         start_point: start.1,
         end_point: end.1,
+    }
+}
+
+/// Whether `tree` nests nodes holding an error deeper than
+/// [`MAX_ERROR_DEPTH`]. Walks only into nodes that hold one.
+fn nests_errors_too_deeply(tree: &Tree) -> bool {
+    if !tree.root_node().has_error() {
+        return false;
+    }
+    let mut cursor = tree.walk();
+    let mut depth = 0;
+    loop {
+        if cursor.node().has_error() && cursor.goto_first_child() {
+            depth += 1;
+            if depth > MAX_ERROR_DEPTH {
+                return true;
+            }
+            continue;
+        }
+        while !cursor.goto_next_sibling() {
+            if !cursor.goto_parent() {
+                return false;
+            }
+            depth -= 1;
+        }
     }
 }
 

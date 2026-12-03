@@ -1137,8 +1137,9 @@ impl BufferModel {
         Ok(true)
     }
 
-    /// Whether the syntax tree is a parse of the current text rather than an
-    /// edited parse of older text. `false` without syntax.
+    /// Whether the last syntax parse saw the current text, so another would
+    /// change nothing (see [`SyntaxState::is_current`]). `false` without
+    /// syntax.
     pub fn syntax_is_current(&self) -> bool {
         self.syntax.as_ref().is_some_and(SyntaxState::is_current)
     }

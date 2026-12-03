@@ -113,16 +113,21 @@ slower than the other editors, after the main thread is done
 Typing in the 10 MB fixture comes back to small-file latency and keeps its
 highlighting.
 
-- Confirm the cause: the highlight query (`Layer::paint_highlights`) and the
-  fold query (`fold::collect`) are already limited to the visible lines, yet
-  their cost grows with the file. The suspect is tree-sitter stepping through
-  the root's roughly 140,000 children from the start; test that once on the
-  fixture before choosing the fix.
-- Make both queries cost what the visible range costs.
-- Fix highlighting disappearing while typing, if it remains once paints are
-  fast.
-- A Criterion bench on a wide, flat file (many top-level items) for the
-  visible highlights and fold starts.
+- Confirm the cause ✅: not the root's 140,000 children (a clean tree
+  answers the visible queries in about 100 µs at any size). The probe's `a`
+  before the first `fn` makes tree-sitter-rust's error recovery nest the rest
+  of the file one level per function, 140,000 levels deep; every query near
+  the top walks that chain, past about 65,000 levels tree-sitter's query
+  cursor returns no captures (the lost highlighting), and the reparse takes
+  about 10 s.
+- Reject a parse that nests an error more than 1,000 levels deep; the layer
+  keeps its edited previous tree and the text counts as parsed until the
+  next edit ✅.
+- A commit cancels a running reparse, so the next starts from the current
+  text; a first parse is never cancelled and is rebased as before ✅.
+- Benches `syntax_50k_rust/highlights_after_top_level_error` and
+  `fold_starts_after_top_level_error`: 3.8 ms and 3.0 ms before, 82 µs and
+  43 µs after ✅.
 
 Validation: `just perf-latency knot` on the 10 MB fixture before and after,
 in the report; the new bench in `benchmarks.md`.

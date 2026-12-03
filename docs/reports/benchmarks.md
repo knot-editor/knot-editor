@@ -36,6 +36,8 @@ only once the background parse lands, so the indent is not foreground work.
 | `syntax_50k_rust/incremental_reparse` | 6.3 ms (two edits: type and delete) |
 | `syntax_50k_rust/indent_line` | 8 µs |
 | `syntax_50k_rust/highlights_visible_window` | 82 µs (60 lines) |
+| `syntax_50k_rust/highlights_after_top_level_error` | 82 µs (60 lines, after a stray `a` before the first `fn`) |
+| `syntax_50k_rust/fold_starts_after_top_level_error` | 43 µs (the same) |
 | `syntax_50k_rust/fold_regions` | 38 ms (includes an edit and its reparse, about 3 ms) |
 | `syntax_markdown/full_parse_with_injections` | 135 ms |
 

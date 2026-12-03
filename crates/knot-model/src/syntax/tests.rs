@@ -336,35 +336,101 @@ fn incremental_highlights_match_a_fresh_parse_after_random_edits() {
 }
 
 #[test]
-fn a_background_result_is_rebased_over_edits_committed_while_it_ran() {
-    let mut fixture = Fixture::new("fn a() {}\n");
-    fixture.replace(0..0, "fn b() { let x = 1; }\n");
-    let job = fixture
-        .state
-        .start_background_parse(fixture.buffer.snapshot());
+fn a_first_parse_is_rebased_over_edits_committed_while_it_ran() {
+    let mut buffer = TextBuffer::from_text("fn b() { let x = 1; }\nfn a() {}\n");
+    let mut state = SyntaxState::new(language(RUST_HIGHLIGHTS), languages());
+    let job = state.start_background_parse(buffer.snapshot());
     // The running parse owns the reparse.
-    assert!(
-        !fixture
-            .state
-            .parse_in_foreground(&fixture.buffer.snapshot(), UNBOUNDED)
-    );
-    assert!(!fixture.state.needs_parse());
+    assert!(!state.parse_in_foreground(&buffer.snapshot(), UNBOUNDED));
+    assert!(!state.needs_parse());
 
-    fixture.replace(0..0, "// note\n");
-    let end = fixture.buffer.len();
-    fixture.replace(end..end, "fn c() {}\n");
+    let seq = buffer.edit_seq();
+    buffer.replace(0..0, "// note\n");
+    let end = buffer.len();
+    buffer.replace(end..end, "fn c() {}\n");
+    state.edit(buffer.edits_since(seq));
     let parsed = std::thread::spawn(move || job.run().unwrap())
         .join()
         .unwrap();
-    assert!(fixture.state.finish_background_parse(parsed));
+    assert!(state.finish_background_parse(parsed));
 
     // Rebased onto the current text but not yet a parse of it.
+    assert!(state.needs_parse());
+    let names = |state: &SyntaxState| -> Vec<String> {
+        state
+            .highlights(&buffer.snapshot(), 0..buffer.len())
+            .into_iter()
+            .filter(|(_, highlight)| highlight.name() == "function")
+            .map(|(range, _)| buffer.read_range(range))
+            .collect()
+    };
+    assert_eq!(names(&state), ["b", "a"]);
+    assert!(state.parse_in_foreground(&buffer.snapshot(), UNBOUNDED));
+    assert_eq!(names(&state), ["b", "a", "c"]);
+}
+
+#[test]
+fn a_commit_cancels_a_running_reparse() {
+    // Large enough that the parse checks for cancellation.
+    let mut fixture = Fixture::new(&"fn f() { let x = call(1, \"s\"); }\n".repeat(2_000));
+    fixture.replace(0..0, "fn b() {}\n");
+    let job = fixture
+        .state
+        .start_background_parse(fixture.buffer.snapshot());
+    assert!(!fixture.state.needs_parse());
+    fixture.replace(0..0, "// note\n");
+    assert!(job.run().is_none());
     assert!(fixture.state.needs_parse());
-    let shifted = fixture.highlights();
-    assert!(shifted.contains(&("b".into(), "function")));
-    assert!(shifted.contains(&("a".into(), "function")));
     fixture.reparse();
     assert_eq!(fixture.highlights(), fixture.fresh());
+}
+
+/// Rust whose error recovery, after a stray identifier before the first
+/// `fn`, nests each later function a level deeper than the one before.
+fn deeply_recovering_rust() -> String {
+    (0..1_200)
+        .map(|i| format!("fn f{i}(x: u32) -> u32 {{\n    let y = x + {i};\n    y\n}}\n"))
+        .collect()
+}
+
+#[test]
+fn a_parse_nesting_an_error_too_deeply_keeps_the_edited_previous_tree() {
+    let source = deeply_recovering_rust();
+    let mut parser = Parser::new();
+    parser
+        .set_language(&grammars::grammar("rust").unwrap())
+        .unwrap();
+    assert!(!nests_errors_too_deeply(
+        &parser.parse(&source, None).unwrap()
+    ));
+    let broken = format!("a{source}");
+    assert!(nests_errors_too_deeply(
+        &parser.parse(&broken, None).unwrap()
+    ));
+    // A local error is kept.
+    let local = source.replacen("    y\n}", "    y a\n}", 1);
+    assert!(!nests_errors_too_deeply(
+        &parser.parse(&local, None).unwrap()
+    ));
+
+    let mut fixture = Fixture::new(&source);
+    let before = fixture.highlights_in(0..40);
+    fixture.replace(0..0, "a");
+    fixture.reparse();
+    // The rejected parse leaves nothing to reparse, and the previous tree
+    // still paints, shifted past the stray identifier.
+    assert!(!fixture.state.needs_parse());
+    assert_eq!(fixture.highlights_in(1..41), before);
+    fixture.replace(0..1, "");
+    fixture.reparse();
+    assert_eq!(fixture.highlights(), fixture.fresh());
+}
+
+#[test]
+fn a_first_parse_nesting_an_error_too_deeply_leaves_no_tree() {
+    let fixture = Fixture::new(&format!("a{}", deeply_recovering_rust()));
+    assert!(fixture.state.is_current());
+    assert!(fixture.highlights().is_empty());
 }
 
 #[test]
@@ -774,9 +840,13 @@ fn random_html_edits_match_a_fresh_parse() {
 }
 
 #[test]
-fn a_background_parse_finds_injections_and_is_rebased() {
-    let mut fixture = Fixture::of("markdown", "Intro.\n");
-    fixture.replace(7..7, "\n```rust\nfn a() {}\n```\n");
+fn a_first_parse_finds_injections_and_is_rebased() {
+    let resolver = languages();
+    let mut fixture = Fixture {
+        buffer: TextBuffer::from_text("Intro.\n\n```rust\nfn a() {}\n```\n"),
+        state: SyntaxState::new(resolver("markdown").unwrap(), resolver),
+        root: "markdown",
+    };
     let job = fixture
         .state
         .start_background_parse(fixture.buffer.snapshot());

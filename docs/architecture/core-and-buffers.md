@@ -168,8 +168,8 @@ BufferEdit log ---> AnchoredRangeStore::stabilize
                             |
                     out of budget: BackgroundParse over a TextSnapshot
                             |
-                    foreground: rebase over later edits, or reject for a
-                    replaced state
+                    a commit cancels a reparse; foreground: rebase a first
+                    parse over later edits, or reject for a replaced state
 ```
 
 - The model feeds the syntax state in the same step that stabilizes anchors,
@@ -179,9 +179,15 @@ BufferEdit log ---> AnchoredRangeStore::stabilize
   and hands the result back to the model, which accepts, rebases, or rejects
   it.
 - While a background parse runs, highlights come from the edited previous
-  trees. A result whose revision no longer matches is edited forward and
-  reparsed; one for a replaced or closed state is dropped, and replacing or
-  dropping a state cancels its parse.
+  trees. A commit cancels a running reparse, so the next one starts from the
+  current text. A first parse runs on instead, so typing cannot starve it: its
+  result is edited forward and reparsed. One for a replaced or closed state is
+  dropped, and replacing or dropping a state cancels its parse.
+- A parse that nests a syntax error more than 1,000 levels deep is rejected:
+  the layer keeps its edited previous tree, or none, and the text counts as
+  parsed until the next edit. Some grammars recover from one stray token by
+  nesting the rest of the file a level per item, and every query would walk
+  that depth (tree-sitter's query cursor returns nothing past about 65,000).
 - A reparse reruns a layer's injection query only over its changed and edited
   ranges, and an injection found again where a stale one of the same
   language was reuses its tree, so typing inside a fence stays incremental.
