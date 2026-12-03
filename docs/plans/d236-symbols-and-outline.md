@@ -88,21 +88,12 @@ nested `DocumentSymbol`s of the root layer, with `SymbolKind` and the
 `symbol.<kind>` icons. See `crates/knot-model/src/syntax/symbols.rs` and
 [languages and themes](../extension-api/languages-and-themes.md).
 
-### 2. Bundled symbol queries 🚧 awaiting review
+### 2. Bundled symbol queries ✅
 
-Deliverables: `symbols` queries adapted from upstream `tags.scm` for Rust
-(with `impl`), Python, Go, Java, TypeScript, TSX, JavaScript, and shell
-script; Markdown headings nested by section; TOML tables.
-
-Validation: one test per language in `knot-ext-languages` asserting the
-symbol tree of a representative sample.
-
-Review gate: the trees of the samples.
-
-**Implementation context**: each `extensions/@knot/language-*/src/queries/`
-gains a `symbols.ts` beside `folds.ts`, wired in its `languages.ts`. Cases live in
-each package's `test/cases/symbols.jsonc` and run through
-`crates/knot-ext-languages/tests/languages/symbols.rs`, mirroring `folds.rs`.
+Each `language-*` package's `symbols.ts` holds its query, with cases in
+`test/cases/symbols.jsonc` run by
+`crates/knot-ext-languages/tests/languages/symbols.rs`. Setext headings are
+flat inside their ATX section, and two impls of one type share a name.
 
 ### 3. Symbols API
 
