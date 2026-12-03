@@ -504,14 +504,18 @@ async function saveAs(state: Documented, path: string, force: boolean): Promise<
 }
 
 /** `:e`: opens `path` in the base directory; without one it does nothing. `:e!`
- * discards the document's changes: it reverts to its file, or is closed once
- * `path` is open. */
+ * discards the document's changes: it reverts to its file, and with another
+ * `path` is then closed once that file is open. Reverting first keeps an
+ * automatic save, as focus moves to the new file, from writing the changes. */
 async function edit(state: Documented, path: string | null, force: boolean): Promise<string | null> {
   if (path === null) return force ? revert(state) : null;
   const resolved = resolvePath(path, await baseDirectory(state));
   if (resolved === null) return `No directory to open ${path} in`;
   if (!force) return open(resolved, path);
-  if (resolved === (await documents.get(state.document))?.resourceUri) return revert(state);
+  const current = (await documents.get(state.document))?.resourceUri;
+  if (resolved === current) return revert(state);
+  // Without a file to revert to, closing alone discards the changes.
+  if (current) await revert(state);
   const message = await open(resolved, path);
   if (message === null) await workbench.close(state.target, { discard: true });
   return message;

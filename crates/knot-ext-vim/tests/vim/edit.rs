@@ -157,13 +157,16 @@ fn e_bang_with_a_path_discards_the_changes_and_opens_the_file(cx: &mut TestAppCo
     let keys = format!(":e! {}/src/main.rs<cr>", fixture.directory.display());
     fixture.editor.press_unsettled(&keys, cx);
     opened(&fixture, "fn main() {}", cx);
-    assert_eq!(read(&fixture, "README.md"), "# readme");
     wait_until(cx, |cx| {
         !fixture
             .editor
             .tab_titles(cx)
             .contains(&"README.md".to_owned())
     });
+    // Focus left README.md for the new file before it closed, and no
+    // automatic save wrote its changes.
+    fixture.editor.settle(cx);
+    assert_eq!(read(&fixture, "README.md"), "# readme");
 }
 
 #[gpui::test]
