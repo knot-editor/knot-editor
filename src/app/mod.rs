@@ -30,6 +30,7 @@ mod launch_socket;
 mod launcher;
 pub(crate) mod logging;
 pub mod model;
+mod perf;
 mod personal_config;
 mod personal_config_error;
 mod picker;
@@ -148,6 +149,7 @@ pub fn run(
     create_application: impl FnOnce() -> Application,
     packages: &'static [knot_bundled::BundledSource],
 ) {
+    knot_model::perf::mark_process_start();
     let command = entry::parse_launch_arguments(
         std::env::args(),
         &std::env::current_dir().expect("Knot requires a current working directory"),
@@ -170,6 +172,7 @@ pub fn run(
         entry::LaunchCommand::Open(batch) => batch,
     };
     logging::install();
+    knot_model::perf::milestone("logging installed");
     if launch_socket::forward(&batch) || launcher::start_bundle(&batch) {
         return;
     }
@@ -182,5 +185,6 @@ pub fn run(
     // gpui-component widgets load their glyphs, such as a checkbox's check,
     // by asset path.
     let application = create_application().with_assets(gpui_kit_assets::AllAssets);
+    knot_model::perf::milestone("application created");
     product::run(application, batch, listener, packages);
 }

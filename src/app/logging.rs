@@ -19,7 +19,8 @@ use tracing_subscriber::{EnvFilter, Layer};
 
 /// The environment variable holding an `EnvFilter` directive.
 pub(crate) const FILTER_VARIABLE: &str = "KNOT_LOG";
-const DEFAULT_FILTER: &str = "info";
+/// Performance milestones show only when `KNOT_LOG` asks for them.
+const DEFAULT_FILTER: &str = "info,knot::perf=off";
 const LOG_NAME: &str = "knot";
 /// A log at least this large is rotated at startup.
 const ROTATE_AT: u64 = 5 * 1024 * 1024;
@@ -89,7 +90,7 @@ fn rotate(directory: &Path, threshold: u64) -> io::Result<()> {
     Ok(())
 }
 
-/// The filter `KNOT_LOG` names, or `info` when it is unset or invalid.
+/// The filter `KNOT_LOG` names, or the default when it is unset or invalid.
 fn filter(directive: Option<&str>) -> EnvFilter {
     directive
         .and_then(|directive| EnvFilter::try_new(directive).ok())
@@ -109,7 +110,7 @@ where
 
 /// A subscriber that writes to `writer`.
 #[cfg(test)]
-fn subscriber<W>(writer: W, directive: Option<&str>) -> impl Subscriber
+pub(crate) fn subscriber<W>(writer: W, directive: Option<&str>) -> impl Subscriber
 where
     W: for<'writer> MakeWriter<'writer> + 'static,
 {
@@ -219,13 +220,15 @@ mod tests {
     }
 
     #[test]
-    fn filter_directive_parses_and_falls_back_to_info() {
-        assert_eq!(filter(None).to_string(), "info");
+    fn filter_directive_parses_and_falls_back_to_the_default() {
+        let default = EnvFilter::new(DEFAULT_FILTER).to_string();
+        assert_eq!(filter(None).to_string(), default);
         assert_eq!(
             filter(Some("knot::fonts=debug,info")).to_string(),
             "knot::fonts=debug,info"
         );
-        assert_eq!(filter(Some("=[bad")).to_string(), "info");
+        assert_eq!(filter(Some("=[bad")).to_string(), default);
+        assert!(default.contains("knot::perf=off"), "{default}");
     }
 
     #[test]

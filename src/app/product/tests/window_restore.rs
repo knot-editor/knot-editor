@@ -860,3 +860,64 @@ fn closing_the_last_window_quits_and_restores_it_where_that_quits(cx: &mut TestA
     });
     assert_eq!(text, "unsaved");
 }
+
+#[derive(Clone, Default)]
+struct CapturedLog(Arc<std::sync::Mutex<Vec<u8>>>);
+
+impl std::io::Write for CapturedLog {
+    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+        self.0.lock().unwrap().extend_from_slice(bytes);
+        Ok(bytes.len())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+impl CapturedLog {
+    fn count(&self, message: &str) -> usize {
+        String::from_utf8_lossy(&self.0.lock().unwrap())
+            .lines()
+            .filter(|line| line.contains(message))
+            .count()
+    }
+}
+
+#[gpui::test]
+fn launch_logs_its_first_frame_once_and_quits_after_it_when_asked(cx: &mut TestAppContext) {
+    let log = CapturedLog::default();
+    let writer = log.clone();
+    let _subscriber = tracing::subscriber::set_default(crate::app::logging::subscriber(
+        move || writer.clone(),
+        Some("knot::perf=info"),
+    ));
+    let launch = Launch::windowed(cx);
+    let host = cx.update(crate::app::extensions::host::install);
+    cx.set_global(crate::app::perf::ApplicationPerf::quitting_after_first_frame(true));
+    launch.start(
+        vec![OpenRequest::from_uri_for_product(uri("a/one.txt"))],
+        cx,
+    );
+    let frames = |cx: &mut TestAppContext| {
+        for native_window in cx.windows() {
+            cx.update_window(native_window, |_, window, cx| {
+                window.simulate_next_frame(cx);
+            })
+            .unwrap();
+        }
+        settle(cx);
+    };
+    assert_eq!(log.count("startup windows committed"), 1);
+    assert_eq!(log.count("first frame painted"), 0);
+    assert!(!cx.read(|cx| host.read(cx).storage_stopping()));
+
+    frames(cx);
+    assert_eq!(log.count("first frame painted"), 1);
+    assert_eq!(log.count("first frame showing the document"), 1);
+    assert!(cx.read(|cx| host.read(cx).storage_stopping()));
+
+    frames(cx);
+    assert_eq!(log.count("first frame painted"), 1);
+    assert_eq!(log.count("first frame showing the document"), 1);
+}

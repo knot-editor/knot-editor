@@ -386,6 +386,7 @@ pub(in crate::app) fn finish_product_startup(
     result: Result<(), crate::app::personal_config::ConfigDiagnostic>,
     cx: &mut App,
 ) {
+    knot_model::perf::milestone("config and extensions admitted");
     match result {
         Ok(()) => {
             // Every package and both config phases have registered their
@@ -508,6 +509,12 @@ fn open_launch_windows(
             cx.notify();
         });
     }
+    let launch_documents = batches
+        .iter()
+        .flatten()
+        .filter(|item| !item.directory)
+        .map(|item| item.request.uri().as_url().to_string())
+        .collect::<Vec<_>>();
     let mut focus = active.and_then(|active| restored.get(active).cloned());
     if restored.is_empty() && batches.iter().all(Vec::is_empty) {
         focus = Some(open_product_window_with(None, recovery.take(), cx));
@@ -515,10 +522,17 @@ fn open_launch_windows(
     for items in batches {
         focus = place_batch(items, &mut recovery, cx).or(focus);
     }
-    open_report_after_failed_startup(focus, cx);
+    open_report_after_failed_startup(focus.clone(), cx);
     crate::app::window_record::start_recording(cx);
     crate::app::extensions::host::launched(cx);
     cx.activate(true);
+    knot_model::perf::milestone("startup windows committed");
+    if let Some(focused) = focus
+        .or_else(|| windows_by_activation(cx).into_iter().next())
+        .and_then(|window| native_window(window.entity_id(), cx))
+    {
+        crate::app::perf::after_first_frame(focused, launch_documents, cx);
+    }
 }
 
 /// Activate a window the way the platform does one it opens: its native
@@ -591,6 +605,7 @@ pub(crate) fn run(
         dispatch_launch_request(None, cx);
     });
     application.run(move |cx| {
+        cx.set_global(crate::app::perf::ApplicationPerf::from_environment());
         crate::app::components::init(cx);
         let documents = cx.new(|_| DocumentCollection::new());
         cx.set_global(ApplicationDocuments(documents));

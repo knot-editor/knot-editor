@@ -70,16 +70,31 @@ Whatever stands out gets fixed, and every fix gets a guard against regressions.
 
 Deliverables:
 
-- `knot::perf` milestone events: process start, logging installed,
+- ✅ `knot::perf` milestone events: process start, logging installed,
   application created, personal config and extension admission done, startup
   windows committed, focused window's first frame painted. Document open: file
   read, buffer built, first parse done, first frame showing the document.
-- A quit-after-first-frame environment switch, read once at startup.
-- `just perf-fixtures` generates the large-file fixtures (10 MB and 100 MB
+- ✅ A quit-after-first-frame environment switch, read once at startup.
+- ✅ `just perf-fixtures` generates the large-file fixtures (10 MB and 100 MB
   source, minified single line) into the shared target folder.
-- `just perf-startup [path]` builds release, prepares a throwaway profile, and
+- ✅ `just perf-startup [path]` builds release, prepares a throwaway profile, and
   runs `hyperfine` over launch-to-first-frame; `KNOT_LOG=knot::perf=info`
   shows the milestone breakdown of one run.
+
+Scope decisions:
+
+- The clock and events live in `knot_model::perf` so `load_resource_kind` can
+  log `file read`; the window frame and the quit switch (`KNOT_PERF_QUIT`) are
+  in `src/app/perf.rs`. The default log filter turns `knot::perf` off.
+- Files open after the window's first frame, so the switch also waits for a
+  frame showing each file the launch named. It does not wait for the first
+  parse: a large file's background parse is read from the breakdown of a run
+  without the switch.
+- `KNOT_PERF_PROFILE` names a prepared profile (for the restored-session
+  case) that the recipe copies in before each run; quitting records windows,
+  so every run starts from a fresh copy.
+- Every `load_resource_kind` logs `file read`; opening one file reads it twice
+  (seen at startup), which checkpoint 2 looks into.
 
 Validation: unit tests for the quit switch parsing and the milestone timing
 helper; a product test that the first-frame milestone fires once for the

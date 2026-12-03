@@ -255,6 +255,12 @@ impl DocumentCollection {
     fn attach(&mut self, id: DocumentId, model: &Entity<Buffer>, cx: &mut App) {
         let document = self.0.get(id).expect("an inserted document is live");
         let identity = document.identity();
+        if let Some(uri) = document.resource_uri() {
+            knot_model::perf::document_milestone("buffer built", uri.as_url().as_str());
+            model.update(cx, |model, _| {
+                model.track_open_milestones(uri.as_url().as_str())
+            });
+        }
         super::languages::detect_document(model, document.resource_uri(), cx);
         model.update(cx, |model, _| model.set_document(identity));
         if document.resource_uri().is_some() {

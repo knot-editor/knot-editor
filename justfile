@@ -39,6 +39,22 @@ _grep-bench prepare directory pattern *flags:
         -n knot "$target/release/examples/grep_bench {{quote(directory)}} {{quote(pattern)}} {{flags}}" \
         -n rg "rg --json --hidden -g '!.git' {{flags}} {{quote(pattern)}} {{quote(directory)}}"
 
+# Write the large-file performance fixtures into <target>/perf/fixtures
+perf-fixtures:
+    target=$(cargo metadata --format-version 1 --no-deps | python3 -c 'import json, sys; print(json.load(sys.stdin)["target_directory"])') && \
+    cargo run --release -p knot-model --example perf_fixtures -- "$target/perf/fixtures"
+
+# Time a release launch until it has painted (and shown path) in a throwaway profile, then print one run's milestones; KNOT_PERF_PROFILE names a profile to copy in before each run
+perf-startup path="":
+    cargo build --release -p knot-app
+    target=$(cargo metadata --format-version 1 --no-deps | python3 -c 'import json, sys; print(json.load(sys.stdin)["target_directory"])') && \
+    profile="$target/perf/profile" && \
+    prepare="rm -rf '$profile' && mkdir -p '$profile'{{ if env("KNOT_PERF_PROFILE", "") == "" { "" } else { " && cp -R " + quote(env("KNOT_PERF_PROFILE") / ".") + " '$profile'" } }}" && \
+    launch="env -u XDG_CONFIG_HOME HOME='$profile' KNOT_PERF_QUIT=1 '$target/release/knot'{{ if path == "" { "" } else { " " + quote(join(invocation_directory(), path)) } }}" && \
+    hyperfine --warmup 2 --runs 10 --prepare "$prepare" -n knot "$launch" && \
+    sh -c "$prepare" && KNOT_LOG=knot::perf=info sh -c "$launch" 2>/dev/null && \
+    grep 'knot::perf' "$profile/Library/Logs/Knot/knot.log"
+
 # Run the core-operation benchmarks (Criterion; save a baseline with `just bench -- --save-baseline <name>`)
 bench *args:
     cargo bench -p knot-core -p knot-model -- {{args}}

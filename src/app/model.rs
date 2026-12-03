@@ -4,6 +4,7 @@
 use std::{
     collections::HashMap,
     ops::{Deref, DerefMut},
+    sync::Arc,
 };
 
 use gpui::{AppContext, Context, Entity, Subscription, WeakEntity};
@@ -25,6 +26,10 @@ pub struct Buffer {
     /// The commands the lines of a read-only buffer's text run, given with
     /// that text by its owner.
     line_actions: LineActions,
+    /// The document whose first parse is still to log as a milestone.
+    parse_milestone: Option<Arc<str>>,
+    /// The document whose first frame is still to log as a milestone.
+    frame_milestone: Option<Arc<str>>,
 }
 
 impl Buffer {
@@ -33,6 +38,29 @@ impl Buffer {
             model,
             syntax_driver: None,
             line_actions: LineActions::default(),
+            parse_milestone: None,
+            frame_milestone: None,
+        }
+    }
+
+    /// Log this buffer's first complete parse and first frame as milestones
+    /// of opening `document`.
+    pub(crate) fn track_open_milestones(&mut self, document: &str) {
+        let document: Arc<str> = document.into();
+        self.parse_milestone = Some(document.clone());
+        self.frame_milestone = Some(document);
+    }
+
+    /// The document whose first frame a view showing this buffer logs, once.
+    pub(crate) fn take_frame_milestone(&mut self) -> Option<Arc<str>> {
+        self.frame_milestone.take()
+    }
+
+    fn log_parse_milestone(&mut self) {
+        if self.model.syntax_is_current()
+            && let Some(document) = self.parse_milestone.take()
+        {
+            knot_model::perf::document_milestone("first parse done", &document);
         }
     }
 
@@ -58,6 +86,7 @@ impl Buffer {
     /// Parse this buffer with a fresh `syntax`, or stop parsing with `None`.
     pub(crate) fn set_syntax(&mut self, syntax: Option<SyntaxState>, cx: &mut Context<Self>) {
         self.model.set_syntax(syntax);
+        self.log_parse_milestone();
         if self.model.syntax_language().is_some() && self.syntax_driver.is_none() {
             self.syntax_driver = Some(cx.observe_self(Self::continue_syntax_parse));
         }
@@ -76,6 +105,7 @@ impl Buffer {
             let replaced = this.update(cx, |buffer, cx| {
                 let accepted = buffer.model.finish_syntax_parse(parsed);
                 let replaced = buffer.model.take_replaced_syntax_layers();
+                buffer.log_parse_milestone();
                 if accepted {
                     cx.notify();
                 }

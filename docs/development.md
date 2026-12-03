@@ -74,7 +74,8 @@ Folder** to show the directory. At startup a `knot.log` of at least 5 MB becomes
 `knot.1.log`, older files shift up, and `knot.9.log` is deleted, so the log
 holds at most 10 files.
 
-The level is `info`; `KNOT_LOG` takes an
+The level is `info`, with the `knot::perf` startup and document-open
+milestones off; `KNOT_LOG` takes an
 [`EnvFilter` directive](https://docs.rs/tracing-subscriber/latest/tracing_subscriber/filter/struct.EnvFilter.html),
 such as `KNOT_LOG=knot::extension=debug,info`. Targets are `knot::<area>`. A
 warning about something the user can fix in their settings or install uses the

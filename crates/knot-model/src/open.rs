@@ -87,6 +87,7 @@ pub async fn load_resource_kind(
             let file = provider.read(uri.clone()).await?;
             let text = String::from_utf8(file.bytes)
                 .map_err(|_| OpenResourceError::InvalidUtf8 { uri: uri.clone() })?;
+            crate::perf::document_milestone("file read", uri.as_url().as_str());
             Ok(OpenResource::File {
                 uri,
                 text,

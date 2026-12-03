@@ -7,6 +7,15 @@ use crate::app::scrollbar::{Axis, Scroll, hovered, paint_track};
 
 impl Render for EditorView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if let Some(document) = self
+            .model
+            .update(cx, |model, _| model.take_frame_milestone())
+        {
+            window.on_next_frame(move |_, cx| {
+                knot_model::perf::document_milestone("first frame showing the document", &document);
+                crate::app::perf::document_shown(&document, cx);
+            });
+        }
         let focused = self.focus.is_focused(window);
         if focused != self.history_was_focused {
             self.model
