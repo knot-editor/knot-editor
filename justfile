@@ -55,6 +55,13 @@ perf-startup path="":
     sh -c "$prepare" && KNOT_LOG=knot::perf=info sh -c "$launch" 2>/dev/null && \
     grep 'knot::perf' "$profile/Library/Logs/Knot/knot.log"
 
+# Time keystroke to the next frame in the largest window of a running app (name or bundle id), the same way for every editor
+perf-latency app presses="100":
+    target=$(cargo metadata --format-version 1 --no-deps | python3 -c 'import json, sys; print(json.load(sys.stdin)["target_directory"])') && \
+    mkdir -p "$target/perf" && \
+    swiftc -O scripts/perf-latency.swift -o "$target/perf/perf-latency" && \
+    "$target/perf/perf-latency" {{quote(app)}} {{presses}}
+
 # Run the core-operation benchmarks (Criterion; save a baseline with `just bench -- --save-baseline <name>`)
 bench *args:
     cargo bench -p knot-core -p knot-model -- {{args}}

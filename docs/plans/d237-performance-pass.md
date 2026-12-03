@@ -26,11 +26,14 @@ Whatever stands out gets fixed, and every fix gets a guard against regressions.
   repeatably. A `just` recipe wraps this, like `walk-bench` and `grep-bench`.
 - **Hotspots** are found with samply (or Instruments) on a release build. No
   profiler integration is built into Knot.
-- **Comparisons** use one outside method for every editor: a high-speed
-  screen or camera recording, counting frames from launch to readable content
-  and from keystroke to the glyph on screen, plus `hyperfine` where an editor
-  can be timed to completion. Memory is read with `footprint` / Activity
-  Monitor. Methods and editor versions go in the report.
+- **Comparisons** use one outside method for every editor, scripted so that
+  only editor setup is manual. `just perf-latency <app>`
+  (`scripts/perf-latency.swift`) posts system key events to the app's window
+  and times each one to the window's next frame captured with ScreenCaptureKit
+  (accurate to one 120 Hz frame, leaving out keyboard hardware lag). The same
+  approach times launch to readable content, plus `hyperfine` where an editor
+  can be timed to completion. Memory is read with `footprint`. Methods and
+  editor versions go in the report.
 - **No timing in CI**, because it's too noisy. Each fixed hotspot gets a
   Criterion bench in the existing suite or a focused test at the lowest
   boundary that catches it. The instrumentation and recipes stay so the report
@@ -59,9 +62,9 @@ Whatever stands out gets fixed, and every fix gets a guard against regressions.
 
 ### Exclusions
 
-- A scripted harness that drives the real app and measures input-to-paint
-  latency. Typing latency is measured from recordings; the harness is added
-  only if those show a real problem.
+- A harness inside Knot that measures input-to-paint latency. The outside
+  probe measures every editor alike; an inside harness is added only if the
+  probe shows a real problem.
 - A restored-session startup case (`KNOT_PERF_PROFILE` keeps it possible).
 - JetBrains IDEs (hard to compare like for like), Emacs, and other editors.
 - Cold-cache startup and files of 1 GB and larger, unless checkpoint 2 shows a
