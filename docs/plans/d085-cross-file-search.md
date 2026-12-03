@@ -54,18 +54,48 @@ Each search gets its own tab, and a bar on the tab changes its search.
 
 ## Checkpoints
 
-### 1. Native scanner prototype and benchmark
+### 1. Native scanner prototype and benchmark 🚧 awaiting review
 
 Deliverables: `knot_model::files` text search over the visible files of a
 directory, with case, whole-word, and regex options plus include and exclude
 globs. It returns each match's file, line number, line text, and byte ranges,
 capped at a limit. Files are searched in parallel and binary files are
-skipped. A `grep_bench` example times it against `rg` on the same tree.
+skipped. A `grep_bench` example times it against `rg` on the same tree,
+through hyperfine (`just grep-bench`, `just grep-bench-cold`).
 
 Validation: unit tests for options, globs, ignore policy, binary skipping,
 and the limit, over the memory provider. Benchmark numbers on a large real
 tree (the kernel checkout used for `walk_bench`), cold and warm, against
 `rg --json` with equivalent flags.
+
+Status: ✅ scanner (`files/text_search.rs`) and unit tests; ✅ warm numbers;
+cold numbers still to take (`just grep-bench-cold <kernel> EXPORT_SYMBOL_GPL -F`,
+needs sudo for `purge`).
+
+- Files are read through a new provider operation, `visit_files`: the local
+  provider reads and matches each file on a rayon worker, skipping the stats a
+  versioned `read` does. Reading each file as its own provider `read` and
+  matching on rayon took 3.5 s warm, dominated by thread handoffs through the
+  I/O pool.
+- Whole words are judged by the editor's word classes after matching, and
+  `$` matches before `\r\n`. A pattern that needs a line break is invalid.
+  A glob without a slash matches at any depth, and a glob that matches a
+  directory covers the files below it.
+- Results agree with `rg --hidden -g '!.git'` except for symlinked files,
+  which the walk includes and `rg` does not follow.
+- Warm, on a 97,390-file kernel checkout (Apple Silicon, 10 cores, release),
+  hyperfine mean of 5 runs, including the 0.30 s walk:
+
+  | Search | knot | rg | Ratio |
+  | --- | --- | --- | --- |
+  | `-F EXPORT_SYMBOL_GPL` | 1.54 s | 1.07 s | 1.4× |
+  | `-i -F mutex_lock` | 1.54 s | 1.07 s | 1.4× |
+  | `-w -F err` | 1.56 s | 1.07 s | 1.5× |
+  | `struct \w+_ops \{` | 1.54 s | 1.08 s | 1.4× |
+
+  Without the walk (the file index supplies the files in the app) the search
+  takes about 1.24 s, 1.15× `rg`. Peak memory is 130–185 MiB against `rg`'s
+  13 MiB, mostly the walked entries and collected lines.
 
 Review gate: the numbers recorded in this plan; go or no-go on the native
 scanner.

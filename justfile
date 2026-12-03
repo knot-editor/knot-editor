@@ -22,6 +22,23 @@ test-timings log="test.log":
 walk-bench directory runs="5":
     cargo run --release -p knot-model --example walk_bench -- {{directory}} {{runs}}
 
+# Time a text search over a directory against rg with hyperfine (flags: -i, -w, -F)
+grep-bench directory pattern *flags:
+    @just _grep-bench "" {{quote(directory)}} {{quote(pattern)}} {{flags}}
+
+# The same with the file cache purged before each run (asks for sudo first)
+grep-bench-cold directory pattern *flags:
+    sudo -v
+    @just _grep-bench "sync && sudo purge" {{quote(directory)}} {{quote(pattern)}} {{flags}}
+
+_grep-bench prepare directory pattern *flags:
+    cargo build --release -p knot-model --example grep_bench
+    target=$(cargo metadata --format-version 1 --no-deps | python3 -c 'import json, sys; print(json.load(sys.stdin)["target_directory"])') && \
+    hyperfine --warmup {{ if prepare == "" { "2" } else { "0" } }} --runs 5 \
+        {{ if prepare == "" { "" } else { "--prepare " + quote(prepare) } }} \
+        -n knot "$target/release/examples/grep_bench {{quote(directory)}} {{quote(pattern)}} {{flags}}" \
+        -n rg "rg --json --hidden -g '!.git' {{flags}} {{quote(pattern)}} {{quote(directory)}}"
+
 # Regenerate the libghostty-vt bindings in knot-terminal (needs bindgen-cli and libclang)
 libghostty-bindings:
     scripts/libghostty-bindings.sh
