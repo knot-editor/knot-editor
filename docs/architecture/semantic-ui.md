@@ -423,6 +423,13 @@ also removes that provider's already-completed aggregate results; other provider
 retain their state. Tree invalidation acknowledges native acceptance separately
 from later fetch/paint. Invalid provider results fail only their request.
 
+The bundled `@knot/outline` package is a tree of the symbols of the editor a
+window last focused, read through `documents.symbols`. Row IDs are the path of
+names with the occurrence among equal siblings, so a row keeps its expansion
+while the text changes. The tree loads again, and selects the innermost symbol
+around the caret, once symbol changes and caret moves have rested for a moment;
+activating a row moves the caret there.
+
 ## Running controls
 
 The native control that starts a command is marked running until the command's

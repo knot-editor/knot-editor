@@ -1,6 +1,6 @@
 # D236 — Symbols and outline from the syntax tree
 
-Status: 🚧 approved, not started. Source: [roadmap D236](../roadmap.md),
+Status: 🚧 in progress. Source: [roadmap D236](../roadmap.md),
 part of the [public launch](launch.md).
 
 ## Outcome
@@ -102,8 +102,8 @@ flat inside their ATX section, and two impls of one type share a name.
 [editor and languages](../architecture/editor-and-languages.md). The query
 runs on the foreground, cached on the buffer model: 36 ms per revision on the
 50,000-line benchmark ([benchmarks](../reports/benchmarks.md)), so consumers
-should debounce reads. The testing fake returns no symbols and never
-notifies.
+should debounce reads. The testing fake returns the symbols a test seeds and notifies
+when it seeds them.
 
 ### 4. Go to Symbol ✅
 
@@ -112,7 +112,10 @@ notifies.
 previews the caret. See [semantic UI](../architecture/semantic-ui.md). An
 `onQuery` answer can name a `tab` to switch to, which `@` uses.
 
-### 5. Outline tool window
+### 5. Outline tool window (awaiting review)
+
+Implemented as `extensions/@knot/outline`, docked in `rightTop` for now; the
+review gate decides the placement.
 
 Deliverables: `@knot/outline` with its tree view, tool icon, jump on
 activation, caret following, refresh on change, and a message row when the
