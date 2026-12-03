@@ -126,6 +126,13 @@ window does not answer accessibility queries, and the probe cannot run. A
 collects every glyph of the line on each call; turning a click into a
 position calls it once per character. Other editors were not measured.
 
+With the line cut at 10,000 bytes unwrapped and the syntax window inside the
+line (`1c20071c`, `ae6c17bb`), the minified file is highlighted 0.77–0.84 s
+after launch at 256 MB, and an idle window draws nothing. These runs had the
+display asleep, so time to the document's first frame and typing latency
+were not measured. `keystroke_long_line` in [benchmarks](benchmarks.md)
+times the model's share of a key in a 5 MB line.
+
 ### Where large-file memory goes
 
 `just syntax-memory <file>` opens a file in a `BufferModel` without the app
@@ -182,14 +189,16 @@ Ranked by what a user feels.
    work is 3.4 ms (`keystroke` in [benchmarks](benchmarks.md)) and the main
    thread is done about 25 ms after the key; the rest is frame presentation
    (see above), cause not yet found.
-3. **A file with one multi-megabyte line makes Knot unresponsive.**
+3. **Fixed: a file with one multi-megabyte line made Knot unresponsive**;
+   unwrapped lines now show their first 10,000 bytes, and the 5 MB minified
+   file highlights in under 1 s at 256 MB (was 31 s and 1.9 GB).
 4. **Fixed: large files used far too much memory**, 736 MB with the 10 MB
    file open and 5.4 GB with the 100 MB one, almost all of it the syntax
    tree; windowed parsing brings them to 251 MB and 625 MB, against 178 MB
    with a small file.
 5. **Fixed: highlighting a large file took long**, 2.5 s for 10 MB and 17 s
-   for 100 MB; both now highlight with their first frame. The minified file
-   (31 s) waits for the long-line work.
+   for 100 MB; both now highlight with their first frame, and the minified
+   file within a second of launch (31 s before).
 6. **An empty session takes about 1 s to its first frame**, 580–710 ms of it
    in config and extension admission.
 7. **Workspace text search is 1.5× slower than rg** on the kernel.

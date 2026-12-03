@@ -165,7 +165,19 @@ per-call and per-character work over the whole line in
 `src/app/editor/layout.rs` (`x_for_index_dir` and turning a click into a
 position).
 
-Review gate: the minified file in the real app, plus its typing latency.
+Implemented, awaiting the gate. The profile confirmed it: idle, the main
+thread spent all its time collecting the line's 5M glyphs twice a frame to
+place the caret. Following VS Code, an unwrapped line shows its first 10,000
+bytes; rows read and highlight only their own bytes, the syntax window
+works inside one line, and soft wrap rewraps only around an edit ([editor
+views](../architecture/editor-and-languages.md#editor-views)). Minified
+file: highlighted at 0.8 s and 256 MB (was 31 s and 1.9 GB);
+`keystroke_long_line` 6.5 ms unwrapped, 2.4 ms wrapped (was 129 ms). Not
+measured, because the display was asleep: time to the document's first
+frame and typing latency.
+
+Review gate: the minified file in the real app (open, scroll, type, click,
+soft wrap on and off), plus its typing latency.
 
 ### 8. Remaining measurements
 
