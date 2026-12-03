@@ -157,7 +157,7 @@ jobs:
               "${BINUTILS}ld" -r --whole-archive "$install/lib/libghostty-vt.a" -o "$merged"
               "${BINUTILS}objcopy" --wildcard --keep-global-symbol='ghostty_*' \
                 --remove-section=.group "$merged"
-              if "${BINUTILS}readelf" -gW "$merged" | grep -q 'COMDAT group'; then
+              if grep -q 'COMDAT group' < <("${BINUTILS}readelf" -gW "$merged"); then
                 echo "the merged object still has COMDAT groups" >&2
                 exit 1
               fi
