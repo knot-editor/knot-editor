@@ -164,7 +164,9 @@ export async function searchEverywhere({ target, arguments: argument }: CommandC
     }
     if (lineMode !== null && (scope === "line" || jump)) {
       const typed = scope === "line" ? query.trim().replace(/^:/, "") : location;
-      return [{ id: rowId("line", null, typed), label: await lineMode.show(typed), labelMatches: [] }];
+      const row = { id: rowId("line", null, typed), label: await lineMode.show(typed), labelMatches: [] };
+      // A leading `:` moves any other tab to Line.
+      return scope === "line" ? [row] : { rows: [row], tab: LINE_TAB.id };
     }
     if (jump) return [];
     await lineMode?.show(null);

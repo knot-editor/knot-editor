@@ -272,11 +272,14 @@ test("All lists buffers, then files, once each", async () => {
 
 test("a bare :N lists only the line row, and text:N matches on the text", async () => {
   await activate(`${ROOT}/src/main.ts`, "a\nb\nc\n");
-  const [empty, colon, bare, withColumn, withText, noLine] = await search("files", ":", ":2", ":2:1", "butt:3", "butt:");
+  const [empty, colon, bare, withColumn] = await search("files", ":", ":2", ":2:1");
   assert.deepEqual(empty?.includes("Go to line 2"), false);
   assert.deepEqual(colon, ["1 of 4 lines"]);
   assert.deepEqual(bare, ["Go to line 2"]);
   assert.deepEqual(withColumn, ["Go to line 2, character 1"]);
+  // Each is a picker of its own: a leading `:` moves the tab to Line.
+  const withText = (await search("files", "butt:3")).at(-1);
+  const noLine = (await search("files", "butt:")).at(-1);
   assert.deepEqual(withText, ["button.ts"]);
   assert.deepEqual(noLine, ["button.ts"]);
 });
@@ -367,12 +370,14 @@ test("the placeholder is the caret position in scalar values", async () => {
   assert.equal(host.pickerRows()[0]?.[0]?.label, "2 of 4 lines");
 });
 
-test("a bare :N previews in any tab, and leaving it restores the view", async () => {
+test("a bare :N previews in any tab and moves the picker to Line", async () => {
   await lineEditor();
   host.query(":3", "butt");
   host.answer("showPicker", { kind: "dismissed" });
   await host.run(SEARCH_EVERYWHERE_COMMAND, { arguments: { tab: "files" } });
-  assert.deepEqual(host.pickerRows().map((rows) => rows[0]?.label), ["README.md", "Go to line 3", "button.ts"]);
+  // Text that is no location, typed after the switch, restores the view.
+  assert.deepEqual(host.pickerRows().map((rows) => rows[0]?.label), ["README.md", "Go to line 3", "1 of 4 lines"]);
+  assert.deepEqual(host.pickerTabs(), ["files", "line", "line"]);
   assert.deepEqual(host.editorView(), ORIGINAL);
 
   host.query(":3");
