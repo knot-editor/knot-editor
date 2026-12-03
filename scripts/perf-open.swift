@@ -292,6 +292,7 @@ func measure(_ target: Target, file: URL?, prepare: String?, run: String) async 
     configuration.height = Int(window.frame.height)
     configuration.minimumFrameInterval = CMTime(value: 1, timescale: 120)
     configuration.showsCursor = false
+    configuration.pixelFormat = kCVPixelFormatType_32BGRA
     configuration.queueDepth = 6
     let watcher = ChangeWatcher(launchedAt: launchedAt, startedAt: windowAt, verbose: verbose, run: run)
     let stream = SCStream(

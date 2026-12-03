@@ -311,6 +311,7 @@ func measure(_ window: SCWindow, presses: Int) async throws -> (forward: [Double
     configuration.height = Int(window.frame.height)
     configuration.minimumFrameInterval = CMTime(value: 1, timescale: 120)
     configuration.showsCursor = false
+    configuration.pixelFormat = kCVPixelFormatType_32BGRA
     configuration.queueDepth = 6
 
     let waiter = FrameWaiter(pid: window.owningApplication!.processID, frame: window.frame, recordChanges: verbose)
