@@ -1,20 +1,22 @@
 // Launch-to-content time and memory of an app, measured from outside it so
 // every editor is timed the same way.
 //
-// Usage: perf-open [-v] [-f directory] [-n runs] [--prepare command] <app> [file] [-- app arguments]
+// Usage: perf-open [-v] [-f directory] [-s seconds] [-n runs] [--prepare command] <app> [file] [-- app arguments]
 //
 // <app> is an app's name, bundle id, or bundle path, or the path of an
 // executable (run with this process's environment). Each run runs the
 // prepare command with `sh -c`, launches the app with the app arguments
-// (opening `file` when given), and waits for its first window. ScreenCaptureKit then captures
-// that window; the app has settled once no frame has visibly changed a
-// region larger than a blinking caret for `settleTime`. A run reports when
-// the window appeared, when the last such change was displayed (content
-// readable and highlighted), and the app's memory then: the `phys_footprint` of its
-// process and all descendants, as `footprint` reports it. Then it quits the
+// (opening `file` when given), and waits for its first window.
+// ScreenCaptureKit then captures that window; the app has settled once no
+// frame has visibly changed a region larger than a blinking caret for
+// `settleTime` (or -s seconds). A run reports when the window appeared, when
+// the last such change was displayed (content readable and highlighted), and
+// the app's memory then: the `phys_footprint` of its process and all
+// descendants, as `footprint` reports it. Then it quits the
 // app and waits for it to exit. The first run is a warmup. With -v it prints
-// every counted change; with -f <directory> it also saves the frames after
-// and before each as `<run>-<milliseconds since launch>[-before].png` there.
+// every counted change; with -f <directory> it also saves the first frame
+// and the frames after and before each change there, as
+// `<run>-<milliseconds since launch>[-first|-before].png`.
 //
 // Needs Screen Recording for the terminal that runs it. Keep the mouse out
 // of the app's windows.
@@ -24,8 +26,8 @@ import CoreImage
 import CoreMedia
 import ScreenCaptureKit
 
-/// How long without a counted change means the app has settled.
-let settleTime = 3.0
+/// How long without a counted change means the app has settled, by default.
+nonisolated(unsafe) var settleTime = 3.0
 let launchTimeout = 30.0
 let settleTimeout = 90.0
 /// Changes whose bounding box covers fewer pixels are not counted, so a
@@ -133,6 +135,10 @@ final class ChangeWatcher: NSObject, SCStreamOutput, @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
         defer { previous = pixels }
+        if previous == nil, let framesDirectory {
+            let elapsed = milliseconds(displayTime - launchedAt)
+            save(pixels, to: framesDirectory.appendingPathComponent(String(format: "%@-%.0f-first.png", run, elapsed)))
+        }
         guard let previous, let bounds = changedBounds(previous, pixels),
             Int(bounds.width * bounds.height) >= minimumChangedArea
         else { return }
@@ -335,6 +341,7 @@ while let first = arguments.first, first.hasPrefix("-") {
     case "-f":
         framesDirectory = arguments.isEmpty ? nil : URL(fileURLWithPath: arguments.removeFirst())
         verbose = true
+    case "-s": settleTime = arguments.isEmpty ? 0 : Double(arguments.removeFirst()) ?? 0
     case "-n": runs = arguments.isEmpty ? 0 : Int(arguments.removeFirst()) ?? 0
     case "--prepare": prepare = arguments.isEmpty ? nil : arguments.removeFirst()
     default: fail("unknown option \(first)")
@@ -342,8 +349,8 @@ while let first = arguments.first, first.hasPrefix("-") {
 }
 let appArguments = arguments.firstIndex(of: "--").map { Array(arguments[($0 + 1)...]) } ?? []
 arguments = Array(arguments.prefix { $0 != "--" })
-guard (1...2).contains(arguments.count), runs > 0 else {
-    fail("usage: perf-open [-v] [-f directory] [-n runs] [--prepare command] <app> [file] [-- app arguments]")
+guard (1...2).contains(arguments.count), runs > 0, settleTime > 0 else {
+    fail("usage: perf-open [-v] [-f directory] [-s seconds] [-n runs] [--prepare command] <app> [file] [-- app arguments]")
 }
 if !CGPreflightScreenCaptureAccess() {
     CGRequestScreenCaptureAccess()
