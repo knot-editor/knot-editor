@@ -51,34 +51,12 @@ for the recipe and [architecture](../architecture.md#system-map) for the crate.
 
 ### 2. Remaining grammars ✅
 
-Deliverables:
+The other 13 grammars are vendored at their latest releases (all were already
+current, so no queries or tests changed), and no grammar crate remains in the
+workspace. `just check` has one failure that predates this work:
+`files::index::tests::the_index_matches_the_disk_through_random_changes_and_reclassification`.
+See [development](../development.md#tree-sitter-grammars).
 
-- The other 13 grammars vendored at their latest releases: bash, css, go,
-  html, java, javascript, json, markdown and markdown_inline, python, toml,
-  typescript and tsx, xml and dtd, yaml. Multi-grammar repositories use the
-  manifest's source subdirectory.
-- Every `tree-sitter-*` grammar crate leaves the workspace `Cargo.toml` and
-  `Cargo.lock`.
-- Bundled queries, editing data, and test cases adjusted to the updated
-  grammars.
-- Docs: the syntax decision in `decisions/semantic-ui.md` says grammars are
-  vendored and drops the SQL note.
-
-All 13 were already at their latest release, so no queries, editing data, or
-tests changed.
-
-Validation: `grammars.rs` tests, the bundled language case suite, and
-`just check`.
-
-Review gate: `cargo tree -i cc` shows only the workspace's own `cc` use; open
-a TypeScript, Markdown, and HTML file in `just run` and check highlighting,
-folding, and indentation.
-
-Implementation context:
-
-- Same seams as checkpoint 1; `tree-sitter-typescript`, `tree-sitter-xml`,
-  and `tree-sitter-md` each build two grammars from subdirectories, so check
-  their bindings' `build.rs` for the per-grammar include paths.
 
 ### 3. SQL language
 
