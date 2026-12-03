@@ -79,6 +79,16 @@ hold the analyses that support some items.
     (the frames shown after each key, the Metal layer setup) and fix it,
     measuring with `just perf-latency`.
 
+- **D265 — Finish the performance measurements**
+  - Depends on: none
+  - Description: The [performance report](reports/performance.md) lacks
+    scrolling and find in the large files, file-picker queries and Git status
+    on the kernel, typing in the minified file, Sublime Text and VS Code with
+    a small file or none, and a working day's session (memory and typing
+    latency at its start and end, and what grows between). Measure them with
+    `just perf-open` and `just perf-latency` (`page` for scrolling; type into
+    the find bar or picker for queries) and rank what stands out.
+
 - **D257 — Measure the global allocator on Linux**
   - Depends on: none
   - Description: Knot uses the system allocator. On macOS mimalloc showed no

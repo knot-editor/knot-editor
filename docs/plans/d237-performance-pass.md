@@ -181,6 +181,15 @@ the minified file. Profile with samply as in the report (launch Knot
 directly, not through `env`); the file index is in `src/app/file_index.rs`,
 Git under `knot-ext-vcs`.
 
+Measured ([report](../reports/performance.md#next-to-the-other-editors)):
+open time, highlighting, and memory for the three large files in all four
+editors, the small file and startup in Knot and Zed, with `just perf-open`
+(`scripts/perf-open.swift`), and the kernel's file index (`file index
+scanned` milestone). The rest moved to [D265](../roadmap.md) when the session
+was cut short. New: the minified file highlights at 3.3 s and 630–790 MB with
+the display on (checkpoint 7's 0.8 s and 256 MB were measured with it
+asleep).
+
 Review gate: decide which findings become further checkpoints and which go
-to the roadmap (slow highlighting of large files, startup admission, search
-against rg, and the double read are ranked there).
+to the roadmap (the minified file, startup admission and the title bar
+shift, search against rg, and the double read are ranked there).

@@ -133,6 +133,49 @@ display asleep, so time to the document's first frame and typing latency
 were not measured. `keystroke_long_line` in [benchmarks](benchmarks.md)
 times the model's share of a key in a 5 MB line.
 
+### Next to the other editors
+
+`just perf-open [-s seconds] <app> [file] [-- app arguments]`
+(`scripts/perf-open.swift`; `just perf-open-knot [path]` for Knot) launches
+an editor, times it to its first window, then captures that window with
+ScreenCaptureKit until no frame has visibly changed more than a caret,
+outside the title and status bars, for the settle time. "Readable" is the
+first window, "Settled" the last such change, and memory the
+`phys_footprint` of the editor's processes at that point. Each editor ran
+in a throwaway profile: Knot in an empty `HOME`, Zed with `--user-data-dir`
+(the fixtures folder trusted beforehand), Sublime Text with `--safe-mode`,
+and VS Code with `--user-data-dir` and `--extensions-dir`. One run after a
+warmup, a 5 s settle (15 s for Zed, which highlights the 100 MB file late),
+saved frames checked by eye. Knot at `070818fc`, Zed 1.31.0, Sublime Text
+Build 4215, VS Code 1.149.0; window sizes differ (Knot and Sublime about
+800×620 to 980×710 points, Zed 1510×1010, VS Code 1180×790).
+
+| File | Editor | Readable | Settled | Highlighted | Memory |
+|---|---|---|---|---|---|
+| small | Knot | 0.85 s | 0.85 s | yes | 192 MB |
+| small | Zed | 0.42 s | 0.42 s | yes | 229 MB |
+| 10 MB | Knot | 0.84 s | 1.18 s | yes | 261 MB |
+| 10 MB | Zed | 0.45 s | 1.96 s | yes | 958 MB |
+| 10 MB | Sublime Text | 0.66 s | 2.28 s | yes | 222 MB |
+| 10 MB | VS Code | 0.56 s | 2.03 s | no | 1.38 GB |
+| 100 MB | Knot | 0.86 s | 1.31 s | yes | 632 MB |
+| 100 MB | Zed | 0.57 s | 14.8 s | yes | 7.3 GB |
+| 100 MB | Sublime Text | 0.71 s | 4.26 s | no | 629 MB |
+| 100 MB | VS Code | 0.59 s | 2.21 s | no | 1.23 GB |
+| minified 5 MB | Knot | 0.87 s | 3.30 s | yes | 780 MB |
+| minified 5 MB | Zed | 0.71 s | 2.17 s | yes | 1.50 GB |
+| minified 5 MB | Sublime Text | 0.67 s | 1.16 s | no | 176 MB |
+| minified 5 MB | VS Code | 0.60 s | 4.01 s | no | 1.18 GB |
+
+VS Code turns highlighting off for all three large files and says so;
+Sublime Text opens the 100 MB file as plain text. Zed shows the 100 MB file
+unhighlighted at once and highlights it at 14.8 s, growing to 7.3 GB. Knot's
+small file shows its text in the first frame; its Outline fills at 1.1 s.
+
+Knot's minified file is worse than with the display asleep above: the
+highlighted line reaches the screen at 3.3 s, about 1.45 s after the
+`first parse done` milestone (1.8 s), at 630–790 MB over five runs.
+
 ### Where large-file memory goes
 
 `just syntax-memory <file>` opens a file in a `BufferModel` without the app
@@ -168,13 +211,21 @@ and extension admission takes 580–710 ms of each. Opening a file still reads
 it twice, the second read 7–28 ms after the first; the 10 MB file was read a
 third time at 4.1 s.
 
+Timed from outside with `just perf-open` (as [above](#next-to-the-other-editors),
+five runs): an empty session shows its window at 0.86 s in Knot (162 MB)
+and 0.44 s in Zed (199 MB). About 1 s after its first frame, Knot's title
+bar contents shift a few pixels. Sublime Text and VS Code were not
+measured here.
+
 ## Large repository
 
 The Linux kernel at `d06ce6f1e` (97,390 tracked files), warm cache.
 `just walk-bench ~/src/linux` indexes 97,364 files in 0.23 s.
 `just grep-bench ~/src/linux <pattern>` takes 1.29 s for `EXPORT_SYMBOL_GPL`
-and 1.33 s for `spin_lock\w*\(&`, against 0.87 s and 0.88 s for rg. File
-picker queries and Git were not measured.
+and 1.33 s for `spin_lock\w*\(&`, against 0.87 s and 0.88 s for rg.
+Launched on the checkout, Knot logs `file index scanned` at 1.22 s, 0.38 s
+after its first frame, at 213 MB. File picker queries and Git were not
+measured.
 
 ## Findings
 
@@ -190,16 +241,19 @@ Ranked by what a user feels.
    thread is done about 25 ms after the key; the rest is frame presentation
    (see above), cause not yet found.
 3. **Fixed: a file with one multi-megabyte line made Knot unresponsive**;
-   unwrapped lines now show their first 10,000 bytes, and the 5 MB minified
-   file highlights in under 1 s at 256 MB (was 31 s and 1.9 GB).
+   unwrapped lines now show their first 10,000 bytes. But with the display
+   on, the 5 MB minified file highlights at 3.3 s and 630–790 MB, against
+   2.2 s in Zed; Sublime Text and VS Code don't highlight it.
 4. **Fixed: large files used far too much memory**, 736 MB with the 10 MB
    file open and 5.4 GB with the 100 MB one, almost all of it the syntax
-   tree; windowed parsing brings them to 251 MB and 625 MB, against 178 MB
-   with a small file.
+   tree; windowed parsing brings them to 261 MB and 632 MB, below every
+   other editor but Sublime Text (222 MB and 629 MB).
 5. **Fixed: highlighting a large file took long**, 2.5 s for 10 MB and 17 s
-   for 100 MB; both now highlight with their first frame, and the minified
-   file within a second of launch (31 s before).
-6. **An empty session takes about 1 s to its first frame**, 580–710 ms of it
-   in config and extension admission.
+   for 100 MB; they now highlight at 1.2 s and 1.3 s, sooner than any other
+   editor (Zed: 2.0 s and 14.8 s; VS Code and Sublime Text drop
+   highlighting).
+6. **Startup is twice Zed's**: 0.86 s to an empty window against 0.44 s,
+   580–710 ms of it in config and extension admission. The title bar
+   shifts about 1 s after the first frame.
 7. **Workspace text search is 1.5× slower than rg** on the kernel.
 8. **Opening one file reads it twice.**
