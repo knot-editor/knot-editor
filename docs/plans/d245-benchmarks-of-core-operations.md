@@ -102,42 +102,18 @@ inspiration, not a checklist.
 
 ## Checkpoints
 
-### 1. Headline keystroke latency
+### 1. ✅ Headline keystroke latency
 
-The typing and newline benchmarks above, plus the Criterion wiring and
-the `just bench` recipe.
-
-**Implementation context**: bench target under
-`crates/knot-model/benches/`, driven through `EditorState` (edit entry
-points in `crates/knot-model/src/editor/editing.rs`,
-`insert_newline` and `apply_pending_indent` in
-`crates/knot-model/src/editor/indentation.rs`) over a `BufferModel`
-whose commit path feeds `SyntaxState::parse_in_foreground`
-(`crates/knot-model/src/buffer.rs`, `crates/knot-model/src/syntax.rs`).
-Fixture generation mirrors `crates/knot-model/src/large_documents.rs`
-scaled to 50,000 lines. Add `criterion` as a dev-dependency of
-`knot-model` with `harness = false` on the bench target.
-
-**Validation**: `just bench` runs and reports both scenarios;
-Criterion's test mode passes under `cargo nextest` or an equivalent
-smoke invocation wired into `just check`.
-
-**Review gate**: read the two headline numbers against the 1 ms
-foreground budget and a 60 Hz frame. Record in this plan whether the
-newline path's indent ran in the foreground or was deferred. Decide
-then whether any number is bad enough to fix before checkpoint 2 or
-only to record.
-
-Measured 2026-12-03 on the development machine (Apple M1-class,
-release bench profile, 30 samples): `type_char_settled` 3.51 ms,
-`insert_newline_settled` 3.46 ms per keystroke. The newline indent is
-deferred, not foreground: after Enter the caret sits at column 0 with
-the tree not current, and settling (about 3.5 ms of incremental
-background parse) moves it to column 4. Both numbers sit well inside
-a 60 Hz frame, dominated by the incremental reparse of the 50,000-line
-file; the foreground edit alone is a few microseconds. Awaiting the
-user's call at this gate on whether that is record-only or worth
-fixing before checkpoint 2.
+Done: `type_char_settled` and `insert_newline_settled` in
+`crates/knot-model/benches/keystroke.rs`, run with `just bench` and
+smoke-tested by `just bench-smoke` in `just check`. Settled latency on
+the 50,000-line Rust file is about 3.5 ms per keystroke for both, well
+inside a 60 Hz frame, dominated by the incremental reparse; the
+newline indent is deferred to the background parse, not foreground
+(the caret sits at column 0 after Enter and moves to column 4 on
+settling). The review gate decided record-only: no optimization
+before checkpoint 2. The numbers move to the persistent report at
+close-out (checkpoint 3).
 
 ### 2. Stage and operation benchmarks
 
@@ -167,6 +143,18 @@ slow enough that nobody runs it.
 
 Record the baseline numbers, update the docs that own the budgets,
 and remove D245.
+
+**Persistent results**: the full results of every benchmark (headline
+and supporting) live in a new `docs/reports/benchmarks.md`, not in
+this plan: a table per benchmark with its number, the date and machine
+it was measured on, and how to reproduce it (`just bench`, plus
+`--save-baseline` / `--baseline` comparisons). It is a living baseline:
+update it on deliberate re-runs and whenever a benchmark is added or
+changes shape, so D257, D253, and syntax work read their before/after
+from there. Unlike the other current report, it is not removed when
+D245 completes, since later items consume it; adjust the
+`docs/README.md` description of `reports/` in the same change if this
+needs saying there.
 
 **Implementation context**: note the measured foreground-parse costs
 beside the 1 ms budget in
