@@ -1936,11 +1936,30 @@ fn a_row_opens_nested_lists_and_back_restores_each_one(cx: &mut TestAppContext) 
     cx.simulate_keystrokes(native_window, "enter");
     wait_for_api_condition(cx, clipboard_has_outcome);
     let text = clipboard(cx).unwrap();
-    // Highlights name the row and the path of its list.
-    assert!(text.starts_with("repo@,pull@repo,branches@repo,"), "{text}");
-    assert!(
-        text.ends_with(r#"|{"kind":"selected","id":"b:y","path":["repo","branches"]}"#),
-        "{text}"
+    let (highlights, result) = text.split_once('|').unwrap();
+    // Highlights name the row, or null while a list waits for its rows, and
+    // the path of its list, in order; changes made while a call runs collapse
+    // into the latest, so any may be missing but the last.
+    let mut expected = [
+        "repo@",
+        "pull@repo",
+        "branches@repo",
+        "null@repo/branches",
+        "b:@repo/branches",
+        "b:x@repo/branches",
+        "branches@repo",
+        "null@repo/branches",
+        "b:@repo/branches",
+        "b:y@repo/branches",
+    ]
+    .into_iter();
+    for highlight in highlights.split(',') {
+        assert!(expected.any(|e| e == highlight), "{text}");
+    }
+    assert!(highlights.ends_with("b:y@repo/branches"), "{text}");
+    assert_eq!(
+        result,
+        r#"{"kind":"selected","id":"b:y","path":["repo","branches"]}"#
     );
     assert_eq!(wait_for_command(completion, cx), CommandOutcome::Completed);
 }
