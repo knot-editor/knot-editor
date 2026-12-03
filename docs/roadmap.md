@@ -473,12 +473,6 @@ These build on [version control](architecture/version-control.md).
 
 ### Editing and languages
 
-- **D261 — Focus an editor from an extension** 🚧
-  - Depends on: none
-  - Description: Double-click and Enter on an outline row should move focus
-    to the editor, which needs an editor handle method that focuses its view.
-    [Plan](plans/d261-focus-editor.md).
-
 - **D088 — VS Code, Zed, IntelliJ, and Sublime keymap presets**
   - Depends on: none
   - Description: Map each editor's default bindings onto Knot's commands, per
