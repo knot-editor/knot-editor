@@ -113,14 +113,8 @@ hold the analyses that support some items.
 
 ### Workspace, projects, and files
 
-- **D262 — Open Recent as a tabbed picker** 🚧
-  - Depends on: none
-  - Description: Open Recent should look like Search Everywhere, with file
-    icons on every row, and split into This Project and All Projects tabs.
-    [Plan](plans/d262-open-recent-tabs.md).
-
 - **D263 — Project badges in Open Recent**
-  - Depends on: D262
+  - Depends on: none
   - Description: Rows of the All Projects tab should carry the colored badge
     of the project their file belongs to. A picker row can show an icon or a
     badge but not both, and `search-everywhere` has no way to tell which
