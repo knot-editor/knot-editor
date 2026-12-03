@@ -4,8 +4,9 @@
 // search button at the toolbar's right runs Go to File. Go to File and Search
 // Everywhere are one picker over buffers, files, and commands, started on its
 // Files and All tabs, and Go to Buffer (cmd-alt-p) on Buffers. Go to Line
-// starts it on its Line tab, which needs an editor. The `workspace` contract
-// offers the rows of the list tabs to other packages.
+// starts it on its Line tab and Go to Symbol (cmd-shift-o) on its Symbols
+// tab, and both need an editor. The `workspace` contract offers the rows of
+// the list tabs to other packages.
 import { commands, documents, icons, workbench, workspaces } from "knot";
 import type { CommandContext } from "knot";
 import { workspace } from "./contract.js";
@@ -19,6 +20,7 @@ export const GO_TO_BUFFER_COMMAND = "workspace.go-to-buffer";
 export const OPEN_RECENT_COMMAND = "workspace.open-recent";
 export const SEARCH_EVERYWHERE_COMMAND = "workspace.search-everywhere";
 export const GO_TO_LINE_COMMAND = "editor.go-to-line";
+export const GO_TO_SYMBOL_COMMAND = "editor.go-to-symbol";
 export const CLEAR_RECENT_COMMAND = "workspace.clear-recent-files";
 export const SEARCH_ICON = "toolbar.search";
 
@@ -33,6 +35,11 @@ function goToBuffer(context: CommandContext) {
 function goToLine(context: CommandContext) {
   if (context.editor === null) commands.unavailable();
   return searchEverywhere({ ...context, arguments: { tab: "line" } });
+}
+
+function goToSymbol(context: CommandContext) {
+  if (context.editor === null) commands.unavailable();
+  return searchEverywhere({ ...context, arguments: { tab: "symbols" } });
 }
 
 async function openRecent({ target }: CommandContext) {
@@ -66,6 +73,11 @@ export async function start() {
     title: "Go to Line…",
     keywords: ["goto line"],
     description: "Move the cursor to a line and column.",
+  });
+  await commands.register(GO_TO_SYMBOL_COMMAND, goToSymbol, {
+    title: "Go to Symbol…",
+    keywords: ["outline", "function", "definition"],
+    description: "Jump to a function, type, or heading of the document.",
   });
   await commands.register(OPEN_RECENT_COMMAND, openRecent, {
     title: "Open Recent…",

@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 import { commands, documents, history, windows } from "knot";
+import type { DocumentSymbol, SymbolKind } from "knot";
 import * as host from "knot/testing";
 import { workspace } from "../src/contract.js";
-import { COMMAND, GO_TO_BUFFER_COMMAND, GO_TO_LINE_COMMAND, SEARCH_EVERYWHERE_COMMAND, SEARCH_ICON, start } from "../src/extension.js";
+import { COMMAND, GO_TO_BUFFER_COMMAND, GO_TO_LINE_COMMAND, GO_TO_SYMBOL_COMMAND, SEARCH_EVERYWHERE_COMMAND, SEARCH_ICON, start } from "../src/extension.js";
 
 const ROOT = "file:///work/app";
 
@@ -378,6 +379,107 @@ test("a bare :N previews in any tab, and leaving it restores the view", async ()
   host.answer("showPicker", { kind: "selected", id: "line::3" });
   await host.run(SEARCH_EVERYWHERE_COMMAND, { arguments: { tab: "files" } });
   assert.deepEqual(host.editorView(), { ...ORIGINAL, anchor: LINE_3, caret: LINE_3 });
+});
+
+const range = (startByteOffset: number, endByteOffset: number) => ({ startByteOffset, endByteOffset });
+
+// A struct with two methods, then a function, as a Rust file would give.
+const SYMBOLS_TEXT = "struct Shape {}\nimpl Shape {\n  fn area() {}\n  fn name() {}\n}\nfn main() {}\n";
+
+async function symbolsEditor() {
+  const id = await activate(`${ROOT}/src/shape.rs`, SYMBOLS_TEXT);
+  const at = (name: string) => SYMBOLS_TEXT.indexOf(name);
+  const symbol = (name: string, kind: SymbolKind, from: number, to: number, children: DocumentSymbol[] = []) => ({
+    name,
+    kind,
+    range: range(from, to),
+    nameRange: range(at(name), at(name) + name.length),
+    children,
+  });
+  host.setSymbols(id, [
+    symbol("Shape", "struct", 0, 15),
+    {
+      ...symbol("Shape", "implementation", 16, 62, [
+        symbol("area", "method", 31, 44),
+        symbol("name", "method", 47, 60),
+      ]),
+      nameRange: range(at("Shape {\n  fn area"), at("Shape {\n  fn area") + 5),
+    },
+    symbol("main", "function", 63, 75),
+  ]);
+  host.setEditorView(ORIGINAL);
+  return id;
+}
+
+const SECOND_SHAPE = SYMBOLS_TEXT.indexOf("Shape {\n  fn area");
+const symbolRow = (offset: number) => `symbol::${offset}`;
+
+test("Go to Symbol lists the symbols in document order with their containers", async () => {
+  await symbolsEditor();
+  host.answer("showPicker", { kind: "dismissed" });
+  await host.run(GO_TO_SYMBOL_COMMAND);
+
+  const [shown] = host.prompts();
+  const options = shown?.options as { initialTab: string; tabs: { id: string; label: string }[] };
+  assert.equal(options.initialTab, "symbols");
+  assert.deepEqual(options.tabs.slice(-2).map((tab) => tab.id), ["symbols", "line"]);
+  assert.deepEqual(host.pickerRows()[0]?.map((row) => [row.label, row.icon, row.description]), [
+    ["Shape", "symbol.struct", null],
+    ["Shape", "symbol.implementation", null],
+    ["area", "symbol.method", "Shape"],
+    ["name", "symbol.method", "Shape"],
+    ["main", "symbol.function", null],
+  ]);
+});
+
+test("typing matches symbols on their names, and `@` does so in any tab", async () => {
+  await symbolsEditor();
+  host.query("ar", "@na", "@");
+  host.answer("showPicker", { kind: "dismissed" });
+  await host.run(SEARCH_EVERYWHERE_COMMAND, { arguments: { tab: "symbols" } });
+  const [, typed, prefixed, bare] = host.pickerRows();
+  assert.deepEqual(typed?.map((row) => row.label), ["area"]);
+  assert.deepEqual(typed?.[0]?.labelMatches, [[0, 2]]);
+  assert.deepEqual(prefixed?.map((row) => row.label), ["name"]);
+  assert.equal(bare?.length, 5);
+
+  host.query("@main");
+  host.answer("showPicker", { kind: "dismissed" });
+  await host.run(SEARCH_EVERYWHERE_COMMAND, { arguments: { tab: "files" } });
+  assert.deepEqual(host.pickerRows().at(-1)?.map((row) => row.id), [symbolRow(SYMBOLS_TEXT.indexOf("main"))]);
+});
+
+test("highlighting a symbol previews it, Enter keeps it, and dismissing restores the view", async () => {
+  await symbolsEditor();
+  const main = SYMBOLS_TEXT.indexOf("main");
+  host.highlight(symbolRow(SECOND_SHAPE), symbolRow(main));
+  host.answer("showPicker", { kind: "selected", id: symbolRow(main) });
+  await host.run(GO_TO_SYMBOL_COMMAND);
+  assert.deepEqual(host.editorView(), { ...ORIGINAL, anchor: main, caret: main });
+  assert.equal(host.editorReveal(), "center");
+
+  await symbolsEditor();
+  host.highlight(symbolRow(main), null);
+  host.answer("showPicker", { kind: "dismissed" });
+  await host.run(GO_TO_SYMBOL_COMMAND);
+  assert.deepEqual(host.editorView(), ORIGINAL);
+
+  host.highlight(symbolRow(main));
+  host.answer("showPicker", { kind: "dismissed" });
+  await host.run(GO_TO_SYMBOL_COMMAND);
+  assert.deepEqual(host.editorView(), ORIGINAL);
+});
+
+test("a document without symbols lists none, and Go to Symbol is unavailable without an editor", async () => {
+  await activate(`${ROOT}/src/main.ts`, TEXT);
+  host.answer("showPicker", { kind: "dismissed" });
+  await host.run(GO_TO_SYMBOL_COMMAND);
+  assert.deepEqual(host.pickerRows()[0], []);
+
+  const window = host.openWindow({ roots: [ROOT] });
+  const before = host.prompts().length;
+  assert.equal(await host.run(GO_TO_SYMBOL_COMMAND, { window }), "unavailable");
+  assert.equal(host.prompts().length, before);
 });
 
 test("without an editor there is no Line tab, and Go to Line is unavailable", async () => {

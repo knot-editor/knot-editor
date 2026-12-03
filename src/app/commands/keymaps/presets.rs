@@ -17,6 +17,7 @@ use knot_protocol::{ExtensionId, ExtensionLifecycleId};
 /// Commands of bundled packages that the Knot preset binds. A key bound to one
 /// reports it unavailable while its package is not running.
 pub(crate) const GO_TO_LINE_COMMAND: &str = "editor.go-to-line";
+pub(crate) const GO_TO_SYMBOL_COMMAND: &str = "editor.go-to-symbol";
 pub(crate) const GO_TO_FILE_COMMAND: &str = "workspace.go-to-file";
 pub(crate) const SHOW_DIFF_COMMAND: &str = "vcs.showChanges";
 pub(crate) const COMPARE_WITH_SAVED_COMMAND: &str = "diff.compareWithSaved";
@@ -34,6 +35,7 @@ pub(crate) const BUNDLED_PACKAGE_COMMANDS: &[&str] = &[
     TOGGLE_EXPLORER_COMMAND,
     TOGGLE_CHANGES_COMMAND,
     GO_TO_LINE_COMMAND,
+    GO_TO_SYMBOL_COMMAND,
     GO_TO_FILE_COMMAND,
     SHOW_DIFF_COMMAND,
     COMPARE_WITH_SAVED_COMMAND,
@@ -235,6 +237,7 @@ const SHARED_BINDINGS: &[PresetEntry] = &[
     ("alt-escape", SHOW_COMPLETIONS_COMMAND, Some("editor")),
     ("alt-home", JUMP_TO_BREADCRUMBS_COMMAND, Some("editor")),
     ("ctrl-g", GO_TO_LINE_COMMAND, Some("editor")),
+    ("secondary-shift-o", GO_TO_SYMBOL_COMMAND, Some("editor")),
     ("secondary-f", FIND_COMMAND, Some("editor")),
     ("secondary-f", FIND_COMMAND, Some("bar")),
     ("tab", PICKER_NEXT_TAB_COMMAND, Some("picker")),

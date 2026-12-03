@@ -371,6 +371,10 @@ fn every_platform_binds_the_editing_commands_in_the_editor_only() {
             (format!("{secondary}-|"), JUMP_TO_MATCHING_BRACKET_COMMAND),
             ("ctrl-g".to_owned(), presets::GO_TO_LINE_COMMAND),
             (
+                format!("{secondary}-shift-o"),
+                presets::GO_TO_SYMBOL_COMMAND,
+            ),
+            (
                 if platform == Platform::Linux {
                     "ctrl-shift-alt-up"
                 } else {

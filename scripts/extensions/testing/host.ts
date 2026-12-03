@@ -24,6 +24,8 @@ export type FakeDocument = {
   revision: number;
   text: string;
   language: string;
+  /** What `setSymbols` seeded; the fake parses nothing. */
+  symbols?: readonly Knot.DocumentSymbol[];
 };
 
 type FakeTab = {
@@ -1828,6 +1830,11 @@ export function bindings(): readonly FakeBinding[] {
   return state.bindings;
 }
 
+/** Sets the symbols `documents.symbols` answers for a document. */
+export function setSymbols(id: Knot.DocumentId, symbols: readonly Knot.DocumentSymbol[]) {
+  document(id).symbols = symbols;
+}
+
 /** Sets the view state of the window's selected document editor. */
 export function setEditorView(
   view: Partial<Knot.EditorViewState>,
@@ -2673,11 +2680,12 @@ export const api: KnotApi = {
       // The fake neither detects nor checks registration.
       document.language = language ?? "plaintext";
     },
-    // The fake parses nothing: a document has no symbols and never notifies.
+    // The fake parses nothing: a document has the symbols `setSymbols` gave
+    // it, and never notifies.
     symbols: async (id) => {
       const document = state.documents.get(id);
       if (document === undefined) throw hostError("DocumentNotFound");
-      return Object.freeze({ revision: 0, symbols: Object.freeze([]) });
+      return Object.freeze({ revision: document.revision, symbols: document.symbols ?? Object.freeze([]) });
     },
     onDidChangeSymbols: async (id, listener) => {
       if (typeof listener !== "function") throw new TypeError("onDidChangeSymbols requires a listener");

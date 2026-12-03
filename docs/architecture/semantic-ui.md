@@ -565,15 +565,20 @@ under `picker.restoreQuery` is the top level's.
 
 The bundled `@knot/search-everywhere` package builds the workbench's one navigation
 picker on tabs: Search Everywhere (`workspace.search-everywhere`, optional
-`{ tab }`) over All, Buffers, Files, and Actions, plus Line when the origin view has an
-editor, with Go to File and Go to Buffer (cmd-p, cmd-alt-p), the palette
-command, and Go to Line (`editor.go-to-line`, ctrl-G) starting it on Files,
-Buffers, Actions, and Line. Buffers lists open documents by recent activity, current
+`{ tab }`) over All, Buffers, Files, and Actions, plus Symbols and Line when the origin
+view has an editor, with Go to File and Go to Buffer (cmd-p, cmd-alt-p), the palette
+command, Go to Line (`editor.go-to-line`, ctrl-G), and Go to Symbol
+(`editor.go-to-symbol`, cmd-shift-o) starting it on Files, Buffers, Actions, Line,
+and Symbols. Buffers lists open documents by recent activity, current
 last; All lists buffers, then files that are not open buffers, then at most
 eight actions once something is typed. A query of only `:N` or `:N:C` in any tab, or
 `N`, `N:C`, or `N,C` in Line, moves the caret there while typing and lists
 a single row with the message; Enter keeps the position and dismissing restores
-the view. `text:N` opens the chosen row at line N. Actions match titles
+the view. Symbols lists the origin document's symbols from `documents.symbols`
+in document order, with the containing symbols as each row's description; a query
+starting with `@` does so in any tab. Highlighting a symbol moves the caret to its
+name, like a typed line, so Enter keeps it and dismissing restores the view.
+`text:N` opens the chosen row at line N. Actions match titles
 and names, show each command's binding for the origin view, and put commands
 chosen there first. The package also serves its `workspace` contract, whose `files`, `buffers`,
 and `actions` methods take a query and return the rows of the matching tab for

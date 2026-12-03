@@ -1,16 +1,18 @@
 // The one picker: files, open buffers, and the palette's commands under All,
-// Buffers, Files, and Actions tabs, plus a Line tab when the window has an
-// editor. Go to File opens it on Files. Choosing a buffer or file shows it,
-// choosing an action runs it in the window the picker opened from, `text:N`
+// Buffers, Files, and Actions tabs, plus Symbols and Line tabs when the window
+// has an editor. Go to File opens it on Files. Choosing a buffer or file shows
+// it, choosing an action runs it in the window the picker opened from, `text:N`
 // opens the match at line N, and a bare `:N` (in any tab) or a query in the
-// Line tab moves the caret while typing: Enter keeps it, dismissing restores
-// the view.
+// Line tab moves the caret while typing. A query starting with `@` (or in the
+// Symbols tab) lists the document's symbols and highlighting one moves the
+// caret to it. Enter keeps the caret, dismissing restores the view.
 import { commands, documents, history, workbench } from "knot";
 import type { Buffer, CommandContext, DocumentInfo, Editor, PickerRow, ViewNodeTarget } from "knot";
 import { actionRows, buffersRows, filesRows, windowLists } from "./lists.js";
 import { columnAt, columnOffset, parseLocation } from "./location.js";
 import type { Location } from "./location.js";
 import { ACTION_HISTORY } from "./recent.js";
+import { symbolRows } from "./symbols.js";
 
 /** Actions the All tab shows, so buffers and files stay visible beside them. */
 const ALL_TAB_ACTIONS = 8;
@@ -22,9 +24,10 @@ const TABS = [
   { id: "actions", label: "Actions", placeholder: "Search actions" },
 ];
 
+const SYMBOLS_TAB = { id: "symbols", label: "Symbols", placeholder: "Search symbols" };
 const LINE_TAB = { id: "line", label: "Line" };
 
-type Kind = "buffer" | "file" | "line" | "command";
+type Kind = "buffer" | "file" | "line" | "command" | "symbol";
 
 /** A row ID: what the row is, the line to go to after opening it, and its target. */
 function rowId(kind: Kind, line: number | null, target: string): string {
@@ -115,7 +118,23 @@ async function openLineMode(editor: Editor, buffer: Buffer) {
     queue = run.catch(() => {});
     return run;
   };
-  return { placeholder: `${current.line}:${current.column}`, show };
+  // Moves the caret to a byte offset, or restores the view for null, in line
+  // with the typed locations.
+  const previewAt = (offset: number | null): Promise<void> => {
+    const mine = ++latest;
+    const run = queue.then(async () => {
+      if (mine !== latest) return;
+      if (offset === null) {
+        if (previewing) await editor.restoreViewState(original);
+      } else {
+        await editor.setSelection({ anchor: offset, caret: offset }, { reveal: "center" });
+      }
+      previewing = offset !== null;
+    });
+    queue = run.catch(() => {});
+    return run;
+  };
+  return { placeholder: `${current.line}:${current.column}`, show, previewAt };
 }
 
 /** The tab ID `argument` names, if it names one of `tabs`. */
@@ -129,11 +148,15 @@ export async function searchEverywhere({ target, arguments: argument }: CommandC
   const { shownView, editorBuffer } = lists;
   const lineMode =
     shownView === null || editorBuffer === null ? null : await openLineMode(await workbench.editor(shownView), editorBuffer);
-  const tabs = lineMode === null ? TABS : [...TABS, { ...LINE_TAB, placeholder: lineMode.placeholder }];
+  const tabs =
+    lineMode === null ? TABS : [...TABS, SYMBOLS_TAB, { ...LINE_TAB, placeholder: lineMode.placeholder }];
 
   const rows = async (query: string, tab: string | null): Promise<PickerRow[]> => {
     const { text, line, jump, location } = parseQuery(query);
     const scope = tab ?? "all";
+    if (lineMode !== null && (scope === "symbols" || query.startsWith("@"))) {
+      return (await symbolRows(lists, query.replace(/^@/, ""))).map((row) => ({ ...row, id: rowId("symbol", null, row.id) }));
+    }
     if (lineMode !== null && (scope === "line" || jump)) {
       const typed = scope === "line" ? query.trim().replace(/^:/, "") : location;
       return [{ id: rowId("line", null, typed), label: await lineMode.show(typed), labelMatches: [] }];
@@ -168,6 +191,16 @@ export async function searchEverywhere({ target, arguments: argument }: CommandC
     tabs,
     ...(initialTab === undefined ? {} : { initialTab }),
     onQuery: rows,
+    ...(lineMode === null
+      ? {}
+      : {
+          // A highlighted symbol previews; any other row but the line's own
+          // restores the view.
+          onHighlight: async (id: string | null) => {
+            const row = id === null ? null : parseRowId(id);
+            if (row?.kind !== "line") await lineMode.previewAt(row?.kind === "symbol" ? Number(row.target) : null);
+          },
+        }),
   });
   if (result.kind !== "selected") {
     await lineMode?.show(null);
@@ -177,6 +210,8 @@ export async function searchEverywhere({ target, arguments: argument }: CommandC
   if (kind === "line") {
     // The accepted text may be newer than the last preview.
     await lineMode?.show(chosen);
+  } else if (kind === "symbol") {
+    await lineMode?.previewAt(Number(chosen));
   } else if (kind === "command") {
     await history.record(ACTION_HISTORY, chosen);
     await commands.invoke(chosen);
