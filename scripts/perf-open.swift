@@ -8,8 +8,8 @@
 // prepare command with `sh -c`, launches the app with the app arguments
 // (opening `file` when given), and waits for its first window.
 // ScreenCaptureKit then captures that window; the app has settled once no
-// frame has visibly changed a region larger than a blinking caret for
-// `settleTime` (or -s seconds). A run reports when the window appeared, when
+// frame has visibly changed a region larger than a blinking caret, outside
+// the title and status bars, for `settleTime` (or -s seconds). A run reports when the window appeared, when
 // the last such change was displayed (content readable and highlighted), and
 // the app's memory then: the `phys_footprint` of its process and all
 // descendants, as `footprint` reports it. Then it quits the
@@ -36,6 +36,9 @@ let minimumChangedArea = 400
 /// Pixels whose channels all move by less than this are not counted, so
 /// colour-management and compositing shifts that nobody sees are ignored.
 let minimumChannelChange = 24
+/// Changes entirely within this many pixels of the window's top or bottom
+/// are not counted: title and status bars, whose messages are not content.
+let barHeight = 40
 let edgeMargin = 8
 
 func fail(_ message: String) -> Never {
@@ -140,7 +143,8 @@ final class ChangeWatcher: NSObject, SCStreamOutput, @unchecked Sendable {
             save(pixels, to: framesDirectory.appendingPathComponent(String(format: "%@-%.0f-first.png", run, elapsed)))
         }
         guard let previous, let bounds = changedBounds(previous, pixels),
-            Int(bounds.width * bounds.height) >= minimumChangedArea
+            Int(bounds.width * bounds.height) >= minimumChangedArea,
+            bounds.maxY > CGFloat(barHeight), bounds.minY < CGFloat(CVPixelBufferGetHeight(pixels) - barHeight)
         else { return }
         lastChangeAt = displayTime
         let elapsed = milliseconds(displayTime - launchedAt)
