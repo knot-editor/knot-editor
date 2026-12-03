@@ -3042,8 +3042,11 @@ export async function registerLanguage(definition: unknown) {
     ? ""
     : string(queries.symbols, "symbols query must be text");
   const editing = languageEditing(value);
+  const settings = value.settings === undefined
+    ? {}
+    : record(value.settings, "language settings must be an object");
   const registration = await request("registerLanguage", id, name, grammar, fileExtensions,
-    fileNames, interpreters, highlights, injections, indents, folds, symbols, editing);
+    fileNames, interpreters, highlights, injections, indents, folds, symbols, editing, settings);
   const owned = ownership(() => {}, () => request("unregisterLanguage", registration));
   return disposableHandle(owned);
 }

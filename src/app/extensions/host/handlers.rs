@@ -6320,6 +6320,16 @@ pub(crate) enum LanguageError {
         column: usize,
     },
     #[error(
+        code = "UndefinedSetting",
+        message = "language settings name {key}, which no package or native code defines"
+    )]
+    UndefinedSetting { key: String },
+    #[error(
+        code = "SettingTypeMismatch",
+        message = "language setting {key} requires a value of type {expected}"
+    )]
+    SettingTypeMismatch { key: String, expected: String },
+    #[error(
         code = "LanguageRegistrationNotFound",
         message = "LanguageRegistrationNotFound"
     )]
@@ -6333,6 +6343,18 @@ impl From<AccessError> for LanguageError {
 }
 
 impl LanguageError {
+    fn from_setting(key: String, error: SettingsError) -> Self {
+        match error {
+            SettingsError::TypeMismatch { expected } => Self::SettingTypeMismatch {
+                key,
+                expected: expected.name().into(),
+            },
+            SettingsError::UndefinedSetting | SettingsError::DuplicateSetting => {
+                Self::UndefinedSetting { key }
+            }
+        }
+    }
+
     fn from_syntax(error: SyntaxLanguageError, grammar: String) -> Self {
         match error {
             SyntaxLanguageError::UnknownGrammar => Self::UnknownGrammar { grammar },
@@ -6383,6 +6405,10 @@ impl HostArguments for LanguageArguments {
                 reader.command_arguments(13)?,
             ))
             .map_err(|_| DecodeError::Type("invalid language editing data"))?,
+            settings: match setting_value(reader.command_arguments(14)?) {
+                serde_json::Value::Object(settings) => settings,
+                _ => return Err(DecodeError::Type("language settings must be an object")),
+            },
         }))
     }
 }
@@ -6394,6 +6420,7 @@ async fn register_language(
 ) -> Result<u64, LanguageError> {
     let arguments = arguments.0;
     let request = context.request;
+    let settings: Vec<_> = arguments.settings.clone().into_iter().collect();
     // Large queries take tens of milliseconds to compile, and a package
     // registers many languages, so they compile in parallel off the foreground.
     let grammar = arguments.info.grammar.clone();
@@ -6408,8 +6435,14 @@ async fn register_language(
         lifecycle: request.lifecycle,
     };
     context
-        .foreground(|_, cx| crate::app::languages::register(owner, language, cx))
-        .map_err(LanguageError::from)
+        .foreground(|_, cx| {
+            cx.default_global::<ApplicationSettings>()
+                .0
+                .check_language_defaults(&settings)
+                .map_err(|(key, error)| LanguageError::from_setting(key, error))?;
+            Ok(crate::app::languages::register(owner, language, cx))
+        })
+        .map_err(LanguageError::from)?
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -6762,6 +6795,8 @@ pub(crate) enum SettingError {
         message = "{key} requires a value of type {expected}"
     )]
     TypeMismatch { key: String, expected: String },
+    #[error(code = "UndefinedSetting", message = "{key} is not a defined setting")]
+    Undefined { key: String },
 }
 
 impl From<AccessError> for SettingError {
@@ -6774,6 +6809,7 @@ impl SettingError {
     fn from_settings(error: SettingsError, key: &str) -> Self {
         match error {
             SettingsError::DuplicateSetting => Self::Duplicate { key: key.into() },
+            SettingsError::UndefinedSetting => Self::Undefined { key: key.into() },
             SettingsError::TypeMismatch { expected } => Self::TypeMismatch {
                 key: key.into(),
                 expected: expected.name().into(),

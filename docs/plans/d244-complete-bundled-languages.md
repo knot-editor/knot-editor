@@ -140,7 +140,7 @@ Each starts from nvim-treesitter's `queries/<lang>/` for its grammar. The gap
 fills extend the existing package's `languages.ts`, `src/queries/`, and
 `test/` folders.
 
-### 1. Language setting defaults
+### 1. Language setting defaults (built; review gate pending)
 
 Deliverables:
 

@@ -49,6 +49,10 @@ pub struct LanguageDefinition {
     pub queries: LanguageQueries,
     #[serde(flatten)]
     pub editing: EditingDefinition,
+    /// Setting values the language supplies as defaults for its documents,
+    /// by key; see [`crate::settings::SettingsStore::add_language_defaults`].
+    #[serde(skip_serializing_if = "serde_json::Map::is_empty")]
+    pub settings: serde_json::Map<String, serde_json::Value>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -86,6 +90,12 @@ impl LanguageDefinition {
 pub struct CompiledLanguage {
     definition: LanguageDefinition,
     syntax: Arc<SyntaxLanguage>,
+}
+
+impl CompiledLanguage {
+    pub fn definition(&self) -> &LanguageDefinition {
+        &self.definition
+    }
 }
 
 /// File patterns claimed for a language without defining it.

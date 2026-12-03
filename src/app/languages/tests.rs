@@ -40,6 +40,7 @@ fn definition(id: &str, name: &str) -> LanguageDefinition {
             symbols: String::new(),
         },
         editing: EditingDefinition::default(),
+        settings: Default::default(),
     }
 }
 
@@ -307,4 +308,36 @@ fn associations_redetect_open_documents(cx: &mut TestAppContext) {
         });
         assert_eq!(state(&main, cx), (Some(expected.into()), false, true));
     }
+}
+
+#[gpui::test]
+fn language_settings_default_for_their_documents_until_removed(cx: &mut TestAppContext) {
+    let documents = install(cx);
+    cx.update(|cx| cx.set_global(ApplicationSettings::default()));
+    let make = persisted(&documents, "mem://workspace/Makefile", "all:\n", cx);
+    let other = persisted(&documents, "mem://workspace/main.rs", "fn main() {}", cx);
+    let mut definition = claiming("make", &[], &["Makefile"], &[]);
+    definition
+        .settings
+        .insert("editor.insertSpaces".into(), false.into());
+    let first = register(cx, owner(1), definition.clone());
+    register(cx, owner(2), definition);
+    register(cx, owner(1), claiming("rust", &["rs"], &[], &[]));
+
+    let insert_spaces = |model: &Entity<Buffer>, cx: &mut TestAppContext| {
+        cx.update(|cx| {
+            let scope = crate::app::settings::SettingsScope {
+                language: Some(effective_language(model.read(cx), cx)),
+                ..Default::default()
+            };
+            crate::app::settings::editor_insert_spaces(&scope, cx)
+        })
+    };
+    assert!(!insert_spaces(&make, cx));
+    assert!(insert_spaces(&other, cx));
+
+    cx.update(|cx| unregister(ExtensionId::new(1), ExtensionLifecycleId::new(1), first, cx));
+    assert!(!insert_spaces(&make, cx), "the other registration remains");
+    cx.update(|cx| remove_lifecycle(ExtensionId::new(2), ExtensionLifecycleId::new(1), cx));
+    assert!(insert_spaces(&make, cx));
 }

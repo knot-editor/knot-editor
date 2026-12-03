@@ -106,6 +106,7 @@ fn enter_indents_once_a_background_parse_covers_it(cx: &mut TestAppContext) {
                 symbols: String::new(),
             },
             editing: EditingDefinition::default(),
+            settings: Default::default(),
         };
         let owner = LanguageOwner {
             extension: ExtensionId::new(1),

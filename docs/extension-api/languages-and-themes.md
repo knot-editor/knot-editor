@@ -74,6 +74,26 @@ pairs in the syntax tree highlight their partner and drive Jump to Matching
 Bracket. The `editor.autoClosingBrackets` and `editor.autoSurround` settings,
 scoped by language, turn closing and wrapping off.
 
+## Setting defaults
+
+A registration may carry `settings`, defaults for documents of its language:
+
+```ts
+await languages.register({
+  id: "make", name: "Make", grammar: "make", fileNames: ["Makefile"],
+  queries: { highlights: "" },
+  settings: { "editor.insertSpaces": false },
+});
+```
+
+Each key must be a defined setting and each value must fit its type, or the
+registration rejects with `UndefinedSetting` or `SettingTypeMismatch`. The
+registration owns the defaults, so disposing it or tearing its package down
+removes them, and they are not user values. A document's value beats them,
+then a user value scoped to the language, then the defaults, then a user value
+with no language, then the definition's default. Among registrations of one
+ID, the latest decides each key.
+
 An optional `queries.indents` drives indentation: Enter indents the new line
 from it, typing a closer such as `}` at the start of a line outdents the
 line, and Reindent Buffer and Reindent Selected Lines recompute the document's or

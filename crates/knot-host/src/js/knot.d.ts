@@ -406,6 +406,13 @@ declare module "knot" {
     /** Characters before which auto-closing applies, besides whitespace and
      * the end of the line. */
     readonly autoCloseBefore?: string;
+    /** Setting defaults for documents of this language, by key, such as
+     * `{ "editor.insertSpaces": false }`. The registration owns them:
+     * disposal or teardown removes them. Each key must be a defined setting
+     * and each value must fit its type. They rank below a user value scoped
+     * to the language and above a global user value or the definition's
+     * default, and a document's own value beats them. */
+    readonly settings?: Readonly<Record<string, unknown>>;
   }
   /**
    * Syntax highlighting languages. The latest registration of an ID defines
@@ -423,7 +430,8 @@ declare module "knot" {
      * @throws TypeError for invalid fields, including empty comment or
      * bracket tokens and tokens with surrounding whitespace; HostError with
      * UnknownGrammar, InvalidQuery (details: query "highlights",
-     * "injections", "indents", "folds", or "symbols", message, and the 0-indexed row and column), or
+     * "injections", "indents", "folds", or "symbols", message, and the 0-indexed row and column),
+     * UndefinedSetting or SettingTypeMismatch for `settings`, or
      * Cancelled. */
     register(definition: LanguageDefinition): Promise<Disposable>;
     /**
@@ -1674,7 +1682,7 @@ declare module "knot" {
     | "InvalidUri" | "DocumentNotFound" | "DocumentUnsaved" | "OperationInProgress" | "PersistenceFailed" | "ResourceNotFound" | "ResourceWrongKind" | "ResourceAlreadyExists" | "InvalidUtf8" | "ProviderFailure" | "StorageUnavailable"
     | "CaptureNotFound" | "RecoveryUnavailable" | "SessionConflict"
     | "UnknownGrammar" | "InvalidQuery" | "InvalidGlob" | "LanguageRegistrationNotFound"
-    | "DuplicateSetting" | "SettingTypeMismatch"
+    | "DuplicateSetting" | "SettingTypeMismatch" | "UndefinedSetting"
     | "UnknownCapture" | "DuplicateColor" | "ThemeRegistrationNotFound"
     | "DuplicateIcon" | "IconRegistrationNotFound"
     | "StatusItemRegistrationNotFound" | "DecorationSourceNotFound" | "MenuItemRegistrationNotFound"

@@ -28,6 +28,7 @@ use super::{
     documents::ApplicationDocuments,
     model::{Buffer, BufferModel},
     resource::ResourceUri,
+    settings::{ApplicationSettings, SettingsStore},
     syntax::SyntaxState,
 };
 
@@ -43,13 +44,33 @@ pub(crate) struct ApplicationLanguages {
 
 impl Global for ApplicationLanguages {}
 
+/// Register a language and supply its setting defaults. The caller has
+/// checked them against the store with `check_language_defaults`.
 pub(crate) fn register(owner: LanguageOwner, language: CompiledLanguage, cx: &mut App) -> u64 {
+    let definition = language.definition();
+    let (language_id, settings) = (
+        definition.info.id.clone(),
+        definition.settings.clone().into_iter().collect::<Vec<_>>(),
+    );
     let id = cx
         .default_global::<ApplicationLanguages>()
         .registry
         .register(owner, language);
+    if !settings.is_empty() {
+        cx.default_global::<ApplicationSettings>()
+            .0
+            .add_language_defaults(owner.extension, owner.lifecycle, id, &language_id, settings)
+            .expect("language settings were checked");
+        settings_changed(cx);
+    }
     refresh(cx);
     id
+}
+
+/// Native views read settings while laying out, and the document snapshot
+/// holds the resolved indentation.
+fn settings_changed(cx: &mut App) {
+    cx.refresh_windows();
 }
 
 pub(crate) fn associate(
@@ -76,6 +97,9 @@ pub(crate) fn unregister(
         .registry
         .unregister(extension, lifecycle, id);
     if removed {
+        remove_defaults(cx, |settings| {
+            settings.remove_language_defaults(extension, lifecycle, id)
+        });
         refresh(cx);
     }
     removed
@@ -92,7 +116,18 @@ pub(crate) fn remove_lifecycle(
             .registry
             .remove_lifecycle(extension, lifecycle)
     {
+        remove_defaults(cx, |settings| {
+            settings.remove_lifecycle_language_defaults(extension, lifecycle)
+        });
         refresh(cx);
+    }
+}
+
+fn remove_defaults(cx: &mut App, remove: impl FnOnce(&mut SettingsStore) -> Vec<String>) {
+    if cx.has_global::<ApplicationSettings>()
+        && !remove(&mut cx.global_mut::<ApplicationSettings>().0).is_empty()
+    {
+        settings_changed(cx);
     }
 }
 

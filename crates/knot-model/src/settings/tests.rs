@@ -506,3 +506,118 @@ fn every_native_key_is_declared_for_extensions() {
         "declare every native setting in knot.d.ts Settings"
     );
 }
+
+fn language_scope(language: &str) -> SettingsScope {
+    scope(Some(language), None)
+}
+
+fn add_default(store: &mut SettingsStore, lifecycle: u64, registration: u64, value: i64) {
+    store
+        .add_language_defaults(
+            ExtensionId::new(1),
+            ExtensionLifecycleId::new(lifecycle),
+            registration,
+            "make",
+            vec![(KEY.into(), json!(value))],
+        )
+        .unwrap();
+}
+
+#[test]
+fn a_language_default_ranks_between_user_language_and_global_values() {
+    let mut store = store_with_integer();
+    let make = || SettingsScope {
+        language: Some("make".into()),
+        view: Some("editor".into()),
+        document: Some("doc".into()),
+    };
+    add_default(&mut store, 2, 1, 20);
+    assert_eq!(store.get(KEY, &make()), Some(&json!(20)));
+    assert_eq!(store.get(KEY, &language_scope("rust")), Some(&json!(10)));
+
+    // A global user value loses to the default.
+    store.set(KEY, json!(30), SettingsScope::default()).unwrap();
+    assert_eq!(store.get(KEY, &make()), Some(&json!(20)));
+
+    // A user value for the language, or any one-fact scope, beats it.
+    store.set(KEY, json!(40), language_scope("make")).unwrap();
+    assert_eq!(store.get(KEY, &make()), Some(&json!(40)));
+    store.reset(KEY, &language_scope("make"));
+    store
+        .set(KEY, json!(50), scope(None, Some("editor")))
+        .unwrap();
+    assert_eq!(store.get(KEY, &make()), Some(&json!(50)));
+    store.reset(KEY, &scope(None, Some("editor")));
+
+    // A document value beats everything.
+    let document = SettingsScope {
+        document: Some("doc".into()),
+        ..Default::default()
+    };
+    store.set(KEY, json!(60), document).unwrap();
+    assert_eq!(store.get(KEY, &make()), Some(&json!(60)));
+}
+
+#[test]
+fn the_latest_registration_decides_a_language_default() {
+    let mut store = store_with_integer();
+    add_default(&mut store, 2, 1, 20);
+    add_default(&mut store, 3, 2, 21);
+    assert_eq!(store.get(KEY, &language_scope("make")), Some(&json!(21)));
+    store.remove_language_defaults(ExtensionId::new(1), ExtensionLifecycleId::new(3), 2);
+    assert_eq!(store.get(KEY, &language_scope("make")), Some(&json!(20)));
+}
+
+#[test]
+fn language_defaults_end_with_their_registration_or_lifecycle() {
+    let mut store = store_with_integer();
+    add_default(&mut store, 2, 1, 20);
+    add_default(&mut store, 2, 2, 21);
+    assert_eq!(
+        store.remove_language_defaults(ExtensionId::new(1), ExtensionLifecycleId::new(2), 2),
+        vec![KEY.to_owned()]
+    );
+    assert_eq!(store.get(KEY, &language_scope("make")), Some(&json!(20)));
+    assert_eq!(
+        store.remove_lifecycle_language_defaults(ExtensionId::new(1), ExtensionLifecycleId::new(2)),
+        vec![KEY.to_owned()]
+    );
+    assert_eq!(store.get(KEY, &language_scope("make")), Some(&json!(10)));
+    assert!(
+        store
+            .remove_lifecycle_language_defaults(ExtensionId::new(1), ExtensionLifecycleId::new(2))
+            .is_empty()
+    );
+}
+
+#[test]
+fn language_defaults_reject_undefined_keys_and_mismatched_values() {
+    let mut store = store_with_integer();
+    let add = |store: &mut SettingsStore, values| {
+        store.add_language_defaults(
+            ExtensionId::new(1),
+            ExtensionLifecycleId::new(2),
+            1,
+            "make",
+            values,
+        )
+    };
+    assert_eq!(
+        add(&mut store, vec![("test.missing".into(), json!(1))]),
+        Err(("test.missing".into(), SettingsError::UndefinedSetting))
+    );
+    // One bad value rejects the others too.
+    assert_eq!(
+        add(
+            &mut store,
+            vec![(KEY.into(), json!(5)), (KEY.into(), json!("wide"))]
+        ),
+        Err((
+            KEY.into(),
+            SettingsError::TypeMismatch {
+                expected: SettingType::Integer
+            }
+        ))
+    );
+    assert_eq!(store.get(KEY, &language_scope("make")), Some(&json!(10)));
+}

@@ -258,6 +258,8 @@ pub enum SettingsError {
     DuplicateSetting,
     /// A definition's default, or a write to a defined key, has the wrong type.
     TypeMismatch { expected: SettingType },
+    /// A language default names a key nothing defines.
+    UndefinedSetting,
 }
 
 struct Definition {
@@ -271,9 +273,23 @@ struct Entry {
     sequence: u64,
 }
 
+/// A value a language registration supplies for its language.
+struct LanguageDefault {
+    extension: ExtensionId,
+    lifecycle: ExtensionLifecycleId,
+    /// The language registration that supplied it; a later one wins.
+    registration: u64,
+    language: String,
+    value: Value,
+}
+
 pub struct SettingsStore {
     definitions: HashMap<String, Definition>,
     entries: HashMap<String, Vec<Entry>>,
+    /// Per key, the defaults language registrations supply. They resolve like
+    /// an entry scoped to one language that loses to any entry with as many
+    /// facts, and the registering lifecycle owns them.
+    language_defaults: HashMap<String, Vec<LanguageDefault>>,
     next_sequence: u64,
 }
 
@@ -282,6 +298,7 @@ impl Default for SettingsStore {
         let mut store = Self {
             definitions: HashMap::new(),
             entries: HashMap::new(),
+            language_defaults: HashMap::new(),
             next_sequence: 0,
         };
         for definition in native_definitions() {
@@ -656,6 +673,91 @@ impl SettingsStore {
         self.definitions.len() != before
     }
 
+    /// Supply `values` as the defaults of `language` for one registration, or
+    /// none: the first key that is undefined or whose value does not fit its
+    /// definition rejects the call, naming the key.
+    pub fn add_language_defaults(
+        &mut self,
+        extension: ExtensionId,
+        lifecycle: ExtensionLifecycleId,
+        registration: u64,
+        language: &str,
+        values: Vec<(String, Value)>,
+    ) -> Result<(), (String, SettingsError)> {
+        self.check_language_defaults(&values)?;
+        for (key, value) in values {
+            self.language_defaults
+                .entry(key)
+                .or_default()
+                .push(LanguageDefault {
+                    extension,
+                    lifecycle,
+                    registration,
+                    language: language.to_owned(),
+                    value,
+                });
+        }
+        Ok(())
+    }
+
+    /// Check that language defaults name defined keys with fitting values.
+    pub fn check_language_defaults(
+        &self,
+        values: &[(String, Value)],
+    ) -> Result<(), (String, SettingsError)> {
+        for (key, value) in values {
+            if !self.definitions.contains_key(key) {
+                return Err((key.clone(), SettingsError::UndefinedSetting));
+            }
+            self.check(key, value)
+                .map_err(|error| (key.clone(), error))?;
+        }
+        Ok(())
+    }
+
+    /// Remove the defaults one language registration supplied. Returns the
+    /// keys they set.
+    pub fn remove_language_defaults(
+        &mut self,
+        extension: ExtensionId,
+        lifecycle: ExtensionLifecycleId,
+        registration: u64,
+    ) -> Vec<String> {
+        self.drop_language_defaults(|default| {
+            default.extension == extension
+                && default.lifecycle == lifecycle
+                && default.registration == registration
+        })
+    }
+
+    /// Remove the defaults every registration of one lifecycle supplied.
+    /// Returns the keys they set.
+    pub fn remove_lifecycle_language_defaults(
+        &mut self,
+        extension: ExtensionId,
+        lifecycle: ExtensionLifecycleId,
+    ) -> Vec<String> {
+        self.drop_language_defaults(|default| {
+            default.extension == extension && default.lifecycle == lifecycle
+        })
+    }
+
+    fn drop_language_defaults(
+        &mut self,
+        matches: impl Fn(&LanguageDefault) -> bool,
+    ) -> Vec<String> {
+        let mut keys = Vec::new();
+        self.language_defaults.retain(|key, defaults| {
+            let before = defaults.len();
+            defaults.retain(|default| !matches(default));
+            if defaults.len() != before {
+                keys.push(key.clone());
+            }
+            !defaults.is_empty()
+        });
+        keys
+    }
+
     pub fn definition(&self, key: &str) -> Option<&SettingDefinition> {
         self.definitions
             .get(key)
@@ -751,18 +853,34 @@ impl SettingsStore {
     }
 
     /// The matching entry's value for `context`, ignoring the definition's
-    /// default. `None` for an undefined key or when no entry matches.
+    /// default. `None` for an undefined key or when no entry matches. A
+    /// language default stands in for an entry scoped to the context's
+    /// language that loses to every entry with one fact or more.
     pub fn find(&self, key: &str, context: &SettingsScope) -> Option<&Value> {
         if !self.definitions.contains_key(key) {
             return None;
         }
-        self.entries
+        let entry = self
+            .entries
             .get(key)
             .into_iter()
             .flatten()
             .filter(|entry| entry.scope.matches(context))
-            .max_by_key(|entry| (entry.scope.fact_count(), entry.sequence))
-            .map(|entry| &entry.value)
+            .max_by_key(|entry| (entry.scope.fact_count(), entry.sequence));
+        if entry.is_some_and(|entry| entry.scope.fact_count() >= 1) {
+            return entry.map(|entry| &entry.value);
+        }
+        let default = context.language.as_deref().and_then(|language| {
+            self.language_defaults
+                .get(key)
+                .into_iter()
+                .flatten()
+                .filter(|default| default.language == language)
+                .max_by_key(|default| default.registration)
+        });
+        default
+            .map(|default| &default.value)
+            .or(entry.map(|entry| &entry.value))
     }
 }
 

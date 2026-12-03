@@ -27,6 +27,7 @@ fn definition(id: &str, name: &str) -> LanguageDefinition {
             symbols: String::new(),
         },
         editing: EditingDefinition::default(),
+        settings: Default::default(),
     }
 }
 
