@@ -470,7 +470,7 @@ These build on [version control](architecture/version-control.md).
 - **D132 — Editing data for the remaining bundled languages**
   - Depends on: none
   - Description: Comment and bracket data exist only for Rust, TypeScript and
-    JavaScript, Python, TOML, and Markdown. CSS, Go, Java, JSON,
+    JavaScript, Python, TOML, SQL, and Markdown. CSS, Go, Java, JSON,
     JSONC, shell script, and YAML register without it in
     their packages (`@knot/language-css`, `-go`, `-java`, `-json`,
     `-shellscript`, `-yaml`), so editing commands treat
