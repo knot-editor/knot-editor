@@ -13,7 +13,7 @@ Every item has the same shape:
 - **Description** says what is missing today and when it becomes worth doing,
   then what to build.
 
-The next unused ID is **D257**, and for bugs **B002**; take it for a new item and bump this line.
+The next unused ID is **D258**, and for bugs **B002**; take it for a new item and bump this line.
 
 Each section is ordered so that an item comes after the items it depends on,
 wherever the sections allow it. Items with no dependencies are ordered by
@@ -87,6 +87,17 @@ hold the analyses that support some items.
     recipe for the operations worth guarding: parsing and typing on
     `large_documents`, buffer edits and snapshots, find, the file walk and
     index, and text search. Do it when a change could regress them.
+
+- **D257 — Evaluate a different global allocator**
+  - Depends on: D245
+  - Description: Knot uses the system allocator. glibc malloc fragments and
+    holds memory on Linux, which a long-running editor with many buffers,
+    isolates, and terminal frames could feel; macOS gains little. Once the
+    benchmarks exist, compare mimalloc against the system allocator on them
+    and on resident memory after many open and close cycles, and adopt it in
+    `knot-app` (`#[global_allocator]`) only if the gain is measurable. V8 and
+    libghostty-vt allocate natively, so the Rust allocator doesn't affect
+    them.
 
 - **D253 — Leaner text search memory**
   - Depends on: none
