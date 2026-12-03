@@ -61,10 +61,11 @@ hold the analyses that support some items.
 
 ## Architecture and technical debt
 
-- **D237 — Performance pass**
+- **D237 — Performance pass** 🚧
   - Depends on: none
   - Description: Nobody has measured Knot against the cases a new user tries
-    first. Do it before the public launch ([plan](plans/launch.md)): measure
+    first ([plan](plans/d237-performance-pass.md)). Do it before the public
+    launch ([launch plan](plans/launch.md)): measure
     startup time, opening and editing very large files, and opening a large
     repository, compare with other native editors, and fix what stands out.
 
