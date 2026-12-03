@@ -183,7 +183,9 @@ then; `just check`.
 Review gate: stage a file and a hunk in a slow repository and watch the
 spinner hold until the row moves.
 
-### 7. Changes view loading indicator
+### 7. Changes view loading indicator ✅
+
+Done and reviewed. Behavior is in [version control](../architecture/version-control.md#changes-view).
 
 Deliverables: the Changes view shows that a repository's status is being
 pulled, so a slow repository does not look empty. A tree item can carry a
