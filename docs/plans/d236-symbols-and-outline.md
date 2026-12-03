@@ -124,6 +124,11 @@ watch/acknowledge notification (`editor_folds`, `watch_editor_folds`,
 `host.rs`, `FoldsChanged` in `knot-protocol`), keyed by document instead of
 editor; product tests beside `src/app/product/tests/editor_api.rs`. Document
 it in `docs/extension-api/` and `docs/architecture/editor-and-languages.md`.
+Symbols are computed on the foreground and cached on `BufferModel` by
+`(revision, syntax_generation)`, as `fold_regions` is
+(`crates/knot-model/src/buffer/folds.rs`); add a `syntax_50k_rust/symbols`
+benchmark beside the fold one, and move the query to the background only if it
+shows the foreground cost is too high.
 
 ### 4. Go to Symbol
 
