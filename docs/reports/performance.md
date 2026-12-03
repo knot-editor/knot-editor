@@ -71,6 +71,11 @@ The `syntax_50k_rust` benchmarks for the same work stay small (82 µs for
 visible highlights) on a 50,000-line file, so the cost grows with the file,
 not with the visible window.
 
+While typing in this file, highlighting disappeared for a while and came
+back (seen during the profiled run). Presses painted without highlights are
+the likely source of the fast presses mixed into that run (12–63 ms against
+600–730 ms), not yet checked.
+
 ### Where Knot's typing time goes
 
 A samply profile of 40 presses (58 ms median, the same as unprofiled):
@@ -99,6 +104,7 @@ Ranked by what a user feels.
    Zed. It starts at small-file speed and degrades once the syntax tree
    lands: each paint runs highlight (about 250 ms a key) and fold (about
    100 ms) tree-sitter queries whose cost grows with the file.
+   Highlighting also disappears for a while during typing and comes back.
 2. **Typing is about 30 ms slower than in the other editors.** Knot's median
    keystroke-to-frame latency in a small file is 56–58 ms against 25–32 ms
    for Zed, Sublime Text, and VS Code, almost two frames at 60 Hz. The model
