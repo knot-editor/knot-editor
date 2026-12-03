@@ -109,9 +109,9 @@ hold the analyses that support some items.
     only text commits. This is clumsy; find a design where a consumer
     declares what it needs (text commits, persistence, removal) in one place.
 
-- **D054 — Dedicated read-only generated text surface**
+- **D054 — Dedicated read-only generated text surface** 🚧
   - Depends on: none
-  - Description: Contributed text frames embed the ordinary editor view over a
+  - Description: [Plan](plans/d054-generated-text.md). Contributed text frames embed the ordinary editor view over a
     private read-only buffer. This reuses selection, copy, scrolling, and
     rendering without a second renderer, but couples tool frames to the editor
     key context and command surface. Do it when a text frame needs behavior
