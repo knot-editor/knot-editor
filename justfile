@@ -39,6 +39,14 @@ _grep-bench prepare directory pattern *flags:
         -n knot "$target/release/examples/grep_bench {{quote(directory)}} {{quote(pattern)}} {{flags}}" \
         -n rg "rg --json --hidden -g '!.git' {{flags}} {{quote(pattern)}} {{quote(directory)}}"
 
+# Run the core-operation benchmarks (Criterion; save a baseline with `just bench -- --save-baseline <name>`)
+bench *args:
+    cargo bench -p knot-model --bench keystroke -- {{args}}
+
+# Run the benchmarks once each, to prove they compile and run
+bench-smoke:
+    cargo bench -p knot-model --bench keystroke -- --test
+
 # Regenerate the libghostty-vt bindings in knot-terminal (needs bindgen-cli and libclang)
 libghostty-bindings:
     scripts/libghostty-bindings.sh
@@ -70,4 +78,4 @@ check-ci-setup:
     scripts/test-release-notes.sh
 
 # Format, lint, and test all Rust targets, extension packages, and workflows
-check: fmt lint test ext check-ci-setup
+check: fmt lint test ext check-ci-setup bench-smoke

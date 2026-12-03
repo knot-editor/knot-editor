@@ -4009,6 +4009,7 @@ dependencies = [
 name = "knot-model"
 version = "0.1.0"
 dependencies = [
+ "criterion",
  "directories",
  "futures",
  "globset",

@@ -51,7 +51,12 @@ url = { workspace = true }
 uuid = { workspace = true }
 imara-diff = { workspace = true }
 
+[[bench]]
+name = "keystroke"
+harness = false
+
 [dev-dependencies]
+criterion = "0.8"
 knot-core = { path = "../knot-core", features = ["test-support"] }
 pollster = { workspace = true }
 proptest = "1"
