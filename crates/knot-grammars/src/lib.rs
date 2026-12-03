@@ -73,6 +73,11 @@ grammar!(
     tree_sitter_rust
 );
 grammar!(
+    /// The sql grammar.
+    SQL,
+    tree_sitter_sql
+);
+grammar!(
     /// The toml grammar.
     TOML,
     tree_sitter_toml
