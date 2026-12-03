@@ -63,9 +63,9 @@ hold the analyses that support some items.
 
 ## Architecture and technical debt
 
-- **D258 — Migrate tree-sitter crates to self-built grammars**
+- **D258 — Migrate tree-sitter crates to self-built grammars** 🚧
   - Depends on: none
-  - Description: Grammars come from upstream `tree-sitter-*` crates, so one
+  - Description: [Plan](plans/d258-vendored-grammars.md). Grammars come from upstream `tree-sitter-*` crates, so one
     bad version pin keeps a language out: SQL is missing because its crate
     pins `cc ~1.2.1` for the whole build. Vendor each grammar's generated
     `parser.c` (plus `scanner.c` where needed) and compile it with Knot's own
