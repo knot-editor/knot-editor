@@ -931,3 +931,151 @@ fn injected_code_reports_its_own_strings() {
     );
     assert_eq!(family("markdown", "# \"a|b\"\n"), None);
 }
+
+const RUST_SYMBOLS: &str = r#"
+(struct_item name: (type_identifier) @name) @definition.struct
+(function_item name: (identifier) @name) @definition.function
+(impl_item type: (_) @name) @definition.implementation
+(mod_item name: (identifier) @name) @definition.module
+(call_expression function: (identifier) @name) @reference.call
+"#;
+
+/// The symbols of `text` as an outline: each name and kind, indented by depth.
+fn outline(language: Arc<SyntaxLanguage>, text: &str) -> Vec<String> {
+    fn walk(symbols: &[symbols::DocumentSymbol], depth: usize, lines: &mut Vec<String>) {
+        for symbol in symbols {
+            lines.push(format!(
+                "{}{} {}",
+                "  ".repeat(depth),
+                symbol.kind.name(),
+                symbol.name
+            ));
+            walk(&symbol.children, depth + 1, lines);
+        }
+    }
+    let fixture = Fixture::parsed(text, SyntaxState::new(language, languages()), "rust");
+    let mut lines = Vec::new();
+    walk(
+        &fixture.state.symbols(&fixture.buffer.snapshot()),
+        0,
+        &mut lines,
+    );
+    lines
+}
+
+fn rust_with_symbols(source: &str) -> Arc<SyntaxLanguage> {
+    Arc::new(
+        SyntaxLanguage::new("rust", "", "")
+            .unwrap()
+            .with_symbols(source)
+            .unwrap(),
+    )
+}
+
+#[test]
+fn symbols_nest_by_containment_and_ignore_references() {
+    let text =
+        "mod m {\n    struct S;\n    impl S {\n        fn f() { g(); }\n    }\n}\nfn top() {}\n";
+    assert_eq!(
+        outline(rust_with_symbols(RUST_SYMBOLS), text),
+        [
+            "module m",
+            "  struct S",
+            "  implementation S",
+            "    function f",
+            "function top",
+        ]
+    );
+}
+
+#[test]
+fn symbols_carry_their_ranges() {
+    let text = "fn alpha() {}\n";
+    let fixture = Fixture::parsed(
+        text,
+        SyntaxState::new(rust_with_symbols(RUST_SYMBOLS), languages()),
+        "rust",
+    );
+    let symbols = fixture.state.symbols(&fixture.buffer.snapshot());
+    assert_eq!(symbols.len(), 1);
+    assert_eq!(symbols[0].range, 0..13);
+    assert_eq!(symbols[0].name_range, 3..8);
+}
+
+#[test]
+fn a_definition_without_a_name_is_not_a_symbol() {
+    let language = rust_with_symbols("(function_item) @definition.function");
+    assert!(outline(language, "fn f() {}\n").is_empty());
+}
+
+#[test]
+fn an_unknown_symbol_kind_is_an_invalid_query() {
+    let result = SyntaxLanguage::new("rust", "", "")
+        .unwrap()
+        .with_symbols("(function_item name: (identifier) @name) @definition.gadget");
+    assert!(matches!(
+        result,
+        Err(SyntaxLanguageError::InvalidQuery {
+            query: SyntaxQuery::Symbols,
+            ..
+        })
+    ));
+}
+
+#[test]
+fn an_invalid_symbols_query_reports_its_position() {
+    let result = SyntaxLanguage::new("rust", "", "")
+        .unwrap()
+        .with_symbols("(not_a_node) @definition.function");
+    assert!(matches!(
+        result,
+        Err(SyntaxLanguageError::InvalidQuery {
+            query: SyntaxQuery::Symbols,
+            ..
+        })
+    ));
+}
+
+#[test]
+fn an_empty_symbols_query_or_one_without_names_gives_no_symbols() {
+    assert!(outline(rust_with_symbols(""), "fn f() {}\n").is_empty());
+    assert!(
+        outline(
+            rust_with_symbols("(function_item) @definition.function"),
+            "fn f() {}\n"
+        )
+        .is_empty()
+    );
+}
+
+#[test]
+fn only_the_root_layer_contributes_symbols() {
+    let rust = rust_with_symbols(RUST_SYMBOLS);
+    let markdown = Arc::new(SyntaxLanguage::new("markdown", "", MARKDOWN_INJECTIONS).unwrap());
+    let inline = Arc::new(SyntaxLanguage::new("markdown_inline", "", "").unwrap());
+    let resolver: LanguageResolver = Arc::new(move |name| match name {
+        "rust" => Some(Arc::clone(&rust)),
+        "markdown_inline" => Some(Arc::clone(&inline)),
+        _ => None,
+    });
+    let fixture = Fixture::parsed(
+        "```rust\nfn f() {}\n```\n",
+        SyntaxState::new(markdown, resolver),
+        "markdown",
+    );
+    assert!(fixture.state.symbols(&fixture.buffer.snapshot()).is_empty());
+}
+
+#[test]
+fn symbol_kind_names_round_trip_and_each_has_an_icon() {
+    for kind in symbols::SymbolKind::ALL {
+        assert_eq!(symbols::SymbolKind::from_name(kind.name()), Some(kind));
+        assert!(
+            crate::icons::NATIVE_ICONS
+                .iter()
+                .any(|(name, _)| *name == kind.icon()),
+            "{} has no icon",
+            kind.name()
+        );
+    }
+}

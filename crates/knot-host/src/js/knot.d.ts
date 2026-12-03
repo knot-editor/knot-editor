@@ -332,6 +332,16 @@ declare module "knot" {
      * child of either. */
     readonly notIn?: readonly ("string" | "comment")[];
   }
+  /** What a symbol is: the kinds of language servers' document symbols, the
+   * tags kinds without an equivalent, and Markdown headings and TOML tables.
+   * Each paints the icon `symbol.<kind>`. */
+  export type SymbolKind =
+    | "file" | "module" | "namespace" | "package" | "class" | "method"
+    | "property" | "field" | "constructor" | "enum" | "interface" | "function"
+    | "variable" | "constant" | "string" | "number" | "boolean" | "array"
+    | "object" | "key" | "null" | "enum-member" | "struct" | "event"
+    | "operator" | "type-parameter" | "type" | "macro" | "implementation"
+    | "heading" | "table";
   export interface LanguageDefinition extends LanguagePatterns {
     readonly id: string;
     readonly name: string;
@@ -347,12 +357,18 @@ declare module "knot" {
      * the nodes whose lines fold as `@fold`: a node spanning several lines is
      * a region from its first line through its last, and a last line that
      * starts with a closing bracket stays visible. A language without a folds
-     * query folds by indentation. */
+     * query folds by indentation. Symbols follow the tree-sitter tags
+     * convention: a node captured as `@definition.<kind>` is a symbol and its
+     * `@name` capture is the name; `@reference.*` captures are ignored.
+     * Symbols nest by the containment of their nodes, and only the document's
+     * own language contributes, not injected layers. The kind is one of
+     * `SymbolKind`. */
     readonly queries: Readonly<{
       highlights: string;
       injections?: string;
       indents?: string;
       folds?: string;
+      symbols?: string;
     }>;
     readonly comments?: LanguageComments;
     /** One list for matching, auto-closing, and surrounding. Matching pairs
@@ -379,7 +395,7 @@ declare module "knot" {
      * @throws TypeError for invalid fields, including empty comment or
      * bracket tokens and tokens with surrounding whitespace; HostError with
      * UnknownGrammar, InvalidQuery (details: query "highlights",
-     * "injections", "indents", or "folds", message, and the 0-indexed row and column), or
+     * "injections", "indents", "folds", or "symbols", message, and the 0-indexed row and column), or
      * Cancelled. */
     register(definition: LanguageDefinition): Promise<Disposable>;
     /**

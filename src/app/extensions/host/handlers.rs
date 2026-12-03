@@ -6291,6 +6291,7 @@ impl LanguageError {
                     SyntaxQuery::Injections => "injections",
                     SyntaxQuery::Indents => "indents",
                     SyntaxQuery::Folds => "folds",
+                    SyntaxQuery::Symbols => "symbols",
                 }
                 .into(),
                 message,
@@ -6320,9 +6321,10 @@ impl HostArguments for LanguageArguments {
                 injections: reader.text(9, "injections query must be text")?,
                 indents: reader.text(10, "indents query must be text")?,
                 folds: reader.text(11, "folds query must be text")?,
+                symbols: reader.text(12, "symbols query must be text")?,
             },
             editing: serde_json::from_value::<EditingDefinition>(setting_value(
-                reader.command_arguments(12)?,
+                reader.command_arguments(13)?,
             ))
             .map_err(|_| DecodeError::Type("invalid language editing data"))?,
         }))

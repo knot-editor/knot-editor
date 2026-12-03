@@ -103,6 +103,7 @@ fn enter_indents_once_a_background_parse_covers_it(cx: &mut TestAppContext) {
                 injections: String::new(),
                 indents: BLOCKS.into(),
                 folds: String::new(),
+                symbols: String::new(),
             },
             editing: EditingDefinition::default(),
         };

@@ -43,6 +43,13 @@ if (invalidFolds.code !== "InvalidQuery" || invalidFolds.details.query !== "fold
     || invalidFolds.details.row !== 1) {
   throw new Error(JSON.stringify(invalidFolds.details));
 }
+const invalidSymbols = await failure(() => languages.register({
+  id: "rust", name: "Rust", grammar: "rust",
+  queries: { highlights: "", symbols: "(function_item name: (identifier) @name) @definition.function\n(function_item) @definition.gadget" },
+}));
+if (invalidSymbols.code !== "InvalidQuery" || invalidSymbols.details.query !== "symbols") {
+  throw new Error(JSON.stringify(invalidSymbols.details));
+}
 const typeError = await failure(() => languages.register({
   id: "rust", name: "Rust", grammar: "rust", fileExtensions: [".rs"], queries: { highlights: "" },
 }));
@@ -60,7 +67,7 @@ for (const editing of [
 }
 await languages.register({
   id: "edited", name: "Edited", grammar: "python",
-  queries: { highlights: "", indents: "(block) @indent.begin", folds: "" },
+  queries: { highlights: "", indents: "(block) @indent.begin", folds: "", symbols: "" },
   comments: { line: ["#"], block: ['"""', '"""'] },
   brackets: [{ open: "(", close: ")" }, { open: "'", close: "'", notIn: ["string"] }],
   autoCloseBefore: ";)",
@@ -68,7 +75,7 @@ await languages.register({
 const edited = await languages.get("edited");
 const expected = {
   id: "edited", name: "Edited", grammar: "python", fileExtensions: [], fileNames: [],
-  interpreters: [], queries: { highlights: "", injections: "", indents: "(block) @indent.begin", folds: "" },
+  interpreters: [], queries: { highlights: "", injections: "", indents: "(block) @indent.begin", folds: "", symbols: "" },
   comments: { line: ["#"], block: ['"""', '"""'] },
   brackets: [{ open: "(", close: ")" }, { open: "'", close: "'", notIn: ["string"] }],
   autoCloseBefore: ";)",

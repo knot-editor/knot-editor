@@ -39,6 +39,7 @@ pub mod brackets;
 pub mod fold;
 pub mod grammars;
 pub mod indent;
+pub mod symbols;
 
 use std::{
     ops::{ControlFlow, Range},
@@ -119,6 +120,8 @@ pub struct SyntaxLanguage {
     indents: Option<indent::IndentQuery>,
     /// `None` when the language registers no folds query.
     folds: Option<fold::FoldQuery>,
+    /// `None` when the language registers no symbols query.
+    symbols: Option<symbols::SymbolQuery>,
 }
 
 struct InjectionPattern {
@@ -135,6 +138,7 @@ pub enum SyntaxQuery {
     Injections,
     Indents,
     Folds,
+    Symbols,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -221,6 +225,7 @@ impl SyntaxLanguage {
             id: Box::default(),
             indents: None,
             folds: None,
+            symbols: None,
         })
     }
 
@@ -238,6 +243,15 @@ impl SyntaxLanguage {
     pub fn with_folds(self, source: &str) -> Result<Self, SyntaxLanguageError> {
         Ok(Self {
             folds: fold::FoldQuery::new(&self.grammar, source)?,
+            ..self
+        })
+    }
+
+    /// This language with a symbols query, compiled from `source`; an empty
+    /// query leaves it without one.
+    pub fn with_symbols(self, source: &str) -> Result<Self, SyntaxLanguageError> {
+        Ok(Self {
+            symbols: symbols::SymbolQuery::new(&self.grammar, source)?,
             ..self
         })
     }

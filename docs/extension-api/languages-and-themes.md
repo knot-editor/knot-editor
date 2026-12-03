@@ -123,6 +123,23 @@ queries: {
 },
 ```
 
+An optional `queries.symbols` lists a document's symbols with the
+[tree-sitter tags](https://tree-sitter.github.io/tree-sitter/4-code-navigation.html)
+convention: a node captured as `@definition.<kind>` is a symbol, and its
+`@name` capture is the name. `@reference.*` captures are ignored, so upstream
+`tags.scm` files adapt with light edits. A symbol nests under the nearest
+symbol whose node contains it, and only the document's own language
+contributes, not injected layers. The kind is a `SymbolKind`, such as
+`function`, `struct`, `enum-member`, `macro`, `heading`, or `table`; an
+unknown kind is an `InvalidQuery`. Each kind paints the icon `symbol.<kind>`.
+
+```js
+queries: {
+  highlights: "",
+  symbols: "(function_item name: (identifier) @name) @definition.function",
+},
+```
+
 To change one value of a registered language, spread `languages.get`, which returns the full
 definition, and register the result from `post-init`:
 

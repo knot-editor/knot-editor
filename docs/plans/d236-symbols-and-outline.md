@@ -83,6 +83,10 @@ a symbol named after its type, so methods nest under it.
 
 ### 1. Native symbol query and model
 
+✅ Implemented; awaiting the review gate. The kind list is `SymbolKind` in
+`crates/knot-model/src/syntax/symbols.rs`; Rust's `impl` is kind
+`implementation`.
+
 Deliverables: `queries.symbols` in language registration, compiled beside
 `folds` and validated the same way (an invalid query reports
 `query: "symbols"`); the symbol type and kind list; the symbols of a syntax

@@ -24,6 +24,7 @@ fn definition(id: &str, name: &str) -> LanguageDefinition {
             injections: String::new(),
             indents: String::new(),
             folds: String::new(),
+            symbols: String::new(),
         },
         editing: EditingDefinition::default(),
     }
@@ -103,6 +104,18 @@ fn compile_errors_name_the_grammar_or_query() {
         invalid.compile(),
         Err(SyntaxLanguageError::InvalidQuery {
             query: SyntaxQuery::Indents,
+            row: 1,
+            ..
+        })
+    ));
+    let mut invalid = definition("rust", "Rust");
+    invalid.queries.symbols =
+        "(function_item name: (identifier) @name) @definition.function\n(not_a_node) @definition.function"
+            .into();
+    assert!(matches!(
+        invalid.compile(),
+        Err(SyntaxLanguageError::InvalidQuery {
+            query: SyntaxQuery::Symbols,
             row: 1,
             ..
         })

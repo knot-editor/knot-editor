@@ -226,6 +226,7 @@ fn tab_stops_follow_the_settings_for_each_open_view(cx: &mut TestAppContext) {
                 injections: String::new(),
                 indents: String::new(),
                 folds: String::new(),
+                symbols: String::new(),
             },
             editing: Default::default(),
         };
