@@ -3356,6 +3356,41 @@ export async function searchFiles(uri: unknown, query: unknown, options?: Opts) 
     more: found.more,
   });
 }
+export async function searchText(uri: unknown, query: unknown, options?: Opts) {
+  const settings = options == null ? {} : record(options, "search options must be an object");
+  const limit = settings.limit ?? null;
+  if (limit !== null && (typeof limit !== "number" || !Number.isInteger(limit) || limit < 1)) throw new TypeError("search limit must be a positive integer");
+  const flag = (value: unknown, message: string) => {
+    if (value != null && typeof value !== "boolean") throw new TypeError(message);
+    return value === true;
+  };
+  const globs = (value: unknown) => value == null ? [] : arrayItems(value, (glob: unknown) => string(glob, "search globs must be text"));
+  const directories = typeof uri === "string" ? [uri] : arrayItems(uri, (item: unknown) => string(item, "resource URI must be text"));
+  const found = await request(
+    "searchText",
+    directories,
+    string(query, "search query must be text"),
+    flag(settings.caseSensitive, "caseSensitive must be a boolean"),
+    flag(settings.wholeWord, "wholeWord must be a boolean"),
+    flag(settings.regex, "regex must be a boolean"),
+    globs(settings.include),
+    globs(settings.exclude),
+    limit,
+  );
+  return Object.freeze({
+    files: Object.freeze(found.files.map((file: Native) => Object.freeze({
+      uri: file.uri,
+      directory: file.directory,
+      path: file.path,
+      lines: Object.freeze(file.lines.map((line: Native) => Object.freeze({
+        line: line.line,
+        text: line.text,
+        ranges: Object.freeze(line.ranges.map((range: Native) => Object.freeze([range[0], range[1]]))),
+      }))),
+    }))),
+    more: found.more,
+  });
+}
 export function isFileIgnored(uri: unknown) {
   return request("isFileIgnored", string(uri, "resource URI must be text"));
 }

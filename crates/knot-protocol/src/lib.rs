@@ -801,6 +801,36 @@ pub struct FileSearchResult {
     pub more: bool,
 }
 
+/// One line a `files.searchText` matched.
+#[derive(Clone, Debug, Eq, PartialEq, serde::Deserialize, serde::Serialize)]
+pub struct TextSearchLine {
+    /// The zero-based line number.
+    pub line: usize,
+    /// The line without its terminator.
+    pub text: String,
+    /// The UTF-16 ranges of `text` that matched.
+    pub ranges: Vec<[usize; 2]>,
+}
+
+/// The matching lines of one file of a `files.searchText`.
+#[derive(Clone, Debug, Eq, PartialEq, serde::Deserialize, serde::Serialize)]
+pub struct TextSearchFile {
+    pub uri: String,
+    /// The searched directory the file was found in.
+    pub directory: String,
+    /// The path below `directory`, with `/` separators.
+    pub path: String,
+    pub lines: Vec<TextSearchLine>,
+}
+
+/// The result of a `files.searchText`.
+#[derive(Clone, Debug, Eq, PartialEq, serde::Deserialize, serde::Serialize)]
+pub struct TextSearchResult {
+    pub files: Vec<TextSearchFile>,
+    /// Whether more lines matched than the limit returned.
+    pub more: bool,
+}
+
 /// One asynchronous child request issued by a native view instance.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct TreeChildrenRequest {

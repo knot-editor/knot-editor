@@ -2721,6 +2721,139 @@ async fn search_files(
     })
 }
 
+/// The most lines a `files.searchText` returns when its caller names no limit.
+const DEFAULT_TEXT_SEARCH_LIMIT: u64 = 1000;
+/// The most lines a `files.searchText` returns.
+const MAXIMUM_TEXT_SEARCH_LIMIT: u64 = 100_000;
+
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct SearchTextArguments {
+    directories: Vec<String>,
+    query: String,
+    options: knot_model::files::TextSearchOptions,
+    limit: Option<u64>,
+}
+
+impl HostArguments for SearchTextArguments {
+    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
+        Ok(Self {
+            directories: reader.text_list(2)?,
+            query: reader.text(3, "search query must be text")?,
+            options: knot_model::files::TextSearchOptions {
+                case_sensitive: reader
+                    .optional_boolean(4, "caseSensitive must be a boolean")?
+                    .unwrap_or(false),
+                whole_word: reader
+                    .optional_boolean(5, "wholeWord must be a boolean")?
+                    .unwrap_or(false),
+                regex: reader
+                    .optional_boolean(6, "regex must be a boolean")?
+                    .unwrap_or(false),
+                include: reader.text_list(7)?,
+                exclude: reader.text_list(8)?,
+            },
+            limit: reader.optional_integer(9)?,
+        })
+    }
+}
+
+/// Failures of a `files.searchText`.
+#[derive(Debug, HostError)]
+pub(crate) enum TextSearchError {
+    #[error(transparent)]
+    Open(OpenError),
+    #[error(
+        code = "InvalidQuery",
+        message = "invalid regular expression: {message}"
+    )]
+    InvalidQuery { message: String },
+    #[error(code = "InvalidGlob", message = "invalid glob: {message}")]
+    InvalidGlob { message: String },
+}
+
+impl From<AccessError> for TextSearchError {
+    fn from(error: AccessError) -> Self {
+        Self::Open(error.into())
+    }
+}
+
+impl From<knot_model::files::TextSearchError> for TextSearchError {
+    fn from(error: knot_model::files::TextSearchError) -> Self {
+        use knot_model::files::TextSearchError as Model;
+        match error {
+            Model::InvalidQuery(message) => Self::InvalidQuery { message },
+            Model::InvalidGlob(message) => Self::InvalidGlob { message },
+            Model::Provider(error) => Self::Open(product::operations::resource_error(error.into())),
+        }
+    }
+}
+
+#[host_operation("searchText")]
+async fn search_text(
+    context: HostContext,
+    arguments: SearchTextArguments,
+) -> Result<knot_protocol::TextSearchResult, TextSearchError> {
+    use knot_model::matching::utf16_ranges;
+
+    let (providers, policy) = context.foreground(|_, cx| {
+        (
+            KnotWindow::filesystems(cx),
+            crate::app::settings::files_ignore_policy(cx),
+        )
+    })?;
+    let query = knot_model::files::TextQuery::new(&arguments.query, &arguments.options)?;
+    let mut remaining = arguments
+        .limit
+        .unwrap_or(DEFAULT_TEXT_SEARCH_LIMIT)
+        .clamp(1, MAXIMUM_TEXT_SEARCH_LIMIT) as usize;
+    let mut result = knot_protocol::TextSearchResult {
+        files: Vec::new(),
+        more: false,
+    };
+    for directory in &arguments.directories {
+        let uri = knot_model::files::normalize(&providers, directory)
+            .await
+            .map_err(knot_model::files::TextSearchError::from)?;
+        let indexed = match indexed_uri(&context, &providers, directory).await {
+            Some((index, uri)) => index.walk(&uri, &policy).await,
+            None => None,
+        };
+        let files = match indexed {
+            Some(files) => files,
+            None => knot_model::files::walk(providers.clone(), directory, &policy)
+                .await
+                .map_err(knot_model::files::TextSearchError::from)?,
+        };
+        let found =
+            knot_model::files::search_text_in(providers.clone(), &uri, files, &query, remaining)
+                .await?;
+        for file in found.files {
+            remaining -= file.lines.len();
+            result.files.push(knot_protocol::TextSearchFile {
+                uri: file.uri.to_string(),
+                directory: uri.to_string(),
+                path: file.path,
+                lines: file
+                    .lines
+                    .into_iter()
+                    .map(|line| knot_protocol::TextSearchLine {
+                        ranges: utf16_ranges(&line.text, &line.ranges),
+                        line: line.line,
+                        text: line.text,
+                    })
+                    .collect(),
+            });
+        }
+        // Once the limit is reached, a later directory is searched with a
+        // limit of zero, which only tells whether it has any match.
+        if found.more {
+            result.more = true;
+            break;
+        }
+    }
+    Ok(result)
+}
+
 #[host_operation("isFileIgnored")]
 async fn is_file_ignored(
     context: HostContext,

@@ -278,6 +278,88 @@ await commands.register("files.report", async () => {
 }
 
 #[gpui::test]
+fn files_search_text_finds_lines_in_several_directories_with_one_limit(cx: &mut TestAppContext) {
+    let documents = install_globals(cx);
+    let (filesystems, provider) = memory_filesystems_with_provider();
+    cx.set_global(ApplicationFileSystems(filesystems));
+    let host = cx.update(extensions::host::install);
+    let key = install_operation_fixture(
+        &host,
+        r#"
+import { commands, files, workbench } from "knot";
+async function rejects(action, code) {
+  try { await action(); } catch (error) { if (error.code === code) return error; throw error; }
+  throw new Error(`expected ${code}`);
+}
+const lines = result => result.files.flatMap(file =>
+  file.lines.map(line => `${file.directory}:${file.path}:${line.line}:${line.text}:${line.ranges.map(r => r.join("-"))}`));
+await commands.register("files.report", async () => {
+  const found = await files.searchText(["mem://product/src/", "mem://product/"], "Ünïcode");
+  const exact = await files.searchText("mem://product/", "ünïcode", { caseSensitive: true });
+  const word = await files.searchText("mem://product/", "code", { wholeWord: true });
+  const regex = await files.searchText("mem://product/", "^l\\w+", { regex: true, include: ["*.txt"] });
+  const excluded = await files.searchText("mem://product/", "ünïcode", { exclude: ["src"] });
+  const capped = await files.searchText(["mem://product/src/", "mem://product/"], "ünïcode", { limit: 1 });
+  const invalid = await rejects(() => files.searchText("mem://product/", "(", { regex: true }), "InvalidQuery");
+  await rejects(() => files.searchText("mem://product/", "x", { include: ["["] }), "InvalidGlob");
+  await rejects(() => files.searchText("mem://product/missing", "x"), "ResourceNotFound");
+  try { await files.searchText("mem://product/", "x", { limit: 0 }); throw new Error("zero limit"); } catch (error) { if (!(error instanceof TypeError)) throw error; }
+  if (!Object.isFrozen(found.files[0].lines[0].ranges)) throw new Error("mutable result");
+  await workbench.writeClipboardText([
+    ...lines(found), found.more,
+    exact.files.length,
+    word.files.length,
+    ...lines(regex),
+    excluded.files.map(file => file.path).join(),
+    capped.files.length, capped.more,
+    invalid.details.message.length > 0,
+    (await files.searchText("mem://product/", "")).files.length,
+  ].join("|"));
+});
+"#,
+        "files.report",
+        cx,
+    );
+    provider
+        .seed_file(
+            ResourceUri::parse("mem://product/src/a.rs").unwrap(),
+            "fn main() {}\n// ÜNÏCODE and ünïcode\n",
+        )
+        .unwrap();
+    let (window, native_window) = empty_headless_window(&documents, cx);
+    // Only the first directory is an indexed root; the second is walked.
+    window.update(cx, |window, cx| {
+        window.replace_workspace_roots(vec![ResourceUri::parse("mem://product/src/").unwrap()], cx)
+    });
+    assert_eq!(
+        wait_for_command(
+            dispatch_product_command(&window, native_window, "files.report", cx),
+            cx
+        ),
+        CommandOutcome::Completed
+    );
+    assert_eq!(
+        cx.read(|cx| cx.read_from_clipboard().and_then(|item| item.text()))
+            .unwrap(),
+        [
+            "mem://product/src:a.rs:1:// ÜNÏCODE and ünïcode:3-10,15-22",
+            "mem://product/:src/a.rs:1:// ÜNÏCODE and ünïcode:3-10,15-22",
+            "false",
+            "1",
+            "0",
+            "mem://product/:notes.txt:0:loaded text:0-6",
+            "",
+            "1",
+            "true",
+            "true",
+            "0",
+        ]
+        .join("|")
+    );
+    host.update(cx, |host, cx| host.unload(key, cx).unwrap());
+}
+
+#[gpui::test]
 fn an_indexed_root_scans_once_its_watch_runs(cx: &mut TestAppContext) {
     let documents = install_globals(cx);
     let (filesystems, provider) = memory_filesystems_with_provider();

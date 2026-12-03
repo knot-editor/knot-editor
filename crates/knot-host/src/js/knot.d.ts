@@ -1124,6 +1124,49 @@ declare module "knot" {
     /** Whether more files matched than `results` holds. */
     readonly more: boolean;
   }
+  /** How `files.searchText` matches and which files it reads. */
+  export interface TextSearchOptions {
+    /** Compare characters exactly; otherwise by their simple case fold. */
+    readonly caseSensitive?: boolean;
+    /** Accept a match only at word boundaries, by the editor's word classes. */
+    readonly wholeWord?: boolean;
+    /** Read the query as a Rust `regex` pattern; `^` and `$` match at line
+     * boundaries, and a pattern that needs a line break is invalid. */
+    readonly regex?: boolean;
+    /** Search only files whose path below the searched directory, or one of
+     * its directories, matches one of these globs; every file when empty. A
+     * glob without a slash matches at any depth, as in a gitignore. */
+    readonly include?: readonly string[];
+    /** Skip files whose path below the searched directory, or one of its
+     * directories, matches one of these globs. */
+    readonly exclude?: readonly string[];
+    /** The most lines to return; 1000 by default, at most 100000. */
+    readonly limit?: number;
+  }
+  /** One line `files.searchText` matched. */
+  export interface TextSearchLine {
+    /** The zero-based line number. */
+    readonly line: number;
+    /** The line without its terminator, invalid UTF-8 replaced. */
+    readonly text: string;
+    /** UTF-16 ranges of `text` that matched, sorted and disjoint. */
+    readonly ranges: readonly (readonly [start: number, end: number])[];
+  }
+  /** The matching lines of one file, in line order. */
+  export interface TextSearchFile {
+    readonly uri: string;
+    /** The searched directory the file was found in, as normalized. */
+    readonly directory: string;
+    /** The path below `directory`, with `/` separators. */
+    readonly path: string;
+    readonly lines: readonly TextSearchLine[];
+  }
+  export interface TextSearchResult {
+    /** The files with matching lines, by directory and then by path. */
+    readonly files: readonly TextSearchFile[];
+    /** Whether more lines matched than `files` holds. */
+    readonly more: boolean;
+  }
   export interface FileStat {
     readonly kind: FileKind;
   }
@@ -1189,6 +1232,23 @@ declare module "knot" {
       query: string,
       options?: { readonly limit?: number },
     ): Promise<FileSearchResult>;
+    /** Searches the text of the files below a directory, or below each of a
+     * list of directories in order, and resolves the matching lines, up to
+     * `options.limit`. Files are the ones `search` would consider: hidden and
+     * ignored files are left out. Binary files and files that cannot be read
+     * are skipped, and no match spans lines. When the limit cuts the search
+     * short, which files fill the result is unspecified. An empty query
+     * matches nothing. Like the other operations, it reads stored files, not
+     * open documents' unsaved edits.
+     * @throws TypeError for invalid options; HostError with InvalidQuery for
+     * an invalid regular expression (`details.message`), InvalidGlob for an
+     * invalid include or exclude glob, InvalidUri, ResourceNotFound,
+     * ResourceWrongKind for a file, or ProviderFailure. */
+    searchText(
+      uri: string | readonly string[],
+      query: string,
+      options?: TextSearchOptions,
+    ): Promise<TextSearchResult>;
     /** Resolves the kind of the resource, or null when it does not exist.
      * Symlinks report their target's kind.
      * @throws HostError with InvalidUri or ProviderFailure. */
