@@ -82,32 +82,12 @@ their own sections, and `toggles` beside the field (`picker.toggle`). The
 popup lists up to 200 lines. Limitation: a sectioned picker lays out every row
 without virtualization, which the cap keeps cheap.
 
-### 3. One find implementation ✅ (pending review)
+### 3. One find implementation ✅
 
-Implemented as `FindQuery` in `buffer/query.rs`; `just check` passes. A regular
-expression match in a buffer range cannot run past the range, as before; a
-scoped search no longer shortens such a match to fit.
-
-Deliverables: one compiled query, built from a pattern and `FindOptions` on
-grep-regex's `RegexMatcher`, serves both buffer find and the file scanner.
-`FindOptions` is the only matching options type; the scanner's include and
-exclude globs become a separate file filter argument. One function yields the
-matches in a text, applying whole words by the editor's word classes and
-`per_line`. Buffers compile it so a regular expression can span lines; files
-compile it with a line terminator for grep-searcher, so a pattern that needs a
-line break is invalid there. `BufferModel::find` and `replace_matches` use it,
-with replacement templates over grep-matcher's captures, and the hand-written
-literal matcher and its case fold go away: case-insensitive literals fold as
-the regex engine does.
-
-Validation: the existing find and replace tests pass, adjusted only where the
-engine's case folding differs, and the text search tests pass unchanged.
-
-Review gate: the user reviews the unified implementation.
-
-Implementation context: `crates/knot-model/src/buffer/find.rs` and
-`crates/knot-model/src/files/text_search.rs`; move the query to its own module
-if both callers make that clearer.
+Buffer find and the file scanner share one `FindQuery` over grep-regex's
+`RegexMatcher` (see [text search](../architecture/core-and-buffers.md#text-search)).
+A regular expression match in a scoped buffer range cannot run past the range,
+and is dropped rather than shortened.
 
 ### 4. Generated text view (D027 slice)
 
