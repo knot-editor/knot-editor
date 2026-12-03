@@ -248,6 +248,18 @@ the release. To upgrade:
 3. Run `just libghostty-bindings` to regenerate `src/ffi.rs` (needs
    `cargo install bindgen-cli` and libclang), and commit the three together.
 
+## Tree-sitter grammars
+
+`crates/knot-grammars` compiles each grammar from the generated C sources under
+`crates/knot-grammars/grammars/<id>/`, so no grammar crate pins a `cc`
+version. `grammars/sources.toml` records each grammar's repository, release
+tag, and, for repositories holding several grammars, its subdirectory. To add
+or update a grammar, edit its entry and run `just vendor-grammar <id>`: it
+fetches the tag and replaces the directory with its `parser.c`, `scanner.c`,
+headers, and license. When the tag doesn't commit `parser.c`, it runs
+`tree-sitter generate` (needs the tree-sitter CLI). Commit the result with any
+query or editing-data changes the new grammar needs.
+
 ## Website
 
 `website/` holds the static site served at <https://knot-editor.com>. It has no

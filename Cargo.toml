@@ -9,6 +9,7 @@ default-members = [
     "crates/knot-ext-vcs",
     "crates/knot-ext-vim",
     "crates/knot-ext-workbench",
+    "crates/knot-grammars",
     "crates/knot-handler-macros",
     "crates/knot-host",
     "crates/knot-model",
@@ -73,7 +74,6 @@ tree-sitter-javascript = "0.25.0"
 tree-sitter-json = "0.24.8"
 tree-sitter-md = "0.5.4"
 tree-sitter-python = "0.25.0"
-tree-sitter-rust = "0.24.2"
 tree-sitter-toml-ng = "0.7.0"
 tree-sitter-typescript = "0.23.2"
 tree-sitter-xml = "0.7.0"
@@ -167,6 +167,10 @@ debug = "line-tables-only"
 # Startup compiles every bundled highlight query; unoptimized, the query
 # compiler takes seconds, so debug builds and tests optimize the runtime.
 [profile.dev.package.tree-sitter]
+opt-level = 3
+
+# The grammar C sources compile optimized in debug builds for the same reason.
+[profile.dev.package.knot-grammars]
 opt-level = 3
 
 # Tests draw every dirty window after each update, and unoptimized layout and

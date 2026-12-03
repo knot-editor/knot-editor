@@ -21,7 +21,7 @@ const GRAMMARS: &[Grammar] = &[
     ("markdown", || tree_sitter_md::LANGUAGE.into()),
     ("markdown_inline", || tree_sitter_md::INLINE_LANGUAGE.into()),
     ("python", || tree_sitter_python::LANGUAGE.into()),
-    ("rust", || tree_sitter_rust::LANGUAGE.into()),
+    ("rust", || knot_grammars::RUST.into()),
     ("toml", || tree_sitter_toml_ng::LANGUAGE.into()),
     ("tsx", || tree_sitter_typescript::LANGUAGE_TSX.into()),
     ("typescript", || {

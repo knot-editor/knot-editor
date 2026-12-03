@@ -43,7 +43,9 @@ release, and SQL files open with syntax highlighting and editing support.
 
 ## Checkpoints
 
-### 1. Grammar crate with Rust
+### 1. Grammar crate with Rust ✅
+
+Rust was already at its latest release (v0.24.2), so no query changes were needed.
 
 Deliverables:
 

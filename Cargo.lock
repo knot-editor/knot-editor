@@ -3980,6 +3980,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "knot-grammars"
+version = "0.1.0"
+dependencies = [
+ "cc",
+ "tree-sitter-language",
+]
+
+[[package]]
 name = "knot-handler-macros"
 version = "0.1.0"
 dependencies = [
@@ -4021,6 +4029,7 @@ dependencies = [
  "imara-diff",
  "jsonc-parser",
  "knot-core",
+ "knot-grammars",
  "knot-protocol",
  "notify",
  "nucleo-matcher",
@@ -4047,7 +4056,6 @@ dependencies = [
  "tree-sitter-json",
  "tree-sitter-md",
  "tree-sitter-python",
- "tree-sitter-rust",
  "tree-sitter-toml-ng",
  "tree-sitter-typescript",
  "tree-sitter-xml",
@@ -7963,16 +7971,6 @@ name = "tree-sitter-python"
 version = "0.25.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6bf85fd39652e740bf60f46f4cda9492c3a9ad75880575bf14960f775cb74a1c"
-dependencies = [
- "cc",
- "tree-sitter-language",
-]
-
-[[package]]
-name = "tree-sitter-rust"
-version = "0.24.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "439e577dbe07423ec2582ac62c7531120dbfccfa6e5f92406f93dd271a120e45"
 dependencies = [
  "cc",
  "tree-sitter-language",

@@ -441,7 +441,7 @@ painting, caret, hit testing, and IME geometry share that query, so bold and
 italic captures keep geometry consistent. An injected layer paints over its
 host, clipped to its included ranges.
 
-Grammars are compiled in and named by stable native grammar IDs. Language
+Grammars are compiled in from the vendored sources of `knot-grammars` and named by stable native grammar IDs. Language
 definitions are contributed data: extensions and personal config register an
 LSP language ID, the grammar it parses with, the file names, extensions, and
 shebang interpreters it claims, and its highlight, injection, and indent queries, through

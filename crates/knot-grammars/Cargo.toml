@@ -1,0 +1,17 @@
+[package]
+name = "knot-grammars"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+publish = false
+
+# The tree-sitter grammars, compiled from the generated C sources under
+# `grammars/`. The crate does nothing else.
+[lib]
+bench = false
+
+[dependencies]
+tree-sitter-language = "0.1"
+
+[build-dependencies]
+cc = { version = "1", features = ["parallel"] }

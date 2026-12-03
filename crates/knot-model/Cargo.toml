@@ -38,7 +38,7 @@ tree-sitter-html = { workspace = true }
 tree-sitter-css = { workspace = true }
 tree-sitter-javascript = { workspace = true }
 tree-sitter-typescript = { workspace = true }
-tree-sitter-rust = { workspace = true }
+knot-grammars = { path = "../knot-grammars" }
 tree-sitter-go = { workspace = true }
 tree-sitter-java = { workspace = true }
 tree-sitter-python = { workspace = true }

@@ -18,6 +18,7 @@ knot-app            the binary
 └── knot            gpui application and native views
     ├── knot-model  editor state and policy
     │   ├── knot-core
+    │   ├── knot-grammars
     │   └── knot-protocol
     ├── knot-host   extension runtimes
     │   └── knot-protocol
@@ -28,6 +29,8 @@ knot-app            the binary
 `knot-protocol` uses `knot-handler-macros`, and the bundled-package crates
 build with `knot-bundled`.
 
+- `knot-grammars` owns the tree-sitter grammars, compiled from vendored
+  generated C sources, and nothing else.
 - `knot-core` owns UI-, platform-, and scripting-independent text and edit primitives.
 - The root `knot` package (`src/app`) owns the gpui application, foreground
   editor state as gpui entities and globals, native views (using
