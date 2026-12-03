@@ -142,3 +142,10 @@ test("the tab argument picks the initial tab and the All Projects command starts
   assert.equal((await shown(OPEN_RECENT_COMMAND, { tab: "all" })).initialTab, "all");
   assert.equal((await shown(OPEN_RECENT_ALL_COMMAND)).initialTab, "all");
 });
+
+test("a file under the home directory shows it as ~", async () => {
+  host.setHomeUri("file:///elsewhere");
+  await activate("file:///elsewhere/my%20dir/x.ts");
+
+  assert.deepEqual((await rows()).map((row) => row.description), ["~/my dir"]);
+});
