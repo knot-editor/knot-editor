@@ -529,12 +529,16 @@ Local rows group by their section in the declared order (a row naming none
 belongs to the first), matching and ranking happen inside each section, and
 tabs filter before grouping; supplied rows keep their order and get a header
 wherever the section changes, and an answer may bring sections of its own,
-such as one per file of a search. A section with no match shows nothing, and the
+such as one per file of a search, and a footer of muted text under the rows,
+such as a match count. A section with no match shows nothing, and the
 highlight skips headers. A row's badge, an initials pill tinted with a theme
 color, replaces its icon.
 
 Cmd+Enter (`picker.accept-alternate`) accepts the highlighted row of an
-extension picker as `{ kind: "selected", id, alternate: true }`. A picker may
+extension picker as `{ kind: "selected", id, alternate: true }`; a picker with
+`acceptsQuery` settles it as `{ kind: "query", query, toggled, highlighted }`
+instead, even with no row to accept, so a search can open its results in a
+tab. A picker may
 declare actions that its rows list by ID. Cmd+K, or → with the caret at the end
 of the query, replaces the rows with the highlighted row's actions under a fresh
 query, and Esc or ← on an empty query puts back the rows, query, and

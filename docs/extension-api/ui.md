@@ -392,7 +392,8 @@ Pass `sections` to group rows under optional headers. With `items`, each row
 names its `section` (the first when omitted), rows group in the declared order,
 and matching and ranking happen inside each section; a section with no match is
 hidden. With `onQuery`, rows keep the order returned and a header shows wherever
-the section changes. Headers can't be highlighted. A row's `badge` (`{ text,
+the section changes; answer `{ rows, sections, footer }` to bring the sections
+and a line of muted text under the rows, such as a match count. Headers can't be highlighted. A row's `badge` (`{ text,
 color }`, the color a theme color key) paints an initials pill in place of its
 icon.
 
@@ -415,7 +416,10 @@ or ← on an empty query goes back to the rows with the earlier query and
 highlight. Choosing an action settles the picker as `{ kind: "action", id,
 action, query }` where `query` is the text the rows were filtered by, while Enter on a row is still `selected`. Cmd+Enter
 (`picker.accept-alternate`) settles `{ kind: "selected", id, alternate: true }`,
-which a package may treat as "open elsewhere" and others ignore. Bind a key to
+which a package may treat as "open elsewhere" and others ignore. With
+`acceptsQuery: true`, Cmd+Enter settles `{ kind: "query", query, toggled,
+highlighted }` instead, even on an empty query or a disabled row, with the
+highlighted row's ID or null. Bind a key to
 `picker.run-action` with `{ action }` to choose an action on the highlighted row
 directly. An item with `disabled: true` is struck through and dimmed, and
 accepting it does nothing while its actions still work. Because an action closes the picker, ask for any further input after

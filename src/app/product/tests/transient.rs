@@ -942,6 +942,20 @@ await commands.register("transient.toggles", async () => {
   });
   await workbench.writeClipboardText(`|${JSON.stringify(result)}`);
 });
+await commands.register("transient.accepts-query", async () => {
+  keymaps.bind("ctrl-c", { name: "picker.toggle", arguments: { toggle: "case" } }, { view: "picker" });
+  const result = await workbench.showPicker({
+    title: "Accepts query",
+    acceptsQuery: true,
+    toggles: [{ id: "case", icon: "toggle.case" }],
+    onQuery: (query) => {
+      if (query === "") return { rows: [], footer: "open a tab" };
+      if (query === "none") return [{ id: "message", label: "No matches", disabled: true }];
+      return { rows: [{ id: "m1", label: `${query} 1` }, { id: "m2", label: `${query} 2` }], footer: "2 of 9" };
+    },
+  });
+  await workbench.writeClipboardText(`|${JSON.stringify(result)}`);
+});
 await commands.register("transient.actions", async () => {
   keymaps.bind("ctrl-r", { name: "picker.run-action", arguments: { action: "rename" } }, { view: "picker" });
   const result = await workbench.showPicker({
@@ -1496,6 +1510,65 @@ fn picker_toggles_flip_by_key_or_click_and_ask_for_the_rows_again(cx: &mut TestA
         Some(r#"|{"kind":"selected","id":"case","path":[]}"#)
     );
     assert_eq!(wait_for_command(completion, cx), CommandOutcome::Completed);
+}
+
+#[gpui::test]
+fn the_footer_follows_the_answer_and_the_alternate_key_settles_with_the_query(
+    cx: &mut TestAppContext,
+) {
+    let (_host, _key, window, native_window, completion) =
+        start_live_input("transient.accepts-query", cx);
+    let picker = transient_picker(&window, cx);
+    wait_for_api_condition(cx, |cx| picker.read(cx).footer() == Some("open a tab"));
+    picker.update(cx, |picker, cx| picker.set_query("x", cx));
+    wait_for_api_condition(cx, |cx| picker_labels(&picker, cx) == ["x 1", "x 2"]);
+    assert_eq!(
+        cx.read(|cx| picker.read(cx).footer().map(str::to_owned))
+            .as_deref(),
+        Some("2 of 9")
+    );
+    // An answer without a footer clears it.
+    picker.update(cx, |picker, cx| picker.set_query("none", cx));
+    wait_for_api_condition(cx, |cx| picker_labels(&picker, cx) == ["No matches"]);
+    assert_eq!(
+        cx.read(|cx| picker.read(cx).footer().map(str::to_owned)),
+        None
+    );
+    picker.update(cx, |picker, cx| picker.set_query("x", cx));
+    wait_for_api_condition(cx, |cx| picker_labels(&picker, cx) == ["x 1", "x 2"]);
+    cx.simulate_keystrokes(native_window, "ctrl-c");
+    crate::test_support::settle(cx);
+    cx.simulate_keystrokes(native_window, "down secondary-enter");
+    settled_with(
+        r#"|{"kind":"query","query":"x","toggled":["case"],"highlighted":"m2","path":[]}"#,
+        cx,
+    );
+    assert_eq!(wait_for_command(completion, cx), CommandOutcome::Completed);
+}
+
+fn settles_with_the_query(keys: &str, query: &str, cx: &mut TestAppContext) {
+    let (_host, _key, window, native_window, completion) =
+        start_live_input("transient.accepts-query", cx);
+    let picker = transient_picker(&window, cx);
+    wait_for_api_condition(cx, |cx| picker.read(cx).footer() == Some("open a tab"));
+    cx.simulate_keystrokes(native_window, keys);
+    settled_with(
+        &format!(
+            r#"|{{"kind":"query","query":"{query}","toggled":[],"highlighted":null,"path":[]}}"#
+        ),
+        cx,
+    );
+    assert_eq!(wait_for_command(completion, cx), CommandOutcome::Completed);
+}
+
+#[gpui::test]
+fn the_alternate_key_settles_an_empty_query_with_no_row(cx: &mut TestAppContext) {
+    settles_with_the_query("secondary-enter", "", cx);
+}
+
+#[gpui::test]
+fn the_alternate_key_settles_on_a_disabled_row_without_naming_it(cx: &mut TestAppContext) {
+    settles_with_the_query("n o n e secondary-enter", "none", cx);
 }
 
 #[gpui::test]

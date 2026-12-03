@@ -1557,7 +1557,7 @@ function pickerRow(value: unknown) {
 // The rows an `onQuery` answered and the sections they group into: the
 // answer's own, or the list's when it answered with rows alone.
 function pickerAnswer(value: unknown, declared: ReturnType<typeof pickerSection>[]) {
-  if (Array.isArray(value)) return { rows: arrayItems(value, pickerRow), sections: declared };
+  if (Array.isArray(value)) return { rows: arrayItems(value, pickerRow), sections: declared, footer: null };
   expectRecord(value, "picker onQuery must return rows or an object with rows");
   const rows = arrayItems(value.rows, pickerRow);
   const sections = value.sections == null ? declared : arrayItems(value.sections, pickerSection);
@@ -1569,7 +1569,8 @@ function pickerAnswer(value: unknown, declared: ReturnType<typeof pickerSection>
       throw new TypeError("picker item section must name one of the picker's sections");
     }
   }
-  return { rows, sections };
+  const footer = value.footer == null ? null : string(value.footer, "picker footer must be text");
+  return { rows, sections, footer };
 }
 
 // The validated description of one list of a picker: the top level's options
@@ -1657,6 +1658,8 @@ export async function showPicker(options: Opts) {
   }
   if (toggles.length > 0 && top.onQuery == null) throw new TypeError("picker toggles require onQuery");
   const query = options.query == null ? "" : string(options.query, "picker query must be text");
+  const acceptsQuery = options.acceptsQuery == null
+    ? false : flag(options.acceptsQuery, "picker acceptsQuery must be a boolean");
   // The lists opened so far, by the path that opened them.
   const specs = new Map<string, PickerSpec>([["[]", top]]);
   const openLevel = async (at: readonly string[]) => {
@@ -1671,7 +1674,7 @@ export async function showPicker(options: Opts) {
     levels.push(pickerLevelDescriptor(await openLevel(path.slice(0, depth))));
   }
   if (onHighlight == null && top.onQuery == null && onOpen == null && tabs.length === 0
-    && sections.length === 0 && actions.length === 0 && query === "") {
+    && sections.length === 0 && actions.length === 0 && query === "" && !acceptsQuery) {
     return request("showPicker", title, items, target);
   }
   if (onHighlight != null) expectFunction(onHighlight, "picker onHighlight must be a function");
@@ -1689,7 +1692,7 @@ export async function showPicker(options: Opts) {
   }, (session: number) => request(
     "followPicker", title, items, target, session,
     top.onQuery == null ? 0 : 1, onHighlight == null ? 0 : 1, tabs, initialTab, sections, actions, query,
-    onOpen == null ? 0 : 1, path, levels, toggles,
+    onOpen == null ? 0 : 1, path, levels, toggles, acceptsQuery ? 1 : 0,
   ), (event: Native) => event.kind === "query");
   return Object.freeze(result);
 }

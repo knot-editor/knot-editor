@@ -668,12 +668,14 @@ pub struct PickerRow {
     pub description_matches: Option<Vec<[usize; 2]>>,
 }
 
-/// What a picker's `onQuery` answers: the rows, and the sections they group
-/// into, which replace the list's.
+/// What a picker's `onQuery` answers: the rows, the sections they group
+/// into, which replace the list's, and the text under them.
 #[derive(Clone, Debug, PartialEq, serde::Deserialize, serde::Serialize)]
 pub struct PickerAnswer {
     pub rows: Vec<PickerRow>,
     pub sections: Vec<PickerSection>,
+    #[serde(default)]
+    pub footer: Option<String>,
 }
 
 /// Settled outcome of a picker interaction.
@@ -697,6 +699,17 @@ pub enum PickerResult {
         /// The text of the field when the picker's rows were last shown.
         query: String,
         /// The IDs of the rows opened to reach the list the row was in.
+        #[serde(default)]
+        path: Vec<String>,
+    },
+    /// The alternate accept key on a picker that accepts its query: the
+    /// field's text, the toggles that were on, and the highlighted row when
+    /// the rows answered the field.
+    Query {
+        query: String,
+        toggled: Vec<String>,
+        highlighted: Option<String>,
+        /// The IDs of the rows opened to reach the list shown.
         #[serde(default)]
         path: Vec<String>,
     },

@@ -1845,6 +1845,17 @@ fn picker_result(outcome: TransientOutcome) -> Result<PickerResult, TransientErr
             query,
             path,
         }),
+        TransientOutcome::PickerQuery {
+            query,
+            toggled,
+            highlighted,
+            path,
+        } => Ok(PickerResult::Query {
+            query,
+            toggled,
+            highlighted,
+            path,
+        }),
         TransientOutcome::Dismissed => Ok(PickerResult::Dismissed),
         _ => Err(TransientError::Cancelled),
     }
@@ -2030,6 +2041,8 @@ pub(crate) struct FollowPickerArguments {
     /// The IDs of the rows already opened, with the list each opened.
     path: Vec<String>,
     levels: Vec<knot_protocol::PickerLevel>,
+    /// Whether the alternate accept key settles with the query.
+    accepts_query: bool,
 }
 impl HostArguments for FollowPickerArguments {
     fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
@@ -2062,6 +2075,7 @@ impl HostArguments for FollowPickerArguments {
                 .ok()
                 .and_then(|value| serde_json::from_value(value).ok())
                 .ok_or(DecodeError::Type("invalid picker toggles"))?,
+            accepts_query: reader.integer(17)? != 0,
         })
     }
 }
@@ -2094,6 +2108,7 @@ pub(crate) async fn follow_picker(
         opens,
         path,
         levels,
+        accepts_query,
     } = arguments;
     let scope = PickerScope {
         tabs,
@@ -2104,6 +2119,7 @@ pub(crate) async fn follow_picker(
         query,
         path,
         levels,
+        accepts_query,
     };
     let (sender, changes) = tokio::sync::watch::channel(PickerHighlight::default());
     let (query_sender, queries) = tokio::sync::watch::channel(None);
@@ -2164,7 +2180,14 @@ pub(crate) async fn follow_picker(
                                         label: section.label,
                                     })
                                     .collect();
-                                picker.supply(&path, &ask, entries, Some(sections), cx);
+                                picker.supply(
+                                    &path,
+                                    &ask,
+                                    entries,
+                                    Some(sections),
+                                    answer.footer,
+                                    cx,
+                                );
                             }
                         }
                         PickerRequest::Open(path) => {

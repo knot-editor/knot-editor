@@ -55,6 +55,14 @@ pub(crate) enum TransientOutcome {
     Picker(String, Vec<String>),
     /// A row accepted with the alternate accept key.
     PickerAlternate(String, Vec<String>),
+    /// The query, the toggles on, the highlighted row, and the path of the
+    /// list a picker that accepts its query settled with.
+    PickerQuery {
+        query: String,
+        toggled: Vec<String>,
+        highlighted: Option<String>,
+        path: Vec<String>,
+    },
     /// The action with the second ID chosen on the row with the first, with
     /// the query of the list and the path of its list.
     PickerAction(String, String, String, Vec<String>),

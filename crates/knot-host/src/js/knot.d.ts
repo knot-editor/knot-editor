@@ -2969,10 +2969,14 @@ declare module "knot" {
    * is not an operational failure. `alternate` is true when the row was
    * accepted with the alternate accept key, and is absent otherwise. `path`
    * is the IDs of the rows opened to reach the list the row was in, empty at
-   * the top level. */
+   * the top level. A picker with `acceptsQuery` settles the alternate accept
+   * key as `query`: the field's text, the IDs of the toggles that were on,
+   * and the highlighted row's ID, or null when no row could be accepted. */
   export type PickerResult = Readonly<
     | { kind: "selected"; id: string; path: readonly string[]; alternate?: true }
     | { kind: "action"; id: string; action: string; query: string; path: readonly string[] }
+    | { kind: "query"; query: string; toggled: readonly string[]; highlighted: string | null;
+        path: readonly string[] }
     | { kind: "dismissed" }>;
   /** Accepted text or explicit dismissal. `highlighted` is the index of the
    * completion highlighted when the text was accepted, or null when none was:
@@ -3004,6 +3008,8 @@ declare module "knot" {
   export interface PickerAnswer {
     readonly rows: readonly PickerRow[];
     readonly sections?: readonly PickerSection[];
+    /** Muted text under the rows while they show, such as a match count. */
+    readonly footer?: string | null;
   }
   export interface PickerOptions extends TransientTargetOptions {
     readonly title: string;
@@ -3075,6 +3081,10 @@ declare module "knot" {
     /** The text the field starts with, filtering the rows from the first
      * frame. Defaults to empty. */
     readonly query?: string;
+    /** The alternate accept key (Cmd+Enter) settles with the query, as
+     * `{ kind: "query" }`, even with no row to accept, such as a search that
+     * opens its results elsewhere. */
+    readonly acceptsQuery?: boolean;
     /**
      * Called with the highlighted item's ID, or null when nothing matches,
      * first for the initial highlight and then whenever it changes. Calls are

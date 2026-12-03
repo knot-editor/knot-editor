@@ -235,7 +235,7 @@ async function openProjects(state: ProjectsState, origin: WindowTarget) {
       }),
       query,
     });
-    if (picked.kind === "dismissed") return;
+    if (picked.kind !== "selected" && picked.kind !== "action") return;
     if (picked.kind === "selected" && picked.id === OPEN_FOLDER) {
       await openFolder(origin);
       return;

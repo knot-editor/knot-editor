@@ -898,6 +898,8 @@ pub(crate) struct PickerScope {
     /// each opened.
     pub(crate) path: Vec<String>,
     pub(crate) levels: Vec<knot_protocol::PickerLevel>,
+    /// Whether the alternate accept key settles with the query.
+    pub(crate) accepts_query: bool,
 }
 
 impl KnotWindow {
@@ -2160,6 +2162,7 @@ impl KnotWindow {
             outcome,
             TransientOutcome::Picker(..)
                 | TransientOutcome::PickerAlternate(..)
+                | TransientOutcome::PickerQuery { .. }
                 | TransientOutcome::PickerAction(..)
                 | TransientOutcome::Input(..)
         );
@@ -2389,7 +2392,9 @@ impl KnotWindow {
             query,
             path,
             levels,
+            accepts_query,
         } = scope;
+        view.update(cx, |picker, _| picker.set_accepts_query(accepts_query));
         if !toggles.is_empty() {
             view.update(cx, |picker, cx| {
                 picker.set_toggles(
@@ -2547,6 +2552,12 @@ impl KnotWindow {
                             TransientOutcome::Picker(id, path)
                         }
                     }
+                    PickerEvent::QueryAccepted(ask, entry) => TransientOutcome::PickerQuery {
+                        query: ask.query.clone(),
+                        toggled: ask.toggled.clone(),
+                        highlighted: id_of(view.read(cx), *entry),
+                        path: view.read(cx).path(),
+                    },
                     PickerEvent::Action(item, action, query) => TransientOutcome::PickerAction(
                         item.clone(),
                         action.clone(),

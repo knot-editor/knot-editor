@@ -115,6 +115,9 @@ pub(crate) enum PickerEvent {
     Confirmed(usize),
     /// The alternate accept key on the entry.
     Alternate(usize),
+    /// The alternate accept key on a picker that accepts its query: what
+    /// the field asks, and the highlighted entry when the rows answer it.
+    QueryAccepted(PickerAsk, Option<usize>),
     /// The action with the second ID was chosen on the entry with the first.
     /// The row, the action, and the query the rows were filtered by.
     Action(String, String, String),
@@ -240,6 +243,7 @@ struct SavedRows {
     selected: usize,
     supplied: bool,
     answered: Option<PickerAsk>,
+    footer: Option<String>,
 }
 
 /// One line of the list: a section header or the match at that index.
@@ -322,6 +326,11 @@ pub(crate) struct Picker {
     toggles: Vec<PickerToggle>,
     /// What the supplied rows answer; `None` before the first answer.
     answered: Option<PickerAsk>,
+    /// Muted text under the rows, given with the supplied rows.
+    footer: Option<String>,
+    /// Whether the alternate accept key settles with the query even when no
+    /// row can be accepted.
+    accepts_query: bool,
     /// Enter was pressed on rows that did not answer the field. The field is
     /// frozen and the highlighted row is confirmed once they do.
     confirm_pending: bool,
@@ -391,6 +400,8 @@ impl Picker {
             supplied,
             toggles: Vec::new(),
             answered: None,
+            footer: None,
+            accepts_query: false,
             confirm_pending: false,
             _input_subscription: subscription,
         };
@@ -517,6 +528,7 @@ impl Picker {
             selected: self.selected,
             supplied: std::mem::take(&mut self.supplied),
             answered: self.answered.take(),
+            footer: self.footer.take(),
         }
     }
 
@@ -533,6 +545,7 @@ impl Picker {
         self.selected = saved.selected;
         self.supplied = saved.supplied;
         self.answered = saved.answered;
+        self.footer = saved.footer;
         self.input
             .update(cx, |input, cx| input.set_text_quietly(saved.query, cx));
         self.update_placeholder(cx);
@@ -696,17 +709,31 @@ impl Picker {
         true
     }
 
+    /// Settle with the query when the alternate accept key does, even with
+    /// no row to accept.
+    pub(crate) fn set_accepts_query(&mut self, accepts: bool) {
+        self.accepts_query = accepts;
+    }
+
     /// Accept the highlighted row with the alternate accept key; like Enter
-    /// while the list shows actions.
+    /// while the list shows actions. A picker that accepts its query settles
+    /// with it instead, naming the highlighted row when the rows answer the
+    /// field.
     pub(crate) fn confirm_alternate(&mut self, cx: &mut Context<Self>) {
         if self.in_actions.is_some() {
             self.confirm(cx);
-        } else if !self.frozen()
-            && (!self.supplied || self.answered.as_ref() == Some(&self.ask(cx)))
-            && let Some(entry) = self
-                .selected_entry()
-                .filter(|&entry| !self.entries[entry].disabled)
-        {
+            return;
+        }
+        if self.frozen() {
+            return;
+        }
+        let entry = self
+            .selected_entry()
+            .filter(|&entry| !self.entries[entry].disabled)
+            .filter(|_| !self.supplied || self.answered.as_ref() == Some(&self.ask(cx)));
+        if self.accepts_query {
+            cx.emit(PickerEvent::QueryAccepted(self.ask(cx), entry));
+        } else if let Some(entry) = entry {
             cx.emit(PickerEvent::Alternate(entry));
         }
     }
@@ -781,6 +808,11 @@ impl Picker {
                 ListLine::Match(index) => self.entries[self.matches[*index].entry].label.clone(),
             })
             .collect()
+    }
+
+    #[cfg(test)]
+    pub(crate) fn footer(&self) -> Option<&str> {
+        self.footer.as_deref()
     }
 
     /// Show the active tab's placeholder in the query field, or the title.
@@ -957,9 +989,10 @@ impl Picker {
         true
     }
 
-    /// Show `entries` in the given order as the rows that answer `ask`,
-    /// unless the field, the active tab, or a toggle has changed since.
-    /// `sections`, when given, replace the list's sections. The highlight is
+    /// Show `entries` in the given order as the rows that answer `ask`, with
+    /// `footer` under them, unless the field, the active tab, or a toggle has
+    /// changed since. `sections`, when given, replace the list's sections.
+    /// The highlight is
     /// reported even when it keeps its index, because it may now name
     /// another row.
     pub(crate) fn supply(
@@ -968,6 +1001,7 @@ impl Picker {
         ask: &PickerAsk,
         entries: Vec<PickerEntry>,
         sections: Option<Vec<PickerSection>>,
+        footer: Option<String>,
         cx: &mut Context<Self>,
     ) {
         if !self.supplied
@@ -993,6 +1027,7 @@ impl Picker {
         if let Some(sections) = sections {
             self.sections = sections;
         }
+        self.footer = footer;
         self.mark_actions();
         self.answered = Some(ask.clone());
         self.selected = 0;
@@ -1635,6 +1670,19 @@ impl Render for Picker {
             .when(rows > 0, |panel| {
                 panel.child(div().py(zoom::rems(tokens::list::PICKER_INSET)).child(list))
             })
+            .when_some(self.footer.clone(), |panel, footer| {
+                panel.child(
+                    div()
+                        .debug_selector(|| "picker-footer".to_owned())
+                        .px_4()
+                        .py_1()
+                        .text_xs()
+                        .text_color(theme(cx).paint_color(color::TEXT_MUTED))
+                        .border_t_1()
+                        .border_color(theme(cx).paint_color(color::BORDER))
+                        .child(footer),
+                )
+            })
     }
 }
 
@@ -1860,6 +1908,7 @@ mod tests {
                 &PickerAsk::new("", None),
                 vec![row("zed", vec![]), row("alpha", vec![0..2])],
                 None,
+                None,
                 cx,
             );
             assert_eq!(labels(picker), ["zed", "alpha"]);
@@ -1877,6 +1926,7 @@ mod tests {
                 &PickerAsk::new("", None),
                 vec![row("stale", vec![])],
                 None,
+                None,
                 cx,
             );
             assert_eq!(labels(picker), ["zed", "alpha"]);
@@ -1885,6 +1935,7 @@ mod tests {
                 &[],
                 &PickerAsk::new("a", None),
                 vec![row("beta", vec![]), row("omega", vec![])],
+                None,
                 None,
                 cx,
             );
@@ -1923,7 +1974,14 @@ mod tests {
             ..PickerEntry::new(label)
         };
         picker.update(cx, |picker, cx| {
-            picker.supply(&[], &PickerAsk::new("", None), vec![row("old")], None, cx);
+            picker.supply(
+                &[],
+                &PickerAsk::new("", None),
+                vec![row("old")],
+                None,
+                None,
+                cx,
+            );
             picker.insert_text("ab", cx);
             picker.confirm(cx);
             // A second Enter while waiting announces nothing new; the
@@ -1943,8 +2001,22 @@ mod tests {
         );
         picker.update(cx, |picker, cx| {
             // An answer to an older query does not release it.
-            picker.supply(&[], &PickerAsk::new("", None), vec![row("stale")], None, cx);
-            picker.supply(&[], &PickerAsk::new("ab", None), vec![row("new")], None, cx);
+            picker.supply(
+                &[],
+                &PickerAsk::new("", None),
+                vec![row("stale")],
+                None,
+                None,
+                cx,
+            );
+            picker.supply(
+                &[],
+                &PickerAsk::new("ab", None),
+                vec![row("new")],
+                None,
+                None,
+                cx,
+            );
         });
         assert!(events.borrow().contains(&PickerEvent::Confirmed(0)));
         assert_eq!(labels_of(&picker, cx), ["new"]);
@@ -2131,10 +2203,11 @@ mod tests {
                 &PickerAsk::new("", None),
                 vec![PickerEntry::new("old")],
                 None,
+                None,
                 cx,
             );
             assert!(picker.visible_labels().is_empty());
-            picker.supply(&[], &on, vec![PickerEntry::new("new")], None, cx);
+            picker.supply(&[], &on, vec![PickerEntry::new("new")], None, None, cx);
             assert_eq!(picker.visible_labels(), ["new"]);
         });
         assert!(events.borrow().contains(&PickerEvent::Queried(on)));
@@ -2239,6 +2312,7 @@ mod tests {
                     in_section("two", Some("b")),
                     in_section("three", Some("a")),
                 ],
+                None,
                 None,
                 cx,
             );
@@ -2399,6 +2473,7 @@ mod tests {
                 &PickerAsk::new("", Some("all")),
                 vec![row("everything")],
                 None,
+                None,
                 cx,
             );
             assert!(picker.cycle_tab(1, cx));
@@ -2409,6 +2484,7 @@ mod tests {
                 &PickerAsk::new("", Some("all")),
                 vec![row("stale")],
                 None,
+                None,
                 cx,
             );
             assert_eq!(picker.visible_labels(), ["everything"]);
@@ -2416,6 +2492,7 @@ mod tests {
                 &[],
                 &PickerAsk::new("", Some("files")),
                 vec![row("main.rs")],
+                None,
                 None,
                 cx,
             );
@@ -2680,6 +2757,7 @@ mod tests {
                 &PickerAsk::new("", None),
                 vec![leaf("stale")],
                 None,
+                None,
                 cx,
             );
             assert!(labels(picker).is_empty());
@@ -2687,6 +2765,7 @@ mod tests {
                 &path(&["repo"]),
                 &PickerAsk::new("", None),
                 vec![leaf("main.rs")],
+                None,
                 None,
                 cx,
             );

@@ -93,7 +93,7 @@ async function menu(repository: string, list: readonly string[], explicit: boole
         }
       : { ...menuLevel(title(repository), await branches(repository)), onOpen },
   );
-  if (picked.kind === "dismissed") return;
+  if (picked.kind !== "selected" && picked.kind !== "action") return;
   const [target, inner] = split(picked.path);
   const [kind, ...rest] = picked.id.split(":");
   const name = rest.join(":");
