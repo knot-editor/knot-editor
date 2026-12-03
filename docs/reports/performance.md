@@ -56,6 +56,21 @@ editor. Knot and Zed only.
 Knot's first presses after opening took 51–69 ms, as in the small file; from
 about the twelfth press on (counting warmup), every press took 595–871 ms.
 
+A samply profile (recorded as in the next section, on this file) has 11 s of
+main-thread CPU in the 900 ms after 29 keys, nearly all of it in the editor's
+paint running tree-sitter queries over the whole tree:
+
+| Path | CPU |
+|---|---|
+| `EditorView::cache_syntax` → `SyntaxState::highlights` → `Layer::paint_highlights` (highlight query) | 7.2 s |
+| `EditorState::fold_marks` → `SyntaxState::fold_regions_starting_in` → `fold::collect` (injection query) | 2.9 s |
+
+`ts_query_cursor__advance` alone is 7.9 s of self time. Both paths need the
+syntax tree, which is why typing is fast until the background parse lands.
+The `syntax_50k_rust` benchmarks for the same work stay small (82 µs for
+visible highlights) on a 50,000-line file, so the cost grows with the file,
+not with the visible window.
+
 ### Where Knot's typing time goes
 
 A samply profile of 40 presses (58 ms median, the same as unprofiled):
@@ -81,8 +96,9 @@ a local patch left typing unchanged (56.5 ms median), so it is not the cause.
 Ranked by what a user feels.
 
 1. **Typing in a 10 MB file takes about 640 ms per key**, against 25 ms in
-   Zed. It starts at small-file speed and degrades within seconds of
-   opening; cause not yet profiled.
+   Zed. It starts at small-file speed and degrades once the syntax tree
+   lands: each paint runs highlight (about 250 ms a key) and fold (about
+   100 ms) tree-sitter queries whose cost grows with the file.
 2. **Typing is about 30 ms slower than in the other editors.** Knot's median
    keystroke-to-frame latency in a small file is 56–58 ms against 25–32 ms
    for Zed, Sublime Text, and VS Code, almost two frames at 60 Hz. The model
