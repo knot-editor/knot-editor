@@ -31,8 +31,7 @@ caret at the start of the first line.
 | VS Code | 1.105.1 | Backspace | 25.4 ms | 29.4 ms | 23.6 ms | 30.1 ms |
 
 Each row is 10 presses after 6 warmup presses, all with Rust highlighting.
-The editor setups differed in ways a rerun should even out, with a separate
-copy of the file per editor:
+The setups differed in these ways, all too small to explain Knot's gap:
 
 - Zed and VS Code had Vim mode on. Zed's first warmup `a` switched it to
   insert mode; VS Code was put in insert mode by hand.
@@ -40,3 +39,16 @@ copy of the file per editor:
   before `/!` rather than `//!`.
 - VS Code's caret was at the end of `//! ` on line 15, and rust-analyzer had
   failed to start, so no language server ran.
+
+## Findings
+
+Ranked by what a user feels.
+
+1. **Typing is about 30 ms slower than in the other editors.** Knot's median
+   keystroke-to-frame latency in a small file is 56–58 ms against 25–32 ms
+   for Zed, Sublime Text, and VS Code, almost two frames at 60 Hz. The model
+   work is 3.4 ms (`keystroke` in [benchmarks](benchmarks.md)), so the time
+   goes elsewhere. Next: profile a typing run.
+2. **An empty session takes about 960 ms to its first frame**, about 670 ms
+   of it in config and extension admission (`just perf-startup`, one run).
+3. **Opening one file reads it twice.**

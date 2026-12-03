@@ -105,6 +105,10 @@ Deliverables:
   or roadmap item.
 - `docs/development.md` links the report and the new recipes.
 
+Progress: small-file typing latency is measured for all four editors ✅ (in
+the report); one run each is enough to rank, so setups were not evened out.
+Profiling Knot's typing gap is next.
+
 Validation: none beyond reproducibility; the report names the commands that
 produced each number.
 
