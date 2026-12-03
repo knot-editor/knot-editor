@@ -423,12 +423,12 @@ test("Go to Symbol lists the symbols in document order with their containers", a
   const options = shown?.options as { initialTab: string; tabs: { id: string; label: string }[] };
   assert.equal(options.initialTab, "symbols");
   assert.deepEqual(options.tabs.slice(-2).map((tab) => tab.id), ["symbols", "line"]);
-  assert.deepEqual(host.pickerRows()[0]?.map((row) => [row.label, row.icon, row.description]), [
-    ["Shape", "symbol.struct", null],
-    ["Shape", "symbol.implementation", null],
-    ["area", "symbol.method", "Shape"],
-    ["name", "symbol.method", "Shape"],
-    ["main", "symbol.function", null],
+  assert.deepEqual(host.pickerRows()[0]?.map((row) => [row.label, row.icon, row.description, row.hint]), [
+    ["Shape", "symbol.struct", null, ":1"],
+    ["Shape", "symbol.implementation", null, ":2"],
+    ["area", "symbol.method", "Shape", ":3"],
+    ["name", "symbol.method", "Shape", ":4"],
+    ["main", "symbol.function", null, ":6"],
   ]);
 });
 
