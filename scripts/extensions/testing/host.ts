@@ -29,6 +29,9 @@ export type FakeDocument = {
 type FakeTab = {
   target: Knot.ViewTarget;
   document: Knot.DocumentId;
+  /** For a composite view's tab, the target of its root; its editor shows
+   * the extension buffer `document` names. */
+  composite?: Knot.ViewNodeTarget;
   view: Knot.EditorViewState;
   /** How the last `setSelection` revealed the caret, if any did. */
   reveal: "nearest" | "center" | "always-center" | "top" | "bottom" | null;
@@ -145,6 +148,10 @@ function emptyState() {
     /** The persist keys of live extension buffers. */
     persistKeys: new Set<string>(),
     documents: new Map<Knot.DocumentId, FakeDocument>(),
+    /** The text of each extension buffer, which `documents` does not list. */
+    bufferDocuments: new Map<Knot.DocumentId, FakeDocument>(),
+    /** The line actions each extension buffer's last `setText` gave. */
+    lineActions: new Map<Knot.DocumentId, readonly (Knot.ContributionCommand | null)[]>(),
     windows: [] as FakeWindow[],
     focused: null as Knot.WindowTarget | null,
     /** The title prefix each window was given. */
@@ -963,7 +970,7 @@ export function addDocument(
 }
 
 export function document(id: Knot.DocumentId): FakeDocument {
-  const found = state.documents.get(id);
+  const found = state.documents.get(id) ?? state.bufferDocuments.get(id);
   if (found === undefined) throw new Error(`no document ${id}`);
   return found;
 }
@@ -1150,18 +1157,30 @@ function windowInfo(window: FakeWindow): Knot.WindowInfo {
   const tabs = window.tabs.map((tab) => {
     const document = state.documents.get(tab.document);
     const target = rootTarget(window, tab);
+    const editorNode = {
+      target,
+      kind: "editor" as const,
+      children: [],
+      document: tab.document,
+      buffer: document === undefined ? null : buffer(document),
+      language: document?.language ?? "plaintext",
+      readOnly: false,
+    };
+    if (tab.composite !== undefined) {
+      return {
+        target: tab.target,
+        kind: "composite" as const,
+        root: { target: tab.composite, kind: "composite" as const, children: [editorNode] },
+        document: null,
+        buffer: null,
+        tool: null,
+        directory: null,
+      } as unknown as Knot.PresentationInfo;
+    }
     return {
       target: tab.target,
       kind: "document" as const,
-      root: {
-        target,
-        kind: "editor" as const,
-        children: [],
-        document: tab.document,
-        buffer: document === undefined ? null : buffer(document),
-        language: document?.language ?? "plaintext",
-        readOnly: false,
-      },
+      root: editorNode,
       document: tab.document,
       buffer: document === undefined ? null : buffer(document),
       tool: null,
@@ -1169,7 +1188,8 @@ function windowInfo(window: FakeWindow): Knot.WindowInfo {
     };
   });
   const selected = window.tabs[window.selected]?.target ?? null;
-  const root = tabs[window.selected]?.root.target ?? null;
+  const shown = window.tabs[window.selected];
+  const root = shown === undefined ? null : rootTarget(window, shown);
   return {
     target: window.target,
     panes: [{ target: window.pane, tabs, selected: selected as Knot.ViewTarget }],
@@ -1562,9 +1582,37 @@ export function composites(): readonly FakeComposite[] {
   return state.composites;
 }
 
-/** Closes a composite view's tab as the user would; its handle then rejects `update`. */
-export function closeComposite(composite: FakeComposite) {
+/** The documents of the extension buffers a layout's editors show, in layout order. */
+function editorBuffers(layout: Knot.CompositeLayout): FakeDocument[] {
+  if (layout.type === "editor") {
+    const shown = layout.buffer === undefined ? undefined : bufferDocuments.get(layout.buffer);
+    return shown === undefined ? [] : [shown];
+  }
+  return "children" in layout ? layout.children.flatMap(editorBuffers) : [];
+}
+
+/** The tab a composite whose layout holds an extension buffer's editor shows as. */
+const compositeTabs = new WeakMap<FakeComposite, Knot.ViewTarget>();
+
+async function closeCompositeTab(composite: FakeComposite) {
   composite.closed = true;
+  const target = compositeTabs.get(composite);
+  compositeTabs.delete(composite);
+  if (target !== undefined && state.windows.some((window) => window.tabs.some((tab) => tab.target === target))) {
+    await closeTab(target);
+  }
+}
+
+/** The line actions the last `setText` of an extension buffer gave. */
+export function lineActions(buffer: Knot.ExtensionBuffer): readonly (Knot.ContributionCommand | null)[] {
+  const shown = bufferDocuments.get(buffer);
+  if (shown === undefined) throw new Error("not an extension buffer");
+  return state.lineActions.get(shown.id) ?? [];
+}
+
+/** Closes a composite view's tab as the user would; its handle then rejects `update`. */
+export async function closeComposite(composite: FakeComposite) {
+  await closeCompositeTab(composite);
 }
 
 /** The `documents.open` calls so far. */
@@ -1943,7 +1991,7 @@ function editor(tab: FakeTab): Knot.Editor {
           id: field.id,
           placeholder: field.placeholder ?? "",
           history: [...(field.history ?? [])],
-          text: existing?.fields.find((kept) => kept.id === field.id)?.text ?? "",
+          text: existing?.fields.find((kept) => kept.id === field.id)?.text ?? (field.text ?? "").replace(/[\r\n]/g, ""),
         })),
         toggles: toggles.map((toggle) => ({
           id: toggle.id,
@@ -2208,11 +2256,13 @@ function context(window: Knot.WindowTarget, args: Knot.JsonValue, tool: string |
     window: "window",
     windowTarget: window,
     focusedView: tab === undefined ? null : rootTarget(fakeWindow(window), tab),
+    viewTarget: tab?.target ?? null,
     viewChain: [],
     view: null,
     tool,
   } as unknown as Knot.CommandTarget;
-  const presented = tab === undefined ? undefined : state.documents.get(tab.document);
+  const presented =
+    tab === undefined ? undefined : (state.documents.get(tab.document) ?? state.bufferDocuments.get(tab.document));
   return {
     target,
     buffer: presented === undefined ? null : buffer(presented),
@@ -3140,6 +3190,7 @@ export const api: KnotApi = {
         language: language ?? "plaintext",
       };
       if (persist !== undefined) state.persistKeys.add(persist);
+      state.bufferDocuments.set(document.id, document);
       let closed = false;
       const store = () => {
         if (record === undefined) return;
@@ -3162,6 +3213,18 @@ export const api: KnotApi = {
           return result;
         };
       }
+      guarded.setText = async (value: unknown, options: { lineActions?: unknown } = {}) => {
+        if (closed) throw hostError("BufferClosed");
+        if (typeof value !== "string") throw new TypeError("buffer text must be text");
+        const actions = options.lineActions ?? [];
+        if (options.lineActions !== undefined && !readOnly) throw new TypeError("line actions need a read-only buffer");
+        if (!Array.isArray(actions)) throw new TypeError("lineActions must be a list of commands and nulls");
+        if (actions.length > lineRanges(value).length) throw new TypeError("lineActions has more entries than lines");
+        document.text = value;
+        document.revision += 1;
+        state.lineActions.set(document.id, actions);
+        store();
+      };
       guarded.clearPersisted = async () => {
         if (closed) throw hostError("BufferClosed");
         if (record !== undefined) state.records.delete(record);
@@ -3294,8 +3357,18 @@ export const api: KnotApi = {
           state.composites.push(composite);
           instances.push(composite);
           const target = { window: window.target, pane: window.pane } as unknown as Knot.ViewTarget;
+          // A layout with an editor on an extension buffer shows as a tab of
+          // the window, its editor the first such member.
+          const shown = editorBuffers(options.layout)[0];
+          if (shown !== undefined) {
+            present(window.target, shown.id);
+            const tab = window.tabs.at(-1)!;
+            tab.target = target;
+            tab.composite = { window: window.target } as unknown as Knot.ViewNodeTarget;
+            compositeTabs.set(composite, target);
+          }
           const close = async () => {
-            composite.closed = true;
+            await closeCompositeTab(composite);
             return { kind: "closed" } as const;
           };
           return {

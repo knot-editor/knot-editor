@@ -38,6 +38,9 @@ await commands.register("LABEL.open", async () => {
 await commands.register("LABEL.update", async () => {
   await (await editor()).openBar("find", { fields: [query], message: "3 of 17" });
 });
+await commands.register("LABEL.seeded", async () => {
+  await (await editor()).openBar("find", { fields: [{ ...query, text: "seed\nling" }] });
+});
 await commands.register("LABEL.focus", async () => {
   await (await editor()).focusBarField("find", "query", { text: "seed\n" });
 });
@@ -339,6 +342,7 @@ fn a_window_without_a_native_window_types_into_the_focused_field(cx: &mut TestAp
                 id: "query".into(),
                 placeholder: String::new(),
                 history: Vec::new(),
+                text: String::new(),
             }],
             ..BarSpec::default()
         };
@@ -593,6 +597,7 @@ fn up_and_down_recall_a_bar_fields_history(cx: &mut TestAppContext) {
                 id: "query".into(),
                 placeholder: String::new(),
                 history: ["foo bar", "baz", "foo"].map(String::from).to_vec(),
+                text: String::new(),
             }],
             ..BarSpec::default()
         };
@@ -630,4 +635,18 @@ fn up_and_down_recall_a_bar_fields_history(cx: &mut TestAppContext) {
     // Down with nothing recalled leaves the text alone.
     press("down", cx);
     assert_eq!(text(cx), "fo");
+}
+
+#[gpui::test]
+fn a_new_field_starts_with_its_text_and_a_kept_one_keeps_its_own(cx: &mut TestAppContext) {
+    let fixture = Fixture::new(cx);
+    let owner = load("seeding", 806, cx);
+    fixture.run("seeding.seeded", cx);
+    // Line breaks are dropped, and starting with text is no edit.
+    assert_eq!(fixture.field_text(owner, cx), "seedling");
+    assert_eq!(clipboard(cx), None);
+    fixture.run("seeding.focus", cx);
+    fixture.run("seeding.seeded", cx);
+    assert_eq!(fixture.field_text(owner, cx), "seed");
+    assert_eq!(fixture.field_focus(owner, cx), (true, true));
 }

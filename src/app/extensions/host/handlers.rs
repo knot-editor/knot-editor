@@ -4600,6 +4600,8 @@ struct BarFieldValue {
     placeholder: String,
     #[serde(default)]
     history: Vec<String>,
+    #[serde(default)]
+    text: String,
 }
 
 fn bar_id(reader: &mut dyn ArgumentReader, index: usize) -> Result<String, DecodeError> {
@@ -4632,6 +4634,7 @@ impl HostArguments for OpenBarArguments {
                     id: field.id,
                     placeholder: field.placeholder,
                     history: field.history,
+                    text: field.text,
                 })
                 .collect(),
             toggles: value

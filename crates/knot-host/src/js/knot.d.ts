@@ -2103,6 +2103,9 @@ declare module "knot" {
      * the extension owns, caps and persists them.
      */
     readonly history?: readonly string[];
+    /** The text a new field starts with, line breaks dropped; a field an
+     * update keeps keeps its own text. Defaults to empty. */
+    readonly text?: string;
   }
   /** A command a click on a bar's toggle or button runs, with the bar's
    * editor and buffer captured as the editor's own commands have them. */

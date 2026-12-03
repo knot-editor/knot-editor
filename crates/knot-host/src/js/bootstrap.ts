@@ -326,10 +326,12 @@ function barValue(value: unknown) {
     fields: fields.map((field) => {
       expectRecord(field, "bar field must be an object");
       const placeholder = field.placeholder ?? "";
+      const text = string(field.text ?? "", "bar field text must be a string");
       return {
         id: string(field.id, "bar field id must be a string"),
         placeholder: string(placeholder, "bar field placeholder must be a string"),
         history: historyEntries(field.history),
+        text: text.replace(/[\r\n]/g, ""),
       };
     }),
     toggles: barList(value.toggles, "toggles").map((toggle) => {

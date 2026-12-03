@@ -35,7 +35,8 @@ pub(super) struct BarInput {
 
 impl Editor {
     /// Open `owner`'s bar `id` below the others, or replace what it shows in
-    /// place. A field that stays keeps its text; a new one starts empty.
+    /// place. A field that stays keeps its text; a new one starts with the
+    /// spec's.
     pub(crate) fn open_bar(
         &mut self,
         owner: ExtensionKey,
@@ -175,17 +176,17 @@ impl Editor {
         self.bar_inputs
             .retain(|bar_input| fields.contains(&bar_input.field));
         for field in fields {
-            let placeholder = self
+            let (placeholder, text) = self
                 .state
                 .bars()
                 .get(field.owner, &field.bar)
                 .and_then(|bar| bar.spec.fields.iter().find(|f| f.id == field.field))
-                .map(|f| f.placeholder.clone())
+                .map(|f| (f.placeholder.clone(), f.text.clone()))
                 .unwrap_or_default();
             let input = match self.bar_input(&field) {
                 Some(input) => input.clone(),
                 None => {
-                    let input = cx.new(|cx| TextInput::new("", cx));
+                    let input = cx.new(|cx| TextInput::new(text, cx));
                     let subscription = cx.subscribe(&input, Self::bar_input_changed);
                     self.bar_inputs.push(BarInput {
                         field,

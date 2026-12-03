@@ -555,7 +555,9 @@ first, as of the call that opened the bar. Up replaces the focused field's text
 with the next older entry that starts with the text typed before recalling
 began (when that text is itself an entry, from that entry on), and Down
 steps back toward newer ones and finally to the typed text; each replacement is an edit that `onDidEditBar` reports. A field without
-history leaves Up and Down to the text.
+history leaves Up and Down to the text. A field's `text` is what a new field
+starts with, such as a search carried over from elsewhere, without taking
+focus; reopening the bar keeps the text of the fields it keeps.
 
 Icons are names from `icons.define`. A click runs the command with the bar's
 editor captured; flip a toggle by opening the bar again with the new `active`.

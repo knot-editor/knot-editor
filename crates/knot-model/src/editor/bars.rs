@@ -16,6 +16,8 @@ pub struct BarField {
     pub placeholder: String,
     /// Earlier entries, newest first, that Up and Down recall into the field.
     pub history: Vec<String>,
+    /// The text the field starts with when it is new.
+    pub text: String,
 }
 
 /// The command a click on a toggle or button runs.
@@ -258,6 +260,7 @@ mod tests {
                     id: (*id).to_owned(),
                     placeholder: String::new(),
                     history: Vec::new(),
+                    text: String::new(),
                 })
                 .collect(),
             ..BarSpec::default()
