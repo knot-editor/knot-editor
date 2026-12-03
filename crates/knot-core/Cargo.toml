@@ -5,9 +5,17 @@ edition = "2024"
 license = "GPL-3.0-or-later"
 publish = false
 
+[lib]
+bench = false
+
 [dependencies]
 
+[[bench]]
+name = "buffer"
+harness = false
+
 [dev-dependencies]
+criterion = "0.8"
 proptest = "1"
 
 [features]

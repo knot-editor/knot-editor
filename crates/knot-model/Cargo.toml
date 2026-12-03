@@ -6,6 +6,9 @@ license = "GPL-3.0-or-later"
 publish = false
 
 # Editor state and policy that need no UI toolkit, scripting runtime, or host.
+[lib]
+bench = false
+
 [dependencies]
 directories = { workspace = true }
 tracing = { workspace = true }
@@ -53,6 +56,14 @@ imara-diff = { workspace = true }
 
 [[bench]]
 name = "keystroke"
+harness = false
+
+[[bench]]
+name = "stages"
+harness = false
+
+[[bench]]
+name = "files"
 harness = false
 
 [dev-dependencies]

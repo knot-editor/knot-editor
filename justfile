@@ -41,11 +41,11 @@ _grep-bench prepare directory pattern *flags:
 
 # Run the core-operation benchmarks (Criterion; save a baseline with `just bench -- --save-baseline <name>`)
 bench *args:
-    cargo bench -p knot-model --bench keystroke -- {{args}}
+    cargo bench -p knot-core -p knot-model -- {{args}}
 
 # Run the benchmarks once each, to prove they compile and run
 bench-smoke:
-    cargo bench -p knot-model --bench keystroke -- --test
+    cargo bench -p knot-core -p knot-model -- --test
 
 # Regenerate the libghostty-vt bindings in knot-terminal (needs bindgen-cli and libclang)
 libghostty-bindings:

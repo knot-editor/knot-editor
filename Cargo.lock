@@ -3920,6 +3920,7 @@ version = "0.1.0"
 name = "knot-core"
 version = "0.1.0"
 dependencies = [
+ "criterion",
  "proptest",
 ]
 
