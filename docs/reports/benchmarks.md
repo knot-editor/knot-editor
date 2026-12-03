@@ -45,6 +45,7 @@ editor laid out and reporting what it shows, as in a minified file.
 | `syntax_50k_rust/highlights_after_top_level_error` | 80 µs (60 lines, after a stray `a` before the first `fn`) |
 | `syntax_50k_rust/fold_starts_after_top_level_error` | 41 µs (the same) |
 | `syntax_50k_rust/fold_regions` | 37 ms (includes an edit and its reparse, about 3 ms) |
+| `syntax_50k_rust/symbols` | 36 ms (the same; 6,250 functions, computed once per revision) |
 | `syntax_windowed_rust/rewindow` | 40 ms (two windows of about 140 KB, far apart) |
 | `syntax_markdown/full_parse_with_injections` | 135 ms |
 

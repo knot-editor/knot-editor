@@ -143,11 +143,11 @@ fn syntax(c: &mut Criterion) {
     group.bench_function("fold_starts_after_top_level_error", |bencher| {
         bencher.iter(|| black_box(buffer.fold_starts(0..60)));
     });
-    // `fold_regions` caches by revision, so each iteration edits first; the
-    // number includes that edit and its reparse (about the incremental
-    // reparse above, halved).
+    // The fold regions and the symbols cache by revision, so each iteration
+    // edits first; the number includes that edit and its reparse (about the
+    // incremental reparse above, halved).
     let mut buffer = rust_buffer();
-    group.bench_function("fold_regions", |bencher| {
+    let mut edit_then = |bencher: &mut criterion::Bencher, read: &dyn Fn(&BufferModel)| {
         bencher.iter(|| {
             let revision = buffer.revision();
             buffer
@@ -163,7 +163,17 @@ fn syntax(c: &mut Criterion) {
                 )
                 .unwrap();
             settle(&mut buffer);
-            black_box(buffer.fold_regions())
+            read(&buffer)
+        });
+    };
+    group.bench_function("fold_regions", |bencher| {
+        edit_then(bencher, &|buffer| {
+            black_box(buffer.fold_regions());
+        });
+    });
+    group.bench_function("symbols", |bencher| {
+        edit_then(bencher, &|buffer| {
+            black_box(buffer.document_symbols());
         });
     });
     group.finish();

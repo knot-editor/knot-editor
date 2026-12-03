@@ -901,6 +901,55 @@ fn closing_or_clearing_syntax_releases_it() {
     assert_eq!(model.syntax_generation(), None);
 }
 
+fn symbol_names(model: &BufferModel) -> Vec<String> {
+    model
+        .document_symbols()
+        .iter()
+        .map(|symbol| symbol.name.clone())
+        .collect()
+}
+
+#[test]
+fn document_symbols_follow_edits_and_are_cached_by_version() {
+    use crate::syntax::SyntaxLanguage;
+    let language = Arc::new(
+        SyntaxLanguage::new("rust", "", "")
+            .unwrap()
+            .with_symbols("(function_item name: (identifier) @name) @definition.function")
+            .unwrap(),
+    );
+    let mut model = BufferModel::from_text("fn a() {}\n");
+    assert!(model.document_symbols().is_empty());
+
+    model.set_syntax(Some(SyntaxState::new(language, Arc::new(|_| None))));
+    assert_eq!(symbol_names(&model), ["a"]);
+    // Nothing changed, so the same symbols come back.
+    assert!(Arc::ptr_eq(
+        &model.document_symbols(),
+        &model.document_symbols()
+    ));
+    let version = model.symbols_version();
+
+    let revision = model.revision();
+    model
+        .apply_edits(
+            &[TextEdit {
+                range: ByteRange {
+                    start_byte_offset: 10,
+                    end_byte_offset: 10,
+                },
+                text: "fn b() {}\n".into(),
+            }],
+            revision,
+        )
+        .unwrap();
+    assert_ne!(model.symbols_version(), version);
+    assert_eq!(symbol_names(&model), ["a", "b"]);
+
+    model.set_syntax(None);
+    assert!(model.document_symbols().is_empty());
+}
+
 #[test]
 fn a_view_batch_is_one_undo_step_that_restores_its_selection() {
     let mut model = BufferModel::from_text("one\ntwo\nthree");

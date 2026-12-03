@@ -51,6 +51,10 @@ pub fn rust_language() -> Arc<SyntaxLanguage> {
     .with_folds(raw_query(
         &std::fs::read_to_string(format!("{queries}folds.ts")).unwrap(),
     ))
+    .unwrap()
+    .with_symbols(raw_query(
+        &std::fs::read_to_string(format!("{queries}symbols.ts")).unwrap(),
+    ))
     .unwrap();
     Arc::new(language)
 }

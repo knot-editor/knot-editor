@@ -28,7 +28,6 @@ use crate::{
         SyntaxState,
         brackets::BracketPair,
         indent::{LineIndent, LineSource},
-        symbols::DocumentSymbol,
     },
     theme::{Highlight, color},
 };
@@ -163,6 +162,8 @@ pub struct BufferModel {
     visible_ranges: Vec<(u64, Range<usize>)>,
     /// The fold regions of the current text and syntax.
     fold_regions: RefCell<Option<folds::FoldRegions>>,
+    /// The document symbols of the current text and syntax.
+    document_symbols: RefCell<Option<symbols::CachedSymbols>>,
     /// Whole-document reads, so tests can assert that views never make them.
     #[cfg(any(test, feature = "test-support"))]
     whole_text_reads: std::cell::Cell<usize>,
@@ -357,6 +358,7 @@ impl BufferModel {
             syntax_budget: FOREGROUND_BUDGET,
             visible_ranges: Vec::new(),
             fold_regions: RefCell::new(None),
+            document_symbols: RefCell::new(None),
             #[cfg(any(test, feature = "test-support"))]
             whole_text_reads: Default::default(),
             #[cfg(any(test, feature = "test-support"))]
@@ -879,14 +881,6 @@ impl BufferModel {
         self.syntax
             .as_ref()?
             .family_at(&self.buffer.snapshot(), offset)
-    }
-
-    /// The document's symbols from its language's `symbols` query, nested by
-    /// containment; empty without a syntax state or query.
-    pub fn document_symbols(&self) -> Vec<DocumentSymbol> {
-        self.syntax
-            .as_ref()
-            .map_or_else(Vec::new, |syntax| syntax.symbols(&self.buffer.snapshot()))
     }
 
     /// The innermost bracket pair around `offset`.
@@ -1590,6 +1584,7 @@ pub enum BufferAccessError {
 mod find;
 mod folds;
 mod query;
+mod symbols;
 mod window;
 
 pub use find::{FindError, FindMatches, MAX_FIND_MATCHES, ReplaceOutcome, Replacements};
