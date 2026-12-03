@@ -110,7 +110,15 @@ in a throwaway profile with `KNOT_LOG=knot::perf=info`; "Highlighted" is the
 | 100 MB | 1.10 s | 16.9 s | 5.4 GB |
 | minified 5 MB | 1.02 s | 31 s | 1.9 GB |
 
-Typing in the 100 MB file (40 presses, 25 s after opening): 90.2 ms median
+With windowed parsing (`f2bf7e38`, the same method), a large file parses
+only around what its editors show:
+
+| File | Document shown | Highlighted | Memory |
+|---|---|---|---|
+| 10 MB | 0.98 s | 0.98 s | 251 MB |
+| 100 MB | 1.06 s | 1.04 s | 625 MB |
+
+Typing in the 100 MB file before windowing (40 presses, 25 s after opening): 90.2 ms median
 for `a` and 82.5 ms for Backspace, at 5.6 GB. In the minified file Knot does
 not respond: the main thread spends all its time painting the editor, the
 window does not answer accessibility queries, and the probe cannot run. A
@@ -138,6 +146,11 @@ TypeScript files, linear in size, which matches the 100 MB file. Node size is
 tree-sitter's, so the fix is not to hold a whole-file tree for large files.
 The remaining ~40 MB of the 560 MB the app adds over a small file is
 app-side, by difference.
+
+With windowed parsing the parse adds 3 MB for both the 10 MB and the 100 MB
+file. What the 100 MB file still costs is text and buffer (228 MB live), and
+indentation folds read the whole text when a fold command asks for every
+region (32 MB live, 270 MB of footprint at the peak).
 
 ## Startup
 
@@ -170,11 +183,13 @@ Ranked by what a user feels.
    thread is done about 25 ms after the key; the rest is frame presentation
    (see above), cause not yet found.
 3. **A file with one multi-megabyte line makes Knot unresponsive.**
-4. **Large files use far too much memory**: 736 MB with the 10 MB file open
-   and 5.4 GB with the 100 MB one, against 178 MB with a small file; almost
-   all of it is the syntax tree.
-5. **Highlighting a large file takes long**: 2.5 s for 10 MB, 17 s for
-   100 MB, 31 s for the minified file.
+4. **Fixed: large files used far too much memory**, 736 MB with the 10 MB
+   file open and 5.4 GB with the 100 MB one, almost all of it the syntax
+   tree; windowed parsing brings them to 251 MB and 625 MB, against 178 MB
+   with a small file.
+5. **Fixed: highlighting a large file took long**, 2.5 s for 10 MB and 17 s
+   for 100 MB; both now highlight with their first frame. The minified file
+   (31 s) waits for the long-line work.
 6. **An empty session takes about 1 s to its first frame**, 580–710 ms of it
    in config and extension admission.
 7. **Workspace text search is 1.5× slower than rg** on the kernel.

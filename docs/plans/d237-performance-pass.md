@@ -170,6 +170,16 @@ parses only the text editors show instead of the whole file.
 Review gate: memory and highlighting with the 10 MB and 100 MB files open,
 before and after, including two splits of one file and scrolling.
 
+Implemented, awaiting the gate ([core and
+buffers](../architecture/core-and-buffers.md#syntax-state),
+`buffer/window.rs`): the window moves when a view comes within 32 KB of its
+edge, and a closed editor's span goes. Measured in the app
+([report](../reports/performance.md#large-files)): the 10 MB file went from
+736 MB and 2.5 s to highlight to 251 MB and 0.98 s, the 100 MB file from
+5.4 GB and 16.9 s to 625 MB and 1.04 s. `syntax_windowed_rust/rewindow` is
+40 ms for two windows; the rest of the suite is unchanged against the parent
+commit. Two splits and scrolling are not yet checked in the app.
+
 ### 7. Long lines
 
 A file with one multi-megabyte line must open, scroll, and type like any

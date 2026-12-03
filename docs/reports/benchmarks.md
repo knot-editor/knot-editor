@@ -6,12 +6,14 @@ its interval) on an Apple M1 Pro, macOS 27.2, release profile, measured
 2026-12-03. Other machines differ; compare runs on one machine.
 
 Reproduce with `just bench`. To compare a change:
-`just bench -- --save-baseline before`, apply the change, then
-`just bench -- --baseline before`. Baselines stay local. Update this file on
+`just bench --save-baseline before`, apply the change, then
+`just bench --baseline before` (a benchmark the baseline lacks stops the
+run; run it on its own). Baselines stay local. Update this file on
 deliberate re-runs and when a benchmark is added or changes shape.
 
 Fixtures are generated: a 50,000-line Rust document (6,250 copies of an
-eight-line unit), a 2,000-section Markdown document with Rust fences, and a
+eight-line unit) and the same repeated eight times, past the windowed-syntax
+threshold, a 2,000-section Markdown document with Rust fences, and a
 tree of 5,000 Rust files of 200 lines in 100 directories.
 
 ## Keystroke latency (`keystroke`)
@@ -39,6 +41,7 @@ only once the background parse lands, so the indent is not foreground work.
 | `syntax_50k_rust/highlights_after_top_level_error` | 82 µs (60 lines, after a stray `a` before the first `fn`) |
 | `syntax_50k_rust/fold_starts_after_top_level_error` | 43 µs (the same) |
 | `syntax_50k_rust/fold_regions` | 38 ms (includes an edit and its reparse, about 3 ms) |
+| `syntax_windowed_rust/rewindow` | 40 ms (two windows of about 140 KB, far apart) |
 | `syntax_markdown/full_parse_with_injections` | 135 ms |
 
 ## Buffer and find
