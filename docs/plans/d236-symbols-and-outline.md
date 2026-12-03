@@ -105,21 +105,12 @@ runs on the foreground, cached on the buffer model: 36 ms per revision on the
 should debounce reads. The testing fake returns no symbols and never
 notifies.
 
-### 4. Go to Symbol
+### 4. Go to Symbol ✅
 
-Deliverables: the Symbols tab, `editor.go-to-symbol` with Cmd+Shift+O in the
-Knot preset, the `@` prefix, preview on highlight, and caret restore on
-dismissal. Unavailable without an editor.
-
-Validation: `@knot/search-everywhere` tests for rows, order, matching, the
-prefix, preview, accept, and dismissal.
-
-Review gate: `editor.go-to-symbol` on a Rust and a Markdown file.
-
-**Implementation context**: `extensions/@knot/search-everywhere/src/searchEverywhere.ts`
-(the Line tab, `parseQuery`, `goToLine`) and `extension.ts` (command
-registration); keymap in `src/app/commands/keymaps/presets.rs`; tests in
-`extensions/@knot/search-everywhere/test/extension.test.ts`.
+`editor.go-to-symbol` (Cmd+Shift+O) and an `@` prefix show the Symbols tab of
+`@knot/search-everywhere`; rows carry the line as their hint, and highlighting
+previews the caret. See [semantic UI](../architecture/semantic-ui.md). Typing
+`@` in another tab lists symbols but leaves that tab's header selected.
 
 ### 5. Outline tool window
 
