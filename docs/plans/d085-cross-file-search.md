@@ -22,9 +22,17 @@ Each search gets its own tab, and a bar on the tab changes its search.
   [the workspace ignore policy decision](../decisions/documents-and-persistence.md#workspace-ignore-policy),
   which are updated once the benchmark validates it.
 - **Popup first, then a results tab.** The popup is an extension picker with
-  `onQuery`: file sections, match ranges, Enter to open at the match, and
-  Cmd+Enter to open the results tab. It is prototyped before the final shape
-  is fixed (checkpoint 2).
+  `onQuery`: a section per file, match ranges, native toggles for case, whole
+  word, and regular expressions, and Enter to open at the match. It answers
+  each query with a capped set rather than streaming. Cmd+Enter escalates to
+  a results tab for the same query and toggles, with no new search to set
+  up: the tab has a much larger limit, its caret starts on the match the
+  popup highlighted, and its bar starts filled in. A footer under the popup's
+  rows says so ("⌘↵ Open results in a tab · 200 of 1,234 matches"). Cmd+Enter
+  on an empty query opens a tab with its bar focused. Each Cmd+Enter opens
+  its own tab, and nothing leads from a tab back to the popup.
+- **Unsaved documents count.** Open documents with unsaved edits are searched
+  from their buffers, in place of their stored files.
 - **Results tab as a generated text view.** A read-only buffer with a header
   line per file and `  42: line text` per match, the matches decorated. It is
   built as the first slice of D027 (interactive generated text views): an
@@ -45,13 +53,6 @@ Each search gets its own tab, and a bar on the tab changes its search.
 - A preview pane in the popup.
 - Replace across files.
 
-## Decided at checkpoint 4
-
-- Whether the picker gets native option toggles or another way to set them.
-- Whether the popup streams results or answers each query with a capped set.
-- Whether unsaved documents are searched from their buffers.
-- Whether each excluded item becomes a roadmap item.
-
 ## Checkpoints
 
 ### 1. Native scanner prototype and benchmark ✅
@@ -70,37 +71,15 @@ walk; without the walk, as the file index allows, about 1.15×. Cold numbers
 were not taken (`just grep-bench-cold`). Peak memory is 130–185 MiB against
 13 MiB, deferred to D253.
 
-### 2. Popup prototype
+### 2. Popup prototype ✅
 
-Implemented; the review gate is pending. `files.searchText` searches several
-roots with one line limit, through the file index where it covers a root.
-The picker gained two native features for it: an `onQuery` answer may bring
-its own sections (a header per file), and `toggles` beside the field whose
-state travels with each query (`picker.toggle`, bound to ⌥⌘C/W/R by the
-package). `@knot/search` registers Find in Files (⌘⇧F), lists up to 200
-lines, and opens a match selected. Limitation: a sectioned picker lays out
-every row without virtualization, which the 200-line cap keeps cheap.
-
-Deliverables: a `knot.files` text search operation over the workspace roots,
-and a `@knot/search` package with a Find in Files command. It opens a picker
-with `onQuery` showing file sections and match rows with highlighted ranges;
-Enter opens the file at the match. Option toggles are prototyped in the
-picker.
-
-Validation: an extension test of the operation and of opening a match;
-prototype-level otherwise.
-
-Review gate: the user tries the popup on real projects (`Find in Files` from
-the palette) and settles the "Decided at checkpoint 4" points.
-
-Implementation context: the operation goes in
-`src/app/extensions/host/handlers.rs` beside `search_files` (`searchFiles`),
-declared in `crates/knot-host/src/js/knot.d.ts` under `files`. The package
-goes in `extensions/@knot/search`, built through `crates/knot-ext-workbench`
-like `@knot/search-everywhere`. Mirror that package's `onQuery` and section
-rows (`extensions/@knot/search-everywhere/src/searchEverywhere.ts`, `rows.ts`,
-`location.ts` for opening at a position). Picker rendering is in
-`src/app/picker.rs`, with transient plumbing in `src/app/transient.rs`.
+Find in Files (⌘⇧F) in the bundled `@knot/search` package, over the
+`files.searchText` operation, which uses the file index where it covers a
+root. It needed two picker features, now in the public API and
+[semantic UI](../architecture/semantic-ui.md): `onQuery` answers that bring
+their own sections, and `toggles` beside the field (`picker.toggle`). The
+popup lists up to 200 lines. Limitation: a sectioned picker lays out every row
+without virtualization, which the cap keeps cheap.
 
 ### 3. One find implementation
 
@@ -125,14 +104,7 @@ Implementation context: `crates/knot-model/src/buffer/find.rs` and
 `crates/knot-model/src/files/text_search.rs`; move the query to its own module
 if both callers make that clearer.
 
-### 4. Decide the final shape
-
-Deliverables: this plan updated with the decisions, and the later checkpoints
-adjusted. Add any deferred items to the roadmap.
-
-Review gate: the user approves the revised plan.
-
-### 5. Generated text view (D027 slice)
+### 4. Generated text view (D027 slice)
 
 Deliverables: an extension creates a center tab over a private read-only
 buffer that it replaces whole, with per-line actions (Enter or click run a
@@ -154,29 +126,35 @@ without persistence and preview behavior. Keep semantic identities beside the
 buffer, as the generated-text design prescribes. Update D027 in the roadmap to
 say what remains.
 
-### 6. Results tab and search bar
+### 5. Results tab and search bar
 
-Deliverables: Cmd+Enter in the popup opens a results tab. A bar on the tab
-(query, toggles, glob field) re-searches it. Enter or click on a match opens
-it at the match, re-locating it if the file changed. Refresh, and
-Next/Previous Result.
+Deliverables: Cmd+Enter in the popup opens a results tab for its query and
+toggles, with the caret on the highlighted match; on an empty query, a tab
+with its bar focused. A picker result carries the query and toggles the
+picker showed, as an action result already carries the query, and a picker
+`footer` option shows the hint and the match count under the rows, which
+replaces the disabled "Showing the first N matches" row. A bar on the tab
+(query, toggles, glob field), filled in from the popup, re-searches it. Enter
+or click on a match opens it at the match, re-locating it if the file
+changed. Refresh, and Next/Previous Result.
 
-Validation: extension tests for rendering results into lines, opening,
-re-locating, and re-searching from the bar.
+Validation: product tests for the picker footer and the result's query and
+toggles; extension tests for opening the tab from the popup, rendering
+results into lines, opening, re-locating, and re-searching from the bar.
 
 Review gate: the user runs a search, opens the tab, edits a file, and
 refreshes.
 
 Implementation context: the tab is a composite whose layout is an editor
 member for the query (`gutter: false`), a toolbar with `toggled` actions, an
-editor for globs, and the generated view from checkpoint 5. Mirror the
+editor for globs, and the generated view from checkpoint 4. Mirror the
 `@knot/find` toggles (`extensions/@knot/find/src/extension.ts`).
 
-### 7. Hardening and docs
+### 6. Hardening and docs
 
-Deliverables: cancellation of superseded searches end to end, limits and
-long-line trimming, the checkpoint 4 choices on unsaved documents and
-streaming, and documentation. That covers the architecture references
+Deliverables: open documents with unsaved edits searched from their buffers,
+cancellation of superseded searches end to end, limits and long-line
+trimming, and documentation. That covers the architecture references
 (documents and persistence, semantic UI), a decision entry for the native
 scanner and the generated view, and the updated ignore-policy decision.
 
