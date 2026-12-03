@@ -349,6 +349,11 @@ impl Element for EditorElement {
                 if editor.scroll_top() != top {
                     cx.emit(Scrolled);
                 }
+                editor.model.update(cx, |buffer, cx| {
+                    if editor.state.report_visible_range(buffer) {
+                        cx.notify();
+                    }
+                });
                 reveal_x
             });
             if reveal_x {

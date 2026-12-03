@@ -198,6 +198,16 @@ BufferEdit log ---> AnchoredRangeStore::stabilize
 - A foreground attempt that runs out of budget makes the state skip the
   foreground until a background parse finishes within that budget, so a
   document whose reparse never fits goes straight to the background.
+- Text over 1 MB (`WINDOWED_SYNTAX_LEN`, `buffer/window.rs`) parses only
+  a window, so its tree stays a few megabytes rather than tens per source
+  megabyte. Each editor reports the bytes it shows as it lays out; the
+  window is their union plus 64 KB on each side, one span of the root tree's
+  included ranges per editor area, each starting at a line with content at
+  column 0. Before any editor lays out it covers the top. The window moves
+  when an editor shows text within 32 KB of its edge, or a span serves no
+  editor (one closed); edits shift it like the tree. Outside the window
+  there are no highlights, and brackets, indentation, and the syntax family
+  behave as with no syntax; folds come from indentation.
 - Each state has a globally unique generation that advances when its trees
   change; views cache visible-range highlight queries by it.
 - Which language a buffer parses is application policy: the

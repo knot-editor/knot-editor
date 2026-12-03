@@ -57,8 +57,12 @@ impl SyntaxState {
         })
     }
 
-    /// The layers whose parsed ranges contain `offset`, deepest first.
+    /// The layers whose parsed ranges contain `offset`, deepest first; none
+    /// outside the root's window.
     fn layers_at(&self, offset: usize) -> Vec<Arc<Layer>> {
+        if !self.root.parses(offset) {
+            return Vec::new();
+        }
         let mut layers = vec![Arc::clone(&self.root)];
         while let Some(injection) = layers[layers.len() - 1].injection_at(offset) {
             layers.push(injection);

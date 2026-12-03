@@ -157,6 +157,9 @@ pub struct BufferModel {
     syntax: Option<SyntaxState>,
     /// How long a commit may reparse on the foreground.
     syntax_budget: Duration,
+    /// The byte range each editor last laid out, by editor key; a large
+    /// buffer parses only around them.
+    visible_ranges: Vec<(u64, Range<usize>)>,
     /// The fold regions of the current text and syntax.
     fold_regions: RefCell<Option<folds::FoldRegions>>,
     /// Whole-document reads, so tests can assert that views never make them.
@@ -309,6 +312,7 @@ impl BufferModel {
             document: None,
             syntax: None,
             syntax_budget: FOREGROUND_BUDGET,
+            visible_ranges: Vec::new(),
             fold_regions: RefCell::new(None),
             #[cfg(any(test, feature = "test-support"))]
             whole_text_reads: Default::default(),
@@ -338,6 +342,12 @@ impl BufferModel {
     #[cfg(any(test, feature = "test-support"))]
     pub fn syntax_queries(&self) -> usize {
         self.syntax_queries.get()
+    }
+
+    /// The syntax state, for a test.
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn syntax_for_test(&self) -> Option<&SyntaxState> {
+        self.syntax.as_ref()
     }
 
     #[cfg(any(test, feature = "test-support"))]
@@ -710,9 +720,10 @@ impl BufferModel {
             .reduce(LineChange::then);
         if let Some(syntax) = &mut self.syntax {
             syntax.edit(self.buffer.edits_since(seq));
-            if syntax.needs_parse() {
-                syntax.parse_in_foreground(&self.buffer.snapshot(), self.syntax_budget);
-            }
+        }
+        self.update_syntax_window();
+        if let Some(syntax) = self.syntax.as_mut().filter(|syntax| syntax.needs_parse()) {
+            syntax.parse_in_foreground(&self.buffer.snapshot(), self.syntax_budget);
         }
         let consumed = self.anchored_ranges.stabilize(&self.buffer).consumed;
         self.buffer.discard_edits_before(self.buffer.edit_seq());
@@ -851,15 +862,17 @@ impl BufferModel {
     /// Parse this buffer with a fresh `syntax`, discarding any previous
     /// tree and its running parse, or stop parsing with `None`.
     pub fn set_syntax(&mut self, syntax: Option<SyntaxState>) {
-        self.syntax = syntax.map(|mut syntax| {
+        self.syntax = syntax;
+        self.update_syntax_window();
+        if let Some(syntax) = &mut self.syntax {
             syntax.parse_in_foreground(&self.buffer.snapshot(), self.syntax_budget);
-            syntax
-        });
+        }
     }
 
     /// A parse of the current text to run off the foreground, when the tree
     /// lags the text and no parse is running.
     pub fn start_syntax_parse(&mut self) -> Option<BackgroundParse> {
+        self.update_syntax_window();
         let syntax = self.syntax.as_mut().filter(|syntax| syntax.needs_parse())?;
         Some(syntax.start_background_parse(self.buffer.snapshot()))
     }
@@ -1526,9 +1539,11 @@ pub enum BufferAccessError {
 mod find;
 mod folds;
 mod query;
+mod window;
 
 pub use find::{FindError, FindMatches, MAX_FIND_MATCHES, ReplaceOutcome, Replacements};
 pub use query::{FindOptions, FindQuery};
+pub use window::WINDOWED_SYNTAX_LEN;
 
 /// Foreground-authoritative buffer-change subscriptions.
 pub struct BufferSubscriptionRegistry {

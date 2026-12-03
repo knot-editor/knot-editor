@@ -251,6 +251,8 @@ pub enum CaretShape {
 /// renders it handles pointer and platform text input and reports the
 /// viewport's size and wrap width as it lays out.
 pub struct EditorState {
+    /// Identifies this editor's visible range to its buffer.
+    key: u64,
     /// The `view` fact settings resolve for: `editor` for documents, or the
     /// contributed view ID of the frame that embeds this editor.
     view_kind: Arc<str>,
@@ -350,7 +352,9 @@ impl EditorState {
         let (decorations, gutter_markers, gutter_bars, contribution_actions) =
             project_contributions(buffer, buffer.resolved_contributions());
         let position_range = buffer.add_view_position(0..0);
+        static NEXT_KEY: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
         Self {
+            key: NEXT_KEY.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
             view_kind: kind.into(),
             settings,
             soft_wrap_override: None,
@@ -425,7 +429,9 @@ impl EditorState {
     }
 
     /// Release the anchors this editor holds in `buffer`, as it goes away.
-    pub fn release(&mut self, buffer: &mut BufferModel) {
+    /// Returns whether the buffer's syntax window moved, so the owner
+    /// notifies the buffer.
+    pub fn release(&mut self, buffer: &mut BufferModel) -> bool {
         buffer.remove_view_position(self.position_range);
         self.popovers.release(buffer);
         self.zones.release();
@@ -433,6 +439,7 @@ impl EditorState {
         self.release_auto_closed(pairs, buffer);
         self.release_folds(buffer);
         self.release_decorations(buffer);
+        buffer.remove_visible_range(self.key)
     }
 
     /// The `view` fact settings resolve for: `editor` for documents, or the
@@ -1070,6 +1077,20 @@ impl EditorState {
             return self.line_count..self.line_count;
         }
         self.wrap.position(rows.start).0..self.wrap.position(rows.end - 1).0 + 1
+    }
+
+    /// Tell `buffer` which bytes this editor shows, as the view lays out, so
+    /// a large buffer parses around them. Returns whether its syntax window
+    /// moved, so the owner notifies the buffer.
+    pub fn report_visible_range(&self, buffer: &mut BufferModel) -> bool {
+        let lines = self.visible_lines();
+        let lines = lines.start.min(buffer.line_count() - 1)..lines.end.min(buffer.line_count());
+        let end = if lines.is_empty() {
+            buffer.len()
+        } else {
+            buffer.line_range(lines.end - 1).end
+        };
+        buffer.set_visible_range(self.key, buffer.line_range(lines.start).start..end)
     }
 
     /// The row the caret shows on.

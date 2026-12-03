@@ -213,8 +213,11 @@ impl Editor {
             });
         });
         let release_subscription = cx.on_release(|this, cx| {
-            this.model
-                .update(cx, |buffer, _| this.state.release(buffer));
+            this.model.update(cx, |buffer, cx| {
+                if this.state.release(buffer) {
+                    cx.notify();
+                }
+            });
         });
         Self {
             state,
@@ -240,7 +243,9 @@ impl Editor {
     #[cfg(any(test, feature = "test-support"))]
     pub(crate) fn reset_state(&mut self, cx: &mut Context<Self>) {
         let model = self.model.clone();
-        model.update(cx, |buffer, _| self.state.release(buffer));
+        model.update(cx, |buffer, _| {
+            self.state.release(buffer);
+        });
         let kind: Arc<str> = Arc::from(self.state.view_kind());
         let settings = editor_settings(&kind, model.read(cx), cx);
         let mut state = model.update(cx, |buffer, _| EditorState::new(kind, settings, buffer));

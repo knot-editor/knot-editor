@@ -42,9 +42,10 @@ impl FoldQuery {
 }
 
 impl SyntaxState {
-    /// Whether the buffer's own language has a `folds` query.
+    /// Whether the buffer's own language has a `folds` query that covers the
+    /// text: a windowed state's folds come from indentation instead.
     pub fn has_fold_query(&self) -> bool {
-        self.root.language.folds.is_some()
+        self.root.language.folds.is_some() && self.window.is_none()
     }
 
     /// The multi-line regions the `folds` queries of every layer capture, as

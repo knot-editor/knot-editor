@@ -1,6 +1,7 @@
 //! The stages a keystroke is made of, on a 50,000-line Rust document:
 //! parsing, the indent, highlight, and fold queries, and find-all; plus a
-//! Markdown document with injected code blocks.
+//! Markdown document with injected code blocks, and moving the syntax window
+//! of a document eight times that size.
 
 use std::{collections::HashMap, hint::black_box, sync::Arc};
 
@@ -163,6 +164,26 @@ fn syntax(c: &mut Criterion) {
                 .unwrap();
             settle(&mut buffer);
             black_box(buffer.fold_regions())
+        });
+    });
+    group.finish();
+
+    // A document past the windowed-syntax threshold, whose one editor jumps
+    // between two places far apart: each iteration parses two new windows.
+    let mut group = c.benchmark_group("syntax_windowed_rust");
+    group.sample_size(20);
+    let mut buffer = BufferModel::from_text(rust_document().repeat(8));
+    assert!(buffer.len() > knot_model::buffer::WINDOWED_SYNTAX_LEN);
+    buffer.set_syntax(Some(SyntaxState::new(rust_language(), Arc::new(|_| None))));
+    settle(&mut buffer);
+    let screen = |line: usize| buffer.line_range(line).start..buffer.line_range(line + 60).start;
+    let (near, far) = (screen(100_000), screen(300_000));
+    group.bench_function("rewindow", |bencher| {
+        bencher.iter(|| {
+            for visible in [&near, &far] {
+                assert!(buffer.set_visible_range(1, visible.clone()));
+                settle(&mut buffer);
+            }
         });
     });
     group.finish();

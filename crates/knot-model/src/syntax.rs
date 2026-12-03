@@ -19,6 +19,10 @@
 //! running parse. A parse that nests a syntax error too deeply is rejected
 //! too, and the layer keeps its edited previous tree.
 //!
+//! The root layer parses either the whole text or a window of it, spans its
+//! owner picks around what editors show; text outside the window behaves as
+//! text without syntax.
+//!
 //! A reparse runs a layer's injection query again only where an edit or the
 //! reparse changed that layer; injections elsewhere keep their trees. An
 //! injection found again where a stale one of the same language was reuses
@@ -279,6 +283,9 @@ pub struct SyntaxState {
     /// Ranges of the current text that edits touched since `root` was last a
     /// parse of the text, where injections must be found again.
     edited: Vec<Range<usize>>,
+    /// The spans the root layer parses, edited forward; `None` for the
+    /// whole text.
+    window: Option<Vec<TreeRange>>,
     /// Whether the last parse saw the current text: `root` parses it, or
     /// keeps an edited parse of older text where the parse was rejected
     /// (see [`MAX_ERROR_DEPTH`]).
@@ -352,6 +359,14 @@ impl Stop<'_> {
     }
 }
 
+/// A span of the text a windowed root layer parses, with the line and column
+/// of each end. An `end` of `None` runs to the end of the text.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct WindowSpan {
+    pub start: (usize, TextPoint),
+    pub end: Option<(usize, TextPoint)>,
+}
+
 /// A started `BackgroundParse`, as its state tracks it.
 struct RunningParse {
     id: u64,
@@ -368,6 +383,8 @@ struct RunningParse {
 pub struct BackgroundParse {
     id: u64,
     root: Arc<Layer>,
+    /// The root layer's window; empty for the whole text.
+    window: Vec<TreeRange>,
     edited: Vec<Range<usize>>,
     resolver: LanguageResolver,
     text: TextSnapshot,
@@ -391,6 +408,7 @@ impl SyntaxState {
             resolver,
             parser: Parser::new(),
             edited: Vec::new(),
+            window: None,
             current: false,
             overran: None,
             generation: next_generation(),
@@ -418,6 +436,62 @@ impl SyntaxState {
     /// such as a code fence's language inside Markdown.
     pub fn language_at(&self, offset: usize) -> Arc<SyntaxLanguage> {
         Arc::clone(&self.layer_at(offset).language)
+    }
+
+    /// The byte spans a windowed root layer parses, the last ending at
+    /// `usize::MAX` when it runs to the end of the text; `None` when it
+    /// parses the whole text.
+    pub fn window(&self) -> Option<Vec<Range<usize>>> {
+        self.window.as_ref().map(|window| {
+            window
+                .iter()
+                .map(|range| {
+                    let end = if range.end_byte == TEXT_END.0 {
+                        usize::MAX
+                    } else {
+                        range.end_byte
+                    };
+                    range.start_byte..end
+                })
+                .collect()
+        })
+    }
+
+    /// Parse only `window`, sorted and disjoint spans, or the whole text with
+    /// `None`. A different window cancels a running parse and leaves the
+    /// layers behind until the next parse; the old tree stays until then, and
+    /// that parse reuses what of it the new window keeps.
+    pub fn set_window(&mut self, window: Option<Vec<WindowSpan>>) {
+        let window = window.map(|spans| spans.iter().map(window_range).collect::<Vec<_>>());
+        if window == self.window {
+            return;
+        }
+        self.window = window;
+        if let Some(running) = self.background.take() {
+            running.cancelled.store(true, Ordering::Relaxed);
+        }
+        self.overran = None;
+        self.current = false;
+    }
+
+    /// How many nodes the root layer's tree holds, for a test of its memory.
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn root_tree_nodes(&self) -> usize {
+        self.root
+            .tree
+            .as_ref()
+            .map_or(0, |tree| tree.root_node().descendant_count())
+    }
+
+    /// Whether the root layer parses only a window of the text.
+    pub fn is_windowed(&self) -> bool {
+        self.window.is_some()
+    }
+
+    /// The deepest layer that parses the text at `offset`, or `None` outside
+    /// the root's parsed text, which behaves as text with no syntax.
+    fn parsed_layer_at(&self, offset: usize) -> Option<Arc<Layer>> {
+        self.root.parses(offset).then(|| self.layer_at(offset))
     }
 
     /// The deepest layer that parses the text at `offset`, up to date with
@@ -454,7 +528,11 @@ impl SyntaxState {
         caret: usize,
     ) -> bool {
         let line = lines.line(row);
-        let layer = self.layer_at(lines.line_start(row) + indent::leading_whitespace(&line));
+        let Some(layer) =
+            self.parsed_layer_at(lines.line_start(row) + indent::leading_whitespace(&line))
+        else {
+            return false;
+        };
         let (Some(query), Some(tree)) = (layer.language.indents.as_ref(), layer.tree.as_ref())
         else {
             return false;
@@ -488,7 +566,7 @@ impl SyntaxState {
     ) -> Option<indent::LineIndent> {
         let line = lines.line(row);
         let offset = lines.line_start(row) + indent::leading_whitespace(&line);
-        let layer = self.layer_at(offset);
+        let layer = self.parsed_layer_at(offset)?;
         let query = layer.language.indents.as_ref()?;
         let tree = layer.tree.as_ref()?;
         let injected = !Arc::ptr_eq(&layer, &self.root);
@@ -507,7 +585,7 @@ impl SyntaxState {
         if offset == 0 || offset > text.len() {
             return None;
         }
-        let layer = self.layer_at(offset - 1);
+        let layer = self.parsed_layer_at(offset - 1)?;
         let tree = layer.tree.as_ref()?;
         let language = &*layer.language;
         let block_close = language
@@ -570,6 +648,9 @@ impl SyntaxState {
         }
         for edit in edits {
             let edit = input_edit(edit);
+            for range in self.window.iter_mut().flatten() {
+                edit_tree_range(range, &edit);
+            }
             Arc::make_mut(&mut self.root).edit(&edit);
             record_edit(&mut self.edited, &edit);
             if let Some(running) = &mut self.background {
@@ -601,8 +682,9 @@ impl SyntaxState {
             resolver: &self.resolver,
             stop: Stop::At(Instant::now() + budget),
         };
+        let window = self.window.as_deref().unwrap_or_default();
         if Arc::make_mut(&mut root)
-            .parse(&[], &self.edited, 0, &mut parse)
+            .parse(window, &self.edited, 0, &mut parse)
             .is_none()
         {
             self.overran = Some(budget);
@@ -627,6 +709,7 @@ impl SyntaxState {
         BackgroundParse {
             id,
             root: Arc::clone(&self.root),
+            window: self.window.clone().unwrap_or_default(),
             // From now on `edited` collects only the edits the result is
             // rebased over.
             edited: std::mem::take(&mut self.edited),
@@ -696,6 +779,7 @@ impl BackgroundParse {
         let Self {
             id,
             mut root,
+            window,
             edited,
             resolver,
             text,
@@ -709,7 +793,7 @@ impl BackgroundParse {
             resolver: &resolver,
             stop: Stop::When(&cancelled),
         };
-        Arc::make_mut(&mut root).parse(&[], &edited, 0, &mut parse)?;
+        Arc::make_mut(&mut root).parse(&window, &edited, 0, &mut parse)?;
         Some(ParsedTree {
             id,
             root,
@@ -1114,6 +1198,65 @@ fn nests_errors_too_deeply(tree: &Tree) -> bool {
             }
             depth -= 1;
         }
+    }
+}
+
+/// The end tree-sitter gives a range that runs to the end of the text.
+const TEXT_END: (usize, Point) = (
+    u32::MAX as usize,
+    Point {
+        row: u32::MAX as usize,
+        column: u32::MAX as usize,
+    },
+);
+
+fn window_range(span: &WindowSpan) -> TreeRange {
+    let point = |point: TextPoint| Point::new(point.line, point.column);
+    let start = (span.start.0, point(span.start.1));
+    let end = span
+        .end
+        .map_or(TEXT_END, |(offset, end)| (offset, point(end)));
+    tree_range(start, end)
+}
+
+/// Move `range` with `edit` as tree-sitter moves a tree's included ranges,
+/// so a window parses the same text before and after the edit.
+fn edit_tree_range(range: &mut TreeRange, edit: &InputEdit) {
+    let add = |a: Point, b: Point| {
+        if b.row > 0 {
+            Point::new(a.row + b.row, b.column)
+        } else {
+            Point::new(a.row, a.column + b.column)
+        }
+    };
+    let sub = |a: Point, b: Point| {
+        if a.row > b.row {
+            Point::new(a.row - b.row, a.column)
+        } else {
+            Point::new(0, a.column.saturating_sub(b.column))
+        }
+    };
+    if range.end_byte >= edit.old_end_byte {
+        if range.end_byte != TEXT_END.0 {
+            range.end_byte = edit.new_end_byte + (range.end_byte - edit.old_end_byte);
+            range.end_point = add(
+                edit.new_end_position,
+                sub(range.end_point, edit.old_end_position),
+            );
+        }
+    } else if range.end_byte > edit.start_byte {
+        range.end_byte = edit.start_byte;
+        range.end_point = edit.start_position;
+    }
+    if range.start_byte >= edit.old_end_byte {
+        range.start_byte = edit.new_end_byte + (range.start_byte - edit.old_end_byte);
+        range.start_point = add(
+            edit.new_end_position,
+            sub(range.start_point, edit.old_end_position),
+        );
+    } else if range.start_byte > edit.start_byte {
+        range.start_byte = edit.start_byte;
+        range.start_point = edit.start_position;
     }
 }
 
