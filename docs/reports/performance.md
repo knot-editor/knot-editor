@@ -95,6 +95,46 @@ gpui-pre 0.3.11 paces frames with `CAMetalDisplayLink` on macOS 14 and later
 and leaves its `preferredFrameLatency` at the default, 2. Setting it to 1 in
 a local patch left typing unchanged (56.5 ms median), so it is not the cause.
 
+## Large files
+
+The fixtures from `just perf-fixtures`: the 10 MB and 100 MB generated Rust
+files and `minified-5mb.js`, a single 5 MB line. Knot at `8c5eb057`, launched
+in a throwaway profile with `KNOT_LOG=knot::perf=info`; "Highlighted" is the
+`first parse done` milestone, and memory is `footprint`'s `phys_footprint`
+2 s after it. The small file is the 37 KB one above.
+
+| File | Document shown | Highlighted | Memory |
+|---|---|---|---|
+| small | 0.99 s | 0.96 s | 178 MB |
+| 10 MB | 0.97 s | 2.5 s | 736 MB |
+| 100 MB | 1.10 s | 16.9 s | 5.4 GB |
+| minified 5 MB | 1.02 s | 31 s | 1.9 GB |
+
+Typing in the 100 MB file (40 presses, 25 s after opening): 90.2 ms median
+for `a` and 82.5 ms for Backspace, at 5.6 GB. In the minified file Knot does
+not respond: the main thread spends all its time painting the editor, the
+window does not answer accessibility queries, and the probe cannot run. A
+5 s sample has the time under `editor::layout::x_for_index_dir`, which
+collects every glyph of the line on each call; turning a click into a
+position calls it once per character. Other editors were not measured.
+
+## Startup
+
+`just perf-startup [path]`, 10 runs after 2 warmups, Knot at `8c5eb057`:
+0.99 s ± 0.08 s for an empty session, 0.94 s into the small file, 0.96 s into
+the 10 MB file, and 1.06–1.09 s into the 100 MB and minified files. Config
+and extension admission takes 580–710 ms of each. Opening a file still reads
+it twice, the second read 7–28 ms after the first; the 10 MB file was read a
+third time at 4.1 s.
+
+## Large repository
+
+The Linux kernel at `d06ce6f1e` (97,390 tracked files), warm cache.
+`just walk-bench ~/src/linux` indexes 97,364 files in 0.23 s.
+`just grep-bench ~/src/linux <pattern>` takes 1.29 s for `EXPORT_SYMBOL_GPL`
+and 1.33 s for `spin_lock\w*\(&`, against 0.87 s and 0.88 s for rg. File
+picker queries and Git were not measured.
+
 ## Findings
 
 Ranked by what a user feels.
@@ -108,6 +148,12 @@ Ranked by what a user feels.
    work is 3.4 ms (`keystroke` in [benchmarks](benchmarks.md)) and the main
    thread is done about 25 ms after the key; the rest is frame presentation
    (see above), cause not yet found.
-3. **An empty session takes about 960 ms to its first frame**, about 670 ms
-   of it in config and extension admission (`just perf-startup`, one run).
-4. **Opening one file reads it twice.**
+3. **A file with one multi-megabyte line makes Knot unresponsive.**
+4. **Large files use far too much memory**: 736 MB with the 10 MB file open
+   and 5.4 GB with the 100 MB one, against 178 MB with a small file.
+5. **Highlighting a large file takes long**: 2.5 s for 10 MB, 17 s for
+   100 MB, 31 s for the minified file.
+6. **An empty session takes about 1 s to its first frame**, 580–710 ms of it
+   in config and extension admission.
+7. **Workspace text search is 1.5× slower than rg** on the kernel.
+8. **Opening one file reads it twice.**

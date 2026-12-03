@@ -123,21 +123,49 @@ highlighting intact ([report](../reports/performance.md)). Not explained:
 `a` presses there run about 20 ms slower than Backspace and repaint the whole
 editor.
 
-### 4. Remaining measurements
+### 4. More measurements ✅
 
-The cases checkpoint 2 left out, measured with the same probe and recipes:
-the 100 MB and minified files, the large repository (the kernel clone in
-`~/src/linux`), the long session, and the startup comparison. Re-measure
-the 10 MB file with the checkpoint 3 fix in place. Startup and the double
-read on open (found in checkpoint 1) are ranked here with the rest.
+Knot alone ([report](../reports/performance.md)): open time, highlighting,
+memory, and typing for the 100 MB and minified files, startup, and the
+kernel's file walk and text search. Measuring stopped at the review, as in
+checkpoint 2, on two findings: the minified file makes Knot unresponsive
+(checkpoint 6), and large files use far too much memory, 736 MB with the
+10 MB file open (checkpoint 5). Launching the other editors from a script
+was refused by the session's permission check; what was not measured moved
+to checkpoint 7.
 
-Implementation context: the file index lives in `src/app/file_index.rs` over
-`knot-model`'s workspace index; text search uses the code timed by
-`grep-bench`; Git is under `knot-ext-vcs` and
-[version control](../architecture/version-control.md). Profile with samply
-as in the report (launch Knot directly, not through `env`).
+Each fix checkpoint states the before and after numbers, adds its Criterion
+bench or focused test, and updates the report (and `benchmarks.md` when it
+adds a bench).
 
-Review gate: decide which new findings become checkpoints 5+ and which go to
-the roadmap. Each fix checkpoint states the before and after numbers, adds
-its Criterion bench or focused test, and updates the report (and
-`benchmarks.md` when it adds a bench).
+### 5. Large-file memory
+
+Find where the memory goes with a large file open: the 10 MB file adds about
+560 MB over a small one, the 100 MB file about 5.2 GB. Break it down (text,
+tree-sitter trees, line layouts, per-line indexes) before choosing fixes,
+then fix the biggest parts.
+
+Review gate: the breakdown and the fixes, with before and after memory.
+
+### 6. Long lines
+
+A file with one multi-megabyte line must open, scroll, and type like any
+other. Confirm the cause with a profile first; the sample points at
+per-call and per-character work over the whole line in
+`src/app/editor/layout.rs` (`x_for_index_dir` and turning a click into a
+position).
+
+Review gate: the minified file in the real app, plus its typing latency.
+
+### 7. Remaining measurements
+
+On the fixed build: the other editors (memory and open time on the large
+files, startup), scrolling and find in the large files, file-picker queries
+and Git status on the kernel, and the long session. Re-measure memory and
+the minified file. Profile with samply as in the report (launch Knot
+directly, not through `env`); the file index is in `src/app/file_index.rs`,
+Git under `knot-ext-vcs`.
+
+Review gate: decide which findings become further checkpoints and which go
+to the roadmap (slow highlighting of large files, startup admission, search
+against rg, and the double read are ranked there).
