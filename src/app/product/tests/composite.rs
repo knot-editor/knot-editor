@@ -1661,6 +1661,7 @@ mod documents {
                 placeholder: None,
                 gutter: true,
                 rulers: None,
+                follow: false,
             },
         };
         window.update(cx, |window, cx| {
@@ -1843,6 +1844,7 @@ mod documents {
                             placeholder: None,
                             gutter: true,
                             rulers: None,
+                            follow: false,
                         },
                     }
                 })

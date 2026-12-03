@@ -127,7 +127,7 @@ fn the_panel_commits_the_index_and_clears_the_draft(cx: &mut TestAppContext) {
             message.starts_with("Committed ") && message.ends_with(": Change s")
         })
     });
-    let output = window.frame_text("vcs.output", cx).unwrap();
+    let output = window.tool_text("vcs.output", cx).unwrap();
     assert!(output.contains("$ git commit -F -"), "{output}");
 }
 
@@ -211,7 +211,7 @@ fn a_failing_hook_keeps_the_draft_and_shows_in_the_output(cx: &mut TestAppContex
     });
     assert_eq!(subjects(root), ["base"]);
     assert_eq!(window.tool_editors(TOOL, cx)[0], "Rejected");
-    let output = window.frame_text("vcs.output", cx).unwrap();
+    let output = window.tool_text("vcs.output", cx).unwrap();
     assert!(output.contains("message rejected by hook"), "{output}");
     assert!(output.contains("Failed"), "{output}");
 }

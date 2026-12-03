@@ -530,6 +530,11 @@ impl TestWindow {
         })
     }
 
+    /// The text of the first editor of the layout tool window `view`.
+    pub fn tool_text(&self, view: &str, cx: &mut TestAppContext) -> Option<String> {
+        self.tool_editors(view, cx).into_iter().next()
+    }
+
     /// The placeholder of the first editor of the layout tool window `view`.
     pub fn tool_placeholder(&self, view: &str, cx: &mut TestAppContext) -> Option<String> {
         let tool = self.layout_tool(view, cx);

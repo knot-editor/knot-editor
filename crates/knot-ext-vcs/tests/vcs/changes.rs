@@ -423,6 +423,6 @@ fn staging_logs_the_command_in_the_version_control_output(cx: &mut TestAppContex
     let root = uri(directory.path());
     let block = format!("[git] {root}\n$ git add -A -- a.txt\nDone\n\n");
     wait_until(cx, |cx| {
-        window.frame_text("vcs.output", cx).as_deref() == Some(block.as_str())
+        window.tool_text("vcs.output", cx).as_deref() == Some(block.as_str())
     });
 }

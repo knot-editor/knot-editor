@@ -59,7 +59,7 @@ None.
 
 ## Checkpoints
 
-### 1. Following editors and the VCS output on a buffer
+### 1. Following editors and the VCS output on a buffer ✅ (pending review gate)
 
 Deliverables:
 

@@ -32,6 +32,13 @@ async function backend(id: string) {
   return serving;
 }
 
+/** The text of the buffer the output's editor shows. */
+async function shown(): Promise<string> {
+  const layout = host.view("vcs.output").updates.at(-1)!.layout as unknown as { children: any[] };
+  const editor = layout.children.find((member) => member.type === "editor");
+  return (await editor.buffer.snapshot()).text;
+}
+
 const entry = (command: string, output = "", failed = false) => ({
   backend: "fake",
   repository: "file:///work",
@@ -40,13 +47,17 @@ const entry = (command: string, output = "", failed = false) => ({
   failed,
 });
 
-test("the output is a tool window of a text frame, hidden until asked for", async () => {
+test("the output is a hidden tool window of a following editor on a read-only buffer", async () => {
   await running();
-  const { contribution, visible, text } = host.view("vcs.output");
-  assert.equal(contribution.content?.kind, "text");
+  const { contribution, visible, updates } = host.view("vcs.output");
+  assert.equal(contribution.content?.kind, "layout");
   assert.equal(contribution.placement?.location, "bottomRight");
   assert.equal(visible, false);
-  assert.equal(text, "");
+  const layout = updates.at(-1)!.layout as unknown as { children: any[] };
+  assert.equal(layout.children.length, 1);
+  assert.equal(layout.children[0].type, "editor");
+  assert.equal(layout.children[0].follow, true);
+  assert.equal(await shown(), "");
 });
 
 test("each command appends a block with its line, output, and result", async () => {
@@ -55,7 +66,7 @@ test("each command appends a block with its line, output, and result", async () 
   await client.log(entry("git add -A -- a.txt"));
   await client.log(entry("git commit", "hook said no", true));
   assert.equal(
-    host.view("vcs.output").text,
+    await shown(),
     "[fake] file:///work\n$ git add -A -- a.txt\nDone\n\n" +
       "[fake] file:///work\n$ git commit\nhook said no\nFailed\n\n",
   );
@@ -65,12 +76,12 @@ test("a backend that is not registered cannot log", async () => {
   await backend("fake");
   const client = await vcs.client();
   await client.log({ ...entry("git status"), backend: "other" });
-  assert.equal(host.view("vcs.output").text, "");
+  assert.equal(await shown(), "");
   const served = await backend("later");
   await (await vcs.client()).unregister("later");
   await (await vcs.client()).log({ ...entry("git status"), backend: "later" });
   await served[Symbol.asyncDispose]();
-  assert.equal(host.view("vcs.output").text, "");
+  assert.equal(await shown(), "");
 });
 
 test("the log keeps its end, from the start of a line", async () => {
@@ -85,7 +96,7 @@ test("the log keeps its end, from the start of a line", async () => {
   const client = await vcs.client();
   await client.log(entry("git big", long));
   await client.log(entry("git last"));
-  const text = host.view("vcs.output").text;
+  const text = await shown();
   assert.ok(text.length <= LIMIT);
   assert.ok(text.endsWith("$ git last\nDone\n\n"));
 });

@@ -1,7 +1,7 @@
 // The Version Control output tool window: a log of what backends ran on the
 // user's behalf, with each command line, its output, and its result, kept to
 // its last `LIMIT` characters and showing its end.
-import { commands, icons, workbench } from "knot";
+import { buffers, commands, icons, workbench } from "knot";
 import type { Disposable, ViewRegistration } from "knot";
 
 export const OUTPUT_VIEW = "vcs.output";
@@ -42,13 +42,14 @@ export async function createOutput(): Promise<Output> {
   let writing: Promise<unknown> = Promise.resolve();
   await icons.define(OUTPUT_VIEW, { lucide: "scroll-text" });
   await icons.define(`tool.${OUTPUT_VIEW}`, { lucide: "scroll-text" });
+  const buffer = await buffers.create({ readOnly: true });
   const view: ViewRegistration = await workbench.registerView({
     id: OUTPUT_VIEW,
     title: "Version Control",
-    content: { kind: "text" },
-    follow: true,
+    content: { kind: "layout" },
     placement: { location: "bottomRight", visible: false },
   });
+  await view.update({ layout: { type: "column", children: [{ type: "editor", buffer, gutter: false, follow: true }] } });
   const command = await commands.register(
     SHOW_OUTPUT,
     ({ target }) => view.focus(target.windowTarget),
@@ -58,13 +59,14 @@ export async function createOutput(): Promise<Output> {
     append(entry) {
       text = trimmed(text + block(entry));
       const pushed = text;
-      const write = writing.then(() => view.setText(pushed));
+      const write = writing.then(async () => buffer.setText(pushed));
       writing = write.catch(() => {});
       return write;
     },
     async [Symbol.asyncDispose]() {
       await command[Symbol.asyncDispose]().catch(() => {});
       await view[Symbol.asyncDispose]().catch(() => {});
+      await Promise.resolve(buffer[Symbol.asyncDispose]()).catch(() => {});
     },
   };
 }

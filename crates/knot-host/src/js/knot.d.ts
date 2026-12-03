@@ -3650,6 +3650,10 @@ declare module "knot" {
      * highlights the current line. Defaults to true; false suits a small
      * input such as a message. */
     readonly gutter?: boolean;
+    /** Shows the end of the buffer after each replacement of the text of a
+     * read-only buffer, as a log does. Defaults to false, which keeps the
+     * position. */
+    readonly follow?: boolean;
   } & (
     | { readonly buffer: ExtensionBuffer; readonly document?: never }
     | { readonly document: DocumentId; readonly buffer?: never }

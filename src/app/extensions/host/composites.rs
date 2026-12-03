@@ -111,6 +111,9 @@ enum ContentWire {
         /// Columns of vertical guides; the setting's when absent.
         #[serde(default)]
         rulers: Option<Vec<usize>>,
+        /// Whether the editor shows the end of its text after each change.
+        #[serde(default)]
+        follow: bool,
     },
     /// A text frame of the embedded view of this ID.
     Text {
@@ -383,6 +386,7 @@ impl ProductExtensionHost {
                 placeholder,
                 gutter,
                 rulers,
+                follow,
                 ..
             } => self
                 .extension_buffers
@@ -394,6 +398,7 @@ impl ProductExtensionHost {
                     placeholder: placeholder.clone(),
                     gutter: gutter.unwrap_or(true),
                     rulers: rulers.clone(),
+                    follow: *follow,
                 })
                 .ok_or(OpenError::BufferClosed),
             ContentWire::Editor {
@@ -401,6 +406,7 @@ impl ProductExtensionHost {
                 placeholder,
                 gutter,
                 rulers,
+                follow,
                 ..
             } => product::operations::document_model(identity, cx).map(|(document, buffer)| {
                 ContentSpec::Editor {
@@ -409,6 +415,7 @@ impl ProductExtensionHost {
                     placeholder: placeholder.clone(),
                     gutter: gutter.unwrap_or(true),
                     rulers: rulers.clone(),
+                    follow: *follow,
                 }
             }),
             ContentWire::Editor { .. } => Err(AccessError::InvalidTarget.into()),

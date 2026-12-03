@@ -90,6 +90,17 @@ await commands.register("layout.show", async () => {
   message = await buffers.create();
   await tool.update({ layout: layoutOf(false, "Message"), toolbar: [button] });
 });
+let logs = [];
+await commands.register("layout.logs", async () => {
+  logs = [await buffers.create({ readOnly: true }), await buffers.create({ readOnly: true })];
+  await tool.update({ layout: { type: "column", children: [
+    { type: "editor", key: "following", buffer: logs[0], follow: true },
+    { type: "editor", key: "still", buffer: logs[1] },
+  ] } });
+});
+await commands.register("layout.log", async () => {
+  for (const log of logs) await log.setText("one\ntwo\nthree\n");
+});
 await commands.register("layout.relayout", async () => {
   await tool.update({ layout: layoutOf(true, "Changed") });
 });
@@ -459,4 +470,30 @@ fn the_toolbar_of_a_layout_tool_window_sits_in_its_dock_header(cx: &mut TestAppC
             .is_some_and(|header| header.contains(&button.center()))
     });
     assert!(in_header);
+}
+
+#[gpui::test]
+fn a_following_editor_shows_the_end_after_each_replacement_and_others_keep_their_place(
+    cx: &mut TestAppContext,
+) {
+    let (window, native_window) = window_with_layout_tool(cx);
+    run(&window, native_window, "layout.logs", cx);
+    run(&window, native_window, "layout.log", cx);
+    let view = tool(&window, cx);
+    let carets = cx.read(|cx| {
+        view.read(cx)
+            .leaves()
+            .iter()
+            .map(|leaf| {
+                leaf.editor()
+                    .unwrap()
+                    .read(cx)
+                    .editor()
+                    .read(cx)
+                    .view_state(cx)
+                    .caret
+            })
+            .collect::<Vec<_>>()
+    });
+    assert_eq!(carets, [14, 0]);
 }

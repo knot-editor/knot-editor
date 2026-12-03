@@ -2812,6 +2812,11 @@ function compositeLayout(node: unknown, root: boolean, inTabs: boolean, seen: Co
     if (typeof given.gutter !== "boolean") throw new TypeError("composite gutter must be a boolean");
     wire.gutter = given.gutter;
   }
+  if (given.follow !== undefined) {
+    if (type !== "editor") throw new TypeError("only a composite editor follows");
+    if (typeof given.follow !== "boolean") throw new TypeError("composite follow must be a boolean");
+    wire.follow = given.follow;
+  }
   if (given.rulers !== undefined) {
     if (type !== "editor") throw new TypeError("only a composite editor has rulers");
     if (!Array.isArray(given.rulers) || !given.rulers.every((column) => Number.isInteger(column) && column > 0)) {

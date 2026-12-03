@@ -67,6 +67,8 @@ pub struct EditorView {
     /// The columns of the vertical guides this view sets for itself, which
     /// replace `editor.rulers`.
     pub(super) rulers: Option<Vec<usize>>,
+    /// Whether the view shows the end of the text after each change of it.
+    pub(super) follow: bool,
     /// What opens a URL; tests replace it.
     pub(super) open_link: crate::app::link_open::LinkOpener,
     pub(super) caret_blink: CaretBlink,
@@ -138,6 +140,9 @@ impl EditorView {
             if this.measured_revision != revision {
                 this.measured_revision = revision;
                 this.max_line_width = 0.;
+                if this.follow {
+                    this.show_end(cx);
+                }
             }
             cx.notify();
         });
@@ -182,6 +187,7 @@ impl EditorView {
             link_hover: None,
             placeholder: None,
             rulers: None,
+            follow: false,
             open_link: crate::app::link_open::browser_opener(),
             caret_blink: CaretBlink::default(),
             focus: cx.focus_handle(),
@@ -223,6 +229,18 @@ impl EditorView {
             self.rulers = rulers;
             cx.notify();
         }
+    }
+
+    /// Show the end of the text after each change of it.
+    pub(crate) fn set_follow(&mut self, follow: bool) {
+        self.follow = follow;
+    }
+
+    fn show_end(&mut self, cx: &mut Context<Self>) {
+        let end = self.model.read(cx).len() as u64;
+        self.editor.update(cx, |editor, cx| {
+            editor.set_selection_checked(end, end, Reveal::Bottom, cx)
+        });
     }
 
     /// The columns of the guides the view draws.

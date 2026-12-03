@@ -400,7 +400,8 @@ has focus, which reselecting the tab restores. Tree and text leaves are
 instances of a view registered `embedded`, which no tool window hosts; the
 composite binds each as a contributed view of its window and unbinds it when
 the view leaves the layout or the composite is released. An editor on a
-document is a view of that document, counted once per tab for closure.
+document is a view of that document, counted once per tab for closure. An editor member with `follow`
+shows the end of its buffer after each change of the text, as a log does.
 
 Replacing the layout builds the new one against the old, taking the view of
 each keyed member that shows the same buffer, document, or embedded view, so

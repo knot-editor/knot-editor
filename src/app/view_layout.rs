@@ -188,6 +188,8 @@ pub(crate) enum ContentSpec {
         /// The columns of the editor's vertical guides; the `editor.rulers`
         /// setting when absent.
         rulers: Option<Vec<usize>>,
+        /// Whether the editor shows the end of its text after each change.
+        follow: bool,
     },
     /// A text frame of the contributed view of this kind.
     Text(String),
@@ -596,6 +598,7 @@ impl Group {
                             placeholder,
                             gutter,
                             rulers,
+                            follow,
                             ..
                         },
                         Some(content),
@@ -605,6 +608,7 @@ impl Group {
                                 view.set_placeholder(placeholder, cx);
                                 view.set_show_gutter(gutter, cx);
                                 view.set_rulers(rulers, cx);
+                                view.set_follow(follow);
                             });
                         }
                         content
@@ -616,6 +620,7 @@ impl Group {
                             placeholder,
                             gutter,
                             rulers,
+                            follow,
                             ..
                         },
                         None,
@@ -624,6 +629,7 @@ impl Group {
                         view.set_placeholder(placeholder, cx);
                         view.set_show_gutter(gutter, cx);
                         view.set_rulers(rulers, cx);
+                        view.set_follow(follow);
                         view
                     }))),
                     (ContentSpec::Text(kind), None) => Content::Leaf(Leaf::Text(
