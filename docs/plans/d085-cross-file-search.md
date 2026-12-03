@@ -54,60 +54,21 @@ Each search gets its own tab, and a bar on the tab changes its search.
 
 ## Checkpoints
 
-### 1. Native scanner prototype and benchmark 🚧 awaiting review
+### 1. Native scanner prototype and benchmark ✅
 
-Deliverables: `knot_model::files` text search over the visible files of a
-directory, with case, whole-word, and regex options plus include and exclude
-globs. It returns each match's file, line number, line text, and byte ranges,
-capped at a limit. Files are searched in parallel and binary files are
-skipped. A `grep_bench` example times it against `rg` on the same tree,
-through hyperfine (`just grep-bench`, `just grep-bench-cold`).
+Go for the native scanner. `files::search_text` (`files/text_search.rs`)
+matches on ripgrep's library crates, and files are read through the provider
+operation `visit_files`, which the local provider runs on rayon workers;
+reading each file as its own provider `read` took 3.5 s warm, lost to thread
+handoffs through the I/O pool. Results agree with `rg --hidden -g '!.git'`
+except for symlinked files, which the walk includes.
 
-Validation: unit tests for options, globs, ignore policy, binary skipping,
-and the limit, over the memory provider. Benchmark numbers on a large real
-tree (the kernel checkout used for `walk_bench`), cold and warm, against
-`rg --json` with equivalent flags.
-
-Status: ✅ scanner (`files/text_search.rs`) and unit tests; ✅ warm numbers;
-cold numbers still to take (`just grep-bench-cold <kernel> EXPORT_SYMBOL_GPL -F`,
-needs sudo for `purge`).
-
-- Files are read through a new provider operation, `visit_files`: the local
-  provider reads and matches each file on a rayon worker, skipping the stats a
-  versioned `read` does. Reading each file as its own provider `read` and
-  matching on rayon took 3.5 s warm, dominated by thread handoffs through the
-  I/O pool.
-- Whole words are judged by the editor's word classes after matching, and
-  `$` matches before `\r\n`. A pattern that needs a line break is invalid.
-  A glob without a slash matches at any depth, and a glob that matches a
-  directory covers the files below it.
-- Results agree with `rg --hidden -g '!.git'` except for symlinked files,
-  which the walk includes and `rg` does not follow.
-- Warm, on a 97,390-file kernel checkout (Apple Silicon, 10 cores, release),
-  hyperfine mean of 5 runs, including the 0.30 s walk:
-
-  | Search | knot | rg | Ratio |
-  | --- | --- | --- | --- |
-  | `-F EXPORT_SYMBOL_GPL` | 1.54 s | 1.07 s | 1.4× |
-  | `-i -F mutex_lock` | 1.54 s | 1.07 s | 1.4× |
-  | `-w -F err` | 1.56 s | 1.07 s | 1.5× |
-  | `struct \w+_ops \{` | 1.54 s | 1.08 s | 1.4× |
-
-  Without the walk (the file index supplies the files in the app) the search
-  takes about 1.24 s, 1.15× `rg`. Peak memory is 130–185 MiB against `rg`'s
-  13 MiB, mostly the walked entries and collected lines.
-
-Review gate: the numbers recorded in this plan; go or no-go on the native
-scanner.
-
-Implementation context: add `crates/knot-model/src/files/text_search.rs`
-beside `files/search.rs`, exported from `files.rs`. Walk with `files::walk`,
-or the `FileIndex` (`files/index.rs`) when it answers, as `files::search` and
-`FileIndex::offer` do. Match semantics (word classes, case folding) should
-agree with `BufferModel::find` (`crates/knot-model/src/buffer/find.rs`) as far
-as line-oriented search allows. Add the crates to the workspace
-`Cargo.toml`. Mirror `crates/knot-model/examples/walk_bench.rs` for the
-benchmark.
+Warm, on a 97,390-file kernel checkout (Apple Silicon, 10 cores), `just
+grep-bench` shows 1.54–1.56 s against `rg --json`'s 1.07 s (1.4–1.5×) for
+literal, case-insensitive, whole-word, and regex searches, including a 0.30 s
+walk; without the walk, as the file index allows, about 1.15×. Cold numbers
+were not taken (`just grep-bench-cold`). Peak memory is 130–185 MiB against
+13 MiB, deferred to D253.
 
 ### 2. Popup prototype
 

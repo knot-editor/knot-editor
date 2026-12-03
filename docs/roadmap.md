@@ -13,7 +13,7 @@ Every item has the same shape:
 - **Description** says what is missing today and when it becomes worth doing,
   then what to build.
 
-The next unused ID is **D253**, and for bugs **B002**; take it for a new item and bump this line.
+The next unused ID is **D254**, and for bugs **B002**; take it for a new item and bump this line.
 
 Each section is ordered so that an item comes after the items it depends on,
 wherever the sections allow it. Items with no dependencies are ordered by
@@ -34,6 +34,7 @@ point.
 - D243 — Git languages and Knot as the git editor.
 - D247 — Changes inside a line.
 - D251 — Transient banners.
+- D253 — Leaner text search memory.
 
 Remove an item from this list when it is done or dropped.
 
@@ -87,6 +88,14 @@ hold the analyses that support some items.
     `large_documents`, buffer edits and snapshots, find, the file walk and
     index, and text search. Do it when a change could regress them.
 
+- **D253 — Leaner text search memory**
+  - Depends on: none
+  - Description: A text search over a 97,000-file kernel checkout peaks at
+    130–185 MiB, against 13 MiB for `rg`: the walk holds every entry with
+    its full URI, and every matching line is collected before results return.
+    Measure where it goes with `just grep-bench` and shrink it, for example by
+    walking and searching in one pass and keeping paths relative.
+
 - **D252 — Rethink how document events reach their consumers**
   - Depends on: none
   - Description: The document collection observes each document's model once
@@ -129,13 +138,9 @@ hold the analyses that support some items.
 
 - **D085 — Cross-file search** 🚧
   - Depends on: none
-  - Description: [Plan](plans/d085-cross-file-search.md). A bundled extension that wraps ripgrep through process
-    spawning and parses its `--json` output, passing the effective ignore
-    rules. It provides a query input with case, regex, whole-word, and glob
-    options; streamed results in a tree grouped by file (contributed tree
-    groups and row actions already exist); opening a result at its range as a
-    preview tab; cancelling a superseded search; and refresh. Decide here how
-    results recover when edits make their targets stale.
+  - Description: [Plan](plans/d085-cross-file-search.md). Search the text of
+    every workspace file with a native scanner over the file walk and ignore
+    policy: a popup with live results, and results tabs with a search bar.
 
 - **D124 — Workspace trust**
   - Depends on: D089
