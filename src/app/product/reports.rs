@@ -36,7 +36,7 @@ impl Report {
             Self::Startup => Vec::new(),
             Self::Memory => vec![ToolbarButton {
                 label: "Refresh".into(),
-                icon: Some("refresh-cw".into()),
+                icon: Some("refresh".into()),
                 command: commands::REFRESH_EXTENSION_MEMORY_COMMAND.into(),
                 arguments: knot_protocol::CommandArgumentValue::Null,
                 toggled: false,

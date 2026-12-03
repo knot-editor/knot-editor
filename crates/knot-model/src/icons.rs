@@ -126,6 +126,7 @@ pub const NATIVE_ICONS: &[(&str, &str)] = &[
     ("folder.open", "folder-open"),
     ("symbol", "box"),
     ("terminal", "square-terminal"),
+    ("refresh", "refresh-cw"),
     ("completion.text", "file-text"),
     ("completion.word", "whole-word"),
     ("completion.keyword", "key-round"),
