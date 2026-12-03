@@ -66,67 +66,19 @@ Whatever stands out gets fixed, and every fix gets a guard against regressions.
 
 ## Checkpoints
 
-### 1. Startup and open instrumentation
+### 1. Startup and open instrumentation ✅
 
-Deliverables:
+Milestones are `knot_model::perf` events (target `knot::perf`, off in the
+default log filter, see [development](../development.md)); the focused
+window's first frame and the `KNOT_PERF_QUIT` switch are in
+`src/app/perf.rs`. The switch also waits for a frame showing each file the
+launch named, but not for its first parse. `just perf-fixtures` writes the
+fixtures to `<target>/perf/fixtures`; `just perf-startup [path]` times
+launches in a fresh profile per run, copying `KNOT_PERF_PROFILE` in when set.
 
-- ✅ `knot::perf` milestone events: process start, logging installed,
-  application created, personal config and extension admission done, startup
-  windows committed, focused window's first frame painted. Document open: file
-  read, buffer built, first parse done, first frame showing the document.
-- ✅ A quit-after-first-frame environment switch, read once at startup.
-- ✅ `just perf-fixtures` generates the large-file fixtures (10 MB and 100 MB
-  source, minified single line) into the shared target folder.
-- ✅ `just perf-startup [path]` builds release, prepares a throwaway profile, and
-  runs `hyperfine` over launch-to-first-frame; `KNOT_LOG=knot::perf=info`
-  shows the milestone breakdown of one run.
-
-Scope decisions:
-
-- The clock and events live in `knot_model::perf` so `load_resource_kind` can
-  log `file read`; the window frame and the quit switch (`KNOT_PERF_QUIT`) are
-  in `src/app/perf.rs`. The default log filter turns `knot::perf` off.
-- Files open after the window's first frame, so the switch also waits for a
-  frame showing each file the launch named. It does not wait for the first
-  parse: a large file's background parse is read from the breakdown of a run
-  without the switch.
-- `KNOT_PERF_PROFILE` names a prepared profile (for the restored-session
-  case) that the recipe copies in before each run; quitting records windows,
-  so every run starts from a fresh copy.
-- Every `load_resource_kind` logs `file read`; opening one file reads it twice
-  (seen at startup), which checkpoint 2 looks into.
-
-Validation: unit tests for the quit switch parsing and the milestone timing
-helper; a product test that the first-frame milestone fires once for the
-focused window and triggers the quit when the switch is set.
-
-Review gate: `just perf-fixtures`, `just perf-startup`, and
-`just perf-startup <fixture>` run and print sensible numbers;
-`KNOT_LOG=knot::perf=info` on one run shows the breakdown; `just check` passes.
-
-Implementation context:
-
-- Entry: `src/app/mod.rs` `run` (process start, before and after
-  `logging::install` and `create_application`); `src/app/logging.rs` for the
-  filter (`KNOT_LOG`).
-- Startup completion: `src/app/product/launch.rs` `finish_product_startup` and
-  `open_launch_windows` (the latter ends with `host::launched` and
-  `cx.activate`); extension admission in
-  `src/app/extensions/host.rs`.
-- First frame: the window's render path in `src/app/workbench.rs` /
-  `layout_view.rs`; use a gpui `on_next_frame`-style hook from the focused
-  window after startup commits, not a check inside painting.
-- Document open: `src/app/documents.rs` and the open path through resource
-  providers in `knot-model`; first parse in `crates/knot-model/src/syntax.rs`.
-- Profile isolation: every user path comes from `directories::ProjectDirs`
-  (`record_store.rs`, `recovery.rs`, `logging.rs`, `extensions/storage.rs`,
-  `personal_config.rs`). On macOS that follows `$HOME`, so the recipe can point
-  `HOME` at a temporary profile, which also moves the launch socket. Verify
-  this before adding any new override.
-- Recipes: mirror `walk-bench` / `_grep-bench` in `justfile` (target dir via
-  `cargo metadata`, `hyperfine` with warmup). Fixture generation can reuse the
-  unit shapes in `crates/knot-model/src/large_documents.rs` at a larger repeat
-  count via a `knot-model` example, like `walk_bench`.
+Findings for checkpoint 2: opening one file reads it twice; on the first run
+an empty session took about 960 ms to its first frame, about 670 ms of it in
+config and extension admission.
 
 ### 2. Measure and report
 
