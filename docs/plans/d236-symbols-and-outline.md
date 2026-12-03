@@ -112,26 +112,10 @@ when it seeds them.
 previews the caret. See [semantic UI](../architecture/semantic-ui.md). An
 `onQuery` answer can name a `tab` to switch to, which `@` uses.
 
-### 5. Outline tool window (awaiting review)
+### 5. Outline tool window ✅
 
-Implemented as `extensions/@knot/outline`, docked in `rightTop` for now; the
-review gate decides the placement.
-
-Deliverables: `@knot/outline` with its tree view, tool icon, jump on
-activation, caret following, refresh on change, and a message row when the
-active editor has no symbols or there is no editor.
-
-Validation: package tests for the tree, activation, following the caret, and
-refresh; a product test that the bundled package starts.
-
-Review gate: the outline beside a Rust file while editing and moving the
-caret; decide its placement.
-
-**Implementation context**: mirror `extensions/@knot/explorer` (manifest
-`knot.jsonc`, `workbench.registerView` with `content.kind: "tree"` and
-`placement`, `ViewRegistration.reveal`); add the package to
-`crates/knot-ext-workbench/build.rs`. Follow the active editor with
-`workbench.observe` and the caret with `onDidChangeSelection`.
+`@knot/outline` is a tree of the active editor's symbols, docked in `rightTop`
+and toggled with Cmd+3. See [semantic UI](../architecture/semantic-ui.md#extension-trees).
 
 ### 6. Breadcrumb symbol segments
 
