@@ -57,8 +57,8 @@ into nvim-treesitter's standard capture names by longest dotted prefix, and the
 `Theme` global maps each capture to a style. A decoration or gutter mark
 names a color key instead, so a query can never draw one.
 
-A decoration also names one style, which picks its paint path. `underline`
-and `wavy` are text-run layers, one per key and style in the model's paint
+A decoration also names one style, which picks its paint path. `underline`,
+`wavy`, and `text` and `bold`, which color the characters, are text-run layers, one per key and style in the model's paint
 order, which puts `error`, `warning`, and `info` above other keys with the
 most severe on top. `background` and `line` paint as quads behind the text:
 a background covers the decorated text of each visual row and stops at the

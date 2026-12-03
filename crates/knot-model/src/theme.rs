@@ -550,13 +550,20 @@ impl Theme {
         self.highlights[highlight.0 as usize]
     }
 
-    /// The text style of an underline decoration naming color `key`: a
-    /// straight or wavy underline in that color. Background styles paint
-    /// behind the text instead and add nothing here.
+    /// The text style of a decoration naming color `key`: a straight or
+    /// wavy underline in that color, or the text in it, plain or bold.
+    /// Background styles paint behind the text instead and add nothing here.
     pub fn decoration(&self, key: &str, style: DecorationStyle) -> HighlightStyle {
         let (thickness, wavy) = match style {
             DecorationStyle::Underline => (1., false),
             DecorationStyle::Wavy => (1.5, true),
+            DecorationStyle::Text => return HighlightStyle::color(self.color(key)),
+            DecorationStyle::Bold => {
+                return HighlightStyle {
+                    font_weight: Some(700),
+                    ..HighlightStyle::color(self.color(key))
+                };
+            }
             DecorationStyle::Background | DecorationStyle::Line => {
                 return HighlightStyle::default();
             }

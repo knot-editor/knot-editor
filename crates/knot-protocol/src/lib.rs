@@ -401,7 +401,8 @@ impl Decoration {
 }
 
 /// What a decoration draws: a background behind its text, a band across its
-/// whole lines, a straight underline, or a wavy one.
+/// whole lines, a straight underline, a wavy one, or its text in the color,
+/// plain or bold.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, serde::Deserialize, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum DecorationStyle {
@@ -409,6 +410,8 @@ pub enum DecorationStyle {
     Line,
     Underline,
     Wavy,
+    Text,
+    Bold,
 }
 
 /// Whether a tree item can be expanded.

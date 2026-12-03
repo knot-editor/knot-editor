@@ -397,7 +397,7 @@ function token<const T extends string>(value: unknown, allowed: readonly T[]): T
 function decoration(value: unknown) {
   if (value == null) return null;
   expectRecord(value, "decoration must be an object");
-  const style = token(value.style, ["background", "line", "underline", "wavy"]);
+  const style = token(value.style, ["background", "line", "underline", "wavy", "text", "bold"]);
   if (style === null) throw new TypeError("decoration needs a style");
   return { color: string(value.color, "decoration color must be text"), style };
 }

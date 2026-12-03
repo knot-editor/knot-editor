@@ -720,6 +720,8 @@ pub(super) fn editor_contributions(
                 "line" => DecorationStyle::Line,
                 "underline" => DecorationStyle::Underline,
                 "wavy" => DecorationStyle::Wavy,
+                "text" => DecorationStyle::Text,
+                "bold" => DecorationStyle::Bold,
                 _ => return Err(error.into()),
             };
             Some(Decoration {

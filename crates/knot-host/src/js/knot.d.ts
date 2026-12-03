@@ -1715,9 +1715,10 @@ declare module "knot" {
    * What a decoration draws: `background` behind the range's text on each
    * row, `line` as a band across every line the range touches (a range ending
    * at column 0 of a later line leaves that line out, and an empty range
-   * paints its own line), or a straight `underline` or `wavy` underline.
+   * paints its own line), a straight `underline` or `wavy` underline, or the
+   * range's characters in the color, `text` plain or `bold`.
    */
-  export type DecorationStyle = "background" | "line" | "underline" | "wavy";
+  export type DecorationStyle = "background" | "line" | "underline" | "wavy" | "text" | "bold";
   /** How a contribution paints its range, in the color of a theme key. */
   export interface Decoration {
     readonly color: ColorKey;

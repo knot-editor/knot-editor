@@ -351,9 +351,9 @@ fn decoration_layers(editor: &Editor, line: usize, theme: &Theme) -> Vec<Vec<Hig
     let underlines = || {
         editor.decorations().iter().filter(move |decoration| {
             decoration.line == line
-                && matches!(
+                && !matches!(
                     decoration.style,
-                    DecorationStyle::Underline | DecorationStyle::Wavy
+                    DecorationStyle::Background | DecorationStyle::Line
                 )
         })
     };

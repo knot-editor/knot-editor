@@ -931,6 +931,56 @@ fn underline_styles_paint_as_separate_layers(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn text_styles_color_the_characters_and_bold_also_weighs_them(cx: &mut TestAppContext) {
+    let model = cx.new(|_| Buffer::new(BufferModel::from_text("abcdefgh")));
+    let editor = cx.new(|cx| EditorView::new(model.clone(), cx));
+    let decoration = |range: std::ops::Range<usize>, style| EditorContribution {
+        range: ByteRange {
+            start_byte_offset: range.start,
+            end_byte_offset: range.end,
+        },
+        decoration: Some(Decoration::new("diff.add", style)),
+        gutter: None,
+        command: None,
+    };
+    model.update(cx, |model, cx| {
+        let revision = model.revision();
+        model
+            .replace_contributions(
+                ContributionSource::fixture(),
+                &[
+                    decoration(0..3, DecorationStyle::Bold),
+                    decoration(5..8, DecorationStyle::Text),
+                ],
+                revision,
+            )
+            .unwrap();
+        cx.notify();
+    });
+    settle(cx);
+
+    cx.read(|cx| {
+        let theme = theme(cx);
+        let (color, plain) = (
+            theme.paint_color("diff.add"),
+            theme.paint_color(crate::app::theme::color::EDITOR_FOREGROUND),
+        );
+        let runs = line_runs(&editor, 0, "abcdefgh", cx)
+            .iter()
+            .map(|run| (run.len, run.color, run.font.weight))
+            .collect::<Vec<_>>();
+        assert_eq!(
+            runs,
+            [
+                (3, color, gpui::FontWeight::BOLD),
+                (2, plain, gpui::FontWeight::NORMAL),
+                (3, color, gpui::FontWeight::NORMAL),
+            ]
+        );
+    });
+}
+
+#[gpui::test]
 fn the_gutter_reserves_its_lanes_beside_the_text(cx: &mut TestAppContext) {
     for show_gutter in [true, false] {
         let model = cx.new(|_| Buffer::new(BufferModel::from_text("abc")));
