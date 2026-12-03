@@ -81,33 +81,12 @@ a symbol named after its type, so methods nest under it.
 
 ## Checkpoints
 
-### 1. Native symbol query and model
+### 1. Native symbol query and model ✅
 
-✅ Implemented; awaiting the review gate. The kind list is `SymbolKind` in
-`crates/knot-model/src/syntax/symbols.rs`; Rust's `impl` is kind
-`implementation`.
-
-Deliverables: `queries.symbols` in language registration, compiled beside
-`folds` and validated the same way (an invalid query reports
-`query: "symbols"`); the symbol type and kind list; the symbols of a syntax
-state, nested by containment, computed from the current tree; `symbol.<kind>`
-icons in the native table.
-
-Validation: `knot-model` syntax tests for captures, names, nesting, ignored
-references, unknown kinds, root-layer only, and empty or missing queries;
-language registry tests for the new query.
-
-Review gate: the kind list and the query shape on a Rust sample.
-
-**Implementation context**: mirror `crates/knot-model/src/syntax/fold.rs`
-(`FoldQuery`, `SyntaxQuery::Folds`, `with_folds` in `syntax.rs`) with a new
-`syntax/symbols.rs`. Add `symbols` to the queries struct in
-`crates/knot-model/src/languages.rs`, to the language registration types in
-`crates/knot-protocol/src/lib.rs`, and to `queries` in
-`crates/knot-host/src/js/knot.d.ts` (and the `SyntaxQuery` names listed
-there). Kind icons go beside `completion.*` in
-`crates/knot-model/src/icons.rs`. Document the query in
-`docs/extension-api/languages-and-themes.md`.
+`queries.symbols` compiles beside `folds`; `SyntaxState::symbols` returns the
+nested `DocumentSymbol`s of the root layer, with `SymbolKind` and the
+`symbol.<kind>` icons. See `crates/knot-model/src/syntax/symbols.rs` and
+[languages and themes](../extension-api/languages-and-themes.md).
 
 ### 2. Bundled symbol queries
 
