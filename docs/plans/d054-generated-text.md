@@ -59,36 +59,12 @@ None.
 
 ## Checkpoints
 
-### 1. Following editors and the VCS output on a buffer ✅ (pending review gate)
+### 1. Following editors and the VCS output on a buffer ✅
 
-Deliverables:
-
-- `follow` on composite editor members, in the protocol, `knot.d.ts`, and the
-  layout spec.
-- `@knot/vcs` output as a layout tool window with a following editor on a
-  read-only buffer; text frames still exist.
-
-Validation:
-
-- Product test: a following editor member in a layout tool window shows the
-  end after each `setText`; a non-following one keeps its position.
-- The VCS staging-log test reads the output through the layout's editor.
-
-Review gate: run Git: Stage in a repository and Show Version Control Output;
-the output scrolls to the newest block, and arrows, Find, and copy work in it.
-
-**Implementation context:** member options parse in `src/app/view_layout.rs`
-(`ContentSpec::Editor`, `Leaf::Editor`), mirroring `gutter`; the end reveal
-mirrors `TextView::replace_text` (`src/app/text_view.rs`), triggered from the
-buffer replacement in `Buffer::replace_generated_text` that `setText` on an
-extension buffer reaches (`src/app/extensions/host/` buffer handlers).
-`CompositeEditor` lives in `crates/knot-host/src/js/knot.d.ts`. The package side
-is `extensions/@knot/vcs/src/output.ts` (`workbench.registerView` with
-`content: { kind: "layout" }` and `view.update`). The test is
-`crates/knot-ext-vcs/tests/vcs/changes.rs`
-(`staging_logs_the_command_in_the_version_control_output`), which uses the
-driver's `frame_text` in `src/app/product/driver/window.rs`; add a driver
-helper that reads a layout tool window's editor text.
+Composite editor members take `follow` (see [composite
+views](../architecture/workbench-and-lifecycle.md#composite-views)), and the
+`@knot/vcs` output is a layout tool window with a following editor on a
+read-only buffer. Text frames still exist until checkpoint 2.
 
 ### 2. Remove text frames
 
