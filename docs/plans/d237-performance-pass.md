@@ -145,40 +145,17 @@ Measured headless with `just syntax-memory <file>`
 about 40 MB app-side by difference. Node size is tree-sitter's, so the fix
 is not to hold a whole-file tree for large files (checkpoint 6).
 
-### 6. Windowed parsing for large files
+### 6. Windowed parsing for large files ✅
 
-Above 1 MB of text (a whole-file tree of up to about 50 MB), the root layer
-parses only the text editors show instead of the whole file.
-
-- **Window**: each editor of the buffer reports its visible byte range when
-  it lays out; the window is the union of those ranges plus a margin of about
-  64 KB on each side, as several included ranges of one tree. A range's
-  start snaps back to a line beginning at column 0 with content, so a parse
-  rarely starts inside a construct. An editor's range goes when the editor
-  does, so splits far apart don't fight over one window.
-- **Re-windowing**: when a view moves outside the inner part of its range,
-  the model picks a new window and parses it within the foreground budget,
-  else through the existing background path. Edits inside the window reparse
-  incrementally as now; edits outside only shift it.
-- **Outside the window**: no highlights until the new parse lands; brackets,
-  indentation, and the syntax family behave as with no syntax. Injections
-  work inside the window. Folds of a windowed buffer come from indentation.
-- **Guards**: a model test that tree memory stays bounded as views scroll and
-  that highlights are right after scrolling and editing, and a Criterion
-  bench for re-windowing.
-
-Review gate: memory and highlighting with the 10 MB and 100 MB files open,
-before and after, including two splits of one file and scrolling.
-
-Implemented, awaiting the gate ([core and
-buffers](../architecture/core-and-buffers.md#syntax-state),
-`buffer/window.rs`): the window moves when a view comes within 32 KB of its
-edge, and a closed editor's span goes. Measured in the app
-([report](../reports/performance.md#large-files)): the 10 MB file went from
+Above 1 MB the root layer parses only around what editors show ([core and
+buffers](../architecture/core-and-buffers.md#syntax-state)). In the app
+([report](../reports/performance.md#large-files)) the 10 MB file went from
 736 MB and 2.5 s to highlight to 251 MB and 0.98 s, the 100 MB file from
-5.4 GB and 16.9 s to 625 MB and 1.04 s. `syntax_windowed_rust/rewindow` is
-40 ms for two windows; the rest of the suite is unchanged against the parent
-commit. Two splits and scrolling are not yet checked in the app.
+5.4 GB and 16.9 s to 625 MB and 1.04 s; splits and scrolling were checked
+by hand. `syntax_windowed_rust/rewindow` guards it
+([benchmarks](../reports/benchmarks.md)); the rest of the suite was
+unchanged. Left: asking for every fold region of the 100 MB file reads the
+whole text (about 270 MB at the peak).
 
 ### 7. Long lines
 
