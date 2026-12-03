@@ -32,8 +32,9 @@ and `just check` only smoke-runs them. [Benchmarks](reports/benchmarks.md)
 holds the recorded baseline.
 `just perf-fixtures` writes large generated files; `just perf-startup [path]`
 times a release launch to its first frame; `just perf-latency <app>` times
-keystroke to frame in any running editor's window (it needs Screen
-Recording, Accessibility, and System Events automation for the terminal).
+keystroke to frame in any running editor's window, `-v` printing each press
+(it needs Screen Recording, Accessibility, and System Events automation for
+the terminal); `scripts/perf-profile.py` reads a samply profile of such a run.
 [Performance](reports/performance.md) holds the comparison with other editors.
 `just test-timings` runs the suite under the `timings` profile and prints the
 slowest tests and the totals per binary and module; compare runs on one

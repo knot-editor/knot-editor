@@ -56,16 +56,17 @@ editor. Knot and Zed only.
 Knot's first presses after opening took 51–69 ms, as in the small file; from
 about the twelfth press on (counting warmup), every press took 595–871 ms.
 
-A samply profile (recorded as in the next section, on this file) has 11 s of
-main-thread CPU in the 900 ms after 29 keys, nearly all of it in the editor's
-paint running tree-sitter queries over the whole tree:
+A samply profile (recorded and read as in the next section, on this file)
+has 10 s of main-thread CPU in the 900 ms after 26 keys, nearly all of it in
+the editor's paint running tree-sitter queries. Both are limited to the
+visible lines, yet cost what the file size makes them cost:
 
 | Path | CPU |
 |---|---|
-| `EditorView::cache_syntax` → `SyntaxState::highlights` → `Layer::paint_highlights` (highlight query) | 7.2 s |
-| `EditorState::fold_marks` → `SyntaxState::fold_regions_starting_in` → `fold::collect` (injection query) | 2.9 s |
+| `EditorView::cache_syntax` → `SyntaxState::highlights` → `Layer::paint_highlights` (highlight query) | 6.7 s |
+| `EditorState::fold_marks` → `SyntaxState::fold_regions_starting_in` → `fold::collect` (injection query) | 2.3 s |
 
-`ts_query_cursor__advance` alone is 7.9 s of self time. Both paths need the
+`ts_query_cursor__advance` alone is 7.2 s of self time. Both paths need the
 syntax tree, which is why typing is fast until the background parse lands.
 The `syntax_50k_rust` benchmarks for the same work stay small (82 µs for
 visible highlights) on a 50,000-line file, so the cost grows with the file,
@@ -83,14 +84,15 @@ A samply profile of 40 presses (58 ms median, the same as unprofiled):
 ```sh
 env -u XDG_CONFIG_HOME HOME=<empty dir> samply record --save-only \
     --unstable-presymbolicate -o knot-typing.json.gz -- target/release/knot <file>
-just perf-latency knot 40   # while it runs; quit Knot to save, `samply load` to view
+just perf-latency knot 40   # while it runs; quit Knot to save
+python3 scripts/perf-profile.py knot-typing.json.gz 100   # or `samply load` to view
 ```
 
-On the main thread, a key is handled within 2 ms and its frame is drawn
-between about 6 and 20 ms after it; after that the thread is idle. A draw
-takes 4.8 ms median (10.9 ms p90), no more than a caret-blink redraw, and
-about one key in two draws a second frame. So roughly 37 ms of the 57 ms
-comes after Knot's draw, in presenting the frame.
+On the main thread, a key's first draw starts within about 2 ms of it, and
+most keys draw again about 14–20 ms after it; from about 25 ms the thread is
+idle. A draw takes 5.5 ms median (11.1 ms p90), close to a caret-blink
+redraw (4.9 ms). So roughly 30 ms of the 57 ms comes after Knot's last draw,
+in presenting the frame.
 
 gpui-pre 0.3.11 paces frames with `CAMetalDisplayLink` on macOS 14 and later
 and leaves its `preferredFrameLatency` at the default, 2. Setting it to 1 in
@@ -102,14 +104,14 @@ Ranked by what a user feels.
 
 1. **Typing in a 10 MB file takes about 640 ms per key**, against 25 ms in
    Zed. It starts at small-file speed and degrades once the syntax tree
-   lands: each paint runs highlight (about 250 ms a key) and fold (about
-   100 ms) tree-sitter queries whose cost grows with the file.
+   lands: each paint runs highlight (about 260 ms a key) and fold (about
+   90 ms) tree-sitter queries whose cost grows with the file.
    Highlighting also disappears for a while during typing and comes back.
 2. **Typing is about 30 ms slower than in the other editors.** Knot's median
    keystroke-to-frame latency in a small file is 56–58 ms against 25–32 ms
    for Zed, Sublime Text, and VS Code, almost two frames at 60 Hz. The model
    work is 3.4 ms (`keystroke` in [benchmarks](benchmarks.md)) and the main
-   thread is done about 20 ms after the key; the rest is frame presentation
+   thread is done about 25 ms after the key; the rest is frame presentation
    (see above), cause not yet found.
 3. **An empty session takes about 960 ms to its first frame**, about 670 ms
    of it in config and extension admission (`just perf-startup`, one run).

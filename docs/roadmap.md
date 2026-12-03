@@ -74,7 +74,7 @@ hold the analyses that support some items.
   - Description: Typing in a small file takes about 57 ms from key to frame,
     against 25–32 ms in Zed, Sublime Text, and VS Code
     ([report](reports/performance.md#typing-latency)). The main thread is done
-    about 20 ms after the key, so the rest is in presenting the frame;
+    about 25 ms after the key, so the rest is in presenting the frame;
     gpui's display link frame latency is ruled out. Find where it goes
     (the frames shown after each key, the Metal layer setup) and fix it,
     measuring with `just perf-latency`.

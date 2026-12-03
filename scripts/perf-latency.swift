@@ -1,7 +1,10 @@
 // Keystroke-to-frame latency of a running app, measured from outside it so
 // every editor is timed the same way.
 //
-// Usage: perf-latency <app name or bundle id> [presses]
+// Usage: perf-latency [-v] <app name or bundle id> [presses]
+//
+// With -v it prints every press with its latency and the bounding box of the
+// pixels it changed (one box around all changes in the frame).
 //
 // Brings the app to the front, places its front window at a fixed size on
 // the main display, then alternately types `a` and Backspace into it as
@@ -87,6 +90,33 @@ func samePixels(_ a: CVPixelBuffer, _ b: CVPixelBuffer) -> Bool {
     return true
 }
 
+/// The bounding box of the pixels that differ between two captured BGRA
+/// frames of the same size, inside the edge margin, as `x0-x1 y0-y1`.
+func changedBounds(_ a: CVPixelBuffer, _ b: CVPixelBuffer) -> String {
+    CVPixelBufferLockBaseAddress(a, .readOnly)
+    CVPixelBufferLockBaseAddress(b, .readOnly)
+    defer {
+        CVPixelBufferUnlockBaseAddress(a, .readOnly)
+        CVPixelBufferUnlockBaseAddress(b, .readOnly)
+    }
+    guard let baseA = CVPixelBufferGetBaseAddress(a), let baseB = CVPixelBufferGetBaseAddress(b) else {
+        return "?"
+    }
+    let width = CVPixelBufferGetWidth(a)
+    let height = CVPixelBufferGetHeight(a)
+    let rowA = CVPixelBufferGetBytesPerRow(a)
+    let rowB = CVPixelBufferGetBytesPerRow(b)
+    var (minX, minY, maxX, maxY) = (width, height, -1, -1)
+    for y in edgeMargin..<(height - edgeMargin) {
+        let pixelsA = (baseA + y * rowA).assumingMemoryBound(to: UInt32.self)
+        let pixelsB = (baseB + y * rowB).assumingMemoryBound(to: UInt32.self)
+        for x in edgeMargin..<(width - edgeMargin) where pixelsA[x] != pixelsB[x] {
+            (minX, maxX, minY, maxY) = (min(minX, x), max(maxX, x), min(minY, y), max(maxY, y))
+        }
+    }
+    return maxX < 0 ? "none" : "x\(minX)-\(maxX) y\(minY)-\(maxY)"
+}
+
 /// Watches the window's frames for pixel changes. ScreenCaptureKit delivers
 /// frames at the full rate even when nothing changed, so a frame counts only
 /// when its pixels differ.
@@ -101,10 +131,15 @@ final class FrameWaiter: NSObject, SCStreamOutput, @unchecked Sendable {
     /// The process and frame of the window keys are meant for.
     private let pid: pid_t
     private let frame: CGRect
+    /// Whether to record what each press changed in `changed`.
+    private let recordChanges: Bool
+    /// What the last answered press changed, when recording.
+    private(set) var changed = ""
 
-    init(pid: pid_t, frame: CGRect) {
+    init(pid: pid_t, frame: CGRect, recordChanges: Bool) {
         self.pid = pid
         self.frame = frame
+        self.recordChanges = recordChanges
     }
 
     func stream(
@@ -125,6 +160,7 @@ final class FrameWaiter: NSObject, SCStreamOutput, @unchecked Sendable {
         guard let postedAt, displayTime > postedAt, let reference, let continuation,
             !samePixels(reference, pixels)
         else { return }
+        if recordChanges { changed = changedBounds(reference, pixels) }
         self.postedAt = nil
         self.reference = nil
         self.continuation = nil
@@ -224,8 +260,9 @@ func report(_ name: String, _ samples: [Double]) {
 }
 
 setvbuf(stdout, nil, _IONBF, 0)
-let arguments = CommandLine.arguments
-guard arguments.count >= 2 else { fail("usage: perf-latency <app name or bundle id> [presses]") }
+let verbose = CommandLine.arguments.contains("-v")
+let arguments = CommandLine.arguments.filter { $0 != "-v" }
+guard arguments.count >= 2 else { fail("usage: perf-latency [-v] <app name or bundle id> [presses]") }
 let appName = arguments[1]
 let presses = arguments.count > 2 ? Int(arguments[2]) ?? 0 : 100
 guard presses > 0 else { fail("presses must be a positive number") }
@@ -269,7 +306,7 @@ func measure(_ window: SCWindow, presses: Int) async throws -> (typed: [Double],
     configuration.showsCursor = false
     configuration.queueDepth = 6
 
-    let waiter = FrameWaiter(pid: window.owningApplication!.processID, frame: window.frame)
+    let waiter = FrameWaiter(pid: window.owningApplication!.processID, frame: window.frame, recordChanges: verbose)
     let stream = SCStream(
         filter: SCContentFilter(desktopIndependentWindow: window), configuration: configuration, delegate: nil)
     try stream.addStreamOutput(waiter, type: .screen, sampleHandlerQueue: DispatchQueue(label: "frames"))
@@ -284,6 +321,11 @@ func measure(_ window: SCWindow, presses: Int) async throws -> (typed: [Double],
         waiter.waitForQuiet()
         let key = index.isMultiple(of: 2) ? keyA : keyDelete
         let latency = await waiter.press(key)
+        if verbose {
+            let kind = index < warmupPresses ? "warmup" : key == keyA ? "type" : "delete"
+            let time = latency.map { String(format: "%.1f ms", milliseconds($0)) } ?? "no change"
+            print("\(index + 1) \(kind) \(time) \(latency == nil ? "" : waiter.changed)")
+        }
         if index >= warmupPresses {
             if let latency {
                 if key == keyA { typed.append(milliseconds(latency)) } else { deleted.append(milliseconds(latency)) }
