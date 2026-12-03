@@ -117,6 +117,26 @@ each results tab its own); a line is cut to 4,096 bytes. See [workspace text
 search](../architecture/documents-and-persistence.md#workspace-text-search) and
 its [decision](../decisions/documents-and-persistence.md#workspace-text-search).
 
-Review gate: the user's final pass. Try: type in a results tab's bar while a
-search over a large folder runs, and search for text typed into an unsaved
-document.
+### 7. Untitled documents in results
+
+Checkpoint 6 searches unsaved edits of saved files only: an untitled document
+has no URI, so the scanner and the result shape cannot name it. Search it too.
+
+- A result file may name an open document by its identity instead of a URI
+  (`files.searchText` result, `knot.d.ts`, the host handler). The handler
+  collects the text of dirty and untitled documents, and the model scanner
+  searches the untitled ones as extra inputs beside the walked files, with the
+  same limit, cancellation, and line cutting. They are searched only when the
+  filter has no include globs, since globs match paths.
+- The package lists such a file in the popup and in a results tab headed
+  `[Untitled]`, colored apart from file names; several are numbered in document
+  order (`[Untitled]`, `[Untitled 2]`), since every untitled tab is titled
+  `Untitled`. A match opens by focusing that document's tab and selecting the
+  match, found again by line text when the document changed; a closed document
+  opens nothing.
+- Tests: the model scan of untitled text, the product test through
+  `files.searchText`, the package rows and tab text, and opening a match.
+
+Review gate: `just check`, and the user's final pass. Try: type "andrea" in a
+new untitled file, then Find in Files for it, in the popup and in a tab.
+Checkpoint 6's final pass moves here, then the plan is removed.
