@@ -25,6 +25,7 @@ pub(crate) const GO_TO_BUFFER_COMMAND: &str = "workspace.go-to-buffer";
 pub(crate) const OPEN_RECENT_COMMAND: &str = "workspace.open-recent";
 /// The generated Toggle <View> commands the Knot preset binds.
 pub(crate) const TOGGLE_EXPLORER_COMMAND: &str = "builtin.explorer.toggle";
+pub(crate) const TOGGLE_OUTLINE_COMMAND: &str = "builtin.outline.toggle";
 pub(crate) const TOGGLE_CHANGES_COMMAND: &str = "vcs.changes.toggle";
 pub(crate) const FIND_COMMAND: &str = "editor.find";
 pub(crate) const REPLACE_COMMAND: &str = "editor.replace";
@@ -33,6 +34,7 @@ pub(crate) const FIND_PREVIOUS_COMMAND: &str = "editor.find-previous";
 #[cfg(test)]
 pub(crate) const BUNDLED_PACKAGE_COMMANDS: &[&str] = &[
     TOGGLE_EXPLORER_COMMAND,
+    TOGGLE_OUTLINE_COMMAND,
     TOGGLE_CHANGES_COMMAND,
     GO_TO_LINE_COMMAND,
     GO_TO_SYMBOL_COMMAND,
@@ -261,6 +263,7 @@ const SHARED_BINDINGS: &[PresetEntry] = &[
     // Tool windows have fixed numbers, as in IntelliJ.
     ("secondary-1", TOGGLE_EXPLORER_COMMAND, None),
     ("secondary-2", TOGGLE_CHANGES_COMMAND, None),
+    ("secondary-3", TOGGLE_OUTLINE_COMMAND, None),
     ("secondary-b", TOGGLE_LEFT_TOOLS_COMMAND, None),
     ("secondary-alt-b", TOGGLE_RIGHT_TOOLS_COMMAND, None),
     ("secondary-j", TOGGLE_BOTTOM_TOOLS_COMMAND, None),

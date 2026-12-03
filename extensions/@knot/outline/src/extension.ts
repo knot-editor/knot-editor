@@ -79,9 +79,6 @@ export async function start() {
   });
   await commands.register(GO_TO_SYMBOL, goToSymbol, { palette: false });
   await commands.registerForView(VIEW_ID, GO_TO_SYMBOL, goToSymbol);
-  await commands.register("outline.toggle", async ({ target }) => {
-    await view.toggle(target.windowTarget);
-  }, { title: "Toggle Outline", keywords: ["symbols", "structure"], description: "Show and focus the outline, or hide it when focused." });
 
   const follows = new Map<WindowTarget, Follow>();
 
