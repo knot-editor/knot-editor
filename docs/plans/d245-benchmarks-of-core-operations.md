@@ -24,14 +24,14 @@ in `knot-model` (no gpui, no painting, no OS input):
   timed region).
 - Caret in the middle of the file, so incremental work is not flattered
   by an edit at the start or end.
-- Two scenarios:
-  - **Type a character**: one ordinary character insertion through the
-    editor's edit path — buffer commit, `SyntaxState` edit and
-    foreground reparse attempt under the syntax budget, selection and
-    caret settling.
-  - **Insert newline**: `EditorState::insert_newline`, including
-    `apply_pending_indent` — the indent query running on the reparsed
-    tree to position the caret on the new line.
+- Two scenarios, both in settled variants only:
+  - **Type a character** (`type_char_settled`): one ordinary character
+    insertion through the editor's edit path, timed together with the
+    background parses it triggers until the tree is current.
+  - **Insert newline** (`insert_newline_settled`):
+    `EditorState::insert_newline` plus settling, ending when
+    `apply_pending_indent` has run the indent query on the reparsed
+    tree and positioned the caret on the new line.
 - Report per-keystroke latency (typing is measured as a steady-state
   run of edits, not one cold edit), for both scenarios, so the numbers
   can be compared against the 1 ms foreground syntax budget and against
@@ -45,11 +45,13 @@ for D237, not something this suite hides by inflating its scope.
 
 One behavior the bench must surface rather than average away: when the
 foreground parse overruns its budget, the tree is not current and the
-pending indent waits for the background parse. If the large Rust file
-hits that path, the newline bench reports the foreground-only latency
-and the plan's review gate records that the indent correction is
-deferred — it does not silently present a partial number as the full
-newline latency.
+pending indent waits for the background parse. Foreground-only variants
+were measured during development and dropped: they report a few
+microseconds only because the parse and indent work is deferred out of
+the timed region, which is not the latency a user perceives. The
+settled newline benchmark therefore ends at the final caret position,
+and its setup check prints the caret before and after settling so the
+deferred path stays visible.
 
 ## Supporting benchmarks
 
@@ -125,6 +127,17 @@ foreground budget and a 60 Hz frame. Record in this plan whether the
 newline path's indent ran in the foreground or was deferred. Decide
 then whether any number is bad enough to fix before checkpoint 2 or
 only to record.
+
+Measured 2026-12-03 on the development machine (Apple M1-class,
+release bench profile, 30 samples): `type_char_settled` 3.51 ms,
+`insert_newline_settled` 3.46 ms per keystroke. The newline indent is
+deferred, not foreground: after Enter the caret sits at column 0 with
+the tree not current, and settling (about 3.5 ms of incremental
+background parse) moves it to column 4. Both numbers sit well inside
+a 60 Hz frame, dominated by the incremental reparse of the 50,000-line
+file; the foreground edit alone is a few microseconds. Awaiting the
+user's call at this gate on whether that is record-only or worth
+fixing before checkpoint 2.
 
 ### 2. Stage and operation benchmarks
 
