@@ -21,7 +21,7 @@ use common::{rust_document, rust_language};
 use criterion::{Criterion, criterion_group, criterion_main};
 use knot_model::{
     buffer::BufferModel,
-    editor::{EditorSettings, EditorState, Reveal, commands},
+    editor::{EditorSettings, EditorState, Reveal, WrapWidth, commands},
     syntax::SyntaxState,
 };
 
@@ -129,5 +129,61 @@ fn keystroke(c: &mut Criterion) {
     group.finish();
 }
 
-criterion_group!(benches, keystroke);
+/// Typing in the middle of a single 5 MB line of Rust, as in a minified
+/// file, settled, with the editor laid out and reporting what it shows as
+/// the view does, so the syntax is windowed around the caret.
+fn long_line(c: &mut Criterion) {
+    let mut group = c.benchmark_group("keystroke_long_line");
+    group.sample_size(30);
+    let mut text = String::new();
+    let mut i = 0;
+    while text.len() < 5 << 20 {
+        text.push_str(&format!("fn f{i}(x: u32) -> u32 {{ x + {i} }} "));
+        i += 1;
+    }
+    let caret = text.len() / 2;
+    for soft_wrap in [false, true] {
+        let mut buffer = BufferModel::from_text(text.as_str());
+        buffer.set_syntax(Some(SyntaxState::new(rust_language(), Arc::new(|_| None))));
+        let settings = EditorSettings {
+            soft_wrap,
+            ..EditorSettings::default()
+        };
+        let mut editor = EditorState::new("editor", settings, &mut buffer);
+        editor.set_selection(caret, caret, Reveal::Center, &mut buffer);
+        let wrap = soft_wrap.then_some(WrapWidth {
+            columns: 120,
+            tab_size: 4,
+        });
+        editor.set_wrap(wrap, &buffer);
+        editor.lay_out(60., true);
+        editor.report_visible_range(&mut buffer);
+        settle(&mut buffer, &mut editor);
+        let name = if soft_wrap {
+            "type_char_wrapped"
+        } else {
+            "type_char_unwrapped"
+        };
+        group.bench_function(name, |bencher| {
+            bencher.iter_custom(|iters| {
+                let mut total = Duration::ZERO;
+                for _ in 0..iters {
+                    let started = std::time::Instant::now();
+                    editor.type_text(None, "x", &mut buffer);
+                    editor.lay_out(60., false);
+                    editor.report_visible_range(&mut buffer);
+                    settle(&mut buffer, &mut editor);
+                    total += started.elapsed();
+                    editor.execute_editing_command(commands::DELETE_BACKWARD_COMMAND, &mut buffer);
+                    settle(&mut buffer, &mut editor);
+                }
+                total
+            });
+        });
+        black_box(editor.caret());
+    }
+    group.finish();
+}
+
+criterion_group!(benches, keystroke, long_line);
 criterion_main!(benches);

@@ -202,6 +202,31 @@ pub struct LineChange {
     pub first: usize,
     pub old_end: usize,
     pub new_end: usize,
+    /// For a change within line `first` alone, the bytes of it that changed.
+    pub columns: Option<ColumnChange>,
+}
+
+/// The bytes one line's change replaced: bytes `start..old_end` of the line
+/// before are bytes `start..new_end` after.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct ColumnChange {
+    pub start: usize,
+    pub old_end: usize,
+    pub new_end: usize,
+}
+
+impl ColumnChange {
+    /// One change covering this one followed by `next` on the same line.
+    fn then(self, next: Self) -> Self {
+        // The end of both, in the line between them; past each change's
+        // end, its text moved only by its length.
+        let end = self.new_end.max(next.old_end);
+        Self {
+            start: self.start.min(next.start),
+            old_end: end - self.new_end + self.old_end,
+            new_end: end + next.new_end - next.old_end,
+        }
+    }
 }
 
 impl LineChange {
@@ -215,6 +240,11 @@ impl LineChange {
                 first: at_point.line,
                 old_end: at_point.line + 1,
                 new_end: end_point.line + 1,
+                columns: (end_point.line == at_point.line).then_some(ColumnChange {
+                    start: at_point.column,
+                    old_end: at_point.column,
+                    new_end: end_point.column,
+                }),
             },
             BufferEdit::Delete {
                 start_point,
@@ -224,6 +254,11 @@ impl LineChange {
                 first: start_point.line,
                 old_end: end_point.line + 1,
                 new_end: start_point.line + 1,
+                columns: (end_point.line == start_point.line).then_some(ColumnChange {
+                    start: start_point.column,
+                    old_end: end_point.column,
+                    new_end: start_point.column,
+                }),
             },
         }
     }
@@ -248,10 +283,17 @@ impl LineChange {
         } else {
             next.new_end
         };
+        let columns = match (self.columns, next.columns) {
+            (Some(columns), Some(next_columns)) if self.first == next.first => {
+                Some(columns.then(next_columns))
+            }
+            _ => None,
+        };
         Self {
             first: self.first.min(next.first),
             old_end: self.old_end.max(next_old_end),
             new_end: new_end.max(next.new_end),
+            columns,
         }
     }
 }

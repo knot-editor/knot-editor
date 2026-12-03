@@ -26,9 +26,13 @@ between this and how typing feels belongs to D237.
 |---|---|
 | `type_char_settled` | 3.1 ms |
 | `insert_newline_settled` | 3.1 ms |
+| `keystroke_long_line/type_char_unwrapped` | 6.5 ms |
+| `keystroke_long_line/type_char_wrapped` | 2.4 ms (120 columns) |
 
 Enter leaves the caret at column 0 and the indent query moves it to column 4
 only once the background parse lands, so the indent is not foreground work.
+The long-line benchmarks type in the middle of one 5 MB line of Rust, with the
+editor laid out and reporting what it shows, as in a minified file.
 
 ## Syntax stages (`stages`)
 

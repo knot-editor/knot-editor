@@ -3,7 +3,7 @@
 
 use std::ops::Range;
 
-use unicode_segmentation::UnicodeSegmentation;
+use unicode_segmentation::{GraphemeCursor, UnicodeSegmentation};
 
 use crate::buffer::BufferModel;
 
@@ -56,19 +56,21 @@ pub fn prev_boundary(model: &BufferModel, line: usize, col: usize) -> usize {
     if col == 0 {
         return 0;
     }
-    line_text(model, line)
-        .grapheme_indices(true)
-        .take_while(|(start, _)| *start < col)
-        .last()
-        .map_or(0, |(start, _)| start)
+    let text = line_text(model, line);
+    GraphemeCursor::new(col.min(text.len()), text.len(), true)
+        .prev_boundary(&text, 0)
+        .ok()
+        .flatten()
+        .unwrap_or(0)
 }
 
 /// Next grapheme-cluster boundary after `col` on `line`; line end if at the end.
 pub fn next_boundary(model: &BufferModel, line: usize, col: usize) -> usize {
     let text = line_text(model, line);
-    text.grapheme_indices(true)
-        .map(|(start, _)| start)
-        .find(|start| *start > col)
+    GraphemeCursor::new(col.min(text.len()), text.len(), true)
+        .next_boundary(&text, 0)
+        .ok()
+        .flatten()
         .unwrap_or(text.len())
 }
 

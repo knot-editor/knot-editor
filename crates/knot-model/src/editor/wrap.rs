@@ -13,7 +13,7 @@ use std::ops::Range;
 use unicode_segmentation::UnicodeSegmentation;
 use unicode_width::UnicodeWidthStr;
 
-use crate::buffer::LineChange;
+use crate::buffer::{ColumnChange, LineChange};
 use crate::theme::Highlight;
 
 /// What a view wraps lines to.
@@ -29,6 +29,9 @@ pub struct WrapWidth {
 pub struct LineWrap {
     /// Byte offsets where continuation rows start, ascending.
     breaks: Vec<usize>,
+    /// For each break, the offset of the grapheme that overflowed its row
+    /// and so decided it: the furthest the wrap had read.
+    decided: Vec<usize>,
     /// Cells continuation rows are indented by.
     indent: usize,
 }
@@ -89,52 +92,112 @@ pub fn index_at_or_before_cells(text: &str, column: usize, tab_size: usize) -> u
 pub fn wrap_line(text: &str, width: WrapWidth) -> LineWrap {
     let columns = width.columns.max(1);
     let tab_size = width.tab_size.max(1);
-    let graphemes: Vec<(usize, &str)> = text.grapheme_indices(true).collect();
-    let leading = graphemes
-        .iter()
-        .take_while(|(_, grapheme)| matches!(*grapheme, " " | "\t"))
-        .fold(0, |column, (_, grapheme)| {
+    let leading = text
+        .graphemes(true)
+        .take_while(|grapheme| matches!(*grapheme, " " | "\t"))
+        .fold(0, |column, grapheme| {
             column + cells(grapheme, column, tab_size)
         });
-    let indent = if leading * 2 <= columns { leading } else { 0 };
-
-    let mut breaks = Vec::new();
-    let mut row_start = 0;
-    let mut available = columns;
-    let mut used = 0;
-    // The offset after the last whitespace following text on this row, and
-    // the index of the grapheme there.
-    let mut opportunity: Option<(usize, usize)> = None;
-    let mut content = false;
-    let mut index = 0;
-    while let Some(&(at, grapheme)) = graphemes.get(index) {
-        let width = cells(grapheme, used, tab_size);
-        if matches!(grapheme, " " | "\t") {
-            used += width;
-            if content {
-                opportunity = Some((at + grapheme.len(), index + 1));
-            }
-            index += 1;
-            continue;
-        }
-        if used + width > available && at > row_start {
-            let (start, resume) = opportunity.unwrap_or((at, index));
-            breaks.push(start);
-            row_start = start;
-            index = resume;
-            available = columns - indent;
-            used = 0;
-            opportunity = None;
-            content = false;
-            continue;
-        }
-        used += width;
-        content = true;
-        index += 1;
+    let mut wrap = LineWrap {
+        indent: if leading * 2 <= columns { leading } else { 0 },
+        ..LineWrap::default()
+    };
+    wrap_rows(text, width, 0, &mut wrap, |_| false);
+    if wrap.breaks.is_empty() {
+        wrap.indent = 0;
     }
-    LineWrap {
-        indent: if breaks.is_empty() { 0 } else { indent },
-        breaks,
+    wrap
+}
+
+/// Wrap `text` again after `change` replaced bytes of it, given `old`, its
+/// wrap before. Breaks decided before the change stay; wrapping resumes at
+/// the last of them and stops at the first break past the change that the
+/// old wrap also had, moved by the change, since every row after it is the
+/// same.
+fn rewrap_line(old: LineWrap, text: &str, width: WrapWidth, change: ColumnChange) -> LineWrap {
+    let kept = old
+        .decided
+        .iter()
+        .position(|at| *at >= change.start)
+        .unwrap_or(old.decided.len());
+    if kept == 0 {
+        return wrap_line(text, width);
+    }
+    let moved = |at: &usize| at + change.new_end - change.old_end;
+    let after = old.breaks.partition_point(|at| *at <= change.old_end);
+    let mut wrap = LineWrap {
+        breaks: old.breaks[..kept].to_vec(),
+        decided: old.decided[..kept].to_vec(),
+        indent: old.indent,
+    };
+    let mut resumed = None;
+    wrap_rows(text, width, old.breaks[kept - 1], &mut wrap, |start| {
+        if start <= change.new_end {
+            return false;
+        }
+        let before = start + change.old_end - change.new_end;
+        resumed = old.breaks[after..]
+            .binary_search(&before)
+            .ok()
+            .map(|index| after + index);
+        resumed.is_some()
+    });
+    if let Some(index) = resumed {
+        wrap.breaks
+            .extend(old.breaks[index + 1..].iter().map(moved));
+        wrap.decided
+            .extend(old.decided[index + 1..].iter().map(moved));
+    }
+    wrap
+}
+
+/// Wrap `text` from the row starting at `row_start`, the line's first row at
+/// 0, pushing each break to `wrap`, until the text ends or `resume` is true
+/// for a break.
+fn wrap_rows(
+    text: &str,
+    width: WrapWidth,
+    mut row_start: usize,
+    wrap: &mut LineWrap,
+    mut resume: impl FnMut(usize) -> bool,
+) {
+    let columns = width.columns.max(1);
+    let tab_size = width.tab_size.max(1);
+    let mut available = if row_start == 0 {
+        columns
+    } else {
+        columns - wrap.indent
+    };
+    'rows: loop {
+        let mut used = 0;
+        // The offset after the last whitespace following text on this row.
+        let mut opportunity: Option<usize> = None;
+        let mut content = false;
+        for (at, grapheme) in text[row_start..].grapheme_indices(true) {
+            let at = row_start + at;
+            let width = cells(grapheme, used, tab_size);
+            if matches!(grapheme, " " | "\t") {
+                used += width;
+                if content {
+                    opportunity = Some(at + grapheme.len());
+                }
+                continue;
+            }
+            if used + width > available && at > row_start {
+                let start = opportunity.unwrap_or(at);
+                wrap.breaks.push(start);
+                wrap.decided.push(at);
+                if resume(start) {
+                    return;
+                }
+                row_start = start;
+                available = columns - wrap.indent;
+                continue 'rows;
+            }
+            used += width;
+            content = true;
+        }
+        return;
     }
 }
 
@@ -743,6 +806,17 @@ impl WrapMap {
             return;
         };
         let wrap = |line| wrap_line(&text(line), width);
+        // A change within one line rewraps from where it changed it.
+        if let Some(change) = change
+            && let Some(columns) = change.columns
+            && self.lines.len() == old_count
+            && let Some(old) = self.lines.get_mut(change.first)
+        {
+            let old = std::mem::take(old);
+            self.lines[change.first] = rewrap_line(old, &text(change.first), width, columns);
+            self.rebuild_rows(change.first);
+            return;
+        }
         let change = change.filter(|change| {
             let fits = self.lines.len() == old_count
                 && change.old_end <= old_count
@@ -1048,6 +1122,7 @@ mod tests {
                 first,
                 old_end,
                 new_end,
+                columns: None,
             })
         };
         let mut map = WrapMap::new(5);
@@ -1190,6 +1265,7 @@ mod tests {
                 first,
                 old_end,
                 new_end,
+                columns: None,
             })
         };
         let mut map = WrapMap::new(5);
@@ -1262,5 +1338,60 @@ mod tests {
             model.replace(0..0, "x").unwrap();
         }
         assert_eq!(model.line_changes_since(0), None);
+    }
+
+    /// A replacement of characters `at..at + removed` of a line by `text`.
+    type LineEdit = (usize, usize, String);
+
+    fn rewrap_after(original: &str, edits: &[Vec<LineEdit>], columns: usize) {
+        let width = WrapWidth {
+            columns,
+            tab_size: 4,
+        };
+        let mut model = BufferModel::from_text(original);
+        let mut map = WrapMap::new(1);
+        map.set_width(Some(width), 1, |_| model.text());
+        for commits in edits {
+            let revision = model.revision();
+            for (at, removed, text) in commits {
+                let current = model.text();
+                let offset = |chars: usize| {
+                    current
+                        .char_indices()
+                        .nth(chars)
+                        .map_or(current.len(), |(offset, _)| offset)
+                };
+                let start = offset(*at);
+                let end = offset(at + removed).max(start);
+                model.replace(start..end, text).unwrap();
+            }
+            let change = model.line_changes_since(revision);
+            if model.revision() != revision {
+                assert!(change.is_some_and(|change| change.columns.is_some()));
+            }
+            map.edit(1, change, |_| model.text());
+            assert_eq!(map.lines()[0], wrap_line(&model.text(), width));
+        }
+    }
+
+    proptest::proptest! {
+        #![proptest_config(proptest::prelude::ProptestConfig::with_cases(256))]
+
+        /// Rewrapping a line after edits within it, one commit or several,
+        /// matches wrapping it whole.
+        #[test]
+        fn rewrapping_one_line_matches_wrapping_it_whole(
+            original in "[ab \t é漢]{0,300}",
+            edits in proptest::collection::vec(
+                proptest::collection::vec(
+                    (0..320usize, 0..6usize, "[ab \t é漢]{0,8}"),
+                    1..4,
+                ),
+                1..6,
+            ),
+            columns in 1..24usize,
+        ) {
+            rewrap_after(&original, &edits, columns);
+        }
     }
 }
