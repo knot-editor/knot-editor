@@ -25,5 +25,10 @@ caret at the start of the first line.
 | Knot | `8e0f01b4` | Backspace | 56.4 ms | 66.0 ms | 52.2 ms | 67.8 ms |
 | Zed | 1.31.0 | `a` | 31.1 ms | 41.0 ms | 14.1 ms | 42.1 ms |
 | Zed | 1.31.0 | Backspace | 30.6 ms | 39.5 ms | 20.6 ms | 41.2 ms |
+| Sublime Text | Build 4215 | `a` | 32.4 ms | 48.7 ms | 11.8 ms | 49.2 ms |
+| Sublime Text | Build 4215 | Backspace | 26.0 ms | 33.9 ms | 14.9 ms | 37.6 ms |
 
-Each row is 10 presses after 6 warmup presses.
+Each row is 10 presses after 6 warmup presses. Sublime Text highlighted the
+file with its Rust syntax, but its unsaved buffer had lost the first `/` of
+line 1, so it typed before `/!` rather than `//!`; rerun on separate copies
+per editor.
