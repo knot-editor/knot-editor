@@ -118,7 +118,10 @@ refreshes.
 
 Implementation context: the tab is a composite whose layout is an editor
 member for the query (`gutter: false`), a toolbar with `toggled` actions, an
-editor for globs, and the generated view from checkpoint 4. Mirror the
+editor for globs, and the generated view from checkpoint 4. File names are
+`bold` and line numbers, right-aligned, `text` decorations in colors the
+package defines (`search.fileName`, `search.lineNumber`), as the checkpoint 4
+test view showed. Mirror the
 `@knot/find` toggles (`extensions/@knot/find/src/extension.ts`).
 
 ### 6. Hardening and docs
