@@ -72,6 +72,15 @@ were not taken (`just grep-bench-cold`). Peak memory is 130–185 MiB against
 
 ### 2. Popup prototype
 
+Implemented; the review gate is pending. `files.searchText` searches several
+roots with one line limit, through the file index where it covers a root.
+The picker gained two native features for it: an `onQuery` answer may bring
+its own sections (a header per file), and `toggles` beside the field whose
+state travels with each query (`picker.toggle`, bound to ⌥⌘C/W/R by the
+package). `@knot/search` registers Find in Files (⌘⇧F), lists up to 200
+lines, and opens a match selected. Limitation: a sectioned picker lays out
+every row without virtualization, which the 200-line cap keeps cheap.
+
 Deliverables: a `knot.files` text search operation over the workspace roots,
 and a `@knot/search` package with a Find in Files command. It opens a picker
 with `onQuery` showing file sections and match rows with highlighted ranges;
