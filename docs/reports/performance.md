@@ -27,8 +27,16 @@ caret at the start of the first line.
 | Zed | 1.31.0 | Backspace | 30.6 ms | 39.5 ms | 20.6 ms | 41.2 ms |
 | Sublime Text | Build 4215 | `a` | 32.4 ms | 48.7 ms | 11.8 ms | 49.2 ms |
 | Sublime Text | Build 4215 | Backspace | 26.0 ms | 33.9 ms | 14.9 ms | 37.6 ms |
+| VS Code | 1.105.1 | `a` | 26.7 ms | 29.2 ms | 22.9 ms | 33.0 ms |
+| VS Code | 1.105.1 | Backspace | 25.4 ms | 29.4 ms | 23.6 ms | 30.1 ms |
 
-Each row is 10 presses after 6 warmup presses. Sublime Text highlighted the
-file with its Rust syntax, but its unsaved buffer had lost the first `/` of
-line 1, so it typed before `/!` rather than `//!`; rerun on separate copies
-per editor.
+Each row is 10 presses after 6 warmup presses, all with Rust highlighting.
+The editor setups differed in ways a rerun should even out, with a separate
+copy of the file per editor:
+
+- Zed and VS Code had Vim mode on. Zed's first warmup `a` switched it to
+  insert mode; VS Code was put in insert mode by hand.
+- Sublime Text's unsaved buffer had lost the first `/` of line 1, so it typed
+  before `/!` rather than `//!`.
+- VS Code's caret was at the end of `//! ` on line 15, and rust-analyzer had
+  failed to start, so no language server ran.
