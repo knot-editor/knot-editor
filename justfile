@@ -67,6 +67,24 @@ perf-latency +args:
     swiftc -O scripts/perf-latency.swift -o "$target/perf/perf-latency" && \
     "$target/perf/perf-latency" "$@"
 
+# Time launch to settled content and read memory of an app (name, bundle id, or executable), the same way for every editor: [-v] [-n runs] [--prepare command] <app> [file]
+[positional-arguments]
+perf-open +args:
+    target=$(cargo metadata --format-version 1 --no-deps | python3 -c 'import json, sys; print(json.load(sys.stdin)["target_directory"])') && \
+    mkdir -p "$target/perf" && \
+    swiftc -O scripts/perf-open.swift -o "$target/perf/perf-open" && \
+    "$target/perf/perf-open" "$@"
+
+# The same for a release Knot in a fresh throwaway profile per run: [path]
+perf-open-knot path="":
+    cargo build --release -p knot-app
+    target=$(cargo metadata --format-version 1 --no-deps | python3 -c 'import json, sys; print(json.load(sys.stdin)["target_directory"])') && \
+    profile="$target/perf/profile" && \
+    mkdir -p "$target/perf" && \
+    swiftc -O scripts/perf-open.swift -o "$target/perf/perf-open" && \
+    env -u XDG_CONFIG_HOME HOME="$profile" "$target/perf/perf-open" --prepare "rm -rf '$profile' && mkdir -p '$profile'" \
+        "$target/release/knot"{{ if path == "" { "" } else { " " + quote(join(invocation_directory(), path)) } }}
+
 # Run the core-operation benchmarks (Criterion; save a baseline with `just bench -- --save-baseline <name>`)
 bench *args:
     cargo bench -p knot-core -p knot-model -- {{args}}
