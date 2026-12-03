@@ -107,7 +107,8 @@ Deliverables:
 
 Progress: small-file typing latency is measured for all four editors ✅ (in
 the report); one run each is enough to rank, so setups were not evened out.
-Profiling Knot's typing gap is next.
+Knot's typing run is profiled ✅; confirming the frame-presentation suspect
+is next.
 
 Validation: none beyond reproducibility; the report names the commands that
 produced each number.

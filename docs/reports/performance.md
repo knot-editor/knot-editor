@@ -40,6 +40,27 @@ The setups differed in these ways, all too small to explain Knot's gap:
 - VS Code's caret was at the end of `//! ` on line 15, and rust-analyzer had
   failed to start, so no language server ran.
 
+### Where Knot's typing time goes
+
+A samply profile of 40 presses (58 ms median, the same as unprofiled):
+
+```sh
+env -u XDG_CONFIG_HOME HOME=<empty dir> samply record --save-only \
+    --unstable-presymbolicate -o knot-typing.json.gz -- target/release/knot <file>
+just perf-latency knot 40   # while it runs; quit Knot to save, `samply load` to view
+```
+
+On the main thread, a key is handled within 2 ms and its frame is drawn
+between about 6 and 20 ms after it; after that the thread is idle. A draw
+takes 4.8 ms median (10.9 ms p90), no more than a caret-blink redraw, and
+about one key in two draws a second frame. So roughly 37 ms of the 57 ms
+comes after Knot's draw, in presenting the frame.
+
+gpui-pre 0.3.11 paces frames with `CAMetalDisplayLink` on macOS 14 and later
+and leaves its `preferredFrameLatency` at the default, which presents each
+frame some refreshes after it is drawn; Zed paces with `CVDisplayLink`. That
+is the leading suspect for the gap, not yet confirmed.
+
 ## Findings
 
 Ranked by what a user feels.
@@ -47,8 +68,10 @@ Ranked by what a user feels.
 1. **Typing is about 30 ms slower than in the other editors.** Knot's median
    keystroke-to-frame latency in a small file is 56–58 ms against 25–32 ms
    for Zed, Sublime Text, and VS Code, almost two frames at 60 Hz. The model
-   work is 3.4 ms (`keystroke` in [benchmarks](benchmarks.md)), so the time
-   goes elsewhere. Next: profile a typing run.
+   work is 3.4 ms (`keystroke` in [benchmarks](benchmarks.md)) and the main
+   thread is done about 20 ms after the key; the rest is frame presentation
+   (see above). Next: confirm by setting `preferredFrameLatency` to 1 in a
+   local gpui patch and re-measuring.
 2. **An empty session takes about 960 ms to its first frame**, about 670 ms
    of it in config and extension admission (`just perf-startup`, one run).
 3. **Opening one file reads it twice.**
