@@ -140,39 +140,12 @@ Each starts from nvim-treesitter's `queries/<lang>/` for its grammar. The gap
 fills extend the existing package's `languages.ts`, `src/queries/`, and
 `test/` folders.
 
-### 1. Language setting defaults (built; review gate pending)
+### 1. Language setting defaults ✅
 
-Deliverables:
-
-- An optional `settings` field on language registrations, applied as
-  lifecycle-owned defaults with the precedence above.
-- The extension API type and the languages API doc.
-
-Validation:
-
-- Model tests for the precedence order, removal on unregister and teardown,
-  and rejection of undefined keys and invalid values.
-- A package test showing a registered default resolving for a document of
-  that language.
-
-Review gate: `just check`. Then, in personal config, register a language with
-`settings: { "editor.insertSpaces": false }` and confirm Enter indents with a
-tab in a file of that language.
-
-**Implementation context:**
-
-- `crates/knot-model/src/languages.rs`: `LanguageDefinition`, and how the
-  registry stores definitions per lifecycle.
-- `crates/knot-model/src/settings.rs`: `SettingsStore::find` and `get`, plus a
-  defaults layer keyed by language and lifecycle, mirroring how
-  `remove_lifecycle` drops definitions.
-- The registration handler in `src/app/languages.rs` and
-  `src/app/extensions/host/handlers.rs`, which validates through the store and
-  removes the layer on unregister and teardown.
-- `DocumentInfo.indentation` must recompare when defaults change, as it does
-  for writes (`docs/architecture/extension-host.md#settings`).
-- The TS type lives where `LanguageDefinition` is declared under
-  `extensions/lib`.
+A registration's `settings` map supplies lifecycle-owned defaults that rank
+below any user entry with at least one fact and above global user values; see
+[languages API](../extension-api/languages-and-themes.md#setting-defaults).
+The architecture doc is updated in the wrap-up.
 
 ### 2. Make
 
