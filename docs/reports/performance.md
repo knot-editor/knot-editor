@@ -40,6 +40,22 @@ The setups differed in these ways, all too small to explain Knot's gap:
 - VS Code's caret was at the end of `//! ` on line 15, and rust-analyzer had
   failed to start, so no language server ran.
 
+### Large file
+
+The generated 10 MB Rust file (`large-10mb.rs` from `just perf-fixtures`, a
+repeated seven-line function), caret at the start, a separate copy per
+editor. Knot and Zed only.
+
+| Editor | Version | Key | Median | p95 | Min | Max |
+|---|---|---|---|---|---|---|
+| Knot | `1ed649f8` | `a` | 631.6 ms | 663.4 ms | 55.3 ms | 681.7 ms |
+| Knot | `1ed649f8` | Backspace | 636.8 ms | 693.5 ms | 51.4 ms | 871.0 ms |
+| Zed | 1.31.0 | `a` | 25.1 ms | 28.8 ms | 16.4 ms | 32.3 ms |
+| Zed | 1.31.0 | Backspace | 24.0 ms | 26.2 ms | 18.4 ms | 37.3 ms |
+
+Knot's first presses after opening took 51–69 ms, as in the small file; from
+about the twelfth press on (counting warmup), every press took 595–871 ms.
+
 ### Where Knot's typing time goes
 
 A samply profile of 40 presses (58 ms median, the same as unprofiled):
@@ -64,12 +80,15 @@ a local patch left typing unchanged (56.5 ms median), so it is not the cause.
 
 Ranked by what a user feels.
 
-1. **Typing is about 30 ms slower than in the other editors.** Knot's median
+1. **Typing in a 10 MB file takes about 640 ms per key**, against 25 ms in
+   Zed. It starts at small-file speed and degrades within seconds of
+   opening; cause not yet profiled.
+2. **Typing is about 30 ms slower than in the other editors.** Knot's median
    keystroke-to-frame latency in a small file is 56–58 ms against 25–32 ms
    for Zed, Sublime Text, and VS Code, almost two frames at 60 Hz. The model
    work is 3.4 ms (`keystroke` in [benchmarks](benchmarks.md)) and the main
    thread is done about 20 ms after the key; the rest is frame presentation
    (see above), cause not yet found.
-2. **An empty session takes about 960 ms to its first frame**, about 670 ms
+3. **An empty session takes about 960 ms to its first frame**, about 670 ms
    of it in config and extension admission (`just perf-startup`, one run).
-3. **Opening one file reads it twice.**
+4. **Opening one file reads it twice.**
