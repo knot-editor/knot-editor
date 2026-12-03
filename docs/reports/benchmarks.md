@@ -24,8 +24,8 @@ between this and how typing feels belongs to D237.
 
 | Benchmark | Time |
 |---|---|
-| `type_char_settled` | 3.4 ms |
-| `insert_newline_settled` | 3.4 ms |
+| `type_char_settled` | 3.1 ms |
+| `insert_newline_settled` | 3.1 ms |
 
 Enter leaves the caret at column 0 and the indent query moves it to column 4
 only once the background parse lands, so the indent is not foreground work.
@@ -35,12 +35,12 @@ only once the background parse lands, so the indent is not foreground work.
 | Benchmark | Time |
 |---|---|
 | `syntax_50k_rust/full_parse` | 85 ms |
-| `syntax_50k_rust/incremental_reparse` | 6.3 ms (two edits: type and delete) |
+| `syntax_50k_rust/incremental_reparse` | 6.0 ms (two edits: type and delete) |
 | `syntax_50k_rust/indent_line` | 8 µs |
-| `syntax_50k_rust/highlights_visible_window` | 82 µs (60 lines) |
-| `syntax_50k_rust/highlights_after_top_level_error` | 82 µs (60 lines, after a stray `a` before the first `fn`) |
-| `syntax_50k_rust/fold_starts_after_top_level_error` | 43 µs (the same) |
-| `syntax_50k_rust/fold_regions` | 38 ms (includes an edit and its reparse, about 3 ms) |
+| `syntax_50k_rust/highlights_visible_window` | 80 µs (60 lines) |
+| `syntax_50k_rust/highlights_after_top_level_error` | 80 µs (60 lines, after a stray `a` before the first `fn`) |
+| `syntax_50k_rust/fold_starts_after_top_level_error` | 41 µs (the same) |
+| `syntax_50k_rust/fold_regions` | 37 ms (includes an edit and its reparse, about 3 ms) |
 | `syntax_windowed_rust/rewindow` | 40 ms (two windows of about 140 KB, far apart) |
 | `syntax_markdown/full_parse_with_injections` | 135 ms |
 
@@ -48,18 +48,18 @@ only once the background parse lands, so the indent is not foreground work.
 
 | Benchmark | Time |
 |---|---|
-| `buffer_50k/insert_delete_char` | 0.50 µs |
-| `buffer_50k/snapshot_edited` | 63 ns |
-| `find_50k_rust/literal_all` | 0.56 ms |
+| `buffer_50k/insert_delete_char` | 0.48 µs |
+| `buffer_50k/snapshot_edited` | 62 ns |
+| `find_50k_rust/literal_all` | 0.55 ms |
 | `find_50k_rust/regex_all` | 2.2 ms |
 
 ## Files (`files`)
 
 | Benchmark | Time |
 |---|---|
-| `files_5k/walk` | 5.7 ms |
+| `files_5k/walk` | 5.4 ms |
 | `files_5k/index_query` | 0.40 ms |
-| `files_5k/text_search` | 54 ms |
+| `files_5k/text_search` | 55 ms |
 
 Walk and search run against the warm file cache. For timing a real directory
 or comparing with `rg`, use `just walk-bench` and `just grep-bench`.
