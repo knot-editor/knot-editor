@@ -28,7 +28,7 @@ point.
 
 ## Next up
 
-- D244 — Make, Dockerfile, and justfile languages.
+- D244 — Complete bundled languages.
 - D243 — Git languages and Knot as the git editor.
 - D247 — Changes inside a line.
 - D251 — Transient banners.
@@ -496,18 +496,6 @@ These build on [version control](architecture/version-control.md).
     and a Select Keymap Preset picker. Decide whether first launch asks for a
     preset.
 
-- **D132 — Editing data for the remaining bundled languages**
-  - Depends on: none
-  - Description: Comment and bracket data exist only for Rust, TypeScript and
-    JavaScript, Python, TOML, SQL, and Markdown. CSS, Go, Java, JSON,
-    JSONC, shell script, and YAML register without it in
-    their packages (`@knot/language-css`, `-go`, `-java`, `-json`,
-    `-shellscript`, `-yaml`), so editing commands treat
-    them as having no comments or brackets. HTML has its block comment, which
-    Markdown's injected HTML blocks need, but no brackets. Do it when daily
-    editing in one of those languages misses toggle comment or auto-closing:
-    add the data with per-language behavior tests.
-
 - **D243 — Git languages and Knot as the git editor**
   - Depends on: none
   - Description: Git's own files open as plain text, and Knot can't be
@@ -522,14 +510,13 @@ These build on [version control](architecture/version-control.md).
     tree-sitter; start by choosing a source per grammar, vendoring generated
     parsers into a Knot grammar crate where needed.
 
-- **D244 — Make, Dockerfile, and justfile languages**
+- **D244 — Complete bundled languages** 🚧
   - Depends on: none
-  - Description: Makefiles, Dockerfiles, and justfiles open as plain text.
-    Register `make`, `dockerfile`, and `just` with nvim-treesitter queries and
-    editing data. `tree-sitter-make` is current, but the Dockerfile and just
-    crates are old bindings, so choose a grammar source first, vendoring if
-    needed, as D243 does. Make recipes need real tabs, and a new Makefile would
-    indent with spaces: a language needs a default for `editor.insertSpaces`.
+  - Description: Bring every bundled language to full support (highlights,
+    editing data, indents, folds, symbols), add Make, Dockerfile, just, INI,
+    C, C++, Lua, Ruby, Kotlin, and Swift, give languages setting defaults, and
+    settle the SQL grammar's size. Plan:
+    [d244-complete-bundled-languages](plans/d244-complete-bundled-languages.md).
 
 - **D131 — Richer language editing data**
   - Depends on: none
