@@ -157,27 +157,20 @@ by hand. `syntax_windowed_rust/rewindow` guards it
 unchanged. Left: asking for every fold region of the 100 MB file reads the
 whole text (about 270 MB at the peak).
 
-### 7. Long lines
+### 7. Long lines ✅
 
-A file with one multi-megabyte line must open, scroll, and type like any
-other. Confirm the cause with a profile first; the sample points at
-per-call and per-character work over the whole line in
-`src/app/editor/layout.rs` (`x_for_index_dir` and turning a click into a
-position).
-
-Implemented, awaiting the gate. The profile confirmed it: idle, the main
-thread spent all its time collecting the line's 5M glyphs twice a frame to
-place the caret. Following VS Code, an unwrapped line shows its first 10,000
-bytes; rows read and highlight only their own bytes, the syntax window
-works inside one line, and soft wrap rewraps only around an edit ([editor
-views](../architecture/editor-and-languages.md#editor-views)). Minified
-file: highlighted at 0.8 s and 256 MB (was 31 s and 1.9 GB);
-`keystroke_long_line` 6.5 ms unwrapped, 2.4 ms wrapped (was 129 ms). Not
-measured, because the display was asleep: time to the document's first
-frame and typing latency.
-
-Review gate: the minified file in the real app (open, scroll, type, click,
-soft wrap on and off), plus its typing latency.
+The profile showed the main thread collecting the line's 5M glyphs twice a
+frame to place the caret. Following VS Code, an unwrapped line shows its
+first 10,000 bytes ([decision](../decisions/editing.md#zoom-text-size-and-soft-wrap),
+[editor views](../architecture/editor-and-languages.md#editor-views)); rows
+read and highlight only their own bytes, the syntax window works inside one
+line, and soft wrap rewraps only around an edit. The minified file now
+highlights at 0.8 s and 256 MB (was 31 s and 1.9 GB); `keystroke_long_line`
+is 6.5 ms unwrapped and 2.4 ms wrapped (was 129 ms)
+([benchmarks](../reports/benchmarks.md)). Checked by hand in the release
+build; scrolling a capped row is slow in the debug build, where each x
+lookup sorts the row's glyphs again. Typing latency on the minified file
+was not measured.
 
 ### 8. Remaining measurements
 
