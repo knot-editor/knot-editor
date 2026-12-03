@@ -116,11 +116,21 @@ impl BufferModel {
     /// Where a window reaching back to `offset` starts: the nearest line at
     /// or before it that starts with content at column 0, so the parse
     /// rarely starts inside a construct, looking back at most another margin;
-    /// else the start of `offset`'s line.
+    /// else the start of `offset`'s line. Inside a line that starts more than
+    /// a margin before `offset`, the window starts after the last `;` or `}`
+    /// before it, where code minified onto one line usually starts a
+    /// statement, or at `offset` when there is none.
     fn window_start(&self, offset: usize) -> usize {
         let snapshot = self.buffer.snapshot();
         let first = self.buffer.line_of_offset(offset);
         let limit = offset.saturating_sub(WINDOW_MARGIN);
+        if self.buffer.line_start(first) < limit {
+            let offset = self.char_floor(offset);
+            let before = self.read(self.char_floor(limit)..offset);
+            return before
+                .rfind([';', '}'])
+                .map_or(offset, |at| offset - before.len() + at + 1);
+        }
         let mut line = first;
         loop {
             let start = self.buffer.line_start(line);
@@ -140,14 +150,28 @@ impl BufferModel {
     }
 
     /// Where a window reaching forward to `offset` ends: the start of the
-    /// next line, or the end of the text.
+    /// next line, or the end of the text, unless that is more than a margin
+    /// past `offset`, then `offset` itself.
     fn window_end(&self, offset: usize) -> usize {
         let line = self.buffer.line_of_offset(offset);
-        if line + 1 < self.buffer.line_count() {
+        let end = if line + 1 < self.buffer.line_count() {
             self.buffer.line_start(line + 1)
         } else {
             self.buffer.len()
+        };
+        if end - offset > WINDOW_MARGIN {
+            self.char_floor(offset)
+        } else {
+            end
         }
+    }
+
+    /// The character boundary at or before `offset`.
+    fn char_floor(&self, mut offset: usize) -> usize {
+        while !self.buffer.is_char_boundary(offset) {
+            offset -= 1;
+        }
+        offset
     }
 }
 

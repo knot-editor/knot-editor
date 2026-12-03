@@ -62,8 +62,8 @@ touches.
 - [Editing commands](decisions/editing.md#editing-commands): VS Code behavior
   and bindings; detected indentation becomes a document-scoped setting.
 - [Zoom, text size, and soft wrap](decisions/editing.md#zoom-text-size-and-soft-wrap):
-  one application zoom level; wrapping by monospace cells; row and logical-line
-  movement.
+  one application zoom level; wrapping by monospace cells; unwrapped lines cut
+  at 10,000 bytes; row and logical-line movement.
 - [Typography](decisions/editing.md#typography): `font.*` settings per scope;
   line height as a multiple of the font's height; terminal ligatures only for
   punctuation runs.

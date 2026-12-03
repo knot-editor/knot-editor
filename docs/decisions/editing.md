@@ -152,6 +152,16 @@ pending change queue belongs to extension delivery and one view's consumption
 would hide changes from the next. Toggle Soft Wrap writes a document-scoped
 setting so every view of a document agrees and the choice ends with it.
 
+An unwrapped line shows only its first 10,000 bytes, as VS Code stops
+rendering at 10,000 characters, because shaping, painting, and positioning a
+whole line grow with its length: a 5 MB minified line left Knot unresponsive.
+Wrapping over-long lines regardless of the setting would keep all of the text
+on screen, but overrides the user's choice; shaping only the horizontally
+visible slice keeps one row but has to estimate where the slice starts from
+cells, which drifts with wide characters, and touches every x computation.
+Soft wrap shows the rest and stays fast, because rewrapping stays near the
+edit and parsing near the rows on screen.
+
 Movement that wrapping changes exists twice, as Emacs pairs `next-line` under
 `line-move-visual` with `next-logical-line`: row movement by default, as VS Code
 and Zed do, and logical twins, so a keymap such as a Vim mode chooses per key.

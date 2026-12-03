@@ -49,7 +49,8 @@ Presentation metadata stays in the application and refers to core range IDs. A m
 commit advances the public revision once and invalidates the snapshot cache;
 the caller that committed notifies the `Buffer` entity, which reaches every
 observing view. The model also records the line range each of
-its recent revisions replaced, as a `LineChange`, so a view that lays lines
+its recent revisions replaced, as a `LineChange` that also names the bytes
+changed when the change stays within one line, so a view that lays lines
 out, such as a wrapping editor, composes the changes since the revision it
 last followed and updates only those lines, or every line when it fell behind
 the retained history. All text mutation paths enforce the model's
@@ -203,7 +204,10 @@ BufferEdit log ---> AnchoredRangeStore::stabilize
   megabyte. Each editor reports the bytes it shows as it lays out; the
   window is their union plus 64 KB on each side, one span of the root tree's
   included ranges per editor area, each starting at a line with content at
-  column 0. Before any editor lays out it covers the top. The window moves
+  column 0, or, inside a line that starts more than a margin earlier, just
+  after the last `;` or `}` within that margin, so one minified line windows
+  too. Before any editor
+  lays out it covers the top. The window moves
   when an editor shows text within 32 KB of its edge, or a span serves no
   editor (one closed); edits shift it like the tree. Outside the window
   there are no highlights, and brackets, indentation, and the syntax family

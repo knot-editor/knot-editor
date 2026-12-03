@@ -85,13 +85,23 @@ completion popup, and the gutter, which shows a line's number and marker on
 its first row. Each row is shaped as its own slice of the line, and nothing
 scrolls sideways while wrapping. The view rewraps only the lines the model
 reports changed since it last followed it
-([core and buffers](core-and-buffers.md#application-buffer-ownership)), and
+([core and buffers](core-and-buffers.md#application-buffer-ownership)), within
+a line changed in place from the last row the edit can move until the rows
+meet the old ones again, and
 every line when the width, text size, zoom, or tab size changes, keeping the
 top row's text at the top. A caret at an offset where a row breaks shows at
 the start of the next row. Toggle Soft Wrap writes the opposite of the
 resolved value scoped to the view's document, so every view of the document
 follows and the value ends with it; a view without a document reports the
 command unavailable.
+
+Without wrapping, a line longer than 10,000 bytes (`SHOWN_LINE_LEN`) shows only
+its first 10,000, as VS Code stops rendering a line; soft wrap shows the rest.
+The cap applies to the row a view shows (`EditorState::shown_row`), so
+painting, the caret, selections, and hit testing stay bounded, while editing
+and movement keep the whole line; a caret past the cap shows at the shown
+text's end. Painting and geometry read and highlight only the bytes of each
+row, and editors report those bytes as what they show.
 
 Up, Down, Page Up and Down, Home, smart Home, and End move and select by row,
 keeping the caret's display cell across rows; End on a row that does not end its line

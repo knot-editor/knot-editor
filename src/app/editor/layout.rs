@@ -93,7 +93,7 @@ impl EditorView {
         px(row.indent as f32 * self.cell_width)
     }
 
-    /// Shape `row`, whose line's content is `text`, with its highlight runs.
+    /// Shape `row`, which shows `text`, with its highlight runs.
     pub(super) fn shape_row(
         &self,
         editor: &Editor,
@@ -102,13 +102,10 @@ impl EditorView {
         window: &Window,
         cx: &App,
     ) -> ShapedLine {
-        let runs = slice_runs(
-            &self.line_runs(editor, row.line, text, cx),
-            row.range.clone(),
-        );
+        let runs = self.row_runs(editor, row.line, row.range.clone(), text, cx);
         shape_editor_line(
             window,
-            text[row.range.clone()].to_owned().into(),
+            text.to_owned().into(),
             px(self.metrics.font_size),
             &runs,
             editor.tab_size(self.model.read(cx), cx),
@@ -133,16 +130,46 @@ impl EditorView {
         cx: &App,
     ) -> Pixels {
         let model = self.model.read(cx);
-        let text = line_text(model, row.line);
+        let text = row_text(model, row);
         let shaped = self.shape_row(editor, row, &text, window, cx);
-        let row_text = &text[row.range.clone()];
         let col = col.clamp(row.range.start, row.range.end) - row.range.start;
-        x_for_index_dir(&shaped, col, row_text, editor.tab_size(model, cx))
-            + self.row_x(editor, row, row_text, shaped.width)
+        GlyphXs::new(&shaped, &text, editor.tab_size(model, cx)).x(col)
+            + self.row_x(editor, row, &text, shaped.width)
     }
 
-    /// Text runs for `line`, whose content is `text`, from the view's
-    /// highlight layers: syntax, then decorations.
+    /// Text runs for the bytes `cols` of `line`, which hold `text`, from the
+    /// view's highlight layers: syntax, then decorations.
+    pub(super) fn row_runs(
+        &self,
+        editor: &Editor,
+        line: usize,
+        cols: Range<usize>,
+        text: &str,
+        cx: &App,
+    ) -> Vec<TextRun> {
+        let theme = theme(cx);
+        let syntax = self.syntax_layer(editor, self.model.read(cx), line, cols.clone(), theme);
+        let decorations: Vec<Vec<HighlightSpan>> = decoration_layers(editor, line, theme)
+            .into_iter()
+            .map(|layer| {
+                layer
+                    .into_iter()
+                    .filter(|span| span.range.start < cols.end && span.range.end > cols.start)
+                    .map(|span| HighlightSpan {
+                        range: span.range.start.saturating_sub(cols.start)
+                            ..span.range.end - cols.start,
+                        style: span.style,
+                    })
+                    .collect()
+            })
+            .collect();
+        let mut layers = vec![syntax.as_slice()];
+        layers.extend(decorations.iter().map(Vec::as_slice));
+        runs_for(text, &layers, theme, &self.font)
+    }
+
+    /// Text runs for `line`, whose content is `text`.
+    #[cfg(test)]
     pub(super) fn line_runs(
         &self,
         editor: &Editor,
@@ -150,12 +177,7 @@ impl EditorView {
         text: &str,
         cx: &App,
     ) -> Vec<TextRun> {
-        let theme = theme(cx);
-        let syntax = self.syntax_layer(editor, self.model.read(cx), line, theme);
-        let decorations = decoration_layers(editor, line, theme);
-        let mut layers = vec![syntax.as_slice()];
-        layers.extend(decorations.iter().map(Vec::as_slice));
-        runs_for(text, &layers, theme, &self.font)
+        self.row_runs(editor, line, 0..text.len(), text, cx)
     }
 
     /// The text, runs, and band of block row `index`.
@@ -234,18 +256,21 @@ impl EditorView {
         });
     }
 
-    /// The syntax highlights on `line`, relative to its start.
+    /// The syntax highlights on the bytes `cols` of `line`, relative to
+    /// their start.
     fn syntax_layer(
         &self,
         editor: &Editor,
         model: &BufferModel,
         line: usize,
+        cols: Range<usize>,
         theme: &Theme,
     ) -> Vec<HighlightSpan> {
         let Some(generation) = model.syntax_generation() else {
             return Vec::new();
         };
-        let range = model.line_range(line);
+        let start = model.line_range(line).start;
+        let range = start + cols.start..start + cols.end;
         if range.is_empty() {
             return Vec::new();
         }
@@ -282,7 +307,7 @@ impl EditorView {
 
     /// The caret's x within the text area, before horizontal scroll.
     pub(super) fn caret_x(&self, editor: &Editor, window: &Window, cx: &App) -> Pixels {
-        let row = editor.row(self.model.read(cx), editor.caret_row());
+        let row = editor.shown_row(self.model.read(cx), editor.caret_row());
         self.x_in_row(editor, &row, editor.caret().1, window, cx) + px(editor.scroll_x())
     }
 
@@ -298,25 +323,20 @@ impl EditorView {
         cx: &App,
     ) -> (usize, usize) {
         let model = self.model.read(cx);
-        let row = editor.row(model, index);
+        let row = editor.shown_row(model, index);
         if row.range.is_empty() {
             return (row.line, row.range.start);
         }
-        let text = line_text(model, row.line);
+        let text = row_text(model, &row);
         let shaped = self.shape_row(editor, &row, &text, window, cx);
-        let row_text = &text[row.range.clone()];
-        let tab_size = editor.tab_size(model, cx);
-        let offset = self.row_x(editor, &row, row_text, shaped.width) + px(editor.scroll_x());
-        let col = row_text
+        let xs = GlyphXs::new(&shaped, &text, editor.tab_size(model, cx));
+        let offset = self.row_x(editor, &row, &text, shaped.width) + px(editor.scroll_x());
+        let col = text
             .grapheme_indices(true)
             .map(|(i, _)| i)
-            .chain(row.last.then_some(row_text.len()))
+            .chain(row.last.then_some(text.len()))
             .min_by(|a, b| {
-                let distance = |index| {
-                    f32::from(
-                        (x_for_index_dir(&shaped, index, row_text, tab_size) + offset - x).abs(),
-                    )
-                };
+                let distance = |index| f32::from((xs.x(index) + offset - x).abs());
                 distance(*a).total_cmp(&distance(*b))
             })
             .unwrap_or(0);
@@ -387,19 +407,12 @@ fn decoration_layers(editor: &Editor, line: usize, theme: &Theme) -> Vec<Vec<Hig
         .collect()
 }
 
-pub(super) fn slice_runs(runs: &[TextRun], range: Range<usize>) -> Vec<TextRun> {
-    let mut start = 0;
-    runs.iter()
-        .filter_map(|run| {
-            let run_range = start..start + run.len;
-            start = run_range.end;
-            let len = run_range
-                .end
-                .min(range.end)
-                .saturating_sub(run_range.start.max(range.start));
-            (len > 0).then(|| TextRun { len, ..run.clone() })
-        })
-        .collect()
+/// The text `row` shows.
+pub(super) fn row_text(model: &BufferModel, row: &Row) -> String {
+    model.read(
+        to_flat_byte(model, row.line, row.range.start)
+            ..to_flat_byte(model, row.line, row.range.end),
+    )
 }
 
 /// Tab stops every `tab_size` columns are a rendering projection; source byte
@@ -418,6 +431,28 @@ pub(super) fn expand_tabs(text: &str, tab_size: usize) -> String {
         }
     }
     out
+}
+
+/// [`expand_tabs`], with each byte index of `text`, and its end, mapped to
+/// its index in the result.
+fn expand_tabs_mapped(text: &str, tab_size: usize) -> (String, Vec<usize>) {
+    let mut out = String::new();
+    let mut map = Vec::with_capacity(text.len() + 1);
+    let mut column = 0;
+    for grapheme in text.graphemes(true) {
+        if grapheme == "\t" {
+            map.push(out.len());
+            let count = tab_size - column % tab_size;
+            out.extend(std::iter::repeat_n(' ', count));
+            column += count;
+        } else {
+            map.extend(out.len()..out.len() + grapheme.len());
+            out.push_str(grapheme);
+            column += 1;
+        }
+    }
+    map.push(out.len());
+    (out, map)
 }
 
 pub(super) fn shape_editor_line(
@@ -552,79 +587,107 @@ pub(super) fn char_is_strong_rtl(ch: char) -> bool {
         || (0xFE70..=0xFEFF).contains(&c) // Arabic presentation forms-B
 }
 
-/// Direction-aware `x_for_index`. gpui's `ShapedLine::x_for_index` walks
-/// glyphs in visual order assuming increasing logical indices — correct for
-/// pure LTR, broken for RTL where Core Text reorders glyphs so visual order
-/// has DECREASING logical indices.
+/// Direction-aware x positions of one shaped row, sorted once so each
+/// lookup is a binary search. gpui's `ShapedLine::x_for_index` walks glyphs
+/// in visual order assuming increasing logical indices — correct for pure
+/// LTR, broken for RTL where Core Text reorders glyphs so visual order has
+/// DECREASING logical indices.
 ///
-/// This function detects the direction of the character AT `index` (the char
+/// A lookup detects the direction of the character AT `index` (the char
 /// after the boundary) rather than relying on per-run heuristics, because
 /// gpui merges CTRuns by font — a single `ShapedRun` can contain both RTL
 /// and LTR glyphs (e.g. an Arabic line with embedded English, where the
 /// surrounding spaces share the same font as the English text).
 ///
 /// For an LTR character at `index`: the caret is at the LEFT edge of that
-/// character's glyph (find the glyph with `index == target`).
+/// character's glyph (the first glyph with `index >= target`).
 /// For an RTL character at `index`: the caret is at the LEFT edge of the
 /// glyph with the LARGEST index < `index` (the char before the boundary
 /// in logical order, which sits to the RIGHT in visual order).
 ///
-/// Special cases: `index == 0` returns `s.width` for RTL-base lines (right
-/// edge) or `px(0.)` for LTR; `index >= s.len` is the mirror.
-///
-/// Uses only public fields: `LineLayout.runs`, `ShapedRun.glyphs`,
-/// `ShapedGlyph.index`, `ShapedGlyph.position`, `LineLayout.width`,
-/// `LineLayout.len`.
+/// Special cases: `index == 0` is `width` for RTL-base lines (right edge) or
+/// `px(0.)` for LTR; `index >= len` is the mirror.
+pub(super) struct GlyphXs<'a> {
+    shaped: &'a ShapedLine,
+    /// The text as shaped: the row's text with tabs expanded.
+    text: std::borrow::Cow<'a, str>,
+    /// Each byte index of the row's text in `text`, when tabs expanded it.
+    expanded: Option<Vec<usize>>,
+    /// Each glyph's index and x, sorted by index and stable in visual order.
+    glyphs: Vec<(usize, Pixels)>,
+    rtl_base: bool,
+}
+
+impl<'a> GlyphXs<'a> {
+    pub(super) fn new(shaped: &'a ShapedLine, text: &'a str, tab_size: usize) -> Self {
+        let (text, expanded): (std::borrow::Cow<'a, str>, _) = if text.contains('\t') {
+            let (expanded_text, map) = expand_tabs_mapped(text, tab_size);
+            (expanded_text.into(), Some(map))
+        } else {
+            (text.into(), None)
+        };
+        let mut glyphs: Vec<(usize, Pixels)> = shaped
+            .runs
+            .iter()
+            .flat_map(|run| run.glyphs.iter())
+            .map(|glyph| (glyph.index, glyph.position.x))
+            .collect();
+        glyphs.sort_by_key(|(index, _)| *index);
+        let rtl_base = is_rtl_line(&text);
+        Self {
+            shaped,
+            text,
+            expanded,
+            glyphs,
+            rtl_base,
+        }
+    }
+
+    /// The x of byte `index` of the row's text.
+    pub(super) fn x(&self, index: usize) -> Pixels {
+        let s = self.shaped;
+        let index = self
+            .expanded
+            .as_ref()
+            .map_or(index, |map| map[index.min(map.len() - 1)]);
+        if index == 0 {
+            return if self.rtl_base { s.width } else { px(0.) };
+        }
+        if index >= s.len {
+            return if self.rtl_base { px(0.) } else { s.width };
+        }
+        let rtl = self.text[index..]
+            .chars()
+            .next()
+            .map(char_is_strong_rtl)
+            .unwrap_or(self.rtl_base);
+        let first_at = |index: usize| self.glyphs.partition_point(|(at, _)| *at < index);
+        if !rtl {
+            // A grapheme boundary can fall after a single glyph representing
+            // an entire emoji/ZWJ cluster. In that case there is no glyph
+            // *at* the boundary: use the next glyph's left edge, or the
+            // line's right edge at end-of-line. Falling back to the preceding
+            // glyph's position would paint the caret on the emoji's left
+            // edge.
+            return self
+                .glyphs
+                .get(first_at(index))
+                .map_or(s.width, |(_, x)| *x);
+        }
+        match first_at(index).checked_sub(1) {
+            Some(before) => self.glyphs[first_at(self.glyphs[before].0)].1,
+            None if self.rtl_base => px(0.),
+            None => s.width,
+        }
+    }
+}
+
+/// The x of byte `index` of `line_str`, shaped as `s`; see [`GlyphXs`].
 pub(super) fn x_for_index_dir(
     s: &ShapedLine,
     index: usize,
     line_str: &str,
     tab_size: usize,
 ) -> Pixels {
-    let expanded;
-    let (index, line_str) = if line_str.contains('\t') {
-        let mapped = expand_tabs(&line_str[..index], tab_size).len();
-        expanded = expand_tabs(line_str, tab_size);
-        (mapped, expanded.as_str())
-    } else {
-        (index, line_str)
-    };
-    let rtl_base = is_rtl_line(line_str);
-    if index == 0 {
-        return if rtl_base { s.width } else { px(0.) };
-    }
-    if index >= s.len {
-        return if rtl_base { px(0.) } else { s.width };
-    }
-
-    let rtl = line_str[index..]
-        .chars()
-        .next()
-        .map(char_is_strong_rtl)
-        .unwrap_or(rtl_base);
-
-    let all_glyphs: Vec<&ShapedGlyph> = s.runs.iter().flat_map(|r| r.glyphs.iter()).collect();
-
-    if !rtl {
-        // A grapheme boundary can fall after a single glyph representing an
-        // entire emoji/ZWJ cluster. In that case there is no glyph *at* the
-        // boundary: use the next glyph's left edge, or the line's right edge
-        // at end-of-line. Falling back to the preceding glyph's position
-        // would paint the caret on the emoji's left edge.
-        return all_glyphs
-            .iter()
-            .filter(|g| g.index >= index)
-            .min_by_key(|g| g.index)
-            .map_or(s.width, |g| g.position.x);
-    }
-
-    let mut best: Option<Pixels> = None;
-    let mut best_idx: i64 = -1;
-    for g in &all_glyphs {
-        if (g.index as i64) < (index as i64) && (g.index as i64) > best_idx {
-            best_idx = g.index as i64;
-            best = Some(g.position.x);
-        }
-    }
-    best.unwrap_or(if rtl_base { px(0.) } else { s.width })
+    GlyphXs::new(s, line_str, tab_size).x(index)
 }

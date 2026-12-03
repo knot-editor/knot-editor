@@ -189,6 +189,30 @@ fn windows_start_at_a_line_with_content_at_column_zero() {
     );
 }
 
+#[test]
+fn a_single_long_line_parses_only_around_what_shows() {
+    let mut text = String::new();
+    let mut i = 0;
+    while text.len() <= 2 * WINDOWED_SYNTAX_LEN {
+        text.push_str(&format!("fn f{i}(x: u32) -> u32 {{ x + 1 }} "));
+        i += 1;
+    }
+    let mut model = BufferModel::from_text(text);
+    model.set_syntax(rust_syntax());
+    settle(&mut model);
+    let at = model.text().find("fn f30000(").unwrap();
+    model.set_visible_range(1, at..at + 3_000);
+    settle(&mut model);
+    let window = model.syntax_for_test().unwrap().window().unwrap();
+    assert_eq!(window.len(), 1);
+    assert!(window[0].start > 0 && window[0].start < at);
+    assert!(window[0].len() < 4 * WINDOW_MARGIN);
+    assert_eq!(
+        names(&model, at..at + "fn f30000".len()),
+        [("fn".into(), "keyword"), ("f30000".into(), "function")]
+    );
+}
+
 fn insert(model: &mut BufferModel, at: usize, text: &str) {
     let edits = [TextEdit {
         range: ByteRange {

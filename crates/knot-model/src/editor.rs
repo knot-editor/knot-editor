@@ -36,7 +36,7 @@ pub use folding::FoldReveal;
 pub use input::unit_range;
 pub use paste::PasteRequest;
 pub use recording::RecordedCommand;
-pub use rows::{DecorationFill, Row, decoration_fills};
+pub use rows::{DecorationFill, Row, SHOWN_LINE_LEN, decoration_fills};
 pub use text::*;
 pub use wrap::{
     Block, BlockLine, BlockRow, WrapWidth, cells_before, index_at_cells, index_at_or_before_cells,
@@ -1083,14 +1083,16 @@ impl EditorState {
     /// a large buffer parses around them. Returns whether its syntax window
     /// moved, so the owner notifies the buffer.
     pub fn report_visible_range(&self, buffer: &mut BufferModel) -> bool {
-        let lines = self.visible_lines();
-        let lines = lines.start.min(buffer.line_count() - 1)..lines.end.min(buffer.line_count());
-        let end = if lines.is_empty() {
-            buffer.len()
+        let rows = self.visible_rows();
+        let range = if rows.is_empty() {
+            buffer.len()..buffer.len()
         } else {
-            buffer.line_range(lines.end - 1).end
+            let first = self.shown_row(buffer, rows.start);
+            let last = self.shown_row(buffer, rows.end - 1);
+            to_flat_byte(buffer, first.line, first.range.start)
+                ..to_flat_byte(buffer, last.line, last.range.end)
         };
-        buffer.set_visible_range(self.key, buffer.line_range(lines.start).start..end)
+        buffer.set_visible_range(self.key, range)
     }
 
     /// The row the caret shows on.

@@ -306,7 +306,7 @@ impl EditorView {
     /// Where a menu opened from the keyboard appears: below the caret.
     pub(crate) fn caret_menu_position(&self, window: &Window, cx: &App) -> Point<Pixels> {
         let editor = self.editor.read(cx);
-        let row = editor.row(self.model.read(cx), editor.caret_row());
+        let row = editor.shown_row(self.model.read(cx), editor.caret_row());
         point(
             self.text_bounds().origin.x + self.x_in_row(editor, &row, editor.caret().1, window, cx),
             self.bounds.origin.y
@@ -520,7 +520,7 @@ impl EntityInputHandler for EditorView {
         let model = self.model.read(cx);
         let start = flat_utf16_to_position(model, range_utf16.start);
         let end = flat_utf16_to_position(model, range_utf16.end);
-        let row = editor.row(model, editor.wrap().row_of(start.0, start.1));
+        let row = editor.shown_row(model, editor.wrap().row_of(start.0, start.1));
         let top = element_bounds.origin.y
             + px((row.index as f32 - editor.scroll_top()) * self.metrics.line_height);
         let x0 = self.x_in_row(editor, &row, start.1, window, cx);

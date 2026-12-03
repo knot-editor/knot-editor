@@ -4,6 +4,10 @@
 use super::wrap::WrapWidth;
 use super::*;
 
+/// How many bytes of an unwrapped line a view shows; the rest shows with
+/// soft wrap on.
+pub const SHOWN_LINE_LEN: usize = 10_000;
+
 /// One visual row: the bytes of a buffer line that it shows.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Row {
@@ -153,6 +157,22 @@ impl EditorState {
             last: rows.start + sub + 1 == rows.end,
             indent: self.wrap.indent(line, sub),
         }
+    }
+
+    /// Visual row `index` as a view shows it: while rows don't wrap, a line
+    /// longer than [`SHOWN_LINE_LEN`] bytes shows only its first ones, so
+    /// shaping and painting it stays bounded.
+    pub fn shown_row(&self, model: &BufferModel, index: usize) -> Row {
+        let mut row = self.row(model, index);
+        if self.wrap.width().is_none() && row.range.len() > SHOWN_LINE_LEN {
+            let line_start = model.line_range(row.line).start;
+            let mut end = row.range.start + SHOWN_LINE_LEN;
+            while !model.is_char_boundary(line_start + end) {
+                end -= 1;
+            }
+            row.range.end = end;
+        }
+        row
     }
 
     /// One indentation level from the `editor.insertSpaces` and

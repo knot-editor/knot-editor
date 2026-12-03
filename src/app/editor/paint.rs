@@ -429,9 +429,8 @@ impl Element for EditorElement {
             let rows = editor.visible_rows();
             let lines = editor.visible_lines();
             view.cache_syntax(model, lines.clone());
-            // Each line is read and highlighted once, then sliced per row.
+            // Each row reads and highlights only the bytes it shows.
             let mut vis: Vec<PaintRow> = Vec::new();
-            let mut line: Option<(usize, String, Vec<TextRun>)> = None;
             let mut blocks: Vec<BlockPaint> = Vec::new();
             let mut gaps: Vec<GapPaint> = Vec::new();
             for index in rows.clone() {
@@ -451,16 +450,11 @@ impl Element for EditorElement {
                 if editor.wrap().zone_row(index).is_some() {
                     continue;
                 }
-                let row = editor.row(model, index);
-                if line.as_ref().is_none_or(|(at, ..)| *at != row.line) {
-                    let text = line_text(model, row.line);
-                    let runs = view.line_runs(editor, row.line, &text, cx);
-                    line = Some((row.line, text, runs));
-                }
-                let (_, text, runs) = line.as_ref().expect("the row's line was just read");
+                let row = editor.shown_row(model, index);
+                let text = row_text(model, &row);
                 vis.push(PaintRow {
-                    text: text[row.range.clone()].to_owned(),
-                    runs: slice_runs(runs, row.range.clone()),
+                    runs: view.row_runs(editor, row.line, row.range.clone(), &text, cx),
+                    text,
                     folded: row.last && editor.is_fold_start(row.line),
                     row,
                 });

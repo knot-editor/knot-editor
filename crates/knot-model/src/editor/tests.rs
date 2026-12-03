@@ -13,6 +13,7 @@ mod folding;
 mod indentation;
 mod lines;
 mod paste;
+mod rows;
 mod save_hygiene;
 mod zones;
 
