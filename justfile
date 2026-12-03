@@ -59,7 +59,7 @@ perf-startup path="":
     sh -c "$prepare" && KNOT_LOG=knot::perf=info sh -c "$launch" 2>/dev/null && \
     grep 'knot::perf' "$profile/Library/Logs/Knot/knot.log"
 
-# Time keystroke to frame in a running app's window (name or bundle id), the same way for every editor: [-v] <app> [presses]
+# Time keystroke to frame in a running app's window (name or bundle id), the same way for every editor: [-v] <app> [presses] [type|page]
 [positional-arguments]
 perf-latency +args:
     target=$(cargo metadata --format-version 1 --no-deps | python3 -c 'import json, sys; print(json.load(sys.stdin)["target_directory"])') && \

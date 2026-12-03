@@ -1,14 +1,14 @@
 // Keystroke-to-frame latency of a running app, measured from outside it so
 // every editor is timed the same way.
 //
-// Usage: perf-latency [-v] <app name or bundle id> [presses]
+// Usage: perf-latency [-v] <app name or bundle id> [presses] [type|page]
 //
 // With -v it prints every press with its latency and the bounding box of the
 // pixels it changed (one box around all changes in the frame).
 //
 // Brings the app to the front, places its front window at a fixed size on
 // the main display, then alternately types `a` and Backspace into it as
-// system keyboard events. ScreenCaptureKit captures the window at up to
+// system keyboard events, or with `page` presses Page Down and Page Up. ScreenCaptureKit captures the window at up to
 // 120 Hz; a press's latency is from posting the key to the display time of
 // the first frame whose pixels differ from the frame before the key. Any
 // change counts, so keep the mouse still. Each press first waits for late
@@ -25,6 +25,8 @@ import ScreenCaptureKit
 
 let keyA: CGKeyCode = 0x00
 let keyDelete: CGKeyCode = 0x33
+let keyPageDown: CGKeyCode = 0x79
+let keyPageUp: CGKeyCode = 0x74
 let warmupPresses = 6
 let frameTimeout = 1.0
 /// How long late repaints of a press can take.
@@ -262,10 +264,15 @@ func report(_ name: String, _ samples: [Double]) {
 setvbuf(stdout, nil, _IONBF, 0)
 let verbose = CommandLine.arguments.contains("-v")
 let arguments = CommandLine.arguments.filter { $0 != "-v" }
-guard arguments.count >= 2 else { fail("usage: perf-latency [-v] <app name or bundle id> [presses]") }
+guard arguments.count >= 2 else { fail("usage: perf-latency [-v] <app name or bundle id> [presses] [type|page]") }
 let appName = arguments[1]
 let presses = arguments.count > 2 ? Int(arguments[2]) ?? 0 : 100
 guard presses > 0 else { fail("presses must be a positive number") }
+let mode = arguments.count > 3 ? arguments[3] : "type"
+guard let keys = ["type": (keyA, keyDelete), "page": (keyPageDown, keyPageUp)][mode] else {
+    fail("the keys are `type` or `page`")
+}
+let names = mode == "type" ? ("type", "delete") : ("page down", "page up")
 
 if !CGPreflightScreenCaptureAccess() {
     CGRequestScreenCaptureAccess()
@@ -298,7 +305,7 @@ guard hasKeyFocus(pid: app.processIdentifier, frame: placed) else { fail("could 
 
 /// Types `presses` keys into `window` and returns the latencies of each kind
 /// in milliseconds and the number of presses that changed no pixels.
-func measure(_ window: SCWindow, presses: Int) async throws -> (typed: [Double], deleted: [Double], missed: Int) {
+func measure(_ window: SCWindow, presses: Int) async throws -> (forward: [Double], back: [Double], missed: Int) {
     let configuration = SCStreamConfiguration()
     configuration.width = Int(window.frame.width)
     configuration.height = Int(window.frame.height)
@@ -313,22 +320,22 @@ func measure(_ window: SCWindow, presses: Int) async throws -> (typed: [Double],
     try await stream.startCapture()
     try await Task.sleep(for: .milliseconds(300))
 
-    var typed: [Double] = []
-    var deleted: [Double] = []
+    var forward: [Double] = []
+    var back: [Double] = []
     var missed = 0
     for index in 0..<(warmupPresses + presses) {
         try await Task.sleep(for: .seconds(settleTime))
         waiter.waitForQuiet()
-        let key = index.isMultiple(of: 2) ? keyA : keyDelete
+        let key = index.isMultiple(of: 2) ? keys.0 : keys.1
         let latency = await waiter.press(key)
         if verbose {
-            let kind = index < warmupPresses ? "warmup" : key == keyA ? "type" : "delete"
+            let kind = index < warmupPresses ? "warmup" : key == keys.0 ? names.0 : names.1
             let time = latency.map { String(format: "%.1f ms", milliseconds($0)) } ?? "no change"
             print("\(index + 1) \(kind) \(time) \(latency == nil ? "" : waiter.changed)")
         }
         if index >= warmupPresses {
             if let latency {
-                if key == keyA { typed.append(milliseconds(latency)) } else { deleted.append(milliseconds(latency)) }
+                if key == keys.0 { forward.append(milliseconds(latency)) } else { back.append(milliseconds(latency)) }
             } else {
                 missed += 1
             }
@@ -337,18 +344,18 @@ func measure(_ window: SCWindow, presses: Int) async throws -> (typed: [Double],
     // Leave the buffer as it was when the count of presses is odd.
     if !(warmupPresses + presses).isMultiple(of: 2) {
         waiter.waitForQuiet()
-        _ = await waiter.press(keyDelete)
+        _ = await waiter.press(keys.1)
     }
     try await stream.stopCapture()
-    return (typed, deleted, missed)
+    return (forward, back, missed)
 }
 
 print(
     "\(appName) window \"\(window.title ?? "")\" at \(NSScreen.screens[0].maximumFramesPerSecond) Hz:",
     "\(presses) presses after \(warmupPresses) warmup")
-let (typed, deleted, missed) = try await measure(window, presses: presses)
+let (forward, back, missed) = try await measure(window, presses: presses)
 
-report("type", typed)
-report("delete", deleted)
-report("all", typed + deleted)
+report(names.0, forward)
+report(names.1, back)
+report("all", forward + back)
 if missed > 0 { print("\(missed) presses changed no pixels within \(frameTimeout) s") }
