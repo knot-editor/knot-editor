@@ -128,7 +128,7 @@ fn levels(window: &Entity<KnotWindow>, cx: &TestAppContext) -> Vec<Vec<String>> 
             .iter()
             .map(|list| {
                 (0..list.visible().len())
-                    .map(|index| list.entry(index).unwrap().entry.name.clone())
+                    .map(|index| list.entry(index).unwrap().name().to_owned())
                     .collect()
             })
             .collect()
@@ -148,9 +148,8 @@ fn selected_row(window: &Entity<KnotWindow>, cx: &TestAppContext) -> Option<Stri
                 .list
                 .innermost()
                 .selected_entry()?
-                .entry
-                .name
-                .clone(),
+                .name()
+                .to_owned(),
         )
     })
 }
@@ -541,4 +540,143 @@ fn jumping_with_no_file_editor_does_nothing(cx: &mut TestAppContext) {
         dispatch_product_command(&window, native_window, "workbench.jump-to-breadcrumbs", cx);
     assert_ne!(wait_for_command(execution, cx), CommandOutcome::Completed);
     assert!(levels(&window, cx).is_empty());
+}
+
+const CODE: &str = "fn outer() {\n    fn inner() {}\n}\nfn other() {}\n";
+
+/// The fixture with `src/code.rs` open, its syntax giving function symbols,
+/// and its caret at `caret`.
+fn symbol_fixture(
+    caret: usize,
+    cx: &mut TestAppContext,
+) -> (Entity<KnotWindow>, gpui::AnyWindowHandle) {
+    let documents = install_globals(cx);
+    let (filesystems, provider) = memory_filesystems_with_provider();
+    provider
+        .seed_file(
+            ResourceUri::parse("mem://product/src/code.rs").unwrap(),
+            CODE.as_bytes(),
+        )
+        .unwrap();
+    cx.set_global(ApplicationFileSystems(filesystems));
+    let (window, native_window) = empty_product_window(&documents, cx);
+    window.update(cx, |window, cx| {
+        window.install_workspace(ResourceUri::parse("mem://product/").unwrap(), cx);
+        window.ensure_test_tool(true, cx);
+    });
+    settle(cx);
+    open(&window, native_window, "mem://product/src/code.rs", cx);
+    cx.update_window(native_window, |_, window, _| window.activate_window())
+        .unwrap();
+    let language = Arc::new(
+        knot_model::syntax::SyntaxLanguage::new("rust", "", "")
+            .unwrap()
+            .with_symbols("(function_item name: (identifier) @name) @definition.function")
+            .unwrap(),
+    );
+    let editor = cx.read(|cx| {
+        let workbench = window.read(cx).workbench.read(cx);
+        let tab = workbench.focused_pane().unwrap().active_tab();
+        workbench.editor(tab).unwrap().clone()
+    });
+    cx.update(|cx| {
+        let model = editor.read(cx).model().clone();
+        model.update(cx, |model, cx| {
+            model.set_syntax(
+                Some(knot_model::syntax::SyntaxState::new(
+                    language,
+                    Arc::new(|_| None),
+                )),
+                cx,
+            );
+        });
+        editor.update(cx, |view, cx| {
+            view.editor().update(cx, |editor, cx| {
+                editor.set_selection(caret, caret, knot_model::editor::Reveal::Nearest, cx)
+            })
+        });
+    });
+    // The strip reads symbols after a short delay.
+    cx.executor()
+        .advance_clock(std::time::Duration::from_millis(300));
+    settle(cx);
+    (window, native_window)
+}
+
+#[gpui::test]
+fn the_strip_follows_the_symbols_around_the_caret(cx: &mut TestAppContext) {
+    // Inside `inner`: the root, `src`, the file, `outer`, and `inner`.
+    let (window, native_window) = symbol_fixture(CODE.find("inner").unwrap(), cx);
+    assert!(bounds(native_window, "breadcrumb-4", cx).is_some());
+    assert!(bounds(native_window, "breadcrumb-5", cx).is_none());
+
+    // Between the functions only the file's segments remain.
+    let editor = cx.read(|cx| {
+        let workbench = window.read(cx).workbench.read(cx);
+        workbench
+            .editor(workbench.focused_pane().unwrap().active_tab())
+            .unwrap()
+            .clone()
+    });
+    let caret = CODE.find("other").unwrap();
+    cx.update(|cx| {
+        editor.update(cx, |view, cx| {
+            view.editor().update(cx, |editor, cx| {
+                editor.set_selection(caret, caret, knot_model::editor::Reveal::Nearest, cx)
+            })
+        })
+    });
+    assert!(bounds(native_window, "breadcrumb-3", cx).is_some());
+    assert!(bounds(native_window, "breadcrumb-4", cx).is_none());
+}
+
+#[gpui::test]
+fn a_symbol_segments_dropdown_lists_siblings_nests_children_and_jumps(cx: &mut TestAppContext) {
+    let (window, native_window) = symbol_fixture(CODE.find("inner").unwrap(), cx);
+    click_segment(native_window, "breadcrumb-3", cx);
+    assert_eq!(focus(&window, cx), crate::app::product::Focus::Popup);
+    assert_eq!(rows(&window, cx), ["outer", "other"]);
+    assert_eq!(selected_row(&window, cx).as_deref(), Some("outer"));
+
+    // Right opens the children of the selected symbol.
+    press(&window, native_window, "right", cx);
+    assert_eq!(levels(&window, cx), [vec!["outer", "other"], vec!["inner"]]);
+    press(&window, native_window, "left", cx);
+
+    // Enter jumps to the symbol's name and returns focus to the text.
+    press(&window, native_window, "down", cx);
+    press(&window, native_window, "enter", cx);
+    assert!(levels(&window, cx).is_empty());
+    assert_eq!(focus(&window, cx), crate::app::product::Focus::Workbench);
+    let caret = cx.read(|cx| {
+        let workbench = window.read(cx).workbench.read(cx);
+        let tab = workbench.focused_pane().unwrap().active_tab();
+        workbench
+            .editor(tab)
+            .unwrap()
+            .read(cx)
+            .editor()
+            .read(cx)
+            .selection(cx)
+            .1
+    });
+    assert_eq!(caret, CODE.find("other").unwrap());
+}
+
+#[gpui::test]
+fn right_from_the_file_segment_reaches_the_symbol_segments(cx: &mut TestAppContext) {
+    let (window, native_window) = symbol_fixture(CODE.find("inner").unwrap(), cx);
+    jump(&window, native_window, cx);
+    assert_eq!(segment(&window, cx), 2);
+    press(&window, native_window, "right", cx);
+    assert_eq!(segment(&window, cx), 3);
+    assert_eq!(rows(&window, cx), ["outer", "other"]);
+    // Right on a symbol with children opens them; on one without, it moves on.
+    press(&window, native_window, "down", cx);
+    press(&window, native_window, "right", cx);
+    assert_eq!(segment(&window, cx), 4);
+    assert_eq!(rows(&window, cx), ["inner"]);
+    // The last segment has nothing further.
+    press(&window, native_window, "right", cx);
+    assert_eq!(segment(&window, cx), 4);
 }

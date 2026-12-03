@@ -1,6 +1,10 @@
-//! The path segments an editor's breadcrumb strip shows.
+//! The segments an editor's breadcrumb strip shows: the file's path, then the
+//! symbols around the caret.
 
-use crate::resource::ResourceUri;
+use crate::{
+    resource::ResourceUri,
+    syntax::symbols::{DocumentSymbol, SymbolKind},
+};
 
 /// One breadcrumb: its label and the directory a click on it lists.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -56,6 +60,57 @@ pub fn segments(
         last.directory = uri.parent().unwrap_or_else(|| last.directory.clone());
     }
     chain
+}
+
+/// One symbol around the caret.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct SymbolSegment {
+    pub label: String,
+    pub kind: SymbolKind,
+    /// The symbol's index among its siblings at each depth, outermost first.
+    pub path: Vec<usize>,
+}
+
+/// The symbols of `symbols` that contain `offset`, outermost first.
+pub fn symbol_chain(symbols: &[DocumentSymbol], offset: usize) -> Vec<SymbolSegment> {
+    let mut chain: Vec<SymbolSegment> = Vec::new();
+    let mut level = symbols;
+    while let Some((index, symbol)) = level
+        .iter()
+        .enumerate()
+        .find(|(_, symbol)| symbol.range.start <= offset && offset < symbol.range.end)
+    {
+        let mut path = chain
+            .last()
+            .map_or_else(Vec::new, |parent| parent.path.clone());
+        path.push(index);
+        chain.push(SymbolSegment {
+            label: symbol.name.clone(),
+            kind: symbol.kind,
+            path,
+        });
+        level = &symbol.children;
+    }
+    chain
+}
+
+/// The symbols sharing a parent with the one at `path`, and its index among
+/// them. Empty when `symbols` no longer has the path, as after an edit.
+pub fn siblings<'a>(
+    symbols: &'a [DocumentSymbol],
+    path: &[usize],
+) -> (&'a [DocumentSymbol], usize) {
+    let Some((last, parents)) = path.split_last() else {
+        return (&[], 0);
+    };
+    let mut level = symbols;
+    for index in parents {
+        let Some(symbol) = level.get(*index) else {
+            return (&[], 0);
+        };
+        level = &symbol.children;
+    }
+    (level, (*last).min(level.len().saturating_sub(1)))
 }
 
 fn top(uri: &ResourceUri) -> ResourceUri {
@@ -143,5 +198,57 @@ mod tests {
         let outside = segments(&uri("mem://w/a/b.txt"), &[], Some(&home));
         assert_eq!(labels(&outside), ["/", "a", "b.txt"]);
         assert_eq!(outside[0].directory, uri("mem://w/"));
+    }
+
+    fn symbol(
+        name: &str,
+        range: std::ops::Range<usize>,
+        children: Vec<DocumentSymbol>,
+    ) -> DocumentSymbol {
+        DocumentSymbol {
+            name: name.to_owned(),
+            kind: SymbolKind::Function,
+            name_range: range.start..range.start + 1,
+            range,
+            children,
+        }
+    }
+
+    fn tree() -> Vec<DocumentSymbol> {
+        vec![
+            symbol(
+                "a",
+                0..10,
+                vec![symbol("a1", 2..5, vec![]), symbol("a2", 5..9, vec![])],
+            ),
+            symbol("b", 10..20, vec![]),
+        ]
+    }
+
+    #[test]
+    fn the_symbol_chain_runs_from_the_outermost_symbol_to_the_innermost() {
+        let symbols = tree();
+        let chain = symbol_chain(&symbols, 6);
+        let labels: Vec<_> = chain.iter().map(|s| s.label.as_str()).collect();
+        assert_eq!(labels, ["a", "a2"]);
+        assert_eq!(chain[1].path, [0, 1]);
+        // A boundary belongs to the symbol that starts there.
+        assert_eq!(symbol_chain(&symbols, 10)[0].label, "b");
+        assert_eq!(symbol_chain(&symbols, 0).len(), 1);
+        assert!(symbol_chain(&symbols, 20).is_empty());
+        assert!(symbol_chain(&[], 3).is_empty());
+    }
+
+    #[test]
+    fn siblings_are_the_symbols_of_the_same_parent() {
+        let symbols = tree();
+        let (found, index) = siblings(&symbols, &[0, 1]);
+        assert_eq!((found.len(), index), (2, 1));
+        assert_eq!(found[0].name, "a1");
+        let (top, index) = siblings(&symbols, &[1]);
+        assert_eq!((top.len(), index), (2, 1));
+        // A path an edit removed has no siblings.
+        assert!(siblings(&symbols, &[4, 0]).0.is_empty());
+        assert!(siblings(&symbols, &[]).0.is_empty());
     }
 }

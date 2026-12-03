@@ -117,7 +117,9 @@ previews the caret. See [semantic UI](../architecture/semantic-ui.md). An
 `@knot/outline` is a tree of the active editor's symbols, docked in `rightTop`
 and toggled with Cmd+3. See [semantic UI](../architecture/semantic-ui.md#extension-trees).
 
-### 6. Breadcrumb symbol segments
+### 6. Breadcrumb symbol segments (awaiting review)
+
+Implemented; the review gate below is pending.
 
 Deliverables: segments for the symbols around the caret after the file's,
 updated as the caret moves and as symbols change; a segment's dropdown lists

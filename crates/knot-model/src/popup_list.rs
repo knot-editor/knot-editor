@@ -1,6 +1,6 @@
-//! The state of an anchored popup that lists the entries of a directory: its
-//! rows, selection, and type-to-filter query. The application paints it and
-//! feeds it listings.
+//! The state of an anchored popup that lists the entries of a directory or the
+//! symbols of a document: its rows, selection, and type-to-filter query. The
+//! application paints it and feeds it listings.
 
 use std::ops::Range;
 
@@ -9,14 +9,40 @@ use crate::{
     filesystem::ResourceKind,
     matching::{MatchStyle, Matcher, Query},
     resource::ResourceUri,
+    syntax::symbols::DocumentSymbol,
 };
+
+/// One row of a list: a directory's entry, or a symbol with its children.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum PopupEntry {
+    Resource(ListedEntry),
+    Symbol(DocumentSymbol),
+}
+
+impl PopupEntry {
+    pub fn name(&self) -> &str {
+        match self {
+            Self::Resource(listed) => &listed.entry.name,
+            Self::Symbol(symbol) => &symbol.name,
+        }
+    }
+
+    /// Whether the row opens a nested list: a directory, or a symbol with
+    /// children.
+    pub fn nests(&self) -> bool {
+        match self {
+            Self::Resource(listed) => listed.entry.kind == ResourceKind::Directory,
+            Self::Symbol(symbol) => !symbol.children.is_empty(),
+        }
+    }
+}
 
 /// What the popup has of its directory.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum Listing {
     Loading,
     Failed(String),
-    Ready(Vec<ListedEntry>),
+    Ready(Vec<PopupEntry>),
 }
 
 /// A row that passes the query.
@@ -41,7 +67,8 @@ pub enum EscapeOutcome {
 /// One list of a directory's entries.
 #[derive(Debug)]
 pub struct ListPopup {
-    directory: ResourceUri,
+    /// The listed directory; `None` for a list of symbols.
+    directory: Option<ResourceUri>,
     /// The entry the list opens on, when it lists the folder of a file.
     current: Option<ResourceUri>,
     generation: u64,
@@ -62,7 +89,7 @@ impl ListPopup {
         styles: Vec<MatchStyle>,
     ) -> Self {
         Self {
-            directory,
+            directory: Some(directory),
             current,
             generation,
             styles,
@@ -73,13 +100,49 @@ impl ListPopup {
         }
     }
 
-    pub fn directory(&self) -> &ResourceUri {
-        &self.directory
+    /// A list of `symbols`, ready at once, selecting the one at `current`.
+    pub fn symbols(
+        symbols: &[DocumentSymbol],
+        current: Option<usize>,
+        styles: Vec<MatchStyle>,
+    ) -> Self {
+        let mut popup = Self {
+            directory: None,
+            current: None,
+            generation: 0,
+            styles,
+            listing: Listing::Ready(symbols.iter().cloned().map(PopupEntry::Symbol).collect()),
+            query: String::new(),
+            visible: Vec::new(),
+            selected: 0,
+        };
+        popup.refilter();
+        popup.select(current.unwrap_or(0));
+        popup
     }
 
-    /// A list of `directory` that shares this list's match styles.
-    fn child(&self, directory: ResourceUri, generation: u64) -> Self {
-        Self::new(directory, None, generation, self.styles.clone())
+    pub fn directory(&self) -> Option<&ResourceUri> {
+        self.directory.as_ref()
+    }
+
+    /// The nested list of the visible row `index`, if it nests. A directory's
+    /// awaits the listing `generation`.
+    fn child(&self, index: usize, generation: u64) -> Option<Self> {
+        let entry = self.entry(index)?;
+        if !entry.nests() {
+            return None;
+        }
+        Some(match entry {
+            PopupEntry::Resource(listed) => Self::new(
+                listed.entry.uri.clone(),
+                None,
+                generation,
+                self.styles.clone(),
+            ),
+            PopupEntry::Symbol(symbol) => {
+                Self::symbols(&symbol.children, None, self.styles.clone())
+            }
+        })
     }
 
     pub fn generation(&self) -> u64 {
@@ -105,14 +168,14 @@ impl ListPopup {
     }
 
     /// The entry of the visible row `index`.
-    pub fn entry(&self, index: usize) -> Option<&ListedEntry> {
+    pub fn entry(&self, index: usize) -> Option<&PopupEntry> {
         let Listing::Ready(entries) = &self.listing else {
             return None;
         };
         entries.get(self.visible.get(index)?.entry)
     }
 
-    pub fn selected_entry(&self) -> Option<&ListedEntry> {
+    pub fn selected_entry(&self) -> Option<&PopupEntry> {
         self.entry(self.selected()?)
     }
 
@@ -135,7 +198,7 @@ impl ListPopup {
                         listed.entry.name.to_lowercase(),
                     )
                 });
-                Listing::Ready(entries)
+                Listing::Ready(entries.into_iter().map(PopupEntry::Resource).collect())
             }
             Err(message) => Listing::Failed(message),
         };
@@ -146,7 +209,10 @@ impl ListPopup {
             self.selected = self
                 .visible
                 .iter()
-                .position(|row| &entries[row.entry].entry.uri == current)
+                .position(|row| {
+                    matches!(&entries[row.entry], PopupEntry::Resource(listed)
+                        if &listed.entry.uri == current)
+                })
                 .unwrap_or(0);
         }
         true
@@ -206,7 +272,7 @@ impl ListPopup {
                 })
                 .collect()
         } else {
-            let names: Vec<&str> = entries.iter().map(|e| e.entry.name.as_str()).collect();
+            let names: Vec<&str> = entries.iter().map(|e| e.name()).collect();
             Matcher::new()
                 .rank(&query, &names)
                 .into_iter()
@@ -246,7 +312,7 @@ impl PopupStack {
 
     /// Open the folder of the visible row `row` of list `level` as a list
     /// awaiting the listing `generation`, closing the lists beyond `level`.
-    /// The row becomes selected. Returns false for a file row.
+    /// The row becomes selected. Returns false for a row that does not nest.
     pub fn open_folder(&mut self, level: usize, row: usize, generation: u64) -> bool {
         if level >= self.levels.len() {
             return false;
@@ -254,13 +320,12 @@ impl PopupStack {
         self.levels.truncate(level + 1);
         let parent = &mut self.levels[level];
         parent.select(row);
-        let Some(listed) = parent.selected_entry() else {
+        let Some(child) = parent
+            .selected()
+            .and_then(|row| parent.child(row, generation))
+        else {
             return false;
         };
-        if listed.entry.kind != ResourceKind::Directory {
-            return false;
-        }
-        let child = parent.child(listed.entry.uri.clone(), generation);
         self.levels.push(child);
         true
     }
@@ -343,7 +408,7 @@ mod tests {
 
     fn names(popup: &ListPopup) -> Vec<&str> {
         (0..popup.visible().len())
-            .map(|index| popup.entry(index).unwrap().entry.name.as_str())
+            .map(|index| popup.entry(index).unwrap().name())
             .collect()
     }
 
@@ -360,8 +425,10 @@ mod tests {
     #[test]
     fn the_current_entry_starts_selected() {
         let found = popup(Some("beta.rs"));
-        assert_eq!(found.selected_entry().unwrap().entry.name, "beta.rs");
-        assert!(found.selected_entry().unwrap().ignored);
+        assert_eq!(found.selected_entry().unwrap().name(), "beta.rs");
+        assert!(
+            matches!(found.selected_entry(), Some(PopupEntry::Resource(listed)) if listed.ignored)
+        );
         let missing = popup(Some("gone.rs"));
         assert_eq!(missing.selected(), Some(0));
     }
@@ -404,7 +471,7 @@ mod tests {
         popup.move_selection(100);
         assert_eq!(popup.selected(), Some(4));
         popup.select(1);
-        assert_eq!(popup.selected_entry().unwrap().entry.name, "src");
+        assert_eq!(popup.selected_entry().unwrap().name(), "src");
         popup.select(9);
         assert_eq!(popup.selected(), Some(1));
     }
@@ -440,7 +507,7 @@ mod tests {
 
         assert!(stack.open_folder(0, 1, 8));
         assert_eq!(stack.levels().len(), 2);
-        assert_eq!(stack.innermost().directory(), &uri("d/src"));
+        assert_eq!(stack.innermost().directory(), Some(&uri("d/src")));
         assert_eq!(stack.innermost().listing(), &Listing::Loading);
         assert_eq!(stack.levels()[0].selected(), Some(1));
     }
@@ -453,7 +520,7 @@ mod tests {
         assert_eq!(stack.levels().len(), 3);
         assert!(stack.open_folder(0, 0, 10));
         assert_eq!(stack.levels().len(), 2);
-        assert_eq!(stack.innermost().directory(), &uri("d/Docs"));
+        assert_eq!(stack.innermost().directory(), Some(&uri("d/Docs")));
     }
 
     #[test]
@@ -495,5 +562,37 @@ mod tests {
         let mut stack = nested();
         stack.close_innermost();
         assert!(!stack.apply_listing(8, Ok(entries())));
+    }
+
+    fn symbol(name: &str, children: Vec<DocumentSymbol>) -> DocumentSymbol {
+        DocumentSymbol {
+            name: name.to_owned(),
+            kind: crate::syntax::symbols::SymbolKind::Function,
+            range: 0..1,
+            name_range: 0..1,
+            children,
+        }
+    }
+
+    #[test]
+    fn a_symbol_list_keeps_document_order_and_selects_the_current_symbol() {
+        let symbols = [symbol("zeta", vec![]), symbol("alpha", vec![])];
+        let popup = ListPopup::symbols(&symbols, Some(1), crate::matching::DEFAULT_STYLES.to_vec());
+        assert_eq!(names(&popup), ["zeta", "alpha"]);
+        assert_eq!(popup.selected(), Some(1));
+        assert!(popup.directory().is_none());
+    }
+
+    #[test]
+    fn a_symbol_with_children_opens_them_as_a_nested_list() {
+        let symbols = [
+            symbol("outer", vec![symbol("inner", vec![])]),
+            symbol("leaf", vec![]),
+        ];
+        let mut stack = PopupStack::new(ListPopup::symbols(&symbols, None, Vec::new()));
+        assert!(!stack.open_folder(0, 1, 5));
+        assert!(stack.open_folder(0, 0, 5));
+        assert_eq!(names(stack.innermost()), ["inner"]);
+        assert!(matches!(stack.innermost().listing(), Listing::Ready(_)));
     }
 }

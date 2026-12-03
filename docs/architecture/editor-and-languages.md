@@ -341,8 +341,11 @@ directory and from the authority's `/` otherwise. `EditorView` derives them
 from the document and the window's roots, which the workbench hands its
 editors, each time it lays out, so renames, moves, and root changes need no
 bookkeeping. A strip too narrow for the path drops its leading segments and
-keeps the file's. Painting never calls JavaScript, and the colors are the
-`breadcrumbs.*` keys.
+keeps the file's. After the file's segment come the names of the symbols
+around the caret, outermost first (`breadcrumbs::symbol_chain`). `EditorView`
+reads the document's symbols 150 ms after a change and keeps the last ones
+until it has newer, so the strip does not flicker while a parse runs. Painting
+never calls JavaScript, and the colors are the `breadcrumbs.*` keys.
 
 Clicking a segment opens a dropdown under it, owned by the window
 (`src/app/product/breadcrumbs.rs`), listing the segment's folder, or for the
@@ -365,12 +368,18 @@ closes all of them. Enter or a click on a file opens it in the editor's pane
 through the open path, as a preview when preview tabs are on; Shift+Enter
 opens it in a split to the right. Closing returns focus to the editor.
 
+A symbol segment's dropdown is a `ListPopup` of the symbols sharing its parent,
+in document order, with the segment's symbol selected. Right opens the children
+of a symbol that has them; Enter or a click jumps the caret to the symbol's
+name and returns focus to the editor.
+
 Jump to Breadcrumbs (`workbench.jump-to-breadcrumbs`, Alt+Home in the Knot
 preset while an editor has focus) opens the file segment's dropdown on the
 captured tab's editor. The editor builds the same request a click does, with
 an anchor per segment: under the segment, or at the top of the editor when the
-strip is hidden or has dropped the segment. At the outermost list, Left and
-Right on a file row replace the dropdown with the previous or next segment's.
+strip is hidden or has dropped the segment. At the outermost list, Left, and
+Right on a row that does not nest, replace the dropdown with the previous or
+next segment's, symbol segments included.
 
 ### Editor popovers
 

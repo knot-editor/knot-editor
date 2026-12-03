@@ -4,9 +4,22 @@ use super::*;
 use crate::app::convert::ThemePaint as _;
 use gpui_component::ElementExt as _;
 use knot_model::{
-    breadcrumbs::{Segment, segments},
+    breadcrumbs::{Segment, SymbolSegment, segments, symbol_chain},
     resource::ResourceUri,
+    syntax::symbols::DocumentSymbol,
 };
+use std::{sync::Arc, time::Duration};
+
+/// How long after the last change the strip waits before reading symbols.
+const SYMBOLS_DEBOUNCE: Duration = Duration::from_millis(150);
+
+/// The symbols of the text version the strip last read.
+#[derive(Default)]
+pub(super) struct BreadcrumbSymbols {
+    version: Option<(u64, Option<u64>)>,
+    symbols: Arc<[DocumentSymbol]>,
+    task: Option<Task<()>>,
+}
 
 /// The home directory as a resource, which paths outside the workspace roots
 /// start from when they are under it.
@@ -26,7 +39,11 @@ fn home() -> Option<&'static ResourceUri> {
 pub(crate) struct BreadcrumbClick {
     /// Every segment of the editor's path, outermost first.
     pub path: Vec<Segment>,
-    /// The segment whose dropdown opens.
+    /// The symbols around the caret, outermost first, after the path.
+    pub symbols: Vec<SymbolSegment>,
+    /// All the document's symbols, which the symbol segments index.
+    pub symbol_tree: Arc<[DocumentSymbol]>,
+    /// The segment, among the path and then the symbols, whose dropdown opens.
     pub index: usize,
     /// The file the editor shows.
     pub current: ResourceUri,
@@ -51,8 +68,46 @@ impl EditorView {
     pub(crate) fn set_workspace_roots(&mut self, roots: Vec<ResourceUri>, cx: &mut Context<Self>) {
         if self.workspace_roots.as_ref() != Some(&roots) {
             self.workspace_roots = Some(roots);
+            self.refresh_breadcrumb_symbols(cx);
             cx.notify();
         }
+    }
+
+    /// Read the document's symbols after a short delay, unless the strip has
+    /// the current ones or a read is already waiting.
+    pub(super) fn refresh_breadcrumb_symbols(&mut self, cx: &mut Context<Self>) {
+        if self.workspace_roots.is_none() || self.breadcrumb_symbols.task.is_some() {
+            return;
+        }
+        let version = self.model.read(cx).symbols_version();
+        if self.breadcrumb_symbols.version == Some(version) {
+            return;
+        }
+        self.breadcrumb_symbols.task = Some(cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(SYMBOLS_DEBOUNCE).await;
+            this.update(cx, |this, cx| {
+                let model = this.model.read(cx);
+                let version = model.symbols_version();
+                this.breadcrumb_symbols.symbols = model.document_symbols();
+                this.breadcrumb_symbols.version = Some(version);
+                this.breadcrumb_symbols.task = None;
+                cx.notify();
+            })
+            .ok();
+        }));
+    }
+
+    /// The symbols around the caret.
+    fn symbol_segments(&self, cx: &App) -> Vec<SymbolSegment> {
+        let caret = self.editor.read(cx).selection(cx).1;
+        symbol_chain(&self.breadcrumb_symbols.symbols, caret)
+    }
+
+    /// Move the caret to `offset`.
+    pub(crate) fn go_to_symbol(&mut self, offset: usize, cx: &mut Context<Self>) {
+        self.editor.update(cx, |editor, cx| {
+            editor.set_selection_checked(offset as u64, offset as u64, Reveal::Center, cx);
+        });
     }
 
     /// The strip above the text, or `None` for an editor with no file path or
@@ -65,7 +120,14 @@ impl EditorView {
         if !crate::app::settings::boolean(crate::app::settings::BREADCRUMBS_VISIBLE, cx) {
             return None;
         }
-        let (mut path, _) = self.breadcrumb_path(cx)?;
+        let (path, _) = self.breadcrumb_path(cx)?;
+        let files = path.len();
+        let mut labels: Vec<String> = path.into_iter().map(|segment| segment.label).collect();
+        labels.extend(
+            self.symbol_segments(cx)
+                .into_iter()
+                .map(|symbol| symbol.label),
+        );
         let theme = theme(cx);
         let muted = theme.paint_color(color::BREADCRUMBS_FOREGROUND);
         let active = theme.paint_color(color::BREADCRUMBS_ACTIVE_FOREGROUND);
@@ -91,33 +153,33 @@ impl EditorView {
         // A strip too narrow for the path drops its leading segments; the
         // file's segment always stays.
         let available = self.bounds.size.width;
-        let full = path.len();
+        let full = labels.len();
         let mut dropped = 0;
         if available > px(0.) {
             let separator = measure(SEPARATOR);
-            let widths: Vec<Pixels> = path
+            let widths: Vec<Pixels> = labels
                 .iter()
-                .map(|segment| measure(&segment.label) + padding * 2. + separator)
+                .map(|label| measure(label) + padding * 2. + separator)
                 .collect();
             let mut total: Pixels = widths.iter().copied().sum();
-            while dropped + 1 < path.len() && total > available - padding * 2. {
+            while dropped + 1 < files && total > available - padding * 2. {
                 total -= widths[dropped];
                 dropped += 1;
             }
-            path.drain(..dropped);
+            labels.drain(..dropped);
         }
-        let last = path.len() - 1;
+        let last = labels.len() - 1;
         let bounds = self.breadcrumb_bounds.clone();
         {
             let mut bounds = bounds.borrow_mut();
             bounds.clear();
             bounds.resize(full, Bounds::default());
         }
-        let children = path.into_iter().enumerate().flat_map(|(shown, segment)| {
+        let children = labels.into_iter().enumerate().flat_map(|(shown, label)| {
             let index = dropped + shown;
             let selector = format!("breadcrumb-{index}");
             let place = bounds.clone();
-            let label = div()
+            let segment = div()
                 .id(SharedString::from(selector.clone()))
                 .debug_selector(move || selector)
                 .on_prepaint(move |bounds, _, _| {
@@ -139,7 +201,7 @@ impl EditorView {
                 .rounded(crate::app::zoom::rems(crate::app::tokens::radius::SM))
                 .text_color(if shown == last { active } else { muted })
                 .hover(move |style| style.bg(hover))
-                .child(segment.label)
+                .child(label)
                 .into_any_element();
             let separator = (shown != last).then(|| {
                 div()
@@ -148,7 +210,7 @@ impl EditorView {
                     .child(SEPARATOR)
                     .into_any_element()
             });
-            [Some(label), separator].into_iter().flatten()
+            [Some(segment), separator].into_iter().flatten()
         });
         Some(
             div()
@@ -192,9 +254,10 @@ impl EditorView {
         cx: &App,
     ) -> Option<BreadcrumbClick> {
         let (path, current) = self.breadcrumb_path(cx)?;
+        let symbols = self.symbol_segments(cx);
         let shown = crate::app::settings::boolean(crate::app::settings::BREADCRUMBS_VISIBLE, cx);
         let bounds = self.breadcrumb_bounds.borrow();
-        let anchors = (0..path.len())
+        let anchors = (0..path.len() + symbols.len())
             .map(|segment| match bounds.get(segment) {
                 Some(bounds) if shown && bounds.size.width > px(0.) => bounds.bottom_left(),
                 _ => self.bounds.origin,
@@ -203,6 +266,8 @@ impl EditorView {
         Some(BreadcrumbClick {
             index: index.unwrap_or(path.len() - 1),
             path,
+            symbols,
+            symbol_tree: Arc::clone(&self.breadcrumb_symbols.symbols),
             current,
             anchors,
             window: window.window_handle(),

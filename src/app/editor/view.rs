@@ -1,6 +1,7 @@
 //! The view that renders an [`Editor`] and forwards pointer and platform
 //! text input to it.
 
+use super::breadcrumbs::BreadcrumbSymbols;
 use super::*;
 use crate::app::scrollbar::{self, Axis, Scroll};
 
@@ -82,6 +83,9 @@ pub struct EditorView {
     /// Where each breadcrumb segment of the last layout sits in the window,
     /// by its index in the strip.
     pub(super) breadcrumb_bounds: std::rc::Rc<std::cell::RefCell<Vec<Bounds<Pixels>>>>,
+    /// The symbols the strip shows around the caret, and the version of the
+    /// text they describe. They stay until newer ones are read.
+    pub(super) breadcrumb_symbols: BreadcrumbSymbols,
     #[cfg(test)]
     pub(super) paint_count: u64,
     _editor_subscription: Subscription,
@@ -128,6 +132,7 @@ impl EditorView {
                     this.show_end(cx);
                 }
             }
+            this.refresh_breadcrumb_symbols(cx);
             cx.notify();
         });
         // Settings resolve during layout, so any change only needs a repaint
@@ -179,6 +184,7 @@ impl EditorView {
             history_was_focused: false,
             workspace_roots: None,
             breadcrumb_bounds: Default::default(),
+            breadcrumb_symbols: BreadcrumbSymbols::default(),
             #[cfg(test)]
             paint_count: 0,
             _editor_subscription: editor_subscription,

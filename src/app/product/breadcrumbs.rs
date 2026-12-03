@@ -1,7 +1,7 @@
 //! The dropdown a click on a breadcrumb segment opens: a native list of the
-//! segment's directory, anchored under the segment. It holds focus in the
-//! `Popup` layer, narrows its rows as the user types, and opens the file of
-//! the chosen row.
+//! segment's directory, or a symbol segment's siblings, anchored under the
+//! segment. It holds focus in the `Popup` layer, narrows its rows as the user
+//! types, and opens the file or jumps to the symbol of the chosen row.
 
 use super::*;
 use std::{cell::RefCell, rc::Rc};
@@ -10,7 +10,7 @@ use crate::app::picker::{PickerEntry, PickerRowContent, picker_row};
 use gpui_component::ElementExt as _;
 use knot_model::{
     filesystem::ResourceKind,
-    popup_list::{EscapeOutcome, ListPopup, Listing, PopupStack},
+    popup_list::{EscapeOutcome, ListPopup, Listing, PopupEntry, PopupStack},
 };
 use knot_protocol::CommandOutcome;
 
@@ -156,12 +156,22 @@ impl KnotWindow {
     ) -> (PopupStack, Task<()>) {
         self.breadcrumb_generation += 1;
         let generation = self.breadcrumb_generation;
-        let segment = &click.path[click.index];
-        let current = segment.file.then(|| click.current.clone());
         let styles = knot_model::matching::styles_from_names(&crate::app::settings::strings(
             crate::app::settings::COMPLETION_STYLES,
             cx,
         ));
+        if let Some(symbol) = click
+            .index
+            .checked_sub(click.path.len())
+            .and_then(|index| click.symbols.get(index))
+        {
+            let (siblings, current) =
+                knot_model::breadcrumbs::siblings(&click.symbol_tree, &symbol.path);
+            let list = PopupStack::new(ListPopup::symbols(siblings, Some(current), styles));
+            return (list, Task::ready(()));
+        }
+        let segment = &click.path[click.index];
+        let current = segment.file.then(|| click.current.clone());
         let list = PopupStack::new(ListPopup::new(
             segment.directory.clone(),
             current,
@@ -182,7 +192,7 @@ impl KnotWindow {
         let Some(index) = click
             .index
             .checked_add_signed(delta)
-            .filter(|index| *index < click.path.len())
+            .filter(|index| *index < click.path.len() + click.symbols.len())
         else {
             return;
         };
@@ -229,8 +239,13 @@ impl KnotWindow {
         if !dropdown.list.open_folder(level, row, generation) {
             return false;
         }
-        let directory = dropdown.list.innermost().directory().to_string();
-        let listing = self.spawn_breadcrumb_listing(directory, generation, cx);
+        let listing = match dropdown.list.innermost().directory() {
+            Some(directory) => {
+                let directory = directory.to_string();
+                self.spawn_breadcrumb_listing(directory, generation, cx)
+            }
+            None => Task::ready(()),
+        };
         let Some(dropdown) = self.breadcrumb_dropdown.as_mut() else {
             return false;
         };
@@ -371,12 +386,20 @@ impl KnotWindow {
         else {
             return;
         };
-        if listed.entry.kind == ResourceKind::Directory {
-            self.open_breadcrumb_folder(level, index, cx);
-            return;
-        }
-        let uri = listed.entry.uri.clone();
         let (pane, tab) = (dropdown.pane, dropdown.tab);
+        let uri = match listed {
+            PopupEntry::Resource(listed) if listed.entry.kind == ResourceKind::Directory => {
+                self.open_breadcrumb_folder(level, index, cx);
+                return;
+            }
+            PopupEntry::Resource(listed) => listed.entry.uri.clone(),
+            PopupEntry::Symbol(symbol) => {
+                let offset = symbol.name_range.start;
+                self.close_breadcrumb_dropdown(true, cx);
+                self.go_to_breadcrumb_symbol(pane, tab, offset, cx);
+                return;
+            }
+        };
         self.close_breadcrumb_dropdown(true, cx);
         let (pane, tab, preview) = if to_the_side {
             if !self.split_pane(
@@ -411,6 +434,25 @@ impl KnotWindow {
             |_, _| {},
             cx,
         );
+    }
+
+    /// Move the caret of the editor of `tab` to `offset`.
+    fn go_to_breadcrumb_symbol(
+        &mut self,
+        pane: PaneId,
+        tab: TabId,
+        offset: usize,
+        cx: &mut Context<Self>,
+    ) {
+        let workbench = self.workbench.read(cx);
+        let Some(editor) = workbench
+            .tab(pane, tab)
+            .and_then(|tab| workbench.editor(tab))
+            .cloned()
+        else {
+            return;
+        };
+        editor.update(cx, |editor, cx| editor.go_to_symbol(offset, cx));
     }
 
     /// The open dropdown's lists, painted above the window's content.
@@ -498,15 +540,25 @@ impl KnotWindow {
                 .enumerate()
                 .map(|(index, row)| {
                     let listed = list.entry(index).expect("a visible row has an entry");
-                    let name = listed.entry.name.clone();
-                    let directory = listed.entry.kind == ResourceKind::Directory;
+                    let name = listed.name().to_owned();
+                    let (icon, ignored) = match listed {
+                        PopupEntry::Resource(listed) => (
+                            if listed.entry.kind == ResourceKind::Directory {
+                                knot_protocol::IconRef::Folder {
+                                    folder: name.clone(),
+                                }
+                            } else {
+                                knot_protocol::IconRef::File { file: name.clone() }
+                            },
+                            listed.ignored,
+                        ),
+                        PopupEntry::Symbol(symbol) => {
+                            (knot_protocol::IconRef::Name(symbol.kind.icon()), false)
+                        }
+                    };
                     let entry = PickerEntry {
-                        label: name.clone(),
-                        icon: Some(if directory {
-                            knot_protocol::IconRef::Folder { folder: name }
-                        } else {
-                            knot_protocol::IconRef::File { file: name }
-                        }),
+                        label: name,
+                        icon: Some(icon),
                         ..PickerEntry::default()
                     };
                     let window = cx.entity().downgrade();
@@ -530,7 +582,7 @@ impl KnotWindow {
                         },
                         cx,
                     )
-                    .when(listed.ignored, |row| row.opacity(0.5))
+                    .when(ignored, |row| row.opacity(0.5))
                     .on_prepaint(move |bounds, _, _| {
                         if let Some(level) = place.borrow_mut().get_mut(level) {
                             if level.rows.len() <= index {
