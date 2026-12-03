@@ -34,7 +34,7 @@ with ✅ and 🚧, and remove this plan once every step is done.
 - ✅ D022 — Editor autocompletion, with the bundled provider of words in open
   documents.
 - ✅ D085 — Cross-file search.
-- 🚧 D236 — Symbols and outline from the syntax tree ([plan](d236-symbols-and-outline.md)).
+- ✅ D236 — Symbols and outline from the syntax tree.
 - D088 — VS Code keymap preset; the other presets are not needed for launch.
 - D166 — Guided personal configuration.
 - D061 — Start surface in the empty center.
