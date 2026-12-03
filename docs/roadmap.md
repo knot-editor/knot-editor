@@ -563,11 +563,11 @@ These build on [version control](architecture/version-control.md).
     `textobjects` queries beside `folds` and `indents`, and expose node queries
     through the extension API without exposing tree-sitter objects.
 
-- **D236 — Symbols and outline from the syntax tree**
+- **D236 — Symbols and outline from the syntax tree** 🚧
   - Depends on: none
   - Description: Without language servers there is no way to list or jump to
-    the functions and types of a file. Do it before the public launch
-    ([plan](plans/launch.md)): add per-language symbol queries beside `folds`
+    the functions and types of a file ([plan](plans/d236-symbols-and-outline.md)).
+    Do it before the public launch ([plan](plans/launch.md)): add per-language symbol queries beside `folds`
     and `indents`, a Go to Symbol picker for the current document, and an
     outline tool window. Decide whether language servers later feed the same
     surfaces.
