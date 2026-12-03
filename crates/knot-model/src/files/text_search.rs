@@ -2,9 +2,8 @@
 //!
 //! The provider visits the files, on several threads where it can, and each
 //! file is matched line by line where it is visited. Matching agrees with
-//! [`BufferModel::find`](crate::buffer::BufferModel::find) as far as a
-//! line-oriented search allows: the same case folding, and whole words by the
-//! editor's word classes, but no match spans lines.
+//! [`BufferModel::find`](crate::buffer::BufferModel::find): both run one
+//! [`FindQuery`], but a file is scanned line by line, so no match spans lines.
 
 use std::{
     cell::RefCell,
@@ -16,27 +15,19 @@ use std::{
 };
 
 use globset::{Glob, GlobSet, GlobSetBuilder};
-use grep_matcher::{LineTerminator, Matcher};
-use grep_regex::{RegexMatcher, RegexMatcherBuilder};
+use grep_matcher::LineTerminator;
 use grep_searcher::{BinaryDetection, Searcher, SearcherBuilder, Sink, SinkMatch};
 
 use super::{ignore::segments, parse, walk};
 use crate::{
-    buffer::bounded,
+    buffer::{FindOptions, FindQuery},
     filesystem::{FileSystemProviderRegistry, ResourceEntry, ResourceError},
     resource::ResourceUri,
 };
 
-/// How a text search matches and which files it reads.
+/// Which files a text search reads.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
-pub struct TextSearchOptions {
-    /// Compare characters exactly; otherwise by their simple case fold.
-    pub case_sensitive: bool,
-    /// Accept a match only at word boundaries, by the editor's word classes.
-    pub whole_word: bool,
-    /// Read the query as a Rust `regex` pattern; `^` and `$` match at line
-    /// boundaries, and a pattern that needs a line break is invalid.
-    pub regex: bool,
+pub struct FileFilter {
     /// Search only files whose path below the directory, or one of its
     /// directories, matches one of these globs; every file when empty. A glob
     /// without a slash matches at any depth.
@@ -94,30 +85,23 @@ pub struct TextSearchResults {
 /// A compiled query and file filter.
 pub struct TextQuery {
     /// `None` for an empty query, which matches nothing.
-    matcher: Option<RegexMatcher>,
-    whole_word: bool,
+    query: Option<FindQuery>,
     include: Option<GlobSet>,
     exclude: Option<GlobSet>,
 }
 
 impl TextQuery {
-    pub fn new(query: &str, options: &TextSearchOptions) -> Result<Self, TextSearchError> {
-        let matcher = if query.is_empty() {
-            None
-        } else {
-            let matcher = RegexMatcherBuilder::new()
-                .case_insensitive(!options.case_sensitive)
-                .fixed_strings(!options.regex)
-                .crlf(true)
-                .build(query)
-                .map_err(|error| TextSearchError::InvalidQuery(error.to_string()))?;
-            Some(matcher)
-        };
+    /// A query for the lines of files; a regular expression that needs a line
+    /// break is invalid.
+    pub fn new(
+        pattern: &str,
+        options: FindOptions,
+        filter: &FileFilter,
+    ) -> Result<Self, TextSearchError> {
         Ok(Self {
-            matcher,
-            whole_word: options.whole_word,
-            include: globs(&options.include)?,
-            exclude: globs(&options.exclude)?,
+            query: FindQuery::for_files(pattern, options).map_err(TextSearchError::InvalidQuery)?,
+            include: globs(&filter.include)?,
+            exclude: globs(&filter.exclude)?,
         })
     }
 
@@ -134,12 +118,10 @@ impl TextQuery {
 }
 
 /// The matched ranges of one line of text.
-fn line_ranges(matcher: &RegexMatcher, whole_word: bool, text: &str) -> Vec<Range<usize>> {
+fn line_ranges(query: &FindQuery, text: &str) -> Vec<Range<usize>> {
     let mut ranges = Vec::new();
-    let _ = matcher.find_iter(text.as_bytes(), |found| {
-        if !whole_word || bounded(text, found.start(), found.end(), None, None) {
-            ranges.push(found.start()..found.end());
-        }
+    query.visit(text, 0..text.len(), |found| {
+        ranges.push(found);
         true
     });
     ranges
@@ -196,7 +178,7 @@ pub async fn search_text_in(
     query: &TextQuery,
     limit: usize,
 ) -> Result<TextSearchResults, TextSearchError> {
-    let Some(matcher) = query.matcher.clone() else {
+    let Some(matcher) = query.query.clone() else {
         return Ok(TextSearchResults::default());
     };
     let provider = providers.provider(directory)?;
@@ -207,8 +189,7 @@ pub async fn search_text_in(
         .map(|file| file.uri)
         .collect();
     let job = Arc::new(Job {
-        matcher,
-        whole_word: query.whole_word,
+        query: matcher,
         found: AtomicUsize::new(0),
         limit,
         files: Mutex::new(Vec::new()),
@@ -251,8 +232,7 @@ pub async fn search_text_in(
 
 /// One search, shared by the threads that visit its files.
 struct Job {
-    matcher: RegexMatcher,
-    whole_word: bool,
+    query: FindQuery,
     /// The lines found so far by every worker; searching stops past `limit`.
     found: AtomicUsize,
     limit: usize,
@@ -275,7 +255,7 @@ impl Job {
             lines: Vec::new(),
         };
         SEARCHER.with_borrow_mut(|searcher| {
-            let _ = searcher.search_slice(&self.matcher, bytes, &mut sink);
+            let _ = searcher.search_slice(self.query.matcher(), bytes, &mut sink);
         });
         sink.lines
     }
@@ -295,7 +275,7 @@ impl Sink for Collect<'_> {
         let bytes = bytes.strip_suffix(b"\n").unwrap_or(bytes);
         let bytes = bytes.strip_suffix(b"\r").unwrap_or(bytes);
         let text = String::from_utf8_lossy(bytes).into_owned();
-        let ranges = line_ranges(&job.matcher, job.whole_word, &text);
+        let ranges = line_ranges(&job.query, &text);
         if ranges.is_empty() {
             return Ok(true);
         }
@@ -339,10 +319,20 @@ mod tests {
     fn search(
         providers: &Arc<FileSystemProviderRegistry>,
         query: &str,
-        options: TextSearchOptions,
+        options: FindOptions,
         limit: usize,
     ) -> TextSearchResults {
-        let query = TextQuery::new(query, &options).unwrap();
+        search_in(providers, query, options, &FileFilter::default(), limit)
+    }
+
+    fn search_in(
+        providers: &Arc<FileSystemProviderRegistry>,
+        query: &str,
+        options: FindOptions,
+        filter: &FileFilter,
+        limit: usize,
+    ) -> TextSearchResults {
+        let query = TextQuery::new(query, options, filter).unwrap();
         pollster::block_on(search_text(
             providers.clone(),
             "mem://t/",
@@ -374,10 +364,10 @@ mod tests {
         rows
     }
 
-    fn sensitive() -> TextSearchOptions {
-        TextSearchOptions {
+    fn sensitive() -> FindOptions {
+        FindOptions {
             case_sensitive: true,
-            ..TextSearchOptions::default()
+            ..FindOptions::default()
         }
     }
 
@@ -388,12 +378,7 @@ mod tests {
             ("b/c.txt", "ſtraße".as_bytes()),
         ]);
         assert_eq!(
-            rows(&search(
-                &providers,
-                "foo",
-                TextSearchOptions::default(),
-                100
-            )),
+            rows(&search(&providers, "foo", FindOptions::default(), 100)),
             ["a.txt:0:[Foo] [foo]", "a.txt:2:[FOO].*"]
         );
         assert_eq!(
@@ -401,30 +386,15 @@ mod tests {
             ["a.txt:0:Foo [foo]"]
         );
         assert_eq!(
-            rows(&search(
-                &providers,
-                "O.*",
-                TextSearchOptions::default(),
-                100
-            )),
+            rows(&search(&providers, "O.*", FindOptions::default(), 100)),
             ["a.txt:2:FO[O.*]"]
         );
         assert_eq!(
-            rows(&search(
-                &providers,
-                "STRASSE",
-                TextSearchOptions::default(),
-                100
-            )),
+            rows(&search(&providers, "STRASSE", FindOptions::default(), 100)),
             Vec::<String>::new()
         );
         assert_eq!(
-            rows(&search(
-                &providers,
-                "Stra",
-                TextSearchOptions::default(),
-                100
-            )),
+            rows(&search(&providers, "Stra", FindOptions::default(), 100)),
             ["b/c.txt:0:[ſtra]ße"]
         );
         let results = search(&providers, "foo", sensitive(), 100);
@@ -434,12 +404,12 @@ mod tests {
     #[test]
     fn whole_words_follow_the_editor_word_classes() {
         let providers = memory(&[("a.txt", b"err errno $err err$ my_err err-1\n")]);
-        let options = TextSearchOptions {
+        let options = FindOptions {
             whole_word: true,
             ..sensitive()
         };
         assert_eq!(
-            rows(&search(&providers, "err", options.clone(), 100)),
+            rows(&search(&providers, "err", options, 100)),
             ["a.txt:0:[err] errno $[err] [err]$ my_err [err]-1"]
         );
         assert_eq!(
@@ -451,24 +421,24 @@ mod tests {
     #[test]
     fn regex_matches_within_lines() {
         let providers = memory(&[("a.txt", b"fn main() {}\r\nfn  helper()\nlet fn_x = 1;\n")]);
-        let options = TextSearchOptions {
+        let options = FindOptions {
             regex: true,
             ..sensitive()
         };
         assert_eq!(
-            rows(&search(&providers, r"^fn\s+\w+", options.clone(), 100)),
+            rows(&search(&providers, r"^fn\s+\w+", options, 100)),
             ["a.txt:0:[fn main]() {}", "a.txt:1:[fn  helper]()"]
         );
         assert_eq!(
-            rows(&search(&providers, r"\{\}$", options.clone(), 100)),
+            rows(&search(&providers, r"\{\}$", options, 100)),
             ["a.txt:0:fn main() [{}]"]
         );
         assert!(matches!(
-            TextQuery::new("(", &options),
+            TextQuery::new("(", options, &FileFilter::default()),
             Err(TextSearchError::InvalidQuery(_))
         ));
         assert!(matches!(
-            TextQuery::new(r"a\nb", &options),
+            TextQuery::new(r"a\nb", options, &FileFilter::default()),
             Err(TextSearchError::InvalidQuery(_))
         ));
     }
@@ -483,12 +453,11 @@ mod tests {
             ("docs/d.md", b"x"),
         ]);
         let found = |include: &[&str], exclude: &[&str]| {
-            let options = TextSearchOptions {
+            let filter = FileFilter {
                 include: include.iter().map(|glob| glob.to_string()).collect(),
                 exclude: exclude.iter().map(|glob| glob.to_string()).collect(),
-                ..TextSearchOptions::default()
             };
-            search(&providers, "x", options, 100)
+            search_in(&providers, "x", FindOptions::default(), &filter, 100)
                 .files
                 .into_iter()
                 .map(|file| file.path)
@@ -504,9 +473,10 @@ mod tests {
         assert!(matches!(
             TextQuery::new(
                 "x",
-                &TextSearchOptions {
+                FindOptions::default(),
+                &FileFilter {
                     include: vec!["a[".into()],
-                    ..TextSearchOptions::default()
+                    ..FileFilter::default()
                 }
             ),
             Err(TextSearchError::InvalidGlob(_))
@@ -554,7 +524,7 @@ mod tests {
     fn an_empty_query_matches_nothing() {
         let providers = memory(&[("a.txt", b"x\n")]);
         assert_eq!(
-            search(&providers, "", TextSearchOptions::default(), 100),
+            search(&providers, "", FindOptions::default(), 100),
             TextSearchResults::default()
         );
     }

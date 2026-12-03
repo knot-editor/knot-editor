@@ -2,34 +2,17 @@
 
 use std::ops::Range;
 
+use grep_matcher::{Captures, Matcher};
 use knot_protocol::ByteRange;
-use regex_automata::{
-    Input, PatternID,
-    meta::Regex,
-    util::{interpolate, syntax},
-};
+use regex_automata::util::interpolate;
 
-use super::{BufferAccessError, BufferModel};
-use crate::editor::{WordClass, word_class};
+use super::{
+    BufferAccessError, BufferModel,
+    query::{FindOptions, FindQuery},
+};
 
 /// The most matches one search returns, whatever limit it asks for.
 pub const MAX_FIND_MATCHES: usize = 100_000;
-
-/// How a search compares text with its query.
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
-pub struct FindOptions {
-    /// Compare characters exactly; otherwise by their simple case fold.
-    pub case_sensitive: bool,
-    /// Accept a match only at word boundaries, by the editor's word classes.
-    pub whole_word: bool,
-    /// Read the query as a Rust `regex` pattern in multi-line mode: `^` and
-    /// `$` match at line boundaries and `\n` matches across lines. Case
-    /// folding is then the pattern engine's own.
-    pub regex: bool,
-    /// Keep at most one match starting on each line. After a match spanning
-    /// lines, the line it ends on is a candidate again, past the match's end.
-    pub per_line: bool,
-}
 
 /// Why a search failed.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -71,25 +54,6 @@ pub struct FindMatches {
     pub more: bool,
 }
 
-impl FindOptions {
-    /// The character's simple case fold, which keeps matches one character
-    /// long: its lowercase of its uppercase, so `ς`, `σ` and `Σ` agree and
-    /// `ſ` meets `s`. A character that case-maps to several (`ß`, `İ`) and
-    /// the Turkish dotless `ı` stay themselves.
-    fn fold(self, character: char) -> char {
-        if self.case_sensitive || character == 'ı' {
-            return character;
-        }
-        let single =
-            |mut mapped: Box<dyn Iterator<Item = char>>| match (mapped.next(), mapped.next()) {
-                (Some(only), None) => Some(only),
-                _ => None,
-            };
-        let upper = single(Box::new(character.to_uppercase())).unwrap_or(character);
-        single(Box::new(upper.to_lowercase())).unwrap_or(character)
-    }
-}
-
 impl BufferModel {
     /// The non-overlapping matches of `query` inside `range` (the whole
     /// buffer when absent), up to `limit` capped at [`MAX_FIND_MATCHES`].
@@ -109,85 +73,28 @@ impl BufferModel {
             end_byte_offset: self.len(),
         }))?;
         let limit = limit.min(MAX_FIND_MATCHES);
-        if options.regex {
-            return self.find_regex(query, options, range, limit);
-        }
-        let query: Vec<char> = query.chars().map(|c| options.fold(c)).collect();
         let mut found = FindMatches {
             ranges: Vec::new(),
             more: false,
         };
-        if query.is_empty() || limit == 0 {
+        let Some(query) = FindQuery::for_buffer(query, options).map_err(FindError::InvalidQuery)?
+        else {
             return Ok(found);
-        }
-
-        let text = self.read(range.clone());
-        let (before, after) = if options.whole_word {
-            (self.char_before(range.start), self.char_after(range.end))
-        } else {
-            (None, None)
         };
-        let mut resume = 0;
-        let mut lines = PerLine::new(options);
-        for (start, _) in text.char_indices() {
-            if start < resume {
-                continue;
-            }
-            let Some(end) = match_at(&text, start, &query, options) else {
-                continue;
-            };
-            if options.whole_word && !bounded(&text, start, end, before, after) {
-                continue;
-            }
-            if !lines.accepts(&text, start, end) {
-                continue;
-            }
-            if found.ranges.len() == limit {
-                found.more = true;
-                break;
-            }
-            found.ranges.push(range.start + start..range.start + end);
-            resume = end;
-        }
-        Ok(found)
-    }
-
-    fn find_regex(
-        &self,
-        pattern: &str,
-        options: FindOptions,
-        range: Range<usize>,
-        limit: usize,
-    ) -> Result<FindMatches, FindError> {
-        let mut found = FindMatches {
-            ranges: Vec::new(),
-            more: false,
-        };
-        if pattern.is_empty() {
-            return Ok(found);
-        }
-        let regex = compile(pattern, options)?;
         if limit == 0 {
             return Ok(found);
         }
-
         let (window_start, text, span) = self.window(&range);
-        let mut lines = PerLine::new(options);
-        for matched in regex.find_iter(Input::new(&text).span(span)) {
-            if options.whole_word && !bounded(&text, matched.start(), matched.end(), None, None) {
-                continue;
-            }
-            if !lines.accepts(&text, matched.start(), matched.end()) {
-                continue;
-            }
+        query.visit(&text, span, |matched| {
             if found.ranges.len() == limit {
                 found.more = true;
-                break;
+                return false;
             }
             found
                 .ranges
-                .push(window_start + matched.start()..window_start + matched.end());
-        }
+                .push(window_start + matched.start..window_start + matched.end);
+            true
+        });
         Ok(found)
     }
 
@@ -246,33 +153,37 @@ impl BufferModel {
         if query.is_empty() {
             return Ok(replaced);
         }
-        let regex = compile(query, options)?;
+        let Some(query) = FindQuery::for_buffer(query, options).map_err(FindError::InvalidQuery)?
+        else {
+            return Ok(replaced);
+        };
         if limit == 0 {
             return Ok(replaced);
         }
         let template = parse_template(replacement);
         let (window_start, text, span) = self.window(&range);
-        let mut lines = PerLine::new(options);
-        for captures in regex.captures_iter(Input::new(&text).span(span)) {
-            let Some(matched) = captures.get_match() else {
-                continue;
-            };
-            if options.whole_word && !bounded(&text, matched.start(), matched.end(), None, None) {
-                continue;
-            }
-            if !lines.accepts(&text, matched.start(), matched.end()) {
-                continue;
-            }
+        let matcher = query.matcher();
+        let mut captures = matcher
+            .new_captures()
+            .map_err(|error| FindError::InvalidQuery(error.to_string()))?;
+        query.visit(&text, span, |matched| {
             if replaced.edits.len() == limit {
                 replaced.more = true;
-                break;
+                return false;
             }
-            let expanded = expand(&template, &captures, &text);
+            if matcher
+                .captures_at(text.as_bytes(), matched.start, &mut captures)
+                .is_err()
+            {
+                return false;
+            }
+            let expanded = expand(&template, matcher, &captures, &text);
             replaced.edits.push(edit(
-                window_start + matched.start()..window_start + matched.end(),
+                window_start + matched.start..window_start + matched.end,
                 expanded,
             ));
-        }
+            true
+        });
         Ok(replaced)
     }
 
@@ -322,59 +233,6 @@ impl BufferModel {
     }
 }
 
-/// The end of the match of the folded `query` starting at `start`, if any.
-fn match_at(text: &str, start: usize, query: &[char], options: FindOptions) -> Option<usize> {
-    let mut length = 0;
-    let mut characters = text[start..].chars();
-    for &expected in query {
-        let character = characters.next()?;
-        if options.fold(character) != expected {
-            return None;
-        }
-        length += character.len_utf8();
-    }
-    Some(start + length)
-}
-
-/// Whether the match `start..end` of `text` sits at word boundaries, with
-/// `before` and `after` the buffer characters just outside `text`. A match
-/// edge that is not itself a word character is a boundary.
-pub(crate) fn bounded(
-    text: &str,
-    start: usize,
-    end: usize,
-    before: Option<char>,
-    after: Option<char>,
-) -> bool {
-    let is_word = |character: char| word_class(character) == WordClass::Word;
-    let first = text[start..].chars().next();
-    let last = text[..end].chars().next_back();
-    let previous = text[..start].chars().next_back().or(before);
-    let next = text[end..].chars().next().or(after);
-    let left = !first.is_some_and(is_word) || !previous.is_some_and(is_word);
-    let right = !last.is_some_and(is_word) || !next.is_some_and(is_word);
-    left && right
-}
-
-/// The parser's message for a pattern that did not compile.
-fn invalid_message(error: &regex_automata::meta::BuildError) -> String {
-    match error.syntax_error() {
-        Some(syntax) => syntax.to_string(),
-        None => error.to_string(),
-    }
-}
-
-fn compile(pattern: &str, options: FindOptions) -> Result<Regex, FindError> {
-    Regex::builder()
-        .syntax(
-            syntax::Config::new()
-                .multi_line(true)
-                .case_insensitive(!options.case_sensitive),
-        )
-        .build(pattern)
-        .map_err(|error| FindError::InvalidQuery(invalid_message(&error)))
-}
-
 fn edit(range: Range<usize>, text: String) -> knot_protocol::TextEdit {
     knot_protocol::TextEdit {
         range: ByteRange {
@@ -382,42 +240,6 @@ fn edit(range: Range<usize>, text: String) -> knot_protocol::TextEdit {
             end_byte_offset: range.end,
         },
         text,
-    }
-}
-
-/// Which matches `per_line` keeps.
-struct PerLine {
-    enabled: bool,
-    /// Matches starting before this offset of the searched text are dropped.
-    skip_before: usize,
-}
-
-impl PerLine {
-    fn new(options: FindOptions) -> Self {
-        Self {
-            enabled: options.per_line,
-            skip_before: 0,
-        }
-    }
-
-    /// Whether the match `start..end` of `text` is kept; a kept match moves
-    /// the next candidate to the next line, or past its end when it spans
-    /// lines.
-    fn accepts(&mut self, text: &str, start: usize, end: usize) -> bool {
-        if !self.enabled {
-            return true;
-        }
-        if start < self.skip_before {
-            return false;
-        }
-        self.skip_before = if text[start..end].contains('\n') {
-            end
-        } else {
-            text[start..]
-                .find('\n')
-                .map_or(text.len(), |newline| start + newline + 1)
-        };
-        true
     }
 }
 
@@ -466,7 +288,8 @@ fn parse_template(replacement: &str) -> Vec<Piece> {
 /// its case escapes applied.
 fn expand(
     template: &[Piece],
-    captures: &regex_automata::util::captures::Captures,
+    matcher: &grep_regex::RegexMatcher,
+    captures: &grep_regex::RegexCaptures,
     text: &str,
 ) -> String {
     let mut expanded = String::new();
@@ -488,11 +311,11 @@ fn expand(
         interpolate::string(
             piece,
             |index, dst| {
-                if let Some(group) = captures.get_group(index) {
-                    dst.push_str(&text[group.range()]);
+                if let Some(group) = captures.get(index) {
+                    dst.push_str(&text[group.start()..group.end()]);
                 }
             },
-            |name| captures.group_info().to_index(PatternID::ZERO, name),
+            |name| matcher.capture_index(name),
             &mut part,
         );
         for character in part.chars() {

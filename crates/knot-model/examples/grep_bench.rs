@@ -8,16 +8,17 @@
 use std::{sync::Arc, time::Instant};
 
 use knot_model::{
-    files::{IgnorePolicy, TextQuery, TextSearchOptions, search_text_in, walk},
+    buffer::FindOptions,
+    files::{FileFilter, IgnorePolicy, TextQuery, search_text_in, walk},
     filesystem::{FileSystemProviderRegistry, LocalFileSystemProvider},
     resource::ResourceUri,
 };
 
 fn main() {
-    let mut options = TextSearchOptions {
+    let mut options = FindOptions {
         case_sensitive: true,
         regex: true,
-        ..TextSearchOptions::default()
+        ..FindOptions::default()
     };
     let mut positional = Vec::new();
     for argument in std::env::args().skip(1) {
@@ -40,7 +41,7 @@ fn main() {
         .register("file", Arc::new(LocalFileSystemProvider::unrestricted()))
         .expect("register the local provider");
     let providers = Arc::new(providers);
-    let query = TextQuery::new(pattern, &options).expect("a valid query");
+    let query = TextQuery::new(pattern, options, &FileFilter::default()).expect("a valid query");
 
     let start = Instant::now();
     let files =

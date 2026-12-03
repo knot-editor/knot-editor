@@ -82,7 +82,11 @@ their own sections, and `toggles` beside the field (`picker.toggle`). The
 popup lists up to 200 lines. Limitation: a sectioned picker lays out every row
 without virtualization, which the cap keeps cheap.
 
-### 3. One find implementation
+### 3. One find implementation ✅ (pending review)
+
+Implemented as `FindQuery` in `buffer/query.rs`; `just check` passes. A regular
+expression match in a buffer range cannot run past the range, as before; a
+scoped search no longer shortens such a match to fit.
 
 Deliverables: one compiled query, built from a pattern and `FindOptions` on
 grep-regex's `RegexMatcher`, serves both buffer find and the file scanner.

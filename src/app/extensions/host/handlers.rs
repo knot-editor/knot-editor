@@ -2751,7 +2751,8 @@ const MAXIMUM_TEXT_SEARCH_LIMIT: u64 = 100_000;
 pub(crate) struct SearchTextArguments {
     directories: Vec<String>,
     query: String,
-    options: knot_model::files::TextSearchOptions,
+    options: knot_model::buffer::FindOptions,
+    filter: knot_model::files::FileFilter,
     limit: Option<u64>,
 }
 
@@ -2760,7 +2761,7 @@ impl HostArguments for SearchTextArguments {
         Ok(Self {
             directories: reader.text_list(2)?,
             query: reader.text(3, "search query must be text")?,
-            options: knot_model::files::TextSearchOptions {
+            options: knot_model::buffer::FindOptions {
                 case_sensitive: reader
                     .optional_boolean(4, "caseSensitive must be a boolean")?
                     .unwrap_or(false),
@@ -2770,6 +2771,9 @@ impl HostArguments for SearchTextArguments {
                 regex: reader
                     .optional_boolean(6, "regex must be a boolean")?
                     .unwrap_or(false),
+                per_line: false,
+            },
+            filter: knot_model::files::FileFilter {
                 include: reader.text_list(7)?,
                 exclude: reader.text_list(8)?,
             },
@@ -2822,7 +2826,8 @@ async fn search_text(
             crate::app::settings::files_ignore_policy(cx),
         )
     })?;
-    let query = knot_model::files::TextQuery::new(&arguments.query, &arguments.options)?;
+    let query =
+        knot_model::files::TextQuery::new(&arguments.query, arguments.options, &arguments.filter)?;
     let mut remaining = arguments
         .limit
         .unwrap_or(DEFAULT_TEXT_SEARCH_LIMIT)

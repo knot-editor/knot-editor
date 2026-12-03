@@ -97,9 +97,11 @@ by stale views. Disposal, cancellation, and host release follow the shared
 
 `BufferModel::find` (`crates/knot-model/src/buffer/find.rs`) matches a query
 over the buffer text, optionally within a byte range, in order and without
-overlap. A literal query compares simple case folds unless `caseSensitive`.
-With `regex` the query is a Rust `regex` pattern in multi-line mode (`^` and
-`$` at line boundaries, `\n` across lines) and case folding is the engine's;
+overlap. The query compiles once (`FindQuery`, `buffer/query.rs`) to a
+grep-regex matcher that the file text search shares, so both fold case the way
+the regex engine does unless `caseSensitive`. A literal query is escaped
+text. With `regex` the query is a Rust `regex` pattern in multi-line mode (`^`
+and `$` at line boundaries, `\n` across lines in a buffer);
 empty matches are kept and the search resumes one character after one, and an
 invalid pattern fails with the parser's message. Anchors and `\b` at a range
 edge are judged against the buffer text just outside it, as `wholeWord` is.
