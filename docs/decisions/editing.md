@@ -109,7 +109,7 @@ Documents show the gutter and an editor member opts out with `gutter: false`,
 because a setting cannot express that split: the store has one default per key.
 
 References: [editor views](../architecture/editor-and-languages.md#editor-views)
-and [extension guide](../extension-api/ui.md#read-only-text-frames).
+and [extension guide](../extension-api/ui.md#read-only-generated-text).
 
 ## Editing commands
 

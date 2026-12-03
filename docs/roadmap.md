@@ -13,7 +13,7 @@ Every item has the same shape:
 - **Description** says what is missing today and when it becomes worth doing,
   then what to build.
 
-The next unused ID is **D264**, and for bugs **B002**; take it for a new item and bump this line.
+The next unused ID is **D266**, and for bugs **B003**; take it for a new item and bump this line.
 
 Each section is ordered so that an item comes after the items it depends on,
 wherever the sections allow it. Items with no dependencies are ordered by
@@ -33,6 +33,7 @@ point.
 - D247 — Changes inside a line.
 - D251 — Transient banners.
 - D253 — Leaner text search memory.
+- D259 — Close the small-file typing gap.
 
 Remove an item from this list when it is done or dropped.
 
@@ -59,15 +60,15 @@ hold the analyses that support some items.
     so F2 renames the wrong row. Print the edited row when the wait times
     out, and stress until it fails.
 
-## Architecture and technical debt
-
-- **D237 — Performance pass** 🚧
+- **B002 — Opening a file reads it twice**
   - Depends on: none
-  - Description: Nobody has measured Knot against the cases a new user tries
-    first ([plan](plans/d237-performance-pass.md)). Do it before the public
-    launch ([launch plan](plans/launch.md)): measure
-    startup time, opening and editing very large files, and opening a large
-    repository, compare with other native editors, and fix what stands out.
+  - Description: Launching into a file reads it from disk twice, the second
+    read 7–28 ms after the first (the `file read` milestone under
+    `KNOT_LOG=knot::perf=info`), and the 10 MB file was read a third time
+    about 4 s later ([report](reports/performance.md#startup)). Find which
+    paths read it again and read it once.
+
+## Architecture and technical debt
 
 - **D259 — Close the small-file typing gap**
   - Depends on: none
@@ -79,7 +80,17 @@ hold the analyses that support some items.
     (the frames shown after each key, the Metal layer setup) and fix it,
     measuring with `just perf-latency`.
 
-- **D265 — Finish the performance measurements**
+- **D265 — Faster highlighting of a minified file**
+  - Depends on: none
+  - Description: The 5 MB single-line fixture from `just perf-fixtures`
+    shows its first frame at 0.87 s, but its highlighting reaches the screen
+    only at 3.3 s, about 1.45 s after the `first parse done` milestone, and
+    Knot holds 630–790 MB, against 2.2 s and 1.5 GB in Zed and 1.2 s for the
+    10 MB file ([report](reports/performance.md#next-to-the-other-editors)).
+    Profile the gap between parse and paint and where the memory goes, with
+    `just perf-open-knot` and samply, and fix what stands out.
+
+- **D264 — Finish the performance measurements**
   - Depends on: none
   - Description: The [performance report](reports/performance.md) lacks
     scrolling and find in the large files, file-picker queries and Git status
