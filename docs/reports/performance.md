@@ -23,6 +23,7 @@ caret at the start of the first line.
 |---|---|---|---|---|---|---|
 | Knot | `8e0f01b4` | `a` | 57.9 ms | 63.0 ms | 47.6 ms | 76.0 ms |
 | Knot | `8e0f01b4` | Backspace | 56.4 ms | 66.0 ms | 52.2 ms | 67.8 ms |
+| Zed | 1.31.0 | `a` | 31.1 ms | 41.0 ms | 14.1 ms | 42.1 ms |
+| Zed | 1.31.0 | Backspace | 30.6 ms | 39.5 ms | 20.6 ms | 41.2 ms |
 
-Knot's response frame changes the text area from the edited line to the
-bottom of the window.
+Each row is 10 presses after 6 warmup presses.
