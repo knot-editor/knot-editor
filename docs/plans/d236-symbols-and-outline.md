@@ -95,39 +95,15 @@ Each `language-*` package's `symbols.ts` holds its query, with cases in
 `crates/knot-ext-languages/tests/languages/symbols.rs`. Setext headings are
 flat inside their ATX section, and two impls of one type share a name.
 
-### 3. Symbols API (awaiting review)
+### 3. Symbols API ✅
 
-Deliverables: `documents.symbols(id)` resolving to the symbols and the
-revision they describe, and a coalesced change notification that fires when a
-document's symbols may have changed (after the syntax tree catches up with an
-edit, including a background parse, or the language changes). Ranges are
-byte ranges like the rest of the API.
-
-Validation: model tests for conversion; product tests of the read, the
-notification after an edit and after a language change, closed documents, and
-teardown.
-
-Review gate: the API reads naturally for the picker and outline.
-
-Delivered: `documents.symbols(id)` and `documents.onDidChangeSymbols(id,
-listener)` (the listener takes no arguments; read inside it), documented in
-[application](../extension-api/application.md). The foreground query costs
-36 ms on the 50,000-line benchmark, once per revision (see the
-[benchmarks](../reports/benchmarks.md)), so it stays on the foreground; the
-notification waits until the syntax tree is current. The testing fake returns
-no symbols and never notifies.
-
-**Implementation context**: mirror the editor folds read and its
-watch/acknowledge notification (`editor_folds`, `watch_editor_folds`,
-`acknowledge_editor_folds` in `src/app/extensions/host/handlers.rs` and
-`host.rs`, `FoldsChanged` in `knot-protocol`), keyed by document instead of
-editor; product tests beside `src/app/product/tests/editor_api.rs`. Document
-it in `docs/extension-api/` and `docs/architecture/editor-and-languages.md`.
-Symbols are computed on the foreground and cached on `BufferModel` by
-`(revision, syntax_generation)`, as `fold_regions` is
-(`crates/knot-model/src/buffer/folds.rs`); add a `syntax_50k_rust/symbols`
-benchmark beside the fold one, and move the query to the background only if it
-shows the foreground cost is too high.
+`documents.symbols(id)` and `documents.onDidChangeSymbols(id, listener)`; see
+[application](../extension-api/application.md) and
+[editor and languages](../architecture/editor-and-languages.md). The query
+runs on the foreground, cached on the buffer model: 36 ms per revision on the
+50,000-line benchmark ([benchmarks](../reports/benchmarks.md)), so consumers
+should debounce reads. The testing fake returns no symbols and never
+notifies.
 
 ### 4. Go to Symbol
 
