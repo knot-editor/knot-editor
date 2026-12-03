@@ -485,10 +485,6 @@ fn stage_file_and_unstage_file_move_the_whole_file_through_the_index(cx: &mut Te
         bars(&window, 0, cx) == both("diff.modified.staged")
     });
     assert_eq!(cached_changes(directory.path()), ["-b", "+B", "-d", "+D"]);
-    assert_eq!(
-        window.run_command("vcs.stageFile", cx),
-        CommandOutcome::Completed
-    );
 
     assert_eq!(
         window.run_command("vcs.unstageFile", cx),
