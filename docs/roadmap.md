@@ -13,7 +13,7 @@ Every item has the same shape:
 - **Description** says what is missing today and when it becomes worth doing,
   then what to build.
 
-The next unused ID is **D254**, and for bugs **B002**; take it for a new item and bump this line.
+The next unused ID is **D257**, and for bugs **B002**; take it for a new item and bump this line.
 
 Each section is ordered so that an item comes after the items it depends on,
 wherever the sections allow it. Items with no dependencies are ordered by
@@ -141,6 +141,27 @@ hold the analyses that support some items.
   - Description: [Plan](plans/d085-cross-file-search.md). Search the text of
     every workspace file with a native scanner over the file walk and ignore
     policy: a popup with live results, and results tabs with a search bar.
+
+- **D254 — Replace across files**
+  - Depends on: D085
+  - Description: Cross-file search finds matches but cannot change them. Add
+    a replacement to a search: preview the changes in the results tab, apply
+    them to every matching file or to chosen ones as one undoable step per
+    document, open documents included, with regex replacement templates as
+    buffer find has them.
+
+- **D255 — Context lines in search results**
+  - Depends on: D085
+  - Description: A results tab shows only the matching lines. Show a few lines
+    around each match, as Zed's excerpts do, with each file's syntax
+    highlighting, and merge nearby matches into one excerpt.
+
+- **D256 — Spike a preview pane in the search popup**
+  - Depends on: D085
+  - Description: The Find in Files popup lists matching lines with no
+    surrounding code. Prototype a pane beside or under its rows that shows the
+    highlighted match in its file, as JetBrains' Find in Files does, and
+    decide whether it reads well in Knot's popup before building it properly.
 
 - **D124 — Workspace trust**
   - Depends on: D089

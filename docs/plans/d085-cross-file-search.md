@@ -49,9 +49,10 @@ Each search gets its own tab, and a bar on the tab changes its search.
 
 ## Exclusions
 
-- Zed-style excerpts with context lines and per-file syntax highlighting.
-- A preview pane in the popup.
-- Replace across files.
+- Zed-style excerpts with context lines and per-file syntax highlighting
+  (D255).
+- A preview pane in the popup (spike in D256).
+- Replace across files (D254).
 
 ## Checkpoints
 
