@@ -13,7 +13,7 @@ Every item has the same shape:
 - **Description** says what is missing today and when it becomes worth doing,
   then what to build.
 
-The next unused ID is **D260**, and for bugs **B002**; take it for a new item and bump this line.
+The next unused ID is **D264**, and for bugs **B002**; take it for a new item and bump this line.
 
 Each section is ordered so that an item comes after the items it depends on,
 wherever the sections allow it. Items with no dependencies are ordered by
@@ -112,6 +112,19 @@ hold the analyses that support some items.
 ## Features
 
 ### Workspace, projects, and files
+
+- **D262 — Open Recent as a tabbed picker** 🚧
+  - Depends on: none
+  - Description: Open Recent should look like Search Everywhere, with file
+    icons on every row, and split into This Project and All Projects tabs.
+    [Plan](plans/d262-open-recent-tabs.md).
+
+- **D263 — Project badges in Open Recent**
+  - Depends on: D262
+  - Description: Rows of the All Projects tab should carry the colored badge
+    of the project their file belongs to. A picker row can show an icon or a
+    badge but not both, and `search-everywhere` has no way to tell which
+    project owns a file; both need to be added.
 
 - **D222 — HTTP client for extensions**
   - Depends on: none
