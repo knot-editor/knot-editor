@@ -67,7 +67,7 @@ perf-latency +args:
     swiftc -O scripts/perf-latency.swift -o "$target/perf/perf-latency" && \
     "$target/perf/perf-latency" "$@"
 
-# Time launch to settled content and read memory of an app (name, bundle id, or executable), the same way for every editor: [-v] [-n runs] [--prepare command] <app> [file]
+# Time launch to settled content and read memory of an app (name, bundle id, or executable), the same way for every editor: [-v] [-f directory] [-n runs] [--prepare command] <app> [file] [-- app arguments]
 [positional-arguments]
 perf-open +args:
     target=$(cargo metadata --format-version 1 --no-deps | python3 -c 'import json, sys; print(json.load(sys.stdin)["target_directory"])') && \

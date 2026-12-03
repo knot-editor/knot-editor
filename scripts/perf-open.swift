@@ -1,12 +1,12 @@
 // Launch-to-content time and memory of an app, measured from outside it so
 // every editor is timed the same way.
 //
-// Usage: perf-open [-v] [-f directory] [-n runs] [--prepare command] <app> [file]
+// Usage: perf-open [-v] [-f directory] [-n runs] [--prepare command] <app> [file] [-- app arguments]
 //
 // <app> is an app's name, bundle id, or bundle path, or the path of an
 // executable (run with this process's environment). Each run runs the
-// prepare command with `sh -c`, launches the app (opening `file` when
-// given), and waits for its first window. ScreenCaptureKit then captures
+// prepare command with `sh -c`, launches the app with the app arguments
+// (opening `file` when given), and waits for its first window. ScreenCaptureKit then captures
 // that window; the app has settled once no frame has visibly changed a
 // region larger than a blinking caret for `settleTime`. A run reports when
 // the window appeared, when the last such change was displayed (content
@@ -223,6 +223,7 @@ func launch(_ target: Target, file: URL?) async -> pid_t {
     case .bundle(let url):
         let configuration = NSWorkspace.OpenConfiguration()
         configuration.activates = true
+        configuration.arguments = appArguments
         do {
             let app =
                 if let file {
@@ -237,7 +238,7 @@ func launch(_ target: Target, file: URL?) async -> pid_t {
     case .executable(let url):
         let process = Process()
         process.executableURL = url
-        process.arguments = file.map { [$0.path] } ?? []
+        process.arguments = appArguments + (file.map { [$0.path] } ?? [])
         process.standardOutput = FileHandle.nullDevice
         process.standardError = FileHandle.nullDevice
         do { try process.run() } catch { fail("could not run \(url.path): \(error)") }
@@ -338,8 +339,10 @@ while let first = arguments.first, first.hasPrefix("-") {
     default: fail("unknown option \(first)")
     }
 }
+let appArguments = arguments.firstIndex(of: "--").map { Array(arguments[($0 + 1)...]) } ?? []
+arguments = Array(arguments.prefix { $0 != "--" })
 guard (1...2).contains(arguments.count), runs > 0 else {
-    fail("usage: perf-open [-v] [-f directory] [-n runs] [--prepare command] <app> [file]")
+    fail("usage: perf-open [-v] [-f directory] [-n runs] [--prepare command] <app> [file] [-- app arguments]")
 }
 if !CGPreflightScreenCaptureAccess() {
     CGRequestScreenCaptureAccess()
