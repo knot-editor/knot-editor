@@ -1,0 +1,28 @@
+# Performance
+
+What someone feels while working in Knot, next to Zed, Sublime Text, and
+VS Code. Measured on an Apple M1 Pro (32 GB), macOS 27.2.1, 2026-12-03, Knot
+release build at `8e0f01b4`. Other machines differ; compare runs on one
+machine.
+
+## Typing latency
+
+`just perf-latency <app> [presses]` (`scripts/perf-latency.swift`) places the
+editor's window at 1200×800 points on the main display (LG UltraFine 5K,
+60 Hz), then alternately types `a` and Backspace as system key events. A
+press's latency is from posting the key to the display time of the first
+captured frame whose pixels differ from the frame before it, so it includes
+the system's capture and display pipeline but not keyboard hardware.
+Presses wait for late repaints of the previous one and avoid caret blink
+toggles. Knot runs in a throwaway profile (`HOME` set to an empty directory).
+
+Small file: a 37 KB Rust file (a copy of `crates/knot-core/src/buffer.rs`),
+caret at the start of the first line.
+
+| Editor | Version | Key | Median | p95 | Min | Max |
+|---|---|---|---|---|---|---|
+| Knot | `8e0f01b4` | `a` | 57.9 ms | 63.0 ms | 47.6 ms | 76.0 ms |
+| Knot | `8e0f01b4` | Backspace | 56.4 ms | 66.0 ms | 52.2 ms | 67.8 ms |
+
+Knot's response frame changes the text area from the edited line to the
+bottom of the window.
