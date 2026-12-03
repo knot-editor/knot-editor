@@ -668,13 +668,16 @@ pub struct PickerRow {
 }
 
 /// What a picker's `onQuery` answers: the rows, the sections they group
-/// into, which replace the list's, and the text under them.
+/// into, which replace the list's, the text under them, and the tab to show.
 #[derive(Clone, Debug, PartialEq, serde::Deserialize, serde::Serialize)]
 pub struct PickerAnswer {
     pub rows: Vec<PickerRow>,
     pub sections: Vec<PickerSection>,
     #[serde(default)]
     pub footer: Option<String>,
+    /// The tab to switch to along with the rows.
+    #[serde(default)]
+    pub tab: Option<String>,
 }
 
 /// Settled outcome of a picker interaction.

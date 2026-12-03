@@ -387,8 +387,10 @@ Pass `sections` to group rows under optional headers. With `items`, each row
 names its `section` (the first when omitted), rows group in the declared order,
 and matching and ranking happen inside each section; a section with no match is
 hidden. With `onQuery`, rows keep the order returned and a header shows wherever
-the section changes; answer `{ rows, sections, footer }` to bring the sections
-and a line of muted text under the rows, such as a match count. Headers can't be highlighted. A row's `badge` (`{ text,
+the section changes; answer `{ rows, sections, footer, tab }` to bring the sections,
+a line of muted text under the rows, such as a match count, and the ID of a tab to
+switch to, as when a typed prefix names one (the rows are that tab's, so it asks
+for nothing again). Headers can't be highlighted. A row's `badge` (`{ text,
 color }`, the color a theme color key) paints an initials pill in place of its
 icon.
 

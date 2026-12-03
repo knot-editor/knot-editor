@@ -994,7 +994,7 @@ impl Picker {
     /// changed since. `sections`, when given, replace the list's sections.
     /// The highlight is
     /// reported even when it keeps its index, because it may now name
-    /// another row.
+    /// another row. False when the rows no longer answer.
     pub(crate) fn supply(
         &mut self,
         path: &[String],
@@ -1003,7 +1003,7 @@ impl Picker {
         sections: Option<Vec<PickerSection>>,
         footer: Option<String>,
         cx: &mut Context<Self>,
-    ) {
+    ) -> bool {
         if !self.supplied
             || self.ask(cx) != *ask
             || self
@@ -1012,7 +1012,7 @@ impl Picker {
                 .map(|level| level.item.as_str())
                 .ne(path.iter().map(String::as_str))
         {
-            return;
+            return false;
         }
         self.matches = entries
             .iter()
@@ -1040,6 +1040,23 @@ impl Picker {
         if std::mem::take(&mut self.confirm_pending) {
             self.confirm(cx);
         }
+        true
+    }
+
+    /// Make the tab with ID `id` active for the rows just supplied, which
+    /// already answer it, so nothing is asked again. Nothing changes for an
+    /// ID that names no tab.
+    pub(crate) fn show_tab(&mut self, id: &str, cx: &mut Context<Self>) {
+        let Some(tab) = self.tabs.iter().position(|tab| tab.id == id) else {
+            return;
+        };
+        if tab == self.active_tab {
+            return;
+        }
+        self.active_tab = tab;
+        self.update_placeholder(cx);
+        self.answered = Some(self.ask(cx));
+        cx.notify();
     }
 
     fn refilter(&mut self, query: &str, cx: &App) {
@@ -2266,6 +2283,45 @@ mod tests {
             picker.set_query("zzz", cx);
             assert!(shown(picker).is_empty());
         });
+    }
+
+    #[gpui::test]
+    fn supplied_rows_can_switch_the_tab_without_asking_again(cx: &mut TestAppContext) {
+        let picker = cx.new(|cx| Picker::supplied(Some("Pick".into()), "picker", cx));
+        let events = Rc::new(RefCell::new(Vec::new()));
+        let seen = events.clone();
+        let _subscription = cx.update(|cx| {
+            cx.subscribe(&picker, move |_, event: &PickerEvent, _| {
+                seen.borrow_mut().push(event.clone());
+            })
+        });
+        picker.update(cx, |picker, cx| {
+            picker.set_tabs(tabs(), 0, cx);
+            let ask = PickerAsk::new("", Some("all"));
+            assert!(picker.supply(&[], &ask, vec![PickerEntry::new("one")], None, None, cx));
+            picker.show_tab("nowhere", cx);
+            assert_eq!(picker.active_tab_id().as_deref(), Some("all"));
+            picker.show_tab("files", cx);
+            assert_eq!(picker.active_tab_id().as_deref(), Some("files"));
+            // The rows answer the new tab, so a later answer for it applies and
+            // one for the old tab does not.
+            assert!(picker.supply(
+                &[],
+                &PickerAsk::new("", Some("files")),
+                vec![PickerEntry::new("two")],
+                None,
+                None,
+                cx
+            ));
+            assert!(!picker.supply(&[], &ask, vec![], None, None, cx));
+            assert_eq!(labels(picker), ["two"]);
+        });
+        assert!(
+            !events
+                .borrow()
+                .iter()
+                .any(|event| matches!(event, PickerEvent::Queried(_)))
+        );
     }
 
     #[gpui::test]

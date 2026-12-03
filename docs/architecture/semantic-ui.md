@@ -529,8 +529,8 @@ Local rows group by their section in the declared order (a row naming none
 belongs to the first), matching and ranking happen inside each section, and
 tabs filter before grouping; supplied rows keep their order and get a header
 wherever the section changes, and an answer may bring sections of its own,
-such as one per file of a search, and a footer of muted text under the rows,
-such as a match count. A section with no match shows nothing, and the
+such as one per file of a search, a footer of muted text under the rows, such as a
+match count, and a tab to switch to. A section with no match shows nothing, and the
 highlight skips headers. A row's badge, an initials pill tinted with a theme
 color, replaces its icon.
 
@@ -576,7 +576,7 @@ eight actions once something is typed. A query of only `:N` or `:N:C` in any tab
 a single row with the message; Enter keeps the position and dismissing restores
 the view. Symbols lists the origin document's symbols from `documents.symbols`
 in document order, with the containing symbols as each row's description; a query
-starting with `@` does so in any tab. Highlighting a symbol moves the caret to its
+starting with `@` does so in any tab, answering with the Symbols tab so the header follows. Highlighting a symbol moves the caret to its
 name, like a typed line, so Enter keeps it and dismissing restores the view.
 `text:N` opens the chosen row at line N. Actions match titles
 and names, show each command's binding for the origin view, and put commands

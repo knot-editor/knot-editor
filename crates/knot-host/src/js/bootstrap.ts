@@ -1556,7 +1556,7 @@ function pickerRow(value: unknown) {
 // The rows an `onQuery` answered and the sections they group into: the
 // answer's own, or the list's when it answered with rows alone.
 function pickerAnswer(value: unknown, declared: ReturnType<typeof pickerSection>[]) {
-  if (Array.isArray(value)) return { rows: arrayItems(value, pickerRow), sections: declared, footer: null };
+  if (Array.isArray(value)) return { rows: arrayItems(value, pickerRow), sections: declared, footer: null, tab: null };
   expectRecord(value, "picker onQuery must return rows or an object with rows");
   const rows = arrayItems(value.rows, pickerRow);
   const sections = value.sections == null ? declared : arrayItems(value.sections, pickerSection);
@@ -1569,7 +1569,8 @@ function pickerAnswer(value: unknown, declared: ReturnType<typeof pickerSection>
     }
   }
   const footer = value.footer == null ? null : string(value.footer, "picker footer must be text");
-  return { rows, sections, footer };
+  const tab = value.tab == null ? null : string(value.tab, "picker tab must be text");
+  return { rows, sections, footer, tab };
 }
 
 // The validated description of one list of a picker: the top level's options

@@ -443,10 +443,12 @@ test("typing matches symbols on their names, and `@` does so in any tab", async 
   assert.deepEqual(prefixed?.map((row) => row.label), ["name"]);
   assert.equal(bare?.length, 5);
 
-  host.query("@main");
+  host.query("@main", "mai");
   host.answer("showPicker", { kind: "dismissed" });
   await host.run(SEARCH_EVERYWHERE_COMMAND, { arguments: { tab: "files" } });
-  assert.deepEqual(host.pickerRows().at(-1)?.map((row) => row.id), [symbolRow(SYMBOLS_TEXT.indexOf("main"))]);
+  assert.deepEqual(host.pickerRows().at(-2)?.map((row) => row.id), [symbolRow(SYMBOLS_TEXT.indexOf("main"))]);
+  // The prefix switches the picker to the Symbols tab, which then keeps it.
+  assert.deepEqual(host.pickerTabs(), ["files", "symbols", "symbols"]);
 });
 
 test("highlighting a symbol previews it, Enter keeps it, and dismissing restores the view", async () => {

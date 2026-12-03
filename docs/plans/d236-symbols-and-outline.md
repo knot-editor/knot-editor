@@ -109,8 +109,8 @@ notifies.
 
 `editor.go-to-symbol` (Cmd+Shift+O) and an `@` prefix show the Symbols tab of
 `@knot/search-everywhere`; rows carry the line as their hint, and highlighting
-previews the caret. See [semantic UI](../architecture/semantic-ui.md). Typing
-`@` in another tab lists symbols but leaves that tab's header selected.
+previews the caret. See [semantic UI](../architecture/semantic-ui.md). An
+`onQuery` answer can name a `tab` to switch to, which `@` uses.
 
 ### 5. Outline tool window
 

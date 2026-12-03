@@ -3051,6 +3051,11 @@ declare module "knot" {
     readonly sections?: readonly PickerSection[];
     /** Muted text under the rows while they show, such as a match count. */
     readonly footer?: string | null;
+    /** The ID of a tab to switch to along with these rows, such as the one
+     * a typed prefix names; an ID that is no tab of the picker, or the
+     * active one, changes nothing. The rows are the new tab's, so the switch
+     * asks for nothing again. */
+    readonly tab?: string | null;
   }
   export interface PickerOptions extends TransientTargetOptions {
     readonly title: string;

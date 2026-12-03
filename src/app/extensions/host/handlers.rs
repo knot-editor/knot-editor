@@ -2152,7 +2152,7 @@ pub(crate) async fn follow_picker(
                                         label: section.label,
                                     })
                                     .collect();
-                                picker.supply(
+                                let supplied = picker.supply(
                                     &path,
                                     &ask,
                                     entries,
@@ -2160,6 +2160,9 @@ pub(crate) async fn follow_picker(
                                     answer.footer,
                                     cx,
                                 );
+                                if let (true, Some(tab)) = (supplied, answer.tab) {
+                                    picker.show_tab(&tab, cx);
+                                }
                             }
                         }
                         PickerRequest::Open(path) => {

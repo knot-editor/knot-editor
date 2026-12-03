@@ -7,7 +7,7 @@
 // Symbols tab) lists the document's symbols and highlighting one moves the
 // caret to it. Enter keeps the caret, dismissing restores the view.
 import { commands, documents, history, workbench } from "knot";
-import type { Buffer, CommandContext, DocumentInfo, Editor, PickerRow, ViewNodeTarget } from "knot";
+import type { Buffer, CommandContext, DocumentInfo, Editor, PickerAnswer, PickerRow, ViewNodeTarget } from "knot";
 import { actionRows, buffersRows, filesRows, windowLists } from "./lists.js";
 import { columnAt, columnOffset, parseLocation } from "./location.js";
 import type { Location } from "./location.js";
@@ -151,11 +151,16 @@ export async function searchEverywhere({ target, arguments: argument }: CommandC
   const tabs =
     lineMode === null ? TABS : [...TABS, SYMBOLS_TAB, { ...LINE_TAB, placeholder: lineMode.placeholder }];
 
-  const rows = async (query: string, tab: string | null): Promise<PickerRow[]> => {
+  const rows = async (query: string, tab: string | null): Promise<PickerRow[] | PickerAnswer> => {
     const { text, line, jump, location } = parseQuery(query);
     const scope = tab ?? "all";
     if (lineMode !== null && (scope === "symbols" || query.startsWith("@"))) {
-      return (await symbolRows(lists, query.replace(/^@/, ""))).map((row) => ({ ...row, id: rowId("symbol", null, row.id) }));
+      const symbols = (await symbolRows(lists, query.replace(/^@/, ""))).map((row) => ({
+        ...row,
+        id: rowId("symbol", null, row.id),
+      }));
+      // The `@` prefix moves any other tab to Symbols.
+      return scope === "symbols" ? symbols : { rows: symbols, tab: SYMBOLS_TAB.id };
     }
     if (lineMode !== null && (scope === "line" || jump)) {
       const typed = scope === "line" ? query.trim().replace(/^:/, "") : location;

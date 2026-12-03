@@ -176,6 +176,7 @@ function emptyState() {
     pickerRows: [] as (readonly Knot.PickerRow[])[],
     pickerSections: [] as (readonly Knot.PickerSection[] | null)[],
     pickerFooters: [] as (string | null)[],
+    pickerTabs: [] as (string | null)[],
     inputValues: [] as string[],
     inputMessages: [] as (string | null)[],
     inputFeedback: [] as (readonly Knot.InputCompletion[])[],
@@ -1255,6 +1256,12 @@ export function flipToggle(...ids: string[]) {
 /** The rows each `onQuery` call returned, in order. */
 export function pickerRows(): readonly (readonly Knot.PickerRow[])[] {
   return state.pickerRows;
+}
+
+/** The active tab after each `onQuery` answer, in order: the tab asked for,
+ * or the one the answer switched to. */
+export function pickerTabs(): readonly (string | null)[] {
+  return state.pickerTabs;
 }
 
 /** The footer each `onQuery` answer brought, in order; null for none. */
@@ -3547,6 +3554,9 @@ export const api: KnotApi = {
           state.pickerRows.push(rows);
           state.pickerSections.push("rows" in answer ? (answer.sections ?? null) : null);
           state.pickerFooters.push("rows" in answer ? (answer.footer ?? null) : null);
+          const switched = "rows" in answer ? answer.tab : null;
+          if (switched != null && options.tabs?.some((candidate) => candidate.id === switched)) tab = switched;
+          state.pickerTabs.push(tab);
         };
         await ask();
         for (const next of asks) {
