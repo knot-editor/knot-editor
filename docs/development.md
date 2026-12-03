@@ -25,6 +25,11 @@ writes a JUnit report. CI uploads it as the `junit` artifact even when tests
 fail, and `scripts/ci-flakes.sh [runs]` downloads the reports of the recent CI
 runs (default 30) with `gh` and prints each failing test with its count and the
 runs it failed in.
+`just bench` runs the Criterion benchmarks of `knot-core` and `knot-model`
+in release mode (a few minutes); `just bench -- --save-baseline <name>` and
+`--baseline <name>` compare before and after a change. CI does not gate them,
+and `just check` only smoke-runs them. [Benchmarks](reports/benchmarks.md)
+holds the recorded baseline.
 `just test-timings` runs the suite under the `timings` profile and prints the
 slowest tests and the totals per binary and module; compare runs on one
 machine, since parallel runs include contention.

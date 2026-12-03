@@ -79,31 +79,12 @@ hold the analyses that support some items.
     startup time, opening and editing very large files, and opening a large
     repository, compare with other native editors, and fix what stands out.
 
-- **D245 — Benchmarks of core operations** 🚧
-  - Depends on: none
-  - Description: The [plan](plans/d245-benchmarks-of-core-operations.md)
-    holds the design. Core operations have no benchmarks, only ad hoc example
-    programs (`walk_bench`, `grep_bench`) that print timings. The 1 ms syntax
-    foreground budget, the indent budget, and typing latency on large
-    documents came from ignored measurement tests that nothing ran, and they
-    were deleted. Commit `6cce7791` still has them
-    (`syntax_costs_on_large_rust_files`, `indent_reparse_costs_on_large_files`,
-    `injection_costs_on_a_large_markdown_file`,
-    `typing_stage_costs_on_the_large_markdown_document`,
-    `typing_costs_on_large_documents`, `snapshot_cost_on_large_buffer`,
-    `measure_isolate_cost`, `measure_bundled_package_memory`,
-    `measure_extension_key_latency`, `measure_selection_notification_latency`).
-    Write benchmarks with a real harness (criterion or divan) and a `just`
-    recipe for the operations worth guarding: parsing and typing on
-    `large_documents`, buffer edits and snapshots, find, the file walk and
-    index, and text search. Do it when a change could regress them.
-
 - **D257 — Evaluate a different global allocator**
-  - Depends on: D245
+  - Depends on: none
   - Description: Knot uses the system allocator. glibc malloc fragments and
     holds memory on Linux, which a long-running editor with many buffers,
-    isolates, and terminal frames could feel; macOS gains little. Once the
-    benchmarks exist, compare mimalloc against the system allocator on them
+    isolates, and terminal frames could feel; macOS gains little. With the
+    [benchmarks](reports/benchmarks.md), compare mimalloc against the system allocator on them
     and on resident memory after many open and close cycles, and adopt it in
     `knot-app` (`#[global_allocator]`) only if the gain is measurable. V8 and
     libghostty-vt allocate natively, so the Rust allocator doesn't affect
