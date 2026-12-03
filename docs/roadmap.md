@@ -13,7 +13,7 @@ Every item has the same shape:
 - **Description** says what is missing today and when it becomes worth doing,
   then what to build.
 
-The next unused ID is **D259**, and for bugs **B002**; take it for a new item and bump this line.
+The next unused ID is **D260**, and for bugs **B002**; take it for a new item and bump this line.
 
 Each section is ordered so that an item comes after the items it depends on,
 wherever the sections allow it. Items with no dependencies are ordered by
@@ -68,6 +68,16 @@ hold the analyses that support some items.
     launch ([launch plan](plans/launch.md)): measure
     startup time, opening and editing very large files, and opening a large
     repository, compare with other native editors, and fix what stands out.
+
+- **D259 — Close the small-file typing gap**
+  - Depends on: none
+  - Description: Typing in a small file takes about 57 ms from key to frame,
+    against 25–32 ms in Zed, Sublime Text, and VS Code
+    ([report](reports/performance.md#typing-latency)). The main thread is done
+    about 20 ms after the key, so the rest is in presenting the frame;
+    gpui's display link frame latency is ruled out. Find where it goes
+    (the frames shown after each key, the Metal layer setup) and fix it,
+    measuring with `just perf-latency`.
 
 - **D257 — Measure the global allocator on Linux**
   - Depends on: none

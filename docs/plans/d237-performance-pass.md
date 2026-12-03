@@ -67,14 +67,13 @@ Whatever stands out gets fixed, and every fix gets a guard against regressions.
   probe shows a real problem.
 - A restored-session startup case (`KNOT_PERF_PROFILE` keeps it possible).
 - JetBrains IDEs (hard to compare like for like), Emacs, and other editors.
-- Cold-cache startup and files of 1 GB and larger, unless checkpoint 2 shows a
+- Cold-cache startup and files of 1 GB and larger, unless checkpoint 4 shows a
   reason to cover them.
 - Linux and Windows measurements (the allocator question is [D257](../roadmap.md)).
 
 ### Deferred decisions
 
-- Which findings get fixed here and which go to the roadmap (checkpoint 2
-  review).
+- Which findings of checkpoint 4 get fixed here and which go to the roadmap.
 - Whether very large files need a degraded mode (no syntax, no wrapping) or a
   size limit.
 
@@ -94,43 +93,60 @@ Findings for checkpoint 2: opening one file reads it twice; on the first run
 an empty session took about 960 ms to its first frame, about 670 ms of it in
 config and extension admission.
 
-### 2. Measure and report
+### 2. Measure and report ✅
 
-Deliverables:
+[Performance report](../reports/performance.md): `just perf-latency <app>`
+(`scripts/perf-latency.swift`) times keystroke to frame from outside any
+editor; typing in a small file is measured for all four editors and in a
+10 MB file for Knot and Zed, with samply profiles of both Knot runs.
+Measurement stopped there at the review: the large-file finding needs fixing
+before more cases are worth measuring. One run per editor, with setups not
+evened out (Vim modes, caret positions), was enough to rank.
 
-- `docs/reports/performance.md`: machine, editor versions, and method; every
-  case above for Knot, Zed, Sublime Text, and VS Code; Knot's milestone
-  breakdowns; samply findings for the slow cases.
-- A ranked list of findings, each with its measured cost and a suggested fix
-  or roadmap item.
-- `docs/development.md` links the report and the new recipes.
+Findings and where they went: typing in a 10 MB file takes about 640 ms a
+key and drops highlighting (checkpoint 3); small-file typing is about 30 ms
+slower than the other editors, after the main thread is done
+([D259](../roadmap.md)); startup and the double read wait for checkpoint 4.
 
-Progress: small-file typing latency is measured for all four editors ✅ (in
-the report); one run each is enough to rank, so setups were not evened out.
-Knot's typing run is profiled ✅; the frame-latency setting is ruled out, and
-the cause of the presentation gap is still open.
+### 3. Large-file typing
 
-Validation: none beyond reproducibility; the report names the commands that
-produced each number.
+Typing in the 10 MB fixture comes back to small-file latency and keeps its
+highlighting.
 
-Review gate: read the report together and decide which findings become
-checkpoints 3+ here and which become roadmap items. Update this plan before
-starting any fix.
+- Confirm the cause: the highlight query (`Layer::paint_highlights`) and the
+  fold query (`fold::collect`) are already limited to the visible lines, yet
+  their cost grows with the file. The suspect is tree-sitter stepping through
+  the root's roughly 140,000 children from the start; test that once on the
+  fixture before choosing the fix.
+- Make both queries cost what the visible range costs.
+- Fix highlighting disappearing while typing, if it remains once paints are
+  fast.
+- A Criterion bench on a wide, flat file (many top-level items) for the
+  visible highlights and fold starts.
 
-Implementation context:
+Validation: `just perf-latency knot` on the 10 MB fixture before and after,
+in the report; the new bench in `benchmarks.md`.
 
-- Report shape: mirror `docs/reports/benchmarks.md` (stated machine and date,
-  tables, a reproduce line per section).
-- Large repo: clone the Linux kernel outside the workspace; the repo is never
-  vendored. The file index lives in `src/app/file_index.rs` over
-  `knot-model`'s workspace index; text search uses the code timed by
-  `grep-bench`; Git is under the VCS packages (`knot-ext-vcs`) and
-  [version control](../architecture/version-control.md).
-- Profiling: `samply record` on the release binary with the throwaway profile
-  from checkpoint 1.
+Implementation context: the paint path is `EditorView::cache_syntax`
+(`src/app/editor/layout.rs`) → `SyntaxState::highlights`
+(`crates/knot-model/src/syntax.rs`), and `EditorState::fold_marks` →
+`SyntaxState::fold_regions_starting_in` (`crates/knot-model/src/syntax/fold.rs`).
 
-### 3+. Fixes
+### 4. Remaining measurements
 
-Added at the checkpoint 2 review. Each fix checkpoint states the before and
-after numbers, adds its Criterion bench or focused test, and updates
-`docs/reports/performance.md` (and `benchmarks.md` when it adds a bench).
+The cases checkpoint 2 left out, measured with the same probe and recipes:
+the 100 MB and minified files, the large repository (the kernel clone in
+`~/src/linux`), the long session, and the startup comparison. Re-measure
+the 10 MB file with the checkpoint 3 fix in place. Startup and the double
+read on open (found in checkpoint 1) are ranked here with the rest.
+
+Implementation context: the file index lives in `src/app/file_index.rs` over
+`knot-model`'s workspace index; text search uses the code timed by
+`grep-bench`; Git is under `knot-ext-vcs` and
+[version control](../architecture/version-control.md). Profile with samply
+as in the report (launch Knot directly, not through `env`).
+
+Review gate: decide which new findings become checkpoints 5+ and which go to
+the roadmap. Each fix checkpoint states the before and after numbers, adds
+its Criterion bench or focused test, and updates the report (and
+`benchmarks.md` when it adds a bench).
