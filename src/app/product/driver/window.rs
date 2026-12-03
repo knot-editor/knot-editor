@@ -86,6 +86,9 @@ pub struct TestZone {
     pub gutter: Option<String>,
     /// The tooltips of its toolbar buttons.
     pub buttons: Vec<String>,
+    /// The index of the toolbar button whose command is still running, which
+    /// shows a spinner that ignores clicks.
+    pub running: Option<usize>,
     /// The text of each editor it holds.
     pub texts: Vec<String>,
 }
@@ -1084,6 +1087,7 @@ impl TestWindow {
                                 line: zone.spec.line,
                                 gutter: zone.spec.gutter.clone(),
                                 buttons: content.toolbar_labels(),
+                                running: content.toolbar_running(),
                                 texts: content
                                     .leaves()
                                     .iter()
@@ -1172,6 +1176,7 @@ impl TestWindow {
                         line: zone.spec.line,
                         gutter: zone.spec.gutter.clone(),
                         buttons: content.toolbar_labels(),
+                        running: content.toolbar_running(),
                         texts: content
                             .leaves()
                             .iter()

@@ -385,12 +385,12 @@ fn stage_hunk_and_unstage_hunk_from_the_popup_change_only_that_hunk(cx: &mut Tes
     });
     assert_eq!(cached_changes(directory.path()), ["-b", "+B"]);
 
-    // The popup stays open on the hunk, now with a Staged row and the other button.
+    // The popup stays open on the hunk, now with a Staged row and the other
+    // button, which takes clicks once Stage Hunk has finished.
     wait_until(cx, |cx| {
-        window
-            .zones(cx)
-            .first()
-            .is_some_and(|zone| zone.buttons.contains(&"Unstage Hunk".to_owned()))
+        window.zones(cx).first().is_some_and(|zone| {
+            zone.buttons.contains(&"Unstage Hunk".to_owned()) && zone.running.is_none()
+        })
     });
     assert_eq!(
         window.zones(cx)[0].buttons[..4],

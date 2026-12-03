@@ -188,6 +188,12 @@ impl PopoverContent {
             .collect()
     }
 
+    /// The index of the toolbar button whose command is still running, if any.
+    #[cfg(any(test, feature = "test-support"))]
+    pub(crate) fn toolbar_running(&self) -> Option<usize> {
+        self.running
+    }
+
     pub(super) fn leaves_of_layout(&self) -> Vec<crate::app::view_layout::Leaf> {
         self.layout
             .as_ref()
