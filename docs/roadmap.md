@@ -79,9 +79,10 @@ hold the analyses that support some items.
     startup time, opening and editing very large files, and opening a large
     repository, compare with other native editors, and fix what stands out.
 
-- **D245 — Benchmarks of core operations**
+- **D245 — Benchmarks of core operations** 🚧
   - Depends on: none
-  - Description: Core operations have no benchmarks, only ad hoc example
+  - Description: The [plan](plans/d245-benchmarks-of-core-operations.md)
+    holds the design. Core operations have no benchmarks, only ad hoc example
     programs (`walk_bench`, `grep_bench`) that print timings. The 1 ms syntax
     foreground budget, the indent budget, and typing latency on large
     documents came from ignored measurement tests that nothing ran, and they
