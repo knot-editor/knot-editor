@@ -105,7 +105,7 @@ fn a_window_without_roots_shows_an_open_folder_row(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn click_previews_and_double_click_or_enter_open_tabs_and_middle_click_keeps_focus(
+fn click_previews_and_middle_click_open_tabs_keeping_focus_and_double_click_or_enter_focus_them(
     cx: &mut TestAppContext,
 ) {
     let directory = fixture();
@@ -117,15 +117,16 @@ fn click_previews_and_double_click_or_enter_open_tabs_and_middle_click_keeps_foc
     wait_until(cx, |cx| {
         window.document_tabs(cx) == [("README.md".to_owned(), true)]
     });
-    assert!(
-        window.editor_focused(cx),
-        "a click moves focus to the editor"
-    );
+    assert!(tree.is_focused(cx), "a click keeps the explorer focused");
 
     tree.gesture("README.md", "doubleClick", cx);
     wait_until(cx, |cx| {
         window.document_tabs(cx) == [("README.md".to_owned(), false)]
     });
+    assert!(
+        window.editor_focused(cx),
+        "a double click moves focus to the editor"
+    );
 
     // A right click opens nothing.
     tree.gesture("docs", "click", cx);

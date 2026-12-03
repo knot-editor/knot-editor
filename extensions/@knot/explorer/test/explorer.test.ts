@@ -103,7 +103,7 @@ test("each gesture opens its kind of tab", async () => {
     await run(gesture);
   }
   assert.deepEqual(host.opens().map((open) => open.options), [
-    { target: host.windowTargets()[0], preview: true },
+    { target: host.windowTargets()[0], preview: true, focus: false },
     { target: host.windowTargets()[0] },
     { target: host.windowTargets()[0] },
     { target: host.windowTargets()[0], focus: false },

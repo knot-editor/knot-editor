@@ -2889,15 +2889,17 @@ impl KnotWindow {
         ))
     }
 
-    /// Open a composite view in the center and focus it.
+    /// Open a composite view in the center, focusing it when `focus`.
     fn open_composite(
         &mut self,
         tab: crate::app::composite_view::CompositeTab,
         layout: crate::app::view_layout::GroupSpec,
         preview: bool,
+        focus: bool,
         cx: &mut Context<Self>,
     ) -> (OpenTarget, Vec<super::workbench::ExtensionView>) {
         let window = window_id(cx.entity_id());
+        let previous_focus = self.workbench.read(cx).focused_pane_id();
         let preview = preview
             && crate::app::settings::boolean(crate::app::settings::WORKBENCH_PREVIEW_TABS, cx);
         let (pane, tab, replaced) = self.workbench.update(cx, |workbench, cx| {
@@ -2915,7 +2917,12 @@ impl KnotWindow {
         for view in &hosted {
             self.observe_hosted_view(view, cx);
         }
-        self.focus_active_surface(cx);
+        if focus {
+            self.focus_active_surface(cx);
+        } else if let Some(pane) = previous_focus {
+            self.workbench
+                .update(cx, |workbench, _| workbench.focus_pane(pane));
+        }
         cx.notify();
         (
             OpenTarget::at(cx.weak_entity(), &self.workbench, pane, tab, cx),
@@ -2996,6 +3003,18 @@ impl KnotWindow {
             }
             false
         }
+    }
+
+    /// Make `tab` its pane's active tab and leave the focus where it is.
+    fn show_tab(&mut self, pane: PaneId, tab: TabId, cx: &mut Context<Self>) {
+        self.workbench.update(cx, |workbench, _| {
+            let previous_focus = workbench.focused_pane_id();
+            workbench.activate_tab(pane, tab);
+            if let Some(previous) = previous_focus {
+                workbench.focus_pane(previous);
+            }
+        });
+        cx.notify();
     }
 
     fn activate_tab(&mut self, pane: PaneId, tab: TabId, cx: &mut Context<Self>) {

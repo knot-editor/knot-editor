@@ -159,8 +159,9 @@ backend decides what it means and asks for any confirmation itself. A row's menu
 lists the backend's actions, then Show Diff (files) and Open File, then the
 [native file commands](commands.md#file-commands).
 
-A click on a file runs `vcs.showFileChanges` as a preview diff, and double-click or Enter as
-a regular one. Whichever group lists the file, it opens the one diff the file has,
+A click on a file runs `vcs.showFileChanges` as a preview diff that leaves the focus in
+the tree, so speed search keeps working, and double-click or Enter as a regular one that
+takes the focus. Whichever group lists the file, it opens the one diff the file has,
 HEAD against the working file's document (editable, loaded without a tab of its own),
 with staged hunks dimmed through the diff's `staged` text; Show Diff
 shares that tab (see [Diff base](#diff-base)). A deleted file has an empty read-only modified side and an

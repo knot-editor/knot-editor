@@ -3812,6 +3812,9 @@ declare module "knot" {
      * `workbench.previewTabs` setting off, a preview request opens a regular
      * tab. */
     readonly preview?: boolean;
+    /** Move focus to the opened tab. Defaults to true; false opens the tab
+     * and leaves the focus where it was. */
+    readonly focus?: boolean;
   }
   /** An open composite view. Disposing it closes the tab, as `close` does. */
   export interface CompositeInstance extends AsyncDisposable {
@@ -3849,10 +3852,11 @@ declare module "knot" {
      * @throws HostError with InvalidTarget for a tab that was closed, or
      * OwnershipDisposed after disposal. */
     keep(): Promise<void>;
-    /** Show the tab and focus it: it becomes its pane's active tab.
+    /** Show the tab: it becomes its pane's active tab and takes the focus,
+     * unless `focus` is false.
      * @throws HostError with InvalidTarget for a tab that was closed, or
      * OwnershipDisposed after disposal. */
-    activate(): Promise<void>;
+    activate(options?: { readonly focus?: boolean }): Promise<void>;
     /** Close the tab as `workbench.close` does; a tab already closed resolves
      * as closed. */
     close(options?: CloseOptions): Promise<PresentationCloseOutcome>;

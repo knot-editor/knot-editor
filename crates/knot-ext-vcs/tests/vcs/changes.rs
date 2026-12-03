@@ -149,12 +149,15 @@ fn a_change_made_with_git_moves_the_file_between_groups(cx: &mut TestAppContext)
 }
 
 #[gpui::test]
-fn click_opens_a_preview_diff_that_the_next_click_replaces(cx: &mut TestAppContext) {
+fn click_opens_a_preview_diff_that_keeps_the_tree_focused_and_the_next_click_replaces(
+    cx: &mut TestAppContext,
+) {
     let (_product, window, tree, _directory) = show(cx);
     tree.gesture("s.txt", "click", cx);
     wait_until(cx, |cx| !texts(&window, cx).is_empty());
     assert_eq!(texts(&window, cx), [("s1\n".to_owned(), "s2\n".to_owned())]);
     assert_eq!(window.composite_previews(cx), [true]);
+    assert!(tree.is_focused(cx), "a click keeps the tree focused");
     assert_eq!(window.composite_titles(cx), ["Diff: s.txt"]);
 
     // The working file has no tab of its own.
@@ -174,6 +177,7 @@ fn double_click_opens_a_regular_diff_and_a_second_request_reuses_it(cx: &mut Tes
     wait_until(cx, |cx| !texts(&window, cx).is_empty());
     assert_eq!(texts(&window, cx), [("s1\n".to_owned(), "s2\n".to_owned())]);
     assert_eq!(window.composite_previews(cx), [false]);
+    assert!(!tree.is_focused(cx), "a double click focuses the diff");
 
     // Another file keeps its own diff, and the same file has one at most.
     tree.gesture("b.txt", "doubleClick", cx);
@@ -189,9 +193,11 @@ fn a_gesture_on_a_row_whose_preview_is_open_activates_or_keeps_it(cx: &mut TestA
     tree.gesture("s.txt", "click", cx);
     wait_until(cx, |cx| window.composite_previews(cx) == [true]);
 
-    // A click on the same row leaves the one preview as it is.
+    // A click on the same row leaves the one preview as it is, and the tree
+    // focused.
     tree.gesture("s.txt", "click", cx);
     assert_eq!(window.composite_previews(cx), [true]);
+    assert!(tree.is_focused(cx));
 
     // Double-click keeps that diff instead of opening another.
     tree.gesture("s.txt", "doubleClick", cx);

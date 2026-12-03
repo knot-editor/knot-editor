@@ -291,13 +291,14 @@ pub(crate) fn open_terminal(
 }
 
 /// Open a composite view of `layout` in the center of the destination's
-/// window, returning its target, the window's ID, and the contributed views
-/// it holds.
+/// window, focusing it when `focus`, and return its target, the window's ID,
+/// and the contributed views it holds.
 pub(crate) fn open_composite(
     destination: DocumentDestination,
     tab: crate::app::composite_view::CompositeTab,
     layout: crate::app::view_layout::GroupSpec,
     preview: bool,
+    focus: bool,
     cx: &mut App,
 ) -> Result<
     (
@@ -315,7 +316,7 @@ pub(crate) fn open_composite(
     let (window, _) = capture_destination(&destination, cx)?;
     let id = super::window_id(window.entity_id());
     let (target, hosted) = window.update(cx, |window, cx| {
-        window.open_composite(tab, layout, preview, cx)
+        window.open_composite(tab, layout, preview, focus, cx)
     });
     Ok((target.public_target(), id, hosted))
 }
@@ -334,15 +335,20 @@ pub(crate) fn keep_composite(target: &PresentationTarget, cx: &mut App) -> Resul
 }
 
 /// Make the tab of the composite view `target` names the active one of its
-/// pane, and focus it.
+/// pane, and focus it when `focus`.
 pub(crate) fn activate_composite(
     target: &PresentationTarget,
+    focus: bool,
     cx: &mut App,
 ) -> Result<(), OpenError> {
     let (window, open) = capture_destination(&DocumentDestination::View(target.clone()), cx)?;
     let location = open.tab.ok_or(AccessError::InvalidTarget)?;
     window.update(cx, |window, cx| {
-        window.activate_tab(location.pane, location.tab, cx)
+        if focus {
+            window.activate_tab(location.pane, location.tab, cx)
+        } else {
+            window.show_tab(location.pane, location.tab, cx)
+        }
     });
     Ok(())
 }

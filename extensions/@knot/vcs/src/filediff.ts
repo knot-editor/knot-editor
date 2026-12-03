@@ -45,6 +45,8 @@ export type ShowRequest = {
   readonly file: string;
   /** Open as a preview tab, or show an open diff without keeping it. */
   readonly preview: boolean;
+  /** Leave the focus where it is; absent, the diff takes it. */
+  readonly keepFocus?: boolean;
   readonly target: WindowTarget;
   /** The line to open at, 0-based. */
   readonly line?: number;
@@ -171,8 +173,8 @@ export function createFileDiffs(deps: FileDiffDeps): FileDiffs {
     deps.changed();
   }
 
-  /** Shows the diff open for `key`, keeping it unless `preview`, on `base` when given; false when it is gone. */
-  async function reuse(key: string, preview: boolean, base: Base | undefined) {
+  /** Shows the diff open for `key`, keeping it unless `preview` and focusing it unless `keepFocus`, on `base` when given; false when it is gone. */
+  async function reuse(key: string, preview: boolean, keepFocus: boolean, base: Base | undefined) {
     const shown = open.get(key);
     if (shown === undefined) return false;
     try {
@@ -182,7 +184,7 @@ export function createFileDiffs(deps: FileDiffDeps): FileDiffs {
         await client.keep(shown.id);
         shown.kept = true;
       }
-      await client.activate(shown.id);
+      await client.activate({ id: shown.id, ...(keepFocus ? { focus: false } : {}) });
       return true;
     } catch {
       // A later preview replaced it.
@@ -212,9 +214,9 @@ export function createFileDiffs(deps: FileDiffDeps): FileDiffs {
     else await close(key);
   }
 
-  async function run({ repository, file, preview, target, line, base: requested }: ShowRequest) {
+  async function run({ repository, file, preview, keepFocus = false, target, line, base: requested }: ShowRequest) {
     const key = keyOf(repository, file);
-    if (await reuse(key, preview, requested)) return true;
+    if (await reuse(key, preview, keepFocus, requested)) return true;
     const base = requested ?? (await configuredBase());
     const sides = await sidesOf(repository, file, base);
     if (sides === null) return false;
@@ -231,6 +233,7 @@ export function createFileDiffs(deps: FileDiffDeps): FileDiffs {
       path: file,
       ...(line === undefined ? {} : { line }),
       ...(preview ? { preview } : {}),
+      ...(keepFocus ? { focus: false } : {}),
       ...(sides.staged === sides.original.text ? {} : { staged: sides.staged }),
       actions: buttonsOf(repository, file, base),
     });

@@ -72,7 +72,10 @@ maximized window paints only one pane; tying maximize to focus ends it on every
 focus change without separate hooks.
 
 Preview tabs follow VS Code, and documents and composite views share one
-preview slot per pane so browsing diffs and files never piles up tabs. Previews, the
+preview slot per pane so browsing diffs and files never piles up tabs. A click
+that previews from a tree leaves the focus in the tree, as in VS Code, rather
+than opening only on double-click as IntelliJ does: speed search keeps working
+and browsing still takes one click. Previews, the
 reopen stack, recent order, and maximize describe a moment of browsing rather
 than an arrangement worth restoring, so none is recorded. Reopen Closed Tab
 recreates tabs through the layout's per-kind step rather than its own, so a

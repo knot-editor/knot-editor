@@ -17,7 +17,7 @@ type Side = { label: string; text: string };
 type Baseline = { text: string; staged?: string } | null;
 type Entry = { file: string; status: "added" | "modified" | "deleted" | "renamed" | "untracked" | "conflicted" };
 type Shown = {
-  options: { original: Side; modified: { label: string; document?: string; text?: string }; preview?: boolean; actions?: { label: string; icon: string; command: string; arguments?: unknown }[] };
+  options: { original: Side; modified: { label: string; document?: string; text?: string }; preview?: boolean; focus?: boolean; actions?: { label: string; icon: string; command: string; arguments?: unknown }[] };
   actions?: { label: string; icon: string; command: string; arguments?: unknown }[];
   original: string;
   /** The label the original side was last given with `setText`. */
@@ -25,7 +25,8 @@ type Shown = {
   staged?: string;
   closed: boolean;
   kept: boolean;
-  activated: number;
+  /** The `focus` option of each `activate`. */
+  activations: (boolean | undefined)[];
 };
 
 let started: Promise<unknown> | null = null;
@@ -38,7 +39,7 @@ beforeEach(async () => {
   shown = [];
   await diffs.serve({
     open: (options) => {
-      shown.push({ options: options as Shown["options"], original: (options.original as Side).text, closed: false, kept: false, activated: 0 });
+      shown.push({ options: options as Shown["options"], original: (options.original as Side).text, closed: false, kept: false, activations: [] });
       return `diff-${shown.length}`;
     },
     setText: ({ id, side, text, label }) => {
@@ -56,10 +57,10 @@ beforeEach(async () => {
     keep: (id) => {
       shown[Number(id.slice(5)) - 1]!.kept = true;
     },
-    activate: (id) => {
+    activate: ({ id, focus }) => {
       const diff = shown[Number(id.slice(5)) - 1]!;
       if (diff.closed) throw new Error("closed");
-      diff.activated += 1;
+      diff.activations.push(focus);
     },
     close: (id) => {
       shown[Number(id.slice(5)) - 1]!.closed = true;
@@ -281,7 +282,7 @@ test("changed resolves once the changes view has been invalidated for the new gr
 const showArguments = (groupId: string, file: string) => ({ backend: "one", repository: ROOT, group: groupId, file });
 const FILE = `${ROOT}/a.txt`;
 
-test("a click opens a preview diff, and double click and Enter a regular one", async () => {
+test("a click opens a preview diff that leaves the focus in the tree, and double click and Enter a regular one", async () => {
   const window = host.openWindow({ roots: [ROOT] });
   const id = host.addDocument({ uri: FILE, text: "new\n", language: "markdown" });
   await backend("one", {
@@ -295,18 +296,20 @@ test("a click opens a preview diff, and double click and Enter a regular one", a
   await host.run("vcs.showFileChanges", { window, view: VIEW, arguments: gesture("click") });
   assert.equal(shown.length, 1);
   assert.equal(shown[0]!.options.preview, true);
+  assert.equal(shown[0]!.options.focus, false);
   assert.deepEqual(shown[0]!.options.original, { label: "main", text: "old\n", language: "markdown" });
   assert.deepEqual(shown[0]!.options.modified, { label: "Working Copy", document: id });
   // The row whose diff is open shows it, and a double click keeps it.
   await host.run("vcs.showFileChanges", { window, view: VIEW, arguments: gesture("click") });
-  assert.deepEqual([shown.length, shown[0]!.activated, shown[0]!.kept], [1, 1, false]);
+  assert.deepEqual([shown.length, shown[0]!.activations, shown[0]!.kept], [1, [false], false]);
   await host.run("vcs.showFileChanges", { window, view: VIEW, arguments: gesture("doubleClick") });
-  assert.deepEqual([shown.length, shown[0]!.activated, shown[0]!.kept], [1, 2, true]);
+  assert.deepEqual([shown.length, shown[0]!.activations, shown[0]!.kept], [1, [false, undefined], true]);
   // A preview replaced by another is opened again.
   shown[0]!.closed = true;
   await host.run("vcs.showFileChanges", { window, view: VIEW, arguments: gesture("enter") });
   assert.equal(shown.length, 2);
   assert.equal(shown[1]!.options.preview, undefined);
+  assert.equal(shown[1]!.options.focus, undefined);
 });
 
 test("every group opens the same tab of the file, with staged hunks in the staged text", async () => {
@@ -320,7 +323,7 @@ test("every group opens the same tab of the file, with staged hunks in the stage
   await host.run("vcs.showFileChanges", { window, arguments: showArguments("staged", FILE) });
   await host.run("vcs.showFileChanges", { window, arguments: showArguments("unstaged", FILE) });
   assert.equal(shown.length, 1);
-  assert.equal(shown[0]!.activated, 1);
+  assert.deepEqual(shown[0]!.activations, [undefined]);
   assert.equal((shown[0]!.options as { staged?: string }).staged, "mid\n");
 });
 

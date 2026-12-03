@@ -97,7 +97,7 @@ impl KnotWindow {
             toolbar: report.toolbar(),
             ..Default::default()
         };
-        let (target, _) = self.open_composite(tab, layout, true, cx);
+        let (target, _) = self.open_composite(tab, layout, true, true, cx);
         let Some(location) = target.tab else {
             return false;
         };

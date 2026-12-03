@@ -30,7 +30,8 @@ export const diffs = defineContract("diff", {
    * tooltip lists `path` and the labels. Each side's label heads its editor. A document side is editable and a snapshot side read-only. `line` is
    * the 0-based line of the modified side the caret starts at. With `preview`
    * the tab is the pane's preview, which the next preview replaces; the
-   * replacement closes the diff as closing its tab does. `staged` is a text
+   * replacement closes the diff as closing its tab does. With `focus` false
+   * the focus stays where it was. `staged` is a text
    * between the sides, such as a version control index: the hunks whose lines
    * the modified side already has as in `staged` are drawn dimmer.
    * `actions` are buttons the toolbar adds after its own, such as file-level
@@ -44,6 +45,7 @@ export const diffs = defineContract("diff", {
       path: s.optional(s.string()),
       line: s.optional(s.int()),
       preview: s.optional(s.boolean()),
+      focus: s.optional(s.boolean()),
       staged: s.optional(s.string()),
       actions: s.optional(s.array(action)),
     }),
@@ -67,8 +69,8 @@ export const diffs = defineContract("diff", {
   ),
   /** Makes a preview diff a regular tab; a regular one stays as it is. */
   keep: s.fn(s.string(), s.void()),
-  /** Shows the diff's tab and focuses it. */
-  activate: s.fn(s.string(), s.void()),
+  /** Shows the diff's tab and focuses it, unless `focus` is false. */
+  activate: s.fn(s.object({ id: s.string(), focus: s.optional(s.boolean()) }), s.void()),
   /** Closes the diff's tab; one already closed is ignored. */
   close: s.fn(s.string(), s.void()),
 });

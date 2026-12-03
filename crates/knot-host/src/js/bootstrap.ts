@@ -2833,9 +2833,10 @@ export async function registerComposite(contribution: unknown) {
       const tab = compositeTab(given, true);
       const layout = compositeLayoutJson(given.layout);
       if (given.preview !== undefined && typeof given.preview !== "boolean") throw new TypeError("preview must be a boolean");
+      if (given.focus !== undefined && typeof given.focus !== "boolean") throw new TypeError("focus must be a boolean");
       const value = await registration.track(request("openComposite", destinationAuthority(given), id,
         tab.title, tab.icon === null ? null : JSON.stringify(tab.icon), tab.resource, tab.toolbar ?? "[]",
-        tab.scrollLink ?? null, tab.tooltip, layout, given.preview ?? null));
+        tab.scrollLink ?? null, tab.tooltip, layout, given.preview ?? null, given.focus ?? null));
       const target = presentationTarget(value.target);
       let current = { title: tab.title as string, icon: tab.icon, resource: tab.resource, tooltip: tab.tooltip, toolbar: tab.toolbar ?? "[]",
         scrollLink: tab.scrollLink ?? null };
@@ -2868,9 +2869,11 @@ export async function registerComposite(contribution: unknown) {
           owned.assertActive();
           await owned.track(request("keepComposite", destinationAuthority({ target })));
         },
-        async activate() {
+        async activate(activateOptions?: Opts) {
+          const focus = activateOptions === undefined ? undefined : record(activateOptions, "activate options must be an object").focus;
+          if (focus !== undefined && typeof focus !== "boolean") throw new TypeError("focus must be a boolean");
           owned.assertActive();
-          await owned.track(request("activateComposite", destinationAuthority({ target })));
+          await owned.track(request("activateComposite", destinationAuthority({ target }), focus ?? null));
         },
         async close(closeOptions?: Opts) {
           try {

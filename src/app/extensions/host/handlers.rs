@@ -800,6 +800,9 @@ impl HostArguments for OpenCompositeArguments {
                 preview: reader
                     .optional_boolean(11, "preview must be a boolean")?
                     .unwrap_or(false),
+                focus: reader
+                    .optional_boolean(12, "focus must be a boolean")?
+                    .unwrap_or(true),
             },
         })
     }
@@ -832,14 +835,33 @@ pub(crate) async fn keep_composite(
     context.foreground(|host, cx| host.keep_composite(owner, &arguments.target, cx))?
 }
 
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct ActivateCompositeArguments {
+    target: knot_protocol::PresentationTarget,
+    focus: bool,
+}
+
+impl HostArguments for ActivateCompositeArguments {
+    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
+        Ok(Self {
+            target: ViewTargetArguments::decode(reader)?.target,
+            focus: reader
+                .optional_boolean(3, "focus must be a boolean")?
+                .unwrap_or(true),
+        })
+    }
+}
+
 /// Show the tab of a composite view the caller opened.
 #[host_operation("activateComposite")]
 pub(crate) async fn activate_composite(
     context: HostContext,
-    arguments: ViewTargetArguments,
+    arguments: ActivateCompositeArguments,
 ) -> Result<(), OpenError> {
     let owner = ExtensionKey::new(context.request.extension, context.request.lifecycle);
-    context.foreground(|host, cx| host.activate_composite(owner, &arguments.target, cx))?
+    context.foreground(|host, cx| {
+        host.activate_composite(owner, &arguments.target, arguments.focus, cx)
+    })?
 }
 
 #[derive(Clone, Debug, PartialEq)]

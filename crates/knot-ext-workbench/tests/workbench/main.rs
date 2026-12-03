@@ -4,6 +4,7 @@ mod chrome;
 mod explorer;
 mod find;
 mod notifications;
+mod outline;
 mod project_inference;
 mod project_sessions;
 mod projects;

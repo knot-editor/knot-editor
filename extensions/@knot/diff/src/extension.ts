@@ -550,6 +550,7 @@ export async function start(): Promise<Disposable> {
     path?: string | undefined;
     line?: number | undefined;
     preview?: boolean | undefined;
+    focus?: boolean | undefined;
     staged?: string | undefined;
     actions?: readonly OpenerAction[] | undefined;
   }) {
@@ -571,6 +572,7 @@ export async function start(): Promise<Disposable> {
         ...(scroll === null ? {} : { scrollLink: scroll }),
         toolbar: toolbar(state),
         ...(options.preview === true ? { preview: true } : {}),
+        ...(options.focus === false ? { focus: false } : {}),
       });
       counter += 1;
       const diffView: Open = {
@@ -650,8 +652,8 @@ export async function start(): Promise<Disposable> {
     async keep(id) {
       await openOf(id).composite.keep();
     },
-    async activate(id) {
-      await openOf(id).composite.activate();
+    async activate({ id, focus }) {
+      await openOf(id).composite.activate(focus === false ? { focus } : {});
     },
     async close(id) {
       const diffView = open.get(id);

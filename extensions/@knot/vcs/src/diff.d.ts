@@ -12,13 +12,13 @@ declare module "@knot/diff" {
 
   export const diffs: Contract<{
     open: FnSchema<
-      { readonly original: Snapshot | Open; readonly modified: Snapshot | Open; readonly title?: string; readonly path?: string; readonly line?: number; readonly preview?: boolean; readonly staged?: string; readonly actions?: readonly Action[] },
+      { readonly original: Snapshot | Open; readonly modified: Snapshot | Open; readonly title?: string; readonly path?: string; readonly line?: number; readonly preview?: boolean; readonly focus?: boolean; readonly staged?: string; readonly actions?: readonly Action[] },
       string
     >;
     setActions: FnSchema<{ readonly id: string; readonly actions: readonly Action[] }, void>;
     setText: FnSchema<{ readonly id: string; readonly side: "original" | "modified" | "staged"; readonly text: string; readonly label?: string }, void>;
     keep: FnSchema<string, void>;
-    activate: FnSchema<string, void>;
+    activate: FnSchema<{ readonly id: string; readonly focus?: boolean }, void>;
     close: FnSchema<string, void>;
   }>;
 }

@@ -33,7 +33,8 @@ async function openRow({ target, arguments: args }: CommandContext) {
   const window = target.windowTarget;
   switch (gestureOf(args)) {
     case "click":
-      await documents.open(uri, { target: window, preview: true });
+      // The tree keeps the focus, so typing still searches it.
+      await documents.open(uri, { target: window, preview: true, focus: false });
       break;
     case "doubleClick":
     case "enter":

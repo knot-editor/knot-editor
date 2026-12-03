@@ -33,6 +33,8 @@ pub(crate) struct CompositeOpening {
     pub tab: CompositeTabSpec,
     pub layout: LayoutWire,
     pub preview: bool,
+    /// Move focus to the opened tab.
+    pub focus: bool,
 }
 
 /// What `openComposite` and `updateComposite` set on a tab and its toolbar.
@@ -439,6 +441,7 @@ impl ProductExtensionHost {
             tab,
             layout,
             preview,
+            focus,
         } = opening;
         if self.composite_kinds.get(&kind) != Some(&owner) {
             return Err(AccessError::InvalidTarget.into());
@@ -446,7 +449,7 @@ impl ProductExtensionHost {
         let layout = self.composite_spec(owner, layout, &*cx)?;
         let tab = tab.tab()?;
         let (target, window, hosted) =
-            product::operations::open_composite(destination, tab, layout, preview, cx)?;
+            product::operations::open_composite(destination, tab, layout, preview, focus, cx)?;
         for view in hosted {
             let kind = view.kind(cx);
             self.attach_view(kind, window.clone(), view, cx);
@@ -537,11 +540,12 @@ impl ProductExtensionHost {
         product::operations::keep_composite(target, cx)
     }
 
-    /// Show the tab of an instance `owner` opened.
+    /// Show the tab of an instance `owner` opened, focusing it when `focus`.
     pub(crate) fn activate_composite(
         &mut self,
         owner: ExtensionKey,
         target: &PresentationTarget,
+        focus: bool,
         cx: &mut App,
     ) -> Result<(), OpenError> {
         if !self
@@ -551,7 +555,7 @@ impl ProductExtensionHost {
         {
             return Err(AccessError::InvalidTarget.into());
         }
-        product::operations::activate_composite(target, cx)
+        product::operations::activate_composite(target, focus, cx)
     }
 
     /// Replace what the tab shows and, when `layout` is given, the layout.
