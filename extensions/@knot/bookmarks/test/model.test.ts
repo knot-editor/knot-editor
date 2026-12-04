@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { categorize, clampColumn, clampLine, fromRecord, toRecord, deletesLine, inFile, neighbor, place, sameIdentity, type Bookmark, type Placement } from "../src/model.js";
+import { categorize, clampColumn, clampLine, fromRecord, offsetInText, toRecord, deletesLine, inFile, neighbor, place, sameIdentity, type Bookmark, type Placement } from "../src/model.js";
 
 const at = (uri: string, line: number, name?: string): Placement => ({
   uri, line, column: 0, text: `line ${line}`, ...(name === undefined ? {} : { name }),
@@ -91,4 +91,13 @@ test("a record of another schema holds nothing", () => {
   assert.deepEqual(fromRecord({ schema: 2, bookmarks: [] }), []);
   assert.deepEqual(fromRecord(null), []);
   assert.deepEqual(fromRecord("text"), []);
+});
+
+test("an offset in text counts bytes and clamps like an open file", () => {
+  const text = "ab\nçd\nef";
+  assert.equal(offsetInText(text, 0, 1), 1);
+  assert.equal(offsetInText(text, 1, 2), 5);
+  assert.equal(offsetInText(text, 2, 1), 8);
+  assert.equal(offsetInText(text, 2, 9), 7);
+  assert.equal(offsetInText(text, 9, 0), 7);
 });

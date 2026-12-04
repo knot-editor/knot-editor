@@ -1,10 +1,11 @@
 // The bundled bookmarks. A bookmark of an open file is a native mark that
 // follows edits, painted as a dot in the gutter; a deletion of its text drops
 // it. Commands toggle, remove, open, and step between bookmarks.
-import { commands, documents, icons, keymaps, storage, windows, workbench, workspaces } from "knot";
+import { commands, documents, files, icons, keymaps, storage, windows, workbench, workspaces } from "knot";
 import type { Buffer, CommandContext, ContributionCommand, DocumentId, DocumentInfo, EditorContribution, EditorViewState, Mark, TextEdit, ViewRegistration, ViewTarget, WindowTarget } from "knot";
 import { defineColors, MARKER_COLOR } from "./colors.js";
-import { categorize, clampColumn, clampLine, deletesLine, fromRecord, inFile, neighbor, place, RECORD_KEY, sameIdentity, toRecord, type Bookmark, type Category, type Placement, type Span } from "./model.js";
+import { bookmarks as contract } from "./contract.js";
+import { categorize, clampColumn, clampLine, deletesLine, fromRecord, inFile, isGlobalName, neighbor, offsetInText, place, RECORD_KEY, sameIdentity, toRecord, type Bookmark, type Category, type Placement, type Span } from "./model.js";
 import { childRows, PICKER_REMOVE, PICKER_SECTIONS, pickerRows, REMOVE_ICON, VIEW_ID } from "./rows.js";
 
 export const TOGGLE = "bookmarks.toggle";
@@ -226,9 +227,49 @@ async function setAt(document: Live, offset: number, name?: string) {
   const placement: Placement = { uri: document.uri, line, column, text, ...(name === undefined ? {} : { name }) };
   bookmarks = place(bookmarks, placement, `bookmark-${++counter}`);
   const placed = bookmarks.find((bookmark) => sameIdentity(bookmark, placement))!;
+  // An uppercase bookmark moving here leaves its old file.
+  for (const other of live.values()) {
+    if (other === document || !other.marks.has(placed.id)) continue;
+    void exclusive(other, async () => {
+      await dropMark(other, placed.id);
+      await sync(other);
+    }).catch(() => undefined);
+  }
   await dropMark(document, placed.id);
   await createMarkFor(document, placed);
   await sync(document);
+}
+
+const LETTER = /^[a-zA-Z]$/;
+
+/** `set` of the contract: a Vim mark at `offset` of an open file. */
+async function setNamed({ name, uri, offset }: { name: string; uri: string; offset: number }) {
+  const document = [...live.values()].find((candidate) => candidate.uri === uri);
+  if (document === undefined || !LETTER.test(name)) return;
+  await exclusive(document, async () => {
+    await sync(document);
+    await setAt(document, offset, name);
+  });
+  // A mark is set on purpose, so it is kept at once.
+  await flush();
+}
+
+/** `get` of the contract: where the Vim mark is, read from its mark in an
+ * open file and from the file's text in a closed one. */
+async function getNamed({ name, uri }: { name: string; uri: string }) {
+  const bookmark = bookmarks.find((candidate) => candidate.name === name && (isGlobalName(name) || candidate.uri === uri));
+  if (bookmark === undefined) return null;
+  const document = [...live.values()].find((candidate) => candidate.uri === bookmark.uri);
+  if (document !== undefined) {
+    const mark = document.marks.get(bookmark.id);
+    const offset = mark === undefined ? await offsetAt(document.buffer, bookmark.line, bookmark.column) : await mark.position();
+    return offset === null ? null : { uri: bookmark.uri, offset };
+  }
+  try {
+    return { uri: bookmark.uri, offset: offsetInText(await files.readText(bookmark.uri), bookmark.line, bookmark.column) };
+  } catch {
+    return null;
+  }
 }
 
 async function toggle(context: CommandContext) {
@@ -520,4 +561,5 @@ export async function start() {
       await flush();
     });
   });
+  await contract.serve({ set: setNamed, get: getNamed });
 }

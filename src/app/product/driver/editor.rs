@@ -719,6 +719,17 @@ impl TestEditor {
         cx.read(|cx| editor.read(cx).model().read(cx).text())
     }
 
+    /// The active editor's text with `‸` at its caret.
+    pub fn active_marked(&self, cx: &mut TestAppContext) -> String {
+        let editor = active_editor(&self.window, cx);
+        cx.read(|cx| {
+            let mut text = editor.read(cx).model().read(cx).text();
+            let (_, caret) = editor.read(cx).selection(cx);
+            text.insert(caret, CARET);
+            text
+        })
+    }
+
     /// The title of the window's active document.
     pub fn active_title(&self, cx: &mut TestAppContext) -> String {
         cx.read(|cx| {

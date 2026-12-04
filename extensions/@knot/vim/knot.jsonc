@@ -4,7 +4,7 @@
   "apiVersion": 1,
   "version": "0.1.0",
   "main": "dist/main.js",
-  "requires": ["@knot/search-everywhere"],
+  "requires": ["@knot/search-everywhere", "@knot/bookmarks"],
   "displayName": "Vim",
   "description": "Vim's modal editing in editors where the vim.enabled setting is true.",
   "author": "Knot",

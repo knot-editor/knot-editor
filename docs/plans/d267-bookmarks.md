@@ -187,7 +187,7 @@ name of a Vim mark. Highlighting previews the bookmark in a preview tab, Enter
 opens it, and Remove reopens the picker with the same query. Dismissing it
 restores the original file and closes the preview tabs.
 
-### 5. Vim marks as bookmarks
+### 5. Vim marks as bookmarks 🚧
 
 Deliverables:
 

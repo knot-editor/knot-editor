@@ -661,18 +661,6 @@ Kakoune mode could use them too. The
     add the layout operations to the workbench in `knot-model`, expose them
     as commands, and bind the keys in the Vim package.
 
-- **D152 — Persistent Vim global marks**
-  - Depends on: none
-  - Description: The Vim mode's global marks `A`–`Z` hold a document and a
-    native mark, so they last while that document is open and end when it
-    closes. Vim's viminfo and Neovim's shada keep them across restarts and for
-    files no longer open, with the registers. Do it when daily Vim use reaches
-    for a global mark set in an earlier project session or in a closed file:
-    keep each mark's URI and offset in the package's storage beside the
-    registers, recreate the native mark when its document opens, open the file
-    for a mark whose document is closed, and clamp an offset past a changed
-    file's end, as view state does.
-
 - **D223 — Vim replays that follow focus**
   - Depends on: none
   - Description: `.`, counted inserts, and macros replay an editor recording

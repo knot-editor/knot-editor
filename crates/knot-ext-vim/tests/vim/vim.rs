@@ -174,6 +174,37 @@ fn start(cx: &mut TestAppContext) -> TestProduct {
     TestProduct::start_with_post_init(packages(), Some(ENABLE), cx)
 }
 
+/// A Bookmarks that publishes the `bookmarks` contract and serves nothing,
+/// and holds no tool window, for tests that count panes.
+const INERT_BOOKMARKS: knot_bundled::BundledSource = knot_bundled::BundledSource {
+    manifest: r#"{
+  "name": "@knot/bookmarks",
+  "apiVersion": 1,
+  "version": "0.1.0",
+  "main": "dist/main.js",
+  "contract": "dist/contract.js",
+}"#,
+    sources: &[
+        ("dist/main.js", "export {};"),
+        (
+            "dist/contract.js",
+            r#"import { defineContract, s } from "knot/contract";
+export const bookmarks = defineContract("bookmarks", {
+  get: s.fn(s.json(), s.json()),
+});"#,
+        ),
+    ],
+};
+
+/// Start Vim without a Bookmarks tool window, whose pane the pane counts
+/// would include.
+fn start_without_bookmarks(cx: &mut TestAppContext) -> TestProduct {
+    let mut packages = vim_and_requirements();
+    packages.retain(|package| !package.manifest.contains("\"name\": \"@knot/bookmarks\""));
+    packages.push(INERT_BOOKMARKS);
+    TestProduct::start_with_post_init(Box::leak(packages.into_boxed_slice()), Some(ENABLE), cx)
+}
+
 /// Start with the minimal language fixture for syntax-aware topics.
 fn start_with_language_fixture(cx: &mut TestAppContext) -> TestProduct {
     TestProduct::start_with_post_init(packages(), Some(LANGUAGE_FIXTURE), cx)
@@ -485,7 +516,7 @@ await languages.register({
 
 /// Vim with the Markdown package, whose paste provider links a URL.
 fn packages_with_markdown() -> &'static [knot_bundled::BundledSource] {
-    let mut packages = vim_and_go_to_file();
+    let mut packages = vim_and_requirements();
     packages.extend(knot_ext_languages::PACKAGES.iter().filter(|package| {
         package
             .manifest
@@ -572,7 +603,7 @@ fn the_mode_shows_the_macro_being_recorded(cx: &mut TestAppContext) {
 /// never edits the other buffer.
 #[gpui::test]
 fn a_macro_stops_when_a_step_moves_focus_to_another_pane(cx: &mut TestAppContext) {
-    let product = start(cx);
+    let product = start_without_bookmarks(cx);
     let test_editor = open(&product, "abcdef", 0, cx);
     // With one pane, `ctrl-w w` leaves focus where it is.
     test_editor.press("qax<c-w>wxq", cx);
@@ -820,24 +851,76 @@ fn a_mouse_drag_enters_visual_mode_and_a_click_leaves_it(cx: &mut TestAppContext
     assert_eq!(mode(&test_editor, cx), "normal");
 }
 
+/// Two files of two lines each, served from `mem://product/dir/`.
+fn marked_files(product: &TestProduct, cx: &mut TestAppContext) -> knot::test_support::ServedFiles {
+    product.serve_files(
+        "mem://product/dir",
+        &[("a.txt", "one\ntwo"), ("b.txt", "red\ngreen")],
+        cx,
+    )
+}
+
 #[gpui::test]
-fn a_global_mark_jumps_to_another_open_document(cx: &mut TestAppContext) {
+fn a_global_mark_jumps_to_another_file_open_or_closed_and_moves_elsewhere(cx: &mut TestAppContext) {
     let product = start(cx);
-    let test_editor = open(&product, "one\ntwo", 0, cx);
+    let files = marked_files(&product, cx);
+    let test_editor = product.open_file(&files, "mem://product/dir/a.txt", cx);
     test_editor.press("jmA", cx);
-    test_editor.new_tab(cx);
-    assert!(!test_editor.is_active(cx));
-    assert_eq!(test_editor.active_contexts(cx), ["vim.normal"]);
+    test_editor.press(":e b.txt<cr>", cx);
+    assert_eq!(test_editor.active_title(cx), "b.txt");
 
     test_editor.press("'A", cx);
-    assert!(
-        test_editor.is_active(cx),
-        "the jump shows the marked document"
+    assert_eq!(test_editor.active_title(cx), "a.txt", "an open file");
+    assert_eq!(test_editor.active_marked(cx), "one\n‸two");
+
+    // A closed file opens at its line.
+    test_editor.press("gg:bd<cr>:e b.txt<cr>`A", cx);
+    assert_eq!(test_editor.active_title(cx), "a.txt", "a closed file");
+    assert_eq!(test_editor.active_marked(cx), "one\n‸two");
+
+    // The mark is one: setting it in another file moves it.
+    test_editor.press(":e b.txt<cr>jmA:e a.txt<cr>'A", cx);
+    assert_eq!(test_editor.active_title(cx), "b.txt");
+    assert_eq!(test_editor.active_marked(cx), "red\n‸green");
+}
+
+#[gpui::test]
+fn lowercase_marks_belong_to_their_file_and_survive_a_package_reload(cx: &mut TestAppContext) {
+    let product = start(cx);
+    let files = marked_files(&product, cx);
+    let test_editor = product.open_file(&files, "mem://product/dir/a.txt", cx);
+    test_editor.press("jma:e b.txt<cr>", cx);
+    test_editor.press("ma", cx);
+    test_editor.press("gg`a", cx);
+    assert_eq!(
+        test_editor.active_marked(cx),
+        "‸red\ngreen",
+        "b.txt has its own a"
     );
-    assert_eq!(test_editor.marked(cx), "one\n‸two");
-    // The marked document's editor has the keys now.
-    test_editor.press("k", cx);
-    assert_eq!(test_editor.marked(cx), "‸one\ntwo");
+    test_editor.press(":e a.txt<cr>", cx);
+    test_editor.press("gg'a", cx);
+    assert_eq!(test_editor.active_marked(cx), "one\n‸two");
+
+    // The Bookmarks tool window lists both.
+    let window = test_editor.window(cx);
+    window.click_tool_button("builtin.bookmarks", cx);
+    let tree = window.tree("builtin.bookmarks", cx);
+    knot::test_support::wait_until(cx, |cx| {
+        tree.labels(cx)
+            == [
+                "Current file",
+                "2 · two",
+                "Other bookmarks",
+                "b.txt",
+                "1 · red",
+            ]
+    });
+
+    product.restart_package("@knot/bookmarks", cx);
+    test_editor.press("gg'a", cx);
+    assert_eq!(test_editor.active_marked(cx), "one\n‸two", "after a reload");
+    test_editor.press("ggd'a", cx);
+    assert_eq!(test_editor.active_text(cx), "");
 }
 
 fn git(directory: &Path, args: &[&str]) {
@@ -873,7 +956,7 @@ fn show_diff(
     git(root, &["commit", "-q", "-m", "base"]);
     std::fs::write(root.join("a.txt"), "one\nTWO\nthree\n").unwrap();
 
-    let mut packages = vim_and_go_to_file();
+    let mut packages = vim_and_requirements();
     packages.extend(knot_ext_vcs::PACKAGES);
     let packages: &'static [knot_bundled::BundledSource] = Box::leak(packages.into_boxed_slice());
     let product = TestProduct::launch_with_post_init(packages, post_init, cx);
@@ -981,7 +1064,7 @@ await commands.register("try.diff", async () => {{
 }});
 "#
     );
-    let mut packages = vim_and_go_to_file();
+    let mut packages = vim_and_requirements();
     packages.extend(knot_ext_vcs::PACKAGES);
     let packages: &'static [knot_bundled::BundledSource] = Box::leak(packages.into_boxed_slice());
     let product = TestProduct::launch_with_post_init(packages, &post_init, cx);
@@ -1042,7 +1125,7 @@ fn a_key_costs_few_draws_and_requests(cx: &mut TestAppContext) {
 /// Vim with the status bar and word highlight packages, the extensions that
 /// also answer every selection change.
 fn packages_with_chrome() -> &'static [knot_bundled::BundledSource] {
-    let mut packages = vim_and_go_to_file();
+    let mut packages = vim_and_requirements();
     packages.extend(knot_ext_workbench::PACKAGES.iter().filter(|package| {
         ["chrome", "word-highlight"].iter().any(|name| {
             package
@@ -1122,8 +1205,8 @@ fn a_case_starts_without_what_an_earlier_one_left(cx: &mut TestAppContext) {
     let mut test_editor = open(&product, "one\ntwo", 0, cx);
     test_editor.press("\"ayyyyfe", cx);
     test_editor.load("xey", None, (2, 2), cx);
-    test_editor.press("mA0", cx);
-    let left = "\"ap;`A";
+    test_editor.press("ma0", cx);
+    let left = "\"ap;`a";
     test_editor.press(left, cx);
     assert_eq!(
         test_editor.marked(cx),
@@ -1132,7 +1215,7 @@ fn a_case_starts_without_what_an_earlier_one_left(cx: &mut TestAppContext) {
     );
 
     test_editor.load("xey", None, (2, 2), cx);
-    test_editor.press("mA0", cx);
+    test_editor.press("ma0", cx);
     start_over(&test_editor, cx);
     test_editor.press(left, cx);
     test_editor.press("p", cx);
@@ -1252,7 +1335,7 @@ fn ex_bd_closes_the_tab_and_bang_discards_its_changes(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn ex_splits_open_the_file_or_a_new_document_in_the_new_pane(cx: &mut TestAppContext) {
-    let product = start(cx);
+    let product = start_without_bookmarks(cx);
     let files = serve_files(&product, cx);
     let test_editor = product.open_file(&files, "mem://product/dir/a.txt", cx);
 
@@ -1330,7 +1413,7 @@ fn ex_set_writes_document_scoped_settings(cx: &mut TestAppContext) {
 /// named by their index in layout order.
 #[gpui::test]
 fn ctrl_w_splits_moves_between_and_closes_panes(cx: &mut TestAppContext) {
-    let product = start(cx);
+    let product = start_without_bookmarks(cx);
     let test_editor = open(&product, "one\ntwo", 0, cx);
     let (left, right) = (0, 1);
 
@@ -1403,7 +1486,7 @@ fn ctrl_w_splits_moves_between_and_closes_panes(cx: &mut TestAppContext) {
 /// reaches the dock.
 #[gpui::test]
 fn ctrl_w_directions_stay_in_the_center(cx: &mut TestAppContext) {
-    let product = start(cx);
+    let product = start_without_bookmarks(cx);
     let test_editor = open(&product, "one", 0, cx);
     let (editor, explorer) = (0, 1);
     test_editor.toggle_dock_tool(cx);
@@ -1421,7 +1504,7 @@ fn ctrl_w_directions_stay_in_the_center(cx: &mut TestAppContext) {
 /// or cancels it without acting as its own command.
 #[gpui::test]
 fn a_pending_ctrl_w_does_not_swallow_the_next_keys_meaning(cx: &mut TestAppContext) {
-    let product = start(cx);
+    let product = start_without_bookmarks(cx);
     let test_editor = open(&product, "one\ntwo", 0, cx);
     test_editor.press("<c-w>", cx);
     assert!(shows_right(&test_editor, "^W", cx));
@@ -1438,7 +1521,7 @@ fn a_pending_ctrl_w_does_not_swallow_the_next_keys_meaning(cx: &mut TestAppConte
 /// edge, and a pane left without tabs goes away.
 #[gpui::test]
 fn ctrl_w_capital_moves_the_tab_between_panes(cx: &mut TestAppContext) {
-    let product = start(cx);
+    let product = start_without_bookmarks(cx);
     let test_editor = open(&product, "one\ntwo", 0, cx);
     test_editor.new_tab(cx);
     test_editor.press("<c-w>L", cx);
@@ -1451,7 +1534,7 @@ fn ctrl_w_capital_moves_the_tab_between_panes(cx: &mut TestAppContext) {
 /// the edge.
 #[gpui::test]
 fn ctrl_w_counts_walk_panes(cx: &mut TestAppContext) {
-    let product = start(cx);
+    let product = start_without_bookmarks(cx);
     let test_editor = open(&product, "one\ntwo", 0, cx);
     test_editor.press("<c-w>v", cx);
     test_editor.press("<c-w>v", cx);
@@ -1490,16 +1573,18 @@ fn ctrl_w_counts_repeat_resizing(cx: &mut TestAppContext) {
 
 /// The bundled Vim package.
 fn packages() -> &'static [knot_bundled::BundledSource] {
-    Box::leak(vim_and_go_to_file().into_boxed_slice())
+    Box::leak(vim_and_requirements().into_boxed_slice())
 }
 
-/// Vim and Go to File, whose file list it requires.
-fn vim_and_go_to_file() -> Vec<knot_bundled::BundledSource> {
+/// Vim and the packages it requires: Go to File for its file list, and
+/// Bookmarks for its letter marks.
+fn vim_and_requirements() -> Vec<knot_bundled::BundledSource> {
     let mut packages = knot_ext_vim::PACKAGES.to_vec();
     packages.extend(knot_ext_workbench::PACKAGES.iter().filter(|package| {
         package
             .manifest
             .contains("\"name\": \"@knot/search-everywhere\"")
+            || package.manifest.contains("\"name\": \"@knot/bookmarks\"")
     }));
     packages
 }

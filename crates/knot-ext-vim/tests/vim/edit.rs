@@ -33,13 +33,14 @@ export const workspace = defineContract("workspace", {
 /// serves nothing.
 fn packages(with_files: bool) -> &'static [knot_bundled::BundledSource] {
     let mut packages = knot_ext_vim::PACKAGES.to_vec();
-    if with_files {
-        packages.extend(knot_ext_workbench::PACKAGES.iter().filter(|package| {
-            package
-                .manifest
-                .contains("\"name\": \"@knot/search-everywhere\"")
-        }));
-    } else {
+    packages.extend(knot_ext_workbench::PACKAGES.iter().filter(|package| {
+        package.manifest.contains("\"name\": \"@knot/bookmarks\"")
+            || (with_files
+                && package
+                    .manifest
+                    .contains("\"name\": \"@knot/search-everywhere\""))
+    }));
+    if !with_files {
         packages.push(INERT_GO_TO_FILE);
     }
     Box::leak(packages.into_boxed_slice())

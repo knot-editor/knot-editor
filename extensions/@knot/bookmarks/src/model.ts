@@ -107,6 +107,25 @@ export function clampColumn(column: number, length: number): number {
   return column <= length ? column : 0;
 }
 
+function byteLength(text: string): number {
+  let length = 0;
+  for (const character of text) {
+    const point = character.codePointAt(0)!;
+    length += point < 0x80 ? 1 : point < 0x800 ? 2 : point < 0x10000 ? 3 : 4;
+  }
+  return length;
+}
+
+/** The byte offset of a line and column in `text`, clamped as a bookmark
+ * landing in an open file is: a line past the end gives the last line's start. */
+export function offsetInText(text: string, line: number, column: number): number {
+  const lines = text.split("\n");
+  const at = clampLine(line, lines.length);
+  let start = 0;
+  for (let index = 0; index < at; index++) start += byteLength(lines[index]!) + 1;
+  return at !== line ? start : start + clampColumn(column, byteLength(lines[at]!));
+}
+
 export const RECORD_KEY = "bookmarks";
 export const SCHEMA = 1;
 

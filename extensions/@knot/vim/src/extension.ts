@@ -111,8 +111,7 @@ export async function start() {
       saving = saving.then(() => storage.write(REGISTERS, value)).catch(() => {});
     },
     marks: new Map(),
-    globalMarks: new Map(),
-    jumpToDocument: (document, offset, exact) => vim.jumpToDocument(document, offset, exact),
+    jumpToFile: (uri, offset, exact) => vim.jumpToFile(uri, offset, exact),
     replayingCommands: 0,
   };
   const vim = new Vim(
@@ -162,8 +161,6 @@ export async function start() {
       for (const mark of buffer.values()) mark[Symbol.asyncDispose]().catch(() => {});
     }
     shared.marks.clear();
-    for (const { mark } of shared.globalMarks.values()) mark[Symbol.asyncDispose]().catch(() => {});
-    shared.globalMarks.clear();
     await saving;
     await storage.delete(REGISTERS);
   }, { palette: false });
@@ -356,10 +353,10 @@ class Vim {
     return attached;
   }
 
-  /** Shows `document` in the command's window, as a global mark in another
-   * document jumps, with the caret at `offset` or its line's first non-blank. */
-  async jumpToDocument(document: DocumentId, offset: number, exact: boolean) {
-    const { presentation } = await documents.present(document);
+  /** Shows the file in the command's window, as a global mark in another
+   * file jumps, with the caret at `offset` or its line's first non-blank. */
+  async jumpToFile(uri: string, offset: number, exact: boolean) {
+    const { presentation } = await documents.open(uri);
     const active: Active = { tab: presentation.target, view: presentation.root.target, document: null, language: null };
     this.active.set(presentation.target.window, active);
     const state = await this.attach(active);
@@ -578,12 +575,9 @@ function disposeMarks(state: State) {
   for (const mark of marks) mark?.[Symbol.asyncDispose]().catch(() => {});
 }
 
-/** Drops the marks of a closed document, whose buffer holds them no more. */
+/** Drops the marks of a closed document's buffer, which holds them no more. */
 function forgetMarks(shared: Shared, document: DocumentId) {
   shared.marks.delete(document);
-  for (const [name, global] of shared.globalMarks) {
-    if (global.document === document) shared.globalMarks.delete(name);
-  }
 }
 
 /** The workbench command each `ctrl-w` key runs. A Vim window is a tab, as

@@ -2,6 +2,7 @@
 // motions, text objects, and lines, and the commands that edit directly.
 // Text math is done here over line snapshots; indentation, joining, bracket
 // matching, and visual-row movement are the native editor commands.
+import { type BookmarkPosition, bookmarks } from "@knot/bookmarks";
 import { commands, documents, languages, settings, windows, workbench } from "knot";
 import type {
   Buffer, Disposable, DocumentId, EditorHandle, EditorSelection, FoldRange, Mark, RecordedCommand, Recording, ViewNodeTarget, ViewTarget,
@@ -65,13 +66,12 @@ export type Shared = {
   lastChange: Change | null;
   /** The register `@@` plays again. */
   lastMacro: string | null;
-  /** Buffer marks `a`–`z`, by document, or by view for an editor without one. */
+  /** The marks of buffers without a file, by document, or by view for an
+   * editor without one; those of files are bookmarks. */
   readonly marks: Map<DocumentId | ViewNodeTarget, Map<string, Mark>>;
-  /** Global marks `A`–`Z`, each in some open document. */
-  readonly globalMarks: Map<string, GlobalMark>;
-  /** Shows a document's editor in the command's window with the caret at
+  /** Shows a file's editor in the command's window with the caret at
    * `offset`, or at its line's first non-blank unless `exact`. */
-  jumpToDocument(document: DocumentId, offset: number, exact: boolean): Promise<void>;
+  jumpToFile(uri: string, offset: number, exact: boolean): Promise<void>;
   /** How many replayed commands of other packages are running. The keys
    * they send run inside the key that replays them. */
   replayingCommands: number;
@@ -92,8 +92,6 @@ export type Player = {
   /** The insert session's input so far, null outside one. */
   session: RecordedCommand[] | null;
 };
-
-export type GlobalMark = Readonly<{ document: DocumentId; mark: Mark }>;
 
 /** One followed editor. */
 export type State = {
@@ -717,6 +715,13 @@ async function markMotion(state: State, lines: BufferLines, motion: MarkMotion):
 
 export async function markOffset(state: State, name: string): Promise<number | null> {
   let mark: Mark | undefined;
+  if (isLetter(name)) {
+    const uri = await fileUri(state);
+    if (uri !== null || isGlobal(name)) {
+      const found = await getBookmark(state, name);
+      return found !== null && found.uri === uri ? found.offset : null;
+    }
+  }
   if (name === "<" || name === ">") {
     const { previous } = state;
     if (previous === null) return null;
@@ -727,13 +732,41 @@ export async function markOffset(state: State, name: string): Promise<number | n
   }
   if (name === "'" || name === "`") {
     mark = state.context ?? undefined;
-  } else if (name === name.toLowerCase()) {
-    mark = state.shared.marks.get(state.document ?? state.view)?.get(name);
   } else {
-    const global = state.shared.globalMarks.get(name);
-    if (global?.document === state.document) mark = global.mark;
+    mark = state.shared.marks.get(state.document ?? state.view)?.get(name);
   }
   return mark === undefined ? null : mark.position();
+}
+
+function isLetter(name: string): boolean {
+  return /^[a-zA-Z]$/.test(name);
+}
+
+function isGlobal(name: string): boolean {
+  return /^[A-Z]$/.test(name);
+}
+
+/** The URI of the file the state's document has, null for a buffer without one. */
+async function fileUri(state: State): Promise<string | null> {
+  return state.document === null ? null : ((await documents.get(state.document))?.resourceUri ?? null);
+}
+
+/** Runs a call of the bookmarks contract, which does nothing when no package
+ * serves it, as when it is restarting. */
+async function bookmarked<T>(call: (client: Awaited<ReturnType<typeof bookmarks.client>>) => Promise<T>, none: T): Promise<T> {
+  try {
+    return await call(await bookmarks.client());
+  } catch (error) {
+    if ((error as { code?: string }).code === "ContractNotFound") return none;
+    throw error;
+  }
+}
+
+/** Where the letter mark `name` is: a lowercase one in the state's file, an
+ * uppercase one in any file. */
+async function getBookmark(state: State, name: string): Promise<BookmarkPosition | null> {
+  const uri = (await fileUri(state)) ?? "";
+  return bookmarked((client) => client.get({ name, uri }), null);
 }
 
 /** A mark at `offset`, or null in an empty buffer, which holds none. */
@@ -754,21 +787,22 @@ async function setMark(state: State, name: string) {
   await setMarkAt(state, name, caret);
 }
 
-/** Sets the buffer or global mark `name` at `offset`. */
+/** Sets the mark `name` at `offset`: a bookmark in a file, else one of the
+ * buffer's own, which an uppercase name cannot be. */
 async function setMarkAt(state: State, name: string, offset: number) {
+  if (isLetter(name)) {
+    const uri = await fileUri(state);
+    if (uri !== null) return bookmarked((client) => client.set({ name, uri, offset }), undefined);
+  }
+  if (isGlobal(name)) return;
   const mark = await markAt(state, offset);
   if (mark === null) return;
-  const { marks, globalMarks } = state.shared;
-  if (name === name.toLowerCase()) {
-    const key = state.document ?? state.view;
-    let buffer = marks.get(key);
-    if (buffer === undefined) marks.set(key, buffer = new Map());
-    buffer.get(name)?.[Symbol.asyncDispose]();
-    buffer.set(name, mark);
-  } else if (state.document !== null) {
-    globalMarks.get(name)?.mark[Symbol.asyncDispose]();
-    globalMarks.set(name, { document: state.document, mark });
-  }
+  const { marks } = state.shared;
+  const key = state.document ?? state.view;
+  let buffer = marks.get(key);
+  if (buffer === undefined) marks.set(key, buffer = new Map());
+  buffer.get(name)?.[Symbol.asyncDispose]();
+  buffer.set(name, mark);
 }
 
 /** Records a jump from `offset` in the jumplist, and as the position `''`
@@ -836,13 +870,11 @@ async function motion(state: State, name: Motion, count: number | null) {
   const { caret } = selection;
   const lines = new BufferLines(state.buffer, selection);
   const from = await lines.position(caret);
-  if (typeof name !== "string" && "mark" in name) {
-    const global = state.shared.globalMarks.get(name.mark);
-    if (global !== undefined && global.document !== state.document) {
-      const offset = await global.mark.position();
-      if (offset === null) return;
+  if (typeof name !== "string" && "mark" in name && isGlobal(name.mark)) {
+    const found = await getBookmark(state, name.mark);
+    if (found !== null && found.uri !== (await fileUri(state))) {
       await recordJump(state, caret);
-      await state.shared.jumpToDocument(global.document, offset, name.exact);
+      await state.shared.jumpToFile(found.uri, found.offset, name.exact);
       return;
     }
   }
