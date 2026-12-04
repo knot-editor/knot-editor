@@ -36,6 +36,14 @@ command names freely, with no migrations or compatibility shims.
 
 ## Rules
 
+- Communication: the key is to BE SHORT. Don't overwhelm the user with a ton of
+  useless details. A pre-existing flapper test is worth mentioning, the fact that
+  you had to run tests twice due to an initial mistake is noise. Telling stuff
+  that's already in the rules, like "I updated the plan" is noise, but stating "I
+  made this assumption" is important information.
+- Assume the user knows the rules, and don't restate them or the user's
+  instructions.
+
 - Never create a git worktree (directly or through options like
   `isolation: "worktree"`) without explicit approval.
 - When executing multiple steps or tasks, commit each logical step as soon as
@@ -71,8 +79,4 @@ command names freely, with no migrations or compatibility shims.
 - Don't write doc tests (code blocks in doc comments); write unit tests.
 - Keep the design simple: no abstractions "just in case", and no handling of
   extremely unlikely edge cases. This is a text editor used by humans.
-
-- EXTREMELY important: be **BRIEF**. The user knows the repo rules; don't
-recite them or ask permission for what was already asked. This is a RULE, not a
-suggestion.
 
