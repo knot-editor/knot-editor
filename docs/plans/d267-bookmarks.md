@@ -184,7 +184,8 @@ editor, or its roots change.
 Done: `bookmarks.show` (`cmd-f3` in editors) opens a picker with the three
 [category](#categories) sections. Rows show the line text, `file:line`, and the
 name of a Vim mark. Highlighting previews the bookmark in a preview tab, Enter
-opens it, and Remove reopens the picker with the same query.
+opens it, and Remove reopens the picker with the same query. Dismissing it
+restores the original file and closes the preview tabs.
 
 ### 5. Vim marks as bookmarks
 
