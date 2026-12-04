@@ -1,0 +1,50 @@
+// Fold region cases, run through an editor view on each listed language. A
+// regions case lists the regions of `before` as `first-last` pairs of 0-based
+// lines, both included, ordered by first line and then outermost first.
+{
+  "languages": ["css"],
+  "regions": [
+    {
+      "name": "rules and media fold with their closing braces",
+      "before": [
+        ".foo {",
+        "  color: red;",
+        "  background: blue;",
+        "}",
+        "",
+        "@media screen {",
+        "  .bar {",
+        "    color: blue;",
+        "  }",
+        "}"
+      ],
+      "after": ["0-3", "5-9", "6-8"]
+    },
+    {
+      "name": "keyframes fold as a whole and per block",
+      "before": [
+        "@keyframes spin {",
+        "  from {",
+        "    opacity: 0;",
+        "  }",
+        "  to {",
+        "    opacity: 1;",
+        "  }",
+        "}"
+      ],
+      "after": ["0-7", "1-3", "4-6"]
+    },
+    {
+      "name": "a multi-line comment folds and single-line rules do not",
+      "before": [
+        "/* one",
+        "   two */",
+        ".foo { color: red; }",
+        ".bar {",
+        "  color: blue;",
+        "}"
+      ],
+      "after": ["0-1", "3-5"]
+    }
+  ]
+}

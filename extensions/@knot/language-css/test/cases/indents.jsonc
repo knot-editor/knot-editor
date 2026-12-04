@@ -1,0 +1,100 @@
+// Indentation cases, run through an editor view on each listed language.
+// Lines join with "\n" and "‸" marks the caret: one marker places it, two
+// select between them. A reindent case reindents the marked lines, or every
+// line without a marker, and expects `after`. An enter case presses Enter at
+// the marked selection, and a type case types `text` there one character
+// at a time, each expecting `after` with the caret at its marker.
+{
+  "languages": ["css"],
+  "type": [
+    {
+      "name": "a closing brace outdents its line",
+      "before": [".foo {", "    color: red;", "    ‸", "}"],
+      "text": "}",
+      "after": [".foo {", "    color: red;", "}‸", "}"]
+    },
+    {
+      "name": "a closing brace closes a nested rule",
+      "before": [".foo {", "    .bar {", "        color: blue;", "        ‸", "    }", "}"],
+      "text": "}",
+      "after": [".foo {", "    .bar {", "        color: blue;", "    }‸", "    }", "}"]
+    },
+    {
+      "name": "closing parentheses outdent",
+      "before": [".foo {", "    background: linear-gradient(", "        red,", "        ‸", "    );", "}"],
+      "text": ")",
+      "after": [".foo {", "    background: linear-gradient(", "        red,", "    )‸", "    );", "}"]
+    },
+    {
+      "name": "ordinary text does not move its line",
+      "before": [".foo {", "    ‸", "}"],
+      "text": "color: red;",
+      "after": [".foo {", "    color: red;‸", "}"]
+    },
+    {
+      "name": "a closer after other text does not move its line",
+      "before": [".foo {", "    color: red; ‸", "}"],
+      "text": "}",
+      "after": [".foo {", "    color: red; }‸", "}"]
+    }
+  ],
+  "enter": [
+    {
+      "name": "after an opening brace",
+      "before": [".foo {‸"],
+      "after": [".foo {", "    ‸"]
+    },
+    {
+      "name": "after a declaration",
+      "before": [".foo {", "    color: red;‸", "}"],
+      "after": [".foo {", "    color: red;", "    ‸", "}"]
+    },
+    {
+      "name": "between braces splits the block",
+      "before": [".foo {‸}"],
+      "after": [".foo {", "    ‸", "}"]
+    },
+    {
+      "name": "after an unclosed function parenthesis",
+      "before": [".foo {", "    background: linear-gradient(‸", "}"],
+      "after": [".foo {", "    background: linear-gradient(", "        ‸", "}"]
+    },
+    {
+      "name": "after a keyframes opening",
+      "before": ["@keyframes spin {‸", "}"],
+      "after": ["@keyframes spin {", "    ‸", "}"]
+    },
+    {
+      "name": "inside a comment the next line holds its indentation",
+      "before": [".foo {", "    /* one‸", "    two */", "}"],
+      "after": [".foo {", "    /* one", "    ‸", "    two */", "}"]
+    }
+  ],
+  "reindent": [
+    {
+      "name": "nested rules and declarations",
+      "before": [".foo {", "color: red;", ".bar {", "color: blue;", "}", "}"],
+      "after": [".foo {", "    color: red;", "    .bar {", "        color: blue;", "    }", "}"]
+    },
+    {
+      "name": "a media query holds its rules",
+      "before": ["@media screen and (max-width: 600px) {", ".foo {", "color: red;", "}", "}"],
+      "after": ["@media screen and (max-width: 600px) {", "    .foo {", "        color: red;", "    }", "}"]
+    },
+    {
+      "name": "keyframes indent their blocks",
+      "before": ["@keyframes spin {", "from {", "opacity: 0;", "}", "to {", "opacity: 1;", "}", "}"],
+      "after": ["@keyframes spin {", "    from {", "        opacity: 0;", "    }", "    to {", "        opacity: 1;", "    }", "}"]
+    },
+    {
+      "name": "a multi-line declaration value keeps its level",
+      "before": [".foo {", "background: linear-gradient(", "red,", "blue", ");", "}"],
+      "after": [".foo {", "    background: linear-gradient(", "        red,", "        blue", "    );", "}"]
+    },
+    {
+      "name": "a comment moves with its first line",
+      "before": [".foo {", "/* one", "two */", "    color: red;", "}"],
+      "after": [".foo {", "    /* one", "    two */", "    color: red;", "}"]
+    }
+  ]
+}

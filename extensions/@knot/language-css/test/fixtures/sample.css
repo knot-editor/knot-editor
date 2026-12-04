@@ -1,0 +1,84 @@
+/* A stylesheet exercising the bundled queries. */
+/* <- comment */
+@import "reset.css";
+/* <- keyword.import */
+/*      ^ string */
+@media screen and (max-width: 600px) {
+/* <- keyword.directive */
+/*            ^ keyword.operator */
+/*                 ^ property */
+/*                            ^ number */
+/*                               ^ string */
+  h1.foo, #bar:hover {
+/*^ tag */
+/*  ^ punctuation.delimiter */
+/*   ^ type */
+/*        ^ punctuation.delimiter */
+/*         ^ constant */
+/*            ^ punctuation.delimiter */
+/*             ^ attribute */
+    color: red;
+/*  ^ property */
+/*         ^ none */
+    --main-color: blue;
+/*  ^ variable */
+    background: var(--main-color) url("bg.png") !important;
+/*  ^ property */
+/*              ^ function */
+/*                  ^ variable */
+/*                                ^ function */
+/*                                    ^ string */
+/*                                              ^ keyword.modifier */
+    opacity: 0.5;
+/*  ^ property */
+/*           ^ number.float */
+    content: "x";
+/*  ^ property */
+/*           ^ string */
+  }
+  a[href^="https"]::before {
+/*^ tag */
+/*  ^ tag.attribute */
+/*      ^ operator */
+/*        ^ string */
+/*                ^ punctuation.delimiter */
+/*                  ^ attribute */
+    content: "link";
+/*  ^ property */
+/*           ^ string */
+  }
+}
+@keyframes spin {
+/* <- keyword.directive */
+/*         ^ variable */
+  from {
+/*^ keyword */
+    transform: rotate(0deg);
+/*  ^ property */
+/*             ^ function */
+/*                    ^ number */
+/*                     ^ string */
+  }
+  to {
+/*^ keyword */
+    transform: rotate(360deg);
+/*  ^ property */
+  }
+}
+.parent > .child + * {
+/*      ^ operator */
+/*               ^ operator */
+/*                 ^ operator */
+  color: inherit;
+/*  ^ property */
+}
+.nested {
+/* <- punctuation.delimiter */
+  & .inner {
+/*^ character.special */
+/*  ^ punctuation.delimiter */
+/*   ^ type */
+    color: red;
+/*  ^ property */
+  }
+}

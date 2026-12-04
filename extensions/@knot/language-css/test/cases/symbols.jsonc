@@ -1,0 +1,39 @@
+// Symbol outline cases, run through an editor on each listed language. An
+// outline case lists the symbols of `before` in document order, one `kind
+// name` per line, indented two spaces per level of nesting.
+{
+  "languages": ["css"],
+  "outline": [
+    {
+      "name": "rules list by their selectors",
+      "before": [
+        ".foo {",
+        "  color: red;",
+        "}",
+        "",
+        "h1, h2 {",
+        "  margin: 0;",
+        "}",
+        "",
+        "@media screen and (max-width: 600px) {",
+        "  #bar {",
+        "    color: blue;",
+        "  }",
+        "}"
+      ],
+      "after": ["class .foo", "class h1, h2", "class #bar"]
+    },
+    {
+      "name": "nested rules nest",
+      "before": [
+        ".foo {",
+        "  color: red;",
+        "  .bar {",
+        "    color: blue;",
+        "  }",
+        "}"
+      ],
+      "after": ["class .foo", "  class .bar"]
+    }
+  ]
+}

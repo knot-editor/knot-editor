@@ -1,0 +1,34 @@
+// Comment toggling cases, run through the native toggle on the registered
+// configuration of each listed language. Each case toggles comments on
+// `before` and expects `after`; each block case toggles a block comment
+// around the selected text `before` and expects `after`.
+{
+  "languages": ["css"],
+  "cases": [
+    { "name": "commenting wraps each line in a block comment", "before": [".foo {", "  color: red;", "}"], "after": ["/* .foo { */", "/*   color: red; */", "/* } */"] },
+    { "name": "uncommenting unwraps every line", "before": ["/* .foo { */", "/*   color: red; */", "/* } */"], "after": [".foo {", "  color: red;", "}"] },
+    {
+      "name": "commenting goes at the shallowest indentation and skips blank lines",
+      "before": ["    color: red;", "  background: blue;", "", "      border: none;"],
+      "after": ["  /*   color: red; */", "  /* background: blue; */", "", "  /*     border: none; */"]
+    },
+    {
+      "name": "uncommenting keeps the indentation under the token",
+      "before": ["  /*   color: red; */", "  /* background: blue; */", "", "  /*     border: none; */"],
+      "after": ["    color: red;", "  background: blue;", "", "      border: none;"]
+    },
+    {
+      "name": "a mix of commented and plain lines comments every line",
+      "before": ["/* .foo { */", "  color: red;"],
+      "after": ["/* /* .foo { */ */", "/*   color: red; */"]
+    },
+    { "name": "blank lines alone change nothing", "before": ["", "  ", ""], "after": ["", "  ", ""] }
+  ],
+  "block": [
+    { "name": "wrapping adds /* and */ with spaces", "before": "color: red", "after": "/* color: red */" },
+    { "name": "unwrapping removes the delimiters and one space each", "before": "/* color: red */", "after": "color: red" },
+    { "name": "a selection across lines is wrapped once", "before": "color: red;\nbackground: blue;", "after": "/* color: red;\nbackground: blue; */" },
+    { "name": "surrounding whitespace stays outside", "before": "  x\n", "after": "  /* x */\n" },
+    { "name": "nothing selected inserts an empty comment", "before": "", "after": "/*  */" }
+  ]
+}
