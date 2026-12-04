@@ -34,7 +34,7 @@ point.
 - D251 — Transient banners.
 - D253 — Leaner text search memory.
 - D259 — Close the small-file typing gap.
-- D267 — Detect the indentation width.
+- D270 — Detect the indentation width.
 
 Remove an item from this list when it is done or dropped.
 
@@ -412,7 +412,8 @@ hold the analyses that support some items.
     over V8's WASM API: it provides the grammar's lex functions and external
     scanner, which the native parser calls on every lex step, so start with a
     spike that measures per-token call overhead and isolate ownership on
-    background parse threads. C and C++, no longer bundled, return as the
+    background parse threads. SQL, whose bundled grammar costs 13.5 MB of the
+    binary, is the first grammar to move. C and C++, no longer bundled, return as the
     example third-party language package.
 
 ### Version control
@@ -557,7 +558,7 @@ These build on [version control](architecture/version-control.md).
     full. The bundled queries omit `@spell` today, so adding it is part of
     the item.
 
-- **D267 — Detect the indentation width**
+- **D270 — Detect the indentation width**
   - Depends on: none
   - Description: Indentation detection only chooses tabs or spaces, so a file
     indented with two spaces still indents by `editor.tabSize` (4 by default)

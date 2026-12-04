@@ -267,19 +267,24 @@ Done: brackets and quotes, indents, folds for elements, script, style, and
 comments, and symbols for elements with an `id`. The `html` element doesn't
 indent its children, and HTML defaults to two-space indentation. Enter between
 `<div>` and `</div>` puts the caret at the end tag's column. Detecting the
-indentation width of other files is D267. `just check` passes.
+indentation width of other files is D270. `just check` passes.
 
 Review gate: `just check`, then type nested elements and a `<script>` block.
 
-### 13. SQL
+### 13. SQL 🚧
 
-First the size decision, as described under [SQL size](#sql-size), brought
-to the review gate. Then, against the chosen grammar, the gap fill: symbols
-for `CREATE` statements, and re-checking the existing highlights, indents,
-folds, and editing data.
+Decision: DerekStride stays. The grammar adds 13.5 MB (+15.7%) to the stripped
+release binary (99.4 MB against 86.0 MB). Trimming its statement families
+only reaches 36 MB of `parser.c` from 47 MB and costs a fork patch. The
+polyglot grammar's ANSI base is a 3.1 MB library, but it is young and
+unproven. SQL moves to a wasm grammar once D065 lands; the queries carry over.
 
-Review gate: report the size numbers and the recommendation. After that is
-agreed, `just check` and edit a schema file.
+Done: symbols for the objects each `CREATE` statement makes (tables, views,
+indexes, sequences, types, functions, procedures, triggers, schemas,
+databases, roles, and extensions). The existing highlights, indents, folds,
+and editing data were re-checked and stand.
+
+Review gate: `just check`, then edit a schema file and open its outline.
 
 ### 14. XML and DTD
 
