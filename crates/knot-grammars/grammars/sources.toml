@@ -43,6 +43,10 @@ tag = "v0.25.0"
 repo = "https://github.com/tree-sitter/tree-sitter-json"
 tag = "v0.24.8"
 
+[ini]
+repo = "https://github.com/justinmk/tree-sitter-ini"
+tag = "v1.4.0"
+
 [make]
 repo = "https://github.com/tree-sitter-grammars/tree-sitter-make"
 tag = "v1.1.1"

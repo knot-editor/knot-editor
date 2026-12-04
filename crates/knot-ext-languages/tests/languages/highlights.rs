@@ -21,7 +21,7 @@ use gpui::TestAppContext;
 use super::bundled::language_packages;
 use knot::test_support::TestProduct;
 
-const COMMENTS: &[&str] = &["//", "#", "--", "<!--"];
+const COMMENTS: &[&str] = &["//", "#", "--", "<!--", ";"];
 
 struct Assertion {
     /// 1-based, for messages.

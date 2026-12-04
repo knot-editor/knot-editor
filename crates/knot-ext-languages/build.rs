@@ -4,6 +4,7 @@ fn main() {
         "language-dockerfile",
         "language-go",
         "language-html",
+        "language-ini",
         "language-java",
         "language-json",
         "language-just",

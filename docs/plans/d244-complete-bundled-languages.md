@@ -194,10 +194,15 @@ highlighting, the injected shell, symbols, and Enter inside a recipe.
 
 ### 5. INI and `.env`
 
-- `ini` claims `*.ini`, `.editorconfig`, `.npmrc`, `setup.cfg`, `tox.ini`, and
-  `*.cfg`. It gets comments (`;` and `#`), brackets, folds and symbols for
-  sections.
-- `shellscript` claims `.env`, `.env.*`, and `.envrc`.
+`ini` uses justinmk's `tree-sitter-ini` (v1.4.0, 17 KB compiled) and claims
+`*.ini`, `*.cfg`, `.editorconfig`, `.npmrc`, `setup.cfg`, and `tox.ini`. It
+has comments (`;` and `#`), brackets, folds, and symbols for sections. The
+grammar has no natural structure for indents: Enter keeps the previous line's
+indentation, which is right for a flat section list.
+
+`shellscript` claims `.env` (`.envrc` was already claimed). Suffixed variants
+such as `.env.local` aren't claimed: detection matches file names exactly, so
+there is no `.env.*` pattern to claim.
 
 Review gate: `just check`, then open `.editorconfig` and a `.env` file.
 

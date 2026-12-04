@@ -1,0 +1,11 @@
+{
+  // Bundled INI syntax highlighting.
+  "name": "@knot/language-ini",
+  "apiVersion": 1,
+  "version": "0.1.0",
+  "main": "dist/main.js",
+  "displayName": "INI",
+  "description": "Syntax highlighting for INI-style config files.",
+  "author": "Knot",
+  "license": "GPL-3.0-or-later AND Apache-2.0",
+}

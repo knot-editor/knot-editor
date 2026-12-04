@@ -1,0 +1,20 @@
+// Bracket cases, run through an editor view on each group's languages.
+// Lines join with "\n" and "‸" marks the caret: one marker places it, two
+// select between them. A type case types `text` there one character at a
+// time, "⌫" pressing Backspace, and expects `after` with its caret or
+// selection. A jump case runs Jump to Matching Bracket and expects the
+// caret. A match case expects `after` to be the text with "«" and "»"
+// around the brackets highlighted at the caret, or no markers when none.
+{
+  "languages": ["ini"],
+  "type": [
+    {"name": "a section header closes", "before": ["‸"], "text": "[", "after": ["[‸]"]},
+    {"name": "an opener before a value does not close", "before": ["a = ‸1"], "text": "[", "after": ["a = [‸1"]}
+  ],
+  "jump": [
+    {"name": "from inside the header to its closer", "before": ["[serv‸er]"], "after": ["[server‸]"]}
+  ],
+  "match": [
+    {"name": "a section header", "before": ["[‸server]"], "after": ["«[»server«]»"]}
+  ]
+}

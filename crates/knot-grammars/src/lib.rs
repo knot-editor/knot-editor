@@ -43,6 +43,11 @@ grammar!(
     tree_sitter_html
 );
 grammar!(
+    /// The ini grammar.
+    INI,
+    tree_sitter_ini
+);
+grammar!(
     /// The java grammar.
     JAVA,
     tree_sitter_java

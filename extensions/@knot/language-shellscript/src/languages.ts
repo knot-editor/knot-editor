@@ -22,6 +22,7 @@ export const LANGUAGES: readonly LanguageDefinition[] = [
       ".zlogin",
       ".zlogout",
       ".bash_logout",
+      ".env",
       ".envrc",
       ".xinitrc",
       "PKGBUILD",

@@ -1,0 +1,11 @@
+// Fold region cases; see the Rust package's folds.jsonc for the format.
+{
+  "languages": ["ini"],
+  "regions": [
+    {
+      "name": "sections fold without their trailing blank lines",
+      "before": ["[a]", "x = 1", "y = 2", "", "[b]", "z = 3"],
+      "after": ["0-2", "4-5"]
+    }
+  ]
+}

@@ -20,6 +20,7 @@ fn bundled_packages_load_with_product_discovery(cx: &mut TestAppContext) {
         "@knot/language-dockerfile",
         "@knot/language-go",
         "@knot/language-html",
+        "@knot/language-ini",
         "@knot/language-java",
         "@knot/language-json",
         "@knot/language-just",
