@@ -76,6 +76,10 @@ command names freely, with no migrations or compatibility shims.
 - Deferring work means either add a new checkpoint in the current plan, or
   create a new task in the roadmap. If unclear which, ask, don't guess.
 
+- Every icon name a package uses (tree actions, tool windows as
+  `tool.<view id>`, gutter, tabs) must be native (`NATIVE_ICONS` in
+  `crates/knot-model/src/icons.rs`) or defined with `icons.define`; otherwise it
+  paints a question mark. Check it in the running app.
 - Don't write doc tests (code blocks in doc comments); write unit tests.
 - Keep the design simple: no abstractions "just in case", and no handling of
   extremely unlikely edge cases. This is a text editor used by humans.

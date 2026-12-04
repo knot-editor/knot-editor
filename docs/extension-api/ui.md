@@ -87,6 +87,10 @@ const view = await workbench.registerView({
 });
 ```
 
+An icon name that no native default or `icons.define` of the package covers
+paints the question-mark fallback, so a package defines every icon it names,
+including `tool.<view id>` for its tool window's stripe button.
+
 Wherever an icon is accepted it may be an `IconRef`: a name, or `{ file: name }`
 or `{ folder: name }` to get the icon a file or folder of that name gets through
 the associations. Those resolve natively at paint time, show the open variant of
