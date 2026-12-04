@@ -21,6 +21,8 @@ export const LANGUAGES: readonly LanguageDefinition[] = [
       folds: folds.html,
       symbols: symbols.html,
     },
+    // Two spaces is the common convention for markup.
+    settings: { "editor.tabSize": 2, "editor.insertSpaces": true },
     // Markdown injects HTML into its HTML blocks, so a commented Markdown
     // line toggles with these.
     comments: { block: ["<!--", "-->"] },

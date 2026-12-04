@@ -8,41 +8,41 @@
   "languages": ["html"],
   "enter": [
     { "name": "the html element does not indent its children", "before": ["<html>‸", "</html>"], "after": ["<html>", "‸", "</html>"] },
-    { "name": "body indents one level under html", "before": ["<html>", "<body>‸", "</body>", "</html>"], "after": ["<html>", "<body>", "    ‸", "</body>", "</html>"] },
-    { "name": "main indents two levels under html and body", "before": ["<html>", "<body>", "    <main>‸", "    </main>", "</body>", "</html>"], "after": ["<html>", "<body>", "    <main>", "        ‸", "    </main>", "</body>", "</html>"] },
-    { "name": "after a start tag", "before": ["<div>‸"], "after": ["<div>", "    ‸"] },
+    { "name": "body indents one level under html", "before": ["<html>", "<body>‸", "</body>", "</html>"], "after": ["<html>", "<body>", "  ‸", "</body>", "</html>"] },
+    { "name": "main indents two levels under html and body", "before": ["<html>", "<body>", "  <main>‸", "  </main>", "</body>", "</html>"], "after": ["<html>", "<body>", "  <main>", "    ‸", "  </main>", "</body>", "</html>"] },
+    { "name": "after a start tag", "before": ["<div>‸"], "after": ["<div>", "  ‸"] },
     { "name": "an end tag after the caret keeps its outdent", "before": ["<div>‸</div>"], "after": ["<div>", "‸</div>"] },
-    { "name": "after a void element", "before": ["<div>", "    <br>‸", "</div>"], "after": ["<div>", "    <br>", "    ‸", "</div>"] },
-    { "name": "after a complete element", "before": ["<div>", "    <p>a</p>‸", "</div>"], "after": ["<div>", "    <p>a</p>", "    ‸", "</div>"] }
+    { "name": "after a void element", "before": ["<div>", "  <br>‸", "</div>"], "after": ["<div>", "  <br>", "  ‸", "</div>"] },
+    { "name": "after a complete element", "before": ["<div>", "  <p>a</p>‸", "</div>"], "after": ["<div>", "  <p>a</p>", "  ‸", "</div>"] }
   ],
   "type": [
     {
       "name": "an end tag outdents its line",
-      "before": ["<div>", "    <p>a</p>", "    ‸"],
+      "before": ["<div>", "  <p>a</p>", "  ‸"],
       "text": "</div>",
-      "after": ["<div>", "    <p>a</p>", "</div>‸"]
+      "after": ["<div>", "  <p>a</p>", "</div>‸"]
     }
   ],
   "reindent": [
     {
       "name": "a page keeps head and body at the margin",
       "before": ["<html>", "<head>", "<title>a</title>", "</head>", "<body>", "<p>a</p>", "</body>", "</html>"],
-      "after": ["<html>", "<head>", "    <title>a</title>", "</head>", "<body>", "    <p>a</p>", "</body>", "</html>"]
+      "after": ["<html>", "<head>", "  <title>a</title>", "</head>", "<body>", "  <p>a</p>", "</body>", "</html>"]
     },
     {
       "name": "nested elements",
       "before": ["<div>", "<ul>", "<li>a</li>", "<li>b</li>", "</ul>", "</div>"],
-      "after": ["<div>", "    <ul>", "        <li>a</li>", "        <li>b</li>", "    </ul>", "</div>"]
+      "after": ["<div>", "  <ul>", "    <li>a</li>", "    <li>b</li>", "  </ul>", "</div>"]
     },
     {
       "name": "void elements hold their siblings level",
       "before": ["<p>", "a<br>", "b", "</p>"],
-      "after": ["<p>", "    a<br>", "    b", "</p>"]
+      "after": ["<p>", "  a<br>", "  b", "</p>"]
     },
     {
       "name": "a multi-line comment keeps its lines",
       "before": ["<div>", "<!-- one", "  two -->", "<p>a</p>", "</div>"],
-      "after": ["<div>", "    <!-- one", "      two -->", "    <p>a</p>", "</div>"]
+      "after": ["<div>", "  <!-- one", "    two -->", "  <p>a</p>", "</div>"]
     }
   ]
 }
