@@ -13,7 +13,7 @@ Every item has the same shape:
 - **Description** says what is missing today and when it becomes worth doing,
   then what to build.
 
-The next unused ID is **D268**, and for bugs **B003**; take it for a new item and bump this line.
+The next unused ID is **D269**, and for bugs **B003**; take it for a new item and bump this line.
 
 Each section is ordered so that an item comes after the items it depends on,
 wherever the sections allow it. Items with no dependencies are ordered by
@@ -266,6 +266,17 @@ hold the analyses that support some items.
     condition is false, and move commands that check availability by
     throwing onto it. Also hide Remove Folder from Workspace… and Make
     Primary Folder… unless the window has more than one root.
+
+- **D268 — Quit callback for packages**
+  - Depends on: none
+  - Description: Quit stops storage admission synchronously and runs no
+    JavaScript afterwards, so a package cannot write state or clean up as Knot
+    quits: the Bookmarks package loses up to two seconds of position changes
+    in documents with unsaved edits, and a package that started a language
+    server cannot ask it to exit gracefully. Add a bounded quit phase before
+    storage stops, with an extension API such as `application.onWillQuit`
+    whose handlers may write storage and run for a short, fixed time, then
+    use it in `@knot/bookmarks` to flush its record.
 
 - **D251 — Transient banners**
   - Depends on: none
