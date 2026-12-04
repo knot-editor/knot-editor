@@ -179,29 +179,12 @@ from its stripe button, lists the [categories](#categories) with open, remove,
 and remove-all actions. It reloads when the bookmarks, the window's status
 editor, or its roots change.
 
-### 4. Bookmarks picker
+### 4. Bookmarks picker ✅
 
-Deliverables:
-
-- `bookmarks.show` with its key opens a picker with the three
-  [category](#categories) sections. Rows show the line text, with `file:line`
-  as the description and the name for Vim marks. `onHighlight` previews the bookmark in a preview tab, Enter
-  opens it, and Remove is a row action that reopens the picker with the same
-  query.
-
-Validation:
-
-- Real-editor tests: rows per section, selection opening the line, and the
-  Remove action.
-
-Review gate: run `bookmarks.show`, filter across sections, preview, open, and
-remove.
-
-Implementation context:
-
-- `workbench.showPicker` with `sections`, `items`, `actions`, and `onHighlight`
-  (`docs/extension-api/ui.md`). The preview follows the Line tab of
-  `extensions/@knot/search-everywhere/src/`.
+Done: `bookmarks.show` (`cmd-f3` in editors) opens a picker with the three
+[category](#categories) sections. Rows show the line text, `file:line`, and the
+name of a Vim mark. Highlighting previews the bookmark in a preview tab, Enter
+opens it, and Remove reopens the picker with the same query.
 
 ### 5. Vim marks as bookmarks
 

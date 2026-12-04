@@ -5,7 +5,7 @@ import { commands, documents, icons, keymaps, storage, windows, workbench, works
 import type { Buffer, CommandContext, ContributionCommand, DocumentId, DocumentInfo, EditorContribution, Mark, TextEdit, ViewRegistration, WindowTarget } from "knot";
 import { defineColors, MARKER_COLOR } from "./colors.js";
 import { categorize, clampColumn, clampLine, deletesLine, fromRecord, inFile, neighbor, place, RECORD_KEY, sameIdentity, toRecord, type Bookmark, type Category, type Placement, type Span } from "./model.js";
-import { childRows, REMOVE_ICON, VIEW_ID } from "./rows.js";
+import { childRows, PICKER_REMOVE, PICKER_SECTIONS, pickerRows, REMOVE_ICON, VIEW_ID } from "./rows.js";
 
 export const TOGGLE = "bookmarks.toggle";
 export const NEXT = "bookmarks.next";
@@ -13,6 +13,7 @@ export const PREVIOUS = "bookmarks.previous";
 export const REMOVE = "bookmarks.remove";
 export const OPEN = "bookmarks.open";
 export const REMOVE_ALL = "bookmarks.remove-all";
+export const SHOW = "bookmarks.show";
 
 /** An open document with a file, and the marks of its bookmarks. */
 type Live = {
@@ -316,6 +317,46 @@ async function open(context: CommandContext) {
   if (gesture === "enter" || gesture === "doubleClick") await editor.focus();
 }
 
+/** Opens the bookmark in a preview tab with the caret on it, leaving the
+ * picker's field focused. */
+async function preview(window: WindowTarget, id: string) {
+  const bookmark = bookmarks.find((candidate) => candidate.id === id);
+  if (bookmark === undefined) return;
+  const opened = await documents.open(bookmark.uri, { target: window, preview: true, focus: false });
+  const { buffer } = opened.presentation;
+  if (buffer === null) return;
+  const offset = await offsetAt(buffer, bookmark.line, bookmark.column);
+  const editor = await workbench.editor(opened.presentation.root.target);
+  await editor.setSelection({ anchor: offset, caret: offset }, { reveal: "center" });
+}
+
+/** Lists the bookmarks in a picker. Remove reopens it with the same query. */
+async function show(context: CommandContext) {
+  const window = context.target.windowTarget;
+  let query = "";
+  for (;;) {
+    const { currentUri, roots } = await viewOf(window);
+    const result = await workbench.showPicker({
+      title: "Bookmarks",
+      query,
+      sections: PICKER_SECTIONS,
+      items: pickerRows(bookmarks, currentUri, roots),
+      actions: [{ id: PICKER_REMOVE, label: "Remove" }],
+      onHighlight: async (id) => {
+        if (id !== null) await preview(window, id);
+      },
+    });
+    if (result.kind === "selected") {
+      await open({ ...context, arguments: { id: result.id, gesture: "enter" } });
+    } else if (result.kind === "action" && result.action === PICKER_REMOVE) {
+      await remove({ ...context, arguments: { id: result.id } });
+      query = result.query;
+      continue;
+    }
+    return;
+  }
+}
+
 /** Shows the bookmarks in a tool window that follows each window's editor and
  * roots. */
 async function registerView(): Promise<ViewRegistration> {
@@ -382,11 +423,13 @@ export async function start() {
   await commands.register(NEXT, step("next"), { title: "Next Bookmark" });
   await commands.register(PREVIOUS, step("previous"), { title: "Previous Bookmark" });
   await commands.register(REMOVE, remove, { title: "Remove Bookmark", palette: false });
+  await commands.register(SHOW, show, { title: "Show Bookmarks" });
   await commands.register(OPEN, open, { title: "Open Bookmark", palette: false });
   await commands.register(REMOVE_ALL, removeAll, { title: "Remove All Bookmarks", palette: false });
   keymaps.bind("cmd-alt-k", TOGGLE, { view: "editor" });
   keymaps.bind("cmd-alt-l", NEXT, { view: "editor" });
   keymaps.bind("cmd-alt-j", PREVIOUS, { view: "editor" });
+  keymaps.bind("cmd-f3", SHOW, { view: "editor" });
 
   const stored = await storage.read(RECORD_KEY);
   if (stored.found) {

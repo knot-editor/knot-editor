@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Bookmark } from "../src/model.js";
-import { childRows } from "../src/rows.js";
+import { childRows, pickerRows } from "../src/rows.js";
 
 const mark = (id: string, uri: string, line: number, text = `line ${line}`, name?: string): Bookmark => ({
   id, uri, line, column: 0, text, ...(name === undefined ? {} : { name }),
@@ -42,4 +42,14 @@ test("other categories group lines by file, and a name shows as the description"
 test("a group's action removes all of its category", () => {
   const [group] = childRows(list, null, roots, null);
   assert.deepEqual(group!.actions![0]!.arguments, { category: "workspace" });
+});
+
+test("picker rows carry the text, file and line, and the mark's name in their category's section", () => {
+  const rows = pickerRows(list, "file:///work/a.txt", roots);
+  assert.deepEqual(rows.map((row) => [row.id, row.section, row.label, row.description, row.hint]), [
+    ["b1", "current", "alpha", "a.txt:3", undefined],
+    ["b2", "workspace", "line 0", "b.txt:1", undefined],
+    ["b3", "other", "Line 5", "c.txt:5", "A"],
+  ]);
+  assert.deepEqual(rows[0]!.actions, ["remove"]);
 });

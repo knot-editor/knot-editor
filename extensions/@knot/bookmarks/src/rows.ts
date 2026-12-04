@@ -1,6 +1,6 @@
 // The Bookmarks tool window's rows: a group per non-empty category, files
 // under the groups that span several, and a row per bookmark.
-import type { TreeItem } from "knot";
+import type { PickerRow, PickerSection, TreeItem } from "knot";
 import { categorize, type Bookmark, type Category } from "./model.js";
 
 export const VIEW_ID = "builtin.bookmarks";
@@ -88,4 +88,29 @@ export function childRows(
     return (categories[category] ?? []).filter((bookmark) => bookmark.uri === uri).map(lineRow);
   }
   return [];
+}
+
+/** The picker's sections, in the order of the tool window's groups. */
+export const PICKER_SECTIONS: PickerSection[] = (Object.keys(TITLES) as Category[]).map((id) => ({ id, label: TITLES[id] }));
+
+export const PICKER_REMOVE = "remove";
+
+/** The picker's rows: the line's text, the file and line, and the name of a
+ * Vim mark, in the section of the bookmark's category. */
+export function pickerRows(list: readonly Bookmark[], currentUri: string | null, roots: readonly string[]): PickerRow[] {
+  const categories = categorize(list, currentUri, roots);
+  return (Object.keys(categories) as Category[]).flatMap((category) =>
+    categories[category].map((bookmark) => {
+      const text = bookmark.text.trim();
+      return {
+        id: bookmark.id,
+        label: text === "" ? `Line ${bookmark.line + 1}` : text,
+        description: `${fileName(bookmark.uri)}:${bookmark.line + 1}`,
+        ...(bookmark.name === undefined ? {} : { hint: bookmark.name }),
+        icon: { file: fileName(bookmark.uri) },
+        section: category,
+        actions: [PICKER_REMOVE],
+      };
+    }),
+  );
 }

@@ -370,3 +370,54 @@ fn opening_a_row_from_the_tool_window_makes_its_file_current(cx: &mut TestAppCon
     tree.gesture("2 · two", "click", cx);
     wait_until(cx, |cx| tree.labels(cx)[1] == "2 · two");
 }
+
+const SHOW: &str = "bookmarks.show";
+
+#[gpui::test]
+fn the_picker_lists_sections_previews_and_opens(cx: &mut TestAppContext) {
+    let (_product, window, _root, _outside) = seeded(cx);
+    let command = window.start_command(SHOW, cx);
+    // Rows come in section order: current file, workspace, other.
+    wait_until(cx, |cx| window.picker_labels(cx) == ["two", "z", "c"]);
+
+    // Highlighting a row previews its file at the bookmark.
+    window.press("down", cx);
+    wait_until(cx, |cx| {
+        window
+            .editors(cx)
+            .iter()
+            .any(|editor| editor.text == "x\ny\nz\n" && editor.caret == 4)
+    });
+
+    // Filtering narrows within the sections.
+    window.type_input("c", cx);
+    wait_until(cx, |cx| window.picker_labels(cx) == ["c"]);
+
+    // Enter opens the file at the line.
+    window.press("enter", cx);
+    wait_until(cx, |cx| !window.transient_open(cx));
+    wait_until(cx, |cx| {
+        window
+            .editors(cx)
+            .iter()
+            .any(|editor| editor.text == "c\n" && editor.caret == 0)
+    });
+    command.finish(cx);
+}
+
+#[gpui::test]
+fn the_picker_removes_a_bookmark_and_reopens(cx: &mut TestAppContext) {
+    let (product, window, _root, _outside) = seeded(cx);
+    let command = window.start_command(SHOW, cx);
+    wait_until(cx, |cx| window.picker_labels(cx).len() == 3);
+    window.press("secondary-k", cx);
+    wait_until(cx, |cx| window.picker_labels(cx) == ["Remove"]);
+    window.press("enter", cx);
+    wait_until(cx, |cx| window.picker_labels(cx) == ["z", "c"]);
+    window.press("escape", cx);
+    wait_until(cx, |cx| !window.transient_open(cx));
+    command.finish(cx);
+    window.run_command(CLOSE_TAB, cx);
+    // Closing the file settles the stored record.
+    wait_until(cx, |_| stored_lines(&product) == [2.0, 0.0]);
+}
