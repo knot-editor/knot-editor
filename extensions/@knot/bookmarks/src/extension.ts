@@ -6,7 +6,7 @@ import type { Buffer, CommandContext, ContributionCommand, DocumentId, DocumentI
 import { defineColors, MARKER_COLOR } from "./colors.js";
 import { bookmarks as contract } from "./contract.js";
 import { categorize, clampColumn, clampLine, deletesLine, fromRecord, inFile, isGlobalName, neighbor, offsetInText, place, RECORD_KEY, sameIdentity, toRecord, type Bookmark, type Category, type Placement, type Span } from "./model.js";
-import { childRows, PICKER_REMOVE, PICKER_SECTIONS, pickerRows, REMOVE_ICON, VIEW_ID } from "./rows.js";
+import { childRows, parentIds, PICKER_REMOVE, PICKER_SECTIONS, pickerRows, REMOVE_ICON, VIEW_ID } from "./rows.js";
 
 export const TOGGLE = "bookmarks.toggle";
 export const NEXT = "bookmarks.next";
@@ -474,6 +474,8 @@ async function registerView(): Promise<ViewRegistration> {
     if (shown.get(window) === key) return;
     shown.set(window, key);
     await view.invalidate(null, window);
+    // Rows already loaded keep their children, so reload those too.
+    for (const id of parentIds(bookmarks)) await view.invalidate(id, window).catch(() => undefined);
   };
   refresh = async () => {
     shown.clear();

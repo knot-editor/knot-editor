@@ -444,3 +444,35 @@ fn escape_after_a_preview_restores_the_original_file_and_closes_the_preview(
         editors.len() == 1 && editors[0].text == "one\ntwo\nthree\n"
     });
 }
+
+#[gpui::test]
+fn a_file_row_already_loaded_shows_bookmarks_added_while_another_file_was_current(
+    cx: &mut TestAppContext,
+) {
+    let (_product, window, root, _outside) = seeded(cx);
+    let tree = tool_tree(&window, cx);
+    wait_until(cx, |cx| tree.labels(cx).contains(&"3 · z".to_owned()));
+
+    window.open_path(&root.path().join("b.txt"), cx);
+    window.focus_document(cx);
+    caret_at(&window, 0, cx);
+    window.run_command(TOGGLE, cx);
+    wait_until(cx, |cx| tree.labels(cx).contains(&"1 · x".to_owned()));
+
+    window.open_path(&root.path().join("a.txt"), cx);
+    window.focus_document(cx);
+    wait_until(cx, |cx| {
+        tree.labels(cx)
+            == [
+                "Current file",
+                "2 · two",
+                "Other files in workspace",
+                "b.txt",
+                "1 · x",
+                "3 · z",
+                "Other bookmarks",
+                "c.txt",
+                "1 · c",
+            ]
+    });
+}

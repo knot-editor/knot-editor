@@ -59,6 +59,17 @@ function groupRow(category: Category): TreeItem {
   };
 }
 
+/** The IDs of every row that has children for `list`: the groups and a file
+ * row per file in each file-grouped category. A tree keeps the children of
+ * rows it loaded, so each is invalidated when the bookmarks change. */
+export function parentIds(list: readonly Bookmark[]): string[] {
+  const uris = [...new Set(list.map((bookmark) => bookmark.uri))];
+  return (["current", "workspace", "other"] as Category[]).flatMap((category) => [
+    `${GROUP}${category}`,
+    ...(byFile(category) ? uris.map((uri) => `${FILE}${category}:${uri}`) : []),
+  ]);
+}
+
 /** The rows below `parentId` (null for the top level) for `list` as a window
  * showing `currentUri` with `roots` sees it. */
 export function childRows(
