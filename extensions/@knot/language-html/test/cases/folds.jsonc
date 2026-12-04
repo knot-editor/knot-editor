@@ -1,0 +1,23 @@
+// Fold region cases, run through an editor view on each listed language. A
+// regions case lists the regions of `before` as `first-last` pairs of 0-based
+// lines, both included, ordered by first line and then outermost first.
+{
+  "languages": ["html"],
+  "regions": [
+    {
+      "name": "elements fold with their end tags",
+      "before": ["<div>", "  <ul>", "    <li>a</li>", "    <li>b</li>", "  </ul>", "</div>"],
+      "after": ["0-5", "1-4"]
+    },
+    {
+      "name": "script and style elements fold, and a one-line element does not",
+      "before": ["<style>", "  p { color: red; }", "</style>", "<script>", "  go();", "</script>", "<p>text</p>"],
+      "after": ["0-2", "3-5"]
+    },
+    {
+      "name": "a multi-line comment folds",
+      "before": ["<!-- one", "  two -->", "<p>text</p>"],
+      "after": ["0-1"]
+    }
+  ]
+}

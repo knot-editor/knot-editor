@@ -261,10 +261,14 @@ outrank the scalar fallback they overlap. `just check` passes.
 
 Review gate: `just check`, then edit a CI workflow file.
 
-### 12. HTML
+### 12. HTML 🚧
 
-Gap fill: brackets, indents, folds, and symbols for elements with an `id`.
-Check that the existing CSS and JavaScript injections still highlight.
+Done: brackets, indents (a start tag indents `immediate`, void elements open
+nothing, comments move with their first line), folds for elements, script,
+style, and comments, and symbols for elements with an `id`. The fixture checks
+that the CSS and JavaScript injections still highlight. Enter between `<div>`
+and `</div>` puts the caret at the end tag's column, since the end tag
+outdents.
 
 Review gate: `just check`, then type nested elements and a `<script>` block.
 

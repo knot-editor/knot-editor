@@ -1,0 +1,40 @@
+// Indentation cases, run through an editor view on each listed language.
+// Lines join with "\n" and "‸" marks the caret: one marker places it, two
+// select between them. A reindent case reindents the marked lines, or every
+// line without a marker, and expects `after`. An enter case presses Enter at
+// the marked selection, and a type case types `text` there one character
+// at a time, each expecting `after` with the caret at its marker.
+{
+  "languages": ["html"],
+  "enter": [
+    { "name": "after a start tag", "before": ["<div>‸"], "after": ["<div>", "    ‸"] },
+    { "name": "an end tag after the caret keeps its outdent", "before": ["<div>‸</div>"], "after": ["<div>", "‸</div>"] },
+    { "name": "after a void element", "before": ["<div>", "    <br>‸", "</div>"], "after": ["<div>", "    <br>", "    ‸", "</div>"] },
+    { "name": "after a complete element", "before": ["<div>", "    <p>a</p>‸", "</div>"], "after": ["<div>", "    <p>a</p>", "    ‸", "</div>"] }
+  ],
+  "type": [
+    {
+      "name": "an end tag outdents its line",
+      "before": ["<div>", "    <p>a</p>", "    ‸"],
+      "text": "</div>",
+      "after": ["<div>", "    <p>a</p>", "</div>‸"]
+    }
+  ],
+  "reindent": [
+    {
+      "name": "nested elements",
+      "before": ["<div>", "<ul>", "<li>a</li>", "<li>b</li>", "</ul>", "</div>"],
+      "after": ["<div>", "    <ul>", "        <li>a</li>", "        <li>b</li>", "    </ul>", "</div>"]
+    },
+    {
+      "name": "void elements hold their siblings level",
+      "before": ["<p>", "a<br>", "b", "</p>"],
+      "after": ["<p>", "    a<br>", "    b", "</p>"]
+    },
+    {
+      "name": "a multi-line comment keeps its lines",
+      "before": ["<div>", "<!-- one", "  two -->", "<p>a</p>", "</div>"],
+      "after": ["<div>", "    <!-- one", "      two -->", "    <p>a</p>", "</div>"]
+    }
+  ]
+}

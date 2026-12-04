@@ -1,0 +1,13 @@
+// Symbol outline cases, run through an editor on each listed language. An
+// outline case lists the symbols of `before` in document order, one `kind
+// name` per line, indented two spaces per level of nesting.
+{
+  "languages": ["html"],
+  "outline": [
+    {
+      "name": "elements with an id list by it, and others do not",
+      "before": ["<div id=\"app\">", "  <p class=\"x\">text</p>", "  <section id=\"main\">", "    <h1 id=\"title\">Hi</h1>", "  </section>", "</div>"],
+      "after": ["class app", "  class main", "    class title"]
+    }
+  ]
+}

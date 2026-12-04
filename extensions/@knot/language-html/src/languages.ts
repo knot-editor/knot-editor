@@ -2,8 +2,11 @@
 // claiming the file names, extensions, and shebang interpreters detection
 // matches.
 import type { LanguageDefinition } from "knot";
+import * as folds from "./queries/folds.js";
 import * as html from "./queries/html.js";
+import * as indents from "./queries/indents.js";
 import * as injections from "./queries/injections.js";
+import * as symbols from "./queries/symbols.js";
 
 export const LANGUAGES: readonly LanguageDefinition[] = [
   {
@@ -11,10 +14,24 @@ export const LANGUAGES: readonly LanguageDefinition[] = [
     name: "HTML",
     grammar: "html",
     fileExtensions: ["html", "htm", "xhtml"],
-    queries: { highlights: html.highlights, injections: injections.html },
+    queries: {
+      highlights: html.highlights,
+      injections: injections.html,
+      indents: indents.html,
+      folds: folds.html,
+      symbols: symbols.html,
+    },
     // Markdown injects HTML into its HTML blocks, so a commented Markdown
     // line toggles with these.
     comments: { block: ["<!--", "-->"] },
+    brackets: [
+      { open: "{", close: "}" },
+      { open: "[", close: "]" },
+      { open: "(", close: ")" },
+      { open: '"', close: '"', notIn: ["string", "comment"] },
+      { open: "'", close: "'", notIn: ["string", "comment"] },
+    ],
+    autoCloseBefore: ";:.,=}])>\"'<",
   },
 ];
 
