@@ -140,7 +140,8 @@ hold the analyses that support some items.
   - Description: Rows of the All Projects tab should carry the colored badge
     of the project their file belongs to. A picker row can show an icon or a
     badge but not both, and `search-everywhere` has no way to tell which
-    project owns a file; both need to be added.
+    project owns a file; both need to be added. Bookmarks group by the
+    window's roots until then, and should group by project with it.
 
 - **D222 — HTTP client for extensions**
   - Depends on: none
@@ -245,6 +246,13 @@ hold the analyses that support some items.
   - Depends on: none
   - Description: Open and Save As establish workspace-independent documents
     first. Do it when platform interaction becomes a selected product slice.
+
+- **D267 — Bookmarks** 🚧
+  - Depends on: none
+  - Description: Line bookmarks in a bundled package, shown in the gutter, a
+    tool window, and a picker, grouped by current file, workspace, and other
+    files, with Vim's letter marks stored as named bookmarks. See the
+    [plan](plans/d267-bookmarks.md).
 
 ### Extension platform and language tooling
 
@@ -792,8 +800,8 @@ and may move into a section above when daily use asks for them.
   - Depends on: none
   - Description: The Ex line covers files, buffers, windows, line ranges, and
     `:sort`, but `:g` and `:v`, `:normal`, `/pat/` and `?pat?` addresses and `;`
-    between addresses, `:reg`, `:marks` and `:jumps` (they need a generated view with
-    line actions), `:map` and its variants, `:command`, `:!cmd`, `:r`, range filters,
+    between addresses, `:reg` and `:jumps` (generated read-only tabs with
+    line actions, as D267's `:marks` is), `:map` and its variants, `:command`, `:!cmd`, `:r`, range filters,
     `:cd`, `:h`, `:&`, `:pu`, `:sort` with a pattern, and Vim buffer numbers in
     `:b` and `:bd` are missing. `:normal` and `:g` with a normal-mode command
     need replaying keys through the mode, as macros do, and `:g` and `:v` can
