@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { LANGUAGES as css } from "../../../extensions/@knot/language-css/src/languages.js";
+import { LANGUAGES as dockerfile } from "../../../extensions/@knot/language-dockerfile/src/languages.js";
 import { LANGUAGES as go } from "../../../extensions/@knot/language-go/src/languages.js";
 import { LANGUAGES as html } from "../../../extensions/@knot/language-html/src/languages.js";
 import { LANGUAGES as java } from "../../../extensions/@knot/language-java/src/languages.js";
@@ -18,9 +19,9 @@ import { LANGUAGES as xml } from "../../../extensions/@knot/language-xml/src/lan
 import { LANGUAGES as yaml } from "../../../extensions/@knot/language-yaml/src/languages.js";
 import { testLanguageSet } from "./languages.js";
 
-testLanguageSet([...css, ...go, ...html, ...java, ...json, ...make, ...markdown, ...python, ...rust, ...shellscript, ...sql, ...toml, ...typescript, ...xml, ...yaml]);
+testLanguageSet([...css, ...dockerfile, ...go, ...html, ...java, ...json, ...make, ...markdown, ...python, ...rust, ...shellscript, ...sql, ...toml, ...typescript, ...xml, ...yaml]);
 
-const bundled = [...css, ...go, ...html, ...java, ...json, ...make, ...markdown, ...python, ...rust, ...shellscript, ...sql, ...toml, ...typescript, ...xml, ...yaml];
+const bundled = [...css, ...dockerfile, ...go, ...html, ...java, ...json, ...make, ...markdown, ...python, ...rust, ...shellscript, ...sql, ...toml, ...typescript, ...xml, ...yaml];
 
 test("common file names, extensions, and interpreters are claimed", () => {
   const claimed = (key: "fileNames" | "fileExtensions" | "interpreters", value: string) =>
@@ -33,6 +34,7 @@ test("common file names, extensions, and interpreters are claimed", () => {
     ["shellscript", "fileNames", ".envrc"],
     ["shellscript", "fileNames", "PKGBUILD"],
     ["yaml", "fileNames", ".clang-format"],
+    ["dockerfile", "fileNames", "Containerfile"],
     ["make", "fileNames", "GNUmakefile"],
     ["make", "fileExtensions", "mk"],
     ["toml", "fileNames", "uv.lock"],

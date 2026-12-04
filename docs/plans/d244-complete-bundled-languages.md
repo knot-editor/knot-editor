@@ -153,13 +153,16 @@ The architecture doc is updated in the wrap-up.
 `editor.insertSpaces: false`. The grammar has no indents query: Enter keeps the
 recipe's tab. Bash is injected into recipe lines and `$(shell …)` calls.
 
-### 3. Dockerfile
+### 3. Dockerfile ✅
 
 The `dockerfile` language claims `Dockerfile`, `Containerfile`,
 `*.dockerfile`, and `Dockerfile.*`. It gets comments, brackets, symbols for
-stages (`FROM … AS name`), and bash injected into `RUN` shell form. Choose the
-grammar source (the old crate's bindings are stale, so vendor the generated
-sources).
+stages (`FROM … AS name`), and bash injected into `RUN` shell form. Uses
+camdencheek's `tree-sitter-dockerfile` (v0.2.0, 109 KB compiled), which the
+`tree-sitter` organizations don't replace. Detection matches exact file names
+and extensions, so `Dockerfile.*` isn't claimed. The grammar has no natural
+structure for indents or folds. Bash is injected per shell fragment, since
+`injection.combined` isn't supported.
 
 Review gate: `just check`, then open a sample Dockerfile and check
 highlighting, the injected shell, and symbols.

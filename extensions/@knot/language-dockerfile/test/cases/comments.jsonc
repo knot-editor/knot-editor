@@ -1,0 +1,20 @@
+// Comment toggling cases, run through the native toggle on the registered
+// configuration of each listed language. Each case toggles comments on
+// `before` and expects `after`.
+{
+  "languages": ["dockerfile"],
+  "cases": [
+    {
+      "name": "commenting instructions inserts # and a space",
+      "before": ["FROM rust", "RUN make"],
+      "after": ["# FROM rust", "# RUN make"]
+    },
+    {
+      "name": "uncommenting removes # and one space",
+      "before": ["# FROM rust", "# RUN make"],
+      "after": ["FROM rust", "RUN make"]
+    },
+    { "name": "a token without a space is stripped alone", "before": ["#x"], "after": ["x"] },
+    { "name": "blank lines are left alone", "before": ["# a", "", "#b"], "after": ["a", "", "b"] }
+  ]
+}

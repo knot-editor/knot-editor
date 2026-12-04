@@ -23,6 +23,11 @@ grammar!(
     tree_sitter_css
 );
 grammar!(
+    /// The dockerfile grammar.
+    DOCKERFILE,
+    tree_sitter_dockerfile
+);
+grammar!(
     /// The dtd grammar.
     DTD,
     tree_sitter_dtd

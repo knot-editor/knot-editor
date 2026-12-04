@@ -14,6 +14,10 @@ tag = "v0.25.1"
 repo = "https://github.com/tree-sitter/tree-sitter-css"
 tag = "v0.25.0"
 
+[dockerfile]
+repo = "https://github.com/camdencheek/tree-sitter-dockerfile"
+tag = "v0.2.0"
+
 [dtd]
 repo = "https://github.com/tree-sitter-grammars/tree-sitter-xml"
 tag = "v0.7.0"
