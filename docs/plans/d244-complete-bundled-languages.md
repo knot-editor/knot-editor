@@ -261,15 +261,13 @@ outrank the scalar fallback they overlap. `just check` passes.
 
 Review gate: `just check`, then edit a CI workflow file.
 
-### 12. HTML 🚧
+### 12. HTML ✅
 
-Done: brackets, indents (a start tag indents `immediate`, void elements open
-nothing, comments move with their first line), folds for elements, script,
-style, and comments, and symbols for elements with an `id`. The fixture checks
-that the CSS and JavaScript injections still highlight. Enter between `<div>`
-and `</div>` puts the caret at the end tag's column, since the end tag
-outdents. The `html` element doesn't indent its children, and HTML defaults to
-two-space indentation.
+Done: brackets and quotes, indents, folds for elements, script, style, and
+comments, and symbols for elements with an `id`. The `html` element doesn't
+indent its children, and HTML defaults to two-space indentation. Enter between
+`<div>` and `</div>` puts the caret at the end tag's column. Detecting the
+indentation width of other files is D267. `just check` passes.
 
 Review gate: `just check`, then type nested elements and a `<script>` block.
 
