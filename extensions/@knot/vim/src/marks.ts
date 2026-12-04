@@ -1,7 +1,12 @@
 // The `:marks` listing: Vim's table of marks as the text of a read-only tab,
 // where each row jumps to its mark.
 import { buffers, commands, icons, windows, workbench } from "knot";
-import type { CompositeInstance, CompositeRegistration, ContributionCommand, DocumentId, ViewNodeInfo, WindowTarget } from "knot";
+import { utf8Length } from "./text.js";
+import type { CompositeInstance, CompositeRegistration, ContributionCommand, DocumentId, EditorContribution, ViewNodeInfo, WindowTarget } from "knot";
+
+// Colors the search results tab defines.
+const NAME_COLOR = "search.fileName";
+const NUMBER_COLOR = "search.lineNumber";
 
 export const JUMP_TO_MARK = "vim.jump-to-mark";
 
@@ -25,7 +30,11 @@ export type MarkRow = {
 /** Vim's order of marks. */
 const ORDER = "'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ\"[]^<>";
 
-export type RenderedMarks = { readonly text: string; readonly actions: (ContributionCommand | null)[] };
+export type RenderedMarks = {
+  readonly text: string;
+  readonly actions: (ContributionCommand | null)[];
+  readonly contributions: EditorContribution[];
+};
 
 /** The listing of `rows` in Vim's order, or only the marks `names` names, as
  * `:marks {names}`; a message when none match. */
@@ -36,11 +45,21 @@ export function renderMarks(rows: readonly MarkRow[], names: string | null): Ren
   if (shown.length === 0) return `E283: No marks matching "${names ?? ""}"`;
   const lines = ["mark line  col file/text"];
   const actions: (ContributionCommand | null)[] = [null];
+  const contributions: EditorContribution[] = [];
+  const color = (start: number, end: number, key: string, style: "text" | "bold") =>
+    contributions.push({ range: { startByteOffset: start, endByteOffset: end }, decoration: { color: key, style } });
+  let offset = utf8Length(lines[0]!) + 1;
+  color(0, offset - 1, NUMBER_COLOR, "text");
   for (const row of shown) {
-    lines.push(` ${row.name} ${String(row.line + 1).padStart(6)} ${String(row.col).padStart(4)} ${row.text}`);
+    const line = ` ${row.name} ${String(row.line + 1).padStart(6)} ${String(row.col).padStart(4)} ${row.text}`;
+    // The name is one ASCII character and the numbers 11 more after a space.
+    color(offset + 1, offset + 2, NAME_COLOR, "bold");
+    color(offset + 3, offset + 14, NUMBER_COLOR, "text");
+    lines.push(line);
     actions.push({ name: JUMP_TO_MARK, arguments: row.target });
+    offset += utf8Length(line) + 1;
   }
-  return { text: `${lines.join("\n")}\n`, actions };
+  return { text: `${lines.join("\n")}\n`, actions, contributions };
 }
 
 let registration: CompositeRegistration | null = null;
@@ -54,7 +73,7 @@ export async function startMarksTab() {
 
 /** Opens the listing in a tab of `window`, replacing the one `:marks` opened
  * before. */
-export async function showMarks(window: WindowTarget, { text, actions }: RenderedMarks) {
+export async function showMarks(window: WindowTarget, { text, actions, contributions }: RenderedMarks) {
   if (registration === null) throw new Error("the marks tab is not registered");
   const previous = shown;
   shown = null;
@@ -62,6 +81,8 @@ export async function showMarks(window: WindowTarget, { text, actions }: Rendere
   const buffer = await buffers.create({ readOnly: true });
   try {
     await buffer.setText(text, { lineActions: actions });
+    const { revision } = await buffer.snapshot({ startByteOffset: 0, endByteOffset: 0 });
+    await buffer.contributions.replace(contributions, { ifRevision: revision });
     const composite = await registration.open({
       target: window,
       title: "Marks",

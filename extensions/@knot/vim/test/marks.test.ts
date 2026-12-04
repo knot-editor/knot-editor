@@ -46,3 +46,17 @@ test("names filter the listing and an empty match is E283", () => {
   assert.equal(renderMarks(rows, "xy"), 'E283: No marks matching "xy"');
   assert.equal(renderMarks([], null), 'E283: No marks matching ""');
 });
+
+test("the header, names and numbers are colored over their bytes", () => {
+  const rendered = renderMarks([row("a", 0, 3, "é")], null);
+  assert.ok(typeof rendered !== "string");
+  const spans = rendered.contributions.map(({ range, decoration }) => [
+    range.startByteOffset, range.endByteOffset, (decoration as { color: string }).color,
+  ]);
+  const header = "mark line  col file/text\n".length;
+  assert.deepEqual(spans, [
+    [0, header - 1, "search.lineNumber"],
+    [header + 1, header + 2, "search.fileName"],
+    [header + 3, header + 14, "search.lineNumber"],
+  ]);
+});
