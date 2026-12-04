@@ -230,10 +230,14 @@ Done: `#` comments (Toggle Comment works in `.env` too), brackets,
 indents for conditionals, loops, cases, functions, and command
 substitutions, and folds for the same structures plus heredocs.
 
-### 9. CSS
+### 9. CSS ✅
 
-Gap fill: comments, brackets, indents, folds, and symbols for rule selectors
-and `@media` blocks if they read well in the picker.
+Done: `/* */` comments, brackets, indents, folds, and symbols for rule
+selectors named by their `selectors`. At-rules with a query, such as
+`@media`, have no single node naming them, so they contribute no symbol
+and the rules they hold list at the top level. A folded rule hides its
+closing brace, which belongs to the rule's inner block. The highlight
+assertion harness reads `/* */` comments. `just check` passes.
 
 Review gate: `just check`, then edit a stylesheet.
 
