@@ -166,38 +166,11 @@ the package also drops a bookmark when one edit replaces its whole line.
 
 ### 2. Persistent bookmarks ✅
 
-Deliverables:
-
-- The storage record, recreating bookmarks when their document opens,
-  clamping, write-back of positions and line text (save, close, debounced
-  edits, bookmark changes), and URI moves, as in
-  [Design](#package-and-model).
-
-Validation:
-
-- TypeScript unit tests for record parsing and clamping.
-- Real-editor tests:
-  - closing and reopening a document, and reloading the package, restores a
-    bookmark;
-  - a bookmark moved by unsaved edits is restored at its moved line after a
-    reload;
-  - a changed shorter file clamps it;
-  - Save As and a rename move it.
-
-Review gate: toggle bookmarks, edit around them, close and reopen the file,
-rename it, then restart Knot.
-
-Done: the `bookmarks` record is read at start and written (debounced, and on
-save, close, and URI move) from `src/extension.ts`; parsing and clamping are in
-`src/model.ts`. The real-editor tests cover reopen, reload of a dirty document,
-clamping, and an explorer rename; Save As shares the rename path and has no
-test of its own.
-
-Implementation context:
-
-- Tracking and moves: `documents.track` and `workbench.observe`'s
-  `documentMoved`, as `extensions/@knot/projects/src/tracking.ts` uses them.
-  Storage: as in `extensions/@knot/projects/src/registry.ts`.
+Done: bookmarks persist in the `bookmarks` storage record, written two seconds
+after edits stop and on save, close, and URI move, as in
+[Design](#package-and-model). Quit runs no package code, so up to two seconds
+of position changes in documents with unsaved edits can be lost (D268). Save As
+shares the rename path and has no test of its own.
 
 ### 3. Bookmarks tool window
 
