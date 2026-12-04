@@ -174,38 +174,10 @@ shares the rename path and has no test of its own.
 
 ### 3. Bookmarks tool window ✅
 
-Done: the `builtin.bookmarks` tree in `rightBottom`, hidden by default, with the
-rows and commands below; shown from its stripe button. The tree reloads when
-the listed bookmarks change, and when a window's last focused file or roots
-change. Pending the review gate.
-
-Deliverables:
-
-- A `builtin.bookmarks` tree view in `rightBottom`, hidden by default, with the three
-  [category](#categories) groups. The last two contain file items (with file
-  icons through `{ file: name }`), and every category has line rows ("`12` ·
-  text", plus the name for Vim marks). Activation runs `bookmarks.open`, a row
-  action runs `bookmarks.remove`, and each group's action runs
-  `bookmarks.remove-all` for its category.
-- The tree updates on every bookmark change, on a window's active editor
-  changing, and on root changes.
-
-Validation:
-
-- Real-editor tests: rows in each category for bookmarks in the active file,
-  another workspace file, and a file outside the roots; the categories moving
-  when focus moves to another file; activation opening the line; row and
-  group removal; and the tree updating after a toggle in an editor.
-
-Review gate: open the Bookmarks tool window, switch between files, activate
-and remove rows, and clear a category.
-
-Implementation context:
-
-- `workbench.registerView` with a tree provider, `kind: "group"` rows, and
-  `view.invalidate`, following the active editor as
-  `extensions/@knot/outline/src/extension.ts` does. Use `workspaces.get` for
-  roots.
+Done: the `builtin.bookmarks` tree in `rightBottom`, hidden by default and shown
+from its stripe button, lists the [categories](#categories) with open, remove,
+and remove-all actions. It reloads when the bookmarks, the window's status
+editor, or its roots change.
 
 ### 4. Bookmarks picker
 
