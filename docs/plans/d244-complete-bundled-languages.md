@@ -241,10 +241,13 @@ assertion harness reads `/* */` comments. `just check` passes.
 
 Review gate: `just check`, then edit a stylesheet.
 
-### 10. JSON and JSONC
+### 10. JSON and JSONC ✅
 
-Gap fill: brackets for both, `//` and `/* */` comments for JSONC only,
-indents, folds, and symbols for object keys.
+Done: brackets for both, `//` and `/* */` comments for JSONC only,
+indents, folds, and symbols for object keys named by their string. A folded
+object or array leaves its closer visible, which is a direct child. A
+document that is only a string highlights as one, so quote auto-closing is
+suppressed inside it. `just check` passes.
 
 Review gate: `just check`, then edit `tsconfig.json` and a `.json` file.
 
