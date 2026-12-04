@@ -245,6 +245,8 @@ native_colors! {
     EDITOR_FIND_SCOPE = "editor.findScope", "Background of the range Find in Selection limits its search to.", Key(EDITOR_SELECTION), Key(EDITOR_SELECTION);
     EDITOR_FOLD_PLACEHOLDER = "editor.foldPlaceholder", "The placeholder after the first line of a collapsed fold.", Rgb(0x6f737a), Rgb(0x818594);
     EDITOR_FOREGROUND = "editor.foreground", "Unhighlighted editor text.", Rgb(0xbcbec4), Rgb(0x080808);
+    EDITOR_GENERATED_DETAIL = "editor.generated.detail", "Line and column numbers and headers in generated text such as search results.", Rgb(0xd4a45a), Rgb(0x9a6700);
+    EDITOR_GENERATED_HEADING = "editor.generated.heading", "Bold names, such as files or marks, in generated text such as search results.", Rgb(0x6cb6ff), Rgb(0x0b5cad);
     EDITOR_GUTTER_BACKGROUND = "editor.gutter.background", "The editor gutter beside the text.", Key(EDITOR_BACKGROUND), Key(EDITOR_BACKGROUND);
     EDITOR_LINE_HIGHLIGHT = "editor.lineHighlight", "Background of the cursor's line while nothing is selected.", Rgba(0xffffff0a), Rgb(0xf5f8fe);
     EDITOR_LINE_NUMBER = "editor.lineNumber", "Line numbers.", Rgb(0x4b5059), Rgb(0xaeb3c1);

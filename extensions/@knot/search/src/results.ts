@@ -8,9 +8,9 @@ import { headings, sourceOf } from "./rows.js";
 import type { Source } from "./rows.js";
 
 export const OPEN_RESULT = "search.open-result";
-export const FILE_NAME_COLOR = "search.fileName";
+export const FILE_NAME_COLOR = "editor.generated.heading";
 export const UNTITLED_COLOR = "search.untitled";
-export const LINE_NUMBER_COLOR = "search.lineNumber";
+export const LINE_NUMBER_COLOR = "editor.generated.detail";
 export const MATCH_COLOR = "editor.findMatch";
 
 /** A match a line of the results opens: its source, the zero-based line, the

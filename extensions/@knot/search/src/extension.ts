@@ -6,7 +6,7 @@
 import { commands, icons, keymaps, platform, themes } from "knot";
 import { findInFiles, resetToggles } from "./findInFiles.js";
 import { CASE, REGEX, WORD } from "./options.js";
-import { FILE_NAME_COLOR, LINE_NUMBER_COLOR, UNTITLED_COLOR } from "./results.js";
+import { UNTITLED_COLOR } from "./results.js";
 import { NEXT_RESULT, PREVIOUS_RESULT, RESULTS_BAR, startResults, TOGGLE_RESULTS_OPTION } from "./resultsTab.js";
 
 export const FIND_IN_FILES_COMMAND = "search.find-in-files";
@@ -21,19 +21,9 @@ export async function start() {
   await icons.define("search.next", { lucide: "arrow-down" });
   await icons.define("search.refresh", { lucide: "refresh-cw" });
   await themes.defineColor({
-    key: FILE_NAME_COLOR,
-    description: "A file's path heading its matches in a search results tab.",
-    defaults: { dark: "#6cb6ff", light: "#0b5cad" },
-  });
-  await themes.defineColor({
     key: UNTITLED_COLOR,
     description: "The heading of an unsaved document's matches in a search results tab.",
     defaults: { dark: "#b891e6", light: "#7a3fb0" },
-  });
-  await themes.defineColor({
-    key: LINE_NUMBER_COLOR,
-    description: "The line number before a match in a search results tab.",
-    defaults: { dark: "#d4a45a", light: "#9a6700" },
   });
   await startResults();
   await commands.register(FIND_IN_FILES_COMMAND, findInFiles, {

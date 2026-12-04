@@ -5,8 +5,8 @@ import { utf8Length } from "./text.js";
 import type { CompositeInstance, CompositeRegistration, ContributionCommand, DocumentId, EditorContribution, ViewNodeInfo, WindowTarget } from "knot";
 
 // Colors the search results tab defines.
-const NAME_COLOR = "search.fileName";
-const NUMBER_COLOR = "search.lineNumber";
+const NAME_COLOR = "editor.generated.heading";
+const NUMBER_COLOR = "editor.generated.detail";
 
 export const JUMP_TO_MARK = "vim.jump-to-mark";
 

@@ -55,8 +55,8 @@ test("the header, names and numbers are colored over their bytes", () => {
   ]);
   const header = "mark line  col file/text\n".length;
   assert.deepEqual(spans, [
-    [0, header - 1, "search.lineNumber"],
-    [header + 1, header + 2, "search.fileName"],
-    [header + 3, header + 14, "search.lineNumber"],
+    [0, header - 1, "editor.generated.detail"],
+    [header + 1, header + 2, "editor.generated.heading"],
+    [header + 3, header + 14, "editor.generated.detail"],
   ]);
 });

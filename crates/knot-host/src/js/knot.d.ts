@@ -787,6 +787,10 @@ declare module "knot" {
     readonly "editor.foldPlaceholder"?: string;
     /** Unhighlighted editor text. */
     readonly "editor.foreground"?: string;
+    /** Line and column numbers and headers in generated text such as search results. */
+    readonly "editor.generated.detail"?: string;
+    /** Bold names, such as files or marks, in generated text such as search results. */
+    readonly "editor.generated.heading"?: string;
     /** The editor gutter beside the text. */
     readonly "editor.gutter.background"?: string;
     /** Background of the cursor's line while nothing is selected. */
