@@ -192,7 +192,7 @@ Bash is injected into each recipe text run and backtick command, since
 Review gate: `just check`, then open the repo's `justfile` and check
 highlighting, the injected shell, symbols, and Enter inside a recipe.
 
-### 5. INI and `.env`
+### 5. INI and `.env` ✅
 
 `ini` uses justinmk's `tree-sitter-ini` (v1.4.0, 17 KB compiled) and claims
 `*.ini`, `*.cfg`, `.editorconfig`, `.npmrc`, `setup.cfg`, and `tox.ini`. It
@@ -224,7 +224,8 @@ Review gate: `just check`, then type a class with methods and a `switch`.
 ### 8. Shell script
 
 Gap fill: comments, brackets, indents (`if`, `case`, functions, loops), and
-folds.
+folds. Comments also fix Toggle Comment in `.env`, reported at checkpoint 5's
+gate and deferred here.
 
 Review gate: `just check`, then type an `if` and a `case` block in a new
 script.
