@@ -4,6 +4,7 @@
 import type { LanguageDefinition } from "knot";
 import * as folds from "./queries/folds.js";
 import * as sql from "./queries/sql.js";
+import * as symbols from "./queries/symbols.js";
 
 export const LANGUAGES: readonly LanguageDefinition[] = [
   {
@@ -11,7 +12,7 @@ export const LANGUAGES: readonly LanguageDefinition[] = [
     name: "SQL",
     grammar: "sql",
     fileExtensions: ["sql"],
-    queries: { highlights: sql.highlights, indents: sql.indents, folds: folds.sql },
+    queries: { highlights: sql.highlights, indents: sql.indents, folds: folds.sql, symbols: symbols.sql },
     comments: { line: ["--"], block: ["/*", "*/"] },
     brackets: [
       { open: "(", close: ")" },

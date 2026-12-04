@@ -1,0 +1,42 @@
+// Symbol outline cases; see the Rust package's symbols.jsonc for the format.
+{
+  "languages": ["sql"],
+  "outline": [
+    {
+      "name": "each CREATE statement lists the object it creates",
+      "before": [
+        "CREATE SCHEMA app;",
+        "CREATE TABLE app.users (id INT);",
+        "CREATE TABLE IF NOT EXISTS logs (id INT);",
+        "CREATE VIEW v AS SELECT 1;",
+        "CREATE MATERIALIZED VIEW mv AS SELECT 1;",
+        "CREATE UNIQUE INDEX idx ON app.users (id);",
+        "CREATE SEQUENCE seq;",
+        "CREATE TYPE color AS ENUM ('r');",
+        "CREATE FUNCTION f(a int) RETURNS int AS $$ SELECT 1 $$ LANGUAGE sql;",
+        "CREATE PROCEDURE p() LANGUAGE sql AS $$ SELECT 1 $$;",
+        "CREATE TRIGGER trg BEFORE INSERT ON app.users FOR EACH ROW EXECUTE FUNCTION f();",
+        "CREATE DATABASE d;",
+        "CREATE ROLE r;",
+        "CREATE EXTENSION IF NOT EXISTS pgcrypto;",
+        "SELECT 1;"
+      ],
+      "after": [
+        "namespace app",
+        "table app.users",
+        "table logs",
+        "table v",
+        "table mv",
+        "key idx",
+        "variable seq",
+        "type color",
+        "function f",
+        "function p",
+        "event trg",
+        "module d",
+        "object r",
+        "package pgcrypto"
+      ]
+    }
+  ]
+}
