@@ -247,7 +247,8 @@ Done: brackets for both, `//` and `/* */` comments for JSONC only,
 indents, folds, and symbols for object keys named by their string. A folded
 object or array leaves its closer visible, which is a direct child. A
 document that is only a string highlights as one, so quote auto-closing is
-suppressed inside it. `just check` passes.
+suppressed inside it. Both default to two-space indentation. `just check`
+passes.
 
 Review gate: `just check`, then edit `tsconfig.json` and a `.json` file.
 
