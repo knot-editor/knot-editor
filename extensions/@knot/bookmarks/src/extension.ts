@@ -2,7 +2,7 @@
 // follows edits, painted as a dot in the gutter; a deletion of its text drops
 // it. Commands toggle, remove, open, and step between bookmarks.
 import { commands, documents, icons, keymaps, storage, windows, workbench, workspaces } from "knot";
-import type { Buffer, CommandContext, ContributionCommand, DocumentId, DocumentInfo, EditorContribution, Mark, TextEdit, ViewRegistration, WindowTarget } from "knot";
+import type { Buffer, CommandContext, ContributionCommand, DocumentId, DocumentInfo, EditorContribution, EditorViewState, Mark, TextEdit, ViewRegistration, ViewTarget, WindowTarget } from "knot";
 import { defineColors, MARKER_COLOR } from "./colors.js";
 import { categorize, clampColumn, clampLine, deletesLine, fromRecord, inFile, neighbor, place, RECORD_KEY, sameIdentity, toRecord, type Bookmark, type Category, type Placement, type Span } from "./model.js";
 import { childRows, PICKER_REMOVE, PICKER_SECTIONS, pickerRows, REMOVE_ICON, VIEW_ID } from "./rows.js";
@@ -317,12 +317,34 @@ async function open(context: CommandContext) {
   if (gesture === "enter" || gesture === "doubleClick") await editor.focus();
 }
 
+/** What the picker's previews replaced: the editor the picker opened over, and
+ * the documents a preview opened that were not open before. */
+type Origin = {
+  readonly document: DocumentId;
+  readonly uri: string | null;
+  readonly state: EditorViewState;
+  readonly before: ReadonlySet<DocumentId>;
+  readonly opened: Map<DocumentId, ViewTarget>;
+};
+
+async function originOf(window: WindowTarget): Promise<Origin | null> {
+  const info = await windows.get(window);
+  const view = info?.statusView ?? null;
+  const found = info === null || view === null ? null : windows.findView(info, view);
+  if (found === null || found.view.document === null) return null;
+  const editor = await workbench.editor(found.view.target);
+  const uri = (await documents.get(found.view.document))?.resourceUri ?? null;
+  const before = new Set((await documents.list()).map((document) => document.id));
+  return { document: found.view.document, uri, state: await editor.viewState(), before, opened: new Map() };
+}
+
 /** Opens the bookmark in a preview tab with the caret on it, leaving the
  * picker's field focused. */
-async function preview(window: WindowTarget, id: string) {
+async function preview(window: WindowTarget, id: string, origin: Origin | null) {
   const bookmark = bookmarks.find((candidate) => candidate.id === id);
   if (bookmark === undefined) return;
   const opened = await documents.open(bookmark.uri, { target: window, preview: true, focus: false });
+  if (origin !== null && !origin.before.has(opened.document.id)) origin.opened.set(opened.document.id, opened.presentation.target);
   const { buffer } = opened.presentation;
   if (buffer === null) return;
   const offset = await offsetAt(buffer, bookmark.line, bookmark.column);
@@ -330,9 +352,34 @@ async function preview(window: WindowTarget, id: string) {
   await editor.setSelection({ anchor: offset, caret: offset }, { reveal: "center" });
 }
 
+/** Shows the original editor as it was and closes the tabs the previews
+ * opened. A preview tab may have replaced the original's tab and closed its
+ * document; the original then takes the preview's place. */
+async function undoPreviews(window: WindowTarget, origin: Origin) {
+  for (const target of origin.opened.values()) {
+    try {
+      await workbench.close(target);
+    } catch (error) {
+      // A later preview replaced the tab.
+      if (code(error) !== "InvalidTarget") throw error;
+    }
+  }
+  origin.opened.clear();
+  const alive = (await documents.get(origin.document)) !== null;
+  const shown = alive
+    ? await documents.present(origin.document, { target: window })
+    : origin.uri === null
+      ? null
+      : await documents.open(origin.uri, { target: window, preview: true });
+  if (shown === null) return;
+  const editor = await workbench.editor(shown.presentation.root.target);
+  await editor.restoreViewState(origin.state);
+}
+
 /** Lists the bookmarks in a picker. Remove reopens it with the same query. */
 async function show(context: CommandContext) {
   const window = context.target.windowTarget;
+  const origin = await originOf(window);
   let query = "";
   for (;;) {
     const { currentUri, roots } = await viewOf(window);
@@ -343,7 +390,7 @@ async function show(context: CommandContext) {
       items: pickerRows(bookmarks, currentUri, roots),
       actions: [{ id: PICKER_REMOVE, label: "Remove" }],
       onHighlight: async (id) => {
-        if (id !== null) await preview(window, id);
+        if (id !== null) await preview(window, id, origin);
       },
     });
     if (result.kind === "selected") {
@@ -352,6 +399,8 @@ async function show(context: CommandContext) {
       await remove({ ...context, arguments: { id: result.id } });
       query = result.query;
       continue;
+    } else if (origin !== null) {
+      await undoPreviews(window, origin);
     }
     return;
   }

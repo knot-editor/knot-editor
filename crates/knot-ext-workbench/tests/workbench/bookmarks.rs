@@ -421,3 +421,26 @@ fn the_picker_removes_a_bookmark_and_reopens(cx: &mut TestAppContext) {
     // Closing the file settles the stored record.
     wait_until(cx, |_| stored_lines(&product) == [2.0, 0.0]);
 }
+
+#[gpui::test]
+fn escape_after_a_preview_restores_the_original_file_and_closes_the_preview(
+    cx: &mut TestAppContext,
+) {
+    let (_product, window, _root, _outside) = seeded(cx);
+    let command = window.start_command(SHOW, cx);
+    wait_until(cx, |cx| window.picker_labels(cx) == ["two", "z", "c"]);
+    window.press("down", cx);
+    wait_until(cx, |cx| {
+        window
+            .editors(cx)
+            .iter()
+            .any(|editor| editor.text == "x\ny\nz\n")
+    });
+    window.press("escape", cx);
+    wait_until(cx, |cx| !window.transient_open(cx));
+    command.finish(cx);
+    wait_until(cx, |cx| {
+        let editors = window.editors(cx);
+        editors.len() == 1 && editors[0].text == "one\ntwo\nthree\n"
+    });
+}
