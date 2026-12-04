@@ -282,6 +282,7 @@ fn macos_preset_binds_cocoa_editing_keys_in_the_editor_only() {
         ("cmd-1", presets::TOGGLE_EXPLORER_COMMAND),
         ("cmd-2", presets::TOGGLE_CHANGES_COMMAND),
         ("cmd-3", presets::TOGGLE_OUTLINE_COMMAND),
+        ("cmd-4", presets::TOGGLE_BOOKMARKS_COMMAND),
         ("ctrl-tab", NEXT_RECENT_TAB_COMMAND),
         ("ctrl-`", TOGGLE_TERMINAL_COMMAND),
         ("ctrl-shift-`", NEW_TERMINAL_COMMAND),

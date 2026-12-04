@@ -341,6 +341,14 @@ fn the_tool_window_updates_after_a_toggle_in_an_editor(cx: &mut TestAppContext) 
     wait_until(cx, |cx| tree.labels(cx) == ["Current file", "2 · two"]);
 }
 
+#[gpui::test]
+fn the_generated_toggle_command_shows_the_tool_window(cx: &mut TestAppContext) {
+    let (_product, window, _root, _outside) = show_empty(cx);
+    window.run_command("builtin.bookmarks.toggle", cx);
+    let tree = window.tree(VIEW, cx);
+    wait_until(cx, |cx| tree.labels(cx) == ["No bookmarks"]);
+}
+
 fn show_empty(
     cx: &mut TestAppContext,
 ) -> (

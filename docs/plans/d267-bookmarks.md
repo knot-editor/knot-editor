@@ -196,7 +196,7 @@ Done: `@knot/bookmarks` serves the `bookmarks` contract (`set`, `get`), and
 an uppercase mark there sets nothing. A mark is written to storage at once.
 The contract's `remove` and `list` arrive with checkpoint 6.
 
-### 6. Mark Ex commands 🚧
+### 6. Mark Ex commands ✅
 
 Deliverables:
 

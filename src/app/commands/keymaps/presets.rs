@@ -28,6 +28,7 @@ pub(crate) const OPEN_RECENT_ALL_COMMAND: &str = "workspace.open-recent-all";
 pub(crate) const TOGGLE_EXPLORER_COMMAND: &str = "builtin.explorer.toggle";
 pub(crate) const TOGGLE_OUTLINE_COMMAND: &str = "builtin.outline.toggle";
 pub(crate) const TOGGLE_CHANGES_COMMAND: &str = "vcs.changes.toggle";
+pub(crate) const TOGGLE_BOOKMARKS_COMMAND: &str = "builtin.bookmarks.toggle";
 pub(crate) const FIND_COMMAND: &str = "editor.find";
 pub(crate) const REPLACE_COMMAND: &str = "editor.replace";
 pub(crate) const FIND_NEXT_COMMAND: &str = "editor.find-next";
@@ -37,6 +38,7 @@ pub(crate) const BUNDLED_PACKAGE_COMMANDS: &[&str] = &[
     TOGGLE_EXPLORER_COMMAND,
     TOGGLE_OUTLINE_COMMAND,
     TOGGLE_CHANGES_COMMAND,
+    TOGGLE_BOOKMARKS_COMMAND,
     GO_TO_LINE_COMMAND,
     GO_TO_SYMBOL_COMMAND,
     GO_TO_FILE_COMMAND,
@@ -266,6 +268,7 @@ const SHARED_BINDINGS: &[PresetEntry] = &[
     ("secondary-1", TOGGLE_EXPLORER_COMMAND, None),
     ("secondary-2", TOGGLE_CHANGES_COMMAND, None),
     ("secondary-3", TOGGLE_OUTLINE_COMMAND, None),
+    ("secondary-4", TOGGLE_BOOKMARKS_COMMAND, None),
     ("secondary-b", TOGGLE_LEFT_TOOLS_COMMAND, None),
     ("secondary-alt-b", TOGGLE_RIGHT_TOOLS_COMMAND, None),
     ("secondary-j", TOGGLE_BOTTOM_TOOLS_COMMAND, None),
