@@ -1,0 +1,18 @@
+// Symbol outline cases, run through an editor on each listed language. An
+// outline case lists the symbols of `before` in document order, one `kind
+// name` per line, indented two spaces per level of nesting.
+{
+  "languages": ["json", "jsonc"],
+  "outline": [
+    {
+      "name": "object keys nest by containment",
+      "before": ["{", "  \"server\": {", "    \"host\": \"example.com\",", "    \"port\": 8080", "  },", "  \"debug\": true", "}"],
+      "after": ["property \"server\"", "  property \"host\"", "  property \"port\"", "property \"debug\""]
+    },
+    {
+      "name": "array elements contribute no symbol",
+      "before": ["{", "  \"tags\": [", "    \"a\",", "    \"b\"", "  ]", "}"],
+      "after": ["property \"tags\""]
+    }
+  ]
+}

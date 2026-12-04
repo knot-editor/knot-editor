@@ -1,0 +1,23 @@
+{
+  "name": "knot",
+//^ property
+  "size": 8,
+//^ property
+//      ^ punctuation.delimiter
+//        ^ number
+  "stable": true,
+//^ property
+//          ^ boolean
+  "nothing": null,
+//^ property
+//             ^ constant.builtin
+  "tags": ["editor", "fast"],
+//^ property
+//        ^ punctuation.bracket
+//           ^ string
+//                 ^ punctuation.delimiter
+  "escaped": "tab\there"
+//^ property
+//           ^ string
+//               ^ string.escape
+}

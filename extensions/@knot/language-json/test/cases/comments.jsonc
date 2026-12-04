@@ -1,0 +1,37 @@
+// Comment toggling cases, run through the native toggle on the registered
+// configuration of each listed language. Each case toggles comments on
+// `before` and expects `after`; each block case toggles a block comment
+// around the selected text `before` and expects `after`.
+{
+  "languages": ["jsonc"],
+  "cases": [
+    { "name": "commenting a line inserts // and a space", "before": ["\"a\": 1"], "after": ["// \"a\": 1"] },
+    { "name": "uncommenting removes // and one space", "before": ["// \"a\": 1"], "after": ["\"a\": 1"] },
+    {
+      "name": "commenting goes at the shallowest indentation and skips blank lines",
+      "before": ["{", "  \"a\": 1,", "", "    \"b\": 2", "}"],
+      "after": ["// {", "//   \"a\": 1,", "", "//     \"b\": 2", "// }"]
+    },
+    {
+      "name": "uncommenting keeps the indentation under the token",
+      "before": ["// {", "//   \"a\": 1,", "", "//     \"b\": 2", "// }"],
+      "after": ["{", "  \"a\": 1,", "", "    \"b\": 2", "}"]
+    },
+    { "name": "a token without a space is stripped alone", "before": ["//\"a\": 1"], "after": ["\"a\": 1"] },
+    { "name": "a bare token leaves an empty line", "before": ["//"], "after": [""] },
+    {
+      "name": "a mix of commented and plain lines comments every line",
+      "before": ["// \"a\": 1,", "\"b\": 2"],
+      "after": ["// // \"a\": 1,", "// \"b\": 2"]
+    },
+    { "name": "a block comment line is commented with //", "before": ["/* \"a\" */"], "after": ["// /* \"a\" */"] },
+    { "name": "blank lines alone change nothing", "before": ["", "  ", ""], "after": ["", "  ", ""] }
+  ],
+  "block": [
+    { "name": "wrapping adds /* and */ with spaces", "before": "\"a\": 1", "after": "/* \"a\": 1 */" },
+    { "name": "unwrapping removes the delimiters and one space each", "before": "/* \"a\": 1 */", "after": "\"a\": 1" },
+    { "name": "a selection across lines is wrapped once", "before": "\"a\": 1,\n\"b\": 2", "after": "/* \"a\": 1,\n\"b\": 2 */" },
+    { "name": "surrounding whitespace stays outside", "before": "  1\n", "after": "  /* 1 */\n" },
+    { "name": "nothing selected inserts an empty comment", "before": "", "after": "/*  */" }
+  ]
+}

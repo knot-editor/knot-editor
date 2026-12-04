@@ -1,0 +1,14 @@
+// A JSONC file may hold comments.
+// <- comment
+{
+  // The server to connect to.
+  // <- comment
+  "host": "example.com",
+//^ property
+  /* A block comment spanning
+     two lines. */
+//^ comment
+  "port": 8080
+//^ property
+//        ^ number
+}

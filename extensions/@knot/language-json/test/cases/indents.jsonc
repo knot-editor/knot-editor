@@ -1,0 +1,79 @@
+// Indentation cases, run through an editor view on each listed language.
+// Lines join with "\n" and "‸" marks the caret: one marker places it, two
+// select between them. A reindent case reindents the marked lines, or every
+// line without a marker, and expects `after`. An enter case presses Enter at
+// the marked selection, and a type case types `text` there one character
+// at a time, each expecting `after` with the caret at its marker.
+{
+  "languages": ["json", "jsonc"],
+  "type": [
+    {
+      "name": "a closing brace outdents its line",
+      "before": ["{", "    \"a\": 1,", "    ‸", "}"],
+      "text": "}",
+      "after": ["{", "    \"a\": 1,", "}‸", "}"]
+    },
+    {
+      "name": "a closing bracket outdents its line",
+      "before": ["[", "    1,", "    ‸", "]"],
+      "text": "]",
+      "after": ["[", "    1,", "]‸", "]"]
+    },
+    {
+      "name": "ordinary text does not move its line",
+      "before": ["{", "    ‸", "}"],
+      "text": "\"a\": 1",
+      "after": ["{", "    \"a\": 1‸", "}"]
+    },
+    {
+      "name": "a closer after other text does not move its line",
+      "before": ["{", "    \"a\": 1 ‸", "}"],
+      "text": "}",
+      "after": ["{", "    \"a\": 1 }‸", "}"]
+    }
+  ],
+  "enter": [
+    {
+      "name": "after an opening brace",
+      "before": ["{‸"],
+      "after": ["{", "    ‸"]
+    },
+    {
+      "name": "after an opening bracket",
+      "before": ["[‸"],
+      "after": ["[", "    ‸"]
+    },
+    {
+      "name": "after a pair",
+      "before": ["{", "    \"a\": 1‸", "}"],
+      "after": ["{", "    \"a\": 1", "    ‸", "}"]
+    },
+    {
+      "name": "between braces splits the object",
+      "before": ["{‸}"],
+      "after": ["{", "    ‸", "}"]
+    },
+    {
+      "name": "between brackets splits the array",
+      "before": ["[‸]"],
+      "after": ["[", "    ‸", "]"]
+    },
+    {
+      "name": "inside a nested array",
+      "before": ["{", "    \"a\": [‸", "    ]", "}"],
+      "after": ["{", "    \"a\": [", "        ‸", "    ]", "}"]
+    }
+  ],
+  "reindent": [
+    {
+      "name": "objects and arrays",
+      "before": ["{", "\"a\": [", "1,", "2", "],", "\"b\": {", "\"c\": true", "}", "}"],
+      "after": ["{", "    \"a\": [", "        1,", "        2", "    ],", "    \"b\": {", "        \"c\": true", "    }", "}"]
+    },
+    {
+      "name": "a one-line document stays flat",
+      "before": ["{\"a\": [1, true, null]}"],
+      "after": ["{\"a\": [1, true, null]}"]
+    }
+  ]
+}
