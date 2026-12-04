@@ -1,0 +1,179 @@
+// Indentation cases, run through an editor view on each listed language.
+// Lines join with "\n" and "‸" marks the caret: one marker places it, two
+// select between them. A reindent case reindents the marked lines, or every
+// line without a marker, and expects `after`. An enter case presses Enter at
+// the marked selection, and a type case types `text` there one character
+// at a time, each expecting `after` with the caret at its marker.
+{
+  "languages": ["go"],
+  "type": [
+    {
+      "name": "a closing brace outdents its line",
+      "before": ["func f() {", "\tif x {", "\t\ta();", "\t\t‸", "}"],
+      "text": "}",
+      "after": ["func f() {", "\tif x {", "\t\ta();", "\t}‸", "}"]
+    },
+    {
+      "name": "a closing brace closes a switch case block",
+      "before": ["func f(x int) {", "\tswitch x {", "\tcase 0: {", "\t\ta();", "\t\t‸", "\t}", "}"],
+      "text": "}",
+      "after": ["func f(x int) {", "\tswitch x {", "\tcase 0: {", "\t\ta();", "\t}‸", "\t}", "}"]
+    },
+    {
+      "name": "closing parentheses outdent",
+      "before": ["func f() {", "\tcall(", "\t\ta,", "\t\t‸", "}"],
+      "text": ");",
+      "after": ["func f() {", "\tcall(", "\t\ta,", "\t);‸", "}"]
+    },
+    {
+      "name": "a closing brace closes a switch",
+      "before": ["func f(x int) {", "\tswitch x {", "\tcase 0:", "\t\treturn 1;", "\t\t‸", "\t}", "}"],
+      "text": "}",
+      "after": ["func f(x int) {", "\tswitch x {", "\tcase 0:", "\t\treturn 1;", "\t}‸", "\t}", "}"]
+    },
+    {
+      "name": "the function's own closing brace goes to column 0",
+      "before": ["func f() {", "\ta();", "\t‸"],
+      "text": "}",
+      "after": ["func f() {", "\ta();", "}‸"]
+    },
+    {
+      "name": "typing never indents a line further",
+      "before": ["func f() {", "\tif x {", "\t\ta();", "‸"],
+      "text": "}",
+      "after": ["func f() {", "\tif x {", "\t\ta();", "}‸"]
+    },
+    {
+      "name": "ordinary text does not move its line",
+      "before": ["func f() {", "\t\t‸", "}"],
+      "text": "a();",
+      "after": ["func f() {", "\t\ta();‸", "}"]
+    },
+    {
+      "name": "inside a raw string nothing moves",
+      "before": ["func f() {", "\ts := `one", "‸", "`;", "}"],
+      "text": "}",
+      "after": ["func f() {", "\ts := `one", "}‸", "`;", "}"]
+    }
+  ],
+  "enter": [
+    { "name": "after an unclosed opening brace", "before": ["func main() {‸"], "after": ["func main() {", "\t‸"] },
+    {
+      "name": "in an unclosed function body",
+      "before": ["func main() {", "\ta();‸"],
+      "after": ["func main() {", "\ta();", "\t‸"]
+    },
+    {
+      "name": "after an unclosed block inside a function",
+      "before": ["func f() {", "\tx := 1;", "\tif x > 0 {‸", "\tb();", "}"],
+      "after": ["func f() {", "\tx := 1;", "\tif x > 0 {", "\t\t‸", "\tb();", "}"]
+    },
+    {
+      "name": "after an unclosed parenthesis",
+      "before": ["func f() {", "\tcall(a,‸", "}"],
+      "after": ["func f() {", "\tcall(a,", "\t\t‸", "}"]
+    },
+    {
+      "name": "between braces opens a middle line",
+      "before": ["func main() {‸}"],
+      "after": ["func main() {", "\t‸", "}"]
+    },
+    {
+      "name": "in an import block",
+      "before": ["import (", "\t\"fmt\"‸", ")"],
+      "after": ["import (", "\t\"fmt\"", "\t‸", ")"]
+    },
+    {
+      "name": "after a statement",
+      "before": ["func f() {", "\ta();‸", "}"],
+      "after": ["func f() {", "\ta();", "\t‸", "}"]
+    },
+    {
+      "name": "after a closing brace",
+      "before": ["func f() {", "\tif x {", "\t\ty();", "\t}‸", "}"],
+      "after": ["func f() {", "\tif x {", "\t\ty();", "\t}", "\t‸", "}"]
+    },
+    {
+      "name": "after an opening brace with a trailing comment",
+      "before": ["func f() { // body‸", "}"],
+      "after": ["func f() { // body", "\t‸", "}"]
+    },
+    {
+      "name": "after a switch opening brace the next line holds a case label",
+      "before": ["func f(x int) {", "\tswitch x {‸", "\t}", "}"],
+      "after": ["func f(x int) {", "\tswitch x {", "\t‸", "\t}", "}"]
+    },
+    {
+      "name": "in a function literal",
+      "before": ["f := func() {‸", "}"],
+      "after": ["f := func() {", "\t‸", "}"]
+    },
+    {
+      "name": "inside a raw string the line's indentation is kept",
+      "before": ["func f() {", "\ts := `one‸two`;", "}"],
+      "after": ["func f() {", "\ts := `one", "\t‸two`;", "}"]
+    },
+    {
+      "name": "inside a block comment the line's indentation is kept",
+      "before": ["func f() {", "\t/*", "\t * One.‸", "\t */", "}"],
+      "after": ["func f() {", "\t/*", "\t * One.", "\t ‸", "\t */", "}"]
+    },
+    {
+      "name": "after a line comment",
+      "before": ["func f() {", "\t// note‸", "}"],
+      "after": ["func f() {", "\t// note", "\t‸", "}"]
+    }
+  ],
+  "reindent": [
+    {
+      "name": "nested blocks",
+      "before": ["func main() {", "a := 1;", "if a > 0 {", "for i := 0; i < a; i++ {", "b(i);", "}", "}", "}"],
+      "after": ["func main() {", "\ta := 1;", "\tif a > 0 {", "\t\tfor i := 0; i < a; i++ {", "\t\t\tb(i);", "\t\t}", "\t}", "}"]
+    },
+    {
+      "name": "over-indented lines come back",
+      "before": ["func main() {", "\tx();", "\t\ta();", "\t}"],
+      "after": ["func main() {", "\tx();", "\ta();", "}"]
+    },
+    {
+      "name": "else and closing braces",
+      "before": ["func f() {", "if a {", "b();", "} else if c {", "d();", "} else {", "e();", "}", "}"],
+      "after": ["func f() {", "\tif a {", "\t\tb();", "\t} else if c {", "\t\td();", "\t} else {", "\t\te();", "\t}", "}"]
+    },
+    {
+      "name": "switch cases and case bodies",
+      "before": ["func f(x int) int {", "switch x {", "case 0:", "return 1;", "case 1: {", "y := 2;", "return y;", "}", "default:", "return 3;", "}", "}"],
+      "after": ["func f(x int) int {", "\tswitch x {", "\tcase 0:", "\t\treturn 1;", "\tcase 1: {", "\t\ty := 2;", "\t\treturn y;", "\t}", "\tdefault:", "\t\treturn 3;", "\t}", "}"]
+    },
+    {
+      "name": "select cases and case bodies",
+      "before": ["func f() {", "select {", "case x := <-ch:", "y(x);", "default:", "z();", "}", "}"],
+      "after": ["func f() {", "\tselect {", "\tcase x := <-ch:", "\t\ty(x);", "\tdefault:", "\t\tz();", "\t}", "}"]
+    },
+    {
+      "name": "a raw string keeps its lines",
+      "before": ["func f() {", "a();", "s := `", "\t{", "\t}", "`;", "}"],
+      "after": ["func f() {", "\ta();", "\ts := `", "\t{", "\t}", "`;", "}"]
+    },
+    {
+      "name": "a block comment moves with its first line",
+      "before": ["func f() {", "/*", " * One.", " * Two.", " */", "a();", "}"],
+      "after": ["func f() {", "\t/*", "\t * One.", "\t * Two.", "\t */", "\ta();", "}"]
+    },
+    {
+      "name": "line comments indent like code",
+      "before": ["func f() {", "// note", "a(); // trailing", "}"],
+      "after": ["func f() {", "\t// note", "\ta(); // trailing", "}"]
+    },
+    {
+      "name": "only the marked lines change",
+      "before": ["func f() {", "‸a();", "b();‸", "c();", "}"],
+      "after": ["func f() {", "\ta();", "\tb();", "c();", "}"]
+    },
+    {
+      "name": "blank lines among several stay as they are",
+      "before": ["func f() {", "a();", "", "b();", "}"],
+      "after": ["func f() {", "\ta();", "", "\tb();", "}"]
+    }
+  ]
+}

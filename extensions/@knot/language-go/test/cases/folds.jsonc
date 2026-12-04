@@ -1,0 +1,49 @@
+// Fold region cases, run through an editor view on each listed language. A
+// regions case lists the regions of `before` as `first-last` pairs of 0-based
+// lines, both included, ordered by first line and then outermost first.
+{
+  "languages": ["go"],
+  "regions": [
+    {
+      "name": "bodies fold and leave their closing brace visible",
+      "before": [
+        "func f() {",
+        "\tif x {",
+        "\t\ta();",
+        "\t\tb();",
+        "\t}",
+        "",
+        "\tif y { c() }",
+        "}"
+      ],
+      "after": ["0-7", "1-4"]
+    },
+    {
+      "name": "an else keeps its line visible",
+      "before": ["func f() {", "\tif x {", "\t\ta();", "\t} else {", "\t\tb();", "\t}", "}"],
+      "after": ["0-6", "1-5", "3-4"]
+    },
+    {
+      "name": "imports, types, switches, literals, and block comments fold",
+      "before": [
+        "import (",
+        "\t\"fmt\"",
+        ")",
+        "type Point struct {",
+        "\tX int",
+        "}",
+        "/* one",
+        "   two */",
+        "func f() {",
+        "\tswitch x {",
+        "\tcase 0:",
+        "\t\t_ = []int{",
+        "\t\t\t1,",
+        "\t\t};",
+        "\t}",
+        "}"
+      ],
+      "after": ["0-2", "3-5", "6-7", "8-15", "9-13", "10-13", "11-13"]
+    }
+  ]
+}
