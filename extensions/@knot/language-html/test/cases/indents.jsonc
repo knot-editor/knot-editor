@@ -7,6 +7,7 @@
 {
   "languages": ["html"],
   "enter": [
+    { "name": "after the head end tag", "before": ["<html>", "<head>", "  <title>a</title>", "</head>‸", "<body>", "</body>", "</html>"], "after": ["<html>", "<head>", "  <title>a</title>", "</head>", "‸", "<body>", "</body>", "</html>"] },
     { "name": "the html element does not indent its children", "before": ["<html>‸", "</html>"], "after": ["<html>", "‸", "</html>"] },
     { "name": "body indents one level under html", "before": ["<html>", "<body>‸", "</body>", "</html>"], "after": ["<html>", "<body>", "  ‸", "</body>", "</html>"] },
     { "name": "main indents two levels under html and body", "before": ["<html>", "<body>", "  <main>‸", "  </main>", "</body>", "</html>"], "after": ["<html>", "<body>", "  <main>", "    ‸", "  </main>", "</body>", "</html>"] },

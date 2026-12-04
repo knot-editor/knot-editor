@@ -24,7 +24,8 @@ export const html = String.raw`
 )
 
 (element
-  (end_tag) @indent.end)
+  (end_tag
+    ">" @indent.end))
 
 (element
   (end_tag) @indent.branch)
