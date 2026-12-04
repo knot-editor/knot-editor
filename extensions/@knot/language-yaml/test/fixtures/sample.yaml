@@ -1,0 +1,11 @@
+# a comment
+# <- comment
+name: knot
+# <- property
+#     ^ string
+size: 8
+#     ^ number
+stable: true
+#       ^ boolean
+nothing: null
+#        ^ constant.builtin

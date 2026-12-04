@@ -1,0 +1,13 @@
+// Indentation cases, run through an editor view on each listed language.
+// Lines join with "\n" and "‸" marks the caret: one marker places it, two
+// select between them. An enter case presses Enter at the marked selection
+// and expects `after`.
+{
+  "languages": ["yaml"],
+  "enter": [
+    {"name": "Enter after a key opening a block indents", "before": ["a:", "  b: 1‸"], "after": ["a:", "  b: 1", "  ‸"]},
+    {"name": "Enter after a key opening a block indents", "before": ["a:‸"], "after": ["a:", "  ‸"]},
+    {"name": "Enter after a sequence item keeps its column", "before": ["x:", "  - a‸"], "after": ["x:", "  - a", "  ‸"]},
+    {"name": "Enter in a flat mapping keeps the indentation", "before": ["a: 1‸"], "after": ["a: 1", "‸"]}
+  ]
+}

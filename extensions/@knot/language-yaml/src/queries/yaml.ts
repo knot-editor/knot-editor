@@ -34,31 +34,36 @@ export const highlights = String.raw`
   (reserved_directive)
 ] @keyword.directive
 
-(block_mapping_pair
+; Keys outrank the scalar fallback they overlap.
+((block_mapping_pair
   key: (flow_node
     [
       (double_quote_scalar)
       (single_quote_scalar)
     ] @property))
+  (#set! priority 100))
 
-(block_mapping_pair
+((block_mapping_pair
   key: (flow_node
     (plain_scalar
       (string_scalar) @property)))
+  (#set! priority 100))
 
-(flow_mapping
+((flow_mapping
   (_
     key: (flow_node
       [
         (double_quote_scalar)
         (single_quote_scalar)
       ] @property)))
+  (#set! priority 100))
 
-(flow_mapping
+((flow_mapping
   (_
     key: (flow_node
       (plain_scalar
         (string_scalar) @property))))
+  (#set! priority 100))
 
 [
   ","

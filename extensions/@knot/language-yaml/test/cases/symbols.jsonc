@@ -1,0 +1,18 @@
+// Symbol outline cases, run through an editor on each listed language. An
+// outline case lists the symbols of `before` in document order, one `kind
+// name` per line, indented two spaces per level of nesting.
+{
+  "languages": ["yaml"],
+  "outline": [
+    {
+      "name": "mapping keys nest by containment",
+      "before": ["name: ci", "jobs:", "  build:", "    runs-on: linux", "  test:", "    needs: build"],
+      "after": ["property name", "property jobs", "  property build", "    property runs-on", "  property test", "    property needs"]
+    },
+    {
+      "name": "sequence items contribute no symbol",
+      "before": ["tags:", "  - a", "  - b"],
+      "after": ["property tags"]
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+// Comment toggling cases, run through the native toggle on the registered
+// configuration of each listed language. Each case toggles comments on
+// `before` and expects `after`.
+{
+  "languages": ["yaml"],
+  "cases": [
+    { "name": "commenting a line inserts # and a space", "before": ["a: 1"], "after": ["# a: 1"] },
+    { "name": "uncommenting removes # and one space", "before": ["# a: 1"], "after": ["a: 1"] },
+    {
+      "name": "commenting goes at the shallowest indentation and skips blank lines",
+      "before": ["a:", "  b: 1", "", "  c: 2"],
+      "after": ["# a:", "#   b: 1", "", "#   c: 2"]
+    },
+    { "name": "a bare token leaves an empty line", "before": ["#"], "after": [""] }
+  ]
+}
