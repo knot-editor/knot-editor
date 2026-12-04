@@ -1,11 +1,11 @@
 // The bundled bookmarks. A bookmark of an open file is a native mark that
 // follows edits, painted as a dot in the gutter; a deletion of its text drops
 // it. Commands toggle, remove, open, and step between bookmarks.
-import { commands, documents, keymaps, storage, windows, workbench, workspaces } from "knot";
+import { commands, documents, icons, keymaps, storage, windows, workbench, workspaces } from "knot";
 import type { Buffer, CommandContext, ContributionCommand, DocumentId, DocumentInfo, EditorContribution, Mark, TextEdit, ViewRegistration, WindowTarget } from "knot";
 import { defineColors, MARKER_COLOR } from "./colors.js";
 import { categorize, clampColumn, clampLine, deletesLine, fromRecord, inFile, neighbor, place, RECORD_KEY, sameIdentity, toRecord, type Bookmark, type Category, type Placement, type Span } from "./model.js";
-import { childRows, VIEW_ID } from "./rows.js";
+import { childRows, REMOVE_ICON, VIEW_ID } from "./rows.js";
 
 export const TOGGLE = "bookmarks.toggle";
 export const NEXT = "bookmarks.next";
@@ -267,11 +267,15 @@ async function remove(context: CommandContext) {
   await exclusive(document, () => removeFrom(document, bookmark.id));
 }
 
-/** What a window lists: the file it last focused and its roots. */
+/** What a window lists: the file of its status editor (the focused editor,
+ * else the last focused one while its tab is shown) and its roots. */
 async function viewOf(window: WindowTarget) {
-  const info = await workbench.lastFocusedDocument(window);
+  const info = await windows.get(window);
+  const view = info?.statusView ?? null;
+  const id = info === null || view === null ? null : (windows.findView(info, view)?.view.document ?? null);
+  const currentUri = id === null ? null : ([...live.values()].find((document) => document.id === id)?.uri ?? null);
   const workspace = await workspaces.get(window);
-  return { currentUri: info?.resourceUri ?? null, roots: (workspace?.roots ?? []).map((root) => root.uri) };
+  return { currentUri, roots: (workspace?.roots ?? []).map((root) => root.uri) };
 }
 
 async function removeAll(context: CommandContext) {
@@ -315,6 +319,8 @@ async function open(context: CommandContext) {
 /** Shows the bookmarks in a tool window that follows each window's editor and
  * roots. */
 async function registerView(): Promise<ViewRegistration> {
+  await icons.define("tool.builtin.bookmarks", { lucide: "bookmark" });
+  await icons.define(REMOVE_ICON, { lucide: "x" });
   const view = await workbench.registerView({
     id: VIEW_ID,
     title: "Bookmarks",

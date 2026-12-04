@@ -74,8 +74,8 @@ public APIs only and needs no native primitive.
 The tool window and the picker split bookmarks into three categories, per
 window, and hide empty ones:
 
-1. **Current file**: the document of the window's last focused editor
-   (`workbench.lastFocusedDocument`), which the tool window follows as Outline
+1. **Current file**: the document of the window's status editor
+   (`WindowInfo.statusView`), which the tool window follows as Outline
    follows the active editor.
 2. **Other files in workspace**: files under one of the window's roots
    (`workspaces.get`).

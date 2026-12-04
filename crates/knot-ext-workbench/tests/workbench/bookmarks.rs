@@ -352,3 +352,21 @@ fn show_empty(
     let (product, window, directory) = show("one\ntwo\nthree\n", cx);
     (product, window, directory, tempfile::tempdir().unwrap())
 }
+
+#[gpui::test]
+fn opening_a_row_from_the_tool_window_makes_its_file_current(cx: &mut TestAppContext) {
+    let (_product, window, root, _outside) = seeded(cx);
+    window.open_path(&root.path().join("b.txt"), cx);
+    window.focus_document(cx);
+    let tree = tool_tree(&window, cx);
+    wait_until(cx, |cx| {
+        tree.labels(cx)
+            .first()
+            .is_some_and(|label| label == "Current file")
+    });
+    wait_until(cx, |cx| tree.labels(cx)[1] == "3 · z");
+
+    // The click leaves the tool window focused.
+    tree.gesture("2 · two", "click", cx);
+    wait_until(cx, |cx| tree.labels(cx)[1] == "2 · two");
+}
