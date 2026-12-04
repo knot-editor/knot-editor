@@ -252,10 +252,12 @@ passes.
 
 Review gate: `just check`, then edit `tsconfig.json` and a `.json` file.
 
-### 11. YAML
+### 11. YAML ✅
 
-Gap fill: comments, brackets, indents, and symbols for mapping keys. Folds use
-the indentation fallback unless the grammar's nodes fold better.
+Done: `#` comments, brackets and quotes, indents (a key with no value yet
+indents on Enter, `immediate`), folds for mapping pairs and sequence items,
+symbols for block mapping keys, and a two-space, spaces-only default. Keys now
+outrank the scalar fallback they overlap. `just check` passes.
 
 Review gate: `just check`, then edit a CI workflow file.
 
