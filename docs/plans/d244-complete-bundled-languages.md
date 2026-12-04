@@ -215,9 +215,15 @@ Review gate: `just check`, then type a function, struct, and `switch` in a new
 Go file. Check that indentation uses tabs and that folds and Toggle Comment
 work.
 
-### 7. Java
+### 7. Java ✅
 
 Gap fill: comments, brackets, indents, and folds.
+
+Single-line `import` declarations don't fold: the engine folds whole nodes,
+and consecutive imports can't form one region, so `import_declaration` stays
+out of the folds query. Case bodies indent under their label through the
+switch group, which also carries `immediate` so Enter after a bare label
+holds the body level.
 
 Review gate: `just check`, then type a class with methods and a `switch`.
 

@@ -2,6 +2,8 @@
 // claiming the file names, extensions, and shebang interpreters detection
 // matches.
 import type { LanguageDefinition } from "knot";
+import * as folds from "./queries/folds.js";
+import * as indents from "./queries/indents.js";
 import * as java from "./queries/java.js";
 import * as symbols from "./queries/symbols.js";
 
@@ -11,7 +13,16 @@ export const LANGUAGES: readonly LanguageDefinition[] = [
     name: "Java",
     grammar: "java",
     fileExtensions: ["java"],
-    queries: { highlights: java.highlights, symbols: symbols.java },
+    queries: { highlights: java.highlights, indents: indents.java, folds: folds.java, symbols: symbols.java },
+    comments: { line: ["//"], block: ["/*", "*/"] },
+    brackets: [
+      { open: "{", close: "}" },
+      { open: "[", close: "]" },
+      { open: "(", close: ")" },
+      { open: '"', close: '"', notIn: ["string", "comment"] },
+      { open: "'", close: "'", notIn: ["string", "comment"] },
+    ],
+    autoCloseBefore: ";:.,=}])>",
   },
 ];
 
