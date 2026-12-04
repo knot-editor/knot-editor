@@ -155,17 +155,10 @@ recipe's tab. Bash is injected into recipe lines and `$(shell …)` calls.
 
 ### 3. Dockerfile ✅
 
-The `dockerfile` language claims `Dockerfile`, `Containerfile`,
-`*.dockerfile`, and `Dockerfile.*`. It gets comments, brackets, symbols for
-stages (`FROM … AS name`), and bash injected into `RUN` shell form. Uses
-camdencheek's `tree-sitter-dockerfile` (v0.2.0, 109 KB compiled), which the
-`tree-sitter` organizations don't replace. Detection matches exact file names
-and extensions, so `Dockerfile.*` isn't claimed. The grammar has no natural
-structure for indents or folds. Bash is injected per shell fragment, since
-`injection.combined` isn't supported.
-
-Review gate: `just check`, then open a sample Dockerfile and check
-highlighting, the injected shell, and symbols.
+`dockerfile` uses camdencheek's `tree-sitter-dockerfile` (v0.2.0, 109 KB
+compiled). Detection matches exact file names and extensions, so `Dockerfile.*`
+isn't claimed. The grammar has no natural structure for indents or folds. Bash
+is injected per shell fragment, since `injection.combined` isn't supported.
 
 ### 4. just
 
