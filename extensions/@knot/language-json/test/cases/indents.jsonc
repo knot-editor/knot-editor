@@ -9,66 +9,66 @@
   "type": [
     {
       "name": "a closing brace outdents its line",
-      "before": ["{", "    \"a\": 1,", "    ‸", "}"],
+      "before": ["{", "  \"a\": 1,", "  ‸", "}"],
       "text": "}",
-      "after": ["{", "    \"a\": 1,", "}‸", "}"]
+      "after": ["{", "  \"a\": 1,", "}‸", "}"]
     },
     {
       "name": "a closing bracket outdents its line",
-      "before": ["[", "    1,", "    ‸", "]"],
+      "before": ["[", "  1,", "  ‸", "]"],
       "text": "]",
-      "after": ["[", "    1,", "]‸", "]"]
+      "after": ["[", "  1,", "]‸", "]"]
     },
     {
       "name": "ordinary text does not move its line",
-      "before": ["{", "    ‸", "}"],
+      "before": ["{", "  ‸", "}"],
       "text": "\"a\": 1",
-      "after": ["{", "    \"a\": 1‸", "}"]
+      "after": ["{", "  \"a\": 1‸", "}"]
     },
     {
       "name": "a closer after other text does not move its line",
-      "before": ["{", "    \"a\": 1 ‸", "}"],
+      "before": ["{", "  \"a\": 1 ‸", "}"],
       "text": "}",
-      "after": ["{", "    \"a\": 1 }‸", "}"]
+      "after": ["{", "  \"a\": 1 }‸", "}"]
     }
   ],
   "enter": [
     {
       "name": "after an opening brace",
       "before": ["{‸"],
-      "after": ["{", "    ‸"]
+      "after": ["{", "  ‸"]
     },
     {
       "name": "after an opening bracket",
       "before": ["[‸"],
-      "after": ["[", "    ‸"]
+      "after": ["[", "  ‸"]
     },
     {
       "name": "after a pair",
-      "before": ["{", "    \"a\": 1‸", "}"],
-      "after": ["{", "    \"a\": 1", "    ‸", "}"]
+      "before": ["{", "  \"a\": 1‸", "}"],
+      "after": ["{", "  \"a\": 1", "  ‸", "}"]
     },
     {
       "name": "between braces splits the object",
       "before": ["{‸}"],
-      "after": ["{", "    ‸", "}"]
+      "after": ["{", "  ‸", "}"]
     },
     {
       "name": "between brackets splits the array",
       "before": ["[‸]"],
-      "after": ["[", "    ‸", "]"]
+      "after": ["[", "  ‸", "]"]
     },
     {
       "name": "inside a nested array",
-      "before": ["{", "    \"a\": [‸", "    ]", "}"],
-      "after": ["{", "    \"a\": [", "        ‸", "    ]", "}"]
+      "before": ["{", "  \"a\": [‸", "  ]", "}"],
+      "after": ["{", "  \"a\": [", "    ‸", "  ]", "}"]
     }
   ],
   "reindent": [
     {
       "name": "objects and arrays",
       "before": ["{", "\"a\": [", "1,", "2", "],", "\"b\": {", "\"c\": true", "}", "}"],
-      "after": ["{", "    \"a\": [", "        1,", "        2", "    ],", "    \"b\": {", "        \"c\": true", "    }", "}"]
+      "after": ["{", "  \"a\": [", "    1,", "    2", "  ],", "  \"b\": {", "    \"c\": true", "  }", "}"]
     },
     {
       "name": "a one-line document stays flat",

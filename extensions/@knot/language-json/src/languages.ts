@@ -20,6 +20,8 @@ export const LANGUAGES: readonly LanguageDefinition[] = [
       folds: folds.json,
       symbols: symbols.json,
     },
+    // JSON's convention is two spaces.
+    settings: { "editor.tabSize": 2 },
     brackets: [
       { open: "{", close: "}" },
       { open: "[", close: "]" },
@@ -50,6 +52,8 @@ export const LANGUAGES: readonly LanguageDefinition[] = [
       symbols: symbols.json,
     },
     comments: { line: ["//"], block: ["/*", "*/"] },
+    // JSON's convention is two spaces.
+    settings: { "editor.tabSize": 2 },
     brackets: [
       { open: "{", close: "}" },
       { open: "[", close: "]" },
