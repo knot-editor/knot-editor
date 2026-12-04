@@ -739,6 +739,8 @@ await workbench.showNotice({
 ```
 
 An action dispatches its command in the popup's window and closes the popup.
+A notice with `transient: true` confirms what the user just did: it pops up but
+is recorded read, so it leaves no unread mark.
 `markNotificationsRead`, `dismissNotification`, and `clearNotifications` change
 the history, which does not persist across restarts.
 

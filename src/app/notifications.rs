@@ -59,6 +59,7 @@ pub(crate) fn raise_config_warning(message: String, cx: &mut App) -> u64 {
             ],
             target: None,
             source: "Knot".into(),
+            transient: false,
         },
         cx,
     )

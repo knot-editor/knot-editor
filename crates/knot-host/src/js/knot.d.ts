@@ -3265,6 +3265,9 @@ declare module "knot" {
     /** Whether the popup hides on its own after `notifications.timeout`.
      * Defaults to true for "info" and false for the other severities. */
     readonly autoDismiss?: boolean;
+    /** Whether the notice confirms what the user just did: it pops up but is
+     * recorded read, so it leaves no unread mark. Defaults to false. */
+    readonly transient?: boolean;
     readonly actions?: readonly NoticeAction[];
     /** The window whose popup shows the notice; every window when omitted. */
     readonly target?: WindowTarget;

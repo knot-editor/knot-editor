@@ -185,7 +185,9 @@ workbench (`src/app/product/notifications.rs`). A notice with a target shows
 only in that window, otherwise in all of them. Popups are not the history:
 a popup that times out hides in its own window and leaves the notice unread,
 while closing it, running one of its actions, or showing the panel marks the
-notice read everywhere. Nothing is persisted, and notices raised before any
+notice read everywhere. A transient notice, a confirmation of what the user
+just did, pops up the same way but is recorded read, so it never lights the
+unread dot; closing its popup still closes it everywhere. Nothing is persisted, and notices raised before any
 window exists, such as startup configuration warnings, wait in the store and
 pop up when the first window opens. While the Notifications panel shows in a
 window, that window paints no popups.

@@ -3,7 +3,9 @@
 //!
 //! The store keeps the last [`HISTORY_LIMIT`] notices, each read or unread.
 //! A notice is also a popup in each window that should show it; popups are
-//! not the history, so hiding one leaves its notice unread.
+//! not the history, so hiding one leaves its notice unread. A transient
+//! notice, a confirmation of what the user just did, pops up like any other
+//! but is recorded read, so it never marks the history unread.
 
 use std::{
     collections::HashSet,
@@ -94,6 +96,8 @@ pub struct NoticeSpec {
     pub target: Option<String>,
     /// The package that raised the notice, or Knot for native ones.
     pub source: String,
+    /// Whether the notice is recorded read, so only its popup draws attention.
+    pub transient: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -108,6 +112,8 @@ pub struct Notice {
     pub source: String,
     pub time: SystemTime,
     pub read: bool,
+    /// Whether the popup was closed, or the notice marked read, everywhere.
+    closed: bool,
     /// Windows whose popup for this notice timed out.
     hidden_in: HashSet<String>,
 }
@@ -172,7 +178,8 @@ impl NotificationStore {
             target: spec.target,
             source: spec.source,
             time,
-            read: false,
+            read: spec.transient,
+            closed: false,
             hidden_in: HashSet::new(),
         });
         if self.notices.len() > HISTORY_LIMIT {
@@ -198,8 +205,9 @@ impl NotificationStore {
     pub fn mark_read(&mut self, ids: &[u64]) -> bool {
         let mut changed = false;
         for notice in &mut self.notices {
-            if ids.contains(&notice.id) && !notice.read {
+            if ids.contains(&notice.id) && !(notice.read && notice.closed) {
                 notice.read = true;
+                notice.closed = true;
                 changed = true;
             }
         }
@@ -238,15 +246,15 @@ impl NotificationStore {
             .is_some_and(|notice| notice.hidden_in.insert(window.to_owned()))
     }
 
-    /// The popups `window` shows: unread notices aimed at it or at every
-    /// window, not hidden there, newest first, at most `limit` of them.
+    /// The popups `window` shows: notices not yet read or closed, aimed at it
+    /// or at every window, not hidden there, newest first, at most `limit` of them.
     pub fn popups(&self, window: &str, limit: usize) -> Popups {
         let mut eligible = self
             .notices
             .iter()
             .rev()
             .filter(|notice| {
-                !notice.read
+                !notice.closed
                     && !notice.hidden_in.contains(window)
                     && notice
                         .target
