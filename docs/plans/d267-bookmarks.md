@@ -187,40 +187,13 @@ name of a Vim mark. Highlighting previews the bookmark in a preview tab, Enter
 opens it, and Remove reopens the picker with the same query. Dismissing it
 restores the original file and closes the preview tabs.
 
-### 5. Vim marks as bookmarks 🚧
+### 5. Vim marks as bookmarks ✅
 
-Deliverables:
-
-- The `bookmarks` contract (`contract` in the manifest) and its provider.
-- `@knot/vim` requires `@knot/bookmarks`, drops `globalMarks`, and routes
-  letter marks in files through the contract, keeping the local fallback, as
-  in [Vim contract](#vim-contract).
-- Named bookmarks show their name in the gutter hover, tool window, and
-  picker.
-- D152 is removed from the roadmap.
-
-Validation:
-
-- Vim behavior cases in `extensions/@knot/vim/test/cases/marks.jsonc` keep
-  passing, and new cases cover lowercase marks in an untitled buffer.
-- Real-editor tests: `ma` in two files creates two "a" bookmarks and `mA` one
-  global "A", all visible in the tool window; `'a` and `d'a` work after a
-  package reload; `'A` from another file and after closing the file opens it;
-  and `mA` elsewhere moves it.
-
-Review gate: with `vim.enabled`, set `ma`, `mA`, and `mB` in two files, close
-one, jump with `'A` and `` `B ``, restart and use `'a`, and check the
-Bookmarks tool window throughout.
-
-Implementation context:
-
-- Contract: mirror `extensions/@knot/search-everywhere/src/contract.ts` and its
-  manifest `contract` entry. Vim's consumer side mirrors its use of
-  `@knot/search-everywhere` (`extensions/@knot/vim/src/search-everywhere.d.ts`).
-- Vim seams: `marks` and `globalMarks` in `extensions/@knot/vim/src/normal.ts`
-  (the `State` shared type, mark reading, `setMarkAt`, and the cross-document
-  branch of `motion`) and `extensions/@knot/vim/src/extension.ts` (creation,
-  disposal, per-document cleanup, `jumpToDocument`).
+Done: `@knot/bookmarks` serves the `bookmarks` contract (`set`, `get`), and
+`@knot/vim` routes letter marks of files through it as in
+[Vim contract](#vim-contract); marks in buffers without a file stay local, and
+an uppercase mark there sets nothing. A mark is written to storage at once.
+The contract's `remove` and `list` arrive with checkpoint 6.
 
 ### 6. Mark Ex commands
 
