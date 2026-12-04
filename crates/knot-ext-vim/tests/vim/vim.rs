@@ -905,6 +905,7 @@ fn lowercase_marks_belong_to_their_file_and_survive_a_package_reload(cx: &mut Te
     let window = test_editor.window(cx);
     window.click_tool_button("builtin.bookmarks", cx);
     let tree = window.tree("builtin.bookmarks", cx);
+    window.focus_document(cx);
     knot::test_support::wait_until(cx, |cx| {
         tree.labels(cx)
             == [
@@ -915,6 +916,18 @@ fn lowercase_marks_belong_to_their_file_and_survive_a_package_reload(cx: &mut Te
                 "1 · red",
             ]
     });
+    test_editor.press(":e b.txt<cr>", cx);
+    knot::test_support::wait_until(cx, |cx| {
+        tree.labels(cx)
+            == [
+                "Current file",
+                "1 · red",
+                "Other bookmarks",
+                "a.txt",
+                "2 · two",
+            ]
+    });
+    test_editor.press(":e a.txt<cr>", cx);
 
     product.restart_package("@knot/bookmarks", cx);
     test_editor.press("gg'a", cx);
