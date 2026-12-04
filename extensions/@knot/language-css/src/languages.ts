@@ -3,6 +3,9 @@
 // matches.
 import type { LanguageDefinition } from "knot";
 import * as css from "./queries/css.js";
+import * as folds from "./queries/folds.js";
+import * as indents from "./queries/indents.js";
+import * as symbols from "./queries/symbols.js";
 
 export const LANGUAGES: readonly LanguageDefinition[] = [
   {
@@ -10,7 +13,16 @@ export const LANGUAGES: readonly LanguageDefinition[] = [
     name: "CSS",
     grammar: "css",
     fileExtensions: ["css"],
-    queries: { highlights: css.highlights },
+    queries: { highlights: css.highlights, indents: indents.css, folds: folds.css, symbols: symbols.css },
+    comments: { block: ["/*", "*/"] },
+    brackets: [
+      { open: "{", close: "}" },
+      { open: "[", close: "]" },
+      { open: "(", close: ")" },
+      { open: '"', close: '"', notIn: ["string", "comment"] },
+      { open: "'", close: "'", notIn: ["string", "comment"] },
+    ],
+    autoCloseBefore: ";:.,=}])>",
   },
 ];
 

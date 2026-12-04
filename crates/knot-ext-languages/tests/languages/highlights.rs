@@ -21,7 +21,7 @@ use gpui::TestAppContext;
 use super::bundled::language_packages;
 use knot::test_support::TestProduct;
 
-const COMMENTS: &[&str] = &["//", "#", "--", "<!--", ";"];
+const COMMENTS: &[&str] = &["//", "#", "--", "<!--", ";", "/*"];
 
 struct Assertion {
     /// 1-based, for messages.
@@ -46,7 +46,11 @@ fn parse_assertion(line: &str) -> Option<(usize, String)> {
     } else {
         (line.len() - after.len(), after.strip_prefix('^')?)
     };
-    let name = name.trim().trim_end_matches("-->").trim();
+    let name = name
+        .trim()
+        .trim_end_matches("-->")
+        .trim_end_matches("*/")
+        .trim();
     (!name.is_empty() && !name.contains(char::is_whitespace)).then(|| (column, name.to_owned()))
 }
 
