@@ -114,6 +114,11 @@ export type ExCommand =
   | { readonly kind: "join"; readonly range: ExRange | null; readonly force: boolean; readonly count: number | null }
   /** `:sort`, over `range` or every line. */
   | { readonly kind: "sort"; readonly range: ExRange | null; readonly options: SortOptions }
+  /** `:delmarks {marks}`: these letter marks, or with `!` every lowercase
+   * mark of the buffer, which is `names` null. */
+  | { readonly kind: "delmarks"; readonly names: readonly string[] | null }
+  /** `:marks`, or `:marks {names}`: the listing of marks, all or the named. */
+  | { readonly kind: "marks"; readonly names: string | null }
   /** `:noh`, which hides the search highlights until the next search. */
   | { readonly kind: "nohlsearch" }
   /** An empty line, which does nothing. */
@@ -128,6 +133,7 @@ const NAMES: readonly (readonly [string, number])[] = [
   ["bnext", 2], ["bprevious", 2], ["bdelete", 2], ["buffer", 1], ["enew", 3], ["new", 3], ["vnew", 3],
   ["only", 2], ["close", 3], ["undo", 1], ["redo", 3], ["pwd", 2],
   ["delete", 1], ["yank", 1], ["move", 1], ["copy", 2], ["join", 1], ["sort", 3],
+  ["delmarks", 4], ["marks", 5],
 ];
 
 const BOOLEANS: Readonly<Record<string, BooleanOption>> = {
@@ -174,6 +180,11 @@ export function parseEx(text: string): ExCommand {
     if (typeof parsed === "string") return error(parsed);
     if (name === "join") return { kind: "join", range, force, count: parsed.count };
     return { kind: name, range, register: parsed.register, count: parsed.count };
+  }
+  if (name === "delmarks") return range === null ? parseDelmarks(force, argument) : error("E481: No range allowed");
+  if (name === "marks") {
+    if (range !== null) return error("E481: No range allowed");
+    return { kind: "marks", names: argument === "" ? null : argument.replace(/\s+/g, "") };
   }
   if (name === "move" || name === "copy") {
     const destination = parseAddress(argument);
@@ -313,6 +324,28 @@ function parseSort(range: ExRange | null, reverse: boolean, text: string): ExCom
     range,
     options: { reverse, ignoreCase: flags.includes("i"), numeric: flags.includes("n"), unique: flags.includes("u") },
   };
+}
+
+/** `:delmarks[!] {marks}`: letters and ranges of one case such as `a-d`. */
+function parseDelmarks(all: boolean, text: string): ExCommand {
+  if (all) return text === "" ? { kind: "delmarks", names: null } : error(`E474: Invalid argument: ${text}`);
+  if (text === "") return error("E471: Argument required");
+  const names: string[] = [];
+  const letters = text.replace(/\s+/g, "");
+  for (let index = 0; index < letters.length; index++) {
+    const first = letters[index]!;
+    if (!/^[a-zA-Z]$/.test(first)) return error(`E475: Invalid argument: ${text}`);
+    if (letters[index + 1] !== "-") {
+      names.push(first);
+      continue;
+    }
+    const last = letters[index + 2];
+    const same = last !== undefined && /^[a-zA-Z]$/.test(last) && /[a-z]/.test(first) === /[a-z]/.test(last);
+    if (!same || last < first) return error(`E475: Invalid argument: ${text}`);
+    for (let code = first.charCodeAt(0); code <= last.charCodeAt(0); code++) names.push(String.fromCharCode(code));
+    index += 2;
+  }
+  return { kind: "delmarks", names };
 }
 
 function fullName(typed: string): string | null {

@@ -11,8 +11,17 @@ declare module "@knot/bookmarks" {
     readonly offset: number;
   }
 
+  /** A named bookmark: its place, with the zero-based line and byte column. */
+  export interface NamedBookmark extends BookmarkPosition {
+    readonly name: string;
+    readonly line: number;
+    readonly column: number;
+  }
+
   export const bookmarks: Contract<{
     set: FnSchema<{ name: string; uri: string; offset: number }, void>;
     get: FnSchema<{ name: string; uri: string }, BookmarkPosition | null>;
+    remove: FnSchema<{ names: string[]; uri: string }, void>;
+    list: FnSchema<void, NamedBookmark[]>;
   }>;
 }

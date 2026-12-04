@@ -8,11 +8,12 @@ import {
   type ExRange, type SetArgument,
 } from "./ex.js";
 import { BufferLines } from "./lines.js";
-import { applyOperator, grouped, join, markOffset, moveTo, prompted, record, regionText, replace, run, type State } from "./normal.js";
+import { applyOperator, bookmarked, deleteMarks, fileUri, grouped, isLetter, join, markOffset, moveTo, prompted, record, regionText, replace, run, type State } from "./normal.js";
 import { translateReplacement } from "./pattern.js";
+import { type MarkRow, renderMarks, showMarks } from "./marks.js";
 import { sortLines } from "./sort.js";
 import { compile, IGNORE_CASE, invalidPattern, searchSettings, SMART_CASE } from "./search.js";
-import { firstNonBlank } from "./text.js";
+import { firstNonBlank, utf8Length } from "./text.js";
 
 /** The files `query` lists, or none when no package serves the list or its
  * call fails, as when it is restarting. */
@@ -136,6 +137,11 @@ async function runEx(state: State, command: ExCommand): Promise<string | null> {
       return null;
     case "edit":
       return documented === null ? NO_DOCUMENT : edit(documented, command.path, command.force);
+    case "delmarks":
+      await deleteMarks(state, command.names);
+      return null;
+    case "marks":
+      return marks(state, command.names);
     case "set":
       return documented === null ? NO_DOCUMENT : set(documented, command.arguments);
     case "substitute":
@@ -443,6 +449,40 @@ async function substitute(state: State, command: Extract<ExCommand, { kind: "sub
     if (message === null) throw error;
     return message;
   }
+}
+
+/** The marks `:marks` lists: Vim's own and a buffer's without a file, then
+ * the bookmarks of the file and the uppercase ones everywhere. */
+async function markRows(state: State): Promise<MarkRow[]> {
+  const lines = new BufferLines(state.buffer);
+  const uri = await fileUri(state);
+  const here = (offset: number) => (uri === null ? { document: state.document as DocumentId, offset } : { uri, offset });
+  const rows: MarkRow[] = [];
+  const names = ["'", ..."abcdefghijklmnopqrstuvwxyz", "^", "<", ">"];
+  for (const name of names) {
+    if (uri !== null && isLetter(name)) continue;
+    const offset = await markOffset(state, name);
+    if (offset === null) continue;
+    const position = await lines.position(offset);
+    const text = await lines.text(position.line);
+    rows.push({ name, line: position.line, col: utf8Length(text.slice(0, position.col)), text, target: here(offset) });
+  }
+  for (const mark of await bookmarked((client) => client.list(), [])) {
+    if (mark.uri === uri) {
+      rows.push({ name: mark.name, line: mark.line, col: mark.column, text: await lines.text(mark.line), target: here(mark.offset) });
+    } else if (!/[a-z]/.test(mark.name)) {
+      rows.push({ name: mark.name, line: mark.line, col: mark.column, text: pathOfUri(mark.uri), target: { uri: mark.uri, offset: mark.offset } });
+    }
+  }
+  return rows;
+}
+
+/** `:marks`: lists the marks in a tab, or says none match. */
+async function marks(state: State, names: string | null): Promise<string | null> {
+  const rendered = renderMarks(await markRows(state), names);
+  if (typeof rendered === "string") return rendered;
+  await showMarks(state.target.window, rendered);
+  return null;
 }
 
 /** The directory `:e` resolves relative paths in: the document's, or for an

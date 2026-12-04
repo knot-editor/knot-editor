@@ -254,22 +254,49 @@ async function setNamed({ name, uri, offset }: { name: string; uri: string; offs
   await flush();
 }
 
-/** `get` of the contract: where the Vim mark is, read from its mark in an
- * open file and from the file's text in a closed one. */
-async function getNamed({ name, uri }: { name: string; uri: string }) {
-  const bookmark = bookmarks.find((candidate) => candidate.name === name && (isGlobalName(name) || candidate.uri === uri));
-  if (bookmark === undefined) return null;
+/** Where a named bookmark is, read from its mark in an open file and from
+ * the file's text in a closed one; null when its text is gone. */
+async function locate(bookmark: Bookmark) {
   const document = [...live.values()].find((candidate) => candidate.uri === bookmark.uri);
   if (document !== undefined) {
     const mark = document.marks.get(bookmark.id);
     const offset = mark === undefined ? await offsetAt(document.buffer, bookmark.line, bookmark.column) : await mark.position();
-    return offset === null ? null : { uri: bookmark.uri, offset };
+    if (offset === null) return null;
+    const line = await document.buffer.lineAt(offset);
+    const column = offset - (await document.buffer.lineRange(line)).startByteOffset;
+    return { uri: bookmark.uri, offset, line, column };
   }
   try {
-    return { uri: bookmark.uri, offset: offsetInText(await files.readText(bookmark.uri), bookmark.line, bookmark.column) };
+    const offset = offsetInText(await files.readText(bookmark.uri), bookmark.line, bookmark.column);
+    return { uri: bookmark.uri, offset, line: bookmark.line, column: bookmark.column };
   } catch {
     return null;
   }
+}
+
+/** `get` of the contract. */
+async function getNamed({ name, uri }: { name: string; uri: string }) {
+  const bookmark = bookmarks.find((candidate) => candidate.name === name && (isGlobalName(name) || candidate.uri === uri));
+  const found = bookmark === undefined ? null : await locate(bookmark);
+  return found === null ? null : { uri: found.uri, offset: found.offset };
+}
+
+/** `remove` of the contract: the named bookmarks of the file `uri`, and the
+ * uppercase ones wherever they are. */
+async function removeNamed({ names, uri }: { names: readonly string[]; uri: string }) {
+  const doomed = bookmarks.filter((bookmark) => bookmark.name !== undefined && names.includes(bookmark.name) && (isGlobalName(bookmark.name) || bookmark.uri === uri));
+  for (const bookmark of doomed) await removeId(bookmark.id);
+}
+
+/** `list` of the contract: every named bookmark. */
+async function listNamed() {
+  const listed = [];
+  for (const bookmark of bookmarks) {
+    if (bookmark.name === undefined) continue;
+    const found = await locate(bookmark);
+    if (found !== null) listed.push({ name: bookmark.name, ...found });
+  }
+  return listed;
 }
 
 async function toggle(context: CommandContext) {
@@ -296,7 +323,10 @@ async function removeFrom(document: Live, id: string) {
 }
 
 async function remove(context: CommandContext) {
-  const id = argumentId(context);
+  await removeId(argumentId(context));
+}
+
+async function removeId(id: string | null) {
   const bookmark = bookmarks.find((candidate) => candidate.id === id);
   if (bookmark === undefined) return;
   const document = [...live.values()].find((candidate) => candidate.uri === bookmark.uri);
@@ -325,7 +355,7 @@ async function removeAll(context: CommandContext) {
   if (category !== "current" && category !== "workspace" && category !== "other") return;
   const { currentUri, roots } = await viewOf(context.target.windowTarget);
   const doomed = categorize(bookmarks, currentUri, roots)[category as Category];
-  for (const bookmark of doomed) await remove({ ...context, arguments: { id: bookmark.id } });
+  for (const bookmark of doomed) await removeId(bookmark.id);
 }
 
 function step(direction: "next" | "previous") {
@@ -563,5 +593,5 @@ export async function start() {
       await flush();
     });
   });
-  await contract.serve({ set: setNamed, get: getNamed });
+  await contract.serve({ set: setNamed, get: getNamed, remove: removeNamed, list: listNamed });
 }

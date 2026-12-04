@@ -936,6 +936,69 @@ fn lowercase_marks_belong_to_their_file_and_survive_a_package_reload(cx: &mut Te
     assert_eq!(test_editor.active_text(cx), "");
 }
 
+#[gpui::test]
+fn delmarks_removes_the_bookmarks_of_its_marks(cx: &mut TestAppContext) {
+    let product = start(cx);
+    let files = marked_files(&product, cx);
+    let test_editor = product.open_file(&files, "mem://product/dir/a.txt", cx);
+    test_editor.press("jma:e b.txt<cr>", cx);
+    wait_until(cx, |cx| test_editor.active_title(cx) == "b.txt");
+    test_editor.press("mamAjmc", cx);
+
+    // Only the marks of the current file and the global ones are deleted.
+    test_editor.press(":delm a A c<cr>", cx);
+    test_editor.press("G`a", cx);
+    assert_eq!(test_editor.active_marked(cx), "red\n‸green", "a is gone");
+    test_editor.press("gg`c", cx);
+    assert_eq!(test_editor.active_marked(cx), "‸red\ngreen", "c is gone");
+    test_editor.press("G'A", cx);
+    assert_eq!(test_editor.active_title(cx), "b.txt", "A is gone");
+    assert_eq!(test_editor.active_marked(cx), "red\n‸green");
+    test_editor.press(":e a.txt<cr>gg'a", cx);
+    assert_eq!(
+        test_editor.active_marked(cx),
+        "one\n‸two",
+        "a.txt keeps its a"
+    );
+}
+
+#[gpui::test]
+fn marks_lists_the_marks_and_a_row_jumps_to_its_mark(cx: &mut TestAppContext) {
+    let product = start(cx);
+    let files = marked_files(&product, cx);
+    let test_editor = product.open_file(&files, "mem://product/dir/a.txt", cx);
+    test_editor.press("jmajmA:e b.txt<cr>", cx);
+    wait_until(cx, |cx| test_editor.active_title(cx) == "b.txt");
+    test_editor.press("jmb", cx);
+
+    let window = test_editor.window(cx);
+    test_editor.press(":marks<cr>", cx);
+    assert_eq!(window.composite_titles(cx), ["Marks"]);
+    assert_eq!(
+        window.composite_editors(cx)[0].text,
+        "mark line  col file/text\n b      2    0 green\n A      2    0 mem://product/dir/a.txt\n"
+    );
+    test_editor.press("jj<cr>", cx);
+    assert_eq!(test_editor.active_title(cx), "a.txt");
+    assert_eq!(test_editor.active_marked(cx), "one\n‸two");
+
+    test_editor.press(":e b.txt<cr>:marks b<cr>", cx);
+    assert_eq!(
+        window.composite_titles(cx),
+        ["Marks"],
+        "the tab is replaced"
+    );
+    assert!(window.composite_editors(cx)[0].text.ends_with("green\n"));
+
+    // Vim's own marks are listed too.
+    test_editor.press(":bd<cr>ggvl<esc>:marks<cr>", cx);
+    let listing = window.composite_editors(cx)[0].text.clone();
+    assert!(
+        listing.contains(" <      1    0 red\n >      1    1 red\n"),
+        "{listing}"
+    );
+}
+
 fn git(directory: &Path, args: &[&str]) {
     let output = std::process::Command::new("git")
         .args(["-c", "user.name=T", "-c", "user.email=t@example.com"])

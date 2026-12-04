@@ -738,7 +738,7 @@ export async function markOffset(state: State, name: string): Promise<number | n
   return mark === undefined ? null : mark.position();
 }
 
-function isLetter(name: string): boolean {
+export function isLetter(name: string): boolean {
   return /^[a-zA-Z]$/.test(name);
 }
 
@@ -747,13 +747,13 @@ function isGlobal(name: string): boolean {
 }
 
 /** The URI of the file the state's document has, null for a buffer without one. */
-async function fileUri(state: State): Promise<string | null> {
+export async function fileUri(state: State): Promise<string | null> {
   return state.document === null ? null : ((await documents.get(state.document))?.resourceUri ?? null);
 }
 
 /** Runs a call of the bookmarks contract, which does nothing when no package
  * serves it, as when it is restarting. */
-async function bookmarked<T>(call: (client: Awaited<ReturnType<typeof bookmarks.client>>) => Promise<T>, none: T): Promise<T> {
+export async function bookmarked<T>(call: (client: Awaited<ReturnType<typeof bookmarks.client>>) => Promise<T>, none: T): Promise<T> {
   try {
     return await call(await bookmarks.client());
   } catch (error) {
@@ -803,6 +803,24 @@ async function setMarkAt(state: State, name: string, offset: number) {
   if (buffer === undefined) marks.set(key, buffer = new Map());
   buffer.get(name)?.[Symbol.asyncDispose]();
   buffer.set(name, mark);
+}
+
+/** `:delmarks`: deletes the letter marks `names`, or with null every
+ * lowercase mark of the buffer. A lowercase mark of a file is a bookmark,
+ * and so is an uppercase one. */
+export async function deleteMarks(state: State, names: readonly string[] | null) {
+  const doomed = names ?? "abcdefghijklmnopqrstuvwxyz".split("");
+  const uri = await fileUri(state);
+  const bookmarkNames = doomed.filter((name) => isGlobal(name) || uri !== null);
+  if (bookmarkNames.length > 0) {
+    await bookmarked((client) => client.remove({ names: bookmarkNames, uri: uri ?? "" }), undefined);
+  }
+  const local = state.shared.marks.get(state.document ?? state.view);
+  if (uri !== null || local === undefined) return;
+  for (const name of doomed) {
+    local.get(name)?.[Symbol.asyncDispose]();
+    local.delete(name);
+  }
 }
 
 /** Records a jump from `offset` in the jumplist, and as the position `''`

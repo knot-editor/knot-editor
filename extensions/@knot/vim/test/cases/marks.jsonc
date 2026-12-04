@@ -21,6 +21,15 @@
     { "name": "y` yanks up to the mark", "before": ["ab‸cd"], "keys": "ma0y`aP", "after": ["a‸babcd"] },
     { "name": "` extends a visual selection to the mark", "before": ["a‸bcd"], "keys": "ma$v`a", "after": { "text": ["a‸bcd‸"], "mode": "visual" } },
 
+    // :delmarks.
+    { "name": ":delmarks deletes a mark", "before": ["a‸b", "c"], "keys": "ma:delm a<cr>j`a", "after": ["ab", "‸c"] },
+    { "name": ":delmarks takes several marks and spaces", "before": ["a‸b", "c"], "keys": "majmbk:delm a b<cr>j`a`b", "after": ["ab", "‸c"] },
+    { "name": ":delmarks takes a range", "before": ["a‸b", "c", "d"], "keys": "majmbjmcgg:delm a-b<cr>G`a`b", "after": ["ab", "c", "‸d"] },
+    { "name": ":delmarks keeps the marks outside its range", "before": ["a‸b", "c", "d"], "keys": "majmbjmcgg:delm a-b<cr>`c", "after": ["ab", "c", "‸d"] },
+    { "name": ":delmarks! deletes every lowercase mark", "before": ["a‸b", "c", "d"], "keys": "majmbggG:delm!<cr>gg`a`b", "after": ["‸ab", "c", "d"] },
+    { "name": ":delmarks with an invalid argument deletes nothing", "before": ["a‸b", "c"], "keys": "maj:delm a-Z<cr>`a", "after": ["a‸b", "c"] },
+    { "name": ":delmarks a mark that is not set does nothing", "before": ["a‸b", "c"], "keys": ":delm z<cr>", "after": ["a‸b", "c"] },
+
     // The jumplist.
     { "name": "'' returns to the line before a jump", "before": ["  a‸b", "c", "d"], "keys": "G''", "after": ["  ‸ab", "c", "d"] },
     { "name": "'' twice returns to the jump's end", "before": ["‸a", "b", "c"], "keys": "G''''", "after": ["a", "b", "‸c"] },

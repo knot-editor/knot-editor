@@ -110,7 +110,8 @@ except by `set`:
 - `set({ name, uri, offset })`;
 - `get({ name, uri })` returning `{ uri, offset } | null`;
 - `remove({ names, uri })`;
-- `list()` returning `{ name, uri, offset }[]`, for `:marks`.
+- `list()` returning `{ name, uri, offset, line, column }[]`, for `:marks`,
+  which shows the line and column of marks in closed files too.
 
 `@knot/vim` lists `@knot/bookmarks` in `requires`, drops its `globalMarks`
 map, and routes letter marks in file documents through the contract.
@@ -195,7 +196,7 @@ Done: `@knot/bookmarks` serves the `bookmarks` contract (`set`, `get`), and
 an uppercase mark there sets nothing. A mark is written to storage at once.
 The contract's `remove` and `list` arrive with checkpoint 6.
 
-### 6. Mark Ex commands
+### 6. Mark Ex commands 🚧
 
 Deliverables:
 

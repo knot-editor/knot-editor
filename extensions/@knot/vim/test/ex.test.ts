@@ -224,7 +224,7 @@ test("command names complete, in the order of the matcher", async () => {
   assert.deepEqual(await values("se"), ["set", "saveas", "nohlsearch", "substitute", "close"]);
   assert.deepEqual(await values(":q"), [":quit", ":qall", ":wq", ":wqall"]);
   assert.deepEqual(await values("zz"), []);
-  assert.equal((await values("")).length, 34);
+  assert.equal((await values("")).length, 36);
 });
 
 test("line numbers and other arguments get no items", async () => {
@@ -262,4 +262,29 @@ test(":e lists files for the path typed after it, and nothing else does", () => 
 test("a file row's URI becomes the path the line takes", () => {
   assert.equal(pathOfUri("file:///work/my%20dir/a.ts"), "/work/my dir/a.ts");
   assert.equal(pathOfUri("memory://notes"), "memory://notes");
+});
+
+test("delmarks lists letters and same-case ranges, and ! takes no marks", () => {
+  const names = (...list: string[]) => ({ kind: "delmarks", names: list });
+  assert.deepEqual(parseEx("delm a"), names("a"));
+  assert.deepEqual(parseEx("delmarks a B c"), names("a", "B", "c"));
+  assert.deepEqual(parseEx("delm ab"), names("a", "b"));
+  assert.deepEqual(parseEx("delm a-c X-Z"), names("a", "b", "c", "X", "Y", "Z"));
+  assert.deepEqual(parseEx("delm!"), { kind: "delmarks", names: null });
+});
+
+test("delmarks rejects what Vim does", () => {
+  assert.deepEqual(parseEx("delm"), { kind: "error", message: "E471: Argument required" });
+  assert.deepEqual(parseEx("delm! a"), { kind: "error", message: "E474: Invalid argument: a" });
+  for (const argument of ["1", "a-", "d-a", "a-Z", "-a", "a!"]) {
+    assert.deepEqual(parseEx(`delm ${argument}`), { kind: "error", message: `E475: Invalid argument: ${argument}` }, argument);
+  }
+  assert.equal(parseEx("1,2delm a").kind, "error");
+});
+
+test("marks takes optional names", () => {
+  assert.deepEqual(parseEx("marks"), { kind: "marks", names: null });
+  assert.deepEqual(parseEx("marks aA"), { kind: "marks", names: "aA" });
+  assert.deepEqual(parseEx(":marks a b"), { kind: "marks", names: "ab" });
+  assert.equal(parseEx("mark").kind, "error");
 });

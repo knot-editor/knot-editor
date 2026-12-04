@@ -7,13 +7,14 @@
 // keys that edit come here to type over the text.
 import { commands, documents, keymaps, settings, storage, windows, workbench } from "knot";
 import type {
-  CommandContext, DocumentId, EditorHandle, EditorSelection, JsonValue, RecordedCommand, StatusItem, ViewNodeTarget, ViewTarget, WindowInfo, WindowTarget,
+  CommandContext, DocumentId, DocumentPresentation, EditorHandle, EditorSelection, JsonValue, RecordedCommand, StatusItem, ViewNodeTarget, ViewTarget, WindowInfo, WindowTarget,
 } from "knot";
 import { commandLine } from "./command-line.js";
 import { Highlights } from "./highlight.js";
 import { JumpList } from "./jumps.js";
 import { EMPTY, feed, type Pending, pendingText, type WindowAction } from "./keys.js";
 import { BufferLines } from "./lines.js";
+import { startMarksTab, onJumpToMark } from "./marks.js";
 import { lineStart } from "./motions.js";
 import {
   ESCAPABLE, INSERT, invokeRecorded, isReadOnlyError, isTyping, isVisual, leaveInsert, type Mode, moveOnto, NORMAL, type Player, READ_ONLY, REPLACE, replaceKey, run, setMode, syncEscape,
@@ -132,6 +133,9 @@ export async function start() {
     turn = next.catch(() => {});
     return next;
   };
+  await startMarksTab();
+  await onJumpToMark((target) =>
+    "uri" in target ? vim.jumpToFile(target.uri, target.offset, true) : vim.jumpToDocument(target.document, target.offset));
   await commands.register("vim.type", async (context) => {
     const text = textArgument(context.arguments);
     if (text === null) return commands.invalidArguments("expected { text }");
@@ -356,7 +360,15 @@ class Vim {
   /** Shows the file in the command's window, as a global mark in another
    * file jumps, with the caret at `offset` or its line's first non-blank. */
   async jumpToFile(uri: string, offset: number, exact: boolean) {
-    const { presentation } = await documents.open(uri);
+    await this.jumpTo(await documents.open(uri), offset, exact);
+  }
+
+  /** Shows the document `id`, which has no file, with the caret at `offset`. */
+  async jumpToDocument(id: DocumentId, offset: number) {
+    await this.jumpTo(await documents.present(id), offset, true);
+  }
+
+  private async jumpTo({ presentation }: DocumentPresentation, offset: number, exact: boolean) {
     const active: Active = { tab: presentation.target, view: presentation.root.target, document: null, language: null };
     this.active.set(presentation.target.window, active);
     const state = await this.attach(active);
