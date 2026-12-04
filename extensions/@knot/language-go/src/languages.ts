@@ -2,7 +2,9 @@
 // claiming the file names, extensions, and shebang interpreters detection
 // matches.
 import type { LanguageDefinition } from "knot";
+import * as folds from "./queries/folds.js";
 import * as go from "./queries/go.js";
+import * as indents from "./queries/indents.js";
 import * as symbols from "./queries/symbols.js";
 
 export const LANGUAGES: readonly LanguageDefinition[] = [
@@ -11,7 +13,24 @@ export const LANGUAGES: readonly LanguageDefinition[] = [
     name: "Go",
     grammar: "go",
     fileExtensions: ["go"],
-    queries: { highlights: go.highlights, symbols: symbols.go },
+    queries: {
+      highlights: go.highlights,
+      indents: indents.go,
+      folds: folds.go,
+      symbols: symbols.go,
+    },
+    // gofmt indents with tabs.
+    settings: { "editor.insertSpaces": false },
+    comments: { line: ["//"], block: ["/*", "*/"] },
+    brackets: [
+      { open: "{", close: "}" },
+      { open: "[", close: "]" },
+      { open: "(", close: ")" },
+      { open: '"', close: '"', notIn: ["string", "comment"] },
+      { open: "'", close: "'", notIn: ["string", "comment"] },
+      { open: "`", close: "`", notIn: ["string", "comment"] },
+    ],
+    autoCloseBefore: ";:.,=}])>",
   },
 ];
 
