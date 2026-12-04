@@ -162,10 +162,12 @@ is injected per shell fragment, since `injection.combined` isn't supported.
 
 ### 4. just
 
-The `just` language claims `justfile`, `.justfile`, and `*.just`. It gets
-comments, brackets, indents for recipe bodies, folds, and symbols for recipes
-and variables, plus bash injected into recipe lines. Choose the grammar source
-as for Dockerfile.
+`just` uses IndianBoy42's `tree-sitter-just` (v0.2.0, 94 KB compiled) and claims
+`justfile`, `.justfile`, and `*.just`. It has comments, brackets, indents and
+folds for recipes, and symbols for recipes, variables, aliases, and modules.
+Bash is injected into each recipe text run and backtick command, since
+`injection.combined` isn't supported; a recipe with a `bash`, `python`, or
+`node` shebang is injected as that language instead.
 
 Review gate: `just check`, then open the repo's `justfile` and check
 highlighting, the injected shell, symbols, and Enter inside a recipe.

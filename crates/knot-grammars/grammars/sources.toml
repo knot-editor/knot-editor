@@ -47,6 +47,10 @@ tag = "v0.24.8"
 repo = "https://github.com/tree-sitter-grammars/tree-sitter-make"
 tag = "v1.1.1"
 
+[just]
+repo = "https://github.com/IndianBoy42/tree-sitter-just"
+tag = "v0.2.0"
+
 [markdown]
 repo = "https://github.com/tree-sitter-grammars/tree-sitter-markdown"
 tag = "v0.5.4"

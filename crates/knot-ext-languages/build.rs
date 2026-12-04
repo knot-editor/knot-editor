@@ -6,6 +6,7 @@ fn main() {
         "language-html",
         "language-java",
         "language-json",
+        "language-just",
         "language-make",
         "language-markdown",
         "language-python",

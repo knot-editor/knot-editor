@@ -1,0 +1,29 @@
+# Build the project.
+# <- comment
+set shell := ["bash", "-c"]
+# <- keyword
+#   ^ keyword
+version := "1.0"
+# <- variable
+#       ^ operator
+#          ^ string
+alias b := build
+# <- keyword
+[private]
+# ^ attribute
+build target="all": setup
+# <- function
+#     ^ variable.parameter
+#                 ^ operator
+#                   ^ function.call
+
+serve:
+    echo {{version}} && ls -l
+#   ^ function.builtin
+#        ^ punctuation.bracket
+#                          ^ variable.parameter
+
+script:
+    #!/usr/bin/env python3
+    print(1)
+#   ^ function.builtin

@@ -58,6 +58,11 @@ grammar!(
     tree_sitter_json
 );
 grammar!(
+    /// The just grammar.
+    JUST,
+    tree_sitter_just
+);
+grammar!(
     /// The make grammar.
     MAKE,
     tree_sitter_make

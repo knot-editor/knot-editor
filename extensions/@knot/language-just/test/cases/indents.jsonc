@@ -1,0 +1,17 @@
+// Indentation cases, run through an editor view on each listed language; see
+// the TOML package's indents.jsonc for the format.
+{
+  "languages": ["just"],
+  "enter": [
+    {
+      "name": "after a recipe header",
+      "before": ["build:‸"],
+      "after": ["build:", "    ‸"]
+    },
+    {
+      "name": "after a recipe line",
+      "before": ["build:", "    cc a.c‸"],
+      "after": ["build:", "    cc a.c", "    ‸"]
+    }
+  ]
+}

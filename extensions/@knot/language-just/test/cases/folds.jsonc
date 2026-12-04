@@ -1,0 +1,11 @@
+// Fold region cases; see the Rust package's folds.jsonc for the format.
+{
+  "languages": ["just"],
+  "regions": [
+    {
+      "name": "recipes fold",
+      "before": ["a := 1", "", "build:", "    cc a.c", "    cc b.c", "", "test: build", "    ./a.out"],
+      "after": ["2-4", "6-7"]
+    }
+  ]
+}
