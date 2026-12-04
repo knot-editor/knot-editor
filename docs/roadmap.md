@@ -13,7 +13,7 @@ Every item has the same shape:
 - **Description** says what is missing today and when it becomes worth doing,
   then what to build.
 
-The next unused ID is **D266**, and for bugs **B003**; take it for a new item and bump this line.
+The next unused ID is **D267**, and for bugs **B003**; take it for a new item and bump this line.
 
 Each section is ordered so that an item comes after the items it depends on,
 wherever the sections allow it. Items with no dependencies are ordered by
@@ -531,6 +531,17 @@ These build on [version control](architecture/version-control.md).
     auto-closing (inserting `</name>` after typing `>`) or linked renaming of
     the matching tag; both are native editing behavior over the syntax tree,
     not bracket data.
+
+- **D266 — Spell checking**
+  - Depends on: none
+  - Description: Knot has no spell checker. Do it when misspelled words in
+    comments and prose become friction: check only the regions a language
+    marks, with nvim-treesitter's `@spell` and `@nospell` captures as the
+    model (comments and prose strings checked; URLs and identifiers not),
+    and decide where the dictionary comes from, how a word is added or
+    ignored, and whether Markdown text and plain text files are checked in
+    full. The bundled queries omit `@spell` today, so adding it is part of
+    the item.
 
 - **D135 — Reindent pasted text**
   - Depends on: none
