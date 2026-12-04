@@ -433,6 +433,11 @@ while the text changes. The tree loads again, and selects the innermost symbol
 around the caret, once symbol changes and caret moves have rested for a moment;
 activating a row moves the caret there.
 
+The bundled `@knot/bookmarks` package keeps line bookmarks in one storage
+record and follows open documents with native marks, painting each as a gutter
+dot contribution. Its tool window and picker split them into the window's
+current file, files under its roots, and the rest.
+
 ## Running controls
 
 The native control that starts a command is marked running until the command's

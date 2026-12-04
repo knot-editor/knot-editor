@@ -106,6 +106,29 @@ References: [extension guide](../extension-api/commands-and-keys.md#bind-keys-an
 [settings](../settings.md#bundled-packages) and
 [roadmap](../roadmap.md) (D142, D201, D206, D208, D223).
 
+Letter marks of files are named bookmarks of `@knot/bookmarks`, reached
+through its contract, so a mark persists across restarts, shows in the gutter,
+the Bookmarks tool window and the picker, and `:delmarks` deletes the bookmark.
+Marks in buffers without a file stay in Vim's per-buffer map, since a bookmark
+needs a URI, and special marks stay inside Vim. `:marks` renders a read-only
+tab like the search results, and Enter on a row jumps to the mark.
+
+## Bookmarks
+
+Bookmarks are a bundled package on public APIs, with no native primitive: each
+bookmark is a native document mark kept in step with a gutter dot contribution
+while its file is open, and a storage record otherwise, so a bookmark follows
+edits and returns when its file opens again. A tool window beside the picker
+serves browsing a list that stays visible, and the picker serves quick jumps
+with a preview. Both group bookmarks by the window's current file, files under
+its roots, and the rest, because bookmarks carry no project identity until
+[D263](../roadmap.md) tells a package which project owns a file. Vim's letter
+marks are stored as named bookmarks, lowercase unique per file and uppercase
+global as in Vim, so one list holds every kind.
+
+References: [semantic UI](../architecture/semantic-ui.md) and
+[packages](../extension-api/packages.md).
+
 ## Bundled explorer
 
 The explorer is `@knot/explorer`, built only on public API, rather than native
