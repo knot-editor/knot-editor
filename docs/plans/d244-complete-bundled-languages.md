@@ -224,14 +224,11 @@ label holds the body.
 
 Review gate: `just check`, then type a class with methods and a `switch`.
 
-### 8. Shell script
+### 8. Shell script ✅
 
-Gap fill: comments, brackets, indents (`if`, `case`, functions, loops), and
-folds. Comments also fix Toggle Comment in `.env`, reported at checkpoint 5's
-gate and deferred here.
-
-Review gate: `just check`, then type an `if` and a `case` block in a new
-script.
+Done: `#` comments (Toggle Comment works in `.env` too), brackets,
+indents for conditionals, loops, cases, functions, and command
+substitutions, and folds for the same structures plus heredocs.
 
 ### 9. CSS
 
