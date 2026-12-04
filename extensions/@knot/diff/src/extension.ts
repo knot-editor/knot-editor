@@ -730,7 +730,7 @@ export async function start(): Promise<Disposable> {
       }
     }
     if ((await buffer.snapshot()).text === text) {
-      await workbench.showNotice({ title: "Compare with Saved", message: "No differences from the file on disk." });
+      await workbench.showNotice({ title: "Compare with Saved", message: "No differences from the file on disk.", transient: true });
       return;
     }
     const diffView = await openDiff({

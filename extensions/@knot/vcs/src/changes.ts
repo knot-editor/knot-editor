@@ -135,7 +135,7 @@ export async function registerChanges(deps: ChangesDeps): Promise<Changes> {
     deps.selected(target.windowTarget, request.repository);
     // A click previews and leaves the focus in the tree, so typing still searches it.
     if (!(await deps.fileDiffs.show({ ...request, keepFocus: request.preview, target: target.windowTarget }))) {
-      await workbench.showNotice({ title: "Version Control", message: "No changes to show for this file." });
+      await workbench.showNotice({ title: "Version Control", message: "No changes to show for this file.", transient: true });
     }
   }
 

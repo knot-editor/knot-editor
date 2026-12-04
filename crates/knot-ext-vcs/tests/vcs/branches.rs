@@ -282,7 +282,7 @@ fn a_command_with_a_repository_argument_never_asks(cx: &mut TestAppContext) {
 fn choosing_a_local_branch_checks_it_out(cx: &mut TestAppContext) {
     let directory = resolved_tempdir();
     repository(directory.path(), None);
-    let (_product, window) = launch(cx);
+    let (product, window) = launch(cx);
     let command =
         window.start_command_with_text("git.menu", &[("repository", &uri(directory.path()))], cx);
     wait_until(cx, |cx| !window.picker_labels(cx).is_empty());
@@ -291,6 +291,28 @@ fn choosing_a_local_branch_checks_it_out(cx: &mut TestAppContext) {
     window.press("enter", cx);
     assert_eq!(command.finish(cx), CommandOutcome::Completed);
     assert_eq!(current(directory.path()), "other");
+    wait_until(cx, |cx| {
+        product
+            .notice_messages(cx)
+            .contains(&"Switched to other.".to_owned())
+    });
+}
+
+#[gpui::test]
+fn success_notices_can_be_turned_off(cx: &mut TestAppContext) {
+    let directory = resolved_tempdir();
+    repository(directory.path(), None);
+    let (product, window) = launch(cx);
+    product.set_setting("vcs.successNotices", false.into(), cx);
+    let command =
+        window.start_command_with_text("git.menu", &[("repository", &uri(directory.path()))], cx);
+    wait_until(cx, |cx| !window.picker_labels(cx).is_empty());
+    window.type_input("other", cx);
+    wait_until(cx, |cx| window.picker_labels(cx) == ["other"]);
+    window.press("enter", cx);
+    assert_eq!(command.finish(cx), CommandOutcome::Completed);
+    assert_eq!(current(directory.path()), "other");
+    assert!(product.notice_messages(cx).is_empty());
 }
 
 #[gpui::test]

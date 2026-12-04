@@ -1,7 +1,7 @@
 // Stashes: saving the working changes, and applying, popping, or dropping a saved one.
 import { workbench } from "knot";
 import { gitLogged } from "./git.js";
-import { changed, fail, reason, saveAll } from "./operation.js";
+import { changed, confirm, fail, nothing, reason, saveAll } from "./operation.js";
 
 /** Asks for an optional message and stashes; `untracked` includes untracked files. */
 async function save(repository: string, untracked: boolean) {
@@ -19,7 +19,8 @@ async function save(repository: string, untracked: boolean) {
   }
   await changed(repository);
   const none = output.stdout.includes("No local changes");
-  await workbench.showNotice({ title: "Git", message: none ? "There are no changes to stash." : "Stashed." });
+  if (none) await nothing("There are no changes to stash.");
+  else await confirm("Stashed.");
 }
 
 export const stash = (repository: string) => save(repository, false);
@@ -36,7 +37,7 @@ async function pick(repository: string, title: string): Promise<string | null> {
       return { id, label: subject, description: id };
     });
   if (items.length === 0) {
-    await workbench.showNotice({ title: "Git", message: "There are no stashes." });
+    await nothing("There are no stashes.");
     return null;
   }
   const picked = await workbench.showPicker({ title, items });
@@ -51,7 +52,7 @@ async function restore(repository: string, verb: "apply" | "pop") {
   const text = output.stderr + output.stdout;
   await changed(repository);
   if (output.exitCode === 0) {
-    await workbench.showNotice({ title: "Git", message: verb === "apply" ? "Applied." : "Popped." });
+    await confirm(verb === "apply" ? "Applied." : "Popped.");
   } else if (/CONFLICT/.test(text)) {
     await fail("The stash conflicts with the working tree. Resolve the conflicts; the stash was kept.");
   } else {

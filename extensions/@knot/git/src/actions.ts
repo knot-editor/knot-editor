@@ -4,7 +4,7 @@
 // per kind of change.
 import { commands, workbench } from "knot";
 import { git, gitLogged } from "./git.js";
-import { changed } from "./operation.js";
+import { changed, confirm } from "./operation.js";
 import { parseGroups, type Groups } from "./status.js";
 import { relative } from "./uri.js";
 
@@ -73,7 +73,8 @@ export async function registerActions() {
     description: string,
     groups: (group: string) => (keyof Groups)[],
     perform: (repository: string, paths: string[], group: string) => Promise<void>,
-    confirm?: (what: string, group: string) => { title: string; message: string; confirmLabel: string },
+    prompt?: (what: string, group: string) => { title: string; message: string; confirmLabel: string },
+    past?: string,
   ) =>
     commands.register(
       name,
@@ -82,19 +83,20 @@ export async function registerActions() {
         if (typeof repository !== "string" || typeof group !== "string" || typeof path !== "string") commands.unavailable();
         const paths = await listed(repository, path, groups(group));
         if (paths.length === 0) return;
-        if (confirm !== undefined) {
-          const what = paths.length === 1 ? paths[0]!.replace(/\/+$/, "").split("/").pop()! : `${paths.length} files`;
-          const { title, message, confirmLabel } = confirm(what, group);
+        const what = paths.length === 1 ? paths[0]!.replace(/\/+$/, "").split("/").pop()! : `${paths.length} files`;
+        if (prompt !== undefined) {
+          const { title, message, confirmLabel } = prompt(what, group);
           if (!(await confirmed(title, message, confirmLabel))) return;
         }
         await perform(repository, paths, group);
+        if (past !== undefined) await confirm(`${past} ${what}.`);
       },
       { title, description, palette: false },
     );
   const own = (group: string) => [group as keyof Groups];
   return [
-    await act("git.stage", "Git: Stage", "Stage the changes of a file, folder, or group.", own, stage),
-    await act("git.unstage", "Git: Unstage", "Unstage the changes of a file, folder, or group.", own, unstage),
+    await act("git.stage", "Git: Stage", "Stage the changes of a file, folder, or group.", own, stage, undefined, "Staged"),
+    await act("git.unstage", "Git: Unstage", "Unstage the changes of a file, folder, or group.", own, unstage, undefined, "Unstaged"),
     await act(
       "git.discard",
       "Git: Discard Changes",

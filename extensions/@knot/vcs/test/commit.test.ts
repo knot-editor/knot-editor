@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 import { diffs } from "@knot/diff";
-import { commands } from "knot";
+import { commands, settings } from "knot";
 import * as host from "knot/testing";
 import { backendContract, vcs } from "../src/contract.js";
 import { start } from "../src/extension.js";
@@ -144,6 +144,21 @@ test("committing sends the message and options, clears the draft, refreshes the 
   const notice = host.notices().at(-1)!;
   assert.equal(notice.message, "Committed abc1234: Subject");
   assert.deepEqual(notice.actions.map((action) => action.command), ["vcs.showOutput"]);
+});
+
+test("a commit confirmation leaves no unread notice, and vcs.successNotices turns it off", async () => {
+  host.openWindow({ roots: [ROOT] });
+  const calls = fake();
+  await backend("one", [ROOT], calls);
+  await type("First");
+  await commit();
+  assert.equal(host.notices().at(-1)!.read, true);
+  const count = host.notices().length;
+  await settings.set("vcs.successNotices", false);
+  await type("Second");
+  await commit();
+  assert.equal(host.notices().length, count);
+  assert.equal(calls.calls.length, 2);
 });
 
 test("a failed commit keeps the draft and raises an error notice with a Show Output action", async () => {
