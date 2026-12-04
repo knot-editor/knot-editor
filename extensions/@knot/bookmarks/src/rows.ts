@@ -4,6 +4,7 @@ import type { TreeItem } from "knot";
 import { categorize, type Bookmark, type Category } from "./model.js";
 
 export const VIEW_ID = "builtin.bookmarks";
+export const REMOVE_ICON = "bookmark.remove";
 const OPEN = "bookmarks.open";
 const REMOVE = "bookmarks.remove";
 const REMOVE_ALL = "bookmarks.remove-all";
@@ -39,7 +40,7 @@ function lineRow(bookmark: Bookmark): TreeItem {
     collapsibleState: "none",
     command: OPEN,
     arguments: { id: bookmark.id },
-    actions: [{ label: "Remove", icon: "action.close", command: REMOVE, arguments: { id: bookmark.id }, showOnHover: true }],
+    actions: [{ label: "Remove", icon: REMOVE_ICON, command: REMOVE, arguments: { id: bookmark.id }, showOnHover: true }],
   };
 }
 
@@ -54,7 +55,7 @@ function groupRow(category: Category): TreeItem {
     label: TITLES[category],
     kind: "group",
     collapsibleState: "expanded",
-    actions: [{ label: "Remove All", icon: "action.close", command: REMOVE_ALL, arguments: { category } }],
+    actions: [{ label: "Remove All", icon: REMOVE_ICON, command: REMOVE_ALL, arguments: { category } }],
   };
 }
 
