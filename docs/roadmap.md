@@ -258,7 +258,8 @@ hold the analyses that support some items.
     registration names, so the palette and keymaps skip commands whose
     condition is false, and move commands that check availability by
     throwing onto it. Also hide Remove Folder from Workspace… and Make
-    Primary Folder… unless the window has more than one root.
+    Primary Folder… unless the window has more than one root. The busy
+    blocking of [version control fixes](plans/vcs-fixes.md) waits on it.
 
 - **D268 — Quit callback for packages**
   - Depends on: none
