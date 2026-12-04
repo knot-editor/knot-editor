@@ -1,5 +1,6 @@
 //! The bundled workbench packages (projects, chrome, Search Everywhere, themes), run in the real editor.
 
+mod bookmarks;
 mod chrome;
 mod explorer;
 mod find;

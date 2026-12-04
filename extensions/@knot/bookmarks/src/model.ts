@@ -1,0 +1,96 @@
+// The bookmark list and the rules that need no editor: what makes two
+// bookmarks the same one, which neighbors a line has, and how bookmarks fall
+// into the categories a window lists.
+
+/** A bookmarked position. `text` is the line's text when last seen. `name` is
+ * set only for Vim's letter marks. */
+export type Bookmark = {
+  readonly id: string;
+  readonly uri: string;
+  readonly line: number;
+  readonly column: number;
+  readonly text: string;
+  readonly name?: string;
+};
+
+export type Placement = Omit<Bookmark, "id">;
+
+/** Whether two bookmarks are one: an unnamed bookmark is a line of a file, a
+ * lowercase name is unique per file, and an uppercase name is unique across
+ * all files. */
+export function sameIdentity(a: Placement, b: Placement): boolean {
+  if (a.name === undefined || b.name === undefined) {
+    return a.name === b.name && a.uri === b.uri && a.line === b.line;
+  }
+  if (isGlobalName(a.name) || isGlobalName(b.name)) return a.name === b.name;
+  return a.name === b.name && a.uri === b.uri;
+}
+
+export function isGlobalName(name: string): boolean {
+  return name >= "A" && name <= "Z";
+}
+
+/** The list with `placement` in it: an existing bookmark of the same identity
+ * moves there and keeps its ID, otherwise `id` is added at the end. */
+export function place(list: readonly Bookmark[], placement: Placement, id: string): Bookmark[] {
+  const at = list.findIndex((bookmark) => sameIdentity(bookmark, placement));
+  if (at < 0) return [...list, { ...placement, id }];
+  return list.map((bookmark, index) => (index === at ? { ...placement, id: bookmark.id } : bookmark));
+}
+
+/** The bookmarks of `uri` in line order. */
+export function inFile(list: readonly Bookmark[], uri: string): Bookmark[] {
+  return list
+    .filter((bookmark) => bookmark.uri === uri)
+    .sort((a, b) => a.line - b.line || a.column - b.column);
+}
+
+/** The bookmark after (or before) `line` among those of one file, wrapping
+ * around; null when the file has none. A bookmark on `line` itself is skipped
+ * unless it is the only one. */
+export function neighbor(inOrder: readonly Bookmark[], line: number, direction: "next" | "previous"): Bookmark | null {
+  if (inOrder.length === 0) return null;
+  if (direction === "next") {
+    return inOrder.find((bookmark) => bookmark.line > line) ?? inOrder[0]!;
+  }
+  return [...inOrder].reverse().find((bookmark) => bookmark.line < line) ?? inOrder[inOrder.length - 1]!;
+}
+
+export type Category = "current" | "workspace" | "other";
+
+export const CATEGORIES: readonly Category[] = ["current", "workspace", "other"];
+
+/** Whether `uri` lies under `root`. */
+function under(uri: string, root: string): boolean {
+  const base = root.endsWith("/") ? root : `${root}/`;
+  return uri.startsWith(base);
+}
+
+/** The category of a bookmark for a window showing `currentUri` with `roots`. */
+export function categoryOf(bookmark: Bookmark, currentUri: string | null, roots: readonly string[]): Category {
+  if (bookmark.uri === currentUri) return "current";
+  return roots.some((root) => under(bookmark.uri, root)) ? "workspace" : "other";
+}
+
+/** The bookmarks by category, each in file then line order; empty categories
+ * are present and empty. */
+export function categorize(
+  list: readonly Bookmark[],
+  currentUri: string | null,
+  roots: readonly string[],
+): Record<Category, Bookmark[]> {
+  const result: Record<Category, Bookmark[]> = { current: [], workspace: [], other: [] };
+  const sorted = [...list].sort((a, b) => (a.uri < b.uri ? -1 : a.uri > b.uri ? 1 : a.line - b.line || a.column - b.column));
+  for (const bookmark of sorted) result[categoryOf(bookmark, currentUri, roots)].push(bookmark);
+  return result;
+}
+
+/** The offsets a bookmarked line covers, its line break included. */
+export type Span = { readonly start: number; readonly end: number };
+
+/** Whether one of `edits` (in the coordinates `span` is in) replaces the whole
+ * of the line, as deleting it does. A mark does not vanish when a deletion
+ * starts at it, so a bookmark at the start of a deleted line needs this. */
+export function deletesLine(edits: readonly { readonly range: { readonly startByteOffset: number; readonly endByteOffset: number } }[], span: Span): boolean {
+  return span.end > span.start && edits.some(({ range }) => range.startByteOffset <= span.start && range.endByteOffset >= span.end);
+}

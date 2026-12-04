@@ -9,6 +9,7 @@ fn main() {
         "search",
         "explorer",
         "outline",
+        "bookmarks",
         "themes",
         "notifications",
     ]);

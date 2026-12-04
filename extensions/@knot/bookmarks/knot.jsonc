@@ -1,0 +1,11 @@
+{
+  // Bundled bookmarks: marked lines that follow edits and show in the gutter.
+  "name": "@knot/bookmarks",
+  "apiVersion": 1,
+  "version": "0.1.0",
+  "main": "dist/main.js",
+  "displayName": "Bookmarks",
+  "description": "Bookmark lines, jump between bookmarks, and find them again after edits and restarts.",
+  "author": "Knot",
+  "license": "GPL-3.0-or-later",
+}

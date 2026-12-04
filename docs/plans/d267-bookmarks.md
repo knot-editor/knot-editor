@@ -57,7 +57,9 @@ public APIs only and needs no native primitive.
   bookmark. That keeps a hot-exit-recovered dirty document consistent with its
   bookmarks.
 - A deletion that removes a bookmark's text (its `Mark` turns null) drops the
-  bookmark.
+  bookmark. A `Mark` survives a deletion that starts at it, so the package also
+  drops a bookmark when one edit replaces its whole line, line break included,
+  as deleting a line does.
 - A bookmark's identity depends on its name:
   - unnamed: a line bookmark, at most one per line, created at column 0;
   - lowercase `a`–`z`: unique per file and name, as Vim's buffer marks are;
@@ -155,7 +157,7 @@ as `` ` ``. The tab is a snapshot: running `:marks` again replaces it.
 
 ## Checkpoints
 
-### 1. In-session bookmarks
+### 1. In-session bookmarks ✅
 
 Deliverables:
 

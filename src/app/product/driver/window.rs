@@ -1026,6 +1026,42 @@ impl TestWindow {
         })
     }
 
+    /// The gutter's marker lane of the editor tab at `index`, in layout
+    /// order, as line and color key.
+    pub fn gutter_markers(&self, index: usize, cx: &mut TestAppContext) -> Vec<(usize, String)> {
+        cx.read(|cx| {
+            let workbench = self.window.read(cx).workbench.read(cx);
+            let view = workbench
+                .tabs()
+                .filter_map(|tab| workbench.editor(tab))
+                .nth(index)
+                .expect("an editor tab");
+            view.read(cx)
+                .editor()
+                .read(cx)
+                .gutter_markers()
+                .iter()
+                .map(|mark| (mark.line, mark.key.clone()))
+                .collect()
+        })
+    }
+
+    /// Click the marker lane of the gutter on `line` of the first editor tab.
+    pub fn click_gutter_marker(&self, line: usize, cx: &mut TestAppContext) {
+        let native_window = self.native_window.expect("a native window");
+        let at = cx.read(|cx| {
+            let workbench = self.window.read(cx).workbench.read(cx);
+            let view = workbench
+                .tabs()
+                .find_map(|tab| workbench.editor(tab))
+                .expect("an editor tab");
+            view.read(cx).click_point_for_test(Some(false), line)
+        });
+        let mut visual = VisualTestContext::from_window(native_window, cx);
+        visual.simulate_click(at, gpui::Modifiers::default());
+        settle(&mut visual);
+    }
+
     /// The first editor tab's open popovers: the lines each is anchored to,
     /// its toolbar tooltips, and the text of each editor it holds.
     pub fn popovers(&self, cx: &mut TestAppContext) -> Vec<TestPopover> {
