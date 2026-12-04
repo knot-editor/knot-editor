@@ -130,6 +130,26 @@ These are the seams every language checkpoint touches:
 - **Markdown fences:** `extensions/@knot/language-markdown/src/queries/injections.ts`
   maps info strings to language IDs. Check that each new language's common
   fence names resolve.
+- **Wiring a new language:** besides the seams above, add the grammar to the
+  `samples` in `crates/knot-model/src/syntax/grammars.rs`, to `GRAMMARS` in
+  `scripts/extensions/testing/host.ts`, to both lists in
+  `scripts/extensions/testing/languages.test.ts` (plus a claimed-name case),
+  and to `crates/knot-app/tests/bundled_packages.rs`.
+- **Fast loop:** `cargo test -p knot-ext-languages` runs the case files and
+  highlight fixtures, and `scripts/check-extensions.sh` the TypeScript side.
+- **Pitfalls:**
+  - File names match case-insensitively, so `Justfile` and `justfile`
+    collide in the "no two languages claim the same name" test.
+  - Assertion comment lines sit at column 0, so in a fixture for an
+    indentation-sensitive language they end an indented body. Put header
+    assertions on a bodiless line, and assertions for a body line after the
+    whole body.
+  - A `#set! priority` needs the extra outer parentheses:
+    `((node) @capture (#set! priority 90))`.
+  - Queries are `String.raw` templates, so a literal backtick (Go raw
+    strings, Kotlin identifiers) must be interpolated, not escaped:
+    `` const TICK = "`" `` and `"${TICK}"`.
+  - `@spell` isn't a Knot capture; drop it from nvim's queries.
 - **Docs:** update the language list in
   `docs/architecture/editor-and-languages.md` if it names the languages.
 
@@ -160,7 +180,7 @@ compiled). Detection matches exact file names and extensions, so `Dockerfile.*`
 isn't claimed. The grammar has no natural structure for indents or folds. Bash
 is injected per shell fragment, since `injection.combined` isn't supported.
 
-### 4. just
+### 4. just ✅
 
 `just` uses IndianBoy42's `tree-sitter-just` (v0.2.0, 94 KB compiled) and claims
 `justfile`, `.justfile`, and `*.just`. It has comments, brackets, indents and
