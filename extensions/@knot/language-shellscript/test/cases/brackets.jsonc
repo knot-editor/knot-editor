@@ -1,0 +1,36 @@
+// Bracket cases, run through an editor view on each group's languages.
+// Lines join with "\n" and "‸" marks the caret: one marker places it, two
+// select between them. A type case types `text` there one character at a
+// time, "⌫" pressing Backspace, and expects `after` with its caret or
+// selection. A jump case runs Jump to Matching Bracket and expects the
+// caret. A match case expects `after` to be the text with "«" and "»"
+// around the brackets highlighted at the caret, or no markers when none.
+{
+  "languages": ["shellscript"],
+  "type": [
+    {"name": "a parenthesis closes at the end of the line", "before": ["greet‸"], "text": "(", "after": ["greet(‸)"]},
+    {"name": "typing through closers steps over them", "before": ["echo ‸;"], "text": "f(a[0])", "after": ["echo f(a[0])‸;"]},
+    {"name": "a brace closes before a closer", "before": ["echo ‸;"], "text": "{", "after": ["echo {‸};"]},
+    {"name": "an opener before a word does not close", "before": ["‸x"], "text": "(", "after": ["(‸x"]},
+    {"name": "an untracked closer is typed", "before": ["greet(‸)"], "text": ")", "after": ["greet()‸)"]},
+    {"name": "a double quote closes and steps over", "before": ["echo ‸;"], "text": "\"ab\"", "after": ["echo \"ab\"‸;"]},
+    {"name": "a quote does not close inside a string", "before": ["echo \"a ‸ b\";"], "text": "\"", "after": ["echo \"a \"‸ b\";"]},
+    {"name": "a quote does not close inside a comment", "before": ["# say ‸"], "text": "\"", "after": ["# say \"‸"]},
+    {"name": "a single quote closes and steps over", "before": ["echo ‸;"], "text": "'ab'", "after": ["echo 'ab'‸;"]},
+    {"name": "a single quote does not close inside a string", "before": ["echo 'a ‸ b';"], "text": "'", "after": ["echo 'a '‸ b';"]},
+    {"name": "Backspace deletes an empty pair", "before": ["v=‸;"], "text": "[⌫", "after": ["v=‸;"]},
+    {"name": "an opener wraps the selection", "before": ["echo ‸$name‸;"], "text": "(", "after": ["echo (‸$name‸);"]},
+    {"name": "a quote wraps the selection", "before": ["‸hi‸"], "text": "\"", "after": ["\"‸hi‸\""]}
+  ],
+  "jump": [
+    {"name": "from an opener to before its closer", "before": ["greet(‸a b)"], "after": ["greet(a b‸)"]},
+    {"name": "from a closer to before its opener", "before": ["greet(a b‸)"], "after": ["greet‸(a b)"]},
+    {"name": "away from brackets to the enclosing closer", "before": ["if [ ‸-f x ]; then", "    echo hi", "fi"], "after": ["if [ -f x ‸]; then", "    echo hi", "fi"]}
+  ],
+  "match": [
+    {"name": "a subshell", "before": ["(‸date)"], "after": ["«(»date«)»"]},
+    {"name": "the bracket before the caret wins", "before": ["v=${x:-‸(a)}"], "after": ["v=${x:-«(»a«)»}"]},
+    {"name": "a bracket inside a string", "before": ["echo \"(‸\";"], "after": ["echo \"(\";"]},
+    {"name": "a test bracket", "before": ["[‸ -f x ] && echo hi"], "after": ["«[» -f x «]» && echo hi"]}
+  ]
+}

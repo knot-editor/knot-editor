@@ -1,0 +1,33 @@
+// Comment toggling cases, run through the native toggle on the registered
+// configuration of each listed language. Each case toggles comments on
+// `before` and expects `after`.
+{
+  "languages": ["shellscript"],
+  "cases": [
+    { "name": "commenting a line inserts # and a space", "before": ["echo hi"], "after": ["# echo hi"] },
+    { "name": "uncommenting removes # and one space", "before": ["# echo hi"], "after": ["echo hi"] },
+    {
+      "name": "commenting goes at the shallowest indentation and skips blank lines",
+      "before": ["    name=world;", "  echo hi;", "", "      ./run.sh;"],
+      "after": ["  #   name=world;", "  # echo hi;", "", "  #     ./run.sh;"]
+    },
+    {
+      "name": "uncommenting keeps the indentation under the token",
+      "before": ["  #   name=world;", "  # echo hi;", "", "  #     ./run.sh;"],
+      "after": ["    name=world;", "  echo hi;", "", "      ./run.sh;"]
+    },
+    { "name": "a token without a space is stripped alone", "before": ["#x"], "after": ["x"] },
+    { "name": "a bare token leaves an empty line", "before": ["#"], "after": [""] },
+    {
+      "name": "a mix of commented and plain lines comments every line",
+      "before": ["# echo a", "echo b"],
+      "after": ["# # echo a", "# echo b"]
+    },
+    {
+      "name": "commenting an indented function body",
+      "before": ["greet() {", "    echo hi", "}"],
+      "after": ["# greet() {", "#     echo hi", "# }"]
+    },
+    { "name": "blank lines alone change nothing", "before": ["", "  ", ""], "after": ["", "  ", ""] }
+  ]
+}

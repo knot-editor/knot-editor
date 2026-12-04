@@ -3,6 +3,8 @@
 // matches.
 import type { LanguageDefinition } from "knot";
 import * as bash from "./queries/bash.js";
+import * as folds from "./queries/folds.js";
+import * as indents from "./queries/indents.js";
 import * as symbols from "./queries/symbols.js";
 
 export const LANGUAGES: readonly LanguageDefinition[] = [
@@ -29,7 +31,16 @@ export const LANGUAGES: readonly LanguageDefinition[] = [
       "APKBUILD",
     ],
     interpreters: ["sh", "bash", "zsh", "dash", "ksh"],
-    queries: { highlights: bash.highlights, symbols: symbols.bash },
+    queries: { highlights: bash.highlights, indents: indents.bash, folds: folds.bash, symbols: symbols.bash },
+    comments: { line: ["#"] },
+    brackets: [
+      { open: "{", close: "}" },
+      { open: "[", close: "]" },
+      { open: "(", close: ")" },
+      { open: '"', close: '"', notIn: ["string", "comment"] },
+      { open: "'", close: "'", notIn: ["string", "comment"] },
+    ],
+    autoCloseBefore: ";:.,=}])>",
   },
 ];
 

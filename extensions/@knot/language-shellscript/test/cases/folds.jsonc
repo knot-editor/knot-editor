@@ -1,0 +1,46 @@
+// Fold region cases, run through an editor view on each listed language. A
+// regions case lists the regions of `before` as `first-last` pairs of 0-based
+// lines, both included, ordered by first line and then outermost first.
+{
+  "languages": ["shellscript"],
+  "regions": [
+    {
+      "name": "functions and ifs fold and leave their closers visible",
+      "before": [
+        "greet() {",
+        "    if [ -f x ]; then",
+        "        echo hi",
+        "        echo bye",
+        "    fi",
+        "",
+        "    echo done",
+        "}"
+      ],
+      "after": ["0-7", "1-4"]
+    },
+    {
+      "name": "an else keeps its line visible",
+      "before": ["if [ -f x ]; then", "    echo a", "else", "    echo b", "fi"],
+      "after": ["0-4"]
+    },
+    {
+      "name": "loops and cases fold",
+      "before": [
+        "for f in *.txt; do",
+        "    echo $f",
+        "done",
+        "case $v in",
+        "    a)",
+        "        foo",
+        "        ;;",
+        "esac"
+      ],
+      "after": ["0-2", "3-7"]
+    },
+    {
+      "name": "heredocs fold and leave their end marker visible",
+      "before": ["cat <<EOF", "hello", "world", "EOF"],
+      "after": ["0-3"]
+    }
+  ]
+}

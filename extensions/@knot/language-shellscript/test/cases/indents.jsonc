@@ -1,0 +1,118 @@
+// Indentation cases, run through an editor view on each listed language.
+// Lines join with "\n" and "‸" marks the caret: one marker places it, two
+// select between them. A reindent case reindents the marked lines, or every
+// line without a marker, and expects `after`. An enter case presses Enter at
+// the marked selection, and a type case types `text` there one character
+// at a time, each expecting `after` with the caret at its marker.
+{
+  "languages": ["shellscript"],
+  "type": [
+    {
+      "name": "fi outdents its line",
+      "before": ["if [ -f x ]; then", "    echo hi", "    ‸"],
+      "text": "fi",
+      "after": ["if [ -f x ]; then", "    echo hi", "fi‸"]
+    },
+    {
+      "name": "done outdents its line",
+      "before": ["for f in *.txt; do", "    echo $f", "    ‸"],
+      "text": "done",
+      "after": ["for f in *.txt; do", "    echo $f", "done‸"]
+    },
+    {
+      "name": "esac outdents its line",
+      "before": ["case $v in", "    a)", "        foo", "        ‸", "esac"],
+      "text": "esac",
+      "after": ["case $v in", "    a)", "        foo", "esac‸", "esac"]
+    },
+    {
+      "name": "a closing brace outdents its line",
+      "before": ["greet() {", "    echo hi", "    ‸", "}"],
+      "text": "}",
+      "after": ["greet() {", "    echo hi", "}‸", "}"]
+    },
+    {
+      "name": "a closing paren outdents its line",
+      "before": ["result=$(", "    date", "    ‸", ")"],
+      "text": ")",
+      "after": ["result=$(", "    date", ")‸", ")"]
+    },
+    {
+      "name": "then on its own line outdents to its if",
+      "before": ["if [ -f x ]", "    ‸"],
+      "text": "then",
+      "after": ["if [ -f x ]", "then‸"]
+    },
+    {
+      "name": "do on its own line outdents to its for",
+      "before": ["for f in *.txt", "    ‸"],
+      "text": "do",
+      "after": ["for f in *.txt", "do‸"]
+    },
+    {
+      "name": "else outdents to its if",
+      "before": ["if [ -f x ]; then", "    echo a", "    ‸", "fi"],
+      "text": "else",
+      "after": ["if [ -f x ]; then", "    echo a", "else‸", "fi"]
+    },
+    {
+      "name": "ordinary text does not move its line",
+      "before": ["if [ -f x ]; then", "    ‸", "fi"],
+      "text": "echo hi;",
+      "after": ["if [ -f x ]; then", "    echo hi;‸", "fi"]
+    },
+    {
+      "name": "a closer after other text does not move its line",
+      "before": ["greet() {", "    echo hi ‸", "}"],
+      "text": "}",
+      "after": ["greet() {", "    echo hi }‸", "}"]
+    },
+    {
+      "name": "inside a string nothing moves",
+      "before": ["f() {", "    msg=\"a ‸ b\";", "}"],
+      "text": "}",
+      "after": ["f() {", "    msg=\"a }‸ b\";", "}"]
+    }
+  ],
+  "enter": [
+    { "name": "after then", "before": ["if [ -f x ]; then‸"], "after": ["if [ -f x ]; then", "    ‸"] },
+    {
+      "name": "in an unclosed body",
+      "before": ["if [ -f x ]; then", "    echo hi‸"],
+      "after": ["if [ -f x ]; then", "    echo hi", "    ‸"]
+    },
+    { "name": "after do", "before": ["for f in *.txt; do‸"], "after": ["for f in *.txt; do", "    ‸"] },
+    {
+      "name": "after then on its own line",
+      "before": ["if [ -f x ]", "then‸"],
+      "after": ["if [ -f x ]", "then", "    ‸"]
+    },
+    {
+      "name": "after do on its own line",
+      "before": ["for f in *.txt", "do‸"],
+      "after": ["for f in *.txt", "do", "    ‸"]
+    },
+    {
+      "name": "after else",
+      "before": ["if [ -f x ]; then", "    echo a", "else‸"],
+      "after": ["if [ -f x ]; then", "    echo a", "else", "    ‸"]
+    },
+    { "name": "after case in", "before": ["case $v in‸"], "after": ["case $v in", "    ‸"] },
+    {
+      "name": "after a pattern the body indents again",
+      "before": ["case $v in", "    a)‸"],
+      "after": ["case $v in", "    a)", "        ‸"]
+    },
+    {
+      "name": "after ;; the next pattern outdents",
+      "before": ["case $v in", "    a)", "        foo", "        ;;‸"],
+      "after": ["case $v in", "    a)", "        foo", "        ;;", "    ‸"]
+    },
+    { "name": "in an unclosed function body", "before": ["greet() {‸"], "after": ["greet() {", "    ‸"] },
+    {
+      "name": "in a heredoc nothing is added",
+      "before": ["cat <<EOF", "hello‸"],
+      "after": ["cat <<EOF", "hello", "‸"]
+    }
+  ]
+}
