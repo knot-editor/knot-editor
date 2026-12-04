@@ -55,6 +55,11 @@
       "after": [".foo {", "    ‸", "}"]
     },
     {
+      "name": "after a pseudo-class selector rule opening",
+      "before": [":root {‸"],
+      "after": [":root {", "    ‸"]
+    },
+    {
       "name": "after an unclosed function parenthesis",
       "before": [".foo {", "    background: linear-gradient(‸", "}"],
       "after": [".foo {", "    background: linear-gradient(", "        ‸", "}"]
