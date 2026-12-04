@@ -1,0 +1,90 @@
+// The Bookmarks tool window's rows: a group per non-empty category, files
+// under the groups that span several, and a row per bookmark.
+import type { TreeItem } from "knot";
+import { categorize, type Bookmark, type Category } from "./model.js";
+
+export const VIEW_ID = "builtin.bookmarks";
+const OPEN = "bookmarks.open";
+const REMOVE = "bookmarks.remove";
+const REMOVE_ALL = "bookmarks.remove-all";
+const EMPTY_ID = "empty";
+const GROUP = "group:";
+const FILE = "file:";
+
+const TITLES: Record<Category, string> = {
+  current: "Current file",
+  workspace: "Other files in workspace",
+  other: "Other bookmarks",
+};
+
+/** Whether a category's bookmarks sit under a row per file. */
+const byFile = (category: Category) => category !== "current";
+
+/** The last path segment of a file URI, decoded. */
+export function fileName(uri: string): string {
+  const last = uri.slice(uri.lastIndexOf("/") + 1);
+  try {
+    return decodeURIComponent(last);
+  } catch {
+    return last;
+  }
+}
+
+function lineRow(bookmark: Bookmark): TreeItem {
+  const text = bookmark.text.trim();
+  return {
+    id: `line:${bookmark.id}`,
+    label: text === "" ? `${bookmark.line + 1}` : `${bookmark.line + 1} · ${text}`,
+    ...(bookmark.name === undefined ? {} : { description: bookmark.name }),
+    collapsibleState: "none",
+    command: OPEN,
+    arguments: { id: bookmark.id },
+    actions: [{ label: "Remove", icon: "action.close", command: REMOVE, arguments: { id: bookmark.id }, showOnHover: true }],
+  };
+}
+
+function fileRow(category: Category, uri: string): TreeItem {
+  const name = fileName(uri);
+  return { id: `${FILE}${category}:${uri}`, label: name, tooltip: uri, icon: { file: name }, collapsibleState: "expanded" };
+}
+
+function groupRow(category: Category): TreeItem {
+  return {
+    id: `${GROUP}${category}`,
+    label: TITLES[category],
+    kind: "group",
+    collapsibleState: "expanded",
+    actions: [{ label: "Remove All", icon: "action.close", command: REMOVE_ALL, arguments: { category } }],
+  };
+}
+
+/** The rows below `parentId` (null for the top level) for `list` as a window
+ * showing `currentUri` with `roots` sees it. */
+export function childRows(
+  list: readonly Bookmark[],
+  currentUri: string | null,
+  roots: readonly string[],
+  parentId: string | null,
+): TreeItem[] {
+  const categories = categorize(list, currentUri, roots);
+  if (parentId === null) {
+    const shown = (Object.keys(categories) as Category[]).filter((category) => categories[category].length > 0);
+    if (shown.length === 0) return [{ id: EMPTY_ID, label: "No bookmarks", muted: true, collapsibleState: "none" }];
+    return shown.map(groupRow);
+  }
+  if (parentId.startsWith(GROUP)) {
+    const category = parentId.slice(GROUP.length) as Category;
+    const members = categories[category] ?? [];
+    if (!byFile(category)) return members.map(lineRow);
+    const uris = [...new Set(members.map((bookmark) => bookmark.uri))];
+    return uris.map((uri) => fileRow(category, uri));
+  }
+  if (parentId.startsWith(FILE)) {
+    const rest = parentId.slice(FILE.length);
+    const split = rest.indexOf(":");
+    const category = rest.slice(0, split) as Category;
+    const uri = rest.slice(split + 1);
+    return (categories[category] ?? []).filter((bookmark) => bookmark.uri === uri).map(lineRow);
+  }
+  return [];
+}

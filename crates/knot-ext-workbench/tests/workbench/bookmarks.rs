@@ -2,7 +2,7 @@
 use gpui::TestAppContext;
 
 use super::bundled::only;
-use knot::test_support::{TestProduct, TestWindow, wait_until};
+use knot::test_support::{TestProduct, TestTree, TestWindow, wait_until};
 
 const TOGGLE: &str = "bookmarks.toggle";
 const NEXT: &str = "bookmarks.next";
@@ -21,6 +21,7 @@ fn show(text: &str, cx: &mut TestAppContext) -> (TestProduct, TestWindow, tempfi
     std::fs::write(directory.path().join("file.txt"), text).unwrap();
     let product = TestProduct::launch_windowed(only(&["@knot/bookmarks"]), cx);
     let window = product.active_window(cx);
+    window.tree(VIEW, cx);
     window.set_roots(&[&uri(directory.path())], cx);
     window.open_path(&directory.path().join("file.txt"), cx);
     window.focus_document(cx);
@@ -165,6 +166,7 @@ fn a_shorter_file_clamps_a_bookmark_to_its_last_line(cx: &mut TestAppContext) {
     product.stop_package(OWNER, cx);
     product.reload_packages(cx);
     let window = product.active_window(cx);
+    window.tree(VIEW, cx);
     window.open_path(&path, cx);
     window.focus_document(cx);
     wait_until(cx, |cx| lines(&window, cx) == [2]);
@@ -176,6 +178,7 @@ fn a_renamed_file_keeps_its_bookmark(cx: &mut TestAppContext) {
     std::fs::write(directory.path().join("file.txt"), "one\ntwo\nthree\n").unwrap();
     let product = TestProduct::launch_windowed(only(&[OWNER, "@knot/explorer"]), cx);
     let window = product.active_window(cx);
+    window.tree(VIEW, cx);
     window.set_roots(&[&uri(directory.path())], cx);
     let tree = window.tree("builtin.explorer", cx);
     window.open_path(&directory.path().join("file.txt"), cx);
@@ -198,4 +201,154 @@ fn a_renamed_file_keeps_its_bookmark(cx: &mut TestAppContext) {
                 record["bookmarks"][0]["uri"] == uri(&directory.path().join("moved.txt"))
             })
     });
+}
+
+const VIEW: &str = "builtin.bookmarks";
+/// Shows the tool window and returns its tree, leaving the editor focused.
+fn tool_tree(window: &TestWindow, cx: &mut TestAppContext) -> TestTree {
+    window.click_tool_button(VIEW, cx);
+    let tree = window.tree(VIEW, cx);
+    window.focus_document(cx);
+    tree
+}
+
+const REMOVE: &str = "bookmarks.remove";
+const REMOVE_ALL: &str = "bookmarks.remove-all";
+
+/// Files `a.txt` and `b.txt` under the window's root and `c.txt` outside it,
+/// each with a stored bookmark (IDs `bookmark-1` to `bookmark-3`), and the
+/// window showing `a.txt`.
+fn seeded(
+    cx: &mut TestAppContext,
+) -> (
+    TestProduct,
+    TestWindow,
+    tempfile::TempDir,
+    tempfile::TempDir,
+) {
+    let root = tempfile::tempdir().unwrap();
+    let outside = tempfile::tempdir().unwrap();
+    let a = root.path().join("a.txt");
+    let b = root.path().join("b.txt");
+    let c = outside.path().join("c.txt");
+    std::fs::write(&a, "one\ntwo\nthree\n").unwrap();
+    std::fs::write(&b, "x\ny\nz\n").unwrap();
+    std::fs::write(&c, "c\n").unwrap();
+    let product = TestProduct::launch_windowed(only(&[OWNER]), cx);
+    product.write_record(
+        OWNER,
+        "bookmarks",
+        serde_json::json!({ "schema": 1, "bookmarks": [
+            { "uri": uri(&a), "line": 1, "column": 0, "text": "two" },
+            { "uri": uri(&b), "line": 2, "column": 0, "text": "z" },
+            { "uri": uri(&c), "line": 0, "column": 0, "text": "c" },
+        ] }),
+    );
+    product.stop_package(OWNER, cx);
+    product.reload_packages(cx);
+    let window = product.active_window(cx);
+    window.tree(VIEW, cx);
+    window.set_roots(&[&uri(root.path())], cx);
+    window.open_path(&a, cx);
+    window.focus_document(cx);
+    (product, window, root, outside)
+}
+
+#[gpui::test]
+fn the_tool_window_lists_each_category_and_follows_the_focused_file(cx: &mut TestAppContext) {
+    let (_product, window, root, _outside) = seeded(cx);
+    let tree = tool_tree(&window, cx);
+    wait_until(cx, |cx| {
+        tree.labels(cx)
+            == [
+                "Current file",
+                "2 · two",
+                "Other files in workspace",
+                "b.txt",
+                "3 · z",
+                "Other bookmarks",
+                "c.txt",
+                "1 · c",
+            ]
+    });
+
+    window.open_path(&root.path().join("b.txt"), cx);
+    window.focus_document(cx);
+    wait_until(cx, |cx| {
+        tree.labels(cx)
+            == [
+                "Current file",
+                "3 · z",
+                "Other files in workspace",
+                "a.txt",
+                "2 · two",
+                "Other bookmarks",
+                "c.txt",
+                "1 · c",
+            ]
+    });
+}
+
+#[gpui::test]
+fn activating_a_row_opens_the_file_at_the_bookmark(cx: &mut TestAppContext) {
+    let (_product, window, _root, _outside) = seeded(cx);
+    let tree = tool_tree(&window, cx);
+    wait_until(cx, |cx| tree.has_row("line:bookmark-2", cx));
+
+    tree.gesture("3 · z", "click", cx);
+    wait_until(cx, |cx| {
+        window
+            .editors(cx)
+            .iter()
+            .any(|editor| editor.text == "x\ny\nz\n" && editor.caret == 4)
+    });
+}
+
+#[gpui::test]
+fn a_row_and_a_group_remove_their_bookmarks(cx: &mut TestAppContext) {
+    let (_product, window, _root, _outside) = seeded(cx);
+    let tree = tool_tree(&window, cx);
+    wait_until(cx, |cx| tree.has_row("line:bookmark-3", cx));
+
+    tree.invoke("line:bookmark-3", REMOVE, cx);
+    wait_until(cx, |cx| {
+        tree.labels(cx)
+            == [
+                "Current file",
+                "2 · two",
+                "Other files in workspace",
+                "b.txt",
+                "3 · z",
+            ]
+    });
+
+    tree.invoke("group:workspace", REMOVE_ALL, cx);
+    wait_until(cx, |cx| tree.labels(cx) == ["Current file", "2 · two"]);
+
+    tree.invoke("group:current", REMOVE_ALL, cx);
+    wait_until(cx, |cx| tree.labels(cx) == ["No bookmarks"]);
+    wait_until(cx, |cx| lines(&window, cx).is_empty());
+}
+
+#[gpui::test]
+fn the_tool_window_updates_after_a_toggle_in_an_editor(cx: &mut TestAppContext) {
+    let (_product, window, _root, _outside) = show_empty(cx);
+    let tree = tool_tree(&window, cx);
+    wait_until(cx, |cx| tree.labels(cx) == ["No bookmarks"]);
+
+    caret_at(&window, 4, cx);
+    window.run_command(TOGGLE, cx);
+    wait_until(cx, |cx| tree.labels(cx) == ["Current file", "2 · two"]);
+}
+
+fn show_empty(
+    cx: &mut TestAppContext,
+) -> (
+    TestProduct,
+    TestWindow,
+    tempfile::TempDir,
+    tempfile::TempDir,
+) {
+    let (product, window, directory) = show("one\ntwo\nthree\n", cx);
+    (product, window, directory, tempfile::tempdir().unwrap())
 }

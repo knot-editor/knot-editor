@@ -172,11 +172,16 @@ after edits stop and on save, close, and URI move, as in
 of position changes in documents with unsaved edits can be lost (D268). Save As
 shares the rename path and has no test of its own.
 
-### 3. Bookmarks tool window
+### 3. Bookmarks tool window ✅
+
+Done: the `builtin.bookmarks` tree in `rightBottom`, hidden by default, with the
+rows and commands below; shown from its stripe button. The tree reloads when
+the listed bookmarks change, and when a window's last focused file or roots
+change. Pending the review gate.
 
 Deliverables:
 
-- A `bookmarks` tree view in `rightBottom`, hidden by default, with the three
+- A `builtin.bookmarks` tree view in `rightBottom`, hidden by default, with the three
   [category](#categories) groups. The last two contain file items (with file
   icons through `{ file: name }`), and every category has line rows ("`12` ·
   text", plus the name for Vim marks). Activation runs `bookmarks.open`, a row

@@ -1,0 +1,45 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import type { Bookmark } from "../src/model.js";
+import { childRows } from "../src/rows.js";
+
+const mark = (id: string, uri: string, line: number, text = `line ${line}`, name?: string): Bookmark => ({
+  id, uri, line, column: 0, text, ...(name === undefined ? {} : { name }),
+});
+const roots = ["file:///work"];
+const list = [
+  mark("b1", "file:///work/a.txt", 2, "  alpha  "),
+  mark("b2", "file:///work/b.txt", 0),
+  mark("b3", "file:///elsewhere/c.txt", 4, "", "A"),
+];
+
+test("only non-empty categories get a group, in category order", () => {
+  const groups = childRows(list, "file:///work/a.txt", roots, null);
+  assert.deepEqual(groups.map((row) => row.label), ["Current file", "Other files in workspace", "Other bookmarks"]);
+  assert.ok(groups.every((row) => row.kind === "group"));
+  assert.deepEqual(childRows(list, null, roots, null).map((row) => row.label), ["Other files in workspace", "Other bookmarks"]);
+});
+
+test("no bookmarks leaves a message", () => {
+  assert.deepEqual(childRows([], null, roots, null).map((row) => row.label), ["No bookmarks"]);
+});
+
+test("the current file's lines sit directly under its group", () => {
+  const rows = childRows(list, "file:///work/a.txt", roots, "group:current");
+  assert.deepEqual(rows.map((row) => row.label), ["3 · alpha"]);
+  assert.equal(rows[0]!.command, "bookmarks.open");
+  assert.deepEqual(rows[0]!.arguments, { id: "b1" });
+  assert.equal(rows[0]!.actions![0]!.command, "bookmarks.remove");
+});
+
+test("other categories group lines by file, and a name shows as the description", () => {
+  const files = childRows(list, "file:///work/a.txt", roots, "group:other");
+  assert.deepEqual(files.map((row) => row.label), ["c.txt"]);
+  const lines = childRows(list, "file:///work/a.txt", roots, files[0]!.id);
+  assert.deepEqual(lines.map((row) => [row.label, row.description]), [["5", "A"]]);
+});
+
+test("a group's action removes all of its category", () => {
+  const [group] = childRows(list, null, roots, null);
+  assert.deepEqual(group!.actions![0]!.arguments, { category: "workspace" });
+});

@@ -1,17 +1,18 @@
 // The bundled bookmarks. A bookmark of an open file is a native mark that
 // follows edits, painted as a dot in the gutter; a deletion of its text drops
 // it. Commands toggle, remove, open, and step between bookmarks.
-import { commands, documents, keymaps, storage, windows } from "knot";
-import type { Buffer, CommandContext, ContributionCommand, DocumentId, DocumentInfo, EditorContribution, Mark, TextEdit } from "knot";
-import { workbench } from "knot";
+import { commands, documents, keymaps, storage, windows, workbench, workspaces } from "knot";
+import type { Buffer, CommandContext, ContributionCommand, DocumentId, DocumentInfo, EditorContribution, Mark, TextEdit, ViewRegistration, WindowTarget } from "knot";
 import { defineColors, MARKER_COLOR } from "./colors.js";
-import { clampColumn, clampLine, deletesLine, fromRecord, inFile, neighbor, place, RECORD_KEY, sameIdentity, toRecord, type Bookmark, type Placement, type Span } from "./model.js";
+import { categorize, clampColumn, clampLine, deletesLine, fromRecord, inFile, neighbor, place, RECORD_KEY, sameIdentity, toRecord, type Bookmark, type Category, type Placement, type Span } from "./model.js";
+import { childRows, VIEW_ID } from "./rows.js";
 
 export const TOGGLE = "bookmarks.toggle";
 export const NEXT = "bookmarks.next";
 export const PREVIOUS = "bookmarks.previous";
 export const REMOVE = "bookmarks.remove";
 export const OPEN = "bookmarks.open";
+export const REMOVE_ALL = "bookmarks.remove-all";
 
 /** An open document with a file, and the marks of its bookmarks. */
 type Live = {
@@ -34,6 +35,33 @@ const live = new Map<DocumentId, Live>();
 
 const WRITE_DELAY_MS = 2000;
 let written = "";
+
+let refresh: () => Promise<void> = async () => undefined;
+let refreshing = false;
+let listed = "";
+
+/** Loads the tool window's tree again, once at a time, when the bookmarks it
+ * lists changed. */
+function changed() {
+  const now = JSON.stringify(bookmarks);
+  if (now === listed) return;
+  listed = now;
+  if (refreshing) return;
+  refreshing = true;
+  void (async () => {
+    try {
+      let seen = "";
+      while (seen !== listed) {
+        seen = listed;
+        await refresh();
+      }
+    } catch (error) {
+      if (!isGone(error)) throw error;
+    } finally {
+      refreshing = false;
+    }
+  })();
+}
 let writeTimer: ReturnType<typeof setTimeout> | null = null;
 
 /** Writes the bookmarks to storage if they changed since the last write. */
@@ -55,7 +83,7 @@ function scheduleWrite() {
 
 function isGone(error: unknown) {
   const code = (error as { code?: string }).code;
-  return code === "InvalidTarget" || code === "BufferClosed" || code === "Cancelled";
+  return code === "InvalidTarget" || code === "BufferClosed" || code === "ViewNotFound" || code === "Cancelled";
 }
 
 function code(error: unknown) {
@@ -143,6 +171,7 @@ async function sync(document: Live) {
     if (code(error) !== "RevisionConflict") throw error;
   }
   scheduleWrite();
+  changed();
 }
 
 /** Drops the bookmarks whose whole line `edits` deleted. */
@@ -179,8 +208,11 @@ async function documentOf({ target }: CommandContext): Promise<Live | null> {
   return id === null ? null : (live.get(id) ?? null);
 }
 
+/** The bookmark ID of a command's arguments: a row action passes it directly,
+ * and a row's activation wraps it with the gesture. */
 function argumentId({ arguments: argument }: CommandContext): string | null {
-  const id = (argument as { id?: unknown } | null)?.id;
+  const given = argument as { id?: unknown; arguments?: { id?: unknown } } | null;
+  const id = given?.id ?? given?.arguments?.id;
   return typeof id === "string" ? id : null;
 }
 
@@ -229,9 +261,25 @@ async function remove(context: CommandContext) {
   if (document === undefined) {
     bookmarks = bookmarks.filter((candidate) => candidate.id !== bookmark.id);
     await flush();
+    changed();
     return;
   }
   await exclusive(document, () => removeFrom(document, bookmark.id));
+}
+
+/** What a window lists: the file it last focused and its roots. */
+async function viewOf(window: WindowTarget) {
+  const info = await workbench.lastFocusedDocument(window);
+  const workspace = await workspaces.get(window);
+  return { currentUri: info?.resourceUri ?? null, roots: (workspace?.roots ?? []).map((root) => root.uri) };
+}
+
+async function removeAll(context: CommandContext) {
+  const category = (context.arguments as { category?: unknown } | null)?.category;
+  if (category !== "current" && category !== "workspace" && category !== "other") return;
+  const { currentUri, roots } = await viewOf(context.target.windowTarget);
+  const doomed = categorize(bookmarks, currentUri, roots)[category as Category];
+  for (const bookmark of doomed) await remove({ ...context, arguments: { id: bookmark.id } });
 }
 
 function step(direction: "next" | "previous") {
@@ -254,13 +302,73 @@ function step(direction: "next" | "previous") {
 async function open(context: CommandContext) {
   const bookmark = bookmarks.find((candidate) => candidate.id === argumentId(context));
   if (bookmark === undefined) return;
+  const gesture = (context.arguments as { gesture?: unknown } | null)?.gesture;
   const opened = await documents.open(bookmark.uri);
   const { buffer } = opened.presentation;
   if (buffer === null) return;
   const offset = await offsetAt(buffer, bookmark.line, bookmark.column);
   const editor = await workbench.editor(opened.presentation.root.target);
   await editor.setSelection({ anchor: offset, caret: offset }, { reveal: "center" });
+  if (gesture === "enter" || gesture === "doubleClick") await editor.focus();
 }
+
+/** Shows the bookmarks in a tool window that follows each window's editor and
+ * roots. */
+async function registerView(): Promise<ViewRegistration> {
+  const view = await workbench.registerView({
+    id: VIEW_ID,
+    title: "Bookmarks",
+    content: {
+      kind: "tree",
+      provider: {
+        async getChildren(parentId, context) {
+          const { currentUri, roots } = await viewOf(context.window);
+          return childRows(bookmarks, currentUri, roots, parentId);
+        },
+      },
+    },
+    placement: { location: "rightBottom", visible: false },
+  });
+  const shown = new Map<WindowTarget, string>();
+  // Loads a window's tree again when what it categorizes by moved.
+  const follow = async (window: WindowTarget) => {
+    const { currentUri, roots } = await viewOf(window);
+    const key = JSON.stringify([currentUri, roots]);
+    if (shown.get(window) === key) return;
+    shown.set(window, key);
+    await view.invalidate(null, window);
+  };
+  refresh = async () => {
+    shown.clear();
+    for (const window of [...windowTargets]) await follow(window).catch((error) => {
+      if (!isGone(error)) throw error;
+    });
+  };
+  const observation = await workbench.observe(async (event) => {
+    try {
+      switch (event.type) {
+        case "windowOpened":
+        case "presentationsChanged":
+          windowTargets.add(event.window.target);
+          await follow(event.window.target);
+          break;
+        case "workspaceChanged":
+          await follow(event.workspace.window);
+          break;
+        case "windowClosed":
+          windowTargets.delete(event.window);
+          shown.delete(event.window);
+          break;
+      }
+    } catch (error) {
+      if (!isGone(error)) throw error;
+    }
+  });
+  for (const window of observation.snapshot.windows) windowTargets.add(window.target);
+  return view;
+}
+
+const windowTargets = new Set<WindowTarget>();
 
 export async function start() {
   await defineColors();
@@ -269,6 +377,7 @@ export async function start() {
   await commands.register(PREVIOUS, step("previous"), { title: "Previous Bookmark" });
   await commands.register(REMOVE, remove, { title: "Remove Bookmark", palette: false });
   await commands.register(OPEN, open, { title: "Open Bookmark", palette: false });
+  await commands.register(REMOVE_ALL, removeAll, { title: "Remove All Bookmarks", palette: false });
   keymaps.bind("cmd-alt-k", TOGGLE, { view: "editor" });
   keymaps.bind("cmd-alt-l", NEXT, { view: "editor" });
   keymaps.bind("cmd-alt-j", PREVIOUS, { view: "editor" });
@@ -279,6 +388,7 @@ export async function start() {
     bookmarks = fromRecord(stored.value).map((placement) => ({ ...placement, id: `bookmark-${++counter}` }));
   }
 
+  await registerView();
   await documents.track(async (info, tracked) => {
     let document: Live | null = null;
     const follow = async (uri: string | null) => {
