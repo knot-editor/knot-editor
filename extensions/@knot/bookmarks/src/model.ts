@@ -94,3 +94,46 @@ export type Span = { readonly start: number; readonly end: number };
 export function deletesLine(edits: readonly { readonly range: { readonly startByteOffset: number; readonly endByteOffset: number } }[], span: Span): boolean {
   return span.end > span.start && edits.some(({ range }) => range.startByteOffset <= span.start && range.endByteOffset >= span.end);
 }
+
+/** The line a bookmark lands on in a file of `lineCount` lines: a line past
+ * the end clamps to the last one. */
+export function clampLine(line: number, lineCount: number): number {
+  return Math.max(0, Math.min(line, lineCount - 1));
+}
+
+/** The column a bookmark lands on in a line of `length` bytes: a column past
+ * the end falls back to the line's start. */
+export function clampColumn(column: number, length: number): number {
+  return column <= length ? column : 0;
+}
+
+export const RECORD_KEY = "bookmarks";
+export const SCHEMA = 1;
+
+/** The storage record for `list`. */
+export function toRecord(list: readonly Bookmark[]) {
+  return {
+    schema: SCHEMA,
+    bookmarks: list.map(({ uri, line, column, text, name }) => ({ uri, line, column, text, ...(name === undefined ? {} : { name }) })),
+  };
+}
+
+function isOffset(value: unknown): value is number {
+  return typeof value === "number" && Number.isInteger(value) && value >= 0;
+}
+
+/** The bookmarks of a stored record, without IDs. A record of another schema
+ * holds none, and an invalid entry is skipped. */
+export function fromRecord(value: unknown): Placement[] {
+  const record = value as { schema?: unknown; bookmarks?: unknown } | null;
+  if (record === null || typeof record !== "object" || record.schema !== SCHEMA || !Array.isArray(record.bookmarks)) return [];
+  const result: Placement[] = [];
+  for (const entry of record.bookmarks as Record<string, unknown>[]) {
+    if (entry === null || typeof entry !== "object") continue;
+    const { uri, line, column, text, name } = entry;
+    if (typeof uri !== "string" || !isOffset(line) || !isOffset(column) || typeof text !== "string") continue;
+    if (name !== undefined && (typeof name !== "string" || name.length === 0)) continue;
+    result.push({ uri, line, column, text, ...(name === undefined ? {} : { name }) });
+  }
+  return result;
+}

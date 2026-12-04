@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { categorize, deletesLine, inFile, neighbor, place, sameIdentity, type Bookmark, type Placement } from "../src/model.js";
+import { categorize, clampColumn, clampLine, fromRecord, toRecord, deletesLine, inFile, neighbor, place, sameIdentity, type Bookmark, type Placement } from "../src/model.js";
 
 const at = (uri: string, line: number, name?: string): Placement => ({
   uri, line, column: 0, text: `line ${line}`, ...(name === undefined ? {} : { name }),
@@ -69,4 +69,26 @@ test("an edit covering the whole line, break included, deletes it", () => {
   assert.ok(!deletesLine([edit(5, 8)], line), "the line start stays");
   assert.ok(!deletesLine([edit(8, 12)], line));
   assert.ok(!deletesLine([edit(4, 4)], { start: 4, end: 4 }), "an empty last line has nothing to delete");
+});
+
+test("a line past the end clamps to the last line and a column past it to the start", () => {
+  assert.equal(clampLine(9, 4), 3);
+  assert.equal(clampLine(2, 4), 2);
+  assert.equal(clampLine(0, 0), 0);
+  assert.equal(clampColumn(3, 5), 3);
+  assert.equal(clampColumn(6, 5), 0);
+});
+
+test("a record round-trips and skips invalid entries", () => {
+  const list = [mark("1", "file:///a", 2, "a"), mark("2", "file:///b", 0)];
+  const record = toRecord(list);
+  assert.deepEqual(fromRecord(JSON.parse(JSON.stringify(record))), list.map(({ id: _id, ...placement }) => placement));
+  const damaged = { schema: 1, bookmarks: [{ uri: "file:///a", line: -1, column: 0, text: "" }, { uri: 3 }, null, record.bookmarks[1]] };
+  assert.deepEqual(fromRecord(damaged), [list[1] && { uri: "file:///b", line: 0, column: 0, text: "line 0" }]);
+});
+
+test("a record of another schema holds nothing", () => {
+  assert.deepEqual(fromRecord({ schema: 2, bookmarks: [] }), []);
+  assert.deepEqual(fromRecord(null), []);
+  assert.deepEqual(fromRecord("text"), []);
 });

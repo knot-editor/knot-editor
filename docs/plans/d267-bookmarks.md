@@ -164,7 +164,7 @@ bookmarks painted as gutter dots, with the identity rules for named bookmarks
 in `src/model.ts`. A native `Mark` survives a deletion that starts at it, so
 the package also drops a bookmark when one edit replaces its whole line.
 
-### 2. Persistent bookmarks
+### 2. Persistent bookmarks ✅
 
 Deliverables:
 
@@ -186,6 +186,12 @@ Validation:
 
 Review gate: toggle bookmarks, edit around them, close and reopen the file,
 rename it, then restart Knot.
+
+Done: the `bookmarks` record is read at start and written (debounced, and on
+save, close, and URI move) from `src/extension.ts`; parsing and clamping are in
+`src/model.ts`. The real-editor tests cover reopen, reload of a dirty document,
+clamping, and an explorer rename; Save As shares the rename path and has no
+test of its own.
 
 Implementation context:
 

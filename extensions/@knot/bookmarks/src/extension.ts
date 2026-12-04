@@ -1,11 +1,11 @@
 // The bundled bookmarks. A bookmark of an open file is a native mark that
 // follows edits, painted as a dot in the gutter; a deletion of its text drops
 // it. Commands toggle, remove, open, and step between bookmarks.
-import { commands, documents, keymaps, windows } from "knot";
+import { commands, documents, keymaps, storage, windows } from "knot";
 import type { Buffer, CommandContext, ContributionCommand, DocumentId, DocumentInfo, EditorContribution, Mark, TextEdit } from "knot";
 import { workbench } from "knot";
 import { defineColors, MARKER_COLOR } from "./colors.js";
-import { deletesLine, inFile, neighbor, place, sameIdentity, type Bookmark, type Placement, type Span } from "./model.js";
+import { clampColumn, clampLine, deletesLine, fromRecord, inFile, neighbor, place, RECORD_KEY, sameIdentity, toRecord, type Bookmark, type Placement, type Span } from "./model.js";
 
 export const TOGGLE = "bookmarks.toggle";
 export const NEXT = "bookmarks.next";
@@ -24,11 +24,34 @@ type Live = {
   synced: number;
   /** Operations on one document take turns. */
   turn: Promise<void>;
+  /** Stops following the buffer's edits. */
+  stop: AsyncDisposable | null;
 };
 
 let bookmarks: Bookmark[] = [];
 let counter = 0;
 const live = new Map<DocumentId, Live>();
+
+const WRITE_DELAY_MS = 500;
+let written = "";
+let writeTimer: ReturnType<typeof setTimeout> | null = null;
+
+/** Writes the bookmarks to storage if they changed since the last write. */
+async function flush() {
+  if (writeTimer !== null) clearTimeout(writeTimer);
+  writeTimer = null;
+  const record = toRecord(bookmarks);
+  const json = JSON.stringify(record);
+  if (json === written) return;
+  written = json;
+  await storage.write(RECORD_KEY, record);
+}
+
+/** Writes the bookmarks soon, once edits stop for a moment. */
+function scheduleWrite() {
+  if (writeTimer !== null) clearTimeout(writeTimer);
+  writeTimer = setTimeout(() => void flush().catch(() => undefined), WRITE_DELAY_MS);
+}
 
 function isGone(error: unknown) {
   const code = (error as { code?: string }).code;
@@ -48,11 +71,10 @@ function exclusive<T>(document: Live, work: () => Promise<T>): Promise<T> {
 
 /** The byte offset of a line and column, clamped to the buffer as it is now. */
 export async function offsetAt(buffer: Buffer, line: number, column: number): Promise<number> {
-  const last = (await buffer.lineCount()) - 1;
-  const range = await buffer.lineRange(Math.min(line, last));
-  if (line > last) return range.startByteOffset;
-  const wanted = range.startByteOffset + column;
-  return wanted <= range.endByteOffset ? wanted : range.startByteOffset;
+  const clamped = clampLine(line, await buffer.lineCount());
+  const range = await buffer.lineRange(clamped);
+  if (clamped !== line) return range.startByteOffset;
+  return range.startByteOffset + clampColumn(column, range.endByteOffset - range.startByteOffset);
 }
 
 async function createMarkFor(document: Live, bookmark: Bookmark) {
@@ -120,6 +142,7 @@ async function sync(document: Live) {
     // An edit raced the read; its own change syncs again.
     if (code(error) !== "RevisionConflict") throw error;
   }
+  scheduleWrite();
 }
 
 /** Drops the bookmarks whose whole line `edits` deleted. */
@@ -131,8 +154,16 @@ async function dropDeleted(document: Live, edits: readonly TextEdit[]) {
 }
 
 async function attach(info: DocumentInfo, uri: string): Promise<Live> {
-  const document: Live = { id: info.id, uri, buffer: info.buffer, marks: new Map(), spans: new Map(), synced: -1, turn: Promise.resolve() };
+  const document: Live = { id: info.id, uri, buffer: info.buffer, marks: new Map(), spans: new Map(), synced: -1, turn: Promise.resolve(), stop: null };
   live.set(info.id, document);
+  document.stop = await info.buffer.onDidChange((change) =>
+    exclusive(document, async () => {
+      if (change.beforeRevision === document.synced) await dropDeleted(document, change.edits);
+      await sync(document);
+    }).catch((error) => {
+      if (!isGone(error)) throw error;
+    }),
+  );
   await exclusive(document, async () => {
     for (const bookmark of bookmarks.filter((candidate) => candidate.uri === uri)) await createMarkFor(document, bookmark);
     await sync(document);
@@ -197,6 +228,7 @@ async function remove(context: CommandContext) {
   const document = [...live.values()].find((candidate) => candidate.uri === bookmark.uri);
   if (document === undefined) {
     bookmarks = bookmarks.filter((candidate) => candidate.id !== bookmark.id);
+    await flush();
     return;
   }
   await exclusive(document, () => removeFrom(document, bookmark.id));
@@ -241,20 +273,43 @@ export async function start() {
   keymaps.bind("cmd-alt-l", NEXT, { view: "editor" });
   keymaps.bind("cmd-alt-j", PREVIOUS, { view: "editor" });
 
+  const stored = await storage.read(RECORD_KEY);
+  if (stored.found) {
+    written = JSON.stringify(stored.value);
+    bookmarks = fromRecord(stored.value).map((placement) => ({ ...placement, id: `bookmark-${++counter}` }));
+  }
+
   await documents.track(async (info, tracked) => {
-    if (info.resourceUri === null) return;
-    const document = await attach(info, info.resourceUri);
-    const change = await info.buffer.onDidChange((change) =>
-      exclusive(document, async () => {
-        if (change.beforeRevision === document.synced) await dropDeleted(document, change.edits);
-        await sync(document);
+    let document: Live | null = null;
+    const follow = async (uri: string | null) => {
+      if (uri !== null && document === null) document = await attach(info, uri);
+    };
+    await follow(info.resourceUri);
+    tracked.onDidChange((now, before) => {
+      const current = document;
+      if (current === null) return follow(now.resourceUri);
+      return exclusive(current, async () => {
+        if (now.resourceUri !== null && now.resourceUri !== before.resourceUri) {
+          bookmarks = bookmarks.map((bookmark) => (bookmark.uri === before.resourceUri ? { ...bookmark, uri: now.resourceUri! } : bookmark));
+          current.uri = now.resourceUri;
+          await sync(current);
+        }
+        // A save or a revert settles the stored positions.
+        await flush();
       }).catch((error) => {
         if (!isGone(error)) throw error;
-      }),
-    );
+      });
+    });
     tracked.onDidClose(async () => {
-      await change[Symbol.asyncDispose]();
+      const current = document;
+      if (current === null) return;
+      try {
+        await current.stop?.[Symbol.asyncDispose]();
+      } catch (error) {
+        if (!isGone(error)) throw error;
+      }
       live.delete(info.id);
+      await flush();
     });
   });
 }

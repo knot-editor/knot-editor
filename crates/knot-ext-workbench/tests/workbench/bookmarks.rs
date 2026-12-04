@@ -8,6 +8,8 @@ const TOGGLE: &str = "bookmarks.toggle";
 const NEXT: &str = "bookmarks.next";
 const PREVIOUS: &str = "bookmarks.previous";
 const MARKER: &str = "bookmark.marker";
+const OWNER: &str = "@knot/bookmarks";
+const CLOSE_TAB: &str = "workbench.close-tab";
 
 fn uri(path: &std::path::Path) -> String {
     url::Url::from_file_path(path).unwrap().to_string()
@@ -99,4 +101,101 @@ fn next_and_previous_move_between_bookmarks_and_wrap(cx: &mut TestAppContext) {
     wait_until(cx, |cx| caret(&window, cx) == 6);
     window.run_command(PREVIOUS, cx);
     wait_until(cx, |cx| caret(&window, cx) == 2);
+}
+
+/// The lines of the bookmarks in the stored record, in order.
+fn stored_lines(product: &TestProduct) -> Vec<f64> {
+    product
+        .stored_record(OWNER, "bookmarks")
+        .map(|record| {
+            record["bookmarks"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|bookmark| bookmark["line"].as_f64().unwrap())
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+#[gpui::test]
+fn a_bookmark_returns_when_its_file_opens_again(cx: &mut TestAppContext) {
+    let (_product, window, directory) = show("one\ntwo\nthree\n", cx);
+    caret_at(&window, 5, cx);
+    window.run_command(TOGGLE, cx);
+    wait_until(cx, |cx| lines(&window, cx) == [1]);
+
+    window.run_command(CLOSE_TAB, cx);
+    wait_until(cx, |cx| window.editors(cx).is_empty());
+    window.open_path(&directory.path().join("file.txt"), cx);
+    wait_until(cx, |cx| lines(&window, cx) == [1]);
+}
+
+#[gpui::test]
+fn bookmarks_survive_a_reload_at_the_lines_unsaved_edits_moved_them_to(cx: &mut TestAppContext) {
+    let (product, window, _directory) = show("one\ntwo\nthree\n", cx);
+    caret_at(&window, 5, cx);
+    window.run_command(TOGGLE, cx);
+    wait_until(cx, |cx| lines(&window, cx) == [1]);
+    caret_at(&window, 0, cx);
+    window.type_input("zero\n", cx);
+    wait_until(cx, |cx| lines(&window, cx) == [2]);
+    wait_until(cx, |_| stored_lines(&product) == [2.0]);
+
+    // The dirty document stays open while the package starts again.
+    product.stop_package(OWNER, cx);
+    wait_until(cx, |cx| lines(&window, cx).is_empty());
+    product.reload_packages(cx);
+    wait_until(cx, |cx| lines(&window, cx) == [2]);
+}
+
+#[gpui::test]
+fn a_shorter_file_clamps_a_bookmark_to_its_last_line(cx: &mut TestAppContext) {
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("file.txt");
+    std::fs::write(&path, "one\ntwo\nthree").unwrap();
+    let product = TestProduct::launch_windowed(only(&[OWNER]), cx);
+    product.write_record(
+        OWNER,
+        "bookmarks",
+        serde_json::json!({ "schema": 1, "bookmarks": [
+            { "uri": uri(&path), "line": 40, "column": 0, "text": "gone" },
+        ] }),
+    );
+    product.stop_package(OWNER, cx);
+    product.reload_packages(cx);
+    let window = product.active_window(cx);
+    window.open_path(&path, cx);
+    window.focus_document(cx);
+    wait_until(cx, |cx| lines(&window, cx) == [2]);
+}
+
+#[gpui::test]
+fn a_renamed_file_keeps_its_bookmark(cx: &mut TestAppContext) {
+    let directory = tempfile::tempdir().unwrap();
+    std::fs::write(directory.path().join("file.txt"), "one\ntwo\nthree\n").unwrap();
+    let product = TestProduct::launch_windowed(only(&[OWNER, "@knot/explorer"]), cx);
+    let window = product.active_window(cx);
+    window.set_roots(&[&uri(directory.path())], cx);
+    let tree = window.tree("builtin.explorer", cx);
+    window.open_path(&directory.path().join("file.txt"), cx);
+    window.focus_document(cx);
+    caret_at(&window, 5, cx);
+    window.run_command(TOGGLE, cx);
+    wait_until(cx, |cx| lines(&window, cx) == [1]);
+
+    tree.focus(cx);
+    window.press("f2", cx);
+    wait_until(cx, |cx| tree.is_editing(cx));
+    window.type_input("moved", cx);
+    window.press("enter", cx);
+    wait_until(cx, |_| directory.path().join("moved.txt").is_file());
+    wait_until(cx, |cx| lines(&window, cx) == [1]);
+    wait_until(cx, |_| {
+        product
+            .stored_record(OWNER, "bookmarks")
+            .is_some_and(|record| {
+                record["bookmarks"][0]["uri"] == uri(&directory.path().join("moved.txt"))
+            })
+    });
 }
