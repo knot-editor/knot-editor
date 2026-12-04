@@ -13,7 +13,7 @@ Every item has the same shape:
 - **Description** says what is missing today and when it becomes worth doing,
   then what to build.
 
-The next unused ID is **D267**, and for bugs **B003**; take it for a new item and bump this line.
+The next unused ID is **D268**, and for bugs **B003**; take it for a new item and bump this line.
 
 Each section is ordered so that an item comes after the items it depends on,
 wherever the sections allow it. Items with no dependencies are ordered by
@@ -34,6 +34,7 @@ point.
 - D251 — Transient banners.
 - D253 — Leaner text search memory.
 - D259 — Close the small-file typing gap.
+- D267 — Detect the indentation width.
 
 Remove an item from this list when it is done or dropped.
 
@@ -542,6 +543,15 @@ These build on [version control](architecture/version-control.md).
     ignored, and whether Markdown text and plain text files are checked in
     full. The bundled queries omit `@spell` today, so adding it is part of
     the item.
+
+- **D267 — Detect the indentation width**
+  - Depends on: none
+  - Description: Indentation detection only chooses tabs or spaces, so a file
+    indented with two spaces still indents by `editor.tabSize` (4 by default)
+    on Enter, Tab, and reindent, which is common and annoying. Detect the unit
+    width from the document's indentation steps, as VS Code does, write it as
+    a document value alongside the style, and decide how a document with no
+    clear width falls back to the language and global settings.
 
 - **D135 — Reindent pasted text**
   - Depends on: none
