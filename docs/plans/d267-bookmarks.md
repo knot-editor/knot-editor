@@ -159,43 +159,10 @@ as `` ` ``. The tab is a snapshot: running `:marks` again replaces it.
 
 ### 1. In-session bookmarks ✅
 
-Deliverables:
-
-- The `@knot/bookmarks` package, registered in `knot-ext-workbench`'s build,
-  defines `bookmark.marker` and adds `bookmarks.toggle`, `bookmarks.remove`,
-  `bookmarks.next`, `bookmarks.previous`, and `bookmarks.open` with their keys.
-- Bookmarks in memory: marks, gutter contributions with the click to remove,
-  and dropped bookmarks when their line is deleted. The model already has the
-  identity rules for named bookmarks, so later checkpoints only add callers.
-
-Validation:
-
-- TypeScript unit tests for the pure parts: identity rules for unnamed,
-  lowercase, and uppercase bookmarks, the next and previous order, and
-  categorization.
-- Real-editor tests in `crates/knot-ext-workbench/tests/workbench/bookmarks.rs`:
-  - toggle adds and removes the gutter dot, and a click removes it;
-  - a bookmark follows an inserted line above it, and deleting its line drops
-    it;
-  - next and previous wrap.
-
-Review gate: run `bookmarks.toggle`, `bookmarks.next`, and `bookmarks.previous`
-on a few lines, edit around them, and click a dot.
-
-Implementation context:
-
-- Add `extensions/@knot/bookmarks/` (`knot.jsonc`, `tsconfig.json`,
-  `src/main.ts`, `src/extension.ts`, `src/model.ts`, `test/`), mirroring
-  `extensions/@knot/outline/` for layout and `word-highlight` for
-  contribution sets.
-- Add `"bookmarks"` to `crates/knot-ext-workbench/build.rs` and a test module
-  to `crates/knot-ext-workbench/tests/workbench/main.rs`, mirroring
-  `outline.rs`.
-- Colors: `themes.defineColor`, as in `extensions/@knot/diff/src/colors.ts`.
-  Keys: `keymaps.bind`, as in `extensions/@knot/diff/src/extension.ts`.
-- Marks: `Buffer.createMark` and `Buffer.contributions` in
-  `crates/knot-host/src/js/knot.d.ts`. The `InvalidRange` handling of an empty
-  buffer follows `markAt` in `extensions/@knot/vim/src/normal.ts`.
+Done: `@knot/bookmarks` toggles, removes, and steps between in-memory line
+bookmarks painted as gutter dots, with the identity rules for named bookmarks
+in `src/model.ts`. A native `Mark` survives a deletion that starts at it, so
+the package also drops a bookmark when one edit replaces its whole line.
 
 ### 2. Persistent bookmarks
 
