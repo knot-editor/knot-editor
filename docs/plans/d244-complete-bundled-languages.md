@@ -217,13 +217,10 @@ work.
 
 ### 7. Java ✅
 
-Gap fill: comments, brackets, indents, and folds.
-
-Single-line `import` declarations don't fold: the engine folds whole nodes,
-and consecutive imports can't form one region, so `import_declaration` stays
-out of the folds query. Case bodies indent under their label through the
-switch group, which also carries `immediate` so Enter after a bare label
-holds the body level.
+Done: comments, brackets, indents, folds, and a highlight fixture.
+Single-line imports don't fold (they form no multi-line region). Case
+bodies indent through the switch group, `immediate` so Enter after a bare
+label holds the body.
 
 Review gate: `just check`, then type a class with methods and a `switch`.
 
