@@ -206,7 +206,7 @@ there is no `.env.*` pattern to claim.
 
 Review gate: `just check`, then open `.editorconfig` and a `.env` file.
 
-### 6. Go
+### 6. Go ✅
 
 Gap fill: comments, brackets (including backquote raw strings), indents,
 folds, and `editor.insertSpaces: false`. Symbols already exist.
