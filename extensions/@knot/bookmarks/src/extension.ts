@@ -32,7 +32,7 @@ let bookmarks: Bookmark[] = [];
 let counter = 0;
 const live = new Map<DocumentId, Live>();
 
-const WRITE_DELAY_MS = 500;
+const WRITE_DELAY_MS = 2000;
 let written = "";
 let writeTimer: ReturnType<typeof setTimeout> | null = null;
 
