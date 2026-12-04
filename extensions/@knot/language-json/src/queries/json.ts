@@ -18,6 +18,12 @@ export const highlights = String.raw`
 (array
   (string) @string)
 
+; A document that is only a string is neither a pair value nor an array
+; element, so it needs its own pattern. Without it the string paints as
+; nothing and quote auto-closing is not suppressed inside it.
+(document
+  (string) @string)
+
 [
   ","
   ":"

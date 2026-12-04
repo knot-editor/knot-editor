@@ -2,7 +2,10 @@
 // claiming the file names, extensions, and shebang interpreters detection
 // matches.
 import type { LanguageDefinition } from "knot";
+import * as folds from "./queries/folds.js";
+import * as indents from "./queries/indents.js";
 import * as json from "./queries/json.js";
+import * as symbols from "./queries/symbols.js";
 
 export const LANGUAGES: readonly LanguageDefinition[] = [
   {
@@ -11,7 +14,18 @@ export const LANGUAGES: readonly LanguageDefinition[] = [
     grammar: "json",
     fileExtensions: ["json", "webmanifest", "geojson"],
     fileNames: [".prettierrc", ".babelrc", "composer.lock", "flake.lock", ".watchmanconfig"],
-    queries: { highlights: json.highlights },
+    queries: {
+      highlights: json.highlights,
+      indents: indents.json,
+      folds: folds.json,
+      symbols: symbols.json,
+    },
+    brackets: [
+      { open: "{", close: "}" },
+      { open: "[", close: "]" },
+      { open: '"', close: '"', notIn: ["string", "comment"] },
+    ],
+    autoCloseBefore: ";:.,=}])>",
   },
   {
     id: "jsonc",
@@ -29,7 +43,19 @@ export const LANGUAGES: readonly LanguageDefinition[] = [
       ".devcontainer.json",
       "tsconfig.base.json",
     ],
-    queries: { highlights: json.highlights },
+    queries: {
+      highlights: json.highlights,
+      indents: indents.json,
+      folds: folds.json,
+      symbols: symbols.json,
+    },
+    comments: { line: ["//"], block: ["/*", "*/"] },
+    brackets: [
+      { open: "{", close: "}" },
+      { open: "[", close: "]" },
+      { open: '"', close: '"', notIn: ["string", "comment"] },
+    ],
+    autoCloseBefore: ";:.,=}])>",
   },
 ];
 
