@@ -72,7 +72,7 @@ const settle = async () => {
   for (let turn = 0; turn < 8; turn += 1) await new Promise((resolve) => setImmediate(resolve));
 };
 
-type Answers = { groups: Group[]; files?: Entry[]; baseline?: (file: string) => Baseline; ref?: string; hold?: Promise<void> };
+type Answers = { groups: Group[]; files?: Entry[]; baseline?: (file: string) => Baseline | Promise<Baseline>; ref?: string; hold?: Promise<void> };
 
 const STAGE: GroupAction = { label: "Stage", icon: "git.stage", command: "git.stage", on: ["file", "folder", "group"] as const, showOnHover: true };
 const DISCARD: GroupAction = { label: "Discard All Changes", icon: "git.discard", command: "git.discard", on: ["file"], showOnHover: true };
@@ -350,6 +350,33 @@ test("staging updates the open diff in place and never closes it", async () => {
   await (await vcs.client()).changed({ backend: "one", repository: ROOT });
   await settle();
   assert.deepEqual([shown.length, shown[0]!.closed, shown[0]!.original], [1, false, "new\n"]);
+});
+
+test("a change that arrives while a diff opens reaches it", async () => {
+  const window = host.openWindow({ roots: [ROOT] });
+  host.addDocument({ uri: FILE, text: "new\n" });
+  const answers: Answers = {
+    groups: [group("unstaged", "Unstaged", [FILE])],
+    files: [{ file: FILE, status: "modified" }],
+  };
+  await backend("one", answers);
+  // The diff's baseline answer is held until the change has arrived.
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  answers.baseline = async () => {
+    await held;
+    return { text: "old\n" };
+  };
+  const showing = host.run("vcs.showFileChanges", { window, arguments: showArguments("unstaged", FILE) });
+  await settle();
+  answers.baseline = () => ({ text: "new\n" });
+  const changed = (await vcs.client()).changed({ backend: "one", repository: ROOT });
+  await settle();
+  release();
+  await showing;
+  await changed;
+  await settle();
+  assert.deepEqual([shown.length, shown[0]!.original], [1, "new\n"]);
 });
 
 test("a deleted file shows an empty modified side, an untracked one an empty original", async () => {

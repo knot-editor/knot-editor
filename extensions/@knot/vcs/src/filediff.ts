@@ -245,13 +245,28 @@ export function createFileDiffs(deps: FileDiffDeps): FileDiffs {
     return true;
   }
 
+  /** Runs `work` after the requests before it, so it sees a diff they are still opening. */
+  function queue<T>(work: () => Promise<T>): Promise<T> {
+    const result = showing.then(work);
+    showing = result.catch(() => {});
+    return result;
+  }
+
+  async function refreshNow(repository: Repository | null) {
+    for (const [key, shown] of [...open]) {
+      if (repository !== null && (shown.repository.backend !== repository.backend || shown.repository.root !== repository.root)) continue;
+      try {
+        if (!(await update(shown, shown.base))) await close(key);
+      } catch {
+        // The tab was closed.
+        open.delete(key);
+      }
+    }
+  }
+
   return {
-    // Requests run one at a time, so a second gesture sees the diff the first is still opening.
-    show(request) {
-      const result = showing.then(() => run(request));
-      showing = result.catch(() => {});
-      return result;
-    },
+    // A second gesture sees the diff the first is still opening.
+    show: (request) => queue(() => run(request)),
     views() {
       return [...open.values()].flatMap(({ view, base }) => (view === null ? [] : [{ ...view, base }]));
     },
@@ -266,17 +281,8 @@ export function createFileDiffs(deps: FileDiffDeps): FileDiffs {
         open.delete(key);
       }
     },
-    async refresh(repository) {
-      for (const [key, shown] of [...open]) {
-        if (repository !== null && (shown.repository.backend !== repository.backend || shown.repository.root !== repository.root)) continue;
-        try {
-          if (!(await update(shown, shown.base))) await close(key);
-        } catch {
-          // The tab was closed.
-          open.delete(key);
-        }
-      }
-    },
+    // A change that arrives while a diff opens reaches it.
+    refresh: (repository) => queue(() => refreshNow(repository)),
     async [Symbol.asyncDispose]() {
       for (const key of [...open.keys()]) await close(key);
     },
