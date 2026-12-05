@@ -95,6 +95,59 @@ export function deletesLine(edits: readonly { readonly range: { readonly startBy
   return span.end > span.start && edits.some(({ range }) => range.startByteOffset <= span.start && range.endByteOffset >= span.end);
 }
 
+type Edit = { readonly range: { readonly startByteOffset: number; readonly endByteOffset: number }; readonly text: string };
+
+/** Where `offset` lands after `edits`. An offset inside a replaced range
+ * moves to its start, and with `after` to the end of its replacement, as does
+ * an offset where text is inserted. */
+function mapOffset(edits: readonly Edit[], offset: number, after: boolean): number {
+  let mapped = offset;
+  for (const { range, text } of edits) {
+    const { startByteOffset: start, endByteOffset: end } = range;
+    const length = byteLength(text);
+    if (end < offset || (end === offset && (start < end || after))) mapped += length - (end - start);
+    else if (start < offset) mapped += start - offset + (after ? length : 0);
+  }
+  return mapped;
+}
+
+/** The bookmarked lines of a document, in the coordinates of revision `at`;
+ * -1 when unknown. */
+export type Lines = { readonly at: number; readonly spans: ReadonlyMap<string, Span> };
+
+export const UNKNOWN_LINES: Lines = { at: -1, spans: new Map() };
+
+/** Follows one change of the document: the bookmarks whose line it deleted,
+ * and the lines of the rest after it. Changes arrive in order, so the lines
+ * stay current while reading them back from the buffer would race later
+ * edits. */
+export function follow(
+  lines: Lines,
+  change: { readonly beforeRevision: number; readonly revision: number; readonly edits: readonly Edit[] },
+): { gone: string[]; lines: Lines } {
+  if (change.revision <= lines.at) return { gone: [], lines };
+  if (change.beforeRevision !== lines.at) return { gone: [], lines: UNKNOWN_LINES };
+  const gone: string[] = [];
+  const spans = new Map<string, Span>();
+  for (const [id, span] of lines.spans) {
+    if (deletesLine(change.edits, span)) gone.push(id);
+    else {
+      // Text inserted at either edge stays out, so the span never takes in
+      // a new line: deleting the bookmarked line alone still covers it.
+      const start = mapOffset(change.edits, span.start, true);
+      spans.set(id, { start, end: Math.max(start, mapOffset(change.edits, span.end, false)) });
+    }
+  }
+  return { gone, lines: { at: change.revision, spans } };
+}
+
+/** The lines after reading them from the buffer at one revision: they replace
+ * the followed ones when both are at that revision, or nothing is followed yet.
+ * Lines read ahead of a change still to arrive would hide what it deletes. */
+export function reread(lines: Lines, read: Lines): Lines {
+  return lines.at === -1 || lines.at === read.at ? read : lines;
+}
+
 /** The line a bookmark lands on in a file of `lineCount` lines: a line past
  * the end clamps to the last one. */
 export function clampLine(line: number, lineCount: number): number {

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { categorize, clampColumn, clampLine, fromRecord, offsetInText, toRecord, deletesLine, inFile, neighbor, place, sameIdentity, type Bookmark, type Placement } from "../src/model.js";
+import { categorize, clampColumn, clampLine, fromRecord, offsetInText, toRecord, deletesLine, follow, inFile, neighbor, place, reread, sameIdentity, UNKNOWN_LINES, type Bookmark, type Lines, type Placement } from "../src/model.js";
 
 const at = (uri: string, line: number, name?: string): Placement => ({
   uri, line, column: 0, text: `line ${line}`, ...(name === undefined ? {} : { name }),
@@ -69,6 +69,43 @@ test("an edit covering the whole line, break included, deletes it", () => {
   assert.ok(!deletesLine([edit(5, 8)], line), "the line start stays");
   assert.ok(!deletesLine([edit(8, 12)], line));
   assert.ok(!deletesLine([edit(4, 4)], { start: 4, end: 4 }), "an empty last line has nothing to delete");
+});
+
+// "zero\none\ntwo\n", with `a` on "one" and `b` on "two".
+const followed: Lines = { at: 1, spans: new Map([["a", { start: 5, end: 9 }], ["b", { start: 9, end: 13 }]]) };
+const replace = (startByteOffset: number, endByteOffset: number, text = "") => ({ range: { startByteOffset, endByteOffset }, text });
+const spansOf = (lines: Lines) => Object.fromEntries(lines.spans);
+
+test("following quick edits drops the line the last one deletes", () => {
+  // `x` at the start, then `dd` on "one", before any read of the buffer.
+  const first = follow(followed, { beforeRevision: 1, revision: 2, edits: [replace(0, 1)] });
+  assert.deepEqual(first.gone, []);
+  assert.deepEqual(spansOf(first.lines), { a: { start: 4, end: 8 }, b: { start: 8, end: 12 } });
+  const second = follow(first.lines, { beforeRevision: 2, revision: 3, edits: [replace(4, 8)] });
+  assert.deepEqual(second.gone, ["a"]);
+  assert.deepEqual(second.lines, { at: 3, spans: new Map([["b", { start: 4, end: 8 }]]) });
+});
+
+test("a line stays inside its text when text is inserted at its edges", () => {
+  const above = follow(followed, { beforeRevision: 1, revision: 2, edits: [replace(5, 5, "new\n")] });
+  assert.deepEqual(spansOf(above.lines), { a: { start: 9, end: 13 }, b: { start: 13, end: 17 } });
+  const inline = follow(followed, { beforeRevision: 1, revision: 2, edits: [replace(9, 9, "x")] });
+  assert.deepEqual(spansOf(inline.lines), { a: { start: 5, end: 9 }, b: { start: 10, end: 14 } });
+  const inside = follow(followed, { beforeRevision: 1, revision: 2, edits: [replace(7, 10, "_")] });
+  assert.deepEqual(spansOf(inside.lines), { a: { start: 5, end: 7 }, b: { start: 8, end: 11 } });
+});
+
+test("a change already read past keeps the lines and one after a gap forgets them", () => {
+  assert.equal(follow(followed, { beforeRevision: 0, revision: 1, edits: [replace(5, 9)] }).lines, followed);
+  assert.equal(follow(followed, { beforeRevision: 2, revision: 3, edits: [] }).lines, UNKNOWN_LINES);
+});
+
+test("lines read from the buffer replace followed ones only at the same revision", () => {
+  const read: Lines = { at: 3, spans: new Map() };
+  assert.equal(reread(followed, read), followed, "a change still to arrive would be missed");
+  assert.equal(reread(UNKNOWN_LINES, read), read);
+  const current: Lines = { at: 3, spans: new Map([["a", { start: 0, end: 4 }]]) };
+  assert.equal(reread(current, read), read);
 });
 
 test("a line past the end clamps to the last line and a column past it to the start", () => {
