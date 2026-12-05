@@ -299,35 +299,17 @@ Done: comments, brackets, indents, folds, and symbols for functions, structs,
 enums, typedefs, fields, enum members, and macros. No injections: C embeds no
 language Knot ships.
 
-### 16. Swift 🚧
+### 16. Swift ✅
 
-`swift` uses alex-pinkus/tree-sitter-swift (0.7.4, 23 MB `parser.c`, 4.4 MB
-static library — above the 3 MB flag, but the only maintained Swift grammar)
-and claims `*.swift`. Full bar: comments, brackets, indents, folds, and
-symbols for types, extensions, functions, methods, properties, enum cases,
-subscripts, and typealiases. No injections: Swift embeds no language Knot
-ships. No setting defaults: Swift indents with four spaces, the global
-default.
-
-Queries start from the queries the grammar ships, which are newer than
-nvim-treesitter's for this grammar version (node captures where nvim spells
-strings, `#match?` where nvim still has `#lua-match?`): `@spell` dropped.
-Two adaptations: `fallthrough` parses as an identifier in this grammar
-version, so the highlight matches its text with `#eq?`; the ternary `?`
-carries priority 101 over the general operator capture. Folds capture bodies
-like Java's query, so a folded region leaves its closing bracket visible;
-`multiline_comment` is added since the grammar has separate comment nodes.
-`case` labels sit at the switch's own level, which is Swift style, and a
-`case` matches several patterns with commas — stacked bare labels are a
-parse error in Swift. Markdown `swift` fences resolve to the language with
-no wiring change.
-
-Known limit, shared with every bundled language (probed identical on Go):
-Enter after a closer-ended line at end of file resolves the new blank line
-from the root and lands at column 0. Mid-file the same flow indents
-correctly, and every other bundled language's suite avoids the shape too.
-
-Review gate: `just check`, then edit a Swift file.
+Done: `swift` (alex-pinkus/tree-sitter-swift 0.7.4, 23 MB `parser.c`, 4.4 MB
+compiled — the only maintained Swift grammar) claiming `*.swift`, with
+comments, brackets, indents, folds, and symbols; no injections or setting
+defaults. `fallthrough` matches by text since the grammar parses it as an
+identifier, and the ternary `?` carries priority 101 over the operator
+capture. Folds capture bodies, `case` sits at switch level. Known limit,
+shared with every bundled language (probed identical on Go): Enter after a
+closer-ended line at end of file lands at column 0; mid-file it indents
+correctly.
 
 ### 17. Lua
 
