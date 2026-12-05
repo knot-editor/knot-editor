@@ -202,6 +202,18 @@ impl TestWindow {
         self.start_command_with_text(name, arguments, cx).finish(cx)
     }
 
+    /// Run the command `name` with JSON `arguments` on the focused surface
+    /// until it completes.
+    pub fn run_command_json(
+        &self,
+        name: &str,
+        arguments: serde_json::Value,
+        cx: &mut TestAppContext,
+    ) -> CommandOutcome {
+        let arguments = serde_json::from_value(arguments).unwrap();
+        self.start_command_with(name, arguments, cx).finish(cx)
+    }
+
     /// Start the command `name` with an object of text `arguments` on the
     /// focused surface, for a command that waits on a prompt.
     pub fn start_command_with_text(
