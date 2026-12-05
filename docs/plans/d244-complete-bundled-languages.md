@@ -328,8 +328,8 @@ and claims `*.rb`, `*.gemspec`, `*.rake`, `Gemfile`, and `Rakefile` with the
 
 Done: comments (`#`, line only: `=begin` blocks must sit at column 0, so
 they are out of reach of the toggle), brackets, indents, folds, and symbols
-for classes, modules, methods, and top-level functions; no injections, no
-setting defaults.
+for classes, modules, methods, and top-level functions; no injections. It
+defaults to two-space indentation, like JSON.
 
 Queries start from nvim-treesitter's for the grammar, with `#lua-match?`
 rewritten to `#match?`/`#not-match?` and `@spell`/`@nospell` dropped. The

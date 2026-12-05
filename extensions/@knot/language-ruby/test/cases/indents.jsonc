@@ -9,65 +9,65 @@
   "type": [
     {
       "name": "end outdents its line",
-      "before": ["def greet", "    run", "    ‸", "end"],
+      "before": ["def greet", "  run", "  ‸", "end"],
       "text": "end",
-      "after": ["def greet", "    run", "end‸", "end"]
+      "after": ["def greet", "  run", "end‸", "end"]
     },
     {
       "name": "else outdents to its if",
-      "before": ["if ready", "    run", "    ‸", "end"],
+      "before": ["if ready", "  run", "  ‸", "end"],
       "text": "else",
-      "after": ["if ready", "    run", "else‸", "end"]
+      "after": ["if ready", "  run", "else‸", "end"]
     },
     {
       "name": "closing parentheses outdent",
-      "before": ["run(", "    first,", "    second", "    ‸"],
+      "before": ["run(", "  first,", "  second", "  ‸"],
       "text": ")",
-      "after": ["run(", "    first,", "    second", ")‸"]
+      "after": ["run(", "  first,", "  second", ")‸"]
     },
     {
       "name": "a closing brace outdents its line",
-      "before": ["config = {", "    key: 1,", "    ‸", "}"],
+      "before": ["config = {", "  key: 1,", "  ‸", "}"],
       "text": "}",
-      "after": ["config = {", "    key: 1,", "}‸", "}"]
+      "after": ["config = {", "  key: 1,", "}‸", "}"]
     },
     {
       "name": "ordinary text does not move its line",
-      "before": ["def greet", "        ‸", "end"],
+      "before": ["def greet", "    ‸", "end"],
       "text": "run",
-      "after": ["def greet", "        run‸", "end"]
+      "after": ["def greet", "    run‸", "end"]
     },
     {
       "name": "inside a string nothing moves",
-      "before": ["def greet", "    text = \"", "        ‸", "    \"", "end"],
+      "before": ["def greet", "  text = \"", "    ‸", "  \"", "end"],
       "text": "}",
-      "after": ["def greet", "    text = \"", "        }‸", "    \"", "end"]
+      "after": ["def greet", "  text = \"", "    }‸", "  \"", "end"]
     }
   ],
   "enter": [
-    { "name": "after a method header", "before": ["def greet‸"], "after": ["def greet", "    ‸"] },
+    { "name": "after a method header", "before": ["def greet‸"], "after": ["def greet", "  ‸"] },
     {
       "name": "in an unclosed method body",
-      "before": ["def greet", "    run‸"],
-      "after": ["def greet", "    run", "    ‸"]
+      "before": ["def greet", "  run‸"],
+      "after": ["def greet", "  run", "  ‸"]
     },
-    { "name": "after a class header", "before": ["class Greeter‸"], "after": ["class Greeter", "    ‸"] },
-    { "name": "after if", "before": ["if ready‸", "end"], "after": ["if ready", "    ‸", "end"] },
+    { "name": "after a class header", "before": ["class Greeter‸"], "after": ["class Greeter", "  ‸"] },
+    { "name": "after if", "before": ["if ready‸", "end"], "after": ["if ready", "  ‸", "end"] },
     {
       "name": "after else",
-      "before": ["if ready", "    run", "else‸", "end"],
-      "after": ["if ready", "    run", "else", "    ‸", "end"]
+      "before": ["if ready", "  run", "else‸", "end"],
+      "after": ["if ready", "  run", "else", "  ‸", "end"]
     },
-    { "name": "after do", "before": ["items.each do |item|‸", "end"], "after": ["items.each do |item|", "    ‸", "end"] },
+    { "name": "after do", "before": ["items.each do |item|‸", "end"], "after": ["items.each do |item|", "  ‸", "end"] },
     {
       "name": "after a brace",
       "before": ["config = {‸}"],
-      "after": ["config = {", "    ‸", "}"]
+      "after": ["config = {", "  ‸", "}"]
     },
     {
       "name": "after a statement",
-      "before": ["def greet", "    run‸", "end"],
-      "after": ["def greet", "    run", "    ‸", "end"]
+      "before": ["def greet", "  run‸", "end"],
+      "after": ["def greet", "  run", "  ‸", "end"]
     },
     {
       "name": "inside a string the line's indentation is kept",
@@ -79,47 +79,47 @@
     {
       "name": "nested blocks",
       "before": ["def greet", "run", "if ready", "items.each do |item|", "puts item", "end", "end", "end"],
-      "after": ["def greet", "    run", "    if ready", "        items.each do |item|", "            puts item", "        end", "    end", "end"]
+      "after": ["def greet", "  run", "  if ready", "    items.each do |item|", "      puts item", "    end", "  end", "end"]
     },
     {
       "name": "over-indented lines come back",
-      "before": ["def greet", "            run", "        end"],
-      "after": ["def greet", "    run", "end"]
+      "before": ["def greet", "      run", "    end"],
+      "after": ["def greet", "  run", "end"]
     },
     {
       "name": "else and elsif",
       "before": ["if ready", "run", "elsif waiting", "hold", "else", "stop", "end"],
-      "after": ["if ready", "    run", "elsif waiting", "    hold", "else", "    stop", "end"]
+      "after": ["if ready", "  run", "elsif waiting", "  hold", "else", "  stop", "end"]
     },
     {
       "name": "while and until",
       "before": ["while ready", "run", "end", "until done", "wait", "end"],
-      "after": ["while ready", "    run", "end", "until done", "    wait", "end"]
+      "after": ["while ready", "  run", "end", "until done", "  wait", "end"]
     },
     {
       "name": "hanging arguments and their closing parenthesis",
       "before": ["run(", "first,", "second", ")"],
-      "after": ["run(", "    first,", "    second", ")"]
+      "after": ["run(", "  first,", "  second", ")"]
     },
     {
       "name": "multi-line hashes",
       "before": ["config = {", "key: 1,", "nested: {", "deep: true", "}", "}"],
-      "after": ["config = {", "    key: 1,", "    nested: {", "        deep: true", "    }", "}"]
+      "after": ["config = {", "  key: 1,", "  nested: {", "    deep: true", "  }", "}"]
     },
     {
       "name": "line comments indent like code",
       "before": ["def greet", "# note", "run # trailing", "end"],
-      "after": ["def greet", "    # note", "    run # trailing", "end"]
+      "after": ["def greet", "  # note", "  run # trailing", "end"]
     },
     {
       "name": "only the marked lines change",
       "before": ["def greet", "‸run", "puts‸", "sleep", "end"],
-      "after": ["def greet", "    run", "    puts", "sleep", "end"]
+      "after": ["def greet", "  run", "  puts", "sleep", "end"]
     },
     {
       "name": "blank lines among several stay as they are",
       "before": ["def greet", "run", "", "puts", "end"],
-      "after": ["def greet", "    run", "", "    puts", "end"]
+      "after": ["def greet", "  run", "", "  puts", "end"]
     }
   ]
 }

@@ -16,6 +16,7 @@ export const LANGUAGES: readonly LanguageDefinition[] = [
     fileNames: ["Gemfile", "Rakefile"],
     interpreters: ["ruby"],
     queries: { highlights: ruby.highlights, indents: indents.ruby, folds: folds.ruby, symbols: symbols.ruby },
+    settings: { "editor.tabSize": 2 },
     comments: { line: ["#"] },
     brackets: [
       { open: "{", close: "}" },
