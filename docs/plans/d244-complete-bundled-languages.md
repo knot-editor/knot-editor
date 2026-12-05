@@ -284,10 +284,10 @@ indexes, sequences, types, functions, procedures, triggers, schemas,
 databases, roles, and extensions). The existing highlights, indents, folds,
 and editing data were re-checked and stand.
 
-### 14. XML and DTD
+### 14. XML and DTD 🚧
 
-Gap fill: symbols for XML elements, and indents for DTD if its structure
-warrants them.
+Gap fill: symbols for XML elements, named by tag. DTD gets no indents: its
+declarations are flat, and a multi-line `ATTLIST` has no consistent layout.
 
 Review gate: `just check`, then edit an XML file.
 
