@@ -27,9 +27,6 @@ fn show(
     let directory = resolved_tempdir();
     let root = directory.path();
     git(root, &["init", "-q", "-b", "main"]);
-    git(root, &["config", "user.name", "T"]);
-    git(root, &["config", "user.email", "t@example.com"]);
-    git(root, &["config", "commit.gpgsign", "false"]);
     write(root, "a.txt", "a1\n");
     write(root, "s.txt", "s1\n");
     git(root, &["add", "."]);

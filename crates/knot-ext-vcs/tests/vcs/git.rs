@@ -167,7 +167,6 @@ fn a_nested_repository_and_a_submodule_resolve_to_the_deepest_root(cx: &mut Test
         ],
     );
     git(outer, &["commit", "-q", "-m", "module"]);
-    git(&outer.join("module"), &["config", "core.autocrlf", "false"]);
 
     // The same edit, `z`, appended to each file: only the deepest repository's
     // baseline makes the outcome the one line the file really added.
