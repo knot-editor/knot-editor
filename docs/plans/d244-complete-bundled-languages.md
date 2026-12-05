@@ -290,20 +290,14 @@ Done: symbols for XML elements, named by tag, self-closing ones included. DTD
 gets no indents: its declarations are flat, and a multi-line `ATTLIST` has no
 consistent layout.
 
-### 15. C 🚧
+### 15. C ✅
 
 `c` uses `tree-sitter-c` (v0.24.2, 3.9 MB `parser.c`, 646 KB compiled) and
-claims `*.c` and `*.h`. It has comments, brackets, indents, folds, and symbols
-for functions, structs, enums, typedefs, struct fields, enum members, and
-object- and function-like macros. C embeds no language Knot ships, so it has
-no injections. A `;` is not an indent end: after a statement the next line
-keeps the block's indentation even when the block is still unclosed. A case
-label is `immediate`, so Enter after a bare label holds the body. `unsigned`
-and friends highlight as built-in types, which nvim-treesitter's query
-misses. The grammar has one comment node for both comment styles, so the
-query folds both and the engine drops the single-line regions.
+claims `*.c` and `*.h`.
 
-Review gate: `just check`, then edit a C file.
+Done: comments, brackets, indents, folds, and symbols for functions, structs,
+enums, typedefs, fields, enum members, and macros. No injections: C embeds no
+language Knot ships.
 
 ### 16. C++
 
