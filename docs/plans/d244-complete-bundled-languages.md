@@ -355,7 +355,7 @@ error recovery.
 
 Review gate: `just check`, then edit a Kotlin file and a `build.gradle.kts`.
 
-### 20. C++ 🚧
+### 20. C++ ✅
 
 `cpp` uses `tree-sitter-cpp` (v0.23.4, 17 MB `parser.c`, 3.4 MB compiled —
 over the ~3 MB flag, but the tree-sitter organization's grammar that
