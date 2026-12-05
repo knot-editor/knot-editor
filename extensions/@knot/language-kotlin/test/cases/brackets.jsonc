@@ -1,0 +1,34 @@
+// Bracket cases, run through an editor view on each group's languages.
+// Lines join with "\n" and "‸" marks the caret: one marker places it, two
+// select between them. A type case types `text` there one character at a
+// time, "⌫" pressing Backspace, and expects `after` with its caret or
+// selection. A jump case runs Jump to Matching Bracket and expects the
+// caret. A match case expects `after` to be the text with "«" and "»"
+// around the brackets highlighted at the caret, or no markers when none.
+{
+  "languages": ["kotlin"],
+  "type": [
+    {"name": "a parenthesis closes at the end of the line", "before": ["greet‸"], "text": "(", "after": ["greet(‸)"]},
+    {"name": "typing through closers steps over them", "before": ["run(‸)"], "text": "a", "after": ["run(a‸)"]},
+    {"name": "a brace closes even before a closer", "before": ["run(‸)"], "text": "{", "after": ["run({‸})"]},
+    {"name": "an opener before a word does not close", "before": ["‸x"], "text": "(", "after": ["(‸x"]},
+    {"name": "an untracked closer is typed", "before": ["run(‸)"], "text": ")", "after": ["run()‸)"]},
+    {"name": "a string's quotes close and step over", "before": ["val name = ‸;"], "text": "\"ab\"", "after": ["val name = \"ab\"‸;"]},
+    {"name": "a quote does not close inside a string", "before": ["val name = \"a ‸ b\";"], "text": "\"", "after": ["val name = \"a \"‸ b\";"]},
+    {"name": "a quote does not close inside a comment", "before": ["// say ‸"], "text": "\"", "after": ["// say \"‸"]},
+    {"name": "Backspace deletes an empty pair", "before": ["val xs = ‸;"], "text": "[⌫", "after": ["val xs = ‸;"]},
+    {"name": "an opener wraps the selection", "before": ["val total = ‸a + b‸;"], "text": "(", "after": ["val total = (‸a + b‸);"]},
+    {"name": "a quote wraps the selection", "before": ["‸name‸"], "text": "\"", "after": ["\"‸name‸\""]}
+  ],
+  "jump": [
+    {"name": "from an opener to before its closer", "before": ["greet(‸name)"], "after": ["greet(name‸)"]},
+    {"name": "from a closer to before its opener", "before": ["greet(name‸)"], "after": ["greet‸(name)"]},
+    {"name": "away from brackets to the enclosing closer", "before": ["val m = mapOf(", "    \"a\" to ‸1", ")"], "after": ["val m = mapOf(", "    \"a\" to 1", "‸)"]}
+  ],
+  "match": [
+    {"name": "a parameter list", "before": ["fun greet(‸name: String) {", "}"], "after": ["fun greet«(»name: String«)» {", "}"]},
+    {"name": "the bracket before the caret wins", "before": ["val total = f(1, (2)‸)"], "after": ["val total = f(1, «(»2«)»)"]},
+    {"name": "a bracket inside a string", "before": ["val name = \"(‸\";"], "after": ["val name = \"(\";"]},
+    {"name": "comparisons are not brackets", "before": ["val x = a <‸ b"], "after": ["val x = a < b"]}
+  ]
+}

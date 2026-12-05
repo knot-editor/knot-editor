@@ -1,0 +1,36 @@
+// Comment toggling cases, run through the native toggle on the registered
+// configuration of each listed language. Each case toggles comments on
+// `before` and expects `after`.
+{
+  "languages": ["kotlin"],
+  "cases": [
+    { "name": "commenting a line inserts // and a space", "before": ["val x = 1"], "after": ["// val x = 1"] },
+    { "name": "uncommenting removes // and one space", "before": ["// val x = 1"], "after": ["val x = 1"] },
+    {
+      "name": "commenting goes at the shallowest indentation and skips blank lines",
+      "before": ["    val a = 1", "  val b = 2", "", "      run()"],
+      "after": ["  //   val a = 1", "  // val b = 2", "", "  //     run()"]
+    },
+    {
+      "name": "uncommenting keeps the indentation under the token",
+      "before": ["  //   val a = 1", "  // val b = 2", "", "  //     run()"],
+      "after": ["    val a = 1", "  val b = 2", "", "      run()"]
+    },
+    { "name": "a token without a space is stripped alone", "before": ["//x"], "after": ["x"] },
+    { "name": "a bare token leaves an empty line", "before": ["//"], "after": [""] },
+    {
+      "name": "a mix of commented and plain lines comments every line",
+      "before": ["// a", "run()"],
+      "after": ["// // a", "// run()"]
+    },
+    { "name": "a block comment line is commented with //", "before": ["/* a */"], "after": ["// /* a */"] },
+    { "name": "blank lines alone change nothing", "before": ["", "  ", ""], "after": ["", "  ", ""] }
+  ],
+  "block": [
+    { "name": "wrapping adds /* and */ with spaces", "before": "a + b", "after": "/* a + b */" },
+    { "name": "unwrapping removes the delimiters and one space each", "before": "/* a + b */", "after": "a + b" },
+    { "name": "a selection across lines is wrapped once", "before": "val a = 1;\nval b = 2;", "after": "/* val a = 1;\nval b = 2; */" },
+    { "name": "surrounding whitespace stays outside", "before": "  x\n", "after": "  /* x */\n" },
+    { "name": "nothing selected inserts an empty comment", "before": "", "after": "/*  */" }
+  ]
+}

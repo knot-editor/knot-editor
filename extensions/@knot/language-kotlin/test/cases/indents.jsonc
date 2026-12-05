@@ -1,0 +1,142 @@
+// Indentation cases, run through an editor view on each listed language.
+// Lines join with "\n" and "‸" marks the caret: one marker places it, two
+// select between them. A reindent case reindents the marked lines, or every
+// line without a marker, and expects `after` with the caret at its marker.
+{
+  "languages": ["kotlin"],
+  "type": [
+    {
+      "name": "a closing brace outdents its line",
+      "before": ["fun greet() {", "    run()", "    ‸", "}"],
+      "text": "}",
+      "after": ["fun greet() {", "    run()", "}‸", "}"]
+    },
+    {
+      "name": "closing parentheses outdent",
+      "before": ["run(", "    first,", "    second", "    ‸"],
+      "text": ")",
+      "after": ["run(", "    first,", "    second", ")‸"]
+    },
+    {
+      "name": "ordinary text does not move its line",
+      "before": ["fun greet() {", "    ‸", "}"],
+      "text": "run()",
+      "after": ["fun greet() {", "    run()‸", "}"]
+    },
+    {
+      "name": "inside a string nothing moves",
+      "before": ["val s = \"\"\"", "    ‸", "    \"\"\""],
+      "text": "}",
+      "after": ["val s = \"\"\"", "    }‸", "    \"\"\""]
+    }
+  ],
+  "enter": [
+    {
+      "name": "after a function header",
+      "before": ["fun greet() {‸}"],
+      "after": ["fun greet() {", "    ‸", "}"]
+    },
+    {
+      "name": "in an unclosed function body",
+      "before": ["fun greet() {", "    val x = 1‸"],
+      "after": ["fun greet() {", "    val x = 1", "    ‸"]
+    },
+    {
+      "name": "after a class header",
+      "before": ["class Greeter {‸", "}"],
+      "after": ["class Greeter {", "    ‸", "}"]
+    },
+    {
+      "name": "after an if",
+      "before": ["if (ready) {‸", "}"],
+      "after": ["if (ready) {", "    ‸", "}"]
+    },
+    {
+      "name": "after else",
+      "before": ["if (ready) {", "    run()", "} else {‸", "}"],
+      "after": ["if (ready) {", "    run()", "} else {", "    ‸", "}"]
+    },
+    {
+      "name": "after a when",
+      "before": ["when (x) {‸", "}"],
+      "after": ["when (x) {", "    ‸", "}"]
+    },
+    {
+      "name": "a bare arrow indents its body",
+      "before": ["when (x) {", "    1 ->‸", "}"],
+      "after": ["when (x) {", "    1 ->", "        ‸", "}"]
+    },
+    {
+      "name": "after a complete entry the next line holds the entry level",
+      "before": ["when (x) {", "    1 -> foo()‸", "}"],
+      "after": ["when (x) {", "    1 -> foo()", "    ‸", "}"]
+    },
+    {
+      "name": "after a brace",
+      "before": ["val f = foo {‸}"],
+      "after": ["val f = foo {", "    ‸", "}"]
+    },
+    {
+      "name": "after a statement",
+      "before": ["fun greet() {", "    run()‸", "}"],
+      "after": ["fun greet() {", "    run()", "    ‸", "}"]
+    },
+    {
+      "name": "inside a string the line's indentation is kept",
+      "before": ["val s = \"one‸two\""],
+      "after": ["val s = \"one", "‸two\""]
+    }
+  ],
+  "reindent": [
+    {
+      "name": "nested blocks",
+      "before": ["class Greeter {", "fun greet() {", "if (ready) {", "when (x) {", "1 -> foo()", "}", "}", "}", "}"],
+      "after": ["class Greeter {", "    fun greet() {", "        if (ready) {", "            when (x) {", "                1 -> foo()", "            }", "        }", "    }", "}"]
+    },
+    {
+      "name": "over-indented lines come back",
+      "before": ["fun greet() {", "      run()", "    }"],
+      "after": ["fun greet() {", "    run()", "}"]
+    },
+    {
+      "name": "braceless if and else",
+      "before": ["if (ready)", "run()", "else", "stop()"],
+      "after": ["if (ready)", "    run()", "else", "    stop()"]
+    },
+    {
+      "name": "when entries",
+      "before": ["when (x) {", "1 -> foo()", "else -> bar()", "}"],
+      "after": ["when (x) {", "    1 -> foo()", "    else -> bar()", "}"]
+    },
+    {
+      "name": "hanging arguments and their closing parenthesis",
+      "before": ["run(", "first,", "second", ")"],
+      "after": ["run(", "    first,", "    second", ")"]
+    },
+    {
+      "name": "multi-line parameters",
+      "before": ["fun greet(", "name: String,", "greeting: String", ") {", "}"],
+      "after": ["fun greet(", "    name: String,", "    greeting: String", ") {", "}"]
+    },
+    {
+      "name": "classes, objects, and enum entries",
+      "before": ["class A {", "val x = 1", "fun f() {}", "object O {", "fun g() {}", "}", "enum class E {", "ONE,", "TWO", "}", "}"],
+      "after": ["class A {", "    val x = 1", "    fun f() {}", "    object O {", "        fun g() {}", "    }", "    enum class E {", "        ONE,", "        TWO", "    }", "}"]
+    },
+    {
+      "name": "line comments indent like code",
+      "before": ["fun greet() {", "// note", "run() // trailing", "}"],
+      "after": ["fun greet() {", "    // note", "    run() // trailing", "}"]
+    },
+    {
+      "name": "only the marked lines change",
+      "before": ["fun greet() {", "‸run()", "stop()‸", "sleep()", "}"],
+      "after": ["fun greet() {", "    run()", "    stop()", "sleep()", "}"]
+    },
+    {
+      "name": "blank lines among several stay as they are",
+      "before": ["fun greet() {", "run()", "", "stop()", "}"],
+      "after": ["fun greet() {", "    run()", "", "    stop()", "}"]
+    }
+  ]
+}

@@ -10,6 +10,7 @@ import { LANGUAGES as ini } from "../../../extensions/@knot/language-ini/src/lan
 import { LANGUAGES as java } from "../../../extensions/@knot/language-java/src/languages.js";
 import { LANGUAGES as json } from "../../../extensions/@knot/language-json/src/languages.js";
 import { LANGUAGES as just } from "../../../extensions/@knot/language-just/src/languages.js";
+import { LANGUAGES as kotlin } from "../../../extensions/@knot/language-kotlin/src/languages.js";
 import { LANGUAGES as lua } from "../../../extensions/@knot/language-lua/src/languages.js";
 import { LANGUAGES as make } from "../../../extensions/@knot/language-make/src/languages.js";
 import { LANGUAGES as markdown } from "../../../extensions/@knot/language-markdown/src/languages.js";
@@ -25,9 +26,9 @@ import { LANGUAGES as xml } from "../../../extensions/@knot/language-xml/src/lan
 import { LANGUAGES as yaml } from "../../../extensions/@knot/language-yaml/src/languages.js";
 import { testLanguageSet } from "./languages.js";
 
-testLanguageSet([...c, ...css, ...dockerfile, ...go, ...html, ...ini, ...java, ...json, ...just, ...lua, ...make, ...markdown, ...python, ...ruby, ...rust, ...shellscript, ...sql, ...swift, ...toml, ...typescript, ...xml, ...yaml]);
+testLanguageSet([...c, ...css, ...dockerfile, ...go, ...html, ...ini, ...java, ...json, ...just, ...kotlin, ...lua, ...make, ...markdown, ...python, ...ruby, ...rust, ...shellscript, ...sql, ...swift, ...toml, ...typescript, ...xml, ...yaml]);
 
-const bundled = [...c, ...css, ...dockerfile, ...go, ...html, ...ini, ...java, ...json, ...just, ...lua, ...make, ...markdown, ...python, ...ruby, ...rust, ...shellscript, ...sql, ...swift, ...toml, ...typescript, ...xml, ...yaml];
+const bundled = [...c, ...css, ...dockerfile, ...go, ...html, ...ini, ...java, ...json, ...just, ...kotlin, ...lua, ...make, ...markdown, ...python, ...ruby, ...rust, ...shellscript, ...sql, ...swift, ...toml, ...typescript, ...xml, ...yaml];
 
 test("common file names, extensions, and interpreters are claimed", () => {
   const claimed = (key: "fileNames" | "fileExtensions" | "interpreters", value: string) =>
@@ -53,6 +54,7 @@ test("common file names, extensions, and interpreters are claimed", () => {
     ["python", "interpreters", "pypy3"],
     ["ruby", "fileNames", "Gemfile"],
     ["ruby", "fileExtensions", "rake"],
+    ["kotlin", "fileExtensions", "kts"],
     ["markdown", "fileExtensions", "mkdn"],
     ["xml", "fileExtensions", "csproj"],
     ["xml", "fileExtensions", "svg"],

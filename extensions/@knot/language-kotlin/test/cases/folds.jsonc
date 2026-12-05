@@ -1,0 +1,67 @@
+// Fold region cases, run through an editor view on each listed language. A
+// regions case lists the regions of `before` as `first-last` pairs of 0-based
+// lines, both included, ordered by first line and then outermost first.
+{
+  "languages": ["kotlin"],
+  "regions": [
+    {
+      "name": "functions fold and leave their closing brace visible",
+      "before": [
+        "fun greet() {",
+        "    run()",
+        "    stop()",
+        "}"
+      ],
+      "after": ["0-2"]
+    },
+    {
+      "name": "classes fold around their members",
+      "before": [
+        "class Greeter {",
+        "    fun greet() {",
+        "        run()",
+        "    }",
+        "}"
+      ],
+      "after": ["0-3", "1-2"]
+    },
+    {
+      "name": "when expressions and their entries fold",
+      "before": [
+        "fun f() {",
+        "    when (x) {",
+        "        1 -> {",
+        "            run()",
+        "        }",
+        "        else -> stop()",
+        "    }",
+        "}"
+      ],
+      "after": ["0-6", "1-5", "2-3"]
+    },
+    {
+      "name": "conditionals fold through their else",
+      "before": [
+        "fun f() {",
+        "    if (ready) {",
+        "        run()",
+        "    } else {",
+        "        stop()",
+        "    }",
+        "}"
+      ],
+      "after": ["0-5", "1-2", "3-4"]
+    },
+    {
+      "name": "imports and block comments fold",
+      "before": [
+        "/* one",
+        "   two */",
+        "import foo.Bar",
+        "import foo.Baz",
+        "fun f() {}"
+      ],
+      "after": ["0-1", "2-3"]
+    }
+  ]
+}

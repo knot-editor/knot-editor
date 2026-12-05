@@ -25,6 +25,7 @@ fn bundled_packages_load_with_product_discovery(cx: &mut TestAppContext) {
         "@knot/language-java",
         "@knot/language-json",
         "@knot/language-just",
+        "@knot/language-kotlin",
         "@knot/language-lua",
         "@knot/language-make",
         "@knot/language-markdown",

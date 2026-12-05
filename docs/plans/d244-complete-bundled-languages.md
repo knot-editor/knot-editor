@@ -335,10 +335,23 @@ after the documentation patterns it would otherwise lose to, and the removed
 `else`/`elsif` counterparts; indents add `(string) @indent.auto` and
 `(ERROR "def") @indent.begin`. A bare `elsif` outdents only on reindent.
 
-### 19. Kotlin
+### 19. Kotlin 🚧
 
-New language `kotlin` claiming `*.kt` and `*.kts`. Full bar. Record the
-grammar size, and flag it before continuing if it's large.
+Done: `kotlin` (fwcd/tree-sitter-kotlin 0.3.8, 23.6 MB `parser.c`, 3.9 MB
+compiled — over the ~3 MB flag, but the only grammar nvim-treesitter targets;
+the tree-sitter-grammars fork is an incompatible rewrite) claiming `*.kt` and
+`*.kts`, with comments, brackets, indents, folds, and symbols for packages,
+classes, interfaces, objects, functions, methods, properties, fields, enum
+entries, type aliases, and constructors; no injections or setting defaults.
+
+Queries start from nvim-treesitter's, with `#lua-match?` as `#match?`,
+`@spell` dropped, the whole string literal first so interpolation paints over
+it, and `..<` split into `..` plus `<` with `!is` and `!in` added, matching
+the 0.3.8 tokens. `Greeter(name)` paints as a call, since only annotations
+produce a constructor node. Symbols list `enum` classes as classes and `catch`
+parameters as variables, matching the grammar's shapes. Indents mark
+statement-level nodes, never bodies; a bare `->` indents its body through
+error recovery.
 
 Review gate: `just check`, then edit a Kotlin file and a `build.gradle.kts`.
 

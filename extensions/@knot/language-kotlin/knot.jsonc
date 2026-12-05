@@ -1,0 +1,11 @@
+{
+  // Bundled Kotlin syntax highlighting.
+  "name": "@knot/language-kotlin",
+  "apiVersion": 1,
+  "version": "0.1.0",
+  "main": "dist/main.js",
+  "displayName": "Kotlin",
+  "description": "Syntax highlighting and editing for Kotlin.",
+  "author": "Knot",
+  "license": "GPL-3.0-or-later AND Apache-2.0",
+}
