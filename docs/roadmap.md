@@ -13,7 +13,7 @@ Every item has the same shape:
 - **Description** says what is missing today and when it becomes worth doing,
   then what to build.
 
-The next unused ID is **D269**, and for bugs **B003**; take it for a new item and bump this line.
+The next unused ID is **D271**, and for bugs **B003**; take it for a new item and bump this line.
 
 Each section is ordered so that an item comes after the items it depends on,
 wherever the sections allow it. Items with no dependencies are ordered by
@@ -28,6 +28,7 @@ point.
 
 ## Next up
 
+- D269 — Move Line keeps anchors on the moved text.
 - D244 — Complete bundled languages.
 - D243 — Git languages and Knot as the git editor.
 - D247 — Changes inside a line.
@@ -502,6 +503,17 @@ These build on [version control](architecture/version-control.md).
     sets, which also need D089 (D116).
 
 ### Editing and languages
+
+- **D269 — Move Line keeps anchors on the moved text**
+  - Depends on: none
+  - Description: Move Line Up/Down swaps lines by deleting the neighbouring
+    line and reinserting its text, so anything anchored there loses it: a
+    bookmark on the line above is dropped by Move Up, and one on the line
+    below lands on the moved block's last line with Move Down (or is dropped
+    at the end of the file). Add a buffer edit that moves text, like
+    IntelliJ's `moveText`, so anchored ranges travel with it, and report the
+    move in `BufferChange` so the bookmarks package's `follow` maps its spans
+    the same way.
 
 - **D088 — VS Code, Zed, IntelliJ, and Sublime keymap presets**
   - Depends on: none
