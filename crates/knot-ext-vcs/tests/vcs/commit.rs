@@ -1,5 +1,5 @@
-//! The commit panel of the Changes tool window over temporary repositories
-//! made with the `git` program.
+//! Committing from the panel of the Changes tool window through the Git
+//! backend, over temporary repositories made with the `git` program.
 use std::path::Path;
 
 use gpui::TestAppContext;
@@ -41,7 +41,6 @@ fn show(
     write(root, "new.txt", "new\n");
 
     let product = TestProduct::launch_windowed(knot_ext_vcs::PACKAGES, cx);
-    product.watch_files(cx);
     let window = product.active_window(cx);
     window.set_roots(&[&uri(root)], cx);
     let tree = window.tree("vcs.changes.tree", cx);
@@ -215,51 +214,6 @@ fn a_failing_hook_keeps_the_draft_and_shows_in_the_output(cx: &mut TestAppContex
     let output = window.tool_text("vcs.output", cx).unwrap();
     assert!(output.contains("message rejected by hook"), "{output}");
     assert!(output.contains("Failed"), "{output}");
-}
-
-#[gpui::test]
-fn the_focus_command_reaches_the_message_editor(cx: &mut TestAppContext) {
-    let (_product, window, tree, _directory) = show(true, cx);
-    tree.focus(cx);
-    assert!(!window.tool_editor_focused(TOOL, cx));
-    window.press(
-        if cfg!(target_os = "macos") {
-            "secondary-alt-c"
-        } else {
-            "ctrl-alt-c"
-        },
-        cx,
-    );
-    wait_until(cx, |cx| window.tool_editor_focused(TOOL, cx));
-}
-
-#[gpui::test]
-fn the_history_picker_recalls_an_earlier_message(cx: &mut TestAppContext) {
-    let (_product, window, _tree, directory) = show(true, cx);
-    let root = directory.path();
-    write_message(&window, "First", cx);
-    window.run_command("vcs.commit", cx);
-    wait_until_eq(cx, |_| subjects(root), ["First", "base"]);
-    wait_until(cx, |cx| window.tool_editors(TOOL, cx)[0].is_empty());
-    write(root, "a.txt", "a3\n");
-    git(root, &["add", "a.txt"]);
-    wait_until(cx, |cx| window.tool_editors(TOOL, cx)[0].is_empty());
-    write_message(&window, "Second", cx);
-    window.run_command("vcs.commit", cx);
-    wait_until_eq(cx, |_| subjects(root), ["Second", "First", "base"]);
-    wait_until(cx, |cx| window.tool_editors(TOOL, cx)[0].is_empty());
-
-    window.focus_tool_editor(TOOL, cx);
-    window.press("ctrl-m", cx);
-    wait_until_eq(cx, |cx| window.picker_labels(cx), ["Second", "First"]);
-    window.type_input("First", cx);
-    wait_until_eq(cx, |cx| window.picker_labels(cx), ["First"]);
-    window.press("enter", cx);
-    wait_until_eq(
-        cx,
-        |cx| window.tool_editors(TOOL, cx).swap_remove(0),
-        "First",
-    );
 }
 
 /// Opens `a.txt` and types `text` at its start, unsaved.

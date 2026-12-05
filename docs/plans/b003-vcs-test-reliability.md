@@ -89,7 +89,29 @@ Excluded: changing how the product runs git for users; CI retries.
    `advance(DEBOUNCE)`; the re-run `vcs.stageFile` and the `diffhunks.rs`
    sleep loop are gone. A six-way parallel run under CPU load passed.
 
-4. **Fake backend and test split.**
+4. 🚧 **Fake backend and test split.**
+   - Done: `tests/vcs/fake.js` and `fake.rs` (`TestWindow::run_command_json`
+     scripts it). Moved to the fake: `changes.rs`, `decorations.rs`,
+     `diffhunks.rs`, `panel.rs` (focus and history from `commit.rs`), and
+     `gutter.rs`/`popup.rs`, which gained staged-dim, baseline-gone,
+     Stage/Unstage File calls, and popup hunk-action tests. Real git without
+     the watcher: `git.rs` (baselines), `staging.rs` (Changes actions from
+     `changes.rs`; Stage Hunk and Stage/Unstage File from `git.rs`),
+     `commit.rs`, `ref.rs`. Watcher smoke tests in `watch.rs`: commit and
+     soft reset, branch switch, staging, deleting `.git` (from `git.rs`),
+     disk edits and ignored output (from `decorations.rs`), checkout on the
+     status bar (from `ref.rs`).
+   - Removed: `diff.rs` (a step of `gutter.rs` Show Changes);
+     `staging_a_file_outside_knot_gives_a_new_file_its_baseline` (an index
+     baseline is `git.rs`, an index change seen is `watch.rs`);
+     `an_unstaged_diff_compares_the_index_with_the_working_file` (the
+     click test shows it over the fake; Git's baseline is `git.rs`).
+   - Run time: 157 tests in 7.3 s (70 s summed) before, 158 in 5.9 s (57 s)
+     after.
+   - Found while porting: an open diff missed a change that arrived while it
+     opened; fixed in `filediff.ts` with a JS test.
+   - Left for checkpoint 5: the flapper still re-runs `vcs.stageFile` until
+     the untracked file's repository resolves, which nothing visible shows.
    - Deliverables: the shared scriptable fake backend package (test-only);
      `@knot/vcs` behavior tests moved to it; real-git tests reduced to
      `@knot/git` correctness and a few watcher smoke tests; a list of the

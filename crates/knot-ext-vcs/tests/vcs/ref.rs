@@ -78,27 +78,6 @@ fn a_detached_head_is_the_short_commit(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn the_status_bar_follows_a_checkout_made_with_git_at_its_right_end(cx: &mut TestAppContext) {
-    let directory = resolved_tempdir();
-    let root = directory.path();
-    repository(root, &[("a.txt", b"a\n")]);
-    let (product, window) = launch(cx);
-    // The checkout needs the operating system's file events.
-    product.watch_files(cx);
-    window.set_roots(&[&uri(root)], cx);
-    let shows = |text: &str, cx: &mut TestAppContext| {
-        let (_, right) = window.status_bar(cx);
-        right.last().is_some_and(|item| item == text)
-    };
-    wait_until(cx, |cx| shows("main", cx));
-
-    git(root, &["checkout", "-q", "--detach"]);
-    let short = git(root, &["rev-parse", "--short", "HEAD"]);
-    wait_until(cx, |cx| shows(&short, cx));
-    assert!(!shows("main", cx));
-}
-
-#[gpui::test]
 fn the_answer_carries_the_command_the_item_runs(cx: &mut TestAppContext) {
     let directory = tempfile::tempdir().unwrap();
     repository(directory.path(), &[("a.txt", b"a\n")]);
@@ -156,8 +135,7 @@ fn a_workspace_with_several_repositories_names_the_repository(cx: &mut TestAppCo
     let second = resolved_tempdir();
     repository(first.path(), &[("a.txt", b"a\n")]);
     repository(second.path(), &[("a.txt", b"a\n")]);
-    let (product, window) = launch(cx);
-    product.watch_files(cx);
+    let (_product, window) = launch(cx);
     window.set_roots(&[&uri(first.path()), &uri(second.path())], cx);
     let name = first.path().file_name().unwrap().to_str().unwrap();
     let expected = format!("{name} › main");

@@ -17,6 +17,14 @@ pub(crate) fn package(name: &str) -> knot_bundled::BundledSource {
         .unwrap()
 }
 
+/// The bundled package `name` of the workbench crate, such as `@knot/explorer`.
+pub(crate) fn workbench_package(name: &str) -> knot_bundled::BundledSource {
+    *knot_ext_workbench::PACKAGES
+        .iter()
+        .find(|package| package.manifest.contains(&format!("\"name\": \"{name}\"")))
+        .unwrap()
+}
+
 /// `@knot/diff`, `@knot/vcs`, the fake backend, and `extra`.
 pub(crate) fn packages(
     extra: &[knot_bundled::BundledSource],

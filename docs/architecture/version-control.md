@@ -418,8 +418,13 @@ not register.
 
 `extensions/@knot/vcs/test` runs `@knot/vcs` over an in-memory host, including
 moves and saves, which the product harness cannot drive. `crates/knot-ext-vcs/tests`
-runs the packages in the launched product: `gutter.rs` over a fixed-baseline
-backend, and `git.rs`, `diff.rs`, `status.rs`, `decorations.rs`, `ref.rs`, `branches.rs`, and
-`changes.rs` over temporary repositories. A test that reads `git status` must set
-`GIT_OPTIONAL_LOCKS=0`, or it takes the index lock and races the extension's
-writes. A missing `git` is untested.
+runs the packages in the launched product in three tiers. `@knot/vcs` behavior
+(gutter, popup, diff toolbar, Changes view, decorations, commit panel) runs
+over `fake.js`, an in-memory backend that hidden `test.vcs.*` commands script
+and that records what it is asked to change. `@knot/git` correctness
+(baselines, staging, commits, status, ref, branches, stash, remotes) runs over
+temporary repositories without the file watcher, since Git reports its own
+writes. `watch.rs` keeps the few tests of changes made outside Knot, which
+need the watcher. The tests' `repo.rs` runs git isolated from the machine's
+config, with `GIT_OPTIONAL_LOCKS=0`, so its reads never take the index lock
+the extension's writes need. A missing `git` is untested.

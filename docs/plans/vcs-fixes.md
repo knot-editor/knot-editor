@@ -50,7 +50,7 @@ Excluded: detecting renames that are not staged; queuing operations.
   as `parseStatus` and `parseGroups` do in `extensions/@knot/git/src/status.ts`,
   and use it in both places.
 - Validation: a parser unit test in `extensions/@knot/git/test`; a product test
-  in `crates/knot-ext-vcs/tests/vcs/git.rs` (or `diff.rs`) that does a `git mv`
+  in `crates/knot-ext-vcs/tests/vcs/git.rs` and `staging.rs` that does a `git mv`
   plus an edit, checks that the gutter shows only the edit, and stages a hunk.
 - Review gate: `git mv` a file in a scratch repository, edit it, and look at
   the gutter, Show Hunk, and the Changes view's diff.
@@ -67,7 +67,7 @@ Excluded: detecting renames that are not staged; queuing operations.
   `extensions/@knot/vcs/src/filediff.ts` `update` passes the option only when
   `base` differs from `shown.base`. Update the diff package section of
   `docs/architecture/version-control.md`.
-- Validation: a product test in `crates/knot-ext-vcs/tests/vcs/diff.rs` (or
+- Validation: a product test in `crates/knot-ext-vcs/tests/vcs/diffhunks.rs` (or
   `compare.rs`) where the HEAD and index hunks lie in different places, which
   checks the hidden folds after the toggle and that a staging refresh keeps
   a fold the user expanded.
@@ -85,7 +85,7 @@ Excluded: detecting renames that are not staged; queuing operations.
   `remotes.ts`, which keeps its `busy` label on the ref item. Set the
   `git.busy` context key and declare the conditions with whatever API D250
   delivers. Update `docs/architecture/version-control.md` (Git actions).
-- Validation: a product test in `crates/knot-ext-vcs/tests/vcs/changes.rs`
+- Validation: a product test in `crates/knot-ext-vcs/tests/vcs/staging.rs`
   that holds an operation open, for example with a hook or a slow fetch remote,
   and checks that a second action is disabled and refused.
 - Review gate: run Stage All on a large group and try Stage on a file, Commit,

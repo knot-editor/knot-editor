@@ -10,12 +10,15 @@ mod diffhunks;
 mod fake;
 mod git;
 mod gutter;
+mod panel;
 mod popup;
 mod r#ref;
 mod remotes;
 mod repo;
+mod staging;
 mod stash;
 mod status;
+mod watch;
 
 /// The original and modified texts of the diff's composite tab, if one is open.
 pub(crate) fn texts(

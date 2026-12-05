@@ -1,0 +1,196 @@
+//! Changes made outside Knot with the `git` program or on disk, which only
+//! the operating system's file events report: the gutter, the explorer's
+//! decorations, and the status bar follow them.
+use std::path::Path;
+
+use gpui::TestAppContext;
+
+use super::repo::{git, git_trimmed, repository};
+use knot::test_support::{
+    TestProduct, TestTree, TestWindow, resolved_tempdir, wait_until, wait_until_eq,
+};
+
+const BASE: &str = "a\nb\nc\nd\n";
+
+fn uri(path: &Path) -> String {
+    url::Url::from_file_path(path).unwrap().to_string()
+}
+
+fn bars(window: &TestWindow, cx: &mut TestAppContext) -> Vec<(usize, &'static str, String)> {
+    window.gutter_bars(0, cx)
+}
+
+/// A watching window showing `file.txt` of a repository whose HEAD holds
+/// `BASE`, written as `text`, once its marks are `marks`.
+fn open(
+    directory: &Path,
+    text: &str,
+    marks: &[(usize, &'static str, String)],
+    cx: &mut TestAppContext,
+) -> (TestProduct, TestWindow) {
+    repository(directory, &[("file.txt", BASE.as_bytes())]);
+    std::fs::write(directory.join("file.txt"), text).unwrap();
+    let product = TestProduct::launch(knot_ext_vcs::PACKAGES, cx);
+    product.watch_files(cx);
+    let window = product.active_window(cx);
+    window.set_roots(&[&uri(directory)], cx);
+    window.open_path(&directory.join("file.txt"), cx);
+    wait_until_eq(cx, |cx| bars(&window, cx), marks);
+    (product, window)
+}
+
+fn mark(line: usize, color: &str) -> (usize, &'static str, String) {
+    (line, "bar", color.to_owned())
+}
+
+#[gpui::test]
+fn a_commit_clears_the_marks_and_a_soft_reset_brings_them_back(cx: &mut TestAppContext) {
+    let directory = resolved_tempdir();
+    let added = [mark(4, "diff.added")];
+    let (_product, window) = open(directory.path(), "a\nb\nc\nd\ne\n", &added, cx);
+    git(directory.path(), &["commit", "-q", "-a", "-m", "more"]);
+    wait_until(cx, |cx| bars(&window, cx).is_empty());
+    // The soft reset leaves the index holding the line.
+    git(directory.path(), &["reset", "-q", "--soft", "HEAD~1"]);
+    wait_until_eq(cx, |cx| bars(&window, cx), [mark(4, "diff.added.staged")]);
+}
+
+#[gpui::test]
+fn a_branch_switch_changes_the_baseline(cx: &mut TestAppContext) {
+    let directory = resolved_tempdir();
+    let added = [mark(4, "diff.added")];
+    let (_product, window) = open(directory.path(), "a\nb\nc\nd\ne\n", &added, cx);
+    // A branch whose file already has the added line, reached without
+    // touching the working tree.
+    git(directory.path(), &["branch", "other"]);
+    git(directory.path(), &["checkout", "-q", "other"]);
+    git(directory.path(), &["commit", "-q", "-a", "-m", "more"]);
+    wait_until(cx, |cx| bars(&window, cx).is_empty());
+    git(
+        directory.path(),
+        &["symbolic-ref", "HEAD", "refs/heads/main"],
+    );
+    // The index still holds the line.
+    wait_until_eq(cx, |cx| bars(&window, cx), [mark(4, "diff.added.staged")]);
+}
+
+#[gpui::test]
+fn staging_dims_the_hunks_and_unstaging_restores_them(cx: &mut TestAppContext) {
+    let directory = resolved_tempdir();
+    let modified = [mark(1, "diff.modified")];
+    let (_product, window) = open(directory.path(), "a\nB\nc\nd\n", &modified, cx);
+    git(directory.path(), &["add", "file.txt"]);
+    wait_until_eq(
+        cx,
+        |cx| bars(&window, cx),
+        [mark(1, "diff.modified.staged")],
+    );
+    git(directory.path(), &["reset", "-q", "file.txt"]);
+    wait_until_eq(cx, |cx| bars(&window, cx), modified);
+}
+
+#[gpui::test]
+fn deleting_the_repository_ends_the_gutter(cx: &mut TestAppContext) {
+    let directory = resolved_tempdir();
+    let added = [mark(4, "diff.added")];
+    let (_product, window) = open(directory.path(), "a\nb\nc\nd\ne\n", &added, cx);
+    std::fs::remove_dir_all(directory.path().join(".git")).unwrap();
+    wait_until(cx, |cx| bars(&window, cx).is_empty());
+}
+
+#[gpui::test]
+fn the_status_bar_follows_a_checkout_at_its_right_end(cx: &mut TestAppContext) {
+    let directory = resolved_tempdir();
+    let root = directory.path();
+    repository(root, &[("a.txt", b"a\n")]);
+    let product = TestProduct::launch(knot_ext_vcs::PACKAGES, cx);
+    product.watch_files(cx);
+    let window = product.active_window(cx);
+    window.set_roots(&[&uri(root)], cx);
+    let shows = |text: &str, cx: &mut TestAppContext| {
+        let (_, right) = window.status_bar(cx);
+        right.last().is_some_and(|item| item == text)
+    };
+    wait_until(cx, |cx| shows("main", cx));
+
+    git(root, &["checkout", "-q", "--detach"]);
+    let short = git_trimmed(root, &["rev-parse", "--short", "HEAD"]);
+    wait_until(cx, |cx| shows(&short, cx));
+}
+
+type Decoration = Option<(Option<String>, Option<String>, Option<String>)>;
+
+fn row(tree: &TestTree, label: &str, cx: &mut TestAppContext) -> Decoration {
+    let id = tree.row_id(label, cx)?;
+    tree.decoration(&id, cx)
+}
+
+/// A watching window whose explorer shows `src` of a repository holding
+/// `src/lib.txt` and ignoring `build/`.
+fn explore(cx: &mut TestAppContext) -> (TestProduct, TestTree, tempfile::TempDir) {
+    let directory = resolved_tempdir();
+    repository(
+        directory.path(),
+        &[("src/lib.txt", b"lib\n"), (".gitignore", b"build/\n")],
+    );
+    let mut packages = knot_ext_vcs::PACKAGES.to_vec();
+    packages.push(super::fake::workbench_package("@knot/explorer"));
+    let product = TestProduct::launch(Box::leak(packages.into_boxed_slice()), cx);
+    product.watch_files(cx);
+    let window = product.active_window(cx);
+    window.set_roots(&[&uri(directory.path())], cx);
+    let tree = window.tree("builtin.explorer", cx);
+    wait_until(cx, |cx| tree.labels(cx).iter().any(|label| label == "src"));
+    tree.gesture("src", "click", cx);
+    wait_until(cx, |cx| {
+        tree.labels(cx).iter().any(|label| label == "lib.txt")
+    });
+    (product, tree, directory)
+}
+
+#[gpui::test]
+fn an_edit_and_a_new_file_on_disk_update_the_explorer(cx: &mut TestAppContext) {
+    let (_product, tree, directory) = explore(cx);
+    let root = directory.path();
+    // Neither change goes through git, so no metadata watch reports it.
+    std::fs::write(root.join("src/lib.txt"), "edited\n").unwrap();
+    std::fs::write(root.join("src/second.txt"), "second\n").unwrap();
+    let modified = Some((
+        Some("vcs.modified".to_owned()),
+        Some("text:M".to_owned()),
+        Some("Modified".to_owned()),
+    ));
+    let untracked = Some((
+        Some("vcs.untracked".to_owned()),
+        Some("text:U".to_owned()),
+        Some("Untracked".to_owned()),
+    ));
+    wait_until_eq(
+        cx,
+        |cx| (row(&tree, "lib.txt", cx), row(&tree, "second.txt", cx)),
+        (modified, untracked),
+    );
+
+    std::fs::write(root.join("src/lib.txt"), "lib\n").unwrap();
+    std::fs::remove_file(root.join("src/second.txt")).unwrap();
+    wait_until_eq(
+        cx,
+        |cx| (row(&tree, "lib.txt", cx), row(&tree, "second.txt", cx)),
+        (None, None),
+    );
+}
+
+#[gpui::test]
+fn output_in_an_ignored_folder_shows_nothing(cx: &mut TestAppContext) {
+    let (_product, tree, directory) = explore(cx);
+    let root = directory.path();
+    std::fs::create_dir_all(root.join("build")).unwrap();
+    std::fs::write(root.join("build/out.txt"), "out\n").unwrap();
+    // A later change is seen, which means the ignored one was settled before it.
+    std::fs::write(root.join("src/lib.txt"), "edited\n").unwrap();
+    wait_until(cx, |cx| row(&tree, "lib.txt", cx).is_some());
+    assert!(
+        tree.row_id("build", cx)
+            .is_none_or(|id| tree.decoration(&id, cx).is_none())
+    );
+}
