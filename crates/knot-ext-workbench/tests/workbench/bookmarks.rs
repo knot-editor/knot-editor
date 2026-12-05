@@ -151,6 +151,25 @@ fn bookmarks_survive_a_reload_at_the_lines_unsaved_edits_moved_them_to(cx: &mut 
 }
 
 #[gpui::test]
+fn closing_without_saving_returns_bookmarks_to_the_saved_lines(cx: &mut TestAppContext) {
+    let (product, window, directory) = show("one\ntwo\nthree\n", cx);
+    caret_at(&window, 5, cx);
+    window.run_command(TOGGLE, cx);
+    wait_until(cx, |cx| lines(&window, cx) == [1]);
+    caret_at(&window, 0, cx);
+    window.type_input("zero\n", cx);
+    wait_until(cx, |cx| lines(&window, cx) == [2]);
+
+    let close = window.start_command(CLOSE_TAB, cx);
+    wait_until(cx, |cx| cx.has_pending_prompt());
+    cx.simulate_prompt_answer("Don't Save");
+    close.finish(cx);
+    wait_until(cx, |_| stored_lines(&product) == [1.0]);
+    window.open_path(&directory.path().join("file.txt"), cx);
+    wait_until(cx, |cx| lines(&window, cx) == [1]);
+}
+
+#[gpui::test]
 fn a_shorter_file_clamps_a_bookmark_to_its_last_line(cx: &mut TestAppContext) {
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("file.txt");

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { categorize, clampColumn, clampLine, fromRecord, offsetInText, toRecord, deletesLine, follow, inFile, neighbor, place, reread, sameIdentity, UNKNOWN_LINES, type Bookmark, type Lines, type Placement } from "../src/model.js";
+import { categorize, clampColumn, clampLine, fromRecord, offsetInText, toRecord, deletesLine, follow, inFile, neighbor, place, reread, restoreSaved, sameIdentity, UNKNOWN_LINES, type Bookmark, type Lines, type Placement } from "../src/model.js";
 
 const at = (uri: string, line: number, name?: string): Placement => ({
   uri, line, column: 0, text: `line ${line}`, ...(name === undefined ? {} : { name }),
@@ -106,6 +106,14 @@ test("lines read from the buffer replace followed ones only at the same revision
   assert.equal(reread(UNKNOWN_LINES, read), read);
   const current: Lines = { at: 3, spans: new Map([["a", { start: 0, end: 4 }]]) };
   assert.equal(reread(current, read), read);
+});
+
+test("discarding unsaved edits returns a file's saved bookmarks to their lines", () => {
+  const at = (id: string, uri: string, line: number): Bookmark => ({ id, uri, line, column: 0, text: `line ${line}` });
+  const saved = [at("1", "file:///a", 1)];
+  const list = [at("1", "file:///a", 3), at("2", "file:///a", 5), at("3", "file:///b", 3)];
+  assert.deepEqual(restoreSaved(list, "file:///a", saved), [at("1", "file:///a", 1), at("2", "file:///a", 5), at("3", "file:///b", 3)]);
+  assert.deepEqual(restoreSaved(list, "file:///b", saved), list, "a bookmark moved to another file stays there");
 });
 
 test("a line past the end clamps to the last line and a column past it to the start", () => {

@@ -45,6 +45,16 @@ export function inFile(list: readonly Bookmark[], uri: string): Bookmark[] {
     .sort((a, b) => a.line - b.line || a.column - b.column);
 }
 
+/** The bookmarks after unsaved edits to `uri` are discarded: those `saved`
+ * lists return to where they were in the saved text. */
+export function restoreSaved(list: readonly Bookmark[], uri: string, saved: readonly Bookmark[]): Bookmark[] {
+  const before = new Map(saved.map((bookmark) => [bookmark.id, bookmark]));
+  return list.map((bookmark) => {
+    const old = bookmark.uri === uri ? before.get(bookmark.id) : undefined;
+    return old === undefined ? bookmark : { ...bookmark, line: old.line, column: old.column, text: old.text };
+  });
+}
+
 /** The bookmark after (or before) `line` among those of one file, wrapping
  * around; null when the file has none. A bookmark on `line` itself is skipped
  * unless it is the only one. */

@@ -5,7 +5,7 @@ import { commands, documents, files, icons, keymaps, storage, windows, workbench
 import type { Buffer, BufferChange, CommandContext, ContributionCommand, DocumentId, DocumentInfo, EditorContribution, EditorViewState, Mark, ViewRegistration, ViewTarget, WindowTarget } from "knot";
 import { defineColors, MARKER_COLOR } from "./colors.js";
 import { bookmarks as contract } from "./contract.js";
-import { categorize, clampColumn, clampLine, follow, fromRecord, inFile, isGlobalName, neighbor, offsetInText, place, RECORD_KEY, reread, sameIdentity, toRecord, UNKNOWN_LINES, type Bookmark, type Category, type Lines, type Placement, type Span } from "./model.js";
+import { categorize, clampColumn, clampLine, follow, fromRecord, inFile, isGlobalName, neighbor, offsetInText, place, RECORD_KEY, reread, restoreSaved, sameIdentity, toRecord, UNKNOWN_LINES, type Bookmark, type Category, type Lines, type Placement, type Span } from "./model.js";
 import { childRows, parentIds, PICKER_REMOVE, PICKER_SECTIONS, pickerRows, REMOVE_ICON, VIEW_ID } from "./rows.js";
 
 export const TOGGLE = "bookmarks.toggle";
@@ -24,6 +24,12 @@ type Live = {
   readonly marks: Map<string, Mark>;
   /** The lines the bookmarks are on. */
   lines: Lines;
+  dirty: boolean;
+  /** The revision of the saved text, or -1 when unknown. */
+  savedRevision: number;
+  /** The file's bookmarks as of the saved text, which closing without saving
+   * returns to. */
+  saved: Bookmark[];
   /** Operations on one document take turns. */
   turn: Promise<void>;
   /** Stops following the buffer's edits. */
@@ -166,6 +172,7 @@ async function sync(document: Live) {
     const replacement = updated.get(bookmark.id);
     return replacement === undefined ? [bookmark] : replacement === null ? [] : [replacement];
   });
+  if (after.revision === revision && revision === document.savedRevision) document.saved = inFile(bookmarks, document.uri);
   try {
     await buffer.contributions.replace(items, { ifRevision: revision });
   } catch (error) {
@@ -186,7 +193,7 @@ async function dropDeleted(document: Live, change: BufferChange) {
 }
 
 async function attach(info: DocumentInfo, uri: string): Promise<Live> {
-  const document: Live = { id: info.id, uri, buffer: info.buffer, marks: new Map(), lines: UNKNOWN_LINES, turn: Promise.resolve(), stop: null };
+  const document: Live = { id: info.id, uri, buffer: info.buffer, marks: new Map(), lines: UNKNOWN_LINES, dirty: info.dirty, savedRevision: info.dirty ? -1 : info.revision, saved: [], turn: Promise.resolve(), stop: null };
   live.set(info.id, document);
   document.stop = await info.buffer.onDidChange((change) =>
     exclusive(document, async () => {
@@ -563,18 +570,23 @@ export async function start() {
   await registerView();
   await documents.track(async (info, tracked) => {
     let document: Live | null = null;
-    const follow = async (uri: string | null) => {
-      if (uri !== null && document === null) document = await attach(info, uri);
+    const attachOnce = async (now: DocumentInfo) => {
+      if (now.resourceUri !== null && document === null) document = await attach(now, now.resourceUri);
     };
-    await follow(info.resourceUri);
+    await attachOnce(info);
     tracked.onDidChange((now, before) => {
       const current = document;
-      if (current === null) return follow(now.resourceUri);
+      if (current === null) return attachOnce(now);
       return exclusive(current, async () => {
         if (now.resourceUri !== null && now.resourceUri !== before.resourceUri) {
           bookmarks = bookmarks.map((bookmark) => (bookmark.uri === before.resourceUri ? { ...bookmark, uri: now.resourceUri! } : bookmark));
           current.uri = now.resourceUri;
           await sync(current);
+        }
+        current.dirty = now.dirty;
+        if (!now.dirty) {
+          current.savedRevision = now.revision;
+          current.saved = inFile(bookmarks, current.uri);
         }
         // A save or a revert settles the stored positions.
         await flush();
@@ -591,6 +603,11 @@ export async function start() {
         if (!isGone(error)) throw error;
       }
       live.delete(info.id);
+      // Closing a dirty document discards its unsaved edits.
+      await exclusive(current, async () => {
+        if (current.dirty) bookmarks = restoreSaved(bookmarks, current.uri, current.saved);
+      });
+      changed();
       await flush();
     });
   });
