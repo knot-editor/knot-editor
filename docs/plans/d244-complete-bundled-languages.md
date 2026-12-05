@@ -320,10 +320,29 @@ assigned to variables and table fields; no injections. `end` lines fold
 inclusively while `}` lines stay exclusive, and toggling a comment on a
 `--[[ ]]` line strips the shared `--` prefix.
 
-### 18. Ruby
+### 18. Ruby 🚧
 
-New language `ruby` claiming `*.rb`, `Gemfile`, `Rakefile`, `*.gemspec`, and
-`*.rake`, with interpreter `ruby`. Full bar.
+`ruby` uses `tree-sitter-ruby` (v0.23.1, 15 MB `parser.c`, 2.1 MB compiled)
+and claims `*.rb`, `*.gemspec`, `*.rake`, `Gemfile`, and `Rakefile` with the
+`ruby` interpreter.
+
+Done: comments (`#`, line only: `=begin` blocks must sit at column 0, so
+they are out of reach of the toggle), brackets, indents, folds, and symbols
+for classes, modules, methods, and top-level functions; no injections, no
+setting defaults.
+
+Queries start from nvim-treesitter's for the grammar, with `#lua-match?`
+rewritten to `#match?`/`#not-match?` and `@spell`/`@nospell` dropped. The
+shebang directive moves after the documentation patterns: the doc pattern
+matches every comment before the class, so it would otherwise paint the
+shebang as documentation. The `(setter …)` highlight is dropped: the node is
+gone from the grammar (`def x=` parses as a method). Folds add the loop,
+`begin`, `block`, and `else`/`elsif` counterparts nvim leaves out, each with
+the same `end` structure. Indents add Lua's two extras: `(string)
+@indent.auto` keeps Enter inside a string from indenting the continuation,
+and `(ERROR "def") @indent.begin` indents a method body typed before its
+`end`. A bare `elsif` typed without its condition is a parse error, so it
+outdents only on reindent, like Lua's `elseif`.
 
 Review gate: `just check`, then edit a Ruby class.
 
