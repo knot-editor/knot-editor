@@ -28,16 +28,21 @@ point.
 
 ## Next up
 
-- D269 — Move Line keeps anchors on the moved text.
 - D244 — Complete bundled languages.
-- D243 — Git languages and Knot as the git editor.
-- D247 — Changes inside a line.
 - D251 — Transient banners.
+- vsc-fixes
+- D269 — Move Line keeps anchors on the moved text.
+- D247 — Changes inside a line.
+- B002 - Opening a file reads it twice.
 - D253 — Leaner text search memory.
 - D259 — Close the small-file typing gap.
 - D270 — Detect the indentation width.
 - D021 — Web view surface for packages.
 - D271 — Markdown preview.
+- D243 — Git languages and Knot as the git editor.
+- D088 — VS Code keymap preset; the other presets are not needed for launch.
+- D061 — Start surface in the empty center.
+- D166 — Guided personal configuration.
 
 Remove an item from this list when it is done or dropped.
 
