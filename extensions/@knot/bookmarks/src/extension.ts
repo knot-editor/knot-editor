@@ -78,8 +78,15 @@ async function flush() {
   const record = toRecord(bookmarks);
   const json = JSON.stringify(record);
   if (json === written) return;
+  const previous = written;
   written = json;
-  await storage.write(RECORD_KEY, record);
+  try {
+    await storage.write(RECORD_KEY, record);
+  } catch (error) {
+    // The next flush writes it again.
+    if (written === json) written = previous;
+    throw error;
+  }
 }
 
 /** Writes the bookmarks soon, once edits stop for a moment. */
