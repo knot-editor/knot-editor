@@ -23,6 +23,11 @@ grammar!(
     tree_sitter_c
 );
 grammar!(
+    /// The cpp grammar.
+    CPP,
+    tree_sitter_cpp
+);
+grammar!(
     /// The css grammar.
     CSS,
     tree_sitter_css

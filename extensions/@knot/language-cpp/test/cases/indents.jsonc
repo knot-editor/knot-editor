@@ -1,0 +1,183 @@
+// Indentation cases, run through an editor view on each listed language.
+// Lines join with "\n" and "‸" marks the caret: one marker places it, two
+// select between them. A reindent case reindents the marked lines, or every
+// line without a marker, and expects `after`. An enter case presses Enter at
+// the marked selection, and a type case types `text` there one character
+// at a time, each expecting `after` with the caret at its marker.
+{
+  "languages": ["cpp"],
+  "type": [
+    {
+      "name": "a closing brace outdents its line",
+      "before": ["int f() {", "    if (x) {", "        run();", "        ‸", "    }", "}"],
+      "text": "}",
+      "after": ["int f() {", "    if (x) {", "        run();", "    }‸", "    }", "}"]
+    },
+    {
+      "name": "closing parentheses outdent",
+      "before": ["int f() {", "    run(", "        a,", "        b", "        ‸", "}"],
+      "text": ")",
+      "after": ["int f() {", "    run(", "        a,", "        b", "    )‸", "}"]
+    },
+    {
+      "name": "the function's own closing brace goes to column 0",
+      "before": ["int f() {", "    run();", "    ‸"],
+      "text": "}",
+      "after": ["int f() {", "    run();", "}‸"]
+    },
+    {
+      "name": "typing never indents a line further",
+      "before": ["int f() {", "    run();", "‸"],
+      "text": "}",
+      "after": ["int f() {", "    run();", "}‸"]
+    },
+    {
+      "name": "ordinary text does not move its line",
+      "before": ["int f() {", "        ‸", "}"],
+      "text": "run();",
+      "after": ["int f() {", "        run();‸", "}"]
+    },
+    {
+      "name": "a closer after other text does not move its line",
+      "before": ["int f() {", "    run(); ‸", "}"],
+      "text": "}",
+      "after": ["int f() {", "    run(); }‸", "}"]
+    },
+    {
+      "name": "inside a string nothing moves",
+      "before": ["int f() {", "    char *s = \"", "        ‸", "    \";", "}"],
+      "text": "}",
+      "after": ["int f() {", "    char *s = \"", "        }‸", "    \";", "}"]
+    }
+  ],
+  "enter": [
+    { "name": "after an unclosed opening brace", "before": ["int f() {‸"], "after": ["int f() {", "    ‸"] },
+    {
+      "name": "in an unclosed function body",
+      "before": ["int f() {", "    run();‸"],
+      "after": ["int f() {", "    run();", "    ‸"]
+    },
+    {
+      "name": "after an unclosed block inside a function",
+      "before": ["int f() {", "    int x = 1;", "    if (x > 0) {‸", "    b();", "}"],
+      "after": ["int f() {", "    int x = 1;", "    if (x > 0) {", "        ‸", "    b();", "}"]
+    },
+    {
+      "name": "after an unclosed parenthesis",
+      "before": ["int f() {", "    run(a,‸", "}"],
+      "after": ["int f() {", "    run(a,", "        ‸", "}"]
+    },
+    {
+      "name": "between braces opens a middle line",
+      "before": ["int f() {‸}"],
+      "after": ["int f() {", "    ‸", "}"]
+    },
+    {
+      "name": "after a statement",
+      "before": ["int f() {", "    run();‸", "}"],
+      "after": ["int f() {", "    run();", "    ‸", "}"]
+    },
+    {
+      "name": "after a closing brace",
+      "before": ["int f() {", "    if (x > 0) {", "        run();", "    }‸", "}"],
+      "after": ["int f() {", "    if (x > 0) {", "        run();", "    }", "    ‸", "}"]
+    },
+    {
+      "name": "after a switch opening brace the next line holds a case label",
+      "before": ["int f(int x) {", "    switch (x) {‸", "    }", "}"],
+      "after": ["int f(int x) {", "    switch (x) {", "        ‸", "    }", "}"]
+    },
+    {
+      "name": "after a case label the next line holds its body",
+      "before": ["int f(int x) {", "    switch (x) {", "        case 0:‸", "    }", "}"],
+      "after": ["int f(int x) {", "    switch (x) {", "        case 0:", "            ‸", "    }", "}"]
+    },
+    {
+      "name": "a preprocessor directive stays at column 0",
+      "before": ["#include <stdio.h>", "#‸", "int x = 1;"],
+      "after": ["#include <stdio.h>", "#", "‸", "int x = 1;"]
+    },
+    {
+      "name": "after an access specifier the next line holds a member",
+      "before": ["class A {", "public:‸", "};"],
+      "after": ["class A {", "public:", "    ‸", "};"]
+    },
+    {
+      "name": "after a condition the next line holds the body",
+      "before": ["void f() {", "    if (x > 0)‸", "    foo();", "}"],
+      "after": ["void f() {", "    if (x > 0)", "        ‸", "    foo();", "}"]
+    },
+    {
+      "name": "inside a string the line's indentation is kept",
+      "before": ["int f() {", "    char *s = \"one‸two\";", "}"],
+      "after": ["int f() {", "    char *s = \"one", "    ‸two\";", "}"]
+    }
+  ],
+  "reindent": [
+    {
+      "name": "nested blocks",
+      "before": ["int f() {", "int a = 1;", "if (a > 0) {", "for (int i = 0; i < a; i++) {", "b(i);", "}", "}", "}"],
+      "after": ["int f() {", "    int a = 1;", "    if (a > 0) {", "        for (int i = 0; i < a; i++) {", "            b(i);", "        }", "    }", "}"]
+    },
+    {
+      "name": "over-indented lines come back",
+      "before": ["int f() {", "            run();", "        }"],
+      "after": ["int f() {", "    run();", "}"]
+    },
+    {
+      "name": "else and closing braces",
+      "before": ["int f() {", "if (a) {", "b();", "} else if (c) {", "d();", "} else {", "e();", "}", "}"],
+      "after": ["int f() {", "    if (a) {", "        b();", "    } else if (c) {", "        d();", "    } else {", "        e();", "    }", "}"]
+    },
+    {
+      "name": "switch cases and case bodies",
+      "before": ["int f(int x) {", "switch (x) {", "case 0:", "return 0;", "case 1: {", "int y = 2;", "return y;", "}", "default:", "return -1;", "}", "}"],
+      "after": ["int f(int x) {", "    switch (x) {", "        case 0:", "            return 0;", "        case 1: {", "            int y = 2;", "            return y;", "        }", "        default:", "            return -1;", "    }", "}"]
+    },
+    {
+      "name": "stacked case labels stay together",
+      "before": ["int f(int x) {", "switch (x) {", "case 0:", "case 1:", "return 1;", "}", "}"],
+      "after": ["int f(int x) {", "    switch (x) {", "        case 0:", "        case 1:", "            return 1;", "    }", "}"]
+    },
+    {
+      "name": "hanging arguments and their closing parenthesis",
+      "before": ["int f() {", "run(", "first,", "second", ");", "}"],
+      "after": ["int f() {", "    run(", "        first,", "        second", "    );", "}"]
+    },
+    {
+      "name": "multi-line parameters and initializers",
+      "before": ["int f(", "int a,", "int b", ") {", "int v[] = {", "1,", "2", "};", "}"],
+      "after": ["int f(", "    int a,", "    int b", ") {", "    int v[] = {", "        1,", "        2", "    };", "}"]
+    },
+    {
+      "name": "structs and enums",
+      "before": ["struct S {", "int x;", "int y;", "};", "enum E {", "ONE,", "TWO", "};"],
+      "after": ["struct S {", "    int x;", "    int y;", "};", "enum E {", "    ONE,", "    TWO", "};"]
+    },
+    {
+      "name": "classes, access specifiers, and member initializers",
+      "before": ["class A {", "public:", "A();", "int x;", "private:", "int y;", "};", "A::A()", ": b_(1),", "c_(2)", "{}"],
+      "after": ["class A {", "public:", "    A();", "    int x;", "private:", "    int y;", "};", "A::A()", "    : b_(1),", "    c_(2)", "{}"]
+    },
+    {
+      "name": "preprocessor lines stay at column 0",
+      "before": ["#include <stdio.h>", "#define N 1", "int f() {", "return N;", "}"],
+      "after": ["#include <stdio.h>", "#define N 1", "int f() {", "    return N;", "}"]
+    },
+    {
+      "name": "line comments indent like code",
+      "before": ["int f() {", "// note", "run(); // trailing", "}"],
+      "after": ["int f() {", "    // note", "    run(); // trailing", "}"]
+    },
+    {
+      "name": "only the marked lines change",
+      "before": ["int f() {", "‸run();", "b();‸", "c();", "}"],
+      "after": ["int f() {", "    run();", "    b();", "c();", "}"]
+    },
+    {
+      "name": "blank lines among several stay as they are",
+      "before": ["int f() {", "run();", "", "b();", "}"],
+      "after": ["int f() {", "    run();", "", "    b();", "}"]
+    }
+  ]
+}

@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { LANGUAGES as c } from "../../../extensions/@knot/language-c/src/languages.js";
+import { LANGUAGES as cpp } from "../../../extensions/@knot/language-cpp/src/languages.js";
 import { LANGUAGES as css } from "../../../extensions/@knot/language-css/src/languages.js";
 import { LANGUAGES as dockerfile } from "../../../extensions/@knot/language-dockerfile/src/languages.js";
 import { LANGUAGES as go } from "../../../extensions/@knot/language-go/src/languages.js";
@@ -26,9 +27,9 @@ import { LANGUAGES as xml } from "../../../extensions/@knot/language-xml/src/lan
 import { LANGUAGES as yaml } from "../../../extensions/@knot/language-yaml/src/languages.js";
 import { testLanguageSet } from "./languages.js";
 
-testLanguageSet([...c, ...css, ...dockerfile, ...go, ...html, ...ini, ...java, ...json, ...just, ...kotlin, ...lua, ...make, ...markdown, ...python, ...ruby, ...rust, ...shellscript, ...sql, ...swift, ...toml, ...typescript, ...xml, ...yaml]);
+testLanguageSet([...c, ...cpp, ...css, ...dockerfile, ...go, ...html, ...ini, ...java, ...json, ...just, ...kotlin, ...lua, ...make, ...markdown, ...python, ...ruby, ...rust, ...shellscript, ...sql, ...swift, ...toml, ...typescript, ...xml, ...yaml]);
 
-const bundled = [...c, ...css, ...dockerfile, ...go, ...html, ...ini, ...java, ...json, ...just, ...kotlin, ...lua, ...make, ...markdown, ...python, ...ruby, ...rust, ...shellscript, ...sql, ...swift, ...toml, ...typescript, ...xml, ...yaml];
+const bundled = [...c, ...cpp, ...css, ...dockerfile, ...go, ...html, ...ini, ...java, ...json, ...just, ...kotlin, ...lua, ...make, ...markdown, ...python, ...ruby, ...rust, ...shellscript, ...sql, ...swift, ...toml, ...typescript, ...xml, ...yaml];
 
 test("common file names, extensions, and interpreters are claimed", () => {
   const claimed = (key: "fileNames" | "fileExtensions" | "interpreters", value: string) =>

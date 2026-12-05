@@ -1,0 +1,59 @@
+// Symbol outline cases, run through an editor on each listed language. An
+// outline case expects `after` to list the symbols of `before` in document
+// order, one `kind name` per line, indented two spaces per level of nesting.
+{
+  "languages": ["cpp"],
+  "outline": [
+    {
+      "name": "namespaces, classes, methods, and template functions",
+      "before": [
+        "namespace shapes {",
+        "class Greeter {",
+        "public:",
+        "    Greeter();",
+        "    int value();",
+        "private:",
+        "    int count_;",
+        "};",
+        "template <typename T>",
+        "T add(T a) {",
+        "    return a;",
+        "}",
+        "}"
+      ],
+      "after": [
+        "namespace shapes",
+        "  class Greeter",
+        "    method Greeter",
+        "    method value",
+        "    field count_",
+        "  function add"
+      ]
+    },
+    {
+      "name": "aliases, concepts, out-of-class definitions, and operators",
+      "before": [
+        "using Vec = std::vector<int>;",
+        "concept Hashable = requires { true; };",
+        "class A {",
+        "public:",
+        "    A();",
+        "    ~A();",
+        "};",
+        "void A::foo() {}",
+        "int operator+(int a, int b) {",
+        "    return a + b;",
+        "}"
+      ],
+      "after": [
+        "type Vec",
+        "interface Hashable",
+        "class A",
+        "  method A",
+        "  method A",
+        "function foo",
+        "function operator+"
+      ]
+    }
+  ]
+}

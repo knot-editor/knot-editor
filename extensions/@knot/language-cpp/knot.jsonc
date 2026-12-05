@@ -1,0 +1,11 @@
+{
+  // Bundled C++ syntax highlighting.
+  "name": "@knot/language-cpp",
+  "apiVersion": 1,
+  "version": "0.1.0",
+  "main": "dist/main.js",
+  "displayName": "C++",
+  "description": "Syntax highlighting and editing for C++.",
+  "author": "Knot",
+  "license": "GPL-3.0-or-later AND Apache-2.0",
+}
