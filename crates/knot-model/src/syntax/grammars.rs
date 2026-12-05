@@ -11,6 +11,7 @@ type Grammar = (&'static str, fn() -> Language);
 /// Sorted by ID.
 const GRAMMARS: &[Grammar] = &[
     ("bash", || knot_grammars::BASH.into()),
+    ("c", || knot_grammars::C.into()),
     ("css", || knot_grammars::CSS.into()),
     ("dockerfile", || knot_grammars::DOCKERFILE.into()),
     ("dtd", || knot_grammars::DTD.into()),
@@ -82,6 +83,7 @@ mod tests {
     fn every_grammar_loads_and_parses() {
         let samples = [
             ("bash", "if [ -n \"$x\" ]; then echo hi; fi\n"),
+            ("c", "int main(void) { return 0; }\n"),
             ("css", "a > b { color: red; }\n"),
             ("dockerfile", "FROM rust AS build\nRUN echo hi\n"),
             ("dtd", "<!ELEMENT a (b)>\n"),

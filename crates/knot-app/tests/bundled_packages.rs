@@ -16,6 +16,7 @@ fn bundled_packages_load_with_product_discovery(cx: &mut TestAppContext) {
         "@knot/search-everywhere",
         "@knot/search",
         "@knot/outline",
+        "@knot/language-c",
         "@knot/language-css",
         "@knot/language-dockerfile",
         "@knot/language-go",

@@ -10,6 +10,10 @@ tag = "v0.24.2"
 repo = "https://github.com/tree-sitter/tree-sitter-bash"
 tag = "v0.25.1"
 
+[c]
+repo = "https://github.com/tree-sitter/tree-sitter-c"
+tag = "v0.24.2"
+
 [css]
 repo = "https://github.com/tree-sitter/tree-sitter-css"
 tag = "v0.25.0"

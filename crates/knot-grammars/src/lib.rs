@@ -18,6 +18,11 @@ grammar!(
     tree_sitter_bash
 );
 grammar!(
+    /// The c grammar.
+    C,
+    tree_sitter_c
+);
+grammar!(
     /// The css grammar.
     CSS,
     tree_sitter_css

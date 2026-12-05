@@ -1,5 +1,6 @@
 fn main() {
     knot_bundled::build::compile_packages(&[
+        "language-c",
         "language-css",
         "language-dockerfile",
         "language-go",

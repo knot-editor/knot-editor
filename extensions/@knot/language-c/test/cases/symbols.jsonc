@@ -1,0 +1,57 @@
+// Symbol outline cases, run through an editor on each listed language. An
+// outline case lists the symbols of `before` in document order, one `kind
+// name` per line, indented two spaces per level of nesting.
+{
+  "languages": ["c"],
+  "outline": [
+    {
+      "name": "functions, types, and macros",
+      "before": [
+        "#include <stdio.h>",
+        "",
+        "#define MAX_SIZE 1024",
+        "#define SQUARE(x) ((x) * (x))",
+        "",
+        "typedef unsigned long ulong;",
+        "",
+        "struct Point {",
+        "    int x;",
+        "    int y;",
+        "};",
+        "",
+        "enum Color {",
+        "    RED,",
+        "    GREEN,",
+        "    BLUE",
+        "};",
+        "",
+        "static int add(int a, int b) {",
+        "    return a + b;",
+        "}",
+        "",
+        "int main(void) {",
+        "    return 0;",
+        "}"
+      ],
+      "after": [
+        "macro MAX_SIZE",
+        "macro SQUARE",
+        "type ulong",
+        "struct Point",
+        "  field x",
+        "  field y",
+        "enum Color",
+        "  enum-member RED",
+        "  enum-member GREEN",
+        "  enum-member BLUE",
+        "function add",
+        "function main"
+      ]
+    },
+    {
+      "name": "prototypes list as functions",
+      "before": ["int run(int x);", "int run(int x) {", "    return x;", "}"],
+      "after": ["function run", "function run"]
+    }
+  ]
+}

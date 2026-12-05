@@ -1,0 +1,37 @@
+// Comment toggling cases, run through the native toggle on the registered
+// configuration of each listed language. Each case toggles comments on
+// `before` and expects `after`; each block case toggles a block comment
+// around the selected text `before` and expects `after`.
+{
+  "languages": ["c"],
+  "cases": [
+    { "name": "commenting a line inserts // and a space", "before": ["int x = 1;"], "after": ["// int x = 1;"] },
+    { "name": "uncommenting removes // and one space", "before": ["// int x = 1;"], "after": ["int x = 1;"] },
+    {
+      "name": "commenting goes at the shallowest indentation and skips blank lines",
+      "before": ["    int a = 1;", "  int b = 2;", "", "      run();"],
+      "after": ["  //   int a = 1;", "  // int b = 2;", "", "  //     run();"]
+    },
+    {
+      "name": "uncommenting keeps the indentation under the token",
+      "before": ["  //   int a = 1;", "  // int b = 2;", "", "  //     run();"],
+      "after": ["    int a = 1;", "  int b = 2;", "", "      run();"]
+    },
+    { "name": "a token without a space is stripped alone", "before": ["//x"], "after": ["x"] },
+    { "name": "a bare token leaves an empty line", "before": ["//"], "after": [""] },
+    {
+      "name": "a mix of commented and plain lines comments every line",
+      "before": ["// a", "b();"],
+      "after": ["// // a", "// b();"]
+    },
+    { "name": "a block comment line is commented with //", "before": ["/* a */"], "after": ["// /* a */"] },
+    { "name": "blank lines alone change nothing", "before": ["", "  ", ""], "after": ["", "  ", ""] }
+  ],
+  "block": [
+    { "name": "wrapping adds /* and */ with spaces", "before": "a + b", "after": "/* a + b */" },
+    { "name": "unwrapping removes the delimiters and one space each", "before": "/* a + b */", "after": "a + b" },
+    { "name": "a selection across lines is wrapped once", "before": "int a = 1;\nint b = 2;", "after": "/* int a = 1;\nint b = 2; */" },
+    { "name": "surrounding whitespace stays outside", "before": "  x\n", "after": "  /* x */\n" },
+    { "name": "nothing selected inserts an empty comment", "before": "", "after": "/*  */" }
+  ]
+}
