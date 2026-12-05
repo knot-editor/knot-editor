@@ -9,6 +9,7 @@ fn main() {
         "language-java",
         "language-json",
         "language-just",
+        "language-lua",
         "language-make",
         "language-markdown",
         "language-python",

@@ -73,6 +73,11 @@ grammar!(
     tree_sitter_just
 );
 grammar!(
+    /// The lua grammar.
+    LUA,
+    tree_sitter_lua
+);
+grammar!(
     /// The make grammar.
     MAKE,
     tree_sitter_make

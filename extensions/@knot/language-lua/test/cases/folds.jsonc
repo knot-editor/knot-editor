@@ -1,0 +1,39 @@
+// Fold region cases, run through an editor view on each listed language. A
+// regions case lists the regions of `before` as `first-last` pairs of 0-based
+// lines, both included, ordered by first line and then outermost first.
+{
+  "languages": ["lua"],
+  "regions": [
+    {
+      "name": "functions fold and leave their end visible",
+      "before": [
+        "function f()",
+        "    run()",
+        "    b()",
+        "end",
+        "",
+        "function g() return 1 end"
+      ],
+      "after": ["0-3"]
+    },
+    {
+      "name": "conditionals and loops fold through their end",
+      "before": ["function f()", "    if a then", "        b()", "    else", "        c()", "    end", "end"],
+      "after": ["0-6", "1-5"]
+    },
+    {
+      "name": "tables, calls, and block comments fold",
+      "before": [
+        "--[[ one",
+        "   two ]]",
+        "local t = {",
+        "    key = 1,",
+        "}",
+        "run(",
+        "    1,",
+        "    2)"
+      ],
+      "after": ["0-1", "2-3", "5-7"]
+    }
+  ]
+}

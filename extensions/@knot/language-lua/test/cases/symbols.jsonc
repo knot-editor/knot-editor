@@ -1,0 +1,53 @@
+// Symbol outline cases, run through an editor on each listed language. An
+// outline case lists the symbols of `before` in document order, one `kind
+// name` per line, indented two spaces per level of nesting.
+{
+  "languages": ["lua"],
+  "outline": [
+    {
+      "name": "functions, methods, and assigned functions",
+      "before": [
+        "local function helper(x)",
+        "    return x",
+        "end",
+        "",
+        "function M.greet(name)",
+        "    return name",
+        "end",
+        "",
+        "function M:method(a)",
+        "    return self",
+        "end",
+        "",
+        "M.make = function(opts)",
+        "    return opts",
+        "end"
+      ],
+      "after": [
+        "function helper",
+        "function greet",
+        "method method",
+        "function make"
+      ]
+    },
+    {
+      "name": "local functions and table-field functions",
+      "before": [
+        "local function top()",
+        "    local function nested()",
+        "    end",
+        "end",
+        "",
+        "local t = {",
+        "    run = function()",
+        "    end,",
+        "}"
+      ],
+      "after": [
+        "function top",
+        "  function nested",
+        "function run"
+      ]
+    }
+  ]
+}

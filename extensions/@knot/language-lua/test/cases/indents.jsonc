@@ -1,0 +1,147 @@
+// Indentation cases, run through an editor view on each listed language.
+// Lines join with "\n" and "‸" marks the caret: one marker places it, two
+// select between them. A reindent case reindents the marked lines, or every
+// line without a marker, and expects `after`. An enter case presses Enter at
+// the marked selection, and a type case types `text` there one character
+// at a time, each expecting `after` with the caret at its marker.
+{
+  "languages": ["lua"],
+  "type": [
+    {
+      "name": "end outdents its line",
+      "before": ["function f()", "    run()", "    ‸"],
+      "text": "end",
+      "after": ["function f()", "    run()", "end‸"]
+    },
+    {
+      "name": "else outdents to its if",
+      "before": ["if a then", "    b()", "    ‸", "end"],
+      "text": "else",
+      "after": ["if a then", "    b()", "else‸", "end"]
+    },
+    {
+      "name": "closing parentheses outdent",
+      "before": ["run(", "    first,", "    second", "    ‸"],
+      "text": ")",
+      "after": ["run(", "    first,", "    second", ")‸"]
+    },
+    {
+      "name": "a closing brace outdents its line",
+      "before": ["local t = {", "    key = 1,", "    ‸", "}"],
+      "text": "}",
+      "after": ["local t = {", "    key = 1,", "}‸", "}"]
+    },
+    {
+      "name": "ordinary text does not move its line",
+      "before": ["function f()", "        ‸", "end"],
+      "text": "run()",
+      "after": ["function f()", "        run()‸", "end"]
+    },
+    {
+      "name": "inside a string nothing moves",
+      "before": ["function f()", "    local s = \"", "        ‸", "    \"", "end"],
+      "text": "}",
+      "after": ["function f()", "    local s = \"", "        }‸", "    \"", "end"]
+    }
+  ],
+  "enter": [
+    { "name": "after a function header", "before": ["function f()‸"], "after": ["function f()", "    ‸"] },
+    {
+      "name": "in an unclosed function body",
+      "before": ["function f()", "    local x = 1‸"],
+      "after": ["function f()", "    local x = 1", "    ‸"]
+    },
+    {
+      "name": "after then",
+      "before": ["if a then‸", "end"],
+      "after": ["if a then", "    ‸", "end"]
+    },
+    {
+      "name": "after else",
+      "before": ["if a then", "    b()", "else‸", "end"],
+      "after": ["if a then", "    b()", "else", "    ‸", "end"]
+    },
+    {
+      "name": "after do",
+      "before": ["for i = 1, 10 do‸", "end"],
+      "after": ["for i = 1, 10 do", "    ‸", "end"]
+    },
+    {
+      "name": "after repeat",
+      "before": ["repeat‸", "until done"],
+      "after": ["repeat", "    ‸", "until done"]
+    },
+    {
+      "name": "after an unclosed table",
+      "before": ["local t = {‸", "}"],
+      "after": ["local t = {", "    ‸", "}"]
+    },
+    {
+      "name": "between braces opens a middle line",
+      "before": ["local t = {‸}"],
+      "after": ["local t = {", "    ‸", "}"]
+    },
+    {
+      "name": "after end",
+      "before": ["function f()", "    run()", "end‸"],
+      "after": ["function f()", "    run()", "end", "‸"]
+    },
+    {
+      "name": "after a statement",
+      "before": ["function f()", "    run()‸", "end"],
+      "after": ["function f()", "    run()", "    ‸", "end"]
+    },
+    {
+      "name": "inside a string the line's indentation is kept",
+      "before": ["local s = \"one‸two\""],
+      "after": ["local s = \"one", "‸two\""]
+    }
+  ],
+  "reindent": [
+    {
+      "name": "nested blocks",
+      "before": ["function f()", "local a = 1", "if a then", "for i = 1, 10 do", "b(i)", "end", "end", "end"],
+      "after": ["function f()", "    local a = 1", "    if a then", "        for i = 1, 10 do", "            b(i)", "        end", "    end", "end"]
+    },
+    {
+      "name": "over-indented lines come back",
+      "before": ["function f()", "            run()", "        end"],
+      "after": ["function f()", "    run()", "end"]
+    },
+    {
+      "name": "else and elseif",
+      "before": ["if a then", "b()", "elseif c then", "d()", "else", "e()", "end"],
+      "after": ["if a then", "    b()", "elseif c then", "    d()", "else", "    e()", "end"]
+    },
+    {
+      "name": "while and repeat",
+      "before": ["while a do", "b()", "end", "repeat", "c()", "until d"],
+      "after": ["while a do", "    b()", "end", "repeat", "    c()", "until d"]
+    },
+    {
+      "name": "hanging arguments and their closing parenthesis",
+      "before": ["run(", "first,", "second", ")"],
+      "after": ["run(", "    first,", "    second", ")"]
+    },
+    {
+      "name": "multi-line tables",
+      "before": ["local t = {", "key = 1,", "nested = {", "deep = true", "}", "}"],
+      "after": ["local t = {", "    key = 1,", "    nested = {", "        deep = true", "    }", "}"]
+    },
+    {
+      "name": "line comments indent like code",
+      "before": ["function f()", "-- note", "run() -- trailing", "end"],
+      "after": ["function f()", "    -- note", "    run() -- trailing", "end"]
+    },
+    {
+      "name": "only the marked lines change",
+      "before": ["function f()", "‸run()", "b()‸", "c()", "end"],
+      "after": ["function f()", "    run()", "    b()", "c()", "end"]
+    },
+    {
+      "name": "blank lines among several stay as they are",
+      "before": ["function f()", "run()", "", "b()", "end"],
+      "after": ["function f()", "    run()", "", "    b()", "end"]
+    }
+  ]
+}
