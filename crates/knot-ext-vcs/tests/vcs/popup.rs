@@ -1,7 +1,7 @@
 //! The hunk popup, a zone, in the launched product: `@knot/vcs` over a test backend
 //! whose baseline is `a`, `b`, `c`, `d` on lines of their own.
 use gpui::TestAppContext;
-use knot::test_support::{CommandOutcome, TestWindow, wait_until};
+use knot::test_support::{CommandOutcome, TestWindow, wait_until, wait_until_eq};
 use knot::test_support::{advance, settle};
 
 use super::gutter::show_windowed;
@@ -28,7 +28,7 @@ fn changed(
     tempfile::TempDir,
 ) {
     let shown = show_windowed(CHANGED, cx);
-    wait_until(cx, |cx| shown.1.gutter_bars(0, cx).len() == 3);
+    wait_until_eq(cx, |cx| shown.1.gutter_bars(0, cx).len(), 3);
     shown.1.focus_document(cx);
     shown
 }
@@ -69,9 +69,11 @@ fn copy_hunk_puts_the_baseline_lines_on_the_clipboard(cx: &mut TestAppContext) {
     wait_until(cx, |cx| !window.zones(cx).is_empty());
     cx.update(|cx| cx.write_to_clipboard(gpui::ClipboardItem::new_string(String::new())));
     window.click_zone_button(COPY, cx);
-    wait_until(cx, |cx| {
-        cx.read_from_clipboard().and_then(|item| item.text()) == Some("a\n".to_owned())
-    });
+    wait_until_eq(
+        cx,
+        |cx| cx.read_from_clipboard().and_then(|item| item.text()),
+        Some("a\n".to_owned()),
+    );
 }
 
 #[gpui::test]
@@ -112,16 +114,18 @@ fn alt_f5_moves_an_open_popup_and_does_not_open_one(cx: &mut TestAppContext) {
     let (_product, window, _directory) = changed(cx);
     window.set_view(0, 0, 0, cx);
     window.press("alt-f5", cx);
-    wait_until(cx, |cx| caret_line(&window, cx) == 2);
+    wait_until_eq(cx, |cx| caret_line(&window, cx), 2);
     assert!(window.zones(cx).is_empty());
 
     window.click_gutter_bar(0, cx);
     wait_until(cx, |cx| !window.zones(cx).is_empty());
     window.press("alt-f5", cx);
     // The caret was already on the removal.
-    wait_until(cx, |cx| {
-        window.zones(cx).first().map(|zone| zone.line) == Some(3)
-    });
+    wait_until_eq(
+        cx,
+        |cx| window.zones(cx).first().map(|zone| zone.line),
+        Some(3),
+    );
 }
 
 #[gpui::test]
@@ -130,7 +134,7 @@ fn discarding_restores_the_baseline_in_one_undo_step_and_closes_the_popup(cx: &m
     window.click_gutter_bar(0, cx);
     wait_until(cx, |cx| !window.zones(cx).is_empty());
     window.click_zone_button("Discard Hunk", cx);
-    wait_until(cx, |cx| text(&window, cx) == "a\nb\nd\ne\n");
+    wait_until_eq(cx, |cx| text(&window, cx), "a\nb\nd\ne\n");
     wait_until(cx, |cx| window.zones(cx).is_empty());
 
     assert_eq!(
@@ -157,7 +161,7 @@ fn the_commands_work_on_the_hunk_at_the_caret(cx: &mut TestAppContext) {
         window.run_command("vcs.discardHunk", cx),
         CommandOutcome::Completed
     );
-    wait_until(cx, |cx| text(&window, cx) == "A\nb\nc\nd\ne\n");
+    wait_until_eq(cx, |cx| text(&window, cx), "A\nb\nc\nd\ne\n");
 }
 
 #[gpui::test]
@@ -176,7 +180,7 @@ fn a_new_baseline_keeps_the_popup_on_a_hunk_it_still_has(cx: &mut TestAppContext
     // The added hunk grows to cover `e` and `f`, a bar on each line.
     window.append("f\n", cx);
     advance(cx, super::DEBOUNCE);
-    wait_until(cx, |cx| window.gutter_bars(0, cx).len() == 4);
+    wait_until_eq(cx, |cx| window.gutter_bars(0, cx).len(), 4);
     window.click_gutter_bar(0, cx);
     wait_until(cx, |cx| !window.zones(cx).is_empty());
     // Saving fetches the baseline again; the hunk is still there.
@@ -194,7 +198,7 @@ fn a_new_baseline_keeps_the_popup_on_a_hunk_it_still_has(cx: &mut TestAppContext
 fn a_removal_at_the_end_of_the_file_sits_below_the_last_line(cx: &mut TestAppContext) {
     // Against the baseline `a`, `b`, `c`, `d`, only `d` is gone.
     let shown = show_windowed("a\nb\nc\n", cx);
-    wait_until(cx, |cx| shown.1.gutter_bars(0, cx).len() == 1);
+    wait_until_eq(cx, |cx| shown.1.gutter_bars(0, cx).len(), 1);
     shown.1.focus_document(cx);
     shown.1.click_gutter_bar(3, cx);
     wait_until(cx, |cx| !shown.1.zones(cx).is_empty());

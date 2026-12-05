@@ -5,7 +5,9 @@ use std::path::Path;
 use gpui::TestAppContext;
 
 use super::repo::{cached_changes, git, repository};
-use knot::test_support::{CommandOutcome, TestProduct, TestWindow, resolved_tempdir, wait_until};
+use knot::test_support::{
+    CommandOutcome, TestProduct, TestWindow, advance, resolved_tempdir, wait_until, wait_until_eq,
+};
 
 const BASE: &str = "a\nb\nc\nd\n";
 
@@ -224,7 +226,7 @@ fn open_with_added_line(directory: &Path, cx: &mut TestAppContext) -> (TestProdu
     product.watch_files(cx);
     window.set_roots(&[&uri(directory)], cx);
     window.open_path(&directory.join("file.txt"), cx);
-    wait_until(cx, |cx| bars(&window, 0, cx) == [added(4)]);
+    wait_until_eq(cx, |cx| bars(&window, 0, cx), [added(4)]);
     (product, window)
 }
 
@@ -238,7 +240,7 @@ fn a_commit_made_outside_knot_clears_the_marks_and_a_soft_reset_brings_them_back
     wait_until(cx, |cx| bars(&window, 0, cx).is_empty());
     // The soft reset leaves the index holding the line.
     git(directory.path(), &["reset", "-q", "--soft", "HEAD~1"]);
-    wait_until(cx, |cx| bars(&window, 0, cx) == [staged_added(4)]);
+    wait_until_eq(cx, |cx| bars(&window, 0, cx), [staged_added(4)]);
 }
 
 #[gpui::test]
@@ -256,7 +258,7 @@ fn a_branch_switch_outside_knot_changes_the_baseline(cx: &mut TestAppContext) {
         &["symbolic-ref", "HEAD", "refs/heads/main"],
     );
     // The index still holds the line.
-    wait_until(cx, |cx| bars(&window, 0, cx) == [staged_added(4)]);
+    wait_until_eq(cx, |cx| bars(&window, 0, cx), [staged_added(4)]);
 }
 
 #[gpui::test]
@@ -270,9 +272,11 @@ fn staging_a_file_outside_knot_gives_a_new_file_its_baseline(cx: &mut TestAppCon
     settle(&window, directory.path(), 2, cx);
     assert!(bars(&window, 1, cx).is_empty());
     git(directory.path(), &["add", "new.txt"]);
-    wait_until(cx, |cx| {
-        bars(&window, 1, cx) == [staged_added(0), staged_added(1)]
-    });
+    wait_until_eq(
+        cx,
+        |cx| bars(&window, 1, cx),
+        [staged_added(0), staged_added(1)],
+    );
 }
 
 #[gpui::test]
@@ -285,14 +289,16 @@ fn staging_a_file_outside_knot_dims_its_hunks_and_unstaging_restores_them(cx: &m
     window.set_roots(&[&uri(directory.path())], cx);
     window.open_path(&directory.path().join("file.txt"), cx);
     let modified = |color: &str| vec![(1, "bar", color.to_owned())];
-    wait_until(cx, |cx| bars(&window, 0, cx) == modified("diff.modified"));
+    wait_until_eq(cx, |cx| bars(&window, 0, cx), modified("diff.modified"));
     git(directory.path(), &["add", "file.txt"]);
-    wait_until(cx, |cx| {
-        bars(&window, 0, cx) == modified("diff.modified.staged")
-    });
+    wait_until_eq(
+        cx,
+        |cx| bars(&window, 0, cx),
+        modified("diff.modified.staged"),
+    );
     // Unstaging brings the full color back.
     git(directory.path(), &["reset", "-q", "file.txt"]);
-    wait_until(cx, |cx| bars(&window, 0, cx) == modified("diff.modified"));
+    wait_until_eq(cx, |cx| bars(&window, 0, cx), modified("diff.modified"));
 }
 
 #[gpui::test]
@@ -315,9 +321,11 @@ fn stage_hunk_and_unstage_hunk_from_the_popup_change_only_that_hunk(cx: &mut Tes
     let colors = |first: &str, second: &str| {
         vec![(1, "bar", first.to_owned()), (3, "bar", second.to_owned())]
     };
-    wait_until(cx, |cx| {
-        bars(&window, 0, cx) == colors("diff.modified", "diff.modified")
-    });
+    wait_until_eq(
+        cx,
+        |cx| bars(&window, 0, cx),
+        colors("diff.modified", "diff.modified"),
+    );
     window.focus_document(cx);
 
     window.click_gutter_bar(1, cx);
@@ -328,9 +336,11 @@ fn stage_hunk_and_unstage_hunk_from_the_popup_change_only_that_hunk(cx: &mut Tes
             .contains(&"Stage Hunk".to_owned())
     );
     window.click_zone_button("Stage Hunk", cx);
-    wait_until(cx, |cx| {
-        bars(&window, 0, cx) == colors("diff.modified.staged", "diff.modified")
-    });
+    wait_until_eq(
+        cx,
+        |cx| bars(&window, 0, cx),
+        colors("diff.modified.staged", "diff.modified"),
+    );
     assert_eq!(cached_changes(directory.path(), "file.txt"), ["-b", "+B"]);
 
     // The popup stays open on the hunk, now with a Staged row and the other
@@ -345,9 +355,11 @@ fn stage_hunk_and_unstage_hunk_from_the_popup_change_only_that_hunk(cx: &mut Tes
         ["Staged", "Previous Hunk", "Next Hunk", "Unstage Hunk"]
     );
     window.click_zone_button("Unstage Hunk", cx);
-    wait_until(cx, |cx| {
-        bars(&window, 0, cx) == colors("diff.modified", "diff.modified")
-    });
+    wait_until_eq(
+        cx,
+        |cx| bars(&window, 0, cx),
+        colors("diff.modified", "diff.modified"),
+    );
     assert!(cached_changes(directory.path(), "file.txt").is_empty());
 }
 
@@ -361,15 +373,20 @@ fn stage_hunk_stages_an_unsaved_edit_as_the_editor_shows_it(cx: &mut TestAppCont
     window.open_path(&directory.path().join("file.txt"), cx);
     window.focus_document(cx);
     window.press("X", cx);
-    wait_until(cx, |cx| {
-        bars(&window, 0, cx) == [(0, "bar", "diff.modified".to_owned())]
-    });
+    advance(cx, super::DEBOUNCE);
+    wait_until_eq(
+        cx,
+        |cx| bars(&window, 0, cx),
+        [(0, "bar", "diff.modified".to_owned())],
+    );
     window.click_gutter_bar(0, cx);
     wait_until(cx, |cx| !window.zones(cx).is_empty());
     window.click_zone_button("Stage Hunk", cx);
-    wait_until(cx, |cx| {
-        bars(&window, 0, cx) == [(0, "bar", "diff.modified.staged".to_owned())]
-    });
+    wait_until_eq(
+        cx,
+        |cx| bars(&window, 0, cx),
+        [(0, "bar", "diff.modified.staged".to_owned())],
+    );
     assert_eq!(cached_changes(directory.path(), "file.txt"), ["-a", "+Xa"]);
     assert_eq!(
         std::fs::read_to_string(directory.path().join("file.txt")).unwrap(),
@@ -392,16 +409,20 @@ fn stage_hunk_stores_the_index_entry_as_the_clean_filters_make_it(cx: &mut TestA
     product.watch_files(cx);
     window.set_roots(&[&uri(directory.path())], cx);
     window.open_path(&directory.path().join("file.txt"), cx);
-    wait_until(cx, |cx| {
-        bars(&window, 0, cx) == [(1, "bar", "diff.modified".to_owned())]
-    });
+    wait_until_eq(
+        cx,
+        |cx| bars(&window, 0, cx),
+        [(1, "bar", "diff.modified".to_owned())],
+    );
     window.focus_document(cx);
     window.click_gutter_bar(1, cx);
     wait_until(cx, |cx| !window.zones(cx).is_empty());
     window.click_zone_button("Stage Hunk", cx);
-    wait_until(cx, |cx| {
-        bars(&window, 0, cx) == [(1, "bar", "diff.modified.staged".to_owned())]
-    });
+    wait_until_eq(
+        cx,
+        |cx| bars(&window, 0, cx),
+        [(1, "bar", "diff.modified.staged".to_owned())],
+    );
     // The index holds LF text, so the staged change is the one line.
     assert_eq!(cached_changes(directory.path(), "file.txt"), ["-b", "+B"]);
 }
@@ -416,7 +437,7 @@ fn stage_file_and_unstage_file_move_the_whole_file_through_the_index(cx: &mut Te
     window.set_roots(&[&uri(directory.path())], cx);
     window.open_path(&directory.path().join("file.txt"), cx);
     let both = |color: &str| vec![(1, "bar", color.to_owned()), (3, "bar", color.to_owned())];
-    wait_until(cx, |cx| bars(&window, 0, cx) == both("diff.modified"));
+    wait_until_eq(cx, |cx| bars(&window, 0, cx), both("diff.modified"));
     window.focus_document(cx);
 
     // Nothing is staged yet: unstaging only shows a notice.
@@ -429,9 +450,7 @@ fn stage_file_and_unstage_file_move_the_whole_file_through_the_index(cx: &mut Te
         window.run_command("vcs.stageFile", cx),
         CommandOutcome::Completed
     );
-    wait_until(cx, |cx| {
-        bars(&window, 0, cx) == both("diff.modified.staged")
-    });
+    wait_until_eq(cx, |cx| bars(&window, 0, cx), both("diff.modified.staged"));
     assert_eq!(
         cached_changes(directory.path(), "file.txt"),
         ["-b", "+B", "-d", "+D"]
@@ -441,7 +460,7 @@ fn stage_file_and_unstage_file_move_the_whole_file_through_the_index(cx: &mut Te
         window.run_command("vcs.unstageFile", cx),
         CommandOutcome::Completed
     );
-    wait_until(cx, |cx| bars(&window, 0, cx) == both("diff.modified"));
+    wait_until_eq(cx, |cx| bars(&window, 0, cx), both("diff.modified"));
     assert!(cached_changes(directory.path(), "file.txt").is_empty());
 }
 
@@ -456,14 +475,17 @@ fn stage_file_stages_an_unsaved_edit_and_an_untracked_file(cx: &mut TestAppConte
     window.open_path(&directory.path().join("file.txt"), cx);
     window.focus_document(cx);
     window.press("X", cx);
+    advance(cx, super::DEBOUNCE);
     wait_until(cx, |cx| !bars(&window, 0, cx).is_empty());
     assert_eq!(
         window.run_command("vcs.stageFile", cx),
         CommandOutcome::Completed
     );
-    wait_until(cx, |_cx| {
-        cached_changes(directory.path(), "file.txt") == ["-a", "+Xa"]
-    });
+    wait_until_eq(
+        cx,
+        |_| cached_changes(directory.path(), "file.txt"),
+        ["-a", "+Xa"],
+    );
     assert_eq!(
         std::fs::read_to_string(directory.path().join("file.txt")).unwrap(),
         BASE
@@ -471,8 +493,10 @@ fn stage_file_stages_an_unsaved_edit_and_an_untracked_file(cx: &mut TestAppConte
 
     window.open_path(&directory.path().join("new.txt"), cx);
     window.focus_document(cx);
-    wait_until(cx, |cx| {
-        window.run_command("vcs.stageFile", cx) == CommandOutcome::Completed
-    });
+    wait_until_eq(
+        cx,
+        |cx| window.run_command("vcs.stageFile", cx),
+        CommandOutcome::Completed,
+    );
     assert!(!git(directory.path(), &["ls-files", "--stage", "--", "new.txt"]).is_empty());
 }

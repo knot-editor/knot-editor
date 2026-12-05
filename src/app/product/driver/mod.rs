@@ -43,7 +43,33 @@ pub(super) fn assert_portable_key(key: &str) {
 /// the clock for events the pool does not report, such as the file watcher
 /// and PTYs.
 #[track_caller]
-pub fn wait_until(cx: &mut TestAppContext, mut ready: impl FnMut(&mut TestAppContext) -> bool) {
+pub fn wait_until(cx: &mut TestAppContext, ready: impl FnMut(&mut TestAppContext) -> bool) {
+    assert!(poll_until(cx, ready), "the condition never held");
+}
+
+/// Run until `probe` returns `expected`, failing after ten seconds with the
+/// last value it returned next to the expected one. Waits like `wait_until`.
+#[track_caller]
+pub fn wait_until_eq<T: PartialEq<E> + std::fmt::Debug, E: std::fmt::Debug>(
+    cx: &mut TestAppContext,
+    mut probe: impl FnMut(&mut TestAppContext) -> T,
+    expected: E,
+) {
+    let mut last = None;
+    let held = poll_until(cx, |cx| {
+        let value = probe(cx);
+        let held = value == expected;
+        last = Some(value);
+        held
+    });
+    assert!(
+        held,
+        "the condition never held\n  expected: {expected:?}\n  observed: {last:?}"
+    );
+}
+
+/// Whether `ready` held before the ten-second deadline.
+fn poll_until(cx: &mut TestAppContext, mut ready: impl FnMut(&mut TestAppContext) -> bool) -> bool {
     let deadline = Instant::now() + Duration::from_secs(10);
     loop {
         // The pool can appear while a test waits, so look it up each time.
@@ -51,9 +77,11 @@ pub fn wait_until(cx: &mut TestAppContext, mut ready: impl FnMut(&mut TestAppCon
         let finished = pool.as_ref().map(|pool| pool.activity().finished_turns);
         cx.run_until_parked();
         if ready(cx) {
-            return;
+            return true;
         }
-        assert!(Instant::now() < deadline, "the condition never held");
+        if Instant::now() >= deadline {
+            return false;
+        }
         match (&pool, finished) {
             (Some(pool), Some(finished)) if pool.activity().busy => {
                 pool.wait_for_turn(finished, Duration::from_millis(5));

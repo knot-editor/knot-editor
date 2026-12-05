@@ -5,7 +5,7 @@ use gpui::TestAppContext;
 
 use super::repo::git;
 use knot::test_support::{
-    CommandOutcome, TestProduct, TestTree, TestWindow, resolved_tempdir, wait_until,
+    CommandOutcome, TestProduct, TestTree, TestWindow, resolved_tempdir, wait_until, wait_until_eq,
 };
 
 use super::texts;
@@ -72,7 +72,7 @@ fn show_in(
     let window = product.active_window(cx);
     window.set_roots(&[&uri(root)], cx);
     let tree = window.tree("vcs.changes.tree", cx);
-    wait_until(cx, |cx| tree.labels(cx) == TREE);
+    wait_until_eq(cx, |cx| tree.labels(cx), TREE);
     (product, window, tree, directory)
 }
 
@@ -83,9 +83,9 @@ fn the_groups_list_their_files_in_folders_and_a_window_without_repository_says_s
     let (_product, window, tree, directory) = show(cx);
     let outside = resolved_tempdir();
     window.set_roots(&[&uri(outside.path())], cx);
-    wait_until(cx, |cx| tree.labels(cx) == ["No repository"]);
+    wait_until_eq(cx, |cx| tree.labels(cx), ["No repository"]);
     window.set_roots(&[&uri(directory.path())], cx);
-    wait_until(cx, |cx| tree.labels(cx) == TREE);
+    wait_until_eq(cx, |cx| tree.labels(cx), TREE);
 }
 
 #[gpui::test]
@@ -112,7 +112,7 @@ fn the_toggle_switches_between_folders_and_a_flat_list(cx: &mut TestAppContext) 
             ]
     });
     window.run_command("vcs.changes.toggleLayout", cx);
-    wait_until(cx, |cx| tree.labels(cx) == TREE);
+    wait_until_eq(cx, |cx| tree.labels(cx), TREE);
 }
 
 #[gpui::test]
@@ -148,9 +148,11 @@ fn click_opens_a_preview_diff_that_keeps_the_tree_focused_and_the_next_click_rep
 
     // The working file has no tab of its own.
     tree.gesture("b.txt", "click", cx);
-    wait_until(cx, |cx| {
-        texts(&window, cx) == [("b1\n".to_owned(), "b2\n".to_owned())]
-    });
+    wait_until_eq(
+        cx,
+        |cx| texts(&window, cx),
+        [("b1\n".to_owned(), "b2\n".to_owned())],
+    );
     assert_eq!(window.composite_titles(cx).len(), 1);
     assert_eq!(window.composite_previews(cx), [true]);
     assert!(window.document_texts(cx).is_empty());
@@ -167,9 +169,9 @@ fn double_click_opens_a_regular_diff_and_a_second_request_reuses_it(cx: &mut Tes
 
     // Another file keeps its own diff, and the same file has one at most.
     tree.gesture("b.txt", "doubleClick", cx);
-    wait_until(cx, |cx| window.composite_titles(cx).len() == 2);
+    wait_until_eq(cx, |cx| window.composite_titles(cx).len(), 2);
     tree.gesture("s.txt", "enter", cx);
-    wait_until(cx, |cx| texts(&window, cx).len() == 1);
+    wait_until_eq(cx, |cx| texts(&window, cx).len(), 1);
     assert_eq!(window.composite_titles(cx).len(), 2);
 }
 
@@ -177,7 +179,7 @@ fn double_click_opens_a_regular_diff_and_a_second_request_reuses_it(cx: &mut Tes
 fn a_gesture_on_a_row_whose_preview_is_open_activates_or_keeps_it(cx: &mut TestAppContext) {
     let (_product, window, tree, _directory) = show(cx);
     tree.gesture("s.txt", "click", cx);
-    wait_until(cx, |cx| window.composite_previews(cx) == [true]);
+    wait_until_eq(cx, |cx| window.composite_previews(cx), [true]);
 
     // A click on the same row leaves the one preview as it is, and the tree
     // focused.
@@ -187,12 +189,12 @@ fn a_gesture_on_a_row_whose_preview_is_open_activates_or_keeps_it(cx: &mut TestA
 
     // Double-click keeps that diff instead of opening another.
     tree.gesture("s.txt", "doubleClick", cx);
-    wait_until(cx, |cx| window.composite_previews(cx) == [false]);
+    wait_until_eq(cx, |cx| window.composite_previews(cx), [false]);
     assert_eq!(window.composite_titles(cx).len(), 1);
 
     // A new preview does not replace the kept diff.
     tree.gesture("b.txt", "click", cx);
-    wait_until(cx, |cx| window.composite_titles(cx).len() == 2);
+    wait_until_eq(cx, |cx| window.composite_titles(cx).len(), 2);
     assert_eq!(window.composite_previews(cx), [false, true]);
 }
 
@@ -219,9 +221,11 @@ fn an_open_diff_follows_staging_and_commits_in_place(cx: &mut TestAppContext) {
     wait_until(cx, |cx| !texts(&window, cx).is_empty());
     git(directory.path(), &["add", "a.txt"]);
     git(directory.path(), &["commit", "-q", "-m", "a", "a.txt"]);
-    wait_until(cx, |cx| {
-        texts(&window, cx) == [("a2\n".to_owned(), "a2\n".to_owned())]
-    });
+    wait_until_eq(
+        cx,
+        |cx| texts(&window, cx),
+        [("a2\n".to_owned(), "a2\n".to_owned())],
+    );
     assert_eq!(window.composite_titles(cx).len(), 1);
 }
 
@@ -271,9 +275,11 @@ fn stage_acts_on_a_file_a_folder_and_a_group(cx: &mut TestAppContext) {
 
     act(&tree, "Untracked", "git.stage", None, cx);
     wait_porcelain(root, "M  a.txt\nA  new.txt\nM  s.txt\nM  src/b.txt\n", cx);
-    wait_until(cx, |cx| {
-        tree.labels(cx) == ["Staged", "src", "b.txt", "a.txt", "new.txt", "s.txt"]
-    });
+    wait_until_eq(
+        cx,
+        |cx| tree.labels(cx),
+        ["Staged", "src", "b.txt", "a.txt", "new.txt", "s.txt"],
+    );
 }
 
 #[gpui::test]
@@ -377,10 +383,10 @@ fn discard_file_restores_the_focused_file_and_reloads_its_document(cx: &mut Test
     let (_product, window, _tree, directory) = show_windowed(cx);
     let root = directory.path();
     window.open_path(&root.join("a.txt"), cx);
-    wait_until(cx, |cx| window.document_texts(cx) == ["a2\n"]);
+    wait_until_eq(cx, |cx| window.document_texts(cx), ["a2\n"]);
     // The command is unavailable until the file's repository is resolved,
     // which its change mark shows.
-    wait_until(cx, |cx| window.gutter_bars(0, cx).len() == 1);
+    wait_until_eq(cx, |cx| window.gutter_bars(0, cx).len(), 1);
     window.append("unsaved\n", cx);
     window.focus_document(cx);
 
@@ -395,7 +401,7 @@ fn discard_file_restores_the_focused_file_and_reloads_its_document(cx: &mut Test
     cx.simulate_prompt_answer("Discard");
     assert_eq!(command.finish(cx), CommandOutcome::Completed);
     assert_eq!(std::fs::read_to_string(root.join("a.txt")).unwrap(), "a1\n");
-    wait_until(cx, |cx| window.document_texts(cx) == ["a1\n"]);
+    wait_until_eq(cx, |cx| window.document_texts(cx), ["a1\n"]);
     assert_eq!(window.document_tabs(cx), [("a.txt".to_owned(), false)]);
 }
 
@@ -411,7 +417,5 @@ fn staging_logs_the_command_in_the_version_control_output(cx: &mut TestAppContex
     );
     let root = uri(directory.path());
     let block = format!("[git] {root}\n$ git add -A -- a.txt\nDone\n\n");
-    wait_until(cx, |cx| {
-        window.tool_text("vcs.output", cx).as_deref() == Some(block.as_str())
-    });
+    wait_until_eq(cx, |cx| window.tool_text("vcs.output", cx), Some(block));
 }

@@ -5,7 +5,9 @@ use std::path::Path;
 use gpui::TestAppContext;
 
 use super::repo::git;
-use knot::test_support::{TestProduct, TestTree, TestWindow, resolved_tempdir, wait_until};
+use knot::test_support::{
+    TestProduct, TestTree, TestWindow, resolved_tempdir, wait_until, wait_until_eq,
+};
 
 const TOOL: &str = "vcs.changes";
 
@@ -46,7 +48,7 @@ fn show(
     wait_until(cx, |cx| {
         !tree.labels(cx).is_empty() && tree.labels(cx)[0] != "No repository"
     });
-    wait_until(cx, |cx| window.tool_editors(TOOL, cx).len() == 1);
+    wait_until_eq(cx, |cx| window.tool_editors(TOOL, cx).len(), 1);
     (product, window, tree, directory)
 }
 
@@ -54,7 +56,11 @@ fn show(
 fn write_message(window: &TestWindow, message: &str, cx: &mut TestAppContext) {
     window.focus_tool_editor(TOOL, cx);
     window.type_input(message, cx);
-    wait_until(cx, |cx| window.tool_editors(TOOL, cx)[0] == message);
+    wait_until_eq(
+        cx,
+        |cx| window.tool_editors(TOOL, cx).swap_remove(0),
+        message,
+    );
 }
 
 /// Toggles the panel's option `option`, as its checkbox does.
@@ -98,7 +104,7 @@ fn the_panel_commits_the_index_and_clears_the_draft(cx: &mut TestAppContext) {
         },
         cx,
     );
-    wait_until(cx, |_| subjects(root) == ["Change s", "base"]);
+    wait_until_eq(cx, |_| subjects(root), ["Change s", "base"]);
     assert_eq!(
         git(root, &["status", "--porcelain"]),
         " M a.txt\n?? new.txt\n"
@@ -120,11 +126,23 @@ fn amend_suggests_the_last_message_and_replaces_the_commit(cx: &mut TestAppConte
     let root = directory.path();
     write_message(&window, "my draft", cx);
     toggle(&window, root, "amend", cx);
-    wait_until(cx, |cx| window.tool_editors(TOOL, cx)[0] == "base");
+    wait_until_eq(
+        cx,
+        |cx| window.tool_editors(TOOL, cx).swap_remove(0),
+        "base",
+    );
     toggle(&window, root, "amend", cx);
-    wait_until(cx, |cx| window.tool_editors(TOOL, cx)[0] == "my draft");
+    wait_until_eq(
+        cx,
+        |cx| window.tool_editors(TOOL, cx).swap_remove(0),
+        "my draft",
+    );
     toggle(&window, root, "amend", cx);
-    wait_until(cx, |cx| window.tool_editors(TOOL, cx)[0] == "base");
+    wait_until_eq(
+        cx,
+        |cx| window.tool_editors(TOOL, cx).swap_remove(0),
+        "base",
+    );
 
     window.run_command("vcs.commit", cx);
     wait_until(cx, |_| {
@@ -158,13 +176,13 @@ fn with_nothing_staged_it_asks_to_stage_every_tracked_change(cx: &mut TestAppCon
     cx.simulate_prompt_answer("Cancel");
     command.finish(cx);
     assert_eq!(subjects(root), ["base"]);
-    assert_eq!(window.tool_editors(TOOL, cx)[0], "Everything");
+    assert_eq!(window.tool_editors(TOOL, cx).swap_remove(0), "Everything");
 
     let command = window.start_command("vcs.commit", cx);
     wait_until(cx, |cx| cx.has_pending_prompt());
     cx.simulate_prompt_answer("Commit");
     command.finish(cx);
-    wait_until(cx, |_| subjects(root) == ["Everything", "base"]);
+    wait_until_eq(cx, |_| subjects(root), ["Everything", "base"]);
     // Untracked files are never included.
     assert_eq!(git(root, &["status", "--porcelain"]), "?? new.txt\n");
 }
@@ -193,7 +211,7 @@ fn a_failing_hook_keeps_the_draft_and_shows_in_the_output(cx: &mut TestAppContex
             .is_some_and(|message| message.contains("message rejected by hook"))
     });
     assert_eq!(subjects(root), ["base"]);
-    assert_eq!(window.tool_editors(TOOL, cx)[0], "Rejected");
+    assert_eq!(window.tool_editors(TOOL, cx).swap_remove(0), "Rejected");
     let output = window.tool_text("vcs.output", cx).unwrap();
     assert!(output.contains("message rejected by hook"), "{output}");
     assert!(output.contains("Failed"), "{output}");
@@ -221,23 +239,27 @@ fn the_history_picker_recalls_an_earlier_message(cx: &mut TestAppContext) {
     let root = directory.path();
     write_message(&window, "First", cx);
     window.run_command("vcs.commit", cx);
-    wait_until(cx, |_| subjects(root) == ["First", "base"]);
+    wait_until_eq(cx, |_| subjects(root), ["First", "base"]);
     wait_until(cx, |cx| window.tool_editors(TOOL, cx)[0].is_empty());
     write(root, "a.txt", "a3\n");
     git(root, &["add", "a.txt"]);
     wait_until(cx, |cx| window.tool_editors(TOOL, cx)[0].is_empty());
     write_message(&window, "Second", cx);
     window.run_command("vcs.commit", cx);
-    wait_until(cx, |_| subjects(root) == ["Second", "First", "base"]);
+    wait_until_eq(cx, |_| subjects(root), ["Second", "First", "base"]);
     wait_until(cx, |cx| window.tool_editors(TOOL, cx)[0].is_empty());
 
     window.focus_tool_editor(TOOL, cx);
     window.press("ctrl-m", cx);
-    wait_until(cx, |cx| window.picker_labels(cx) == ["Second", "First"]);
+    wait_until_eq(cx, |cx| window.picker_labels(cx), ["Second", "First"]);
     window.type_input("First", cx);
-    wait_until(cx, |cx| window.picker_labels(cx) == ["First"]);
+    wait_until_eq(cx, |cx| window.picker_labels(cx), ["First"]);
     window.press("enter", cx);
-    wait_until(cx, |cx| window.tool_editors(TOOL, cx)[0] == "First");
+    wait_until_eq(
+        cx,
+        |cx| window.tool_editors(TOOL, cx).swap_remove(0),
+        "First",
+    );
 }
 
 /// Opens `a.txt` and types `text` at its start, unsaved.
@@ -257,7 +279,7 @@ fn a_commit_saves_the_modified_files_first(cx: &mut TestAppContext) {
     wait_until(cx, |cx| cx.has_pending_prompt());
     cx.simulate_prompt_answer("Commit");
     command.finish(cx);
-    wait_until(cx, |_| subjects(root) == ["Everything", "base"]);
+    wait_until_eq(cx, |_| subjects(root), ["Everything", "base"]);
     assert_eq!(git(root, &["show", "HEAD:a.txt"]), "typed a2\n");
 }
 
@@ -275,5 +297,5 @@ fn a_commit_stops_when_a_file_cannot_be_saved(cx: &mut TestAppContext) {
     permissions(0o755).unwrap();
     wait_until(cx, |cx| !product.notice_messages(cx).is_empty());
     assert_eq!(subjects(root), ["base"]);
-    assert_eq!(window.tool_editors(TOOL, cx)[0], "Blocked");
+    assert_eq!(window.tool_editors(TOOL, cx).swap_remove(0), "Blocked");
 }

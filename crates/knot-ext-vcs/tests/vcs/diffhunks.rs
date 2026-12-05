@@ -5,7 +5,7 @@ use gpui::TestAppContext;
 
 use super::repo::git;
 use knot::test_support::CommandOutcome;
-use knot::test_support::{TestProduct, TestWindow, resolved_tempdir, wait_until};
+use knot::test_support::{TestProduct, TestWindow, resolved_tempdir, wait_until, wait_until_eq};
 
 const BASE: &str = "1\n2\n3\n4\n5\n6\n7\n8\n";
 /// Lines 1 and 7 differ from `BASE`.
@@ -86,10 +86,10 @@ fn the_toolbar_follows_the_caret_between_hunks_and_leaves_unchanged_lines(cx: &m
     let buttons: Vec<String> = UNSTAGED.map(str::to_owned).to_vec();
     // Offsets: "1\n" is 2 bytes, "TWO\n" starts at 2.
     window.set_composite_caret(1, 2, cx);
-    wait_until(cx, |cx| zones(&window, cx) == [(1, buttons.clone())]);
+    wait_until_eq(cx, |cx| zones(&window, cx), [(1, buttons.clone())]);
     // The second hunk replaces the first's zone.
     window.set_composite_caret(1, CHANGED.find("EIGHT").unwrap(), cx);
-    wait_until(cx, |cx| zones(&window, cx) == [(7, buttons.clone())]);
+    wait_until_eq(cx, |cx| zones(&window, cx), [(7, buttons.clone())]);
     window.set_composite_caret(1, 0, cx);
     wait_until(cx, |cx| zones(&window, cx).is_empty());
     // The original side has none.
@@ -131,7 +131,7 @@ fn discard_hunk_from_the_toolbar_restores_the_baseline_lines(cx: &mut TestAppCon
 fn inline_the_toolbar_sits_above_the_hunks_original_lines(cx: &mut TestAppContext) {
     let (_product, window, _directory) = show_in("inline", cx);
     window.set_composite_caret(0, 2, cx);
-    wait_until(cx, |cx| zones(&window, cx).len() == 1);
+    wait_until_eq(cx, |cx| zones(&window, cx).len(), 1);
     assert_eq!(zones(&window, cx)[0].0, 1);
     // Rows of a line are its zone's, then its block's, then its text.
     assert_eq!(
@@ -151,11 +151,9 @@ fn show_hunk_in_a_diff_leaves_the_toolbar_without_the_baseline_lines(cx: &mut Te
         window.run_command("vcs.showHunk", cx),
         CommandOutcome::Completed
     );
-    // Let anything the command started finish.
-    for _ in 0..30 {
-        settle(cx);
-        std::thread::sleep(std::time::Duration::from_millis(30));
-    }
+    settle(cx);
+    let buttons: Vec<String> = UNSTAGED.map(str::to_owned).to_vec();
+    wait_until_eq(cx, |cx| zones(&window, cx), [(7, buttons)]);
     let zones = window.composite_zones(cx).pop().unwrap();
     assert_eq!(zones.len(), 1);
     assert_eq!(zones[0].buttons, UNSTAGED);
@@ -188,7 +186,7 @@ fn against_the_staged_text_the_toolbar_follows_the_hunks_of_the_staged_text(
     let buttons: Vec<String> = ["Previous Hunk", "Next Hunk", "Stage Hunk", "Discard Hunk"]
         .map(str::to_owned)
         .to_vec();
-    wait_until(cx, |cx| zones(&window, cx) == [(7, buttons.clone())]);
+    wait_until_eq(cx, |cx| zones(&window, cx), [(7, buttons.clone())]);
     window.set_composite_caret(1, 2, cx);
     wait_until(cx, |cx| zones(&window, cx).is_empty());
     // Discarding restores the staged text's lines, not the last commit's.

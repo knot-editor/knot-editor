@@ -4,7 +4,9 @@ use std::path::Path;
 use gpui::TestAppContext;
 
 use super::repo::git_trimmed as git;
-use knot::test_support::{CommandOutcome, TestProduct, TestWindow, resolved_tempdir, wait_until};
+use knot::test_support::{
+    CommandOutcome, TestProduct, TestWindow, resolved_tempdir, wait_until, wait_until_eq,
+};
 
 fn uri(path: &Path) -> String {
     url::Url::from_file_path(path).unwrap().to_string()
@@ -81,7 +83,7 @@ fn apply_restores_the_changes_and_keeps_the_stash(cx: &mut TestAppContext) {
         &[("repository", &uri(directory.path()))],
         cx,
     );
-    wait_until(cx, |cx| window.picker_labels(cx).len() == 1);
+    wait_until_eq(cx, |cx| window.picker_labels(cx).len(), 1);
     window.press("enter", cx);
     assert_eq!(command.finish(cx), CommandOutcome::Completed);
     assert_eq!(read(directory.path(), "a.txt"), "edited\n");
@@ -99,7 +101,7 @@ fn pop_restores_the_changes_and_removes_the_stash(cx: &mut TestAppContext) {
         &[("repository", &uri(directory.path()))],
         cx,
     );
-    wait_until(cx, |cx| window.picker_labels(cx).len() == 1);
+    wait_until_eq(cx, |cx| window.picker_labels(cx).len(), 1);
     window.press("enter", cx);
     assert_eq!(command.finish(cx), CommandOutcome::Completed);
     assert_eq!(read(directory.path(), "a.txt"), "edited\n");
@@ -119,7 +121,7 @@ fn a_conflicting_pop_keeps_the_stash(cx: &mut TestAppContext) {
         &[("repository", &uri(directory.path()))],
         cx,
     );
-    wait_until(cx, |cx| window.picker_labels(cx).len() == 1);
+    wait_until_eq(cx, |cx| window.picker_labels(cx).len(), 1);
     window.press("enter", cx);
     command.finish(cx);
     assert_eq!(stash_count(directory.path()), 1);
@@ -144,7 +146,7 @@ fn drop_confirms_then_removes_the_stash(cx: &mut TestAppContext) {
         &[("repository", &uri(directory.path()))],
         cx,
     );
-    wait_until(cx, |cx| window.picker_labels(cx).len() == 1);
+    wait_until_eq(cx, |cx| window.picker_labels(cx).len(), 1);
     window.press("enter", cx);
     wait_until(cx, |cx| cx.has_pending_prompt());
     cx.simulate_prompt_answer("Cancel");
@@ -156,7 +158,7 @@ fn drop_confirms_then_removes_the_stash(cx: &mut TestAppContext) {
         &[("repository", &uri(directory.path()))],
         cx,
     );
-    wait_until(cx, |cx| window.picker_labels(cx).len() == 1);
+    wait_until_eq(cx, |cx| window.picker_labels(cx).len(), 1);
     window.press("enter", cx);
     wait_until(cx, |cx| cx.has_pending_prompt());
     cx.simulate_prompt_answer("Drop");

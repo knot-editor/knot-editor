@@ -5,7 +5,9 @@ use std::path::Path;
 use gpui::TestAppContext;
 
 use super::repo::git_trimmed as git;
-use knot::test_support::{CommandOutcome, TestProduct, TestWindow, resolved_tempdir, wait_until};
+use knot::test_support::{
+    CommandOutcome, TestProduct, TestWindow, resolved_tempdir, wait_until, wait_until_eq,
+};
 
 fn uri(path: &Path) -> String {
     url::Url::from_file_path(path).unwrap().to_string()
@@ -164,9 +166,9 @@ fn push_with_two_remotes_asks_which(cx: &mut TestAppContext) {
     let (_product, window) = launch(cx);
     let command =
         window.start_command_with_text("git.push", &[("repository", &uri(directory.path()))], cx);
-    wait_until(cx, |cx| window.picker_labels(cx) == ["backup", "origin"]);
+    wait_until_eq(cx, |cx| window.picker_labels(cx), ["backup", "origin"]);
     window.type_input("backup", cx);
-    wait_until(cx, |cx| window.picker_labels(cx) == ["backup"]);
+    wait_until_eq(cx, |cx| window.picker_labels(cx), ["backup"]);
     window.press("enter", cx);
     assert_eq!(command.finish(cx), CommandOutcome::Completed);
     git(second.path(), &["rev-parse", "--verify", "topic"]);

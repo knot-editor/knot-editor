@@ -5,7 +5,9 @@ use std::path::Path;
 use gpui::TestAppContext;
 
 use super::repo::git;
-use knot::test_support::{TestProduct, TestTree, TestWindow, resolved_tempdir, wait_until};
+use knot::test_support::{
+    TestProduct, TestTree, TestWindow, resolved_tempdir, wait_until, wait_until_eq,
+};
 
 fn write(directory: &Path, name: &str, content: &str) {
     let path = directory.join(name);
@@ -92,9 +94,11 @@ fn show_with(
 #[gpui::test]
 fn the_explorer_shows_each_changed_file_and_the_folders_that_hold_changes(cx: &mut TestAppContext) {
     let (_product, _window, tree, _directory) = show(cx);
-    wait_until(cx, |cx| {
-        row(&tree, "a.txt", cx) == shown("vcs.modified", "M", "Modified")
-    });
+    wait_until_eq(
+        cx,
+        |cx| row(&tree, "a.txt", cx),
+        shown("vcs.modified", "M", "Modified"),
+    );
     assert_eq!(
         row(&tree, "new.txt", cx),
         shown("vcs.untracked", "U", "Untracked")

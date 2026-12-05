@@ -81,7 +81,17 @@ Excluded: changing how the product runs git for users; CI retries.
    (threads) the one-time `set_var` can race with other test threads; nextest
    runs one test per process.
 
-3. **Waits and the clock.**
+3. 🚧 **Waits and the clock.** `test_support::wait_until_eq` fails with the
+   expected and last observed value, and the vcs tests use it for every value
+   comparison. The clock answer: nothing moved it in `git.rs`. The baseline
+   fetch of the first diff was still running on a real git thread when the
+   test edited, so it ran against the edited text and the 150 ms debounce was
+   never needed (raising it to 100 s changed nothing). The two `git.rs` edit
+   tests now `advance(DEBOUNCE)`. The re-run `vcs.stageFile` waits for the
+   new file's mark, and the `diffhunks.rs` sleep loop waits for the toolbar
+   zone. Broken-expectation check: the message shows both values.
+
+   Original scope:
    - Deliverables: `wait_until_eq` in `src/test_support` and the driver;
      vcs tests use it; the clock question answered and every vcs test
      following one rule; the re-run `vcs.stageFile` and the `diffhunks.rs`
@@ -133,5 +143,4 @@ Excluded: changing how the product runs git for users; CI retries.
 
 ## Deferred
 
-- What makes the fake clock move in `git.rs` (checkpoint 3).
 - The flapper's cause (checkpoint 5).

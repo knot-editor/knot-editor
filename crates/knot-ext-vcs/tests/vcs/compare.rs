@@ -3,7 +3,7 @@
 //! probe package.
 use gpui::TestAppContext;
 use knot::test_support::{
-    CommandOutcome, FoldReveal, TestProduct, TestWindow, advance, wait_until,
+    CommandOutcome, FoldReveal, TestProduct, TestWindow, advance, wait_until, wait_until_eq,
 };
 
 const PROBE_MANIFEST: &str = r#"{ "name": "@knot/test-probe", "apiVersion": 1, "version": "0.1.0", "main": "dist/main.js", "requires": ["@knot/diff"] }"#;
@@ -168,7 +168,7 @@ fn the_layout_command_switches_between_side_by_side_and_inline(cx: &mut TestAppC
     assert_eq!(window.composite_editors(cx).len(), 2);
 
     run(&window, "diff.toggleLayout", cx);
-    wait_until(cx, |cx| window.composite_editors(cx).len() == 1);
+    wait_until_eq(cx, |cx| window.composite_editors(cx).len(), 1);
     wait_until(cx, |cx| !window.composite_editors(cx)[0].blocks.is_empty());
     let editors = window.composite_editors(cx);
     assert_eq!(editors[0].text, "a\nB\nc\nd\nf\nG\nh\n");
@@ -188,10 +188,10 @@ fn the_layout_command_switches_between_side_by_side_and_inline(cx: &mut TestAppC
     );
 
     run(&window, "diff.toggleLayout", cx);
-    wait_until(cx, |cx| window.composite_editors(cx).len() == 2);
+    wait_until_eq(cx, |cx| window.composite_editors(cx).len(), 2);
     assert_eq!(window.composite_editors(cx)[1].blocks, []);
     assert_eq!(window.composite_labels(cx), ["HEAD", "Now"]);
-    wait_until(cx, |cx| window.composite_links(cx).len() == 3);
+    wait_until_eq(cx, |cx| window.composite_links(cx).len(), 3);
     wait_until(cx, |cx| {
         bands(&window, cx)
             .iter()
@@ -323,7 +323,7 @@ fn alt_f5_moves_between_hunks_in_a_diff(cx: &mut TestAppContext) {
     window.focus_composite_editor(1, cx);
     for (key, line) in [("alt-f5", 4), ("alt-f5", 5), ("alt-shift-f5", 4)] {
         window.press(key, cx);
-        wait_until(cx, |cx| window.composite_editors(cx)[1].caret_line == line);
+        wait_until_eq(cx, |cx| window.composite_editors(cx)[1].caret_line, line);
     }
 }
 
@@ -348,14 +348,14 @@ fn setting_a_snapshot_replaces_its_text_and_closing_ends_the_tab(cx: &mut TestAp
     window.focus_composite_editor(0, cx);
     window.press("down", cx);
     window.press("down", cx);
-    wait_until(cx, |cx| window.composite_editors(cx)[0].caret_line == 2);
+    wait_until_eq(cx, |cx| window.composite_editors(cx)[0].caret_line, 2);
     // The command runs in the modified editor.
     window.focus_composite_editor(1, cx);
     run(&window, "probe.replace", cx);
     wait_until(cx, |cx| {
         window.composite_editors(cx)[0].text.ends_with("i\n")
     });
-    wait_until(cx, |cx| window.composite_links(cx).len() == 4);
+    wait_until_eq(cx, |cx| window.composite_links(cx).len(), 4);
     assert_eq!(window.composite_editors(cx)[0].caret_line, 2);
 
     // The command ends the tab it ran in.
@@ -594,7 +594,7 @@ fn inline_hides_only_the_modified_side_and_the_original_follows_when_it_returns(
     assert_eq!(hidden(&window, cx), [vec![23..111]]);
 
     run(&window, "diff.toggleLayout", cx);
-    wait_until(cx, |cx| window.composite_editors(cx).len() == 2);
+    wait_until_eq(cx, |cx| window.composite_editors(cx).len(), 2);
     wait_until(cx, |cx| !hidden(&window, cx)[0].is_empty());
     assert_eq!(hidden(&window, cx), [vec![13..101], vec![23..111]]);
 }
@@ -611,7 +611,7 @@ fn the_toolbar_button_compares_without_whitespace_for_the_open_tab_only(cx: &mut
     wait_until(cx, |cx| window.composite_links(cx).is_empty());
 
     run(&window, "diff.toggleIgnoreWhitespace", cx);
-    wait_until(cx, |cx| window.composite_links(cx).len() == 1);
+    wait_until_eq(cx, |cx| window.composite_links(cx).len(), 1);
 
     // The setting picks how a tab opens.
     product.set_setting("diff.ignoreWhitespace", true.into(), cx);
@@ -633,8 +633,8 @@ fn a_comparison_expands_the_folds_a_new_change_touches_and_refolds_nothing(
     run(&window, "probe.touch", cx);
     advance(cx, super::DEBOUNCE);
     // The new change at line 40 of the original and 50 of the modified text lies in the hidden runs.
-    wait_until(cx, |cx| window.composite_links(cx).len() == 2);
-    wait_until(cx, |cx| hidden(&window, cx) == [vec![0..7], vec![0..7]]);
+    wait_until_eq(cx, |cx| window.composite_links(cx).len(), 2);
+    wait_until_eq(cx, |cx| hidden(&window, cx), [vec![0..7], vec![0..7]]);
 }
 
 #[gpui::test]

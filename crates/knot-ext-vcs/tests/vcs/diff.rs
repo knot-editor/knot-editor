@@ -5,7 +5,9 @@ use std::path::Path;
 use gpui::TestAppContext;
 
 use super::repo::git;
-use knot::test_support::{CommandOutcome, TestProduct, resolved_tempdir, wait_until};
+use knot::test_support::{
+    CommandOutcome, TestProduct, resolved_tempdir, wait_until, wait_until_eq,
+};
 
 use super::texts;
 
@@ -43,7 +45,9 @@ fn the_diff_of_a_file_follows_a_commit(cx: &mut TestAppContext) {
     );
 
     git(root, &["commit", "-q", "-am", "two"]);
-    wait_until(cx, |cx| {
-        texts(&window, cx) == [("two\n".to_owned(), "two\n".to_owned())]
-    });
+    wait_until_eq(
+        cx,
+        |cx| texts(&window, cx),
+        [("two\n".to_owned(), "two\n".to_owned())],
+    );
 }

@@ -1,7 +1,7 @@
 //! The change gutter in the launched product: `@knot/vcs` over a test
 //! backend whose baseline is fixed text.
 use gpui::TestAppContext;
-use knot::test_support::{TestProduct, advance, wait_until};
+use knot::test_support::{TestProduct, advance, wait_until, wait_until_eq};
 
 /// A backend `@knot/test-fixed` covering every root, whose baseline for any
 /// file is `a`, `b`, `c`, `d` on lines of their own.
@@ -140,7 +140,7 @@ fn a_removed_line_is_a_wedge_above_the_line_that_followed_it(cx: &mut TestAppCon
 fn a_file_equal_to_its_baseline_shows_nothing_until_it_is_edited(cx: &mut TestAppContext) {
     let (_product, window, _directory) = show("a\nb\nc\nd\n", cx);
     // Let the package see the document before checking that it painted nothing.
-    wait_until(cx, |cx| window.document_texts(cx).len() == 1);
+    wait_until_eq(cx, |cx| window.document_texts(cx).len(), 1);
     assert!(bars(&window, cx).is_empty());
 
     window.append("e\n", cx);
@@ -173,7 +173,7 @@ fn alt_f5_moves_between_changes_and_wraps(cx: &mut TestAppContext) {
         ("alt-shift-f5", 0),
     ] {
         window.press(key, cx);
-        wait_until(cx, |cx| caret_line(&window, cx) == expected);
+        wait_until_eq(cx, |cx| caret_line(&window, cx), expected);
     }
 }
 
