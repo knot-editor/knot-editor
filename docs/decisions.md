@@ -78,7 +78,8 @@ touches.
 - [Syntax highlighting](decisions/semantic-ui.md#syntax-highlighting): native
   tree-sitter over compiled-in grammars; languages contributed as data, one
   flat-named package per query family; files above 1 MB parse only around
-  what editors show.
+  what editors show; the DerekStride SQL grammar stays until runtime grammar
+  loading.
 - [Themes](decisions/semantic-ui.md#themes): registered contributions, native
   color-key defaults, selection through settings.
 - [Decoration styles](decisions/semantic-ui.md#decoration-styles): a color key

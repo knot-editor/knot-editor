@@ -74,6 +74,12 @@ Queries compile off the foreground at registration because compiling every
 bundled query took about 420 ms. The grammars grew the release
 binary from about 74 MB to 88.5 MB and add about 28 s of parallel C compilation.
 
+The SQL grammar stays DerekStride's. It adds 13.5 MB (+15.7%) to the stripped
+release binary, and trimming its statement families only shrinks `parser.c`
+from 47 MB to 36 MB at the cost of a fork patch. The polyglot grammar's ANSI
+base compiles to 3.1 MB but is young and unproven. SQL moves to a wasm grammar
+once runtime grammar loading (D065) lands; the queries carry over.
+
 Each bundled language is its own package, such as `@knot/language-rust`, so its
 definition and editing data change independently of the others. Packages cannot
 import each other, so languages that compose one query family share a package:

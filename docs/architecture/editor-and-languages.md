@@ -485,6 +485,12 @@ documents.setLanguage / Set Language Mode --> explicit ID   |
   order: the latest registration defines an ID, and the latest registration or
   association claiming a file name, extension, or interpreter wins it, so
   removal reveals the previous one.
+- A registration may carry `settings`, defaults for documents of its language
+  that its lifecycle owns: unregistering or teardown removes them, and they
+  are never user values. A document value beats them, then a user value for
+  that language, then the defaults, then a global user value, so Make and Go
+  keep tabs against a global spaces default. See
+  [Setting defaults](../extension-api/languages-and-themes.md#setting-defaults).
 - Queries compile on the background executor at registration, so a bad query
   rejects with its location and a package's registrations compile in
   parallel; only the insertion runs on the foreground.
