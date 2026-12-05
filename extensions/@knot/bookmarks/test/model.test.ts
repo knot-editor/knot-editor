@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { applyRead, categorize, clampColumn, clampLine, fromRecord, offsetInText, toRecord, deletesLine, follow, inFile, neighbor, place, reread, restoreSaved, sameIdentity, UNKNOWN_LINES, type Bookmark, type Lines, type Placement } from "../src/model.js";
+import { applyRead, categorize, clampColumn, clampLine, fromRecord, offsetInText, toRecord, deletesLine, follow, inFile, moveFile, neighbor, place, reread, restoreSaved, sameIdentity, UNKNOWN_LINES, type Bookmark, type Lines, type Placement } from "../src/model.js";
 
 const at = (uri: string, line: number, name?: string): Placement => ({
   uri, line, column: 0, text: `line ${line}`, ...(name === undefined ? {} : { name }),
@@ -30,6 +30,11 @@ test("placing an existing identity moves it and keeps its ID", () => {
   ]);
   const added = place(list, at("file:///a", 6), "3");
   assert.deepEqual(added.map((bookmark) => bookmark.id), ["1", "2", "3"]);
+});
+
+test("a file moving over another replaces that one's bookmarks", () => {
+  const list = [mark("1", "file:///a", 1, "a"), mark("2", "file:///b", 2, "a"), mark("3", "file:///b", 4, "B"), mark("4", "file:///c", 3)];
+  assert.deepEqual(moveFile(list, "file:///a", "file:///b"), [{ ...list[0]!, uri: "file:///b" }, list[3]]);
 });
 
 test("positions read from a file apply only to bookmarks still in it", () => {

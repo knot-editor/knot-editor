@@ -55,6 +55,12 @@ export function restoreSaved(list: readonly Bookmark[], uri: string, saved: read
   });
 }
 
+/** The bookmarks after the file at `from` becomes `to`. Those `to` had marked
+ * its replaced content, so they go. */
+export function moveFile(list: readonly Bookmark[], from: string, to: string): Bookmark[] {
+  return list.flatMap((bookmark) => (bookmark.uri === to ? [] : bookmark.uri === from ? [{ ...bookmark, uri: to }] : [bookmark]));
+}
+
 /** Where a bookmark was read in its file; null when its text was deleted. */
 export type Read = Pick<Bookmark, "line" | "column" | "text"> | null;
 

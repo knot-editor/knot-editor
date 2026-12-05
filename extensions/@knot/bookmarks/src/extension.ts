@@ -5,7 +5,7 @@ import { commands, documents, files, icons, keymaps, storage, windows, workbench
 import type { Buffer, BufferChange, CommandContext, ContributionCommand, DocumentId, DocumentInfo, EditorContribution, EditorViewState, Mark, ViewRegistration, ViewTarget, WindowTarget } from "knot";
 import { defineColors, MARKER_COLOR } from "./colors.js";
 import { bookmarks as contract } from "./contract.js";
-import { applyRead, categorize, clampColumn, clampLine, follow, fromRecord, inFile, isGlobalName, neighbor, offsetInText, place, RECORD_KEY, reread, restoreSaved, sameIdentity, toRecord, UNKNOWN_LINES, type Bookmark, type Category, type Lines, type Placement, type Read, type Span } from "./model.js";
+import { applyRead, categorize, clampColumn, clampLine, follow, fromRecord, inFile, isGlobalName, moveFile, neighbor, offsetInText, place, RECORD_KEY, reread, restoreSaved, sameIdentity, toRecord, UNKNOWN_LINES, type Bookmark, type Category, type Lines, type Placement, type Read, type Span } from "./model.js";
 import { childRows, parentIds, PICKER_REMOVE, PICKER_SECTIONS, pickerRows, REMOVE_ICON, VIEW_ID } from "./rows.js";
 
 export const TOGGLE = "bookmarks.toggle";
@@ -576,7 +576,7 @@ export async function start() {
       if (current === null) return attachOnce(now);
       return exclusive(current, async () => {
         if (now.resourceUri !== null && now.resourceUri !== before.resourceUri) {
-          bookmarks = bookmarks.map((bookmark) => (bookmark.uri === before.resourceUri ? { ...bookmark, uri: now.resourceUri! } : bookmark));
+          bookmarks = moveFile(bookmarks, current.uri, now.resourceUri);
           current.uri = now.resourceUri;
           await sync(current);
         }
