@@ -355,10 +355,32 @@ error recovery.
 
 Review gate: `just check`, then edit a Kotlin file and a `build.gradle.kts`.
 
-### 20. C++
+### 20. C++ 🚧
 
-New language `cpp` claiming `*.cpp`, `*.cc`, `*.cxx`, `*.hpp`, `*.hh`, and
-`*.hxx`. Full bar. `*.h` stays C. Use `tree-sitter-cpp` and record its size.
+`cpp` uses `tree-sitter-cpp` (v0.23.4, 17 MB `parser.c`, 3.4 MB compiled —
+over the ~3 MB flag, but the tree-sitter organization's grammar that
+nvim-treesitter targets, with no alternative) and claims `*.cpp`, `*.cc`,
+`*.cxx`, `*.hpp`, `*.hh`, and `*.hxx`. `*.h` stays C.
+
+Done: comments, brackets, indents, folds, and symbols for namespaces,
+classes, structs, enums, functions, methods, type aliases, concepts, and
+macros; no injections or setting defaults.
+
+Queries start from nvim-treesitter's, with the C queries as the base they
+inherit, `#lua-match?` as `#match?`, `@spell` dropped, and the
+`#has-parent?`/`#has-ancestor?` patterns rewritten: qualified names spell out
+each nesting depth, and the method-name pattern matches `field_identifier`
+declarators directly. Later patterns win on nodes both paint, so uppercase
+`std::vector` scopes read as types, `x.foo()` calls as methods, and
+`Base(1)` initializers as constructors. An in-class constructor declaration
+paints as a function, since the base paints every `identifier` declarator
+that way. Indents add the condition clause, the member-initializer list
+(`start_at_same_line`, so the `:` line indents), and the access-specifier
+branch. Folds add the range loop, class, template, namespace, try/catch, and
+lambda nodes. Symbols split functions from methods by parent: free functions
+under the translation unit, a namespace or linkage body, or a template
+header, and methods inside a class body; concepts list as interfaces, Rust's
+trait precedent, and in-class operators as methods.
 
 Review gate: `just check`, then edit a C++ file with a class, namespace, and
 template.
