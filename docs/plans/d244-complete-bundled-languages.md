@@ -299,13 +299,12 @@ Done: comments, brackets, indents, folds, and symbols for functions, structs,
 enums, typedefs, fields, enum members, and macros. No injections: C embeds no
 language Knot ships.
 
-### 16. C++
+### 16. Swift
 
-New language `cpp` claiming `*.cpp`, `*.cc`, `*.cxx`, `*.hpp`, `*.hh`, and
-`*.hxx`. Full bar. `*.h` stays C. Use `tree-sitter-cpp` and record its size.
+New language `swift` claiming `*.swift`. Full bar. The grammar's tag doesn't
+commit `parser.c`, so vendoring generates it. Record the size.
 
-Review gate: `just check`, then edit a C++ file with a class, namespace, and
-template.
+Review gate: `just check`, then edit a Swift file.
 
 ### 17. Lua
 
@@ -327,12 +326,13 @@ grammar size, and flag it before continuing if it's large.
 
 Review gate: `just check`, then edit a Kotlin file and a `build.gradle.kts`.
 
-### 20. Swift
+### 20. C++
 
-New language `swift` claiming `*.swift`. Full bar. The grammar's tag doesn't
-commit `parser.c`, so vendoring generates it. Record the size.
+New language `cpp` claiming `*.cpp`, `*.cc`, `*.cxx`, `*.hpp`, `*.hh`, and
+`*.hxx`. Full bar. `*.h` stays C. Use `tree-sitter-cpp` and record its size.
 
-Review gate: `just check`, then edit a Swift file.
+Review gate: `just check`, then edit a C++ file with a class, namespace, and
+template.
 
 ### 21. Wrap-up
 
