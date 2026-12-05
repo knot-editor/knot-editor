@@ -110,8 +110,9 @@ References: [architecture](../architecture.md#system-map),
 
 Share text and contributions through buffer models; keep interaction per view.
 Surface-specific semantic data lets extensions customize behavior without
-blocking native painting. A general widget tree or WebView needs a concrete
-unmet use case first.
+blocking native painting. Knot plans no general widget tree for packages:
+content that needs a browser engine, such as rendered Markdown, gets a web
+view surface (D021) that knows nothing of the content it shows.
 
 Vertical movement measures display cells rather than a shaped x, so movement
 needs no window, editor state and its commands run headless, and tests check

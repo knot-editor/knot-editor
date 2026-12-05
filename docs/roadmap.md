@@ -13,7 +13,7 @@ Every item has the same shape:
 - **Description** says what is missing today and when it becomes worth doing,
   then what to build.
 
-The next unused ID is **D271**, and for bugs **B003**; take it for a new item and bump this line.
+The next unused ID is **D272**, and for bugs **B003**; take it for a new item and bump this line.
 
 Each section is ordered so that an item comes after the items it depends on,
 wherever the sections allow it. Items with no dependencies are ordered by
@@ -36,6 +36,8 @@ point.
 - D253 — Leaner text search memory.
 - D259 — Close the small-file typing gap.
 - D270 — Detect the indentation width.
+- D021 — Web view surface for packages.
+- D271 — Markdown preview.
 
 Remove an item from this list when it is done or dropped.
 
@@ -387,6 +389,19 @@ hold the analyses that support some items.
     (a changelog or a "what's new" panel), or the picker About proves
     confusing: add the modal surface, adjust abort, and move About onto it.
 
+- **D021 — Web view surface for packages**
+  - Depends on: none
+  - Description: Packages can show only editors and trees, so content that
+    needs a browser engine (rendered Markdown with Mermaid diagrams and raw
+    HTML, D271) has no surface. Add a web view that knows nothing of the
+    content: a system web view as a composite leaf, with HTML and an
+    asynchronous message channel between the page and its package, a
+    sandbox (content security policy, blocked navigation, link clicks as
+    package events), and loading of package assets and resource URIs. gpui
+    cannot embed native views, so start with a spike on a platform view over
+    the window: gpui overlays painting under it, focus and key routing into
+    Knot's keymap, and following splits, tab switches, and hidden panes.
+
 - **D019 — Quotas, backpressure, slow-consumer policy, and timeouts**
   - Depends on: none
   - Description: Correct policy depends on observed extension workloads. Do it
@@ -569,6 +584,14 @@ These build on [version control](architecture/version-control.md).
     ignored, and whether Markdown text and plain text files are checked in
     full. The bundled queries omit `@spell` today, so adding it is part of
     the item.
+
+- **D271 — Markdown preview**
+  - Depends on: D021
+  - Description: Markdown files have no rendered preview. Add one to
+    `@knot/language-markdown` on the D021 web view: a composite with the
+    source editor beside the preview, updated as the buffer changes, with
+    Mermaid diagrams, raw HTML, local images, links that open files or the
+    system browser, and scrolling kept in step with the source.
 
 - **D270 — Detect the indentation width**
   - Depends on: none
@@ -868,12 +891,6 @@ and may move into a section above when daily use asks for them.
     extension-owned versus application-owned, contribution-time versus
     call-time resolution, and how native product text such as "Projects"
     reaches the same mechanism.
-
-- **D021 — General extension UI or WebView escape hatch**
-  - Depends on: D145
-  - Description: Surface-specific semantic UI remains sufficient. Do it only
-    when a selected extension requires genuinely arbitrary UI, and only after
-    D145 has shown its surfaces fall short.
 
 - **D043 — Persistent terminal sessions**
   - Depends on: none
