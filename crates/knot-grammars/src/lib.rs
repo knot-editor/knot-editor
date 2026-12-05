@@ -103,6 +103,11 @@ grammar!(
     tree_sitter_sql
 );
 grammar!(
+    /// The swift grammar.
+    SWIFT,
+    tree_sitter_swift
+);
+grammar!(
     /// The toml grammar.
     TOML,
     tree_sitter_toml

@@ -28,6 +28,7 @@ const GRAMMARS: &[Grammar] = &[
     ("python", || knot_grammars::PYTHON.into()),
     ("rust", || knot_grammars::RUST.into()),
     ("sql", || knot_grammars::SQL.into()),
+    ("swift", || knot_grammars::SWIFT.into()),
     ("toml", || knot_grammars::TOML.into()),
     ("tsx", || knot_grammars::TSX.into()),
     ("typescript", || knot_grammars::TYPESCRIPT.into()),
@@ -100,6 +101,10 @@ mod tests {
             ("python", "def f(x):\n    return x\n"),
             ("rust", "fn main() { let x = 1; }\n"),
             ("sql", "SELECT a, count(*) FROM t WHERE b = 1 GROUP BY a;\n"),
+            (
+                "swift",
+                "func greet(name: String) -> String { return \"hi \\(name)\" }\n",
+            ),
             ("toml", "[table]\nkey = \"value\"\n"),
             ("tsx", "const x = <A b={1} />;\n"),
             ("typescript", "let x: number = 1;\n"),

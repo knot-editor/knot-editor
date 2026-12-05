@@ -31,6 +31,7 @@ fn bundled_packages_load_with_product_discovery(cx: &mut TestAppContext) {
         "@knot/language-rust",
         "@knot/language-shellscript",
         "@knot/language-sql",
+        "@knot/language-swift",
         "@knot/language-toml",
         "@knot/language-typescript",
         "@knot/language-xml",

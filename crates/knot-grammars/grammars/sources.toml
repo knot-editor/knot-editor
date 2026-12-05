@@ -99,3 +99,7 @@ dir = "xml"
 [yaml]
 repo = "https://github.com/tree-sitter-grammars/tree-sitter-yaml"
 tag = "v0.7.2"
+
+[swift]
+repo = "https://github.com/alex-pinkus/tree-sitter-swift"
+tag = "0.7.4"

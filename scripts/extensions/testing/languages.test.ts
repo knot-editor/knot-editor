@@ -16,15 +16,16 @@ import { LANGUAGES as python } from "../../../extensions/@knot/language-python/s
 import { LANGUAGES as rust } from "../../../extensions/@knot/language-rust/src/languages.js";
 import { LANGUAGES as shellscript } from "../../../extensions/@knot/language-shellscript/src/languages.js";
 import { LANGUAGES as sql } from "../../../extensions/@knot/language-sql/src/languages.js";
+import { LANGUAGES as swift } from "../../../extensions/@knot/language-swift/src/languages.js";
 import { LANGUAGES as toml } from "../../../extensions/@knot/language-toml/src/languages.js";
 import { LANGUAGES as typescript } from "../../../extensions/@knot/language-typescript/src/languages.js";
 import { LANGUAGES as xml } from "../../../extensions/@knot/language-xml/src/languages.js";
 import { LANGUAGES as yaml } from "../../../extensions/@knot/language-yaml/src/languages.js";
 import { testLanguageSet } from "./languages.js";
 
-testLanguageSet([...c, ...css, ...dockerfile, ...go, ...html, ...ini, ...java, ...json, ...just, ...make, ...markdown, ...python, ...rust, ...shellscript, ...sql, ...toml, ...typescript, ...xml, ...yaml]);
+testLanguageSet([...c, ...css, ...dockerfile, ...go, ...html, ...ini, ...java, ...json, ...just, ...make, ...markdown, ...python, ...rust, ...shellscript, ...sql, ...swift, ...toml, ...typescript, ...xml, ...yaml]);
 
-const bundled = [...c, ...css, ...dockerfile, ...go, ...html, ...ini, ...java, ...json, ...just, ...make, ...markdown, ...python, ...rust, ...shellscript, ...sql, ...toml, ...typescript, ...xml, ...yaml];
+const bundled = [...c, ...css, ...dockerfile, ...go, ...html, ...ini, ...java, ...json, ...just, ...make, ...markdown, ...python, ...rust, ...shellscript, ...sql, ...swift, ...toml, ...typescript, ...xml, ...yaml];
 
 test("common file names, extensions, and interpreters are claimed", () => {
   const claimed = (key: "fileNames" | "fileExtensions" | "interpreters", value: string) =>

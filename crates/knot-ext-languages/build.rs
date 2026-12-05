@@ -15,6 +15,7 @@ fn main() {
         "language-rust",
         "language-shellscript",
         "language-sql",
+        "language-swift",
         "language-toml",
         "language-typescript",
         "language-xml",
