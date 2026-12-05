@@ -65,19 +65,12 @@ Excluded: changing how the product runs git for users; CI retries.
 
 ## Checkpoints
 
-1. 🚧 **Race and silent no-ops.**
-   - Deliverables: the `update()` fix; failing Stage/Unstage File when the
-     backend is gone; `stageFile` throwing outside the repository.
-   - Validation: tests that stage and unstage while a baseline refetch is in
-     flight (a held backend answer on the fake of `gutter.rs`), and that a
-     gone backend fails the command.
-   - Implementation context: `extensions/@knot/vcs/src/extension.ts`
-     (`update`, `stageCommand`, `drop`), `extensions/@knot/git/src/staging.ts`
-     (`stageFile`). Mirror the held-request pattern of other product tests
-     (`HeldReads` in `test_support`).
-   - Review gate: `just check`; review the diff.
-   - Scope note: `unstageFile` also throws outside the repository; the tests
-     are JS package tests (`vcs/test/staging.test.ts`), not Rust.
+1. ✅ **Race and silent no-ops.** `update()` keeps the old baseline and
+   staged text until the new answer replaces both; Stage/Unstage File fail
+   when the backend is gone; `stageFile` and `unstageFile` throw outside the
+   repository. Tests are JS package tests (`vcs/test/staging.test.ts`,
+   `git/test/staging.test.ts`) using a held baseline answer. Not checked in
+   the real app: that a thrown command error shows as a notice.
 
 2. **Isolated shared git helper.**
    - Deliverables: `tests/vcs/repo.rs` (name free) with the environment
