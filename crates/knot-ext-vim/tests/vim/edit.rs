@@ -54,7 +54,7 @@ struct Fixture {
     _directory: tempfile::TempDir,
     directory: std::path::PathBuf,
     editor: TestEditor,
-    _product: TestProduct,
+    product: TestProduct,
 }
 
 fn fixture(with_files: bool, cx: &mut TestAppContext) -> Fixture {
@@ -71,7 +71,7 @@ fn fixture(with_files: bool, cx: &mut TestAppContext) -> Fixture {
         _directory: directory,
         directory: root,
         editor,
-        _product: product,
+        product,
     }
 }
 
@@ -235,4 +235,14 @@ fn w_with_a_path_names_an_untitled_document(cx: &mut TestAppContext) {
     wait_until(cx, |cx| fixture.editor.active_title(cx) == "fresh.txt");
     assert_eq!(read(&fixture, "fresh.txt"), "scratch");
     assert!(!fixture.editor.active_is_dirty(cx));
+}
+
+#[gpui::test]
+fn an_uppercase_mark_in_an_untitled_document_says_it_needs_a_file(cx: &mut TestAppContext) {
+    let fixture = fixture(false, cx);
+    fixture.editor.press_unsettled("mA", cx);
+    wait_until(cx, |cx| {
+        fixture.product.notice_states(cx)
+            == [("Uppercase marks need a saved file.".to_string(), true)]
+    });
 }

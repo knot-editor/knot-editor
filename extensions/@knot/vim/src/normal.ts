@@ -788,13 +788,16 @@ async function setMark(state: State, name: string) {
 }
 
 /** Sets the mark `name` at `offset`: a bookmark in a file, else one of the
- * buffer's own, which an uppercase name cannot be. */
+ * buffer's own, which an uppercase name cannot be: a notice says so. */
 async function setMarkAt(state: State, name: string, offset: number) {
   if (isLetter(name)) {
     const uri = await fileUri(state);
     if (uri !== null) return bookmarked((client) => client.set({ name, uri, offset }), undefined);
   }
-  if (isGlobal(name)) return;
+  if (isGlobal(name)) {
+    await workbench.showNotice({ title: "Vim", message: "Uppercase marks need a saved file.", transient: true });
+    return;
+  }
   const mark = await markAt(state, offset);
   if (mark === null) return;
   const { marks } = state.shared;
