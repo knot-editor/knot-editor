@@ -29,7 +29,6 @@ point.
 ## Next up
 
 - B003 — VCS and Git test reliability.
-- D244 — Complete bundled languages.
 - D251 — Transient banners.
 - vsc-fixes
 - D269 — Move Line keeps anchors on the moved text.
@@ -566,14 +565,6 @@ These build on [version control](architecture/version-control.md).
     stay unclaimed. Not every grammar has a crate that links against our
     tree-sitter; start by choosing a source per grammar, vendoring generated
     parsers into a Knot grammar crate where needed.
-
-- **D244 — Complete bundled languages** 🚧
-  - Depends on: none
-  - Description: Bring every bundled language to full support (highlights,
-    editing data, indents, folds, symbols), add Make, Dockerfile, just, INI,
-    C, C++, Lua, Ruby, Kotlin, and Swift, give languages setting defaults, and
-    settle the SQL grammar's size. Plan:
-    [d244-complete-bundled-languages](plans/d244-complete-bundled-languages.md).
 
 - **D131 — Richer language editing data**
   - Depends on: none
