@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { categorize, clampColumn, clampLine, fromRecord, offsetInText, toRecord, deletesLine, follow, inFile, neighbor, place, reread, restoreSaved, sameIdentity, UNKNOWN_LINES, type Bookmark, type Lines, type Placement } from "../src/model.js";
+import { applyRead, categorize, clampColumn, clampLine, fromRecord, offsetInText, toRecord, deletesLine, follow, inFile, neighbor, place, reread, restoreSaved, sameIdentity, UNKNOWN_LINES, type Bookmark, type Lines, type Placement } from "../src/model.js";
 
 const at = (uri: string, line: number, name?: string): Placement => ({
   uri, line, column: 0, text: `line ${line}`, ...(name === undefined ? {} : { name }),
@@ -30,6 +30,20 @@ test("placing an existing identity moves it and keeps its ID", () => {
   ]);
   const added = place(list, at("file:///a", 6), "3");
   assert.deepEqual(added.map((bookmark) => bookmark.id), ["1", "2", "3"]);
+});
+
+test("positions read from a file apply only to bookmarks still in it", () => {
+  const list = [mark("1", "file:///a", 1), mark("2", "file:///b", 2, "A"), mark("3", "file:///a", 3), mark("4", "file:///b", 4)];
+  const read = new Map([
+    ["1", { line: 5, column: 0, text: "five" }],
+    ["2", { line: 6, column: 1, text: "six" }],
+    ["3", null],
+  ]);
+  assert.deepEqual(applyRead(list, "file:///a", read), [
+    { ...list[0]!, line: 5, text: "five" },
+    list[1],
+    list[3],
+  ]);
 });
 
 test("next and previous wrap around the file", () => {

@@ -5,7 +5,7 @@ import { commands, documents, files, icons, keymaps, storage, windows, workbench
 import type { Buffer, BufferChange, CommandContext, ContributionCommand, DocumentId, DocumentInfo, EditorContribution, EditorViewState, Mark, ViewRegistration, ViewTarget, WindowTarget } from "knot";
 import { defineColors, MARKER_COLOR } from "./colors.js";
 import { bookmarks as contract } from "./contract.js";
-import { categorize, clampColumn, clampLine, follow, fromRecord, inFile, isGlobalName, neighbor, offsetInText, place, RECORD_KEY, reread, restoreSaved, sameIdentity, toRecord, UNKNOWN_LINES, type Bookmark, type Category, type Lines, type Placement, type Span } from "./model.js";
+import { applyRead, categorize, clampColumn, clampLine, follow, fromRecord, inFile, isGlobalName, neighbor, offsetInText, place, RECORD_KEY, reread, restoreSaved, sameIdentity, toRecord, UNKNOWN_LINES, type Bookmark, type Category, type Lines, type Placement, type Read, type Span } from "./model.js";
 import { childRows, parentIds, PICKER_REMOVE, PICKER_SECTIONS, pickerRows, REMOVE_ICON, VIEW_ID } from "./rows.js";
 
 export const TOGGLE = "bookmarks.toggle";
@@ -135,7 +135,7 @@ async function sync(document: Live) {
   const { revision } = await buffer.snapshot({ startByteOffset: 0, endByteOffset: 0 });
   const spans = new Map<string, Span>();
   const lineCount = await buffer.lineCount();
-  const updated = new Map<string, Bookmark | null>();
+  const updated = new Map<string, Read>();
   const items: EditorContribution[] = [];
   for (const bookmark of bookmarks.filter((candidate) => candidate.uri === document.uri)) {
     const mark = document.marks.get(bookmark.id);
@@ -152,7 +152,7 @@ async function sync(document: Live) {
       start: range.startByteOffset,
       end: line + 1 < lineCount ? (await buffer.lineRange(line + 1)).startByteOffset : range.endByteOffset,
     });
-    updated.set(bookmark.id, { ...bookmark, line, column: offset - range.startByteOffset, text });
+    updated.set(bookmark.id, { line, column: offset - range.startByteOffset, text });
     const command: ContributionCommand = { name: REMOVE, arguments: { id: bookmark.id } };
     items.push({
       range: { startByteOffset: offset, endByteOffset: offset },
@@ -167,11 +167,8 @@ async function sync(document: Live) {
   // Lines read while an edit landed mix two revisions.
   const after = await buffer.snapshot({ startByteOffset: 0, endByteOffset: 0 });
   if (after.revision === revision) document.lines = reread(document.lines, { at: revision, spans });
-  for (const [id, replacement] of updated) if (replacement === null) await dropMark(document, id);
-  bookmarks = bookmarks.flatMap((bookmark) => {
-    const replacement = updated.get(bookmark.id);
-    return replacement === undefined ? [bookmark] : replacement === null ? [] : [replacement];
-  });
+  for (const [id, position] of updated) if (position === null) await dropMark(document, id);
+  bookmarks = applyRead(bookmarks, document.uri, updated);
   if (after.revision === revision && revision === document.savedRevision) document.saved = inFile(bookmarks, document.uri);
   try {
     await buffer.contributions.replace(items, { ifRevision: revision });

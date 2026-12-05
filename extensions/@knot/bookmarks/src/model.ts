@@ -55,6 +55,19 @@ export function restoreSaved(list: readonly Bookmark[], uri: string, saved: read
   });
 }
 
+/** Where a bookmark was read in its file; null when its text was deleted. */
+export type Read = Pick<Bookmark, "line" | "column" | "text"> | null;
+
+/** The list with the positions read from `uri` applied. A bookmark that left
+ * the file while it was read keeps its new place. */
+export function applyRead(list: readonly Bookmark[], uri: string, read: ReadonlyMap<string, Read>): Bookmark[] {
+  return list.flatMap((bookmark) => {
+    const position = bookmark.uri === uri ? read.get(bookmark.id) : undefined;
+    if (position === undefined) return [bookmark];
+    return position === null ? [] : [{ ...bookmark, ...position }];
+  });
+}
+
 /** The bookmark after (or before) `line` among those of one file, wrapping
  * around; null when the file has none. A bookmark on `line` itself is skipped
  * unless it is the only one. */
