@@ -335,7 +335,7 @@ after the documentation patterns it would otherwise lose to, and the removed
 `else`/`elsif` counterparts; indents add `(string) @indent.auto` and
 `(ERROR "def") @indent.begin`. A bare `elsif` outdents only on reindent.
 
-### 19. Kotlin 🚧
+### 19. Kotlin ✅
 
 Done: `kotlin` (fwcd/tree-sitter-kotlin 0.3.8, 23.6 MB `parser.c`, 3.9 MB
 compiled — over the ~3 MB flag, but the only grammar nvim-treesitter targets;
