@@ -311,18 +311,14 @@ shared with every bundled language (probed identical on Go): Enter after a
 closer-ended line at end of file lands at column 0; mid-file it indents
 correctly.
 
-### 17. Lua 🚧
+### 17. Lua ✅
 
-`lua` uses MunifTanjim's `tree-sitter-lua` (v0.0.19, 324 KB `parser.c`, 92 KB
-compiled) and claims `*.lua` with the `lua` interpreter. It has comments
-(`--` and `--[[ ]]`), brackets, indents, folds, and symbols for functions,
-methods, and functions assigned to variables and table fields. A `local`
-function parses as a `function_declaration`, so it is covered. Lua embeds no
-language Knot ships, so it has no injections. `end` lines fold inclusively (a
-keyword, not a bracket) while `}` lines stay exclusive, and toggling a comment
-on a `--[[ ]]` line strips the shared `--` prefix.
-
-Review gate: `just check`, then edit a Lua file.
+Done: `lua` (MunifTanjim/tree-sitter-lua v0.0.19, 324 KB `parser.c`, 92 KB
+compiled) claiming `*.lua` with the `lua` interpreter, with comments,
+brackets, indents, folds, and symbols for functions, methods, and functions
+assigned to variables and table fields; no injections. `end` lines fold
+inclusively while `}` lines stay exclusive, and toggling a comment on a
+`--[[ ]]` line strips the shared `--` prefix.
 
 ### 18. Ruby
 
