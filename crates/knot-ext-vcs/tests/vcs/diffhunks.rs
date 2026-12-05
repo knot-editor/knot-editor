@@ -1,9 +1,9 @@
 //! The hunk toolbar in a file's diff tab, over a temporary repository made with `git`.
 use knot::test_support::settle;
-use std::path::Path;
-use std::process::Command;
 
 use gpui::TestAppContext;
+
+use super::repo::git;
 use knot::test_support::CommandOutcome;
 use knot::test_support::{TestProduct, TestWindow, resolved_tempdir, wait_until};
 
@@ -19,17 +19,6 @@ const UNSTAGED: [&str; 5] = [
     "Stage Hunk",
     "Discard Hunk",
 ];
-
-fn git(directory: &Path, args: &[&str]) {
-    let output = Command::new("git")
-        .args(["-c", "user.name=T", "-c", "user.email=t@example.com"])
-        .args(["-c", "commit.gpgsign=false"])
-        .args(args)
-        .current_dir(directory)
-        .output()
-        .unwrap();
-    assert!(output.status.success(), "git {args:?}");
-}
 
 /// The diff of `f.txt` open in a native window, whose modified side has two hunks.
 fn show(cx: &mut TestAppContext) -> (TestProduct, TestWindow, tempfile::TempDir) {
@@ -118,12 +107,11 @@ fn stage_hunk_from_the_toolbar_stages_it_and_swaps_the_button(cx: &mut TestAppCo
             .first()
             .is_some_and(|(_, buttons)| buttons.contains(&"Unstage Hunk".to_owned()))
     });
-    let output = Command::new("git")
-        .args(["diff", "--cached", "--numstat"])
-        .current_dir(directory.path())
-        .output()
-        .unwrap();
-    assert_eq!(String::from_utf8_lossy(&output.stdout), "1\t1\tf.txt\n");
+    assert_eq!(
+        git(directory.path(), &["diff", "--cached", "--numstat"]),
+        "1	1	f.txt
+"
+    );
     // The diff tab stays.
     assert_eq!(window.composite_titles(cx), ["Diff: f.txt"]);
 }

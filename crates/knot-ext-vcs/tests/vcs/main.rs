@@ -13,6 +13,7 @@ mod gutter;
 mod popup;
 mod r#ref;
 mod remotes;
+mod repo;
 mod stash;
 mod status;
 

@@ -1,28 +1,14 @@
 //! The Changes view over temporary repositories made with the `git` program.
 use std::path::Path;
-use std::process::Command;
 
 use gpui::TestAppContext;
+
+use super::repo::git;
 use knot::test_support::{
     CommandOutcome, TestProduct, TestTree, TestWindow, resolved_tempdir, wait_until,
 };
 
 use super::texts;
-
-fn git(directory: &Path, args: &[&str]) {
-    let output = Command::new("git")
-        .args(["-c", "user.name=T", "-c", "user.email=t@example.com"])
-        .args(["-c", "commit.gpgsign=false"])
-        .args(args)
-        .current_dir(directory)
-        .output()
-        .unwrap();
-    assert!(
-        output.status.success(),
-        "git {args:?}: {}",
-        String::from_utf8_lossy(&output.stderr)
-    );
-}
 
 fn write(directory: &Path, name: &str, content: &str) {
     let path = directory.join(name);
@@ -241,13 +227,10 @@ fn an_open_diff_follows_staging_and_commits_in_place(cx: &mut TestAppContext) {
 
 /// `git status --porcelain` of the repository.
 fn porcelain(directory: &Path) -> String {
-    let output = Command::new("git")
-        .args(["status", "--porcelain", "--untracked-files=all"])
-        .env("GIT_OPTIONAL_LOCKS", "0")
-        .current_dir(directory)
-        .output()
-        .unwrap();
-    String::from_utf8(output.stdout).unwrap()
+    git(
+        directory,
+        &["status", "--porcelain", "--untracked-files=all"],
+    )
 }
 
 /// Waits until `git status --porcelain` is `expected`, and says what it was otherwise.

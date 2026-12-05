@@ -72,7 +72,7 @@ Excluded: changing how the product runs git for users; CI retries.
    `git/test/staging.test.ts`) using a held baseline answer. Not checked in
    the real app: that a thrown command error shows as a notice.
 
-2. **Isolated shared git helper.**
+2. 🚧 **Isolated shared git helper.**
    - Deliverables: `tests/vcs/repo.rs` (name free) with the environment
      setup, `git`, `repository`, and readers such as `cached_changes`; all
      vcs test files use it.
@@ -83,6 +83,9 @@ Excluded: changing how the product runs git for users; CI retries.
      Setting the environment is `unsafe` in edition 2024; do it once, before
      any thread starts git (nextest runs one test per process).
    - Review gate: `just check`.
+   - Note: the environment uses `GIT_CONFIG_GLOBAL=/dev/null`, and
+     `GIT_CONFIG_COUNT` for `protocol.file.allow=always` and
+     `commit.gpgsign=false`. Validated with a hostile `HOME` config.
 
 3. **Waits and the clock.**
    - Deliverables: `wait_until_eq` in `src/test_support` and the driver;

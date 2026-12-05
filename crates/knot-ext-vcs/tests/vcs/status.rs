@@ -1,36 +1,12 @@
 //! The Git backend's `status` through its contract, called by a test package
 //! over temporary repositories made with the `git` program.
 use std::path::Path;
-use std::process::Command;
 
 use gpui::TestAppContext;
+
+use super::repo::{git, repository, run};
 use knot::test_support::{CommandOutcome, TestProduct, TestWindow};
 use serde_json::Value;
-
-fn git(directory: &Path, args: &[&str]) {
-    let output = Command::new("git")
-        .args(["-c", "user.name=T", "-c", "user.email=t@example.com"])
-        .args(["-c", "commit.gpgsign=false"])
-        .args(args)
-        .current_dir(directory)
-        .output()
-        .unwrap();
-    assert!(
-        output.status.success() || args[0] == "merge",
-        "git {args:?}: {}",
-        String::from_utf8_lossy(&output.stderr)
-    );
-}
-
-fn repository(directory: &Path, files: &[(&str, &str)]) {
-    std::fs::create_dir_all(directory).unwrap();
-    git(directory, &["init", "-q", "-b", "main"]);
-    for (name, content) in files {
-        write(directory, name, content);
-    }
-    git(directory, &["add", "."]);
-    git(directory, &["commit", "-q", "-m", "base", "--allow-empty"]);
-}
 
 fn write(directory: &Path, name: &str, content: &str) {
     let path = directory.join(name);
@@ -153,15 +129,15 @@ fn each_status_is_measured_against_head(cx: &mut TestAppContext) {
     repository(
         root,
         &[
-            ("clean.txt", "clean\n"),
-            ("edited.txt", "a\n"),
-            ("staged.txt", "a\n"),
-            ("removed.txt", "a\n"),
-            ("staged-removed.txt", "a\n"),
-            ("recreated.txt", "a\n"),
-            ("moved.txt", "one\ntwo\nthree\nfour\n"),
-            ("later.txt", "one\ntwo\nthree\nfour\n"),
-            (".gitignore", "ignored.txt\nbuild/\n"),
+            ("clean.txt", b"clean\n"),
+            ("edited.txt", b"a\n"),
+            ("staged.txt", b"a\n"),
+            ("removed.txt", b"a\n"),
+            ("staged-removed.txt", b"a\n"),
+            ("recreated.txt", b"a\n"),
+            ("moved.txt", b"one\ntwo\nthree\nfour\n"),
+            ("later.txt", b"one\ntwo\nthree\nfour\n"),
+            (".gitignore", b"ignored.txt\nbuild/\n"),
         ],
     );
     write(root, "edited.txt", "b\n");
@@ -212,14 +188,14 @@ fn each_status_is_measured_against_head(cx: &mut TestAppContext) {
 fn a_failed_merge_conflicts_its_files(cx: &mut TestAppContext) {
     let directory = tempfile::tempdir().unwrap();
     let root = directory.path();
-    repository(root, &[("both.txt", "base\n"), ("other.txt", "base\n")]);
+    repository(root, &[("both.txt", b"base\n"), ("other.txt", b"base\n")]);
     git(root, &["checkout", "-q", "-b", "side"]);
     write(root, "both.txt", "side\n");
     git(root, &["commit", "-q", "-am", "side"]);
     git(root, &["checkout", "-q", "main"]);
     write(root, "both.txt", "main\n");
     git(root, &["commit", "-q", "-am", "main"]);
-    git(root, &["merge", "side"]);
+    assert!(!run(root, &["merge", "side"]).status.success());
 
     let (_product, window) = launch(cx);
     expect(status(&window, root, cx), &[("both.txt", "conflicted")]);
@@ -229,9 +205,9 @@ fn a_failed_merge_conflicts_its_files(cx: &mut TestAppContext) {
 fn a_file_with_a_space_and_a_nested_repository_are_listed(cx: &mut TestAppContext) {
     let directory = tempfile::tempdir().unwrap();
     let root = directory.path();
-    repository(root, &[("kept.txt", "a\n")]);
+    repository(root, &[("kept.txt", b"a\n")]);
     write(root, "with space/é.txt", "new\n");
-    repository(&root.join("nested"), &[("inner.txt", "a\n")]);
+    repository(&root.join("nested"), &[("inner.txt", b"a\n")]);
 
     let (_product, window) = launch(cx);
     // The nested repository is one untracked folder; its files are its own.
@@ -265,7 +241,7 @@ fn a_repository_without_changes_or_commits_is_listed_as_it_is(cx: &mut TestAppCo
 fn a_huge_untracked_folder_is_one_entry_and_the_rest_is_still_listed(cx: &mut TestAppContext) {
     let directory = tempfile::tempdir().unwrap();
     let root = directory.path();
-    repository(root, &[("kept.txt", "a\n")]);
+    repository(root, &[("kept.txt", b"a\n")]);
     write(root, "kept.txt", "edited\n");
     for index in 0..2100 {
         write(root, &format!("vendor/f{index}.txt"), "x\n");
@@ -295,11 +271,11 @@ fn files_are_grouped_by_where_their_change_is(cx: &mut TestAppContext) {
     repository(
         root,
         &[
-            ("clean.txt", "clean\n"),
-            ("twice.txt", "a\n"),
-            ("staged.txt", "a\n"),
-            ("edited.txt", "a\n"),
-            ("moved.txt", "one\ntwo\nthree\nfour\n"),
+            ("clean.txt", b"clean\n"),
+            ("twice.txt", b"a\n"),
+            ("staged.txt", b"a\n"),
+            ("edited.txt", b"a\n"),
+            ("moved.txt", b"one\ntwo\nthree\nfour\n"),
         ],
     );
     write(root, "twice.txt", "b\n");
@@ -329,7 +305,7 @@ fn files_are_grouped_by_where_their_change_is(cx: &mut TestAppContext) {
 fn a_conflict_has_its_own_group_and_a_clean_repository_has_empty_ones(cx: &mut TestAppContext) {
     let directory = tempfile::tempdir().unwrap();
     let root = directory.path();
-    repository(root, &[("both.txt", "base\n")]);
+    repository(root, &[("both.txt", b"base\n")]);
     let (_product, window) = launch(cx);
     assert_eq!(
         groups(&window, root, cx),
@@ -345,7 +321,7 @@ fn a_conflict_has_its_own_group_and_a_clean_repository_has_empty_ones(cx: &mut T
     git(root, &["checkout", "-q", "main"]);
     write(root, "both.txt", "main\n");
     git(root, &["commit", "-q", "-am", "main"]);
-    git(root, &["merge", "side"]);
+    assert!(!run(root, &["merge", "side"]).status.success());
     let found = groups(&window, root, cx);
     assert_eq!(found[2], ("conflicts".to_owned(), strings(&["both.txt"])));
     assert_eq!(found[0].1, Vec::<String>::new());
@@ -356,7 +332,7 @@ fn a_conflict_has_its_own_group_and_a_clean_repository_has_empty_ones(cx: &mut T
 fn each_group_declares_its_actions(cx: &mut TestAppContext) {
     let directory = tempfile::tempdir().unwrap();
     let root = directory.path();
-    repository(root, &[("a.txt", "a\n")]);
+    repository(root, &[("a.txt", b"a\n")]);
     let (_product, window) = launch(cx);
     let answer = answer(&window, root, cx);
     let actions = |id: &str| -> Vec<(String, String, Vec<String>)> {

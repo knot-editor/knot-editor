@@ -1,27 +1,13 @@
 //! The diff of a file against its baseline in the launched product, over a
 //! temporary repository made with the `git` program.
 use std::path::Path;
-use std::process::Command;
 
 use gpui::TestAppContext;
+
+use super::repo::git;
 use knot::test_support::{CommandOutcome, TestProduct, resolved_tempdir, wait_until};
 
 use super::texts;
-
-fn git(directory: &Path, args: &[&str]) {
-    let output = Command::new("git")
-        .args(["-c", "user.name=T", "-c", "user.email=t@example.com"])
-        .args(["-c", "commit.gpgsign=false"])
-        .args(args)
-        .current_dir(directory)
-        .output()
-        .unwrap();
-    assert!(
-        output.status.success(),
-        "git {args:?}: {}",
-        String::from_utf8_lossy(&output.stderr)
-    );
-}
 
 fn uri(path: &Path) -> String {
     url::Url::from_file_path(path).unwrap().to_string()

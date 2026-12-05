@@ -2,35 +2,11 @@
 //! status bar item in the launched product, over temporary repositories made
 //! with the `git` program.
 use std::path::Path;
-use std::process::Command;
 
 use gpui::TestAppContext;
+
+use super::repo::{git_trimmed as git, repository};
 use knot::test_support::{CommandOutcome, TestProduct, TestWindow, resolved_tempdir, wait_until};
-
-fn git(directory: &Path, args: &[&str]) -> String {
-    let output = Command::new("git")
-        .args(["-c", "user.name=T", "-c", "user.email=t@example.com"])
-        .args(["-c", "commit.gpgsign=false"])
-        .args(args)
-        .current_dir(directory)
-        .output()
-        .unwrap();
-    assert!(
-        output.status.success(),
-        "git {args:?}: {}",
-        String::from_utf8_lossy(&output.stderr)
-    );
-    String::from_utf8(output.stdout).unwrap().trim().to_owned()
-}
-
-/// A repository on `main` with one commit.
-fn repository(directory: &Path) {
-    std::fs::create_dir_all(directory).unwrap();
-    git(directory, &["init", "-q", "-b", "main"]);
-    std::fs::write(directory.join("a.txt"), "a\n").unwrap();
-    git(directory, &["add", "."]);
-    git(directory, &["commit", "-q", "-m", "base"]);
-}
 
 fn uri(path: &Path) -> String {
     url::Url::from_file_path(path).unwrap().to_string()
@@ -73,7 +49,7 @@ fn answer(window: &TestWindow, directory: &Path, cx: &mut TestAppContext) -> ser
 #[gpui::test]
 fn a_branch_is_named(cx: &mut TestAppContext) {
     let directory = tempfile::tempdir().unwrap();
-    repository(directory.path());
+    repository(directory.path(), &[("a.txt", b"a\n")]);
     git(directory.path(), &["checkout", "-q", "-b", "feature/x"]);
     let (_product, window) = launch(cx);
     let found = answer(&window, directory.path(), cx);
@@ -91,7 +67,7 @@ fn an_unborn_branch_is_named(cx: &mut TestAppContext) {
 #[gpui::test]
 fn a_detached_head_is_the_short_commit(cx: &mut TestAppContext) {
     let directory = tempfile::tempdir().unwrap();
-    repository(directory.path());
+    repository(directory.path(), &[("a.txt", b"a\n")]);
     git(directory.path(), &["checkout", "-q", "--detach"]);
     let short = git(directory.path(), &["rev-parse", "--short", "HEAD"]);
     let (_product, window) = launch(cx);
@@ -105,7 +81,7 @@ fn a_detached_head_is_the_short_commit(cx: &mut TestAppContext) {
 fn the_status_bar_follows_a_checkout_made_with_git_at_its_right_end(cx: &mut TestAppContext) {
     let directory = resolved_tempdir();
     let root = directory.path();
-    repository(root);
+    repository(root, &[("a.txt", b"a\n")]);
     let (product, window) = launch(cx);
     // The checkout needs the operating system's file events.
     product.watch_files(cx);
@@ -125,7 +101,7 @@ fn the_status_bar_follows_a_checkout_made_with_git_at_its_right_end(cx: &mut Tes
 #[gpui::test]
 fn the_answer_carries_the_command_the_item_runs(cx: &mut TestAppContext) {
     let directory = tempfile::tempdir().unwrap();
-    repository(directory.path());
+    repository(directory.path(), &[("a.txt", b"a\n")]);
     let (_product, window) = launch(cx);
     let found = answer(&window, directory.path(), cx);
     assert_eq!(found["command"]["name"], "git.menu");
@@ -139,7 +115,7 @@ fn the_answer_carries_the_command_the_item_runs(cx: &mut TestAppContext) {
 fn the_label_counts_commits_ahead_of_and_behind_the_upstream(cx: &mut TestAppContext) {
     let directory = tempfile::tempdir().unwrap();
     let remote = tempfile::tempdir().unwrap();
-    repository(directory.path());
+    repository(directory.path(), &[("a.txt", b"a\n")]);
     git(remote.path(), &["init", "-q", "--bare", "-b", "main"]);
     git(
         directory.path(),
@@ -178,8 +154,8 @@ fn the_label_counts_commits_ahead_of_and_behind_the_upstream(cx: &mut TestAppCon
 fn a_workspace_with_several_repositories_names_the_repository(cx: &mut TestAppContext) {
     let first = resolved_tempdir();
     let second = resolved_tempdir();
-    repository(first.path());
-    repository(second.path());
+    repository(first.path(), &[("a.txt", b"a\n")]);
+    repository(second.path(), &[("a.txt", b"a\n")]);
     let (product, window) = launch(cx);
     product.watch_files(cx);
     window.set_roots(&[&uri(first.path()), &uri(second.path())], cx);

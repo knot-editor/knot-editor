@@ -1,46 +1,13 @@
 //! The Git backend in the launched product: `@knot/vcs` and `@knot/git` over
 //! temporary repositories made with the `git` program.
 use std::path::Path;
-use std::process::Command;
 
 use gpui::TestAppContext;
+
+use super::repo::{cached_changes, git, repository};
 use knot::test_support::{CommandOutcome, TestProduct, TestWindow, resolved_tempdir, wait_until};
 
 const BASE: &str = "a\nb\nc\nd\n";
-
-fn git(directory: &Path, args: &[&str]) {
-    let output = Command::new("git")
-        .args(["-c", "user.name=T", "-c", "user.email=t@example.com"])
-        .args([
-            "-c",
-            "commit.gpgsign=false",
-            "-c",
-            "protocol.file.allow=always",
-        ])
-        .args(args)
-        .current_dir(directory)
-        .output()
-        .unwrap();
-    assert!(
-        output.status.success(),
-        "git {args:?}: {}",
-        String::from_utf8_lossy(&output.stderr)
-    );
-}
-
-/// A repository in `directory` whose HEAD holds `files`. Line endings are
-/// converted only by `.gitattributes`, whatever the machine's Git config says,
-/// since the tests write working-tree files directly.
-fn repository(directory: &Path, files: &[(&str, &[u8])]) {
-    std::fs::create_dir_all(directory).unwrap();
-    git(directory, &["init", "-q", "-b", "main"]);
-    git(directory, &["config", "core.autocrlf", "false"]);
-    for (name, content) in files {
-        std::fs::write(directory.join(name), content).unwrap();
-    }
-    git(directory, &["add", "."]);
-    git(directory, &["commit", "-q", "-m", "base", "--allow-empty"]);
-}
 
 fn uri(path: &Path) -> String {
     url::Url::from_file_path(path).unwrap().to_string()
@@ -337,24 +304,6 @@ fn deleting_the_repository_ends_the_gutter(cx: &mut TestAppContext) {
     wait_until(cx, |cx| bars(&window, 0, cx).is_empty());
 }
 
-/// What `git diff --cached` shows for `file.txt`: the added and removed lines.
-fn cached_changes(directory: &Path) -> Vec<String> {
-    let output = Command::new("git")
-        .args(["diff", "--cached", "--unified=0", "--", "file.txt"])
-        .current_dir(directory)
-        .output()
-        .unwrap();
-    String::from_utf8_lossy(&output.stdout)
-        .lines()
-        .filter(|line| {
-            (line.starts_with('+') || line.starts_with('-'))
-                && !line.starts_with("+++")
-                && !line.starts_with("---")
-        })
-        .map(str::to_owned)
-        .collect()
-}
-
 #[gpui::test]
 fn stage_hunk_and_unstage_hunk_from_the_popup_change_only_that_hunk(cx: &mut TestAppContext) {
     let directory = resolved_tempdir();
@@ -383,7 +332,7 @@ fn stage_hunk_and_unstage_hunk_from_the_popup_change_only_that_hunk(cx: &mut Tes
     wait_until(cx, |cx| {
         bars(&window, 0, cx) == colors("diff.modified.staged", "diff.modified")
     });
-    assert_eq!(cached_changes(directory.path()), ["-b", "+B"]);
+    assert_eq!(cached_changes(directory.path(), "file.txt"), ["-b", "+B"]);
 
     // The popup stays open on the hunk, now with a Staged row and the other
     // button, which takes clicks once Stage Hunk has finished.
@@ -400,7 +349,7 @@ fn stage_hunk_and_unstage_hunk_from_the_popup_change_only_that_hunk(cx: &mut Tes
     wait_until(cx, |cx| {
         bars(&window, 0, cx) == colors("diff.modified", "diff.modified")
     });
-    assert!(cached_changes(directory.path()).is_empty());
+    assert!(cached_changes(directory.path(), "file.txt").is_empty());
 }
 
 #[gpui::test]
@@ -422,7 +371,7 @@ fn stage_hunk_stages_an_unsaved_edit_as_the_editor_shows_it(cx: &mut TestAppCont
     wait_until(cx, |cx| {
         bars(&window, 0, cx) == [(0, "bar", "diff.modified.staged".to_owned())]
     });
-    assert_eq!(cached_changes(directory.path()), ["-a", "+Xa"]);
+    assert_eq!(cached_changes(directory.path(), "file.txt"), ["-a", "+Xa"]);
     assert_eq!(
         std::fs::read_to_string(directory.path().join("file.txt")).unwrap(),
         BASE
@@ -455,7 +404,7 @@ fn stage_hunk_stores_the_index_entry_as_the_clean_filters_make_it(cx: &mut TestA
         bars(&window, 0, cx) == [(1, "bar", "diff.modified.staged".to_owned())]
     });
     // The index holds LF text, so the staged change is the one line.
-    assert_eq!(cached_changes(directory.path()), ["-b", "+B"]);
+    assert_eq!(cached_changes(directory.path(), "file.txt"), ["-b", "+B"]);
 }
 
 #[gpui::test]
@@ -476,7 +425,7 @@ fn stage_file_and_unstage_file_move_the_whole_file_through_the_index(cx: &mut Te
         window.run_command("vcs.unstageFile", cx),
         CommandOutcome::Completed
     );
-    assert!(cached_changes(directory.path()).is_empty());
+    assert!(cached_changes(directory.path(), "file.txt").is_empty());
     assert_eq!(
         window.run_command("vcs.stageFile", cx),
         CommandOutcome::Completed
@@ -484,14 +433,17 @@ fn stage_file_and_unstage_file_move_the_whole_file_through_the_index(cx: &mut Te
     wait_until(cx, |cx| {
         bars(&window, 0, cx) == both("diff.modified.staged")
     });
-    assert_eq!(cached_changes(directory.path()), ["-b", "+B", "-d", "+D"]);
+    assert_eq!(
+        cached_changes(directory.path(), "file.txt"),
+        ["-b", "+B", "-d", "+D"]
+    );
 
     assert_eq!(
         window.run_command("vcs.unstageFile", cx),
         CommandOutcome::Completed
     );
     wait_until(cx, |cx| bars(&window, 0, cx) == both("diff.modified"));
-    assert!(cached_changes(directory.path()).is_empty());
+    assert!(cached_changes(directory.path(), "file.txt").is_empty());
 }
 
 #[gpui::test]
@@ -510,7 +462,9 @@ fn stage_file_stages_an_unsaved_edit_and_an_untracked_file(cx: &mut TestAppConte
         window.run_command("vcs.stageFile", cx),
         CommandOutcome::Completed
     );
-    wait_until(cx, |_cx| cached_changes(directory.path()) == ["-a", "+Xa"]);
+    wait_until(cx, |_cx| {
+        cached_changes(directory.path(), "file.txt") == ["-a", "+Xa"]
+    });
     assert_eq!(
         std::fs::read_to_string(directory.path().join("file.txt")).unwrap(),
         BASE
@@ -521,10 +475,5 @@ fn stage_file_stages_an_unsaved_edit_and_an_untracked_file(cx: &mut TestAppConte
     wait_until(cx, |cx| {
         window.run_command("vcs.stageFile", cx) == CommandOutcome::Completed
     });
-    let staged = Command::new("git")
-        .args(["ls-files", "--stage", "--", "new.txt"])
-        .current_dir(directory.path())
-        .output()
-        .unwrap();
-    assert!(!staged.stdout.is_empty());
+    assert!(!git(directory.path(), &["ls-files", "--stage", "--", "new.txt"]).is_empty());
 }

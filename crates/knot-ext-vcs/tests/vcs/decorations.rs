@@ -1,25 +1,11 @@
 //! File status painted on the explorer's rows and on document tabs, over
 //! temporary repositories made with the `git` program.
 use std::path::Path;
-use std::process::Command;
 
 use gpui::TestAppContext;
-use knot::test_support::{TestProduct, TestTree, TestWindow, resolved_tempdir, wait_until};
 
-fn git(directory: &Path, args: &[&str]) {
-    let output = Command::new("git")
-        .args(["-c", "user.name=T", "-c", "user.email=t@example.com"])
-        .args(["-c", "commit.gpgsign=false"])
-        .args(args)
-        .current_dir(directory)
-        .output()
-        .unwrap();
-    assert!(
-        output.status.success(),
-        "git {args:?}: {}",
-        String::from_utf8_lossy(&output.stderr)
-    );
-}
+use super::repo::git;
+use knot::test_support::{TestProduct, TestTree, TestWindow, resolved_tempdir, wait_until};
 
 fn write(directory: &Path, name: &str, content: &str) {
     let path = directory.join(name);

@@ -1,27 +1,13 @@
 //! The commit panel of the Changes tool window over temporary repositories
 //! made with the `git` program.
 use std::path::Path;
-use std::process::Command;
 
 use gpui::TestAppContext;
+
+use super::repo::git;
 use knot::test_support::{TestProduct, TestTree, TestWindow, resolved_tempdir, wait_until};
 
 const TOOL: &str = "vcs.changes";
-
-fn git(directory: &Path, args: &[&str]) -> String {
-    let output = Command::new("git")
-        .args(args)
-        .env("GIT_OPTIONAL_LOCKS", "0")
-        .current_dir(directory)
-        .output()
-        .unwrap();
-    assert!(
-        output.status.success(),
-        "git {args:?}: {}",
-        String::from_utf8_lossy(&output.stderr)
-    );
-    String::from_utf8(output.stdout).unwrap()
-}
 
 fn write(directory: &Path, name: &str, content: &str) {
     std::fs::write(directory.join(name), content).unwrap();

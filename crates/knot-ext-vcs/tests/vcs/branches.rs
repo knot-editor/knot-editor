@@ -1,26 +1,11 @@
 //! The Git picker and the branch commands in the launched product, over
 //! temporary repositories with a local bare remote.
 use std::path::Path;
-use std::process::Command;
 
 use gpui::TestAppContext;
-use knot::test_support::{CommandOutcome, TestProduct, TestWindow, resolved_tempdir, wait_until};
 
-fn git(directory: &Path, args: &[&str]) -> String {
-    let output = Command::new("git")
-        .args(["-c", "user.name=T", "-c", "user.email=t@example.com"])
-        .args(["-c", "commit.gpgsign=false"])
-        .args(args)
-        .current_dir(directory)
-        .output()
-        .unwrap();
-    assert!(
-        output.status.success(),
-        "git {args:?}: {}",
-        String::from_utf8_lossy(&output.stderr)
-    );
-    String::from_utf8(output.stdout).unwrap().trim().to_owned()
-}
+use super::repo::git_trimmed as git;
+use knot::test_support::{CommandOutcome, TestProduct, TestWindow, resolved_tempdir, wait_until};
 
 fn uri(path: &Path) -> String {
     url::Url::from_file_path(path).unwrap().to_string()
