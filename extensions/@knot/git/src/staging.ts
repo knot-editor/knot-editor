@@ -40,7 +40,8 @@ async function writeIndex(repository: string, path: string, text: string) {
 /** Writes `text` as the staged text of the file at `path`, as `vcs.stageFile` asks. */
 export async function stageFile(repository: string, path: string, text: string) {
   const file = relative(repository, path);
-  if (file !== null) await writeIndex(repository, file, text);
+  if (file === null) throw new Error(`${path} is not in the repository ${repository}`);
+  await writeIndex(repository, file, text);
 }
 
 /** Stages or unstages the hunk at `line` of the buffer's file. */

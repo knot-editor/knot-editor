@@ -58,7 +58,8 @@ export async function discard(repository: string, path: string) {
 /** Resets the index entry of the file at `path` to HEAD, as `vcs.unstageFile` asks. */
 export async function unstageFile(repository: string, path: string) {
   const file = relative(repository, path);
-  if (file !== null) await unstage(repository, [file]);
+  if (file === null) throw new Error(`${path} is not in the repository ${repository}`);
+  await unstage(repository, [file]);
 }
 
 async function confirmed(title: string, message: string, confirmLabel: string) {

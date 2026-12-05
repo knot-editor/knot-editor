@@ -65,7 +65,7 @@ Excluded: changing how the product runs git for users; CI retries.
 
 ## Checkpoints
 
-1. **Race and silent no-ops.**
+1. 🚧 **Race and silent no-ops.**
    - Deliverables: the `update()` fix; failing Stage/Unstage File when the
      backend is gone; `stageFile` throwing outside the repository.
    - Validation: tests that stage and unstage while a baseline refetch is in
@@ -76,6 +76,8 @@ Excluded: changing how the product runs git for users; CI retries.
      (`stageFile`). Mirror the held-request pattern of other product tests
      (`HeldReads` in `test_support`).
    - Review gate: `just check`; review the diff.
+   - Scope note: `unstageFile` also throws outside the repository; the tests
+     are JS package tests (`vcs/test/staging.test.ts`), not Rust.
 
 2. **Isolated shared git helper.**
    - Deliverables: `tests/vcs/repo.rs` (name free) with the environment

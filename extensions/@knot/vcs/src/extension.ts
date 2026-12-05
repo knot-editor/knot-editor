@@ -238,19 +238,20 @@ export async function start(): Promise<Disposable> {
     let reopen: { view: PopupView; hunk: DiffHunk } | null = null;
     if (follow.fetch) {
       follow.fetch = false;
-      follow.baseline = null;
-      follow.staged = null;
       // The hunk it shows may have moved; the popup is shown again below if it has not, and closes otherwise.
       reopen = follow.popup === null ? null : { view: follow.popup.view, hunk: follow.popup.hunk };
       const { repository, uri } = follow;
+      // The old texts stay readable by Stage and Unstage File until the answer replaces both.
+      let baseline: string | null = null;
+      let staged: string | null = null;
       if (repository !== null && uri !== null) {
         try {
           const answer = await (await backendContract(repository.backend).client()).baseline({
             repository: repository.root,
             file: uri,
           });
-          follow.baseline = answer?.text ?? null;
-          follow.staged = answer?.staged ?? null;
+          baseline = answer?.text ?? null;
+          staged = answer?.staged ?? null;
         } catch (error) {
           // A backend that stopped is dropped, and the file looked up again.
           if (!isGone(error)) throw error;
@@ -260,6 +261,8 @@ export async function start(): Promise<Disposable> {
           follow.pending = true;
         }
       }
+      follow.baseline = baseline;
+      follow.staged = staged;
     }
     await paint(follow);
     if (reopen !== null && follow.popup !== null) {
@@ -795,6 +798,7 @@ export async function start(): Promise<Disposable> {
     } catch (error) {
       if (!isGone(error)) throw error;
       drop(backend);
+      throw new Error(`The version control backend ${backend} is gone; the file was not ${staging ? "staged" : "unstaged"}.`);
     }
   };
 
