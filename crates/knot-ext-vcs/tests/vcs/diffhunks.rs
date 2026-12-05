@@ -151,13 +151,21 @@ fn show_hunk_in_a_diff_leaves_the_toolbar_without_the_baseline_lines(cx: &mut Te
         window.run_command("vcs.showHunk", cx),
         CommandOutcome::Completed
     );
+    // The command awaits all it does, so a popup with the baseline lines would
+    // already be open: the zone stays the toolbar alone, on the hunk's line.
     settle(cx);
     let buttons: Vec<String> = UNSTAGED.map(str::to_owned).to_vec();
-    wait_until_eq(cx, |cx| zones(&window, cx), [(7, buttons)]);
-    let zones = window.composite_zones(cx).pop().unwrap();
-    assert_eq!(zones.len(), 1);
-    assert_eq!(zones[0].buttons, UNSTAGED);
-    assert!(zones[0].texts.is_empty());
+    wait_until_eq(
+        cx,
+        |cx| {
+            let zones = window.composite_zones(cx).pop().unwrap();
+            zones
+                .iter()
+                .map(|zone| (zone.line, zone.buttons.clone(), zone.texts.len()))
+                .collect::<Vec<_>>()
+        },
+        [(7, buttons, 0)],
+    );
 }
 
 #[gpui::test]
