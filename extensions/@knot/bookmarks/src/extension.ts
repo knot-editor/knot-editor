@@ -245,7 +245,9 @@ async function setAt(document: Live, offset: number, name?: string) {
     void exclusive(other, async () => {
       await dropMark(other, placed.id);
       await sync(other);
-    }).catch(() => undefined);
+    }).catch((error) => {
+      if (!isGone(error)) throw error;
+    });
   }
   await dropMark(document, placed.id);
   await createMarkFor(document, placed);

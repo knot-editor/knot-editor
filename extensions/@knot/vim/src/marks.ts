@@ -4,7 +4,7 @@ import { buffers, commands, icons, windows, workbench } from "knot";
 import { utf8Length } from "./text.js";
 import type { CompositeInstance, CompositeRegistration, ContributionCommand, DocumentId, EditorContribution, ViewNodeInfo, WindowTarget } from "knot";
 
-// Colors the search results tab defines.
+// The theme's colors for generated text.
 const NAME_COLOR = "editor.generated.heading";
 const NUMBER_COLOR = "editor.generated.detail";
 
