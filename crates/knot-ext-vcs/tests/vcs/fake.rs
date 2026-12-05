@@ -115,34 +115,6 @@ impl Repository {
         self.set(json!({ "files": files }), cx);
     }
 
-    /// Sets the status to the groups `(label, files)`, each file with its
-    /// status; a group's ID is its label in lower case, and each offers the
-    /// action "Act" on every row.
-    pub(crate) fn set_status(&self, groups: &[(&str, &[(&str, &str)])], cx: &mut TestAppContext) {
-        let mut files: Vec<Value> = Vec::new();
-        let groups: Vec<Value> = groups
-            .iter()
-            .map(|(label, entries)| {
-                for (name, status) in *entries {
-                    let file = self.file(name);
-                    if !files.iter().any(|entry| entry["file"] == file) {
-                        files.push(json!({ "file": file, "status": status }));
-                    }
-                }
-                json!({
-                    "id": label.to_lowercase(),
-                    "label": label,
-                    "files": entries.iter().map(|(name, _)| self.file(name)).collect::<Vec<_>>(),
-                    "actions": [{ "label": "Act", "command": "test.vcs.act", "on": ["group", "folder", "file"] }],
-                })
-            })
-            .collect();
-        self.set(
-            json!({ "status": { "files": files, "groups": groups } }),
-            cx,
-        );
-    }
-
     /// Every call the backend received that changes something, oldest first.
     pub(crate) fn calls(&self, cx: &mut TestAppContext) -> Vec<Value> {
         assert_eq!(
