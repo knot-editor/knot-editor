@@ -81,29 +81,13 @@ Excluded: changing how the product runs git for users; CI retries.
    (threads) the one-time `set_var` can race with other test threads; nextest
    runs one test per process.
 
-3. 🚧 **Waits and the clock.** `test_support::wait_until_eq` fails with the
-   expected and last observed value, and the vcs tests use it for every value
-   comparison. The clock answer: nothing moved it in `git.rs`. The baseline
-   fetch of the first diff was still running on a real git thread when the
-   test edited, so it ran against the edited text and the 150 ms debounce was
-   never needed (raising it to 100 s changed nothing). The two `git.rs` edit
-   tests now `advance(DEBOUNCE)`. The re-run `vcs.stageFile` waits for the
-   new file's mark, and the `diffhunks.rs` sleep loop waits for the toolbar
-   zone. Broken-expectation check: the message shows both values.
-
-   Original scope:
-   - Deliverables: `wait_until_eq` in `src/test_support` and the driver;
-     vcs tests use it; the clock question answered and every vcs test
-     following one rule; the re-run `vcs.stageFile` and the `diffhunks.rs`
-     sleep loop replaced.
-   - Validation: the vcs suite; deliberately break one expectation to see
-     the new failure message.
-   - Implementation context: `src/app/product/driver/mod.rs` (`wait_until`,
-     `advance`), `src/test_support/mod.rs` (re-exports),
-     `src/app/extensions/host.rs` (`ExecutorTimers`), gpui's test
-     dispatcher. Record the answer in [development](../development.md) if it
-     changes the rule.
-   - Review gate: `just check`; review the clock finding.
+3. ✅ **Waits and the clock.** `test_support::wait_until_eq` fails with the
+   expected and last observed value, and the vcs tests use it for value
+   comparisons. Nothing moved the fake clock in `git.rs`: the first baseline
+   fetch, on a real git thread, finished after the edit and diffed the edited
+   text, so the 150 ms debounce was never needed. The edit tests now
+   `advance(DEBOUNCE)`; the re-run `vcs.stageFile` and the `diffhunks.rs`
+   sleep loop are gone. A six-way parallel run under CPU load passed.
 
 4. **Fake backend and test split.**
    - Deliverables: the shared scriptable fake backend package (test-only);
