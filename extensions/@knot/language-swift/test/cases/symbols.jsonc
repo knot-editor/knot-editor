@@ -1,0 +1,80 @@
+// Symbol outline cases, run through an editor on each listed language. An
+// outline case lists the symbols of `before` in document order, one `kind
+// name` per line, indented two spaces per level of nesting.
+{
+  "languages": ["swift"],
+  "outline": [
+    {
+      "name": "types, functions, and methods",
+      "before": [
+        "import Foundation",
+        "",
+        "struct Point {",
+        "    var x: Double",
+        "    var y: Double",
+        "",
+        "    init(x: Double, y: Double) {",
+        "        self.x = x",
+        "    }",
+        "",
+        "    func moved(dx: Double) -> Point {",
+        "        Point(x: x + dx, y: y)",
+        "    }",
+        "}",
+        "",
+        "enum Color {",
+        "    case red",
+        "    case green",
+        "}",
+        "",
+        "func greet(name: String) -> String {",
+        "    return name",
+        "}"
+      ],
+      "after": [
+        "struct Point",
+        "  property x",
+        "  property y",
+        "  constructor init",
+        "  method moved",
+        "enum Color",
+        "  enum-member red",
+        "  enum-member green",
+        "function greet"
+      ]
+    },
+    {
+      "name": "classes, protocols, and extensions",
+      "before": [
+        "protocol Drawable {",
+        "    func draw()",
+        "}",
+        "",
+        "class Circle: Drawable {",
+        "    var radius: Double = 1.0",
+        "",
+        "    func draw() {",
+        "    }",
+        "}",
+        "",
+        "extension Circle {",
+        "    func area() -> Double {",
+        "        3.14",
+        "    }",
+        "}",
+        "",
+        "typealias Handler = (Int) -> Void"
+      ],
+      "after": [
+        "interface Drawable",
+        "  method draw",
+        "class Circle",
+        "  property radius",
+        "  method draw",
+        "implementation Circle",
+        "  method area",
+        "type Handler"
+      ]
+    }
+  ]
+}

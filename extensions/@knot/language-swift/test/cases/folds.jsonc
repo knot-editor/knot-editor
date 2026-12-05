@@ -1,0 +1,56 @@
+// Fold region cases, run through an editor view on each listed language. A
+// regions case lists the regions of `before` as `first-last` pairs of 0-based
+// lines, both included, ordered by first line and then outermost first.
+{
+  "languages": ["swift"],
+  "regions": [
+    {
+      "name": "bodies fold and leave their closing brace visible",
+      "before": [
+        "func f() {",
+        "    run()",
+        "    b()",
+        "}",
+        "",
+        "func g() { h() }"
+      ],
+      "after": ["0-2"]
+    },
+    {
+      "name": "conditionals fold through their last body line",
+      "before": ["func f() {", "    if a {", "        b()", "    } else {", "        c()", "    }", "}"],
+      "after": ["0-5", "1-4"]
+    },
+    {
+      "name": "structs, switches, calls, and block comments fold",
+      "before": [
+        "/* one",
+        "   two */",
+        "struct S {",
+        "    var x: Int",
+        "}",
+        "func f() {",
+        "    switch x {",
+        "        case 0:",
+        "            run(",
+        "                1,",
+        "                2)",
+        "    }",
+        "}"
+      ],
+      "after": ["0-1", "2-3", "5-11", "6-10", "7-11", "8-10"]
+    },
+    {
+      "name": "enums and their cases fold",
+      "before": [
+        "enum Color {",
+        "    case red",
+        "    case green",
+        "    case blue",
+        "}",
+        "func f() {}"
+      ],
+      "after": ["0-3"]
+    }
+  ]
+}

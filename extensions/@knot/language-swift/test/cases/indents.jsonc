@@ -1,0 +1,163 @@
+// Indentation cases, run through an editor view on each listed language.
+// Lines join with "\n" and "‸" marks the caret: one marker places it, two
+// select between them. A reindent case reindents the marked lines, or every
+// line without a marker, and expects `after`. An enter case presses Enter at
+// the marked selection, and a type case types `text` there one character
+// at a time, each expecting `after` with the caret at its marker.
+{
+  "languages": ["swift"],
+  "type": [
+    {
+      "name": "a closing brace outdents its line",
+      "before": ["func f() {", "    if x {", "        run()", "        ‸", "    }", "}"],
+      "text": "}",
+      "after": ["func f() {", "    if x {", "        run()", "    }‸", "    }", "}"]
+    },
+    {
+      "name": "closing parentheses outdent",
+      "before": ["func f() {", "    run(", "        a,", "        b", "        ‸", "}"],
+      "text": ")",
+      "after": ["func f() {", "    run(", "        a,", "        b", "    )‸", "}"]
+    },
+    {
+      "name": "the function's own closing brace goes to column 0",
+      "before": ["func f() {", "    run()", "    ‸"],
+      "text": "}",
+      "after": ["func f() {", "    run()", "}‸"]
+    },
+    {
+      "name": "typing never indents a line further",
+      "before": ["func f() {", "    run()", "‸"],
+      "text": "}",
+      "after": ["func f() {", "    run()", "}‸"]
+    },
+    {
+      "name": "ordinary text does not move its line",
+      "before": ["func f() {", "        ‸", "}"],
+      "text": "run()",
+      "after": ["func f() {", "        run()‸", "}"]
+    },
+    {
+      "name": "a closer after other text does not move its line",
+      "before": ["func f() {", "    run() ‸", "}"],
+      "text": "}",
+      "after": ["func f() {", "    run() }‸", "}"]
+    },
+    {
+      "name": "inside a string nothing moves",
+      "before": ["func f() {", "    let s = \"", "        ‸", "    \";", "}"],
+      "text": "}",
+      "after": ["func f() {", "    let s = \"", "        }‸", "    \";", "}"]
+    }
+  ],
+  "enter": [
+    { "name": "after an unclosed opening brace", "before": ["func f() {‸"], "after": ["func f() {", "    ‸"] },
+    {
+      "name": "in an unclosed function body",
+      "before": ["func f() {", "    let x = 1‸"],
+      "after": ["func f() {", "    let x = 1", "    ‸"]
+    },
+    {
+      "name": "after an unclosed block inside a function",
+      "before": ["func f() {", "    let x = 1", "    if x > 0 {‸", "    b()", "}"],
+      "after": ["func f() {", "    let x = 1", "    if x > 0 {", "        ‸", "    b()", "}"]
+    },
+    {
+      "name": "after an unclosed parenthesis",
+      "before": ["func f() {", "    run(a,‸", "}"],
+      "after": ["func f() {", "    run(a,", "        ‸", "}"]
+    },
+    {
+      "name": "between braces opens a middle line",
+      "before": ["func f() {‸}"],
+      "after": ["func f() {", "    ‸", "}"]
+    },
+    {
+      "name": "after a statement",
+      "before": ["func f() {", "    run()‸", "}"],
+      "after": ["func f() {", "    run()", "    ‸", "}"]
+    },
+    {
+      "name": "after a closing brace",
+      "before": ["func f() {", "    if x {", "        run()", "    }‸", "}"],
+      "after": ["func f() {", "    if x {", "        run()", "    }", "    ‸", "}"]
+    },
+    {
+      "name": "after a switch opening brace the next line holds a case label",
+      "before": ["func f(x: Int) {", "    switch x {‸", "    }", "}"],
+      "after": ["func f(x: Int) {", "    switch x {", "        ‸", "    }", "}"]
+    },
+    {
+      "name": "after a case label the next line holds its body",
+      "before": ["func f(x: Int) {", "    switch x {", "    case 0:‸", "    }", "}"],
+      "after": ["func f(x: Int) {", "    switch x {", "    case 0:", "        ‸", "    }", "}"]
+    },
+    {
+      "name": "inside a string the line's indentation is kept",
+      "before": ["func f() {", "    let s = \"one‸two\"", "}"],
+      "after": ["func f() {", "    let s = \"one", "    ‸two\"", "}"]
+    }
+  ],
+  "reindent": [
+    {
+      "name": "nested blocks",
+      "before": ["func f() {", "let a = 1", "if a > 0 {", "for i in 0..<a {", "b(i)", "}", "}", "}"],
+      "after": ["func f() {", "    let a = 1", "    if a > 0 {", "        for i in 0..<a {", "            b(i)", "        }", "    }", "}"]
+    },
+    {
+      "name": "over-indented lines come back",
+      "before": ["func f() {", "            run()", "        }"],
+      "after": ["func f() {", "    run()", "}"]
+    },
+    {
+      "name": "else and closing braces",
+      "before": ["func f() {", "if a {", "b()", "} else if c {", "d()", "} else {", "e()", "}", "}"],
+      "after": ["func f() {", "    if a {", "        b()", "    } else if c {", "        d()", "    } else {", "        e()", "    }", "}"]
+    },
+    {
+      "name": "switch cases and case bodies",
+      "before": ["func f(x: Int) {", "switch x {", "case 0:", "return 0", "case 1:", "let y = 2", "return y", "default:", "return -1", "}", "}"],
+      "after": ["func f(x: Int) {", "    switch x {", "    case 0:", "        return 0", "    case 1:", "        let y = 2", "        return y", "    default:", "        return -1", "    }", "}"]
+    },
+    {
+      "name": "a case matches several patterns with commas",
+      "before": ["func f(x: Int) {", "switch x {", "case 0, 1:", "return 1", "}", "}"],
+      "after": ["func f(x: Int) {", "    switch x {", "    case 0, 1:", "        return 1", "    }", "}"]
+    },
+    {
+      "name": "hanging arguments and their closing parenthesis",
+      "before": ["func f() {", "run(", "first,", "second", ")", "}"],
+      "after": ["func f() {", "    run(", "        first,", "        second", "    )", "}"]
+    },
+    {
+      "name": "multi-line parameters",
+      "before": ["func f(", "a: Int,", "b: Int", ") {", "run()", "}"],
+      "after": ["func f(", "    a: Int,", "    b: Int", ") {", "    run()", "}"]
+    },
+    {
+      "name": "multi-line collections",
+      "before": ["func f() {", "let xs = [", "1,", "2", "]", "let d = [", "\"a\": 1", "]", "}"],
+      "after": ["func f() {", "    let xs = [", "        1,", "        2", "    ]", "    let d = [", "        \"a\": 1", "    ]", "}"]
+    },
+    {
+      "name": "structs and enums",
+      "before": ["struct S {", "var x: Int", "}", "enum E {", "case one", "case two", "}"],
+      "after": ["struct S {", "    var x: Int", "}", "enum E {", "    case one", "    case two", "}"]
+    },
+    {
+      "name": "line comments indent like code",
+      "before": ["func f() {", "// note", "run() // trailing", "}"],
+      "after": ["func f() {", "    // note", "    run() // trailing", "}"]
+    },
+    {
+      "name": "only the marked lines change",
+      "before": ["func f() {", "‸run()", "b()‸", "c()", "}"],
+      "after": ["func f() {", "    run()", "    b()", "c()", "}"]
+    },
+    {
+      "name": "blank lines among several stay as they are",
+      "before": ["func f() {", "run()", "", "b()", "}"],
+      "after": ["func f() {", "    run()", "", "    b()", "}"]
+    }
+  ]
+}
