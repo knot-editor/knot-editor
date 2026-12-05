@@ -271,7 +271,7 @@ indentation width of other files is D270. `just check` passes.
 
 Review gate: `just check`, then type nested elements and a `<script>` block.
 
-### 13. SQL 🚧
+### 13. SQL ✅
 
 Decision: DerekStride stays. The grammar adds 13.5 MB (+15.7%) to the stripped
 release binary (99.4 MB against 86.0 MB). Trimming its statement families
@@ -283,8 +283,6 @@ Done: symbols for the objects each `CREATE` statement makes (tables, views,
 indexes, sequences, types, functions, procedures, triggers, schemas,
 databases, roles, and extensions). The existing highlights, indents, folds,
 and editing data were re-checked and stand.
-
-Review gate: `just check`, then edit a schema file and open its outline.
 
 ### 14. XML and DTD
 
