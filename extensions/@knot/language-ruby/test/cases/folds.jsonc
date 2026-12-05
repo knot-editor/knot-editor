@@ -1,0 +1,35 @@
+// Fold region cases, run through an editor view on each listed language. A
+// regions case lists the regions of `before` as `first-last` pairs of 0-based
+// lines, both included, ordered by first line and then outermost first.
+{
+  "languages": ["ruby"],
+  "regions": [
+    {
+      "name": "methods fold and leave their end visible",
+      "before": [
+        "def greet",
+        "    run",
+        "    puts",
+        "end",
+        "",
+        "def quick = 1"
+      ],
+      "after": ["0-3"]
+    },
+    {
+      "name": "classes fold around their methods",
+      "before": ["class Greeter", "    def greet", "        run", "    end", "end"],
+      "after": ["0-4", "1-3"]
+    },
+    {
+      "name": "conditionals fold through their end",
+      "before": ["def greet", "    if ready", "        run", "    else", "        stop", "    end", "end"],
+      "after": ["0-6", "1-5", "3-4"]
+    },
+    {
+      "name": "case and blocks fold",
+      "before": ["case kind", "when :a", "    run", "end", "items.each do |item|", "    puts item", "end"],
+      "after": ["0-3", "4-6"]
+    }
+  ]
+}

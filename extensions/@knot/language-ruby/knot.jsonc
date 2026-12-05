@@ -1,0 +1,11 @@
+{
+  // Bundled Ruby syntax highlighting.
+  "name": "@knot/language-ruby",
+  "apiVersion": 1,
+  "version": "0.1.0",
+  "main": "dist/main.js",
+  "displayName": "Ruby",
+  "description": "Syntax highlighting and editing for Ruby.",
+  "author": "Knot",
+  "license": "GPL-3.0-or-later AND Apache-2.0",
+}

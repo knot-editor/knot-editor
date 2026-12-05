@@ -13,6 +13,7 @@ fn main() {
         "language-make",
         "language-markdown",
         "language-python",
+        "language-ruby",
         "language-rust",
         "language-shellscript",
         "language-sql",

@@ -107,3 +107,7 @@ tag = "v0.7.2"
 [swift]
 repo = "https://github.com/alex-pinkus/tree-sitter-swift"
 tag = "0.7.4"
+
+[ruby]
+repo = "https://github.com/tree-sitter/tree-sitter-ruby"
+tag = "v0.23.1"

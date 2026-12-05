@@ -1,0 +1,54 @@
+// Symbol outline cases, run through an editor on each listed language. An
+// outline case lists the symbols of `before` in document order, one `kind
+// name` per line, indented two spaces per level of nesting.
+{
+  "languages": ["ruby"],
+  "outline": [
+    {
+      "name": "classes, modules, and methods",
+      "before": [
+        "class Greeter",
+        "    def greet(name)",
+        "        puts name",
+        "    end",
+        "",
+        "    def self.version",
+        "        1",
+        "    end",
+        "end",
+        "",
+        "module Helper",
+        "    def help",
+        "    end",
+        "end",
+        "",
+        "def top",
+        "end"
+      ],
+      "after": [
+        "class Greeter",
+        "  method greet",
+        "  method version",
+        "module Helper",
+        "  method help",
+        "function top"
+      ]
+    },
+    {
+      "name": "nested classes",
+      "before": [
+        "module Outer",
+        "    class Inner",
+        "        def run",
+        "        end",
+        "    end",
+        "end"
+      ],
+      "after": [
+        "module Outer",
+        "  class Inner",
+        "    method run"
+      ]
+    }
+  ]
+}

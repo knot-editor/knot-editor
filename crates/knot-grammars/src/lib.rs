@@ -98,6 +98,11 @@ grammar!(
     tree_sitter_python
 );
 grammar!(
+    /// The ruby grammar.
+    RUBY,
+    tree_sitter_ruby
+);
+grammar!(
     /// The rust grammar.
     RUST,
     tree_sitter_rust

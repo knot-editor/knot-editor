@@ -27,6 +27,7 @@ const GRAMMARS: &[Grammar] = &[
     ("markdown", || knot_grammars::MARKDOWN.into()),
     ("markdown_inline", || knot_grammars::MARKDOWN_INLINE.into()),
     ("python", || knot_grammars::PYTHON.into()),
+    ("ruby", || knot_grammars::RUBY.into()),
     ("rust", || knot_grammars::RUST.into()),
     ("sql", || knot_grammars::SQL.into()),
     ("swift", || knot_grammars::SWIFT.into()),
@@ -101,6 +102,7 @@ mod tests {
             ("markdown", "# Title\n\n- item\n"),
             ("markdown_inline", "some *emphasis* and `code`"),
             ("python", "def f(x):\n    return x\n"),
+            ("ruby", "class A\n  def f\n    1\n  end\nend\n"),
             ("rust", "fn main() { let x = 1; }\n"),
             ("sql", "SELECT a, count(*) FROM t WHERE b = 1 GROUP BY a;\n"),
             (

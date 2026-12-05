@@ -29,6 +29,7 @@ fn bundled_packages_load_with_product_discovery(cx: &mut TestAppContext) {
         "@knot/language-make",
         "@knot/language-markdown",
         "@knot/language-python",
+        "@knot/language-ruby",
         "@knot/language-rust",
         "@knot/language-shellscript",
         "@knot/language-sql",
