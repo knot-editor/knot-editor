@@ -59,6 +59,10 @@ tag = "v1.1.1"
 repo = "https://github.com/IndianBoy42/tree-sitter-just"
 tag = "v0.2.0"
 
+[kotlin]
+repo = "https://github.com/fwcd/tree-sitter-kotlin"
+tag = "0.3.8"
+
 [lua]
 repo = "https://github.com/MunifTanjim/tree-sitter-lua"
 tag = "v0.0.19"

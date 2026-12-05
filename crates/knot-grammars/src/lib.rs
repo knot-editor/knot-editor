@@ -73,6 +73,11 @@ grammar!(
     tree_sitter_just
 );
 grammar!(
+    /// The kotlin grammar.
+    KOTLIN,
+    tree_sitter_kotlin
+);
+grammar!(
     /// The lua grammar.
     LUA,
     tree_sitter_lua
