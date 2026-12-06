@@ -52,23 +52,12 @@ slot, `workbench.showMessage`, and the two settings, documented in
 [`docs/settings.md`](../settings.md). With no `target`, a message goes to the most
 recently activated window.
 
-### 2. Editor placement 🚧
+### 2. Editor placement ✅
 
-Deliverables: `messages.placement: editor` paints the message as a pill at the
-bottom of the center card, over the editor, independent of the status bar.
-
-Validation: product tests that `editor` paints the pill and not the slot, with
-the status bar shown and hidden, and that a placement change moves a shown
-message.
-
-Review gate: `just check`; switch `messages.placement` in settings with a
-message showing.
-
-**Implementation context:** the center card's render in
-`src/app/product/render.rs`; mirror `render_notices` for an overlay painted
-over the workbench, and use `notification.*` color keys
-([semantic UI](../architecture/semantic-ui.md)) unless a `message.*` key is
-needed.
+Done: `messages.placement: editor` paints the message as a pill at the bottom
+of the center card, documented in
+[Messages](../architecture/workbench-and-lifecycle.md#messages). It sits over
+the whole card, not one pane of a split.
 
 ### 3. Callers move to messages; notices lose `transient`
 
