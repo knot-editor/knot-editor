@@ -80,23 +80,12 @@ admission refuses commands whose condition is false, and the palette and
 `commands.list` omit them. See [commands](../architecture/commands.md).
 `commands.list()` without a view evaluates against application keys only.
 
-## Checkpoint 1b: Extension API 🚧
+## Checkpoint 1b: Extension API ✅
 
-- Deliverable: extensions declare `when` and set window and application key
-  contexts; teardown clears them.
-- Implementation context: `when` in `CommandOptions` and
-  `workbench.setKeyContext(name, active, window?)` in
-  `crates/knot-host/src/js/knot.d.ts`; the protocol types in `knot-protocol`;
-  registration and a host operation in `src/app/extensions/host/handlers.rs`;
-  clear the lifecycle's keys in teardown next to `remove_owner_state` in
-  `src/app/editor.rs`. Docs: the extension API part of commands.
-- Validation: product tests that an extension command with `when` is
-  unavailable and absent from `commands.list` until the key is set, at
-  application and window scope; teardown clears the keys; invalid `when` terms
-  are rejected at registration.
-- Review gate: write Try: commands to post-init.js that register a command with
-  `when: ["try.on"]` and toggle `try.on` at application scope; open the palette
-  before and after toggling, and invoke the command by name.
+Extensions pass `when` in `CommandOptions` (malformed terms are refused at
+registration) and set window and application key contexts with
+`workbench.setKeyContext(name, active, window?)`; teardown clears them. See
+[commands](../architecture/commands.md).
 
 ## Checkpoint 2a: Key fall-through
 
