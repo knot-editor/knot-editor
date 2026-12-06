@@ -67,7 +67,7 @@ hold the analyses that support some items.
 
 ## Architecture and technical debt
 
-- **D259 — Close the small-file typing gap**
+- **D259 — Close the small-file typing gap** 🚧
   - Depends on: none
   - Description: Typing in a small file takes about 57 ms from key to frame,
     against 25–32 ms in Zed, Sublime Text, and VS Code
@@ -75,7 +75,9 @@ hold the analyses that support some items.
     about 25 ms after the key, so the rest is in presenting the frame;
     gpui's display link frame latency is ruled out. Find where it goes
     (the frames shown after each key, the Metal layer setup) and fix it,
-    measuring with `scripts/perf-latency.swift`.
+    measuring with `scripts/perf-latency.swift`. The
+    [plan](plans/d259-small-file-typing-gap.md) holds the design and
+    checkpoints.
 
 - **D265 — Faster highlighting of a minified file**
   - Depends on: none
