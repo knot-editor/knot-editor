@@ -756,10 +756,10 @@ fn stopped_terminal_keeps_copy_and_declines_paste_and_detached_commands(cx: &mut
 
 #[gpui::test]
 fn vim_fixture_enters_alternate_screen_edits_and_exits(cx: &mut TestAppContext) {
-    if Command::new("vim").arg("--version").output().is_err() {
-        eprintln!("Vim fixture unavailable on this host");
-        return;
-    }
+    Command::new("vim")
+        .arg("--version")
+        .output()
+        .expect("this test needs vim on PATH");
     let temp = tempfile::tempdir().unwrap();
     let file = temp.path().join("fixture.txt");
     fs::write(&file, "before-vim\n").unwrap();
@@ -793,10 +793,10 @@ fn vim_fixture_enters_alternate_screen_edits_and_exits(cx: &mut TestAppContext) 
 
 #[gpui::test]
 fn less_fixture_pages_to_end_and_restores_the_primary_screen(cx: &mut TestAppContext) {
-    if Command::new("less").arg("--version").output().is_err() {
-        eprintln!("less fixture unavailable on this host");
-        return;
-    }
+    Command::new("less")
+        .arg("--version")
+        .output()
+        .expect("this test needs less on PATH");
     let temp = tempfile::tempdir().unwrap();
     let file = temp.path().join("fixture.txt");
     fs::write(
