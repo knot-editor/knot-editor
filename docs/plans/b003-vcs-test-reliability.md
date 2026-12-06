@@ -114,14 +114,10 @@ Excluded: changing how the product runs git for users; CI retries.
    unchecked exit status beyond checkpoint 7 and no end-to-end test a lower
    tier could cover. The other findings are checkpoints 7–11.
 
-7. 🚧 **Isolate git in the other suites.**
-   - Deliverables: `knot-ext-vim` (`vim.rs:1003`) and
-     `src/app/product/tests/processes.rs:504` run git under the same
-     isolation as `tests/vcs/repo.rs` (no global or system config, fixed
-     identity, `GIT_OPTIONAL_LOCKS=0`), asserting its exit status. Share the
-     setup where it is simple; otherwise a small helper per crate.
-   - Validation: the two suites pass under a hostile global git config.
-   - Review gate: none.
+7. ✅ **Isolate git in the other suites.** `knot-ext-vim` and the
+   `processes.rs` git test run git with no global or system config, a fixed
+   identity, and `GIT_OPTIONAL_LOCKS=0`, asserting its exit status. Each crate
+   has its own small helper; they share no test module.
 
 8. **Isolate the shell in the PTY tests.**
    - Deliverables: `knot-terminal/tests/pty.rs:175` (`PtyOptions::default()`)
