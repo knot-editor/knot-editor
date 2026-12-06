@@ -53,7 +53,7 @@ regression can be located without a profiler.
 
 ## Checkpoints
 
-### 1. Per-key frame trace
+### 1. 🚧 Per-key frame trace
 
 Deliverables: `knot::perf` debug events for key arrival (the keystroke
 intercept and `insertText:` input), editor render and paint, with the buffer
@@ -67,7 +67,7 @@ fields, clock). An app test that typing a character emits a key event and then
 a paint event carrying the new revision, using a captured tracing subscriber.
 
 Review gate: run `KNOT_LOG=knot::perf=debug target/release/knot <file>` while
-running `swiftc -O scripts/perf-latency.swift -o /tmp/perf-latency && /tmp/perf-latency knot 10`,
+running `swiftc -O scripts/perf-latency.swift -o /tmp/perf-latency && /tmp/perf-latency -v knot 10`,
 and check that each press's events and frame times line up.
 
 **Implementation context:** add the helpers next to `milestone` in

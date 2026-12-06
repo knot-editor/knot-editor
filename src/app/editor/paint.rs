@@ -7,6 +7,8 @@ use crate::app::scrollbar::{Axis, Scroll, hovered, paint_track};
 
 impl Render for EditorView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        knot_model::perf::trace_render();
+        window.on_next_frame(|_, _| knot_model::perf::trace_frame_end());
         if let Some(document) = self
             .model
             .update(cx, |model, _| model.take_frame_milestone())
@@ -363,6 +365,15 @@ impl Element for EditorElement {
                     .update(cx, |editor, _| editor.reveal_x(x, width));
             }
         });
+        {
+            let view = self.entity.read(cx);
+            let model = view.model.read(cx);
+            knot_model::perf::trace_paint(
+                model.revision(),
+                view.editor.read(cx).selection(cx),
+                model.syntax_generation(),
+            );
+        }
         let drag_listener = window.listener_for(&self.entity, EditorView::on_mouse_move);
         window.on_mouse_event(move |event: &MouseMoveEvent, phase, window, cx| {
             if phase == DispatchPhase::Bubble {

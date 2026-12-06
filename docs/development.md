@@ -36,6 +36,13 @@ keystroke to frame in any running editor's window, `-v` printing each press
 the terminal); `scripts/perf-open.swift <app> [file]` times any editor's launch to its
 window and to settled content and reads its memory (`-f <dir>` saves the
 frames); `scripts/perf-profile.py` reads a samply profile of such a run.
+`KNOT_LOG=knot::perf=debug` traces each key through Knot's frames: `key` (the
+keystroke intercept and `insertText:`), `render`, `paint` (with the buffer
+`revision`, selection, and `syntax` generation it painted), and `frame end`.
+Every event's `mach_ms` is the mach uptime in milliseconds, the clock
+`perf-latency -v` prints as `post` and `frame` for each press, so a press's
+events are those from its `post` to its `frame`, and the press is visible
+from the first `paint` of the new revision.
 [Performance](reports/performance.md) holds the comparison with other editors.
 `scripts/test-timings.py` runs the suite under the `timings` profile and prints the
 slowest tests and the totals per binary and module; compare runs on one
@@ -81,8 +88,8 @@ Folder** to show the directory. At startup a `knot.log` of at least 5 MB becomes
 `knot.1.log`, older files shift up, and `knot.9.log` is deleted, so the log
 holds at most 10 files.
 
-The level is `info`, with the `knot::perf` startup, document-open, and
-file-index milestones off; `KNOT_LOG` takes an
+The level is `info`, with the `knot::perf` startup, document-open,
+file-index, and frame-trace events off; `KNOT_LOG` takes an
 [`EnvFilter` directive](https://docs.rs/tracing-subscriber/latest/tracing_subscriber/filter/struct.EnvFilter.html),
 such as `KNOT_LOG=knot::extension=debug,info`. Targets are `knot::<area>`. A
 warning about something the user can fix in their settings or install uses the

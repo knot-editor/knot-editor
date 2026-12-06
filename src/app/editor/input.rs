@@ -476,6 +476,7 @@ impl EntityInputHandler for EditorView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        knot_model::perf::trace_key("insert_text");
         if let Some(route) = cx
             .try_global::<crate::app::commands::key_hold::TypedTextRouter>()
             .map(|router| router.0)

@@ -12,6 +12,7 @@ bench = false
 [dependencies]
 directories = { workspace = true }
 tracing = { workspace = true }
+libc = { workspace = true }
 ignore = { workspace = true }
 globset = { workspace = true }
 grep-matcher = { workspace = true }
@@ -54,6 +55,7 @@ name = "files"
 harness = false
 
 [dev-dependencies]
+tracing-subscriber = { workspace = true }
 criterion = "0.8"
 knot-core = { path = "../knot-core", features = ["test-support"] }
 pollster = { workspace = true }

@@ -84,6 +84,7 @@ pub(in crate::app) fn intercept_keys(cx: &mut App) {
     cx.set_global(KeyInterception);
     super::key_hold::install_text_router(cx);
     cx.intercept_keystrokes(|event, native_window, cx| {
+        knot_model::perf::trace_key("keystroke");
         let Some(Some(window)) = native_window.root::<KnotWindow>() else {
             return;
         };

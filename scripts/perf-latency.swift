@@ -137,6 +137,9 @@ final class FrameWaiter: NSObject, SCStreamOutput, @unchecked Sendable {
     private let recordChanges: Bool
     /// What the last answered press changed, when recording.
     private(set) var changed = ""
+    /// The last answered press's post and first changed frame display times
+    /// in mach milliseconds, the clock of Knot's `knot::perf` trace.
+    private(set) var times = ""
 
     init(pid: pid_t, frame: CGRect, recordChanges: Bool) {
         self.pid = pid
@@ -162,7 +165,10 @@ final class FrameWaiter: NSObject, SCStreamOutput, @unchecked Sendable {
         guard let postedAt, displayTime > postedAt, let reference, let continuation,
             !samePixels(reference, pixels)
         else { return }
-        if recordChanges { changed = changedBounds(reference, pixels) }
+        if recordChanges {
+            changed = changedBounds(reference, pixels)
+            times = String(format: "post %.3f frame %.3f", milliseconds(postedAt), milliseconds(displayTime))
+        }
         self.postedAt = nil
         self.reference = nil
         self.continuation = nil
@@ -332,7 +338,7 @@ func measure(_ window: SCWindow, presses: Int) async throws -> (forward: [Double
         if verbose {
             let kind = index < warmupPresses ? "warmup" : key == keys.0 ? names.0 : names.1
             let time = latency.map { String(format: "%.1f ms", milliseconds($0)) } ?? "no change"
-            print("\(index + 1) \(kind) \(time) \(latency == nil ? "" : waiter.changed)")
+            print("\(index + 1) \(kind) \(time) \(latency == nil ? "" : "\(waiter.changed) [\(waiter.times)]")")
         }
         if index >= warmupPresses {
             if let latency {

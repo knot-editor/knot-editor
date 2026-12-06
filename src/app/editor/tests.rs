@@ -1536,3 +1536,46 @@ fn dragging_a_scrollbar_thumb_scrolls_its_axis(cx: &mut TestAppContext) {
         });
     });
 }
+
+#[gpui::test]
+fn typing_traces_the_key_then_a_paint_of_the_new_revision(cx: &mut TestAppContext) {
+    use std::sync::{Arc, Mutex};
+    #[derive(Clone, Default)]
+    struct Captured(Arc<Mutex<Vec<u8>>>);
+    impl std::io::Write for Captured {
+        fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+            self.0.lock().unwrap().extend_from_slice(bytes);
+            Ok(bytes.len())
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+    cx.update(|cx| cx.set_global(ApplicationSettings::default()));
+    let model = cx.new(|_| Buffer::new(BufferModel::from_text("abc")));
+    let (editor, cx) = cx.add_window_view(|_, cx| EditorView::new(model.clone(), cx));
+    cx.refresh().unwrap();
+    let captured = Captured::default();
+    let subscriber = tracing_subscriber::fmt()
+        .with_writer({
+            let captured = captured.clone();
+            move || captured.clone()
+        })
+        .with_ansi(false)
+        .with_max_level(tracing::Level::DEBUG)
+        .finish();
+    tracing::subscriber::with_default(subscriber, || {
+        cx.update(|window, cx| {
+            editor.update(cx, |view, cx| {
+                view.replace_text_in_range(None, "x", window, cx)
+            })
+        });
+        cx.refresh().unwrap();
+    });
+    let revision = cx.read(|cx| model.read(cx).revision());
+    let log = String::from_utf8(captured.0.lock().unwrap().clone()).unwrap();
+    let key = log.find("key").expect(&log);
+    let paint = log.find(&format!("revision={revision} ")).expect(&log);
+    assert!(log.contains("source=\"insert_text\""), "{log}");
+    assert!(key < paint, "{log}");
+}
