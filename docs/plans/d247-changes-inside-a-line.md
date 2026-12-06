@@ -83,7 +83,7 @@ hunks. See [the diff package](../architecture/version-control.md#the-diff-packag
 behind the block text, and `@knot/diff` passes the original side's ranges. See
 [the diff package](../architecture/version-control.md#the-diff-package).
 
-### 4. Word highlights in the hunk popup
+### 4. 🚧 Word highlights in the hunk popup
 
 Deliverables: when `@knot/vcs` opens or moves the popup on a replacement hunk,
 it requests the ranges with `inline` and paints the baseline buffer's ranges as

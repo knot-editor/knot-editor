@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { ByteRange, DiffHunk } from "knot";
-import { baselineText, discardEdit, hunkAt } from "../src/hunk.js";
+import { baselineText, discardEdit, hunkAt, wordHighlights } from "../src/hunk.js";
 
 const hunk = (old: [number, number], now: [number, number]): DiffHunk => ({
   old: { start: old[0], end: old[1] },
@@ -76,4 +76,20 @@ test("a missing final newline on the baseline side is restored", async () => {
 
 test("discarding an insertion at the end of a text without a final newline", async () => {
   assert.equal(await discarded("a\n", "a\nb", hunk([1, 1], [1, 2])), "a\n");
+});
+
+test("word highlights shift the removed ranges to the popup's text", () => {
+  const changed: DiffHunk = {
+    ...hunk([1, 2], [1, 2]),
+    oldRanges: [{ startByteOffset: 4, endByteOffset: 7 }],
+    newRanges: [{ startByteOffset: 5, endByteOffset: 8 }],
+  };
+  const words = wordHighlights("é\nfoo bar\n", changed, false);
+  assert.deepEqual(words.removed, [{ range: { startByteOffset: 4 - 3, endByteOffset: 7 - 3 }, color: "diff.removed.inline" }]);
+  assert.deepEqual(words.added, [{ range: { startByteOffset: 5, endByteOffset: 8 }, color: "diff.added.inline" }]);
+  assert.equal(wordHighlights("a\nb\n", changed, true).added[0]!.color, "diff.added.inline.staged");
+});
+
+test("an insertion has no word highlights", () => {
+  assert.deepEqual(wordHighlights("a\n", hunk([1, 1], [1, 2]), false), { removed: [], added: [] });
 });

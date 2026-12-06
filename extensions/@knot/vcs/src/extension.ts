@@ -21,7 +21,7 @@ import type {
 } from "knot";
 import { backendContract, vcs } from "./contract.js";
 import { colorOf, contributionsOf, SHOW_HUNK, stagedFlags } from "./gutter.js";
-import { baselineText, discardEdit, hunkAt } from "./hunk.js";
+import { baselineText, discardEdit, hunkAt, wordHighlights } from "./hunk.js";
 import { targetLine, type Direction } from "./navigation.js";
 import { createDiscovery, isGone, type Repository } from "./repositories.js";
 import { createRefs } from "./ref.js";
@@ -59,6 +59,8 @@ type Popup = {
   /** The read-only buffer showing the baseline's lines. */
   readonly baseline: ExtensionBuffer;
   readonly listener: Disposable;
+  /** The document's buffer, whose editor holds the popup's word highlights. */
+  readonly buffer: Follow["buffer"];
   /** The hunk it shows. */
   readonly hunk: DiffHunk;
   /** Whether that hunk is staged. */
@@ -289,7 +291,13 @@ export async function start(): Promise<Disposable> {
   async function disposePopup(popup: Popup, keepEditor = false) {
     await popup.listener[Symbol.asyncDispose]().catch(() => {});
     await Promise.resolve(popup.baseline[Symbol.asyncDispose]()).catch(() => {});
-    if (!keepEditor) await popup.editor[Symbol.asyncDispose]().catch(() => {});
+    if (!keepEditor) {
+      await popup.buffer
+        .snapshot({ startByteOffset: 0, endByteOffset: 0 })
+        .then(({ revision }) => popup.editor.setDecorations([], { ifRevision: revision }))
+        .catch(() => {});
+      await popup.editor[Symbol.asyncDispose]().catch(() => {});
+    }
   }
 
   /** Closes the popup, if open. */
@@ -508,13 +516,24 @@ export async function start(): Promise<Disposable> {
     const text = baselineText(follow.baseline, hunk);
     const [staged = false] = await stagedOf(follow, [hunk]);
     // The last line break would show as an empty line.
+    // The words a replacement changed, read at the revision the decorations apply to.
+    const words = await (async () => {
+      const none = async () => ({ removed: [], added: [], revision: (await follow.buffer.snapshot({ startByteOffset: 0, endByteOffset: 0 })).revision });
+      if (hunk.old.start === hunk.old.end || hunk.new.start === hunk.new.end) return none();
+      const { hunks, newRevision } = await diff(follow.baseline!, follow.buffer, { inline: true });
+      const found = hunks.find((candidate) => JSON.stringify([candidate.old, candidate.new]) === JSON.stringify([hunk.old, hunk.new]));
+      return found === undefined ? none() : { ...wordHighlights(follow.baseline!, found, staged), revision: newRevision! };
+    })();
     const baseline = await buffers.create({ text: text.replace(/\n$/, ""), language: follow.language, readOnly: true });
     try {
       if (text !== "") {
         const { revision } = await baseline.snapshot({ startByteOffset: 0, endByteOffset: 0 });
         const end = (await baseline.lineRange((await baseline.lineCount()) - 1)).endByteOffset;
         await baseline.contributions.replace(
-          [{ range: { startByteOffset: 0, endByteOffset: end }, decoration: { color: "diff.removed.background", style: "line" } }],
+          [
+            { range: { startByteOffset: 0, endByteOffset: end }, decoration: { color: "diff.removed.background", style: "line" } },
+            ...words.removed.map(({ range, color }) => ({ range, decoration: { color, style: "background" as const } })),
+          ],
           { ifRevision: revision },
         );
       }
@@ -531,6 +550,7 @@ export async function start(): Promise<Disposable> {
         editor,
         view,
         baseline,
+        buffer: current,
         hunk,
         staged,
         listener: await editor.onDidCloseZone(({ zone }) => {
@@ -550,6 +570,13 @@ export async function start(): Promise<Disposable> {
         },
       });
       if (previous !== null) await disposePopup(previous, previous.editor === editor);
+      // A raced edit closes the popup anyway, so a stale revision just leaves the words unpainted.
+      await editor
+        .setDecorations(
+          words.added.map(({ range, color }) => ({ range, decoration: { color, style: "background" as const } })),
+          { ifRevision: words.revision },
+        )
+        .catch(() => {});
     } catch (error) {
       if (follow.popup?.baseline !== baseline) await Promise.resolve(baseline[Symbol.asyncDispose]()).catch(() => {});
       throw error;

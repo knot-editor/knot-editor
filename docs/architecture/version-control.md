@@ -60,8 +60,10 @@ the document's language, banded `diff.removed.background`; the current lines
 stay in the editor. It sits above the hunk's first current line (a removal above
 the line that followed it, or below the last line for a removal at the end of
 the file), with a gutter strip in the hunk's mark color. An insertion has no
-baseline lines, so its zone is only the toolbar and has no strip. Changes inside
-a line are not highlighted. A deletion's wedge is clickable within half a row
+baseline lines, so its zone is only the toolbar and has no strip. In a
+replacement, the changed words get `diff.removed.inline` on the baseline lines
+and `diff.added.inline` (`.staged` for a staged hunk) on the current ones, set
+when the popup opens or moves and cleared when it closes. A deletion's wedge is clickable within half a row
 of the boundary it points at.
 
 The toolbar has Previous Hunk, Next Hunk, the backend's buttons (below), Discard Hunk, Show Diff

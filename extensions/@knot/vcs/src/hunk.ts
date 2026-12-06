@@ -46,3 +46,29 @@ export async function discardEdit(
     : (await buffer.lineRange(end)).startByteOffset;
   return { range: { startByteOffset, endByteOffset }, text: baselineText(baseline, hunk) };
 }
+
+/** The stronger backgrounds over the words a replacement hunk changed. */
+export type WordHighlights = {
+  /** Over the popup's baseline text, which starts at the hunk's first baseline line. */
+  readonly removed: { range: ByteRange; color: string }[];
+  /** Over the document's text. */
+  readonly added: { range: ByteRange; color: string }[];
+};
+
+/**
+ * The changed words of `hunk`, computed with `inline`, as colored ranges: the
+ * removed ones shifted to start at the hunk's first baseline line, which is
+ * where the popup's text begins.
+ */
+export function wordHighlights(baseline: string, hunk: DiffHunk, staged: boolean): WordHighlights {
+  const suffix = staged ? ".staged" : "";
+  const first = splitLines(baseline).slice(0, hunk.old.start).join("");
+  const shift = [...first].reduce((bytes, char) => bytes + (char.codePointAt(0)! < 0x80 ? 1 : char.codePointAt(0)! < 0x800 ? 2 : char.codePointAt(0)! < 0x10000 ? 3 : 4), 0);
+  return {
+    removed: (hunk.oldRanges ?? []).map(({ startByteOffset, endByteOffset }) => ({
+      range: { startByteOffset: startByteOffset - shift, endByteOffset: endByteOffset - shift },
+      color: `diff.removed.inline${suffix}`,
+    })),
+    added: (hunk.newRanges ?? []).map((range) => ({ range, color: `diff.added.inline${suffix}` })),
+  };
+}

@@ -119,6 +119,8 @@ pub struct EditorTab {
     pub caret: usize,
     /// The first line shown.
     pub top: usize,
+    /// The word backgrounds, as line, start and end byte columns, and color key.
+    pub words: Vec<(usize, usize, usize, String)>,
 }
 
 /// One editor of a composite tab, as it shows.
@@ -740,6 +742,14 @@ impl TestWindow {
                         anchor: state.anchor,
                         caret: state.caret,
                         top: state.top,
+                        words: view
+                            .editor()
+                            .read(cx)
+                            .decorations()
+                            .iter()
+                            .filter(|band| band.style == DecorationStyle::Background)
+                            .map(|word| (word.line, word.start, word.end, word.key.clone()))
+                            .collect(),
                     }
                 })
                 .collect()

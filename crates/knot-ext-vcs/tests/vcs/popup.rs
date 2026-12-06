@@ -318,3 +318,21 @@ fn escape_in_the_text_closes_the_popup(cx: &mut TestAppContext) {
     window.press("escape", cx);
     wait_until(cx, |cx| window.zones(cx).is_empty());
 }
+
+#[gpui::test]
+fn the_popup_marks_the_changed_word_in_the_text_until_it_closes(cx: &mut TestAppContext) {
+    let shown = changed(cx);
+    let window = &shown.window;
+    let inline = |cx: &mut TestAppContext| window.editors(cx).remove(0).words;
+    assert_eq!(inline(cx), []);
+    window.click_gutter_bar(0, cx);
+    wait_until_eq(
+        cx,
+        |cx| inline(cx),
+        vec![(0, 0, 1, "diff.added.inline".to_owned())],
+    );
+    window.focus_document(cx);
+    window.press("escape", cx);
+    wait_until(cx, |cx| window.zones(cx).is_empty());
+    wait_until_eq(cx, |cx| inline(cx), vec![]);
+}
