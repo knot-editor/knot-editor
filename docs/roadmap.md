@@ -96,17 +96,17 @@ hold the analyses that support some items.
     about 25 ms after the key, so the rest is in presenting the frame;
     gpui's display link frame latency is ruled out. Find where it goes
     (the frames shown after each key, the Metal layer setup) and fix it,
-    measuring with `just perf-latency`.
+    measuring with `scripts/perf-latency.swift`.
 
 - **D265 — Faster highlighting of a minified file**
   - Depends on: none
-  - Description: The 5 MB single-line fixture from `just perf-fixtures`
+  - Description: The 5 MB single-line fixture from `cargo run --release -p knot-model --example perf_fixtures -- <dir>`
     shows its first frame at 0.87 s, but its highlighting reaches the screen
     only at 3.3 s, about 1.45 s after the `first parse done` milestone, and
     Knot holds 630–790 MB, against 2.2 s and 1.5 GB in Zed and 1.2 s for the
     10 MB file ([report](reports/performance.md#next-to-the-other-editors)).
     Profile the gap between parse and paint and where the memory goes, with
-    `just perf-open-knot` and samply, and fix what stands out.
+    `scripts/perf-open.swift` and samply, and fix what stands out.
 
 - **D264 — Finish the performance measurements**
   - Depends on: none
@@ -115,7 +115,7 @@ hold the analyses that support some items.
     on the kernel, typing in the minified file, Sublime Text and VS Code with
     a small file or none, and a working day's session (memory and typing
     latency at its start and end, and what grows between). Measure them with
-    `just perf-open` and `just perf-latency` (`page` for scrolling; type into
+    `scripts/perf-open.swift` and `scripts/perf-latency.swift` (`page` for scrolling; type into
     the find bar or picker for queries) and rank what stands out.
 
 - **D257 — Measure the global allocator on Linux**
@@ -135,7 +135,7 @@ hold the analyses that support some items.
   - Description: A text search over a 97,000-file kernel checkout peaks at
     130–185 MiB, against 13 MiB for `rg`: the walk holds every entry with
     its full URI, and every matching line is collected before results return.
-    Measure where it goes with `just grep-bench` and shrink it, for example by
+    Measure where it goes with the `grep_bench` example of `knot-model` and shrink it, for example by
     walking and searching in one pass and keeping paths relative.
 
 - **D252 — Rethink how document events reach their consumers**

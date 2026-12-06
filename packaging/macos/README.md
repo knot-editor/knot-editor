@@ -7,7 +7,7 @@ From the repository root, run `scripts/build-macos-app.sh` for a debug build or
 
 Every build is ad-hoc code signed. `--version ID` compiles `ID` in as
 `KNOT_VERSION` and stamps it as `CFBundleVersion`.
-`scripts/package-macos-app.sh ID` (`just app-package`) builds the release
+`scripts/package-macos-app.sh ID` builds the release
 bundle for `ID` and writes `dist/Knot-ID-macos-ARCH.zip` with a `.sha256` file.
 
 Launch the bundle with `open target/debug/Knot.app`. Open a file with

@@ -1,4 +1,4 @@
-# Where each vendored grammar comes from. `just vendor-grammar <id>` fetches the
+# Where each vendored grammar comes from. `scripts/vendor-grammar.py <id>` fetches the
 # tag and replaces `grammars/<id>/`. `dir` is the grammar's directory inside
 # the repository when it isn't the root.
 

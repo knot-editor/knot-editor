@@ -5,9 +5,9 @@ The baseline of the Criterion suite in `crates/knot-core/benches` and
 its interval) on an Apple M1 Pro, macOS 27.2, release profile, measured
 2026-12-03. Other machines differ; compare runs on one machine.
 
-Reproduce with `just bench`. To compare a change:
-`just bench --save-baseline before`, apply the change, then
-`just bench --baseline before` (a benchmark the baseline lacks stops the
+Reproduce with `cargo bench -p knot-core -p knot-model`. To compare a change:
+`cargo bench -p knot-core -p knot-model -- --save-baseline before`, apply the change, then
+`cargo bench -p knot-core -p knot-model -- --baseline before` (a benchmark the baseline lacks stops the
 run; run it on its own). Baselines stay local. Update this file on
 deliberate re-runs and when a benchmark is added or changes shape.
 
@@ -68,7 +68,7 @@ editor laid out and reporting what it shows, as in a minified file.
 | `files_5k/text_search` | 55 ms |
 
 Walk and search run against the warm file cache. For timing a real directory
-or comparing with `rg`, use `just walk-bench` and `just grep-bench`.
+or comparing with `rg`, use the `walk_bench` and `grep_bench` examples of `knot-model`.
 
 ## Global allocator
 

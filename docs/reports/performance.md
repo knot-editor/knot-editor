@@ -7,7 +7,7 @@ machine.
 
 ## Typing latency
 
-`just perf-latency <app> [presses]` (`scripts/perf-latency.swift`) places the
+`scripts/perf-latency.swift <app> [presses]` places the
 editor's window at 1200×800 points on the main display (LG UltraFine 5K,
 60 Hz), then alternately types `a` and Backspace as system key events. A
 press's latency is from posting the key to the display time of the first
@@ -42,7 +42,7 @@ The setups differed in these ways, all too small to explain Knot's gap:
 
 ### Large file
 
-The generated 10 MB Rust file (`large-10mb.rs` from `just perf-fixtures`, a
+The generated 10 MB Rust file (`large-10mb.rs` from `cargo run --release -p knot-model --example perf_fixtures -- <dir>`, a
 repeated seven-line function), caret at the start, a separate copy per
 editor. Knot and Zed only.
 
@@ -81,7 +81,7 @@ A samply profile of 40 presses (58 ms median, the same as unprofiled):
 ```sh
 env -u XDG_CONFIG_HOME HOME=<empty dir> samply record --save-only \
     --unstable-presymbolicate -o knot-typing.json.gz -- target/release/knot <file>
-just perf-latency knot 40   # while it runs; quit Knot to save
+scripts/perf-latency.swift knot 40   # while it runs; quit Knot to save
 python3 scripts/perf-profile.py knot-typing.json.gz 100   # or `samply load` to view
 ```
 
@@ -97,7 +97,7 @@ a local patch left typing unchanged (56.5 ms median), so it is not the cause.
 
 ## Large files
 
-The fixtures from `just perf-fixtures`: the 10 MB and 100 MB generated Rust
+The fixtures from `cargo run --release -p knot-model --example perf_fixtures -- <dir>`: the 10 MB and 100 MB generated Rust
 files and `minified-5mb.js`, a single 5 MB line. Knot at `8c5eb057`, launched
 in a throwaway profile with `KNOT_LOG=knot::perf=info`; "Highlighted" is the
 `first parse done` milestone, and memory is `footprint`'s `phys_footprint`
@@ -135,8 +135,8 @@ times the model's share of a key in a 5 MB line.
 
 ### Next to the other editors
 
-`just perf-open [-s seconds] <app> [file] [-- app arguments]`
-(`scripts/perf-open.swift`; `just perf-open-knot [path]` for Knot) launches
+`scripts/perf-open.swift [-s seconds] <app> [file] [-- app arguments]`
+(compiled with `swiftc -O`) launches
 an editor, times it to its first window, then captures that window with
 ScreenCaptureKit until no frame has visibly changed more than a caret,
 outside the title and status bars, for the settle time. "Readable" is the
@@ -178,7 +178,7 @@ highlighted line reaches the screen at 3.3 s, about 1.45 s after the
 
 ### Where large-file memory goes
 
-`just syntax-memory <file>` opens a file in a `BufferModel` without the app
+`cargo run --release -p knot-model --example syntax_memory -- <file>` opens a file in a `BufferModel` without the app
 and prints malloc's live bytes after each step, which include tree-sitter's
 C allocations. For the 10 MB file:
 
@@ -204,14 +204,14 @@ region (32 MB live, 270 MB of footprint at the peak).
 
 ## Startup
 
-`just perf-startup [path]`, 10 runs after 2 warmups, Knot at `8c5eb057`:
+A release launch with `KNOT_PERF_QUIT=1` in a throwaway `HOME`, 10 runs after 2 warmups, Knot at `8c5eb057`:
 0.99 s ± 0.08 s for an empty session, 0.94 s into the small file, 0.96 s into
 the 10 MB file, and 1.06–1.09 s into the 100 MB and minified files. Config
 and extension admission takes 580–710 ms of each. Opening a file still reads
 it twice, the second read 7–28 ms after the first; the 10 MB file was read a
 third time at 4.1 s.
 
-Timed from outside with `just perf-open` (as [above](#next-to-the-other-editors),
+Timed from outside with `scripts/perf-open.swift` (as [above](#next-to-the-other-editors),
 five runs): an empty session shows its window at 0.86 s in Knot (162 MB)
 and 0.44 s in Zed (199 MB). About 1 s after its first frame, Knot's title
 bar contents shift a few pixels. Sublime Text and VS Code were not
@@ -220,8 +220,8 @@ measured here.
 ## Large repository
 
 The Linux kernel at `d06ce6f1e` (97,390 tracked files), warm cache.
-`just walk-bench ~/src/linux` indexes 97,364 files in 0.23 s.
-`just grep-bench ~/src/linux <pattern>` takes 1.29 s for `EXPORT_SYMBOL_GPL`
+`cargo run --release -p knot-model --example walk_bench -- ~/src/linux` indexes 97,364 files in 0.23 s.
+`grep_bench ~/src/linux <pattern>` (a `knot-model` example) takes 1.29 s for `EXPORT_SYMBOL_GPL`
 and 1.33 s for `spin_lock\w*\(&`, against 0.87 s and 0.88 s for rg.
 Launched on the checkout, Knot logs `file index scanned` at 1.22 s, 0.38 s
 after its first frame, at 213 MB. File picker queries and Git were not

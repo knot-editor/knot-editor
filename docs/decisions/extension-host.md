@@ -163,7 +163,7 @@ halved a trivial test, and the language tables share one product because
 compiling the queries at startup cost more than all their cases. On Apple
 Silicon debug builds the workspace went from 13.4 s to 7.2–7.7 s wall and
 from about 130 s to 73 s summed per-test time; no test took over 1.6 s afterwards.
-`just test-timings` reproduces the per-test log and totals.
+`scripts/test-timings.py` reproduces the per-test log and totals.
 
 Tests never let a real clock move what they observe. gpui's test executor
 jumps its clock to the next timer whenever the foreground is idle and a

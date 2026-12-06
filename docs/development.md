@@ -25,21 +25,19 @@ writes a JUnit report. CI uploads it as the `junit` artifact even when tests
 fail, and `scripts/ci-flakes.sh [runs]` downloads the reports of the recent CI
 runs (default 30) with `gh` and prints each failing test with its count and the
 runs it failed in.
-`just bench` runs the Criterion benchmarks of `knot-core` and `knot-model`
-in release mode (a few minutes); `just bench -- --save-baseline <name>` and
-`--baseline <name>` compare before and after a change. CI does not gate them,
-and `just check` only smoke-runs them. [Benchmarks](reports/benchmarks.md)
+`cargo bench -p knot-core -p knot-model` runs the Criterion benchmarks
+in release mode (a few minutes); `cargo bench -p knot-core -p knot-model -- --save-baseline <name>` and
+`--baseline <name>` compare before and after a change. CI does not gate them. [Benchmarks](reports/benchmarks.md)
 holds the recorded baseline.
-`just perf-fixtures` writes large generated files; `just perf-startup [path]`
-times a release launch to its first frame; `just perf-latency <app>` times
+`cargo run --release -p knot-model --example perf_fixtures -- <dir>` writes large generated files; a release launch with `KNOT_PERF_QUIT=1` in a
+throwaway `HOME` times it to its first frame; `scripts/perf-latency.swift <app>` times
 keystroke to frame in any running editor's window, `-v` printing each press
-(it needs Screen Recording, Accessibility, and System Events automation for
-the terminal); `just perf-open <app> [file]` times any editor's launch to its
-window and to settled content and reads its memory (`just perf-open-knot
-[path]` for a release Knot in a throwaway profile, `-f <dir>` saving the
+(compile the Swift scripts with `swiftc -O`; they need Screen Recording, Accessibility, and System Events automation for
+the terminal); `scripts/perf-open.swift <app> [file]` times any editor's launch to its
+window and to settled content and reads its memory (`-f <dir>` saves the
 frames); `scripts/perf-profile.py` reads a samply profile of such a run.
 [Performance](reports/performance.md) holds the comparison with other editors.
-`just test-timings` runs the suite under the `timings` profile and prints the
+`scripts/test-timings.py` runs the suite under the `timings` profile and prints the
 slowest tests and the totals per binary and module; compare runs on one
 machine, since parallel runs include contention.
 
@@ -255,7 +253,7 @@ the release. To upgrade:
 1. Dispatch the workflow with the new versions.
 2. Update `VERSION` and the archive checksums in `build.rs` from the
    release's `.sha256` files.
-3. Run `just libghostty-bindings` to regenerate `src/ffi.rs` (needs
+3. Run `scripts/libghostty-bindings.sh` to regenerate `src/ffi.rs` (needs
    `cargo install bindgen-cli` and libclang), and commit the three together.
 
 ## Tree-sitter grammars
@@ -264,7 +262,7 @@ the release. To upgrade:
 `crates/knot-grammars/grammars/<id>/`, so no grammar crate pins a `cc`
 version. `grammars/sources.toml` records each grammar's repository, release
 tag, and, for repositories holding several grammars, its subdirectory. To add
-or update a grammar, edit its entry and run `just vendor-grammar <id>`: it
+or update a grammar, edit its entry and run `scripts/vendor-grammar.py <id>`: it
 fetches the tag and replaces the directory with its `parser.c`, `scanner.c`,
 headers, and license. When the tag doesn't commit `parser.c`, it runs
 `tree-sitter generate` (needs the tree-sitter CLI). Commit the result with any

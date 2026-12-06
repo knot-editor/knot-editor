@@ -1,5 +1,5 @@
 //! Runs one `files::search_text` over a local directory with the default
-//! ignore policy, for timing against `rg` with hyperfine (`just grep-bench`).
+//! ignore policy, for timing against `rg` with hyperfine (the `grep_bench` example of `knot-model`).
 //!
 //! Usage: `grep_bench <directory> <pattern> [-i] [-w] [-F]`, with `rg`'s
 //! meaning for the flags. Prints the matching line and file counts, and to

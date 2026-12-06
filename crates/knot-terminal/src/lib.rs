@@ -6,7 +6,7 @@
 //! the program asked for; [`RenderState`] reads frames from it for painting.
 //! [`Pty`] runs a program on a pseudo-terminal and feeds its output to a
 //! terminal from its own threads. [`ffi`] is generated from `ghostty/vt.h`
-//! by `scripts/libghostty-bindings.sh` (`just libghostty-bindings`); the
+//! by `scripts/libghostty-bindings.sh`; the
 //! library itself creates no threads, and every handle it returns belongs
 //! to the caller.
 

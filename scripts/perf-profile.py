@@ -5,7 +5,7 @@ Usage: perf-profile.py <profile.json.gz> [window ms]
 
 Reads a profile saved with `samply record --save-only
 --unstable-presymbolicate` (its `.syms.json` sidecar next to it) of a
-`just perf-latency knot` run, and prints for the main thread:
+`scripts/perf-latency.swift knot` run, and prints for the main thread:
 
 - a timeline of a few keys: each sample's time after the key and what it was
   in: D drawing (also when inside key handling), K other key handling,

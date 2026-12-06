@@ -1,7 +1,7 @@
 # Test suite speed
 
 Status: 🚧 in progress. Goal: keep the suite fast and tackle the slowest tests
-one at a time. Measure with `just test-timings` (per-test, per-binary, and
+one at a time. Measure with `scripts/test-timings.py` (per-test, per-binary, and
 per-module totals; per-test numbers come from a parallel run, so compare runs
 on the same machine).
 
@@ -131,11 +131,11 @@ on the same machine).
    `VisualTestContext::from_window` over `add_window_view` wherever a test
    builds a whole application.
 
-Re-run `just test-timings` after each step and record the new totals here.
+Re-run `scripts/test-timings.py` after each step and record the new totals here.
 
 ## Progress
 
-Summed test time per binary and module, from `just test-timings`. Differences
+Summed test time per binary and module, from `scripts/test-timings.py`. Differences
 in areas a step didn't touch are run-to-run noise (about 10%).
 
 | | Baseline | After step 2 | After step 3 |
