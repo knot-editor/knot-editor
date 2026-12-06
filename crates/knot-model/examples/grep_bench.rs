@@ -1,15 +1,18 @@
 //! Runs one `files::search_text` over a local directory with the default
 //! ignore policy, for timing against `rg` with hyperfine (the `grep_bench` example of `knot-model`).
 //!
-//! Usage: `grep_bench <directory> <pattern> [-i] [-w] [-F]`, with `rg`'s
-//! meaning for the flags. Prints the matching line and file counts, and to
-//! standard error the time spent walking and searching.
+//! Usage: `grep_bench <directory> <pattern> [-i] [-w] [-F] [--limit <n>]
+//! [--index]`, with `rg`'s meaning for the flags. `--limit` caps the matching
+//! lines (default 100,000, the product's maximum), and `--index` lists the
+//! files through a `FileIndex` over the directory, as the product does for a
+//! workspace root, instead of walking the disk. Prints the matching line and
+//! file counts, and to standard error the time spent listing and searching.
 
 use std::{sync::Arc, time::Instant};
 
 use knot_model::{
     buffer::FindOptions,
-    files::{FileFilter, IgnorePolicy, TextQuery, search_text_in, walk},
+    files::{FileFilter, FileIndex, IgnorePolicy, TextQuery, search_text_in, walk},
     filesystem::{FileSystemProviderRegistry, LocalFileSystemProvider},
     resource::ResourceUri,
 };
@@ -20,9 +23,19 @@ fn main() {
         regex: true,
         ..FindOptions::default()
     };
+    let mut limit = 100_000;
+    let mut indexed = false;
     let mut positional = Vec::new();
-    for argument in std::env::args().skip(1) {
+    let mut arguments = std::env::args().skip(1);
+    while let Some(argument) = arguments.next() {
         match argument.as_str() {
+            "--index" => indexed = true,
+            "--limit" => {
+                limit = arguments
+                    .next()
+                    .and_then(|limit| limit.parse().ok())
+                    .expect("--limit takes a number");
+            }
             "-i" => options.case_sensitive = false,
             "-w" => options.whole_word = true,
             "-F" => options.regex = false,
@@ -30,7 +43,7 @@ fn main() {
         }
     }
     let [path, pattern] = positional.as_slice() else {
-        panic!("usage: grep_bench <directory> <pattern> [-i] [-w] [-F]");
+        panic!("usage: grep_bench <directory> <pattern> [-i] [-w] [-F] [--limit <n>] [--index]");
     };
     let path = std::fs::canonicalize(path).expect("the directory must exist");
     let uri = url::Url::from_directory_path(&path)
@@ -44,16 +57,26 @@ fn main() {
     let query = TextQuery::new(pattern, options, &FileFilter::default()).expect("a valid query");
 
     let start = Instant::now();
-    let files =
-        pollster::block_on(walk(providers.clone(), &uri, &IgnorePolicy::default())).expect("walk");
-    let walked = start.elapsed();
     let directory = ResourceUri::parse(&uri).expect("a resource URI");
+    let policy = IgnorePolicy::default();
+    let files = if indexed {
+        let provider = providers.provider(&directory).expect("the local provider");
+        let index = FileIndex::new(provider, directory.clone());
+        pollster::block_on(async {
+            index.scan(policy.clone()).await;
+            index.walk(&directory, &policy).await
+        })
+        .expect("the directory is indexed")
+    } else {
+        pollster::block_on(walk(providers.clone(), &uri, &policy)).expect("walk")
+    };
+    let walked = start.elapsed();
     let results = pollster::block_on(search_text_in(
         providers,
         &directory,
         files,
         &query,
-        usize::MAX,
+        limit,
         &Default::default(),
         &Default::default(),
     ))
@@ -62,7 +85,7 @@ fn main() {
     let lines: usize = results.files.iter().map(|file| file.lines.len()).sum();
     println!("{lines} lines in {} files", results.files.len());
     eprintln!(
-        "walk {:.3} s, search {:.3} s",
+        "list {:.3} s, search {:.3} s",
         walked.as_secs_f64(),
         searched.as_secs_f64()
     );

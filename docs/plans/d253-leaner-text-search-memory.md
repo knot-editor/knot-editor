@@ -70,7 +70,19 @@ walking the disk:
 
 ## Checkpoints
 
-### 1. Realistic bench and baseline
+### 1. Realistic bench and baseline 🚧
+
+Baselines under `--limit 100000` (peak footprint, MiB; list and search seconds):
+
+| Case | Walk | Index |
+|---|---|---|
+| list only (empty pattern) | 31 (0.26 s) | 47 (0.29 s) |
+| `-F -w xyzzy_nomatch`, 0 lines | 111 (0.30 + 1.00 s) | 82 (0.26 + 0.98 s) |
+| `-F mutex_lock`, 25k lines | 113 (0.28 + 0.98 s) | 86 (0.30 + 0.99 s) |
+| `-F -i static`, 100k lines (capped) | 84 (0.29 + 0.27 s) | 63 (0.30 + 0.30 s) |
+
+The index figures include the index tree itself, which the product keeps
+resident anyway.
 
 Deliverables: `grep_bench` takes `--limit <n>` (default 100,000, the
 product's maximum) and `--index`, which lists files through a `FileIndex`
