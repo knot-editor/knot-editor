@@ -131,19 +131,12 @@ Excluded: changing how the product runs git for users; CI retries.
    `files.rs` pending watch, `session_tests.rs` restart, and `knot-process`
    `lib.rs`.
 
-10. 🚧 **Waits that explain themselves, outside vcs.**
-    - Deliverables: `wait_until` calls that compare a value use
-      `wait_until_eq`; the hand-rolled deadline loops (`recovery.rs:671,729`,
-      `terminal.rs:1118,1873,1955`, `engine_tests.rs:492,1237`,
-      `storage.rs:650`) become waits that report the last observed value, and
-      stop calling `settle` or sleeping inside the loop where an event can be
-      awaited.
-    - Validation: the suites pass; a deliberately wrong expectation prints
-      expected and observed values.
-    - Scope note: `storage.rs` loops poll a boolean or a file on another
-      process and keep their messages; `engine_tests.rs` loops now print
-      expected and observed.
-    - Review gate: none.
+10. ✅ **Waits that explain themselves, outside vcs.** Value comparisons use
+    `wait_until_eq`, and the `terminal.rs` deadline loops became waits that
+    report the last observed value. The `recovery.rs` and `engine_tests.rs`
+    loops, which are async or outside gpui, keep their loops and print
+    expected and observed values. The `storage.rs` loops poll a boolean or a
+    file written by another process and are unchanged.
 
 11. **No silent skips.**
     - Deliverables: the `vim` and `less` terminal tests
