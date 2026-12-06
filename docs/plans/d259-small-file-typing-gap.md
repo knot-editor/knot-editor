@@ -62,7 +62,7 @@ selection, syntax generation), and `frame end` in the mach clock that
 renders and paints per key, the second 10–17 ms after the first, for the same
 revision.
 
-### 2. Locate the missing time
+### 2. 🚧 Locate the missing time
 
 Deliverables, all uncommitted except the report and the plan:
 - a local gpui-pre patch logging each drawable's presented time and GPU
@@ -99,11 +99,21 @@ redraws the edit triggers in breadcrumbs, the gutter, or the status bar.
 
 **Model:** Opus (diagnosis across gpui presentation and Knot's draw scheduling).
 
-### 3. Fix and re-measure
+### 3. Draw each edit once before it is committed
 
-Deliverables: the Knot-side fix identified in checkpoint 2, with tests that
-pin the behavior it changes (for example, which frame carries an edit, or that
-typing schedules no extra draw). New Knot rows in the report's small-file
+Proposed at checkpoint 2's gate. The cause, in the report's "Where Knot's
+typing time goes": about 17 ms is gpui-pre's `CAMetalDisplayLink`
+presentation, which only a gpui-pre change can remove, and about 10 ms is
+Knot drawing an edit's frame twice before committing it. This checkpoint
+takes the Knot share; the gpui-pre share becomes a roadmap item (report it
+upstream with the minimal app's numbers, and adopt the fix with the next
+gpui-pre upgrade).
+
+Deliverables: no redraw for a change that changes nothing visible:
+decorations replaced with the same set (in particular word-highlight's clear
+after every edit when nothing is shown), and status bar and window title
+updates that leave them as they were. Tests that pin each (no notify or
+window refresh for such a change). New Knot rows in the report's small-file
 table, at the same window size and setup.
 
 Validation: the focused tests above; `just check`.
@@ -111,6 +121,16 @@ Validation: the focused tests above; `just check`.
 Review gate: the user runs the checkpoint 1 probe command against the release
 build and compares the result with the report's other editors.
 
-**Implementation context:** set at checkpoint 2.
+**Implementation context:** decorations: `EditorState::set_decorations`
+(`crates/knot-model/src/editor/decorations.rs`) and `Editor::set_decorations`
+(`src/app/editor.rs`), which notifies unconditionally; word-highlight's
+`update` in `extensions/@knot/word-highlight/src/extension.ts` sends `[]`
+whenever `shown` is `undefined`. Status bar: the `ApplicationStatusBar`
+observer in `KnotWindow::observe_extension_host`
+(`src/app/product.rs`), which refreshes the window. Window title: the
+`ApplicationWindowTitles` observer there, fed by `@knot/projects`'
+`windows.setTitle`. Measure with `KNOT_LOG=knot::perf=debug` and
+`perf-latency -v`: a press should show one `render`/`paint` before its first
+commit.
 
 **Model:** Opus (frame-scheduling changes risk visible regressions elsewhere).

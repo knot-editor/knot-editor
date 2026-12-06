@@ -88,12 +88,53 @@ python3 scripts/perf-profile.py knot-typing.json.gz 100   # or `samply load` to 
 On the main thread, a key's first draw starts within about 2 ms of it, and
 most keys draw again about 14–20 ms after it; from about 25 ms the thread is
 idle. A draw takes 5.5 ms median (11.1 ms p90), close to a caret-blink
-redraw (4.9 ms). So roughly 30 ms of the 57 ms comes after Knot's last draw,
-in presenting the frame.
+redraw (4.9 ms).
 
-gpui-pre 0.3.11 paces frames with `CAMetalDisplayLink` on macOS 14 and later
-and leaves its `preferredFrameLatency` at the default, 2. Setting it to 1 in
-a local patch left typing unchanged (56.5 ms median), so it is not the cause.
+The `knot::perf` frame trace, lined up with `perf-latency -v`, and a local
+gpui-pre patch logging each display-link update and Metal commit split a
+press at the commit of the first frame holding the edit. These runs used the
+built-in display (120 Hz) at `3c90d0f4`, 20 presses after 6 warmup each, so
+their totals are not comparable with the table above; Zed 1.31.0 measured
+45.4 ms on it. The minimal app is gpui-pre's own `input` example, with the
+same input path as Knot's editor, at 1200×800.
+
+| App | Frame pacing | Median | Key to commit | Commit to frame |
+|---|---|---|---|---|
+| Knot | `CAMetalDisplayLink` (shipped) | 53.3 ms | 26.5 ms | 29.5 ms |
+| Knot | `CVDisplayLink` | 34.0 ms | 18.1 ms | 12.5 ms |
+| Minimal app | `CAMetalDisplayLink`, idle between keys | 27.0 ms | 16.5 ms | 12.4 ms |
+| Minimal app | `CAMetalDisplayLink`, redrawing every 150 ms | 46.0 ms | 15.0 ms | 30.1 ms |
+| Minimal app | `CVDisplayLink`, redrawing every 50 ms | 22.2 ms | 11.6 ms | 9.5 ms |
+
+Most of the gap is in gpui-pre's presentation. On macOS 14 and later it
+draws only inside `CAMetalDisplayLink` updates, whose
+`targetPresentationTimestamp` is 33.3 ms after the update. A drawable is
+shown about 12 ms after its commit when the link has been paused for a
+while, but about 30 ms after it when the window drew in the last ~150 ms,
+which is always the case while someone types. Knot is always in that case
+under the probe too: an extension's window title update refreshes the whole
+window about 1.3 s after each edit, so 55–120 ms before the next press. With
+the pre-macOS 14 `CVDisplayLink` path (`nextDrawable`, then
+`presentDrawable`), commit to frame is 10–13 ms whatever the recent frames.
+The link's `preferredFrameLatency` (default 2) does not change the 33.3 ms:
+at 1 Knot measured 49.9 ms.
+
+The first frame drawn after the key holds the edit. Knot's remaining
+10 ms over the minimal app, before the commit, comes from:
+
+- A synchronous draw outside the link: gpui draws a dirty window before
+  dispatching a key event, here the key-up, so the update that presents
+  waits for that draw to end, often missing a refresh.
+- Redraws of the same revision: the word-highlight package clears its
+  decorations after every edit even when none are shown, and the editor
+  repaints for it 10–15 ms after the key. When that lands before the update,
+  the update draws the frame again before committing it. The status bar also
+  refreshes the whole window about 30 ms after the key.
+- Render to paint takes 3–13 ms for the editor, against under 1 ms for the
+  minimal app.
+
+Later redraws of the same revision come from breadcrumbs (~180 ms), the
+Outline (~240 ms), and the window title (~1.3 s).
 
 ## Large files
 
@@ -237,9 +278,10 @@ Ranked by what a user feels.
 2. **Typing is about 30 ms slower than in the other editors.** Knot's median
    keystroke-to-frame latency in a small file is 56–58 ms against 25–32 ms
    for Zed, Sublime Text, and VS Code, almost two frames at 60 Hz. The model
-   work is 3.4 ms (`keystroke` in [benchmarks](benchmarks.md)) and the main
-   thread is done about 25 ms after the key; the rest is frame presentation
-   (see above), cause not yet found.
+   work is 3.4 ms (`keystroke` in [benchmarks](benchmarks.md)). About
+   17 ms of it is gpui-pre presenting through a `CAMetalDisplayLink` that
+   frequent frames keep warm, and about 10 ms is Knot drawing frames twice
+   before the commit (see above).
 3. **Fixed: a file with one multi-megabyte line made Knot unresponsive**;
    unwrapped lines now show their first 10,000 bytes. But with the display
    on, the 5 MB minified file highlights at 3.3 s and 630–790 MB, against
