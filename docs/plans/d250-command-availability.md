@@ -72,43 +72,13 @@ Each checkpoint updates the docs its change touches:
 items" sections of [command decisions](../decisions/commands-and-settings.md),
 which currently reject `when` clauses and disabled menu states.
 
-## Checkpoint 1a: Native conditions, admission, and the palette 🚧
+## Checkpoint 1a: Native conditions, admission, and the palette ✅
 
-- Deliverable: native `#[command]` declarations take `when`; window and
-  application key contexts exist natively; admission refuses commands whose
-  condition is false; the palette and native fallback palette leave them out.
-  Remove Folder from Workspace… and Make Primary Folder… need the window key
-  `workspace.multiRoot`.
-- Implementation context:
-  - `crates/knot-model/src/commands/catalog.rs`: add `when` to
-    `CommandDefinition` and `CommandMetadata`, a parsed `Condition` type with
-    its validation, and `Condition::holds(&ContextScope)`, a new plain struct
-    of view kind, view contexts, window keys, and application keys.
-  - Window and application key storage: mirror the lifecycle-keyed
-    `key_contexts` of `crates/knot-model/src/editor.rs` (`set_key_context`,
-    owner removal) in a model type held by the window (`src/app/product`) and
-    an application global, with a native owner for keys Knot sets.
-  - Scope building: extract from `key_scope` in
-    `src/app/product/key_routing.rs` a function from a captured target to a
-    `ContextScope`.
-  - Admission: the dispatch entry in `src/app/commands/dispatch.rs` and child
-    admission (`admit_child`, `admit_lifecycle` in
-    `src/app/commands/extension.rs`).
-  - `#[command]` attribute in `crates/knot-handler-macros/src/lib.rs`
-    (validated in its tests).
-  - Palette: `list_commands` in `src/app/extensions/host/handlers.rs` and the
-    native fallback palette.
-  - `workspace.remove-folder` and `workspace.make-primary-folder` in
-    `src/app/product/commands.rs`; set `workspace.multiRoot` from root changes
-    in `src/app/product/roots.rs`.
-  - Docs: commands dispatch and key contexts; revise the "Keymaps" decision on
-    `when` clauses.
-- Validation: model unit tests for parsing and `holds` (each scope, negation,
-  view terms, no condition); macro tests for `when`; product tests that the
-  folder commands are unavailable and absent from `commands.list` with one
-  root, and available with two.
-- Review gate: open the palette with one root, add a second root, and open it
-  again, checking Remove Folder from Workspace… and Make Primary Folder….
+Native `#[command]` declarations take `when`; window and application key
+contexts exist natively (`workspace.multiRoot` is set from root changes);
+admission refuses commands whose condition is false, and the palette and
+`commands.list` omit them. See [commands](../architecture/commands.md).
+`commands.list()` without a view evaluates against application keys only.
 
 ## Checkpoint 1b: Extension API
 
