@@ -52,6 +52,12 @@ await commands.register("probe.spaces", async () => {
     modified: { label: "Now", text: "a\n    b\nc\n" },
   });
 });
+await commands.register("probe.word", async () => {
+  open = await (await diffs.client()).open({
+    original: { label: "HEAD", text: "a\nfoo bar\nc\n" },
+    modified: { label: "Now", text: "a\nfoo baz\nc\n" },
+  });
+});
 await commands.register("probe.close", async () => {
   await (await diffs.client()).close(open);
 });
@@ -594,6 +600,31 @@ fn inline_hides_only_the_modified_side_and_the_original_follows_when_it_returns(
     wait_until_eq(cx, |cx| window.composite_editors(cx).len(), 2);
     wait_until(cx, |cx| !hidden(&window, cx)[0].is_empty());
     assert_eq!(hidden(&window, cx), [vec![13..101], vec![23..111]]);
+}
+
+#[gpui::test]
+fn a_changed_word_is_highlighted_on_each_side(cx: &mut TestAppContext) {
+    let product = TestProduct::launch(packages(), cx);
+    let window = product.active_window(cx);
+    run(&window, "probe.word", cx);
+    wait_until(cx, |cx| {
+        window
+            .composite_editors(cx)
+            .iter()
+            .all(|editor| !editor.words.is_empty())
+    });
+    let words: Vec<_> = window
+        .composite_editors(cx)
+        .into_iter()
+        .map(|editor| editor.words)
+        .collect();
+    assert_eq!(
+        words,
+        [
+            vec![(1, 4, 7, key("diff.removed.inline"))],
+            vec![(1, 4, 7, key("diff.added.inline"))],
+        ]
+    );
 }
 
 #[gpui::test]

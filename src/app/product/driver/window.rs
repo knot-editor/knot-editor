@@ -8,7 +8,7 @@ use super::settle;
 use std::path::Path;
 
 use gpui::{AnyWindowHandle, AppContext, Entity, Focusable, TestAppContext, VisualTestContext};
-use knot_protocol::{Command, CommandArgumentValue, CommandOutcome};
+use knot_protocol::{Command, CommandArgumentValue, CommandOutcome, DecorationStyle};
 use serde_json::Value;
 
 use crate::app::CommandExecution;
@@ -128,6 +128,8 @@ pub struct CompositeEditor {
     pub caret_line: usize,
     /// The line bands, as line and color key.
     pub bands: Vec<(usize, String)>,
+    /// The word backgrounds, as line, start and end byte columns, and color key.
+    pub words: Vec<(usize, usize, usize, String)>,
     /// The gutter wedges and bars, as line and color key.
     pub wedges: Vec<(usize, String)>,
     pub scroll_line: f32,
@@ -826,7 +828,14 @@ impl TestWindow {
                         bands: editor
                             .decorations()
                             .iter()
+                            .filter(|band| band.style == DecorationStyle::Line)
                             .map(|band| (band.line, band.key.clone()))
+                            .collect(),
+                        words: editor
+                            .decorations()
+                            .iter()
+                            .filter(|band| band.style == DecorationStyle::Background)
+                            .map(|word| (word.line, word.start, word.end, word.key.clone()))
                             .collect(),
                         wedges: editor
                             .gutter_bars()

@@ -475,7 +475,10 @@ export async function start(): Promise<Disposable> {
   /** Compares the sides and shows the result; an edit that raced it is compared again by its own notification. */
   async function refresh(diffView: Open) {
     const [original, modified] = diffView.parts;
-    const result = await diff(original.buffer, modified.buffer, { ignoreWhitespace: diffView.ignoreWhitespace });
+    const result = await diff(original.buffer, modified.buffer, {
+      ignoreWhitespace: diffView.ignoreWhitespace,
+      inline: true,
+    });
     const flags = await flagsOf(result.hunks, diffView.staged, modified.buffer);
     const changed = !same(result.hunks, diffView.hunks) || !same(flags, diffView.flags);
     diffView.hunks = result.hunks;
@@ -564,7 +567,7 @@ export async function start(): Promise<Disposable> {
     const parts: [Part, Part] = [await makePart(options.original), await makePart(options.modified)];
     try {
       const ignoreWhitespace = (await settings.get("diff.ignoreWhitespace")) === true;
-      const { hunks } = await diff(parts[0].buffer, parts[1].buffer, { ignoreWhitespace });
+      const { hunks } = await diff(parts[0].buffer, parts[1].buffer, { ignoreWhitespace, inline: true });
       const style: Layout = (await settings.get("diff.layout")) === "inline" ? "inline" : "sideBySide";
       const staged = options.staged ?? null;
       const flags = await flagsOf(hunks, staged, parts[1].buffer);

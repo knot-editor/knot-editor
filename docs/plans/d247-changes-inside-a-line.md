@@ -71,7 +71,7 @@ colors exist (bundled themes set them at about twice the band tint). See the
 `ignoreWhitespace`, line breaks are also left out of the comparison. Review
 command: `Try: Inline Diff` in `post-init.js`.
 
-### 2. Word highlights in diff tabs
+### 2. 🚧 Word highlights in diff tabs
 
 Deliverables: `@knot/diff` requests `inline` and paints the ranges as
 `background` view decorations on both editors, so the modified editor gets them

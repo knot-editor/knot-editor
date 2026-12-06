@@ -282,7 +282,10 @@ extension buffer; `setText` on a snapshot shows a new buffer, as a read-only
 buffer takes no edits. After each edit of either buffer, debounced by 150 ms,
 the package compares them natively and, from the hunks and the revisions they
 describe, paints line bands and gutter wedges on each editor as view
-decorations, sends the strip's links, and links the editors' scrolling. A
+decorations, sends the strip's links, and links the editors' scrolling. It
+asks `diff()` for `inline` ranges and paints the words a replacement hunk
+changed as `diff.removed.inline` on the original and `diff.added.inline` on the
+modified editor, over the line band. A
 comparison that an edit raced is dropped, and the edit's own notification
 compares again.
 
@@ -290,8 +293,9 @@ compares again.
 `"staged"`. A hunk is staged when the modified side matches that text where it
 changed, by the [gutter's rule](#gutter); the bands, wedges, strip links, and
 inline blocks of a staged hunk use the dimmer `diff.added.staged`,
-`diff.modified.staged`, `diff.removed.staged`, and the `.background.staged` forms
-of the three band colors, all defined by the package.
+`diff.modified.staged`, `diff.removed.staged`, the `.background.staged` forms
+of the three band colors, and the `.inline.staged` forms of the two word
+colors, all defined by the package.
 
 The `diff.ignoreWhitespace` setting picks whether a tab opens ignoring
 whitespace-only differences, and `diff.toggleIgnoreWhitespace` (a toolbar

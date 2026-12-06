@@ -118,6 +118,26 @@ test("staged hunks use the dimmer colors in the strip, the blocks, and the bands
   );
 });
 
+test("changed words are painted over the line band of their side, dimmer when staged", async () => {
+  host.openWindow();
+  const old = await buffers.create({ text: "a\nfoo bar\nc\n" });
+  const now = await buffers.create({ text: "a\nfoo baz\nc\n" });
+  const changed: DiffHunk = {
+    ...hunk([1, 2], [1, 2]),
+    oldRanges: [{ startByteOffset: 6, endByteOffset: 9 }],
+    newRanges: [{ startByteOffset: 6, endByteOffset: 9 }],
+  };
+  const word = (color: string) => ({
+    range: { startByteOffset: 6, endByteOffset: 9 },
+    decoration: { color, style: "background" },
+  });
+  assert.deepEqual((await decorationsOf(old, [changed], "original")).slice(1), [word("diff.removed.inline")]);
+  assert.deepEqual((await decorationsOf(now, [changed], "modified")).slice(1), [word("diff.added.inline")]);
+  assert.deepEqual((await decorationsOf(now, [changed], "modified", [true])).slice(1), [word("diff.added.inline.staged")]);
+  // Insertions and removals carry no ranges, so only their band or wedge shows.
+  assert.equal((await decorationsOf(now, [hunk([1, 1], [1, 2])], "modified")).length, 1);
+});
+
 // Ten lines are added after line 10 of a hundred, and one line of the rest changes.
 const long = [hunk([10, 10], [10, 20]), hunk([60, 61], [70, 71])];
 

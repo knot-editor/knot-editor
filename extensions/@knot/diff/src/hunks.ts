@@ -17,6 +17,8 @@ const REMOVED = "diff.removed";
 const ADDED_BACKGROUND = "diff.added.background";
 const REMOVED_BACKGROUND = "diff.removed.background";
 const MODIFIED_BACKGROUND = "diff.modified.background";
+const ADDED_INLINE = "diff.added.inline";
+const REMOVED_INLINE = "diff.removed.inline";
 
 /** A color key's dimmer form for a hunk whose change the staged text already holds. */
 const dimmed = (color: string, staged: boolean | undefined) => (staged === true ? `${color}.staged` : color);
@@ -68,8 +70,9 @@ export function scrollLink(hunks: readonly DiffHunk[]): CompositeScrollLink {
 }
 
 /**
- * The bands of one side: a line band over each hunk's lines, and a wedge at
- * the boundary where the side has none. Reads line ranges of the buffer's
+ * The bands of one side: a line band over each hunk's lines, with a stronger
+ * background over the words the hunk changed, and a wedge at the boundary
+ * where the side has none. Reads line ranges of the buffer's
  * current text, so the caller sets them at the revision it diffed.
  */
 export async function decorationsOf(
@@ -81,7 +84,7 @@ export async function decorationsOf(
   if (hunks.length === 0) return [];
   const last = (await buffer.lineCount()) - 1;
   const items: ViewDecoration[] = [];
-  for (const [index, { old, new: now }] of hunks.entries()) {
+  for (const [index, { old, new: now, oldRanges: old_ranges, newRanges: new_ranges }] of hunks.entries()) {
     const [lines, other] = side === "original" ? [old, now] : [now, old];
     if (lines.start === lines.end) {
       // After the last line of a text without a final newline, the wedge sits at the end of the text.
@@ -103,6 +106,9 @@ export async function decorationsOf(
       range: { startByteOffset: first.startByteOffset, endByteOffset: final.endByteOffset },
       decoration: { color: dimmed(color, staged[index]), style: "line" },
     });
+    const words = (side === "original" ? old_ranges : new_ranges) ?? [];
+    const inline = dimmed(side === "original" ? REMOVED_INLINE : ADDED_INLINE, staged[index]);
+    for (const range of words) items.push({ range, decoration: { color: inline, style: "background" } });
   }
   return items;
 }
