@@ -367,7 +367,7 @@ fn native_definitions() -> Vec<SettingDefinition> {
             key: EDITOR_TAB_SIZE.into(),
             value_type: SettingType::Integer,
             default: 4.into(),
-            description: "Columns per tab stop in editor views".into(),
+            description: "Columns per tab stop in editor views and per level of space indentation; a document whose text shows a clear width gets its own value".into(),
         },
         SettingDefinition {
             key: EDITOR_INSERT_SPACES.into(),

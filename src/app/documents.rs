@@ -275,16 +275,24 @@ impl DocumentCollection {
     }
 }
 
-/// Record the indentation style a stamped buffer's text uses as its
-/// document's `editor.insertSpaces`, when the text has a clear style.
+/// Record the indentation a stamped buffer's text shows as its document's own
+/// `editor.insertSpaces` and `editor.tabSize`, each only when the text makes it
+/// clear.
 pub(crate) fn detect_indentation(model: &Entity<Buffer>, cx: &mut App) {
     let model = model.read(cx);
-    if let (Some(document), Some(style)) = (model.document(), model.detect_indent_style()) {
+    let Some(document) = model.document() else {
+        return;
+    };
+    let detected = model.detect_indentation();
+    if let Some(style) = detected.style {
         super::settings::set_document_insert_spaces(
             document,
             style == super::indentation::IndentStyle::Spaces,
             cx,
         );
+    }
+    if let Some(width) = detected.width {
+        super::settings::set_document_tab_size(document, width, cx);
     }
 }
 

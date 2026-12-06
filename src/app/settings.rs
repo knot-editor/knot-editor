@@ -52,6 +52,22 @@ pub(crate) fn set_document_insert_spaces(document: uuid::Uuid, spaces: bool, cx:
         .expect("editor.insertSpaces is a native boolean setting");
 }
 
+/// Write a document's own `editor.tabSize` value, which beats language and
+/// global values.
+pub(crate) fn set_document_tab_size(document: uuid::Uuid, size: usize, cx: &mut App) {
+    cx.default_global::<ApplicationSettings>()
+        .0
+        .set(
+            EDITOR_TAB_SIZE,
+            Value::from(size as i64),
+            SettingsScope {
+                document: Some(document.to_string()),
+                ..Default::default()
+            },
+        )
+        .expect("editor.tabSize is a native number setting");
+}
+
 /// Write a document's own `editor.softWrap` value, which beats language and
 /// global values.
 pub(crate) fn set_document_soft_wrap(document: uuid::Uuid, wrap: bool, cx: &mut App) {
@@ -78,6 +94,18 @@ pub(crate) fn reset_document_indentation(document: uuid::Uuid, cx: &mut App) {
     let store = &mut cx.default_global::<ApplicationSettings>().0;
     store.reset(EDITOR_INSERT_SPACES, &scope);
     store.reset(EDITOR_TAB_SIZE, &scope);
+}
+
+/// Drop a document's own `editor.tabSize`, so its size follows the language
+/// and global settings again.
+pub(crate) fn reset_document_tab_size(document: uuid::Uuid, cx: &mut App) {
+    let scope = SettingsScope {
+        document: Some(document.to_string()),
+        ..Default::default()
+    };
+    cx.default_global::<ApplicationSettings>()
+        .0
+        .reset(EDITOR_TAB_SIZE, &scope);
 }
 
 /// Drop the settings values scoped to a document that was released.

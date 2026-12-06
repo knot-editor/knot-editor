@@ -22,7 +22,7 @@ use knot_protocol::{
 use crate::{
     editing::{EditingConfiguration, SyntaxFamily},
     history::{EditGrouping, EditHistory, HistoryViewChange, HistoryViewState},
-    indentation::{self, IndentStyle},
+    indentation,
     syntax::{
         BackgroundParse, DiscardedLayers, FOREGROUND_BUDGET, ParsedTree, SyntaxLanguage,
         SyntaxState,
@@ -845,8 +845,9 @@ impl BufferModel {
         self.document = Some(document);
     }
 
-    /// The indentation style the leading lines of the text use, if clear.
-    pub fn detect_indent_style(&self) -> Option<IndentStyle> {
+    /// The indentation style and width the leading lines of the text use, if
+    /// clear.
+    pub fn detect_indentation(&self) -> indentation::DetectedIndentation {
         let lines = self.line_count().min(indentation::DETECTION_LINES);
         let text = self.buffer.read_range(0..self.line_range(lines - 1).end);
         indentation::detect(text.lines())

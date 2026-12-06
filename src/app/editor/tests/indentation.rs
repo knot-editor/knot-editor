@@ -55,6 +55,43 @@ fn detected_indentation_overrides_the_setting(cx: &mut TestAppContext) {
     assert_eq!(text(&editor, cx), "a\n\tb\n\tc");
 }
 
+/// The tab size `editor` resolves, as its settings now stand.
+fn tab_size(editor: &Entity<Editor>, cx: &mut TestAppContext) -> usize {
+    cx.read(|cx| {
+        let editor = editor.read(cx);
+        let scope = editor.settings_scope(editor.model().read(cx), cx);
+        settings::editor_tab_size(&scope, cx)
+    })
+}
+
+#[gpui::test]
+fn detected_width_becomes_the_documents_tab_size(cx: &mut TestAppContext) {
+    cx.update(|cx| cx.set_global(ApplicationSettings::default()));
+    let default = 4;
+    let two = document_editor("a:\n  b:\n    c: 1\n  d: 2\n", cx);
+    let tabs = document_editor("a\n\tb\n\t\tc\n\td\n", cx);
+    for editor in [&two, &tabs] {
+        let model = cx.read(|cx| editor.read(cx).model().clone());
+        cx.update(|cx| crate::app::documents::detect_indentation(&model, cx));
+    }
+    assert_eq!(tab_size(&two, cx), 2);
+    assert_eq!(tab_size(&tabs, cx), default);
+
+    // Re-detecting restores the width after a user write, and drops it once
+    // the text no longer shows one.
+    let document = cx.read(|cx| two.read(cx).model().read(cx).document().unwrap());
+    cx.update(|cx| settings::set_document_tab_size(document, 8, cx));
+    assert_eq!(tab_size(&two, cx), 8);
+    assert!(run(&two, "editor.detect-indentation", cx));
+    assert_eq!(tab_size(&two, cx), 2);
+    two.update(cx, |editor, cx| {
+        editor.set_selection(0, editor.text(cx).len(), Reveal::Nearest, cx);
+        editor.type_text(None, "x", cx);
+    });
+    assert!(run(&two, "editor.detect-indentation", cx));
+    assert_eq!(tab_size(&two, cx), default);
+}
+
 #[gpui::test]
 fn converting_indentation_sets_the_documents_style(cx: &mut TestAppContext) {
     cx.update(|cx| cx.set_global(ApplicationSettings::default()));

@@ -79,7 +79,13 @@ pub fn run(
         model.set_document(uuid::Uuid::new_v4());
         Buffer::new(model)
     });
-    cx.update(|cx| crate::app::documents::detect_indentation(&model, cx));
+    // Cases reindent at the default width, so only the detected style stays.
+    cx.update(|cx| {
+        crate::app::documents::detect_indentation(&model, cx);
+        if let Some(document) = model.read(cx).document() {
+            crate::app::settings::reset_document_tab_size(document, cx);
+        }
+    });
     cx.update(|cx| crate::app::languages::set_language(&model, language.into(), cx));
     // The first parse that overruns the foreground budget finishes in the
     // background; the action needs its tree.

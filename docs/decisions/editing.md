@@ -124,11 +124,13 @@ is accepted: keeping them would take a native text move in the piece tree and
 a move-aware `BufferChange` or range marks for extensions, too much core and
 API surface for a minor loss. VS Code and Zed lose them too.
 
-Indentation style is detected once, on load, and written as a document-scoped
-`editor.insertSpaces` rather than a field on the buffer, so a document's
-indentation is one resolved setting that the status bar and any extension
-change with an ordinary write. A mixed file falls back to the default rather
-than guessing. Detecting the size, and EditorConfig, are D090.
+Indentation style and width are detected once, on load, and written as the
+document-scoped `editor.insertSpaces` and `editor.tabSize` rather than fields
+on the buffer, so a document's indentation is one resolved setting that the
+status bar and any extension change with an ordinary write. The width is the
+tab size itself, as in VS Code, with no separate indent size. A mixed file or an
+unclear width falls back to the default rather than guessing. EditorConfig is
+D090.
 
 Words split at VS Code's default separators rather than at Unicode word
 boundaries alone: UAX #29 is designed for prose and keeps `some.thing`, `a:b`,

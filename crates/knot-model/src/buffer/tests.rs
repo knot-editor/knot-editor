@@ -1,3 +1,4 @@
+use crate::indentation::IndentStyle;
 use knot_protocol::{DecorationStyle, TextEdit};
 
 use super::*;
@@ -1001,9 +1002,17 @@ fn a_view_batch_is_one_undo_step_that_restores_its_selection() {
 #[test]
 fn indentation_is_detected_from_the_leading_lines() {
     let model = BufferModel::from_text("a\r\n\tb\r\n\tc");
-    assert_eq!(model.detect_indent_style(), Some(IndentStyle::Tabs));
-    let model = BufferModel::from_text("");
-    assert_eq!(model.detect_indent_style(), None);
+    let detected = model.detect_indentation();
+    assert_eq!(detected.style, Some(IndentStyle::Tabs));
+    assert_eq!(detected.width, None);
+    let model = BufferModel::from_text("a\n  b\n    c\n  d");
+    let detected = model.detect_indentation();
+    assert_eq!(detected.style, Some(IndentStyle::Spaces));
+    assert_eq!(detected.width, Some(2));
+    assert_eq!(
+        BufferModel::from_text("").detect_indentation(),
+        Default::default()
+    );
 }
 
 fn group_owner(lifecycle: u64) -> ExtensionKey {

@@ -40,7 +40,7 @@ turn detection off globally or per language with `editor.detectIndentation`.
 
 ## Checkpoints
 
-### 1. Detect and apply the width
+### 1. Detect and apply the width 🚧
 
 Deliverables: width detection in the model; on load and on Detect Indentation
 from Content, a detected width becomes the document's `editor.tabSize`; docs

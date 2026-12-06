@@ -487,8 +487,10 @@ declare module "knot" {
      * "-calt" off, and "cv05=2" sets a value. Malformed entries are ignored.
      * Native default empty. */
     "font.features": readonly string[];
-    /** Columns per tab stop in editor views. Native default 4; editors use
-     * at least 1 and at most 32. */
+    /** Columns per tab stop in editor views, and per indentation level when
+     * indenting with spaces. A document whose spaces show a clear width when
+     * it opens follows that instead. Native default 4; editors use at least 1
+     * and at most 32. */
     "editor.tabSize": number;
     /** Whether indenting inserts spaces rather than a tab. A document whose
      * own indentation is detected from its text when it opens follows that

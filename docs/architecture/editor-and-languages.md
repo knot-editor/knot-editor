@@ -137,10 +137,11 @@ step that restores the selection it started from. Commands that act on lines
 take every line the selection touches, except a last line it reaches only at
 column 0. The indentation unit is a tab or `editor.tabSize` spaces, resolved
 from `editor.insertSpaces` in the view's scope, which includes its document:
-a document entering the collection from a resource writes the style its
-leading lines show as its own document-scoped value, and any later write to
-that scope replaces it. Detect Indentation from Content detects again, dropping
-the document's own values when the text shows no clear style. The two Convert
+a document entering the collection from a resource writes the style and the
+space width (`editor.tabSize`) its leading lines show as its own
+document-scoped values, each only when clear, and any later write to that scope
+replaces them. Detect Indentation from Content detects again, dropping the
+document's own values when the text shows nothing clear. The two Convert
 Indentation commands rewrite every line's leading whitespace at the same widths
 as one undo step and write the same value; they never change how deep a line is
 indented. Reindent Buffer recomputes every line from the language's indent query,
