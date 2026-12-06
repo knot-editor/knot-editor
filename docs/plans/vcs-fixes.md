@@ -62,19 +62,7 @@ Done: switching a file diff's base collapses the unchanged runs of the new
 comparison when the tab hid any (see
 [version control](../architecture/version-control.md)).
 
-## Checkpoint 3: Block Git while busy 🚧
+## Checkpoint 3: Block Git while busy ✅
 
-- Deliverable: while a Git operation runs, every other Git operation in the
-  window is disabled in the Changes tree, diff toolbar, hunk popup, commit
-  panel, palette, and keys.
-- Implementation context: the per-repository lock wraps `run` and `act` in
-  `extensions/@knot/git/src/actions.ts`, `perform` in `operation.ts`, the hunk
-  commands in `staging.ts`, `commit.ts`, `branches.ts`, `stash.ts`, and
-  `remotes.ts`, which keeps its `busy` label on the ref item. Set the
-  `git.busy` context key and declare the conditions with
-  `when` ([commands](../architecture/commands.md)). Update `docs/architecture/version-control.md` (Git actions).
-- Validation: a product test in `crates/knot-ext-vcs/tests/vcs/staging.rs`
-  that holds an operation open, for example with a hook or a slow fetch remote,
-  and checks that a second action is disabled and refused.
-- Review gate: run Stage All on a large group and try Stage on a file, Commit,
-  and a hunk's Stage while it runs.
+Done: one lock disables Git operations while one runs (see
+[version control](../architecture/version-control.md#git)).
