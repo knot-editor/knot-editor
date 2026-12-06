@@ -94,27 +94,12 @@ binding or native input gets the key, in sequences and text bindings too. See
 [commands](../architecture/commands.md). Composition (preedit) stays suppressed
 wherever a text binding exists, whether or not its command is available.
 
-## Checkpoint 2b: Disabled menu items 🚧
+## Checkpoint 2b: Disabled menu items ✅
 
-- Deliverable: context menus and the native menu bar show commands whose
-  condition is false as disabled.
-- Implementation context:
-  - Context menus: `src/app/context_menu.rs`, `src/app/product/surface_menu.rs`,
-    and `src/app/menus.rs` mark items disabled using the clicked surface's
-    scope.
-  - Menu bar: `set_menus` in `src/app/product/launch.rs` and the window's menu
-    action handlers (including `ContributedMenuCommand`); register handlers
-    only while the condition holds, so gpui's `is_action_available` greys the
-    item on menu open. (gpui checks action types, not values, so the bar gives
-    an item whose condition is false an action nothing handles, from the active window's scope instead, and
-    refreshes it when the window renders or activates.)
-  - Notify windows when any scope's keys change (all windows for application
-    keys).
-  - Docs: commands menus and context menus; revise the "Menu items" decision.
-- Validation: product tests for a disabled context-menu item and for the menu
-  action's availability with the condition false and true.
-- Review gate: add the Try: command to a context menu and the menu bar in
-  post-init.js, toggle `try.on`, and open both.
+Context menus and the native menu bar show commands whose condition is false as
+disabled; the bar refreshes when the active window renders or activates. gpui
+validates menu actions by type, so an unavailable bar item carries an action
+nothing handles. See [commands](../architecture/commands.md#menus).
 
 ## Checkpoint 3: Disabled buttons
 
