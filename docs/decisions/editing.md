@@ -119,6 +119,10 @@ keeps Cocoa's text keys, as every native text field does. Each command is one
 model batch recording the selection before and after, so undo restores where
 it started. Move Lines deletes and reinserts the neighbouring line rather than
 replacing the span, so anchored contributions on the moved lines survive.
+Those on the neighbouring line are lost, a bookmark there included, and that
+is accepted: keeping them would take a native text move in the piece tree and
+a move-aware `BufferChange` or range marks for extensions, too much core and
+API surface for a minor loss. VS Code and Zed lose them too.
 
 Indentation style is detected once, on load, and written as a document-scoped
 `editor.insertSpaces` rather than a field on the buffer, so a document's

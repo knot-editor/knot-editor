@@ -64,7 +64,8 @@ touches.
 - [Editor gutter](decisions/editing.md#editor-gutter): fixed native lanes; a marker lane and
   a bar lane, both always reserved; native `diff.*` color keys.
 - [Editing commands](decisions/editing.md#editing-commands): VS Code behavior
-  and bindings; detected indentation becomes a document-scoped setting.
+  and bindings; detected indentation becomes a document-scoped setting; Move
+  Lines accepts losing anchors on the neighbouring line.
 - [Zoom, text size, and soft wrap](decisions/editing.md#zoom-text-size-and-soft-wrap):
   one application zoom level; wrapping by monospace cells; unwrapped lines cut
   at 10,000 bytes; row and logical-line movement.

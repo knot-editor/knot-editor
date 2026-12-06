@@ -29,7 +29,6 @@ point.
 ## Next up
 
 - vsc-fixes
-- D269 — Move Line keeps anchors on the moved text.
 - D270 — Detect the indentation width.
 - B002 - Opening a file reads it twice.
 - D247 — Changes inside a line.
@@ -495,17 +494,6 @@ These build on [version control](architecture/version-control.md).
     sets, which also need D089 (D116).
 
 ### Editing and languages
-
-- **D269 — Move Line keeps anchors on the moved text**
-  - Depends on: none
-  - Description: Move Line Up/Down swaps lines by deleting the neighbouring
-    line and reinserting its text, so anything anchored there loses it: a
-    bookmark on the line above is dropped by Move Up, and one on the line
-    below lands on the moved block's last line with Move Down (or is dropped
-    at the end of the file). Add a buffer edit that moves text, like
-    IntelliJ's `moveText`, so anchored ranges travel with it, and report the
-    move in `BufferChange` so the bookmarks package's `follow` maps its spans
-    the same way.
 
 - **D088 — VS Code, Zed, IntelliJ, and Sublime keymap presets**
   - Depends on: none
