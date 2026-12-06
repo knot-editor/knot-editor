@@ -118,6 +118,8 @@ type Open = {
   running: boolean;
   /** A request arrived while a run was in flight, joined into one more run. */
   pending: boolean;
+  /** The unchanged runs are hidden afresh after the next comparison. */
+  refold: boolean;
   closed: boolean;
 };
 
@@ -510,6 +512,11 @@ export async function start(): Promise<Disposable> {
             break;
           }
         }
+        if (diffView.pending) continue;
+        if (diffView.refold && !diffView.closed) {
+          diffView.refold = false;
+          await collapse(diffView);
+        }
         if (!diffView.pending) break;
       }
       // A fold change that arrives while this mirrors is noted again, so keep going until none is left.
@@ -594,6 +601,7 @@ export async function start(): Promise<Disposable> {
         timer: null,
         running: false,
         pending: false,
+        refold: false,
         closed: false,
       };
       open.set(diffView.id, diffView);
@@ -626,8 +634,9 @@ export async function start(): Promise<Disposable> {
     async open(options) {
       return (await openDiff(options)).id;
     },
-    async setText({ id, side, text, label }) {
+    async setText({ id, side, text, label, refold }) {
       const diffView = openOf(id);
+      if (refold === true && diffView.collapsed) diffView.refold = true;
       if (side === "staged") {
         if (diffView.staged === text) return;
         diffView.staged = text;

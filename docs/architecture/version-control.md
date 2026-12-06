@@ -320,7 +320,10 @@ same lines of a run, so rows stay aligned, and the package mirrors each side's
 fold changes onto the other with `onDidChangeFolds`, mapping lines through the
 hunks; a change that arrives while the sides are being compared again is
 mirrored after it. A comparison never refolds: folds follow edits, and the
-package only expands a fold a changed hunk has come to touch. Inline shows
+package only expands a fold a changed hunk has come to touch. The one
+exception is `setText` with `refold`, which `@knot/vcs` passes when a file diff
+switches its base: if the tab hides any run, the next comparison collapses
+afresh. Inline shows
 only the modified editor's folds, and the original's return with the side by
 side layout. `diff.toggleCollapseUnchanged` (a toolbar button) expands every
 hidden run, or collapses afresh when none is hidden.

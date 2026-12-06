@@ -58,7 +58,7 @@ Done: a staged rename's baseline is its origin's HEAD text (see
 - Review gate: `git mv` a file in a scratch repository, edit it, and look at
   the gutter, Show Hunk, and the Changes view's diff.
 
-## Checkpoint 2: Refold on base switch
+## Checkpoint 2: Refold on base switch 🚧
 
 - Deliverable: Compare with Staged, toggled on a collapsed diff, hides the
   unchanged runs of the new comparison.

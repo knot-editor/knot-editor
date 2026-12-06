@@ -210,3 +210,71 @@ fn against_the_staged_text_the_toolbar_follows_the_hunks_of_the_staged_text(
         window.composite_labels(cx).contains(&"Baseline".to_owned())
     });
 }
+
+/// Forty lines, optionally with `changed` replaced by "X".
+fn forty(changed: &[usize]) -> String {
+    (1..=40)
+        .map(|line| {
+            if changed.contains(&line) {
+                "X\n".to_owned()
+            } else {
+                format!("{line}\n")
+            }
+        })
+        .collect()
+}
+
+fn modified_hidden(window: &TestWindow, cx: &mut TestAppContext) -> Vec<std::ops::Range<usize>> {
+    window.composite_editors(cx)[1].hidden.clone()
+}
+
+#[gpui::test]
+fn switching_the_base_hides_the_unchanged_runs_of_the_new_comparison(cx: &mut TestAppContext) {
+    // Line 5 is staged, line 35 is not: the two comparisons have different runs.
+    let repository = Repository::launch(&[("f.txt", &forty(&[5, 35]))], true, &[], cx);
+    let (head, staged) = (forty(&[]), forty(&[5]));
+    repository.set_baselines(&[("f.txt", &head, Some(&staged))], cx);
+    repository.set_status(&[("Unstaged", &[("f.txt", "modified")])], cx);
+    let window = &repository.window;
+    let tree = window.tree("vcs.changes.tree", cx);
+    wait_until(cx, |cx| tree.labels(cx).contains(&"f.txt".to_owned()));
+    tree.gesture("f.txt", "doubleClick", cx);
+    wait_until(cx, |cx| !window.composite_titles(cx).is_empty());
+    wait_until(cx, |cx| {
+        window
+            .composite_editors(cx)
+            .last()
+            .is_some_and(|editor| editor.bands.len() == 2 && !editor.hidden.is_empty())
+    });
+    let against_head = modified_hidden(window, cx);
+    let root = uri(repository.root());
+    let file = repository.file("f.txt");
+    let arguments = [("backend", "fake"), ("repository", &root), ("file", &file)];
+    assert_eq!(
+        window.run_command_with("vcs.toggleDiffBase", &arguments, cx),
+        CommandOutcome::Completed
+    );
+    wait_until(cx, |cx| {
+        let hidden = modified_hidden(window, cx);
+        window.composite_labels(cx).contains(&"Staged".to_owned())
+            && !hidden.is_empty()
+            && hidden != against_head
+    });
+    let against_staged = modified_hidden(window, cx);
+    assert_eq!(against_staged.len(), 1);
+    // A fully expanded tab stays expanded across the switch.
+    assert_eq!(
+        window.run_command("diff.toggleCollapseUnchanged", cx),
+        CommandOutcome::Completed
+    );
+    wait_until(cx, |cx| modified_hidden(window, cx).is_empty());
+    assert_eq!(
+        window.run_command_with("vcs.toggleDiffBase", &arguments, cx),
+        CommandOutcome::Completed
+    );
+    wait_until(cx, |cx| {
+        window.composite_labels(cx).contains(&"Baseline".to_owned())
+    });
+    settle(cx);
+    assert!(modified_hidden(window, cx).is_empty());
+}

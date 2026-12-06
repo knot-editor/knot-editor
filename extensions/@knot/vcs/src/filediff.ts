@@ -201,7 +201,7 @@ export function createFileDiffs(deps: FileDiffDeps): FileDiffs {
     const sides = await sidesOf(shown.repository, shown.file, base);
     if (sides === null || sides.deleted !== shown.deleted) return false;
     const client = await diffs.client();
-    await client.setText({ id: shown.id, side: "original", text: sides.original.text, label: sides.original.label });
+    await client.setText({ id: shown.id, side: "original", text: sides.original.text, label: sides.original.label, ...(base !== shown.base ? { refold: true } : {}) });
     await client.setText({ id: shown.id, side: "staged", text: sides.staged });
     shown.base = base;
     await client.setActions({ id: shown.id, actions: buttonsOf(shown.repository, shown.file, base) });

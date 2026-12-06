@@ -56,7 +56,8 @@ export const diffs = defineContract("diff", {
   /**
    * Replaces the text of a snapshot side, for example with a new baseline, or
    * the `staged` text. A document side or a closed diff rejects it. `label`
-   * renames the side; the `staged` text has none.
+   * renames the side; the `staged` text has none. `refold` hides the unchanged
+   * runs afresh after the next comparison when the tab hides any.
    */
   setText: s.fn(
     s.object({
@@ -64,6 +65,7 @@ export const diffs = defineContract("diff", {
       side: s.enum(["original", "modified", "staged"]),
       text: s.string(),
       label: s.optional(s.string()),
+      refold: s.optional(s.boolean()),
     }),
     s.void(),
   ),
