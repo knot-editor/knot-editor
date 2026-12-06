@@ -40,44 +40,14 @@ turn detection off globally or per language with `editor.detectIndentation`.
 
 ## Checkpoints
 
-### 1. Detect and apply the width 🚧
+### 1. Detect and apply the width ✅
 
-Deliverables: width detection in the model; on load and on Detect Indentation
-from Content, a detected width becomes the document's `editor.tabSize`; docs
-updated (`decisions/editing.md` indentation paragraph and its pointer to D090,
-`architecture/editor-and-languages.md` editor views paragraph,
-`editor.insertSpaces`/`editor.tabSize` docs in `knot.d.ts` and the setting
-descriptions).
-
-Validation: unit tests for the algorithm (2-, 3-, 4-, 8-space files, the 2-vs-4
-rule, dedent-only deltas, alignment and comment lines, tab files yield no
-width, a file with no indented lines); buffer test for the combined detection;
-app test that a two-space document resolves `editor.tabSize` to 2 and a tab
-document keeps the language/global value; command test that re-detecting after
-a user write restores the detected width, and drops it when the text no longer
-shows one.
-
-Review gate: open a two-space file (for example a `.json` or `.yaml` in the
-repo) and press Enter inside a block, Tab, and Shift-Tab; check the status bar
-shows `Spaces: 2`; run "Detect Indentation from Content" after changing the
-size from the status bar picker.
-
-**Implementation context:**
-- `crates/knot-model/src/indentation.rs`: replace `detect` with a function
-  returning a small `DetectedIndentation { style: Option<IndentStyle>, width:
-  Option<usize> }`; tests in the same module.
-- `crates/knot-model/src/buffer.rs` `detect_indent_style` (≈ line 849) and its
-  test in `buffer/tests.rs` (≈ line 1004): return the combined result.
-- `src/app/documents.rs` `detect_indentation` (≈ line 280): also write the
-  width; add `set_document_tab_size` beside `set_document_insert_spaces` in
-  `src/app/settings.rs` (mirror it). `reset_document_indentation` already
-  resets both keys; `EditorEffect::DetectIndentation` in `src/app/editor.rs`
-  (≈ line 325) needs no change.
-- Existing tests: `src/app/editor/tests/indentation.rs`,
-  `src/app/product/driver/editing.rs` (≈ line 82),
-  `src/app/product/tests/observation.rs` (`indentation` observation).
-
-**Model:** Sonnet.
+Done: `indentation::detect` returns style and width, and load and Detect
+Indentation from Content write the width as the document's `editor.tabSize`
+([editing decisions](../decisions/editing.md),
+[editor views](../architecture/editor-and-languages.md#editor-views)). The
+bundled language case driver keeps only the detected style, because its reindent
+cases expect the default width.
 
 ### 2. `editor.detectIndentation`
 

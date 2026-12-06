@@ -98,6 +98,7 @@ pub(crate) fn reset_document_indentation(document: uuid::Uuid, cx: &mut App) {
 
 /// Drop a document's own `editor.tabSize`, so its size follows the language
 /// and global settings again.
+#[cfg(any(test, feature = "test-support"))]
 pub(crate) fn reset_document_tab_size(document: uuid::Uuid, cx: &mut App) {
     let scope = SettingsScope {
         document: Some(document.to_string()),
