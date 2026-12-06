@@ -3680,6 +3680,7 @@ export const api: KnotApi = {
     writeClipboardText: async (text) => {
       state.clipboard = text;
     },
+    setKeyContext: async () => {},
   },
   commands: {
     register: async (name, handler, options) => {

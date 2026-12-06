@@ -4581,6 +4581,7 @@ impl ProductExtensionHost {
                 crate::app::commands::keymaps::rebuild(cx);
             }
         }
+        crate::app::product::operations::remove_key_contexts_of(key, cx);
         self.editor_handles.retain(|_, handle| handle.owner != key);
         self.release_composites_of(key, cx);
         self.end_undo_groups_where(cx, |group| group.owner == key);

@@ -1403,12 +1403,21 @@ export async function registerCommand(name: unknown, handler: unknown, options: 
   if (keywords.some((keyword) => keyword.trim().length === 0)) {
     throw new TypeError("command keywords must not be blank");
   }
+  const when = textList(fields.when, "command when terms must be text");
   const registration = await registerCallable(
     (registration: number) => commandHandlers.set(registration, handler),
-    () => request("registerCommand", name, title, description, palette, keywords));
+    () => request("registerCommand", name, title, description, palette, keywords, when));
   const owned = ownership(() => commandHandlers.delete(registration),
     () => request("unregisterCommand", registration));
   return disposableHandle(owned);
+}
+
+export async function setKeyContext(name: unknown, active: unknown, window?: unknown) {
+  if (typeof name !== "string" || name === "") {
+    throw new TypeError("key context must be a non-empty string");
+  }
+  if (typeof active !== "boolean") throw new TypeError("active must be a boolean");
+  await request("workbenchSetKeyContext", name, active, optionalWindowAuthority(window));
 }
 
 export async function registerViewCommand(viewKind: unknown, name: unknown, handler: unknown) {

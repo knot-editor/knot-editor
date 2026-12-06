@@ -423,7 +423,7 @@ impl KnotWindow {
             .iter()
             .map(|root| root.uri.clone())
             .collect();
-        self.set_window_key("workspace.multiRoot", roots.len() > 1, cx);
+        self.set_window_key(None, "workspace.multiRoot", roots.len() > 1, cx);
         self.workbench
             .update(cx, |workbench, cx| workbench.set_workspace_roots(roots, cx));
         cx.notify();

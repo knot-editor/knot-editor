@@ -1752,3 +1752,90 @@ await commands.register("marks.good", async ({ buffer }) => {
     );
     host.update(cx, |host, cx| host.unload(key, cx).unwrap());
 }
+
+/// A command's `when` keeps it unavailable and out of `commands.list` until
+/// its key context is set, at application or window scope; teardown clears
+/// the contexts, and a malformed term is refused at registration.
+#[gpui::test]
+fn extension_command_conditions_follow_application_and_window_keys(cx: &mut TestAppContext) {
+    use knot_protocol::ExtensionKey;
+
+    const SOURCE: &str = r#"
+import * as knot from "knot"; const { commands, workbench } = knot;
+await commands.register("gate.app", async () => {}, { when: ["gate.on"] });
+await commands.register("gate.window", async () => {}, { when: ["gate.win", "!gate.off"] });
+for (const when of [["a b"], ["view:"], "gate.on", [1]]) {
+  let rejected = false;
+  try { await commands.register("gate.bad", async () => {}, { when }); } catch { rejected = true; }
+  if (!rejected) throw new Error("bad when accepted");
+}
+if ((await commands.list()).some((command) => command.name === "gate.bad")) throw new Error("bad command registered");
+const setKey = (name, active, scoped) => async (context) =>
+  workbench.setKeyContext(name, active, scoped ? context.target.windowTarget : undefined);
+await commands.register("gate.app-on", setKey("gate.on", true, false));
+await commands.register("gate.app-off", setKey("gate.on", false, false));
+await commands.register("gate.win-on", setKey("gate.win", true, true));
+const expectListed = (app, win) => async (context) => {
+  const info = await knot.windows.get(context.target.windowTarget);
+  const listed = await commands.list(info.statusTarget ?? info.currentTarget);
+  const has = (name) => listed.some((command) => command.name === name);
+  if (has("gate.app") !== app || has("gate.window") !== win) throw new Error(`listed ${has("gate.app")} ${has("gate.window")}`);
+};
+await commands.register("gate.expect-none", expectListed(false, false));
+await commands.register("gate.expect-app", expectListed(true, false));
+await commands.register("gate.expect-both", expectListed(true, true));
+"#;
+
+    let documents = install_globals(cx);
+    let host = cx.update(super::super::super::extensions::host::install);
+    let document = cx.update(|cx| create_untitled_document(&documents, cx));
+    let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
+    let (window, native_window) = product_window(document, model, cx);
+    let key = ExtensionKey::new(ExtensionId::new(92), ExtensionLifecycleId::new(1));
+    host.update(cx, |host, cx| {
+        let execution = host.load_test_source(key, SOURCE).unwrap();
+        cx.spawn(async move |_, _| execution.await.unwrap())
+            .detach();
+    });
+    wait_for_api_condition(cx, |cx| {
+        cx.global::<ApplicationProductCommands>()
+            .0
+            .read(cx)
+            .catalog()
+            .borrow()
+            .resolve("gate.expect-both")
+            .is_ok()
+    });
+    let run = |name: &'static str, cx: &mut TestAppContext| {
+        let execution = dispatch_product_command(&window, native_window, name, cx);
+        wait_for_command(execution, cx)
+    };
+
+    assert_eq!(run("gate.app", cx), CommandOutcome::Unavailable);
+    assert_eq!(run("gate.window", cx), CommandOutcome::Unavailable);
+    assert_eq!(run("gate.expect-none", cx), CommandOutcome::Completed);
+
+    assert_eq!(run("gate.app-on", cx), CommandOutcome::Completed);
+    assert_eq!(run("gate.app", cx), CommandOutcome::Completed);
+    assert_eq!(run("gate.window", cx), CommandOutcome::Unavailable);
+    assert_eq!(run("gate.expect-app", cx), CommandOutcome::Completed);
+
+    assert_eq!(run("gate.win-on", cx), CommandOutcome::Completed);
+    assert_eq!(run("gate.window", cx), CommandOutcome::Completed);
+    assert_eq!(run("gate.expect-both", cx), CommandOutcome::Completed);
+
+    assert_eq!(run("gate.app-off", cx), CommandOutcome::Completed);
+    assert_eq!(run("gate.app", cx), CommandOutcome::Unavailable);
+    assert_eq!(run("gate.window", cx), CommandOutcome::Completed);
+
+    assert_eq!(run("gate.app-on", cx), CommandOutcome::Completed);
+    host.update(cx, |host, cx| host.unload(key, cx).unwrap());
+    cx.read(|cx| {
+        assert!(
+            !cx.global::<crate::app::commands::ApplicationKeyContexts>()
+                .0
+                .contains("gate.on")
+        );
+        assert!(!window.read(cx).key_contexts().contains("gate.win"));
+    });
+}

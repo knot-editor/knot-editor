@@ -33,8 +33,10 @@ term looks its name up in the application's key contexts, the target's window,
 and the target's focused view; `view:<kind>` holds for the focused view's kind.
 Window and application contexts, like the view's, belong to the lifecycle that
 set them, and Knot sets its own, such as `workspace.multiRoot` while a window
-has several roots. Native `#[command]` declarations take `when = ["…"]`. The
-model owns the condition and its scope in
+has several roots. Native `#[command]` declarations take `when = ["…"]`;
+extensions pass `when` in the registration options, which refuses a malformed
+term, and set window and application contexts with `workbench.setKeyContext`,
+which teardown clears. The model owns the condition and its scope in
 [commands/condition.rs](../../crates/knot-model/src/commands/condition.rs).
 
 Annotated native handlers declare metadata and typed async signatures; linked

@@ -2639,6 +2639,16 @@ declare module "knot" {
      * a command titled Discard. Never shown, and never invoke anything.
      */
     readonly keywords?: readonly string[];
+    /**
+     * Terms that must all hold for the command to be available: a key
+     * context name, `!name`, `view:<kind>`, or `!view:<kind>`. A key context
+     * holds when set in the application (`workbench.setKeyContext`), the
+     * target's window, or its focused view (`Editor.setKeyContext`);
+     * `view:<kind>` holds for the focused view's kind. While one is false the
+     * command is unavailable and the palette and `commands.list` omit it.
+     * @throws TypeError for a term that is not a name, in `register`.
+     */
+    readonly when?: readonly string[];
   }
   /**
    * Execution status rather than a semantic result. Unavailable includes declined
@@ -4240,6 +4250,15 @@ declare module "knot" {
      * clipboard write. TypeError for nontext; HostError on cancellation/teardown.
      */
     writeClipboardText(text: string): Promise<void>;
+    /**
+     * Set or clear a named key context for the whole application, or for
+     * `window` alone, which commands' `when` conditions require. It belongs
+     * to the caller's lifecycle: other lifecycles' contexts of the same name
+     * are independent, and teardown clears it.
+     * @throws HostError with InvalidTarget for a closed window; TypeError for
+     * an empty name or a non-boolean `active`.
+     */
+    setKeyContext(name: string, active: boolean, window?: WindowTarget): Promise<void>;
     /**
      * Read the application clipboard's text, or null when it holds none.
      * Like the write, it needs no window or selection and is valid during

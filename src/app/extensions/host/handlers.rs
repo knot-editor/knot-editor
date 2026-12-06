@@ -3731,6 +3731,7 @@ pub(crate) async fn call_contract(
 
 use crate::app::commands::catalog::CommandMetadata;
 use crate::app::commands::extension::CommandError;
+use knot_model::commands::condition::Condition;
 use knot_protocol::{
     Command, CommandInvokeDispatch, CommandName, CommandOutcome, CommandRegistrationId,
 };
@@ -3749,7 +3750,8 @@ impl HostArguments for RegisterCommandArguments {
                 description: reader.optional_text(4, "UnsupportedOperation")?,
                 palette: reader.integer(5)? != 0,
                 keywords: reader.text_list(6)?,
-                when: Default::default(),
+                when: Condition::parse(&reader.text_list(7)?)
+                    .map_err(|_| DecodeError::Range("command condition has an invalid term"))?,
             },
         })
     }
@@ -3815,6 +3817,52 @@ pub(crate) async fn register_command(
     context.foreground(|host, _| {
         host.commands
             .register_command(&request, arguments.name, arguments.metadata)
+    })?
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct WorkbenchKeyContextArguments {
+    name: String,
+    active: bool,
+    window: Option<knot_protocol::WindowTarget>,
+}
+impl HostArguments for WorkbenchKeyContextArguments {
+    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
+        let name = reader.text(2, "key context must be text")?;
+        if name.is_empty() {
+            return Err(DecodeError::Range("key context must not be empty"));
+        }
+        let active = reader
+            .optional_boolean(3, "key context active must be a boolean")?
+            .ok_or(DecodeError::Type("key context active must be a boolean"))?;
+        let window = reader
+            .optional_text(4, "window target must be text")?
+            .map(|window| knot_protocol::WindowTarget { window });
+        Ok(Self {
+            name,
+            active,
+            window,
+        })
+    }
+}
+
+/// Set or clear the caller's key context in a window, or in the whole
+/// application when no window is given; teardown clears it.
+#[host_operation("workbenchSetKeyContext")]
+pub(crate) async fn workbench_set_key_context(
+    context: HostContext,
+    arguments: WorkbenchKeyContextArguments,
+) -> Result<(), AccessError> {
+    let request = context.request;
+    context.foreground(|_, cx| {
+        let owner = ExtensionKey::new(request.extension, request.lifecycle);
+        product::operations::set_key_context(
+            owner,
+            &arguments.name,
+            arguments.active,
+            arguments.window.as_ref(),
+            cx,
+        )
     })?
 }
 #[host_operation("registerViewCommand")]

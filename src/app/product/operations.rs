@@ -537,6 +537,58 @@ pub(crate) fn view_kind(target: &PresentationTarget, cx: &mut App) -> Result<Str
     Ok(KnotWindow::command_view_kind(&view, cx))
 }
 
+/// Set or clear `owner`'s key context `name` in `window`, or, with none, in
+/// the application. A change repaints the windows that see it.
+pub(crate) fn set_key_context(
+    owner: knot_protocol::ExtensionKey,
+    name: &str,
+    active: bool,
+    window: Option<&WindowTarget>,
+    cx: &mut App,
+) -> Result<(), AccessError> {
+    if let Some(target) = window {
+        let window = capture_window(target, cx)?;
+        window.update(cx, |window, cx| {
+            window.set_window_key(Some(owner), name, active, cx)
+        });
+        return Ok(());
+    }
+    let changed = cx
+        .default_global::<crate::app::commands::ApplicationKeyContexts>()
+        .0
+        .set(Some(owner), name, active);
+    if changed {
+        notify_windows(cx);
+    }
+    Ok(())
+}
+
+/// Clear every key context `owner` set, in the application and its windows.
+pub(crate) fn remove_key_contexts_of(owner: knot_protocol::ExtensionKey, cx: &mut App) {
+    let changed = cx
+        .default_global::<crate::app::commands::ApplicationKeyContexts>()
+        .0
+        .remove_owner(Some(owner));
+    if changed {
+        notify_windows(cx);
+    }
+    for window in open_windows(cx) {
+        window.update(cx, |window, cx| window.remove_window_keys_of(owner, cx));
+    }
+}
+
+fn open_windows(cx: &App) -> Vec<Entity<KnotWindow>> {
+    cx.try_global::<ApplicationWindows>()
+        .map(ApplicationWindows::windows)
+        .unwrap_or_default()
+}
+
+fn notify_windows(cx: &mut App) {
+    for window in open_windows(cx) {
+        window.update(cx, |_, cx| cx.notify());
+    }
+}
+
 /// What commands' conditions are evaluated against for the view `target`
 /// names, or, with none, the application's keys alone.
 pub(crate) fn command_scope(

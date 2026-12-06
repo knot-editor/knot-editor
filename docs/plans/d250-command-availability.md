@@ -80,7 +80,7 @@ admission refuses commands whose condition is false, and the palette and
 `commands.list` omit them. See [commands](../architecture/commands.md).
 `commands.list()` without a view evaluates against application keys only.
 
-## Checkpoint 1b: Extension API
+## Checkpoint 1b: Extension API 🚧
 
 - Deliverable: extensions declare `when` and set window and application key
   contexts; teardown clears them.

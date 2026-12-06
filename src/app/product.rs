@@ -1845,10 +1845,27 @@ impl KnotWindow {
         &self.key_contexts
     }
 
-    /// Set or clear Knot's own key context `name` in this window, which
-    /// commands' conditions and bindings see.
-    pub(crate) fn set_window_key(&mut self, name: &str, active: bool, cx: &mut Context<Self>) {
-        if self.key_contexts.set(None, name, active) {
+    /// Set or clear `owner`'s key context `name` in this window, with `None`
+    /// Knot's own, which commands' conditions and bindings see.
+    pub(crate) fn set_window_key(
+        &mut self,
+        owner: Option<knot_protocol::ExtensionKey>,
+        name: &str,
+        active: bool,
+        cx: &mut Context<Self>,
+    ) {
+        if self.key_contexts.set(owner, name, active) {
+            cx.notify();
+        }
+    }
+
+    /// Clear every window key context `owner` set.
+    pub(crate) fn remove_window_keys_of(
+        &mut self,
+        owner: knot_protocol::ExtensionKey,
+        cx: &mut Context<Self>,
+    ) {
+        if self.key_contexts.remove_owner(Some(owner)) {
             cx.notify();
         }
     }
