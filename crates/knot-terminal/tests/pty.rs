@@ -172,7 +172,7 @@ fn options_set_the_directory_and_environment() {
 
 #[test]
 fn dropping_ends_a_shell_that_is_still_starting() {
-    let (pty, events) = spawn(&PtyOptions::default());
+    let (pty, events) = spawn(&sh(Some("sleep 30")));
     let pid = pty.pid().expect("a Unix child has a pid") as libc::pid_t;
     let started = Instant::now();
     drop(pty);
