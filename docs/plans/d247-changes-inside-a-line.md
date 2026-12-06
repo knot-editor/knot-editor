@@ -77,7 +77,7 @@ command: `Try: Inline Diff` in `post-init.js`.
 decorations on both editors, with dimmer `.inline.staged` colors for staged
 hunks. See [the diff package](../architecture/version-control.md#the-diff-package).
 
-### 3. Word highlights in inline blocks
+### 3. 🚧 Word highlights in inline blocks
 
 Deliverables: an `EditorBlockRows.highlights` array of `{ range, color }`,
 with byte ranges in the source buffer, validated and painted behind the block

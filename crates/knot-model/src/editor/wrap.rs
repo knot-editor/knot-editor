@@ -207,6 +207,9 @@ pub struct BlockLine {
     pub text: String,
     /// Sorted, non-overlapping syntax highlights, as byte ranges of `text`.
     pub highlights: Vec<(Range<usize>, Highlight)>,
+    /// Background marks over parts of the line: byte ranges of `text`, each
+    /// with the color key it paints.
+    pub marks: Vec<(Range<usize>, String)>,
     /// The decoration key whose background bands the line, if any.
     pub key: Option<String>,
 }
@@ -1039,6 +1042,7 @@ mod tests {
                 .map(|text| BlockLine {
                     text: (*text).into(),
                     highlights: Vec::new(),
+                    marks: Vec::new(),
                     key: None,
                 })
                 .collect(),

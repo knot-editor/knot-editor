@@ -451,11 +451,18 @@ await commands.register("handle.decorate", async ({ editor, buffer }) => {
 });
 await commands.register("handle.blocks", async () => {
   const source = await buffers.create({ text: "old one\nold two" });
-  await handle.setBlocks([{ line: 0, source, lines: { start: 0, end: 2 }, color: "diff.removed.background" }]);
+  let range = "accepted";
+  try {
+    await handle.setBlocks([{ line: 0, source, lines: { start: 0, end: 1 }, highlights: [{ range: { startByteOffset: 3, endByteOffset: 1 }, color: "diff.removed.inline" }] }]);
+  } catch (error) { range = error.name; }
+  await handle.setBlocks([{
+    line: 0, source, lines: { start: 0, end: 2 }, color: "diff.removed.background",
+    highlights: [{ range: { startByteOffset: 4, endByteOffset: 7 }, color: "diff.removed.inline" }, { range: { startByteOffset: 6, endByteOffset: 11 }, color: "diff.removed.inline" }],
+  }]);
   await source[Symbol.asyncDispose]();
   let code = "accepted";
   try { await handle.setBlocks([{ line: 0, source, lines: { start: 0, end: 1 } }]); } catch (error) { code = error.code; }
-  await workbench.writeClipboardText(code);
+  await workbench.writeClipboardText(`${range}:${code}`);
 });
 await commands.register("handle.block", async () => { await handle.setCursorStyle("block"); });
 await commands.register("handle.underline", async () => { await handle.setCursorStyle("underline"); });
@@ -806,6 +813,7 @@ fn view_decorations_paint_only_their_view_and_end_with_its_tab_or_lifecycle(
     assert!(painted(&first, cx).is_empty());
 }
 
+#[allow(clippy::single_range_in_vec_init)]
 #[gpui::test]
 fn block_rows_show_a_source_buffer_above_a_line_until_the_lifecycle_ends(cx: &mut TestAppContext) {
     let documents = install_globals(cx);
@@ -831,7 +839,10 @@ fn block_rows_show_a_source_buffer_above_a_line_until_the_lifecycle_ends(cx: &mu
             let editor = editor.read(cx);
             (0..editor.wrap().row_count())
                 .filter_map(|row| editor.wrap().block_row(row))
-                .map(|row| (row.line, row.block_line.text.clone()))
+                .map(|row| {
+                    let marks = row.block_line.marks.iter().map(|(range, _)| range.clone());
+                    (row.line, row.block_line.text.clone(), marks.collect())
+                })
                 .collect::<Vec<_>>()
         })
     };
@@ -840,10 +851,13 @@ fn block_rows_show_a_source_buffer_above_a_line_until_the_lifecycle_ends(cx: &mu
     // refused, so the first rows stay as they were.
     run("handle.blocks", cx);
     let reported = cx.read(|cx| cx.read_from_clipboard().unwrap().text().unwrap());
-    assert_eq!(reported, "BufferClosed");
+    assert_eq!(reported, "RangeError:BufferClosed");
     assert_eq!(
         shown(cx),
-        [(0, "old one".to_owned()), (0, "old two".to_owned())]
+        [
+            (0, "old one".to_owned(), vec![4..7, 6..7]),
+            (0, "old two".to_owned(), vec![0..3]),
+        ]
     );
 
     host.update(cx, |host, cx| host.unload(key, cx).unwrap());

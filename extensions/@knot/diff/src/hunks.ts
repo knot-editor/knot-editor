@@ -57,10 +57,18 @@ export function blocksOf(
   original: Buffer,
   staged: readonly boolean[] = [],
 ): EditorBlockRows[] {
-  return hunks.flatMap(({ old, new: now }, index) =>
+  return hunks.flatMap(({ old, new: now, oldRanges }, index) =>
     old.start === old.end
       ? []
-      : [{ line: now.start, source: original, lines: old, color: dimmed(REMOVED_BACKGROUND, staged[index]) }],
+      : [
+          {
+            line: now.start,
+            source: original,
+            lines: old,
+            color: dimmed(REMOVED_BACKGROUND, staged[index]),
+            highlights: (oldRanges ?? []).map((range) => ({ range, color: dimmed(REMOVED_INLINE, staged[index]) })),
+          },
+        ],
   );
 }
 

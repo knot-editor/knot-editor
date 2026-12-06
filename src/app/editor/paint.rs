@@ -743,6 +743,17 @@ impl Element for EditorElement {
                         )
                     });
                     let x = px(block.indent as f32 * cell_width) - px(scroll_x);
+                    if let Some(shaped) = &shaped {
+                        for (range, color) in &block.marks {
+                            let x0 = x_for_index_dir(shaped, range.start, &block.text, tab_size);
+                            let x1 = x_for_index_dir(shaped, range.end, &block.text, tab_size);
+                            let rect = Bounds {
+                                origin: point(bounds.origin.x + x + x0, top(block.index)),
+                                size: size(x1 - x0, line_height),
+                            };
+                            window.paint_quad(fill(rect, *color));
+                        }
+                    }
                     (block.index, shaped, x)
                 })
                 .collect();
@@ -1192,6 +1203,8 @@ pub(super) struct BlockPaint {
     pub(super) indent: usize,
     /// The color banding the row.
     pub(super) band: Option<Hsla>,
+    /// The colored backgrounds behind parts of the text, as byte ranges of it.
+    pub(super) marks: Vec<(Range<usize>, Hsla)>,
 }
 
 /// Pointer regions inserted before paint: the text area and each visible

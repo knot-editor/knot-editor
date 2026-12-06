@@ -194,8 +194,21 @@ impl EditorView {
                 style: theme.highlight_style(*highlight),
             })
             .collect();
+        let marks = line
+            .marks
+            .iter()
+            .filter(|(range, _)| range.start < row.range.end && range.end > row.range.start)
+            .map(|(range, key)| {
+                (
+                    range.start.max(row.range.start) - row.range.start
+                        ..range.end.min(row.range.end) - row.range.start,
+                    theme.paint_color(key),
+                )
+            })
+            .collect();
         BlockPaint {
             index,
+            marks,
             runs: runs_for(&text, &[spans.as_slice()], theme, &self.font),
             text,
             indent: row.indent,

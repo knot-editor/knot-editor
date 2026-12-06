@@ -8,6 +8,7 @@ fn block(line: usize, texts: &[&str]) -> Block {
             .map(|text| BlockLine {
                 text: (*text).into(),
                 highlights: Vec::new(),
+                marks: Vec::new(),
                 key: None,
             })
             .collect(),

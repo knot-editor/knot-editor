@@ -451,7 +451,11 @@ function blockRows(value: unknown) {
   }
   if (start > end) throw new RangeError("block rows lines must not end before they start");
   const color = value.color == null ? null : string(value.color, "block rows color must be text");
-  return { line: value.line, source, start, end, color };
+  const highlights = value.highlights == null ? [] : arrayItems(value.highlights, (item) => {
+    expectRecord(item, "block rows highlight must be an object");
+    return { range: byteRange(item.range), color: string(item.color, "block rows highlight color must be text") };
+  });
+  return { line: value.line, source, start, end, color, highlights };
 }
 function iterableItems<T>(value: unknown, convert: (item: unknown) => T): T[] {
   if (value == null || typeof value === "string" ||

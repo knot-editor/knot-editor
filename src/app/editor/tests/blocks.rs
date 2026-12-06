@@ -24,6 +24,7 @@ fn block_rows_paint_apart_from_text_and_take_no_clicks(cx: &mut TestAppContext) 
                 source: source.clone(),
                 lines: 0..2,
                 key: Some("diff.removed.background".into()),
+                marks: Vec::new(),
             }],
             cx,
         );
@@ -93,6 +94,7 @@ fn source_rows_show_lines_of_another_buffer_with_its_highlighting(cx: &mut TestA
         source: source.clone(),
         lines,
         key: Some("diff.removed.background".into()),
+        marks: Vec::new(),
     };
     state.update(cx, |state, cx| {
         // The range clamps to the source's lines; the last is the empty one
@@ -167,6 +169,7 @@ fn source_rows_gain_highlights_when_the_sources_syntax_arrives(cx: &mut TestAppC
             source: source.clone(),
             lines: 0..1,
             key: None,
+            marks: Vec::new(),
         };
         state.set_block_rows(owner(), vec![rows], cx);
     });
@@ -180,4 +183,45 @@ fn source_rows_gain_highlights_when_the_sources_syntax_arrives(cx: &mut TestAppC
     });
     settle(cx);
     cx.read(|cx| assert_eq!(block_texts(state.read(cx))[0].3, 1));
+}
+
+#[allow(clippy::single_range_in_vec_init)]
+#[gpui::test]
+fn marks_map_to_block_lines_and_ignore_lines_not_shown(cx: &mut TestAppContext) {
+    let model = cx.new(|_| Buffer::new(BufferModel::from_text("zero")));
+    // Lines: "abc" 0..3, "def" 4..7, "ghi" 8..11.
+    let source = cx.new(|_| Buffer::new(BufferModel::from_text("abc\ndef\nghi")));
+    let (editor, cx) = cx.add_window_view(|_, cx| EditorView::new(model, cx));
+    let state = cx.read(|cx| editor.read(cx).editor().clone());
+    let red = "diff.removed.inline".to_owned();
+    state.update(cx, |state, cx| {
+        let rows = BlockRows {
+            line: 0,
+            source: source.clone(),
+            lines: 0..2,
+            key: None,
+            // Inside line 0; spanning the break into line 1; in line 2, which
+            // is not shown.
+            marks: vec![
+                (1..2, red.clone()),
+                (2..6, red.clone()),
+                (9..10, red.clone()),
+            ],
+        };
+        state.set_block_rows(owner(), vec![rows], cx);
+    });
+    cx.read(|cx| {
+        let wrap = state.read(cx).wrap();
+        let marks: Vec<_> = (0..wrap.row_count())
+            .filter_map(|row| wrap.block_row(row))
+            .map(|row| {
+                row.block_line
+                    .marks
+                    .iter()
+                    .map(|(range, _)| range.clone())
+                    .collect::<Vec<_>>()
+            })
+            .collect();
+        assert_eq!(marks, [vec![1..2, 2..3], vec![0..2]]);
+    });
 }

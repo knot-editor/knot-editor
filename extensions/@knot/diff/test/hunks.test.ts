@@ -86,6 +86,17 @@ test("the inline rows put each hunk's original lines above the modified line, sk
   );
 });
 
+test("the inline rows highlight the original's changed words, dimmer when staged", async () => {
+  const original = await buffers.create({ text: "a\nfoo bar\nc\n" });
+  const ranges = [{ startByteOffset: 6, endByteOffset: 9 }];
+  const changed = { ...hunk([1, 2], [1, 2]), oldRanges: ranges, newRanges: ranges };
+  assert.deepEqual(blocksOf([changed], original)[0]!.highlights, [{ range: ranges[0], color: "diff.removed.inline" }]);
+  assert.deepEqual(blocksOf([changed], original, [true])[0]!.highlights, [
+    { range: ranges[0], color: "diff.removed.inline.staged" },
+  ]);
+  assert.deepEqual(blocksOf([hunk([1, 2], [1, 2])], original)[0]!.highlights, []);
+});
+
 test("hunks the staged text already holds are staged, and a partly staged one is not", () => {
   const all = [hunk([1, 2], [1, 2]), hunk([4, 5], [4, 5]), hunk([7, 7], [7, 9])];
   // The staged text against the modified one differs only in the second hunk.

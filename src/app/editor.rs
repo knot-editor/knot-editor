@@ -155,6 +155,9 @@ pub(crate) struct BlockRows {
     pub lines: Range<usize>,
     /// The decoration key whose background bands the rows.
     pub key: Option<String>,
+    /// Background marks over the source's text: byte ranges of the source,
+    /// each with the color key it paints behind the text.
+    pub marks: Vec<(Range<usize>, String)>,
 }
 
 /// The block rows one lifecycle shows, with the observers that keep them
@@ -165,8 +168,14 @@ struct OwnedBlocks {
     _observers: Vec<Subscription>,
 }
 
-/// The block line showing line `line` of `model`, with its syntax highlights.
-pub(crate) fn block_line(model: &BufferModel, line: usize, key: Option<String>) -> BlockLine {
+/// The block line showing line `line` of `model`, with its syntax highlights
+/// and the parts of `marks` (byte ranges of `model`) that fall within it.
+pub(crate) fn block_line(
+    model: &BufferModel,
+    line: usize,
+    key: Option<String>,
+    marks: &[(Range<usize>, String)],
+) -> BlockLine {
     let range = model.line_range(line);
     let text = model.read(range.clone());
     let text = text.trim_end_matches(['\n', '\r']);
@@ -175,6 +184,18 @@ pub(crate) fn block_line(model: &BufferModel, line: usize, key: Option<String>) 
             .syntax_highlights(range.start..range.start + text.len())
             .into_iter()
             .map(|(span, highlight)| (span.start - range.start..span.end - range.start, highlight))
+            .collect(),
+        marks: marks
+            .iter()
+            .filter_map(|(mark, color)| {
+                let start = mark.start.max(range.start) - range.start;
+                let end = mark
+                    .end
+                    .min(range.start + text.len())
+                    .checked_sub(range.start)?;
+                (start < end && text.is_char_boundary(start) && text.is_char_boundary(end))
+                    .then(|| (start..end, color.clone()))
+            })
             .collect(),
         text: text.to_owned(),
         key,
@@ -966,7 +987,7 @@ impl Editor {
                 let source = row.source.read(cx);
                 let end = row.lines.end.min(source.line_count());
                 let lines = (row.lines.start..end)
-                    .map(|line| block_line(source, line, row.key.clone()))
+                    .map(|line| block_line(source, line, row.key.clone(), &row.marks))
                     .collect();
                 blocks.push(Block {
                     line: row.line,

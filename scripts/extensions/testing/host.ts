@@ -2011,9 +2011,12 @@ function editor(tab: FakeTab): Knot.Editor {
     },
     setBlocks: async (blocks) => {
       const tab = live();
-      for (const { source, lines } of blocks) {
+      for (const { source, lines, highlights } of blocks) {
         if (!bufferDocuments.has(source)) throw new TypeError("block rows source must be a buffer");
         if (lines.start > lines.end) throw new RangeError("block rows lines must not end before they start");
+        for (const { range } of highlights ?? []) {
+          if (range.startByteOffset > range.endByteOffset) throw new RangeError("range endpoints must be ordered");
+        }
       }
       tab.blocks = [...blocks];
     },

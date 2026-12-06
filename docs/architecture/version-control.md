@@ -306,7 +306,8 @@ The `diff.layout` setting picks how a tab opens, and `diff.toggleLayout` (a
 toolbar button) switches an open one. Inline keeps only the `modified`
 editor and drops the strip and the scroll link; the package shows each hunk's
 original lines above the modified lines they precede as block rows sourced from
-the original's buffer, banded `diff.removed.background`. Switching keeps the
+the original's buffer, banded `diff.removed.background`, with the original's
+changed words as `diff.removed.inline` block `highlights`. Switching keeps the
 modified editor, its caret, and its focus, and fails with `DocumentUnsaved`
 when the original is a document with unsaved changes.
 

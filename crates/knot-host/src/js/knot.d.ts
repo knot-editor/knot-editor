@@ -1886,6 +1886,14 @@ declare module "knot" {
     /** Bands the rows in the color of a theme key, as a `line` decoration
      * does; without one they have no band. */
     readonly color?: ColorKey | null;
+    /** Stronger backgrounds over parts of the shown text, painted over the
+     * band and behind the text. Each range is in bytes of `source`, may span
+     * lines, and one outside the shown lines paints nothing.
+     * @throws RangeError for a range that ends before it starts. */
+    readonly highlights?: readonly {
+      readonly range: { readonly startByteOffset: number; readonly endByteOffset: number };
+      readonly color: ColorKey;
+    }[];
   }
   export interface FindOptions {
     /**

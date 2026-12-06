@@ -4587,6 +4587,23 @@ struct BlockRowsWire {
     start: usize,
     end: usize,
     color: Option<String>,
+    #[serde(default)]
+    highlights: Vec<BlockHighlightWire>,
+}
+
+/// A stronger background over a byte range of a block's source.
+#[derive(Clone, Debug, PartialEq, serde::Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct BlockHighlightWire {
+    range: BlockHighlightRange,
+    color: String,
+}
+
+#[derive(Clone, Debug, PartialEq, serde::Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct BlockHighlightRange {
+    start_byte_offset: usize,
+    end_byte_offset: usize,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -4603,6 +4620,16 @@ impl HostArguments for SetBlocksArguments {
         if blocks.iter().any(|block| block.start > block.end) {
             return Err(DecodeError::Range(
                 "a block's lines must not end before they start",
+            ));
+        }
+        if blocks.iter().any(|block| {
+            block
+                .highlights
+                .iter()
+                .any(|mark| mark.range.start_byte_offset > mark.range.end_byte_offset)
+        }) {
+            return Err(DecodeError::Range(
+                "a highlight must not end before it starts",
             ));
         }
         Ok(Self { authority, blocks })
@@ -4641,6 +4668,16 @@ pub(crate) async fn editor_set_blocks(
                 source,
                 lines: block.start..block.end,
                 key: block.color,
+                marks: block
+                    .highlights
+                    .into_iter()
+                    .map(|mark| {
+                        (
+                            mark.range.start_byte_offset..mark.range.end_byte_offset,
+                            mark.color,
+                        )
+                    })
+                    .collect(),
             });
         }
         host.set_editor_block_rows(owner, editor, rows, cx);
