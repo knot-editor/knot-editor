@@ -768,6 +768,8 @@ declare module "knot" {
     readonly "diff.added"?: string;
     /** Lines a diff view's other side lacks, behind the text. */
     readonly "diff.added.background"?: string;
+    /** Words a diff view's modified side changed within a line, over the line band. */
+    readonly "diff.added.inline"?: string;
     /** Lines a text changed, in the gutter and in diffs. */
     readonly "diff.modified"?: string;
     /** Lines a diff view's sides differ in, behind the text. */
@@ -776,6 +778,8 @@ declare module "knot" {
     readonly "diff.removed"?: string;
     /** Lines only a diff view's original side has, behind the text. */
     readonly "diff.removed.background"?: string;
+    /** Words a diff view's original side changed within a line, over the line band. */
+    readonly "diff.removed.inline"?: string;
     /** Where a dragged tab would land. */
     readonly "dropTarget.background"?: string;
     /** Text editor background. */
@@ -4317,7 +4321,19 @@ declare module "knot" {
    * empty `old` range is an insertion before `old.start`; an empty `new`
    * range is a deletion.
    */
-  export type DiffHunk = Readonly<{ old: LineRange; new: LineRange }>;
+  export type DiffHunk = Readonly<{
+    old: LineRange;
+    new: LineRange;
+    /**
+     * With `inline`, the words that changed inside a hunk that replaces lines
+     * on both sides, as byte ranges absolute in the old text, ascending and
+     * never spanning a line break. Absent for insertions, removals, hunks of
+     * over 100 lines on either side, and without `inline`.
+     */
+    oldRanges?: readonly ByteRange[];
+    /** Like `oldRanges`, in the new text. */
+    newRanges?: readonly ByteRange[];
+  }>;
   export type DiffResult = Readonly<{
     /** The changed regions, ascending and disjoint; empty when the sides are equal. */
     hunks: readonly DiffHunk[];
@@ -4334,15 +4350,22 @@ declare module "knot" {
      * exactly, terminators included, by default.
      */
     readonly ignoreWhitespace?: boolean;
+    /**
+     * Also report the words that changed inside each replacement hunk, as
+     * `oldRanges` and `newRanges`. Words are runs of letters, digits, and `_`,
+     * runs of whitespace, or single other characters; with `ignoreWhitespace`
+     * whitespace is never reported. Text one side merely lacks has no range.
+     */
+    readonly inline?: boolean;
   }
   /**
    * Compare two texts by line and return the hunks that turn `old` into
    * `updated`. Each side is a string or a live `Buffer`; a buffer is read
    * natively, so its text never crosses the boundary. The comparison runs off
-   * the foreground and has no size limit. Changes inside a line are not
-   * reported.
+   * the foreground and has no size limit. Changes inside a line are
+   * reported only with `inline`.
    * @throws TypeError for a side that is neither a string nor a buffer or a
-   * non-boolean `ignoreWhitespace`; HostError with BufferClosed or Cancelled
+   * non-boolean `ignoreWhitespace` or `inline`; HostError with BufferClosed or Cancelled
    * on teardown.
    */
   export function diff(

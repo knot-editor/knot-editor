@@ -91,6 +91,152 @@ pub fn line_hunks(old: &str, new: &str, options: DiffOptions) -> Vec<LineHunk> {
         .collect()
 }
 
+/// The changed byte ranges of the old and the new text.
+pub type InlineRanges = (Vec<Range<usize>>, Vec<Range<usize>>);
+
+/// Hunks with more lines than this on either side keep only their line band.
+pub const INLINE_HUNK_MAX_LINES: u32 = 100;
+
+/// The byte spans of the tokens of `text`: a run of word characters (Unicode
+/// alphanumerics and `_`), a run of whitespace, a line break, or any other
+/// single character. With `ignore_whitespace`, whitespace and line breaks are
+/// left out.
+fn token_spans(text: &str, ignore_whitespace: bool) -> Vec<Range<usize>> {
+    #[derive(PartialEq)]
+    enum Class {
+        Word,
+        Space,
+        Other,
+    }
+    let class = |c: char| {
+        if c.is_alphanumeric() || c == '_' {
+            Class::Word
+        } else if c.is_whitespace() {
+            Class::Space
+        } else {
+            Class::Other
+        }
+    };
+    let mut spans = Vec::new();
+    let mut at = 0;
+    while at < text.len() {
+        let rest = &text[at..];
+        let first = rest.chars().next().unwrap_or_default();
+        let (len, is_space) = if rest.starts_with("\r\n") {
+            (2, true)
+        } else if first == '\n' {
+            (1, true)
+        } else {
+            let kind = class(first);
+            let mut len = first.len_utf8();
+            if kind != Class::Other {
+                for c in rest[len..].chars() {
+                    if class(c) != kind || c == '\n' || rest[len..].starts_with("\r\n") {
+                        break;
+                    }
+                    len += c.len_utf8();
+                }
+            }
+            (len, kind == Class::Space)
+        };
+        if !(ignore_whitespace && is_space) {
+            spans.push(at..at + len);
+        }
+        at += len;
+    }
+    spans
+}
+
+/// A token that compares by its text.
+#[derive(Clone, Copy, Default, Eq, Hash, PartialEq)]
+struct Token<'a>(&'a str);
+
+/// The byte ranges of `old` and `new` that differ, comparing word tokens: the
+/// changed tokens, merged, and split so none includes a line break. With
+/// `ignore_whitespace`, whitespace is neither compared nor highlighted. A side
+/// that only lacks text has no range there.
+pub fn inline_ranges(old: &str, new: &str, options: DiffOptions) -> InlineRanges {
+    let ignore_whitespace = options.ignore_whitespace;
+    let old_spans = token_spans(old, ignore_whitespace);
+    let new_spans = token_spans(new, ignore_whitespace);
+    let mut input = InternedInput::default();
+    input.update_before(old_spans.iter().map(|span| Token(&old[span.clone()])));
+    input.update_after(new_spans.iter().map(|span| Token(&new[span.clone()])));
+    let diff = Diff::compute(Algorithm::Histogram, &input);
+    let mut old_ranges = Vec::new();
+    let mut new_ranges = Vec::new();
+    for hunk in diff.hunks() {
+        for (text, spans, tokens, ranges) in [
+            (old, &old_spans, hunk.before, &mut old_ranges),
+            (new, &new_spans, hunk.after, &mut new_ranges),
+        ] {
+            if tokens.is_empty() {
+                continue;
+            }
+            let start = spans[tokens.start as usize].start;
+            let end = spans[tokens.end as usize - 1].end;
+            split_at_breaks(text, start..end, ignore_whitespace, ranges);
+        }
+    }
+    (old_ranges, new_ranges)
+}
+
+/// Pushes `range` of `text` split at line breaks, leaving out empty pieces and,
+/// when `trim` is set, the whitespace around each piece.
+fn split_at_breaks(text: &str, range: Range<usize>, trim: bool, out: &mut Vec<Range<usize>>) {
+    let mut offset = range.start;
+    for piece in text[range].split_inclusive('\n') {
+        let mut piece_range = offset..offset + piece.len();
+        offset = piece_range.end;
+        let mut slice = piece.trim_end_matches(['\n', '\r']);
+        piece_range.end = piece_range.start + slice.len();
+        if trim {
+            let trimmed = slice.trim_start();
+            piece_range.start += slice.len() - trimmed.len();
+            slice = trimmed.trim_end();
+            piece_range.end = piece_range.start + slice.len();
+        }
+        if !slice.is_empty() {
+            out.push(piece_range);
+        }
+    }
+}
+
+/// The inner changes of one replacement `hunk` of `old` against `new`, as byte
+/// ranges absolute in each text, or `None` for an insertion, a removal, or a
+/// hunk over [`INLINE_HUNK_MAX_LINES`] lines on either side.
+pub fn hunk_inline_ranges(
+    old: &str,
+    new: &str,
+    hunk: &LineHunk,
+    options: DiffOptions,
+) -> Option<InlineRanges> {
+    let within =
+        |lines: &Range<u32>| (1..=INLINE_HUNK_MAX_LINES).contains(&(lines.end - lines.start));
+    if !within(&hunk.old) || !within(&hunk.new) {
+        return None;
+    }
+    let old_span = line_span(old, &hunk.old);
+    let new_span = line_span(new, &hunk.new);
+    let (mut old_ranges, mut new_ranges) =
+        inline_ranges(&old[old_span.clone()], &new[new_span.clone()], options);
+    for range in &mut old_ranges {
+        *range = range.start + old_span.start..range.end + old_span.start;
+    }
+    for range in &mut new_ranges {
+        *range = range.start + new_span.start..range.end + new_span.start;
+    }
+    Some((old_ranges, new_ranges))
+}
+
+/// The byte span of the non-empty line range `lines` of `text`.
+fn line_span(text: &str, lines: &Range<u32>) -> Range<usize> {
+    let mut starts = vec![0];
+    starts.extend(text.match_indices('\n').map(|(index, _)| index + 1));
+    let offset = |line: u32| starts.get(line as usize).copied().unwrap_or(text.len());
+    offset(lines.start)..offset(lines.end)
+}
+
 /// Which text of a comparison a view shows.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum DiffSide {
@@ -462,5 +608,122 @@ mod tests {
             marks("a\n", "a\nb", DiffSide::Original),
             [wedge(2, "diff.added")]
         );
+    }
+
+    fn texts<'a>(text: &'a str, ranges: &[Range<usize>]) -> Vec<&'a str> {
+        ranges.iter().map(|range| &text[range.clone()]).collect()
+    }
+
+    fn inner(old: &str, new: &str, ignore_whitespace: bool) -> (Vec<String>, Vec<String>) {
+        let options = DiffOptions { ignore_whitespace };
+        let (old_ranges, new_ranges) = inline_ranges(old, new, options);
+        let strings = |text: &str, ranges: &[Range<usize>]| {
+            texts(text, ranges).into_iter().map(str::to_owned).collect()
+        };
+        (strings(old, &old_ranges), strings(new, &new_ranges))
+    }
+
+    fn tokens(text: &str, ignore_whitespace: bool) -> Vec<&str> {
+        texts(text, &token_spans(text, ignore_whitespace))
+    }
+
+    #[test]
+    fn tokens_are_words_spaces_breaks_and_single_characters() {
+        assert_eq!(
+            tokens("foo_1.bar(x)  \n\r\n", false),
+            ["foo_1", ".", "bar", "(", "x", ")", "  ", "\n", "\r\n"]
+        );
+        assert_eq!(tokens("héllo wörld", false), ["héllo", " ", "wörld"]);
+        assert_eq!(tokens("a\t b", false), ["a", "\t ", "b"]);
+        assert_eq!(tokens("a  \n b\r\n", true), ["a", "b"]);
+        assert!(tokens("", false).is_empty());
+    }
+
+    #[test]
+    fn a_renamed_identifier_is_the_only_range() {
+        let (old, new) = inner("let foo = bar;\n", "let baz = bar;\n", false);
+        assert_eq!((old, new), (vec!["foo".into()], vec!["baz".into()]));
+    }
+
+    #[test]
+    fn text_one_side_lacks_has_no_range_there() {
+        let (old, new) = inner("f(a)\n", "f(a, b)\n", false);
+        assert_eq!(old, Vec::<String>::new());
+        assert_eq!(new, [", b"]);
+    }
+
+    #[test]
+    fn a_split_line_matches_its_words() {
+        let (old, new) = inner("a b c\n", "a\nb c\n", false);
+        assert_eq!((old, new), (vec![" ".into()], Vec::<String>::new()));
+    }
+
+    #[test]
+    fn a_joined_line_matches_its_words() {
+        let (old, new) = inner("one\ntwo\n", "one two\n", false);
+        assert_eq!((old, new), (Vec::<String>::new(), vec![" ".into()]));
+    }
+
+    #[test]
+    fn ranges_never_span_a_line_break() {
+        let (old, new) = inner("a\nb\nc\n", "a\nX\nY\nc\n", false);
+        assert_eq!(old, ["b"]);
+        assert_eq!(new, ["X", "Y"]);
+        let (old, _) = inner("a\r\nb\r\nc\r\n", "a\r\nX\r\nc\r\n", false);
+        assert_eq!(old, ["b"]);
+    }
+
+    #[test]
+    fn ranges_are_byte_offsets_of_multibyte_text() {
+        let (old, new) = inline_ranges("é😀 a\n", "é😀 b\n", DiffOptions::default());
+        assert_eq!((old.len(), old[0].start, old[0].end), (1, 7, 8));
+        assert_eq!((new.len(), new[0].start, new[0].end), (1, 7, 8));
+    }
+
+    #[test]
+    fn ignoring_whitespace_never_highlights_it() {
+        let options = DiffOptions {
+            ignore_whitespace: true,
+        };
+        let (old, new) = inline_ranges("a  b\n", "a b\n", options);
+        assert!(old.is_empty() && new.is_empty());
+        let (old, new) = inner("  foo bar\n", "\tbaz  bar\n", true);
+        assert_eq!((old, new), (vec!["foo".into()], vec!["baz".into()]));
+        let (old, new) = inner("a b\n", "a  c\n", false);
+        assert_eq!((old, new), (vec![" b".into()], vec!["  c".into()]));
+    }
+
+    #[test]
+    fn hunk_ranges_are_absolute_in_each_text() {
+        let old = "keep\nlet foo = 1;\nend\n";
+        let new = "keep\nlet bar = 1;\nend\nmore\n";
+        let hunk = &line_hunks(old, new, DiffOptions::default())[0];
+        let (old_ranges, new_ranges) =
+            hunk_inline_ranges(old, new, hunk, DiffOptions::default()).unwrap();
+        assert_eq!(texts(old, &old_ranges), ["foo"]);
+        assert_eq!(texts(new, &new_ranges), ["bar"]);
+        assert_eq!(old_ranges[0], 9..12);
+    }
+
+    #[test]
+    fn insertions_removals_and_large_hunks_have_no_ranges() {
+        let options = DiffOptions::default();
+        let hunk = &line_hunks("a\n", "a\nb\n", options)[0];
+        assert!(hunk_inline_ranges("a\n", "a\nb\n", hunk, options).is_none());
+        let hunk = &line_hunks("a\nb\n", "a\n", options)[0];
+        assert!(hunk_inline_ranges("a\nb\n", "a\n", hunk, options).is_none());
+        let many = |word: &str, count: u32| {
+            (0..count)
+                .map(|line| format!("{word}{line}\n"))
+                .collect::<String>()
+        };
+        let old = many("o", INLINE_HUNK_MAX_LINES);
+        let new = many("n", INLINE_HUNK_MAX_LINES);
+        let hunk = &line_hunks(&old, &new, options)[0];
+        assert!(hunk_inline_ranges(&old, &new, hunk, options).is_some());
+        let old = many("o", INLINE_HUNK_MAX_LINES + 1);
+        let new = "n\n".to_owned();
+        let hunk = &line_hunks(&old, &new, options)[0];
+        assert!(hunk_inline_ranges(&old, &new, hunk, options).is_none());
     }
 }

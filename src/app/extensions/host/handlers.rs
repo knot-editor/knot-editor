@@ -1215,6 +1215,7 @@ pub(crate) struct DiffArguments {
     pub old: DiffSide,
     pub new: DiffSide,
     pub ignore_whitespace: bool,
+    pub inline: bool,
 }
 impl HostArguments for DiffArguments {
     fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
@@ -1224,11 +1225,15 @@ impl HostArguments for DiffArguments {
             ignore_whitespace: reader
                 .optional_boolean(6, "ignoreWhitespace must be a boolean")?
                 .unwrap_or(false),
+            inline: reader
+                .optional_boolean(7, "inline must be a boolean")?
+                .unwrap_or(false),
         })
     }
 }
 
-/// The line hunks that turn one text or buffer into another. Buffer sides are
+/// The line hunks that turn one text or buffer into another, with the changed
+/// words inside replacement hunks when `inline` is set. Buffer sides are
 /// copied on the foreground; the comparison runs on the background executor.
 #[host_operation("diff")]
 pub(crate) async fn diff(
@@ -1257,10 +1262,38 @@ pub(crate) async fn diff(
     };
     let (old_text, old_revision) = old;
     let (new_text, new_revision) = new;
+    let inline = arguments.inline;
     let hunks = context
         .application
         .background_executor()
-        .spawn(async move { knot_model::diff::line_hunks(&old_text, &new_text, options) })
+        .spawn(async move {
+            let bytes = |ranges: Vec<std::ops::Range<usize>>| {
+                ranges
+                    .into_iter()
+                    .map(|range| ByteRange {
+                        start_byte_offset: range.start,
+                        end_byte_offset: range.end,
+                    })
+                    .collect::<Vec<_>>()
+            };
+            knot_model::diff::line_hunks(&old_text, &new_text, options)
+                .into_iter()
+                .map(|hunk| {
+                    let inner = inline
+                        .then(|| {
+                            knot_model::diff::hunk_inline_ranges(
+                                &old_text, &new_text, &hunk, options,
+                            )
+                        })
+                        .flatten();
+                    let (old_ranges, new_ranges) = match inner {
+                        Some((old, new)) => (Some(bytes(old)), Some(bytes(new))),
+                        None => (None, None),
+                    };
+                    (hunk, old_ranges, new_ranges)
+                })
+                .collect::<Vec<_>>()
+        })
         .await;
     // Fails when the invocation was cancelled while the comparison ran.
     context.foreground(|_, _| ())?;
@@ -1271,9 +1304,11 @@ pub(crate) async fn diff(
     Ok(DiffResult {
         hunks: hunks
             .into_iter()
-            .map(|hunk| DiffHunk {
+            .map(|(hunk, old_ranges, new_ranges)| DiffHunk {
                 old: range(hunk.old),
                 new: range(hunk.new),
+                old_ranges,
+                new_ranges,
             })
             .collect(),
         old_revision,

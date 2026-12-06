@@ -102,6 +102,16 @@ await commands.register("api.diff", async ({ buffer }) => {
   check((await diff(buffer, "one\ntwo\nthree\n", { ignoreWhitespace: true })).hunks.length === 0, "whitespace ignored");
   const toBuffer = await diff("one\r\nthree\n", buffer);
   check(shown(toBuffer) === "1-1:1-2" && toBuffer.newRevision === revision, "buffer as the new side");
+  const spans = (list) => JSON.stringify(list.map((r) => [r.startByteOffset, r.endByteOffset]));
+  const plain = await diff("let foo = 1;\n", "let bar = 1;\n");
+  check(plain.hunks[0].oldRanges === undefined && plain.hunks[0].newRanges === undefined, "no ranges without inline");
+  const words = await diff("let foo = 1;\n", "let bär = 1;\n", { inline: true });
+  check(spans(words.hunks[0].oldRanges) === "[[4,7]]" && spans(words.hunks[0].newRanges) === "[[4,8]]", "word ranges");
+  check(Object.isFrozen(words.hunks[0].oldRanges) && Object.isFrozen(words.hunks[0].newRanges[0]), "ranges frozen");
+  const bufferWords = await diff(buffer, "one\r\nTWO\nthree\n", { inline: true });
+  check(spans(bufferWords.hunks[0].oldRanges) === "[[5,8]]" && spans(bufferWords.hunks[0].newRanges) === "[[5,8]]", "ranges from a buffer");
+  const insertion = await diff("a\n", "a\nb\n", { inline: true });
+  check(insertion.hunks[0].oldRanges === undefined, "no ranges for an insertion");
   check((await diff("", "")).hunks.length === 0, "empty texts");
   check(shown(await diff("", "x")) === "0-0:0-1", "insertion into empty");
   check(shown(await diff("x\n", "x")) === "0-1:0-1", "trailing newline");
@@ -113,6 +123,9 @@ await commands.register("api.diff", async ({ buffer }) => {
   let badOption = false;
   try { await diff("", "", { ignoreWhitespace: 1 }); } catch (error) { badOption = error instanceof TypeError; }
   check(badOption, "option type");
+  let badInline = false;
+  try { await diff("", "", { inline: 1 }); } catch (error) { badInline = error instanceof TypeError; }
+  check(badInline, "inline type");
 });
 await commands.register("api.replace", async ({ buffer }) => {
   const text = async () => (await buffer.snapshot()).text;

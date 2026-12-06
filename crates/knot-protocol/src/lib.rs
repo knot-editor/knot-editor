@@ -1435,11 +1435,18 @@ pub struct LineRange {
 }
 
 /// One changed region of a diff: the old lines replaced by the new lines.
-#[derive(Clone, Copy, Debug, Eq, PartialEq, serde::Serialize)]
+#[derive(Clone, Debug, Eq, PartialEq, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DiffHunk {
     pub old: LineRange,
     pub new: LineRange,
+    /// The changed byte ranges inside the old lines, when inner changes were
+    /// requested and the hunk replaces lines on both sides.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub old_ranges: Option<Vec<ByteRange>>,
+    /// The changed byte ranges inside the new lines, like `old_ranges`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub new_ranges: Option<Vec<ByteRange>>,
 }
 
 /// The hunks that turn the old text into the new, with the revision of each

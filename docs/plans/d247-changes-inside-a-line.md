@@ -61,7 +61,7 @@ modified text, over the existing line band.
 
 ## Checkpoints
 
-### 1. Word ranges in `diff()`
+### 1. 🚧 Word ranges in `diff()`
 
 Deliverables: tokenizer and inner-range function in `knot_model::diff`;
 `inline` option and `oldRanges`/`newRanges` on the protocol, handler, and

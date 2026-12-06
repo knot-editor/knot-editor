@@ -923,11 +923,21 @@ export async function diff(old: unknown, updated: unknown, options?: Opts) {
   const [newText, newHandle] = diffSide(updated, "new side");
   const ignoreWhitespace = options?.ignoreWhitespace ?? false;
   if (typeof ignoreWhitespace !== "boolean") throw new TypeError("ignoreWhitespace must be a boolean");
-  const result = await request("diff", oldText, oldHandle, newText, newHandle, ignoreWhitespace);
+  const inline = options?.inline ?? false;
+  if (typeof inline !== "boolean") throw new TypeError("inline must be a boolean");
+  const result = await request("diff", oldText, oldHandle, newText, newHandle, ignoreWhitespace, inline);
   const range = (value: Native) => Object.freeze({ start: value.start, end: value.end });
+  const bytes = (ranges: Native[]) => Object.freeze(ranges.map((value: Native) => Object.freeze({
+    startByteOffset: value.startByteOffset,
+    endByteOffset: value.endByteOffset,
+  })));
   const frozen: Native = {
-    hunks: Object.freeze(result.hunks.map((hunk: Native) =>
-      Object.freeze({ old: range(hunk.old), new: range(hunk.new) }))),
+    hunks: Object.freeze(result.hunks.map((hunk: Native) => {
+      const out: Native = { old: range(hunk.old), new: range(hunk.new) };
+      if (hunk.oldRanges !== undefined) out.oldRanges = bytes(hunk.oldRanges);
+      if (hunk.newRanges !== undefined) out.newRanges = bytes(hunk.newRanges);
+      return Object.freeze(out);
+    })),
   };
   if (result.oldRevision !== undefined) frozen.oldRevision = result.oldRevision;
   if (result.newRevision !== undefined) frozen.newRevision = result.newRevision;

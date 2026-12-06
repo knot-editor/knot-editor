@@ -100,6 +100,13 @@ strings or buffers, with policy (when to diff, what to show) left to packages,
 as `buffer.find` leaves it for search. Reload and the extension API share one
 comparison so they agree on what changed.
 
+Changes inside a line are opt-in (`inline`), so the gutter's frequent diff pays
+nothing. They compare word tokens, and each replacement hunk as one token
+sequence rather than line pairs, so split and joined lines still match, as in
+IntelliJ, Zed, and GitHub. Character diffs, as in VS Code, give scattered
+single-letter matches. The inner ranges are red on the original text and green
+on the modified text, over the line band.
+
 Rejected: a `buffer.diff(text)` method beside a text-to-text function, which
 gives one operation two entry points; and a native text handle or headless
 baseline buffer that would spare resending a baseline, which adds state and a

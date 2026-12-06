@@ -137,6 +137,15 @@ extension API's `diff` returns them for two strings or buffers: buffer sides
 are copied on the foreground and the comparison runs on the background
 executor, so a buffer's text never crosses the extension boundary.
 
+With `inline`, `diff` also reports the changed words inside each replacement
+hunk of at most 100 lines per side (`hunk_inline_ranges`). The hunk's text on
+each side is split into tokens (a run of Unicode alphanumerics and `_`, a run of
+whitespace, a line break, or any other character) and diffed with Histogram. The
+changed tokens become byte ranges absolute in each side's text, merged and split
+at line breaks; with `ignore_whitespace`, whitespace tokens are neither compared
+nor highlighted. Insertions, removals, and larger hunks have no ranges, and
+text one side merely lacks has no range there.
+
 ## Anchored ranges
 
 - `AnchoredRangeStore` owns stable range geometry only. Each endpoint is a
