@@ -3,7 +3,7 @@ use super::*;
 use crate::app::resource::ResourceUri;
 use crate::app::resource_decorations::{ApplicationResourceDecorations, Badge};
 use crate::test_support::settle;
-use crate::test_support::{TestWindow, wait_until};
+use crate::test_support::{TestWindow, wait_until_eq};
 use knot_protocol::ExtensionKey;
 
 const SOURCE: &str = r##"
@@ -212,7 +212,7 @@ fn tree_rows_with_a_resource_show_decorations_and_repaint_on_change(cx: &mut Tes
     wait_for_api_condition(cx, |_| loaded.lock().unwrap().is_some());
     loaded.lock().unwrap().take().unwrap().unwrap();
     let tree = TestWindow::of(window.clone(), cx).tree("example.decorated", cx);
-    wait_until(cx, |cx| tree.labels(cx).len() == 3);
+    wait_until_eq(cx, |cx| tree.labels(cx).len(), 3);
     assert_eq!(tree.decoration("main", cx), None);
     assert!(!tree.paints_decoration_badge(1, cx));
 

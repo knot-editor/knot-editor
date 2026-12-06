@@ -8,7 +8,7 @@ use gpui::TestAppContext;
 use serde_json::Value;
 
 use super::bundled::only;
-use knot::test_support::{CommandOutcome, TestProduct, TestWindow, wait_until};
+use knot::test_support::{CommandOutcome, TestProduct, TestWindow, wait_until, wait_until_eq};
 
 pub(super) fn file_uri(path: &Path) -> String {
     url::Url::from_file_path(path).unwrap().to_string()
@@ -243,7 +243,7 @@ fn bundled_projects_registry_manages_roots_and_persists(cx: &mut TestAppContext)
             .contains(&"Forget…".to_owned())
     });
     projects.window.type_input("Forget", cx);
-    wait_until(cx, |cx| projects.window.picker_labels(cx) == ["Forget…"]);
+    wait_until_eq(cx, |cx| projects.window.picker_labels(cx), ["Forget…"]);
     projects.window.press("enter", cx);
     wait_for_prompt(cx);
     cx.simulate_prompt_answer("Forget");

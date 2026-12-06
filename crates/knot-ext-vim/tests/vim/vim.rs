@@ -22,7 +22,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use knot::test_support::cases::{Failures, Text, package_files, read_groups, topics, unmark};
-use knot::test_support::{TestEditor, TestProduct, settle, wait_until};
+use knot::test_support::{TestEditor, TestProduct, settle, wait_until, wait_until_eq};
 
 const ENABLE: &str = r#"import { settings } from "knot";
 await settings.set("vim.enabled", true);
@@ -942,7 +942,7 @@ fn delmarks_removes_the_bookmarks_of_its_marks(cx: &mut TestAppContext) {
     let files = marked_files(&product, cx);
     let test_editor = product.open_file(&files, "mem://product/dir/a.txt", cx);
     test_editor.press("jma:e b.txt<cr>", cx);
-    wait_until(cx, |cx| test_editor.active_title(cx) == "b.txt");
+    wait_until_eq(cx, |cx| test_editor.active_title(cx), "b.txt");
     test_editor.press("mamAjmc", cx);
 
     // Only the marks of the current file and the global ones are deleted.
@@ -968,7 +968,7 @@ fn marks_lists_the_marks_and_a_row_jumps_to_its_mark(cx: &mut TestAppContext) {
     let files = marked_files(&product, cx);
     let test_editor = product.open_file(&files, "mem://product/dir/a.txt", cx);
     test_editor.press("jmajmA:e b.txt<cr>", cx);
-    wait_until(cx, |cx| test_editor.active_title(cx) == "b.txt");
+    wait_until_eq(cx, |cx| test_editor.active_title(cx), "b.txt");
     test_editor.press("jmb", cx);
 
     let window = test_editor.window(cx);
@@ -1080,7 +1080,7 @@ fn diff_keys(
 ) {
     window.press_each(keys, cx);
     let shown = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        wait_until(cx, |cx| window.composite_marked(index, cx) == expected)
+        wait_until_eq(cx, |cx| window.composite_marked(index, cx), expected)
     }));
     assert!(
         shown.is_ok(),
@@ -1177,7 +1177,7 @@ await commands.register("try.diff", async () => {{
     let caret = |cx: &mut TestAppContext| window.composite_editors(cx)[1].caret_line;
     for (keys, line) in [("] c", 1), ("] c", 4), ("] c", 1), ("[ c", 4), ("2 [ c", 4)] {
         window.press_each(keys, cx);
-        wait_until(cx, |cx| caret(cx) == line);
+        wait_until_eq(cx, |cx| caret(cx), line);
     }
 }
 

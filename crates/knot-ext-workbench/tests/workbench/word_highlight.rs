@@ -4,7 +4,7 @@ use std::time::Duration;
 use gpui::TestAppContext;
 
 use super::bundled::only;
-use knot::test_support::{TestEditor, TestProduct, advance, wait_until};
+use knot::test_support::{TestEditor, TestProduct, advance, wait_until, wait_until_eq};
 
 const WORD: &str = "editor.wordHighlight";
 const SELECTION: &str = "editor.selectionHighlight";
@@ -27,7 +27,7 @@ fn the_caret_word_is_highlighted_after_the_delay(cx: &mut TestAppContext) {
     advance(cx, DELAY - Duration::from_millis(1));
     assert!(painted(&editor, cx).is_empty(), "the delay has not elapsed");
     advance(cx, Duration::from_millis(1));
-    wait_until(cx, |cx| painted(&editor, cx).len() == 2);
+    wait_until_eq(cx, |cx| painted(&editor, cx).len(), 2);
     assert_eq!(
         painted(&editor, cx),
         [(0, 3, WORD.to_owned()), (16, 19, WORD.to_owned())]
@@ -48,7 +48,7 @@ fn the_caret_word_is_highlighted_after_the_delay(cx: &mut TestAppContext) {
     editor.select(4, 4, cx);
     editor.settle(cx);
     rest(cx);
-    wait_until(cx, |cx| painted(&editor, cx) == [(4, 7, WORD.to_owned())]);
+    wait_until_eq(cx, |cx| painted(&editor, cx), [(4, 7, WORD.to_owned())]);
 }
 
 #[gpui::test]
@@ -59,7 +59,7 @@ fn a_selection_highlights_its_other_occurrences_case_insensitively(cx: &mut Test
     editor.select(0, 3, cx);
     editor.settle(cx);
     rest(cx);
-    wait_until(cx, |cx| painted(&editor, cx).len() == 2);
+    wait_until_eq(cx, |cx| painted(&editor, cx).len(), 2);
     assert_eq!(
         painted(&editor, cx),
         [
@@ -74,7 +74,7 @@ fn leaving_the_word_clears_the_highlights_after_the_delay(cx: &mut TestAppContex
     let product = TestProduct::start(only(&["@knot/word-highlight"]), cx);
     let editor = product.windowed_editor("foo   bar\n", cx);
     rest(cx);
-    wait_until(cx, |cx| painted(&editor, cx) == [(0, 3, WORD.to_owned())]);
+    wait_until_eq(cx, |cx| painted(&editor, cx), [(0, 3, WORD.to_owned())]);
 
     editor.select(4, 4, cx);
     editor.settle(cx);
@@ -93,7 +93,7 @@ fn typing_clears_the_highlights_until_the_caret_moves(cx: &mut TestAppContext) {
     let product = TestProduct::start(only(&["@knot/word-highlight"]), cx);
     let editor = product.windowed_editor("aa bb aa\n", cx);
     rest(cx);
-    wait_until(cx, |cx| painted(&editor, cx).len() == 2);
+    wait_until_eq(cx, |cx| painted(&editor, cx).len(), 2);
 
     // Typing clears the highlights and does not bring them back, even though
     // the caret now rests in a word.
@@ -114,7 +114,7 @@ fn typing_clears_the_highlights_until_the_caret_moves(cx: &mut TestAppContext) {
     editor.select(4, 4, cx);
     editor.settle(cx);
     rest(cx);
-    wait_until(cx, |cx| painted(&editor, cx) == [(3, 5, WORD.to_owned())]);
+    wait_until_eq(cx, |cx| painted(&editor, cx), [(3, 5, WORD.to_owned())]);
 }
 
 #[gpui::test]
@@ -124,7 +124,7 @@ fn a_move_after_a_caretless_edit_highlights(cx: &mut TestAppContext) {
     editor.select(3, 3, cx);
     editor.settle(cx);
     rest(cx);
-    wait_until(cx, |cx| painted(&editor, cx).len() == 1);
+    wait_until_eq(cx, |cx| painted(&editor, cx).len(), 1);
 
     // Deleting forward leaves the caret where it is.
     editor.press("<del>", cx);
@@ -134,7 +134,7 @@ fn a_move_after_a_caretless_edit_highlights(cx: &mut TestAppContext) {
     editor.select(0, 0, cx);
     editor.settle(cx);
     rest(cx);
-    wait_until(cx, |cx| painted(&editor, cx).len() == 2);
+    wait_until_eq(cx, |cx| painted(&editor, cx).len(), 2);
 }
 
 #[gpui::test]
@@ -142,7 +142,7 @@ fn the_settings_turn_each_kind_off(cx: &mut TestAppContext) {
     let product = TestProduct::start(only(&["@knot/word-highlight"]), cx);
     let editor = product.windowed_editor("foo bar foo\n", cx);
     rest(cx);
-    wait_until(cx, |cx| painted(&editor, cx).len() == 2);
+    wait_until_eq(cx, |cx| painted(&editor, cx).len(), 2);
 
     product.set_setting("wordHighlight.enabled", false.into(), cx);
     editor.settle(cx);
@@ -176,7 +176,7 @@ fn the_delay_setting_governs_the_wait(cx: &mut TestAppContext) {
         "the new delay has not elapsed"
     );
     advance(cx, Duration::from_millis(1));
-    wait_until(cx, |cx| painted(&editor, cx).len() == 2);
+    wait_until_eq(cx, |cx| painted(&editor, cx).len(), 2);
 }
 
 #[gpui::test]
@@ -184,11 +184,11 @@ fn only_the_active_view_paints_the_highlights(cx: &mut TestAppContext) {
     let product = TestProduct::start(only(&["@knot/word-highlight"]), cx);
     let editor = product.windowed_editor("foo bar foo\n", cx);
     rest(cx);
-    wait_until(cx, |cx| painted(&editor, cx).len() == 2);
+    wait_until_eq(cx, |cx| painted(&editor, cx).len(), 2);
 
     let split = editor.split(cx);
     rest(cx);
-    wait_until(cx, |cx| painted(&split, cx).len() == 2);
+    wait_until_eq(cx, |cx| painted(&split, cx).len(), 2);
     assert!(
         painted(&editor, cx).is_empty(),
         "the view that lost the caret"

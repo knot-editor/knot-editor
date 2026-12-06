@@ -495,7 +495,10 @@ fn wait_for_state(pool: &RuntimePool, key: ExtensionKey, expected: ExtensionStat
         if state == expected {
             return;
         }
-        assert!(Instant::now() < deadline, "state remained {state:?}");
+        assert!(
+            Instant::now() < deadline,
+            "the state never held\n  expected: {expected:?}\n  observed: {state:?}"
+        );
         std::thread::sleep(Duration::from_millis(1));
     }
 }
@@ -1235,11 +1238,14 @@ fn a_dropped_completion_call_aborts_its_signal() {
             .to_string()
     };
     let deadline = std::time::Instant::now() + Duration::from_secs(5);
-    while aborted() != "old" {
+    loop {
+        let observed = aborted();
+        if observed == "old" {
+            break;
+        }
         assert!(
             std::time::Instant::now() < deadline,
-            "the dropped call's signal never aborted: {}",
-            aborted()
+            "the dropped call's signal never aborted\n  expected: old\n  observed: {observed}"
         );
     }
     // Only the dropped call aborted; the live one keeps running.

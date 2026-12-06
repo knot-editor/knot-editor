@@ -4,7 +4,7 @@ use gpui::TestAppContext;
 use knot::test_support::settle;
 
 use super::bundled::only;
-use knot::test_support::{CommandOutcome, TestProduct, wait_until};
+use knot::test_support::{CommandOutcome, TestProduct, wait_until, wait_until_eq};
 
 const VIEW: &str = "builtin.notifications";
 
@@ -25,11 +25,11 @@ fn a_raised_notice_is_listed_and_opening_the_panel_reads_it(cx: &mut TestAppCont
         CommandOutcome::Completed
     );
     let tree = window.tree(VIEW, cx);
-    wait_until(cx, |cx| labels(&tree, cx) == ["No notifications"]);
+    wait_until_eq(cx, |cx| labels(&tree, cx), ["No notifications"]);
 
     let raised = product.raise_notice("disk almost full", "warning", None, cx);
     // A notice without a title is labelled by its source, over its message.
-    wait_until(cx, |cx| labels(&tree, cx) == ["Today", "Knot"]);
+    wait_until_eq(cx, |cx| labels(&tree, cx), ["Today", "Knot"]);
     assert_eq!(
         product.notice_states(cx),
         [("disk almost full".to_owned(), false)]
@@ -55,9 +55,9 @@ fn the_stripe_dot_follows_unread_notices_and_severity(cx: &mut TestAppContext) {
     assert_eq!(dot(cx), None);
 
     product.raise_notice("one", "info", None, cx);
-    wait_until(cx, |cx| dot(cx) == Some("info"));
+    wait_until_eq(cx, |cx| dot(cx), Some("info"));
     product.raise_notice("two", "error", None, cx);
-    wait_until(cx, |cx| dot(cx) == Some("error"));
+    wait_until_eq(cx, |cx| dot(cx), Some("error"));
 
     assert_eq!(
         window.run_command("notifications.toggle", cx),
@@ -81,7 +81,7 @@ fn rows_run_actions_dismiss_and_clear(cx: &mut TestAppContext) {
         cx,
     );
     product.raise_notice("keep me", "info", None, cx);
-    wait_until(cx, |cx| labels(&tree, cx).len() == 3);
+    wait_until_eq(cx, |cx| labels(&tree, cx).len(), 3);
     let row = format!("notice:{acted}");
     assert_eq!(
         tree.row_commands(&row, cx),
@@ -90,7 +90,7 @@ fn rows_run_actions_dismiss_and_clear(cx: &mut TestAppContext) {
 
     // Dismiss removes the row's notice from the history.
     tree.invoke(&row, "notifications.dismiss", cx);
-    wait_until(cx, |cx| labels(&tree, cx) == ["Today", "Knot"]);
+    wait_until_eq(cx, |cx| labels(&tree, cx), ["Today", "Knot"]);
     assert_eq!(product.notice_states(cx), [("keep me".to_owned(), false)]);
 
     // Activating a row without actions reads it; one with an action runs it
@@ -101,10 +101,10 @@ fn rows_run_actions_dismiss_and_clear(cx: &mut TestAppContext) {
         Some(("Clear", "notifications.clear")),
         cx,
     );
-    wait_until(cx, |cx| labels(&tree, cx).len() == 3);
+    wait_until_eq(cx, |cx| labels(&tree, cx).len(), 3);
     tree.activate_row(&format!("notice:{again}"), cx);
     wait_until(cx, |cx| product.notice_states(cx).is_empty());
-    wait_until(cx, |cx| labels(&tree, cx) == ["No notifications"]);
+    wait_until_eq(cx, |cx| labels(&tree, cx), ["No notifications"]);
 }
 
 #[gpui::test]
@@ -118,7 +118,7 @@ fn the_frame_offers_mark_all_read_and_clear_all(cx: &mut TestAppContext) {
         ["notifications.mark-all-read", "notifications.clear"]
     );
     product.raise_notice("a", "info", None, cx);
-    wait_until(cx, |cx| labels(&tree, cx).len() == 2);
+    wait_until_eq(cx, |cx| labels(&tree, cx).len(), 2);
     window.run_command("notifications.mark-all-read", cx);
     wait_until(cx, |cx| product.notice_states(cx)[0].1);
     window.run_command("notifications.clear", cx);
@@ -154,7 +154,7 @@ fn popups_give_way_to_the_panel_and_return_when_it_closes(cx: &mut TestAppContex
 
     // A notice that arrives while the panel shows is a row, not a popup.
     product.raise_notice("while open", "error", None, cx);
-    wait_until(cx, |cx| labels(&tree, cx).len() == 2);
+    wait_until_eq(cx, |cx| labels(&tree, cx).len(), 2);
     assert!(!editor.popups_shown(cx));
 
     // Closing the panel brings back what is still pending.

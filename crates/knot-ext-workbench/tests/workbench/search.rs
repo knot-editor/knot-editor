@@ -4,7 +4,7 @@ use gpui::TestAppContext;
 
 use super::bundled::only;
 use super::projects::file_uri;
-use knot::test_support::{TestProduct, wait_until};
+use knot::test_support::{TestProduct, wait_until, wait_until_eq};
 
 const KEY: &str = "secondary-shift-f";
 const CASE_KEY: &str = "secondary-alt-c";
@@ -36,7 +36,7 @@ fn find_in_files_lists_matching_lines_and_enter_selects_the_match(cx: &mut TestA
         window.picker_labels(cx) == ["Run main.", "fn main() {"]
     });
     window.press(CASE_KEY, cx);
-    wait_until(cx, |cx| window.picker_labels(cx).len() == 3);
+    wait_until_eq(cx, |cx| window.picker_labels(cx).len(), 3);
     window.press("down down enter", cx);
     let start = "fn main() {\n    let é = ".len();
     wait_until(cx, |cx| {

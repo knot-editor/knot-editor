@@ -23,7 +23,7 @@ use crate::app::status_bar::{ApplicationStatusBar, BarItem};
 use crate::app::transient::TransientSurface;
 use crate::app::tree_view::TreeView;
 use crate::app::workbench::{DockLocation, SplitDirection, SplitPlacement, TabSurfaceId};
-use crate::test_support::wait_until;
+use crate::test_support::{wait_until, wait_until_eq};
 
 /// A window, and the native window that renders it when the test asked for
 /// one. A window without one takes keys and text as a native window would
@@ -448,7 +448,7 @@ impl TestWindow {
 
     /// Wait until the workspace roots are `uris`.
     pub fn wait_for_roots(&self, uris: &[&str], cx: &mut TestAppContext) {
-        wait_until(cx, |cx| self.roots(cx) == uris);
+        wait_until_eq(cx, |cx| self.roots(cx), uris);
     }
 
     /// Open the file at `path` on the focused surface, as Open does, and

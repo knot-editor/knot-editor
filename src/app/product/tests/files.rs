@@ -225,7 +225,7 @@ await commands.register("files.unwatch", async () => { await handle[Symbol.async
     // The watch resolves only once it runs.
     provider.defer_watch_starts();
     let mut execution = dispatch_product_command(&window, native_window, "files.watch", cx);
-    crate::test_support::wait_until(cx, |_| provider.watch_count() == 1);
+    crate::test_support::wait_until_eq(cx, |_| provider.watch_count(), 1);
     // A negative check: nothing signals that the worker could not finish, so
     // give it time to finish the command if it could.
     for _ in 0..10 {

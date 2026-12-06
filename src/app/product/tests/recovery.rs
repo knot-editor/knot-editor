@@ -669,15 +669,17 @@ async fn native_listing_restores_and_discards_with_no_extension_host(cx: &mut Te
     settle(cx);
     cx.simulate_prompt_answer("Discard");
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
-    while recovery_store(cx)
-        .automatic(discarded.document_id)
-        .await
-        .unwrap()
-        .is_some()
-    {
+    loop {
+        let record = recovery_store(cx)
+            .automatic(discarded.document_id)
+            .await
+            .unwrap();
+        if record.is_none() {
+            break;
+        }
         assert!(
             std::time::Instant::now() < deadline,
-            "discard did not commit"
+            "discard did not commit\n  expected: no record\n  observed: {record:?}"
         );
         settle(cx);
         std::thread::sleep(std::time::Duration::from_millis(1));
@@ -727,15 +729,14 @@ async fn discard_command_deletes_every_unsaved_snapshot_after_confirmation(
     discard(cx);
     cx.simulate_prompt_answer("Discard");
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
-    while !cx
-        .update(crate::app::recovery::recoverable)
-        .await
-        .unwrap()
-        .is_empty()
-    {
+    loop {
+        let listed = cx.update(crate::app::recovery::recoverable).await.unwrap();
+        if listed.is_empty() {
+            break;
+        }
         assert!(
             std::time::Instant::now() < deadline,
-            "discard did not commit"
+            "discard did not commit\n  expected: no recoverable documents\n  observed: {listed:?}"
         );
         settle(cx);
         std::thread::sleep(std::time::Duration::from_millis(1));

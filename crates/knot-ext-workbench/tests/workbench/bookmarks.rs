@@ -2,7 +2,7 @@
 use gpui::TestAppContext;
 
 use super::bundled::only;
-use knot::test_support::{TestProduct, TestTree, TestWindow, wait_until};
+use knot::test_support::{TestProduct, TestTree, TestWindow, wait_until, wait_until_eq};
 
 const TOGGLE: &str = "bookmarks.toggle";
 const NEXT: &str = "bookmarks.next";
@@ -52,13 +52,13 @@ fn toggle_marks_the_caret_line_and_a_second_toggle_or_a_click_removes_it(cx: &mu
     let (_product, window, _directory) = show("one\ntwo\nthree\n", cx);
     caret_at(&window, 5, cx);
     window.run_command(TOGGLE, cx);
-    wait_until(cx, |cx| lines(&window, cx) == [1]);
+    wait_until_eq(cx, |cx| lines(&window, cx), [1]);
 
     window.run_command(TOGGLE, cx);
     wait_until(cx, |cx| lines(&window, cx).is_empty());
 
     window.run_command(TOGGLE, cx);
-    wait_until(cx, |cx| lines(&window, cx) == [1]);
+    wait_until_eq(cx, |cx| lines(&window, cx), [1]);
     window.click_gutter_marker(1, cx);
     wait_until(cx, |cx| lines(&window, cx).is_empty());
 }
@@ -68,16 +68,20 @@ fn a_bookmark_follows_edits_and_a_deleted_line_drops_it(cx: &mut TestAppContext)
     let (_product, window, _directory) = show("one\ntwo\nthree\n", cx);
     caret_at(&window, 4, cx);
     window.run_command(TOGGLE, cx);
-    wait_until(cx, |cx| lines(&window, cx) == [1]);
+    wait_until_eq(cx, |cx| lines(&window, cx), [1]);
 
     caret_at(&window, 0, cx);
     window.type_input("zero\n", cx);
-    wait_until(cx, |cx| lines(&window, cx) == [2]);
+    wait_until_eq(cx, |cx| lines(&window, cx), [2]);
 
     // Select the bookmarked line, its newline included, and delete it.
     window.set_view(9, 13, 0, cx);
     window.press("backspace", cx);
-    wait_until(cx, |cx| window.editors(cx)[0].text == "zero\none\nthree\n");
+    wait_until_eq(
+        cx,
+        |cx| window.editors(cx)[0].text.clone(),
+        "zero\none\nthree\n",
+    );
     wait_until(cx, |cx| lines(&window, cx).is_empty());
 }
 
@@ -88,20 +92,20 @@ fn next_and_previous_move_between_bookmarks_and_wrap(cx: &mut TestAppContext) {
         caret_at(&window, offset, cx);
         window.run_command(TOGGLE, cx);
     }
-    wait_until(cx, |cx| lines(&window, cx) == [1, 3]);
+    wait_until_eq(cx, |cx| lines(&window, cx), [1, 3]);
 
     caret_at(&window, 0, cx);
     window.run_command(NEXT, cx);
-    wait_until(cx, |cx| caret(&window, cx) == 2);
+    wait_until_eq(cx, |cx| caret(&window, cx), 2);
     window.run_command(NEXT, cx);
-    wait_until(cx, |cx| caret(&window, cx) == 6);
+    wait_until_eq(cx, |cx| caret(&window, cx), 6);
     window.run_command(NEXT, cx);
-    wait_until(cx, |cx| caret(&window, cx) == 2);
+    wait_until_eq(cx, |cx| caret(&window, cx), 2);
 
     window.run_command(PREVIOUS, cx);
-    wait_until(cx, |cx| caret(&window, cx) == 6);
+    wait_until_eq(cx, |cx| caret(&window, cx), 6);
     window.run_command(PREVIOUS, cx);
-    wait_until(cx, |cx| caret(&window, cx) == 2);
+    wait_until_eq(cx, |cx| caret(&window, cx), 2);
 }
 
 /// The lines of the bookmarks in the stored record, in order.
@@ -124,12 +128,12 @@ fn a_bookmark_returns_when_its_file_opens_again(cx: &mut TestAppContext) {
     let (_product, window, directory) = show("one\ntwo\nthree\n", cx);
     caret_at(&window, 5, cx);
     window.run_command(TOGGLE, cx);
-    wait_until(cx, |cx| lines(&window, cx) == [1]);
+    wait_until_eq(cx, |cx| lines(&window, cx), [1]);
 
     window.run_command(CLOSE_TAB, cx);
     wait_until(cx, |cx| window.editors(cx).is_empty());
     window.open_path(&directory.path().join("file.txt"), cx);
-    wait_until(cx, |cx| lines(&window, cx) == [1]);
+    wait_until_eq(cx, |cx| lines(&window, cx), [1]);
 }
 
 #[gpui::test]
@@ -137,17 +141,17 @@ fn bookmarks_survive_a_reload_at_the_lines_unsaved_edits_moved_them_to(cx: &mut 
     let (product, window, _directory) = show("one\ntwo\nthree\n", cx);
     caret_at(&window, 5, cx);
     window.run_command(TOGGLE, cx);
-    wait_until(cx, |cx| lines(&window, cx) == [1]);
+    wait_until_eq(cx, |cx| lines(&window, cx), [1]);
     caret_at(&window, 0, cx);
     window.type_input("zero\n", cx);
-    wait_until(cx, |cx| lines(&window, cx) == [2]);
-    wait_until(cx, |_| stored_lines(&product) == [2.0]);
+    wait_until_eq(cx, |cx| lines(&window, cx), [2]);
+    wait_until_eq(cx, |_| stored_lines(&product), [2.0]);
 
     // The dirty document stays open while the package starts again.
     product.stop_package(OWNER, cx);
     wait_until(cx, |cx| lines(&window, cx).is_empty());
     product.reload_packages(cx);
-    wait_until(cx, |cx| lines(&window, cx) == [2]);
+    wait_until_eq(cx, |cx| lines(&window, cx), [2]);
 }
 
 #[gpui::test]
@@ -155,18 +159,18 @@ fn closing_without_saving_returns_bookmarks_to_the_saved_lines(cx: &mut TestAppC
     let (product, window, directory) = show("one\ntwo\nthree\n", cx);
     caret_at(&window, 5, cx);
     window.run_command(TOGGLE, cx);
-    wait_until(cx, |cx| lines(&window, cx) == [1]);
+    wait_until_eq(cx, |cx| lines(&window, cx), [1]);
     caret_at(&window, 0, cx);
     window.type_input("zero\n", cx);
-    wait_until(cx, |cx| lines(&window, cx) == [2]);
+    wait_until_eq(cx, |cx| lines(&window, cx), [2]);
 
     let close = window.start_command(CLOSE_TAB, cx);
     wait_until(cx, |cx| cx.has_pending_prompt());
     cx.simulate_prompt_answer("Don't Save");
     close.finish(cx);
-    wait_until(cx, |_| stored_lines(&product) == [1.0]);
+    wait_until_eq(cx, |_| stored_lines(&product), [1.0]);
     window.open_path(&directory.path().join("file.txt"), cx);
-    wait_until(cx, |cx| lines(&window, cx) == [1]);
+    wait_until_eq(cx, |cx| lines(&window, cx), [1]);
 }
 
 #[gpui::test]
@@ -188,7 +192,7 @@ fn a_shorter_file_clamps_a_bookmark_to_its_last_line(cx: &mut TestAppContext) {
     window.tree(VIEW, cx);
     window.open_path(&path, cx);
     window.focus_document(cx);
-    wait_until(cx, |cx| lines(&window, cx) == [2]);
+    wait_until_eq(cx, |cx| lines(&window, cx), [2]);
 }
 
 #[gpui::test]
@@ -204,7 +208,7 @@ fn a_renamed_file_keeps_its_bookmark(cx: &mut TestAppContext) {
     window.focus_document(cx);
     caret_at(&window, 5, cx);
     window.run_command(TOGGLE, cx);
-    wait_until(cx, |cx| lines(&window, cx) == [1]);
+    wait_until_eq(cx, |cx| lines(&window, cx), [1]);
 
     tree.focus(cx);
     window.press("f2", cx);
@@ -212,7 +216,7 @@ fn a_renamed_file_keeps_its_bookmark(cx: &mut TestAppContext) {
     window.type_input("moved", cx);
     window.press("enter", cx);
     wait_until(cx, |_| directory.path().join("moved.txt").is_file());
-    wait_until(cx, |cx| lines(&window, cx) == [1]);
+    wait_until_eq(cx, |cx| lines(&window, cx), [1]);
     wait_until(cx, |_| {
         product
             .stored_record(OWNER, "bookmarks")
@@ -342,10 +346,10 @@ fn a_row_and_a_group_remove_their_bookmarks(cx: &mut TestAppContext) {
     });
 
     tree.invoke("group:workspace", REMOVE_ALL, cx);
-    wait_until(cx, |cx| tree.labels(cx) == ["Current file", "2 · two"]);
+    wait_until_eq(cx, |cx| tree.labels(cx), ["Current file", "2 · two"]);
 
     tree.invoke("group:current", REMOVE_ALL, cx);
-    wait_until(cx, |cx| tree.labels(cx) == ["No bookmarks"]);
+    wait_until_eq(cx, |cx| tree.labels(cx), ["No bookmarks"]);
     wait_until(cx, |cx| lines(&window, cx).is_empty());
 }
 
@@ -353,11 +357,11 @@ fn a_row_and_a_group_remove_their_bookmarks(cx: &mut TestAppContext) {
 fn the_tool_window_updates_after_a_toggle_in_an_editor(cx: &mut TestAppContext) {
     let (_product, window, _root, _outside) = show_empty(cx);
     let tree = tool_tree(&window, cx);
-    wait_until(cx, |cx| tree.labels(cx) == ["No bookmarks"]);
+    wait_until_eq(cx, |cx| tree.labels(cx), ["No bookmarks"]);
 
     caret_at(&window, 4, cx);
     window.run_command(TOGGLE, cx);
-    wait_until(cx, |cx| tree.labels(cx) == ["Current file", "2 · two"]);
+    wait_until_eq(cx, |cx| tree.labels(cx), ["Current file", "2 · two"]);
 }
 
 #[gpui::test]
@@ -365,7 +369,7 @@ fn the_generated_toggle_command_shows_the_tool_window(cx: &mut TestAppContext) {
     let (_product, window, _root, _outside) = show_empty(cx);
     window.run_command("builtin.bookmarks.toggle", cx);
     let tree = window.tree(VIEW, cx);
-    wait_until(cx, |cx| tree.labels(cx) == ["No bookmarks"]);
+    wait_until_eq(cx, |cx| tree.labels(cx), ["No bookmarks"]);
 }
 
 fn show_empty(
@@ -391,11 +395,11 @@ fn opening_a_row_from_the_tool_window_makes_its_file_current(cx: &mut TestAppCon
             .first()
             .is_some_and(|label| label == "Current file")
     });
-    wait_until(cx, |cx| tree.labels(cx)[1] == "3 · z");
+    wait_until_eq(cx, |cx| tree.labels(cx)[1].clone(), "3 · z");
 
     // The click leaves the tool window focused.
     tree.gesture("2 · two", "click", cx);
-    wait_until(cx, |cx| tree.labels(cx)[1] == "2 · two");
+    wait_until_eq(cx, |cx| tree.labels(cx)[1].clone(), "2 · two");
 }
 
 const SHOW: &str = "bookmarks.show";
@@ -405,7 +409,7 @@ fn the_picker_lists_sections_previews_and_opens(cx: &mut TestAppContext) {
     let (_product, window, _root, _outside) = seeded(cx);
     let command = window.start_command(SHOW, cx);
     // Rows come in section order: current file, workspace, other.
-    wait_until(cx, |cx| window.picker_labels(cx) == ["two", "z", "c"]);
+    wait_until_eq(cx, |cx| window.picker_labels(cx), ["two", "z", "c"]);
 
     // Highlighting a row previews its file at the bookmark.
     window.press("down", cx);
@@ -418,7 +422,7 @@ fn the_picker_lists_sections_previews_and_opens(cx: &mut TestAppContext) {
 
     // Filtering narrows within the sections.
     window.type_input("c", cx);
-    wait_until(cx, |cx| window.picker_labels(cx) == ["c"]);
+    wait_until_eq(cx, |cx| window.picker_labels(cx), ["c"]);
 
     // Enter opens the file at the line.
     window.press("enter", cx);
@@ -436,17 +440,17 @@ fn the_picker_lists_sections_previews_and_opens(cx: &mut TestAppContext) {
 fn the_picker_removes_a_bookmark_and_reopens(cx: &mut TestAppContext) {
     let (product, window, _root, _outside) = seeded(cx);
     let command = window.start_command(SHOW, cx);
-    wait_until(cx, |cx| window.picker_labels(cx).len() == 3);
+    wait_until_eq(cx, |cx| window.picker_labels(cx).len(), 3);
     window.press("secondary-k", cx);
-    wait_until(cx, |cx| window.picker_labels(cx) == ["Remove"]);
+    wait_until_eq(cx, |cx| window.picker_labels(cx), ["Remove"]);
     window.press("enter", cx);
-    wait_until(cx, |cx| window.picker_labels(cx) == ["z", "c"]);
+    wait_until_eq(cx, |cx| window.picker_labels(cx), ["z", "c"]);
     window.press("escape", cx);
     wait_until(cx, |cx| !window.transient_open(cx));
     command.finish(cx);
     window.run_command(CLOSE_TAB, cx);
     // Closing the file settles the stored record.
-    wait_until(cx, |_| stored_lines(&product) == [2.0, 0.0]);
+    wait_until_eq(cx, |_| stored_lines(&product), [2.0, 0.0]);
 }
 
 #[gpui::test]
@@ -455,7 +459,7 @@ fn escape_after_a_preview_restores_the_original_file_and_closes_the_preview(
 ) {
     let (_product, window, _root, _outside) = seeded(cx);
     let command = window.start_command(SHOW, cx);
-    wait_until(cx, |cx| window.picker_labels(cx) == ["two", "z", "c"]);
+    wait_until_eq(cx, |cx| window.picker_labels(cx), ["two", "z", "c"]);
     window.press("down", cx);
     wait_until(cx, |cx| {
         window

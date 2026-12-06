@@ -4,7 +4,7 @@ use gpui::TestAppContext;
 
 use super::bundled::only;
 use super::projects::file_uri;
-use knot::test_support::{TestProduct, wait_until};
+use knot::test_support::{TestProduct, wait_until, wait_until_eq};
 
 const KEY: &str = if cfg!(target_os = "macos") {
     "secondary-p"
@@ -100,7 +100,7 @@ fn ctrl_g_previews_and_keeps_a_typed_line_in_the_editor(cx: &mut TestAppContext)
     wait_until(cx, |cx| editor.transient_open(cx));
     editor.type_input("3:7", cx);
     // The caret moves while typing, after "three ".
-    wait_until(cx, |cx| editor.caret(cx) == target);
+    wait_until_eq(cx, |cx| editor.caret(cx), target);
     editor.press_unsettled("<cr>", cx);
     wait_until(cx, |cx| !editor.transient_open(cx));
     assert_eq!(editor.caret(cx), target);
@@ -109,7 +109,7 @@ fn ctrl_g_previews_and_keeps_a_typed_line_in_the_editor(cx: &mut TestAppContext)
     editor.press_unsettled("<c-g>", cx);
     wait_until(cx, |cx| editor.transient_open(cx));
     editor.type_input("1", cx);
-    wait_until(cx, |cx| editor.caret(cx) == 0);
+    wait_until_eq(cx, |cx| editor.caret(cx), 0);
     editor.press_unsettled("<esc>", cx);
     wait_until(cx, |cx| {
         !editor.transient_open(cx) && editor.caret(cx) == target
@@ -124,7 +124,7 @@ fn a_bare_line_in_the_files_tab_previews_and_escape_restores(cx: &mut TestAppCon
     editor.press_unsettled(PICKER_KEYSTROKE, cx);
     wait_until(cx, |cx| editor.transient_open(cx));
     editor.type_input(":2", cx);
-    wait_until(cx, |cx| editor.caret(cx) == "one\n".len());
+    wait_until_eq(cx, |cx| editor.caret(cx), "one\n".len());
     editor.press_unsettled("<esc>", cx);
     wait_until(cx, |cx| !editor.transient_open(cx) && editor.caret(cx) == 0);
 }

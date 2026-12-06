@@ -131,7 +131,7 @@ Excluded: changing how the product runs git for users; CI retries.
    `files.rs` pending watch, `session_tests.rs` restart, and `knot-process`
    `lib.rs`.
 
-10. **Waits that explain themselves, outside vcs.**
+10. 🚧 **Waits that explain themselves, outside vcs.**
     - Deliverables: `wait_until` calls that compare a value use
       `wait_until_eq`; the hand-rolled deadline loops (`recovery.rs:671,729`,
       `terminal.rs:1118,1873,1955`, `engine_tests.rs:492,1237`,
@@ -140,6 +140,9 @@ Excluded: changing how the product runs git for users; CI retries.
       awaited.
     - Validation: the suites pass; a deliberately wrong expectation prints
       expected and observed values.
+    - Scope note: `storage.rs` loops poll a boolean or a file on another
+      process and keep their messages; `engine_tests.rs` loops now print
+      expected and observed.
     - Review gate: none.
 
 11. **No silent skips.**

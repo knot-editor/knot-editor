@@ -1,7 +1,7 @@
 //! Vim's `:e` lists the files Go to File provides, in the real editor. An
 //! open Ex line keeps Vim busy, so keys go through `press_unsettled`.
 use gpui::TestAppContext;
-use knot::test_support::{TestEditor, TestProduct, wait_until};
+use knot::test_support::{TestEditor, TestProduct, wait_until, wait_until_eq};
 
 const ENABLE: &str = r#"import { settings } from "knot";
 await settings.set("vim.enabled", true);
@@ -76,7 +76,7 @@ fn fixture(with_files: bool, cx: &mut TestAppContext) -> Fixture {
 }
 
 fn opened(fixture: &Fixture, text: &str, cx: &mut TestAppContext) {
-    wait_until(cx, |cx| fixture.editor.active_text(cx) == text);
+    wait_until_eq(cx, |cx| fixture.editor.active_text(cx), text);
 }
 
 #[gpui::test]
@@ -199,7 +199,7 @@ fn an_existing_target_needs_a_bang(cx: &mut TestAppContext) {
     });
     assert_eq!(read(&fixture, "src/main.rs"), "fn main() {}");
     fixture.editor.press_unsettled(":w! src/main.rs<cr>", cx);
-    wait_until(cx, |_| read(&fixture, "src/main.rs") == "# readme!");
+    wait_until_eq(cx, |_| read(&fixture, "src/main.rs"), "# readme!");
     fixture
         .editor
         .press_unsettled(":sav src/ui/button.rs<cr>", cx);
@@ -222,7 +222,7 @@ fn sav_writes_the_document_and_becomes_the_new_file(cx: &mut TestAppContext) {
     fixture.editor.press("A!<esc>", cx);
     fixture.editor.press_unsettled(":sav notes.md<cr>", cx);
     wait_until(cx, |_| fixture.directory.join("notes.md").exists());
-    wait_until(cx, |cx| fixture.editor.active_title(cx) == "notes.md");
+    wait_until_eq(cx, |cx| fixture.editor.active_title(cx), "notes.md");
     assert_eq!(read(&fixture, "notes.md"), "# readme!");
     assert_eq!(read(&fixture, "README.md"), "# readme");
     assert!(!fixture.editor.active_is_dirty(cx));
@@ -232,7 +232,7 @@ fn sav_writes_the_document_and_becomes_the_new_file(cx: &mut TestAppContext) {
 fn w_with_a_path_names_an_untitled_document(cx: &mut TestAppContext) {
     let fixture = fixture(false, cx);
     fixture.editor.press_unsettled(":w fresh.txt<cr>", cx);
-    wait_until(cx, |cx| fixture.editor.active_title(cx) == "fresh.txt");
+    wait_until_eq(cx, |cx| fixture.editor.active_title(cx), "fresh.txt");
     assert_eq!(read(&fixture, "fresh.txt"), "scratch");
     assert!(!fixture.editor.active_is_dirty(cx));
 }

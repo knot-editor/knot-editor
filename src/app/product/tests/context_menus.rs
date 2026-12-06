@@ -223,7 +223,7 @@ fn closing_the_tabs_to_the_right_prompts_for_the_dirty_ones(cx: &mut TestAppCont
     press(&window, native_window, "down enter", cx);
     crate::test_support::wait_until(cx, |cx| cx.has_pending_prompt());
     cx.simulate_prompt_answer("Don't Save");
-    crate::test_support::wait_until(cx, |cx| tab_documents(&window, cx).len() == 2);
+    crate::test_support::wait_until_eq(cx, |cx| tab_documents(&window, cx).len(), 2);
     assert_eq!(tab_documents(&window, cx), [a, b]);
 }
 

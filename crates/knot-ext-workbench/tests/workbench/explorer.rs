@@ -6,7 +6,9 @@ use gpui::TestAppContext;
 
 use super::bundled::only;
 use super::projects::file_uri;
-use knot::test_support::{CommandOutcome, TestProduct, TestTree, TestWindow, wait_until};
+use knot::test_support::{
+    CommandOutcome, TestProduct, TestTree, TestWindow, wait_until, wait_until_eq,
+};
 
 const VIEW: &str = "builtin.explorer";
 
@@ -67,7 +69,7 @@ impl Explorer {
 
     #[track_caller]
     fn wait_for_labels(&self, labels: &[&str], cx: &mut TestAppContext) {
-        wait_until(cx, |cx| self.tree.labels(cx) == labels);
+        wait_until_eq(cx, |cx| self.tree.labels(cx), labels);
     }
 }
 
@@ -101,7 +103,7 @@ fn a_window_without_roots_shows_an_open_folder_row(cx: &mut TestAppContext) {
     let product = TestProduct::launch(only(&["@knot/explorer"]), cx);
     let window = product.active_window(cx);
     let tree = window.tree(VIEW, cx);
-    wait_until(cx, |cx| tree.labels(cx) == ["Open Folder…"]);
+    wait_until_eq(cx, |cx| tree.labels(cx), ["Open Folder…"]);
 }
 
 #[gpui::test]
@@ -139,7 +141,7 @@ fn click_previews_and_middle_click_open_tabs_keeping_focus_and_double_click_or_e
     // A middle click opens a regular tab and leaves the explorer focused.
     tree.focus(cx);
     tree.gesture("guide.md", "middleClick", cx);
-    wait_until(cx, |cx| window.document_tabs(cx).len() == 2);
+    wait_until_eq(cx, |cx| window.document_tabs(cx).len(), 2);
     assert_eq!(window.document_tabs(cx)[1], ("guide.md".to_owned(), false));
     assert!(
         tree.is_focused(cx),
@@ -162,7 +164,7 @@ fn click_previews_and_middle_click_open_tabs_keeping_focus_and_double_click_or_e
         cx,
     );
     tree.gesture("main.rs", "enter", cx);
-    wait_until(cx, |cx| window.document_tabs(cx).len() == 3);
+    wait_until_eq(cx, |cx| window.document_tabs(cx).len(), 3);
     assert_eq!(window.document_tabs(cx)[2], ("main.rs".to_owned(), false));
     assert!(window.editor_focused(cx));
 }
@@ -349,7 +351,7 @@ fn the_active_file_is_revealed_automatically_and_on_command(cx: &mut TestAppCont
     let (window, tree) = (&explorer.window, &explorer.tree);
 
     window.open_path(&directory.path().join("app/src/main.rs"), cx);
-    wait_until(cx, |cx| tree.selected(cx).as_deref() == Some("main.rs"));
+    wait_until_eq(cx, |cx| tree.selected(cx), Some("main.rs".to_owned()));
     assert_eq!(
         tree.labels(cx),
         [
@@ -371,7 +373,7 @@ fn the_active_file_is_revealed_automatically_and_on_command(cx: &mut TestAppCont
         window.run_command("explorer.reveal-active-file", cx),
         CommandOutcome::Completed
     );
-    wait_until(cx, |cx| tree.selected(cx).as_deref() == Some("main.rs"));
+    wait_until_eq(cx, |cx| tree.selected(cx), Some("main.rs".to_owned()));
     assert!(tree.is_focused(cx));
 }
 
@@ -476,7 +478,7 @@ fn new_file_creates_missing_folders_opens_a_tab_and_validates_the_name(cx: &mut 
     wait_until(cx, |cx| {
         window.document_tabs(cx) == [("new.txt".to_owned(), false)]
     });
-    wait_until(cx, |cx| tree.selected(cx).as_deref() == Some("new.txt"));
+    wait_until_eq(cx, |cx| tree.selected(cx), Some("new.txt".to_owned()));
     assert!(tree.labels(cx).contains(&"deep/er".to_owned()));
 }
 
@@ -504,7 +506,7 @@ fn rename_selects_the_stem_and_open_documents_follow(cx: &mut TestAppContext) {
     explorer.wait_for_labels(&["app", "docs", "src", "README.md"], cx);
     let (window, tree) = (&explorer.window, &explorer.tree);
     window.open_path(&directory.path().join("app/README.md"), cx);
-    wait_until(cx, |cx| tree.selected(cx).as_deref() == Some("README.md"));
+    wait_until_eq(cx, |cx| tree.selected(cx), Some("README.md".to_owned()));
 
     // F2 renames the selected row; typing replaces the stem only.
     tree.focus(cx);
@@ -519,7 +521,7 @@ fn rename_selects_the_stem_and_open_documents_follow(cx: &mut TestAppContext) {
     wait_until(cx, |cx| {
         window.document_tabs(cx) == [("NOTES.md".to_owned(), false)]
     });
-    wait_until(cx, |cx| tree.selected(cx).as_deref() == Some("NOTES.md"));
+    wait_until_eq(cx, |cx| tree.selected(cx), Some("NOTES.md".to_owned()));
 
     // A folder is selected whole, and an existing name is refused.
     tree.focus(cx);
@@ -597,7 +599,7 @@ fn tab_menu_items_act_on_the_clicked_tab_not_the_active_file(cx: &mut TestAppCon
     let (window, tree) = (&explorer.window, &explorer.tree);
     window.open_path(&directory.path().join("app/src/main.rs"), cx);
     window.open_path(&directory.path().join("app/README.md"), cx);
-    wait_until(cx, |cx| window.document_tabs(cx).len() == 2);
+    wait_until_eq(cx, |cx| window.document_tabs(cx).len(), 2);
 
     // Focus the tree, so the clicked tab is unfocused: the items must still
     // read the clicked tab's document instead of the active file.
@@ -626,12 +628,12 @@ fn tab_menu_items_act_on_the_clicked_tab_not_the_active_file(cx: &mut TestAppCon
 
     // Revealing the clicked tab selects its file in the tree. The active
     // tab's own auto-reveal settles first, so it cannot land after this one.
-    wait_until(cx, |cx| tree.selected(cx).as_deref() == Some("README.md"));
+    wait_until_eq(cx, |cx| tree.selected(cx), Some("README.md".to_owned()));
     assert_eq!(
         window.run_tab_command(0, "explorer.reveal-active-file", cx),
         CommandOutcome::Completed
     );
-    wait_until(cx, |cx| tree.selected(cx).as_deref() == Some("main.rs"));
+    wait_until_eq(cx, |cx| tree.selected(cx), Some("main.rs".to_owned()));
     assert!(tree.is_focused(cx));
 
     // Reveal in Finder opens the operating system's file manager, so the
@@ -644,7 +646,7 @@ fn tab_menu_items_are_unavailable_on_untitled_documents(cx: &mut TestAppContext)
     let explorer = Explorer::start(&[&directory.path().join("app")], cx);
     explorer.wait_for_labels(&["app", "docs", "src", "README.md"], cx);
     explorer.window.new_document(cx);
-    wait_until(cx, |cx| explorer.window.document_tabs(cx).len() == 1);
+    wait_until_eq(cx, |cx| explorer.window.document_tabs(cx).len(), 1);
     for command in [
         "file.copy-path",
         "file.copy-relative-path",
@@ -708,14 +710,14 @@ fn a_document_saved_under_a_new_name_is_selected_in_the_explorer(cx: &mut TestAp
     explorer.wait_for_labels(&["app", "docs", "src", "README.md"], cx);
     let (window, tree) = (&explorer.window, &explorer.tree);
     window.open_path(&directory.path().join("app/src/main.rs"), cx);
-    wait_until(cx, |cx| tree.selected(cx).as_deref() == Some("main.rs"));
+    wait_until_eq(cx, |cx| tree.selected(cx), Some("main.rs".to_owned()));
 
     window.focus_document(cx);
     assert_eq!(
         window.run_command("test.save-to", cx),
         CommandOutcome::Completed
     );
-    wait_until(cx, |cx| tree.selected(cx).as_deref() == Some("renamed.rs"));
+    wait_until_eq(cx, |cx| tree.selected(cx), Some("renamed.rs".to_owned()));
 }
 
 #[gpui::test]
@@ -727,7 +729,7 @@ fn a_copy_made_while_a_cut_is_pasted_stays_to_paste_next(cx: &mut TestAppContext
     let (product, window, tree) = (&explorer.product, &explorer.window, &explorer.tree);
     let start = |row: &str, command: &str, cx: &mut TestAppContext| {
         tree.gesture(row, "click", cx);
-        wait_until(cx, |cx| tree.selected(cx).as_deref() == Some(row));
+        wait_until_eq(cx, |cx| tree.selected(cx), Some(row.to_owned()));
         tree.focus(cx);
         window.start_command(command, cx)
     };
@@ -830,7 +832,7 @@ fn file_commands_act_on_the_focused_editors_file(cx: &mut TestAppContext) {
     explorer.wait_for_labels(&["app", "docs", "src", "README.md"], cx);
     let window = &explorer.window;
     window.open_path(&directory.path().join("app/src/main.rs"), cx);
-    wait_until(cx, |cx| window.document_tabs(cx).len() == 1);
+    wait_until_eq(cx, |cx| window.document_tabs(cx).len(), 1);
     assert_eq!(
         window.run_command("file.copy-relative-path", cx),
         CommandOutcome::Completed
@@ -843,7 +845,7 @@ fn file_commands_act_on_the_focused_editors_file(cx: &mut TestAppContext) {
     assert_eq!(clipboard(cx), Some("main.rs".to_owned()));
 
     window.new_document(cx);
-    wait_until(cx, |cx| window.document_tabs(cx).len() == 2);
+    wait_until_eq(cx, |cx| window.document_tabs(cx).len(), 2);
     assert_eq!(
         window.run_command("file.copy-path", cx),
         CommandOutcome::Unavailable

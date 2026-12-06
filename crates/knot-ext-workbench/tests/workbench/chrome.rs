@@ -3,24 +3,24 @@ use gpui::TestAppContext;
 
 use super::bundled::only;
 use super::projects::file_uri;
-use knot::test_support::{CommandOutcome, TestProduct, wait_until};
+use knot::test_support::{CommandOutcome, TestProduct, wait_until, wait_until_eq};
 
 #[gpui::test]
 fn the_items_follow_the_selection_and_the_document_of_the_status_target(cx: &mut TestAppContext) {
     let product = TestProduct::start(only(&["@knot/chrome"]), cx);
     let editor = product.windowed_editor("one\ntwo\nthree é\n", cx);
     let right = |cx: &mut TestAppContext| editor.status(cx).1;
-    wait_until(cx, |cx| right(cx).len() == 3);
+    wait_until_eq(cx, |cx| right(cx).len(), 3);
     assert_eq!(right(cx), ["Ln 1, Col 1", "Spaces: 4", "Plain Text"]);
 
     editor.select(6, 6, cx);
-    wait_until(cx, |cx| right(cx)[0] == "Ln 2, Col 3");
+    wait_until_eq(cx, |cx| right(cx)[0].clone(), "Ln 2, Col 3");
     editor.select(0, 3, cx);
-    wait_until(cx, |cx| right(cx)[0] == "Ln 1, Col 4 (3 selected)");
+    wait_until_eq(cx, |cx| right(cx)[0].clone(), "Ln 1, Col 4 (3 selected)");
 
     // A document-scoped indentation write reaches the bar without a listener.
     editor.set_setting("editor.insertSpaces", false.into(), cx);
-    wait_until(cx, |cx| right(cx)[1] == "Tab Size: 4");
+    wait_until_eq(cx, |cx| right(cx)[1].clone(), "Tab Size: 4");
 }
 
 #[gpui::test]
@@ -56,7 +56,7 @@ fn the_tab_menu_closes_splits_and_lists_file_commands_for_the_clicked_tab(cx: &m
     assert_eq!(editor.tab_titles(cx).len(), 3);
     editor.right_click_tab(0, cx);
     editor.press_in_menu("down down down enter", cx);
-    wait_until(cx, |cx| editor.tab_titles(cx).len() == 1);
+    wait_until_eq(cx, |cx| editor.tab_titles(cx).len(), 1);
 }
 
 #[gpui::test]
@@ -122,7 +122,7 @@ fn new_terminal_opens_in_the_terminal_window_in_the_root_of_the_last_document(
 
     // From a focused terminal, the next one starts where that shell is.
     window.run_command("terminal.new", cx);
-    wait_until(cx, |cx| window.terminals(TERMINAL, cx).len() == 2);
+    wait_until_eq(cx, |cx| window.terminals(TERMINAL, cx).len(), 2);
     assert_eq!(
         window.terminals(TERMINAL, cx)[1]
             .1
@@ -196,7 +196,7 @@ fn showing_the_empty_terminal_window_opens_a_terminal_and_toggle_hides_it(cx: &m
     assert!(!window.tool_shown(TERMINAL, cx));
 
     window.click_tool_button(TERMINAL, cx);
-    wait_until(cx, |cx| window.terminals(TERMINAL, cx).len() == 1);
+    wait_until_eq(cx, |cx| window.terminals(TERMINAL, cx).len(), 1);
     assert!(window.tool_shown(TERMINAL, cx));
 
     // The toggle hides the focused window, keeping its shell, and shows it again.
@@ -215,13 +215,13 @@ fn terminals_in_the_terminal_window_and_the_editor_return_after_a_restart(cx: &m
     let window = product.active_window(cx);
     window.set_roots(&[&file_uri(temp.path())], cx);
     window.run_command("terminal.new", cx);
-    wait_until(cx, |cx| window.terminals(TERMINAL, cx).len() == 1);
+    wait_until_eq(cx, |cx| window.terminals(TERMINAL, cx).len(), 1);
     window.run_command("terminal.new-in-center", cx);
-    wait_until(cx, |cx| window.terminals(TERMINAL, cx).len() == 2);
+    wait_until_eq(cx, |cx| window.terminals(TERMINAL, cx).len(), 2);
 
     product.relaunch_restoring(&[&window], cx);
     let restored = product.active_window(cx);
-    wait_until(cx, |cx| restored.terminals(TERMINAL, cx).len() == 2);
+    wait_until_eq(cx, |cx| restored.terminals(TERMINAL, cx).len(), 2);
     let mut homes = restored
         .terminals(TERMINAL, cx)
         .into_iter()

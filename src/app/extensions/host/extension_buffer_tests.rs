@@ -305,5 +305,5 @@ fn emptying_a_persisted_buffer_stores_nothing(cx: &mut TestAppContext) {
 
 /// Wait for a write on the storage executor to land.
 fn wait_for_record(data: &Path, record: &str, expected: Option<&str>, cx: &mut TestAppContext) {
-    crate::test_support::wait_until(cx, |_| stored(data, record).as_deref() == expected);
+    crate::test_support::wait_until_eq(cx, |_| stored(data, record), expected.map(str::to_owned));
 }

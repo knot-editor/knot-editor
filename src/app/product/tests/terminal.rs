@@ -2,7 +2,7 @@
 use super::*;
 use crate::app::documents::DocumentDirty;
 use crate::app::product::relocate::TabRelocationSource;
-use crate::test_support::{settle, wait_until_eq};
+use crate::test_support::{settle, wait_until, wait_until_eq};
 
 fn capture_active_tab(window: &Entity<KnotWindow>, cx: &TestAppContext) -> TabRelocationSource {
     cx.read(|cx| {
@@ -1053,10 +1053,7 @@ async fn stale_terminal_relocation_is_rejected(cx: &mut TestAppContext) {
 #[gpui::test]
 async fn process_exit_during_terminal_handoff_keeps_final_grid(cx: &mut TestAppContext) {
     use knot_terminal::{PtyOptions, Shell};
-    use std::{
-        thread,
-        time::{Duration, Instant},
-    };
+    use std::{thread, time::Duration};
 
     #[cfg(windows)]
     let shell = Shell::new(
@@ -1117,23 +1114,14 @@ async fn process_exit_during_terminal_handoff_keeps_final_grid(cx: &mut TestAppC
         open_tab_transfer_window(cx)
     });
     assert_eq!(outcome, CommandOutcome::Completed);
-    let deadline = Instant::now() + Duration::from_secs(5);
-    loop {
-        settle(cx);
-        if cx.read(|cx| {
+    wait_until(cx, |cx| {
+        cx.read(|cx| {
             matches!(
                 session.read(cx).status(),
                 crate::app::terminal::session::TerminalStatus::Exited(_)
             )
-        }) {
-            break;
-        }
-        assert!(
-            Instant::now() < deadline,
-            "terminal did not exit after handoff"
-        );
-        thread::sleep(Duration::from_millis(5));
-    }
+        })
+    });
     cx.read(|cx| {
         assert!(matches!(
             session.read(cx).status(),
@@ -1872,16 +1860,7 @@ fn a_program_title_labels_the_tab_and_rename_wins(cx: &mut TestAppContext) {
         });
     };
     let wait_for_label = |expected: &str, cx: &mut TestAppContext| {
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
-        while label(cx).as_deref() != Some(expected) {
-            assert!(
-                std::time::Instant::now() < deadline,
-                "label {:?}",
-                label(cx)
-            );
-            settle(cx);
-            std::thread::sleep(std::time::Duration::from_millis(10));
-        }
+        wait_until_eq(cx, |cx| label(cx), Some(expected.to_owned()));
     };
 
     send_title(b"vim: notes", cx);
@@ -1964,12 +1943,7 @@ fn a_bell_marks_background_tabs_and_hidden_tool_windows(cx: &mut TestAppContext)
     let marked =
         |id, cx: &TestAppContext| cx.read(|cx| window.read(cx).workbench.read(cx).bell_marked(id));
     let wait_for_mark = |id, cx: &mut TestAppContext| {
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
-        while !marked(id, cx) {
-            assert!(std::time::Instant::now() < deadline, "no mark");
-            settle(cx);
-            std::thread::sleep(std::time::Duration::from_millis(10));
-        }
+        wait_until_eq(cx, |cx| marked(id, cx), true);
     };
     let has_selector = |selector: String, cx: &mut TestAppContext| {
         let selector: &'static str = Box::leak(selector.into_boxed_str());
@@ -2046,21 +2020,16 @@ fn a_terminal_notification_becomes_a_notice_that_shows_the_terminal(cx: &mut Tes
         });
     };
     let notices = |count: usize, cx: &mut TestAppContext| {
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
-        loop {
-            settle(cx);
-            let notices = cx.read(|cx| {
+        let terminal_notices = |cx: &mut TestAppContext| {
+            cx.read(|cx| {
                 let store = &cx.global::<ApplicationNotifications>().0;
                 let mut terminal = store.notices().to_vec();
                 terminal.retain(|notice| notice.target.is_some());
                 terminal
-            });
-            if notices.len() == count {
-                return notices;
-            }
-            assert!(std::time::Instant::now() < deadline, "notices: {notices:?}");
-            std::thread::sleep(std::time::Duration::from_millis(10));
-        }
+            })
+        };
+        wait_until_eq(cx, |cx| terminal_notices(cx).len(), count);
+        terminal_notices(cx)
     };
 
     // A notification raises a notice even from the shown terminal; without a

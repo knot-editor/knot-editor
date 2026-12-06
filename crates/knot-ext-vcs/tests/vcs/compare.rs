@@ -543,13 +543,13 @@ fn revealing_lines_on_either_side_reveals_the_same_lines_on_the_other(cx: &mut T
     let window = open_long(&product, cx);
     wait_until(cx, |cx| !hidden(&window, cx)[0].is_empty());
     window.reveal_composite_fold(0, FoldReveal::Below, cx);
-    wait_until(cx, |cx| hidden(&window, cx)[1][0] == (0..5));
+    wait_until_eq(cx, |cx| hidden(&window, cx)[1][0].clone(), 0..5);
     assert_eq!(
         hidden(&window, cx),
         [vec![0..5, 13..101], vec![0..5, 23..111]]
     );
     window.reveal_composite_fold(1, FoldReveal::Below, cx);
-    wait_until(cx, |cx| hidden(&window, cx)[0][0] == (0..3));
+    wait_until_eq(cx, |cx| hidden(&window, cx)[0][0].clone(), 0..3);
     assert_eq!(
         hidden(&window, cx),
         [vec![0..3, 13..101], vec![0..3, 23..111]]
@@ -563,7 +563,7 @@ fn the_toolbar_button_expands_every_run_and_then_collapses_them_afresh(cx: &mut 
     let window = open_long(&product, cx);
     wait_until(cx, |cx| !hidden(&window, cx)[0].is_empty());
     window.reveal_composite_fold(0, FoldReveal::Below, cx);
-    wait_until(cx, |cx| hidden(&window, cx)[1][0] == (0..5));
+    wait_until_eq(cx, |cx| hidden(&window, cx)[1][0].clone(), 0..5);
     run(&window, "diff.toggleCollapseUnchanged", cx);
     wait_until(cx, |cx| {
         hidden(&window, cx) == [vec![0..0; 0], vec![0..0; 0]]

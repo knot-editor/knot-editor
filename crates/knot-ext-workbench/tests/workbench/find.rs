@@ -2,7 +2,7 @@
 use gpui::TestAppContext;
 
 use super::bundled::only;
-use knot::test_support::{TestEditor, TestProduct, wait_until};
+use knot::test_support::{TestEditor, TestProduct, wait_until, wait_until_eq};
 
 const FIND: &str = if cfg!(target_os = "macos") {
     "<d-f>"
@@ -27,7 +27,7 @@ fn message(editor: &TestEditor, cx: &mut TestAppContext) -> Option<String> {
 }
 
 fn wait_for_message(editor: &TestEditor, expected: &str, cx: &mut TestAppContext) {
-    wait_until(cx, |cx| message(editor, cx).as_deref() == Some(expected));
+    wait_until_eq(cx, |cx| message(editor, cx), Some(expected.to_owned()));
 }
 
 fn open_with(editor: &TestEditor, query: &str, cx: &mut TestAppContext) {
@@ -97,7 +97,7 @@ fn escape_closes_the_bar_and_clears_the_highlights(cx: &mut TestAppContext) {
     // With the bar closed, the next key finds from the caret with no bar.
     editor.select(0, 0, cx);
     editor.press_unsettled(NEXT, cx);
-    wait_until(cx, |cx| editor.caret(cx) == 11);
+    wait_until_eq(cx, |cx| editor.caret(cx), 11);
     assert!(editor.first_bar(cx).is_none());
     assert!(editor.decorations(cx).is_empty());
 }
@@ -170,7 +170,7 @@ fn more_than_a_thousand_matches_highlight_a_thousand(cx: &mut TestAppContext) {
     // Stepping past the highlighted matches still finds the rest.
     editor.select(2 * 1100, 2 * 1100, cx);
     editor.press_unsettled(NEXT, cx);
-    wait_until(cx, |cx| editor.caret(cx) == 2 * 1100 + 1);
+    wait_until_eq(cx, |cx| editor.caret(cx), 2 * 1100 + 1);
 }
 
 #[gpui::test]
@@ -244,7 +244,7 @@ fn replace_message(editor: &TestEditor, cx: &mut TestAppContext) -> Option<Strin
 /// Open Find and Replace, type the query, and move to the replacement field.
 fn open_replace(editor: &TestEditor, query: &str, replacement: &str, cx: &mut TestAppContext) {
     editor.press_unsettled(REPLACE, cx);
-    wait_until(cx, |cx| editor.bars(cx).len() == 2);
+    wait_until_eq(cx, |cx| editor.bars(cx).len(), 2);
     editor.type_input(query, cx);
     editor.press_unsettled("<tab>", cx);
     editor.type_input(replacement, cx);
@@ -267,13 +267,13 @@ fn enter_in_the_replace_field_replaces_the_match_and_advances(cx: &mut TestAppCo
     assert_eq!(editor.bars(cx)[1].2, "x");
 
     editor.press_unsettled("<cr>", cx);
-    wait_until(cx, |cx| editor.marked(cx).replace('‸', "") == "x ab ab\n");
+    wait_until_eq(cx, |cx| editor.marked(cx).replace('‸', ""), "x ab ab\n");
     wait_for_message(&editor, "1 of 2", cx);
     assert_eq!(editor.caret(cx), 4);
 
     // Each replacement is its own undo step.
     editor.press_unsettled("<cr>", cx);
-    wait_until(cx, |cx| editor.marked(cx).replace('‸', "") == "x x ab\n");
+    wait_until_eq(cx, |cx| editor.marked(cx).replace('‸', ""), "x x ab\n");
     editor.run_command("editor.undo", cx);
     assert_eq!(editor.marked(cx).replace('‸', ""), "x ab ab\n");
 }
@@ -284,7 +284,7 @@ fn replace_all_expands_groups_in_one_undo_step_and_reports_the_count(cx: &mut Te
     let editor = product.windowed_editor("a=1\nb=22\nnote\n", cx);
 
     editor.press_unsettled(REPLACE, cx);
-    wait_until(cx, |cx| editor.bars(cx).len() == 2);
+    wait_until_eq(cx, |cx| editor.bars(cx).len(), 2);
     editor.press_unsettled(REGEX, cx);
     editor.type_input(r"(\w)=(\d+)", cx);
     wait_for_message(&editor, "1 of 2", cx);
@@ -307,7 +307,7 @@ fn replace_all_applies_case_escapes_in_the_replacement(cx: &mut TestAppContext) 
     let editor = product.windowed_editor("hello world\nfoo\n", cx);
 
     editor.press_unsettled(REPLACE, cx);
-    wait_until(cx, |cx| editor.bars(cx).len() == 2);
+    wait_until_eq(cx, |cx| editor.bars(cx).len(), 2);
     editor.press_unsettled(REGEX, cx);
     editor.type_input(r"(\w)(\w*)", cx);
     wait_for_message(&editor, "1 of 3", cx);
@@ -329,7 +329,7 @@ fn an_invalid_pattern_shows_the_parsers_message_and_escape_closes_both_bars(
     let editor = product.windowed_editor("foo (bar\n", cx);
 
     editor.press_unsettled(REPLACE, cx);
-    wait_until(cx, |cx| editor.bars(cx).len() == 2);
+    wait_until_eq(cx, |cx| editor.bars(cx).len(), 2);
     editor.press_unsettled(REGEX, cx);
     editor.type_input("(bar", cx);
     wait_until(cx, |cx| {
@@ -357,7 +357,7 @@ fn a_multi_line_selection_scopes_find_and_replace_all_in_one_undo_step(cx: &mut 
     // Opening with the second and third lines selected scopes the search.
     editor.select(3, 11, cx);
     editor.press_unsettled(REPLACE, cx);
-    wait_until(cx, |cx| editor.bars(cx).len() == 2);
+    wait_until_eq(cx, |cx| editor.bars(cx).len(), 2);
     editor.type_input("ab", cx);
     wait_for_message(&editor, "1 of 3", cx);
     let scope = |cx: &mut TestAppContext| {
@@ -379,12 +379,12 @@ fn a_multi_line_selection_scopes_find_and_replace_all_in_one_undo_step(cx: &mut 
         replace_message(&editor, cx).as_deref() == Some("Replaced 3")
     });
     assert_eq!(editor.marked(cx).replace('‸', ""), "ab\nxyz xyz\nxyz\n");
-    wait_until(cx, |cx| scope(cx) == [(3, 10), (11, 14)]);
+    wait_until_eq(cx, |cx| scope(cx), [(3, 10), (11, 14)]);
 
     // Undo restores the text, and the scope follows it.
     editor.run_command("editor.undo", cx);
     assert_eq!(editor.marked(cx).replace('‸', ""), "ab\nab ab\nab\n");
-    wait_until(cx, |cx| scope(cx) == [(3, 8), (9, 11)]);
+    wait_until_eq(cx, |cx| scope(cx), [(3, 8), (9, 11)]);
 
     // The key lifts the limit.
     editor.press_unsettled(SCOPE, cx);
