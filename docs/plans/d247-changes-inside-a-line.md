@@ -71,35 +71,11 @@ colors exist (bundled themes set them at about twice the band tint). See the
 `ignoreWhitespace`, line breaks are also left out of the comparison. Review
 command: `Try: Inline Diff` in `post-init.js`.
 
-### 2. 🚧 Word highlights in diff tabs
+### 2. ✅ Word highlights in diff tabs
 
-Deliverables: `@knot/diff` requests `inline` and paints the ranges as
-`background` view decorations on both editors, so the modified editor gets them
-in both layouts. It also defines `diff.removed.inline.staged` and
-`diff.added.inline.staged`. Docs: `architecture/version-control.md` (the diff
-package).
-
-Validation: `extensions/@knot/diff/test/hunks.test.ts` covers
-`decorationsOf` emitting inner ranges per side, staged dimming, and their
-absence for insertions and removals; one product test in
-`crates/knot-ext-vcs/tests/vcs/compare.rs` reads the decorations of a diff tab
-with a one-word change.
-
-Review gate: edit one word of a tracked file and run Show Diff (Cmd+D). Check
-both sides, then toggle Ignore Whitespace and change only indentation. Stage
-the hunk (it dims) and toggle the layout to inline (only the modified lines are
-highlighted until checkpoint 3).
-
-**Implementation context:**
-- `extensions/@knot/diff/src/hunks.ts`: in `decorationsOf`, push one
-  `background` item per range after the hunk's line band (same `dimmed`
-  helper).
-- `extensions/@knot/diff/src/extension.ts` (≈ line 440–475): pass
-  `inline: true` to `diff()` next to `ignoreWhitespace`.
-- `extensions/@knot/diff/src/colors.ts`: the two `.staged` keys, mirroring the
-  existing ones.
-
-**Model:** Sonnet.
+`@knot/diff` requests `inline` and paints the ranges as `background` view
+decorations on both editors, with dimmer `.inline.staged` colors for staged
+hunks. See [the diff package](../architecture/version-control.md#the-diff-package).
 
 ### 3. Word highlights in inline blocks
 
