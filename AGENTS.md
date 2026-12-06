@@ -38,11 +38,15 @@ command names freely, with no migrations or compatibility shims.
 
 ## Rules
 
-- Communication: the key is to BE SHORT. Don't overwhelm the user with a ton of
-  useless details. A pre-existing flapper test is worth mentioning, the fact that
-  you had to run tests twice due to an initial mistake is noise. Telling stuff
-  that's already in the rules, like "I updated the plan" is noise, but stating "I
-  made this assumption" is important information.
+<IMPORTANT>KEEP YOUR ANSWERS **SHORT**</IMPORTANT>
+
+- SHORT AND SYNTHETIC is the most important requirement! The user knows how to
+  ask follow-up questions.
+- Don't overwhelm the user with a ton of useless details. A pre-existing
+  flapper test is worth mentioning, the fact that you had to run tests twice due
+  to an initial mistake is noise. Telling stuff that's already in the rules, like
+  "I updated the plan" is noise, but stating "I made this assumption" is
+  important information.
 - Assume the user knows the rules, and don't restate them or the user's
   instructions.
 
