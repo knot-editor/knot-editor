@@ -129,8 +129,10 @@ document-scoped `editor.insertSpaces` and `editor.tabSize` rather than fields
 on the buffer, so a document's indentation is one resolved setting that the
 status bar and any extension change with an ordinary write. The width is the
 tab size itself, as in VS Code, with no separate indent size. A mixed file or an
-unclear width falls back to the default rather than guessing. EditorConfig is
-D090.
+unclear width falls back to the default rather than guessing. The width is
+the most frequent step between consecutive indented lines, as in VS Code.
+`editor.detectIndentation` turns the load-time detection off globally or per
+language; the explicit command ignores it. EditorConfig is D090.
 
 Words split at VS Code's default separators rather than at Unicode word
 boundaries alone: UAX #29 is designed for prose and keeps `some.thing`, `a:b`,

@@ -28,7 +28,6 @@ point.
 
 ## Next up
 
-- D270 — Detect the indentation width.
 - B002 - Opening a file reads it twice.
 - D247 — Changes inside a line.
 - D259 — Close the small-file typing gap.
@@ -545,15 +544,6 @@ These build on [version control](architecture/version-control.md).
     source editor beside the preview, updated as the buffer changes, with
     Mermaid diagrams, raw HTML, local images, links that open files or the
     system browser, and scrolling kept in step with the source.
-
-- **D270 — Detect the indentation width** 🚧
-  - Depends on: none
-  - Description: [Plan](plans/d270-indentation-width.md). Indentation detection only chooses tabs or spaces, so a file
-    indented with two spaces still indents by `editor.tabSize` (4 by default)
-    on Enter, Tab, and reindent, which is common and annoying. Detect the unit
-    width from the document's indentation steps, as VS Code does, write it as
-    a document value alongside the style, and decide how a document with no
-    clear width falls back to the language and global settings.
 
 - **D135 — Reindent pasted text**
   - Depends on: none
