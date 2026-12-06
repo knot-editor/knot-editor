@@ -11,7 +11,9 @@ API as third-party ones, with no privileged access. Native code never calls
 JavaScript synchronously, so the editor stays responsive whatever extensions
 do.
 
-Knot is building the real product: correctness comes first. Every completed
+Knot is building the real product: correctness comes first, and when a
+feature needs a new core component we build it rather than bend a cheaper,
+ill-fitting surface, or "deferring". Every completed
 slice needs automated tests that cover its model, lifecycle, command, and
 persistence paths, so later changes can't silently break it. Prefer focused
 tests, and add UI or integration tests only when a lower boundary can't check
@@ -61,6 +63,9 @@ command names freely, with no migrations or compatibility shims.
 
 - When the user pushes back on an approach or a result, discuss it first and
   agree on the way forward before editing any code or documentation.
+- When brainstorming, compare options (including what other editors do)
+  before recommending, and don't open with a full design. Don't treat roadmap
+  wording as settled unless `docs/decisions.md` validates it.
 - Plan a task, including any roadmap `D###` item, with the `brainstorm-plan`
   skill, and execute a plan with `implement-plan`.
 - For a manual review gate, name the existing commands to run. Only for setup
