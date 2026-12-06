@@ -61,44 +61,15 @@ modified text, over the existing line band.
 
 ## Checkpoints
 
-### 1. 🚧 Word ranges in `diff()`
+### 1. ✅ Word ranges in `diff()`
 
-Deliverables: tokenizer and inner-range function in `knot_model::diff`;
-`inline` option and `oldRanges`/`newRanges` on the protocol, handler, and
-`knot.d.ts`; native `diff.removed.inline` and `diff.added.inline` colors;
-docs (`architecture/core-and-buffers.md` line diff, the line-diff decision
-recording word tokens, whole-hunk comparison, and red/green colors, and the
-`diff()` doc comment, which today says changes inside a line are not
-reported).
-
-Validation: model unit tests for tokens (identifiers, punctuation, Unicode,
-whitespace runs), a renamed identifier, a joined and a split line, ranges
-never spanning a line break, multi-byte offsets, `ignoreWhitespace`, and the
-cap; a product API test in `src/app/product/tests/editor_api.rs` beside the
-existing `ignoreWhitespace` test, for string and buffer sides, with and without
-`inline`.
-
-Review gate: run `Try: Inline Diff` (added to `post-init.js`), which diffs two
-fixed strings with `inline` and shows the ranges with their text as a notice.
-
-**Implementation context:**
-- `crates/knot-model/src/diff.rs`: add `inline_ranges(old_hunk_text,
-  new_hunk_text, options) -> (Vec<Range<usize>>, Vec<Range<usize>>)` over
-  tokens (an `InternedInput` of tokens, mirroring `line_hunks`), plus a helper
-  that maps a `LineHunk` to its byte span in each text and offsets the ranges.
-  Tests live in the same module's `tests`. `hunk_decorations` there is used
-  only by tests, so leave it alone.
-- `crates/knot-protocol/src/lib.rs` (`DiffHunk` ≈ line 1440): optional
-  `old_ranges`/`new_ranges: Option<Vec<ByteRange>>`, skipped when absent.
-- `src/app/extensions/host/handlers.rs` (`DiffArguments` and the diff handler
-  ≈ line 1230): decode `inline`, and compute the ranges in the same
-  `background_executor().spawn`.
-- `crates/knot-host/src/js/knot.d.ts` (≈ line 4320): `DiffHunk`,
-  `DiffOptions.inline`, and the `diff` doc comment.
-- `crates/knot-model/src/theme.rs` (≈ line 232): two keys after
-  `DIFF_*_BACKGROUND`, stronger than those bands (about twice the alpha).
-
-**Model:** Sonnet.
+`diff(old, updated, { inline: true })` returns `oldRanges` and `newRanges` on
+replacement hunks, and the native `diff.removed.inline` and `diff.added.inline`
+colors exist (bundled themes set them at about twice the band tint). See the
+[line diff](../architecture/core-and-buffers.md#line-diff) and its
+[decision](../decisions/core-and-buffers.md#line-diff-for-extensions). With
+`ignoreWhitespace`, line breaks are also left out of the comparison. Review
+command: `Try: Inline Diff` in `post-init.js`.
 
 ### 2. Word highlights in diff tabs
 
