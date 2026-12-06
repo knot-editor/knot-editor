@@ -194,3 +194,37 @@ fn output_in_an_ignored_folder_shows_nothing(cx: &mut TestAppContext) {
             .is_none_or(|id| tree.decoration(&id, cx).is_none())
     );
 }
+
+#[gpui::test]
+fn a_commit_made_with_git_clears_the_explorer_decorations(cx: &mut TestAppContext) {
+    let (_product, tree, directory) = explore(cx);
+    let root = directory.path();
+    std::fs::write(root.join("src/lib.txt"), "edited\n").unwrap();
+    std::fs::write(root.join("src/second.txt"), "second\n").unwrap();
+    wait_until(cx, |cx| {
+        row(&tree, "lib.txt", cx).is_some() && row(&tree, "second.txt", cx).is_some()
+    });
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "-q", "-m", "all"]);
+    wait_until_eq(
+        cx,
+        |cx| (row(&tree, "lib.txt", cx), row(&tree, "second.txt", cx)),
+        (None, None),
+    );
+}
+
+#[gpui::test]
+fn staging_with_git_moves_a_file_between_the_changes_groups(cx: &mut TestAppContext) {
+    let directory = resolved_tempdir();
+    let root = directory.path();
+    repository(root, &[("a.txt", b"a1\n")]);
+    std::fs::write(root.join("a.txt"), "a2\n").unwrap();
+    let product = TestProduct::launch(knot_ext_vcs::PACKAGES, cx);
+    product.watch_files(cx);
+    let window = product.active_window(cx);
+    window.set_roots(&[&uri(root)], cx);
+    let tree = window.tree("vcs.changes.tree", cx);
+    wait_until_eq(cx, |cx| tree.labels(cx), ["Unstaged", "a.txt"]);
+    git(root, &["add", "a.txt"]);
+    wait_until_eq(cx, |cx| tree.labels(cx), ["Staged", "a.txt"]);
+}
