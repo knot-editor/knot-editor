@@ -100,22 +100,13 @@ Excluded: changing how the product runs git for users; CI retries.
    untracked file's repository resolves, which nothing visible shows
    (checkpoint 5).
 
-5. 🚧 **Investigate the flapper.**
-   - Finding: not reproduced after the fixes of checkpoints 1–4 in 600 runs of
-     the test (16 parallel beside 8 `yes` processes) and 30 full-suite runs
-     (6 parallel beside the same load). The CI failure predates them and its
-     signature (`Completed` with no index change) matches the product race and
-     the silent no-op fixed in checkpoint 1, so that is the likely cause. The
-     remaining wait on `vcs.stageFile` for the untracked file only retries
-     errors, which is the designed failure while its repository resolves.
-   - Deliverables: the cause of the `stage_file_stages_an_unsaved_edit...`
-     failure, from stress runs of the test (many parallel runs beside CPU
-     load) with the new diagnostics, and its fix, or a confirmed finding that
-     checkpoints 1–4 removed it.
-   - Validation: the stress run passes after the fix.
-   - Implementation context: the B001 stress method in the
-     [roadmap](../roadmap.md#bugs); `scripts/ci-flakes.sh` for CI history.
-   - Review gate: `just check`; review the cause.
+5. ✅ **Investigate the flapper.** Not reproduced after checkpoints 1–4: 600
+   runs of the test (16 parallel beside 8 `yes` processes) and 30 full-suite
+   runs (6 parallel) passed. The CI failure predates them and its signature
+   (`Completed` with no index change) matches the checkpoint 1 race and silent
+   no-op, the likely cause. The remaining wait on `vcs.stageFile` for the
+   untracked file retries only errors, the designed failure while its
+   repository resolves.
 
 6. **Audit the other suites.**
    - Deliverables: an audit of the non-vcs product tests (`knot`,
