@@ -65,6 +65,13 @@ impl ContributedMenuCommand {
     }
 }
 
+/// The action of a menu item whose command is unavailable. Nothing handles
+/// it, so gpui's menu validation, which checks action types rather than
+/// values, shows the item disabled.
+#[derive(Clone, PartialEq, Action)]
+#[action(namespace = knot, no_json)]
+pub(crate) struct UnavailableMenuCommand;
+
 /// The commands that run from the menu with no window open.
 pub(crate) const WINDOWLESS_COMMANDS: [&str; 7] = [
     QUIT_COMMAND,

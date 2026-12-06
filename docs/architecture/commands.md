@@ -285,8 +285,8 @@ menus. Go has no native items and shows once a package fills it. A contributed
 item runs through `ContributedMenuCommand`, which carries its arguments and is
 handled only by a window, so it is disabled with no window open. An item whose
 command's condition is false for the active window's focused view is also
-disabled: gpui validates actions by type, so the bar sets each item's `disabled`
-flag instead, and sets the menus again whenever that set of commands changes
+disabled: gpui validates actions by type, so such an item carries
+`UnavailableMenuCommand`, which nothing handles, and the bar sets the menus again whenever that set of commands changes
 (checked when the active window renders or is activated).
 On macOS the application outlives its last window, so Quit, New, New Blank
 Window, and Open… use a separate menu action that an application-level handler

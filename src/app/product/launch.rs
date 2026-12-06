@@ -791,10 +791,14 @@ fn merge_groups(
         let item = MenuItem::Action {
             name: entry.title.into(),
             disabled: unavailable.contains(&entry.command),
-            action: Box::new(ContributedMenuCommand {
-                name: entry.command.into(),
-                arguments: entry.arguments,
-            }),
+            action: if unavailable.contains(&entry.command) {
+                Box::new(crate::app::commands::dispatch::UnavailableMenuCommand)
+            } else {
+                Box::new(ContributedMenuCommand {
+                    name: entry.command.into(),
+                    arguments: entry.arguments,
+                })
+            },
             os_action: None,
             checked: false,
         };
@@ -820,7 +824,11 @@ pub(super) fn product_menus(
 ) -> Vec<Menu> {
     let item = |title: &'static str, command: &str| MenuItem::Action {
         name: title.into(),
-        action: crate::app::commands::dispatch::menu_action(command),
+        action: if unavailable.contains(command) {
+            Box::new(crate::app::commands::dispatch::UnavailableMenuCommand)
+        } else {
+            crate::app::commands::dispatch::menu_action(command)
+        },
         os_action: None,
         checked: false,
         disabled: unavailable.contains(command),

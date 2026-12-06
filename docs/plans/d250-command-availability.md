@@ -105,8 +105,8 @@ wherever a text binding exists, whether or not its command is available.
   - Menu bar: `set_menus` in `src/app/product/launch.rs` and the window's menu
     action handlers (including `ContributedMenuCommand`); register handlers
     only while the condition holds, so gpui's `is_action_available` greys the
-    item on menu open. (gpui checks action types, not values, so the bar sets
-    each item's `disabled` flag from the active window's scope instead, and
+    item on menu open. (gpui checks action types, not values, so the bar gives
+    an item whose condition is false an action nothing handles, from the active window's scope instead, and
     refreshes it when the window renders or activates.)
   - Notify windows when any scope's keys change (all windows for application
     keys).
