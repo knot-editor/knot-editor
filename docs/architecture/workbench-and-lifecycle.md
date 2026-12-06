@@ -223,7 +223,9 @@ severity, actions, or history. An extension shows one with
 `messages.placement` says where it paints: `statusBar` (the default) in a slot
 after the left items, truncated to fit, with nothing shown while the bar is
 hidden; `editor` as a pill at the bottom of the center card, independent of
-the status bar; `off` shows none.
+the status bar, so across a split it sits centered over the whole card, not
+over one pane (a message belongs to the window, not to an editor); `off`
+shows none.
 
 ## Workbench and protected closure
 
