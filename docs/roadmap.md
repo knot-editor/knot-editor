@@ -279,9 +279,9 @@ hold the analyses that support some items.
     whose handlers may write storage and run for a short, fixed time, then
     use it in `@knot/bookmarks` to flush its record.
 
-- **D251 — Transient banners**
+- **D251 — Transient banners** 🚧
   - Depends on: none
-  - Description: Extensions have notifications for what needs attention, and
+  - Description: [Plan](plans/d251-transient-messages.md). Extensions have notifications for what needs attention, and
     nothing lighter for the outcome of a command such as "Nothing to stage."
     Add a short-lived banner (a status-bar or editor-bottom message with no
     history, no stacking, and no actions) with an extension API such as
