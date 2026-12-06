@@ -49,28 +49,6 @@ Indentation from Content write the width as the document's `editor.tabSize`
 bundled language case driver keeps only the detected style, because its reindent
 cases expect the default width.
 
-### 2. `editor.detectIndentation` 🚧
+### 2. `editor.detectIndentation` ✅
 
-Deliverables: the setting, honored on load in the document's scope, ignored by
-the explicit command; documented in `knot.d.ts` and the architecture paragraph.
-
-Validation: app tests that a global `false` and a language-scoped `false` skip
-detection on load (style and width both stay at the resolved values), and that
-Detect Indentation from Content still detects with the setting off.
-
-Review gate: set `editor.detectIndentation` to false for one language in
-`init.js`, open a two-space file of that language and of another one, and
-compare the status bar.
-
-**Implementation context:**
-- `crates/knot-model/src/settings.rs`: add `EDITOR_DETECT_INDENTATION` and its
-  `SettingDefinition` next to `EDITOR_INSERT_SPACES` (≈ line 372); add the key
-  to the settings map in `knot.d.ts` (≈ line 492).
-- `src/app/documents.rs` (≈ line 267): on load, resolve the setting in the
-  document's scope; mirror `document_scope` in `src/app/autosave.rs` (≈ line
-  72) for building it with the effective language. Verify the effective
-  language is set when the document enters the collection; if not, detection
-  must run once it is. The command path (`EditorEffect::DetectIndentation`)
-  calls detection without the check.
-
-**Model:** Sonnet.
+Done: `editor.detectIndentation` gates detection on load in the document's scope; the explicit command ignores it ([settings](../settings.md), [editor views](../architecture/editor-and-languages.md#editor-views)).
