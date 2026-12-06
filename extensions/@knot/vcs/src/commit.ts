@@ -328,8 +328,9 @@ export async function createPanel(deps: PanelDeps): Promise<Panel> {
     await commands.register(COMMIT, commit, {
       title: "Commit",
       description: "Commit the staged changes with the message of the Changes panel.",
+      when: ["!git.busy"],
     }),
-    await commands.register(COMMIT_FROM_MESSAGE, commitFromMessage, { palette: false }),
+    await commands.register(COMMIT_FROM_MESSAGE, commitFromMessage, { palette: false, when: ["!git.busy"] }),
     await commands.register(FOCUS_MESSAGE, focusMessage, {
       title: "Focus Commit Message",
       description: "Show the Changes panel and move to its commit message.",

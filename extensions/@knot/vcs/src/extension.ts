@@ -830,15 +830,18 @@ export async function start(): Promise<Disposable> {
     }),
     await commands.register(DISCARD_FILE, discardFile, {
       title: "Discard File",
+      when: ["!git.busy"],
       keywords: ["revert"],
       description: "Restore the file to its version control baseline, discarding its changes.",
     }),
     await commands.register(STAGE_FILE, stageCommand(true), {
       title: "Stage File",
+      when: ["!git.busy"],
       description: "Stage the file as the editor shows it.",
     }),
     await commands.register(UNSTAGE_FILE, stageCommand(false), {
       title: "Unstage File",
+      when: ["!git.busy"],
       description: "Reset the file's staged changes to its version control baseline.",
     }),
     await commands.register(NEXT_HUNK, go("next"), {

@@ -6,7 +6,8 @@ use gpui::TestAppContext;
 
 use super::repo::git;
 use knot::test_support::{
-    TestProduct, TestTree, TestWindow, resolved_tempdir, wait_until, wait_until_eq,
+    CommandOutcome, TestProduct, TestTree, TestWindow, advance, resolved_tempdir, wait_until,
+    wait_until_eq,
 };
 
 const TOOL: &str = "vcs.changes";
@@ -252,4 +253,57 @@ fn a_commit_stops_when_a_file_cannot_be_saved(cx: &mut TestAppContext) {
     wait_until(cx, |cx| !product.notice_messages(cx).is_empty());
     assert_eq!(subjects(root), ["base"]);
     assert_eq!(window.tool_editors(TOOL, cx).swap_remove(0), "Blocked");
+}
+
+#[cfg(unix)]
+#[gpui::test]
+fn git_is_disabled_and_refuses_other_operations_while_one_runs(cx: &mut TestAppContext) {
+    use std::os::unix::fs::PermissionsExt;
+
+    let (_product, window, tree, directory) = show(true, cx);
+    let root = directory.path();
+    let signals = resolved_tempdir();
+    let (started, release) = (
+        signals.path().join("started"),
+        signals.path().join("release"),
+    );
+    let hook = root.join(".git/hooks/pre-commit");
+    std::fs::write(
+        &hook,
+        format!(
+            "#!/bin/sh\ntouch '{}'\nwhile [ ! -e '{}' ]; do sleep 0.05; done\n",
+            started.display(),
+            release.display()
+        ),
+    )
+    .unwrap();
+    std::fs::set_permissions(&hook, std::fs::Permissions::from_mode(0o755)).unwrap();
+
+    write_message(&window, "Held", cx);
+    let command = window.start_command("vcs.commit", cx);
+    wait_until(cx, |_| started.exists());
+
+    for name in ["vcs.commit", "git.stageHunk", "git.fetch", "git.push"] {
+        assert_eq!(
+            window.run_command(name, cx),
+            CommandOutcome::Unavailable,
+            "{name}"
+        );
+    }
+    let id = tree.row_id("a.txt", cx).unwrap();
+    tree.invoke(&id, "git.stage", cx);
+    advance(cx, std::time::Duration::from_millis(500));
+    assert_eq!(
+        git(root, &["status", "--porcelain"]),
+        " M a.txt\nM  s.txt\n?? new.txt\n"
+    );
+
+    std::fs::write(&release, "").unwrap();
+    assert_eq!(command.finish(cx), CommandOutcome::Completed);
+    assert_eq!(git(root, &["log", "--format=%s"]), "Held\nbase\n");
+    // Idle again: the commands are available.
+    assert_ne!(
+        window.run_command("git.fetch", cx),
+        CommandOutcome::Unavailable
+    );
 }

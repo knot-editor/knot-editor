@@ -4,6 +4,7 @@ import type { CommandContext, PickerItem, PickerLevel } from "knot";
 import {
   branches, type Branches, checkout, deleteBranch, deleteNamed, mergeBranch, newBranch, renameBranch, renameNamed,
 } from "./branches.js";
+import { exclusive, idle } from "./lock.js";
 import { givenRepository, repositoryFor, repositoryName, repositoryRows, scopeOf } from "./operation.js";
 import { fetch, pull, push } from "./remotes.js";
 import { applyStash, dropStash, popStash, stash, stashActions, stashUntracked } from "./stash.js";
@@ -94,7 +95,13 @@ async function menu(repository: string, list: readonly string[], explicit: boole
       : { ...menuLevel(title(repository), await branches(repository)), onOpen },
   );
   if (picked.kind !== "selected" && picked.kind !== "action") return;
-  const [target, inner] = split(picked.path);
+  await exclusive(() => dispatch(picked, split(picked.path)));
+}
+
+type Picked = Extract<Awaited<ReturnType<typeof workbench.showPicker>>, { kind: "selected" | "action" }>;
+
+/** Runs what the user picked in the Git menu. */
+async function dispatch(picked: Picked, [target, inner]: [string, readonly string[]]) {
   const [kind, ...rest] = picked.id.split(":");
   const name = rest.join(":");
   if (inner[0] === STASH) {
@@ -119,9 +126,9 @@ export async function registerMenu() {
       name,
       async (context: CommandContext) => {
         const repository = await repositoryFor(context, title.replace(/^Git: /, ""));
-        if (repository !== null) await run(repository);
+        if (repository !== null) await exclusive(() => run(repository));
       },
-      { title, description, keywords },
+      { title, description, keywords, when: idle },
     );
   return [
     await commands.register(

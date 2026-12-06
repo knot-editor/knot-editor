@@ -4,6 +4,7 @@ import { commands, diff } from "knot";
 import type { CommandContext } from "knot";
 import { hunkAt, stagedText, unstagedText } from "./hunks.js";
 import { git, gitLogged } from "./git.js";
+import { exclusive, idle } from "./lock.js";
 import { changed } from "./operation.js";
 import { headPath } from "./status.js";
 import { relative } from "./uri.js";
@@ -39,11 +40,12 @@ async function writeIndex(repository: string, path: string, text: string) {
 }
 
 /** Writes `text` as the staged text of the file at `path`, as `vcs.stageFile` asks. */
-export async function stageFile(repository: string, path: string, text: string) {
-  const file = relative(repository, path);
-  if (file === null) throw new Error(`${path} is not in the repository ${repository}`);
-  await writeIndex(repository, file, text);
-}
+export const stageFile = (repository: string, path: string, text: string) =>
+  exclusive(async () => {
+    const file = relative(repository, path);
+    if (file === null) throw new Error(`${path} is not in the repository ${repository}`);
+    await writeIndex(repository, file, text);
+  });
 
 /** Stages or unstages the hunk at `line` of the buffer's file. */
 const act = (staging: boolean) => async ({ buffer, arguments: given }: CommandContext) => {
@@ -53,6 +55,11 @@ const act = (staging: boolean) => async ({ buffer, arguments: given }: CommandCo
   }
   const path = relative(repository, file);
   if (path === null) commands.unavailable();
+  await exclusive(() => change(buffer, repository, path, line, staging));
+};
+
+/** Computes the new index text of the hunk at `line` of the buffer and writes it. */
+async function change(buffer: NonNullable<CommandContext["buffer"]>, repository: string, path: string, line: number, staging: boolean) {
   const index = await textAt(repository, `:${path}`);
   if (index === null) commands.unavailable();
   // A file the index holds and HEAD lacks is all added, unless it is a staged rename.
@@ -65,7 +72,7 @@ const act = (staging: boolean) => async ({ buffer, arguments: given }: CommandCo
     ? stagedText(index, text, (await diff(index, text)).hunks, hunk)
     : unstagedText(index, head, (await diff(head, index)).hunks, hunk);
   if (next !== index) await writeIndex(repository, path, next);
-};
+}
 
 /** Registers `git.stageHunk` and `git.unstageHunk`. */
 export async function registerStaging() {
@@ -73,10 +80,12 @@ export async function registerStaging() {
     await commands.register("git.stageHunk", act(true), {
       title: "Git: Stage Hunk",
       description: "Stage the changes of the hunk at the cursor.",
+      when: idle,
     }),
     await commands.register("git.unstageHunk", act(false), {
       title: "Git: Unstage Hunk",
       description: "Unstage the changes of the hunk at the cursor.",
+      when: idle,
     }),
   ];
 }

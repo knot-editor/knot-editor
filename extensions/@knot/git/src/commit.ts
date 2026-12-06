@@ -3,6 +3,7 @@
 import { workbench } from "knot";
 import type { WindowTarget } from "knot";
 import { git, gitLogged } from "./git.js";
+import { exclusive } from "./lock.js";
 import { changed } from "./operation.js";
 
 export const commitOptions = [
@@ -34,6 +35,15 @@ function reason(output: string): string {
  * user declines; the prompt shows in the caller's `window`.
  */
 export async function commit(
+  repository: string,
+  message: string,
+  options: readonly string[],
+  window: WindowTarget | null,
+): Promise<{ summary: string } | null> {
+  return (await exclusive(() => commitLocked(repository, message, options, window))) ?? null;
+}
+
+async function commitLocked(
   repository: string,
   message: string,
   options: readonly string[],

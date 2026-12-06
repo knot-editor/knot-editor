@@ -4,6 +4,7 @@
 // per kind of change.
 import { commands, workbench } from "knot";
 import { git, gitLogged } from "./git.js";
+import { exclusive, idle } from "./lock.js";
 import { changed, confirm } from "./operation.js";
 import { parseGroups, type Groups } from "./status.js";
 import { relative } from "./uri.js";
@@ -50,17 +51,19 @@ async function restore(repository: string, paths: readonly string[]) {
 }
 
 /** Restores `path` to HEAD, as `vcs.discardFile` asks. */
-export async function discard(repository: string, path: string) {
-  const paths = await listed(repository, path, ["staged", "unstaged"]);
-  if (paths.length > 0) await restore(repository, paths);
-}
+export const discard = (repository: string, path: string) =>
+  exclusive(async () => {
+    const paths = await listed(repository, path, ["staged", "unstaged"]);
+    if (paths.length > 0) await restore(repository, paths);
+  });
 
 /** Resets the index entry of the file at `path` to HEAD, as `vcs.unstageFile` asks. */
-export async function unstageFile(repository: string, path: string) {
-  const file = relative(repository, path);
-  if (file === null) throw new Error(`${path} is not in the repository ${repository}`);
-  await unstage(repository, [file]);
-}
+export const unstageFile = (repository: string, path: string) =>
+  exclusive(async () => {
+    const file = relative(repository, path);
+    if (file === null) throw new Error(`${path} is not in the repository ${repository}`);
+    await unstage(repository, [file]);
+  });
 
 async function confirmed(title: string, message: string, confirmLabel: string) {
   return (await workbench.showConfirmation({ title, message, confirmLabel })).kind === "confirmed";
@@ -82,17 +85,19 @@ export async function registerActions() {
       async ({ arguments: given }) => {
         const { repository, group, path } = (given ?? {}) as Partial<Arguments>;
         if (typeof repository !== "string" || typeof group !== "string" || typeof path !== "string") commands.unavailable();
-        const paths = await listed(repository, path, groups(group));
-        if (paths.length === 0) return;
-        const what = paths.length === 1 ? paths[0]!.replace(/\/+$/, "").split("/").pop()! : `${paths.length} files`;
-        if (prompt !== undefined) {
-          const { title, message, confirmLabel } = prompt(what, group);
-          if (!(await confirmed(title, message, confirmLabel))) return;
-        }
-        await perform(repository, paths, group);
-        if (past !== undefined) await confirm(`${past} ${what}.`);
+        await exclusive(async () => {
+          const paths = await listed(repository, path, groups(group));
+          if (paths.length === 0) return;
+          const what = paths.length === 1 ? paths[0]!.replace(/\/+$/, "").split("/").pop()! : `${paths.length} files`;
+          if (prompt !== undefined) {
+            const { title, message, confirmLabel } = prompt(what, group);
+            if (!(await confirmed(title, message, confirmLabel))) return;
+          }
+          await perform(repository, paths, group);
+          if (past !== undefined) await confirm(`${past} ${what}.`);
+        });
       },
-      { title, description, palette: false },
+      { title, description, palette: false, when: idle },
     );
   const own = (group: string) => [group as keyof Groups];
   return [

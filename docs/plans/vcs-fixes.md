@@ -62,7 +62,7 @@ Done: switching a file diff's base collapses the unchanged runs of the new
 comparison when the tab hid any (see
 [version control](../architecture/version-control.md)).
 
-## Checkpoint 3: Block Git while busy
+## Checkpoint 3: Block Git while busy 🚧
 
 - Deliverable: while a Git operation runs, every other Git operation in the
   window is disabled in the Changes tree, diff toolbar, hunk popup, commit

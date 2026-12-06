@@ -78,11 +78,41 @@ fn porcelain(directory: &Path) -> String {
 /// Runs the action of `row` and, when it asks, answers the prompt with `answer`.
 fn act(tree: &TestTree, row: &str, command: &str, answer: Option<&str>, cx: &mut TestAppContext) {
     let id = tree.row_id(row, cx).unwrap();
-    tree.invoke(&id, command, cx);
-    if let Some(answer) = answer {
-        wait_until(cx, |cx| cx.has_pending_prompt());
-        cx.simulate_prompt_answer(answer);
-    }
+    let Some(answer) = answer else {
+        tree.invoke(&id, command, cx);
+        return;
+    };
+    // An action invoked while the previous one still holds the Git lock is ignored.
+    wait_until(cx, |cx| {
+        if !cx.has_pending_prompt() {
+            tree.invoke(&id, command, cx);
+        }
+        cx.has_pending_prompt()
+    });
+    cx.simulate_prompt_answer(answer);
+}
+
+/// Runs the action of `row` until `root`'s status is `expected`: an action
+/// invoked while the previous one still holds the Git lock is ignored.
+fn act_until(
+    tree: &TestTree,
+    row: &str,
+    command: &str,
+    root: &Path,
+    expected: &str,
+    cx: &mut TestAppContext,
+) {
+    wait_until_eq(
+        cx,
+        |cx| {
+            if porcelain(root) != expected {
+                let id = tree.row_id(row, cx).unwrap();
+                tree.invoke(&id, command, cx);
+            }
+            porcelain(root)
+        },
+        expected,
+    );
 }
 
 #[gpui::test]
@@ -90,25 +120,31 @@ fn stage_acts_on_a_file_a_folder_and_a_group(cx: &mut TestAppContext) {
     let (_product, _window, tree, directory) = show(|_| {}, &TREE, cx);
     let root = directory.path();
 
-    act(&tree, "a.txt", "git.stage", None, cx);
-    wait_until_eq(
-        cx,
-        |_| porcelain(root),
+    act_until(
+        &tree,
+        "a.txt",
+        "git.stage",
+        root,
         "M  a.txt\nM  s.txt\n M src/b.txt\n?? new.txt\n",
+        cx,
     );
 
-    act(&tree, "src", "git.stage", None, cx);
-    wait_until_eq(
-        cx,
-        |_| porcelain(root),
+    act_until(
+        &tree,
+        "src",
+        "git.stage",
+        root,
         "M  a.txt\nM  s.txt\nM  src/b.txt\n?? new.txt\n",
+        cx,
     );
 
-    act(&tree, "Untracked", "git.stage", None, cx);
-    wait_until_eq(
-        cx,
-        |_| porcelain(root),
+    act_until(
+        &tree,
+        "Untracked",
+        "git.stage",
+        root,
         "M  a.txt\nA  new.txt\nM  s.txt\nM  src/b.txt\n",
+        cx,
     );
     wait_until_eq(
         cx,
@@ -134,11 +170,13 @@ fn unstage_acts_on_a_file_and_a_group(cx: &mut TestAppContext) {
     );
     let root = directory.path();
 
-    act(&tree, "s.txt", "git.unstage", None, cx);
-    wait_until_eq(
-        cx,
-        |_| porcelain(root),
+    act_until(
+        &tree,
+        "s.txt",
+        "git.unstage",
+        root,
         "M  a.txt\n M s.txt\nM  src/b.txt\n?? new.txt\n",
+        cx,
     );
 
     wait_until_eq(
@@ -155,11 +193,13 @@ fn unstage_acts_on_a_file_and_a_group(cx: &mut TestAppContext) {
             "new.txt",
         ],
     );
-    act(&tree, "Staged", "git.unstage", None, cx);
-    wait_until_eq(
-        cx,
-        |_| porcelain(root),
+    act_until(
+        &tree,
+        "Staged",
+        "git.unstage",
+        root,
         " M a.txt\n M s.txt\n M src/b.txt\n?? new.txt\n",
+        cx,
     );
 }
 

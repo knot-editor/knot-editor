@@ -394,6 +394,15 @@ not register.
   group lists at or below the row's path, so a folder or header never touches
   another group's files. A file that is added but not in HEAD is unstaged and left
   on disk as untracked.
+- **Busy** blocks overlap. Every operation that changes a repository (the
+  actions above, the hunk actions, commit, branches, stash, fetch, pull, push)
+  runs under one lock in `@knot/git`, and while it is held `git.busy` is set as
+  an application key context. Those commands, and `@knot/vcs`'s stage, unstage,
+  discard-file, and commit commands, require `!git.busy`, so the palette and
+  keys skip them and the Changes tree, toolbars, hunk popup, and Commit render
+  disabled. The key does not name a repository, so an operation blocks Git in
+  every repository of the window. A command already dispatched when the lock is
+  taken is refused with a "Git is busy" notice.
 - **Stage and Unstage Hunk** (`git.stageHunk`, `git.unstageHunk`) are the
   backend's `hunkActions`, also on the palette for the hunk at the caret. They
   read HEAD, the index entry, and the buffer's text, find the hunk of HEAD
