@@ -10,7 +10,7 @@
     <string>knot.icns</string>
     <key>CFBundleIdentifier</key>
     <string>com.knot-editor</string>
-    <key>CFBundleInfoDictionaryVersion</key>
+    <key>CFBundlecaret</key>
     <string>6.0</string>
     <key>CFBundleName</key>
     <string>Knot</string>

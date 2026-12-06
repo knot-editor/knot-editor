@@ -77,36 +77,11 @@ command: `Try: Inline Diff` in `post-init.js`.
 decorations on both editors, with dimmer `.inline.staged` colors for staged
 hunks. See [the diff package](../architecture/version-control.md#the-diff-package).
 
-### 3. 🚧 Word highlights in inline blocks
+### 3. ✅ Word highlights in inline blocks
 
-Deliverables: an `EditorBlockRows.highlights` array of `{ range, color }`,
-with byte ranges in the source buffer, validated and painted behind the block
-text after the band. `@knot/diff`'s `blocksOf` passes the original side's
-ranges. Docs: `knot.d.ts` `EditorBlockRows`, and the inline paragraph in
-`architecture/version-control.md`.
-
-Validation: editor block tests (`src/app/editor/tests/blocks.rs`) for
-highlights mapped to block lines, including ranges spanning two block lines and
-ranges outside the shown lines being ignored; a decode test for an invalid
-range; a `blocksOf` unit test; and the product API test in `editor_api.rs` for
-`setBlocks` with highlights.
-
-Review gate: in an inline diff with a one-word change, the removed word is red
-in the block row and the added word green below it. Check that a staged hunk
-dims both.
-
-**Implementation context:**
-- `src/app/extensions/host/handlers.rs` (`BlockRowsWire` ≈ line 4549,
-  `SetBlocksArguments` decode): add `highlights`, and check that `start <= end`.
-- `src/app/editor.rs`: `BlockRows` (≈ line 150) and `block_line` (≈ line 168)
-  carry per-line highlight spans relative to the line, mirroring how syntax
-  `highlights` are already cut per block line.
-- `src/app/editor/layout.rs` `block_paint` (≈ line 184) and
-  `src/app/editor/paint.rs` (block band ≈ line 726): paint the spans as
-  backgrounds, the way a `background` decoration paints for text rows.
-- `extensions/@knot/diff/src/hunks.ts` `blocksOf`.
-
-**Model:** Sonnet.
+`EditorBlockRows.highlights` (byte ranges of the source with a color key) paint
+behind the block text, and `@knot/diff` passes the original side's ranges. See
+[the diff package](../architecture/version-control.md#the-diff-package).
 
 ### 4. Word highlights in the hunk popup
 
