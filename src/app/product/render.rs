@@ -42,8 +42,9 @@ impl KnotWindow {
                 .bg(card_background)
         };
         if let Some(pane) = self.maximized_pane(cx) {
-            return card(div().size_full())
+            return card(div().size_full().relative())
                 .child(self.render_pane(pane, cx))
+                .children(self.render_editor_message(cx))
                 .into_any_element();
         }
         let workbench = self.workbench.read(cx);
@@ -118,7 +119,13 @@ impl KnotWindow {
             docks[dock.index()] = Some((element, divider));
         }
         let [left, right, bottom] = docks;
-        let center = card(div()).flex_1().min_w_0().min_h_0().child(center);
+        let center = card(div())
+            .relative()
+            .flex_1()
+            .min_w_0()
+            .min_h_0()
+            .child(center)
+            .children(self.render_editor_message(cx));
         let column = |element: Div| element.flex().flex_col().min_w_0().min_h_0();
         let row = |element: Div| element.flex().flex_row().min_w_0().min_h_0();
         let sides = |element: Div, middle: Div| {

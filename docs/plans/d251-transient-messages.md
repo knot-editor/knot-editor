@@ -49,11 +49,10 @@ Excluded: severities, actions, queueing, and showing several messages at once.
 Done: the message model, per-window state with its timeout, the status bar
 slot, `workbench.showMessage`, and the two settings, documented in
 [Messages](../architecture/workbench-and-lifecycle.md#messages) and
-[`docs/settings.md`](../settings.md). `editor` placement falls back to
-`statusBar` until checkpoint 2. With no `target`, a message goes to the most
+[`docs/settings.md`](../settings.md). With no `target`, a message goes to the most
 recently activated window.
 
-### 2. Editor placement
+### 2. Editor placement 🚧
 
 Deliverables: `messages.placement: editor` paints the message as a pill at the
 bottom of the center card, over the editor, independent of the status bar.

@@ -36,13 +36,25 @@ fn current(window: &Entity<KnotWindow>, cx: &mut TestAppContext) -> Option<Strin
     cx.read(|cx| window.read(cx).message.current().map(str::to_owned))
 }
 
-fn painted(native_window: gpui::AnyWindowHandle, cx: &mut TestAppContext) -> bool {
+fn painted_as(
+    selector: &'static str,
+    native_window: gpui::AnyWindowHandle,
+    cx: &mut TestAppContext,
+) -> bool {
     settle(cx);
     cx.update_window(native_window, |_, window, cx| window.draw(cx).clear(cx))
         .unwrap();
     VisualTestContext::from_window(native_window, cx)
-        .debug_bounds("status-message")
+        .debug_bounds(selector)
         .is_some()
+}
+
+fn painted(native_window: gpui::AnyWindowHandle, cx: &mut TestAppContext) -> bool {
+    painted_as("status-message", native_window, cx)
+}
+
+fn pill_painted(native_window: gpui::AnyWindowHandle, cx: &mut TestAppContext) -> bool {
+    painted_as("editor-message", native_window, cx)
 }
 
 #[gpui::test]
@@ -88,6 +100,30 @@ fn off_shows_nothing_and_a_hidden_status_bar_paints_nothing(cx: &mut TestAppCont
     assert!(painted(native_window, cx));
     set_setting(STATUS_BAR_VISIBLE, serde_json::json!(false), cx);
     assert!(!painted(native_window, cx));
+}
+
+#[gpui::test]
+fn editor_placement_paints_the_pill_and_not_the_slot(cx: &mut TestAppContext) {
+    let documents = install_globals(cx);
+    let (window, native_window) = new_window(&documents, cx);
+    show(&window, "hello", cx);
+    assert!(painted(native_window, cx));
+    assert!(!pill_painted(native_window, cx));
+
+    // A placement change moves the shown message.
+    set_setting(MESSAGES_PLACEMENT, serde_json::json!("editor"), cx);
+    assert!(pill_painted(native_window, cx));
+    assert!(!painted(native_window, cx));
+
+    // The pill does not depend on the status bar.
+    set_setting(STATUS_BAR_VISIBLE, serde_json::json!(false), cx);
+    assert!(pill_painted(native_window, cx));
+    set_setting(STATUS_BAR_VISIBLE, serde_json::json!(true), cx);
+    assert!(pill_painted(native_window, cx));
+    assert!(!painted(native_window, cx));
+
+    set_setting(MESSAGES_PLACEMENT, serde_json::json!("off"), cx);
+    assert!(!pill_painted(native_window, cx));
 }
 
 const EXTENSION_SOURCE: &str = r#"

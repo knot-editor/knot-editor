@@ -7,7 +7,9 @@
 use std::time::Duration;
 
 use super::*;
-use crate::app::settings;
+use crate::app::convert::ThemePaint;
+use crate::app::theme::{color, theme};
+use crate::app::{settings, tokens, zoom};
 use knot_model::messages::{MessageSlot, Placement};
 
 const DEFAULT_TIMEOUT: f32 = 4.;
@@ -57,9 +59,47 @@ impl KnotWindow {
     /// The message the status bar slot paints under the current placement.
     pub(super) fn status_bar_message(&self, cx: &App) -> Option<String> {
         match message_placement(cx) {
-            Placement::StatusBar | Placement::Editor => self.message.current().map(str::to_owned),
-            Placement::Off => None,
+            Placement::StatusBar => self.message.current().map(str::to_owned),
+            Placement::Editor | Placement::Off => None,
         }
+    }
+
+    /// The pill over the center card, when `messages.placement` is `editor`.
+    pub(super) fn render_editor_message(&self, cx: &App) -> Option<AnyElement> {
+        if message_placement(cx) != Placement::Editor {
+            return None;
+        }
+        let text = self.message.current()?.to_owned();
+        let theme = theme(cx);
+        Some(
+            div()
+                .absolute()
+                .left_0()
+                .right_0()
+                .bottom(zoom::rems(16.))
+                .flex()
+                .justify_center()
+                .px(zoom::rems(16.))
+                .child(
+                    div()
+                        .id("editor-message")
+                        .debug_selector(|| "editor-message".to_owned())
+                        .max_w_full()
+                        .px(zoom::rems(12.))
+                        .py(zoom::rems(4.))
+                        .overflow_hidden()
+                        .whitespace_nowrap()
+                        .text_ellipsis()
+                        .rounded(zoom::rems(tokens::radius::SM))
+                        .border_1()
+                        .border_color(theme.paint_color(color::NOTIFICATION_BORDER))
+                        .bg(theme.paint_color(color::NOTIFICATION_BACKGROUND))
+                        .text_color(theme.paint_color(color::NOTIFICATION_FOREGROUND))
+                        .text_size(zoom::rems(tokens::chrome::STATUS_TEXT_SIZE))
+                        .child(text),
+                )
+                .into_any_element(),
+        )
     }
 }
 

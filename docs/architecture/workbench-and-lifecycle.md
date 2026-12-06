@@ -220,8 +220,10 @@ one replaces the current one, and a timeout task revalidated by the message's
 generation hides it after `messages.timeout` seconds. A message has no
 severity, actions, or history. An extension shows one with
 `workbench.showMessage`, in the target window or the active one. The
-status bar paints it in a slot after the left items, truncated to fit, and
-nothing shows while the bar is hidden; `messages.placement: off` shows none.
+`messages.placement` says where it paints: `statusBar` (the default) in a slot
+after the left items, truncated to fit, with nothing shown while the bar is
+hidden; `editor` as a pill at the bottom of the center card, independent of
+the status bar; `off` shows none.
 
 ## Workbench and protected closure
 
