@@ -496,6 +496,10 @@ declare module "knot" {
      * own indentation is detected from its text when it opens follows that
      * instead. Native default true. */
     "editor.insertSpaces": boolean;
+    /** Whether a document's indentation style and width are detected from its
+     * text when it opens. The Detect Indentation from Content command ignores
+     * it. Native default true. */
+    "editor.detectIndentation": boolean;
     /** Whether typing an opening bracket or quote inserts its closer where
      * the language's bracket pairs allow, and typing that closer or Backspace
      * between the pair steps over or deletes it while the cursor stays

@@ -10,6 +10,7 @@ use gpui::{App, Entity, Global, Subscription};
 
 use super::model::Buffer;
 use super::resource::ResourceUri;
+use super::settings::SettingsScope;
 
 pub(crate) use knot_model::documents::{DocumentState, ExternalChange, PersistenceCapture};
 pub(crate) use knot_model::workbench::DocumentId;
@@ -264,7 +265,7 @@ impl DocumentCollection {
         super::languages::detect_document(model, document.resource_uri(), cx);
         model.update(cx, |model, _| model.set_document(identity));
         if document.resource_uri().is_some() {
-            detect_indentation(model, cx);
+            detect_indentation_on_load(model, cx);
         }
         let subscription = cx.observe(model, move |_model, cx| {
             super::recovery::document_committed(identity, cx);
@@ -272,6 +273,25 @@ impl DocumentCollection {
         });
         self.1.insert(identity, subscription);
         super::application_observation::changed(cx);
+    }
+}
+
+/// Detect indentation for a document that just loaded, unless
+/// `editor.detectIndentation` is off in its scope.
+fn detect_indentation_on_load(model: &Entity<Buffer>, cx: &mut App) {
+    let scope = {
+        let buffer = model.read(cx);
+        let Some(document) = buffer.document() else {
+            return;
+        };
+        SettingsScope {
+            language: Some(super::languages::effective_language(buffer, cx)),
+            view: None,
+            document: Some(document.to_string()),
+        }
+    };
+    if super::settings::editor_detect_indentation(&scope, cx) {
+        detect_indentation(model, cx);
     }
 }
 
@@ -307,6 +327,73 @@ mod tests {
 
     use super::*;
     use crate::app::model::BufferModel;
+
+    fn loaded_two_space_document(cx: &mut TestAppContext) -> Entity<Buffer> {
+        cx.update(|cx| cx.set_global(crate::app::settings::ApplicationSettings::default()));
+        cx.new(|_| {
+            let mut model = BufferModel::from_text("a:\n  b:\n    c: 1\n  d: 2\n");
+            model.set_document(uuid::Uuid::new_v4());
+            Buffer::new(model)
+        })
+    }
+
+    fn resolved_tab_size(model: &Entity<Buffer>, cx: &mut TestAppContext) -> usize {
+        cx.read(|cx| {
+            let buffer = model.read(cx);
+            let scope = SettingsScope {
+                language: Some(super::super::languages::effective_language(buffer, cx)),
+                view: None,
+                document: buffer.document().map(|id| id.to_string()),
+            };
+            crate::app::settings::editor_tab_size(&scope, cx)
+        })
+    }
+
+    fn turn_detection_off(scope: SettingsScope, cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            cx.global_mut::<crate::app::settings::ApplicationSettings>()
+                .0
+                .set(
+                    crate::app::settings::EDITOR_DETECT_INDENTATION,
+                    serde_json::Value::Bool(false),
+                    scope,
+                )
+                .unwrap();
+        });
+    }
+
+    #[gpui::test]
+    fn load_detects_indentation_by_default(cx: &mut TestAppContext) {
+        let model = loaded_two_space_document(cx);
+        cx.update(|cx| detect_indentation_on_load(&model, cx));
+        assert_eq!(resolved_tab_size(&model, cx), 2);
+    }
+
+    #[gpui::test]
+    fn global_off_skips_detection_on_load_but_not_the_command(cx: &mut TestAppContext) {
+        let model = loaded_two_space_document(cx);
+        turn_detection_off(SettingsScope::default(), cx);
+        cx.update(|cx| detect_indentation_on_load(&model, cx));
+        assert_eq!(resolved_tab_size(&model, cx), 4);
+        cx.update(|cx| detect_indentation(&model, cx));
+        assert_eq!(resolved_tab_size(&model, cx), 2);
+    }
+
+    #[gpui::test]
+    fn language_scoped_off_skips_detection_on_load(cx: &mut TestAppContext) {
+        let model = loaded_two_space_document(cx);
+        let language =
+            cx.read(|cx| super::super::languages::effective_language(model.read(cx), cx));
+        turn_detection_off(
+            SettingsScope {
+                language: Some(language),
+                ..Default::default()
+            },
+            cx,
+        );
+        cx.update(|cx| detect_indentation_on_load(&model, cx));
+        assert_eq!(resolved_tab_size(&model, cx), 4);
+    }
 
     fn version(value: u8) -> ResourceVersion {
         ResourceVersion::new([value])

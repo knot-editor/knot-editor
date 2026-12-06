@@ -149,6 +149,12 @@ pub(crate) fn editor_insert_spaces(context: &SettingsScope, cx: &App) -> bool {
         .expect("editor.insertSpaces is a native boolean setting")
 }
 
+/// Whether a document in `context` has its indentation detected on load.
+pub(crate) fn editor_detect_indentation(context: &SettingsScope, cx: &App) -> bool {
+    resolve(EDITOR_DETECT_INDENTATION, context, cx, Value::as_bool)
+        .expect("editor.detectIndentation is a native boolean setting")
+}
+
 /// Whether an editor in `context` auto-closes brackets and quotes.
 pub(crate) fn editor_auto_closing_brackets(context: &SettingsScope, cx: &App) -> bool {
     resolve(EDITOR_AUTO_CLOSING_BRACKETS, context, cx, Value::as_bool)

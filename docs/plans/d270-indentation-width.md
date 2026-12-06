@@ -49,7 +49,7 @@ Indentation from Content write the width as the document's `editor.tabSize`
 bundled language case driver keeps only the detected style, because its reindent
 cases expect the default width.
 
-### 2. `editor.detectIndentation`
+### 2. `editor.detectIndentation` 🚧
 
 Deliverables: the setting, honored on load in the document's scope, ignored by
 the explicit command; documented in `knot.d.ts` and the architecture paragraph.

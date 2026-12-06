@@ -39,6 +39,7 @@ pub const EDITOR_TAB_SIZE: &str = "editor.tabSize";
 /// Whether indenting inserts spaces rather than a tab, unless the document's
 /// own indentation shows otherwise.
 pub const EDITOR_INSERT_SPACES: &str = "editor.insertSpaces";
+pub const EDITOR_DETECT_INDENTATION: &str = "editor.detectIndentation";
 /// Whether typing an opening bracket or quote inserts its closer, and typing
 /// or deleting that closer steps over or deletes the pair.
 pub const EDITOR_AUTO_CLOSING_BRACKETS: &str = "editor.autoClosingBrackets";
@@ -374,6 +375,12 @@ fn native_definitions() -> Vec<SettingDefinition> {
             value_type: SettingType::Boolean,
             default: true.into(),
             description: "Indent with spaces rather than tabs; a document whose text shows a clear style gets its own value".into(),
+        },
+        SettingDefinition {
+            key: EDITOR_DETECT_INDENTATION.into(),
+            value_type: SettingType::Boolean,
+            default: true.into(),
+            description: "Detect a document's indentation style and width from its text when it opens".into(),
         },
         SettingDefinition {
             key: EDITOR_AUTO_CLOSING_BRACKETS.into(),
