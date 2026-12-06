@@ -546,9 +546,9 @@ These build on [version control](architecture/version-control.md).
     Mermaid diagrams, raw HTML, local images, links that open files or the
     system browser, and scrolling kept in step with the source.
 
-- **D270 — Detect the indentation width**
+- **D270 — Detect the indentation width** 🚧
   - Depends on: none
-  - Description: Indentation detection only chooses tabs or spaces, so a file
+  - Description: [Plan](plans/d270-indentation-width.md). Indentation detection only chooses tabs or spaces, so a file
     indented with two spaces still indents by `editor.tabSize` (4 by default)
     on Enter, Tab, and reindent, which is common and annoying. Detect the unit
     width from the document's indentation steps, as VS Code does, write it as
