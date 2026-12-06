@@ -130,7 +130,7 @@ Words split at VS Code's default separators rather than at Unicode word
 boundaries alone: UAX #29 is designed for prose and keeps `some.thing`, `a:b`,
 and `don't` as one word, which made double-click select both sides of a member
 access. One definition serves double-click, word drags, and word movement.
-Language-specific word characters, such as `-` in CSS, are D131.
+Language-specific word characters, such as `-` in CSS, are D272.
 
 References: [editor views](../architecture/editor-and-languages.md#editor-views)
 and [languages](../architecture/editor-and-languages.md#syntax-highlighting-and-languages).

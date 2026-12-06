@@ -13,7 +13,7 @@ Every item has the same shape:
 - **Description** says what is missing today and when it becomes worth doing,
   then what to build.
 
-The next unused ID is **D272**, and for bugs **B004**; take it for a new item and bump this line.
+The next unused ID is **D273**, and for bugs **B004**; take it for a new item and bump this line.
 
 Each section is ordered so that an item comes after the items it depends on,
 wherever the sections allow it. Items with no dependencies are ordered by
@@ -42,6 +42,9 @@ point.
 - D088 — VS Code keymap preset; the other presets are not needed for launch.
 - D061 — Start surface in the empty center.
 - D166 — Guided personal configuration.
+- D246 — Render whitespace.
+- D042 — Terminal links to files, such as compiler errors.
+- D131 — Richer language editing data.
 
 Remove an item from this list when it is done or dropped.
 
@@ -403,14 +406,6 @@ hold the analyses that support some items.
     with or before D067, whose language servers are the first workload that
     can affect responsiveness or resource use.
 
-- **D224 — Improve entitlement management window**
-  - Depends on: none
-  - Description: Managing entitlements is a transient picker with one row per
-    installed package: a state word, no per-entitlement detail, an immediate
-    toggle with no confirmation, and no view of bundled grants. Revisit it
-    when more entitlement kinds (D222) make the decision heavier or real users
-    hit it: per-entitlement states, confirmations, and a persistent surface.
-
 - **D065 — Runtime grammar loading**
   - Depends on: none
   - Description: A fixed tree-sitter grammar set is compiled into the binary;
@@ -551,15 +546,12 @@ These build on [version control](architecture/version-control.md).
   - Depends on: none
   - Description: Language editing configuration carries comment tokens, one
     block comment style, and bracket pairs. Comment continuation on Enter
-    (`///`, `*` inside a block comment), VS Code's `onEnterRules`, per-language
-    word characters, and a second block comment style (Pascal's `{ }` and
-    `(* *)`) are not modelled. Do it when writing doc comments, word selection
-    in a language with unusual identifiers (CSS `-`, Lisp), or a bundled
-    language with two block comment styles needs them: extend the same
+    (`///`, `*` inside a block comment) and VS Code's `onEnterRules` are not
+    modelled. Do it when writing doc comments needs them: extend the same
     registration rather than adding a parallel one. XML and HTML have no tag
     auto-closing (inserting `</name>` after typing `>`) or linked renaming of
     the matching tag; both are native editing behavior over the syntax tree,
-    not bracket data.
+    not bracket data, to do when markup editing needs them.
 
 - **D266 — Spell checking**
   - Depends on: none
@@ -601,19 +593,6 @@ These build on [version control](architecture/version-control.md).
     change and keep its relative indentation, how pasting inside strings and
     comments behaves, and whether it needs a setting to turn it off.
 
-- **D149 — Line ending facts and conversion**
-  - Depends on: none
-  - Description: Newlines take the buffer's first line terminator (see
-    [core and buffers](architecture/core-and-buffers.md)), derived from the
-    text, and nothing reports or changes it. The status bar ships without a
-    line-ending item. Do it when a CRLF/LF workflow needs to see or convert a
-    file's endings, or mixed endings cause trouble: decide whether the ending
-    stays derived or becomes stored document state that can report mixed, add
-    it to `DocumentInfo` as `documentChanged`, convert every terminator in one
-    undo step, and add a status bar item (click: LF or CRLF). Keep it
-    consistent with the final-newline insertion on save, which uses
-    `line_ending()`.
-
 - **D142 — Multiple and rectangular selections**
   - Depends on: none
   - Description: The editor handle and views hold one selection. Vim's
@@ -624,24 +603,6 @@ These build on [version control](architecture/version-control.md).
     create it, and apply edits across the set as one batch. Decide then whether
     `ctrl-v` in Vim's normal mode stays native paste or starts visual-block
     mode.
-
-- **D144 — Syntax-tree queries and text objects**
-  - Depends on: none
-  - Description: The `folds` queries serve folding only. Extensions cannot
-    query the syntax tree, and there are no `textobjects` queries, so Vim's
-    `if`, `ac`, and `ia`, structural selection expansion, and tree-based
-    motions, and Vim's `it` and `at`, cannot be built. Do it when daily Vim use misses tree-sitter text
-    objects, or structural selection is selected: add per-language
-    `textobjects` queries beside `folds` and `indents`, and expose node queries
-    through the extension API without exposing tree-sitter objects.
-
-- **D147 — Key contexts on non-editor views**
-  - Depends on: none
-  - Description: Extensions set key contexts on editor views only. Terminals,
-    the explorer, and contributed tree views resolve bindings by view
-    kind alone. Do it when a consumer needs a modal tree, terminal, or
-    contributed view, such as Vim keys in the explorer: extend the same
-    lifecycle-owned contexts and fact-count resolution to that view.
 
 - **D246 — Render whitespace**
   - Depends on: none
@@ -671,38 +632,7 @@ Kakoune mode could use them too. The
     decide whether the preview needs a native expansion primitive so that it
     matches what `replace` would write.
 
-- **D208 — Vim pane swap and rotate**
-  - Depends on: none
-  - Description: `ctrl-w x`, `r`, and `R` swap and rotate panes, which the
-    workbench has no commands for. Do it when daily Vim use reaches for one:
-    add the layout operations to the workbench in `knot-model`, expose them
-    as commands, and bind the keys in the Vim package.
-
-- **D223 — Vim replays that follow focus**
-  - Depends on: none
-  - Description: `.`, counted inserts, and macros replay an editor recording
-    through the Vim package, and a replay targets the editor that started it:
-    a macro stops when focus leaves that editor, because the package cannot
-    observe focus changes while the replaying command awaits. In Vim a
-    replay continues in whichever editor a recorded key moves focus to, so a macro
-    can split, switch windows, or jump to another file and continue there.
-    Do it when daily Vim use records a macro that crosses editors: listeners run during
-    the replay, so follow focus changes in the
-    package and retarget the remaining keys, stopping when focus leaves
-    editors altogether.
-
 ### Terminal
-
-- **D191 — Faster libghostty-vt builds**
-  - Depends on: none
-  - Description: The release archives are built for a baseline CPU. The
-    Windows archive also has no SIMD, because MSVC has no tool that hides
-    the simdutf and Highway symbols V8 links in other versions; macOS and
-    Linux keep SIMD with only the `ghostty_*` API exported. Do it when
-    terminal throughput matters: enable SIMD on Windows, for example by
-    linking the DLL or a symbol-hiding step that works on COFF, and raise
-    the CPU baseline per target, with runtime dispatch where the baseline
-    must stay low.
 
 - **D192 — Terminals that run a command**
   - Depends on: none
@@ -978,3 +908,82 @@ and may move into a section above when daily use asks for them.
     before its next call: add an observable package lifecycle event to the
     extension API, with its native side, and let `@knot/vcs` drop a backend
     and clear its marks when it fires.
+
+- **D224 — Improve entitlement management window**
+  - Depends on: none
+  - Description: Managing entitlements is a transient picker with one row per
+    installed package: a state word, no per-entitlement detail, an immediate
+    toggle with no confirmation, and no view of bundled grants. Revisit it
+    when more entitlement kinds (D222) make the decision heavier or real users
+    hit it: per-entitlement states, confirmations, and a persistent surface.
+
+- **D147 — Key contexts on non-editor views**
+  - Depends on: none
+  - Description: Extensions set key contexts on editor views only. Terminals,
+    the explorer, and contributed tree views resolve bindings by view
+    kind alone. Do it when a consumer needs a modal tree, terminal, or
+    contributed view, such as Vim keys in the explorer: extend the same
+    lifecycle-owned contexts and fact-count resolution to that view.
+
+- **D149 — Line ending facts and conversion**
+  - Depends on: none
+  - Description: Newlines take the buffer's first line terminator (see
+    [core and buffers](architecture/core-and-buffers.md)), derived from the
+    text, and nothing reports or changes it. The status bar ships without a
+    line-ending item. Do it when a CRLF/LF workflow needs to see or convert a
+    file's endings, or mixed endings cause trouble: decide whether the ending
+    stays derived or becomes stored document state that can report mixed, add
+    it to `DocumentInfo` as `documentChanged`, convert every terminator in one
+    undo step, and add a status bar item (click: LF or CRLF). Keep it
+    consistent with the final-newline insertion on save, which uses
+    `line_ending()`.
+
+- **D208 — Vim pane swap and rotate**
+  - Depends on: none
+  - Description: `ctrl-w x`, `r`, and `R` swap and rotate panes, which the
+    workbench has no commands for. Do it when daily Vim use reaches for one:
+    add the layout operations to the workbench in `knot-model`, expose them
+    as commands, and bind the keys in the Vim package.
+
+- **D223 — Vim replays that follow focus**
+  - Depends on: none
+  - Description: `.`, counted inserts, and macros replay an editor recording
+    through the Vim package, and a replay targets the editor that started it:
+    a macro stops when focus leaves that editor, because the package cannot
+    observe focus changes while the replaying command awaits. In Vim a
+    replay continues in whichever editor a recorded key moves focus to, so a macro
+    can split, switch windows, or jump to another file and continue there.
+    Do it when daily Vim use records a macro that crosses editors: listeners run during
+    the replay, so follow focus changes in the
+    package and retarget the remaining keys, stopping when focus leaves
+    editors altogether.
+
+- **D191 — Faster libghostty-vt builds**
+  - Depends on: none
+  - Description: The release archives are built for a baseline CPU. The
+    Windows archive also has no SIMD, because MSVC has no tool that hides
+    the simdutf and Highway symbols V8 links in other versions; macOS and
+    Linux keep SIMD with only the `ghostty_*` API exported. Do it when
+    terminal throughput matters: enable SIMD on Windows, for example by
+    linking the DLL or a symbol-hiding step that works on COFF, and raise
+    the CPU baseline per target, with runtime dispatch where the baseline
+    must stay low.
+
+- **D272 — Per-language word characters and a second block comment style**
+  - Depends on: none
+  - Description: Language editing configuration has no per-language word
+    characters and only one block comment style. Do it when word selection in
+    a language with unusual identifiers (CSS `-`, Lisp), or a bundled language
+    with two block comment styles (Pascal's `{ }` and `(* *)`), needs them:
+    extend the same registration as D131
+    rather than adding a parallel one.
+
+- **D144 — Syntax-tree queries and text objects**
+  - Depends on: none
+  - Description: The `folds` queries serve folding only. Extensions cannot
+    query the syntax tree, and there are no `textobjects` queries, so Vim's
+    `if`, `ac`, and `ia`, structural selection expansion, and tree-based
+    motions, and Vim's `it` and `at`, cannot be built. Do it when daily Vim use misses tree-sitter text
+    objects, or structural selection is selected: add per-language
+    `textobjects` queries beside `folds` and `indents`, and expose node queries
+    through the extension API without exposing tree-sitter objects.
