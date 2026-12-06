@@ -53,34 +53,14 @@ regression can be located without a profiler.
 
 ## Checkpoints
 
-### 1. 🚧 Per-key frame trace
+### 1. ✅ Per-key frame trace
 
-Deliverables: `knot::perf` debug events for key arrival (the keystroke
-intercept and `insertText:` input), editor render and paint, with the buffer
-revision, selection, and syntax/highlight generation painted, and frame end.
-Times come from the shared mach clock. `perf-latency.swift` prints each
-press's post time and its first changed frame's time in the same clock.
-`docs/development.md` explains how to line the two up.
-
-Validation: unit tests for the trace helpers in `knot_model::perf` (event
-fields, clock). An app test that typing a character emits a key event and then
-a paint event carrying the new revision, using a captured tracing subscriber.
-
-Review gate: run `KNOT_LOG=knot::perf=debug target/release/knot <file>` while
-running `swiftc -O scripts/perf-latency.swift -o /tmp/perf-latency && /tmp/perf-latency -v knot 10`,
-and check that each press's events and frame times line up.
-
-**Implementation context:** add the helpers next to `milestone` in
-`crates/knot-model/src/perf.rs`. Hook key arrival in
-`intercept_keys` (`src/app/product/key_routing.rs`) and
-`EditorView::replace_text_in_range` (`src/app/editor/input.rs`), render in
-`EditorView::render` (`src/app/editor/paint.rs`, beside the existing
-`on_next_frame` milestone), paint in the editor element's paint in the same
-file, and frame end through `window.on_next_frame`. The probe's
-`press`/`measure` live in `scripts/perf-latency.swift`. Logging setup and the
-`knot::perf` filter: `docs/development.md`.
-
-**Model:** Sonnet.
+Done: `KNOT_LOG=knot::perf=debug` traces `key`, `render`, `paint` (revision,
+selection, syntax generation), and `frame end` in the mach clock that
+`perf-latency -v` prints as `post`/`frame`
+([development](../development.md#application-log)). A first run showed two
+renders and paints per key, the second 10–17 ms after the first, for the same
+revision.
 
 ### 2. Locate the missing time
 
