@@ -2,7 +2,7 @@
 use super::*;
 use crate::app::documents::DocumentDirty;
 use crate::app::product::relocate::TabRelocationSource;
-use crate::test_support::settle;
+use crate::test_support::{settle, wait_until_eq};
 
 fn capture_active_tab(window: &Entity<KnotWindow>, cx: &TestAppContext) -> TabRelocationSource {
     cx.read(|cx| {
@@ -1111,6 +1111,8 @@ async fn process_exit_during_terminal_handoff_keeps_final_grid(cx: &mut TestAppC
     .unwrap();
     let relocation = capture_active_tab(&source, cx);
     let outcome = relocate_to_new_window(&source, source_window, &relocation, cx, |cx| {
+        // The shell exits on its own thread while the handoff is in flight;
+        // the foreground cannot observe that, so give it time.
         thread::sleep(Duration::from_millis(100));
         open_tab_transfer_window(cx)
     });
@@ -1901,9 +1903,19 @@ fn a_program_title_labels_the_tab_and_rename_wins(cx: &mut TestAppContext) {
     type_text(&window, "build", cx);
     press_keys(&window, "enter", cx);
     send_title(b"vim: notes", cx);
-    settle(cx);
-    std::thread::sleep(std::time::Duration::from_millis(100));
-    settle(cx);
+    wait_until_eq(
+        cx,
+        |cx| {
+            cx.read(|cx| {
+                let sessions = cx.global::<ApplicationTerminalSessions>().0.borrow();
+                sessions.sessions[&id]
+                    .read(cx)
+                    .program_title()
+                    .map(str::to_owned)
+            })
+        },
+        Some("vim: notes".to_owned()),
+    );
     assert_eq!(label(cx).as_deref(), Some("build"));
     let layout = cx.read(|cx| window.read(cx).capture_layout(None, cx));
     let json = serde_json::to_string(&layout).unwrap();

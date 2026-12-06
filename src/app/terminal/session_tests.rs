@@ -381,6 +381,8 @@ fn restart_ignores_prior_process_exit(cx: &mut TestAppContext) {
             && output(session).contains("started")
             && !std::sync::Arc::ptr_eq(&first_terminal, session.terminal().unwrap())
     });
+    // A negative check: the killed first process reports its exit from its own
+    // thread, and that must not change the new session's status.
     thread::sleep(Duration::from_millis(100));
     settle(cx);
     assert!(session.read_with(cx, |session, _| {

@@ -124,7 +124,12 @@ Excluded: changing how the product runs git for users; CI retries.
    default shell, so it no longer reads `$SHELL` or rc files, nor goes through
    macOS's `login`. The terminal tests pass with `SHELL=/usr/bin/false`.
 
-9. **Remove the fixed sleeps.**
+9. 🚧 **Remove the fixed sleeps.**
+   - Scope decision: `terminal.rs:1114`, `session_tests.rs:384`, and
+     `files.rs:231` stay, with a comment: each waits on another thread's
+     silence or exit that the foreground cannot observe. `document_watch.rs`
+     needed no wait (the memory provider is synchronous); `terminal.rs:1905`
+     waits for the program title instead.
    - Deliverables: replace the sleeps that wait for nothing observable:
      `document_watch.rs:97` (400 ms before every watcher settle),
      `terminal.rs:1114` and `:1905`, `session_tests.rs:384`, `files.rs:231`.

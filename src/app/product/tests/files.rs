@@ -226,7 +226,8 @@ await commands.register("files.unwatch", async () => { await handle[Symbol.async
     provider.defer_watch_starts();
     let mut execution = dispatch_product_command(&window, native_window, "files.watch", cx);
     crate::test_support::wait_until(cx, |_| provider.watch_count() == 1);
-    // Give the extension worker time to finish the command if it could.
+    // A negative check: nothing signals that the worker could not finish, so
+    // give it time to finish the command if it could.
     for _ in 0..10 {
         std::thread::sleep(std::time::Duration::from_millis(5));
         settle(cx);

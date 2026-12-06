@@ -264,6 +264,12 @@ impl TerminalSession {
         self.name_explicit.then_some(self.name.as_str())
     }
 
+    /// The title the running program set, whatever the label shows.
+    #[cfg(test)]
+    pub(crate) fn program_title(&self) -> Option<&str> {
+        self.title.as_deref()
+    }
+
     /// The label the session's tab shows: an explicit name, else the
     /// program's title, else the default name.
     pub(crate) fn label(&self) -> &str {

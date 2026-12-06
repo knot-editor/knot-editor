@@ -484,6 +484,7 @@ mod tests {
         // alive until the consumer reads.
         let process = Process::spawn(&spec("head -c 8388608 /dev/zero | tr '\\0' x")).unwrap();
         let mut exit = process.exit;
+        // A negative check: no event says the child stayed blocked.
         std::thread::sleep(std::time::Duration::from_millis(300));
         assert!(exit.try_recv().unwrap().is_none());
         let text = collect(process.stdout);

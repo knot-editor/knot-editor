@@ -91,12 +91,6 @@ impl Fixture {
                 .clone()
         })
     }
-
-    /// Give event batches, which arrive from another thread, time to land.
-    fn settle(&self, cx: &mut TestAppContext) {
-        std::thread::sleep(std::time::Duration::from_millis(400));
-        settle(cx);
-    }
 }
 
 #[gpui::test]
@@ -143,7 +137,7 @@ async fn knots_own_save_triggers_nothing(cx: &mut TestAppContext) {
     );
     let revision = f.model.read_with(cx, |model, _| model.revision());
 
-    f.settle(cx);
+    settle(cx);
 
     assert_eq!(f.model.read_with(cx, |model, _| model.revision()), revision);
     assert_eq!(f.text(cx), format!("local {TEXT}"));
@@ -246,7 +240,7 @@ async fn turning_watch_documents_off_releases_watches_and_on_rechecks(cx: &mut T
     assert_eq!(f.provider.watch_count(), 0);
     f.provider.seed_file(f.uri.clone(), "changed\n").unwrap();
     cx.update(document_watch::recheck_all);
-    f.settle(cx);
+    settle(cx);
     assert_eq!(f.text(cx), TEXT);
 
     cx.update(|cx| set_boolean(FILES_WATCH_DOCUMENTS, true, cx));
@@ -295,7 +289,7 @@ async fn a_dirty_document_is_marked_and_asks_once_and_keep_leaves_the_text(
     // The kept version is not asked about again, and the next save reaches
     // the conflict prompt.
     cx.update(document_watch::recheck_all);
-    f.settle(cx);
+    settle(cx);
     assert!(!cx.has_pending_prompt());
     let execution = dispatch_product_command(&f.window, f.native_window, SAVE_COMMAND, cx);
     wait_for_prompt(cx);
