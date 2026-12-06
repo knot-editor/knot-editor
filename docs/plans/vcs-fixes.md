@@ -58,24 +58,11 @@ Done: a staged rename's baseline is its origin's HEAD text (see
 - Review gate: `git mv` a file in a scratch repository, edit it, and look at
   the gutter, Show Hunk, and the Changes view's diff.
 
-## Checkpoint 2: Refold on base switch 🚧
+## Checkpoint 2: Refold on base switch ✅
 
-- Deliverable: Compare with Staged, toggled on a collapsed diff, hides the
-  unchanged runs of the new comparison.
-- Implementation context: `extensions/@knot/diff/src/contract.ts` (`setText`
-  schema), `extensions/@knot/diff/src/extension.ts` (`setText` at the
-  `diffs.serve` call, `collapse`/`collapseNow`, the comparison loop `run`
-  behind `kick`). Record a pending refold on the `Open` diff and run `collapse`
-  after the next comparison when the tab was `collapsed`.
-  `extensions/@knot/vcs/src/filediff.ts` `update` passes the option only when
-  `base` differs from `shown.base`. Update the diff package section of
-  `docs/architecture/version-control.md`.
-- Validation: a product test in `crates/knot-ext-vcs/tests/vcs/diffhunks.rs` (or
-  `compare.rs`) where the HEAD and index hunks lie in different places, which
-  checks the hidden folds after the toggle and that a staging refresh keeps
-  a fold the user expanded.
-- Review gate: open a long file's diff with a staged hunk and an unstaged one
-  far apart, toggle Compare with Staged, and check the hidden lines.
+Done: switching a file diff's base collapses the unchanged runs of the new
+comparison when the tab hid any (see
+[version control](../architecture/version-control.md)).
 
 ## Checkpoint 3: Block Git while busy (after D250)
 
