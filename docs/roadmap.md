@@ -28,7 +28,6 @@ point.
 
 ## Next up
 
-- B003 — VCS and Git test reliability.
 - D251 — Transient banners.
 - vsc-fixes
 - D269 — Move Line keeps anchors on the moved text.
@@ -76,15 +75,6 @@ hold the analyses that support some items.
     `KNOT_LOG=knot::perf=info`), and the 10 MB file was read a third time
     about 4 s later ([report](reports/performance.md#startup)). Find which
     paths read it again and read it once.
-
-- **B003 — VCS and Git test reliability** 🚧
-  - Depends on: none
-  - Description: The `knot-ext-vcs` tests keep flapping on CI, most recently
-    `git::stage_file_stages_an_unsaved_edit_and_an_untracked_file`. Fix the
-    product race and silent no-ops behind them, isolate and share the tests'
-    git setup, make waits report what they saw, move `@knot/vcs` behavior
-    tests to a fake backend, find the flapper's cause, then audit the other
-    suites for the same patterns ([plan](plans/b003-vcs-test-reliability.md)).
 
 ## Architecture and technical debt
 
