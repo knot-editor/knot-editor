@@ -109,9 +109,9 @@ hold the analyses that support some items.
     measurable. V8 and libghostty-vt allocate natively, so the Rust allocator
     doesn't affect them.
 
-- **D253 — Leaner text search memory**
+- **D253 — Leaner text search memory** 🚧
   - Depends on: none
-  - Description: A text search over a 97,000-file kernel checkout peaks at
+  - Description: [Plan](plans/d253-leaner-text-search-memory.md). A text search over a 97,000-file kernel checkout peaks at
     130–185 MiB, against 13 MiB for `rg`: the walk holds every entry with
     its full URI, and every matching line is collected before results return.
     Measure where it goes with the `grep_bench` example of `knot-model` and shrink it, for example by
