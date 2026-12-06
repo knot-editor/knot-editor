@@ -87,21 +87,12 @@ registration) and set window and application key contexts with
 `workbench.setKeyContext(name, active, window?)`; teardown clears them. See
 [commands](../architecture/commands.md).
 
-## Checkpoint 2a: Key fall-through 🚧
+## Checkpoint 2a: Key fall-through ✅
 
-- Deliverable: a binding whose command's condition is false does not match;
-  the next-ranked binding or native input gets the key.
-- Implementation context: `crates/knot-model/src/commands/keymaps.rs`
-  (`resolve`, `resolve_in`, `resolve_text`) and
-  `crates/knot-model/src/commands/key_router.rs` take an availability filter so
-  resolution walks ranked candidates past unavailable ones, pending sequences
-  included; the window passes one built from the focused scope in
-  `src/app/product/key_routing.rs`. Docs: commands keymaps.
-- Validation: keymap model tests for fall-through to a lower binding, to native
-  input, inside a sequence, and for text bindings; a product test that a key
-  types text while its command's condition is false.
-- Review gate: bind a key both globally and to the Try: command in
-  post-init.js, toggle `try.on`, and press it.
+A binding whose command's condition is false does not match; the next-ranked
+binding or native input gets the key, in sequences and text bindings too. See
+[commands](../architecture/commands.md). Composition (preedit) stays suppressed
+wherever a text binding exists, whether or not its command is available.
 
 ## Checkpoint 2b: Disabled menu items
 
