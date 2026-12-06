@@ -28,7 +28,6 @@ point.
 
 ## Next up
 
-- D247 — Changes inside a line.
 - D259 — Close the small-file typing gap.
 - D253 — Leaner text search memory.
 - D021 — Web view surface for packages.
@@ -443,14 +442,6 @@ These build on [version control](architecture/version-control.md).
     document, as an ordinary undoable edit that refreshes the diff; then
     controls on the hunks themselves, as IntelliJ's gutter arrows do. Shares
     the hunk model with D219.
-
-- **D247 — Changes inside a line** 🚧
-  - Depends on: none
-  - Description: [Plan](plans/d247-changes-inside-a-line.md). Diffs and the hunk popup band whole lines, so a one-character
-    fix shows the entire line as changed. Highlight the changed characters
-    within each modified line pair, on both sides of a diff, in inline blocks,
-    and in the hunk popup, with stronger `diff.*` background colors, computed
-    natively alongside the line diff.
 
 - **D248 — Stage selected lines**
   - Depends on: none
