@@ -574,7 +574,7 @@ fn native_definitions() -> Vec<SettingDefinition> {
         },
         text(
             MESSAGES_PLACEMENT,
-            "statusBar",
+            "editor",
             "Where messages show: \"statusBar\", \"editor\", or \"off\"",
         ),
         SettingDefinition {

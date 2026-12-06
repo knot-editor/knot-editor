@@ -7,20 +7,20 @@
 /// Where a window paints its message.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub enum Placement {
-    #[default]
     StatusBar,
+    #[default]
     Editor,
     Off,
 }
 
 impl Placement {
-    /// The placement `messages.placement` names; `StatusBar` for an unknown
+    /// The placement `messages.placement` names; `Editor` for an unknown
     /// value.
     pub fn parse(name: &str) -> Self {
         match name {
-            "editor" => Self::Editor,
+            "statusBar" => Self::StatusBar,
             "off" => Self::Off,
-            _ => Self::StatusBar,
+            _ => Self::Editor,
         }
     }
 }
@@ -99,6 +99,6 @@ mod tests {
         assert_eq!(Placement::parse("editor"), Placement::Editor);
         assert_eq!(Placement::parse("off"), Placement::Off);
         assert_eq!(Placement::parse("statusBar"), Placement::StatusBar);
-        assert_eq!(Placement::parse("nope"), Placement::StatusBar);
+        assert_eq!(Placement::parse("nope"), Placement::Editor);
     }
 }

@@ -62,6 +62,7 @@ fn a_message_replaces_the_current_one_and_hides_after_its_timeout(cx: &mut TestA
     let documents = install_globals(cx);
     let (window, native_window) = new_window(&documents, cx);
     set_setting(MESSAGES_TIMEOUT, serde_json::json!(5), cx);
+    set_setting(MESSAGES_PLACEMENT, serde_json::json!("statusBar"), cx);
     show(&window, "first", cx);
     assert!(painted(native_window, cx));
 
@@ -80,6 +81,7 @@ fn the_message_shows_in_the_window_that_received_it(cx: &mut TestAppContext) {
     let documents = install_globals(cx);
     let (first, first_native) = new_window(&documents, cx);
     let (second, second_native) = new_window(&documents, cx);
+    set_setting(MESSAGES_PLACEMENT, serde_json::json!("statusBar"), cx);
     show(&second, "only here", cx);
     assert_eq!(current(&first, cx), None);
     assert!(!painted(first_native, cx));
@@ -106,11 +108,15 @@ fn off_shows_nothing_and_a_hidden_status_bar_paints_nothing(cx: &mut TestAppCont
 fn editor_placement_paints_the_pill_and_not_the_slot(cx: &mut TestAppContext) {
     let documents = install_globals(cx);
     let (window, native_window) = new_window(&documents, cx);
+    // The pill is the default.
     show(&window, "hello", cx);
-    assert!(painted(native_window, cx));
-    assert!(!pill_painted(native_window, cx));
+    assert!(pill_painted(native_window, cx));
+    assert!(!painted(native_window, cx));
 
     // A placement change moves the shown message.
+    set_setting(MESSAGES_PLACEMENT, serde_json::json!("statusBar"), cx);
+    assert!(painted(native_window, cx));
+    assert!(!pill_painted(native_window, cx));
     set_setting(MESSAGES_PLACEMENT, serde_json::json!("editor"), cx);
     assert!(pill_painted(native_window, cx));
     assert!(!painted(native_window, cx));

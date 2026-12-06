@@ -237,7 +237,7 @@ function emptyState() {
       ["notifications.position", { key: "notifications.position", type: "string", default: "bottomRight", description: "Where popups stack from" }],
       ["notifications.timeout", { key: "notifications.timeout", type: "number", default: 8, description: "Seconds before a popup that dismisses itself hides" }],
       ["messages.timeout", { key: "messages.timeout", type: "number", default: 4, description: "Seconds before a message hides" }],
-      ["messages.placement", { key: "messages.placement", type: "string", default: "statusBar", description: "Where messages show" }],
+      ["messages.placement", { key: "messages.placement", type: "string", default: "editor", description: "Where messages show" }],
       ["notifications.maxVisible", { key: "notifications.maxVisible", type: "integer", default: 3, description: "How many popups show at once" }],
       ["files.hidden", { key: "files.hidden", type: "strings", default: [".git", ".hg", ".svn", ".jj", "CVS", ".DS_Store", "Thumbs.db"], description: "Entries that file listings never show" }],
       ["files.ignored", { key: "files.ignored", type: "strings", default: [], description: "Entries that listings mark ignored" }],
