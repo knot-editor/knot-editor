@@ -100,7 +100,14 @@ Excluded: changing how the product runs git for users; CI retries.
    untracked file's repository resolves, which nothing visible shows
    (checkpoint 5).
 
-5. **Investigate the flapper.**
+5. 🚧 **Investigate the flapper.**
+   - Finding: not reproduced after the fixes of checkpoints 1–4 in 600 runs of
+     the test (16 parallel beside 8 `yes` processes) and 30 full-suite runs
+     (6 parallel beside the same load). The CI failure predates them and its
+     signature (`Completed` with no index change) matches the product race and
+     the silent no-op fixed in checkpoint 1, so that is the likely cause. The
+     remaining wait on `vcs.stageFile` for the untracked file only retries
+     errors, which is the designed failure while its repository resolves.
    - Deliverables: the cause of the `stage_file_stages_an_unsaved_edit...`
      failure, from stress runs of the test (many parallel runs beside CPU
      load) with the new diagnostics, and its fix, or a confirmed finding that
@@ -125,4 +132,4 @@ Excluded: changing how the product runs git for users; CI retries.
 
 ## Deferred
 
-- The flapper's cause (checkpoint 5).
+None.
