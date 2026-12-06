@@ -259,9 +259,10 @@ hold the analyses that support some items.
 
 ### Extension platform and language tooling
 
-- **D250 — Command availability for the palette**
+- **D250 — Command availability for the palette** 🚧
   - Depends on: none
-  - Description: A command reports itself unavailable only when it runs, so
+  - Description: Plan: [command availability](plans/d250-command-availability.md).
+    A command reports itself unavailable only when it runs, so
     the palette lists every command whatever the focused editor or file, such as
     Stage File and Unstage File on an unchanged file. Add a `when`-style
     condition that extensions set, such as context keys that a command
