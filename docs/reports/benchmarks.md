@@ -20,8 +20,8 @@ tree of 5,000 Rust files of 200 lines in 100 directories.
 
 Model work on `EditorState` and `BufferModel` with the caret mid-file, timed
 until the syntax tree is current. No gpui, painting, or input delivery; a gap
-between this and how typing feels is D259
-([performance](performance.md#typing-latency)).
+between this and how typing feels is in
+[performance](performance.md#where-knots-typing-time-goes).
 
 | Benchmark | Time |
 |---|---|
