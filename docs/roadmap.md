@@ -28,7 +28,6 @@ point.
 
 ## Next up
 
-- vsc-fixes
 - D270 — Detect the indentation width.
 - B002 - Opening a file reads it twice.
 - D247 — Changes inside a line.
