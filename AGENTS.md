@@ -72,11 +72,10 @@ command names freely, with no migrations or compatibility shims.
   wording as settled unless `docs/decisions.md` validates it.
 - Plan a task, including any roadmap `D###` item, with the `brainstorm-plan`
   skill, and execute a plan with `implement-plan`.
-- For a manual review gate, name the existing commands to run. Only for setup
-  the app can't do itself (a prepared window or fixture), add `Try:` commands
-  to the personal-config `post-init.js` (`user_config_root` in
-  `src/app/personal_config.rs`); never wrap existing commands, and keep the
-  existing file unless it tests finished work.
+- For a manual review gate, name the existing commands to run. If no existing
+  command can exercise the checkpoint's change, write the Try: commands to
+  post-init.js yourself before stopping. Don't describe them for the user to
+  write.
 - At the end of every plan checkpoint, and before reporting Rust work as
   done, run `just check` and fix everything it reports, warnings included. It
   covers what CI covers.

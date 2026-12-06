@@ -44,37 +44,14 @@ Excluded: severities, actions, queueing, and showing several messages at once.
 
 ## Checkpoints
 
-### 1. Messages in the status bar 🚧
+### 1. Messages in the status bar ✅
 
-Deliverables: the message model, per-window message state with its timeout,
-the status bar slot, `workbench.showMessage`, and the `messages.timeout` and
-`messages.placement` settings (`statusBar` and `off`; `editor` is checkpoint 2
-and falls back to `statusBar` until then).
-
-Validation: model tests for replace and expiry by generation; product tests
-for the handler (default and explicit target, unknown target), the slot in the
-right window, replacement, timeout, and `off`; the extension test host fake and
-a contract test for `showMessage`.
-
-Review gate: `just check`; in the app, run Version Control: Stage on a file
-with no changes after checkpoint 3, or call `workbench.showMessage` from the
-personal-config `post-init.js` with a `Try:` command.
-
-**Implementation context:**
-- Model: new `crates/knot-model/src/messages.rs`, mirroring the small
-  registries next to it (`notifications.rs` for the store-with-ID pattern).
-- Window state and timer: `KnotWindow` in `src/app/product.rs`; mirror the
-  popup countdown in `src/app/product/notifications.rs` (`cx.spawn_in`,
-  revalidate by ID).
-- Painting: `render_status_bar` in `src/app/product/render.rs`.
-- Settings: constants and registrations next to `NOTIFICATIONS_TIMEOUT` in
-  `crates/knot-model/src/settings.rs`; document them in `docs/settings.md`.
-- Handler: next to `show_notice` in `src/app/extensions/host/handlers.rs`;
-  JS side in `crates/knot-host/src/js/bootstrap.ts`, `knot.ts`, and
-  `knot.d.ts`; test host fake in `scripts/extensions/testing/host.ts`;
-  contract in `scripts/extensions/contract.test.ts`.
-- Docs: a Messages section in
-  `docs/architecture/workbench-and-lifecycle.md`; `docs/extension-api/ui.md`.
+Done: the message model, per-window state with its timeout, the status bar
+slot, `workbench.showMessage`, and the two settings, documented in
+[Messages](../architecture/workbench-and-lifecycle.md#messages) and
+[`docs/settings.md`](../settings.md). `editor` placement falls back to
+`statusBar` until checkpoint 2. With no `target`, a message goes to the most
+recently activated window.
 
 ### 2. Editor placement
 
