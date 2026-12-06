@@ -28,7 +28,6 @@ point.
 
 ## Next up
 
-- D251 — Transient banners.
 - vsc-fixes
 - D269 — Move Line keeps anchors on the moved text.
 - D247 — Changes inside a line.
@@ -278,15 +277,6 @@ hold the analyses that support some items.
     storage stops, with an extension API such as `application.onWillQuit`
     whose handlers may write storage and run for a short, fixed time, then
     use it in `@knot/bookmarks` to flush its record.
-
-- **D251 — Transient banners** 🚧
-  - Depends on: none
-  - Description: [Plan](plans/d251-transient-messages.md). Extensions have notifications for what needs attention, and
-    nothing lighter for the outcome of a command such as "Nothing to stage."
-    Add a short-lived banner (a status-bar or editor-bottom message with no
-    history, no stacking, and no actions) with an extension API such as
-    `workbench.showMessage`, and use it for no-op results. Routine successes
-    stay silent, since their effect is visible.
 
 - **D226 — Optional package dependencies**
   - Depends on: none
