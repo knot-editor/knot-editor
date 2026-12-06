@@ -83,33 +83,9 @@ hunks. See [the diff package](../architecture/version-control.md#the-diff-packag
 behind the block text, and `@knot/diff` passes the original side's ranges. See
 [the diff package](../architecture/version-control.md#the-diff-package).
 
-### 4. 🚧 Word highlights in the hunk popup
+### 4. ✅ Word highlights in the hunk popup
 
-Deliverables: when `@knot/vcs` opens or moves the popup on a replacement hunk,
-it requests the ranges with `inline` and paints the baseline buffer's ranges as
-contributions (red) and the current lines' ranges as view decorations on the
-document's editor (green). It clears them when the popup closes or moves.
-Docs: drop "Changes inside a line are not highlighted" from the hunk popup
-section and describe the highlights.
-
-Validation: `extensions/@knot/vcs/test/hunk.test.ts` checks the contributions
-and decorations for a one-word change, none for an insertion, and that they
-are cleared on close and replaced on a move. One product test in
-`crates/knot-ext-vcs/tests/vcs/popup.rs` over `fake.js`.
-
-Review gate: change one word of a tracked file, click the gutter mark, and
-check the red word in the popup and the green word in the text. Then press Next
-Hunk, Escape, and type in the line, and check the highlights follow or
-disappear.
-
-**Implementation context:**
-- `extensions/@knot/vcs/src/extension.ts` `openPopup` (≈ line 506) and
-  `closePopup`: the baseline buffer already receives a `line` contribution
-  here. Add the ranges (offset into the popup's baseline text) beside it.
-  Diff the follow's baseline against the buffer with `inline`, take the hunk
-  with the same lines, and drop the result if the buffer's revision moved.
-  Set the editor's view decorations with `ifRevision`.
-- The popup's `editor` (`workbench.editor(view)`) is the document view, and
-  plain editors set no other view decorations. Diff tabs never open the popup.
-
-**Model:** Sonnet.
+`@knot/vcs` requests the ranges with `inline` when the popup opens or moves, and
+paints them on the baseline buffer (red) and the document's editor (green),
+clearing them when the popup closes. See
+[hunk popup](../architecture/version-control.md#hunk-popup).
