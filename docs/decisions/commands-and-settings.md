@@ -69,9 +69,9 @@ opens instead of landing in the view focus returned to.
 Overlapping bindings are not conflicts, because the latest write winning is the
 rule rather than an error; Show Keybindings lists every slot instead. The
 palette lists commands by title because names are an addressing scheme. Low-level
-commands opt out of it with one flag rather than the palette gaining context
-rules like VS Code's `when` clauses, since a command that does not apply to its
-target already reports so. Recently used commands rank first, as in VS Code, and
+commands opt out of it with one flag, and a command that does not apply to its
+target declares a conjunction of key-context and view-kind terms, without
+VS Code's expression language, so the palette can leave it out. Recently used commands rank first, as in VS Code, and
 persist because rebuilding the list each run would lose the ranking that
 makes the palette fast.
 

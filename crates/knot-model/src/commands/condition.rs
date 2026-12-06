@@ -1,0 +1,223 @@
+//! Command availability: a condition of key-context and view-kind terms, and
+//! the scope it is evaluated against.
+
+use std::sync::Arc;
+
+use knot_protocol::ExtensionKey;
+
+/// The key contexts one scope holds, each owned by a lifecycle or, with no
+/// owner, by Knot itself.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct KeyContexts {
+    entries: Vec<(Option<ExtensionKey>, Arc<str>)>,
+}
+
+impl KeyContexts {
+    /// Set or clear `owner`'s key context `name`. Owners hold their contexts
+    /// independently, so one clearing a name leaves another's. Returns
+    /// whether the set of names in effect may have changed.
+    pub fn set(&mut self, owner: Option<ExtensionKey>, name: &str, active: bool) -> bool {
+        let before = self.entries.len();
+        self.entries
+            .retain(|(key, context)| *key != owner || context.as_ref() != name);
+        let removed = self.entries.len() != before;
+        if active {
+            self.entries.push((owner, Arc::from(name)));
+        }
+        active != removed
+    }
+
+    /// Clear every context `owner` set; true when it had any.
+    pub fn remove_owner(&mut self, owner: Option<ExtensionKey>) -> bool {
+        let before = self.entries.len();
+        self.entries.retain(|(key, _)| *key != owner);
+        self.entries.len() != before
+    }
+
+    pub fn contains(&self, name: &str) -> bool {
+        self.entries
+            .iter()
+            .any(|(_, context)| context.as_ref() == name)
+    }
+}
+
+/// What a condition is evaluated against: the focused view's kind and live
+/// contexts, and the keys of its window and the application.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct ContextScope {
+    pub view: Option<String>,
+    pub view_contexts: Vec<String>,
+    pub window: KeyContexts,
+    pub application: KeyContexts,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+enum Subject {
+    Key(String),
+    View(String),
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+struct Term {
+    subject: Subject,
+    negated: bool,
+}
+
+/// Terms that must all hold. A term is a key context name, `!name`,
+/// `view:<kind>`, or `!view:<kind>`. The empty condition always holds.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct Condition {
+    terms: Vec<Term>,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ConditionError(pub String);
+
+impl std::fmt::Display for ConditionError {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(formatter, "invalid condition term {:?}", self.0)
+    }
+}
+
+impl std::error::Error for ConditionError {}
+
+impl Condition {
+    pub fn parse<S: AsRef<str>>(terms: &[S]) -> Result<Self, ConditionError> {
+        terms
+            .iter()
+            .map(|term| Self::parse_term(term.as_ref()))
+            .collect::<Result<Vec<_>, _>>()
+            .map(|terms| Self { terms })
+    }
+
+    fn parse_term(text: &str) -> Result<Term, ConditionError> {
+        let error = || ConditionError(text.to_owned());
+        let (negated, name) = match text.strip_prefix('!') {
+            Some(rest) => (true, rest),
+            None => (false, text),
+        };
+        let subject = match name.strip_prefix("view:") {
+            Some(kind) if is_name(kind) => Subject::View(kind.to_owned()),
+            Some(_) => return Err(error()),
+            None if is_name(name) => Subject::Key(name.to_owned()),
+            None => return Err(error()),
+        };
+        Ok(Term { subject, negated })
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.terms.is_empty()
+    }
+
+    pub fn holds(&self, scope: &ContextScope) -> bool {
+        self.terms.iter().all(|term| {
+            let present = match &term.subject {
+                Subject::View(kind) => scope.view.as_deref() == Some(kind),
+                Subject::Key(name) => {
+                    scope.application.contains(name)
+                        || scope.window.contains(name)
+                        || scope.view_contexts.iter().any(|context| context == name)
+                }
+            };
+            present != term.negated
+        })
+    }
+}
+
+/// Key context and view-kind names are nonempty runs of letters, digits, and
+/// `.`, `-`, `_`, `:`.
+fn is_name(text: &str) -> bool {
+    !text.is_empty()
+        && text
+            .chars()
+            .all(|c| c.is_alphanumeric() || matches!(c, '.' | '-' | '_' | ':'))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use knot_protocol::{ExtensionId, ExtensionLifecycleId};
+
+    fn condition(terms: &[&str]) -> Condition {
+        Condition::parse(terms).unwrap()
+    }
+
+    #[test]
+    fn terms_are_names_negations_and_view_kinds() {
+        assert!(Condition::parse::<&str>(&[]).unwrap().is_empty());
+        assert!(!condition(&["a", "!b", "view:editor", "!view:terminal"]).is_empty());
+        for bad in ["", "!", "view:", "!view:", "a b", "a||b", "a=1", "!!a"] {
+            assert_eq!(
+                Condition::parse(&[bad]),
+                Err(ConditionError(bad.to_owned()))
+            );
+        }
+    }
+
+    #[test]
+    fn an_empty_condition_always_holds() {
+        assert!(Condition::default().holds(&ContextScope::default()));
+    }
+
+    #[test]
+    fn a_key_holds_in_any_of_the_three_scopes() {
+        let wanted = condition(&["on"]);
+        let mut scope = ContextScope::default();
+        assert!(!wanted.holds(&scope));
+        scope.view_contexts.push("on".into());
+        assert!(wanted.holds(&scope));
+
+        let mut scope = ContextScope::default();
+        scope.window.set(None, "on", true);
+        assert!(wanted.holds(&scope));
+
+        let mut scope = ContextScope::default();
+        scope.application.set(None, "on", true);
+        assert!(wanted.holds(&scope));
+    }
+
+    #[test]
+    fn negation_and_conjunction() {
+        let mut scope = ContextScope::default();
+        scope.window.set(None, "a", true);
+        assert!(condition(&["a", "!b"]).holds(&scope));
+        assert!(!condition(&["a", "b"]).holds(&scope));
+        scope.application.set(None, "b", true);
+        assert!(!condition(&["a", "!b"]).holds(&scope));
+        assert!(condition(&["a", "b"]).holds(&scope));
+    }
+
+    #[test]
+    fn view_terms_match_the_focused_view_kind() {
+        let mut scope = ContextScope::default();
+        assert!(!condition(&["view:editor"]).holds(&scope));
+        assert!(condition(&["!view:editor"]).holds(&scope));
+        scope.view = Some("editor".into());
+        assert!(condition(&["view:editor"]).holds(&scope));
+        assert!(!condition(&["!view:editor"]).holds(&scope));
+        assert!(!condition(&["view:terminal"]).holds(&scope));
+        // A key named like a view kind is not the view.
+        assert!(!condition(&["editor"]).holds(&scope));
+    }
+
+    #[test]
+    fn owners_hold_their_keys_independently() {
+        let first = Some(ExtensionKey::new(
+            ExtensionId::new(1),
+            ExtensionLifecycleId::new(1),
+        ));
+        let second = Some(ExtensionKey::new(
+            ExtensionId::new(2),
+            ExtensionLifecycleId::new(1),
+        ));
+        let mut keys = KeyContexts::default();
+        assert!(keys.set(first, "on", true));
+        assert!(keys.set(second, "on", true));
+        assert!(keys.set(first, "on", false));
+        assert!(keys.contains("on"));
+        assert!(!keys.set(first, "on", false));
+        assert!(keys.remove_owner(second));
+        assert!(!keys.contains("on"));
+        assert!(!keys.remove_owner(second));
+    }
+}

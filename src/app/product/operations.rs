@@ -537,6 +537,39 @@ pub(crate) fn view_kind(target: &PresentationTarget, cx: &mut App) -> Result<Str
     Ok(KnotWindow::command_view_kind(&view, cx))
 }
 
+/// What commands' conditions are evaluated against for the view `target`
+/// names, or, with none, the application's keys alone.
+pub(crate) fn command_scope(
+    target: Option<&PresentationTarget>,
+    cx: &mut App,
+) -> Result<knot_model::commands::condition::ContextScope, AccessError> {
+    let Some(target) = target else {
+        return Ok(KnotWindow::context_scope(
+            &ProductCommandTarget {
+                window: WeakEntity::new_invalid(),
+                workbench: WeakEntity::new_invalid(),
+                tab: None,
+                focused: false,
+                view: None,
+                leaf: None,
+            },
+            Default::default(),
+            cx,
+        ));
+    };
+    let (window, open) = capture_destination(&DocumentDestination::View(target.clone()), cx)?;
+    let origin = ProductCommandTarget {
+        window: window.downgrade(),
+        workbench: open.workbench,
+        tab: open.tab,
+        focused: true,
+        view: None,
+        leaf: None,
+    };
+    let keys = window.read(cx).key_contexts().clone();
+    Ok(KnotWindow::context_scope(&origin, keys, cx))
+}
+
 pub(crate) fn validate_presentation(
     target: &PresentationTarget,
     cx: &mut App,

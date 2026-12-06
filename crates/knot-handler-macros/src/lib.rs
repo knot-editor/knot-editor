@@ -64,6 +64,7 @@ struct CommandOptions {
     description: Option<LitStr>,
     palette: bool,
     keywords: Vec<LitStr>,
+    when: Vec<LitStr>,
     /// The constant a literal name defines.
     id: Option<syn::Ident>,
     participant: syn::Ident,
@@ -81,6 +82,7 @@ impl syn::parse::Parse for CommandOptions {
         let mut description = None;
         let mut palette = true;
         let mut keywords = Vec::new();
+        let mut when = Vec::new();
         let mut id = None;
         let mut participant = None;
         let mut claim = None;
@@ -103,13 +105,21 @@ impl syn::parse::Parse for CommandOptions {
                         .into_iter()
                         .collect();
                 }
+                "when" => {
+                    let list;
+                    syn::bracketed!(list in input);
+                    when = list
+                        .parse_terminated(<LitStr as syn::parse::Parse>::parse, syn::Token![,])?
+                        .into_iter()
+                        .collect();
+                }
                 "id" => id = Some(input.parse()?),
                 "participant" => participant = Some(input.parse()?),
                 "claim" => claim = Some(input.parse()?),
                 _ => {
                     return Err(syn::Error::new_spanned(
                         key,
-                        "expected title, description, palette, keywords, id, participant, or claim",
+                        "expected title, description, palette, keywords, when, id, participant, or claim",
                     ));
                 }
             }
@@ -119,6 +129,7 @@ impl syn::parse::Parse for CommandOptions {
             description,
             palette,
             keywords,
+            when,
             id: match (&name, id) {
                 (CommandName::Literal(_), Some(id)) => Some(id),
                 (CommandName::Literal(_), None) => return Err(input.error("expected id")),
@@ -225,6 +236,7 @@ fn expand_handler(
         };
         let palette = options.palette;
         let keywords = options.keywords;
+        let when = options.when;
         let participant = options.participant;
         let marker = quote::format_ident!("__command_{}", marker_name);
         let claim = if let Some(claim) = options.claim {
@@ -242,6 +254,7 @@ fn expand_handler(
                         description: #description,
                         palette: #palette,
                         keywords: &[#(#keywords),*],
+                        when: &[#(#when),*],
                     },
                     crate::app::commands::declarations::Participant::#participant, #claim)
             },
@@ -477,7 +490,8 @@ mod tests {
         );
         let options = syn::parse2::<CommandOptions>(quote! {
             "example", title = "Example", description = "Does the example.", palette = false,
-            keywords = ["one", "two"], id = EXAMPLE, participant = Editor, claim = claim_example
+            keywords = ["one", "two"], when = ["a", "!view:editor"], id = EXAMPLE,
+            participant = Editor, claim = claim_example
         })
         .unwrap();
         let expanded = expand_handler(
@@ -496,7 +510,18 @@ mod tests {
         assert!(expanded.contains("description : Some (\"Does the example.\")"));
         assert!(expanded.contains("palette : false"));
         assert!(expanded.contains("keywords : & [\"one\" , \"two\"]"));
+        assert!(expanded.contains("when : & [\"a\" , \"!view:editor\"]"));
         assert!(expanded.contains("const EXAMPLE"));
+    }
+
+    #[test]
+    fn when_must_be_a_list_of_text() {
+        assert!(
+            syn::parse2::<CommandOptions>(quote! {
+                "example", title = "Example", when = "a", id = EXAMPLE, participant = Editor
+            })
+            .is_err()
+        );
     }
 
     #[test]

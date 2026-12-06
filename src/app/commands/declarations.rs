@@ -212,6 +212,8 @@ pub(crate) struct NativeCommandMetadata {
     pub(crate) description: Option<&'static str>,
     pub(crate) palette: bool,
     pub(crate) keywords: &'static [&'static str],
+    /// Condition terms; see [`knot_model::commands::condition::Condition`].
+    pub(crate) when: &'static [&'static str],
 }
 
 pub(crate) struct CommandDescriptor {
@@ -396,6 +398,7 @@ mod tests {
             description: None,
             palette: true,
             keywords: &[],
+            when: &[],
         }
     }
     static EDITOR: CommandDescriptor =

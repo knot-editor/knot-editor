@@ -3749,6 +3749,7 @@ impl HostArguments for RegisterCommandArguments {
                 description: reader.optional_text(4, "UnsupportedOperation")?,
                 palette: reader.integer(5)? != 0,
                 keywords: reader.text_list(6)?,
+                when: Default::default(),
             },
         })
     }
@@ -3885,12 +3886,13 @@ async fn list_commands(
             .try_global::<crate::app::commands::keymaps::ApplicationKeymaps>()
             .map(|keymaps| keymaps.0.shown_bindings(kind.as_deref()))
             .unwrap_or_default();
+        let scope = product::operations::command_scope(arguments.view.as_ref(), cx)?;
         let dispatcher = cx.global::<crate::app::commands::dispatch::ApplicationProductCommands>();
         let mut commands = dispatcher
             .0
             .read(cx)
             .definitions()
-            .filter(|definition| definition.palette)
+            .filter(|definition| definition.palette && definition.when.holds(&scope))
             .map(|definition| knot_protocol::CommandInfo {
                 key: bindings
                     .get(&definition.name)

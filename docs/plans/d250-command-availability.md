@@ -72,7 +72,7 @@ Each checkpoint updates the docs its change touches:
 items" sections of [command decisions](../decisions/commands-and-settings.md),
 which currently reject `when` clauses and disabled menu states.
 
-## Checkpoint 1a: Native conditions, admission, and the palette
+## Checkpoint 1a: Native conditions, admission, and the palette 🚧
 
 - Deliverable: native `#[command]` declarations take `when`; window and
   application key contexts exist natively; admission refuses commands whose

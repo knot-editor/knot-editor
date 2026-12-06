@@ -400,11 +400,67 @@ fn remove_and_make_primary_edit_the_roots_and_keep_retained_identity(cx: &mut Te
     choose(remove, &uris[2], cx);
     assert_eq!(roots(cx), vec![installed[1].clone()]);
 
-    // The only root is not offered: the command says so and opens no picker.
+    // With one root the commands are unavailable and open no picker.
     let pending = dispatch_product_command(&window, native_window, remove, cx);
-    assert_eq!(wait_for_command(pending, cx), CommandOutcome::Completed);
+    assert_eq!(wait_for_command(pending, cx), CommandOutcome::Unavailable);
     assert!(cx.read(|cx| window.read(cx).transient.is_none()));
     assert_eq!(roots(cx), vec![installed[1].clone()]);
+}
+
+#[gpui::test]
+fn folder_commands_need_more_than_one_root_to_be_listed_or_run(cx: &mut TestAppContext) {
+    let dirs = [(); 2].map(|_| tempfile::tempdir().unwrap());
+    let uris = dirs.each_ref().map(|dir| {
+        ResourceUri::parse(url::Url::from_file_path(dir.path()).unwrap().as_str()).unwrap()
+    });
+    let documents = install_globals(cx);
+    let (window, native_window) = empty_product_window(&documents, cx);
+    let remove = super::super::commands::REMOVE_FOLDER_COMMAND;
+    let make_primary = super::super::commands::MAKE_PRIMARY_FOLDER_COMMAND;
+    let palette_names = |cx: &mut TestAppContext| {
+        native_window.run(cx, |cx| {
+            window.update(cx, |window, cx| window.open_command_palette(cx));
+        });
+        let labels = cx.update(|cx| {
+            let picker = window
+                .read(cx)
+                .command_palette
+                .as_ref()
+                .unwrap()
+                .picker()
+                .clone();
+            let picker = picker.read(cx);
+            picker
+                .visible_entries()
+                .into_iter()
+                .map(|entry| picker.entry(entry).label.to_string())
+                .collect::<Vec<_>>()
+        });
+        window.update(cx, |window, _| window.command_palette = None);
+        labels
+    };
+    let offered = |labels: &[String]| {
+        (
+            labels
+                .iter()
+                .any(|label| label == "Remove Folder from Workspace…"),
+            labels.iter().any(|label| label == "Make Primary Folder…"),
+        )
+    };
+
+    window.update(cx, |window, cx| {
+        window.replace_workspace_roots(vec![uris[0].clone()], cx);
+    });
+    assert_eq!(offered(&palette_names(cx)), (false, false));
+    for command in [remove, make_primary] {
+        let pending = dispatch_product_command(&window, native_window, command, cx);
+        assert_eq!(wait_for_command(pending, cx), CommandOutcome::Unavailable);
+    }
+
+    window.update(cx, |window, cx| {
+        window.replace_workspace_roots(uris.to_vec(), cx);
+    });
+    assert_eq!(offered(&palette_names(cx)), (true, true));
 }
 
 #[gpui::test]

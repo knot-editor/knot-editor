@@ -4309,6 +4309,7 @@ impl ProductExtensionHost {
                     description: Some(format!("Show and focus {title}, or hide it when focused.")),
                     palette: true,
                     keywords: Vec::new(),
+                    when: Default::default(),
                 },
             );
         }

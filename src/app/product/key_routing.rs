@@ -391,7 +391,13 @@ impl KnotWindow {
             return (None, Vec::new());
         }
         let target = self.capture_command_target(cx);
-        let mut contexts: Vec<String> = Self::target_editor(&target, cx)
+        Self::target_view_scope(&target, cx)
+    }
+
+    /// The keymap view kind and live key contexts of the view a target
+    /// captured.
+    fn target_view_scope(target: &ProductCommandTarget, cx: &App) -> (Option<String>, Vec<String>) {
+        let mut contexts: Vec<String> = Self::target_editor(target, cx)
             .map(|editor| {
                 let state = editor.read(cx).editor().read(cx);
                 match state.bars().focused_bar() {
@@ -421,7 +427,26 @@ impl KnotWindow {
                 }
             }
         }
-        (Self::target_view_kind(&target, cx), contexts)
+        (Self::target_view_kind(target, cx), contexts)
+    }
+
+    /// What a command's condition is evaluated against for the view a target
+    /// captured, in the window whose own keys are `window`.
+    pub(crate) fn context_scope(
+        target: &ProductCommandTarget,
+        window: knot_model::commands::condition::KeyContexts,
+        cx: &App,
+    ) -> knot_model::commands::condition::ContextScope {
+        let (view, view_contexts) = Self::target_view_scope(target, cx);
+        knot_model::commands::condition::ContextScope {
+            view,
+            view_contexts,
+            window,
+            application: cx
+                .try_global::<crate::app::commands::ApplicationKeyContexts>()
+                .map(|keys| keys.0.clone())
+                .unwrap_or_default(),
+        }
     }
 
     /// The picker that has Knot-side focus.

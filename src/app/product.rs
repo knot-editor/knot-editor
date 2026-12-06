@@ -732,6 +732,8 @@ pub(crate) struct KnotWindow {
     command_palette_subscription: Option<Subscription>,
     transient: Option<ActiveTransient>,
     workspace: WorkspaceState,
+    /// The key contexts set for this window, by Knot and by lifecycles.
+    key_contexts: knot_model::commands::condition::KeyContexts,
     /// Keeps the file index of each workspace root alive.
     file_index_leases: Vec<super::file_index::FileIndexLease>,
     /// The document of the last focused document tab, which new terminals
@@ -945,6 +947,7 @@ impl KnotWindow {
             command_palette_subscription: None,
             transient: None,
             workspace: WorkspaceState::default(),
+            key_contexts: Default::default(),
             file_index_leases: Vec::new(),
             last_focused_document: None,
             last_focused_editor_tab: None,
@@ -1838,6 +1841,18 @@ impl KnotWindow {
         }
     }
 
+    pub(crate) fn key_contexts(&self) -> &knot_model::commands::condition::KeyContexts {
+        &self.key_contexts
+    }
+
+    /// Set or clear Knot's own key context `name` in this window, which
+    /// commands' conditions and bindings see.
+    pub(crate) fn set_window_key(&mut self, name: &str, active: bool, cx: &mut Context<Self>) {
+        if self.key_contexts.set(None, name, active) {
+            cx.notify();
+        }
+    }
+
     /// The focused pane's active tab, with whether its view has focus.
     pub(crate) fn capture_command_target(
         &mut self,
@@ -2122,10 +2137,17 @@ impl KnotWindow {
     }
 
     fn open_command_palette_from(&mut self, origin: ProductCommandTarget, cx: &mut Context<Self>) {
-        let definitions = Self::command_dispatcher(cx)
+        let mut definitions = Self::command_dispatcher(cx)
             .read(cx)
             .definitions()
             .collect::<Vec<_>>();
+        if definitions
+            .iter()
+            .any(|definition| !definition.when.is_empty())
+        {
+            let scope = Self::context_scope(&origin, self.key_contexts.clone(), cx);
+            definitions.retain(|definition| definition.when.holds(&scope));
+        }
         let palette = CommandPalette::new(definitions, origin, cx);
         let picker = palette.picker().clone();
         let subscription = cx.subscribe(&picker, |this, _picker, event: &PickerEvent, cx| {

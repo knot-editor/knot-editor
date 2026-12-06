@@ -85,13 +85,6 @@ impl KnotWindow {
     ) {
         let roots = self.root_uris();
         if roots.len() < 2 {
-            self.raise_notice(
-                Severity::Info,
-                title,
-                Some("The workspace has fewer than two folders.".into()),
-                Vec::new(),
-                cx,
-            );
             return;
         }
         let items = roots

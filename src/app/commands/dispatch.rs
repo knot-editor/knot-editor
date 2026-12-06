@@ -6,6 +6,7 @@ use super::catalog::{CommandCatalog, CommandDefinition, CommandMetadata, SharedC
 use crate::app::product::KnotWindow;
 use crate::app::workbench::CommandView;
 use crate::app::{CommandCompletion, CommandExecution};
+use knot_model::commands::condition::Condition;
 use knot_protocol::{Command, CommandArgumentValue, CommandOutcome, ViewId};
 
 pub(crate) use crate::app::editor::native_commands::*;
@@ -352,6 +353,8 @@ impl ProductCommandDispatcher {
                             .iter()
                             .map(|word| (*word).to_owned())
                             .collect(),
+                        when: Condition::parse(metadata.when)
+                            .expect("native command conditions are valid"),
                     },
                 )
                 .expect("product command names are unique");
@@ -543,6 +546,26 @@ fn claim_tool_toggle(
     CommandClaim::Finished(CommandOutcome::Completed)
 }
 
+/// Whether the command's condition, if it has one, holds for the target.
+fn condition_holds(command: &Command, target: &ProductCommandTarget, cx: &App) -> bool {
+    let condition = cx
+        .global::<ApplicationProductCommands>()
+        .0
+        .read(cx)
+        .catalog()
+        .borrow()
+        .condition(command.name.as_ref())
+        .cloned();
+    let Some(condition) = condition else {
+        return true;
+    };
+    let Some(window) = target.window(cx) else {
+        return false;
+    };
+    let keys = window.read(cx).key_contexts().clone();
+    condition.holds(&KnotWindow::context_scope(target, keys, cx))
+}
+
 pub(crate) fn dispatch_to_captured_target(
     command: &Command,
     target: &ProductCommandTarget,
@@ -554,6 +577,9 @@ pub(crate) fn dispatch_to_captured_target(
     }
     if let Err(outcome) = target.validate(cx) {
         return CommandClaim::Finished(outcome);
+    }
+    if !condition_holds(command, target, cx) {
+        return CommandClaim::Declined;
     }
     if let Some(view) = target.command_view(cx)
         && target.focused

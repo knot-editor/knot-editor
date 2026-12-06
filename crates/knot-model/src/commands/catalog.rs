@@ -7,6 +7,7 @@ use std::{
     rc::Rc,
 };
 
+use super::condition::Condition;
 use knot_protocol::{
     CommandName, CommandRegistrationId, ExtensionId, ExtensionLifecycleId, ViewId,
 };
@@ -31,6 +32,8 @@ pub struct CommandDefinition {
     pub palette: bool,
     /// Search hints the palette matches beside the title; never shown.
     pub keywords: Vec<String>,
+    /// What must hold for the command to be available; empty always holds.
+    pub when: Condition,
     pub owner: CommandOwner,
 }
 
@@ -41,6 +44,7 @@ pub struct CommandMetadata {
     pub description: Option<String>,
     pub palette: bool,
     pub keywords: Vec<String>,
+    pub when: Condition,
 }
 
 impl From<&str> for CommandMetadata {
@@ -50,6 +54,7 @@ impl From<&str> for CommandMetadata {
             description: None,
             palette: true,
             keywords: Vec::new(),
+            when: Condition::default(),
         }
     }
 }
@@ -62,6 +67,7 @@ impl CommandDefinition {
             description: metadata.description,
             palette: metadata.palette,
             keywords: metadata.keywords,
+            when: metadata.when,
             owner,
         }
     }
@@ -276,6 +282,14 @@ impl CommandCatalog {
         self.by_name.values().map(|entry| &entry.definition)
     }
 
+    /// The condition of `name`, when it has one.
+    pub fn condition(&self, name: &str) -> Option<&Condition> {
+        self.by_name
+            .get(name)
+            .map(|entry| &entry.definition.when)
+            .filter(|when| !when.is_empty())
+    }
+
     pub fn resolve(&self, name: &str) -> Result<CommandTargetKind, CommandCatalogError> {
         let entry = self
             .by_name
@@ -432,6 +446,7 @@ mod tests {
                 description: None,
                 palette: true,
                 keywords: vec!["change".into()],
+                when: Condition::default(),
                 owner: CommandOwner::Extension {
                     extension,
                     lifecycle,
@@ -543,6 +558,7 @@ mod tests {
                 description: None,
                 palette: true,
                 keywords: Vec::new(),
+                when: Condition::default(),
                 owner: CommandOwner::Native,
             }]
         );
@@ -626,6 +642,29 @@ mod tests {
     }
 
     #[test]
+    fn only_conditioned_commands_report_a_condition() {
+        let mut catalog = CommandCatalog::new();
+        catalog
+            .register_native("plain".into(), "Plain".into())
+            .unwrap();
+        catalog
+            .register_native(
+                "gated".into(),
+                CommandMetadata {
+                    when: Condition::parse(&["on"]).unwrap(),
+                    ..CommandMetadata::from("Gated")
+                },
+            )
+            .unwrap();
+        assert_eq!(catalog.condition("plain"), None);
+        assert_eq!(catalog.condition("missing"), None);
+        assert_eq!(
+            catalog.condition("gated"),
+            Some(&Condition::parse(&["on"]).unwrap())
+        );
+    }
+
+    #[test]
     fn command_definitions_describe_native_and_extension_ownership() {
         let native = CommandDefinition {
             name: "fixture.copy".into(),
@@ -633,6 +672,7 @@ mod tests {
             description: None,
             palette: true,
             keywords: Vec::new(),
+            when: Condition::default(),
             owner: CommandOwner::Native,
         };
         let extension = CommandDefinition {
@@ -641,6 +681,7 @@ mod tests {
             description: None,
             palette: true,
             keywords: Vec::new(),
+            when: Condition::default(),
             owner: CommandOwner::Extension {
                 extension: ExtensionId::new(7),
                 lifecycle: ExtensionLifecycleId::new(3),

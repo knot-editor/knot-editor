@@ -1347,7 +1347,7 @@ pub(crate) async fn add_folder(context: CommandContext, (): ()) -> Result<(), Co
         .await
 }
 
-#[command("workspace.remove-folder", title = "Remove Folder from Workspace…", description = "Choose a folder to remove from this window's workspace.", id = REMOVE_FOLDER_COMMAND, participant = Workbench)]
+#[command("workspace.remove-folder", when = ["workspace.multiRoot"], title = "Remove Folder from Workspace…", description = "Choose a folder to remove from this window's workspace.", id = REMOVE_FOLDER_COMMAND, participant = Workbench)]
 pub(crate) async fn remove_folder(context: CommandContext, (): ()) -> Result<(), CommandOutcome> {
     context
         .window(|window, _, cx| {
@@ -1357,7 +1357,7 @@ pub(crate) async fn remove_folder(context: CommandContext, (): ()) -> Result<(),
         .await
 }
 
-#[command("workspace.make-primary-folder", title = "Make Primary Folder…", description = "Choose the folder that terminals, Git, and other fallbacks use first.", id = MAKE_PRIMARY_FOLDER_COMMAND, participant = Workbench)]
+#[command("workspace.make-primary-folder", when = ["workspace.multiRoot"], title = "Make Primary Folder…", description = "Choose the folder that terminals, Git, and other fallbacks use first.", id = MAKE_PRIMARY_FOLDER_COMMAND, participant = Workbench)]
 pub(crate) async fn make_primary_folder(
     context: CommandContext,
     (): (),
