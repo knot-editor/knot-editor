@@ -87,7 +87,7 @@ registration) and set window and application key contexts with
 `workbench.setKeyContext(name, active, window?)`; teardown clears them. See
 [commands](../architecture/commands.md).
 
-## Checkpoint 2a: Key fall-through
+## Checkpoint 2a: Key fall-through 🚧
 
 - Deliverable: a binding whose command's condition is false does not match;
   the next-ranked binding or native input gets the key.

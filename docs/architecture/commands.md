@@ -78,8 +78,11 @@ beneath every extension and personal-config binding. Among those, the binding
 whose scope requires the most facts of the focused view wins (a view kind and
 one of its key contexts, then a view kind, then global), and the latest write
 breaks remaining ties.
-Removing a lifecycle's ownership reveals earlier writes. An unavailable command
-does not select another binding. Null unbinds leave raw input available.
+Removing a lifecycle's ownership reveals earlier writes. A binding whose
+command's condition is false does not match, so the next-ranked binding for the
+key, or native input, gets it, in pending sequences and text bindings too; a
+command that reports `commands.unavailable()` still swallows its key. Null
+unbinds leave raw input available.
 
 The Knot preset is native data for each platform: `secondary-` entries become
 cmd on macOS and ctrl on Windows and Linux, and per-platform tables add

@@ -60,14 +60,14 @@ impl<'a> Typing<'a> {
     fn key(&mut self, source: &str) -> Vec<KeyAction> {
         let (registry, contexts) = (self.registry, self.contexts.clone());
         self.router.key(key(source), |typed| {
-            registry.match_typed(typed, Some("editor"), &contexts)
+            registry.match_typed(typed, Some("editor"), &contexts, &|_| true)
         })
     }
 
     fn flush(&mut self) -> Vec<KeyAction> {
         let (registry, contexts) = (self.registry, self.contexts.clone());
         self.router
-            .flush(|typed| registry.match_typed(typed, Some("editor"), &contexts))
+            .flush(|typed| registry.match_typed(typed, Some("editor"), &contexts, &|_| true))
     }
 }
 

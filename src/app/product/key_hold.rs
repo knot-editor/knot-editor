@@ -213,7 +213,12 @@ impl KnotWindow {
             hold.queue.push_back(HeldInput::Text(text.to_owned()));
             return true;
         }
-        let Some(command) = editor.read(cx).text_command(cx) else {
+        let (view, contexts) = editor.read(cx).key_scope(cx);
+        let availability = self.availability_in(Some(view), contexts, cx);
+        let Some(command) = editor
+            .read(cx)
+            .text_command(&|name| availability.holds(name.as_ref()), cx)
+        else {
             return false;
         };
         let focus = self.focus_target(cx);

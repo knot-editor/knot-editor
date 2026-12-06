@@ -316,10 +316,41 @@ impl BindingRegistry {
     }
 
     /// The command that receives text typed in `view` holding `contexts`,
-    /// or `None` when the text is inserted.
-    pub fn resolve_text(&self, view: &str, contexts: &[&str]) -> Option<CommandName> {
-        self.winning_text_slot(Some(view), contexts)
-            .and_then(|slot_key| self.text_slots[slot_key].command.clone())
+    /// or `None` when the text is inserted. A binding whose command is not
+    /// `available` is passed over for the next one; masking with `None`
+    /// ends the search.
+    pub fn resolve_text(
+        &self,
+        view: &str,
+        contexts: &[&str],
+        available: &dyn Fn(&CommandName) -> bool,
+    ) -> Option<CommandName> {
+        let mut ranked = self
+            .text_slots
+            .iter()
+            .filter(|(slot_key, _)| {
+                (slot_key.view.is_none() || slot_key.view.as_deref() == Some(view))
+                    && slot_key
+                        .context
+                        .as_deref()
+                        .is_none_or(|context| contexts.contains(&context))
+            })
+            .map(|(slot_key, slot)| {
+                (
+                    usize::from(slot_key.view.is_some()) + usize::from(slot_key.context.is_some()),
+                    slot,
+                )
+            })
+            .collect::<Vec<_>>();
+        ranked.sort_by_key(|(facts, slot)| std::cmp::Reverse((*facts, slot.order)));
+        for (_, slot) in ranked {
+            match &slot.command {
+                None => return None,
+                Some(command) if available(command) => return Some(command.clone()),
+                Some(_) => {}
+            }
+        }
+        None
     }
 
     fn winning_text_slot(&self, view: Option<&str>, contexts: &[&str]) -> Option<&TextSlotKey> {
@@ -521,8 +552,9 @@ impl BindingRegistry {
         typed: &[Keystroke],
         view: Option<&str>,
         contexts: &[&str],
+        available: &dyn Fn(&Command) -> bool,
     ) -> TypedMatch {
-        self.match_typed_with(typed, view, contexts, false)
+        self.match_typed_with(typed, view, contexts, false, available)
     }
 
     /// As [`Self::match_typed`], but only bindings scoped to `view` or its
@@ -532,8 +564,59 @@ impl BindingRegistry {
         typed: &[Keystroke],
         view: &str,
         contexts: &[&str],
+        available: &dyn Fn(&Command) -> bool,
     ) -> TypedMatch {
-        self.match_typed_with(typed, Some(view), contexts, true)
+        self.match_typed_with(typed, Some(view), contexts, true, available)
+    }
+
+    /// The command `key` gives in `view` holding `contexts`: the winning
+    /// binding's, or, when its command is not `available`, the next-ranked
+    /// binding's. An unbinding ends the search.
+    fn resolve_available(
+        &self,
+        key: &str,
+        effective: &EffectiveKey,
+        view: Option<&str>,
+        contexts: &[&str],
+        scoped_only: bool,
+        available: &dyn Fn(&Command) -> bool,
+    ) -> Option<Command> {
+        let winner = if scoped_only {
+            effective.resolve_scoped(view, contexts)
+        } else {
+            effective.resolve(view, contexts)
+        };
+        match winner {
+            Some(BindingResolution::Command(command)) if available(command) => {
+                return Some(command.clone());
+            }
+            Some(BindingResolution::Command(_)) => {}
+            _ => return None,
+        }
+        let mut ranked = self
+            .slots
+            .iter()
+            .filter(|(slot_key, _)| {
+                slot_key.applies(key, view, contexts) && (!scoped_only || slot_key.view.is_some())
+            })
+            .collect::<Vec<_>>();
+        ranked.sort_by_key(|(slot_key, slot)| {
+            std::cmp::Reverse((
+                slot_key.context.is_some(),
+                slot_key.context.as_deref().map_or(0, native_context_rank),
+                !slot_key.owner.is_default(),
+                slot_key.facts(),
+                slot.order,
+            ))
+        });
+        for (_, slot) in ranked {
+            match &slot.command {
+                None => return None,
+                Some(command) if available(command) => return Some(command.clone()),
+                Some(_) => {}
+            }
+        }
+        None
     }
 
     fn match_typed_with(
@@ -542,6 +625,7 @@ impl BindingRegistry {
         view: Option<&str>,
         contexts: &[&str],
         scoped_only: bool,
+        available: &dyn Fn(&Command) -> bool,
     ) -> TypedMatch {
         let mut result = TypedMatch::default();
         let mut direct = false;
@@ -555,12 +639,9 @@ impl BindingRegistry {
             {
                 continue;
             }
-            let resolution = if scoped_only {
-                effective.resolve_scoped(view, contexts)
-            } else {
-                effective.resolve(view, contexts)
-            };
-            let Some(BindingResolution::Command(command)) = resolution else {
+            let Some(command) =
+                self.resolve_available(key, effective, view, contexts, scoped_only, available)
+            else {
                 continue;
             };
             if strokes.len() > typed.len() {
@@ -572,7 +653,7 @@ impl BindingRegistry {
                 .zip(strokes)
                 .all(|(typed, bound)| typed.key == bound.key && typed.modifiers == bound.modifiers);
             if result.exact.is_none() || (is_direct && !direct) {
-                result.exact = Some(command.clone());
+                result.exact = Some(command);
                 direct = is_direct;
             }
         }

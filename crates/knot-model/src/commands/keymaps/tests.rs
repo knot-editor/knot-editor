@@ -296,7 +296,7 @@ fn matched(
     view: Option<&str>,
     contexts: &[&str],
 ) -> (Option<String>, bool) {
-    let result = registry.match_typed(&typed(keys), view, contexts);
+    let result = registry.match_typed(&typed(keys), view, contexts, &|_| true);
     (
         result.exact.map(|command| command.name.to_string()),
         result.longer,
@@ -404,7 +404,7 @@ fn a_typed_character_matches_the_binding_of_that_character() {
     };
     assert_eq!(
         registry
-            .match_typed(&[question], None, &[])
+            .match_typed(&[question], None, &[], &|_| true)
             .exact
             .map(|c| c.name.to_string()),
         Some("help".into())
@@ -1042,7 +1042,10 @@ fn text_bindings_win_by_fact_count_then_latest_write_and_mask_with_null() {
     let modal = BindingOwner::Extension(ExtensionId::new(1), ExtensionLifecycleId::new(1));
     let other = BindingOwner::Extension(ExtensionId::new(2), ExtensionLifecycleId::new(1));
     let name = |command: Option<CommandName>| command.map(|name| name.to_string());
-    assert_eq!(registry.resolve_text("editor", &["normal"]), None);
+    assert_eq!(
+        registry.resolve_text("editor", &["normal"], &|_| true),
+        None
+    );
     registry
         .set_text(
             modal,
@@ -1055,18 +1058,21 @@ fn text_bindings_win_by_fact_count_then_latest_write_and_mask_with_null() {
         .set_text(other, Some("editor"), None, Some("editor.text".into()))
         .unwrap();
     assert_eq!(
-        name(registry.resolve_text("editor", &["normal"])).as_deref(),
+        name(registry.resolve_text("editor", &["normal"], &|_| true)).as_deref(),
         Some("normal.text")
     );
     assert_eq!(
-        name(registry.resolve_text("editor", &[])).as_deref(),
+        name(registry.resolve_text("editor", &[], &|_| true)).as_deref(),
         Some("editor.text")
     );
     // Null masks the lower binding, so the view types natively.
     registry
         .set_text(other, Some("editor"), Some("normal"), None)
         .unwrap();
-    assert_eq!(registry.resolve_text("editor", &["normal"]), None);
+    assert_eq!(
+        registry.resolve_text("editor", &["normal"], &|_| true),
+        None
+    );
     let listing = registry.listing();
     let text_rows = listing.iter().filter(|binding| binding.text).count();
     assert_eq!(text_rows, 3);
@@ -1076,13 +1082,16 @@ fn text_bindings_win_by_fact_count_then_latest_write_and_mask_with_null() {
     // Teardown reveals the earlier write; removal is per scope.
     assert!(!registry.remove_owner(other));
     assert_eq!(
-        name(registry.resolve_text("editor", &["normal"])).as_deref(),
+        name(registry.resolve_text("editor", &["normal"], &|_| true)).as_deref(),
         Some("normal.text")
     );
     registry
         .remove_text(modal, Some("editor"), Some("normal"))
         .unwrap();
-    assert_eq!(registry.resolve_text("editor", &["normal"]), None);
+    assert_eq!(
+        registry.resolve_text("editor", &["normal"], &|_| true),
+        None
+    );
     assert!(registry.listing().is_empty());
 }
 
@@ -1119,7 +1128,7 @@ fn text_binding_batches_validate_scope_and_command() {
             )
             .unwrap()
     );
-    assert!(registry.resolve_text("editor", &[]).is_some());
+    assert!(registry.resolve_text("editor", &[], &|_| true).is_some());
 }
 
 #[test]
@@ -1137,7 +1146,7 @@ fn scoped_matching_ignores_global_bindings() {
         .set(preset, "cmd-n", None, Some(command("new")))
         .unwrap();
     let scoped = |keys: &str, view: &str| {
-        let result = registry.match_typed_scoped(&typed(keys), view, &[]);
+        let result = registry.match_typed_scoped(&typed(keys), view, &[], &|_| true);
         result.exact.map(|command| command.name.to_string())
     };
     assert_eq!(scoped("tab", "picker").as_deref(), Some("next-tab"));
@@ -1147,4 +1156,168 @@ fn scoped_matching_ignores_global_bindings() {
         matched(&registry, "cmd-n", Some("picker"), &[]),
         (Some("new".into()), false)
     );
+}
+
+fn matched_unless(
+    registry: &BindingRegistry,
+    keys: &str,
+    view: Option<&str>,
+    contexts: &[&str],
+    unavailable: &[&str],
+) -> (Option<String>, bool) {
+    let available = |command: &Command| !unavailable.contains(&command.name.as_ref());
+    let result = registry.match_typed(&typed(keys), view, contexts, &available);
+    (
+        result.exact.map(|command| command.name.to_string()),
+        result.longer,
+    )
+}
+
+#[test]
+fn a_binding_of_an_unavailable_command_falls_through_to_the_next_ranked_one() {
+    let mut registry = BindingRegistry::new();
+    let modal = BindingOwner::Extension(ExtensionId::new(1), ExtensionLifecycleId::new(1));
+    let personal = BindingOwner::Extension(ExtensionId::new(0), ExtensionLifecycleId::new(1));
+    registry
+        .set(BindingOwner::Preset, "cmd-j", None, Some(command("global")))
+        .unwrap();
+    registry
+        .set(
+            BindingOwner::Preset,
+            "cmd-j",
+            Some("editor"),
+            Some(command("editor")),
+        )
+        .unwrap();
+    registry
+        .set_in_context(
+            modal,
+            "cmd-j",
+            Some("editor"),
+            Some("modal"),
+            Some(command("modal")),
+        )
+        .unwrap();
+    let in_modal = |registry: &BindingRegistry, unavailable: &[&str]| {
+        matched_unless(registry, "cmd-j", Some("editor"), &["modal"], unavailable).0
+    };
+    assert_eq!(in_modal(&registry, &[]).as_deref(), Some("modal"));
+    assert_eq!(in_modal(&registry, &["modal"]).as_deref(), Some("editor"));
+    assert_eq!(
+        in_modal(&registry, &["modal", "editor"]).as_deref(),
+        Some("global")
+    );
+    assert_eq!(in_modal(&registry, &["modal", "editor", "global"]), None);
+    assert_eq!(
+        matched_unless(&registry, "cmd-j", Some("terminal"), &[], &["editor"]).0,
+        Some("global".into())
+    );
+
+    // An unbinding ends the search: nothing below it gets the key.
+    registry
+        .set(personal, "cmd-j", Some("editor"), None)
+        .unwrap();
+    assert_eq!(in_modal(&registry, &["modal"]), None);
+}
+
+#[test]
+fn an_unavailable_command_does_not_begin_a_sequence_and_a_lower_one_does() {
+    let mut registry = BindingRegistry::new();
+    let preset = BindingOwner::Preset;
+    let personal = BindingOwner::Extension(ExtensionId::new(0), ExtensionLifecycleId::new(1));
+    registry
+        .set(preset, "cmd-k a", None, Some(command("long")))
+        .unwrap();
+    registry
+        .set(preset, "cmd-k", None, Some(command("short")))
+        .unwrap();
+    registry
+        .set(personal, "cmd-k b", Some("editor"), Some(command("scoped")))
+        .unwrap();
+    assert_eq!(
+        matched_unless(&registry, "cmd-k", Some("editor"), &[], &[]),
+        (Some("short".into()), true)
+    );
+    // With every binding of the sequences unavailable, only the short one
+    // is left, and nothing is pending.
+    assert_eq!(
+        matched_unless(&registry, "cmd-k", Some("editor"), &[], &["long", "scoped"]),
+        (Some("short".into()), false)
+    );
+    assert_eq!(
+        matched_unless(&registry, "cmd-k", Some("editor"), &[], &["short"]),
+        (None, true)
+    );
+    assert_eq!(
+        matched_unless(
+            &registry,
+            "cmd-k",
+            Some("editor"),
+            &[],
+            &["short", "long", "scoped"]
+        ),
+        (None, false)
+    );
+    assert_eq!(
+        matched_unless(&registry, "cmd-k a", Some("editor"), &[], &["long"]),
+        (None, false)
+    );
+}
+
+#[test]
+fn scoped_matching_falls_through_among_scoped_bindings_only() {
+    let mut registry = BindingRegistry::new();
+    let preset = BindingOwner::Preset;
+    let personal = BindingOwner::Extension(ExtensionId::new(0), ExtensionLifecycleId::new(1));
+    registry
+        .set(preset, "tab", Some("picker"), Some(command("preset-tab")))
+        .unwrap();
+    registry
+        .set(
+            personal,
+            "tab",
+            Some("picker"),
+            Some(command("personal-tab")),
+        )
+        .unwrap();
+    registry
+        .set(preset, "tab", None, Some(command("global-tab")))
+        .unwrap();
+    let scoped = |unavailable: &[&str]| {
+        let available = |command: &Command| !unavailable.contains(&command.name.as_ref());
+        registry
+            .match_typed_scoped(&typed("tab"), "picker", &[], &available)
+            .exact
+            .map(|command| command.name.to_string())
+    };
+    assert_eq!(scoped(&[]).as_deref(), Some("personal-tab"));
+    assert_eq!(scoped(&["personal-tab"]).as_deref(), Some("preset-tab"));
+    assert_eq!(scoped(&["personal-tab", "preset-tab"]), None);
+}
+
+#[test]
+fn text_bindings_fall_through_past_unavailable_commands() {
+    let mut registry = BindingRegistry::new();
+    let modal = BindingOwner::Extension(ExtensionId::new(1), ExtensionLifecycleId::new(1));
+    registry
+        .set_text(modal, Some("editor"), None, Some("editor.text".into()))
+        .unwrap();
+    registry
+        .set_text(
+            modal,
+            Some("editor"),
+            Some("normal"),
+            Some("normal.text".into()),
+        )
+        .unwrap();
+    let resolve = |unavailable: &[&str]| {
+        registry
+            .resolve_text("editor", &["normal"], &|name| {
+                !unavailable.contains(&name.as_ref())
+            })
+            .map(|name| name.to_string())
+    };
+    assert_eq!(resolve(&[]).as_deref(), Some("normal.text"));
+    assert_eq!(resolve(&["normal.text"]).as_deref(), Some("editor.text"));
+    assert_eq!(resolve(&["normal.text", "editor.text"]), None);
 }

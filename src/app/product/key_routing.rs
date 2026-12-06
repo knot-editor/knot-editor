@@ -37,16 +37,35 @@ pub(super) struct KeyRouting {
 /// it apply there.
 const PICKER_VIEW: &str = "picker";
 
-/// How `typed` matches the keymap where it was typed.
+/// Which commands' conditions hold where a key is typed.
+pub(super) struct KeyAvailability {
+    scope: knot_model::commands::condition::ContextScope,
+    catalog: crate::app::commands::catalog::SharedCommandCatalog,
+}
+
+impl KeyAvailability {
+    /// Whether the named command has no condition or its condition holds.
+    pub(super) fn holds(&self, name: &str) -> bool {
+        self.catalog
+            .borrow()
+            .condition(name)
+            .is_none_or(|condition| condition.holds(&self.scope))
+    }
+}
+
+/// How `typed` matches the keymap where it was typed; a binding whose
+/// command is unavailable does not match.
 fn match_keys(
     keymaps: &knot_model::commands::keymaps::BindingRegistry,
     typed: &[Keystroke],
     view: Option<&str>,
     contexts: &[&str],
+    availability: &KeyAvailability,
 ) -> knot_model::commands::key_router::TypedMatch {
+    let available = |command: &Command| availability.holds(command.name.as_ref());
     match view {
-        Some(PICKER_VIEW) => keymaps.match_typed_scoped(typed, PICKER_VIEW, contexts),
-        _ => keymaps.match_typed(typed, view, contexts),
+        Some(PICKER_VIEW) => keymaps.match_typed_scoped(typed, PICKER_VIEW, contexts, &available),
+        _ => keymaps.match_typed(typed, view, contexts, &available),
     }
 }
 
@@ -356,12 +375,13 @@ impl KnotWindow {
         }
         let was_pending = self.keys.router.is_pending();
         let (view, contexts) = self.key_scope(cx);
+        let availability = self.availability_in(view.clone(), contexts.clone(), cx);
         let contexts = contexts.iter().map(String::as_str).collect::<Vec<_>>();
         let Some(ApplicationKeymaps(keymaps)) = cx.try_global::<ApplicationKeymaps>() else {
             return false;
         };
         let actions = self.keys.router.key(keystroke.clone(), |typed| {
-            match_keys(keymaps, typed, view.as_deref(), &contexts)
+            match_keys(keymaps, typed, view.as_deref(), &contexts, &availability)
         });
         self.keys.generation += 1;
         if self.keys.router.is_pending() {
@@ -376,6 +396,28 @@ impl KnotWindow {
                 self.perform_key_actions(actions.into(), native_window, cx);
                 true
             }
+        }
+    }
+
+    /// Which commands' conditions hold for a view of kind `view` holding
+    /// `view_contexts`.
+    pub(super) fn availability_in(
+        &self,
+        view: Option<String>,
+        view_contexts: Vec<String>,
+        cx: &App,
+    ) -> KeyAvailability {
+        KeyAvailability {
+            scope: knot_model::commands::condition::ContextScope {
+                view,
+                view_contexts,
+                window: self.key_contexts().clone(),
+                application: cx
+                    .try_global::<crate::app::commands::ApplicationKeyContexts>()
+                    .map(|keys| keys.0.clone())
+                    .unwrap_or_default(),
+            },
+            catalog: Self::command_dispatcher(cx).read(cx).catalog(),
         }
     }
 
@@ -602,12 +644,12 @@ impl KnotWindow {
                         return;
                     }
                     let (view, contexts) = this.key_scope(cx);
+                    let availability = this.availability_in(view.clone(), contexts.clone(), cx);
                     let contexts = contexts.iter().map(String::as_str).collect::<Vec<_>>();
                     let keymaps = &cx.global::<ApplicationKeymaps>().0;
-                    let actions = this
-                        .keys
-                        .router
-                        .flush(|typed| match_keys(keymaps, typed, view.as_deref(), &contexts));
+                    let actions = this.keys.router.flush(|typed| {
+                        match_keys(keymaps, typed, view.as_deref(), &contexts, &availability)
+                    });
                     this.perform_key_actions(actions.into(), native_window, cx);
                 };
                 match this.read(cx).native_window {

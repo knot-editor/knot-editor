@@ -400,10 +400,29 @@ impl Editor {
     }
 
     /// The command a text binding routes this editor's typed text to.
-    pub(crate) fn text_command(&self, cx: &App) -> Option<knot_protocol::CommandName> {
+    pub(crate) fn text_command(
+        &self,
+        available: &dyn Fn(&knot_protocol::CommandName) -> bool,
+        cx: &App,
+    ) -> Option<knot_protocol::CommandName> {
         cx.try_global::<crate::app::commands::keymaps::ApplicationKeymaps>()?
             .0
-            .resolve_text(self.state.view_kind(), &self.live_key_contexts(cx))
+            .resolve_text(
+                self.state.view_kind(),
+                &self.live_key_contexts(cx),
+                available,
+            )
+    }
+
+    /// The keymap view kind and live key contexts of this editor.
+    pub(crate) fn key_scope(&self, cx: &App) -> (String, Vec<String>) {
+        (
+            self.state.view_kind().to_owned(),
+            self.live_key_contexts(cx)
+                .into_iter()
+                .map(str::to_owned)
+                .collect(),
+        )
     }
 
     /// The key contexts keys resolve against: the state's, and
@@ -876,7 +895,9 @@ impl Editor {
         new_selected_range: Option<Range<usize>>,
         cx: &mut Context<Self>,
     ) {
-        if self.text_command(cx).is_some() {
+        // Composition is suppressed wherever a text binding exists, whether
+        // or not its command is available when the text commits.
+        if self.text_command(&|_| true, cx).is_some() {
             return;
         }
         self.update_state(cx, |editor, buffer| {

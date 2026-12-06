@@ -1000,6 +1000,65 @@ fn show_keybindings_lists_owners_and_overrides_and_runs_the_accepted_command(
     assert_eq!(tabs(cx), before + 1);
 }
 
+/// A key whose command's condition is false types its text; once the
+/// condition holds it runs the command, and a lower binding of the key gets
+/// it again when the higher one is unavailable.
+#[gpui::test]
+fn a_key_falls_through_while_its_commands_condition_is_false(cx: &mut TestAppContext) {
+    use knot_protocol::ExtensionKey;
+    const SOURCE: &str = r#"
+        import { commands, keymaps, workbench } from "knot";
+        await commands.register("gate.on", () => workbench.setKeyContext("gate.on", true));
+        await commands.register("gate.off", () => workbench.setKeyContext("gate.on", false));
+        await commands.register("gate.high", () => workbench.setKeyContext("ran.high", true), { when: ["gate.on"] });
+        await commands.register("gate.low", () => workbench.setKeyContext("ran.low", true));
+        keymaps.bind("f8", "gate.on");
+        keymaps.bind("f9", "gate.off");
+        keymaps.bind("h", "gate.high", { view: "editor" });
+        keymaps.bind("j", "gate.high", { view: "editor" });
+        keymaps.bind("j", "gate.low");
+    "#;
+    let documents = install_globals(cx);
+    cx.update(super::super::bind_product_keys);
+    let key = ExtensionKey::new(ExtensionId::new(732), ExtensionLifecycleId::new(1));
+    let host = cx.update(super::super::super::extensions::host::install);
+    host.update(cx, |host, cx| {
+        let execution = host.load_test_source(key, SOURCE).unwrap();
+        cx.spawn(async move |_, _| execution.await.unwrap())
+            .detach();
+    });
+    wait_for_api_condition(cx, |cx| {
+        keymap_command(cx, "j", Some("editor")).as_deref() == Some("gate.high")
+    });
+    let model = cx.new(|_| Buffer::new(BufferModel::from_text("")));
+    let document = documents.update(cx, |documents, cx| {
+        documents.create_untitled("Gate", model.clone(), cx)
+    });
+    let window = headless_window(document, model.clone(), cx);
+    let native_window = Headless;
+    native_window.run(cx, |cx| {
+        window.update(cx, |window, cx| window.focus_active_editor(cx))
+    });
+    let ran = |name: &str, cx: &gpui::App| {
+        cx.try_global::<crate::app::commands::ApplicationKeyContexts>()
+            .is_some_and(|keys| keys.0.contains(name))
+    };
+
+    press_keys(&window, "h", cx);
+    wait_for_api_condition(cx, |cx| model.read(cx).text() == "h");
+    assert!(cx.read(|cx| !ran("ran.high", cx)));
+    press_keys(&window, "j", cx);
+    wait_for_api_condition(cx, |cx| ran("ran.low", cx));
+    assert_eq!(cx.read(|cx| model.read(cx).text()), "h");
+
+    press_keys(&window, "f8", cx);
+    wait_for_api_condition(cx, |cx| ran("gate.on", cx));
+    press_keys(&window, "h", cx);
+    wait_for_api_condition(cx, |cx| ran("ran.high", cx));
+    assert_eq!(cx.read(|cx| model.read(cx).text()), "h");
+    host.update(cx, |host, cx| host.unload(key, cx).unwrap());
+}
+
 /// A key resolves against the context an extension set on the focused editor
 /// as soon as the command that set it commits, without waiting for a frame;
 /// keys the context leaves unbound still type, and teardown clears it.
