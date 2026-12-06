@@ -186,6 +186,7 @@ function emptyState() {
     inputFeedback: [] as (readonly Knot.InputCompletion[])[],
     notices: [] as Knot.Notice[],
     nextNotice: 1,
+    messages: [] as { text: string; target: Knot.WindowTarget | null }[],
     clipboard: null as string | null,
     revealed: [] as string[],
     files: new Map<string, string>(),
@@ -235,6 +236,8 @@ function emptyState() {
       ["notifications.popups", { key: "notifications.popups", type: "boolean", default: true, description: "Show notices as popup cards" }],
       ["notifications.position", { key: "notifications.position", type: "string", default: "bottomRight", description: "Where popups stack from" }],
       ["notifications.timeout", { key: "notifications.timeout", type: "number", default: 8, description: "Seconds before a popup that dismisses itself hides" }],
+      ["messages.timeout", { key: "messages.timeout", type: "number", default: 4, description: "Seconds before a message hides" }],
+      ["messages.placement", { key: "messages.placement", type: "string", default: "statusBar", description: "Where messages show" }],
       ["notifications.maxVisible", { key: "notifications.maxVisible", type: "integer", default: 3, description: "How many popups show at once" }],
       ["files.hidden", { key: "files.hidden", type: "strings", default: [".git", ".hg", ".svn", ".jj", "CVS", ".DS_Store", "Thumbs.db"], description: "Entries that file listings never show" }],
       ["files.ignored", { key: "files.ignored", type: "strings", default: [], description: "Entries that listings mark ignored" }],
@@ -1412,6 +1415,11 @@ export function prompts(): readonly Prompt[] {
 /** The messages of the notices in the history, oldest first. */
 export function messages(): string[] {
   return state.notices.map((notice) => notice.message);
+}
+
+/** The transient messages shown, oldest first, with the window each targeted. */
+export function shownMessages(): readonly { text: string; target: Knot.WindowTarget | null }[] {
+  return state.messages;
 }
 
 /** The notice history, oldest first. */
@@ -3629,6 +3637,9 @@ export const api: KnotApi = {
       state.notices.push(notice);
       await noticesChanged();
       return notice.id;
+    },
+    showMessage: async (text, options) => {
+      state.messages.push({ text, target: options?.target ?? null });
     },
     markNotificationsRead: async (ids) => {
       state.notices = state.notices.map((notice) => (ids.includes(notice.id) ? { ...notice, read: true } : notice));

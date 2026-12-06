@@ -8403,6 +8403,41 @@ pub(crate) async fn show_notice(
 }
 
 #[derive(Clone, Debug, PartialEq)]
+pub(crate) struct MessageArguments {
+    text: String,
+    target: Option<String>,
+}
+
+impl HostArguments for MessageArguments {
+    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
+        Ok(Self {
+            text: reader.text(2, "message must be text")?,
+            target: reader.optional_text(3, "window target must be text")?,
+        })
+    }
+}
+
+/// Show a transient message in the target window, or the active one.
+#[host_operation("showMessage")]
+pub(crate) async fn show_message(
+    context: HostContext,
+    arguments: MessageArguments,
+) -> Result<(), AccessError> {
+    let MessageArguments { text, target } = arguments;
+    context.foreground(move |_, cx| {
+        let window = match &target {
+            Some(id) => crate::app::product::find_window(id, cx),
+            None => crate::app::product::windows_by_activation(cx)
+                .into_iter()
+                .next(),
+        }
+        .ok_or(AccessError::InvalidTarget)?;
+        window.update(cx, |window, cx| window.show_message(text, cx));
+        Ok(())
+    })?
+}
+
+#[derive(Clone, Debug, PartialEq)]
 pub(crate) struct NoticeIds(Vec<u64>);
 
 impl HostArguments for NoticeIds {

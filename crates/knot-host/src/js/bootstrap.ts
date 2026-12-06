@@ -1767,6 +1767,10 @@ export async function showNotice(options: Opts) {
     actions: options.actions == null ? [] : arrayItems(options.actions, noticeAction),
   }, target);
 }
+export async function showMessage(text: unknown, options?: unknown) {
+  const target = options == null ? null : transientTarget(options);
+  await request("showMessage", string(text, "message must be text"), target);
+}
 function noticeId(value: unknown) {
   if (!isNonNegativeInteger(value)) throw new TypeError("notice ID must be an integer");
   return value;

@@ -110,6 +110,10 @@ pub const NOTIFICATIONS_POSITION: &str = "notifications.position";
 pub const NOTIFICATIONS_TIMEOUT: &str = "notifications.timeout";
 /// How many popups show at once.
 pub const NOTIFICATIONS_MAX_VISIBLE: &str = "notifications.maxVisible";
+/// Seconds before a message hides.
+pub const MESSAGES_TIMEOUT: &str = "messages.timeout";
+/// Where a window paints its message: `statusBar`, `editor`, or `off`.
+pub const MESSAGES_PLACEMENT: &str = "messages.placement";
 /// Whether new terminals report mouse input to the running program.
 pub const TERMINAL_MOUSE_REPORTING_ENABLED: &str = "terminal.mouseReportingEnabled";
 /// Whether Esc in a terminal focuses the editor instead of reaching the shell.
@@ -562,6 +566,17 @@ fn native_definitions() -> Vec<SettingDefinition> {
             default: 8.into(),
             description: "Seconds before a popup that dismisses itself hides".into(),
         },
+        SettingDefinition {
+            key: MESSAGES_TIMEOUT.into(),
+            value_type: SettingType::Number,
+            default: 4.into(),
+            description: "Seconds before a message about a command's outcome hides".into(),
+        },
+        text(
+            MESSAGES_PLACEMENT,
+            "statusBar",
+            "Where messages show: \"statusBar\", \"editor\", or \"off\"",
+        ),
         SettingDefinition {
             key: NOTIFICATIONS_MAX_VISIBLE.into(),
             value_type: SettingType::Integer,

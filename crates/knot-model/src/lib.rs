@@ -37,6 +37,7 @@ pub mod line_actions;
 pub mod links;
 pub mod matching;
 pub mod menus;
+pub mod messages;
 pub mod notifications;
 pub mod observation;
 pub mod open;

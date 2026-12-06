@@ -597,6 +597,11 @@ declare module "knot" {
     /** How many popups show at once; the rest collapse into a count. Native
      * default 3. */
     "notifications.maxVisible": number;
+    /** Seconds before a message about a command's outcome hides. Native
+     * default 4. */
+    "messages.timeout": number;
+    /** Where messages show. Native default "statusBar". */
+    "messages.placement": "statusBar" | "editor" | "off";
     /** Whether new terminals report mouse input to the running program.
      * Native default true. */
     "terminal.mouseReportingEnabled": boolean;
@@ -4199,6 +4204,16 @@ declare module "knot" {
      * Cancelled.
      */
     showNotice(options: NoticeOptions): Promise<number>;
+    /**
+     * Show a short message about a command's outcome in the target window, or
+     * the active one, where `messages.placement` says. It replaces the
+     * window's current message, hides after `messages.timeout`, and leaves no
+     * notice in the history. A `target` that is not a live window rejects
+     * InvalidTarget.
+     * @throws TypeError for invalid arguments; HostError with InvalidTarget
+     * or Cancelled.
+     */
+    showMessage(text: string, options?: TransientTargetOptions): Promise<void>;
     /** Mark notices read, which closes their popups. Unknown IDs are ignored. */
     markNotificationsRead(ids: readonly number[]): Promise<void>;
     /** Remove a notice from the history. An unknown ID is ignored. */

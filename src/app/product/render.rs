@@ -986,6 +986,18 @@ impl KnotWindow {
             .map(|item| self.render_status_item(item, cx))
             .collect::<Vec<_>>();
         let group = || div().flex().flex_row().items_center().h_full();
+        let message = self.status_bar_message(cx).map(|text| {
+            div()
+                .id("status-message")
+                .debug_selector(|| "status-message".to_owned())
+                .flex_1()
+                .min_w_0()
+                .px(zoom::rems(8.))
+                .overflow_hidden()
+                .whitespace_nowrap()
+                .text_ellipsis()
+                .child(text)
+        });
         Some(
             div()
                 .id("status-bar")
@@ -1000,7 +1012,7 @@ impl KnotWindow {
                 .bg(theme(cx).paint_color(color::STATUS_BAR_BACKGROUND))
                 .text_color(theme(cx).paint_color(color::STATUS_BAR_FOREGROUND))
                 .child(group().children(left))
-                .child(div().flex_1())
+                .child(message.unwrap_or_else(|| div().id("status-message-gap").flex_1()))
                 .child(group().children(right))
                 .into_any_element(),
         )

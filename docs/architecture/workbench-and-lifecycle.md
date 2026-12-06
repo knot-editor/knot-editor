@@ -211,6 +211,18 @@ actions that run Knot: Open Personal Configuration and Knot: Open Log: setting
 warnings and a `font.family` that is not installed. The fatal configuration
 error keeps its diagnostic window.
 
+## Messages
+
+A command's outcome, such as "Nothing to stage.", shows as a message and
+leaves no notice. A window owns at most one message
+(`crates/knot-model/src/messages.rs`, `src/app/product/messages.rs`): a new
+one replaces the current one, and a timeout task revalidated by the message's
+generation hides it after `messages.timeout` seconds. A message has no
+severity, actions, or history. An extension shows one with
+`workbench.showMessage`, in the target window or the active one. The
+status bar paints it in a slot after the left items, truncated to fit, and
+nothing shows while the bar is hidden; `messages.placement: off` shows none.
+
 ## Workbench and protected closure
 
 The layout model (`knot_model::workbench`) owns a window's areas: a center of

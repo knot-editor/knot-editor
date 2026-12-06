@@ -34,3 +34,9 @@ test("reading, dismissing, and clearing change the history", async () => {
   assert.deepEqual(host.notices(), []);
   assert.equal(second > first, true);
 });
+
+test("a message is recorded with its target and leaves no notice", async () => {
+  await workbench.showMessage("Nothing to stage.");
+  assert.deepEqual(host.shownMessages(), [{ text: "Nothing to stage.", target: null }]);
+  assert.deepEqual(host.notices(), []);
+});

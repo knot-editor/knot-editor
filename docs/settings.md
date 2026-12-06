@@ -99,6 +99,8 @@ and `icons.pack` when the user runs Select Icon Pack.
 | `notifications.position` | string | `"bottomRight"` | Global; an unknown value is `bottomRight` | native | Where popups stack from: `"bottomRight"`, `"bottomLeft"`, `"topRight"`, `"topLeft"`, or `"topCenter"`. |
 | `notifications.timeout` | number | `8` | Global | native | Seconds before a popup that dismisses itself hides. |
 | `notifications.maxVisible` | integer | `3` | Global | native | How many popups show at once; the rest collapse into a count. |
+| `messages.placement` | string | `"statusBar"` | Global; an unknown value is `statusBar` | native | Where a window shows the message for a command's outcome: `"statusBar"`, `"editor"`, or `"off"` (never). |
+| `messages.timeout` | number | `4` | Global | native | Seconds before a message hides. |
 
 ## Completion
 

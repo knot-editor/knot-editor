@@ -430,6 +430,11 @@ const raised: number = await workbench.showNotice({
 await workbench.markNotificationsRead([raised]);
 await workbench.dismissNotification(raised);
 await workbench.clearNotifications();
+await workbench.showMessage("Pushed main.");
+const messageTarget: WindowTarget = {} as WindowTarget;
+await workbench.showMessage("Pushed main.", { target: messageTarget });
+// @ts-expect-error a message is text
+await workbench.showMessage(1);
 // @ts-expect-error a notice needs a message
 await workbench.showNotice({ title: "No message" });
 // @ts-expect-error severity is one of three names

@@ -748,6 +748,12 @@ is recorded read, so it leaves no unread mark.
 `markNotificationsRead`, `dismissNotification`, and `clearNotifications` change
 the history, which does not persist across restarts.
 
+`workbench.showMessage(text, { target? })` is for the outcome of a command the
+user just ran: a one-line message in the target window, or the active one,
+that replaces the window's current message and hides after `messages.timeout`
+seconds. It has no severity or actions and leaves nothing in the history;
+`messages.placement` moves it or turns it off.
+
 `workbench.observe` carries the history, so a package can mirror the notices in
 its own surface; setting `notifications.popups` to false records notices without
 native popups, so such a package can replace them with its own presentation.

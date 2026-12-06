@@ -44,7 +44,7 @@ Excluded: severities, actions, queueing, and showing several messages at once.
 
 ## Checkpoints
 
-### 1. Messages in the status bar
+### 1. Messages in the status bar 🚧
 
 Deliverables: the message model, per-window message state with its timeout,
 the status bar slot, `workbench.showMessage`, and the `messages.timeout` and

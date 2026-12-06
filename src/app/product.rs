@@ -29,6 +29,7 @@ mod key_hold;
 mod key_routing;
 mod language_mode;
 mod launch;
+mod messages;
 mod navigation;
 mod notifications;
 mod open;
@@ -482,7 +483,7 @@ pub(crate) fn find_window(id: &str, cx: &App) -> Option<Entity<KnotWindow>> {
 }
 
 /// The open windows, the most recently activated first.
-pub(super) fn windows_by_activation(cx: &App) -> Vec<Entity<KnotWindow>> {
+pub(crate) fn windows_by_activation(cx: &App) -> Vec<Entity<KnotWindow>> {
     cx.try_global::<ApplicationWindows>()
         .map(ApplicationWindows::by_activation)
         .unwrap_or_default()
@@ -749,6 +750,7 @@ pub(crate) struct KnotWindow {
     /// Repaints the status bar when its items or settings change.
     _status_bar_observers: Vec<Subscription>,
     notices: notifications::NoticePopups,
+    message: messages::WindowMessage,
     application_focus: Vec<(FocusHandle, Subscription, Subscription)>,
     contributed_views: BTreeMap<String, ContributedView>,
     /// The container tool windows contributed by extensions, by stable ID,
@@ -953,6 +955,7 @@ impl KnotWindow {
             _appearance_observer: None,
             _status_bar_observers: Vec::new(),
             notices: Default::default(),
+            message: Default::default(),
             application_focus: Vec::new(),
             contributed_views: BTreeMap::new(),
             contributed_containers: BTreeMap::new(),
