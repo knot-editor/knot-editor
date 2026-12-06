@@ -644,7 +644,7 @@ pub(crate) async fn discard_recoverable(
         .await
 }
 
-#[command("editor.set-language-mode", title = "Set Language Mode…", description = "Choose the language of the current document.", id = SET_LANGUAGE_MODE_COMMAND, participant = Workbench)]
+#[command("editor.set-language-mode", when = ["view:editor"], title = "Set Language Mode…", description = "Choose the language of the current document.", id = SET_LANGUAGE_MODE_COMMAND, participant = Workbench)]
 pub(crate) async fn set_language_mode(
     context: CommandContext,
     (): (),
@@ -926,7 +926,7 @@ pub(crate) async fn show_keybindings(
         .await
 }
 
-#[command("editor.show-completions", title = "Show Completions", description = "Show completions at the cursor.", id = SHOW_COMPLETIONS_COMMAND, participant = Workbench)]
+#[command("editor.show-completions", when = ["view:editor"], title = "Show Completions", description = "Show completions at the cursor.", id = SHOW_COMPLETIONS_COMMAND, participant = Workbench)]
 pub(crate) async fn show_completions(
     context: CommandContext,
     (): (),
@@ -1316,7 +1316,7 @@ pub(crate) async fn toggle_breadcrumbs(
         .await
 }
 
-#[command("workbench.jump-to-breadcrumbs", title = "Jump to Breadcrumbs", keywords = ["navigation bar", "path"], description = "Open the dropdown of the editor's file in its breadcrumbs, to browse its folders by keyboard.", id = JUMP_TO_BREADCRUMBS_COMMAND, participant = Workbench)]
+#[command("workbench.jump-to-breadcrumbs", when = ["view:editor"], title = "Jump to Breadcrumbs", keywords = ["navigation bar", "path"], description = "Open the dropdown of the editor's file in its breadcrumbs, to browse its folders by keyboard.", id = JUMP_TO_BREADCRUMBS_COMMAND, participant = Workbench)]
 pub(crate) async fn jump_to_breadcrumbs(
     context: CommandContext,
     (): (),
@@ -1485,7 +1485,7 @@ move_tool_to_slot! {
     "workbench.move-tool-to-bottom-right", "Move to Bottom Right", MOVE_TOOL_TO_BOTTOM_RIGHT_COMMAND, move_tool_to_bottom_right, Slot::BottomRight;
 }
 
-#[command("workbench.open-as-editor-tab", title = "Open as Editor Tab", description = "Move the focused terminal tab to the editor.", id = OPEN_AS_EDITOR_TAB_COMMAND, participant = Workbench)]
+#[command("workbench.open-as-editor-tab", when = ["view:terminal"], title = "Open as Editor Tab", description = "Move the focused terminal tab to the editor.", id = OPEN_AS_EDITOR_TAB_COMMAND, participant = Workbench)]
 pub(crate) async fn open_as_editor_tab(
     context: CommandContext,
     (): (),
@@ -1498,7 +1498,7 @@ pub(crate) async fn open_as_editor_tab(
         .await
 }
 
-#[command("workbench.return-to-tool-window", title = "Return to Tool Window", description = "Move the focused terminal tab back to its tool window.", id = RETURN_TO_TOOL_WINDOW_COMMAND, participant = Workbench)]
+#[command("workbench.return-to-tool-window", when = ["view:terminal"], title = "Return to Tool Window", description = "Move the focused terminal tab back to its tool window.", id = RETURN_TO_TOOL_WINDOW_COMMAND, participant = Workbench)]
 pub(crate) async fn return_to_tool_window(
     context: CommandContext,
     (): (),
@@ -1583,7 +1583,7 @@ pub(crate) async fn show_terminal(
         .await
 }
 
-#[command("terminal.rename-session", title = "Rename Session", description = "Change the label of the focused terminal tab.", id = RENAME_SESSION_COMMAND, participant = Workbench)]
+#[command("terminal.rename-session", when = ["view:terminal"], title = "Rename Session", description = "Change the label of the focused terminal tab.", id = RENAME_SESSION_COMMAND, participant = Workbench)]
 pub(crate) async fn rename_session(context: CommandContext, (): ()) -> Result<(), CommandOutcome> {
     context
         .window(|window, target, cx| {

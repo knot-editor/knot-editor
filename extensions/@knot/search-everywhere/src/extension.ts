@@ -34,12 +34,10 @@ function goToBuffer(context: CommandContext) {
 }
 
 function goToLine(context: CommandContext) {
-  if (context.editor === null) commands.unavailable();
   return searchEverywhere({ ...context, arguments: { tab: "line" } });
 }
 
 function goToSymbol(context: CommandContext) {
-  if (context.editor === null) commands.unavailable();
   return searchEverywhere({ ...context, arguments: { tab: "symbols" } });
 }
 
@@ -80,11 +78,13 @@ export async function start() {
   await commands.register(GO_TO_LINE_COMMAND, goToLine, {
     title: "Go to Line…",
     keywords: ["goto line"],
+    when: ["view:editor"],
     description: "Move the cursor to a line and column.",
   });
   await commands.register(GO_TO_SYMBOL_COMMAND, goToSymbol, {
     title: "Go to Symbol…",
     keywords: ["outline", "function", "definition"],
+    when: ["view:editor"],
     description: "Jump to a function, type, or heading of the document.",
   });
   await commands.register(OPEN_RECENT_COMMAND, openRecent, {

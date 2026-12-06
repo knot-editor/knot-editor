@@ -757,6 +757,7 @@ export async function start(): Promise<Disposable> {
     await commands.register(COMPARE_WITH_SAVED, compareWithSaved, {
       title: "Compare with Saved",
       keywords: ["diff"],
+      when: ["view:editor"],
       description: "Show the differences between the document and its file on disk.",
     }),
     await commands.register(TOGGLE_LAYOUT, toggleLayout, {
@@ -774,10 +775,12 @@ export async function start(): Promise<Disposable> {
     }),
     await commands.register(NEXT_HUNK, go("next"), {
       title: "Go to Next Difference",
+      when: [DIFF_CONTEXT],
       description: "Move the cursor to the next changed region of the diff, wrapping at the end.",
     }),
     await commands.register(PREVIOUS_HUNK, go("previous"), {
       title: "Go to Previous Difference",
+      when: [DIFF_CONTEXT],
       description: "Move the cursor to the previous changed region of the diff, wrapping at the start.",
     }),
   ];

@@ -109,7 +109,7 @@ command's condition is false for their target. Composite and popover toolbars
 refresh one frame after the change, since they cannot query while rendering.
 See [semantic UI](../architecture/semantic-ui.md).
 
-## Checkpoint 4: Move existing commands onto conditions
+## Checkpoint 4: Move existing commands onto conditions 🚧
 
 - Deliverable: native and extension commands outside Git and VCS declare
   conditions where their check depends only on the focused view or
@@ -124,6 +124,13 @@ See [semantic UI](../architecture/semantic-ui.md).
     `clipboard.ts`, `commands.ts`), `@knot/find`, `@knot/search-everywhere`,
     and `@knot/search` (`resultsTab.ts`). Checks on `context.editor === null`
     become `view:editor`; per-row or caret checks stay.
+- Scope decision: Save, Save As, and Find stay as they are: Save targets the
+  tab, and Find also runs while its bar has focus (the `bar` view kind). Explorer,
+  search, diff toggles, and chrome checks are per-row, per-tab, or arguments.
+  Migrated: Set Language Mode, Show Completions, Jump to Breadcrumbs (editor);
+  Rename Session, Open as Editor Tab, Return to Tool Window (terminal); Go to
+  Line, Go to Symbol, Compare with Saved (editor); diff Next/Previous
+  Difference (`diff` context).
 - Validation: product tests for a sample of migrated native and extension
   commands in `commands.list` with an editor and a terminal focused.
 - Review gate: open the palette from a terminal and from an editor and compare

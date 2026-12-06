@@ -660,3 +660,32 @@ async fn windowless_menu_commands_run_after_the_last_window_closes(cx: &mut Test
     assert_eq!(cx.windows().len(), 1);
     assert_eq!(opened.load(std::sync::atomic::Ordering::SeqCst), 1);
 }
+
+#[gpui::test]
+fn view_conditions_hide_editor_commands_from_a_terminal_and_the_reverse(cx: &mut TestAppContext) {
+    let documents = install_globals(cx);
+    let (window, _) = super::operations::empty_product_window(&documents, cx);
+    let unavailable = |kind: &str, cx: &mut TestAppContext| {
+        cx.update(|cx| window.read(cx).view_unavailable(kind, cx))
+    };
+    let editor_only = [
+        "editor.set-language-mode",
+        "editor.show-completions",
+        "workbench.jump-to-breadcrumbs",
+    ];
+    let terminal_only = [
+        "terminal.rename-session",
+        "workbench.open-as-editor-tab",
+        "workbench.return-to-tool-window",
+    ];
+    let in_terminal = unavailable("terminal", cx);
+    let in_editor = unavailable("editor", cx);
+    for name in editor_only {
+        assert!(in_terminal.contains(name), "{name}");
+        assert!(!in_editor.contains(name), "{name}");
+    }
+    for name in terminal_only {
+        assert!(in_editor.contains(name), "{name}");
+        assert!(!in_terminal.contains(name), "{name}");
+    }
+}

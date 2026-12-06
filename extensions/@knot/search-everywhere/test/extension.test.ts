@@ -477,28 +477,23 @@ test("highlighting a symbol previews it, Enter keeps it, and dismissing restores
   assert.deepEqual(host.editorView(), ORIGINAL);
 });
 
-test("a document without symbols lists none, and Go to Symbol is unavailable without an editor", async () => {
+test("a document without symbols lists none, and Go to Symbol needs an editor view", async () => {
   await activate(`${ROOT}/src/main.ts`, TEXT);
   host.answer("showPicker", { kind: "dismissed" });
   await host.run(GO_TO_SYMBOL_COMMAND);
   assert.deepEqual(host.pickerRows()[0], []);
 
-  const window = host.openWindow({ roots: [ROOT] });
-  const before = host.prompts().length;
-  assert.equal(await host.run(GO_TO_SYMBOL_COMMAND, { window }), "unavailable");
-  assert.equal(host.prompts().length, before);
+  assert.deepEqual(host.commandWhen(GO_TO_SYMBOL_COMMAND), ["view:editor"]);
 });
 
-test("without an editor there is no Line tab, and Go to Line is unavailable", async () => {
+test("without an editor there is no Line tab, and Go to Line needs an editor view", async () => {
   const window = host.openWindow({ roots: [ROOT] });
   host.answer("showPicker", { kind: "dismissed" });
   await host.run(SEARCH_EVERYWHERE_COMMAND, { window });
   const options = host.prompts().at(-1)?.options as { tabs: { id: string }[] };
   assert.deepEqual(options.tabs.map((tab) => tab.id), ["all", "buffers", "files", "actions"]);
 
-  const before = host.prompts().length;
-  assert.equal(await host.run(GO_TO_LINE_COMMAND, { window }), "unavailable");
-  assert.equal(host.prompts().length, before);
+  assert.deepEqual(host.commandWhen(GO_TO_LINE_COMMAND), ["view:editor"]);
 });
 
 test("choosing a buffer or file with a line goes there, clamped to the text", async () => {

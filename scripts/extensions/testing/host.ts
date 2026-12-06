@@ -1526,6 +1526,11 @@ export function bindKey(command: string, key: string, forView = true) {
   state.commandKeys.set(`${forView ? "view" : ""}:${command}`, key);
 }
 
+/** The `when` terms a command was registered with; empty without a condition. */
+export function commandWhen(command: string): readonly string[] {
+  return state.commandOptions.get(command)?.when ?? [];
+}
+
 /** The `group` of each `files.searchText` call, in order. */
 export function textSearchGroups(): (string | undefined)[] {
   return [...state.textSearchGroups];
