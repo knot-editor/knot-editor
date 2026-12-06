@@ -94,7 +94,7 @@ binding or native input gets the key, in sequences and text bindings too. See
 [commands](../architecture/commands.md). Composition (preedit) stays suppressed
 wherever a text binding exists, whether or not its command is available.
 
-## Checkpoint 2b: Disabled menu items
+## Checkpoint 2b: Disabled menu items 🚧
 
 - Deliverable: context menus and the native menu bar show commands whose
   condition is false as disabled.
@@ -105,7 +105,9 @@ wherever a text binding exists, whether or not its command is available.
   - Menu bar: `set_menus` in `src/app/product/launch.rs` and the window's menu
     action handlers (including `ContributedMenuCommand`); register handlers
     only while the condition holds, so gpui's `is_action_available` greys the
-    item on menu open.
+    item on menu open. (gpui checks action types, not values, so the bar sets
+    each item's `disabled` flag from the active window's scope instead, and
+    refreshes it when the window renders or activates.)
   - Notify windows when any scope's keys change (all windows for application
     keys).
   - Docs: commands menus and context menus; revise the "Menu items" decision.

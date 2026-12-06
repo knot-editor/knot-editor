@@ -20,7 +20,7 @@ await commands.register("bar.drop", async () => { await dropped[Symbol.asyncDisp
 /// A menu's item titles, `-` for a separator.
 fn titles(name: &str, cx: &TestAppContext) -> Option<Vec<String>> {
     cx.read(|cx| {
-        super::super::launch::product_menus(cx)
+        super::super::launch::product_menus(cx, &Default::default())
             .into_iter()
             .find(|menu| menu.name == name)
             .map(|menu| {
@@ -103,4 +103,43 @@ fn contributed_items_join_native_groups_follow_them_and_run_with_their_arguments
     cx.update(|cx| crate::app::menus::remove_lifecycle(key.extension, key.lifecycle, cx));
     assert_eq!(titles("Go", cx), None);
     assert!(!titles("File", cx).unwrap().contains(&"Bar Save".to_owned()));
+}
+
+/// Whether the menu bar item running `command` is disabled.
+fn disabled(command: &str, cx: &mut TestAppContext) -> bool {
+    cx.update(|cx| {
+        let unavailable = super::super::launch::unavailable_menu_commands(cx);
+        super::super::launch::product_menus(cx, &unavailable)
+            .into_iter()
+            .flat_map(|menu| menu.items)
+            .find_map(|item| match item {
+                MenuItem::Action {
+                    action, disabled, ..
+                } if action
+                    .as_any()
+                    .downcast_ref::<crate::app::commands::dispatch::ProductCommandSource>()
+                    .is_some_and(|source| source.name == command) =>
+                {
+                    Some(disabled)
+                }
+                _ => None,
+            })
+            .unwrap()
+    })
+}
+
+#[gpui::test]
+fn menu_items_are_disabled_while_their_command_condition_is_false(cx: &mut TestAppContext) {
+    let documents = install_globals(cx);
+    let document = cx.update(|cx| create_untitled_document(&documents, cx));
+    let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
+    let (window, native_window) = product_window(document, model, cx);
+    cx.update_window(native_window, |_, window, _| window.activate_window())
+        .unwrap();
+    let command = "workspace.remove-folder";
+    assert!(disabled(command, cx));
+    window.update(cx, |window, cx| {
+        window.set_window_key(None, "workspace.multiRoot", true, cx)
+    });
+    assert!(!disabled(command, cx));
 }

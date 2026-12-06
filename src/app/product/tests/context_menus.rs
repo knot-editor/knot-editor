@@ -305,3 +305,27 @@ fn a_terminal_menu_opens_unless_the_program_owns_the_mouse(cx: &mut TestAppConte
     settle(cx);
     assert!(!right_click_terminal(&window, native_window, cx));
 }
+
+#[gpui::test]
+fn a_command_with_a_false_condition_is_unavailable_in_a_menu_surface(cx: &mut TestAppContext) {
+    let (window, native_window, _) = fixture(cx);
+    let unavailable = |cx: &mut TestAppContext| {
+        cx.update_window(native_window, |_, _, cx| {
+            window.update(cx, |window, cx| {
+                let (pane, tab) = {
+                    let pane = window.workbench.read(cx).focused_pane().unwrap();
+                    (pane.id(), pane.tabs()[0].id())
+                };
+                let target = window.capture_tab_target(pane, tab, cx).unwrap();
+                let scope = KnotWindow::context_scope(&target, window.key_contexts().clone(), cx);
+                KnotWindow::unavailable_commands(&scope, cx)
+            })
+        })
+        .unwrap()
+    };
+    assert!(unavailable(cx).contains("workspace.remove-folder"));
+    window.update(cx, |window, cx| {
+        window.set_window_key(None, "workspace.multiRoot", true, cx)
+    });
+    assert!(!unavailable(cx).contains("workspace.remove-folder"));
+}

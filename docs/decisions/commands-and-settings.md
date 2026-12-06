@@ -127,14 +127,15 @@ stable across restarts.
 
 A menu acts on the clicked surface through a captured target and does not move
 focus; the alternative, focusing first, changes what the user was working in
-only to run a command on something else. An unavailable command does nothing,
-and the menu has no disabled states or `when` language, to avoid a second
-availability model beside command outcomes.
+only to run a command on something else. A command whose condition is false
+for the clicked surface shows disabled rather than hidden, so menus do not
+reshuffle as state changes; an unavailable command does nothing.
 
 The menu bar stays native: it must exist before extensions start and where none
 run (macOS with no window, the config-error window). Contributions join named
-native groups, and the bar is set again when the registry changes. Contributed
-items use a window-only action so they are disabled with no window.
+native groups, and the bar is set again when the registry or which commands
+are unavailable changes. Contributed items use a window-only action so they are
+disabled with no window.
 
 Excluded for want of a consumer: contributions to another package's tree rows
 (row actions belong to the owning provider), submenus, icons, and checkmarks.

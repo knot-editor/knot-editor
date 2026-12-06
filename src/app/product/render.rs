@@ -1141,6 +1141,11 @@ impl Render for KnotWindow {
             });
         let scrim = theme(cx).paint_color(color::SCRIM);
         window.set_window_title(&self.window_title(cx));
+        if window.is_window_active() {
+            // The menu bar greys items whose command conditions are false for
+            // what this window now shows.
+            cx.defer(super::launch::refresh_menu_availability);
+        }
 
         div()
             .relative()

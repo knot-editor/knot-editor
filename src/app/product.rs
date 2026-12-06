@@ -1103,6 +1103,7 @@ impl KnotWindow {
                 super::extensions::host::application_changed(cx);
                 if window.is_window_active() {
                     cx.global::<ApplicationWindows>().activate(cx.entity_id());
+                    cx.defer(launch::refresh_menu_availability);
                     document_watch::recheck_all(cx);
                 } else {
                     super::autosave::window_deactivated(cx);

@@ -71,6 +71,21 @@ impl KnotWindow {
         }
     }
 
+    /// The commands whose condition is false in `scope`.
+    pub(crate) fn unavailable_commands(
+        scope: &knot_model::commands::condition::ContextScope,
+        cx: &App,
+    ) -> std::collections::BTreeSet<String> {
+        Self::command_dispatcher(cx)
+            .read(cx)
+            .catalog()
+            .borrow()
+            .definitions()
+            .filter(|definition| !definition.when.is_empty() && !definition.when.holds(scope))
+            .map(|definition| definition.name.to_string())
+            .collect()
+    }
+
     /// Each command's title, for items that have none of their own.
     pub(crate) fn command_titles(cx: &App) -> std::collections::HashMap<String, String> {
         Self::command_dispatcher(cx)
@@ -164,6 +179,10 @@ impl KnotWindow {
         if groups.is_empty() {
             return;
         }
+        let unavailable = Self::unavailable_commands(
+            &Self::context_scope(&target, self.key_contexts().clone(), cx),
+            cx,
+        );
         let window = cx.entity().downgrade();
         let menu = ContextMenu::open(
             native_window,
@@ -179,17 +198,20 @@ impl KnotWindow {
                     for entry in group {
                         let window = window.clone();
                         let target = target.clone();
+                        let disabled = unavailable.contains(&entry.command);
                         menu =
-                            menu.item(PopupMenuItem::new(entry.title).on_click(move |_, _, cx| {
-                                let command = knot_protocol::Command {
-                                    name: entry.command.clone().into(),
-                                    arguments: entry.arguments.clone(),
-                                };
-                                let target = target.clone();
-                                let _ = window.update(cx, |this, cx| {
-                                    this.dispatch_command(command, target, cx)
-                                });
-                            }));
+                            menu.item(PopupMenuItem::new(entry.title).disabled(disabled).on_click(
+                                move |_, _, cx| {
+                                    let command = knot_protocol::Command {
+                                        name: entry.command.clone().into(),
+                                        arguments: entry.arguments.clone(),
+                                    };
+                                    let target = target.clone();
+                                    let _ = window.update(cx, |this, cx| {
+                                        this.dispatch_command(command, target, cx)
+                                    });
+                                },
+                            ));
                     }
                 }
                 menu

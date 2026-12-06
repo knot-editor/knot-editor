@@ -718,8 +718,43 @@ pub(super) fn install_menus(cx: &mut App) {
 }
 
 fn set_menus(cx: &mut App) {
-    let menus = product_menus(cx);
+    let unavailable = unavailable_menu_commands(cx);
+    let menus = product_menus(cx, &unavailable);
     cx.set_menus(menus);
+    cx.set_global(MenuAvailability(unavailable));
+}
+
+/// The commands the menu bar shows disabled when last set.
+struct MenuAvailability(std::collections::BTreeSet<String>);
+
+impl Global for MenuAvailability {}
+
+/// The commands whose condition is false for the active window's focused
+/// view, or, with no window, for the application's keys alone.
+pub(super) fn unavailable_menu_commands(cx: &mut App) -> std::collections::BTreeSet<String> {
+    if !cx.has_global::<ApplicationProductCommands>() {
+        return Default::default();
+    }
+    let scope = match super::active_window(cx) {
+        Some(window) => window.update(cx, |window, cx| {
+            let target = window.capture_command_target(cx);
+            KnotWindow::context_scope(&target, window.key_contexts().clone(), cx)
+        }),
+        None => Default::default(),
+    };
+    KnotWindow::unavailable_commands(&scope, cx)
+}
+
+/// Set the menus again when which items are disabled has changed, as after a
+/// key context or the focused view changes.
+pub(super) fn refresh_menu_availability(cx: &mut App) {
+    let unavailable = unavailable_menu_commands(cx);
+    let changed = cx
+        .try_global::<MenuAvailability>()
+        .is_none_or(|last| last.0 != unavailable);
+    if changed {
+        set_menus(cx);
+    }
 }
 
 /// The items packages placed at `location`, in menu order with their groups.
@@ -746,6 +781,7 @@ fn contributions(
 fn merge_groups(
     native: Vec<(&'static str, Vec<MenuItem>)>,
     contributed: Vec<(Option<String>, MenuEntry)>,
+    unavailable: &std::collections::BTreeSet<String>,
 ) -> Vec<MenuItem> {
     let mut groups: Vec<(Option<String>, Vec<MenuItem>)> = native
         .into_iter()
@@ -754,13 +790,13 @@ fn merge_groups(
     for (group, entry) in contributed {
         let item = MenuItem::Action {
             name: entry.title.into(),
+            disabled: unavailable.contains(&entry.command),
             action: Box::new(ContributedMenuCommand {
                 name: entry.command.into(),
                 arguments: entry.arguments,
             }),
             os_action: None,
             checked: false,
-            disabled: false,
         };
         match groups.iter_mut().find(|(name, _)| *name == group) {
             Some((_, items)) => items.push(item),
@@ -778,16 +814,17 @@ fn merge_groups(
     items
 }
 
-pub(super) fn product_menus(cx: &App) -> Vec<Menu> {
-    fn item(title: &'static str, command: &str) -> MenuItem {
-        MenuItem::Action {
-            name: title.into(),
-            action: crate::app::commands::dispatch::menu_action(command),
-            os_action: None,
-            checked: false,
-            disabled: false,
-        }
-    }
+pub(super) fn product_menus(
+    cx: &App,
+    unavailable: &std::collections::BTreeSet<String>,
+) -> Vec<Menu> {
+    let item = |title: &'static str, command: &str| MenuItem::Action {
+        name: title.into(),
+        action: crate::app::commands::dispatch::menu_action(command),
+        os_action: None,
+        checked: false,
+        disabled: unavailable.contains(command),
+    };
     let titles = if cx.has_global::<ApplicationProductCommands>() {
         KnotWindow::command_titles(cx)
     } else {
@@ -795,7 +832,7 @@ pub(super) fn product_menus(cx: &App) -> Vec<Menu> {
     };
     let menu = |name: &'static str, native, location| Menu {
         name: name.into(),
-        items: merge_groups(native, contributions(location, &titles, cx)),
+        items: merge_groups(native, contributions(location, &titles, cx), unavailable),
         disabled: false,
     };
     let go = menu("Go", Vec::new(), MenuLocation::MenubarGo);

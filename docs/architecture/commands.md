@@ -283,7 +283,11 @@ extensions start; its items sit in named groups (`1_new`, `3_save`, ...), and
 native group of the same name or form groups of their own, ordered like context
 menus. Go has no native items and shows once a package fills it. A contributed
 item runs through `ContributedMenuCommand`, which carries its arguments and is
-handled only by a window, so it is disabled with no window open.
+handled only by a window, so it is disabled with no window open. An item whose
+command's condition is false for the active window's focused view is also
+disabled: gpui validates actions by type, so the bar sets each item's `disabled`
+flag instead, and sets the menus again whenever that set of commands changes
+(checked when the active window renders or is activated).
 On macOS the application outlives its last window, so Quit, New, New Blank
 Window, and Open… use a separate menu action that an application-level handler
 also takes: with no window open, Quit quits and the others open a window and
@@ -302,8 +306,9 @@ Packages fill context menus through `menus.add`; the registry in
 items per lifecycle, and teardown removes them. Items sort by group, order,
 then title, and an item scoped to a view kind or key context shows only where
 the surface has it, by the keymap's scope rule. A menu opens through the shared
-helper in `src/app/context_menu.rs` and runs its commands against a target
-captured for the clicked tab (`capture_tab_target`), not the focused one, so
+helper in `src/app/context_menu.rs`, which paints an item disabled when its
+command's condition is false in the clicked surface's scope, and runs its
+commands against a target captured for the clicked tab (`capture_tab_target`), not the focused one, so
 focus and the active tab stay. The `tab` location opens on a tab header and
 `content` inside an editor or terminal, from the pane's content area;
 `workbench.show-context-menu` (Shift+F10) opens the focused tree row's menu or
