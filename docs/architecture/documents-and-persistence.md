@@ -297,10 +297,10 @@ Difference, which cancels the save and opens that diff on the document's tab.
 While `files.watchDocuments` is on, every persisted document holds a
 [watch](#watching) on its parent directory, moved when Save As or a rename
 Knot performed changes its resource and released when the setting turns off. An event naming the document's
-file or directory, the watch becoming live, and the application becoming active, read the file and
+file or directory, the watch becoming live, and the application becoming active, stat the file and
 compare its provider version with the recorded one. Equal versions are Knot's
-own save or no change; a new version with the saved content only records the
-version. Otherwise a clean document reloads: a line diff
+own save or no change, and the file is not read; otherwise it is read, and a
+new version with the saved content only records the version. Otherwise a clean document reloads: a line diff
 ([`knot_model::reload`](../../crates/knot-model/src/reload.rs)) between the
 buffer and the file is applied as one commit, one undo step, and the new
 version and revision become the saved state. Only the changed lines are edited,

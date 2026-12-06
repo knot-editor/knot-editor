@@ -7,7 +7,7 @@ use futures::StreamExt as _;
 use gpui::{App, Entity, Global, Task};
 use knot_model::{
     filesystem::{ResourceKind, ResourceVersion},
-    open::{OpenResource, load_resource_kind},
+    open::{OpenResource, load_file_if_changed, load_resource_kind},
     reload::{FileCheck, check_file},
     resource::ResourceUri,
     watch::WatchSubscription,
@@ -183,12 +183,13 @@ fn recheck(id: DocumentId, cx: &mut App) {
     };
     let uri = snapshot.uri.clone();
     cx.spawn(async move |cx| {
-        let loaded = load_resource_kind(providers, uri, Some(ResourceKind::File)).await;
+        // A file still at the recorded version is unchanged without reading it.
+        let loaded = load_file_if_changed(providers, uri, snapshot.recorded.as_ref()).await;
         cx.update(|cx| match loaded {
-            Ok(OpenResource::File { text, version, .. }) => {
+            Ok(Some(OpenResource::File { text, version, .. })) => {
                 apply(id, &snapshot, &text, version, cx)
             }
-            Ok(OpenResource::Missing(_)) => deleted(id, &snapshot, cx),
+            Ok(Some(OpenResource::Missing(_))) => deleted(id, &snapshot, cx),
             _ => {}
         });
     })

@@ -418,7 +418,7 @@ pub(super) async fn write_document_text(
     let version = if explicit_overwrite {
         match provider.stat(uri.clone()).await? {
             ResourceStat::Missing => provider.create(uri.clone(), text.into_bytes()).await?,
-            ResourceStat::File => {
+            ResourceStat::File(_) => {
                 let existing = provider.read(uri.clone()).await?;
                 provider
                     .replace(uri.clone(), existing.version, text.into_bytes())

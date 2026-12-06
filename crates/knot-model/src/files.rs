@@ -67,7 +67,7 @@ pub async fn read_text(
             actual: ResourceKind::Directory,
         }
         .into()),
-        ResourceStat::File => {
+        ResourceStat::File(_) => {
             let file = provider.read(uri.clone()).await?;
             let mut text = String::from_utf8(file.bytes)
                 .map_err(|_| OpenResourceError::InvalidUtf8 { uri })?;
@@ -268,7 +268,7 @@ pub async fn stat(
     let uri = providers.normalize(parse(uri)?).await?;
     Ok(match providers.provider(&uri)?.stat(uri).await? {
         ResourceStat::Missing => None,
-        ResourceStat::File => Some(ResourceKind::File),
+        ResourceStat::File(_) => Some(ResourceKind::File),
         ResourceStat::Directory => Some(ResourceKind::Directory),
     })
 }
@@ -302,7 +302,7 @@ pub async fn write_text(
                 .create(uri.clone(), text.as_bytes().to_vec())
                 .await?;
         }
-        ResourceStat::File => {
+        ResourceStat::File(_) => {
             let existing = provider.read(uri.clone()).await?;
             provider
                 .replace(uri.clone(), existing.version, text.as_bytes().to_vec())
@@ -419,7 +419,7 @@ async fn ensure_parent(
     };
     match provider.stat(parent.clone()).await? {
         ResourceStat::Directory => Ok(()),
-        ResourceStat::File => Err(ResourceError::WrongKind {
+        ResourceStat::File(_) => Err(ResourceError::WrongKind {
             uri: parent,
             expected: ResourceKind::Directory,
             actual: ResourceKind::File,

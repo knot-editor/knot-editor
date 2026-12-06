@@ -55,6 +55,27 @@ pub async fn load_resource_kind(
     uri: ResourceUri,
     expected: Option<ResourceKind>,
 ) -> Result<OpenResource, OpenResourceError> {
+    load(providers, uri, expected, None)
+        .await
+        .map(|loaded| loaded.expect("no recorded version to match"))
+}
+
+/// Load the file at `uri` like a file-only open, unless its version is still
+/// `recorded`: then `None`, without reading it.
+pub async fn load_file_if_changed(
+    providers: Arc<FileSystemProviderRegistry>,
+    uri: ResourceUri,
+    recorded: Option<&ResourceVersion>,
+) -> Result<Option<OpenResource>, OpenResourceError> {
+    load(providers, uri, Some(ResourceKind::File), recorded).await
+}
+
+async fn load(
+    providers: Arc<FileSystemProviderRegistry>,
+    uri: ResourceUri,
+    expected: Option<ResourceKind>,
+    recorded: Option<&ResourceVersion>,
+) -> Result<Option<OpenResource>, OpenResourceError> {
     let uri = providers.normalize(uri).await?;
     let provider = providers.provider(&uri)?;
     let stat = provider.stat(uri.clone()).await?;
@@ -70,7 +91,7 @@ pub async fn load_resource_kind(
             }
             .into());
         }
-        (Some(ResourceKind::Directory), ResourceStat::File) => {
+        (Some(ResourceKind::Directory), ResourceStat::File(_)) => {
             return Err(ResourceError::WrongKind {
                 uri,
                 expected: ResourceKind::Directory,
@@ -81,18 +102,19 @@ pub async fn load_resource_kind(
         _ => {}
     }
     match stat {
-        ResourceStat::Missing => Ok(OpenResource::Missing(uri)),
-        ResourceStat::Directory => Ok(OpenResource::Directory(uri)),
-        ResourceStat::File => {
+        ResourceStat::Missing => Ok(Some(OpenResource::Missing(uri))),
+        ResourceStat::Directory => Ok(Some(OpenResource::Directory(uri))),
+        ResourceStat::File(version) if Some(&version) == recorded => Ok(None),
+        ResourceStat::File(_) => {
             let file = provider.read(uri.clone()).await?;
             let text = String::from_utf8(file.bytes)
                 .map_err(|_| OpenResourceError::InvalidUtf8 { uri: uri.clone() })?;
             crate::perf::document_milestone("file read", uri.as_url().as_str());
-            Ok(OpenResource::File {
+            Ok(Some(OpenResource::File {
                 uri,
                 text,
                 version: file.version,
-            })
+            }))
         }
     }
 }
@@ -105,7 +127,7 @@ pub async fn enumerate_directory(
     let provider = providers.provider(&uri)?;
     match provider.stat(uri.clone()).await? {
         ResourceStat::Directory => provider.enumerate(uri).await,
-        ResourceStat::File => Err(ResourceError::WrongKind {
+        ResourceStat::File(_) => Err(ResourceError::WrongKind {
             uri,
             expected: ResourceKind::Directory,
             actual: ResourceKind::File,
@@ -223,6 +245,34 @@ mod tests {
                 Some(ResourceKind::File)
             )),
             Ok(OpenResource::Missing(_))
+        ));
+    }
+
+    #[test]
+    fn a_file_still_at_its_recorded_version_is_not_read() {
+        let (providers, _) = fixture();
+        let uri = ResourceUri::parse("mem://open/notes.txt").unwrap();
+        let Some(OpenResource::File { version, .. }) =
+            pollster::block_on(load_file_if_changed(providers.clone(), uri.clone(), None)).unwrap()
+        else {
+            panic!("expected the file");
+        };
+        assert_eq!(
+            pollster::block_on(load_file_if_changed(
+                providers.clone(),
+                uri.clone(),
+                Some(&version)
+            ))
+            .unwrap(),
+            None
+        );
+
+        let provider = providers.provider(&uri).unwrap();
+        pollster::block_on(provider.replace(uri.clone(), version.clone(), b"changed".to_vec()))
+            .unwrap();
+        assert!(matches!(
+            pollster::block_on(load_file_if_changed(providers, uri, Some(&version))).unwrap(),
+            Some(OpenResource::File { text, .. }) if text == "changed"
         ));
     }
 

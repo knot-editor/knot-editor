@@ -28,7 +28,6 @@ point.
 
 ## Next up
 
-- B002 - Opening a file reads it twice.
 - D247 — Changes inside a line.
 - D259 — Close the small-file typing gap.
 - D253 — Leaner text search memory.
@@ -66,14 +65,6 @@ hold the analyses that support some items.
     and the later reveal can reselect `NOTES.md` after the test clicks `src`,
     so F2 renames the wrong row. Print the edited row when the wait times
     out, and stress until it fails.
-
-- **B002 — Opening a file reads it twice**
-  - Depends on: none
-  - Description: Launching into a file reads it from disk twice, the second
-    read 7–28 ms after the first (the `file read` milestone under
-    `KNOT_LOG=knot::perf=info`), and the 10 MB file was read a third time
-    about 4 s later ([report](reports/performance.md#startup)). Find which
-    paths read it again and read it once.
 
 ## Architecture and technical debt
 

@@ -372,7 +372,7 @@ impl FileSystemProvider for MemoryFileSystemProvider {
                 .read()
                 .map_err(|error| ResourceError::io("lock memory provider", error))?;
             Ok(match find_node(&hierarchy, &path) {
-                Some(MemoryNode::File(_)) => ResourceStat::File,
+                Some(MemoryNode::File(file)) => ResourceStat::File(file.version.clone()),
                 Some(MemoryNode::Directory(_)) => ResourceStat::Directory,
                 None => ResourceStat::Missing,
             })
@@ -672,12 +672,12 @@ mod tests {
                 .to_string(),
             "mem://workspace/src/lib.rs"
         );
-        assert_eq!(
-            run(provider.stat(file.clone())).unwrap(),
-            ResourceStat::File
-        );
         let old = run(provider.read(file.clone())).unwrap();
         assert_eq!(old.bytes, b"old");
+        assert_eq!(
+            run(provider.stat(file.clone())).unwrap(),
+            ResourceStat::File(old.version.clone())
+        );
         run(provider.replace(file.clone(), old.version, b"new".to_vec())).unwrap();
         assert_eq!(run(provider.read(file.clone())).unwrap().bytes, b"new");
         assert_eq!(

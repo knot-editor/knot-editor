@@ -31,10 +31,11 @@ pub struct ResourceEntry {
     pub symlink: bool,
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub enum ResourceStat {
     Missing,
-    File,
+    /// A file and its current version, which a read of it would report.
+    File(ResourceVersion),
     Directory,
 }
 
@@ -479,22 +480,26 @@ mod tests {
             ResourceStat::Directory
         );
         assert_eq!(
-            run(provider.stat(file.clone())).unwrap(),
-            ResourceStat::File
-        );
-        assert_eq!(
             run(provider.stat(missing.clone())).unwrap(),
             ResourceStat::Missing
         );
 
         let before = run(provider.read(file.clone())).unwrap();
         assert_eq!(before.bytes, b"before");
+        assert_eq!(
+            run(provider.stat(file.clone())).unwrap(),
+            ResourceStat::File(before.version.clone())
+        );
         let stale_version = before.version.clone();
         let after_version =
             run(provider.replace(file.clone(), before.version, b"after".to_vec())).unwrap();
         let after = run(provider.read(file.clone())).unwrap();
         assert_eq!(after.bytes, b"after");
         assert_eq!(after.version, after_version);
+        assert_eq!(
+            run(provider.stat(file.clone())).unwrap(),
+            ResourceStat::File(after_version)
+        );
         assert!(matches!(
             run(provider.replace(file.clone(), stale_version, b"stale".to_vec())),
             Err(ResourceError::Conflict { uri }) if uri == file

@@ -422,7 +422,9 @@ impl FileSystemProvider for LocalFileSystemProvider {
             Err(error) => return Box::pin(async move { Err(error) }),
         };
         self.spawn("stat task", move || match std::fs::metadata(path) {
-            Ok(metadata) if metadata.is_file() => Ok(ResourceStat::File),
+            Ok(metadata) if metadata.is_file() => {
+                Ok(ResourceStat::File(resource_version(&metadata)?))
+            }
             Ok(metadata) if metadata.is_dir() => Ok(ResourceStat::Directory),
             Ok(_) => Err(ResourceError::Io {
                 operation: "stat",
@@ -804,12 +806,12 @@ mod tests {
             .path_to_uri(&temporary.path().join("src/lib.rs"))
             .unwrap();
 
-        assert_eq!(
-            run(provider.stat(file.clone())).unwrap(),
-            ResourceStat::File
-        );
         let old = run(provider.read(file.clone())).unwrap();
         assert_eq!(old.bytes, b"old");
+        assert_eq!(
+            run(provider.stat(file.clone())).unwrap(),
+            ResourceStat::File(old.version.clone())
+        );
         run(provider.replace(file.clone(), old.version, b"new".to_vec())).unwrap();
         assert_eq!(
             fs::read(temporary.path().join("src/lib.rs")).unwrap(),
