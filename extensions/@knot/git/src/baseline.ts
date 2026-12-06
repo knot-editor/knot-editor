@@ -4,6 +4,7 @@
 // the index holds but HEAD lacks has an empty baseline and shows as added. The
 // staged text is the index entry's, read the same way.
 import { git } from "./git.js";
+import { headPath } from "./status.js";
 import { relative } from "./uri.js";
 
 /** Text with a NUL is binary, which has no baseline. */
@@ -21,8 +22,13 @@ async function indexText(repository: string, path: string): Promise<string | nul
 export async function baseline(repository: string, file: string): Promise<{ text: string; staged?: string } | null> {
   const path = relative(repository, file);
   if (path === null) return null;
-  const head = await git(repository, ["cat-file", "--filters", `HEAD:${path}`]);
+  let head = await git(repository, ["cat-file", "--filters", `HEAD:${path}`]);
   if (head === null) return null;
+  if (head.exitCode !== 0) {
+    // A staged rename compares against the old path.
+    const origin = await headPath(repository, path);
+    if (origin !== path) head = (await git(repository, ["cat-file", "--filters", `HEAD:${origin}`])) ?? head;
+  }
   let text: string;
   if (head.exitCode === 0) {
     const found = textOf(head.stdout);

@@ -5,6 +5,7 @@ import type { CommandContext } from "knot";
 import { hunkAt, stagedText, unstagedText } from "./hunks.js";
 import { git, gitLogged } from "./git.js";
 import { changed } from "./operation.js";
+import { headPath } from "./status.js";
 import { relative } from "./uri.js";
 
 type Arguments = { readonly repository: string; readonly file: string; readonly line: number };
@@ -54,8 +55,9 @@ const act = (staging: boolean) => async ({ buffer, arguments: given }: CommandCo
   if (path === null) commands.unavailable();
   const index = await textAt(repository, `:${path}`);
   if (index === null) commands.unavailable();
-  // A file the index holds and HEAD lacks is all added.
-  const head = (await textAt(repository, `HEAD:${path}`)) ?? "";
+  // A file the index holds and HEAD lacks is all added, unless it is a staged rename.
+  const head =
+    (await textAt(repository, `HEAD:${path}`)) ?? (await textAt(repository, `HEAD:${await headPath(repository, path)}`)) ?? "";
   const { text } = await buffer.snapshot();
   const hunk = hunkAt((await diff(head, text)).hunks, line, (await buffer.lineCount()) - 1);
   if (hunk === null) commands.unavailable();

@@ -47,6 +47,23 @@ export function parse(output: string): Array<{ path: string; status: Status }> {
   return [...found].map(([path, status]) => ({ path, status }));
 }
 
+/** The path HEAD knows the file at `path` by in `git status --porcelain=v2 -z` output: its rename origin, else `path`. */
+export function headPathIn(output: string, path: string): string {
+  const parts = output.split("\0");
+  for (let at = 0; at < parts.length; at += 1) {
+    if (!(parts[at] ?? "").startsWith("2 ")) continue;
+    const origin = parts[(at += 1)] ?? "";
+    if (parts[at - 1]?.split(" ").slice(9).join(" ") === path) return origin;
+  }
+  return path;
+}
+
+/** The path under which HEAD holds the file at `path`: the origin of a staged rename, else `path`. */
+export async function headPath(repository: string, path: string): Promise<string> {
+  const result = await git(repository, ["status", "--porcelain=v2", "-z", "--untracked-files=no"]);
+  return result === null || result.exitCode !== 0 ? path : headPathIn(result.stdout, path);
+}
+
 export type Groups = Record<"staged" | "unstaged" | "conflicts" | "untracked", string[]>;
 
 /**

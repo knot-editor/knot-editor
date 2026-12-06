@@ -323,6 +323,36 @@ fn stage_hunk_and_unstage_hunk_from_the_popup_change_only_that_hunk(cx: &mut Tes
 }
 
 #[gpui::test]
+fn stage_hunk_on_a_staged_rename_stages_only_the_edit(cx: &mut TestAppContext) {
+    let directory = resolved_tempdir();
+    repository(directory.path(), &[("old.txt", BASE.as_bytes())]);
+    git(directory.path(), &["mv", "old.txt", "file.txt"]);
+    write(directory.path(), "file.txt", "a\nB\nc\nd\n");
+    let product = TestProduct::launch_windowed(knot_ext_vcs::PACKAGES, cx);
+    let window = product.active_window(cx);
+    window.set_roots(&[&uri(directory.path())], cx);
+    window.open_path(&directory.path().join("file.txt"), cx);
+    wait_until_eq(
+        cx,
+        |cx| bars(&window, cx),
+        [(1, "bar", "diff.modified".to_owned())],
+    );
+    window.focus_document(cx);
+    window.click_gutter_bar(1, cx);
+    wait_until(cx, |cx| !window.zones(cx).is_empty());
+    window.click_zone_button("Stage Hunk", cx);
+    wait_until_eq(
+        cx,
+        |cx| bars(&window, cx),
+        [(1, "bar", "diff.modified.staged".to_owned())],
+    );
+    assert_eq!(
+        git(directory.path(), &["show", ":file.txt"]),
+        "a\nB\nc\nd\n"
+    );
+}
+
+#[gpui::test]
 fn stage_hunk_stages_an_unsaved_edit_as_the_editor_shows_it(cx: &mut TestAppContext) {
     let (_product, window, directory) = open(&[("file.txt", BASE.as_bytes())], None, cx);
     window.focus_document(cx);

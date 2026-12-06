@@ -123,6 +123,22 @@ fn a_file_added_to_the_index_but_not_to_head_is_entirely_added(cx: &mut TestAppC
 }
 
 #[gpui::test]
+fn a_staged_rename_compares_against_the_old_path(cx: &mut TestAppContext) {
+    let directory = tempfile::tempdir().unwrap();
+    repository(directory.path(), &[("old.txt", BASE.as_bytes())]);
+    git(directory.path(), &["mv", "old.txt", "new.txt"]);
+    std::fs::write(directory.path().join("new.txt"), "a\nB\nc\nd\n").unwrap();
+    let (_product, window) = product(cx);
+    window.set_roots(&[&uri(directory.path())], cx);
+    window.open_path(&directory.path().join("new.txt"), cx);
+    wait_until(cx, |cx| !bars(&window, 0, cx).is_empty());
+    assert_eq!(
+        bars(&window, 0, cx),
+        [(1, "bar", "diff.modified".to_owned())]
+    );
+}
+
+#[gpui::test]
 fn a_repository_without_commits_has_no_gutter(cx: &mut TestAppContext) {
     let directory = tempfile::tempdir().unwrap();
     git(directory.path(), &["init", "-q", "-b", "main"]);
