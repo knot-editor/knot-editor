@@ -500,13 +500,27 @@ await answer({ out, handled, stderrBefore, err });
 #[gpui::test]
 fn the_checked_example_runs_git_and_follows_lines(cx: &mut TestAppContext) {
     let repository = tempfile::tempdir().unwrap();
+    // No global or system config, for this git and the extension's, which
+    // inherits the environment.
+    for (name, value) in [
+        ("GIT_CONFIG_GLOBAL", "/dev/null"),
+        ("GIT_CONFIG_NOSYSTEM", "1"),
+        ("GIT_OPTIONAL_LOCKS", "0"),
+    ] {
+        // SAFETY: tests of this module only read these variables through git.
+        unsafe { std::env::set_var(name, value) };
+    }
     for arguments in [&["init", "-q"][..], &["config", "core.fsmonitor", "false"]] {
-        let status = std::process::Command::new("git")
+        let output = std::process::Command::new("git")
             .args(arguments)
             .current_dir(repository.path())
-            .status()
+            .output()
             .unwrap();
-        assert!(status.success());
+        assert!(
+            output.status.success(),
+            "git {arguments:?}: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
     }
     std::fs::write(repository.path().join("new.txt"), "").unwrap();
     let uri = url::Url::from_directory_path(repository.path()).unwrap();

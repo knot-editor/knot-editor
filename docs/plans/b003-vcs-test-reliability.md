@@ -114,7 +114,7 @@ Excluded: changing how the product runs git for users; CI retries.
    unchecked exit status beyond checkpoint 7 and no end-to-end test a lower
    tier could cover. The other findings are checkpoints 7–11.
 
-7. **Isolate git in the other suites.**
+7. 🚧 **Isolate git in the other suites.**
    - Deliverables: `knot-ext-vim` (`vim.rs:1003`) and
      `src/app/product/tests/processes.rs:504` run git under the same
      isolation as `tests/vcs/repo.rs` (no global or system config, fixed

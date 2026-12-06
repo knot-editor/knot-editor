@@ -999,10 +999,33 @@ fn marks_lists_the_marks_and_a_row_jumps_to_its_mark(cx: &mut TestAppContext) {
     );
 }
 
+/// Points git at no global or system config and a fixed identity, for this
+/// process and the extension's git, which inherits it.
+fn isolate_git() {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| {
+        let environment = [
+            ("GIT_CONFIG_GLOBAL", "/dev/null"),
+            ("GIT_CONFIG_NOSYSTEM", "1"),
+            ("GIT_AUTHOR_NAME", "T"),
+            ("GIT_AUTHOR_EMAIL", "t@example.com"),
+            ("GIT_COMMITTER_NAME", "T"),
+            ("GIT_COMMITTER_EMAIL", "t@example.com"),
+            ("GIT_OPTIONAL_LOCKS", "0"),
+            ("GIT_CONFIG_COUNT", "1"),
+            ("GIT_CONFIG_KEY_0", "commit.gpgsign"),
+            ("GIT_CONFIG_VALUE_0", "false"),
+        ];
+        for (name, value) in environment {
+            // SAFETY: this runs once, before the process starts any git.
+            unsafe { std::env::set_var(name, value) };
+        }
+    });
+}
+
 fn git(directory: &Path, args: &[&str]) {
+    isolate_git();
     let output = std::process::Command::new("git")
-        .args(["-c", "user.name=T", "-c", "user.email=t@example.com"])
-        .args(["-c", "commit.gpgsign=false"])
         .args(args)
         .current_dir(directory)
         .output()
