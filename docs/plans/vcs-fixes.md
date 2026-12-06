@@ -39,7 +39,10 @@ Checkpoints 1 and 2 can ship now. Checkpoint 3 waits on
 
 Excluded: detecting renames that are not staged; queuing operations.
 
-## Checkpoint 1: Staged renames 🚧
+## Checkpoint 1: Staged renames ✅
+
+Done: a staged rename's baseline is its origin's HEAD text (see
+[version control](../architecture/version-control.md)).
 
 - Deliverable: a staged rename's gutter, hunk popup, and file diff compare
   against the old path's HEAD text, and Stage or Unstage Hunk work on it.
