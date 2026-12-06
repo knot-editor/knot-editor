@@ -9,8 +9,6 @@ Three problems with the Git integration ([version control](../architecture/versi
 3. While a Git operation runs, the user can start others on the same
    repository (such as Stage on a file while Stage All on its group runs).
 
-Checkpoints 1 and 2 can ship now. Checkpoint 3 waits on
-[D250](../roadmap.md) (command availability).
 
 ## Design
 
@@ -25,11 +23,11 @@ Checkpoints 1 and 2 can ship now. Checkpoint 3 waits on
   if the tab had any hidden run. A tab the user fully expanded stays expanded.
   Every other `setText`, such as a refresh after staging, keeps the rule that a
   comparison never refolds.
-- **Busy blocking (on D250).** `@knot/git` runs every operation that changes a
+- **Busy blocking.** `@knot/git` runs every operation that changes a
   repository under one lock: stage, unstage, discard, the hunk actions,
   commit, branch operations, stash, fetch, pull, and push. While the lock is
   held it sets a `git.busy` context key, and those commands' condition
-  requires it to be false. D250 then makes the palette and keymaps skip them,
+  requires it to be false. Command availability makes the palette and keymaps skip them,
   and renders the Changes tree's actions, the diff toolbar's and hunk popup's
   Git buttons, and Commit as disabled. The key does not say which
   repository is busy, so in a window with several repositories an operation
@@ -64,7 +62,7 @@ Done: switching a file diff's base collapses the unchanged runs of the new
 comparison when the tab hid any (see
 [version control](../architecture/version-control.md)).
 
-## Checkpoint 3: Block Git while busy (after D250)
+## Checkpoint 3: Block Git while busy
 
 - Deliverable: while a Git operation runs, every other Git operation in the
   window is disabled in the Changes tree, diff toolbar, hunk popup, commit
@@ -73,8 +71,8 @@ comparison when the tab hid any (see
   `extensions/@knot/git/src/actions.ts`, `perform` in `operation.ts`, the hunk
   commands in `staging.ts`, `commit.ts`, `branches.ts`, `stash.ts`, and
   `remotes.ts`, which keeps its `busy` label on the ref item. Set the
-  `git.busy` context key and declare the conditions with whatever API D250
-  delivers. Update `docs/architecture/version-control.md` (Git actions).
+  `git.busy` context key and declare the conditions with
+  `when` ([commands](../architecture/commands.md)). Update `docs/architecture/version-control.md` (Git actions).
 - Validation: a product test in `crates/knot-ext-vcs/tests/vcs/staging.rs`
   that holds an operation open, for example with a hook or a slow fetch remote,
   and checks that a second action is disabled and refused.

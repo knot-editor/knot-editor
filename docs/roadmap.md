@@ -28,7 +28,6 @@ point.
 
 ## Next up
 
-- D250 — Command availability for the palette.
 - vsc-fixes
 - D269 — Move Line keeps anchors on the moved text.
 - D270 — Detect the indentation width.
@@ -258,19 +257,6 @@ hold the analyses that support some items.
     first. Do it when platform interaction becomes a selected product slice.
 
 ### Extension platform and language tooling
-
-- **D250 — Command availability for the palette** 🚧
-  - Depends on: none
-  - Description: Plan: [command availability](plans/d250-command-availability.md).
-    A command reports itself unavailable only when it runs, so
-    the palette lists every command whatever the focused editor or file, such as
-    Stage File and Unstage File on an unchanged file. Add a `when`-style
-    condition that extensions set, such as context keys that a command
-    registration names, so the palette and keymaps skip commands whose
-    condition is false, and move commands that check availability by
-    throwing onto it. Also hide Remove Folder from Workspace… and Make
-    Primary Folder… unless the window has more than one root. The busy
-    blocking of [version control fixes](plans/vcs-fixes.md) waits on it.
 
 - **D268 — Quit callback for packages**
   - Depends on: none
