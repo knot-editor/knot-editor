@@ -119,12 +119,10 @@ Excluded: changing how the product runs git for users; CI retries.
    identity, and `GIT_OPTIONAL_LOCKS=0`, asserting its exit status. Each crate
    has its own small helper; they share no test module.
 
-8. 🚧 **Isolate the shell in the PTY tests.**
-   - Deliverables: `knot-terminal/tests/pty.rs:175` (`PtyOptions::default()`)
-     stops depending on the user's `$SHELL` and rc files. Done: the test now
-     runs `/bin/sh -c "sleep 30"`.
-   - Validation: the terminal tests pass with `SHELL` set to an unusual shell.
-   - Review gate: none.
+8. ✅ **Isolate the shell in the PTY tests.** The shutdown test in
+   `knot-terminal/tests/pty.rs` runs `/bin/sh -c "sleep 30"` instead of the
+   default shell, so it no longer reads `$SHELL` or rc files, nor goes through
+   macOS's `login`. The terminal tests pass with `SHELL=/usr/bin/false`.
 
 9. **Remove the fixed sleeps.**
    - Deliverables: replace the sleeps that wait for nothing observable:
