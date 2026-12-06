@@ -105,6 +105,21 @@ await commands.register("layout.log", async () => {
 await commands.register("layout.relayout", async () => {
   await tool.update({ layout: layoutOf(true, "Changed") });
 });
+// Controls and a toolbar button whose command needs an application key.
+await commands.register("layout.gated", async () => { clicks.push("gated"); }, { when: ["layout.on"] });
+await commands.register("layout.gate", () => workbench.setKeyContext("layout.on", true));
+await commands.register("layout.show-gated", async () => {
+  await tool.update({
+    layout: { type: "column", children: [
+      { type: "tree", key: "files", view: files },
+      { type: "controls", items: [{ type: "button", label: "Go", command: "layout.gated" }] },
+    ] },
+    toolbar: [{ label: "Gated", icon: "file", command: "layout.gated" }],
+  });
+});
+await commands.register("layout.expect-two-gated", async () => {
+  check(JSON.stringify(clicks) === '["gated","gated"]', `clicks: ${JSON.stringify(clicks)}`);
+});
 await commands.register("layout.clear-toolbar", async () => {
   await tool.update({ toolbar: [] });
 });
@@ -274,6 +289,24 @@ fn an_update_keeps_the_views_of_keyed_members_and_changes_the_rest(cx: &mut Test
     cx.read(|cx| assert_eq!(view.read(cx).toolbar().len(), 1));
     run(&window, native_window, "layout.clear-toolbar", cx);
     cx.read(|cx| assert!(view.read(cx).toolbar().is_empty()));
+}
+
+#[gpui::test]
+fn controls_and_toolbar_buttons_ignore_clicks_while_their_commands_condition_is_false(
+    cx: &mut TestAppContext,
+) {
+    use super::composite::click_toolbar_button;
+
+    let (window, native_window) = window_with_layout_tool(cx);
+    run(&window, native_window, "layout.show-gated", cx);
+    click_toolbar_button(native_window, "control-0", cx);
+    click_toolbar_button(native_window, "layout-toolbar-0", cx);
+    run(&window, native_window, "layout.expect-none", cx);
+
+    run(&window, native_window, "layout.gate", cx);
+    click_toolbar_button(native_window, "control-0", cx);
+    click_toolbar_button(native_window, "layout-toolbar-0", cx);
+    run(&window, native_window, "layout.expect-two-gated", cx);
 }
 
 #[gpui::test]

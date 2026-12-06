@@ -149,6 +149,18 @@ await commands.register("composite.open-toolbar", async () => {
 await commands.register("composite.toolbar-toggle", async () => {
   await instance.update({ toolbar: [{ ...button, toggled: true }] });
 });
+// A button whose command needs an application key context.
+await commands.register("composite.toolbar-gated", async () => { pressed.push(true); }, { when: ["toolbar.on"] });
+await commands.register("composite.toolbar-gate", () => workbench.setKeyContext("toolbar.on", true));
+await commands.register("composite.open-gated-toolbar", async () => {
+  const kind = registration ?? (registration = await workbench.registerComposite({ id: "example.view" }));
+  const buffer = await buffers.create({ text: "one\n" });
+  instance = await kind.open({
+    title: "Gated",
+    layout: { type: "row", children: [{ type: "editor", buffer }] },
+    toolbar: [{ ...button, command: "composite.toolbar-gated" }],
+  });
+});
 await commands.register("composite.toolbar-clear", async () => {
   await instance.update({ toolbar: [] });
 });
@@ -1375,6 +1387,30 @@ fn a_toolbar_button_runs_its_command_with_the_composite_as_target(cx: &mut TestA
 
     click_toolbar_button(native_window, "composite-toolbar-1", cx);
     run(&window, native_window, "composite.toolbar-expect-none", cx);
+    click_toolbar_button(native_window, "composite-toolbar-0", cx);
+    run(&window, native_window, "composite.toolbar-expect-one", cx);
+}
+
+#[gpui::test]
+fn a_toolbar_button_is_disabled_while_its_commands_condition_is_false(cx: &mut TestAppContext) {
+    let (window, native_window, _, _) = window_with_extension(cx);
+    run(&window, native_window, "composite.open-gated-toolbar", cx);
+    let view = cx.read(|cx| {
+        let workbench = window.read(cx).workbench.read(cx);
+        let tab = workbench.focused_pane().unwrap().active_tab();
+        workbench.composite_view(tab).unwrap().clone()
+    });
+    let unavailable = |cx: &mut TestAppContext| {
+        cx.refresh().unwrap();
+        settle(cx);
+        cx.read(|cx| view.read(cx).unavailable_for_test().clone())
+    };
+    assert!(unavailable(cx).contains("composite.toolbar-gated"));
+    click_toolbar_button(native_window, "composite-toolbar-0", cx);
+    run(&window, native_window, "composite.toolbar-expect-none", cx);
+
+    run(&window, native_window, "composite.toolbar-gate", cx);
+    assert!(!unavailable(cx).contains("composite.toolbar-gated"));
     click_toolbar_button(native_window, "composite-toolbar-0", cx);
     run(&window, native_window, "composite.toolbar-expect-one", cx);
 }

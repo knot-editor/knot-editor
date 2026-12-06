@@ -5,6 +5,7 @@
 //! ordinary view, so commands, keymaps, and editor-driven packages work in
 //! it as anywhere else.
 
+use std::collections::BTreeSet;
 use std::ops::Range;
 use std::rc::Rc;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -18,7 +19,8 @@ use super::editor::{Editor, Scrolled};
 use super::resource::ResourceUri;
 use super::running::track_index;
 use super::view_layout::{
-    GroupSpec, Layout, LayoutChange, RunCommand, Shared, Sizing, ToolbarButton, toolbar,
+    GroupSpec, Layout, LayoutChange, RunCommand, Shared, Sizing, ToolbarButton,
+    refresh_unavailable, toolbar,
 };
 use super::view_tree::{ViewFocusChanged, ViewKind, ViewNode, ViewTree, ViewTreeChanged};
 use super::workbench::{CommandView, ExtensionView};
@@ -121,6 +123,9 @@ pub(crate) struct CompositeView {
     linked: Option<Linked>,
     /// The toolbar button whose command is running.
     running: Option<usize>,
+    /// The commands whose condition was false for the composite's target when
+    /// last drawn; their buttons show disabled.
+    unavailable: BTreeSet<String>,
 }
 
 impl CompositeView {
@@ -133,10 +138,17 @@ impl CompositeView {
         cx: &mut Context<Self>,
     ) -> Self {
         let this = cx.weak_entity();
-        let run: RunCommand = Rc::new(move |window, command, cx| {
-            let view = this.upgrade()?;
-            crate::app::product::run_toolbar_command(window, view, command, cx)
-        });
+        let unavailable_this = this.clone();
+        let run = RunCommand::new(
+            move |window, command, cx| {
+                let view = this.upgrade()?;
+                crate::app::product::run_toolbar_command(window, view, command, cx)
+            },
+            move |window, cx| match unavailable_this.upgrade() {
+                Some(view) => crate::app::product::unavailable_toolbar_commands(window, &view, cx),
+                None => Default::default(),
+            },
+        );
         let layout = Layout::new(layout, window, Sizing::Fill, run, cx);
         cx.on_release(|this, cx| {
             let hosted = this.layout.take_hosted();
@@ -148,6 +160,7 @@ impl CompositeView {
             layout,
             linked: None,
             running: None,
+            unavailable: BTreeSet::new(),
         };
         view.relink(Lead::Second, cx);
         view
@@ -168,6 +181,11 @@ impl CompositeView {
         }
         cx.notify();
         change
+    }
+
+    #[cfg(test)]
+    pub(crate) fn unavailable_for_test(&self) -> &BTreeSet<String> {
+        &self.unavailable
     }
 
     pub(crate) fn tab(&self) -> &CompositeTab {
@@ -327,10 +345,20 @@ impl Render for CompositeView {
             |_, cx| cx.emit(ViewFocusChanged),
         );
         let view = cx.entity();
+        if !self.tab.toolbar.is_empty() {
+            let (handle, composite) = (window.window_handle(), view.clone());
+            refresh_unavailable(
+                view.downgrade(),
+                |this| &mut this.unavailable,
+                move |cx| crate::app::product::unavailable_toolbar_commands(handle, &composite, cx),
+                cx,
+            );
+        }
         let toolbar = toolbar(
             &self.tab.toolbar,
             "composite-toolbar",
             self.running,
+            &self.unavailable,
             move |window, index, command, cx| {
                 let completion =
                     crate::app::product::run_toolbar_command(window, view.clone(), command, cx);

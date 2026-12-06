@@ -602,6 +602,65 @@ pub(crate) fn run_popover_command(
     })
 }
 
+/// The commands a button of `composite`'s toolbar shows disabled.
+pub(crate) fn unavailable_toolbar_commands(
+    native_window: AnyWindowHandle,
+    composite: &Entity<super::composite_view::CompositeView>,
+    cx: &mut App,
+) -> std::collections::BTreeSet<String> {
+    unavailable_in(native_window, cx, |window, cx| {
+        window.target_unavailable(window.toolbar_target(composite, cx), cx)
+    })
+}
+
+/// The commands a control of the layout tool window `layout` shows disabled.
+pub(crate) fn unavailable_layout_commands(
+    native_window: AnyWindowHandle,
+    layout: &Entity<super::layout_view::LayoutView>,
+    cx: &mut App,
+) -> std::collections::BTreeSet<String> {
+    unavailable_in(native_window, cx, |window, cx| {
+        window.layout_unavailable(layout, cx)
+    })
+}
+
+/// The commands a button of the popover `popover` shows disabled.
+pub(crate) fn unavailable_popover_commands(
+    native_window: AnyWindowHandle,
+    popover: EntityId,
+    cx: &mut App,
+) -> std::collections::BTreeSet<String> {
+    unavailable_in(native_window, cx, |window, cx| {
+        window.target_unavailable(window.popover_target(popover, cx), cx)
+    })
+}
+
+/// The commands whose condition is false for a view of `kind` in the window
+/// named `window`, as its tree buttons see it.
+pub(crate) fn unavailable_for_view(
+    window: &str,
+    kind: &str,
+    cx: &mut App,
+) -> std::collections::BTreeSet<String> {
+    find_window(window, cx)
+        .map(|window| window.update(cx, |window, cx| window.view_unavailable(kind, cx)))
+        .unwrap_or_default()
+}
+
+fn unavailable_in(
+    native_window: AnyWindowHandle,
+    cx: &mut App,
+    unavailable: impl FnOnce(&KnotWindow, &Context<KnotWindow>) -> std::collections::BTreeSet<String>,
+) -> std::collections::BTreeSet<String> {
+    let Some(window) = cx
+        .try_global::<ApplicationWindows>()
+        .and_then(|windows| windows.in_native_window(native_window))
+    else {
+        return Default::default();
+    };
+    window.update(cx, |window, cx| unavailable(window, cx))
+}
+
 /// The native window an open window is shown in, without reading the window.
 pub(crate) fn native_window(window: EntityId, cx: &App) -> Option<AnyWindowHandle> {
     cx.global::<ApplicationWindows>().native_window(window)
@@ -1979,14 +2038,13 @@ impl KnotWindow {
         })
     }
 
-    /// Run `command` with the tab of `composite` as its target and the view
-    /// focused there as its focus, wherever focus is.
-    fn run_toolbar_command(
-        &mut self,
+    /// The target of a command run from the toolbar of `composite`: its tab
+    /// and the view focused there, wherever focus is.
+    fn toolbar_target(
+        &self,
         composite: &Entity<super::composite_view::CompositeView>,
-        command: knot_protocol::Command,
-        cx: &mut Context<Self>,
-    ) -> Option<crate::app::running::Completion> {
+        cx: &Context<Self>,
+    ) -> Option<ProductCommandTarget> {
         let workbench = self.workbench.read(cx);
         let found = workbench.panes().iter().find_map(|pane| {
             let tab = pane
@@ -1996,18 +2054,16 @@ impl KnotWindow {
             Some((pane.id(), tab, workbench.focused_leaf(tab, cx)))
         });
         let (pane, tab, leaf) = found?;
-        let target = self.tab_command_target(pane, tab, leaf, cx);
-        Some(self.dispatch_command(command, target, cx))
+        Some(self.tab_command_target(pane, tab, leaf, cx))
     }
 
-    /// Run `command` with the layout tool window `layout` as its target and
-    /// the view focused there as its focus, wherever focus is.
-    fn run_layout_command(
-        &mut self,
+    /// The target of a command run from the controls or toolbar of the layout
+    /// tool window `layout`.
+    fn layout_target(
+        &self,
         layout: &Entity<super::layout_view::LayoutView>,
-        command: knot_protocol::Command,
-        cx: &mut Context<Self>,
-    ) -> Option<crate::app::running::Completion> {
+        cx: &Context<Self>,
+    ) -> Option<ProductCommandTarget> {
         let workbench = self.workbench.read(cx);
         let found = workbench
             .tool_presenting(layout.entity_id())
@@ -2017,18 +2073,16 @@ impl KnotWindow {
                 Some((pane, tab, workbench.focused_leaf(tab, cx)))
             });
         let (pane, tab, leaf) = found?;
-        let target = self.tab_command_target(pane, tab, leaf, cx);
-        Some(self.dispatch_command(command, target, cx))
+        Some(self.tab_command_target(pane, tab, leaf, cx))
     }
 
-    /// Run `command` with the tab of the editor `popover` floats over as its
-    /// target and that editor as its editor, wherever focus is.
-    fn run_popover_command(
-        &mut self,
+    /// The target of a command run from the toolbar of the editor popover
+    /// `popover`: the tab of the editor it floats over, and that editor.
+    fn popover_target(
+        &self,
         popover: EntityId,
-        command: knot_protocol::Command,
-        cx: &mut Context<Self>,
-    ) -> Option<crate::app::running::Completion> {
+        cx: &Context<Self>,
+    ) -> Option<ProductCommandTarget> {
         let workbench = self.workbench.read(cx);
         let found = workbench.panes().iter().find_map(|pane| {
             pane.tabs().iter().find_map(|tab| {
@@ -2039,8 +2093,79 @@ impl KnotWindow {
             })
         });
         let (pane, tab, leaf) = found?;
-        let target = self.tab_command_target(pane, tab, leaf, cx);
+        Some(self.tab_command_target(pane, tab, leaf, cx))
+    }
+
+    fn run_toolbar_command(
+        &mut self,
+        composite: &Entity<super::composite_view::CompositeView>,
+        command: knot_protocol::Command,
+        cx: &mut Context<Self>,
+    ) -> Option<crate::app::running::Completion> {
+        let target = self.toolbar_target(composite, cx)?;
         Some(self.dispatch_command(command, target, cx))
+    }
+
+    fn run_layout_command(
+        &mut self,
+        layout: &Entity<super::layout_view::LayoutView>,
+        command: knot_protocol::Command,
+        cx: &mut Context<Self>,
+    ) -> Option<crate::app::running::Completion> {
+        let target = self.layout_target(layout, cx)?;
+        Some(self.dispatch_command(command, target, cx))
+    }
+
+    fn run_popover_command(
+        &mut self,
+        popover: EntityId,
+        command: knot_protocol::Command,
+        cx: &mut Context<Self>,
+    ) -> Option<crate::app::running::Completion> {
+        let target = self.popover_target(popover, cx)?;
+        Some(self.dispatch_command(command, target, cx))
+    }
+
+    /// The commands whose condition is false for what a button's target
+    /// shows; none when the target is gone.
+    pub(crate) fn target_unavailable(
+        &self,
+        target: Option<ProductCommandTarget>,
+        cx: &App,
+    ) -> std::collections::BTreeSet<String> {
+        target.map_or_else(Default::default, |target| {
+            Self::unavailable_commands(
+                &Self::context_scope(&target, self.key_contexts.clone(), cx),
+                cx,
+            )
+        })
+    }
+
+    /// The commands whose condition is false for a view of `kind` that is
+    /// not necessarily focused, as a tree's action buttons see it.
+    pub(crate) fn view_unavailable(
+        &self,
+        kind: &str,
+        cx: &App,
+    ) -> std::collections::BTreeSet<String> {
+        let scope = knot_model::commands::condition::ContextScope {
+            view: Some(kind.to_owned()),
+            view_contexts: Vec::new(),
+            window: self.key_contexts.clone(),
+            application: cx
+                .try_global::<crate::app::commands::ApplicationKeyContexts>()
+                .map(|keys| keys.0.clone())
+                .unwrap_or_default(),
+        };
+        Self::unavailable_commands(&scope, cx)
+    }
+
+    pub(crate) fn layout_unavailable(
+        &self,
+        layout: &Entity<super::layout_view::LayoutView>,
+        cx: &Context<Self>,
+    ) -> std::collections::BTreeSet<String> {
+        self.target_unavailable(self.layout_target(layout, cx), cx)
     }
 
     /// The target of a command run in `tab`, which holds the view `leaf`.

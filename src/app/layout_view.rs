@@ -104,10 +104,17 @@ impl LayoutView {
         cx: &mut Context<Self>,
     ) -> Option<LayoutChange> {
         let this = cx.weak_entity();
-        let run: RunCommand = Rc::new(move |window, command, cx| {
-            let view = this.upgrade()?;
-            crate::app::product::run_layout_command(window, view, command, cx)
-        });
+        let unavailable_this = this.clone();
+        let run = RunCommand::new(
+            move |window, command, cx| {
+                let view = this.upgrade()?;
+                crate::app::product::run_layout_command(window, view, command, cx)
+            },
+            move |window, cx| match unavailable_this.upgrade() {
+                Some(view) => crate::app::product::unavailable_layout_commands(window, &view, cx),
+                None => Default::default(),
+            },
+        );
         if let Some(toolbar) = toolbar {
             self.toolbar = toolbar;
         }
@@ -222,7 +229,11 @@ impl Focusable for LayoutView {
 impl LayoutView {
     /// The toolbar's buttons for the header of the pane showing this view;
     /// none when it has no toolbar.
-    pub(crate) fn header_toolbar(entity: &Entity<Self>, cx: &App) -> Option<Stateful<Div>> {
+    pub(crate) fn header_toolbar(
+        entity: &Entity<Self>,
+        unavailable: &std::collections::BTreeSet<String>,
+        cx: &App,
+    ) -> Option<Stateful<Div>> {
         let view = entity.read(cx);
         if view.toolbar.is_empty() {
             return None;
@@ -232,6 +243,7 @@ impl LayoutView {
             &view.toolbar,
             "layout-toolbar",
             view.running,
+            unavailable,
             move |window, index, command, cx| {
                 let completion =
                     crate::app::product::run_layout_command(window, entity.clone(), command, cx);

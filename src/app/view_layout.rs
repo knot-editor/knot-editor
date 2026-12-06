@@ -7,7 +7,7 @@
 //! A keyed member keeps its view when the package replaces the layout.
 
 use std::cell::{Cell, RefCell};
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::ops::Range;
 use std::rc::Rc;
 
@@ -70,14 +70,48 @@ fn no_arguments() -> CommandArgumentValue {
 }
 
 /// Runs the command of a clicked control with the window it was clicked in,
-/// once the foreground is free.
-/// It answers the command's completion when the command started.
-pub(crate) type RunCommand =
-    Rc<dyn Fn(AnyWindowHandle, Command, &mut App) -> Option<super::running::Completion>>;
+/// once the foreground is free, and says which commands its controls show
+/// disabled.
+#[derive(Clone)]
+pub(crate) struct RunCommand {
+    run: Rc<RunFn>,
+    unavailable: Rc<UnavailableFn>,
+}
+
+type RunFn = dyn Fn(AnyWindowHandle, Command, &mut App) -> Option<super::running::Completion>;
+type UnavailableFn = dyn Fn(AnyWindowHandle, &mut App) -> BTreeSet<String>;
+
+impl RunCommand {
+    /// `run` answers the command's completion when the command started;
+    /// `unavailable` the commands whose condition is false for the controls'
+    /// target.
+    pub(crate) fn new(
+        run: impl Fn(AnyWindowHandle, Command, &mut App) -> Option<super::running::Completion> + 'static,
+        unavailable: impl Fn(AnyWindowHandle, &mut App) -> BTreeSet<String> + 'static,
+    ) -> Self {
+        Self {
+            run: Rc::new(run),
+            unavailable: Rc::new(unavailable),
+        }
+    }
+
+    pub(crate) fn run(
+        &self,
+        window: AnyWindowHandle,
+        command: Command,
+        cx: &mut App,
+    ) -> Option<super::running::Completion> {
+        (self.run)(window, command, cx)
+    }
+
+    pub(crate) fn unavailable(&self, window: AnyWindowHandle, cx: &mut App) -> BTreeSet<String> {
+        (self.unavailable)(window, cx)
+    }
+}
 
 /// A command runner for a layout that has no controls.
 pub(crate) fn ignore_commands() -> RunCommand {
-    Rc::new(|_, _, _| None)
+    RunCommand::new(|_, _, _| None, |_, _| BTreeSet::new())
 }
 
 /// How much of a group's main axis a member takes.
@@ -1429,15 +1463,38 @@ pub(crate) fn toolbar_tooltip(
     }
 }
 
+/// Recompute, once the frame that asked has been drawn, which commands the
+/// toolbar of `owner` shows disabled, and repaint it when they changed. A
+/// toolbar cannot ask while it renders: its target reads the view being
+/// rendered. `slot` is where `owner` keeps them.
+pub(crate) fn refresh_unavailable<T: 'static>(
+    owner: WeakEntity<T>,
+    slot: fn(&mut T) -> &mut BTreeSet<String>,
+    compute: impl FnOnce(&mut App) -> BTreeSet<String> + 'static,
+    cx: &mut App,
+) {
+    cx.defer(move |cx| {
+        let fresh = compute(cx);
+        let _ = owner.update(cx, |this, cx| {
+            let slot = slot(this);
+            if *slot != fresh {
+                *slot = fresh;
+                cx.notify();
+            }
+        });
+    });
+}
+
 /// The items of a toolbar: buttons, badges, and spacers. A click runs `run`
 /// with the window it was in and the button's command, once the foreground is
 /// free, and the button's index. `name` prefixes the element IDs and test
 /// selectors. The button at `running` shows a spinner and ignores clicks, and
-/// the others are disabled.
+/// the others are disabled, as are those whose command is in `unavailable`.
 pub(crate) fn toolbar_items(
     buttons: &[ToolbarButton],
     name: &'static str,
     running: Option<usize>,
+    unavailable: &BTreeSet<String>,
     run: impl Fn(AnyWindowHandle, usize, Command, &mut App) + Clone + 'static,
     cx: &App,
 ) -> Vec<Stateful<Div>> {
@@ -1474,7 +1531,9 @@ pub(crate) fn toolbar_items(
             };
             let run = run.clone();
             let started = running == Some(index);
-            let disabled = button.disabled || (running.is_some() && !started);
+            let disabled = button.disabled
+                || unavailable.contains(&button.command)
+                || (running.is_some() && !started);
             toolbar_button_face(
                 div()
                     .id((name, index))
@@ -1512,6 +1571,7 @@ pub(crate) fn toolbar(
     buttons: &[ToolbarButton],
     name: &'static str,
     running: Option<usize>,
+    unavailable: &BTreeSet<String>,
     run: impl Fn(AnyWindowHandle, usize, Command, &mut App) + Clone + 'static,
     cx: &App,
 ) -> Option<Stateful<Div>> {
@@ -1533,6 +1593,6 @@ pub(crate) fn toolbar(
             .bg(theme.paint_color(color::EDITOR_BAR_BACKGROUND))
             .border_b_1()
             .border_color(theme.paint_color(color::BORDER))
-            .children(toolbar_items(buttons, name, running, run, cx)),
+            .children(toolbar_items(buttons, name, running, unavailable, run, cx)),
     )
 }

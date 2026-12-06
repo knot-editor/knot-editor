@@ -356,8 +356,11 @@ shows the tree, which keeps keyboard focus. A layout tool window's toolbar
 renders in the same header with the same button look,
 and emits the same captured-window command event as activation, with the action
 arguments instead of null; the event names the window and the tree, which
-must still have focus there when it runs. Action clicks stop propagation so
-they cannot also activate the row. The same actions are reachable from the
+must still have focus there when it runs. A button whose command's
+[condition](commands.md) is false for its target (the tree's view, the
+composite's focused view, the popover's editor) paints disabled and ignores
+clicks, as do a layout's controls; the tree's row menu paints the entry
+disabled. Action clicks stop propagation so they cannot also activate the row. The same actions are reachable from the
 keyboard by entering
 an action-focus mode on the current row; keyboard navigation indexes the
 rendered rows directly so scrolling stays aligned when a transient loading or

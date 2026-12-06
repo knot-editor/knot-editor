@@ -101,7 +101,7 @@ disabled; the bar refreshes when the active window renders or activates. gpui
 validates menu actions by type, so an unavailable bar item carries an action
 nothing handles. See [commands](../architecture/commands.md#menus).
 
-## Checkpoint 3: Disabled buttons
+## Checkpoint 3: Disabled buttons 🚧
 
 - Deliverable: tree actions and layout buttons paint disabled, and ignore
   clicks, while their command's condition is false for their target.

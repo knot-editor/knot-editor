@@ -234,6 +234,70 @@ fn the_header_hides_its_tool_and_shows_the_tree_frame_actions(cx: &mut TestAppCo
 }
 
 #[gpui::test]
+fn a_tree_frame_action_ignores_clicks_while_its_commands_condition_is_false(
+    cx: &mut TestAppContext,
+) {
+    let documents = install_globals(cx);
+    cx.set_global(ApplicationFileSystems(memory_filesystems()));
+    let (window, native_window) = empty_product_window(&documents, cx);
+    toggle_test_tool(&window, cx);
+    let (_, _, tree) = test_tool_pane(&window, cx);
+
+    let commands = Rc::new(RefCell::new(Vec::new()));
+    let log = commands.clone();
+    let _subscription = cx.update(|cx| {
+        cx.subscribe(&tree, move |_, event: &TreeViewEvent, _| {
+            if let TreeViewEvent::InvokeCommand { command, .. } = event {
+                log.borrow_mut().push(command.clone());
+            }
+        })
+    });
+    tree.update(cx, |tree, cx| {
+        tree.register_provider(
+            crate::app::product::tools::TEST_TOOL_ID,
+            TreeProviderIdentity {
+                extension: ExtensionId::new(7),
+                lifecycle: ExtensionLifecycleId::new(1),
+                registration: TreeProviderRegistrationId::new(1),
+            },
+            vec![TreeAction {
+                label: "Remove".into(),
+                // Needs more than one root.
+                command: "workspace.remove-folder".into(),
+                arguments: CommandArgumentValue::Null,
+                icon: None,
+                menu_only: false,
+                show_on_hover: false,
+                toggled: false,
+            }],
+            cx,
+        )
+        .unwrap();
+    });
+    settle(cx);
+
+    let click = |cx: &mut TestAppContext| {
+        cx.refresh().unwrap();
+        let mut visual = VisualTestContext::from_window(native_window, cx);
+        let action = visual
+            .debug_bounds("extension-tree-frame-action-0")
+            .unwrap()
+            .center();
+        visual.simulate_mouse_down(action, MouseButton::Left, Modifiers::default());
+        visual.simulate_mouse_up(action, MouseButton::Left, Modifiers::default());
+        settle(cx);
+    };
+    click(cx);
+    assert!(commands.borrow().is_empty());
+
+    window.update(cx, |window, cx| {
+        window.set_window_key(None, "workspace.multiRoot", true, cx)
+    });
+    click(cx);
+    assert_eq!(*commands.borrow(), ["workspace.remove-folder"]);
+}
+
+#[gpui::test]
 fn a_stripe_without_buttons_is_not_painted(cx: &mut TestAppContext) {
     let documents = install_globals(cx);
     cx.set_global(ApplicationFileSystems(memory_filesystems()));

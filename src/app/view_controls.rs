@@ -111,9 +111,10 @@ impl ControlsView {
 }
 
 impl Render for ControlsView {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let running = self.running;
         let owner = cx.weak_entity();
+        let unavailable = self.run.unavailable(window.window_handle(), cx);
         let items = self.items.iter().enumerate().map(|(index, item)| {
             let (run, command, owner) = (self.run.clone(), item.command(), owner.clone());
             let click = move |window: &mut Window, cx: &mut App| {
@@ -123,11 +124,14 @@ impl Render for ControlsView {
                     return;
                 };
                 cx.defer(move |cx| {
-                    let completion = run(handle, command, cx);
+                    let completion = run.run(handle, command, cx);
                     track_index(owner, index, completion, |this| &mut this.running, cx);
                 });
             };
             let started = running == Some(index);
+            let blocked = item
+                .command()
+                .is_some_and(|command| unavailable.contains(command.name.as_ref()));
             let control = match item {
                 ControlItem::Label { text } => div()
                     .text_color(theme(cx).paint_color(color::TEXT_MUTED))
@@ -143,7 +147,7 @@ impl Render for ControlsView {
                         .small()
                         .label(label.clone())
                         .checked(*checked)
-                        .disabled(running.is_some())
+                        .disabled(blocked || running.is_some())
                         .on_click(move |_, window, cx| click(window, cx));
                     let checkbox = match tooltip {
                         Some(tooltip) => checkbox.tooltip(tooltip.clone()),
@@ -166,7 +170,7 @@ impl Render for ControlsView {
                     let button = Button::new(("control", index))
                         .small()
                         .label(label.clone())
-                        .disabled(*disabled || (running.is_some() && !started))
+                        .disabled(*disabled || blocked || (running.is_some() && !started))
                         .when(started, |button| {
                             button.opacity(0.7).child(
                                 div()

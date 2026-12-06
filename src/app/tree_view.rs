@@ -1069,7 +1069,11 @@ impl TreeView {
     /// The frame's action buttons for the header of the pane showing this
     /// tree; none when the tree has no frame actions. Keyboard focus stays in
     /// the tree, which highlights the button action mode has reached.
-    pub(crate) fn frame_actions_bar(entity: &Entity<Self>, cx: &App) -> Option<Stateful<Div>> {
+    pub(crate) fn frame_actions_bar(
+        entity: &Entity<Self>,
+        unavailable: &std::collections::BTreeSet<String>,
+        cx: &App,
+    ) -> Option<Stateful<Div>> {
         let tree = entity.read(cx);
         if tree.frame_actions.is_empty() {
             return None;
@@ -1089,6 +1093,7 @@ impl TreeView {
         for (action_index, action) in tree.frame_actions.iter().enumerate() {
             let target = action.clone();
             let entity = entity.clone();
+            let disabled = unavailable.contains(&action.command);
             bar = bar.child(
                 toolbar_button_face(
                     div()
@@ -1097,7 +1102,7 @@ impl TreeView {
                             format!("extension-tree-frame-action-{action_index}")
                         }),
                     action.toggled,
-                    false,
+                    disabled,
                     focused_index == Some(action_index),
                     cx,
                 )
@@ -1105,12 +1110,14 @@ impl TreeView {
                 .when_some(action_tooltip(action), |button, tooltip| {
                     button.tooltip(tooltip)
                 })
-                .on_click(move |_, window, cx| {
-                    entity.update(cx, |tree, cx| {
-                        tree.focus_handle(cx).focus(window, cx);
-                        tree.invoke_action(None, target.clone(), cx);
-                    });
-                    cx.stop_propagation();
+                .when(!disabled, |button| {
+                    button.on_click(move |_, window, cx| {
+                        entity.update(cx, |tree, cx| {
+                            tree.focus_handle(cx).focus(window, cx);
+                            tree.invoke_action(None, target.clone(), cx);
+                        });
+                        cx.stop_propagation();
+                    })
                 }),
             );
         }
@@ -1195,6 +1202,8 @@ impl TreeView {
             return false;
         }
         let running = self.running.get(id).cloned();
+        let unavailable =
+            crate::app::product::unavailable_for_view(&self.window, &self.view_id, cx);
         let row = id.to_owned();
         self.selected = Some(id.to_owned());
         self.action_focus = None;
@@ -1222,7 +1231,8 @@ impl TreeView {
                     } else {
                         PopupMenuItem::new(action.label.clone())
                     };
-                    menu.item(item.disabled(running.is_some()).on_click(move |_, _, cx| {
+                    let disabled = running.is_some() || unavailable.contains(&action.command);
+                    menu.item(item.disabled(disabled).on_click(move |_, _, cx| {
                         let _ = tree.update(cx, |tree, cx| {
                             tree.invoke_action(Some(row.clone()), action.clone(), cx)
                         });
@@ -1482,6 +1492,8 @@ impl Render for TreeView {
             });
         }
         let instance = self.instance_id;
+        let unavailable =
+            crate::app::product::unavailable_for_view(&self.window, &self.view_id, cx);
         let can_drop = self.takes_drops();
         let highlight = theme(cx).paint_color(color::LIST_SELECTED_BACKGROUND);
         let list = list(self.list.clone(), move |index, _, cx| {
@@ -1525,7 +1537,8 @@ impl Render for TreeView {
                     {
                         let focused = row_action_focus == Some(action_index);
                         let started = row_running == Some(&action.command);
-                        let waiting = row_running.is_some() && !started;
+                        let blocked = unavailable.contains(&action.command);
+                        let waiting = (row_running.is_some() && !started) || blocked;
                         let target = action.clone();
                         let row_id = item.id.clone();
                         let entity = entity.clone();
@@ -1562,7 +1575,7 @@ impl Render for TreeView {
                             .when(focused, |button| {
                                 button.bg(theme.paint_color(color::LIST_SELECTED_BACKGROUND))
                             })
-                            .when(row_running.is_none(), |button| {
+                            .when(row_running.is_none() && !blocked, |button| {
                                 button.hover(|style| {
                                     style.bg(theme.paint_color(color::BUTTON_HOVER_BACKGROUND))
                                 })
@@ -1576,12 +1589,18 @@ impl Render for TreeView {
                             .when_some(action_tooltip(action), |button, tooltip| {
                                 button.tooltip(tooltip)
                             })
-                            .on_click(move |_, window, cx| {
-                                entity.update(cx, |tree, cx| {
-                                    tree.focus_handle(cx).focus(window, cx);
-                                    tree.invoke_action(Some(row_id.clone()), target.clone(), cx);
-                                });
-                                cx.stop_propagation();
+                            .when(!blocked, |button| {
+                                button.on_click(move |_, window, cx| {
+                                    entity.update(cx, |tree, cx| {
+                                        tree.focus_handle(cx).focus(window, cx);
+                                        tree.invoke_action(
+                                            Some(row_id.clone()),
+                                            target.clone(),
+                                            cx,
+                                        );
+                                    });
+                                    cx.stop_propagation();
+                                })
                             })
                             .into_any_element();
                         if under {

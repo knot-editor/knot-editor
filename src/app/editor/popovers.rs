@@ -48,6 +48,9 @@ pub(crate) struct PopoverContent {
     toolbar: Vec<ToolbarButton>,
     /// The toolbar button whose command is running.
     running: Option<usize>,
+    /// The commands whose condition was false for the popover's target when
+    /// last drawn; their buttons show disabled.
+    unavailable: std::collections::BTreeSet<String>,
     /// None when the popover holds no view, leaving the toolbar alone.
     pub(super) layout: Option<Layout>,
     /// Whether one of its views has focus.
@@ -83,6 +86,7 @@ impl PopoverContent {
         Self {
             toolbar,
             running: None,
+            unavailable: Default::default(),
             layout,
             inside: false,
             focus_subscriptions: Vec::new(),
@@ -240,10 +244,20 @@ impl Render for PopoverContent {
         }
         let id = cx.entity_id();
         let owner = cx.weak_entity();
+        if !self.toolbar.is_empty() {
+            let handle = window.window_handle();
+            crate::app::view_layout::refresh_unavailable(
+                owner.clone(),
+                |this| &mut this.unavailable,
+                move |cx| crate::app::product::unavailable_popover_commands(handle, id, cx),
+                cx,
+            );
+        }
         let toolbar = toolbar(
             &self.toolbar,
             "popover-toolbar",
             self.running,
+            &self.unavailable,
             move |window, index, command, cx| {
                 let completion = crate::app::product::run_popover_command(window, id, command, cx);
                 track_index(
