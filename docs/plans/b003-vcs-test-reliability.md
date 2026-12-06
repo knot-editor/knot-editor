@@ -138,7 +138,7 @@ Excluded: changing how the product runs git for users; CI retries.
     expected and observed values. The `storage.rs` loops poll a boolean or a
     file written by another process and are unchanged.
 
-11. 🚧 **No silent skips.** The `vim` and `less` tests fail when the program
+11. ✅ **No silent skips.** The `vim` and `less` tests fail when the program
     is missing (verified with an empty `PATH`).
     - Deliverables: the `vim` and `less` terminal tests
       (`session_tests.rs:757,794`) no longer pass when the program is
