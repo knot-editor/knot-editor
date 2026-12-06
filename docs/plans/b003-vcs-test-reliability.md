@@ -108,52 +108,55 @@ Excluded: changing how the product runs git for users; CI retries.
    untracked file retries only errors, the designed failure while its
    repository resolves.
 
-6. 🚧 **Audit the other suites.**
-   - Findings, ranked by risk (static read plus `scripts/ci-flakes.sh 30`):
-     1. **Only CI flapper outside vcs:** `knot-model` `the_index_matches_the_disk_through_random_changes_and_reclassification`
-        failed 5 of 26 reports, all on 2026-12-03; `10e12e85` (rescan on
-        `.git/info` change) touched that area the same day. No failure since;
-        not confirmed fixed.
-     2. **Unisolated git:** `knot-ext-vim` `vim.rs:1003` and
-        `src/app/product/tests/processes.rs:504` run `git` with the machine's
-        global/system config, no `GIT_OPTIONAL_LOCKS=0`; the first sets
-        identity per call, the second relies on the global one. The vcs
-        `repo.rs` helper is not shared with them.
-     3. **Unisolated shell:** `knot-terminal/tests/pty.rs:175`
-        (`PtyOptions::default()`) starts the user's login shell and its rc
-        files; the test depends on the user's `$SHELL`.
-     4. **Real-time stand-ins:** fixed sleeps that wait for nothing observable:
-        `document_watch.rs:97` (400 ms before every watcher settle, in a
-        suite of tests), `terminal.rs:1114` and `:1905` (100 ms), `files.rs:231`
-        (50 ms "give the worker time", a negative check),
-        `session_tests.rs:384`, `pty.rs:189` (500 ms negative check),
-        `knot-process` `lib.rs:487` (300 ms negative check). Negative checks
-        cannot be made event-driven cheaply; the 400 ms one costs the most.
-     5. **Blind waits:** `wait_until_eq` is used by 128 vcs call sites and
-        none elsewhere; ~400 `wait_until` calls fail with "the condition never
-        held". The hand-rolled deadline loops (`recovery.rs:671,729`,
-        `terminal.rs:1118,1873,1955`, `engine_tests.rs:492,1237`,
-        `storage.rs:650`) carry no observed value and re-run `settle` or sleep
-        inside the loop.
-     6. **Skipped silently:** `session_tests.rs:757,794` return early when
-        `vim` or `less` is missing and still pass.
-     7. **Unchecked exit status:** none found beyond item 2; the other
-        `Command::new` uses assert success or are production code.
-     8. **Tier:** the workbench/vim/languages suites are all end to end
-        (gpui, V8, real packages), which is their purpose; no lower-tier
-        candidate stood out. `wait_until`'s side-effect risk (a closure that
-        dispatches) showed no case.
-   - Deliverables: an audit of the non-vcs product tests (`knot`,
-     `knot-ext-workbench`, `knot-ext-languages`, `knot-ext-vim`, terminal,
-     processes) for the same patterns: unisolated external programs, blind or
-     side-effecting waits, sleeps, real time standing in for the fake clock,
-     unchecked exit statuses, end-to-end tests that a lower tier could
-     cover. Findings ranked by risk.
-   - Validation: none; findings only.
-   - Implementation context: `scripts/check-parks.sh`, the testing rules in
-     [development](../development.md), `scripts/ci-flakes.sh`.
-   - Review gate: the user picks which findings become new checkpoints here
-     and which become roadmap items.
+6. ✅ **Audit the other suites.** Static read plus `scripts/ci-flakes.sh 30`
+   of the non-vcs tests. The only CI flapper outside vcs, a `knot-model` index
+   property test that failed on 2026-12-03 only, is not investigated. No
+   unchecked exit status beyond checkpoint 7 and no end-to-end test a lower
+   tier could cover. The other findings are checkpoints 7–11.
+
+7. **Isolate git in the other suites.**
+   - Deliverables: `knot-ext-vim` (`vim.rs:1003`) and
+     `src/app/product/tests/processes.rs:504` run git under the same
+     isolation as `tests/vcs/repo.rs` (no global or system config, fixed
+     identity, `GIT_OPTIONAL_LOCKS=0`), asserting its exit status. Share the
+     setup where it is simple; otherwise a small helper per crate.
+   - Validation: the two suites pass under a hostile global git config.
+   - Review gate: none.
+
+8. **Isolate the shell in the PTY tests.**
+   - Deliverables: `knot-terminal/tests/pty.rs:175` (`PtyOptions::default()`)
+     stops depending on the user's `$SHELL` and rc files.
+   - Validation: the terminal tests pass with `SHELL` set to an unusual shell.
+   - Review gate: none.
+
+9. **Remove the fixed sleeps.**
+   - Deliverables: replace the sleeps that wait for nothing observable:
+     `document_watch.rs:97` (400 ms before every watcher settle),
+     `terminal.rs:1114` and `:1905`, `session_tests.rs:384`, `files.rs:231`.
+     Wait for the event instead. Where a negative check ("nothing happened")
+     cannot be event-driven (`pty.rs:189`, `knot-process` `lib.rs:487`),
+     keep the sleep and say why in a comment.
+   - Validation: suite run time and a parallel run under CPU load.
+   - Review gate: none.
+
+10. **Waits that explain themselves, outside vcs.**
+    - Deliverables: `wait_until` calls that compare a value use
+      `wait_until_eq`; the hand-rolled deadline loops (`recovery.rs:671,729`,
+      `terminal.rs:1118,1873,1955`, `engine_tests.rs:492,1237`,
+      `storage.rs:650`) become waits that report the last observed value, and
+      stop calling `settle` or sleeping inside the loop where an event can be
+      awaited.
+    - Validation: the suites pass; a deliberately wrong expectation prints
+      expected and observed values.
+    - Review gate: none.
+
+11. **No silent skips.**
+    - Deliverables: the `vim` and `less` terminal tests
+      (`session_tests.rs:757,794`) no longer pass when the program is
+      missing: they fail, or are skipped visibly, per the repository's usual
+      approach.
+    - Validation: run with the program absent from `PATH`.
+    - Review gate: none.
 
 ## Deferred
 
