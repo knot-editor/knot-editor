@@ -101,19 +101,13 @@ disabled; the bar refreshes when the active window renders or activates. gpui
 validates menu actions by type, so an unavailable bar item carries an action
 nothing handles. See [commands](../architecture/commands.md#menus).
 
-## Checkpoint 3: Disabled buttons 🚧
+## Checkpoint 3: Disabled buttons ✅
 
-- Deliverable: tree actions and layout buttons paint disabled, and ignore
-  clicks, while their command's condition is false for their target.
-- Implementation context: action rendering in `src/app/tree_view.rs`; the
-  toolbar and control buttons in `src/app/view_layout.rs` (shared by
-  composites and popovers, `src/app/composite_view.rs`); scopes from each
-  surface's own target via checkpoint 1a's builder. Docs: semantic UI.
-- Validation: tests in `src/app/tree_view/tests.rs` and the view-layout tests
-  that a conditioned action renders disabled, does not dispatch, and
-  re-enables when the key is set.
-- Review gate: add a Try: tree or composite button bound to the Try: command
-  and toggle `try.on`.
+Tree actions (frame, row, and row menu), composite and popover toolbars, and
+layout toolbars and controls paint disabled and ignore clicks while their
+command's condition is false for their target. Composite and popover toolbars
+refresh one frame after the change, since they cannot query while rendering.
+See [semantic UI](../architecture/semantic-ui.md).
 
 ## Checkpoint 4: Move existing commands onto conditions
 
