@@ -59,7 +59,7 @@ of the center card, documented in
 [Messages](../architecture/workbench-and-lifecycle.md#messages). It sits over
 the whole card, not one pane of a split.
 
-### 3. Callers move to messages; notices lose `transient`
+### 3. Callers move to messages; notices lose `transient` 🚧
 
 Deliverables: every `transient: true` notice in `extensions/@knot/*` becomes
 `showMessage` (diff, git, vcs, vim); `@knot/git`'s `confirm` and `nothing` and

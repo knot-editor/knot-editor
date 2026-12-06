@@ -206,10 +206,7 @@ fn stage_file_and_unstage_file_send_the_editors_text_and_follow_the_answer(
         knot::test_support::CommandOutcome::Completed
     );
     wait_until(cx, |cx| {
-        shown
-            .product
-            .notice_messages(cx)
-            .contains(&"Nothing to unstage.".to_owned())
+        window.message(cx).as_deref() == Some("Nothing to unstage.")
     });
 
     // The unsaved edit is what is staged.

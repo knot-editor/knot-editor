@@ -424,7 +424,8 @@ test("Show Diff says so when nothing changed", async () => {
   await rest();
   assert.equal(await host.run("vcs.showChanges"), "completed");
   assert.equal(shown.length, 0);
-  assert.equal(host.notices().length, 1);
+  assert.deepEqual(host.shownMessages().map((message) => message.text), ["No changes from the last commit."]);
+  assert.deepEqual(host.notices(), []);
 });
 
 test("Show Changes is unavailable for a file without a baseline", async () => {
@@ -528,7 +529,8 @@ test("Show Diff against the staged text opens the staged side and says so when n
   await rest();
   await host.run("vcs.showChanges", { arguments: { base: "index" } });
   assert.equal(shown.length, 0);
-  assert.equal(host.notices().length, 1);
+  assert.deepEqual(host.shownMessages().map((message) => message.text), ["No changes from the staged text."]);
+  assert.deepEqual(host.notices(), []);
   await host.run("vcs.showChanges", { arguments: { base: "head" } });
   assert.deepEqual(shown[0]!.options.original, { label: "main", text: "a\nb\n", language: "plaintext" });
   assert.deepEqual(shown[0]!.options.modified, { label: "Working Copy", document: id });

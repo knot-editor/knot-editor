@@ -3632,7 +3632,7 @@ export const api: KnotApi = {
         target: options.target ?? null,
         source: "test",
         time: Date.now(),
-        read: options.transient ?? false,
+        read: false,
       };
       state.notices.push(notice);
       await noticesChanged();

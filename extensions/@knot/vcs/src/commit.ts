@@ -2,7 +2,7 @@
 // message editor, the backend's options as checkboxes, and a Commit button, for
 // the repository the window's last chosen file belongs to (or its first).
 // Each repository has one draft, a persisted buffer cleared by a commit.
-import { buffers, commands, history, icons, keymaps, platform, settings, windows, workbench } from "knot";
+import { buffers, commands, history, icons, keymaps, platform, windows, workbench } from "knot";
 import type {
   CommandContext,
   CompositeGroup,
@@ -18,14 +18,6 @@ import { isGone, type Repository } from "./repositories.js";
 import { VIEW_ID } from "./rows.js";
 import { keyOf } from "./status.js";
 
-declare module "knot" {
-  interface Settings {
-    /** Whether a successful version control command says so with a notice. */
-    "vcs.successNotices": boolean;
-  }
-}
-
-export const SUCCESS_NOTICES = "vcs.successNotices";
 export const COMMIT = "vcs.commit";
 const COMMIT_FROM_MESSAGE = "vcs.commit.fromMessage";
 export const FOCUS_MESSAGE = "vcs.focusCommitMessage";
@@ -249,10 +241,10 @@ export async function createPanel(deps: PanelDeps): Promise<Panel> {
     const draft = await draftOf(repository);
     const amending = draft.options.includes("amend");
     const text = await textOf(draft.buffer);
-    const notice = (options: { message: string; severity?: "error"; transient?: boolean }) =>
+    const notice = (options: { message: string; severity?: "error" }) =>
       workbench.showNotice({ title: "Version Control", target: window.target, actions: [showOutput], ...options });
     if (text.trim() === "" && !amending) {
-      await notice({ message: "Enter a commit message.", transient: true });
+      await workbench.showMessage("Enter a commit message.", { target: window.target });
       return;
     }
     if ((await commands.invoke("file.save-all")).kind !== "completed") {
@@ -281,7 +273,7 @@ export async function createPanel(deps: PanelDeps): Promise<Panel> {
     if (text.trim() !== "") await history.record(historyOf(repository), text.trimEnd());
     deps.changed(repository);
     await render();
-    if ((await settings.get(SUCCESS_NOTICES)) !== false) await notice({ message: `Committed ${result.summary}`, transient: true });
+    await workbench.showMessage(`Committed ${result.summary}`, { target: window.target });
   }
 
   /** Cmd+Enter is bound in every editor; only the panel's own message commits. */
@@ -295,7 +287,7 @@ export async function createPanel(deps: PanelDeps): Promise<Panel> {
     if (repository === null) commands.unavailable();
     const earlier = await history.recent(historyOf(repository));
     if (earlier.length === 0) {
-      await workbench.showNotice({ title: "Version Control", message: "No earlier commit messages.", transient: true });
+      await workbench.showMessage("No earlier commit messages.");
       return;
     }
     const picked = await workbench.showPicker({
@@ -330,12 +322,6 @@ export async function createPanel(deps: PanelDeps): Promise<Panel> {
     title: "Changes",
     content: { kind: "layout" },
     placement: { location: "leftTop", order: 1 },
-  });
-  await settings.define({
-    key: SUCCESS_NOTICES,
-    type: "boolean",
-    default: true,
-    description: "Show a notice when a commit, branch, stage, stash, or remote command succeeds. Failures and commands with nothing to do always show one.",
   });
   const registrations: Disposable[] = [
     view,

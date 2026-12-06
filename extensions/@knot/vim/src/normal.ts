@@ -795,7 +795,7 @@ async function setMarkAt(state: State, name: string, offset: number) {
     if (uri !== null) return bookmarked((client) => client.set({ name, uri, offset }), undefined);
   }
   if (isGlobal(name)) {
-    await workbench.showNotice({ title: "Vim", message: "Uppercase marks need a saved file.", transient: true });
+    await workbench.showMessage("Uppercase marks need a saved file.");
     return;
   }
   const mark = await markAt(state, offset);

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 import { diffs } from "@knot/diff";
-import { commands, settings } from "knot";
+import { commands } from "knot";
 import * as host from "knot/testing";
 import { backendContract, vcs } from "../src/contract.js";
 import { start } from "../src/extension.js";
@@ -141,24 +141,8 @@ test("committing sends the message and options, clears the draft, refreshes the 
   assert.equal(checkbox("Sign-off").checked, false);
   assert.equal(commitButton().disabled, true);
   assert.ok(calls.statuses.length > before);
-  const notice = host.notices().at(-1)!;
-  assert.equal(notice.message, "Committed abc1234: Subject");
-  assert.deepEqual(notice.actions.map((action) => action.command), ["vcs.showOutput"]);
-});
-
-test("a commit confirmation leaves no unread notice, and vcs.successNotices turns it off", async () => {
-  host.openWindow({ roots: [ROOT] });
-  const calls = fake();
-  await backend("one", [ROOT], calls);
-  await type("First");
-  await commit();
-  assert.equal(host.notices().at(-1)!.read, true);
-  const count = host.notices().length;
-  await settings.set("vcs.successNotices", false);
-  await type("Second");
-  await commit();
-  assert.equal(host.notices().length, count);
-  assert.equal(calls.calls.length, 2);
+  assert.deepEqual(host.shownMessages().map((message) => message.text), ["Committed abc1234: Subject"]);
+  assert.deepEqual(host.notices(), []);
 });
 
 test("a failed commit keeps the draft and raises an error notice with a Show Output action", async () => {
@@ -193,7 +177,7 @@ test("an empty message is refused before the backend, except when amending", asy
   await type("  \n");
   await commit();
   assert.equal(calls.calls.length, 0);
-  assert.match(host.notices().at(-1)!.message, /commit message/i);
+  assert.match(host.shownMessages().at(-1)!.text, /commit message/i);
 
   await type("");
   await toggle("Amend");
@@ -276,7 +260,7 @@ test("a commit records its message, and the history picker replaces the draft wi
   host.openWindow({ roots: [ROOT] });
   await backend("one", [ROOT], fake());
   assert.equal(await host.run("vcs.commitMessageHistory"), "completed");
-  assert.equal(host.notices().at(-1)!.message, "No earlier commit messages.");
+  assert.deepEqual(host.shownMessages().map((message) => message.text), ["No earlier commit messages."]);
   await type("First\n\nBody.\n");
   await commit();
   await type("Second");

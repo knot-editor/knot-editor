@@ -140,7 +140,10 @@ miss and the next message overwrote it; an OK-only native prompt interrupted
 typing for something the user could not act on and left no trace once
 dismissed, while the Notifications panel keeps a notice. Native prompts remain
 only where the user must choose. Success notices were dropped where their
-effect is visible. Extension calls get failures as results, so a package
+effect is visible. A command's outcome, such as a success or "Nothing to
+stage.", is a message that replaces the previous one and times out, with no
+severity, actions, or history, so it never reaches the Notifications panel;
+notices are for what the user should be able to find later. Extension calls get failures as results, so a package
 decides whether to tell the user. A failed package startup opens the startup
 report, because nothing else passively shows that a package failed.
 

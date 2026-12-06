@@ -2,7 +2,7 @@
 // error notice with Show Output. Operations act on the repository of the
 // command's `repository` argument; without one, on the window's only
 // repository, or on the one the user picks when its roots hold several.
-import { commands, documents, settings, windows, workbench } from "knot";
+import { commands, documents, windows, workbench } from "knot";
 import type { CommandContext } from "knot";
 import { vcs } from "@knot/vcs";
 import { gitLogged, type Output } from "./git.js";
@@ -20,22 +20,14 @@ export function reason(output: string, fallback: string): string {
   );
 }
 
-declare module "knot" {
-  interface Settings {
-    /** Whether a successful version control command says so with a notice. */
-    "vcs.successNotices": boolean;
-  }
+/** Says what a successful command did. */
+export function confirm(message: string) {
+  return workbench.showMessage(message);
 }
 
-/** Says what a successful command did, unless `vcs.successNotices` is off. */
-export async function confirm(message: string) {
-  if ((await settings.get("vcs.successNotices")) === false) return;
-  await workbench.showNotice({ title: "Git", message, transient: true });
-}
-
-/** Answers a command that had nothing to do, which no setting hides. */
+/** Answers a command that had nothing to do. */
 export function nothing(message: string) {
-  return workbench.showNotice({ title: "Git", message, transient: true });
+  return workbench.showMessage(message);
 }
 
 /** Raises an error notice for a failure, with Show Output. */

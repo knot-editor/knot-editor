@@ -101,28 +101,6 @@ fn a_targeted_notice_pops_up_only_in_its_window() {
 }
 
 #[test]
-fn a_transient_notice_pops_up_but_is_recorded_read() {
-    let mut store = NotificationStore::default();
-    let id = store.raise(
-        NoticeSpec {
-            transient: true,
-            ..spec("done")
-        },
-        at(0),
-    );
-    assert!(store.get(id).unwrap().read);
-    assert_eq!(store.unread(), 0);
-    assert_eq!(messages(&store.popups("w1", 5)), ["done"]);
-    assert!(store.hide_popup(id, "w1"));
-    assert_eq!(store.popups("w1", 5), Popups::default());
-    assert_eq!(messages(&store.popups("w2", 5)), ["done"]);
-    // Closing it closes the popup everywhere, though it was already read.
-    assert!(store.mark_read(&[id]));
-    assert!(!store.mark_read(&[id]));
-    assert_eq!(store.popups("w2", 5), Popups::default());
-}
-
-#[test]
 fn hiding_a_popup_is_per_window_and_leaves_the_notice_unread() {
     let mut store = NotificationStore::default();
     let id = store.raise(spec("m"), at(0));

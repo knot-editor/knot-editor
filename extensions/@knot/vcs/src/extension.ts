@@ -735,11 +735,7 @@ export async function start(): Promise<Disposable> {
     const base: Base = arguments_?.base === "head" || arguments_?.base === "index" ? arguments_.base : await configuredBase();
     const { hunks } = await diff(textOf(follow, base)!, buffer);
     if (hunks.length === 0) {
-      await workbench.showNotice({
-        title: "Version Control",
-        message: base === "index" ? "No changes from the staged text." : "No changes from the last commit.",
-        transient: true,
-      });
+      await workbench.showMessage(base === "index" ? "No changes from the staged text." : "No changes from the last commit.");
       return;
     }
     const { repository, uri } = follow;
@@ -788,7 +784,7 @@ export async function start(): Promise<Disposable> {
     const { text } = await buffer.snapshot();
     // The staged text is the baseline when the backend reports none; an untracked file has neither.
     if (staging ? text === (follow.staged ?? follow.baseline) : follow.staged === null) {
-      await workbench.showNotice({ title: "Version Control", message: staging ? "Nothing to stage." : "Nothing to unstage.", transient: true });
+      await workbench.showMessage(staging ? "Nothing to stage." : "Nothing to unstage.");
       return;
     }
     try {

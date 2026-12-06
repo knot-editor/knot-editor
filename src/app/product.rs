@@ -3155,7 +3155,6 @@ pub(super) fn raise_notice(
             actions,
             target: Some(window),
             source: "Knot".into(),
-            transient: false,
         },
         cx,
     );

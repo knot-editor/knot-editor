@@ -84,7 +84,7 @@ fn subjects(root: &Path) -> Vec<String> {
 
 #[gpui::test]
 fn the_panel_commits_the_index_and_clears_the_draft(cx: &mut TestAppContext) {
-    let (product, window, tree, directory) = show(true, cx);
+    let (_product, window, tree, directory) = show(true, cx);
     let root = directory.path();
     assert_eq!(
         window.tool_placeholder(TOOL, cx).as_deref(),
@@ -111,7 +111,7 @@ fn the_panel_commits_the_index_and_clears_the_draft(cx: &mut TestAppContext) {
     wait_until(cx, |cx| window.tool_editors(TOOL, cx)[0].is_empty());
     wait_until(cx, |cx| !tree.labels(cx).contains(&"Staged".to_owned()));
     wait_until(cx, |cx| {
-        product.notice_messages(cx).last().is_some_and(|message| {
+        window.message(cx).is_some_and(|message| {
             message.starts_with("Committed ") && message.ends_with(": Change s")
         })
     });

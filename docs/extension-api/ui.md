@@ -743,8 +743,6 @@ await workbench.showNotice({
 ```
 
 An action dispatches its command in the popup's window and closes the popup.
-A notice with `transient: true` confirms what the user just did: it pops up but
-is recorded read, so it leaves no unread mark.
 `markNotificationsRead`, `dismissNotification`, and `clearNotifications` change
 the history, which does not persist across restarts.
 
@@ -752,7 +750,8 @@ the history, which does not persist across restarts.
 user just ran: a one-line message in the target window, or the active one,
 that replaces the window's current message and hides after `messages.timeout`
 seconds. It has no severity or actions and leaves nothing in the history;
-`messages.placement` moves it or turns it off.
+`messages.placement` moves it or turns it off. Bundled version control
+packages confirm successes this way, so `off` silences them.
 
 `workbench.observe` carries the history, so a package can mirror the notices in
 its own surface; setting `notifications.popups` to false records notices without

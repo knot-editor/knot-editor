@@ -1755,15 +1755,11 @@ export async function showNotice(options: Opts) {
   if (options.autoDismiss != null && typeof options.autoDismiss !== "boolean") {
     throw new TypeError("notice autoDismiss must be a boolean");
   }
-  if (options.transient != null && typeof options.transient !== "boolean") {
-    throw new TypeError("notice transient must be a boolean");
-  }
   return request("showNotice", {
     message: string(options.message, "notice message must be text"),
     title: optionalText(options.title),
     severity,
     autoDismiss: options.autoDismiss ?? null,
-    transient: options.transient ?? null,
     actions: options.actions == null ? [] : arrayItems(options.actions, noticeAction),
   }, target);
 }

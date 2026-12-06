@@ -362,6 +362,11 @@ impl TestWindow {
         settle(cx);
     }
 
+    /// The window's current transient message.
+    pub fn message(&self, cx: &mut TestAppContext) -> Option<String> {
+        cx.read(|cx| self.window.read(cx).message.current().map(str::to_owned))
+    }
+
     /// Whether a transient surface, such as a picker or an input, is open.
     pub fn transient_open(&self, cx: &mut TestAppContext) -> bool {
         cx.read(|cx| self.window.read(cx).transient.is_some())

@@ -8340,7 +8340,6 @@ struct NoticeValue {
     title: Option<String>,
     severity: String,
     auto_dismiss: Option<bool>,
-    transient: Option<bool>,
     actions: Vec<NoticeActionValue>,
 }
 
@@ -8396,7 +8395,6 @@ pub(crate) async fn show_notice(
                 .collect(),
             target,
             source,
-            transient: notice.transient.unwrap_or(false),
         };
         Ok(crate::app::notifications::raise(spec, cx))
     })?

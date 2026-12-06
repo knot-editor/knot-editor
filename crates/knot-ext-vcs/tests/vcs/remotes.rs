@@ -48,7 +48,7 @@ fn fetch_picks_up_a_remote_commit(cx: &mut TestAppContext) {
     git(other.path(), &["commit", "-q", "-m", "remote"]);
     git(other.path(), &["push", "-q", "origin", "main"]);
 
-    let (product, window) = launch(cx);
+    let (_product, window) = launch(cx);
     let command =
         window.start_command_with_text("git.fetch", &[("repository", &uri(directory.path()))], cx);
     assert_eq!(command.finish(cx), CommandOutcome::Completed);
@@ -59,12 +59,7 @@ fn fetch_picks_up_a_remote_commit(cx: &mut TestAppContext) {
         ),
         "1"
     );
-    wait_until(cx, |cx| {
-        product
-            .notice_messages(cx)
-            .iter()
-            .any(|message| message.contains("Fetched"))
-    });
+    message_containing(&window, cx, "Fetched");
 }
 
 #[gpui::test]
@@ -89,12 +84,11 @@ fn a_failing_fetch_raises_an_error_notice(cx: &mut TestAppContext) {
     );
 }
 
-fn notice_containing(product: &TestProduct, cx: &mut TestAppContext, text: &str) {
+fn message_containing(window: &TestWindow, cx: &mut TestAppContext, text: &str) {
     wait_until(cx, |cx| {
-        product
-            .notice_messages(cx)
-            .iter()
-            .any(|message| message.contains(text))
+        window
+            .message(cx)
+            .is_some_and(|message| message.contains(text))
     });
 }
 
@@ -119,11 +113,11 @@ fn push_sends_commits_to_the_upstream(cx: &mut TestAppContext) {
     std::fs::write(directory.path().join("b.txt"), "b\n").unwrap();
     git(directory.path(), &["add", "."]);
     git(directory.path(), &["commit", "-q", "-m", "local"]);
-    let (product, window) = launch(cx);
+    let (_product, window) = launch(cx);
     let command =
         window.start_command_with_text("git.push", &[("repository", &uri(directory.path()))], cx);
     assert_eq!(command.finish(cx), CommandOutcome::Completed);
-    notice_containing(&product, cx, "Pushed");
+    message_containing(&window, cx, "Pushed");
     assert_eq!(
         git(remote.path(), &["log", "-1", "--format=%s", "main"]),
         "local"
@@ -136,11 +130,11 @@ fn push_without_an_upstream_sets_it(cx: &mut TestAppContext) {
     let remote = resolved_tempdir();
     repository(directory.path(), remote.path());
     git(directory.path(), &["switch", "-q", "-c", "topic"]);
-    let (product, window) = launch(cx);
+    let (_product, window) = launch(cx);
     let command =
         window.start_command_with_text("git.push", &[("repository", &uri(directory.path()))], cx);
     assert_eq!(command.finish(cx), CommandOutcome::Completed);
-    notice_containing(&product, cx, "Pushed");
+    message_containing(&window, cx, "Pushed");
     assert_eq!(
         git(
             directory.path(),
@@ -209,11 +203,11 @@ fn pull_brings_in_a_remote_commit(cx: &mut TestAppContext) {
     let remote = resolved_tempdir();
     repository(directory.path(), remote.path());
     remote_commit(remote.path(), "b.txt");
-    let (product, window) = launch(cx);
+    let (_product, window) = launch(cx);
     let command =
         window.start_command_with_text("git.pull", &[("repository", &uri(directory.path()))], cx);
     assert_eq!(command.finish(cx), CommandOutcome::Completed);
-    notice_containing(&product, cx, "Pulled");
+    message_containing(&window, cx, "Pulled");
     assert!(directory.path().join("b.txt").exists());
 }
 
@@ -247,11 +241,11 @@ fn a_workspace_with_several_repositories_names_the_repository_pushed(cx: &mut Te
     std::fs::write(directory.path().join("b.txt"), "b\n").unwrap();
     git(directory.path(), &["add", "."]);
     git(directory.path(), &["commit", "-q", "-m", "local"]);
-    let (product, window) = launch(cx);
+    let (_product, window) = launch(cx);
     window.set_roots(&[&uri(directory.path()), &uri(other.path())], cx);
     let command =
         window.start_command_with_text("git.push", &[("repository", &uri(directory.path()))], cx);
     assert_eq!(command.finish(cx), CommandOutcome::Completed);
     let name = directory.path().file_name().unwrap().to_str().unwrap();
-    notice_containing(&product, cx, &format!("Pushed {name}."));
+    message_containing(&window, cx, &format!("Pushed {name}."));
 }

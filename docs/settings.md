@@ -143,7 +143,6 @@ and `icons.pack` when the user runs Select Icon Pack.
 | `explorer.showIgnored` | boolean | `true` | Global | `@knot/explorer` | Show files and folders that ignore rules match, dimmed; off hides them. |
 | `explorer.compactFolders` | boolean | `true` | Global | `@knot/explorer` | Show a chain of folders that each hold only one folder as one row, such as `src/main/java`. |
 | `vcs.diff.base` | string: `head`, `index` | `"head"` | Global; other text means `head` | `@knot/vcs` | What a file's diff compares the working copy with: the last commit, with staged hunks dimmed, or the staged text. The Compare with Staged button changes one open tab. |
-| `vcs.successNotices` | boolean | `true` | Global | `@knot/vcs` | Show a notice when a commit, branch switch, stage, stash, merge, or remote command succeeds. Failures and commands with nothing to do always show one. |
 | `vcs.changes.compactFolders` | boolean | `true` | Global | `@knot/vcs` | In the Changes view tree layout, show a chain of folders that each hold only one changed folder as one row, such as `src/main/java`. |
 | `projects.rememberedLimit` | integer | `30` | Global | `@knot/projects` | How many unnamed projects to remember. The least recently opened are forgotten first; named and active projects, and projects holding unsaved text, are kept. |
 

@@ -428,14 +428,11 @@ fn compare_with_saved_replaces_its_earlier_diff(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn compare_with_saved_of_an_unchanged_file_shows_a_notice_and_no_tab(cx: &mut TestAppContext) {
-    let (product, window, _directory) = dirty_file(cx);
+    let (_product, window, _directory) = dirty_file(cx);
     run(&window, "editor.undo", cx);
     run(&window, "diff.compareWithSaved", cx);
     wait_until(cx, |cx| {
-        product
-            .notice_messages(cx)
-            .iter()
-            .any(|message| message == "No differences from the file on disk.")
+        window.message(cx).as_deref() == Some("No differences from the file on disk.")
     });
     assert_eq!(window.composite_titles(cx), Vec::<String>::new());
 }

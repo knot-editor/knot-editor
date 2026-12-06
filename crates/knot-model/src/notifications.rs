@@ -3,9 +3,7 @@
 //!
 //! The store keeps the last [`HISTORY_LIMIT`] notices, each read or unread.
 //! A notice is also a popup in each window that should show it; popups are
-//! not the history, so hiding one leaves its notice unread. A transient
-//! notice, a confirmation of what the user just did, pops up like any other
-//! but is recorded read, so it never marks the history unread.
+//! not the history, so hiding one leaves its notice unread.
 
 use std::{
     collections::HashSet,
@@ -96,8 +94,6 @@ pub struct NoticeSpec {
     pub target: Option<String>,
     /// The package that raised the notice, or Knot for native ones.
     pub source: String,
-    /// Whether the notice is recorded read, so only its popup draws attention.
-    pub transient: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -178,7 +174,7 @@ impl NotificationStore {
             target: spec.target,
             source: spec.source,
             time,
-            read: spec.transient,
+            read: false,
             closed: false,
             hidden_in: HashSet::new(),
         });

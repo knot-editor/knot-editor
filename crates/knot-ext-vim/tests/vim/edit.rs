@@ -241,8 +241,9 @@ fn w_with_a_path_names_an_untitled_document(cx: &mut TestAppContext) {
 fn an_uppercase_mark_in_an_untitled_document_says_it_needs_a_file(cx: &mut TestAppContext) {
     let fixture = fixture(false, cx);
     fixture.editor.press_unsettled("mA", cx);
+    let window = fixture.editor.window(cx);
     wait_until(cx, |cx| {
-        fixture.product.notice_states(cx)
-            == [("Uppercase marks need a saved file.".to_string(), true)]
+        window.message(cx).as_deref() == Some("Uppercase marks need a saved file.")
     });
+    assert!(fixture.product.notice_messages(cx).is_empty());
 }
