@@ -62,75 +62,18 @@ selection, syntax generation), and `frame end` in the mach clock that
 renders and paints per key, the second 10–17 ms after the first, for the same
 revision.
 
-### 2. 🚧 Locate the missing time
+### 2. ✅ Locate the missing time
 
-Deliverables, all uncommitted except the report and the plan:
-- a local gpui-pre patch logging each drawable's presented time and GPU
-  completion;
-- a minimal gpui-pre text app in the scratchpad, measured with the probe as a
-  baseline;
-- Knot traces lined up with probe runs.
+Done: the findings are in the report's
+[Where Knot's typing time goes](../reports/performance.md#where-knots-typing-time-goes).
+About 17 ms is gpui-pre presenting through a `CAMetalDisplayLink` that
+recent frames keep warm; about 10 ms is Knot drawing an edit's frame twice
+before committing it. Measured on the built-in 120 Hz display (the LG was not
+connected), with a local gpui-pre patch and gpui-pre's `input` example as the
+baseline, neither kept.
 
-Answer these questions:
-- which draw carries the visible edit;
-- what triggers each later draw;
-- how long it is from commit to presentation;
-- whether Knot's first draw lacks the edit, or is presented late.
+### 3. Dropped
 
-Commit the findings to the report's "Where Knot's typing time goes" section,
-replacing the "30 ms in presenting" paragraph if it turns out wrong. Rewrite
-checkpoint 3 below around the cause.
-
-Validation: report numbers come from at least 10 presses after warmup, using
-the report's method.
-
-Review gate: the user reviews the findings and agrees on the fix, or, if the
-cause is in gpui-pre, on the roadmap item that replaces checkpoint 3.
-
-**Implementation context:** patch through a `[patch.crates-io]` entry
-pointing at a local copy of `gpui-pre-apple` (`src/metal_renderer.rs`,
-`draw`, around `presentDrawable`). Revert it before committing. Profiling
-recipe: the report's samply commands and `scripts/perf-profile.py`. Suspects
-to check: a draw that lags behind the edit (the caret, the highlight layer, or
-the background reparse finishing), deferred work in the typing path
-(`TypedTextRouter`/`TypedTextObserver` in
-`src/app/product/key_hold.rs`, `cx.defer` in `src/app/editor.rs`), and
-redraws the edit triggers in breadcrumbs, the gutter, or the status bar.
-
-**Model:** Opus (diagnosis across gpui presentation and Knot's draw scheduling).
-
-### 3. Draw each edit once before it is committed
-
-Proposed at checkpoint 2's gate. The cause, in the report's "Where Knot's
-typing time goes": about 17 ms is gpui-pre's `CAMetalDisplayLink`
-presentation, which only a gpui-pre change can remove, and about 10 ms is
-Knot drawing an edit's frame twice before committing it. This checkpoint
-takes the Knot share; the gpui-pre share becomes a roadmap item (report it
-upstream with the minimal app's numbers, and adopt the fix with the next
-gpui-pre upgrade).
-
-Deliverables: no redraw for a change that changes nothing visible:
-decorations replaced with the same set (in particular word-highlight's clear
-after every edit when nothing is shown), and status bar and window title
-updates that leave them as they were. Tests that pin each (no notify or
-window refresh for such a change). New Knot rows in the report's small-file
-table, at the same window size and setup.
-
-Validation: the focused tests above; `just check`.
-
-Review gate: the user runs the checkpoint 1 probe command against the release
-build and compares the result with the report's other editors.
-
-**Implementation context:** decorations: `EditorState::set_decorations`
-(`crates/knot-model/src/editor/decorations.rs`) and `Editor::set_decorations`
-(`src/app/editor.rs`), which notifies unconditionally; word-highlight's
-`update` in `extensions/@knot/word-highlight/src/extension.ts` sends `[]`
-whenever `shown` is `undefined`. Status bar: the `ApplicationStatusBar`
-observer in `KnotWindow::observe_extension_host`
-(`src/app/product.rs`), which refreshes the window. Window title: the
-`ApplicationWindowTitles` observer there, fed by `@knot/projects`'
-`windows.setTitle`. Measure with `KNOT_LOG=knot::perf=debug` and
-`perf-latency -v`: a press should show one `render`/`paint` before its first
-commit.
-
-**Model:** Opus (frame-scheduling changes risk visible regressions elsewhere).
+Agreed at checkpoint 2's gate: the Knot share is uncertain (removing the
+decorations redraw alone made no measurable difference), so the gpui-pre fix
+becomes D274 and the redundant redraws D275, at lower priority.

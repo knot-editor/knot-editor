@@ -79,6 +79,17 @@ hold the analyses that support some items.
     [plan](plans/d259-small-file-typing-gap.md) holds the design and
     checkpoints.
 
+- **D274 — Present typed frames without the display link's delay**
+  - Depends on: none
+  - Description: On macOS 14 and later gpui-pre presents through a
+    `CAMetalDisplayLink`, which shows a frame about 30 ms after its commit
+    whenever the window drew in the last ~150 ms (always, while typing),
+    against 10–13 ms through its `CVDisplayLink` path. That is about 17 ms
+    of Knot's typing latency, and gpui-pre's own `input` example shows it
+    too ([report](reports/performance.md#where-knots-typing-time-goes)).
+    Report it upstream with those numbers and adopt the fix with the next
+    gpui-pre upgrade; Knot carries no gpui-pre patch.
+
 - **D265 — Faster highlighting of a minified file**
   - Depends on: none
   - Description: The 5 MB single-line fixture from `cargo run --release -p knot-model --example perf_fixtures -- <dir>`
@@ -668,6 +679,16 @@ Kakoune mode could use them too. The
 
 Items worth having that no current workflow needs. They follow the same shape
 and may move into a section above when daily use asks for them.
+
+- **D275 — No redraw for changes that change nothing visible**
+  - Depends on: none
+  - Description: After each edit Knot draws the editor again for the same
+    revision: word-highlight clears its decorations even when none are shown,
+    the editor notifies for any decoration replacement, and the status bar
+    and window title refresh the whole window unchanged
+    ([report](reports/performance.md#where-knots-typing-time-goes)). Skip
+    those redraws. It saves frame work while typing; no latency gain was
+    measured.
 
 - **D107 — Package signing and verified publishers**
   - Depends on: D101
