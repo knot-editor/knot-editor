@@ -12,7 +12,7 @@ use std::{sync::Arc, time::Instant};
 
 use knot_model::{
     buffer::FindOptions,
-    files::{FileFilter, FileIndex, IgnorePolicy, TextQuery, search_text_in, walk},
+    files::{FileFilter, FileIndex, IgnorePolicy, TextQuery, search_text_in, walk_batches},
     filesystem::{FileSystemProviderRegistry, LocalFileSystemProvider},
     resource::ResourceUri,
 };
@@ -59,22 +59,22 @@ fn main() {
     let start = Instant::now();
     let directory = ResourceUri::parse(&uri).expect("a resource URI");
     let policy = IgnorePolicy::default();
-    let files = if indexed {
+    let batches = if indexed {
         let provider = providers.provider(&directory).expect("the local provider");
         let index = FileIndex::new(provider, directory.clone());
         pollster::block_on(async {
             index.scan(policy.clone()).await;
-            index.walk(&directory, &policy).await
+            index.batches(&directory, &policy).await
         })
         .expect("the directory is indexed")
     } else {
-        pollster::block_on(walk(providers.clone(), &uri, &policy)).expect("walk")
+        pollster::block_on(walk_batches(providers.clone(), &uri, &policy)).expect("walk")
     };
     let walked = start.elapsed();
     let results = pollster::block_on(search_text_in(
         providers,
         &directory,
-        files,
+        futures::stream::iter(batches),
         &query,
         limit,
         &Default::default(),

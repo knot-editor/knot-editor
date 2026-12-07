@@ -26,8 +26,8 @@ use futures::{StreamExt, stream::FuturesUnordered};
 
 use crate::{
     filesystem::{
-        FileSystemProvider, FileSystemProviderRegistry, ResourceEntry, ResourceError, ResourceKind,
-        ResourceStat,
+        FileBatch, FileSystemProvider, FileSystemProviderRegistry, ResourceEntry, ResourceError,
+        ResourceKind, ResourceStat,
     },
     matching::Query,
     open::{OpenResourceError, enumerate_directory},
@@ -197,6 +197,28 @@ pub async fn walk(
         }
     }
     Ok(files)
+}
+
+/// The files [`walk`] finds, in one batch per directory.
+pub async fn walk_batches(
+    providers: Arc<FileSystemProviderRegistry>,
+    uri: &str,
+    policy: &IgnorePolicy,
+) -> Result<Vec<FileBatch>, ResourceError> {
+    let mut batches: Vec<FileBatch> = Vec::new();
+    for file in walk(providers, uri, policy).await? {
+        let Some(directory) = file.uri.parent() else {
+            continue;
+        };
+        match batches.last_mut() {
+            Some(batch) if batch.directory == directory => batch.names.push(file.name),
+            _ => batches.push(FileBatch {
+                directory,
+                names: vec![file.name],
+            }),
+        }
+    }
+    Ok(batches)
 }
 
 /// The best `limit` visible files below the directory that match `query`, by

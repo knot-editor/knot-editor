@@ -6,7 +6,7 @@ use std::{hint::black_box, path::Path, sync::Arc};
 use criterion::{Criterion, criterion_group, criterion_main};
 use knot_model::{
     buffer::FindOptions,
-    files::{FileFilter, FileIndex, IgnorePolicy, TextQuery, search_text_in, walk},
+    files::{FileFilter, FileIndex, IgnorePolicy, TextQuery, search_text_in, walk, walk_batches},
     filesystem::{FileSystemProviderRegistry, LocalFileSystemProvider},
     matching::{MatchStyle, Query},
     resource::ResourceUri,
@@ -48,6 +48,7 @@ fn files(c: &mut Criterion) {
     let directory = ResourceUri::parse(&uri).unwrap();
     let all_files = pollster::block_on(walk(providers.clone(), &uri, &policy)).unwrap();
     assert_eq!(all_files.len(), DIRECTORIES * FILES_PER_DIRECTORY);
+    let batches = pollster::block_on(walk_batches(providers.clone(), &uri, &policy)).unwrap();
 
     let mut group = c.benchmark_group("files_5k");
     group.sample_size(10);
@@ -83,7 +84,7 @@ fn files(c: &mut Criterion) {
                 pollster::block_on(search_text_in(
                     providers.clone(),
                     &directory,
-                    all_files.clone(),
+                    futures::stream::iter(batches.clone()),
                     &text_query,
                     usize::MAX,
                     &Default::default(),

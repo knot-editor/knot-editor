@@ -24,7 +24,9 @@ use super::{
     search::Search,
 };
 use crate::{
-    filesystem::{FileSystemProvider, ResourceEntry, ResourceError, ResourceKind, child_uri},
+    filesystem::{
+        FileBatch, FileSystemProvider, ResourceEntry, ResourceError, ResourceKind, child_uri,
+    },
     matching::Query,
     resource::ResourceUri,
 };
@@ -134,14 +136,22 @@ impl Dir {
         }
     }
 
-    /// The visible files below this directory, whose URI is `uri`.
-    fn collect_files(&self, uri: &ResourceUri, files: &mut Vec<ResourceEntry>) {
+    /// The visible files below this directory, whose URI is `uri`, in one
+    /// batch per directory that has any.
+    fn collect_batches(&self, uri: ResourceUri, batches: &mut Vec<FileBatch>) {
+        let mut names = Vec::new();
         for entry in self.children.iter().filter(|entry| !entry.ignored) {
             match (&entry.dir, entry.kind) {
-                (Some(dir), _) => dir.collect_files(&child_uri(uri, &entry.name), files),
-                (None, ResourceKind::File) => files.push(entry.resource(uri)),
+                (Some(dir), _) => dir.collect_batches(child_uri(&uri, &entry.name), batches),
+                (None, ResourceKind::File) => names.push(entry.name.clone()),
                 (None, ResourceKind::Directory) => {}
             }
+        }
+        if !names.is_empty() {
+            batches.push(FileBatch {
+                directory: uri,
+                names,
+            });
         }
     }
 }
@@ -406,19 +416,20 @@ impl FileIndex {
         .await
     }
 
-    /// The visible files below the directory, as [`walk`](super::walk)
-    /// returns them, or `None` when the directory is not indexed.
-    pub async fn walk(
+    /// The visible files below the directory, as
+    /// [`walk_batches`](super::walk_batches) returns them, or `None` when the
+    /// directory is not indexed.
+    pub async fn batches(
         &self,
         uri: &ResourceUri,
         policy: &IgnorePolicy,
-    ) -> Option<Vec<ResourceEntry>> {
+    ) -> Option<Vec<FileBatch>> {
         let path = self.relative(uri)?;
         let uri = self.uri_at(&path);
         self.query(policy, |_, root| {
-            let mut files = Vec::new();
-            root.at(&path)?.collect_files(&uri, &mut files);
-            Some(files)
+            let mut batches = Vec::new();
+            root.at(&path)?.collect_batches(uri.clone(), &mut batches);
+            Some(batches)
         })
         .await
     }

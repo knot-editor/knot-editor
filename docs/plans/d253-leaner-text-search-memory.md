@@ -45,8 +45,12 @@ walking the disk:
   relative path joined with each name.
 - **`visit_files` consumes a stream of batches** instead of a `Vec` of URIs.
   The default implementation keeps reading a few files at a time; the local
-  provider feeds its rayon workers from a bounded channel, so the producer
-  cannot run far ahead of the readers.
+  provider's rayon workers pull the stream themselves, so batches are
+  consumed only as files are read, and a bounded channel feeding the stream
+  keeps its producer from running ahead.
+- **The visitor reads each file as a stream.** It gets a reader rather than
+  the file's bytes, and the searcher reads through its reused per-thread
+  buffer, so no whole file is held in memory.
 - **The walk produces batches as it goes.** `files::walk` gains a form that
   hands each visited directory's files to a callback. `walk` collects
   through it, and text search sends them straight to `visit_files`, so the
@@ -89,7 +93,23 @@ Bench command (used by later gates), under `/usr/bin/time -l`, with and
 without `--index`:
 `cargo run --release -p knot-model --example grep_bench -- ~/src/linux mutex_lock -F --index`
 
-### 2. Stream of file batches into `visit_files`
+### 2. Stream of file batches into `visit_files` 🚧
+
+Peaks (median of 5 runs, MiB; list and search seconds of one run). Single
+runs of the same binary vary by up to 70 MiB, so compare medians:
+
+| Case | Walk | Index |
+|---|---|---|
+| list only (empty pattern) | 35 (0.35 s) | 27 (0.28 s) |
+| `-F -w xyzzy_nomatch`, 0 lines | 36 (0.29 + 1.18 s) | 29 (0.27 + 0.96 s) |
+| `-F mutex_lock`, 25k lines | 42 (0.32 + 0.95 s) | 35 (0.29 + 0.94 s) |
+| `-F -i static`, 100k lines (capped) | 57 (0.33 + 0.22 s) | 51 (0.30 + 0.32 s) |
+
+Scope decision: the visitor takes a reader instead of the file's bytes. With
+whole-file reads, the rayon workers pulling neighbouring files at once read
+the kernel's runs of 5–20 MB headers together and peaked at 220–240 MiB;
+streaming reads remove that, and the index path already meets the outcome's
+targets.
 
 Deliverables: a `FileBatch` type (directory URI and file names), and
 `FileSystemProvider::visit_files` taking a stream of batches, in both the

@@ -192,15 +192,21 @@ boundaries, not sandboxes; symlinks may lead outside the lexical root.
 `files.searchText` (`crates/knot-model/src/files/text_search.rs`) matches the
 lines of the visible files below one or more directories, taking each
 directory's files from the file index where it covers a root and from a walk
-otherwise. The provider's `visit_files` reads the files and hands their bytes to
-a visitor, on parallel workers for the local provider. The visitor scans line
-by line with ripgrep's `grep-searcher` through the `FindQuery` that
+otherwise. Files travel as a stream of `FileBatch`es, one directory's URI and
+its file names, so a file's URI is built only while it is read or once it
+matches; the include and exclude globs and the unsaved-text lookup run per
+batch on paths below the searched directory. The provider's `visit_files`
+pulls batches as it needs files, which the local provider's parallel workers
+do themselves, and hands each file to a visitor as a reader; once the visitor
+stops, the stream is dropped. The visitor reads through a reused per-thread
+buffer, so no whole file is held in memory, and scans line by line with
+ripgrep's `grep-searcher` through the `FindQuery` that
 [buffer find](core-and-buffers.md#text-search) uses, so no match spans lines.
 Binary files, recognized by a NUL byte, and unreadable files are skipped.
 
 The handler collects the text of every open document with unsaved edits on the
 foreground, and the scanner searches that text in place of the stored file; a
-document whose file the walk does not list is not searched. An open document
+document whose file the batches do not list is not searched. An open document
 with no file, such as an untitled one, is searched from its buffer ahead of the
 files, when the filter has no include globs, and its result file carries the
 document's identity and title in place of a URI and directory. Searching stops

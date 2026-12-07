@@ -2981,19 +2981,19 @@ async fn search_text_in_directories(
             .await
             .map_err(knot_model::files::TextSearchError::from)?;
         let indexed = match indexed_uri(context, providers, directory).await {
-            Some((index, uri)) => index.walk(&uri, policy).await,
+            Some((index, uri)) => index.batches(&uri, policy).await,
             None => None,
         };
-        let files = match indexed {
-            Some(files) => files,
-            None => knot_model::files::walk(providers.clone(), directory, policy)
+        let batches = match indexed {
+            Some(batches) => batches,
+            None => knot_model::files::walk_batches(providers.clone(), directory, policy)
                 .await
                 .map_err(knot_model::files::TextSearchError::from)?,
         };
         let found = knot_model::files::search_text_in(
             providers.clone(),
             &uri,
-            files,
+            futures::stream::iter(batches),
             &query,
             remaining,
             &texts.unsaved,

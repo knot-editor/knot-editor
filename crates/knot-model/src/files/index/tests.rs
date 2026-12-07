@@ -6,7 +6,7 @@ use std::{
 
 use super::*;
 use crate::{
-    files::{SearchHit, equivalence::Random, is_ignored, list, search, walk},
+    files::{SearchHit, equivalence::Random, is_ignored, list, search, walk, walk_batches},
     filesystem::{FileSystemProviderRegistry, MemoryFileSystemProvider},
     matching::{Matcher, Query},
 };
@@ -80,8 +80,14 @@ fn sorted_listing(mut listed: Vec<ListedEntry>) -> Vec<ListedEntry> {
     listed
 }
 
-fn sorted_files(mut files: Vec<ResourceEntry>) -> Vec<ResourceEntry> {
-    files.sort_by_key(|file| file.uri.to_string());
+/// The URIs of the files of `batches`, sorted.
+fn batch_files(batches: Vec<FileBatch>) -> Vec<String> {
+    let mut files = batches
+        .iter()
+        .flat_map(FileBatch::uris)
+        .map(|uri| uri.to_string())
+        .collect::<Vec<_>>();
+    files.sort();
     files
 }
 
@@ -115,7 +121,7 @@ fn assert_matches_disk(fixture: &Fixture, index: &FileIndex, policy: &IgnorePoli
             .chain((!directory.is_empty()).then_some(directory.as_str()))
             .all(|prefix| !disk_is_ignored(prefix));
         let listed = run(index.list(&target, policy));
-        let walked = run(index.walk(&target, policy));
+        let walked = run(index.batches(&target, policy));
         assert_eq!(
             listed.is_some(),
             covered,
@@ -135,10 +141,10 @@ fn assert_matches_disk(fixture: &Fixture, index: &FileIndex, policy: &IgnorePoli
             );
         }
         if let Some(walked) = walked {
-            let disk = run(walk(providers.clone(), &target.to_string(), policy)).unwrap();
+            let disk = run(walk_batches(providers.clone(), &target.to_string(), policy)).unwrap();
             assert_eq!(
-                sorted_files(walked),
-                sorted_files(disk),
+                batch_files(walked),
+                batch_files(disk),
                 "{context}: walk {directory:?}"
             );
         }
@@ -518,14 +524,14 @@ fn queries_wait_for_the_first_scan() {
     let index = fixture.index("");
     let policy = IgnorePolicy::default();
     let root = uri("");
-    let mut query = pin!(index.walk(&root, &policy));
+    let mut query = pin!(index.batches(&root, &policy));
     let mut context = Context::from_waker(futures::task::noop_waker_ref());
     assert!(query.as_mut().poll(&mut context).is_pending());
     run(index.scan(policy.clone()));
-    let Poll::Ready(Some(files)) = query.as_mut().poll(&mut context) else {
+    let Poll::Ready(Some(batches)) = query.as_mut().poll(&mut context) else {
         panic!("the query did not finish after the scan");
     };
-    assert_eq!(files.len(), 1);
+    assert_eq!(batch_files(batches), ["mem://t/a.txt"]);
 }
 
 #[test]
@@ -548,8 +554,8 @@ fn a_batch_for_a_new_directory_indexes_its_contents() {
     fixture.file("new/deep/lib.rs");
     run(index.apply(&[uri("new")]));
     let policy = IgnorePolicy::default();
-    let files = run(index.walk(&uri(""), &policy)).unwrap();
-    assert_eq!(files.len(), 2);
+    let files = batch_files(run(index.batches(&uri(""), &policy)).unwrap());
+    assert_eq!(files, ["mem://t/a.txt", "mem://t/new/deep/lib.rs"]);
     assert_eq!(run(index.list(&uri("new/deep"), &policy)).unwrap().len(), 1);
 }
 
@@ -618,7 +624,7 @@ fn uris_outside_the_root_fall_through_without_waiting() {
     let policy = IgnorePolicy::default();
     assert!(!index.covers(&uri("other")));
     assert!(run(index.list(&uri("other"), &policy)).is_none());
-    assert!(run(index.walk(&uri("other"), &policy)).is_none());
+    assert!(run(index.batches(&uri("other"), &policy)).is_none());
     assert!(run(index.is_ignored(&uri("other/b.txt"), &policy)).is_none());
     assert!(run(index.is_ignored(&uri("sub"), &policy)).is_none());
 }

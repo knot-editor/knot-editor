@@ -19,10 +19,12 @@ use globset::{Glob, GlobSet, GlobSetBuilder};
 use grep_matcher::LineTerminator;
 use grep_searcher::{BinaryDetection, Searcher, SearcherBuilder, Sink, SinkMatch};
 
-use super::{ignore::segments, parse, walk};
+use futures::{Stream, StreamExt};
+
+use super::{ignore::segments, parse, walk_batches};
 use crate::{
     buffer::{FindOptions, FindQuery},
-    filesystem::{FileSystemProviderRegistry, ResourceEntry, ResourceError},
+    filesystem::{FileBatch, FileSystemProviderRegistry, ResourceError},
     resource::ResourceUri,
 };
 
@@ -94,6 +96,12 @@ pub const MAX_LINE_BYTES: usize = 4096;
 pub struct TextQuery {
     /// `None` for an empty query, which matches nothing.
     query: Option<FindQuery>,
+    globs: Globs,
+}
+
+/// The include and exclude globs of a [`TextQuery`].
+#[derive(Clone)]
+struct Globs {
     include: Option<GlobSet>,
     exclude: Option<GlobSet>,
 }
@@ -108,11 +116,15 @@ impl TextQuery {
     ) -> Result<Self, TextSearchError> {
         Ok(Self {
             query: FindQuery::for_files(pattern, options).map_err(TextSearchError::InvalidQuery)?,
-            include: globs(&filter.include)?,
-            exclude: globs(&filter.exclude)?,
+            globs: Globs {
+                include: globs(&filter.include)?,
+                exclude: globs(&filter.exclude)?,
+            },
         })
     }
+}
 
+impl Globs {
     /// Whether the file at `path` below the searched directory is searched.
     fn admits(&self, path: &str) -> bool {
         let matches = |set: &GlobSet| {
@@ -164,7 +176,7 @@ fn globs(patterns: &[String]) -> Result<Option<GlobSet>, TextSearchError> {
 }
 
 /// The lines below the directory that match `query`, up to `limit`, over the
-/// files [`walk`] finds.
+/// files [`walk_batches`] finds.
 pub async fn search_text(
     providers: Arc<FileSystemProviderRegistry>,
     uri: &str,
@@ -173,11 +185,11 @@ pub async fn search_text(
     policy: &super::IgnorePolicy,
 ) -> Result<TextSearchResults, TextSearchError> {
     let directory = providers.normalize(parse(uri)?).await?;
-    let files = walk(providers.clone(), uri, policy).await?;
+    let batches = walk_batches(providers.clone(), uri, policy).await?;
     search_text_in(
         providers,
         &directory,
-        files,
+        futures::stream::iter(batches),
         query,
         limit,
         &HashMap::new(),
@@ -186,14 +198,15 @@ pub async fn search_text(
     .await
 }
 
-/// The lines of `files`, all below `directory`, that match `query`, up to
-/// `limit`. A file in `unsaved` is searched as the text given, in place of
-/// its stored bytes. Files that cannot be read and binary files are skipped.
-/// Setting `cancel` stops the search with [`TextSearchError::Cancelled`].
+/// The lines of the files of `batches`, all below `directory`, that match
+/// `query`, up to `limit`. A file in `unsaved` is searched as the text given,
+/// in place of its stored bytes. Files that cannot be read and binary files
+/// are skipped. Setting `cancel` stops the search with
+/// [`TextSearchError::Cancelled`].
 pub async fn search_text_in(
     providers: Arc<FileSystemProviderRegistry>,
     directory: &ResourceUri,
-    files: Vec<ResourceEntry>,
+    batches: impl Stream<Item = FileBatch> + Send + 'static,
     query: &TextQuery,
     limit: usize,
     unsaved: &HashMap<ResourceUri, String>,
@@ -204,11 +217,17 @@ pub async fn search_text_in(
     };
     let provider = providers.provider(directory)?;
     let depth = segments(directory).len();
-    let (buffered, stored): (Vec<_>, Vec<_>) = files
-        .into_iter()
-        .filter(|file| query.admits(&segments(&file.uri)[depth..].join("/")))
-        .map(|file| file.uri)
-        .partition(|uri| unsaved.contains_key(uri));
+    // Unsaved texts by their path below the directory.
+    let unsaved = unsaved
+        .iter()
+        .filter(|(uri, _)| uri.is_within(directory))
+        .map(|(uri, text)| {
+            (
+                segments(uri)[depth..].join("/"),
+                (uri.clone(), text.clone()),
+            )
+        })
+        .collect::<HashMap<_, _>>();
     let job = Arc::new(Job {
         query: matcher,
         found: AtomicUsize::new(0),
@@ -217,16 +236,35 @@ pub async fn search_text_in(
         cancel: cancel.clone(),
         files: Mutex::new(Vec::new()),
     });
-    for uri in &buffered {
-        if !job.visit(uri, unsaved[uri].as_bytes()) {
-            break;
+    // Each batch drops the files the globs exclude, and searches its files
+    // with unsaved text in place.
+    let globs = query.globs.clone();
+    let visitor = job.clone();
+    let batches = batches.filter_map(move |mut batch| {
+        let mut parent = segments(&batch.directory)[depth..].join("/");
+        if !parent.is_empty() {
+            parent.push('/');
         }
-    }
+        batch.names.retain(|name| {
+            let path = format!("{parent}{name}");
+            if !globs.admits(&path) {
+                return false;
+            }
+            match unsaved.get(&path) {
+                Some((uri, text)) => {
+                    visitor.visit(uri, &mut text.as_bytes());
+                    false
+                }
+                None => true,
+            }
+        });
+        std::future::ready((!batch.names.is_empty()).then_some(batch))
+    });
     let visitor = job.clone();
     provider
         .visit_files(
-            stored,
-            Arc::new(move |uri, bytes| visitor.visit(uri, bytes)),
+            Box::pin(batches),
+            Arc::new(move |uri, file| visitor.visit(uri, file)),
         )
         .await?;
     if cancel.load(Ordering::Relaxed) {
@@ -264,7 +302,11 @@ pub fn search_texts<K>(
     limit: usize,
     cancel: &Arc<AtomicBool>,
 ) -> Result<(Vec<TextLines<K>>, bool), TextSearchError> {
-    let Some(matcher) = query.query.clone().filter(|_| query.include.is_none()) else {
+    let Some(matcher) = query
+        .query
+        .clone()
+        .filter(|_| query.globs.include.is_none())
+    else {
         return Ok((Vec::new(), false));
     };
     let job = Job {
@@ -282,7 +324,7 @@ pub fn search_texts<K>(
         if cancel.load(Ordering::Relaxed) {
             return Err(TextSearchError::Cancelled);
         }
-        let mut lines = job.search(text.as_bytes());
+        let mut lines = job.search(&mut text.as_bytes());
         let room = limit - kept;
         if lines.len() > room {
             lines.truncate(room);
@@ -313,9 +355,9 @@ struct Job {
 }
 
 impl Job {
-    /// Searches the bytes of one file; whether the search goes on.
-    fn visit(&self, uri: &ResourceUri, bytes: &[u8]) -> bool {
-        let lines = self.search(bytes);
+    /// Searches the contents of one file; whether the search goes on.
+    fn visit(&self, uri: &ResourceUri, file: &mut dyn std::io::Read) -> bool {
+        let lines = self.search(file);
         if !lines.is_empty() {
             self.files.lock().unwrap().push(TextSearchFile {
                 uri: uri.clone(),
@@ -326,7 +368,7 @@ impl Job {
         self.found.load(Ordering::Relaxed) <= self.limit && !self.cancel.load(Ordering::Relaxed)
     }
 
-    fn search(&self, bytes: &[u8]) -> Vec<TextSearchLine> {
+    fn search(&self, file: &mut dyn std::io::Read) -> Vec<TextSearchLine> {
         thread_local! {
             static SEARCHER: RefCell<Searcher> = RefCell::new(
                 SearcherBuilder::new()
@@ -341,7 +383,7 @@ impl Job {
             lines: Vec::new(),
         };
         SEARCHER.with_borrow_mut(|searcher| {
-            let _ = searcher.search_slice(self.query.matcher(), bytes, &mut sink);
+            let _ = searcher.search_reader(self.query.matcher(), file, &mut sink);
         });
         sink.lines
     }
@@ -623,7 +665,7 @@ mod tests {
         unsaved: &HashMap<ResourceUri, String>,
         cancel: &Arc<AtomicBool>,
     ) -> Result<TextSearchResults, TextSearchError> {
-        let files = pollster::block_on(walk(
+        let batches = pollster::block_on(walk_batches(
             providers.clone(),
             "mem://t/",
             &IgnorePolicy::default(),
@@ -632,7 +674,7 @@ mod tests {
         pollster::block_on(search_text_in(
             providers.clone(),
             &ResourceUri::parse("mem://t/").unwrap(),
-            files,
+            futures::stream::iter(batches),
             query,
             100,
             unsaved,

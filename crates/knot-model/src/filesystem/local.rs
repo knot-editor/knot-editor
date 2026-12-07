@@ -7,9 +7,9 @@ use std::{
 use url::Url;
 
 use super::{
-    FileSystemProvider, FileVisitor, ProviderFuture, ResourceEntry, ResourceError, ResourceFile,
-    ResourceKind, ResourceStat, ResourceVersion, WatchEvent, WatchGuard, WatchSink, child_uri,
-    validate_and_normalize_uri,
+    FileBatch, FileBatches, FileSystemProvider, FileVisitor, ProviderFuture, ResourceEntry,
+    ResourceError, ResourceFile, ResourceKind, ResourceStat, ResourceVersion, WatchEvent,
+    WatchGuard, WatchSink, child_uri, validate_and_normalize_uri,
 };
 use crate::resource::ResourceUri;
 
@@ -328,25 +328,38 @@ impl FileSystemProvider for LocalFileSystemProvider {
     }
 
     /// Reads and visits on the shared rayon pool, one file per task, without
-    /// the stats a version needs.
-    fn visit_files(&self, uris: Vec<ResourceUri>, visit: FileVisitor) -> ProviderFuture<'_, ()> {
-        use rayon::iter::{IntoParallelIterator, ParallelIterator};
-        let scoped = uris
-            .into_iter()
-            .map(|uri| self.normalize_scoped(uri))
-            .collect::<Vec<_>>();
+    /// the stats a version needs. The workers pull the batches themselves, so
+    /// they read no further ahead than the files they are about to read.
+    fn visit_files(&self, batches: FileBatches, visit: FileVisitor) -> ProviderFuture<'_, ()> {
+        use rayon::iter::{ParallelBridge, ParallelIterator};
+        let root = self.root.clone();
         let (sender, receiver) = tokio::sync::oneshot::channel();
         rayon::spawn(move || {
-            let _ = scoped.into_par_iter().try_for_each(|uri| {
-                let Ok(uri) = uri else {
+            // The directory is normalized once, and each file joins its name.
+            let files = futures::executor::block_on_stream(batches).flat_map(|batch| {
+                let FileBatch { directory, names } = batch;
+                let directory = normalize_file_uri(directory)
+                    .ok()
+                    .filter(|uri| root.as_ref().is_none_or(|root| uri.is_within(root)))
+                    .and_then(|uri| Some(Arc::new((uri.as_url().to_file_path().ok()?, uri))));
+                directory
+                    .map(|directory| {
+                        names
+                            .into_iter()
+                            .map(|name| (directory.clone(), name))
+                            .collect::<Vec<_>>()
+                    })
+                    .unwrap_or_default()
+            });
+            let _ = files.par_bridge().try_for_each(|(directory, name)| {
+                let (path, uri) = &*directory;
+                let Ok(mut file) = std::fs::File::open(path.join(&name)) else {
                     return Ok(());
                 };
-                let Ok(path) = uri.as_url().to_file_path() else {
-                    return Ok(());
-                };
-                match std::fs::read(path) {
-                    Ok(bytes) if !visit(&uri, &bytes) => Err(()),
-                    _ => Ok(()),
+                if visit(&child_uri(uri, &name), &mut file) {
+                    Ok(())
+                } else {
+                    Err(())
                 }
             });
             let _ = sender.send(());
@@ -836,26 +849,37 @@ mod tests {
             fs::write(temporary.path().join(name), name).unwrap();
         }
         let provider = LocalFileSystemProvider::new(temporary.path()).unwrap();
-        let uri = |name: &str| provider.path_to_uri(&temporary.path().join(name)).unwrap();
+        let directory = provider.path_to_uri(temporary.path()).unwrap();
+        let mut all = names.clone();
+        all.push("missing".into());
+        let batches = || -> FileBatches {
+            let batch = |names: &[String]| FileBatch {
+                directory: directory.clone(),
+                names: names.to_vec(),
+            };
+            let (first, second) = all.split_at(100);
+            Box::pin(futures::stream::iter([batch(first), batch(second)]))
+        };
         let visited = Arc::new(Mutex::new(Vec::new()));
         let visit = |stop_after: usize| -> FileVisitor {
             let visited = visited.clone();
-            Arc::new(move |_, bytes| {
+            Arc::new(move |uri, file| {
+                let mut text = String::new();
+                file.read_to_string(&mut text).unwrap();
+                assert!(uri.as_url().path().ends_with(&format!("/{text}")));
                 let mut visited = visited.lock().unwrap();
-                visited.push(String::from_utf8(bytes.to_vec()).unwrap());
+                visited.push(text);
                 visited.len() < stop_after
             })
         };
-        let mut all = names.iter().map(|name| uri(name)).collect::<Vec<_>>();
-        all.push(uri("missing"));
-        run(provider.visit_files(all.clone(), visit(usize::MAX))).unwrap();
+        run(provider.visit_files(batches(), visit(usize::MAX))).unwrap();
         let mut seen = std::mem::take(&mut *visited.lock().unwrap());
         seen.sort();
         let mut expected = names.clone();
         expected.sort();
         assert_eq!(seen, expected);
 
-        run(provider.visit_files(all, visit(1))).unwrap();
+        run(provider.visit_files(batches(), visit(1))).unwrap();
         assert!(visited.lock().unwrap().len() < names.len());
     }
 
