@@ -23,9 +23,9 @@ because of its size. Offscreen WebKit for Linux (WPE, or WebKitGTK in a helper
 process) is the Wayland answer, but it is a second backend, so it is deferred
 to D273. gpui-component's experimental wry web view did not die: it moved to
 the `gpui-webview` crate (longbridge/gpui-kit, `crates/webview`, wry 0.57) and
-is maintained. It builds on gpui-kit rather than Knot's gpui-pre, so Knot does
-not depend on it, but its macOS, X11, and Windows modules are the reference
-for the platform work.
+is maintained. Version 0.13 needs gpui-pre 0.3.16 and gpui-kit 0.13, while
+Knot pins gpui-pre 0.3.11 and gpui-component 0.9. Its macOS, X11, and Windows
+modules are the reference for the platform work.
 
 - `crates/knot-webview` (new leaf crate, no gpui) owns wry: creating a child
   view on a raw window handle, bounds, visibility, focus, scripts, the IPC
@@ -52,6 +52,8 @@ leaving the leaf gives native focus back to the gpui view. While the web view
 holds native focus, a native key monitor passes each key-down through the
 window's `KeyRouting`. A key the keymap claims never reaches the page; any
 other key goes to the page. A click in the page focuses its leaf.
+
+The page follows the application zoom through wry's `zoom`.
 
 ### API
 
@@ -89,10 +91,9 @@ other key goes to the page. A click in the page focuses its leaf.
 
 ## Deferred decisions
 
-- Whether page zoom follows the application zoom or the composite's fixed
-  scale. The spike shows the page ignores the application zoom unless told;
-  the recommendation is to follow it with wry's `zoom`. Decide at the
-  checkpoint 1 review.
+- Whether to upgrade to gpui-pre 0.3.16 and gpui-kit 0.13 and build on
+  `gpui-webview` instead of a Knot wry layer. Decide at the checkpoint 1
+  review.
 
 ## Checkpoints
 
