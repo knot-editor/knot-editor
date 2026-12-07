@@ -1,0 +1,62 @@
+# Dependency update pass
+
+Source task: patch updates all in one go, then minors/majors one at a time.
+Scope: Rust workspace + `scripts/extensions` npm devDeps. Toolchain stays at 1.100.0.
+
+## Outcome
+
+All direct dependencies at the newest version that builds clean under
+`just check` on Rust 1.100.0, or an explicit deferral recorded in the roadmap
+for anything that doesn't fit.
+
+## Known candidates (verify at execution)
+
+From `cargo update --dry-run --verbose` on 2026-12-07:
+
+- Patch via plain `cargo update`: mac-notification-sys 0.6.15 → 0.6.16
+- One at a time: core-foundation 0.9.4 → 0.10.1, generic-array 0.14.7 → 0.14.9
+  (transitive — fold into CP1 if `cargo update` takes it), sha2 0.10.9 → 0.11.3,
+  notify 8.2.2 → 9.0.0, syn 2.0.119 → 3.0.10, v8 152.2.0 → 158.0.0,
+  windows-sys 0.61.2 → 0.101.0
+- Pinned trio moves as one (`Cargo.toml`: gpui-component / gpui-kit-assets
+  =0.13.0, gpui / gpui_platform =0.3.16) — check upstream for a newer snapshot.
+- `cc = "1"` (knot-grammars build dep) and npm `typescript`, `@types/node` —
+  check for newer within/above range.
+
+Exclusions: Rust toolchain bumps; migrations/shims (none needed — no users yet).
+
+## Checkpoints
+
+### CP1 — All patches in one go ✅-gate: review, then CP2..
+
+- **Implementation context:** root `Cargo.toml` / `Cargo.lock` via plain
+  `cargo update`; `scripts/extensions/{package.json,package-lock.json}`
+  (via `scripts/check-extensions.sh`) for patch-range npm updates. No source
+  changes expected.
+- Bump: `cargo update`, plus npm patch updates. Take whatever the manifests
+  allow; anything held back becomes a named CP2.x item.
+- Validate: `just check`. Commit: one commit.
+- **Model:** Sonnet.
+
+### CP2.x — One minor/major per checkpoint, ascending risk
+
+Order: `cc` → generic-array (if still held) → core-foundation → sha2 →
+windows-sys → notify → syn → npm majors → gpui trio → v8 (heaviest, full
+attempt per agreement; bail out to a roadmap item only if it balloons beyond
+one session).
+
+Each checkpoint:
+
+- **Implementation context:** root `Cargo.toml` `[workspace.dependencies]`
+  (plus `crates/knot-grammars/Cargo.toml` for `cc`); mirror the existing
+  `workspace = true` version style. Fix API drift at call sites; check
+  `docs/architecture.md` boundaries only if the bump crosses subsystems.
+- Bump exactly one dependency, adapt code, `just check`, one commit.
+- Review gate before the next bump so a bad update never mixes with others.
+- **Model:** Sonnet (Opus for v8 only if API drift touches isolate/lifecycle
+  invariants).
+
+## Deferred decisions
+
+- None. If a bump needs a newer rustc or a design change, it becomes a roadmap
+  task instead of blocking the pass.
