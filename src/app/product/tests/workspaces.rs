@@ -240,7 +240,8 @@ fn explicit_workspace_operations_work_in_an_empty_product_workbench(cx: &mut Tes
     let documents = install_globals(cx);
     let (filesystems, _) = memory_filesystems_with_provider();
     cx.set_global(ApplicationFileSystems(filesystems));
-    let window = cx.update(|cx| open_tab_transfer_window(cx).unwrap());
+    let opening = cx.update(open_tab_transfer_window);
+    let window = cx.foreground_executor().block_test(opening).unwrap();
     let window = cx
         .update_window(*window, |root, _, _| root.downcast::<KnotWindow>().unwrap())
         .unwrap();

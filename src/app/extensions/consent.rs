@@ -7,6 +7,7 @@
 //! open until the workbench opens, so quitting with the last window cannot
 //! fire in between; [`close`] ends it.
 
+use gpui::TaskExt as _;
 use gpui::{
     AnyWindowHandle, App, AppContext, Bounds, Context, ElementId, FocusHandle, Global,
     InteractiveElement, IntoElement, ParentElement, Render, StatefulInteractiveElement, Styled,
@@ -239,28 +240,27 @@ pub(crate) fn open(
 ) -> tokio::sync::oneshot::Receiver<Decisions> {
     let (sender, receiver) = tokio::sync::oneshot::channel();
     let bounds = Bounds::centered(None, size(px(760.), px(480.)), cx);
-    let handle = cx
-        .open_window(
-            WindowOptions {
-                window_bounds: Some(WindowBounds::Windowed(bounds)),
-                window_min_size: Some(size(px(560.), px(320.))),
-                ..Default::default()
-            },
-            |window, cx| {
-                let view = cx.new(|cx| EntitlementConsentView::new(packages, sender, cx));
-                let closing = view.downgrade();
-                window.on_window_should_close(cx, move |_, cx| {
-                    let _ = closing.update(cx, |view, cx| view.finish(false, cx));
-                    false
-                });
-                let focus = view.read(cx).focus.clone();
-                focus.focus(window, cx);
-                view
-            },
-        )
-        .expect("entitlement consent window must open");
-    cx.set_global(ApplicationConsentWindow(handle.into()));
-    cx.activate(true);
+    cx.open_window(
+        WindowOptions {
+            window_bounds: Some(WindowBounds::Windowed(bounds)),
+            window_min_size: Some(size(px(560.), px(320.))),
+            ..Default::default()
+        },
+        |window, cx| {
+            cx.set_global(ApplicationConsentWindow(window.window_handle()));
+            cx.activate(true);
+            let view = cx.new(|cx| EntitlementConsentView::new(packages, sender, cx));
+            let closing = view.downgrade();
+            window.on_window_should_close(cx, move |_, cx| {
+                let _ = closing.update(cx, |view, cx| view.finish(false, cx));
+                false
+            });
+            let focus = view.read(cx).focus.clone();
+            focus.focus(window, cx);
+            view
+        },
+    )
+    .detach_and_log_err(cx);
     receiver
 }
 
@@ -320,6 +320,7 @@ mod tests {
     }
 
     fn window(cx: &mut TestAppContext) -> gpui::WindowHandle<EntitlementConsentView> {
+        crate::test_support::settle(cx);
         cx.windows()[0]
             .downcast::<EntitlementConsentView>()
             .unwrap()

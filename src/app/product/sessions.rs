@@ -478,26 +478,18 @@ fn commit(
         }
     }
 
-    // Every destination window is created before anything changes, so a
-    // failed creation leaves the source windows intact.
-    let mut destinations = Vec::new();
-    for layout in &layouts {
-        let geometry = layout
-            .as_ref()
-            .and_then(|layout| layout.as_ref())
-            .and_then(|layout| layout.geometry.as_ref());
-        match launch::open_blank_window(geometry, cx) {
-            Ok(window) => destinations.push(CapturedWindow { window }),
-            Err(_) => {
-                for window in destinations {
-                    window.window.update(cx, |window, cx| {
-                        let _ = window.close_window(cx);
-                    });
-                }
-                return Err(AccessError::InvalidTarget.into());
+    let destinations = layouts
+        .iter()
+        .map(|layout| {
+            let geometry = layout
+                .as_ref()
+                .and_then(|layout| layout.as_ref())
+                .and_then(|layout| layout.geometry.as_ref());
+            CapturedWindow {
+                window: launch::open_blank_window(geometry, cx),
             }
-        }
-    }
+        })
+        .collect::<Vec<_>>();
 
     // Released windows close as any window does, stopping their terminals.
     for window in &released {

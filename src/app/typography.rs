@@ -56,6 +56,12 @@ pub(crate) fn report_missing_family(
     text: &TextSystem,
     cx: &mut App,
 ) {
+    // The test platform's text system lists no fonts and names every font
+    // after an arbitrary family it has resolved.
+    #[cfg(any(test, feature = "test-support"))]
+    if text.all_font_names().is_empty() {
+        return;
+    }
     report_replaced(
         scope,
         &settings.family,

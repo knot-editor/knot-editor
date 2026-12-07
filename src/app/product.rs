@@ -764,6 +764,9 @@ pub(crate) const EXTENSION_MEMORY_TITLE: &str = "Extension Memory";
 pub(crate) struct KnotWindow {
     workbench: Entity<Workbench>,
     native_window: Option<AnyWindowHandle>,
+    /// The window was activated before its native window opened, which
+    /// activates once it does.
+    activate_on_attach: bool,
     tab_drag: std::rc::Rc<RefCell<tab_drag::TabDragState>>,
     dock_resize: Option<DockResizeDrag>,
     slot_resize: Option<SlotResizeDrag>,
@@ -988,6 +991,7 @@ impl KnotWindow {
         Self {
             workbench,
             native_window: None,
+            activate_on_attach: false,
             tab_drag: Default::default(),
             dock_resize: None,
             slot_resize: None,
@@ -1041,8 +1045,9 @@ impl KnotWindow {
     }
 
     /// Bring the native window to the front once the current update ends.
-    fn activate_window(&self, cx: &mut Context<Self>) {
+    fn activate_window(&mut self, cx: &mut Context<Self>) {
         let Some(native_window) = self.native_window else {
+            self.activate_on_attach = true;
             #[cfg(any(test, feature = "test-support"))]
             {
                 cx.global::<ApplicationWindows>().activate(cx.entity_id());
@@ -1113,6 +1118,10 @@ impl KnotWindow {
             });
         }));
         self.follow_focus(cx);
+        crate::app::perf::window_attached(cx.entity_id(), native_window, cx);
+        if std::mem::take(&mut self.activate_on_attach) {
+            self.activate_window(cx);
+        }
     }
 
     /// Close the window without its native window.
@@ -1152,7 +1161,8 @@ impl KnotWindow {
         .map_err(|_| ProtectedCloseFailure::InvalidTarget)
     }
 
-    /// Show the window in `native_window` and report it to extensions.
+    /// Show the window in `native_window` and follow its activation,
+    /// appearance, and notices.
     fn observe_extension_host(&mut self, native_window: &mut Window, cx: &mut Context<Self>) {
         self.attach_window(native_window, cx);
         self.observe_window_bounds(native_window, cx);
@@ -1193,7 +1203,6 @@ impl KnotWindow {
             ),
         ];
         self.sync_notices(native_window, cx);
-        self.observe_application(cx);
     }
 
     /// Report the window to extensions as it changes and show their

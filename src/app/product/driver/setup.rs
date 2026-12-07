@@ -94,7 +94,8 @@ pub(crate) fn product_window(
     settle(cx);
     cx.update_window(native_window, |_, native_window, cx| {
         window.update(cx, |window, cx| {
-            window.observe_extension_host(native_window, cx)
+            window.observe_extension_host(native_window, cx);
+            window.observe_application(cx);
         });
         install_protected_window_close(&window, native_window, cx);
     })

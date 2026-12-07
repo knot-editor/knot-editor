@@ -36,43 +36,47 @@ fn pair(
                         .replace(0..0, &"dirty document\n".repeat(200))
                         .unwrap()
                 });
-                let handle = cx
-                    .open_window(
-                        WindowOptions {
-                            window_bounds: Some(WindowBounds::Windowed(Bounds::new(
-                                point(px(x), px(y)),
-                                size(px(640.), px(520.)),
-                            ))),
-                            ..Default::default()
-                        },
-                        |_, cx| {
-                            let workbench = cx.new(|cx| {
-                                let mut workbench =
-                                    Workbench::new_for_document(document, model.clone(), cx);
-                                let pane = workbench.focused_pane_id().unwrap();
-                                for _ in 1..count {
-                                    workbench
-                                        .open_tab_for_document(pane, document, model.clone(), cx)
-                                        .unwrap();
-                                }
+                cx.open_window(
+                    WindowOptions {
+                        window_bounds: Some(WindowBounds::Windowed(Bounds::new(
+                            point(px(x), px(y)),
+                            size(px(640.), px(520.)),
+                        ))),
+                        ..Default::default()
+                    },
+                    move |_, cx| {
+                        let workbench = cx.new(|cx| {
+                            let mut workbench =
+                                Workbench::new_for_document(document, model.clone(), cx);
+                            let pane = workbench.focused_pane_id().unwrap();
+                            for _ in 1..count {
                                 workbench
-                            });
-                            let window = cx.new(|cx| KnotWindow::new(workbench, cx));
-                            window.update(cx, |window, cx| window.focus_active_surface(cx));
-                            window
-                        },
-                    )
-                    .unwrap();
-                (
-                    cx.update_window(handle.into(), |_, native_window, _| {
-                        native_window.root::<KnotWindow>().flatten().unwrap()
-                    })
-                    .unwrap(),
-                    handle.into(),
+                                    .open_tab_for_document(pane, document, model.clone(), cx)
+                                    .unwrap();
+                            }
+                            workbench
+                        });
+                        let window = cx.new(|cx| KnotWindow::new(workbench, cx));
+                        window.update(cx, |window, cx| window.focus_active_surface(cx));
+                        window
+                    },
                 )
             })
             .collect::<Vec<_>>()
     });
+    let shells = shells
+        .into_iter()
+        .map(|opening| {
+            let handle = cx.foreground_executor().block_test(opening).unwrap();
+            (
+                cx.update_window(handle.into(), |_, native_window, _| {
+                    native_window.root::<KnotWindow>().flatten().unwrap()
+                })
+                .unwrap(),
+                AnyWindowHandle::from(handle),
+            )
+        })
+        .collect::<Vec<_>>();
     settle(cx);
     (
         shells[0].0.clone(),
@@ -456,7 +460,7 @@ fn failed_tear_out_and_stale_or_closed_drop_preserve_source(cx: &mut TestAppCont
             active,
             DropAction::TearOut(point(px(1200.), px(900.))),
             cx,
-            |_, _| anyhow::bail!("test window creation failure"),
+            |_, _| gpui::Task::ready(Err(anyhow::anyhow!("test window creation failure"))),
         );
     });
     visual.read(|cx| {

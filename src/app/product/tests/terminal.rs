@@ -15,12 +15,14 @@ fn capture_active_tab(window: &Entity<KnotWindow>, cx: &TestAppContext) -> TabRe
     })
 }
 
-fn relocate_to_new_window(
+async fn relocate_to_new_window(
     window: &Entity<KnotWindow>,
     native_window: gpui::AnyWindowHandle,
     source: &TabRelocationSource,
     cx: &mut TestAppContext,
-    create_destination: impl FnOnce(&mut gpui::App) -> anyhow::Result<gpui::WindowHandle<KnotWindow>>,
+    create_destination: impl FnOnce(
+        &mut gpui::App,
+    ) -> gpui::Task<anyhow::Result<gpui::WindowHandle<KnotWindow>>>,
 ) -> CommandOutcome {
     cx.update_window(native_window, |_, _, cx| {
         window.update(cx, |window, cx| {
@@ -28,6 +30,7 @@ fn relocate_to_new_window(
         })
     })
     .unwrap()
+    .await
 }
 
 #[cfg(unix)]
@@ -828,7 +831,8 @@ async fn moving_terminal_keeps_its_session_and_source_window_close_does_not_stop
             &relocation,
             cx,
             open_tab_transfer_window
-        ),
+        )
+        .await,
         CommandOutcome::Completed
     );
     let destination_window = cx.read(|cx| {
@@ -953,8 +957,9 @@ async fn failed_terminal_destination_leaves_source_attached(cx: &mut TestAppCont
     );
     let relocation = capture_active_tab(&window, cx);
     let outcome = relocate_to_new_window(&window, native_window, &relocation, cx, |_| {
-        anyhow::bail!("simulated window creation failure")
-    });
+        gpui::Task::ready(Err(anyhow::anyhow!("simulated window creation failure")))
+    })
+    .await;
     assert!(matches!(outcome, CommandOutcome::HandlerFailure { .. }));
     cx.read(|cx| {
         let window = window.read(cx);
@@ -990,12 +995,16 @@ async fn vanished_terminal_destination_leaves_source_attached(cx: &mut TestAppCo
     );
     let relocation = capture_active_tab(&window, cx);
     let outcome = relocate_to_new_window(&window, native_window, &relocation, cx, |cx| {
-        let destination = open_tab_transfer_window(cx)?;
-        cx.update_window(destination.into(), |_, native_window, _| {
-            native_window.remove_window()
-        })?;
-        Ok(destination)
-    });
+        let opening = open_tab_transfer_window(cx);
+        cx.spawn(async move |cx| {
+            let destination = opening.await?;
+            cx.update_window(destination.into(), |_, native_window, _| {
+                native_window.remove_window()
+            })?;
+            Ok(destination)
+        })
+    })
+    .await;
     assert_eq!(outcome, CommandOutcome::InvalidTarget);
     cx.read(|cx| {
         let window = window.read(cx);
@@ -1044,7 +1053,8 @@ async fn stale_terminal_relocation_is_rejected(cx: &mut TestAppContext) {
             &relocation,
             cx,
             open_tab_transfer_window
-        ),
+        )
+        .await,
         CommandOutcome::InvalidTarget
     );
     cx.read(|cx| assert_eq!(cx.windows().len(), 1));
@@ -1112,7 +1122,8 @@ async fn process_exit_during_terminal_handoff_keeps_final_grid(cx: &mut TestAppC
         // the foreground cannot observe that, so give it time.
         thread::sleep(Duration::from_millis(100));
         open_tab_transfer_window(cx)
-    });
+    })
+    .await;
     assert_eq!(outcome, CommandOutcome::Completed);
     wait_until(cx, |cx| {
         cx.read(|cx| {

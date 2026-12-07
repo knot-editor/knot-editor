@@ -4,7 +4,7 @@
 
 use std::{collections::HashSet, ffi::OsStr};
 
-use gpui::{AnyWindowHandle, App, AppContext as _, Global};
+use gpui::{App, EntityId, Global, Window};
 
 /// The environment variable that quits Knot once the focused window has
 /// painted its first frame and every file launch named has shown: any value
@@ -19,6 +19,8 @@ pub(crate) struct ApplicationPerf {
     window_painted: bool,
     /// The resource URIs of the files launch named that no frame showed yet.
     documents: HashSet<String>,
+    /// The window whose first frame is logged once its native window opens.
+    awaiting: Option<EntityId>,
     quitting: bool,
 }
 
@@ -52,23 +54,35 @@ fn quit_requested(value: Option<&OsStr>) -> bool {
     value.is_some_and(|value| !value.is_empty() && value != "0")
 }
 
-/// Log the first frame `window` paints once launch has committed its windows.
-/// With the quit switch set, quit once that frame and a frame showing each
-/// of `documents`, the resource URIs of the files launch named, have painted.
-pub(crate) fn after_first_frame(window: AnyWindowHandle, documents: Vec<String>, cx: &mut App) {
-    if let Some(perf) = cx.try_global::<ApplicationPerf>()
-        && perf.quit_after_first_frame
-    {
-        cx.global_mut::<ApplicationPerf>().documents = documents.into_iter().collect();
+/// Log the first frame `window` paints once launch has committed its windows
+/// and its native window has opened. With the quit switch set, quit once that
+/// frame and a frame showing each of `documents`, the resource URIs of the
+/// files launch named, have painted.
+pub(crate) fn after_first_frame(window: EntityId, documents: Vec<String>, cx: &mut App) {
+    if !cx.has_global::<ApplicationPerf>() {
+        return;
     }
-    let _ = cx.update_window(window, |_, window, _| {
-        window.on_next_frame(|_, cx| {
-            knot_model::perf::milestone("first frame painted");
-            if cx.has_global::<ApplicationPerf>() {
-                cx.global_mut::<ApplicationPerf>().window_painted = true;
-                quit_when_painted(cx);
-            }
-        });
+    let perf = cx.global_mut::<ApplicationPerf>();
+    if perf.quit_after_first_frame {
+        perf.documents = documents.into_iter().collect();
+    }
+    perf.awaiting = Some(window);
+}
+
+/// Watch the first frame of `window`, whose native window has just opened,
+/// when launch awaits it.
+pub(crate) fn window_attached(window: EntityId, native_window: &mut Window, cx: &mut App) {
+    if cx
+        .try_global::<ApplicationPerf>()
+        .is_none_or(|perf| perf.awaiting != Some(window))
+    {
+        return;
+    }
+    cx.global_mut::<ApplicationPerf>().awaiting = None;
+    native_window.on_next_frame(|_, cx| {
+        knot_model::perf::milestone("first frame painted");
+        cx.global_mut::<ApplicationPerf>().window_painted = true;
+        quit_when_painted(cx);
     });
 }
 

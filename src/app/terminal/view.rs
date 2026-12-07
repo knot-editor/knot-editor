@@ -908,14 +908,6 @@ struct TerminalElement {
     entity: Entity<TerminalView>,
 }
 
-impl IntoElement for TerminalElement {
-    type Element = Self;
-
-    fn into_element(self) -> Self::Element {
-        self
-    }
-}
-
 struct RenderCell {
     line: usize,
     column: usize,

@@ -181,20 +181,41 @@ impl KnotWindow {
         CommandOutcome::Completed
     }
 
+    /// Move a tab into a window that `create_destination` opens. The native
+    /// window opens on a later foreground turn, so the relocation completes
+    /// once it has, revalidating the source.
     pub(super) fn relocate_tab_to_new_window_with(
         &mut self,
         source: &TabRelocationSource,
         cx: &mut Context<Self>,
-        create_destination: impl FnOnce(&mut App) -> anyhow::Result<WindowHandle<KnotWindow>>,
-    ) -> CommandOutcome {
+        create_destination: impl FnOnce(&mut App) -> Task<anyhow::Result<WindowHandle<KnotWindow>>>,
+    ) -> Task<CommandOutcome> {
         if !self.relocation_is_live(source, cx) {
-            return CommandOutcome::InvalidTarget;
+            return Task::ready(CommandOutcome::InvalidTarget);
         }
         if matches!(source.tab.tab.surface, TabSurfaceId::Tool(_)) {
-            return CommandOutcome::Unavailable;
+            return Task::ready(CommandOutcome::Unavailable);
         }
         let existing = cx.windows();
-        let Ok(destination) = create_destination(cx) else {
+        let opening = create_destination(cx);
+        let source = source.clone();
+        cx.spawn(async move |this, cx| {
+            let destination = opening.await;
+            this.update(cx, |this, cx| {
+                this.relocate_tab_to_opened_window(&source, &existing, destination, cx)
+            })
+            .unwrap_or(CommandOutcome::InvalidTarget)
+        })
+    }
+
+    fn relocate_tab_to_opened_window(
+        &mut self,
+        source: &TabRelocationSource,
+        existing: &[AnyWindowHandle],
+        destination: anyhow::Result<WindowHandle<KnotWindow>>,
+        cx: &mut Context<Self>,
+    ) -> CommandOutcome {
+        let Ok(destination) = destination else {
             self.raise_notice(
                 Severity::Error,
                 "Could not create destination window",
@@ -210,7 +231,10 @@ impl KnotWindow {
         if existing.contains(&destination_window) {
             return CommandOutcome::InvalidTarget;
         }
-        let window = destination.entity(cx).ok();
+        let window = destination
+            .entity(cx)
+            .ok()
+            .filter(|_| self.relocation_is_live(source, cx));
         let outcome = if let Some(window) = window {
             let workbench = window.read(cx).workbench.downgrade();
             self.relocate_tab_to(

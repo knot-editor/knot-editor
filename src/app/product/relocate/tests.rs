@@ -39,7 +39,7 @@ fn target(
 }
 
 #[gpui::test]
-fn dirty_last_document_view_moves_to_new_window_without_closure(cx: &mut TestAppContext) {
+async fn dirty_last_document_view_moves_to_new_window_without_closure(cx: &mut TestAppContext) {
     let documents = install_globals(cx);
     let document = cx.update(|cx| create_untitled_document(&documents, cx));
     let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
@@ -86,7 +86,8 @@ fn dirty_last_document_view_moves_to_new_window_without_closure(cx: &mut TestApp
                 window.relocate_tab_to_new_window_with(&origin, cx, open_tab_transfer_window)
             })
         })
-        .unwrap();
+        .unwrap()
+        .await;
     assert_eq!(outcome, CommandOutcome::Completed);
     let destination_window = *cx
         .windows()
@@ -229,7 +230,9 @@ fn abandoning_an_inactive_tab_capture_keeps_focus_and_document_ownership(cx: &mu
 }
 
 #[gpui::test]
-fn failed_creation_and_stale_or_closed_destination_leave_source_intact(cx: &mut TestAppContext) {
+async fn failed_creation_and_stale_or_closed_destination_leave_source_intact(
+    cx: &mut TestAppContext,
+) {
     let documents = install_globals(cx);
     let document = cx.update(|cx| create_untitled_document(&documents, cx));
     let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
@@ -242,11 +245,12 @@ fn failed_creation_and_stale_or_closed_destination_leave_source_intact(cx: &mut 
         .update_window(source_window, |_, _, cx| {
             source.update(cx, |window, cx| {
                 window.relocate_tab_to_new_window_with(&origin, cx, |_| {
-                    anyhow::bail!("creation failed")
+                    gpui::Task::ready(Err(anyhow::anyhow!("creation failed")))
                 })
             })
         })
-        .unwrap();
+        .unwrap()
+        .await;
     assert!(matches!(outcome, CommandOutcome::HandlerFailure { .. }));
     destination.update(cx, |window, cx| {
         window.workbench.update(cx, |workbench, cx| {
@@ -282,7 +286,7 @@ fn failed_creation_and_stale_or_closed_destination_leave_source_intact(cx: &mut 
 }
 
 #[gpui::test]
-fn source_replaced_during_window_creation_rejects_move_and_cleans_destination(
+async fn source_replaced_during_window_creation_rejects_move_and_cleans_destination(
     cx: &mut TestAppContext,
 ) {
     let documents = install_globals(cx);
@@ -295,7 +299,7 @@ fn source_replaced_during_window_creation_rejects_move_and_cleans_destination(
         .update_window(source_window, |_, _, cx| {
             source.update(cx, |window, cx| {
                 window.relocate_tab_to_new_window_with(&origin, cx, |cx| {
-                    let destination = open_tab_transfer_window(cx)?;
+                    let destination = open_tab_transfer_window(cx);
                     workbench.update(cx, |workbench, cx| {
                         workbench.replace_tab_document(
                             origin.tab.tab.pane_id,
@@ -305,11 +309,12 @@ fn source_replaced_during_window_creation_rejects_move_and_cleans_destination(
                             cx,
                         )
                     });
-                    Ok(destination)
+                    destination
                 })
             })
         })
-        .unwrap();
+        .unwrap()
+        .await;
     assert_eq!(outcome, CommandOutcome::InvalidTarget);
     assert!(cx.windows() == vec![source_window]);
     cx.read(|cx| assert_eq!(source.read(cx).workbench.read(cx).view_count(document), 1));
@@ -449,7 +454,9 @@ fn terminal_moves_within_window_then_hands_off_into_existing_window(cx: &mut Tes
 }
 
 #[gpui::test]
-fn tool_tear_out_and_cross_window_transfer_cancel_without_new_window(cx: &mut TestAppContext) {
+async fn tool_tear_out_and_cross_window_transfer_cancel_without_new_window(
+    cx: &mut TestAppContext,
+) {
     let documents = install_globals(cx);
     let document = cx.update(|cx| create_untitled_document(&documents, cx));
     let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
@@ -479,7 +486,8 @@ fn tool_tear_out_and_cross_window_transfer_cancel_without_new_window(cx: &mut Te
                 })
             })
         })
-        .unwrap();
+        .unwrap()
+        .await;
     assert_eq!(outcome, CommandOutcome::Unavailable);
     let target = cx.read(|cx| target(&destination, TabMovePlacement::End, cx));
     let outcome = cx

@@ -71,8 +71,7 @@ pub(super) fn open_product_window_with(
             ..Default::default()
         },
         cx,
-    )
-    .expect("a window must open");
+    );
     if let Some(notice) = notice {
         window.update(cx, |window, cx| notice.raise(window, cx));
     }
@@ -83,11 +82,7 @@ pub(super) fn open_product_window_with(
 /// which still reports it to extensions and activates it as a focused native
 /// window would be. This is the single place startup and the window commands
 /// open a window.
-pub(super) fn show_window(
-    window: Entity<KnotWindow>,
-    options: WindowOptions,
-    cx: &mut App,
-) -> anyhow::Result<()> {
+pub(super) fn show_window(window: Entity<KnotWindow>, options: WindowOptions, cx: &mut App) {
     #[cfg(any(test, feature = "test-support"))]
     if let Some(headless) = cx.try_global::<HeadlessWindows>() {
         headless.0.borrow_mut().push(window.clone());
@@ -97,19 +92,20 @@ pub(super) fn show_window(
                 window.activate(cx);
             }
         });
-        return Ok(());
+        return;
     }
-    show_native_window(window, options, cx).map(drop)
+    show_native_window(window, options, cx).detach_and_log_err(cx);
 }
 
-/// Open a native window that shows `window`; closing it ends the window, and
-/// one that fails to open ends it at once.
+/// Open a native window that shows `window` on the next foreground turn;
+/// closing it ends the window, and one that fails to open ends it.
 pub(super) fn show_native_window(
     window: Entity<KnotWindow>,
     options: WindowOptions,
     cx: &mut App,
-) -> anyhow::Result<WindowHandle<KnotWindow>> {
-    let native_window = cx.open_window(options, {
+) -> Task<anyhow::Result<WindowHandle<KnotWindow>>> {
+    window.update(cx, |window, cx| window.observe_application(cx));
+    let opening = cx.open_window(options, {
         let window = window.clone();
         move |native_window, cx| {
             window.update(cx, |window, cx| {
@@ -119,14 +115,19 @@ pub(super) fn show_native_window(
             window
         }
     });
-    if native_window.is_err() {
-        window.update(cx, |window, cx| window.end(cx));
-    }
-    native_window
+    cx.spawn(async move |cx| {
+        let native_window = opening.await;
+        if native_window.is_err() {
+            cx.update(|cx| window.update(cx, |window, cx| window.end(cx)));
+        }
+        native_window
+    })
 }
 
 #[cfg(test)]
-pub(super) fn open_tab_transfer_window(cx: &mut App) -> anyhow::Result<WindowHandle<KnotWindow>> {
+pub(super) fn open_tab_transfer_window(
+    cx: &mut App,
+) -> Task<anyhow::Result<WindowHandle<KnotWindow>>> {
     let bounds = Bounds::centered(None, size(px(1000.), px(720.)), cx);
     open_tab_transfer_window_with_bounds(bounds, cx)
 }
@@ -134,7 +135,7 @@ pub(super) fn open_tab_transfer_window(cx: &mut App) -> anyhow::Result<WindowHan
 pub(super) fn open_tab_tear_out_window(
     pointer: Point<Pixels>,
     cx: &mut App,
-) -> anyhow::Result<WindowHandle<KnotWindow>> {
+) -> Task<anyhow::Result<WindowHandle<KnotWindow>>> {
     let mut bounds = Bounds::new(
         pointer - point(px(140.), px(40.)),
         size(px(1000.), px(720.)),
@@ -164,7 +165,7 @@ pub(super) fn open_tab_tear_out_window(
 pub(super) fn open_tab_transfer_window_with_bounds(
     bounds: Bounds<Pixels>,
     cx: &mut App,
-) -> anyhow::Result<WindowHandle<KnotWindow>> {
+) -> Task<anyhow::Result<WindowHandle<KnotWindow>>> {
     let workbench = cx.new(|_| Workbench::empty());
     let window = cx.new(|cx| KnotWindow::new(workbench, cx));
     show_native_window(
@@ -187,7 +188,7 @@ pub(super) fn open_tab_transfer_window_with_bounds(
 pub(super) fn open_blank_window(
     geometry: Option<&crate::app::window_layout::WindowGeometry>,
     cx: &mut App,
-) -> anyhow::Result<Entity<KnotWindow>> {
+) -> Entity<KnotWindow> {
     let (window_bounds, display_id) = match geometry {
         Some(geometry) => restored_bounds(geometry, cx),
         None => (
@@ -208,8 +209,8 @@ pub(super) fn open_blank_window(
             ..Default::default()
         },
         cx,
-    )?;
-    Ok(window)
+    );
+    window
 }
 
 /// Saved geometry fitted to the connected displays, as window options.
@@ -527,11 +528,8 @@ fn open_launch_windows(
     crate::app::extensions::host::launched(cx);
     cx.activate(true);
     knot_model::perf::milestone("startup windows committed");
-    if let Some(focused) = focus
-        .or_else(|| windows_by_activation(cx).into_iter().next())
-        .and_then(|window| native_window(window.entity_id(), cx))
-    {
-        crate::app::perf::after_first_frame(focused, launch_documents, cx);
+    if let Some(focused) = focus.or_else(|| windows_by_activation(cx).into_iter().next()) {
+        crate::app::perf::after_first_frame(focused.entity_id(), launch_documents, cx);
     }
 }
 

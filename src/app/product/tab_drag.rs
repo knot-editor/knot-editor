@@ -429,7 +429,7 @@ fn commit_drop_with(
     active: ActiveTabDrag,
     action: DropAction,
     cx: &mut App,
-    create: impl FnOnce(Point<Pixels>, &mut App) -> anyhow::Result<WindowHandle<KnotWindow>>,
+    create: impl FnOnce(Point<Pixels>, &mut App) -> Task<anyhow::Result<WindowHandle<KnotWindow>>>,
 ) {
     let _ = cx.update_window(active.native_window, |_, native_window, cx| {
         if native_window
@@ -449,7 +449,8 @@ fn commit_drop_with(
             }
             DropAction::TearOut(pointer) => {
                 window
-                    .relocate_tab_to_new_window_with(&active.source, cx, |cx| create(pointer, cx));
+                    .relocate_tab_to_new_window_with(&active.source, cx, |cx| create(pointer, cx))
+                    .detach();
             }
             DropAction::Invalid => {}
         });

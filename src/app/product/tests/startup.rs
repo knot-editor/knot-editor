@@ -113,6 +113,7 @@ fn personal_config_gates_product_windows_and_keeps_extension_failures_independen
     assert!(text.contains("- `@example/bad`"), "{text}");
     assert!(text.contains("- `@example/good`"), "{text}");
     cx.update(|cx| super::super::dispatch_launch_request(None, cx));
+    settle(cx);
     assert_eq!(cx.windows().len(), 2);
     let later = *cx
         .windows()

@@ -669,7 +669,8 @@ fn empty_workbench_and_clean_untitled_documents_keep_their_actual_metadata(
 ) {
     let documents = install_globals(cx);
     let host = cx.update(extensions::host::install);
-    let handle = cx.update(open_tab_transfer_window).unwrap();
+    let opening = cx.update(open_tab_transfer_window);
+    let handle = cx.foreground_executor().block_test(opening).unwrap();
     let native_window = handle.into();
     let opened = take_events(&host, cx);
     assert!(opened.iter().any(|event| matches!(&event.change, ApplicationChange::WindowOpened { window } if window.panes.is_empty() && window.current_target.is_none())));
@@ -748,7 +749,8 @@ fn deactivation_publishes_null_targets_without_repaint_events(cx: &mut TestAppCo
     });
     visual.update(|native_window, cx| {
         window.update(cx, |window, cx| {
-            window.observe_extension_host(native_window, cx)
+            window.observe_extension_host(native_window, cx);
+            window.observe_application(cx);
         })
     });
     visual.refresh().unwrap();

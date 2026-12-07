@@ -1,6 +1,7 @@
 //! Native fatal personal configuration diagnostic window.
 
 use crate::app::convert::ThemePaint as _;
+use gpui::TaskExt as _;
 use gpui::prelude::FluentBuilder;
 use gpui::{
     App, AppContext, Bounds, ClipboardItem, Context, FocusHandle, InteractiveElement, IntoElement,
@@ -132,6 +133,7 @@ pub(crate) fn open(diagnostic: ConfigDiagnostic, cx: &mut App) {
             ..Default::default()
         },
         |window, cx| {
+            cx.activate(true);
             window.on_window_should_close(cx, |_, _| false);
             let view = cx.new(|cx| PersonalConfigErrorView::new(diagnostic, cx));
             let focus = view.read(cx).focus.clone();
@@ -139,8 +141,7 @@ pub(crate) fn open(diagnostic: ConfigDiagnostic, cx: &mut App) {
             view
         },
     )
-    .expect("personal configuration error window must open");
-    cx.activate(true);
+    .detach_and_log_err(cx);
 }
 
 #[cfg(test)]
@@ -165,6 +166,7 @@ mod tests {
     fn quit_command_is_bound_in_the_error_window(cx: &mut TestAppContext) {
         cx.update(bind_product_keys);
         cx.update(|cx| open(diagnostic(), cx));
+        crate::test_support::settle(cx);
         let window = cx.windows()[0]
             .downcast::<PersonalConfigErrorView>()
             .unwrap();
