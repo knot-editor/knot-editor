@@ -75,8 +75,10 @@ caches, while pushes and scheduled runs can save them. A newer run for the same
 branch cancels an older run.
 
 The workflow has read-only repository permissions and pins external actions to
-commits. [Dependabot](../.github/dependabot.yml) checks for action updates
-weekly.
+commits. [Dependabot](../.github/dependabot.yml) groups weekly patch bumps of
+direct Cargo dependencies and checks action updates weekly; minor and major
+Cargo bumps arrive ungrouped monthly. Transitive advisories are covered by the
+audit workflow's weekly scan.
 
 ## Application log
 

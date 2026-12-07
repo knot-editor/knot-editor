@@ -1,20 +1,29 @@
 version: 2
 updates:
+  # Patch bumps of direct dependencies: compatible by convention, so they
+  # stay in one small weekly PR that is usually a one-click merge.
   - package-ecosystem: cargo
     directory: /
     schedule:
       interval: weekly
-    # Indirect dependencies matter here: advisories reach the product through
-    # gpui's tree (for example rustls-webpki), not only through Cargo.toml.
     allow:
-      - dependency-type: all
+      - dependency-type: direct
     groups:
-      cargo:
+      cargo-patch:
         patterns:
           - "*"
         update-types:
-          - minor
           - patch
+  # Minor and major bumps can break (especially 0.x minors), so they stay
+  # ungrouped and monthly: one PR per bump, pointing at its culprit.
+  # Transitive advisories (for example via gpui's tree) are covered by the
+  # weekly cargo-audit run, not by bumping the lockfile directly.
+  - package-ecosystem: cargo
+    directory: /
+    schedule:
+      interval: monthly
+    allow:
+      - dependency-type: direct
   - package-ecosystem: github-actions
     directory: /
     schedule:
