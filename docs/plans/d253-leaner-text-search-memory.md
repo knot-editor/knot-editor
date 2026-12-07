@@ -93,7 +93,14 @@ Bench command (used by later gates), under `/usr/bin/time -l`, with and
 without `--index`:
 `cargo run --release -p knot-model --example grep_bench -- ~/src/linux mutex_lock -F --index`
 
-### 2. Stream of file batches into `visit_files` 🚧
+### 2. Stream of file batches into `visit_files` ✅
+
+Text search sends `FileBatch`es (directory URI and file names) as a stream to
+`visit_files`; `FileIndex::batches` and `files::walk_batches` produce them.
+The visitor takes a reader instead of the file's bytes: with whole-file
+reads, workers pulling neighbouring files read the kernel's runs of 5–20 MB
+headers together and peaked at 220–240 MiB. See the
+[architecture](../architecture/documents-and-persistence.md#workspace-text-search).
 
 Peaks (median of 5 runs, MiB; list and search seconds of one run). Single
 runs of the same binary vary by up to 70 MiB, so compare medians:
@@ -104,42 +111,6 @@ runs of the same binary vary by up to 70 MiB, so compare medians:
 | `-F -w xyzzy_nomatch`, 0 lines | 36 (0.29 + 1.18 s) | 29 (0.27 + 0.96 s) |
 | `-F mutex_lock`, 25k lines | 42 (0.32 + 0.95 s) | 35 (0.29 + 0.94 s) |
 | `-F -i static`, 100k lines (capped) | 57 (0.33 + 0.22 s) | 51 (0.30 + 0.32 s) |
-
-Scope decision: the visitor takes a reader instead of the file's bytes. With
-whole-file reads, the rayon workers pulling neighbouring files at once read
-the kernel's runs of 5–20 MB headers together and peaked at 220–240 MiB;
-streaming reads remove that, and the index path already meets the outcome's
-targets.
-
-Deliverables: a `FileBatch` type (directory URI and file names), and
-`FileSystemProvider::visit_files` taking a stream of batches, in both the
-default implementation and `LocalFileSystemProvider`. The visitor still
-receives the file's URI. `search_text_in` takes batches: it applies the
-filter and the unsaved lookup per batch and computes `path` only for files
-that matched. A `FileIndex` method returns the batches below a directory.
-The disk path still walks first and splits the entries into batches. The
-handler uses the index batches. Update the
-[architecture](../architecture/documents-and-persistence.md#workspace-text-search)
-text.
-
-Validation: the existing `text_search` tests and the provider's
-`visit_files_reads_each_file_until_the_visitor_stops` test, adapted. A test
-that index batches and walk batches name the same files. The product test in
-`src/app/product/tests/files.rs` still passes. Measure both bench modes.
-
-Review gate: the bench commands from checkpoint 1; peaks recorded here.
-
-**Implementation context:** `crates/knot-model/src/filesystem/mod.rs`
-(`FileVisitor`, `visit_files` default, `VISIT_CONCURRENCY`),
-`crates/knot-model/src/filesystem/local.rs` (`visit_files`: normalize the
-directory once, join names; rayon `par_bridge` over a bounded channel),
-`crates/knot-model/src/files/text_search.rs` (`search_text_in`, `Job::visit`,
-`admits`), `crates/knot-model/src/files/index.rs` (next to `walk` and
-`collect_files`), and `src/app/extensions/host/handlers.rs`
-(`search_text_in_directories`).
-
-**Model:** Opus. Changes a provider contract across threads, with early stop
-and backpressure.
 
 ### 3. Walk and search in one pass
 
