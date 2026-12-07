@@ -162,27 +162,12 @@ The spike code is parked on the local branch `spike/d021-web-view`.
 - Not exercised: divider drags (they use the same prepaint path as resize
   and splits) and moving between displays with different scale factors.
 
-### 2. gpui upgrade 🚧
+### 2. gpui upgrade ✅
 
-Upgrade gpui-pre and its platform crate to 0.3.16, and gpui-component and
-gpui-kit-assets to 0.13, on main as a general version update.
-
-- `open_window` now returns a task that opens the window on a later
-  foreground turn. Product windows open fire-and-forget, since the
-  `KnotWindow` entity is their identity; tab tear-out awaits the native
-  window, then revalidates the source before relocating. A window observes
-  the application when it is shown, so session layouts find its tools; an
-  activation before the native window opens applies once it attaches; and
-  the startup first-frame milestone waits for the focused window to attach.
-- `Element` types get `IntoElement` from a blanket implementation.
-- gpui-component probes a missing font family at init, and the test text
-  system names fonts after an arbitrary resolved family, so test builds
-  skip the views' missing-font check when the text system lists no fonts.
-
-**Validation:** `just check`.
-**Review gate:** smoke-test the app: open windows, split panes, tear a tab out
-into a new window, open the palette and a terminal.
-**Model:** Opus.
+Landed on main as a general version update: gpui-pre 0.3.16, gpui-component
+and gpui-kit-assets 0.13. `open_window` now opens on a later foreground turn,
+so product windows open without waiting and tab tear-out awaits the native
+window. Smoke-tested manually on macOS.
 
 ### 3. gpui-webview spike
 
