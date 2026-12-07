@@ -92,12 +92,12 @@ The page follows the application zoom through wry's `zoom`.
 ## Deferred decisions
 
 - Whether to upgrade to gpui-pre 0.3.16 and gpui-kit 0.13 and build on
-  `gpui-webview` instead of a Knot wry layer. Decide at the checkpoint 1
+  `gpui-webview` instead of a Knot wry layer. Decide at the checkpoint 2
   review.
 
 ## Checkpoints
 
-### 1. macOS spike 🚧
+### 1. macOS spike ✅
 
 Prove the approach on a throwaway branch: a hardcoded wry child view painted
 inside a composite member. Record the findings in this plan, update the later
@@ -144,7 +144,7 @@ The spike code is parked on the local branch `spike/d021-web-view`.
 - Keys: a local key-down monitor calls the window's key routing
   synchronously and decides in under 2 ms. Unclaimed keys (text, arrows)
   reach the page; ⌘⇧P opened the palette and never reached it. Three gaps
-  remain for checkpoint 6:
+  remain for checkpoint 7:
   - Keys of a broken sequence (⌘K then x) are swallowed. They must be kept
     as their original `NSEvent`s and replayed into the page.
   - The keymap claims ⌘A, ⌘C, ⌘V, and the other edit keys, so the page never
@@ -164,7 +164,26 @@ The spike code is parked on the local branch `spike/d021-web-view`.
 - Not exercised: divider drags (they use the same prepaint path as resize
   and splits) and moving between displays with different scale factors.
 
-### 2. Web view handle and layout member, headless
+### 2. gpui-webview spike
+
+Repeat the spike on `gpui-webview` to decide whether Knot builds on it. On the
+spike branch, upgrade gpui-pre and its platform crate to 0.3.16 and
+gpui-component and gpui-kit-assets to 0.13, add `gpui-webview`, and replace
+the spike's native layer with its `WebView`. Record the findings here, update
+the later checkpoints, and discard the code.
+
+- How much the upgrade breaks, and whether it lands on main on its own.
+- Its element under Knot's layout: bounds, clipping, and the frame-end hiding.
+- Its click monitor beside Knot's key monitor, focus in and out, and its edit
+  commands against Knot's keymap.
+- Snapshots and corner masking through `raw()`.
+
+**Validation:** manual only; findings written here.
+**Review gate:** the user reads the findings and decides whether to adopt
+`gpui-webview`.
+**Model:** Opus — this checkpoint decides the platform layer.
+
+### 3. Web view handle and layout member, headless
 
 The API and layout plumbing, with a placeholder painted instead of a page.
 
@@ -193,7 +212,7 @@ web member next to an editor; the placeholder shows, focus moves between
 the members, and closing the composite disposes the handle.
 **Model:** Opus — handle lifecycle and layout reuse invariants.
 
-### 3. Native view on macOS
+### 4. Native view on macOS
 
 `knot-webview` with wry, attached to the entity on macOS.
 
@@ -215,12 +234,12 @@ before delivering IPC messages on the foreground.
 
 **Validation:** unit tests for the message bridge script and the model
 state; `just check`.
-**Review gate:** the checkpoint 2 Try: command shows a real page that echoes
+**Review gate:** the checkpoint 3 Try: command shows a real page that echoes
 messages; splitting, switching tabs, and hiding the tool window behave
 correctly.
 **Model:** Opus — native view lifecycle under gpui's frame model.
 
-### 4. Linux X11 and the Wayland error
+### 5. Linux X11 and the Wayland error
 
 - GTK initialized and pumped beside gpui's event loop; child views on X11, with
   bounds, visibility, and messages as on macOS; the Wayland error painted in the member.
@@ -239,7 +258,7 @@ on Wayland.
 error under Wayland.
 **Model:** Opus — integrating a second event loop.
 
-### 5. Windows smoke check
+### 6. Windows smoke check
 
 - WebView2 child view with bounds, visibility, and messages as on macOS.
 
@@ -252,7 +271,7 @@ outside an app update.
 **Review gate:** smoke-check the Try: composite on Windows.
 **Model:** Sonnet.
 
-### 6. Focus and key routing
+### 7. Focus and key routing
 
 - Knot focus moves native first responder to and from the web view; a click
   in the page focuses its leaf.
@@ -276,7 +295,7 @@ inside the page, typing in a page `<input>` works, and arrow keys scroll the
 page, on macOS and smoke-checked on Windows and X11.
 **Model:** Opus — key routing invariants.
 
-### 7. Overlays over the web view
+### 8. Overlays over the web view
 
 - Track gpui overlay rectangles per window. When one starts to intersect a
   web view, request a snapshot while the live view still shows. Once it
@@ -296,7 +315,7 @@ page; drag a tab across it,
 on macOS and smoke-checked on Windows and X11.
 **Model:** Sonnet.
 
-### 8. `knot://` scheme and sandbox
+### 9. `knot://` scheme and sandbox
 
 - Page HTML served over `knot://` with the CSP header; `setHtml` reloads
   through the scheme.
@@ -313,14 +332,14 @@ on macOS and smoke-checked on Windows and X11.
 `onLink`), and a `window.open` (blocked).
 **Model:** Sonnet.
 
-### 9. Package assets
+### 10. Package assets
 
 - A package's `assets/` folder served under its origin: from disk for
   installed packages, embedded for bundled ones.
 
 **Implementation context:** `crates/knot-bundled` (`BundledSource` gains
 assets, and its build helper embeds `assets/`); installed package discovery
-under `src/app/extensions`; serving in the scheme handler from checkpoint 8.
+under `src/app/extensions`; serving in the scheme handler from checkpoint 9.
 
 **Validation:** build-helper and discovery tests; scheme tests for serving an
 asset and rejecting paths outside the folder.
@@ -328,7 +347,7 @@ asset and rejecting paths outside the folder.
 config's or a test package's `assets/`.
 **Model:** Sonnet.
 
-### 10. Resource roots
+### 11. Resource roots
 
 - `roots` in `create`; `knot://` URLs under a root read through resource
   providers; anything outside the roots is refused.
@@ -341,14 +360,14 @@ through the existing resource providers (see
 **Review gate:** the Try: page shows an image from the workspace folder.
 **Model:** Sonnet.
 
-### 11. `network` entitlement and remote content
+### 12. `network` entitlement and remote content
 
 - `Entitlement::Network` with its consent summary; `remote: true` widens the
   CSP and requires the entitlement.
 
 **Implementation context:** `crates/knot-model/src/extensions/package.rs`
 (`Entitlement`), the consent and management surfaces that list entitlements,
-and the CSP builder from checkpoint 8. Update D222 in the roadmap to say the
+and the CSP builder from checkpoint 9. Update D222 in the roadmap to say the
 entitlement exists.
 
 **Validation:** entitlement parsing and consent tests; host test for the
@@ -357,7 +376,7 @@ entitlement exists.
 granted.
 **Model:** Sonnet.
 
-### 12. Documentation
+### 13. Documentation
 
 - Move the lasting design into the architecture references (semantic UI and
   composite views, extension host for the API and entitlement) and record the
