@@ -21,9 +21,11 @@ handle (gpui's `Window` implements `HasWindowHandle`). The system engine is
 used: WKWebView, WebView2, and WebKitGTK on X11. Chromium (CEF) was rejected
 because of its size. Offscreen WebKit for Linux (WPE, or WebKitGTK in a helper
 process) is the Wayland answer, but it is a second backend, so it is deferred
-to D273. gpui-component 0.5 shipped an experimental wry web view on the same
-principle and later removed it. The spike checks why before Knot depends on
-the approach.
+to D273. gpui-component's experimental wry web view did not die: it moved to
+the `gpui-webview` crate (longbridge/gpui-kit, `crates/webview`, wry 0.57) and
+is maintained. It builds on gpui-kit rather than Knot's gpui-pre, so Knot does
+not depend on it, but its macOS, X11, and Windows modules are the reference
+for the platform work.
 
 - `crates/knot-webview` (new leaf crate, no gpui) owns wry: creating a child
   view on a raw window handle, bounds, visibility, focus, scripts, the IPC
@@ -88,14 +90,13 @@ other key goes to the page. A click in the page focuses its leaf.
 ## Deferred decisions
 
 - Whether page zoom follows the application zoom or the composite's fixed
-  scale. Decide in checkpoint 3 from what the spike shows.
-- Snapshot latency: if snapshots are too slow for overlays that open on
-  typing (completion), fall back to hiding the view with a placeholder. The
-  spike measures this.
+  scale. The spike shows the page ignores the application zoom unless told;
+  the recommendation is to follow it with wry's `zoom`. Decide at the
+  checkpoint 1 review.
 
 ## Checkpoints
 
-### 1. macOS spike
+### 1. macOS spike 🚧
 
 Prove the approach on a throwaway branch: a hardcoded wry child view painted
 inside a composite member. Record the findings in this plan, update the later
@@ -122,6 +123,46 @@ opened from a temporary developer command. Key interception lives in
 checkpoints or a change of approach.
 **Model:** Opus — this checkpoint decides whether the approach holds.
 
+**Findings:** the approach holds. Input came from synthetic `NSEvent`s posted
+through `NSApp`, which pass through the same local monitor as hardware input.
+The spike code is parked on the local branch `spike/d021-web-view`.
+
+- Placement: `build_as_child` on the gpui window works with bounds set in
+  prepaint. The first view takes 80–140 ms to create and later ones about
+  35 ms. Bounds follow window resize, tab moves into splits, layout tool
+  windows, and application zoom.
+- Visibility: an element painted last in the window root hides every web
+  view that was not prepainted this frame. That covers tab switches, hidden
+  tool windows, and closed tabs. Minimizing and restoring needs nothing.
+- Snapshots: `takeSnapshot` returns in 9–18 ms, and TIFF encoding adds
+  1–2 ms (1–2 MB on Retina). The working sequence is: when an overlay opens,
+  request a snapshot while the live view still shows, then hide the view and
+  paint the snapshot under the overlay once it arrives. The overlay is hidden
+  for about one frame, which is fast enough for completion. A gpui notice
+  over the page was hidden, so notices must count as overlays.
+- Keys: a local key-down monitor calls the window's key routing
+  synchronously and decides in under 2 ms. Unclaimed keys (text, arrows)
+  reach the page; ⌘⇧P opened the palette and never reached it. Three gaps
+  remain for checkpoint 6:
+  - Keys of a broken sequence (⌘K then x) are swallowed. They must be kept
+    as their original `NSEvent`s and replayed into the page.
+  - The keymap claims ⌘A, ⌘C, ⌘V, and the other edit keys, so the page never
+    sees them. A focused web leaf must handle those commands by sending the
+    AppKit edit selectors to the page.
+  - The monitor's synchronous `AsyncApp::update` panics if the app is
+    already borrowed, for example in a nested run loop. When it is, the key
+    must go to the page instead.
+- Focus: focus-in and focus-out subscriptions on the leaf's focus handle
+  move the first responder, and focus leaving the leaf gives the keyboard
+  back. A click monitor forwards page clicks to gpui as a mouse-down, which
+  focuses the leaf.
+- Corners: rounding the layer's corners works, but only the corners that
+  coincide with the card's corners should be rounded (`maskedCorners`). The
+  container must paint no background behind the view, and the bounds must be
+  inset by the pane's border, which the view otherwise covers.
+- Not exercised: divider drags (they use the same prepaint path as resize
+  and splits) and moving between displays with different scale factors.
+
 ### 2. Web view handle and layout member, headless
 
 The API and layout plumbing, with a placeholder painted instead of a page.
@@ -139,7 +180,10 @@ handles for identity and ownership. Add a `ContentWire::Web` member in
 `src/app/view_layout.rs`, keyed reuse as for editors. The new entity goes in
 `src/app/web_view.rs`. Lifecycle cleanup goes where buffer and embedded-view
 registrations are released. The view-tree kind `web` goes in
-`src/app/view_tree.rs` and the `kind` unions of `knot.d.ts`.
+`src/app/view_tree.rs` and the `kind` unions of `knot.d.ts`. `CommandView`
+gains a `Web` variant. In `crates/knot-host/src/js/bootstrap.ts`,
+`compositeLayout` must accept the `web` type, and `compositeLayoutJson`'s
+"needs a view" check must count a web member as a view.
 
 **Validation:** host tests for create, post, dispose, teardown, the placement
 refusal, and keyed survival; layout tests for the member.
@@ -162,8 +206,11 @@ the members, and closing the composite disposes the handle.
 **Implementation context:** add the new crate to the workspace and to the
 crate map in `docs/architecture.md`. The entity in `src/app/web_view.rs`
 creates the native view on first paint with a window and keeps model state
-otherwise. Revalidate the lifecycle and the handle before delivering IPC
-messages on the foreground.
+otherwise. Hide views that were not painted with an element painted last in
+the window root (see the spike findings). Mask only the corners that
+coincide with the card's corners, paint no background behind the view, and
+inset the bounds by the pane border. Revalidate the lifecycle and the handle
+before delivering IPC messages on the foreground.
 
 **Validation:** unit tests for the message bridge script and the model
 state; `just check`.
@@ -180,7 +227,10 @@ correctly.
 
 **Implementation context:** `knot-webview`'s Linux module, where the GTK pump
 is driven from a gpui foreground timer or the GLib file descriptors;
-`.github/workflows/ci.yml`; `docs/development.md`.
+`.github/workflows/ci.yml`; `docs/development.md`. `gpui-webview`'s
+`linux.rs` handles X11 problems it has hit: an X11 `BadWindow` abort when a
+view is dropped, the keyboard following the pointer instead of the click,
+and hover and clicks stopping after a view is removed.
 
 **Validation:** `just check` on Linux CI; a unit test for backend selection
 on Wayland.
@@ -193,7 +243,9 @@ error under Wayland.
 - WebView2 child view with bounds, visibility, and messages as on macOS.
 
 **Implementation context:** `knot-webview`'s Windows module; wry's
-`WebViewExtWindows`.
+`WebViewExtWindows`. Building a WebView2 view pumps messages, which runs gpui
+tasks while the app is borrowed (`gpui-webview` issue 3984), so build it
+outside an app update.
 
 **Validation:** Windows CI build.
 **Review gate:** smoke-check the Try: composite on Windows.
@@ -205,7 +257,10 @@ error under Wayland.
   in the page focuses its leaf.
 - A native key monitor sends keys through `KeyRouting`, and keys the keymap
   claims never reach the page. Keys of a sequence that stops matching are
-  re-delivered to the page.
+  replayed into the page from their original native events.
+- A focused web leaf handles the clipboard, select-all, and undo commands by
+  sending them to the page.
+- A key that arrives while the app is already borrowed goes to the page.
 
 **Implementation context:** `src/app/product/key_routing.rs` (the
 interceptor and `KeyRouter`); `knot-webview` exposes focus and a per-platform
@@ -222,9 +277,10 @@ page, on macOS and smoke-checked on Windows and X11.
 
 ### 7. Overlays over the web view
 
-- Track gpui overlay rectangles per window. While one intersects a web view,
-  hide the live view and paint its snapshot; restore it when the overlay
-  closes.
+- Track gpui overlay rectangles per window. When one starts to intersect a
+  web view, request a snapshot while the live view still shows. Once it
+  arrives, hide the live view and paint the snapshot. Restore the live view
+  when the overlay closes.
 
 **Implementation context:** the overlay sources are `src/app/picker.rs`,
 `src/app/transient.rs`, `src/app/completion.rs`, `src/app/context_menu.rs`,
