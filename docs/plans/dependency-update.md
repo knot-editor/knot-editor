@@ -27,7 +27,7 @@ Exclusions: Rust toolchain bumps; migrations/shims (none needed — no users yet
 
 ## Checkpoints
 
-### CP1 — All patches in one go ✅-gate: review, then CP2..
+### CP1 🚧 — All patches in one go
 
 - **Implementation context:** root `Cargo.toml` / `Cargo.lock` via plain
   `cargo update`; `scripts/extensions/{package.json,package-lock.json}`
