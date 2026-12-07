@@ -70,9 +70,10 @@ walking the disk:
 
 ## Checkpoints
 
-### 1. Realistic bench and baseline 🚧
+### 1. Realistic bench and baseline ✅
 
-Baselines under `--limit 100000` (peak footprint, MiB; list and search seconds):
+`grep_bench` takes `--limit <n>` (default 100,000) and `--index`. Baselines
+under `--limit 100000` (peak footprint, MiB; list and search seconds):
 
 | Case | Walk | Index |
 |---|---|---|
@@ -84,24 +85,9 @@ Baselines under `--limit 100000` (peak footprint, MiB; list and search seconds):
 The index figures include the index tree itself, which the product keeps
 resident anyway.
 
-Deliverables: `grep_bench` takes `--limit <n>` (default 100,000, the
-product's maximum) and `--index`, which lists files through a `FileIndex`
-over the directory instead of walking it. Record in this plan the walk and
-index baselines for the four cases above, under the 100k limit.
-
-Validation: the example builds under `just check`; numbers recorded here.
-
-Review gate: run
+Bench command (used by later gates), under `/usr/bin/time -l`, with and
+without `--index`:
 `cargo run --release -p knot-model --example grep_bench -- ~/src/linux mutex_lock -F --index`
-under `/usr/bin/time -l`, with and without `--index`.
-
-**Implementation context:** `crates/knot-model/examples/grep_bench.rs`. Mirror
-how `crates/knot-model/examples/walk_bench.rs` and
-`crates/knot-model/src/files/index/tests.rs` build and wait for a
-`FileIndex`. The product path to copy is
-`search_text_in_directories` in `src/app/extensions/host/handlers.rs`.
-
-**Model:** Sonnet.
 
 ### 2. Stream of file batches into `visit_files`
 
