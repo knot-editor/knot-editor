@@ -13,7 +13,7 @@ Every item has the same shape:
 - **Description** says what is missing today and when it becomes worth doing,
   then what to build.
 
-The next unused ID is **D273**, and for bugs **B004**; take it for a new item and bump this line.
+The next unused ID is **D274**, and for bugs **B004**; take it for a new item and bump this line.
 
 Each section is ordered so that an item comes after the items it depends on,
 wherever the sections allow it. Items with no dependencies are ordered by
@@ -352,18 +352,21 @@ hold the analyses that support some items.
     (a changelog or a "what's new" panel), or the picker About proves
     confusing: add the modal surface, adjust abort, and move About onto it.
 
-- **D021 — Web view surface for packages**
+- **D021 — Web view surface for packages** 🚧
   - Depends on: none
   - Description: Packages can show only editors and trees, so content that
     needs a browser engine (rendered Markdown with Mermaid diagrams and raw
-    HTML, D271) has no surface. Add a web view that knows nothing of the
-    content: a system web view as a composite leaf, with HTML and an
-    asynchronous message channel between the page and its package, a
-    sandbox (content security policy, blocked navigation, link clicks as
-    package events), and loading of package assets and resource URIs. gpui
-    cannot embed native views, so start with a spike on a platform view over
-    the window: gpui overlays painting under it, focus and key routing into
-    Knot's keymap, and following splits, tab switches, and hidden panes.
+    HTML, D271) has no surface. Plan: [d021-web-view](plans/d021-web-view.md).
+
+- **D273 — Web views on Wayland**
+  - Depends on: D021
+  - Description: D021's web views are wry child views, which work on macOS,
+    Windows, and X11 but not on Wayland, where the member shows an error.
+    gpui is not GTK, so WebKitGTK cannot be embedded in its windows. Do it
+    right after D021: run WebKitGTK offscreen in a helper process and paint
+    its frames in gpui from shared memory, as Zeron's fallback path does,
+    behind the same web view interface. WPE WebKit with dma-buf frames is the
+    faster upgrade once distributions ship WPE 2.50 or later.
 
 - **D019 — Quotas, backpressure, slow-consumer policy, and timeouts**
   - Depends on: none
