@@ -28,7 +28,6 @@ point.
 
 ## Next up
 
-- D253 — Leaner text search memory.
 - D021 — Web view surface for packages.
 - D271 — Markdown preview.
 - D243 — Git languages and Knot as the git editor.
@@ -108,14 +107,6 @@ hold the analyses that support some items.
     many open and close cycles. Adopt it in `knot-app` only if the gain is
     measurable. V8 and libghostty-vt allocate natively, so the Rust allocator
     doesn't affect them.
-
-- **D253 — Leaner text search memory** 🚧
-  - Depends on: none
-  - Description: [Plan](plans/d253-leaner-text-search-memory.md). A text search over a 97,000-file kernel checkout peaks at
-    130–185 MiB, against 13 MiB for `rg`: the walk holds every entry with
-    its full URI, and every matching line is collected before results return.
-    Measure where it goes with the `grep_bench` example of `knot-model` and shrink it, for example by
-    walking and searching in one pass and keeping paths relative.
 
 - **D252 — Rethink how document events reach their consumers**
   - Depends on: none
