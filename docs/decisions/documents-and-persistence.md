@@ -145,13 +145,16 @@ globs, and it cannot search unsaved buffers.
 Files are read by the provider operation `visit_files`, which the local
 provider runs on rayon workers, rather than one provider `read` per file. On a
 97,390-file kernel checkout (release build, Apple Silicon, 10 cores, warm), one
-read per file took 3.5 s because of thread handoffs through the I/O pool;
-`visit_files` takes 1.54–1.56 s against `rg --json` at 1.07 s (1.4–1.5×) for
-literal, case-insensitive, whole-word, and regular expression searches,
-including a 0.30 s walk, and about 1.15× without the walk, as the file index
-allows. Results agree with `rg --hidden -g '!.git'` except for symlinked files,
-which the walk includes. Cold numbers were not taken. Peak memory is 130–185 MiB
-against 13 MiB, which D253 tracks.
+read per file took 3.5 s because of thread handoffs through the I/O pool.
+The walk sends each directory's files to `visit_files` as it reads them, and
+each file is searched as a stream, so walking and reading overlap and memory
+stays flat: a literal search takes 0.98 s against `rg --json` at 0.89 s, and
+peaks (footprint) at 9 MiB with no match, 15 MiB at 25k lines, and 29 MiB at
+the 100k-line cap, against 11 MiB. Reading whole files peaked at 220–240 MiB,
+because parallel workers read the kernel's runs of 5–20 MB headers together.
+Over the file index, peaks are 27 MiB higher, the index tree the product keeps
+anyway. Results agree with `rg --hidden -g '!.git'` except for symlinked files,
+which the walk includes. Cold numbers were not taken.
 
 Reference: [workspace text search](../architecture/documents-and-persistence.md#workspace-text-search).
 

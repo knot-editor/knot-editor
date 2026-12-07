@@ -112,7 +112,7 @@ runs of the same binary vary by up to 70 MiB, so compare medians:
 | `-F mutex_lock`, 25k lines | 42 (0.32 + 0.95 s) | 35 (0.29 + 0.94 s) |
 | `-F -i static`, 100k lines (capped) | 57 (0.33 + 0.22 s) | 51 (0.30 + 0.32 s) |
 
-### 3. Walk and search in one pass
+### 3. Walk and search in one pass 🚧
 
 Deliverables: `files::walk` built on a per-directory callback form. Text
 search over an unindexed directory runs that walk concurrently with

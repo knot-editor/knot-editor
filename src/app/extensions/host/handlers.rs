@@ -2984,22 +2984,32 @@ async fn search_text_in_directories(
             Some((index, uri)) => index.batches(&uri, policy).await,
             None => None,
         };
-        let batches = match indexed {
-            Some(batches) => batches,
-            None => knot_model::files::walk_batches(providers.clone(), directory, policy)
-                .await
-                .map_err(knot_model::files::TextSearchError::from)?,
+        let found = match indexed {
+            Some(batches) => {
+                knot_model::files::search_text_in(
+                    providers.clone(),
+                    &uri,
+                    futures::stream::iter(batches),
+                    &query,
+                    remaining,
+                    &texts.unsaved,
+                    cancel,
+                )
+                .await?
+            }
+            None => {
+                knot_model::files::search_text(
+                    providers.clone(),
+                    directory,
+                    &query,
+                    remaining,
+                    policy,
+                    &texts.unsaved,
+                    cancel,
+                )
+                .await?
+            }
         };
-        let found = knot_model::files::search_text_in(
-            providers.clone(),
-            &uri,
-            futures::stream::iter(batches),
-            &query,
-            remaining,
-            &texts.unsaved,
-            cancel,
-        )
-        .await?;
         for file in found.files {
             remaining -= file.lines.len();
             result.files.push(knot_protocol::TextSearchFile {

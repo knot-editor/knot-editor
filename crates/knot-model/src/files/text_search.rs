@@ -19,9 +19,9 @@ use globset::{Glob, GlobSet, GlobSetBuilder};
 use grep_matcher::LineTerminator;
 use grep_searcher::{BinaryDetection, Searcher, SearcherBuilder, Sink, SinkMatch};
 
-use futures::{Stream, StreamExt};
+use futures::{SinkExt, Stream, StreamExt};
 
-use super::{ignore::segments, parse, walk_batches};
+use super::{batch, ignore::segments, parse, walk_each};
 use crate::{
     buffer::{FindOptions, FindQuery},
     filesystem::{FileBatch, FileSystemProviderRegistry, ResourceError},
@@ -175,27 +175,44 @@ fn globs(patterns: &[String]) -> Result<Option<GlobSet>, TextSearchError> {
         .map_err(|error| TextSearchError::InvalidGlob(error.to_string()))
 }
 
-/// The lines below the directory that match `query`, up to `limit`, over the
-/// files [`walk_batches`] finds.
+/// How many directories' files a walk finds before the search reads them.
+const WALK_AHEAD: usize = 16;
+
+/// The lines below the directory that match `query`, up to `limit`, as for
+/// [`search_text_in`] over the files [`walk_each`] finds. The walk runs while
+/// the files are searched, and stops once the search does.
 pub async fn search_text(
     providers: Arc<FileSystemProviderRegistry>,
     uri: &str,
     query: &TextQuery,
     limit: usize,
     policy: &super::IgnorePolicy,
+    unsaved: &HashMap<ResourceUri, String>,
+    cancel: &Arc<AtomicBool>,
 ) -> Result<TextSearchResults, TextSearchError> {
     let directory = providers.normalize(parse(uri)?).await?;
-    let batches = walk_batches(providers.clone(), uri, policy).await?;
-    search_text_in(
-        providers,
+    let (mut sender, receiver) = futures::channel::mpsc::channel(WALK_AHEAD);
+    // The walk owns the sender, so the batches end with it.
+    let walk = walk_each(
+        providers.clone(),
+        uri,
+        policy,
+        async move |directory, files| {
+            !cancel.load(Ordering::Relaxed) && sender.send(batch(directory, files)).await.is_ok()
+        },
+    );
+    let search = search_text_in(
+        providers.clone(),
         &directory,
-        futures::stream::iter(batches),
+        receiver,
         query,
         limit,
-        &HashMap::new(),
-        &Arc::new(AtomicBool::new(false)),
-    )
-    .await
+        unsaved,
+        cancel,
+    );
+    let (walked, found) = futures::join!(walk, search);
+    walked?;
+    found
 }
 
 /// The lines of the files of `batches`, all below `directory`, that match
@@ -435,7 +452,13 @@ impl Sink for Collect<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{files::IgnorePolicy, filesystem::MemoryFileSystemProvider};
+    use crate::{
+        files::IgnorePolicy,
+        filesystem::{
+            FileSystemProvider, MemoryFileSystemProvider, ProviderFuture, ResourceEntry,
+            ResourceFile, ResourceStat, ResourceVersion,
+        },
+    };
 
     fn memory(files: &[(&str, &[u8])]) -> Arc<FileSystemProviderRegistry> {
         let provider = Arc::new(
@@ -478,6 +501,8 @@ mod tests {
             &query,
             limit,
             &IgnorePolicy::default(),
+            &HashMap::new(),
+            &Arc::default(),
         ))
         .unwrap()
     }
@@ -665,18 +690,12 @@ mod tests {
         unsaved: &HashMap<ResourceUri, String>,
         cancel: &Arc<AtomicBool>,
     ) -> Result<TextSearchResults, TextSearchError> {
-        let batches = pollster::block_on(walk_batches(
+        pollster::block_on(search_text(
             providers.clone(),
             "mem://t/",
-            &IgnorePolicy::default(),
-        ))
-        .unwrap();
-        pollster::block_on(search_text_in(
-            providers.clone(),
-            &ResourceUri::parse("mem://t/").unwrap(),
-            futures::stream::iter(batches),
             query,
             100,
+            &IgnorePolicy::default(),
             unsaved,
             cancel,
         ))
@@ -762,6 +781,98 @@ mod tests {
             run_in(&providers, &query, &HashMap::new(), &cancel),
             Err(TextSearchError::Cancelled)
         );
+    }
+
+    /// A memory provider that counts the directories it enumerates.
+    struct Counting {
+        inner: MemoryFileSystemProvider,
+        enumerated: AtomicUsize,
+    }
+
+    impl FileSystemProvider for Counting {
+        fn normalize(&self, uri: ResourceUri) -> ProviderFuture<'_, ResourceUri> {
+            self.inner.normalize(uri)
+        }
+        fn enumerate(&self, uri: ResourceUri) -> ProviderFuture<'_, Vec<ResourceEntry>> {
+            self.enumerated.fetch_add(1, Ordering::Relaxed);
+            self.inner.enumerate(uri)
+        }
+        fn read(&self, uri: ResourceUri) -> ProviderFuture<'_, ResourceFile> {
+            self.inner.read(uri)
+        }
+        fn create(&self, uri: ResourceUri, bytes: Vec<u8>) -> ProviderFuture<'_, ResourceVersion> {
+            self.inner.create(uri, bytes)
+        }
+        fn replace(
+            &self,
+            uri: ResourceUri,
+            expected: ResourceVersion,
+            bytes: Vec<u8>,
+        ) -> ProviderFuture<'_, ResourceVersion> {
+            self.inner.replace(uri, expected, bytes)
+        }
+        fn stat(&self, uri: ResourceUri) -> ProviderFuture<'_, ResourceStat> {
+            self.inner.stat(uri)
+        }
+        fn create_directory(&self, uri: ResourceUri) -> ProviderFuture<'_, ()> {
+            self.inner.create_directory(uri)
+        }
+        fn rename(&self, from: ResourceUri, to: ResourceUri) -> ProviderFuture<'_, ()> {
+            self.inner.rename(from, to)
+        }
+        fn copy(&self, from: ResourceUri, to: ResourceUri) -> ProviderFuture<'_, ()> {
+            self.inner.copy(from, to)
+        }
+        fn delete(&self, uri: ResourceUri, permanent: bool) -> ProviderFuture<'_, ()> {
+            self.inner.delete(uri, permanent)
+        }
+    }
+
+    #[test]
+    fn a_capped_or_cancelled_search_stops_walking() {
+        const DIRECTORIES: usize = 500;
+        let inner = MemoryFileSystemProvider::new(ResourceUri::parse("mem://t/").unwrap()).unwrap();
+        for n in 0..DIRECTORIES {
+            let directory = format!("mem://t/d{n}");
+            inner
+                .seed_directory(ResourceUri::parse(&directory).unwrap())
+                .unwrap();
+            let file = ResourceUri::parse(&format!("{directory}/a.txt")).unwrap();
+            inner.seed_file(file, b"needle\n").unwrap();
+        }
+        let provider = Arc::new(Counting {
+            inner,
+            enumerated: AtomicUsize::new(0),
+        });
+        let mut providers = FileSystemProviderRegistry::default();
+        providers.register("mem", provider.clone()).unwrap();
+        let providers = Arc::new(providers);
+        let query = TextQuery::new("needle", sensitive(), &FileFilter::default()).unwrap();
+        let search = |limit, cancel: bool| {
+            provider.enumerated.store(0, Ordering::Relaxed);
+            let found = pollster::block_on(search_text(
+                providers.clone(),
+                "mem://t/",
+                &query,
+                limit,
+                &IgnorePolicy::default(),
+                &HashMap::new(),
+                &Arc::new(AtomicBool::new(cancel)),
+            ));
+            (found, provider.enumerated.load(Ordering::Relaxed))
+        };
+
+        let (found, enumerated) = search(usize::MAX, false);
+        assert_eq!(found.unwrap().files.len(), DIRECTORIES);
+        assert_eq!(enumerated, DIRECTORIES + 1);
+
+        let (found, enumerated) = search(1, false);
+        assert!(found.unwrap().more);
+        assert!(enumerated < DIRECTORIES / 5, "{enumerated} enumerated");
+
+        let (found, enumerated) = search(usize::MAX, true);
+        assert_eq!(found, Err(TextSearchError::Cancelled));
+        assert!(enumerated < DIRECTORIES / 5, "{enumerated} enumerated");
     }
 
     #[test]

@@ -113,6 +113,7 @@ pub async fn list(
 
 /// What one directory of a walk contributes.
 struct Visited {
+    directory: ResourceUri,
     files: Vec<ResourceEntry>,
     /// The directories to enter: location, the scope of their parent, name.
     directories: Vec<(ResourceUri, Arc<Scope>, String)>,
@@ -134,6 +135,7 @@ async fn visit(
         None => scope,
     };
     let mut visited = Visited {
+        directory: uri,
         files: Vec::new(),
         directories: Vec::new(),
     };
@@ -162,19 +164,36 @@ pub async fn walk(
     uri: &str,
     policy: &IgnorePolicy,
 ) -> Result<Vec<ResourceEntry>, ResourceError> {
+    let mut files = Vec::new();
+    walk_each(providers, uri, policy, async |_, found| {
+        files.extend(found);
+        true
+    })
+    .await?;
+    Ok(files)
+}
+
+/// Walks the files [`walk`] finds, handing each directory that has any to
+/// `each`, with its files, as soon as it is read. The walk stops once `each`
+/// returns `false`.
+pub async fn walk_each(
+    providers: Arc<FileSystemProviderRegistry>,
+    uri: &str,
+    policy: &IgnorePolicy,
+    mut each: impl AsyncFnMut(ResourceUri, Vec<ResourceEntry>) -> bool,
+) -> Result<(), ResourceError> {
     let uri = providers.normalize(parse(uri)?).await?;
     let provider = providers.provider(&uri)?;
     let classifier = Arc::new(Classifier::new(provider.clone(), &uri, policy));
     let (scope, visibility) = classifier.resolve(&uri).await;
     if visibility != Visibility::Visible {
-        return Ok(Vec::new());
+        return Ok(());
     }
     // Directories are read and classified concurrently, because each read is a
     // provider round trip.
     let visit = |directory: ResourceUri, scope: Arc<Scope>, name: Option<String>| {
         visit(provider.clone(), classifier.clone(), directory, scope, name)
     };
-    let mut files = Vec::new();
     let mut pending = FuturesUnordered::new();
     pending.push(visit(uri, Arc::new(scope), None));
     let mut first = true;
@@ -182,8 +201,10 @@ pub async fn walk(
     while let Some(visited) = pending.next().await {
         match visited {
             Ok(visited) => {
-                files.extend(visited.files);
                 waiting.extend(visited.directories);
+                if !visited.files.is_empty() && !each(visited.directory, visited.files).await {
+                    return Ok(());
+                }
             }
             Err(error) if first => return Err(error),
             Err(_) => {}
@@ -196,7 +217,15 @@ pub async fn walk(
             pending.push(visit(directory, scope, Some(name)));
         }
     }
-    Ok(files)
+    Ok(())
+}
+
+/// The files of one directory as a batch to visit.
+fn batch(directory: ResourceUri, files: Vec<ResourceEntry>) -> FileBatch {
+    FileBatch {
+        directory,
+        names: files.into_iter().map(|file| file.name).collect(),
+    }
 }
 
 /// The files [`walk`] finds, in one batch per directory.
@@ -205,19 +234,12 @@ pub async fn walk_batches(
     uri: &str,
     policy: &IgnorePolicy,
 ) -> Result<Vec<FileBatch>, ResourceError> {
-    let mut batches: Vec<FileBatch> = Vec::new();
-    for file in walk(providers, uri, policy).await? {
-        let Some(directory) = file.uri.parent() else {
-            continue;
-        };
-        match batches.last_mut() {
-            Some(batch) if batch.directory == directory => batch.names.push(file.name),
-            _ => batches.push(FileBatch {
-                directory,
-                names: vec![file.name],
-            }),
-        }
-    }
+    let mut batches = Vec::new();
+    walk_each(providers, uri, policy, async |directory, files| {
+        batches.push(batch(directory, files));
+        true
+    })
+    .await?;
     Ok(batches)
 }
 

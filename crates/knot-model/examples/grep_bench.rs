@@ -5,14 +5,14 @@
 //! [--index]`, with `rg`'s meaning for the flags. `--limit` caps the matching
 //! lines (default 100,000, the product's maximum), and `--index` lists the
 //! files through a `FileIndex` over the directory, as the product does for a
-//! workspace root, instead of walking the disk. Prints the matching line and
-//! file counts, and to standard error the time spent listing and searching.
+//! workspace root, instead of walking the disk while searching. Prints the
+//! matching line and file counts, and to standard error the time spent.
 
 use std::{sync::Arc, time::Instant};
 
 use knot_model::{
     buffer::FindOptions,
-    files::{FileFilter, FileIndex, IgnorePolicy, TextQuery, search_text_in, walk_batches},
+    files::{FileFilter, FileIndex, IgnorePolicy, TextQuery, search_text, search_text_in},
     filesystem::{FileSystemProviderRegistry, LocalFileSystemProvider},
     resource::ResourceUri,
 };
@@ -59,34 +59,44 @@ fn main() {
     let start = Instant::now();
     let directory = ResourceUri::parse(&uri).expect("a resource URI");
     let policy = IgnorePolicy::default();
-    let batches = if indexed {
+    let results = if indexed {
         let provider = providers.provider(&directory).expect("the local provider");
         let index = FileIndex::new(provider, directory.clone());
-        pollster::block_on(async {
+        let batches = pollster::block_on(async {
             index.scan(policy.clone()).await;
             index.batches(&directory, &policy).await
         })
-        .expect("the directory is indexed")
+        .expect("the directory is indexed");
+        let listed = start.elapsed();
+        let results = pollster::block_on(search_text_in(
+            providers,
+            &directory,
+            futures::stream::iter(batches),
+            &query,
+            limit,
+            &Default::default(),
+            &Default::default(),
+        ));
+        eprintln!(
+            "list {:.3} s, search {:.3} s",
+            listed.as_secs_f64(),
+            (start.elapsed() - listed).as_secs_f64()
+        );
+        results
     } else {
-        pollster::block_on(walk_batches(providers.clone(), &uri, &policy)).expect("walk")
-    };
-    let walked = start.elapsed();
-    let results = pollster::block_on(search_text_in(
-        providers,
-        &directory,
-        futures::stream::iter(batches),
-        &query,
-        limit,
-        &Default::default(),
-        &Default::default(),
-    ))
+        let results = pollster::block_on(search_text(
+            providers,
+            &uri,
+            &query,
+            limit,
+            &policy,
+            &Default::default(),
+            &Default::default(),
+        ));
+        eprintln!("walk and search {:.3} s", start.elapsed().as_secs_f64());
+        results
+    }
     .expect("search");
-    let searched = start.elapsed() - walked;
     let lines: usize = results.files.iter().map(|file| file.lines.len()).sum();
     println!("{lines} lines in {} files", results.files.len());
-    eprintln!(
-        "list {:.3} s, search {:.3} s",
-        walked.as_secs_f64(),
-        searched.as_secs_f64()
-    );
 }

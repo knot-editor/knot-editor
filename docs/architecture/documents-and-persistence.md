@@ -191,9 +191,11 @@ boundaries, not sandboxes; symlinks may lead outside the lexical root.
 
 `files.searchText` (`crates/knot-model/src/files/text_search.rs`) matches the
 lines of the visible files below one or more directories, taking each
-directory's files from the file index where it covers a root and from a walk
-otherwise. Files travel as a stream of `FileBatch`es, one directory's URI and
-its file names, so a file's URI is built only while it is read or once it
+directory's files from the file index where it covers a root. Otherwise a walk
+(`files::walk_each`) runs alongside the search, sending each directory's files
+through a bounded channel as it reads them, and stops once the search stops or
+is cancelled. Files travel as a stream of `FileBatch`es, one directory's URI
+and its file names, so a file's URI is built only while it is read or once it
 matches; the include and exclude globs and the unsaved-text lookup run per
 batch on paths below the searched directory. The provider's `visit_files`
 pulls batches as it needs files, which the local provider's parallel workers
