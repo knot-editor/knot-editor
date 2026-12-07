@@ -91,7 +91,7 @@ The page follows the application zoom through wry's `zoom`.
 ## Deferred decisions
 
 - Whether to build on `gpui-webview` instead of a Knot wry layer. Decide at
-  the checkpoint 3 review.
+  the checkpoint 3 review (the findings recommend against it).
 
 ## Checkpoints
 
@@ -169,7 +169,7 @@ and gpui-kit-assets 0.13. `open_window` now opens on a later foreground turn,
 so product windows open without waiting and tab tear-out awaits the native
 window. Smoke-tested manually on macOS.
 
-### 3. gpui-webview spike
+### 3. gpui-webview spike 🚧
 
 Repeat the spike on `gpui-webview` to decide whether Knot builds on it. On the
 spike branch, add `gpui-webview` and replace the spike's native layer with its
@@ -185,6 +185,42 @@ the code.
 **Review gate:** the user reads the findings and decides whether to adopt
 `gpui-webview`.
 **Model:** Opus — this checkpoint decides the platform layer.
+
+**Findings:** it works under Knot, but Knot has to wrap it in nearly
+everything the checkpoint 1 layer did. Recommendation: do not depend on it.
+Build `knot-webview` and port its Linux and Windows fixes (Apache-2.0, with
+attribution). Same input harness as checkpoint 1; the spike code is the second
+commit on `spike/d021-web-view`.
+
+- Dependency: `gpui-webview` pulls `gpui-kit`, which links
+  `gpui-pre-platform` (with Wayland and X11 features) into the `knot` library.
+  That breaks the rule that only the binary links gpui's platform crates. It
+  also needs a `&mut Window` to build, so it cannot sit in a gpui-free leaf
+  crate.
+- Element: its prepaint places the view at bounds that follow Knot's layout,
+  splits, and layout tool windows (including maximize), and adds a
+  mouse-blocking hitbox. On gpui-pre it ignores partial clips: a partly
+  clipped view keeps its full bounds. No Knot member is partly clipped today.
+- Hiding: it has no frame-end pass. A view that is not prepainted (tab switch,
+  hidden tool window) stays on screen, so Knot's frame-end pass is still
+  needed. Its prepaint skips a hidden view, so Knot must also show the view
+  again from an element painted before it. Closing the tab drops the view,
+  which hides it.
+- Overlays: its answer is window composition in `gpui-fast`, a different gpui
+  fork. On gpui-pre the view covers overlays, so checkpoint 9's snapshot
+  approach stays. Snapshots through `raw()` took 16 ms.
+- Focus: its click monitor forwards presses and releases and focuses its own
+  handle. Rendered inside the leaf's tracked element, the leaf counts as
+  focused, and its focus-out gives the keyboard back. Knot still has to give
+  the page the keyboard when Knot focus moves to the leaf.
+- Keys: it has no key monitor. Knot's monitor runs beside its click monitor
+  and routes keys as in checkpoint 1. Its edit commands are gpui-kit actions
+  that Knot's keymap never dispatches (⌘A was claimed by Knot), and its
+  AppKit edit helper is private to the crate.
+- Corners: masking through `raw()` works as in checkpoint 1.
+- What it does offer: Linux X11 setup, GTK pumping, and X11 keyboard and
+  pointer fixes, plus Windows clipping. Checkpoints 6 and 7 already point to
+  those modules.
 
 ### 4. Web view handle and layout member, headless
 
