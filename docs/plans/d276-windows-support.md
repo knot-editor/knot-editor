@@ -81,7 +81,7 @@ The fixtures failed because `resolved_tempdir` returned a path with a
 Windows. Verified on
 Windows only.
 
-### CP5 — Path and URI mismatches
+### CP5 — Path and URI mismatches 🚧
 
 **Model:** Sonnet.
 

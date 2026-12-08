@@ -604,11 +604,7 @@ fn tab_menu_items_act_on_the_clicked_tab_not_the_active_file(cx: &mut TestAppCon
     // Focus the tree, so the clicked tab is unfocused: the items must still
     // read the clicked tab's document instead of the active file.
     tree.focus(cx);
-    let main = directory
-        .path()
-        .join("app/src/main.rs")
-        .display()
-        .to_string();
+    let main = platform_path(&directory.path().join("app/src/main.rs"));
     assert_eq!(
         window.run_tab_command(0, "file.copy-path", cx),
         CommandOutcome::Completed
@@ -763,6 +759,14 @@ fn clipboard(cx: &mut TestAppContext) -> Option<String> {
     cx.read_from_clipboard().and_then(|item| item.text())
 }
 
+/// The path as the platform writes it, with one kind of separator.
+fn platform_path(path: &std::path::Path) -> String {
+    path.components()
+        .collect::<std::path::PathBuf>()
+        .display()
+        .to_string()
+}
+
 #[gpui::test]
 fn file_commands_act_on_the_selected_row_of_a_focused_tree(cx: &mut TestAppContext) {
     let directory = fixture();
@@ -784,7 +788,7 @@ fn file_commands_act_on_the_selected_row_of_a_focused_tree(cx: &mut TestAppConte
         window.run_command("file.copy-path", cx),
         CommandOutcome::Completed
     );
-    assert_eq!(clipboard(cx), Some(src.display().to_string()));
+    assert_eq!(clipboard(cx), Some(platform_path(&src)));
     assert_eq!(
         window.run_command("file.copy-relative-path", cx),
         CommandOutcome::Completed
@@ -821,7 +825,7 @@ fn file_commands_take_a_uri_argument_and_row_menu_actions_pass_theirs(cx: &mut T
     let docs = explorer.tree.row_id("docs", cx).unwrap();
     explorer.tree.invoke(&docs, "file.copy-path", cx);
     wait_until(cx, |cx| {
-        clipboard(cx) == Some(directory.path().join("app/docs").display().to_string())
+        clipboard(cx) == Some(platform_path(&directory.path().join("app/docs")))
     });
 }
 

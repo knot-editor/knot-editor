@@ -84,8 +84,14 @@ impl ResourceUri {
         Self(url)
     }
 
-    /// The decoded path of the resource, as a person reads it.
+    /// The path of the resource as a person reads it: the platform path of a
+    /// local file, the decoded URI path otherwise.
     pub fn display_path(&self) -> String {
+        if self.0.scheme() == "file"
+            && let Ok(path) = self.0.to_file_path()
+        {
+            return path.display().to_string();
+        }
         decode(self.0.path())
     }
 
@@ -186,7 +192,21 @@ mod tests {
     fn paths_and_names_are_decoded_and_relative_to_the_containing_root() {
         let uri = |text: &str| ResourceUri::parse(text).unwrap();
         let file = uri("file:///work/my%20app/src/a%20b.rs");
-        assert_eq!(file.display_path(), "/work/my app/src/a b.rs");
+        let expected = if cfg!(windows) {
+            r"C:\work\my app\src\a b.rs"
+        } else {
+            "/work/my app/src/a b.rs"
+        };
+        let local = if cfg!(windows) {
+            uri("file:///C:/work/my%20app/src/a%20b.rs")
+        } else {
+            file.clone()
+        };
+        assert_eq!(local.display_path(), expected);
+        assert_eq!(
+            uri("mem://w/my%20app/a%20b.rs").display_path(),
+            "/my app/a b.rs"
+        );
         assert_eq!(file.file_name(), "a b.rs");
         let outer = uri("file:///work");
         let inner = uri("file:///work/my%20app/");
