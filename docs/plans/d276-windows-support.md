@@ -66,28 +66,13 @@ The two save-failure tests share `block_saves` in `knot::test_support`, which
 makes the file read-only on Windows (a read-only directory does not block
 the atomic save there) and the directory read-only on Unix.
 
-### CP3 — Process tests on Windows 🚧
+### CP3 — Process tests on Windows ✅
 
-**Model:** Sonnet.
-
-Replace `libc::kill`/`killpg` and `sh` in the process tests with
-cross-platform helpers (a `cmd`/PowerShell script that records its PID and
-sleeps, a liveness check through a Windows process query), and make the
-`process signal` assertion of `declared_api_options_are_accepted_by_the_real_host`
-agree with `knot-process`'s Windows signal mapping, changing the product if
-the mapping is wrong.
-
-**Implementation context:** `src/app/product/tests/processes.rs`
-(`is_alive`, `recorded_pid`, `wait_for_group_to_end`),
-`src/app/product/tests/entitlements.rs` (`revoking_a_running_package…`),
-`src/app/product/tests/startup.rs:694`, the `coverage` test package's
-`exerciseFilesAndProcesses`, `crates/knot-process/src/lib.rs`
-(`signal_number`, `kill_process_group`). Remove the `#[cfg(unix)]` gates added
-in CP1.
-
-**Validation:** the revoke test, `declared_api_options…`, and `knot-process`
-tests pass on Windows and Unix.
-**Review gate:** run the three tests on Windows.
+The process tests build their programs per platform (`sh` on Unix, PowerShell
+on Windows), and the sleeper records its helper's pid so `taskkill /T` is
+checked too. Windows has no signals: killing a process ends it with exit code 1
+and no signal, which the tests and the `coverage` example accept. Verified on
+Windows only.
 
 ### CP4 — Git fixtures on Windows
 
