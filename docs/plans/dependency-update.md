@@ -44,9 +44,9 @@ Done: `mac-notification-sys 0.6.15 → 0.6.16` via plain `cargo update`;
 ### CP2.x — One minor/major per checkpoint, ascending risk
 
 Order: `cc` → generic-array (if still held) → core-foundation → sha2 →
-windows-sys → notify → syn → npm majors → gpui trio → v8 (heaviest, full
+notify → syn → npm majors → gpui trio → v8 (heaviest, full
 attempt per agreement; bail out to a roadmap item only if it balloons beyond
-one session).
+one session). windows-sys is deferred to a Windows host (see CP2 deferred).
 
 Status: `cc` ✅ (1.13.0 already newest, no change); generic-array held at
 0.14.7 by sha2's pin — folds into the sha2 bump; core-foundation ✅
@@ -66,5 +66,9 @@ Each checkpoint:
 
 ## Deferred decisions
 
-- None. If a bump needs a newer rustc or a design change, it becomes a roadmap
+- windows-sys 0.61 → 0.101 waits for a Windows host: macOS can't compile
+  `cfg(windows)` code, cross-target check typechecks only, and CI's Windows
+  job doesn't cover the owning `knot` crate. Do it there with compile +
+  tests + launch before closing the pass.
+- If a bump needs a newer rustc or a design change, it becomes a roadmap
   task instead of blocking the pass.
