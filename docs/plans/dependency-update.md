@@ -53,7 +53,8 @@ Status: `cc` ✅ (1.13.0 already newest, no change); generic-array held at
 (0.9.4 → 0.10.1; cocoa keeps 0.9.4 via gpui); sha2 ✅
 (0.10 → 0.11, build-script only, no drift); notify ✅
 (8.2 → 9.0, no API drift); syn ✅
-(2.0 → 3.0, `Signature::unsafety` → `Safety` enum check).
+(2.0 → 3.0, `Signature::unsafety` → `Safety` enum check); npm majors ✅
+(typescript 7.0.2 already newest; @types/node 24.19.0 → 26.6.11, extensions green).
 
 Each checkpoint:
 
