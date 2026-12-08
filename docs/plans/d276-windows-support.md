@@ -20,7 +20,6 @@ Status: 🚧 in progress. Roadmap: D276 (test parity and CI) and
 - 29 tests then fail at runtime, in four groups:
   - git fixtures: `vcs::remotes` (9) and `vcs::branches` (4) fail with
     `Please make sure you have the correct access rights`.
-  - Vim `edit::*` (10) fail at an unexamined assertion.
   - `declared_api_options_are_accepted_by_the_real_host` fails on
     `process signal`: `knot-process` maps only `SIGKILL` and `SIGTERM` on
     Windows, both to a `taskkill /T /F`.
@@ -86,19 +85,13 @@ gave a wrong path on Windows; a file URI now yields the platform path. The
 explorer tests compare against a separator-normalized path. Verified on
 Windows only.
 
-### CP6 — Vim `:edit` and `:write` on Windows 🚧
+### CP6 — Vim `:edit` and `:write` on Windows ✅
 
-**Model:** Sonnet.
-
-Diagnose the ten `knot-ext-vim` `edit::*` failures (probably path separators
-in the file list or typed path) and fix the package or the tests.
-
-**Implementation context:** `crates/knot-ext-vim/tests/vim/edit.rs:101`, the
-Vim package's Ex file completion and path handling under
-`crates/knot-ext-vim/packages/`.
-
-**Validation:** `cargo nextest run -p knot-ext-vim` passes on Windows.
-**Review gate:** same command.
+The Vim package did not resolve Windows drive paths (`C:\…`, `C:/…`) typed in
+`:e`, `:w` or `:saveas`, and listed file paths as `/C:/…`; `resolvePath` and
+`pathOfUri` now handle them. The tests build file URIs with
+`Url::from_file_path` and no longer canonicalize the fixture directory, which
+adds the `\\?\` prefix. Verified on Windows only.
 
 ### CP7 — Nightly Windows job
 
