@@ -22,6 +22,8 @@ From `cargo update --dry-run --verbose` on 2026-12-07:
   =0.13.0, gpui / gpui_platform =0.3.16) — check upstream for a newer snapshot.
 - `cc = "1"` (knot-grammars build dep) and npm `typescript`, `@types/node` —
   check for newer within/above range.
+- wry 0.57.4 → 0.58.2 (direct dep, new since CP1; proc-macro-crate 2.0.0 →
+  2.0.2 is held by its gtk chain and folds into the wry bump).
 
 Exclusions: Rust toolchain bumps; migrations/shims (none needed — no users yet).
 
@@ -44,7 +46,7 @@ Done: `mac-notification-sys 0.6.15 → 0.6.16` via plain `cargo update`;
 ### CP2.x — One minor/major per checkpoint, ascending risk
 
 Order: `cc` → generic-array (if still held) → core-foundation → sha2 →
-notify → syn → npm majors → gpui trio → v8 (heaviest, full
+notify → syn → npm majors → gpui trio → wry → v8 (heaviest, full
 attempt per agreement; bail out to a roadmap item only if it balloons beyond
 one session). windows-sys is deferred to a Windows host (see CP2 deferred).
 
@@ -54,7 +56,8 @@ Status: `cc` ✅ (1.13.0 already newest, no change); generic-array held at
 (0.10 → 0.11, build-script only, no drift); notify ✅
 (8.2 → 9.0, no API drift); syn ✅
 (2.0 → 3.0, `Signature::unsafety` → `Safety` enum check); npm majors ✅
-(typescript 7.0.2 already newest; @types/node 24.19.0 → 26.6.11, extensions green).
+(typescript 7.0.2 already newest; @types/node 24.19.0 → 26.6.11, extensions green);
+gpui trio 🚧 (0.13.0 / 0.3.16 already newest, no change, `just check` green).
 
 Each checkpoint:
 
