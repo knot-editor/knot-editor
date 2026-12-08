@@ -59,7 +59,7 @@ Status: `cc` ✅ (1.13.0 already newest, no change); generic-array held at
 (typescript 7.0.2 already newest; @types/node 24.19.0 → 26.6.11, extensions green);
 gpui trio ✅ (0.13.0 / 0.3.16 already newest, no change).
 wry ✅ (0.57.4 → 0.58.2, no drift).
-v8 🚧 (152.2.0 → 158.1.0, no API drift).
+v8 ✅ (152.2.0 → 158.1.0, no drift).
 
 Each checkpoint:
 
