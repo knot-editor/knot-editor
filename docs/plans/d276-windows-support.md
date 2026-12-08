@@ -20,7 +20,7 @@ Status: 🚧 in progress. Roadmap: D276 (test parity and CI) and
 - 29 tests then fail at runtime, in four groups:
   - git fixtures: `vcs::remotes` (9) and `vcs::branches` (4) fail with
     `Please make sure you have the correct access rights`.
-  - URI versus path: `workbench::explorer` (3) compare `/C:/…` to `C:\…`;
+  - URI versus path: `workbench::explorer` (3) compare `/`\?C:/…` to `C:\…`;
     `copy_requires_focused_selection_and_declines_on_terminal` is unexamined.
   - Vim `edit::*` (10) fail at an unexamined assertion.
   - `declared_api_options_are_accepted_by_the_real_host` fails on
@@ -76,7 +76,7 @@ Windows only.
 
 ### CP4 — Git fixtures on Windows ✅
 
-The fixtures failed because `resolved_tempdir` returned a `\?\C:\…` path, which Git
+The fixtures failed because `resolved_tempdir` returned a `\?\`\?C:\…` path, which Git
 reads as a network host; it now strips that prefix on Windows. Verified on
 Windows only.
 
@@ -86,7 +86,7 @@ Windows only.
 
 Fix the explorer URI-versus-path failures (3) and
 `copy_requires_focused_selection_and_declines_on_terminal`, treating the
-`/C:/` form as a possible product bug in URI to path conversion before
+`/`\?C:/` form as a possible product bug in URI to path conversion before
 touching a test.
 
 **Implementation context:** `crates/knot-ext-workbench/tests/workbench/explorer.rs`
