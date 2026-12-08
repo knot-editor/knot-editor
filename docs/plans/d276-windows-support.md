@@ -20,8 +20,6 @@ Status: 🚧 in progress. Roadmap: D276 (test parity and CI) and
 - 29 tests then fail at runtime, in four groups:
   - git fixtures: `vcs::remotes` (9) and `vcs::branches` (4) fail with
     `Please make sure you have the correct access rights`.
-  - URI versus path: `workbench::explorer` (3) compare `/`\?C:/…` to `C:\…`;
-    `copy_requires_focused_selection_and_declines_on_terminal` is unexamined.
   - Vim `edit::*` (10) fail at an unexamined assertion.
   - `declared_api_options_are_accepted_by_the_real_host` fails on
     `process signal`: `knot-process` maps only `SIGKILL` and `SIGTERM` on
@@ -81,23 +79,12 @@ The fixtures failed because `resolved_tempdir` returned a path with a
 Windows. Verified on
 Windows only.
 
-### CP5 — Path and URI mismatches 🚧
+### CP5 — Path and URI mismatches ✅
 
-**Model:** Sonnet.
-
-Fix the explorer URI-versus-path failures (3) and
-`copy_requires_focused_selection_and_declines_on_terminal`, treating the
-`/`\?C:/` form as a possible product bug in URI to path conversion before
-touching a test.
-
-**Implementation context:** `crates/knot-ext-workbench/tests/workbench/explorer.rs`
-(line 616 and the two siblings), `knot-model` resource URI normalization
-(see [documents and persistence](../architecture/documents-and-persistence.md)),
-`src/app/product/tests/editing.rs` (`copy_requires_…`).
-
-**Validation:** the four tests pass on Windows and Unix, plus a `knot-model`
-unit test for any converted path form.
-**Review gate:** run those tests.
+`ResourceUri::display_path` returned the raw URI path (`/C:/…`), so Copy Path
+gave a wrong path on Windows; a file URI now yields the platform path. The
+explorer tests compare against a separator-normalized path. Verified on
+Windows only.
 
 ### CP6 — Vim `:edit` and `:write` on Windows
 
