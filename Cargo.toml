@@ -4,6 +4,7 @@ default-members = [
     ".",
     "crates/knot-app",
     "crates/knot-bundled",
+    "crates/knot-cli",
     "crates/knot-core",
     "crates/knot-ext-languages",
     "crates/knot-ext-vcs",

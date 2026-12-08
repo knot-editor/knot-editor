@@ -580,7 +580,7 @@ pub(crate) fn run(
     let (open_requests, mut incoming_requests) = tokio::sync::mpsc::unbounded_channel();
     if let Some(listener) = listener {
         let open_requests = open_requests.clone();
-        crate::app::launch_socket::serve(listener, move |batch| {
+        knot_model::launch_socket::serve(listener, move |batch| {
             let _ = open_requests.send(batch);
         });
     }

@@ -71,6 +71,11 @@ build with `knot-bundled`.
 - `knot-process` owns child processes with piped, text-only stdio, without
   gpui: spawning in a process group, dedicated threads, and group kill.
 
+`knot-cli`, outside the tree and depending only on `knot-model`, is the
+console-subsystem launcher: it prints help and argument
+errors, forwards paths to a running Knot over the launch socket in `knot-model`,
+or starts the editor detached.
+
 The `knot` binary lives in `knot-app`, which joins the group crates' packages,
 creates the platform application, and enters the product through `knot::run`.
 Only the binary links gpui's platform crates, so test binaries never load a

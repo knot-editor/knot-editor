@@ -102,7 +102,7 @@ throwaway push-triggered copy of the job, not `nightly.yml` itself. Tests that
 compared against the raw temp directory now use `resolved_tempdir`, since the
 runner's temp path is an 8.3 short name.
 
-### CP8 — GUI-subsystem editor and console launcher
+### CP8 — GUI-subsystem editor and console launcher 🚧
 
 **Model:** Opus: a new executable with cold-start and single-instance races
 (running instance versus detached start) and the Windows subsystem split.
@@ -110,6 +110,11 @@ runner's temp path is an 8.3 short name.
 `knot.exe` becomes GUI-subsystem. A new console-subsystem launcher prints
 `--help` and argument errors, forwards a batch to a running Knot, or starts the
 editor detached and returns, with exit codes matching the macOS launcher.
+
+Done: `knot.exe` is GUI-subsystem; the `knot-cli` crate builds the launcher
+(`knot-cli.exe`, renamed and placed by CP9), looking for the editor beside
+itself or one folder up. `--version` runs the editor and relays its output.
+The launch socket moved to `knot-model` so both executables share it.
 
 **Implementation context:** `crates/knot-app` (`main.rs`, `Cargo.toml`;
 `#![windows_subsystem = "windows"]` on the editor, a second `[[bin]]` or new

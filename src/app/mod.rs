@@ -26,7 +26,6 @@ mod file_watch;
 use knot_model::{entry, filesystem, indentation, keys, open, resource, style, syntax, workspace};
 mod icons;
 mod languages;
-mod launch_socket;
 mod launcher;
 pub(crate) mod logging;
 pub mod model;
@@ -174,10 +173,10 @@ pub fn run(
     };
     logging::install();
     knot_model::perf::milestone("logging installed");
-    if launch_socket::forward(&batch) || launcher::start_bundle(&batch) {
+    if knot_model::launch_socket::forward(&batch) || launcher::start_bundle(&batch) {
         return;
     }
-    let listener = launch_socket::bind()
+    let listener = knot_model::launch_socket::bind()
         .map_err(
             |error| tracing::warn!(target: "knot::launch", "launch socket unavailable: {error}"),
         )

@@ -4406,6 +4406,14 @@ name = "knot-bundled"
 version = "0.1.0"
 
 [[package]]
+name = "knot-cli"
+version = "0.1.0"
+dependencies = [
+ "knot-model",
+ "tempfile",
+]
+
+[[package]]
 name = "knot-core"
 version = "0.1.0"
 dependencies = [
@@ -4516,6 +4524,7 @@ dependencies = [
  "grep-searcher",
  "ignore",
  "imara-diff",
+ "interprocess",
  "jsonc-parser",
  "knot-core",
  "knot-grammars",

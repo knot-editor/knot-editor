@@ -11,6 +11,7 @@ bench = false
 
 [dependencies]
 directories = { workspace = true }
+interprocess = { workspace = true }
 tracing = { workspace = true }
 libc = { workspace = true }
 ignore = { workspace = true }
