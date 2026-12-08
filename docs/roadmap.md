@@ -13,7 +13,7 @@ Every item has the same shape:
 - **Description** says what is missing today and when it becomes worth doing,
   then what to build.
 
-The next unused ID is **D278**, and for bugs **B005**; take it for a new item and bump this line.
+The next unused ID is **D279**, and for bugs **B005**; take it for a new item and bump this line.
 
 Each section is ordered so that an item comes after the items it depends on,
 wherever the sections allow it. Items with no dependencies are ordered by
@@ -262,7 +262,7 @@ hold the analyses that support some items.
     whose handlers may write storage and run for a short, fixed time, then
     use it in `@knot/bookmarks` to flush its record.
 
-- **D226 — Optional package dependencies**
+- **D226 — Optional package dependencies** 🚧
   - Depends on: none
   - Description: A package that imports another's contract must list it in
     `requires`, so the dependency loads first and a missing one blocks the
@@ -270,6 +270,7 @@ hold the analyses that support some items.
     such as Vim's file completion or a feature that uses `@knot/vcs` when
     present. Add an optional dependency kind whose import still resolves, with
     a client that rejects while no provider is served.
+    [Plan](plans/d226-optional-dependencies.md).
 
 - **D242 — Shared libraries between packages**
   - Depends on: none
@@ -682,6 +683,15 @@ Kakoune mode could use them too. The
 
 Items worth having that no current workflow needs. They follow the same shape
 and may move into a section above when daily use asks for them.
+
+- **D278 — Optional dependencies that are not installed**
+  - Depends on: D226
+  - Description: An installed package that imports an optional dependency
+    which is not installed fails to load, since a static import cannot link
+    without the provider's contract module. Do it when a third-party package
+    needs an optional dependency on another installed package: let a package
+    `import()` an optional dependency's contract module, resolving when the
+    provider is discovered and rejecting when it is not.
 
 - **D276 — Web views in tool windows without per-window wiring**
   - Depends on: D021
