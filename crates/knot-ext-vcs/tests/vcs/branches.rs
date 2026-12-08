@@ -473,6 +473,7 @@ fn a_checkout_saves_the_modified_files_first(cx: &mut TestAppContext) {
     );
 }
 
+#[cfg(unix)]
 #[gpui::test]
 fn a_checkout_stops_when_a_file_cannot_be_saved(cx: &mut TestAppContext) {
     use std::os::unix::fs::PermissionsExt;
