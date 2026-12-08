@@ -74,7 +74,7 @@ checked too. Windows has no signals: killing a process ends it with exit code 1
 and no signal, which the tests and the `coverage` example accept. Verified on
 Windows only.
 
-### CP4 — Git fixtures on Windows
+### CP4 — Git fixtures on Windows 🚧
 
 **Model:** Sonnet.
 
