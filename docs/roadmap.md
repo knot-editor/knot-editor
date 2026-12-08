@@ -13,7 +13,7 @@ Every item has the same shape:
 - **Description** says what is missing today and when it becomes worth doing,
   then what to build.
 
-The next unused ID is **D277**, and for bugs **B004**; take it for a new item and bump this line.
+The next unused ID is **D277**, and for bugs **B005**; take it for a new item and bump this line.
 
 Each section is ordered so that an item comes after the items it depends on,
 wherever the sections allow it. Items with no dependencies are ordered by
@@ -62,6 +62,16 @@ hold the analyses that support some items.
     and the later reveal can reselect `NOTES.md` after the test clicks `src`,
     so F2 renames the wrong row. Print the edited row when the wait times
     out, and stress until it fails.
+
+- **B004 — Tab targets change when a tab moves to another pane**
+  - Depends on: none
+  - Description: A tab's `ViewTarget` is keyed by its pane, so dragging a
+    tab into a new split gives it a new target, though its views keep theirs.
+    A package holding the old target, such as a `CompositeInstance`'s
+    `target`, then probably cannot update or close its tab, and an observer
+    looking for it with `windows.findView` no longer finds it. Not confirmed
+    with a test: move an open composite's tab to a new pane, then call
+    `instance.update`. Give a tab one target for its whole life in a window.
 
 ## Architecture and technical debt
 

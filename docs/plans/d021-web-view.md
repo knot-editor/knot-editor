@@ -193,33 +193,16 @@ read, so checkpoint 5 only has to feed the entity's event channel. `create`
 takes only `html` until checkpoints 12 and 13. The review gate saw the
 placeholder only: messages, disposal, and placement are covered by tests.
 
-### 5. Native view on macOS 🚧
+### 5. Native view on macOS ✅
 
-`knot-webview` with wry, attached to the entity on macOS.
-
-- Child view creation on the window handle; bounds from prepaint;
-  visibility for tab switches, hidden panes, minimized windows, and layout
-  removal; disposal.
-- HTML loaded with wry's `load_html`. `post` goes out through
-  `evaluate_script`, and the page's `knot.post` comes back through the IPC
-  handler into `onMessage`.
-- The page follows the application zoom (no other checkpoint owned it).
-
-**Implementation context:** add the new crate to the workspace and to the
-crate map in `docs/architecture.md`. The entity in `src/app/web_view.rs`
-creates the native view on first paint with a window and keeps model state
-otherwise. Hide views that were not painted with an element painted last in
-the window root (see the spike findings). Mask only the corners that
-coincide with the card's corners, paint no background behind the view, and
-inset the bounds by the pane border. Revalidate the lifecycle and the handle
-before delivering IPC messages on the foreground.
-
-**Validation:** unit tests for the message bridge script and the model
-state; `just check`.
-**Review gate:** the checkpoint 4 Try: command shows a real page that echoes
-messages; splitting, switching tabs, and hiding the tool window behave
-correctly.
-**Model:** Opus — native view lifecycle under gpui's frame model.
+Package web views show a native WKWebView page through the new
+`knot-webview` crate, exchange messages through the page's `knot` bridge, and
+follow the application zoom; see
+[workbench and lifecycle](../architecture/workbench-and-lifecycle.md). Each
+card records its inside as it paints, so a page rounds only the corners it
+shares with its card. The review gate covered echo, splits, tab switches, and
+the tool window manually. Moving displays with different scale factors was not
+exercised.
 
 ### 6. Linux X11 and the Wayland error
 
