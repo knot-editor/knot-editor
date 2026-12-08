@@ -75,6 +75,12 @@ hold the analyses that support some items.
 
 ## Architecture and technical debt
 
+- **D276 — Windows test parity** 🚧
+  - Depends on: none
+  - Description: The test suite does not build on Windows, 29 tests fail there,
+    and CI never runs it. Do it before Knot is offered to Windows users: make the
+    suite pass and run it nightly. [Plan](plans/d276-windows-support.md).
+
 - **D274 — Present typed frames without the display link's delay**
   - Depends on: none
   - Description: On macOS 14 and later gpui-pre presents through a
@@ -625,14 +631,14 @@ Kakoune mode could use them too. The
     crashes with a backtrace, and add a command that reveals them or opens a
     prefilled GitHub issue. Nothing is sent anywhere automatically.
 
-- **D188 — Good Windows citizen**
+- **D188 — Good Windows citizen** 🚧
   - Depends on: none
   - Description: `knot.exe` is a console-subsystem program so that the command
     line launcher can print `--help`, errors, and exit codes, but starting it
     from Explorer or the Start menu also opens a console window. Do it before
     Knot is offered to Windows users: keep a console entry for the terminal (as
     VS Code's `code.cmd` wrapper does) and launch the editor itself without a
-    console.
+    console. [Plan](plans/d276-windows-support.md).
 
 - **D189 — Windows installer**
   - Depends on: D188
