@@ -180,44 +180,18 @@ Decided: Knot builds its own `knot-webview` and does not depend on
   view covers overlays, so checkpoint 9's snapshots stay.
 - On gpui-pre it ignores partial clips, as a plain wry child does.
 
-### 4. Web view handle and layout member, headless 🚧
+### 4. Web view handle and layout member, headless ✅
 
-The API and layout plumbing, with a placeholder painted instead of a page.
-
-Decisions taken: the `WebView` entity lives in the host beside its lifecycle,
-so every member naming it shows the same entity and keyed survival is
-automatic. The layout that shows it holds its placement (a token the layout
-owns, freed when the layout drops or the view leaves it). A layout that would
-show a placed view, or show one twice, rejects with `WebViewInUse`; a
-disposed or foreign view with `WebViewClosed`. A layout tool update holding a
-web view must name its window. Page events reach the package through a pending
-`nextWebViewEvent` read, as process output does, so the isolate needs no new
-callback. `create` takes only `html` until checkpoints 12 and 13.
-
-- `knot.web.create`, `setHtml`, `post`, `onMessage`, `onLink`, and disposal,
-  with the lifecycle owning handles and cleaning them up at teardown.
-- A `web` member in composites and layout tool windows; a `Leaf::Web`, with
-  focus and command targets naming it.
-- The one-placement rule, and keyed survival across layout replacement.
-- Typings in `knot.d.ts`.
-
-**Implementation context:** mirror `buffers.create` and `ExtensionBuffer`
-handles for identity and ownership. Add a `ContentWire::Web` member in
-`src/app/extensions/host/composites.rs` and `ContentSpec::Web` / `Leaf::Web` in
-`src/app/view_layout.rs`, keyed reuse as for editors. The new entity goes in
-`src/app/web_view.rs`. Lifecycle cleanup goes where buffer and embedded-view
-registrations are released. The view-tree kind `web` goes in
-`src/app/view_tree.rs` and the `kind` unions of `knot.d.ts`. `CommandView`
-gains a `Web` variant. In `crates/knot-host/src/js/bootstrap.ts`,
-`compositeLayout` must accept the `web` type, and `compositeLayoutJson`'s
-"needs a view" check must count a web member as a view.
-
-**Validation:** host tests for create, post, dispose, teardown, the placement
-refusal, and keyed survival; layout tests for the member.
-**Review gate:** a Try: command in `post-init.js` opens a composite with a
-web member next to an editor; the placeholder shows, focus moves between
-the members, and closing the composite disposes the handle.
-**Model:** Opus — handle lifecycle and layout reuse invariants.
+`web.create` handles and the `web` layout member landed, painting a
+placeholder; see
+[workbench and lifecycle](../architecture/workbench-and-lifecycle.md) and
+[extension host](../architecture/extension-host.md#extension-web-views). A
+handle shows in one place; the layout showing it holds its placement, and a
+layout tool update holding one must name its window (per-window wiring is
+D276). Page events reach the package through a pending `nextWebViewEvent`
+read, so checkpoint 5 only has to feed the entity's event channel. `create`
+takes only `html` until checkpoints 12 and 13. The review gate saw the
+placeholder only: messages, disposal, and placement are covered by tests.
 
 ### 5. Native view on macOS
 
