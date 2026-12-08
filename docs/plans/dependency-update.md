@@ -51,7 +51,8 @@ one session). windows-sys is deferred to a Windows host (see CP2 deferred).
 Status: `cc` ✅ (1.13.0 already newest, no change); generic-array held at
 0.14.7 by sha2's pin — folds into the sha2 bump; core-foundation ✅
 (0.9.4 → 0.10.1; cocoa keeps 0.9.4 via gpui); sha2 ✅
-(0.10 → 0.11, build-script only, no drift).
+(0.10 → 0.11, build-script only, no drift); notify 🚧
+(8.2 → 9.0, no API drift, `just check` green).
 
 Each checkpoint:
 
