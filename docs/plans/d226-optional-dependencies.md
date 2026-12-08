@@ -49,7 +49,7 @@ None.
 
 ## Checkpoints
 
-### 1. `optional` in the manifest, startup, and module graph
+### 1. 🚧 `optional` in the manifest, startup, and module graph
 
 Deliverables: the `optional` manifest field with its validation; dependency
 planning that orders by discovered optional dependencies without failing on

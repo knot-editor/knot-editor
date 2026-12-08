@@ -164,6 +164,7 @@ mod tests {
                 main: "main.js".into(),
                 contract: None,
                 requires: Vec::new(),
+                optional: Vec::new(),
                 entitlements: entitlements.to_vec(),
                 display_name: None,
                 description: None,

@@ -115,6 +115,38 @@ pub(super) fn start_with_contracts(
     fixture
 }
 
+/// Like `start_with_contracts`, with each `(name, optional)` pair adding the
+/// `optional` dependencies to the installed package `name`.
+pub(super) fn start_with_optional(
+    packages: &[(&str, &[&str], &str, Option<&str>)],
+    optional: &[(&str, &[&str])],
+    cx: &mut TestAppContext,
+) -> Fixture {
+    let extensions = tempfile::tempdir().unwrap();
+    for (name, requires, main, contract) in packages {
+        match contract {
+            Some(contract) => install_package(
+                extensions.path(),
+                name,
+                requires,
+                Some("contract.js"),
+                &[("main.js", main), ("contract.js", contract)],
+            ),
+            None => install_extension(extensions.path(), name, requires, &[("main.js", main)]),
+        }
+    }
+    for (name, optional) in optional {
+        let path = extensions.path().join(name).join("knot.jsonc");
+        let mut manifest: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        manifest["optional"] = serde_json::json!(optional);
+        std::fs::write(&path, manifest.to_string()).unwrap();
+    }
+    let fixture = start_installed(extensions, cx);
+    wait_for_extension_report(&fixture.host, cx);
+    fixture
+}
+
 fn start_installed(extensions: tempfile::TempDir, cx: &mut TestAppContext) -> Fixture {
     let documents = install_globals(cx);
     let host = cx.update(crate::app::extensions::host::install);

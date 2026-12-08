@@ -137,6 +137,23 @@ fn graph_for_package(
             )?;
         }
     }
+    for dependency in &package.manifest.optional {
+        if let Some(provider) = contracts.get(dependency) {
+            graph = graph.with_dependency(
+                dependency,
+                &provider.module_root()?,
+                &provider.manifest.main,
+                provider
+                    .manifest
+                    .contract
+                    .as_deref()
+                    .expect("contract packages publish a contract"),
+                &provider.sources,
+            )?;
+        } else {
+            graph = graph.with_absent_optional_dependency(dependency);
+        }
+    }
     Ok(graph)
 }
 
@@ -4907,6 +4924,7 @@ mod tests {
                     main: "main.js".into(),
                     contract: None,
                     requires: Vec::new(),
+                    optional: Vec::new(),
                     entitlements: Vec::new(),
                     display_name: None,
                     description: None,

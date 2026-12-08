@@ -46,6 +46,9 @@ pub struct ModuleGraph {
     /// The required packages that publish no contract module, so an import of
     /// one can say so.
     contractless: Arc<Vec<Arc<str>>>,
+    /// The optional packages that are not installed or publish no contract, so an import of one can
+    /// say so.
+    absent: Arc<Vec<Arc<str>>>,
 }
 
 impl ModuleGraph {
@@ -97,6 +100,7 @@ impl ModuleGraph {
             package: None,
             dependencies: Arc::default(),
             contractless: Arc::default(),
+            absent: Arc::default(),
         })
     }
 
@@ -186,6 +190,16 @@ impl ModuleGraph {
     pub fn with_contractless_dependency(mut self, package: &str) -> Self {
         Arc::make_mut(&mut self.contractless).push(package.into());
         self
+    }
+
+    /// Notes an optional package that is not installed or publishes no contract.
+    pub fn with_absent_optional_dependency(mut self, package: &str) -> Self {
+        Arc::make_mut(&mut self.absent).push(package.into());
+        self
+    }
+
+    pub fn absent_optional_dependencies(&self) -> &[Arc<str>] {
+        &self.absent
     }
 
     pub fn contractless_dependencies(&self) -> &[Arc<str>] {

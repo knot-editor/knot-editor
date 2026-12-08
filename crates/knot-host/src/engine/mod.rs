@@ -536,6 +536,7 @@ struct ModuleRegistry {
     package: Option<PackageModules>,
     dependencies: Vec<PackageModules>,
     contractless: Vec<Arc<str>>,
+    absent: Vec<Arc<str>>,
     /// Only checking syntax and imports: a package import names a module that
     /// is not known yet, so it resolves to an empty stand-in.
     validating: bool,
@@ -582,6 +583,9 @@ impl ModuleRegistry {
                 .unwrap_or_default(),
             contractless: graph
                 .map(|graph| graph.contractless_dependencies().to_vec())
+                .unwrap_or_default(),
+            absent: graph
+                .map(|graph| graph.absent_optional_dependencies().to_vec())
                 .unwrap_or_default(),
             validating: false,
         }

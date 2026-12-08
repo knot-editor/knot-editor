@@ -2,7 +2,7 @@
 //! module defines, a consumer that requires the provider imports it and calls
 //! it across isolates, and the host validates every argument and result.
 
-use super::extension_restart::{Fixture, start_with_contracts};
+use super::extension_restart::{Fixture, start_with_contracts, start_with_optional};
 use super::*;
 
 const PROVIDER: &str = "@example/provider";
@@ -260,6 +260,71 @@ fn a_package_requiring_a_provider_that_failed_to_start_does_not_load(cx: &mut Te
         fixture.report_entry(CONSUMER, cx),
         LoadResult::Loaded
     ));
+}
+
+#[gpui::test]
+fn an_optional_provider_that_failed_to_start_leaves_the_consumer_loaded(cx: &mut TestAppContext) {
+    use crate::app::extensions::load::LoadResult;
+    let broken = format!("{SERVES_GREETER}\nthrow new Error('broken provider');");
+    let fixture = start_with_optional(
+        &[
+            (PROVIDER, &[], &broken, Some(GREETER)),
+            (CONSUMER, &[], CONSUMES_GREETER, None),
+        ],
+        &[(CONSUMER, &[PROVIDER])],
+        cx,
+    );
+    assert!(matches!(
+        fixture.report_entry(PROVIDER, cx),
+        LoadResult::Failed(_)
+    ));
+    assert!(matches!(
+        fixture.report_entry(CONSUMER, cx),
+        LoadResult::Loaded
+    ));
+    assert_eq!(
+        failure(&fixture, "consumer.greet", cx),
+        (
+            "ContractNotFound".into(),
+            "no package serves @example/provider greeter".into()
+        )
+    );
+    // Restarting the consumer ignores the optional dependency that is not loaded.
+    assert_eq!(
+        fixture.restart(CONSUMER, cx).0,
+        "Restarted @example/consumer"
+    );
+}
+
+#[gpui::test]
+fn a_present_optional_provider_is_served_to_the_consumer(cx: &mut TestAppContext) {
+    let fixture = start_with_optional(
+        &[
+            (PROVIDER, &[], SERVES_GREETER, Some(GREETER)),
+            (CONSUMER, &[], CONSUMES_GREETER, None),
+        ],
+        &[(CONSUMER, &[PROVIDER])],
+        cx,
+    );
+    assert_eq!(
+        json(&fixture, "consumer.greet", cx)["greeting"],
+        "hello knot"
+    );
+}
+
+#[gpui::test]
+fn importing_an_optional_package_that_is_not_installed_fails_to_load(cx: &mut TestAppContext) {
+    let fixture = start_with_optional(
+        &[(CONSUMER, &[], CONSUMES_GREETER, None)],
+        &[(CONSUMER, &[PROVIDER])],
+        cx,
+    );
+    match fixture.report_entry(CONSUMER, cx) {
+        crate::app::extensions::load::LoadResult::Failed(cause) => {
+            assert!(cause.contains(PROVIDER), "{cause}")
+        }
+        result => panic!("the consumer loaded: {result:?}"),
+    }
 }
 
 /// Personal config serves a contract of an installed package from post-init,

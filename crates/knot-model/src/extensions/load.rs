@@ -84,6 +84,7 @@ impl DependencyPlan {
                 .manifest
                 .requires
                 .iter()
+                .chain(&package.manifest.optional)
                 .any(|dependency| dependency == name)
             {
                 failures.insert(name.clone(), format!("self-dependency: {name}"));
@@ -191,18 +192,23 @@ impl DependencyPlan {
             .keys()
             .any(|name| !outcomes.contains_key(name))
         {
-            let (name, package) = self
-                .packages
-                .iter()
-                .find(|(name, package)| {
-                    !outcomes.contains_key(*name)
-                        && package
-                            .manifest
-                            .requires
-                            .iter()
-                            .all(|dependency| outcomes.contains_key(dependency))
-                })
-                .expect("all remaining packages have resolved dependencies");
+            let (name, package) =
+                self.packages
+                    .iter()
+                    .find(|(name, package)| {
+                        !outcomes.contains_key(*name)
+                            && package
+                                .manifest
+                                .requires
+                                .iter()
+                                .chain(
+                                    package.manifest.optional.iter().filter(|dependency| {
+                                        self.packages.contains_key(*dependency)
+                                    }),
+                                )
+                                .all(|dependency| outcomes.contains_key(dependency))
+                    })
+                    .expect("all remaining packages have resolved dependencies");
             let result = if let Some((dependency, Err(cause))) = package
                 .manifest
                 .requires
@@ -244,10 +250,11 @@ fn cyclic_components(packages: &BTreeMap<String, InstalledPackage>) -> Vec<Vec<S
                 finished.push(node);
             } else if seen.insert(node.clone()) {
                 stack.push((node.clone(), true));
-                let mut dependencies = packages[&node]
-                    .manifest
+                let manifest = &packages[&node].manifest;
+                let mut dependencies = manifest
                     .requires
                     .iter()
+                    .chain(&manifest.optional)
                     .filter(|dependency| packages.contains_key(*dependency))
                     .cloned()
                     .collect::<Vec<_>>();
@@ -263,7 +270,12 @@ fn cyclic_components(packages: &BTreeMap<String, InstalledPackage>) -> Vec<Vec<S
         .map(|name| (name.clone(), Vec::new()))
         .collect::<BTreeMap<_, _>>();
     for (name, package) in packages {
-        for dependency in &package.manifest.requires {
+        for dependency in package
+            .manifest
+            .requires
+            .iter()
+            .chain(&package.manifest.optional)
+        {
             if let Some(dependents) = reverse.get_mut(dependency) {
                 dependents.push(name.clone());
             }
@@ -318,6 +330,7 @@ mod tests {
                     .iter()
                     .map(|dependency| (*dependency).into())
                     .collect(),
+                optional: Vec::new(),
                 entitlements: Vec::new(),
                 display_name: None,
                 description: None,
@@ -327,6 +340,11 @@ mod tests {
             },
             sources: BTreeMap::new(),
         }
+    }
+
+    fn optional(mut package: InstalledPackage, optional: &[&str]) -> InstalledPackage {
+        package.manifest.optional = optional.iter().map(|name| (*name).into()).collect();
+        package
     }
 
     fn plan(packages: Vec<InstalledPackage>) -> DependencyPlan {
@@ -551,6 +569,107 @@ mod tests {
             assert!(
                 matches!(&entry.result, LoadResult::Failed(cause) if cause.contains("unsupported apiVersion") && cause.contains("expected 1, declared 2") && !cause.contains("missing required")),
                 "{entry:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn optional_dependencies_order_first_and_never_block() {
+        let packages = || {
+            vec![
+                optional(package("@test/a", &[]), &["@test/z", "@test/undiscovered"]),
+                package("@test/z", &[]),
+                package("@test/n", &[]),
+            ]
+        };
+        let mut started = Vec::new();
+        let report = pollster::block_on(plan(packages()).execute(|package| {
+            started.push(package.manifest.name.clone());
+            StartupAttempt::new(ready(Ok(())), || {})
+        }));
+        assert_eq!(started, ["@test/n", "@test/z", "@test/a"]);
+        assert!(
+            report
+                .entries
+                .iter()
+                .all(|entry| entry.result == LoadResult::Loaded)
+        );
+
+        // The consumer loads whether the optional dependency fails to start
+        // or is not loaded (disabled or denied).
+        for not_loaded in [false, true] {
+            let mut plan = plan(packages());
+            if not_loaded {
+                plan =
+                    plan.with_not_loaded(BTreeMap::from([("@test/z".into(), "disabled".into())]));
+            }
+            let report = pollster::block_on(plan.execute(|package| {
+                let outcome = if package.manifest.name == "@test/z" {
+                    Err("boom".to_owned())
+                } else {
+                    Ok(())
+                };
+                StartupAttempt::new(ready(outcome), || {})
+            }));
+            let result = |name| {
+                &report
+                    .entries
+                    .iter()
+                    .find(|entry| entry.name.as_deref() == Some(name))
+                    .unwrap()
+                    .result
+            };
+            assert_eq!(result("@test/a"), &LoadResult::Loaded);
+            assert_ne!(result("@test/z"), &LoadResult::Loaded);
+        }
+    }
+
+    #[test]
+    fn a_cycle_through_an_optional_edge_is_an_error() {
+        let report = pollster::block_on(
+            plan(vec![
+                optional(package("@test/a", &[]), &["@test/b"]),
+                package("@test/b", &["@test/a"]),
+            ])
+            .execute(|_| StartupAttempt::new(ready(Ok(())), || {})),
+        );
+        assert!(report.entries.iter().all(
+            |entry| matches!(&entry.result, LoadResult::Failed(cause) if cause.contains("dependency cycle among"))
+        ));
+    }
+
+    #[test]
+    fn optional_manifest_entries_are_validated() {
+        for (entries, expected) in [
+            (
+                r#""requires":["@test/base"], "optional":["@test/base"]"#,
+                "both requires and optional",
+            ),
+            (
+                r#""optional":["@test/base", "@test/base"]"#,
+                "duplicate optional",
+            ),
+            (r#""optional":["not a name"]"#, "invalid optional entry"),
+        ] {
+            let root = tempfile::tempdir().unwrap();
+            let invalid = root.path().join("@test/invalid");
+            std::fs::create_dir_all(&invalid).unwrap();
+            std::fs::write(invalid.join("main.js"), "export {};").unwrap();
+            std::fs::write(
+                invalid.join("knot.jsonc"),
+                format!(
+                    r#"{{"name":"@test/invalid", "apiVersion": 1, "version":"1.0.0", "main":"main.js", {entries}}}"#
+                ),
+            )
+            .unwrap();
+            let report = discover(root.path());
+            assert!(
+                report
+                    .diagnostics
+                    .iter()
+                    .any(|d| d.cause.contains(expected)),
+                "{expected}: {:?}",
+                report.diagnostics
             );
         }
     }

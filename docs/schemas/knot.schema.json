@@ -41,6 +41,15 @@
         "$ref": "#/$defs/packageName"
       }
     },
+    "optional": {
+      "type": "array",
+      "description": "Packages used only when present. A discovered one loads first, whatever its outcome, and the package may import its contract; client() rejects ContractNotFound when no provider serves. A name cannot also be in requires.",
+      "default": [],
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/packageName"
+      }
+    },
     "entitlements": {
       "type": "array",
       "default": [],

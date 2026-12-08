@@ -49,6 +49,10 @@ pub struct Manifest {
     pub contract: Option<String>,
     #[serde(default)]
     pub requires: Vec<String>,
+    /// Packages used only when present: they load first when discovered, and
+    /// their outcome never blocks this package.
+    #[serde(default)]
+    pub optional: Vec<String>,
     #[serde(default)]
     pub entitlements: Vec<Entitlement>,
     pub display_name: Option<String>,
@@ -373,14 +377,27 @@ fn validate_manifest(manifest: &Manifest, bundled: bool) -> Result<(), String> {
             return Err("contract cannot be the main module".into());
         }
     }
-    let mut requires = BTreeSet::new();
-    for dependency in &manifest.requires {
-        // Any package may depend on a built-in package, which is the only owner
-        // of the reserved scope.
-        validate_name_inner(dependency, true)
-            .map_err(|error| format!("invalid requires entry: {error}"))?;
-        if !requires.insert(dependency) {
-            return Err(format!("duplicate requires entry {dependency}"));
+    let mut dependencies = BTreeMap::new();
+    for (field, list) in [
+        ("requires", &manifest.requires),
+        ("optional", &manifest.optional),
+    ] {
+        for dependency in list {
+            // Any package may depend on a built-in package, which is the only
+            // owner of the reserved scope.
+            validate_name_inner(dependency, true)
+                .map_err(|error| format!("invalid {field} entry: {error}"))?;
+            match dependencies.insert(dependency, field) {
+                Some(previous) if previous == field => {
+                    return Err(format!("duplicate {field} entry {dependency}"));
+                }
+                Some(_) => {
+                    return Err(format!(
+                        "{dependency} is listed in both requires and optional"
+                    ));
+                }
+                None => {}
+            }
         }
     }
     let mut entitlements = BTreeSet::new();

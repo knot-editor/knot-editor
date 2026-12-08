@@ -535,6 +535,32 @@ fn importing_a_required_package_without_a_contract_says_so() {
 }
 
 #[test]
+fn importing_an_optional_package_that_is_not_installed_says_so() {
+    let pool = RuntimePool::new(PoolConfig::single_worker());
+    let graph = package_graph(
+        CONSUMER_ROOT,
+        "main.js",
+        &[("main.js", "import { greeter } from \"@example/absent\";")],
+    )
+    .owned_by("@example/consumer", None)
+    .unwrap()
+    .with_absent_optional_dependency("@example/absent");
+    let failure = pool
+        .load_package(key(329), IsolateConfig::default(), graph)
+        .unwrap()
+        .wait()
+        .unwrap_err();
+    assert_eq!(failure.kind(), RuntimeErrorKind::ModuleResolution);
+    assert!(
+        failure
+            .message()
+            .contains("@example/absent is not installed"),
+        "{failure}"
+    );
+    pool.shutdown();
+}
+
+#[test]
 fn a_contract_graph_imports_only_the_builder_and_its_own_modules() {
     let pool = RuntimePool::new(PoolConfig::single_worker());
     for (index, (helper, expected)) in [

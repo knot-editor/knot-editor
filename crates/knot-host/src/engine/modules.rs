@@ -433,6 +433,11 @@ pub(super) fn resolve_module_specifier(
                     "required package {request} publishes no contract module to import"
                 ));
             }
+            if !built_in && registry.absent.iter().any(|package| &**package == request) {
+                return Err(format!(
+                    "optional package {request} is not installed or publishes no contract module to import"
+                ));
+            }
             return Err(format!(
                 "extension import must be relative, knot, knot/contract, or a required package: {request}"
             ));
