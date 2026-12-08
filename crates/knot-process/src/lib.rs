@@ -13,7 +13,7 @@ use std::{
     process::{Command, Stdio},
     sync::{Arc, Mutex, mpsc},
     thread,
-    time::{Duration, Instant},
+    time::Instant,
 };
 
 use futures::{SinkExt as _, channel};
@@ -184,7 +184,7 @@ impl Control {
             // shortly after, until the group is gone.
             thread::spawn(move || {
                 for delay in [5, 25, 100] {
-                    thread::sleep(Duration::from_millis(delay));
+                    thread::sleep(std::time::Duration::from_millis(delay));
                     // SAFETY: killpg only sends a signal.
                     if unsafe { libc::killpg(group as libc::pid_t, libc::SIGKILL) } != 0 {
                         return;
@@ -373,7 +373,7 @@ fn resolve_command(command: &str, environment: &[(String, String)], cwd: &Path) 
     #[cfg(not(unix))]
     {
         let _ = (environment, cwd);
-        return Some(PathBuf::from(command));
+        Some(PathBuf::from(command))
     }
     #[cfg(unix)]
     {

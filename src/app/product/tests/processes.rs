@@ -70,16 +70,95 @@ const answer = async (value) => workbench.writeClipboardText(JSON.stringify(valu
     answer(cx)
 }
 
+fn json(value: impl serde::Serialize) -> String {
+    serde_json::to_string(&value).unwrap()
+}
+
+/// The `command` and `args` options of a program running a script: `unix`
+/// through `sh`, or `windows` through PowerShell. Windows scripts avoid double
+/// quotes, which PowerShell mangles in its command line, and write `[char]10`
+/// where a line feed is wanted.
+fn script(unix: &str, windows: &str) -> String {
+    if cfg!(unix) {
+        format!(r#"command: "sh", args: ["-c", {}]"#, json(unix))
+    } else {
+        format!(
+            r#"command: "powershell", args: ["-NoProfile", "-Command", {}]"#,
+            json(windows)
+        )
+    }
+}
+
+/// The options of a program that copies its stdin to its stdout until it
+/// closes.
+fn echo() -> String {
+    if cfg!(unix) {
+        r#"command: "cat""#.to_owned()
+    } else {
+        script(
+            "",
+            "$b = New-Object char[] 4096; while (($n = [Console]::In.Read($b, 0, 4096)) -gt 0) { [Console]::Out.Write($b, 0, $n) }",
+        )
+    }
+}
+
+/// The options of a program that writes `text` to stdout.
+fn say(text: &str) -> String {
+    script(
+        &format!("printf {text}"),
+        &format!("[Console]::Out.Write('{text}')"),
+    )
+}
+
+/// The options of a program that writes `out` to stdout and `err` to stderr.
+fn write_both(out: &str, err: &str) -> String {
+    script(
+        &format!("printf {out}; printf {err} >&2"),
+        &format!("[Console]::Out.Write('{out}'); [Console]::Error.Write('{err}')"),
+    )
+}
+
+/// The options of a program that sleeps for five minutes.
+fn sleeper() -> String {
+    if cfg!(unix) {
+        r#"command: "sleep", args: ["300"]"#.to_owned()
+    } else {
+        script("", "Start-Sleep 300")
+    }
+}
+
+/// The options of a program that records its pid in `pid_file`, then sleeps
+/// five minutes with a helper process running beside it. On Windows the file
+/// holds the helper's pid on a second line.
+pub(super) fn sleeper_script(pid_file: &Path) -> String {
+    let path = pid_file.display();
+    script(
+        &format!("echo $$ > {path}; sleep 300 & wait"),
+        &format!(
+            "$h = Start-Process powershell -ArgumentList '-NoProfile','-Command','Start-Sleep 300' -PassThru -WindowStyle Hidden; \
+             Set-Content -Path '{path}' -Value ([string]$PID + [char]10 + $h.Id) -Encoding ascii; \
+             $h.WaitForExit()"
+        ),
+    )
+}
+
 #[gpui::test]
 fn run_collects_output_and_the_exit_status(cx: &mut TestAppContext) {
     let directory = tempfile::tempdir().unwrap();
     let cwd = url::Url::from_directory_path(directory.path()).unwrap();
+    let script = script(
+        "echo out; echo err >&2; echo $KNOT_X ${HOME-unset}; pwd -P; printf in:; cat; exit 3",
+        "$n = [char]10; [Console]::Out.Write('out' + $n); [Console]::Error.Write('err' + $n); \
+         $h = if ($null -eq $env:HOME) { 'unset' } else { $env:HOME }; \
+         [Console]::Out.Write($env:KNOT_X + ' ' + $h + $n); \
+         [Console]::Out.Write((Get-Location).ProviderPath + $n); \
+         [Console]::Out.Write('in:' + [Console]::In.ReadToEnd()); exit 3",
+    );
     let written = run_package(
         &format!(
             r#"
 const result = await processes.run({{
-  command: "sh",
-  args: ["-c", "echo out; echo err >&2; echo $KNOT_X ${{HOME-unset}}; pwd -P; printf in:; cat; exit 3"],
+  {script},
   cwd: "{cwd}",
   env: {{ KNOT_X: "set", HOME: null }},
   stdin: "payload",
@@ -91,7 +170,12 @@ await answer(result);
         cx,
     );
     let result: serde_json::Value = serde_json::from_str(&written).unwrap();
-    let real = std::fs::canonicalize(directory.path()).unwrap();
+    // `pwd -P` resolves links; PowerShell reports the directory as given.
+    let real = if cfg!(unix) {
+        std::fs::canonicalize(directory.path()).unwrap()
+    } else {
+        directory.path().to_owned()
+    };
     assert_eq!(result["exitCode"], 3);
     assert_eq!(result["signal"], serde_json::Value::Null);
     assert_eq!(
@@ -130,7 +214,7 @@ fn failures_to_start_have_typed_codes(cx: &mut TestAppContext) {
 const codes = [];
 for (const options of [
   { command: "knot-no-such-program" },
-  { command: "true", cwd: "file:///knot/no/such/directory" },
+  { command: "true", cwd: "file:///C:/knot/no/such/directory" },
   { command: "true", cwd: "https://example.com/" },
 ]) {
   try { await processes.run(options); } catch (error) { codes.push(error.code); }
@@ -149,8 +233,8 @@ await answer(codes);
 #[gpui::test]
 fn spawn_streams_output_and_input(cx: &mut TestAppContext) {
     let written = run_package(
-        r#"
-const child = await processes.spawn({ command: "cat" });
+        &r#"
+const child = await processes.spawn({ ECHO });
 let text = "";
 let seen;
 const complete = new Promise((resolve) => { seen = resolve; });
@@ -163,7 +247,8 @@ const exit = await child.exited;
 let late = null;
 try { await child.write("more"); } catch (error) { late = error.code; }
 await answer({ text, exit, late });
-"#,
+"#
+        .replace("ECHO", &echo()),
         &["process"],
         cx,
     );
@@ -176,8 +261,8 @@ await answer({ text, exit, late });
 #[gpui::test]
 fn output_before_a_listener_attaches_is_held(cx: &mut TestAppContext) {
     let written = run_package(
-        r#"
-const child = await processes.spawn({ command: "sh", args: ["-c", "printf early; printf warn >&2"] });
+        &r#"
+const child = await processes.spawn({ OUTPUT });
 await child.exited;
 let out = "";
 let err = "";
@@ -187,7 +272,8 @@ child.onStdout((chunk) => { out += chunk; if (out && err) done(); });
 child.onStderr((chunk) => { err += chunk; if (out && err) done(); });
 await both;
 await answer({ out, err });
-"#,
+"#
+        .replace("OUTPUT", &write_both("early", "warn")),
         &["process"],
         cx,
     );
@@ -197,7 +283,7 @@ await answer({ out, err });
 #[gpui::test]
 fn a_finished_spawn_leaves_the_registry_once_drained(cx: &mut TestAppContext) {
     let main = r#"import { processes, workbench } from "knot";
-const child = await processes.spawn({ command: "sh", args: ["-c", "printf out; printf err >&2"] });
+const child = await processes.spawn({ OUTPUT });
 let out = "";
 let err = "";
 let done;
@@ -209,8 +295,9 @@ child.onStderr((chunk) => { err += chunk; if (out && err) done(); });
 await child.exited;
 await both;
 await workbench.writeClipboardText(JSON.stringify({ out, err }));
-"#;
-    let loaded = load(main, &["process"], cx);
+"#
+    .replace("OUTPUT", &write_both("out", "err"));
+    let loaded = load(&main, &["process"], cx);
     assert_eq!(answer(cx), r#"{"out":"out","err":"err"}"#);
     // The pumps read both streams to their ends after the exit, so the host
     // releases the entry instead of holding it until unload.
@@ -223,24 +310,27 @@ await workbench.writeClipboardText(JSON.stringify({ out, err }));
 fn disposing_a_handle_kills_its_running_process(cx: &mut TestAppContext) {
     let marker = tempfile::tempdir().unwrap();
     let pid_file = marker.path().join("pid");
+    let path = pid_file.display();
+    let wait = script(
+        &format!("while [ ! -f {path} ]; do sleep 0.05; done"),
+        &format!("while (-not (Test-Path '{path}')) {{ Start-Sleep -Milliseconds 50 }}"),
+    );
     let main = format!(
         r#"import {{ processes, workbench }} from "knot";
-const child = await processes.spawn({{ command: "sh", args: ["-c", "echo $$ > {}; sleep 300 & wait"] }});
+const child = await processes.spawn({{ {} }});
 // Wait until the shell recorded its pid, so disposing cannot win the race
 // against its first command.
-await processes.run({{ command: "sh", args: ["-c", "while [ ! -f {} ]; do sleep 0.05; done"] }});
+await processes.run({{ {wait} }});
 await child[Symbol.asyncDispose]();
 let late = null;
 try {{ await child.kill(); }} catch (error) {{ late = error.code; }}
 await workbench.writeClipboardText(late);
 "#,
-        pid_file.display(),
-        pid_file.display()
+        sleeper_script(&pid_file)
     );
     let loaded = load(&main, &["process"], cx);
     assert_eq!(answer(cx), "InvalidTarget");
-    let shell = recorded_pid(&pid_file, cx);
-    wait_for_group_to_end(shell, cx);
+    wait_for_group_to_end(&pid_file, cx);
     let count = cx.read(|cx| loaded.host.read(cx).live_process_count_for_test());
     assert_eq!(count, 0);
 }
@@ -248,13 +338,14 @@ await workbench.writeClipboardText(late);
 #[gpui::test]
 fn disposing_a_released_handle_is_rejected(cx: &mut TestAppContext) {
     let written = run_package(
-        r#"
-const child = await processes.spawn({ command: "sleep", args: ["300"] });
+        &r#"
+const child = await processes.spawn({ SLEEPER });
 await child[Symbol.asyncDispose]();
 let code = null;
 try { await child[Symbol.asyncDispose](); } catch (error) { code = error.code; }
 await answer(code);
-"#,
+"#
+        .replace("SLEEPER", &sleeper()),
         &["process"],
         cx,
     );
@@ -263,12 +354,13 @@ await answer(code);
 
 #[gpui::test]
 fn a_flood_reaches_a_slow_listener_in_full(cx: &mut TestAppContext) {
+    let flood = script(
+        "head -c 3000000 /dev/zero | tr '\\0' x",
+        "[Console]::Out.Write('x' * 3000000)",
+    );
     let written = run_package(
-        r#"
-const child = await processes.spawn({
-  command: "sh",
-  args: ["-c", "head -c 3000000 /dev/zero | tr '\\0' x"],
-});
+        &r#"
+const child = await processes.spawn({ FLOOD });
 let bytes = 0;
 let chunks = 0;
 let drained;
@@ -282,7 +374,8 @@ child.onStdout(async (chunk) => {
 await everything;
 const exit = await child.exited;
 await answer({ exit, bytes, chunks });
-"#,
+"#
+        .replace("FLOOD", &flood),
         &["process"],
         cx,
     );
@@ -295,15 +388,24 @@ await answer({ exit, bytes, chunks });
 #[gpui::test]
 fn kill_signals_the_process(cx: &mut TestAppContext) {
     let written = run_package(
-        r#"
-const child = await processes.spawn({ command: "sleep", args: ["300"] });
+        &r#"
+const child = await processes.spawn({ SLEEPER });
 await child.kill("SIGTERM");
 await answer(await child.exited);
-"#,
+"#
+        .replace("SLEEPER", &sleeper()),
         &["process"],
         cx,
     );
-    assert_eq!(written, r#"{"exitCode":null,"signal":"SIGTERM"}"#);
+    // Windows has no signals: killing the process tree ends it with code 1.
+    assert_eq!(
+        written,
+        if cfg!(unix) {
+            r#"{"exitCode":null,"signal":"SIGTERM"}"#
+        } else {
+            r#"{"exitCode":1,"signal":null}"#
+        }
+    );
 }
 
 /// A package that starts `sleep` through a shell that records its pid, so the
@@ -313,28 +415,46 @@ fn start_sleeper(cx: &mut TestAppContext) -> (Loaded, std::path::PathBuf, tempfi
     let pid_file = marker.path().join("pid");
     let main = format!(
         r#"import {{ processes }} from "knot";
-await processes.spawn({{ command: "sh", args: ["-c", "echo $$ > {}; sleep 300 & wait"] }});
+await processes.spawn({{ {} }});
 "#,
-        pid_file.display()
+        sleeper_script(&pid_file)
     );
     let loaded = load(&main, &["process"], cx);
     (loaded, pid_file, marker)
 }
 
-pub(super) fn recorded_pid(pid_file: &Path, cx: &mut TestAppContext) -> i32 {
-    let mut pid = None;
+/// The pids the sleeper recorded, once all of them are there.
+fn recorded_pids(pid_file: &Path, cx: &mut TestAppContext) -> Vec<i32> {
+    let expected = if cfg!(unix) { 1 } else { 2 };
+    let mut pids = Vec::new();
     crate::test_support::wait_until(cx, |_| {
-        pid = std::fs::read_to_string(pid_file)
-            .ok()
-            .and_then(|text| text.trim().parse::<i32>().ok());
-        pid.is_some()
+        pids = std::fs::read_to_string(pid_file)
+            .map(|text| text.lines().filter_map(|l| l.trim().parse().ok()).collect())
+            .unwrap_or_default();
+        pids.len() == expected
     });
-    pid.unwrap()
+    pids
+}
+
+/// The pid of the shell the sleeper started.
+pub(super) fn recorded_pid(pid_file: &Path, cx: &mut TestAppContext) -> i32 {
+    recorded_pids(pid_file, cx)[0]
 }
 
 pub(super) fn is_alive(pid: i32) -> bool {
-    // SAFETY: signal 0 only probes for the process.
-    unsafe { libc::kill(pid, 0) == 0 }
+    #[cfg(unix)]
+    {
+        // SAFETY: signal 0 only probes for the process.
+        unsafe { libc::kill(pid, 0) == 0 }
+    }
+    #[cfg(not(unix))]
+    {
+        let output = std::process::Command::new("tasklist")
+            .args(["/FI", &format!("PID eq {pid}"), "/NH", "/FO", "CSV"])
+            .output()
+            .unwrap();
+        String::from_utf8_lossy(&output.stdout).contains(&format!("\"{pid}\""))
+    }
 }
 
 #[gpui::test]
@@ -345,20 +465,30 @@ fn unloading_a_package_kills_its_processes_and_their_helpers(cx: &mut TestAppCon
     loaded
         .host
         .update(cx, |host, cx| host.unload_package_for_test(PACKAGE, cx));
-    wait_for_group_to_end(shell, cx);
+    wait_for_group_to_end(&pid_file, cx);
 }
 
-/// Wait until nothing is left of the process group led by `shell`.
+/// Wait until nothing is left of the process group the sleeper recorded in
+/// `pid_file`.
 ///
-/// Killing the group is asynchronous: the shell is reaped by the host, but its
-/// `sleep` child is reparented to init and stays a zombie, which `killpg`
-/// still counts, until init reaps it. That can take a while under load, so the
-/// group is waited for rather than checked once.
+/// Killing the group is asynchronous. On Unix the shell is reaped by the host,
+/// but its `sleep` child is reparented to init and stays a zombie, which
+/// `killpg` still counts, until init reaps it. That can take a while under
+/// load, so the group is waited for rather than checked once. On Windows the
+/// shell and its helper are both waited for.
 #[track_caller]
-pub(super) fn wait_for_group_to_end(shell: i32, cx: &mut TestAppContext) {
+pub(super) fn wait_for_group_to_end(pid_file: &Path, cx: &mut TestAppContext) {
+    let pids = recorded_pids(pid_file, cx);
     crate::test_support::wait_until(cx, |_| {
-        // SAFETY: signal 0 only probes for the group.
-        !is_alive(shell) && unsafe { libc::killpg(shell, 0) != 0 }
+        #[cfg(unix)]
+        {
+            // SAFETY: signal 0 only probes for the group.
+            !is_alive(pids[0]) && unsafe { libc::killpg(pids[0], 0) != 0 }
+        }
+        #[cfg(not(unix))]
+        {
+            pids.iter().all(|pid| !is_alive(*pid))
+        }
     });
 }
 
@@ -399,9 +529,10 @@ fn the_personal_config_holds_every_entitlement(cx: &mut TestAppContext) {
         config.path().join("post-init.js"),
         r#"
 import { processes, workbench } from "knot";
-const result = await processes.run({ command: "sh", args: ["-c", "printf config"] });
+const result = await processes.run({ COMMAND });
 await workbench.writeClipboardText(result.stdout);
-"#,
+"#
+        .replace("COMMAND", &say("config")),
     )
     .unwrap();
     install_globals(cx);
@@ -421,20 +552,25 @@ await workbench.writeClipboardText(result.stdout);
 #[gpui::test]
 fn a_bundled_package_that_declares_the_entitlement_may_run_programs(cx: &mut TestAppContext) {
     let extensions = tempfile::tempdir().unwrap();
+    let main = r#"import { processes, workbench } from "knot";
+const result = await processes.run({ COMMAND });
+await workbench.writeClipboardText(result.stdout);"#
+        .replace("COMMAND", &say("bundled"));
+    // Bundled sources are static, so this test's are leaked.
+    let main: &'static str = Box::leak(main.into_boxed_str());
+    let sources: &'static [(&str, &str)] = Box::leak(Box::new([("dist/main.js", main)]));
+    let bundled: &'static [knot_bundled::BundledSource] = Box::leak(Box::new([
+        knot_bundled::BundledSource {
+            manifest: r#"{ "name": "@knot/runner", "apiVersion": 1, "version": "1.0.0", "main": "dist/main.js", "entitlements": ["process"] }"#,
+            sources,
+        },
+    ]));
     install_globals(cx);
     let host = cx.update(crate::app::extensions::host::install);
     let storage = tempfile::tempdir().unwrap();
     host.update(cx, |host, cx| {
         host.set_test_storage_root(storage.path().to_owned(), cx);
-        host.set_bundled_packages(&[knot_bundled::BundledSource {
-            manifest: r#"{ "name": "@knot/runner", "apiVersion": 1, "version": "1.0.0", "main": "dist/main.js", "entitlements": ["process"] }"#,
-            sources: &[(
-                "dist/main.js",
-                r#"import { processes, workbench } from "knot";
-const result = await processes.run({ command: "sh", args: ["-c", "printf bundled"] });
-await workbench.writeClipboardText(result.stdout);"#,
-            )],
-        }]);
+        host.set_bundled_packages(bundled);
         let root = extensions.path().to_owned();
         host.start_installed_extensions(root, cx);
     });
@@ -451,17 +587,14 @@ fn quitting_kills_every_process(cx: &mut TestAppContext) {
     loaded
         .host
         .update(cx, |host, _| host.kill_processes_for_quit());
-    wait_for_group_to_end(shell, cx);
+    wait_for_group_to_end(&pid_file, cx);
 }
 
 #[gpui::test]
 fn the_ended_promises_settle_after_the_last_chunk_is_handled(cx: &mut TestAppContext) {
     let written = run_package(
-        r#"
-const child = await processes.spawn({
-  command: "sh",
-  args: ["-c", "printf out; printf err >&2"],
-});
+        &r#"
+const child = await processes.spawn({ OUTPUT });
 // Output is only read while a listener is attached, so with none on stderr
 // its promise stays pending however long the process has been gone.
 let out = "";
@@ -481,7 +614,8 @@ let err = "";
 child.onStderr((chunk) => { err += chunk; });
 await child.stderrEnded;
 await answer({ out, handled, stderrBefore, err });
-"#,
+"#
+        .replace("OUTPUT", &write_both("out", "err")),
         &["process"],
         cx,
     );
@@ -524,6 +658,16 @@ fn the_checked_example_runs_git_and_follows_lines(cx: &mut TestAppContext) {
     }
     std::fs::write(repository.path().join("new.txt"), "").unwrap();
     let uri = url::Url::from_directory_path(repository.path()).unwrap();
+    // The program and arguments of `followLines`.
+    let follow = if cfg!(unix) {
+        format!(r#""sh", ["-c", {}]"#, json("printf 'a\nb\ntail'"))
+    } else {
+        let write = "$n = [char]10; [Console]::Out.Write('a' + $n + 'b' + $n + 'tail')";
+        format!(
+            r#""powershell", ["-NoProfile", "-Command", {}]"#,
+            json(write)
+        )
+    };
     let extensions = tempfile::tempdir().unwrap();
     install_extension(
         extensions.path(),
@@ -537,7 +681,7 @@ fn the_checked_example_runs_git_and_follows_lines(cx: &mut TestAppContext) {
 import {{ gitStatus, followLines }} from "./processes.js";
 const status = await gitStatus("{uri}");
 const lines = [];
-const exit = await followLines("sh", ["-c", "printf 'a\nb\ntail'"], (line) => lines.push(line), {{ addEventListener() {{}} }});
+const exit = await followLines({follow}, (line) => lines.push(line), {{ addEventListener() {{}} }});
 await workbench.writeClipboardText(JSON.stringify({{ status, lines, exit }}));"#
                 ),
             ),
