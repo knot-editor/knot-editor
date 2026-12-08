@@ -112,18 +112,35 @@ spawned by `knot-process` use `CREATE_NO_WINDOW`, since a GUI process has no
 console to share. Its regression test is only meaningful when run from a
 console. See [architecture](../architecture.md#system-map).
 
-### CP9 — Shell command install and layout
+### CP9 — Windows nightly build
+
+**Model:** Sonnet.
+
+Add a `windows-build` job to `nightly.yml` that builds `knot.exe` and the
+launcher on `windows-latest`, assembles the layout (launcher in a `bin` folder
+beside the editor, as VS Code does, since `PATH` finds `.exe` before `.cmd`),
+and uploads a zip to the nightly release. Like `windows-tests`, it reports
+without gating the release, and Windows stays out of the launch.
+
+**Implementation context:** `.github/workflows/nightly.yml` (the macOS build
+jobs as a model), `docs/development.md#nightly-releases`.
+
+**Validation:** the job runs on a throwaway push-triggered copy, and the zip
+unpacks to the expected layout.
+**Review gate:** download the zip from CI, unpack it, run `bin\knot.exe --help`
+from a terminal and `knot.exe` from Explorer.
+
+### CP10 — Shell command install
 
 **Model:** Sonnet.
 
 Make **Shell Command: Install 'knot' command in PATH** put the launcher, not
-the GUI executable, first on `PATH`, and settle the install layout (launcher in
-a `bin` folder beside the editor, as VS Code does, since `PATH` finds `.exe`
-before `.cmd`). Update the docs and close D188.
+the GUI executable, first on `PATH`, following the CP9 layout. Update the docs
+and close D188.
 
 **Implementation context:** `src/app/shell_command.rs` and
-`src/app/shell_command/windows.rs` (`folder_of`, `with_path_entry`), the
-nightly archive's Windows layout, `docs/architecture/workbench-and-lifecycle.md`
+`src/app/shell_command/windows.rs` (`folder_of`, `with_path_entry`),
+`docs/architecture/workbench-and-lifecycle.md`
 launch paragraph, `docs/roadmap.md` (remove D188 and D276).
 
 **Validation:** unit tests for the PATH entry and uninstall of the launcher
