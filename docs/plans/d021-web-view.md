@@ -223,18 +223,13 @@ on Wayland.
 error under Wayland.
 **Model:** Opus — integrating a second event loop.
 
-### 7. Windows smoke check 🚧
+### 7. Windows smoke check ✅
 
-- WebView2 child view with bounds, visibility, and messages as on macOS.
-
-**Implementation context:** `knot-webview`'s Windows module; wry's
-`WebViewExtWindows`. Building a WebView2 view pumps messages, which runs gpui
-tasks while the app is borrowed (`gpui-webview` issue 3984), so build it
-outside an app update.
-
-**Validation:** Windows CI build.
-**Review gate:** smoke-check the Try: composite on Windows.
-**Model:** Sonnet.
+Package web views show a WebView2 page on Windows through the shared wry code in
+`knot-webview`; see
+[workbench and lifecycle](../architecture/workbench-and-lifecycle.md). Pages
+stay square-cornered there. The review gate covered the Try: composite
+manually; creating a page during paint caused no problem.
 
 ### 8. Focus and key routing
 
