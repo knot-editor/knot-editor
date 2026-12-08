@@ -57,7 +57,7 @@ Status: `cc` ✅ (1.13.0 already newest, no change); generic-array held at
 (8.2 → 9.0, no API drift); syn ✅
 (2.0 → 3.0, `Signature::unsafety` → `Safety` enum check); npm majors ✅
 (typescript 7.0.2 already newest; @types/node 24.19.0 → 26.6.11, extensions green);
-gpui trio 🚧 (0.13.0 / 0.3.16 already newest, no change, `just check` green).
+gpui trio ✅ (0.13.0 / 0.3.16 already newest, no change).
 
 Each checkpoint:
 
