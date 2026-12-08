@@ -66,7 +66,7 @@ The two save-failure tests share `block_saves` in `knot::test_support`, which
 makes the file read-only on Windows (a read-only directory does not block
 the atomic save there) and the directory read-only on Unix.
 
-### CP3 — Process tests on Windows
+### CP3 — Process tests on Windows 🚧
 
 **Model:** Sonnet.
 

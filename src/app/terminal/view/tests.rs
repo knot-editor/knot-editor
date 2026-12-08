@@ -1,4 +1,5 @@
 use crate::app::keys::{Keystroke, Modifiers};
+#[cfg(unix)]
 use crate::test_support::settle;
 use gpui::TestAppContext;
 

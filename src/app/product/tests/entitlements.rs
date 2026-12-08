@@ -2,8 +2,7 @@
 
 use super::extension_restart::resolves;
 use super::operations::empty_product_window;
-#[cfg(unix)]
-use super::processes::{is_alive, recorded_pid, wait_for_group_to_end};
+use super::processes::{is_alive, recorded_pid, sleeper_script, wait_for_group_to_end};
 use super::*;
 use crate::app::extensions::consent::EntitlementConsentView;
 use crate::app::extensions::entitlements;
@@ -409,7 +408,6 @@ fn manage_lists_only_installed_packages_that_declare_entitlements(cx: &mut TestA
     assert_eq!(candidates[1].state, EntitlementCandidateState::Denied);
 }
 
-#[cfg(unix)]
 #[gpui::test]
 fn revoking_a_running_package_kills_its_processes_and_updates_its_report(cx: &mut TestAppContext) {
     cx.update(|cx| {
@@ -431,8 +429,8 @@ fn revoking_a_running_package_kills_its_processes_and_updates_its_report(cx: &mu
         setup.extensions.path().join("@example/git").join("main.js"),
         format!(
             r#"import {{ processes }} from "knot";
-await processes.spawn({{ command: "sh", args: ["-c", "echo $$ > {}; sleep 300 & wait"] }});"#,
-            pid_file.display()
+await processes.spawn({{ {} }});"#,
+            sleeper_script(&pid_file)
         ),
     )
     .unwrap();
@@ -448,7 +446,7 @@ await processes.spawn({{ command: "sh", args: ["-c", "echo $$ > {}; sleep 300 & 
         outcome,
         LoadResult::NotLoaded("not loaded: entitlement `process` denied".into())
     );
-    wait_for_group_to_end(shell, cx);
+    wait_for_group_to_end(&pid_file, cx);
     assert_eq!(decision("@example/git", cx), Some(Decision::Denied));
     assert!(!resolves("entitled.ping", cx));
     assert_eq!(

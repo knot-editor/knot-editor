@@ -9,7 +9,6 @@ publish = false
 directories = { workspace = true }
 tracing = { workspace = true }
 knot-protocol = { path = "../knot-protocol" }
-libc = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 tokio = { workspace = true }
@@ -25,3 +24,6 @@ test-support = []
 
 [build-dependencies]
 knot-bundled = { path = "../knot-bundled" }
+
+[target.'cfg(unix)'.dependencies]
+libc = { workspace = true }

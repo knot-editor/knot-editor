@@ -165,12 +165,19 @@ async function exerciseFilesAndProcesses() {
   await watcher[Symbol.asyncDispose]();
   await files.delete(directory, { permanent: true });
 
+  // A program that copies its stdin to its stdout, which Windows lacks.
+  const echo = platform === "windows"
+    ? {
+      command: "powershell",
+      args: ["-NoProfile", "-Command", "$b = New-Object char[] 4096; while (($n = [Console]::In.Read($b, 0, 4096)) -gt 0) { [Console]::Out.Write($b, 0, $n) }"],
+    }
+    : { command: "cat", args: [] };
   const result = await processes.run({
-    command: "cat", args: [], ...(homeUri === null ? {} : { cwd: homeUri }), env: { COVERAGE: "1", HOME: null },
+    ...echo, ...(homeUri === null ? {} : { cwd: homeUri }), env: { COVERAGE: "1", HOME: null },
     stdin: "piped",
   });
   check(result.stdout === "piped" && result.exitCode === 0, "process run");
-  const child = await processes.spawn({ command: "cat" });
+  const child = await processes.spawn(echo);
   child.onStderr(() => {});
   const echoed = new Promise((resolve) => child.onStdout(resolve));
   await child.write("spawned");
@@ -181,9 +188,11 @@ async function exerciseFilesAndProcesses() {
   // can trail `exited`; either way a second dispose finds it released.
   await child[Symbol.asyncDispose]().catch(() => {});
   await rejectsWith(() => child[Symbol.asyncDispose](), "InvalidTarget");
-  const killed = await processes.spawn({ command: "cat" });
+  const killed = await processes.spawn(echo);
   await killed.kill("SIGTERM");
-  check((await killed.exited).signal !== null, "process signal");
+  // Windows has no signals: the process tree is ended with a failure code.
+  const ended = await killed.exited;
+  check(ended.signal !== null || ended.exitCode !== 0, "process signal");
   await killed[Symbol.asyncDispose]();
 }
 
