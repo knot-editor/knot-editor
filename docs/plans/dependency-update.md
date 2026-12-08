@@ -48,6 +48,10 @@ windows-sys → notify → syn → npm majors → gpui trio → v8 (heaviest, fu
 attempt per agreement; bail out to a roadmap item only if it balloons beyond
 one session).
 
+Status: `cc` needs nothing (1.13.0 already newest); generic-array held at
+0.14.7 by sha2's digest pin — folds into the sha2 bump. core-foundation 🚧
+(0.9.4 → 0.10.1, `just check` green; cocoa keeps 0.9.4 via gpui).
+
 Each checkpoint:
 
 - **Implementation context:** root `Cargo.toml` `[workspace.dependencies]`
