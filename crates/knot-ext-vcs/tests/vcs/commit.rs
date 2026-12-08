@@ -6,8 +6,7 @@ use gpui::TestAppContext;
 
 use super::repo::git;
 use knot::test_support::{
-    CommandOutcome, TestProduct, TestTree, TestWindow, advance, resolved_tempdir, wait_until,
-    wait_until_eq,
+    TestProduct, TestTree, TestWindow, block_saves, resolved_tempdir, wait_until, wait_until_eq,
 };
 
 const TOOL: &str = "vcs.changes";
@@ -191,7 +190,6 @@ fn with_nothing_staged_it_asks_to_stage_every_tracked_change(cx: &mut TestAppCon
 #[gpui::test]
 fn a_failing_hook_keeps_the_draft_and_shows_in_the_output(cx: &mut TestAppContext) {
     use std::os::unix::fs::PermissionsExt;
-
     let (product, window, _tree, directory) = show(true, cx);
     let root = directory.path();
     let hook = root.join(".git/hooks/commit-msg");
@@ -238,19 +236,16 @@ fn a_commit_saves_the_modified_files_first(cx: &mut TestAppContext) {
     assert_eq!(git(root, &["show", "HEAD:a.txt"]), "typed a2\n");
 }
 
-#[cfg(unix)]
 #[gpui::test]
 fn a_commit_stops_when_a_file_cannot_be_saved(cx: &mut TestAppContext) {
-    use std::os::unix::fs::PermissionsExt;
     let (product, window, _tree, directory) = show(true, cx);
     let root = directory.path();
     product.set_setting("files.autoSave.onFocusChange", false.into(), cx);
     edit_a(&window, root, "typed ", cx);
     write_message(&window, "Blocked", cx);
-    let permissions = |mode| std::fs::set_permissions(root, PermissionsExt::from_mode(mode));
-    permissions(0o555).unwrap();
+    block_saves(&root.join("a.txt"), true);
     window.run_command("vcs.commit", cx);
-    permissions(0o755).unwrap();
+    block_saves(&root.join("a.txt"), false);
     wait_until(cx, |cx| !product.notice_messages(cx).is_empty());
     assert_eq!(subjects(root), ["base"]);
     assert_eq!(window.tool_editors(TOOL, cx).swap_remove(0), "Blocked");
@@ -259,6 +254,7 @@ fn a_commit_stops_when_a_file_cannot_be_saved(cx: &mut TestAppContext) {
 #[cfg(unix)]
 #[gpui::test]
 fn git_is_disabled_and_refuses_other_operations_while_one_runs(cx: &mut TestAppContext) {
+    use knot::test_support::{CommandOutcome, advance};
     use std::os::unix::fs::PermissionsExt;
 
     let (_product, window, tree, directory) = show(true, cx);
