@@ -93,7 +93,7 @@ The Vim package did not resolve Windows drive paths (`C:\…`, `C:/…`) typed i
 `Url::from_file_path` and no longer canonicalize the fixture directory, which
 adds the `\\?\` prefix. Verified on Windows only.
 
-### CP7 — Nightly Windows job
+### CP7 — Nightly Windows job 🚧
 
 **Model:** Sonnet.
 

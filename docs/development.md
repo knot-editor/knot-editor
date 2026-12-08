@@ -60,7 +60,7 @@ to `main`:
 - The handler-platforms job runs on macOS and Windows. It tests handler
   declarations, linked inventory discovery, the `knot-terminal` crate, and doc
   tests, then builds the product binary. It does not run the full suite on
-  those platforms.
+  those platforms; the nightly workflow does, on Windows.
 
 The [audit workflow](../.github/workflows/audit.yml) scans `Cargo.lock` with
 `cargo-audit` for known RustSec advisories. It runs on pull requests and pushes
@@ -116,6 +116,9 @@ input to skip the CI wait. Every build gets a distinct version,
 `nightly-YYYYMMDD-HHMM`, so `brew upgrade` picks up each run. The last seven
 prereleases are kept; older ones are deleted with their tags. To cut a
 nightly by hand, dispatch the workflow from the Actions tab.
+
+The same workflow runs the full test suite on Windows in a `windows-tests` job
+that nothing depends on, so a failure there reports without blocking the release.
 
 Each prerelease's notes list the `Release-note:` trailers of the commits since
 the previous nightly, collected by `scripts/release-notes.sh` (unit-checked by

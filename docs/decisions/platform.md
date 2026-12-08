@@ -20,8 +20,9 @@ macOS is the initial dogfooding platform. Windows 11 passed local startup,
 config, editing, persistence, commands, terminal, and protected-closure checks
 on one desktop session. Linux passed limited framework and native smoke checks
 on Omarchy/Hyprland Wayland. These establish bounded local evidence, not
-broad platform certification. Local macOS packaging stays independent of signing
-and distribution credentials.
+broad platform certification. The full test suite runs on Windows nightly,
+without gating releases. Local macOS packaging stays independent of signing and
+distribution credentials.
 
 Reference: [workbench and lifecycle](../architecture/workbench-and-lifecycle.md).
 
