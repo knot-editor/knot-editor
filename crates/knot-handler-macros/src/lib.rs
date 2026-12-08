@@ -157,7 +157,7 @@ fn expand_handler(
     if signature.asyncness.is_none()
         || signature.inputs.len() != 2
         || !signature.generics.params.is_empty()
-        || signature.unsafety.is_some()
+        || !matches!(signature.safety, syn::Safety::Default)
     {
         return Err(syn::Error::new_spanned(
             signature,

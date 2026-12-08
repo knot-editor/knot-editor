@@ -52,7 +52,8 @@ Status: `cc` ✅ (1.13.0 already newest, no change); generic-array held at
 0.14.7 by sha2's pin — folds into the sha2 bump; core-foundation ✅
 (0.9.4 → 0.10.1; cocoa keeps 0.9.4 via gpui); sha2 ✅
 (0.10 → 0.11, build-script only, no drift); notify ✅
-(8.2 → 9.0, no API drift).
+(8.2 → 9.0, no API drift); syn ✅
+(2.0 → 3.0, `Signature::unsafety` → `Safety` enum check).
 
 Each checkpoint:
 
