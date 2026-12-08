@@ -93,22 +93,14 @@ The Vim package did not resolve Windows drive paths (`C:\…`, `C:/…`) typed i
 `Url::from_file_path` and no longer canonicalize the fixture directory, which
 adds the `\\?\` prefix. Verified on Windows only.
 
-### CP7 — Nightly Windows job 🚧
+### CP7 — Nightly Windows job ✅
 
-**Model:** Sonnet.
-
-Add a `windows-tests` job to `nightly.yml` that builds and runs the full suite
-on `windows-latest`, without gating the release, and update the platform
-decision and development guide to say Windows is a tested platform.
-
-**Implementation context:** `.github/workflows/nightly.yml` (mirror
-`ci.yml`'s nextest step, its cache and `cargo-nextest` install; jobs there use
-pinned action SHAs), `docs/decisions/platform.md`, `docs/development.md`.
-Run `just check-ci-setup` (actionlint).
-
-**Validation:** `workflow_dispatch` the job on the branch and see it pass.
-**Review gate:** a green run URL; confirm a Windows failure does not block the
-release jobs.
+The nightly workflow runs the full suite on `windows-latest` in a `windows-tests`
+job that nothing depends on, so it reports without gating the release; see
+[development](../development.md#nightly-releases). Validated on CI through a
+throwaway push-triggered copy of the job, not `nightly.yml` itself. Tests that
+compared against the raw temp directory now use `resolved_tempdir`, since the
+runner's temp path is an 8.3 short name.
 
 ### CP8 — GUI-subsystem editor and console launcher
 
