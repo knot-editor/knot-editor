@@ -1856,7 +1856,7 @@ fn a_program_title_labels_the_tab_and_rename_wins(cx: &mut TestAppContext) {
     let id = session_id(cx);
     let label = |cx: &TestAppContext| cx.read(|cx| KnotWindow::terminal_session_label(id, cx));
     let default = label(cx).unwrap();
-    let send_title = |title: &[u8], cx: &mut TestAppContext| {
+    let send_title = |title: &[u8], cx: &TestAppContext| {
         let session = cx.read(|cx| {
             cx.global::<ApplicationTerminalSessions>()
                 .0
@@ -1892,10 +1892,11 @@ fn a_program_title_labels_the_tab_and_rename_wins(cx: &mut TestAppContext) {
     press_keys(&window, "ctrl-a ctrl-k", cx);
     type_text(&window, "build", cx);
     press_keys(&window, "enter", cx);
-    send_title(b"vim: notes", cx);
+    // The real shell may set its own title after ours, so keep sending.
     wait_until_eq(
         cx,
         |cx| {
+            send_title(b"vim: notes", cx);
             cx.read(|cx| {
                 let sessions = cx.global::<ApplicationTerminalSessions>().0.borrow();
                 sessions.sessions[&id]

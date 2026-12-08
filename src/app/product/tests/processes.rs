@@ -144,7 +144,7 @@ pub(super) fn sleeper_script(pid_file: &Path) -> String {
 
 #[gpui::test]
 fn run_collects_output_and_the_exit_status(cx: &mut TestAppContext) {
-    let directory = tempfile::tempdir().unwrap();
+    let directory = crate::test_support::resolved_tempdir();
     let cwd = url::Url::from_directory_path(directory.path()).unwrap();
     let script = script(
         "echo out; echo err >&2; echo $KNOT_X ${HOME-unset}; pwd -P; printf in:; cat; exit 3",
@@ -170,12 +170,8 @@ await answer(result);
         cx,
     );
     let result: serde_json::Value = serde_json::from_str(&written).unwrap();
-    // `pwd -P` resolves links; PowerShell reports the directory as given.
-    let real = if cfg!(unix) {
-        std::fs::canonicalize(directory.path()).unwrap()
-    } else {
-        directory.path().to_owned()
-    };
+    // `pwd -P` and PowerShell report the resolved directory.
+    let real = directory.path().to_owned();
     assert_eq!(result["exitCode"], 3);
     assert_eq!(result["signal"], serde_json::Value::Null);
     assert_eq!(

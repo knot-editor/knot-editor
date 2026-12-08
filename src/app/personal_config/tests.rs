@@ -42,7 +42,7 @@ fn windows_directory_contract() {
         return;
     }
 
-    let temp = tempfile::tempdir().unwrap();
+    let temp = crate::test_support::resolved_tempdir();
     let xdg_home = temp.path().join("Windows config ünicode");
     let xdg_root = xdg_home.join("knot");
     fs::create_dir_all(&xdg_home).unwrap();
@@ -101,7 +101,7 @@ fn windows_directory_contract() {
 #[cfg(windows)]
 #[test]
 fn windows_precedence_and_file_url_capture() {
-    let temp = tempfile::tempdir().unwrap();
+    let temp = crate::test_support::resolved_tempdir();
     let home = temp.path().join("home ünicode");
     let native = temp.path().join("Roaming/Knot/config");
     let default = home.join(".config/knot");
@@ -254,7 +254,7 @@ fn linux_environment_contract() {
         "absolute-post",
         "absolute-escape",
     ] {
-        let temp = tempfile::tempdir().unwrap();
+        let temp = crate::test_support::resolved_tempdir();
         let home = temp.path();
         let default = home.join(".config/knot");
         let xdg_home = home.join("xdg");
@@ -341,7 +341,7 @@ fn linux_environment_contract() {
 
 #[test]
 fn selects_one_existing_xdg_root_before_native_root() {
-    let temp = tempfile::tempdir().unwrap();
+    let temp = crate::test_support::resolved_tempdir();
     let native = temp.path().join("native/Knot");
     let home = temp.path().join("home");
     let xdg = temp.path().join("xdg");
@@ -369,7 +369,7 @@ fn selects_one_existing_xdg_root_before_native_root() {
 
 #[test]
 fn missing_directory_and_entries_are_optional() {
-    let temp = tempfile::tempdir().unwrap();
+    let temp = crate::test_support::resolved_tempdir();
     let missing = capture(&temp.path().join("missing")).unwrap();
     assert!(!missing.pre_init && !missing.post_init);
     let empty = capture(temp.path()).unwrap();
@@ -378,7 +378,7 @@ fn missing_directory_and_entries_are_optional() {
 
 #[test]
 fn captures_either_phase_and_local_modules_as_immutable_sources() {
-    let temp = tempfile::tempdir().unwrap();
+    let temp = crate::test_support::resolved_tempdir();
     fs::create_dir(temp.path().join("lib")).unwrap();
     fs::write(temp.path().join(PRE_INIT), "import './lib/state.mjs';").unwrap();
     fs::write(temp.path().join("lib/state.mjs"), "export let value = 1;").unwrap();
@@ -404,7 +404,7 @@ fn captures_either_phase_and_local_modules_as_immutable_sources() {
 
 #[test]
 fn validates_imports_with_phase_and_source_location() {
-    let temp = tempfile::tempdir().unwrap();
+    let temp = crate::test_support::resolved_tempdir();
     let entry = temp.path().join(POST_INIT);
     fs::write(&entry, "import './missing.mjs';").unwrap();
     let missing = capture(temp.path()).unwrap().post_init_error.unwrap();
@@ -431,7 +431,7 @@ fn validates_imports_with_phase_and_source_location() {
 
 #[test]
 fn defers_post_init_entry_and_import_read_failures() {
-    let temp = tempfile::tempdir().unwrap();
+    let temp = crate::test_support::resolved_tempdir();
     fs::write(temp.path().join(PRE_INIT), "globalThis.ready = true;").unwrap();
     fs::write(temp.path().join(POST_INIT), [0xff]).unwrap();
     let captured = capture(temp.path()).unwrap();
@@ -469,7 +469,7 @@ fn defers_post_init_entry_and_import_read_failures() {
 
 #[test]
 fn pre_init_cannot_import_post_init() {
-    let temp = tempfile::tempdir().unwrap();
+    let temp = crate::test_support::resolved_tempdir();
     fs::write(temp.path().join(PRE_INIT), "import './helper.js';").unwrap();
     fs::write(temp.path().join("helper.js"), "import './post-init.js';").unwrap();
     fs::write(temp.path().join(POST_INIT), "export {};").unwrap();
@@ -482,7 +482,7 @@ fn pre_init_cannot_import_post_init() {
 
 #[test]
 fn reports_unreadable_source_and_invalid_root() {
-    let temp = tempfile::tempdir().unwrap();
+    let temp = crate::test_support::resolved_tempdir();
     let entry = temp.path().join(PRE_INIT);
     fs::write(&entry, [0xff]).unwrap();
     let invalid = capture(temp.path()).unwrap_err();
@@ -499,7 +499,7 @@ fn reports_unreadable_source_and_invalid_root() {
 fn follows_selected_root_symlink_but_keeps_imports_contained() {
     use std::os::unix::fs::symlink;
 
-    let temp = tempfile::tempdir().unwrap();
+    let temp = crate::test_support::resolved_tempdir();
     let target = temp.path().join("dotfiles/knot");
     let xdg = temp.path().join("xdg");
     let selected = xdg.join("knot");
@@ -534,8 +534,8 @@ fn follows_selected_root_symlink_but_keeps_imports_contained() {
 #[test]
 fn rejects_escaping_and_unreadable_module_sources() {
     use std::os::unix::fs::symlink;
-    let temp = tempfile::tempdir().unwrap();
-    let outside = tempfile::tempdir().unwrap();
+    let temp = crate::test_support::resolved_tempdir();
+    let outside = crate::test_support::resolved_tempdir();
     fs::write(outside.path().join("outside.js"), "export {};").unwrap();
     symlink(
         outside.path().join("outside.js"),
