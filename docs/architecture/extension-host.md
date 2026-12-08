@@ -501,3 +501,12 @@ await admitted work and connection release before gpui quit. Host release also
 detaches a drain. Task completion guards keep connections alive through admitted
 work; the drain runs independently of the caller awaiting shutdown. No foreground
 disk wait or final JavaScript callback is needed.
+
+### Extension web views
+
+`web.create` makes a `WebView` entity the host keeps in `web_views`
+(`host/web_views.rs`) beside the owning lifecycle, so teardown and disposal end
+it. Page events go into a channel the package drains with `nextWebViewEvent`,
+one pending read at a time while a listener is attached, so events wait in the
+application and need no new isolate callback. Ending a view closes the channel,
+which finishes the pending read.

@@ -5,7 +5,7 @@ import {
   historyRecent, historyRecord, historyForget, historyOrder,
   recoveryList, recoveryRetain, recoveryRelease, recoveryRestore,
   observeWorkbench, trackDocuments, documentSymbols, onDidChangeDocumentSymbols, closePresentation, registerComposite, openEditor, replaceWindows, captureLayout,
-  openDocument, loadDocument, createUntitled, presentDocument, reloadDocument, saveDocument, listDocuments, getDocument, setDocumentLanguage, listWindows, getWindow, findView, openWindow, focusWindow, setWindowTitle, setWindowAccent, getWorkspace, openFolder, replaceWorkspaceRoots, pickFolder, readFileText, listFiles, searchFiles, searchText, isFileIgnored, statFile, writeFileText, createFile, createDirectory, renameFile, copyFile, revealFile, deleteFile, watchFiles, runProcess, spawnProcess, openTerminal,
+  openDocument, loadDocument, createUntitled, presentDocument, reloadDocument, saveDocument, listDocuments, getDocument, setDocumentLanguage, listWindows, getWindow, findView, openWindow, focusWindow, setWindowTitle, setWindowAccent, getWorkspace, openFolder, replaceWorkspaceRoots, pickFolder, readFileText, listFiles, searchFiles, searchText, isFileIgnored, statFile, writeFileText, createFile, createDirectory, renameFile, copyFile, revealFile, deleteFile, watchFiles, runProcess, spawnProcess, openTerminal, createWebView,
   invalidCommandArguments,
   unavailableCommand,
   keybinding,
@@ -117,6 +117,7 @@ export const processes = Object.freeze({ run: runProcess, spawn: spawnProcess })
 export const workspaces = Object.freeze({ get: getWorkspace, openFolder, replaceRoots: replaceWorkspaceRoots, pickFolder }) satisfies typeof Declared.workspaces;
 
 export const buffers = Object.freeze({ create: createBuffer }) satisfies typeof Declared.buffers;
+export const web = Object.freeze({ create: createWebView }) satisfies typeof Declared.web;
 export const history = Object.freeze({ recent: historyRecent, record: historyRecord, forget: historyForget, order: historyOrder }) satisfies typeof Declared.history;
 export const storage = Object.freeze({ read: storageRead, write: storageWrite, delete: storageDelete, list: storageList }) satisfies typeof Declared.storage;
 export const recovery = Object.freeze({ list: recoveryList, retain: recoveryRetain, release: recoveryRelease, restore: recoveryRestore }) satisfies typeof Declared.recovery;

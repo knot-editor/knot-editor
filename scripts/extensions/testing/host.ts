@@ -352,6 +352,10 @@ function checkConnectors(layout: Knot.CompositeLayout) {
   }
 }
 
+/** The fake's web views, live until disposed. The fake has no page, so
+ * messages and links never arrive. */
+const webViews = new WeakMap<Knot.ExtensionWebView, boolean>();
+
 /** Throws a TypeError for a tree member whose view was not registered with `embedded`. */
 function checkEmbedded(layout: Knot.CompositeLayout, views: Map<string, FakeView>) {
   if ("children" in layout) {
@@ -360,6 +364,8 @@ function checkEmbedded(layout: Knot.CompositeLayout, views: Map<string, FakeView
     for (const name of ["key", "size", "focused"]) {
       if (name in layout) throw new TypeError("composite controls have no key, size, or focus");
     }
+  } else if (layout.type === "web") {
+    if (!(webViews.get(layout.view) ?? false)) throw new TypeError("composite web view must be a live view of web.create");
   } else if (layout.type !== "editor" && layout.type !== "connector" && views.get(layout.view.id)?.contribution.embedded !== true) {
     throw new TypeError(`composite ${layout.type} must be a ${layout.type} view registered with embedded`);
   }
@@ -3262,6 +3268,29 @@ export const api: KnotApi = {
           state.menuItems = state.menuItems.filter((candidate) => candidate !== entry);
         }),
       };
+    },
+  },
+  web: {
+    create: async (options) => {
+      if (typeof options !== "object" || options === null || typeof options.html !== "string") {
+        throw new TypeError("web view html must be text");
+      }
+      const live = () => { if (!webViews.get(view)) throw hostError("WebViewClosed"); };
+      const view: Knot.ExtensionWebView = Object.freeze({
+        setHtml: async (html: string) => {
+          if (typeof html !== "string") throw new TypeError("web view html must be text");
+          live();
+        },
+        post: async (message: Knot.JsonValue) => {
+          JSON.stringify(message);
+          live();
+        },
+        onMessage: () => disposers(async () => {}),
+        onLink: () => disposers(async () => {}),
+        [Symbol.asyncDispose]: async () => { webViews.set(view, false); },
+      });
+      webViews.set(view, true);
+      return view;
     },
   },
   buffers: {

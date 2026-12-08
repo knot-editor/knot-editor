@@ -1255,6 +1255,7 @@ fn command_view_kind(window: &Entity<KnotWindow>, cx: &TestAppContext) -> &'stat
             CommandView::Extension(ExtensionView::Tree(_)) => "tree",
             CommandView::Extension(ExtensionView::Layout(..)) => "layout",
             CommandView::Terminal(_) => "terminal",
+            CommandView::Web(_) => "web",
         }
     })
 }

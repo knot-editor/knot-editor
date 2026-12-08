@@ -29,6 +29,7 @@ export const {
   storage,
   terminals,
   themes,
+  web,
   windows,
   workbench,
   workspaces,

@@ -201,6 +201,11 @@ impl CompositeView {
         cx.notify();
     }
 
+    /// Whether replacing the layout with `spec` may show its web views.
+    pub(crate) fn places_web_views(&self, spec: &GroupSpec, cx: &App) -> bool {
+        spec.places_web_views(Some(&self.layout), cx)
+    }
+
     /// Whether an editor member of the layout has this key.
     pub(crate) fn has_editor_key(&self, key: &str, cx: &App) -> bool {
         self.layout.keyed_editor(key, cx).is_some()

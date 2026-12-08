@@ -141,6 +141,11 @@ impl LayoutView {
         change
     }
 
+    /// Whether replacing the layout with `spec` may show its web views.
+    pub(crate) fn places_web_views(&self, spec: &GroupSpec, cx: &App) -> bool {
+        spec.places_web_views(self.layout.as_ref(), cx)
+    }
+
     /// Drop the layout, as when the package that described it goes.
     pub(crate) fn clear(&mut self, cx: &mut Context<Self>) {
         if let Some(mut layout) = self.layout.take() {

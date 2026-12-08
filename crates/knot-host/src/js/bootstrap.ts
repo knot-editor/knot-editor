@@ -2677,7 +2677,7 @@ function compositeTab(given: Rec, titleRequired: boolean) {
 function compositeLayoutJson(node: unknown, popover = false): string {
   const seen: CompositeSeen = { keys: new Set(), editors: new Set(), connectors: [], popover };
   const wire = compositeLayout(node, true, false, seen);
-  if (!popover && !/"type":"(editor|text|tree)"/.test(JSON.stringify(wire))) throw new TypeError("composite layout needs a view");
+  if (!popover && !/"type":"(editor|text|tree|web)"/.test(JSON.stringify(wire))) throw new TypeError("composite layout needs a view");
   for (const [first, second] of seen.connectors) {
     if (first === second || !seen.editors.has(first) || !seen.editors.has(second)) {
       throw new TypeError("a composite connector joins two editors of the layout by key");
@@ -2741,9 +2741,10 @@ function compositeConnector(given: Rec, seen: CompositeSeen): Rec {
 function compositeLayout(node: unknown, root: boolean, inTabs: boolean, seen: CompositeSeen): Rec {
   const given = record(node, "composite layout must be an object");
   const { type, size, focused, title, key } = given;
-  if (type !== "row" && type !== "column" && type !== "tabs" && type !== "editor" && type !== "tree" && type !== "connector" && type !== "controls") {
-    throw new TypeError("composite layout type must be row, column, tabs, editor, text, tree, connector, or controls");
+  if (type !== "row" && type !== "column" && type !== "tabs" && type !== "editor" && type !== "tree" && type !== "web" && type !== "connector" && type !== "controls") {
+    throw new TypeError("composite layout type must be row, column, tabs, editor, text, tree, web, connector, or controls");
   }
+  if (type === "web" && seen.popover) throw new TypeError("a web view is not in a popover or zone");
   if (root && type !== "row" && type !== "column") throw new TypeError("composite layout must be a row or column");
   if (type === "connector" && (key !== undefined || focused !== undefined || inTabs)) {
     throw new TypeError("a composite connector has no key or focus and is not in tabs");
@@ -2832,6 +2833,10 @@ function compositeLayout(node: unknown, root: boolean, inTabs: boolean, seen: Co
     const buffer = isObject(given.buffer) ? bufferHandles.get(given.buffer) : undefined;
     if (buffer === undefined) throw new TypeError("composite buffer must be a buffer of buffers.create");
     wire.buffer = buffer;
+  } else if (type === "web") {
+    const view = isObject(given.view) ? webViewHandles.get(given.view) : undefined;
+    if (view === undefined) throw new TypeError("composite web view must be a view of web.create");
+    wire.view = view;
   } else if (type === "tree") {
     const embedded = isObject(given.view) ? embeddedViews.get(given.view) : undefined;
     if (embedded === undefined || embedded.content !== "tree") {
@@ -3505,6 +3510,56 @@ export async function runProcess(options: Opts) {
     stdout: result.stdout,
     stderr: result.stderr,
   });
+}
+const webViewHandles = new WeakMap<object, Native>();
+/** A web view this package owns, which a layout shows with a `web` member. */
+export async function createWebView(options: unknown) {
+  const given = record(options, "web view options must be an object");
+  for (const name of Object.keys(given)) {
+    if (name !== "html") throw new TypeError(`web view options have no ${name}`);
+  }
+  const id = await request("createWebView", string(given.html, "web view html must be text"));
+  const owned = ownership(() => {}, () => request("disposeWebView", id));
+  const listeners = { message: new Set<Fn>(), link: new Set<Fn>() };
+  let running = false;
+  // Reads the page's events while a listener is attached; events that arrive
+  // meanwhile wait in the application. Each event reaches the listeners
+  // attached when it is read, one listener after another.
+  const pump = () => withFrame(null, async () => {
+    try {
+      while (listeners.message.size + listeners.link.size > 0) {
+        const text = await request("nextWebViewEvent", id);
+        if (text === null) break;
+        const event = JSON.parse(text);
+        const [targets, value] = event.kind === "message"
+          ? [listeners.message, JSON.parse(event.data)]
+          : [listeners.link, event.url];
+        for (const listener of [...targets]) {
+          try { await listener(value); } catch (error) { void Promise.reject(error); }
+        }
+      }
+    } finally {
+      running = false;
+    }
+  });
+  const listen = (targets: Set<Fn>, name: string) => (listener: unknown) => {
+    expectFunction(listener, `${name} requires a listener`);
+    targets.add(listener);
+    if (!running) {
+      running = true;
+      pump().catch(() => {});
+    }
+    return disposableHandle({ dispose: () => { targets.delete(listener); return Promise.resolve(); } });
+  };
+  const view = Object.freeze({
+    setHtml: (html: unknown) => owned.track(request("setWebViewHtml", id, string(html, "web view html must be text"))),
+    post: (message: unknown) => owned.track(request("postWebView", id, JSON.stringify(validateJsonValue(message)))),
+    onMessage: listen(listeners.message, "onMessage"),
+    onLink: listen(listeners.link, "onLink"),
+    [Symbol.asyncDispose]: () => owned.dispose(),
+  });
+  webViewHandles.set(view, id);
+  return view;
 }
 // A stream reads its next chunk only after every listener finished with the
 // previous one, so a slow listener stalls the child on its pipe. Output that

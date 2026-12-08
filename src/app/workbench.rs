@@ -27,6 +27,7 @@ use super::{
     tree_view::TreeView,
     view_layout::GroupSpec,
     view_tree::{ViewFocusChanged, ViewNode, ViewTree, ViewTreeChanged},
+    web_view::WebView,
 };
 
 /// Native content owned by one contributed view instance.
@@ -121,6 +122,7 @@ impl ToolContent {
 pub(crate) enum CommandView {
     Editor(Entity<EditorView>),
     Terminal(Entity<TerminalView>),
+    Web(Entity<WebView>),
     Extension(ExtensionView),
 }
 
@@ -129,6 +131,7 @@ impl CommandView {
         match self {
             Self::Editor(view) => view.focus_handle(cx),
             Self::Terminal(view) => view.focus_handle(cx),
+            Self::Web(view) => view.focus_handle(cx),
             Self::Extension(view) => view.focus_handle(cx),
         }
     }

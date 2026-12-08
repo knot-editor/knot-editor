@@ -123,6 +123,10 @@ enum ContentWire {
         #[serde(default)]
         max_rows: Option<u32>,
     },
+    /// A web view of `web.create`, by identity.
+    Web {
+        view: u64,
+    },
     /// A strip that joins lines of two editors of the layout.
     Connector(ConnectorSpec),
     /// A wrapping row of checkboxes and buttons.
@@ -168,8 +172,8 @@ impl LayoutWire {
     /// are positive and finite, a title on exactly the members of tabs, keys
     /// that are not empty and name one member each, and connectors that join
     /// two editors by key and have no key, focus, or tabs of their own,
-    /// and controls that have no key, size, focus, or tabs either and are not
-    /// in a popover.
+    /// controls that have no key, size, focus, or tabs either and are not
+    /// in a popover, and web views that are not in a popover either.
     ///
     /// A popover's layout may hold no view, leaving only its toolbar.
     pub(crate) fn check(&self, popover: bool) -> Result<(), &'static str> {
@@ -210,6 +214,9 @@ impl LayoutWire {
                 if let Some(key) = &node.key {
                     seen.editors.insert(key.clone());
                 }
+            }
+            if popover && matches!(node.content, ContentWire::Web { .. }) {
+                return Err("a web view is not in a popover or zone");
             }
             if matches!(node.content, ContentWire::Controls { .. }) {
                 if node.key.is_some() || node.size.is_some() || node.focused || in_tabs || popover {
@@ -416,6 +423,10 @@ impl ProductExtensionHost {
             ContentWire::Tree { view, .. } => self
                 .embedded_view(view, owner, ViewContentKind::Tree)
                 .map(|_| ContentSpec::Tree(view.clone())),
+            ContentWire::Web { view } => self
+                .owned_web_view(owner, *view)
+                .map(ContentSpec::Web)
+                .ok_or(OpenError::WebViewClosed),
             ContentWire::Connector(connector) => Ok(ContentSpec::Connector(connector.clone())),
             ContentWire::Controls { items } => Ok(ContentSpec::Controls(items.clone())),
             ContentWire::Row { .. } | ContentWire::Column { .. } | ContentWire::Tabs { .. } => {
@@ -447,6 +458,9 @@ impl ProductExtensionHost {
             return Err(AccessError::InvalidTarget.into());
         }
         let layout = self.composite_spec(owner, layout, &*cx)?;
+        if !layout.places_web_views(None, cx) {
+            return Err(OpenError::WebViewInUse);
+        }
         let tab = tab.tab()?;
         let (target, window, hosted) =
             product::operations::open_composite(destination, tab, layout, preview, focus, cx)?;
@@ -621,5 +635,16 @@ mod tests {
         };
         let limits: Vec<_> = group.members.iter().map(|member| member.limit).collect();
         assert_eq!(limits, [Some(5), Some(7), None]);
+    }
+
+    #[test]
+    fn a_web_view_is_a_view_of_a_layout_but_not_of_a_popover() {
+        let wire: LayoutWire =
+            serde_json::from_str(r#"{"type":"row","children":[{"type":"web","view":1}]}"#).unwrap();
+        assert_eq!(wire.check(false), Ok(()));
+        assert_eq!(
+            wire.check(true),
+            Err("a web view is not in a popover or zone")
+        );
     }
 }

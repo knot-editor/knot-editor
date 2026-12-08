@@ -379,6 +379,11 @@ pub(crate) fn update_composite(
             .composite_view(tab)
             .cloned()
             .ok_or(AccessError::InvalidTarget)?;
+        if let Some(layout) = &layout
+            && !view.read(cx).places_web_views(layout, cx)
+        {
+            return Err(OpenError::WebViewInUse);
+        }
         if let Some(link) = &new_link
             && !link.joins(|key| match &layout {
                 Some(layout) => layout.has_editor_key(key),

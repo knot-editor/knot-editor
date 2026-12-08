@@ -66,6 +66,7 @@ impl KnotWindow {
                 (Some("editor".to_owned()), contexts)
             }
             Some(CommandView::Terminal(_)) => (Some("terminal".to_owned()), Vec::new()),
+            Some(CommandView::Web(_)) => (Some("web".to_owned()), Vec::new()),
             Some(CommandView::Extension(view)) => (Some(view.kind(cx)), Vec::new()),
             None => (None, Vec::new()),
         }

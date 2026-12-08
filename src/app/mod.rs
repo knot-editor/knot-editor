@@ -63,6 +63,7 @@ mod typography;
 mod view_controls;
 mod view_layout;
 mod view_tree;
+mod web_view;
 mod window_layout;
 mod window_record;
 mod window_titles;

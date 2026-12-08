@@ -10,6 +10,7 @@ use gpui::{App, Entity, EntityId};
 use super::editor::EditorView;
 use super::terminal::view::TerminalView;
 use super::tree_view::TreeView;
+use super::web_view::WebView;
 use super::workbench::ExtensionView;
 
 /// Emitted by a view whose set of child views changed.
@@ -23,6 +24,7 @@ pub(crate) enum ViewKind {
     Editor,
     Terminal,
     Tree,
+    Web,
     Composite,
     Popover,
     Zone,
@@ -34,6 +36,7 @@ impl ViewKind {
             Self::Editor => "editor",
             Self::Terminal => "terminal",
             Self::Tree => "tree",
+            Self::Web => "web",
             Self::Composite => "composite",
             Self::Popover => "popover",
             Self::Zone => "zone",
@@ -136,6 +139,12 @@ impl ViewTree for Entity<TerminalView> {
 impl ViewTree for Entity<TreeView> {
     fn view_node(&self, _: &App) -> ViewNode {
         ViewNode::leaf(self.entity_id(), ViewKind::Tree)
+    }
+}
+
+impl ViewTree for Entity<WebView> {
+    fn view_node(&self, _: &App) -> ViewNode {
+        ViewNode::leaf(self.entity_id(), ViewKind::Web)
     }
 }
 

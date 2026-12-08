@@ -607,6 +607,7 @@ pub(crate) fn dispatch_to_captured_target(
                 completion.clone(),
                 cx,
             ),
+            CommandView::Web(_) => CommandClaim::Declined,
         };
         if !matches!(result, CommandClaim::Declined) {
             return result;

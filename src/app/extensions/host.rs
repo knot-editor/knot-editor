@@ -7,6 +7,7 @@ mod declaration_tests;
 mod engine_tests;
 pub(crate) mod extension_buffers;
 pub(crate) mod handlers;
+mod web_views;
 use crate::app::documents::DocumentDirty;
 use std::{
     collections::{HashMap, HashSet},
@@ -647,8 +648,15 @@ impl ProductExtensionHost {
         }
         // A layout that cannot be built changes nothing, whatever windows
         // are open.
-        if let Some(layout) = &layout {
-            self.composite_spec(owner, layout.clone(), &*cx)?;
+        // A web view shows in one place, so a layout holding one goes to one
+        // window.
+        if let Some(layout) = &layout
+            && self
+                .composite_spec(owner, layout.clone(), &*cx)?
+                .has_web_views()
+            && views.len() > 1
+        {
+            return Err(handlers::OpenError::WebViewInUse.into());
         }
         for (window, view) in views {
             self.push_layout(owner, &window, &view, layout.as_ref(), toolbar.clone(), cx)?;
@@ -694,6 +702,12 @@ impl ProductExtensionHost {
         let spec = layout
             .map(|layout| self.composite_spec(owner, layout.clone(), &*cx))
             .transpose()?;
+        if spec
+            .as_ref()
+            .is_some_and(|spec| !view.read(cx).places_web_views(spec, cx))
+        {
+            return Err(handlers::OpenError::WebViewInUse.into());
+        }
         let attached =
             crate::app::product::operations::update_layout_view(window, view, spec, toolbar, cx);
         for hosted in attached {
@@ -1039,6 +1053,9 @@ pub(crate) struct ProductExtensionHost {
     next_undo_group: u64,
     recordings: HashMap<u64, InputRecording>,
     next_recording: u64,
+    /// The web views packages created, by identity.
+    web_views: HashMap<u64, web_views::WebViewState>,
+    next_web_view: u64,
     #[cfg(any(test, feature = "test-support"))]
     application_events: Vec<knot_protocol::ApplicationEvent>,
     _application_window_closed: Subscription,
@@ -1138,6 +1155,8 @@ impl ProductExtensionHost {
             next_symbols_watch: 0,
             next_setting_observer: 0,
             setting_warnings: Vec::new(),
+            web_views: HashMap::new(),
+            next_web_view: 0,
             #[cfg(any(test, feature = "test-support"))]
             application_events: Vec::new(),
             _application_window_closed: cx.on_window_closed(|cx, _| application_changed(cx)),
@@ -4558,6 +4577,7 @@ impl ProductExtensionHost {
             return;
         }
         self.release_extension_buffers_of(key, cx);
+        self.release_web_views_of(key, cx);
         self.package_keys.retain(|_, live| *live != key);
         self.declared_entitlements.remove(&key);
         self.processes.kill_owned_by(key);
@@ -4949,3 +4969,5 @@ mod extension_buffer_tests;
 mod startup_report_tests;
 #[cfg(test)]
 mod storage_tests;
+#[cfg(test)]
+mod web_view_tests;

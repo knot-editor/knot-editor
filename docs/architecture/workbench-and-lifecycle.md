@@ -407,8 +407,8 @@ the lifecycle that registered a kind owns it and its instances, which close
 when the instance, the kind, or the lifecycle ends. Instances are left out of
 window layouts, hot exit, and Reopen Closed Tab.
 
-The layout is a tree of groups (row, column, tabs) whose leaves are editors
-and trees. Each nested group is a view of its own in the
+The layout is a tree of groups (row, column, tabs) whose leaves are editors,
+trees, and web views. Each nested group is a view of its own in the
 [view tree](#view-tree), so every view has an identity, and focus and command
 captures name the leaf. A composite has no state of its own beyond which leaf
 has focus, which reselecting the tab restores. Tree leaves are
@@ -437,6 +437,14 @@ a band for each link from the line spans of both editors as of their last
 paint, filled with the link's theme color key. Following the scroll costs the
 package nothing, but a change of text needs the package to send the links again
 with the layout.
+
+A web member shows a web view a package created (`src/app/web_view.rs`). The
+lifecycle that created it owns it, so it outlives any layout. It shows in one
+place at a time: the layout that shows it holds its placement, which ends with
+the layout or when the view leaves the layout. A layout that would show a view
+another layout shows, or show it twice, is refused. Popovers and zones hold
+none. A layout tool update that holds one goes to one window. Ending the view
+closes its page's event channel, and a layout still holding it shows it closed.
 
 A controls member, a wrapping row of checkboxes and buttons, is not a view
 either: it holds no state, so a package changes it by sending the layout again,

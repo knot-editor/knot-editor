@@ -180,9 +180,19 @@ Decided: Knot builds its own `knot-webview` and does not depend on
   view covers overlays, so checkpoint 9's snapshots stay.
 - On gpui-pre it ignores partial clips, as a plain wry child does.
 
-### 4. Web view handle and layout member, headless
+### 4. Web view handle and layout member, headless 🚧
 
 The API and layout plumbing, with a placeholder painted instead of a page.
+
+Decisions taken: the `WebView` entity lives in the host beside its lifecycle,
+so every member naming it shows the same entity and keyed survival is
+automatic. The layout that shows it holds its placement (a token the layout
+owns, freed when the layout drops or the view leaves it). A layout that would
+show a placed view, or show one twice, rejects with `WebViewInUse`; a
+disposed or foreign view with `WebViewClosed`. A layout tool update holding a
+web view goes to one window. Page events reach the package through a pending
+`nextWebViewEvent` read, as process output does, so the isolate needs no new
+callback. `create` takes only `html` until checkpoints 12 and 13.
 
 - `knot.web.create`, `setHtml`, `post`, `onMessage`, `onLink`, and disposal,
   with the lifecycle owning handles and cleaning them up at teardown.

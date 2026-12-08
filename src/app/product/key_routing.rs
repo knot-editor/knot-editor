@@ -296,7 +296,8 @@ impl KnotWindow {
                     }
                     input.update(cx, |input, cx| input.key_down(keystroke, cx))
                 }
-                Some(CommandView::Extension(ExtensionView::Layout(..))) | None => false,
+                Some(CommandView::Extension(ExtensionView::Layout(..)) | CommandView::Web(_))
+                | None => false,
             },
             Focus::Palette => {
                 let Some(picker) = self

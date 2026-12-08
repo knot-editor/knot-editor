@@ -108,8 +108,8 @@ declare module "knot" {
   /** One view of a tab's view tree. */
   export interface ViewNodeInfo {
     readonly target: ViewNodeTarget;
-    /** `editor`, `terminal`, `tree`, `composite`, `popover`, or `zone`. */
-    readonly kind: "editor" | "terminal" | "tree" | "composite" | "popover" | "zone";
+    /** `editor`, `terminal`, `tree`, `web`, `composite`, `popover`, or `zone`. */
+    readonly kind: "editor" | "terminal" | "tree" | "web" | "composite" | "popover" | "zone";
     /** The views this one contains, in layout order; empty for a leaf. An
      * editor's children are the popovers floating over it and the zones in
      * it, whose own children are their layouts' members. */
@@ -1707,6 +1707,7 @@ declare module "knot" {
     | "StatusItemRegistrationNotFound" | "DecorationSourceNotFound" | "MenuItemRegistrationNotFound"
     | "BarNotFound"
     | "KeymapPresetRegistrationNotFound"
+    | "WebViewClosed" | "WebViewInUse"
     | "EntitlementNotDeclared" | "ProgramNotFound" | "WorkingDirectoryNotFound"
     | "ProcessFailed" | "ProcessInputClosed";
   /**
@@ -2136,6 +2137,40 @@ declare module "knot" {
      */
     clearPersisted(): Promise<void>;
   }
+  export interface CreateWebViewOptions {
+    /** The page the view shows. */
+    readonly html: string;
+  }
+  /**
+   * A web view this package owns, which a composite or layout tool window
+   * shows with a `web` member. The page talks to the package only through
+   * messages. Ending it, by disposal or by the package's unload, makes its
+   * operations reject with WebViewClosed, and a layout that still holds it
+   * shows it closed.
+   */
+  export interface ExtensionWebView extends AsyncDisposable {
+    /** Replaces the page.
+     * @throws HostError with WebViewClosed, or Cancelled on teardown. */
+    setHtml(html: string): Promise<void>;
+    /** Sends a message to the page.
+     * @throws TypeError for a value that is not JSON; HostError with
+     * WebViewClosed, or Cancelled on teardown. */
+    post(message: JsonValue): Promise<void>;
+    /** Calls `listener` with each message the page posts. Messages that
+     * arrive while no listener is attached wait until one is. */
+    onMessage(listener: (message: JsonValue) => void | Promise<void>): Disposable;
+    /** Calls `listener` with the URL of each link the user follows in the
+     * page, which never leaves the page itself. */
+    onLink(listener: (url: string) => void | Promise<void>): Disposable;
+  }
+  export const web: Readonly<{
+    /**
+     * Creates a web view owned by this lifecycle.
+     * @throws TypeError for invalid options; HostError with Cancelled on
+     * teardown.
+     */
+    create(options: CreateWebViewOptions): Promise<ExtensionWebView>;
+  }>;
   export const buffers: Readonly<{
     /**
      * Creates a buffer outside document identity, owned by this lifecycle.
@@ -3746,6 +3781,13 @@ declare module "knot" {
     readonly type: "tree";
     readonly view: ViewRegistration;
   }
+  /** A web view of `web.create`. It shows in one place at a time: a layout
+   * that would show it while another composite or tool window does, or show
+   * it twice, rejects with WebViewInUse. Not in a popover or zone. */
+  export interface CompositeWeb extends CompositeLayoutMember {
+    readonly type: "web";
+    readonly view: ExtensionWebView;
+  }
   /** A group of members side by side (`row`) or stacked (`column`). A group
    * inside another is a composite view of its own in the view tree. */
   export interface CompositeGroup extends CompositeLayoutMember {
@@ -3828,7 +3870,7 @@ declare module "knot" {
     readonly type: "controls";
     readonly items: readonly (CompositeControlLabel | CompositeCheckbox | CompositeControlButton)[];
   }
-  export type CompositeLayout = CompositeEditor | CompositeTree | CompositeGroup | CompositeTabs | CompositeConnector | CompositeControls;
+  export type CompositeLayout = CompositeEditor | CompositeTree | CompositeWeb | CompositeGroup | CompositeTabs | CompositeConnector | CompositeControls;
   /** Which lines of two editors lie side by side, so scrolling one scrolls
    * the other to the same place. */
   export interface CompositeScrollLink {

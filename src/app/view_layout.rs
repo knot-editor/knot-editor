@@ -1,6 +1,6 @@
 //! The layout of views a package describes, which composite tabs and editor
 //! popovers share: a toolbar of command buttons over rows, columns, and tabs
-//! of editors and trees.
+//! of editors, trees, and web views.
 //!
 //! A [`Layout`] owns the views of its members. Each is an ordinary view, so
 //! commands, keymaps, and editor-driven packages work in it as anywhere else.
@@ -25,6 +25,7 @@ use super::tokens;
 use super::tree_view::TreeView;
 use super::view_controls::{ControlItem, ControlsView};
 use super::view_tree::{ViewKind, ViewNode, ViewTree as _};
+use super::web_view::WebView;
 use super::workbench::{CommandView, ExtensionView};
 use super::zoom;
 use knot_model::editor::popovers::Extent;
@@ -226,6 +227,8 @@ pub(crate) enum ContentSpec {
     },
     /// A tree of the contributed view of this kind.
     Tree(String),
+    /// A web view a package created, which a layout shows in one place.
+    Web(Entity<WebView>),
     Connector(ConnectorSpec),
     /// A wrapping row of checkboxes and buttons.
     Controls(Vec<ControlItem>),
@@ -251,6 +254,18 @@ impl ContentSpec {
             _ => {}
         }
     }
+
+    fn collect_web_views(&self, views: &mut Vec<Entity<WebView>>) {
+        match self {
+            Self::Web(view) => views.push(view.clone()),
+            Self::Group(group) => {
+                for member in &group.members {
+                    member.content.collect_web_views(views);
+                }
+            }
+            _ => {}
+        }
+    }
 }
 
 impl GroupSpec {
@@ -272,6 +287,32 @@ impl GroupSpec {
         for member in &self.members {
             member.content.collect_documents(documents);
         }
+    }
+
+    /// Whether a web view is beneath the group.
+    pub(crate) fn has_web_views(&self) -> bool {
+        let mut views = Vec::new();
+        for member in &self.members {
+            member.content.collect_web_views(&mut views);
+        }
+        !views.is_empty()
+    }
+
+    /// Whether a layout built from the group may show its web views: each
+    /// appears once, and no layout shows it but `current`, the layout the
+    /// group would replace.
+    pub(crate) fn places_web_views(&self, current: Option<&Layout>, cx: &App) -> bool {
+        let mut views = Vec::new();
+        for member in &self.members {
+            member.content.collect_web_views(&mut views);
+        }
+        let mut seen = std::collections::HashSet::new();
+        views.iter().all(|view| {
+            seen.insert(view.entity_id())
+                && view.read(cx).placement().is_none_or(|placed| {
+                    current.is_some_and(|layout| Rc::ptr_eq(&placed, &layout.placement))
+                })
+        })
     }
 
     /// Whether an editor member beneath the group has this key.
@@ -308,6 +349,7 @@ impl GroupSpec {
 pub(crate) enum Leaf {
     Editor(Entity<EditorView>),
     Tree(Entity<TreeView>),
+    Web(Entity<WebView>),
 }
 
 impl Leaf {
@@ -322,6 +364,7 @@ impl Leaf {
         match self {
             Self::Editor(view) => view.focus_handle(cx),
             Self::Tree(view) => view.focus_handle(cx),
+            Self::Web(view) => view.focus_handle(cx),
         }
     }
 
@@ -335,6 +378,7 @@ impl Leaf {
         match self {
             Self::Editor(view) => cx.observe(view, move |this, _, cx| changed(this, cx)),
             Self::Tree(view) => cx.observe(view, move |this, _, cx| changed(this, cx)),
+            Self::Web(view) => cx.observe(view, move |this, _, cx| changed(this, cx)),
         }
     }
 
@@ -342,6 +386,7 @@ impl Leaf {
         match self {
             Self::Editor(view) => view.entity_id(),
             Self::Tree(view) => view.entity_id(),
+            Self::Web(view) => view.entity_id(),
         }
     }
 
@@ -349,6 +394,7 @@ impl Leaf {
         match self {
             Self::Editor(view) => view.view_node(cx),
             Self::Tree(view) => view.view_node(cx),
+            Self::Web(view) => view.view_node(cx),
         }
     }
 
@@ -356,6 +402,7 @@ impl Leaf {
         match self {
             Self::Editor(view) => CommandView::Editor(view.clone()),
             Self::Tree(view) => CommandView::Extension(ExtensionView::Tree(view.clone())),
+            Self::Web(view) => CommandView::Web(view.clone()),
         }
     }
 
@@ -373,6 +420,9 @@ impl Leaf {
                 let rows = view.read(cx).row_count().min(limit as usize);
                 rows as f32 * tokens::list::ROW_HEIGHT * zoom::factor(cx)
             }
+            // Popovers and zones, which size layouts to their content, hold
+            // no web views.
+            Self::Web(_) => 0.,
         }
     }
 
@@ -380,13 +430,22 @@ impl Leaf {
         match self {
             Self::Editor(view) => view.clone().into_any_element(),
             Self::Tree(view) => view.clone().into_any_element(),
+            Self::Web(view) => view.clone().into_any_element(),
+        }
+    }
+
+    /// The web view this is, if it is one.
+    fn web_view(&self) -> Option<&Entity<WebView>> {
+        match self {
+            Self::Web(view) => Some(view),
+            _ => None,
         }
     }
 
     /// The contributed view this is, if it is one.
     fn hosted(&self) -> Option<ExtensionView> {
         match self {
-            Self::Editor(_) => None,
+            Self::Editor(_) | Self::Web(_) => None,
             Self::Tree(view) => Some(ExtensionView::Tree(view.clone())),
         }
     }
@@ -398,6 +457,7 @@ impl Leaf {
 enum Source {
     Buffer(Entity<Buffer>),
     Tree(String),
+    Web(EntityId),
     Connector,
     Controls,
     Group,
@@ -408,6 +468,7 @@ impl Source {
         match content {
             ContentSpec::Editor { buffer, .. } => Self::Buffer(buffer.clone()),
             ContentSpec::Tree(kind) => Self::Tree(kind.clone()),
+            ContentSpec::Web(view) => Self::Web(view.entity_id()),
             ContentSpec::Connector(_) => Self::Connector,
             ContentSpec::Controls(_) => Self::Controls,
             ContentSpec::Group(_) => Self::Group,
@@ -655,6 +716,7 @@ impl Group {
                     (ContentSpec::Tree(kind), None) => Content::Leaf(Leaf::Tree(
                         cx.new(|cx| TreeView::new(kind, window.to_owned(), cx)),
                     )),
+                    (ContentSpec::Web(view), None) => Content::Leaf(Leaf::Web(view)),
                     (ContentSpec::Connector(spec), None) => {
                         Content::Connector(cx.new(|_| ConnectorView {
                             spec,
@@ -1169,6 +1231,9 @@ pub(crate) struct Layout {
     /// Watches each view's focus; set up on the first render after the layout
     /// changes, which has the window.
     focus_subscriptions: Vec<Subscription>,
+    /// The token the layout's web views hold while it shows them, so it lives
+    /// exactly as long as the layout.
+    placement: Rc<()>,
 }
 
 impl Layout {
@@ -1188,6 +1253,8 @@ impl Layout {
         let leaves: Rc<[Leaf]> = root.leaves(cx).into();
         root.reveal(leaves[focused].entity_id(), cx);
         let hosted = hosted_ids(&leaves, cx);
+        let placement = Rc::new(());
+        place_web_views(&leaves, &placement, cx);
         Self {
             root,
             run,
@@ -1197,6 +1264,7 @@ impl Layout {
             }),
             hosted,
             focus_subscriptions: Vec::new(),
+            placement,
         }
     }
 
@@ -1236,6 +1304,18 @@ impl Layout {
             .filter_map(Leaf::hosted)
             .map(|view| view.instance_id(cx))
             .collect();
+        for view in before
+            .iter()
+            .filter(|old| {
+                !leaves
+                    .iter()
+                    .any(|leaf| leaf.entity_id() == old.entity_id())
+            })
+            .filter_map(Leaf::web_view)
+        {
+            view.update(cx, |view, _| view.unplace(&self.placement));
+        }
+        place_web_views(&leaves, &self.placement, cx);
         self.hosted = hosted_ids(&leaves, cx);
         *self.shared.leaves.borrow_mut() = leaves;
         self.shared.focused.set(index);
@@ -1406,6 +1486,14 @@ impl Layout {
         groups
             .get(group)?
             .update(cx, |group, cx| group.select(index, cx))
+    }
+}
+
+/// Record that the layout holding `placement` shows the web views among
+/// `leaves`.
+fn place_web_views(leaves: &[Leaf], placement: &Rc<()>, cx: &mut App) {
+    for view in leaves.iter().filter_map(Leaf::web_view) {
+        view.update(cx, |view, _| view.place(placement));
     }
 }
 

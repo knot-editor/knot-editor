@@ -17,6 +17,7 @@ use crate::app::extensions::storage::{OwnerStorage, StorageError};
 use gpui::WeakEntity;
 
 mod process;
+mod web;
 use knot_protocol::declarations::{
     ArgumentReader, DecodeError, EncodedValue, HostArguments, HostError, HostSuccess, encode_json,
     host_operation,
@@ -161,6 +162,13 @@ pub(crate) enum OpenError {
     /// changes.
     #[error(code = "DocumentUnsaved", message = "DocumentUnsaved")]
     DocumentUnsaved,
+    /// The layout names a web view its package ended, or another package's.
+    #[error(code = "WebViewClosed", message = "WebViewClosed")]
+    WebViewClosed,
+    /// The layout would show a web view that another layout shows, or show
+    /// one twice.
+    #[error(code = "WebViewInUse", message = "WebViewInUse")]
+    WebViewInUse,
 }
 
 impl From<AccessError> for OpenError {
