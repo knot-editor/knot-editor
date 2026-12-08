@@ -13,7 +13,7 @@ Every item has the same shape:
 - **Description** says what is missing today and when it becomes worth doing,
   then what to build.
 
-The next unused ID is **D277**, and for bugs **B005**; take it for a new item and bump this line.
+The next unused ID is **D278**, and for bugs **B005**; take it for a new item and bump this line.
 
 Each section is ordered so that an item comes after the items it depends on,
 wherever the sections allow it. Items with no dependencies are ordered by
@@ -32,6 +32,7 @@ point.
 - D271 — Markdown preview.
 - D243 — Git languages and Knot as the git editor.
 - D088 — VS Code keymap preset; the other presets are not needed for launch.
+- D226 — Optional package dependencies, which D061 needs.
 - D061 — Start surface in the empty center.
 - D166 — Guided personal configuration.
 - D246 — Render whitespace.
@@ -221,14 +222,12 @@ hold the analyses that support some items.
     that tells coding agents how to customize Knot, and present that folder as
     a special built-in project so it is one click away.
 
-- **D061 — Start surface in the empty center**
-  - Depends on: none
+- **D061 — Start surface in the empty center** 🚧
+  - Depends on: D226
   - Description: An empty center paints a blank surface that opens documents
-    and takes drops, but lists nothing. When a start surface (recent projects
-    and files, common commands) is selected, draw it in the empty center,
-    keeping its focus and drop behavior. It lists the recent files and the
-    recent projects, which needs a `projects` contract that `@knot/projects`
-    provides. Vim's `ctrl-w n` waits for it.
+    and takes drops, but lists nothing. Draw a start surface (recent projects
+    and files, common commands) in the empty center, keeping its focus and
+    drop behavior. [Plan](plans/d061-start-surface.md).
 
 - **D205 — Drag tree rows to other apps**
   - Depends on: none
@@ -574,6 +573,13 @@ These build on [version control](architecture/version-control.md).
 The bundled Vim mode is built on generic editor primitives, so a Helix or
 Kakoune mode could use them too. The
 [extensibility report](reports/extensibility.md) lists the gaps that remain.
+
+- **D277 — Vim `ctrl-w n`**
+  - Depends on: none
+  - Description: `ctrl-w n` does nothing in Vim mode, while Vim opens a new
+    empty window. Do it when daily Vim use reaches for it: split the pane and
+    open a new untitled document in the new half, as Zed's Vim mode and
+    VSCodeVim's `:new` do.
 
 - **D201 — Preview replacement results**
   - Depends on: none
