@@ -44,3 +44,22 @@ pub fn resolved_tempdir() -> tempfile::TempDir {
     let parent = std::fs::canonicalize(std::env::temp_dir()).unwrap();
     tempfile::tempdir_in(parent).unwrap()
 }
+
+/// Make saving `file` fail (or work again). Saves replace the file through a
+/// sibling temporary, so on Unix a read-only directory blocks them and on
+/// Windows, where directory attributes do not, a read-only file does.
+pub fn block_saves(file: &std::path::Path, blocked: bool) {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mode = if blocked { 0o555 } else { 0o755 };
+        let directory = file.parent().unwrap();
+        std::fs::set_permissions(directory, std::fs::Permissions::from_mode(mode)).unwrap();
+    }
+    #[cfg(not(unix))]
+    {
+        let mut permissions = std::fs::metadata(file).unwrap().permissions();
+        permissions.set_readonly(blocked);
+        std::fs::set_permissions(file, permissions).unwrap();
+    }
+}

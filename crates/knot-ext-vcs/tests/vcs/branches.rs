@@ -6,7 +6,8 @@ use gpui::TestAppContext;
 
 use super::repo::git_trimmed as git;
 use knot::test_support::{
-    CommandOutcome, TestProduct, TestWindow, resolved_tempdir, wait_until, wait_until_eq,
+    CommandOutcome, TestProduct, TestWindow, block_saves, resolved_tempdir, wait_until,
+    wait_until_eq,
 };
 
 fn uri(path: &Path) -> String {
@@ -473,18 +474,14 @@ fn a_checkout_saves_the_modified_files_first(cx: &mut TestAppContext) {
     );
 }
 
-#[cfg(unix)]
 #[gpui::test]
 fn a_checkout_stops_when_a_file_cannot_be_saved(cx: &mut TestAppContext) {
-    use std::os::unix::fs::PermissionsExt;
     let directory = resolved_tempdir();
     repository(directory.path(), None);
     let (product, window) = launch(cx);
     product.set_setting("files.autoSave.onFocusChange", false.into(), cx);
     edit_a(&window, directory.path(), "typed ", cx);
-    let permissions =
-        |mode| std::fs::set_permissions(directory.path(), PermissionsExt::from_mode(mode));
-    permissions(0o555).unwrap();
+    block_saves(&directory.path().join("a.txt"), true);
     let command = window.start_command_with_text(
         "git.checkout",
         &[("repository", &uri(directory.path()))],
@@ -495,7 +492,7 @@ fn a_checkout_stops_when_a_file_cannot_be_saved(cx: &mut TestAppContext) {
     wait_until_eq(cx, |cx| window.picker_labels(cx), ["other"]);
     window.press("enter", cx);
     command.finish(cx);
-    permissions(0o755).unwrap();
+    block_saves(&directory.path().join("a.txt"), false);
     assert_eq!(current(directory.path()), "main");
     wait_until(cx, |cx| !product.notice_messages(cx).is_empty());
 }

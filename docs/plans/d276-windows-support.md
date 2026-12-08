@@ -60,7 +60,7 @@ Status: 🚧 in progress. Roadmap: D276 (test parity and CI) and
 
 Committed: gated the macOS example and the Unix-only tests.
 
-### CP2 — Save-failure tests on Windows
+### CP2 — Save-failure tests on Windows 🚧
 
 **Model:** Sonnet.
 
