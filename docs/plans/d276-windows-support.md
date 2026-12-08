@@ -74,21 +74,11 @@ checked too. Windows has no signals: killing a process ends it with exit code 1
 and no signal, which the tests and the `coverage` example accept. Verified on
 Windows only.
 
-### CP4 — Git fixtures on Windows 🚧
+### CP4 — Git fixtures on Windows ✅
 
-**Model:** Sonnet.
-
-Diagnose and fix `vcs::remotes` and `vcs::branches` (13 tests): the remotes
-the fixtures create are rejected by git on Windows.
-
-**Implementation context:** `crates/knot-ext-vcs/tests/vcs/remotes.rs:27` and
-`branches.rs:31` (the failing fixture calls), the fixtures' remote URL
-construction and `git` invocation helpers in the same test module; check
-whether the cause is a `file:` URL form, a `safe.directory` ownership check on
-a temp directory, or a product bug in how the extension runs `git`.
-
-**Validation:** `cargo nextest run -p knot-ext-vcs` passes on Windows.
-**Review gate:** same command.
+The fixtures failed because `resolved_tempdir` returned a `\?\C:\…` path, which Git
+reads as a network host; it now strips that prefix on Windows. Verified on
+Windows only.
 
 ### CP5 — Path and URI mismatches
 
