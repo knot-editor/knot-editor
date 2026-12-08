@@ -39,9 +39,14 @@ pub use crate::app::driver::{advance, park, settle, wait_until, wait_until_eq};
 /// reached through a symlink (on macOS `/var` is `/private/var`), while Git
 /// reports resolved paths: a repository's metadata would then lie outside the
 /// workspace root as spelled, and each watch of it would start an operating
-/// system watch of its own instead of sharing the root's.
+/// system watch of its own instead of sharing the root's. On Windows the
+/// resolved path loses its `\\?\` prefix, which Git reads as a network host.
 pub fn resolved_tempdir() -> tempfile::TempDir {
-    let parent = std::fs::canonicalize(std::env::temp_dir()).unwrap();
+    let resolved = std::fs::canonicalize(std::env::temp_dir()).unwrap();
+    let parent = match resolved.to_str().and_then(|p| p.strip_prefix(r"\\?\")) {
+        Some(plain) => std::path::PathBuf::from(plain),
+        None => resolved,
+    };
     tempfile::tempdir_in(parent).unwrap()
 }
 
