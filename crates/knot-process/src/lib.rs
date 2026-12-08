@@ -197,6 +197,19 @@ impl Control {
     }
 }
 
+/// Keep a child from opening a console window: Knot's GUI-subsystem
+/// executable has no console to share with it.
+fn hide_console(command: &mut Command) {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt as _;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        command.creation_flags(CREATE_NO_WINDOW);
+    }
+    #[cfg(not(windows))]
+    let _ = command;
+}
+
 fn signal_group(group: u32, signal: i32) {
     #[cfg(unix)]
     {
@@ -206,11 +219,13 @@ fn signal_group(group: u32, signal: i32) {
     #[cfg(not(unix))]
     {
         let _ = signal;
-        let _ = Command::new("taskkill")
+        let mut command = Command::new("taskkill");
+        command
             .args(["/T", "/F", "/PID", &group.to_string()])
             .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .status();
+            .stderr(Stdio::null());
+        hide_console(&mut command);
+        let _ = command.status();
     }
 }
 
@@ -240,6 +255,7 @@ impl Process {
             .stderr(Stdio::piped());
         #[cfg(unix)]
         std::os::unix::process::CommandExt::process_group(&mut command, 0);
+        hide_console(&mut command);
         let mut child = command.spawn().map_err(|error| {
             if error.kind() == io::ErrorKind::NotFound {
                 SpawnError::CommandNotFound(spec.command.clone())
@@ -552,5 +568,30 @@ mod tests {
             merged,
             vec![("B".into(), "3".into()), ("C".into(), "4".into())]
         );
+    }
+}
+
+#[cfg(all(test, windows))]
+mod windows_tests {
+    use super::*;
+    use futures::{StreamExt as _, executor::block_on};
+
+    #[test]
+    fn children_get_no_console_window() {
+        let script = "Add-Type -MemberDefinition '[DllImport(\"kernel32\")] public static                       extern System.IntPtr GetConsoleWindow();' -Name K -Namespace N;                       [N.K]::GetConsoleWindow().ToInt64()";
+        let mut process = Process::spawn(&ProcessSpec {
+            command: "powershell".into(),
+            args: vec!["-NoProfile".into(), "-Command".into(), script.into()],
+            cwd: std::env::temp_dir(),
+            environment: std::env::vars().collect(),
+        })
+        .unwrap();
+        let mut output = String::new();
+        block_on(async {
+            while let Some(chunk) = process.stdout.next().await {
+                output.push_str(&chunk);
+            }
+        });
+        assert_eq!(output.trim(), "0");
     }
 }
