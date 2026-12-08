@@ -193,7 +193,7 @@ read, so checkpoint 5 only has to feed the entity's event channel. `create`
 takes only `html` until checkpoints 12 and 13. The review gate saw the
 placeholder only: messages, disposal, and placement are covered by tests.
 
-### 5. Native view on macOS
+### 5. Native view on macOS 🚧
 
 `knot-webview` with wry, attached to the entity on macOS.
 
@@ -203,6 +203,7 @@ placeholder only: messages, disposal, and placement are covered by tests.
 - HTML loaded with wry's `load_html`. `post` goes out through
   `evaluate_script`, and the page's `knot.post` comes back through the IPC
   handler into `onMessage`.
+- The page follows the application zoom (no other checkpoint owned it).
 
 **Implementation context:** add the new crate to the workspace and to the
 crate map in `docs/architecture.md`. The entity in `src/app/web_view.rs`

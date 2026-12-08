@@ -446,6 +446,15 @@ another layout shows, or show it twice, is refused. Popovers and zones hold
 none. A layout tool update that holds one names its window. Ending the view
 closes its page's event channel, and a layout still holding it shows it closed.
 
+The view's page is a native child view (`knot-webview`) over the gpui content,
+created the first time the view is painted in a native window and placed in
+each prepaint, inset to its clip and rounding only the corners it shares with
+its card. The window root paints a frame end last, which hides every page of
+the window not painted that frame, so tab switches, hidden tool windows, and
+layout changes hide pages without tracking them. Messages to the page wait
+until its bridge reports ready after each load. Without a native window, as in
+tests, the view paints a placeholder.
+
 A controls member, a wrapping row of checkboxes and buttons, is not a view
 either: it holds no state, so a package changes it by sending the layout again,
 and its height is its content's.

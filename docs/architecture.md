@@ -23,6 +23,7 @@ knot-app            the binary
     ├── knot-host   extension runtimes
     │   └── knot-protocol
     ├── knot-terminal
+    ├── knot-webview
     └── knot-process
 ```
 
@@ -64,6 +65,9 @@ build with `knot-bundled`.
 - `knot-handler-macros` generates adapters for annotated native host handlers
   and commands, without depending on V8, gpui, or editor models. Application
   owners expose semantic operations; declaration adapters own transport.
+- `knot-webview` owns native web pages over wry and the system engine:
+  child views on a raw window handle, their placement, and the page's message
+  bridge, without depending on gpui.
 - `knot-process` owns child processes with piped, text-only stdio, without
   gpui: spawning in a process group, dedicated threads, and group kill.
 

@@ -16,6 +16,7 @@ default-members = [
     "crates/knot-process",
     "crates/knot-protocol",
     "crates/knot-terminal",
+    "crates/knot-webview",
 ]
 resolver = "3"
 
@@ -42,6 +43,8 @@ libc = "0.2"
 ignore = "0.4"
 imara-diff = "0.2"
 notify = "8.2"
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSResponder", "NSView", "objc2-quartz-core"] }
+objc2-quartz-core = { version = "0.3", default-features = false, features = ["std", "CALayer", "objc2-core-foundation"] }
 nucleo-matcher = "0.3.1"
 percent-encoding = "2"
 portable-pty = "0.9"
@@ -51,6 +54,7 @@ tracing = "0.1"
 tracing-appender = "0.2"
 tracing-subscriber = { version = "0.3", default-features = false, features = ["env-filter", "fmt", "std", "ansi", "tracing-log"] }
 quote = "1"
+raw-window-handle = "0.6"
 rayon = "1"
 rusqlite = { version = "0.43.0", features = ["bundled"] }
 futures = "0.3"
@@ -72,6 +76,7 @@ uuid = { version = "1", features = ["v4"] }
 v8 = "152.2"
 windows-sys = "0.61"
 winreg = "0.56"
+wry = "0.57"
 
 [package]
 name = "knot"
@@ -89,6 +94,7 @@ knot-model = { path = "crates/knot-model" }
 knot-process = { path = "crates/knot-process" }
 knot-protocol = { path = "crates/knot-protocol" }
 knot-terminal = { path = "crates/knot-terminal" }
+knot-webview = { path = "crates/knot-webview" }
 anyhow = { workspace = true }
 directories = { workspace = true }
 interprocess = { workspace = true }

@@ -2144,7 +2144,8 @@ declare module "knot" {
   /**
    * A web view this package owns, which a composite or layout tool window
    * shows with a `web` member. The page talks to the package only through
-   * messages. Ending it, by disposal or by the package's unload, makes its
+   * messages: its global `knot` has `post(message)` and
+   * `onMessage(listener)`, and messages for the page wait until it listens. Ending it, by disposal or by the package's unload, makes its
    * operations reject with WebViewClosed, and a layout that still holds it
    * shows it closed.
    */

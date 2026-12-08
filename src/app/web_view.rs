@@ -1,39 +1,80 @@
 //! A web view a package creates and places in a layout.
 //!
 //! The view knows nothing of its content: it holds the HTML its package set,
-//! the messages posted to the page, and the channel that carries the page's
+//! the messages waiting for the page, and the channel that carries the page's
 //! events back to the package. A layout shows it in at most one place at a
-//! time; the layout that shows it holds its placement. Until the view has a
-//! native page it paints a placeholder.
+//! time; the layout that shows it holds its placement.
+//!
+//! The first time it is painted in a window with a native window, it creates
+//! its native page there, a child view placed over the gpui content in each
+//! prepaint. The window root paints [`frame_end`] last, which hides every page
+//! of the window that was not painted that frame, so pages follow tab
+//! switches, hidden tool windows, and layout changes. Each card paints
+//! [`card_inside`] first, so a page rounds the corners it shares with its card.
+//! Without a native page (tests, unsupported platforms) the view paints a
+//! placeholder.
 
 use std::rc::{Rc, Weak};
 
 use futures::channel::mpsc::UnboundedSender;
 use gpui::{prelude::*, *};
+use knot_webview::{Page, PageEvent};
 
 use super::convert::ThemePaint as _;
-use super::theme::{color, theme};
+use super::theme::{chrome, color, theme};
+use super::zoom;
 
 /// What the page sends its package.
 #[derive(Clone, Debug, PartialEq)]
-#[allow(dead_code)]
 pub(crate) enum WebEvent {
     /// A message the page posted, as JSON text.
     Message(String),
     /// A link the user followed in the page.
+    #[allow(dead_code)]
     Link(String),
 }
 
 pub(crate) struct WebView {
     html: String,
-    /// Messages posted to the page, as JSON text, in order.
+    /// Messages for the page, as JSON text, in order, waiting until its
+    /// bridge is ready.
     posted: Vec<String>,
     /// Where the page's events go; none once the package ended the view.
     events: Option<UnboundedSender<WebEvent>>,
     /// The layout that shows the view, while one does.
     placement: Weak<()>,
     focus: FocusHandle,
+    native: Option<Native>,
+    /// Whether the platform gave no native page; the view keeps its
+    /// placeholder.
+    unavailable: bool,
 }
+
+/// A native page in one window.
+struct Native {
+    page: Page,
+    window: AnyWindowHandle,
+    /// Whether the current document's bridge is ready for messages.
+    ready: bool,
+    /// Whether the page was painted in the current frame.
+    painted: bool,
+    zoom: f32,
+}
+
+/// The web views with a native page, which the frame end visits.
+#[derive(Default)]
+struct NativeWebViews(Vec<WeakEntity<WebView>>);
+
+impl Global for NativeWebViews {}
+
+/// The inside of the card painted most recently, and the radius of its
+/// corners there.
+struct CardInside {
+    bounds: Bounds<Pixels>,
+    radius: Pixels,
+}
+
+impl Global for CardInside {}
 
 impl WebView {
     pub(crate) fn new(html: String, events: UnboundedSender<WebEvent>, cx: &mut App) -> Self {
@@ -43,24 +84,32 @@ impl WebView {
             events: Some(events),
             placement: Weak::new(),
             focus: cx.focus_handle(),
+            native: None,
+            unavailable: false,
         }
     }
 
     pub(crate) fn set_html(&mut self, html: String, cx: &mut Context<Self>) {
         self.html = html;
+        if let Some(native) = &mut self.native {
+            native.ready = false;
+            native.page.load_html(&self.html);
+        }
         cx.notify();
     }
 
     /// Send a message to the page, as JSON text.
     pub(crate) fn post(&mut self, message: String) {
         self.posted.push(message);
+        self.flush();
     }
 
-    /// End the view: its page sends nothing more, and it shows that it is
-    /// closed wherever a layout still holds it.
+    /// End the view: its page goes away and sends nothing more, and it shows
+    /// that it is closed wherever a layout still holds it.
     pub(crate) fn close(&mut self, cx: &mut Context<Self>) {
         self.events = None;
         self.posted.clear();
+        self.native = None;
         cx.notify();
     }
 
@@ -89,6 +138,124 @@ impl WebView {
         }
     }
 
+    /// Hand the waiting messages to the page once its bridge is ready.
+    fn flush(&mut self) {
+        let Some(native) = self.native.as_ref().filter(|native| native.ready) else {
+            return;
+        };
+        for message in self.posted.drain(..) {
+            if let Some(script) = knot_webview::deliver_script(&message) {
+                native.page.evaluate(&script);
+            }
+        }
+    }
+
+    /// What the page's bridge reported.
+    fn page_event(&mut self, event: PageEvent) {
+        match event {
+            PageEvent::Ready => {
+                if let Some(native) = &mut self.native {
+                    native.ready = true;
+                }
+                self.flush();
+            }
+            PageEvent::Message(message) => {
+                if let Some(events) = &self.events {
+                    let _ = events.unbounded_send(WebEvent::Message(message));
+                }
+            }
+        }
+    }
+
+    /// Create the native page in `window`, replacing one in another window.
+    fn attach(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let handle = window.window_handle();
+        if self.unavailable
+            || self.is_closed()
+            || self.native.as_ref().is_some_and(|n| n.window == handle)
+        {
+            return;
+        }
+        let this = cx.weak_entity();
+        let app = cx.to_async();
+        // The engine reports from inside its own callback, where the app may
+        // be in use; the report reaches the view on a later foreground turn.
+        let on_event = move |event| {
+            let this = this.clone();
+            app.spawn(async move |cx| this.update(cx, |view, _| view.page_event(event)))
+                .detach();
+        };
+        match Page::new(&*window, &self.html, on_event) {
+            Ok(page) => {
+                self.native = Some(Native {
+                    page,
+                    window: handle,
+                    ready: false,
+                    painted: false,
+                    zoom: 1.,
+                });
+                let this = cx.weak_entity();
+                cx.default_global::<NativeWebViews>().0.push(this);
+                cx.notify();
+            }
+            Err(error) => {
+                if !matches!(error, knot_webview::Error::NoWindow) {
+                    tracing::warn!(%error, "web view has no native page");
+                }
+                self.native = None;
+                self.unavailable = true;
+                cx.notify();
+            }
+        }
+    }
+
+    /// Place the native page at `bounds` for this frame.
+    fn prepaint(&mut self, bounds: Bounds<Pixels>, window: &mut Window, cx: &mut Context<Self>) {
+        self.attach(window, cx);
+        let Some(native) = &mut self.native else {
+            return;
+        };
+        let card = cx.try_global::<CardInside>();
+        let frame = knot_webview::frame(
+            rect(bounds),
+            rect(window.content_mask().bounds),
+            card.map(|card| rect(card.bounds)),
+            card.map_or(0., |card| f64::from(card.radius)),
+        );
+        let zoom = zoom::factor(cx);
+        if native.zoom != zoom {
+            native.zoom = zoom;
+            native.page.set_zoom(f64::from(zoom));
+        }
+        native.painted = frame.is_some();
+        native.page.show(frame);
+    }
+
+    /// Hide the pages of `window` that were not painted this frame.
+    fn end_frame(window: AnyWindowHandle, cx: &mut App) {
+        let Some(views) = cx.try_global::<NativeWebViews>() else {
+            return;
+        };
+        let views = views.0.clone();
+        for view in views.iter().filter_map(WeakEntity::upgrade) {
+            view.update(cx, |view, _| {
+                if let Some(native) = view.native.as_mut().filter(|n| n.window == window)
+                    && !std::mem::take(&mut native.painted)
+                {
+                    native.page.show(None);
+                }
+            });
+        }
+        let live = views
+            .into_iter()
+            .filter(|view| {
+                view.upgrade()
+                    .is_some_and(|view| view.read(cx).native.is_some())
+            })
+            .collect();
+        cx.global_mut::<NativeWebViews>().0 = live;
+    }
+
     #[cfg(test)]
     pub(crate) fn html(&self) -> &str {
         &self.html
@@ -106,6 +273,21 @@ impl WebView {
             let _ = events.unbounded_send(event);
         }
     }
+
+    /// Report from the page's bridge as the native page would.
+    #[cfg(test)]
+    pub(crate) fn report(&mut self, event: PageEvent) {
+        self.page_event(event);
+    }
+}
+
+fn rect(bounds: Bounds<Pixels>) -> knot_webview::Rect {
+    knot_webview::Rect {
+        x: f64::from(bounds.origin.x),
+        y: f64::from(bounds.origin.y),
+        width: f64::from(bounds.size.width),
+        height: f64::from(bounds.size.height),
+    }
 }
 
 impl Focusable for WebView {
@@ -117,25 +299,166 @@ impl Focusable for WebView {
 impl Render for WebView {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = theme(cx);
-        let label = if self.is_closed() {
-            "Web view closed"
-        } else {
-            "Web view"
-        };
-        div()
+        let root = div()
             .id("web-view")
             .track_focus(&self.focus)
             .size_full()
-            .flex()
-            .items_center()
-            .justify_center()
-            .bg(theme.paint_color(color::EDITOR_BACKGROUND))
-            .text_sm()
-            .text_color(theme.paint_color(color::TEXT_MUTED))
+            .relative()
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(|this, _, window, cx| window.focus(&this.focus, cx)),
-            )
-            .child(label)
+            );
+        // The native page covers the view; nothing paints behind it, so its
+        // rounded corners show the card.
+        let placeholder = self.native.is_none().then(|| {
+            let label = if self.is_closed() {
+                "Web view closed"
+            } else {
+                "Web view"
+            };
+            div()
+                .size_full()
+                .flex()
+                .items_center()
+                .justify_center()
+                .bg(theme.paint_color(color::EDITOR_BACKGROUND))
+                .text_sm()
+                .text_color(theme.paint_color(color::TEXT_MUTED))
+                .child(label)
+        });
+        let page =
+            (!self.unavailable && !self.is_closed()).then(|| PageElement { view: cx.entity() });
+        root.children(placeholder).children(page)
+    }
+}
+
+/// Where the native page goes: it fills its parent and places the page over
+/// itself in prepaint.
+struct PageElement {
+    view: Entity<WebView>,
+}
+
+impl Element for PageElement {
+    type RequestLayoutState = ();
+    type PrepaintState = ();
+
+    fn id(&self) -> Option<ElementId> {
+        None
+    }
+
+    fn source_location(&self) -> Option<&'static std::panic::Location<'static>> {
+        None
+    }
+
+    fn request_layout(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> (LayoutId, ()) {
+        let style = Style {
+            position: Position::Absolute,
+            inset: Edges::all(px(0.).into()),
+            size: Size::full(),
+            ..Style::default()
+        };
+        (window.request_layout(style, [], cx), ())
+    }
+
+    fn prepaint(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        bounds: Bounds<Pixels>,
+        _: &mut (),
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        self.view
+            .update(cx, |view, cx| view.prepaint(bounds, window, cx));
+        window.insert_hitbox(bounds, HitboxBehavior::Normal);
+    }
+
+    fn paint(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        _: Bounds<Pixels>,
+        _: &mut (),
+        _: &mut (),
+        _: &mut Window,
+        _: &mut App,
+    ) {
+    }
+}
+
+/// An element a card paints first, filling its inside, so the web pages in
+/// the card know its corners.
+pub(crate) fn card_inside() -> impl IntoElement {
+    canvas(
+        |bounds, window, cx| {
+            let chrome = chrome(cx);
+            let radius = zoom::rems(chrome.card_radius).to_pixels(window.rem_size())
+                - zoom::rems(chrome.card_border).to_pixels(window.rem_size());
+            cx.set_global(CardInside {
+                bounds,
+                radius: radius.max(px(0.)),
+            });
+        },
+        |_, _, _, _| {},
+    )
+    .absolute()
+    .top_0()
+    .left_0()
+    .size_full()
+}
+
+/// An element the window root paints last, which hides the pages of the
+/// window that were not painted this frame.
+pub(crate) fn frame_end() -> impl IntoElement {
+    canvas(
+        |_, window, cx| WebView::end_frame(window.window_handle(), cx),
+        |_, _, _, _| {},
+    )
+    .absolute()
+}
+
+#[cfg(test)]
+mod tests {
+    use gpui::{AppContext as _, TestAppContext};
+    use knot_webview::PageEvent;
+
+    use super::{WebEvent, WebView};
+
+    #[gpui::test]
+    fn page_messages_reach_the_package_until_the_view_ends(cx: &mut TestAppContext) {
+        let (sender, mut receiver) = futures::channel::mpsc::unbounded();
+        let view = cx.new(|cx| WebView::new("<p>".into(), sender, cx));
+        view.update(cx, |view, _| {
+            view.report(PageEvent::Message("{\"a\":1}".into()));
+        });
+        assert_eq!(
+            receiver.try_recv().ok(),
+            Some(WebEvent::Message("{\"a\":1}".into()))
+        );
+        view.update(cx, |view, cx| {
+            view.close(cx);
+            view.report(PageEvent::Message("2".into()));
+        });
+        assert_eq!(receiver.try_recv().ok(), None);
+    }
+
+    #[gpui::test]
+    fn messages_wait_for_a_native_page(cx: &mut TestAppContext) {
+        let (sender, _receiver) = futures::channel::mpsc::unbounded();
+        let view = cx.new(|cx| WebView::new("<p>".into(), sender, cx));
+        view.update(cx, |view, _| {
+            view.post("1".into());
+            // A bridge without a page to hand them to keeps them waiting.
+            view.report(PageEvent::Ready);
+            view.post("2".into());
+            assert_eq!(view.posted(), ["1", "2"]);
+        });
     }
 }

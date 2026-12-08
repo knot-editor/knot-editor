@@ -1,0 +1,330 @@
+//! Native web pages placed as child views of an application window.
+//!
+//! A [`Page`] is the system web engine's view, attached to a window through
+//! its raw handle and placed in window coordinates. Its script talks to the
+//! application only through the bridge: the page's global `knot` posts JSON
+//! messages out and receives JSON messages in. The page tells the application
+//! when its bridge is ready after each load; messages sent before then would
+//! reach the previous document, so the application holds them until it is.
+
+use std::fmt;
+
+use raw_window_handle::HasWindowHandle;
+
+#[cfg(target_os = "macos")]
+mod macos;
+
+/// The page's side of the bridge, run at the start of every document.
+///
+/// Messages delivered before the page listens wait until it does.
+pub const BRIDGE: &str = r#"(() => {
+  const ipc = window.ipc;
+  const listeners = new Set();
+  const waiting = [];
+  const deliver = (message) => {
+    for (const listener of [...listeners]) {
+      try { listener(message); } catch (error) { setTimeout(() => { throw error; }); }
+    }
+  };
+  Object.defineProperty(window, "knot", { value: Object.freeze({
+    post(message) {
+      const text = JSON.stringify({ message });
+      if (text !== "{}") ipc.postMessage(text);
+    },
+    onMessage(listener) {
+      if (typeof listener !== "function") throw new TypeError("onMessage requires a listener");
+      listeners.add(listener);
+      for (const message of waiting.splice(0)) deliver(message);
+      return () => listeners.delete(listener);
+    },
+  }) });
+  Object.defineProperty(window, "__knotDeliver", {
+    value: (message) => { if (listeners.size > 0) deliver(message); else waiting.push(message); },
+  });
+  ipc.postMessage(JSON.stringify({ ready: true }));
+})();"#;
+
+/// What a page's bridge reports.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum PageEvent {
+    /// A new document's bridge is ready for messages.
+    Ready,
+    /// A message the page posted, as JSON text.
+    Message(String),
+}
+
+/// The bridge report an IPC body carries; none for a body the bridge did not
+/// write.
+pub fn page_event(body: &str) -> Option<PageEvent> {
+    let serde_json::Value::Object(mut fields) = serde_json::from_str(body).ok()? else {
+        return None;
+    };
+    if let Some(message) = fields.remove("message") {
+        return Some(PageEvent::Message(message.to_string()));
+    }
+    (fields.get("ready") == Some(&serde_json::Value::Bool(true))).then_some(PageEvent::Ready)
+}
+
+/// The script that hands `message`, JSON text, to the page's listeners; none
+/// when `message` is not JSON.
+pub fn deliver_script(message: &str) -> Option<String> {
+    let message: serde_json::Value = serde_json::from_str(message).ok()?;
+    Some(format!("window.__knotDeliver({message})"))
+}
+
+/// A rectangle in window coordinates, in logical pixels from the top left.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Rect {
+    pub x: f64,
+    pub y: f64,
+    pub width: f64,
+    pub height: f64,
+}
+
+impl Rect {
+    fn right(self) -> f64 {
+        self.x + self.width
+    }
+
+    fn bottom(self) -> f64 {
+        self.y + self.height
+    }
+
+    fn intersect(self, other: Self) -> Option<Self> {
+        let x = self.x.max(other.x);
+        let y = self.y.max(other.y);
+        let right = self.right().min(other.right());
+        let bottom = self.bottom().min(other.bottom());
+        (right > x && bottom > y).then_some(Self {
+            x,
+            y,
+            width: right - x,
+            height: bottom - y,
+        })
+    }
+}
+
+/// Which corners of a page are rounded.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Corners {
+    pub top_left: bool,
+    pub top_right: bool,
+    pub bottom_right: bool,
+    pub bottom_left: bool,
+}
+
+/// Where a page shows: its rectangle, and the corners it rounds by `radius`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Frame {
+    pub rect: Rect,
+    pub corners: Corners,
+    pub radius: f64,
+}
+
+/// The frame of a page laid out at `bounds` and shown only within `clip`, on
+/// a card whose inside is `card` with corners rounded by `radius`. The page
+/// rounds the corners it shares with the card. None when nothing of it shows.
+pub fn frame(bounds: Rect, clip: Rect, card: Option<Rect>, radius: f64) -> Option<Frame> {
+    let rect = bounds.intersect(clip)?;
+    let near = |a: f64, b: f64| (a - b).abs() < 0.5;
+    let corners = card.map_or_else(Corners::default, |card| {
+        let left = near(rect.x, card.x);
+        let right = near(rect.right(), card.right());
+        let top = near(rect.y, card.y);
+        let bottom = near(rect.bottom(), card.bottom());
+        Corners {
+            top_left: top && left,
+            top_right: top && right,
+            bottom_right: bottom && right,
+            bottom_left: bottom && left,
+        }
+    });
+    Some(Frame {
+        rect,
+        corners,
+        radius: radius.max(0.),
+    })
+}
+
+/// Why a page could not be created.
+#[derive(Debug)]
+pub enum Error {
+    /// The parent has no native window, as in tests.
+    NoWindow,
+    /// The platform has no web engine Knot supports.
+    Unsupported,
+    /// The web engine refused to create the page.
+    Engine(String),
+}
+
+impl fmt::Display for Error {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::NoWindow => f.write_str("no native window"),
+            Self::Unsupported => f.write_str("web views are not supported on this platform"),
+            Self::Engine(message) => write!(f, "web engine error: {message}"),
+        }
+    }
+}
+
+impl std::error::Error for Error {}
+
+/// A native page in a window. It starts hidden, and dropping it removes it.
+pub struct Page {
+    #[cfg(target_os = "macos")]
+    inner: macos::Page,
+    #[cfg(not(target_os = "macos"))]
+    never: std::convert::Infallible,
+}
+
+impl Page {
+    /// Create a page showing `html` as a child of `parent`; `on_event`
+    /// receives the bridge's reports on the main thread, from inside the
+    /// engine's callback.
+    pub fn new(
+        parent: &impl HasWindowHandle,
+        html: &str,
+        on_event: impl Fn(PageEvent) + 'static,
+    ) -> Result<Self, Error> {
+        parent.window_handle().map_err(|_| Error::NoWindow)?;
+        #[cfg(target_os = "macos")]
+        {
+            Ok(Self {
+                inner: macos::Page::new(parent, html, on_event)?,
+            })
+        }
+        #[cfg(not(target_os = "macos"))]
+        {
+            let _ = (html, on_event);
+            Err(Error::Unsupported)
+        }
+    }
+
+    /// Replace the document with `html`.
+    pub fn load_html(&self, html: &str) {
+        #[cfg(target_os = "macos")]
+        self.inner.load_html(html);
+        #[cfg(not(target_os = "macos"))]
+        {
+            let _ = html;
+            match self.never {}
+        }
+    }
+
+    /// Run `script` in the current document.
+    pub fn evaluate(&self, script: &str) {
+        #[cfg(target_os = "macos")]
+        self.inner.evaluate(script);
+        #[cfg(not(target_os = "macos"))]
+        {
+            let _ = script;
+            match self.never {}
+        }
+    }
+
+    /// Scale the page's content by `factor`.
+    pub fn set_zoom(&self, factor: f64) {
+        #[cfg(target_os = "macos")]
+        self.inner.set_zoom(factor);
+        #[cfg(not(target_os = "macos"))]
+        {
+            let _ = factor;
+            match self.never {}
+        }
+    }
+
+    /// Show the page in `frame`, or hide it.
+    pub fn show(&self, frame: Option<Frame>) {
+        #[cfg(target_os = "macos")]
+        self.inner.show(frame);
+        #[cfg(not(target_os = "macos"))]
+        {
+            let _ = frame;
+            match self.never {}
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn rect(x: f64, y: f64, width: f64, height: f64) -> Rect {
+        Rect {
+            x,
+            y,
+            width,
+            height,
+        }
+    }
+
+    #[test]
+    fn bridge_reports_parse_into_events() {
+        assert_eq!(page_event(r#"{"ready":true}"#), Some(PageEvent::Ready));
+        assert_eq!(
+            page_event(r#"{"message":{"a":[1,"x"]}}"#),
+            Some(PageEvent::Message(r#"{"a":[1,"x"]}"#.to_owned()))
+        );
+        assert_eq!(
+            page_event(r#"{"message":null}"#),
+            Some(PageEvent::Message("null".to_owned()))
+        );
+        for foreign in ["", "garbage", "42", r#"{}"#, r#"{"ready":1}"#, "[1]"] {
+            assert_eq!(page_event(foreign), None, "{foreign}");
+        }
+    }
+
+    #[test]
+    fn delivery_scripts_carry_only_json() {
+        assert_eq!(
+            deliver_script(r#" {"text": "a b"} "#).as_deref(),
+            Some("window.__knotDeliver({\"text\":\"a\u{2028}b\"})")
+        );
+        assert_eq!(deliver_script("1); alert(1"), None);
+    }
+
+    #[test]
+    fn bridge_posts_through_ipc_and_announces_itself() {
+        assert!(BRIDGE.contains("ipc.postMessage(JSON.stringify({ ready: true }))"));
+        assert!(BRIDGE.contains("JSON.stringify({ message })"));
+        assert!(BRIDGE.contains("\"__knotDeliver\""));
+    }
+
+    #[test]
+    fn frames_clip_to_their_area() {
+        let frame = frame(
+            rect(10., 10., 100., 100.),
+            rect(0., 50., 200., 200.),
+            None,
+            8.,
+        )
+        .unwrap();
+        assert_eq!(frame.rect, rect(10., 50., 100., 60.));
+        assert_eq!(frame.corners, Corners::default());
+        assert!(super::frame(rect(0., 0., 10., 10.), rect(20., 20., 5., 5.), None, 0.).is_none());
+    }
+
+    #[test]
+    fn frames_round_only_the_corners_they_share_with_the_card() {
+        let card = rect(0., 0., 300., 200.);
+        // The right half below a tab bar: only the bottom right is the card's.
+        let frame = frame(rect(150., 30., 150., 170.), card, Some(card), 8.).unwrap();
+        assert_eq!(
+            frame.corners,
+            Corners {
+                bottom_right: true,
+                ..Corners::default()
+            }
+        );
+        let whole = super::frame(card, card, Some(card), 8.).unwrap();
+        assert_eq!(
+            whole.corners,
+            Corners {
+                top_left: true,
+                top_right: true,
+                bottom_right: true,
+                bottom_left: true,
+            }
+        );
+    }
+}

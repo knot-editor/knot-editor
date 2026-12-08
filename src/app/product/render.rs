@@ -40,6 +40,7 @@ impl KnotWindow {
                 .border(zoom::rems(chrome.card_border))
                 .border_color(border)
                 .bg(card_background)
+                .child(crate::app::web_view::card_inside())
         };
         if let Some(pane) = self.maximized_pane(cx) {
             return card(div().size_full().relative())
@@ -1243,6 +1244,7 @@ impl Render for KnotWindow {
                 )
             })
             .children(notices)
+            .child(crate::app::web_view::frame_end())
             .into_any_element()
     }
 }
