@@ -223,7 +223,7 @@ on Wayland.
 error under Wayland.
 **Model:** Opus — integrating a second event loop.
 
-### 7. Windows smoke check
+### 7. Windows smoke check 🚧
 
 - WebView2 child view with bounds, visibility, and messages as on macOS.
 
