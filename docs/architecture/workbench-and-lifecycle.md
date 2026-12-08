@@ -443,7 +443,7 @@ lifecycle that created it owns it, so it outlives any layout. It shows in one
 place at a time: the layout that shows it holds its placement, which ends with
 the layout or when the view leaves the layout. A layout that would show a view
 another layout shows, or show it twice, is refused. Popovers and zones hold
-none. A layout tool update that holds one goes to one window. Ending the view
+none. A layout tool update that holds one names its window. Ending the view
 closes its page's event channel, and a layout still holding it shows it closed.
 
 A controls member, a wrapping row of checkboxes and buttons, is not a view

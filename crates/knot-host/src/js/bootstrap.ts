@@ -2236,10 +2236,14 @@ export async function registerView(contribution: unknown) {
       owned.assertActive();
       const given = record(changes, "view update must be an object");
       const window = options == null ? undefined : record(options, "view update options must be an object").window;
+      const layout = given.layout === undefined ? null : compositeLayoutJson(given.layout);
+      if (window === undefined && layout !== null && /"type":"web"/.test(layout)) {
+        throw new TypeError("a layout with a web view must name a window");
+      }
       await owned.track(request(
         "updateView",
         registration,
-        given.layout === undefined ? null : compositeLayoutJson(given.layout),
+        layout,
         given.toolbar === undefined ? null : compositeToolbar(given.toolbar),
         optionalWindowAuthority(window),
       ));

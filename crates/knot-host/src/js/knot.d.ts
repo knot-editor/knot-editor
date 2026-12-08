@@ -2992,9 +2992,11 @@ declare module "knot" {
      *
      * Without `window`, every live window changes and the last such
      * `layout` and `toolbar` are retained for windows created later;
-     * an update to one window is not retained. Other content kinds reject
-     * with ContentKindMismatch.
-     * @throws TypeError for invalid fields or layout; HostError with
+     * an update to one window is not retained. A web view shows in one
+     * window, so a layout with a `web` member names its window. Other
+     * content kinds reject with ContentKindMismatch.
+     * @throws TypeError for invalid fields or layout, or a `web` member
+     * without `window`; HostError with
      * ContentKindMismatch, ViewNotFound (explicit window without a live
      * instance), BufferClosed, InvalidUri, DocumentNotFound, InvalidTarget for
      * a view whose registration ended, OwnershipDisposed, or Cancelled. A

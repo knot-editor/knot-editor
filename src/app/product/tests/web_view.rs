@@ -10,7 +10,7 @@ use knot_model::workbench::TabSurfaceId;
 use knot_protocol::{ExtensionKey, SurfaceKind};
 
 const SOURCE: &str = r#"
-import { buffers, commands, web, workbench } from "knot";
+import { buffers, commands, web, windows, workbench } from "knot";
 const expectCode = async (operation, code) => {
   try { await operation(); } catch (error) { if (error.code === code) return; throw error; }
   throw new Error(`expected ${code}`);
@@ -36,14 +36,18 @@ await commands.register("web.place-again", async () => {
   await expectCode(() => instance.update({
     layout: row([{ type: "web", view: page }, { type: "web", view: page }]),
   }), "WebViewInUse");
-  await expectCode(() => tool.update({ layout: row([{ type: "web", view: page }]) }), "WebViewInUse");
+  const [window] = await windows.list();
+  await expectCode(() => tool.update({ layout: row([{ type: "web", view: page }]) }, { window: window.target }), "WebViewInUse");
+  try { await tool.update({ layout: row([{ type: "web", view: page }]) }); throw new Error("no window"); }
+  catch (error) { if (!(error instanceof TypeError)) throw error; }
 });
 await commands.register("web.swap", () => instance.update({
   layout: row([{ type: "editor", key: "text", buffer }, { type: "web", key: "page", view: page }]),
 }));
 await commands.register("web.move-to-tool", async () => {
   await instance.update({ layout: row([{ type: "editor", key: "text", buffer }]) });
-  await tool.update({ layout: row([{ type: "web", view: page }]) });
+  const [window] = await windows.list();
+  await tool.update({ layout: row([{ type: "web", view: page }]) }, { window: window.target });
 });
 await commands.register("web.dispose", () => page[Symbol.asyncDispose]());
 await commands.register("web.expect-closed", async () => {

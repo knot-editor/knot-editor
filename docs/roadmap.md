@@ -13,7 +13,7 @@ Every item has the same shape:
 - **Description** says what is missing today and when it becomes worth doing,
   then what to build.
 
-The next unused ID is **D274**, and for bugs **B004**; take it for a new item and bump this line.
+The next unused ID is **D277**, and for bugs **B004**; take it for a new item and bump this line.
 
 Each section is ordered so that an item comes after the items it depends on,
 wherever the sections allow it. Items with no dependencies are ordered by
@@ -660,6 +660,14 @@ Kakoune mode could use them too. The
 
 Items worth having that no current workflow needs. They follow the same shape
 and may move into a section above when daily use asks for them.
+
+- **D276 — Web views in tool windows without per-window wiring**
+  - Depends on: D021
+  - Description: A web view shows in one window, so a package that puts one
+    in a layout tool window watches for opened windows and updates each with
+    its own view. Do it when a package first needs a web view in a tool
+    window: the package registers a function once, and Knot calls it for each
+    window's tool window to get that window's web view.
 
 - **D275 — No redraw for changes that change nothing visible**
   - Depends on: none

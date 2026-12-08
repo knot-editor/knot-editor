@@ -327,6 +327,10 @@ function hasView(layout: Knot.CompositeLayout): boolean {
   return "children" in layout ? layout.children.some(hasView) : true;
 }
 
+function hasWebView(layout: Knot.CompositeLayout): boolean {
+  return layout.type === "web" || ("children" in layout && layout.children.some(hasWebView));
+}
+
 /** Throws a TypeError for a connector that does not join two different editor members by key. */
 function checkConnectors(layout: Knot.CompositeLayout) {
   const editors = new Set<string>();
@@ -3591,6 +3595,9 @@ export const api: KnotApi = {
             if (!hasView(changes.layout)) throw new TypeError("composite layout needs a view");
             checkEmbedded(changes.layout, state.views);
             checkConnectors(changes.layout);
+            if (options?.window === undefined && hasWebView(changes.layout)) {
+              throw new TypeError("a layout with a web view must name a window");
+            }
           }
           registered.updates.push({ ...changes, window: options?.window });
           if (options?.window === undefined) {

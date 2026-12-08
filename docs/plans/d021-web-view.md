@@ -190,7 +190,7 @@ automatic. The layout that shows it holds its placement (a token the layout
 owns, freed when the layout drops or the view leaves it). A layout that would
 show a placed view, or show one twice, rejects with `WebViewInUse`; a
 disposed or foreign view with `WebViewClosed`. A layout tool update holding a
-web view goes to one window. Page events reach the package through a pending
+web view must name its window. Page events reach the package through a pending
 `nextWebViewEvent` read, as process output does, so the isolate needs no new
 callback. `create` takes only `html` until checkpoints 12 and 13.
 

@@ -648,15 +648,15 @@ impl ProductExtensionHost {
         }
         // A layout that cannot be built changes nothing, whatever windows
         // are open.
-        // A web view shows in one place, so a layout holding one goes to one
+        // A web view shows in one place, so a layout holding one names its
         // window.
         if let Some(layout) = &layout
             && self
                 .composite_spec(owner, layout.clone(), &*cx)?
                 .has_web_views()
-            && views.len() > 1
+            && window.is_none()
         {
-            return Err(handlers::OpenError::WebViewInUse.into());
+            return Err(handlers::AccessError::InvalidTarget.into());
         }
         for (window, view) in views {
             self.push_layout(owner, &window, &view, layout.as_ref(), toolbar.clone(), cx)?;
