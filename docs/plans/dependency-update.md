@@ -27,7 +27,10 @@ Exclusions: Rust toolchain bumps; migrations/shims (none needed — no users yet
 
 ## Checkpoints
 
-### CP1 🚧 — All patches in one go
+### CP1 ✅ — All patches in one go
+
+Done: `mac-notification-sys 0.6.15 → 0.6.16` via plain `cargo update`;
+`just check` green. npm had no patches (`@types/node 24 → 26` queued as a major).
 
 - **Implementation context:** root `Cargo.toml` / `Cargo.lock` via plain
   `cargo update`; `scripts/extensions/{package.json,package-lock.json}`
