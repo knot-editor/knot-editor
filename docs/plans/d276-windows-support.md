@@ -60,24 +60,11 @@ Status: 🚧 in progress. Roadmap: D276 (test parity and CI) and
 
 Committed: gated the macOS example and the Unix-only tests.
 
-### CP2 — Save-failure tests on Windows 🚧
+### CP2 — Save-failure tests on Windows ✅
 
-**Model:** Sonnet.
-
-Give `a_checkout_stops_when_a_file_cannot_be_saved` and
-`a_commit_stops_when_a_file_cannot_be_saved` a Windows form: a chmod-free way
-to make the save fail (such as a read-only target file or an exclusive handle),
-shared by both tests.
-
-**Implementation context:** `crates/knot-ext-vcs/tests/vcs/branches.rs`
-(`a_checkout_stops_…`), `crates/knot-ext-vcs/tests/vcs/commit.rs`
-(`a_commit_stops_…`); add the helper to the vcs test support module beside
-`resolved_tempdir`. Read how the save path writes (`knot-model` document
-providers) to pick a failure that really fails.
-
-**Validation:** both tests pass on Windows and still pass on Unix.
-**Review gate:** read the helper; run `cargo nextest run -p knot-ext-vcs -E
-'test(cannot_be_saved)'`.
+The two save-failure tests share `block_saves` in `knot::test_support`, which
+makes the file read-only on Windows (a read-only directory does not block
+the atomic save there) and the directory read-only on Unix.
 
 ### CP3 — Process tests on Windows
 
