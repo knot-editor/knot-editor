@@ -76,8 +76,9 @@ Windows only.
 
 ### CP4 — Git fixtures on Windows ✅
 
-The fixtures failed because `resolved_tempdir` returned a `\?\`\?C:\…` path, which Git
-reads as a network host; it now strips that prefix on Windows. Verified on
+The fixtures failed because `resolved_tempdir` returned a path with a
+`\\?\` prefix, which Git reads as a network host; it now strips that prefix on
+Windows. Verified on
 Windows only.
 
 ### CP5 — Path and URI mismatches
