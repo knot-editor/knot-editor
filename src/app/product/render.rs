@@ -864,12 +864,61 @@ impl KnotWindow {
 /// place; other platforms keep their native frame.
 pub(super) const NATIVE_TOOLBAR_ROW: bool = cfg!(target_os = "macos");
 
+/// Whether the toolbar row replaces the title bar and draws the window's
+/// minimize, maximize, and close buttons itself.
+pub(super) const TOOLBAR_ROW_HAS_CONTROLS: bool = cfg!(target_os = "windows");
+
+/// Whether the toolbar row sits where the title bar was, so it always shows
+/// and keeps the title bar's fixed height.
+pub(super) const TOOLBAR_ROW_IS_TITLE_BAR: bool = NATIVE_TOOLBAR_ROW || TOOLBAR_ROW_HAS_CONTROLS;
+
 impl KnotWindow {
+    /// The window's minimize, maximize or restore, and close buttons, which
+    /// the platform hit-tests by their control areas.
+    fn render_window_controls(&self, window: &Window, cx: &Context<Self>) -> AnyElement {
+        let foreground = theme(cx).paint_color(color::STATUS_BAR_FOREGROUND);
+        let danger = theme(cx).paint_color(color::ERROR);
+        let button = |id: &'static str, glyph: &'static str, area: WindowControlArea| {
+            let close = area == WindowControlArea::Close;
+            div()
+                .id(id)
+                .flex()
+                .items_center()
+                .justify_center()
+                .h_full()
+                .w(px(tokens::chrome::WINDOW_CONTROL_WIDTH))
+                .font_family("Segoe Fluent Icons")
+                .text_size(px(10.))
+                .window_control_area(area)
+                .hover(move |style| {
+                    if close {
+                        style.bg(danger).text_color(gpui::white())
+                    } else {
+                        style.bg(foreground.opacity(0.1))
+                    }
+                })
+                .child(glyph)
+        };
+        let maximize = if window.is_maximized() {
+            "\u{E923}"
+        } else {
+            "\u{E922}"
+        };
+        div()
+            .flex()
+            .flex_row()
+            .h_full()
+            .child(button("minimize", "\u{E921}", WindowControlArea::Min))
+            .child(button("maximize", maximize, WindowControlArea::Max))
+            .child(button("close", "\u{E8BB}", WindowControlArea::Close))
+            .into_any_element()
+    }
+
     /// The row at the window's top: on macOS under the transparent title bar
     /// and beside the window buttons, where it drags the window and zooms it
     /// on a double click; elsewhere only while an extension contributes toolbar
     /// items. It shows those items, left and right.
-    fn render_toolbar_row(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+    fn render_toolbar_row(&self, window: &Window, cx: &mut Context<Self>) -> Option<AnyElement> {
         use crate::app::{settings, status_bar::ApplicationStatusBar};
         let window_key = window_id(cx.entity_id());
         let hidden = settings::strings(settings::STATUS_BAR_HIDDEN_ITEMS, cx);
@@ -877,7 +926,7 @@ impl KnotWindow {
             .try_global::<ApplicationStatusBar>()
             .map(|bar| bar.0.toolbar_items(&window_key, &hidden))
             .unwrap_or_default();
-        if !NATIVE_TOOLBAR_ROW && items.left.is_empty() && items.right.is_empty() {
+        if !TOOLBAR_ROW_IS_TITLE_BAR && items.left.is_empty() && items.right.is_empty() {
             return None;
         }
         let left = items
@@ -900,16 +949,19 @@ impl KnotWindow {
                 .flex_row()
                 .items_center()
                 .w_full()
-                .when(NATIVE_TOOLBAR_ROW, |row| {
-                    // The window buttons are native, so the row's height and
-                    // their reserved width are too.
+                .when(TOOLBAR_ROW_IS_TITLE_BAR, |row| {
+                    // The window buttons are the title bar's, so the row's
+                    // height is fixed, and on macOS so is their reserved width.
                     row.h(px(tokens::chrome::TOOLBAR_HEIGHT))
-                        .pl(px(tokens::chrome::WINDOW_BUTTONS_WIDTH))
                 })
-                .when(!NATIVE_TOOLBAR_ROW, |row| {
+                .when(NATIVE_TOOLBAR_ROW, |row| {
+                    row.pl(px(tokens::chrome::WINDOW_BUTTONS_WIDTH))
+                })
+                .when(!TOOLBAR_ROW_IS_TITLE_BAR, |row| {
                     row.h(zoom::rems(tokens::chrome::TOOLBAR_HEIGHT))
                 })
-                .pr_2()
+                .when(!TOOLBAR_ROW_HAS_CONTROLS, |row| row.pr_2())
+                .when(TOOLBAR_ROW_HAS_CONTROLS, |row| row.pl_2())
                 .text_sm()
                 .bg(self.toolbar_background(cx))
                 .text_color(theme(cx).paint_color(color::STATUS_BAR_FOREGROUND))
@@ -924,8 +976,19 @@ impl KnotWindow {
                     }
                 })
                 .child(group().children(left))
-                .child(div().flex_1())
+                .child(
+                    div()
+                        .flex_1()
+                        .h_full()
+                        .when(TOOLBAR_ROW_HAS_CONTROLS, |gap| {
+                            gap.window_control_area(WindowControlArea::Drag)
+                        }),
+                )
                 .child(group().children(right))
+                .when(TOOLBAR_ROW_HAS_CONTROLS, |row| {
+                    row.child(div().w_2())
+                        .child(self.render_window_controls(window, cx))
+                })
                 .into_any_element(),
         )
     }
@@ -1135,7 +1198,7 @@ impl Render for KnotWindow {
             .as_ref()
             .map(|palette| palette.picker().clone());
         let transient = self.render_transient();
-        let toolbar = self.render_toolbar_row(cx);
+        let toolbar = self.render_toolbar_row(window, cx);
         let status_bar = self.render_status_bar(cx);
         let notices = self.render_notices(toolbar.is_some(), status_bar.is_some(), cx);
         let dismiss_transient =

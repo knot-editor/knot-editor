@@ -32,6 +32,8 @@ pub(crate) mod chrome {
     /// The width the native window buttons take at the toolbar row's start.
     pub(crate) const WINDOW_BUTTONS_WIDTH: f32 = 80.;
     pub(crate) const TOOLBAR_HEIGHT: f32 = 40.;
+    /// The width of a minimize, maximize, or close button in the toolbar row.
+    pub(crate) const WINDOW_CONTROL_WIDTH: f32 = 46.;
     /// The space between a text surface's left edge and its text, where no gutter sits.
     pub(crate) const TEXT_INSET: f32 = 4.;
 }

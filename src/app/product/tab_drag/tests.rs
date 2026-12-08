@@ -429,7 +429,10 @@ fn the_toolbar_row_sits_above_the_workbench_on_the_window_frame(cx: &mut TestApp
     let mut visual = VisualTestContext::from_window(native_window, cx);
     let dock = visual.debug_bounds("dock-0").unwrap();
     let toolbar = visual.debug_bounds("toolbar");
-    assert_eq!(toolbar.is_some(), cfg!(target_os = "macos"));
+    assert_eq!(
+        toolbar.is_some(),
+        super::super::render::TOOLBAR_ROW_IS_TITLE_BAR
+    );
     if let Some(toolbar) = toolbar {
         assert_eq!(
             toolbar.size.height,
