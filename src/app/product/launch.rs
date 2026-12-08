@@ -995,11 +995,13 @@ pub(in crate::app) fn bind_product_keys(cx: &mut App) {
 }
 
 /// The title bar: transparent on macOS, where the toolbar row sits beside the
-/// window buttons; the platform's own elsewhere.
+/// window buttons; the platform's own elsewhere, which gpui on Windows only
+/// draws when asked for.
 fn window_titlebar() -> Option<TitlebarOptions> {
-    super::render::NATIVE_TOOLBAR_ROW.then(|| TitlebarOptions {
+    let native_row = super::render::NATIVE_TOOLBAR_ROW;
+    Some(TitlebarOptions {
         title: Some("Knot".into()),
-        appears_transparent: true,
-        traffic_light_position: Some(point(px(14.), px(14.))),
+        appears_transparent: native_row,
+        traffic_light_position: native_row.then(|| point(px(14.), px(14.))),
     })
 }

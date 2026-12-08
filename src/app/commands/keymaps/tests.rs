@@ -182,6 +182,15 @@ fn windows_and_linux_presets_use_control_shortcuts() {
 }
 
 #[test]
+fn alt_f4_closes_the_window_on_windows() {
+    let registry = preset_registry(Platform::Windows);
+    assert_eq!(
+        resolved(&registry, "alt-f4", Some("editor")).as_deref(),
+        Some(CLOSE_WINDOW_COMMAND)
+    );
+}
+
+#[test]
 fn windows_and_linux_terminals_leave_plain_control_keys_to_the_shell() {
     for platform in [Platform::Windows, Platform::Linux] {
         let registry = preset_registry(platform);

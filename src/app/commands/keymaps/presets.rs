@@ -440,6 +440,7 @@ const PC_BINDINGS: &[PresetEntry] = &[
 
 /// Windows keys where VS Code's Linux defaults differ.
 const WINDOWS_BINDINGS: &[PresetEntry] = &[
+    ("alt-f4", CLOSE_WINDOW_COMMAND, None),
     ("shift-alt-a", TOGGLE_BLOCK_COMMENT_COMMAND, Some("editor")),
     ("shift-alt-up", COPY_LINES_UP_COMMAND, Some("editor")),
     ("shift-alt-down", COPY_LINES_DOWN_COMMAND, Some("editor")),
