@@ -211,6 +211,8 @@ test("paths resolve against a directory, as file URIs, or as given", () => {
   assert.equal(resolvePath("notes.txt", "mem://product/dir"), "mem://product/dir/notes.txt");
   assert.equal(resolvePath("/tmp/x", null), "file:///tmp/x");
   assert.equal(resolvePath("mem://other/y", null), "mem://other/y");
+  assert.equal(resolvePath("C:\\Users\\me/src/../a b.txt", null), "file:///C:/Users/me/a%20b.txt");
+  assert.equal(pathOfUri("file:///C:/Users/me/a%20b.txt"), "C:/Users/me/a b.txt");
   assert.equal(resolvePath("x", null), null);
   assert.equal(directoryOf("file:///home/me/a.txt"), "file:///home/me");
 });

@@ -456,7 +456,9 @@ export function bufferCompletionTarget(text: string): { readonly head: string; r
 
 /** The text `:e` takes for the resource `uri`: a file's path, or the URI. */
 export function pathOfUri(uri: string): string {
-  return uri.startsWith("file://") ? decodeURIComponent(uri.slice("file://".length)) : uri;
+  if (!uri.startsWith("file://")) return uri;
+  const path = decodeURIComponent(uri.slice("file://".length));
+  return /^\/[a-zA-Z]:\//.test(path) ? path.slice(1) : path;
 }
 
 /** The URI `:e` opens for `path`: a URI as it is, an absolute path as a
@@ -464,7 +466,9 @@ export function pathOfUri(uri: string): string {
  * when there is none. */
 export function resolvePath(path: string, directory: string | null): string | null {
   if (/^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(path)) return path;
-  const segments = path.split("/").map((segment) => encodeURIComponent(segment));
+  const drive = /^[a-zA-Z]:[\\/]/.test(path);
+  const segments = path.split(drive ? /[\\/]/ : "/").map((segment) => encodeURIComponent(segment));
+  if (drive) return `file:///${segments[0]!.replace("%3A", ":")}${normalize(segments.slice(1)).join("/")}`;
   if (path.startsWith("/")) return `file://${normalize(segments).join("/")}`;
   if (directory === null) return null;
   const base = /^([a-zA-Z][a-zA-Z0-9+.-]*:\/\/[^/]*)(.*)$/.exec(directory);

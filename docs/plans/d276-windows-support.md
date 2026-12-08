@@ -86,7 +86,7 @@ gave a wrong path on Windows; a file URI now yields the platform path. The
 explorer tests compare against a separator-normalized path. Verified on
 Windows only.
 
-### CP6 — Vim `:edit` and `:write` on Windows
+### CP6 — Vim `:edit` and `:write` on Windows 🚧
 
 **Model:** Sonnet.
 

@@ -1,7 +1,7 @@
 //! Vim's `:e` lists the files Go to File provides, in the real editor. An
 //! open Ex line keeps Vim busy, so keys go through `press_unsettled`.
 use gpui::TestAppContext;
-use knot::test_support::{TestEditor, TestProduct, wait_until, wait_until_eq};
+use knot::test_support::{TestEditor, TestProduct, resolved_tempdir, wait_until, wait_until_eq};
 
 const ENABLE: &str = r#"import { settings } from "knot";
 await settings.set("vim.enabled", true);
@@ -47,7 +47,12 @@ fn packages(with_files: bool) -> &'static [knot_bundled::BundledSource] {
 }
 
 fn file_uri(path: &std::path::Path) -> String {
-    format!("file://{}", path.display())
+    url::Url::from_file_path(path).unwrap().to_string()
+}
+
+/// The path as typed into an Ex line: the key notation has no backslash.
+fn typed(path: &std::path::Path) -> String {
+    path.display().to_string().replace('\\', "/")
 }
 
 struct Fixture {
@@ -58,8 +63,8 @@ struct Fixture {
 }
 
 fn fixture(with_files: bool, cx: &mut TestAppContext) -> Fixture {
-    let directory = tempfile::tempdir().unwrap();
-    let root = directory.path().canonicalize().unwrap();
+    let directory = resolved_tempdir();
+    let root = directory.path().to_path_buf();
     std::fs::create_dir_all(root.join("src/ui")).unwrap();
     std::fs::write(root.join("src/main.rs"), "fn main() {}").unwrap();
     std::fs::write(root.join("src/ui/button.rs"), "struct Button;").unwrap();
@@ -104,7 +109,7 @@ fn bare_e_lists_files_and_enter_opens_the_first(cx: &mut TestAppContext) {
 #[gpui::test]
 fn with_no_match_enter_opens_the_typed_path(cx: &mut TestAppContext) {
     let fixture = fixture(true, cx);
-    let keys = format!(":e {}/fresh.txt<cr>", fixture.directory.display());
+    let keys = format!(":e {}/fresh.txt<cr>", typed(&fixture.directory));
     fixture.editor.press_unsettled(&keys, cx);
     opened(&fixture, "", cx);
     assert!(!fixture.directory.join("fresh.txt").exists());
@@ -113,7 +118,7 @@ fn with_no_match_enter_opens_the_typed_path(cx: &mut TestAppContext) {
 #[gpui::test]
 fn without_a_served_file_list_the_path_still_opens(cx: &mut TestAppContext) {
     let fixture = fixture(false, cx);
-    let keys = format!(":e {}/src/main.rs<cr>", fixture.directory.display());
+    let keys = format!(":e {}/src/main.rs<cr>", typed(&fixture.directory));
     fixture.editor.press_unsettled(&keys, cx);
     opened(&fixture, "fn main() {}", cx);
 }
@@ -124,7 +129,7 @@ fn read(fixture: &Fixture, name: &str) -> String {
 
 /// Opens `name` of the fixture's directory in the active tab.
 fn open_file(fixture: &Fixture, name: &str, text: &str, cx: &mut TestAppContext) {
-    let keys = format!(":e {}/{name}<cr>", fixture.directory.display());
+    let keys = format!(":e {}/{name}<cr>", typed(&fixture.directory));
     fixture.editor.press_unsettled(&keys, cx);
     opened(fixture, text, cx);
     // Vim follows the opened editor a moment later.
@@ -155,7 +160,7 @@ fn e_bang_with_a_path_discards_the_changes_and_opens_the_file(cx: &mut TestAppCo
     let fixture = fixture(false, cx);
     open_file(&fixture, "README.md", "# readme", cx);
     fixture.editor.press("A!<esc>", cx);
-    let keys = format!(":e! {}/src/main.rs<cr>", fixture.directory.display());
+    let keys = format!(":e! {}/src/main.rs<cr>", typed(&fixture.directory));
     fixture.editor.press_unsettled(&keys, cx);
     opened(&fixture, "fn main() {}", cx);
     wait_until(cx, |cx| {
