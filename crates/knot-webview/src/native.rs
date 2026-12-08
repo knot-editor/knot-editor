@@ -1,9 +1,12 @@
-//! Pages as WKWebView child views of the window's content view.
+//! Pages as wry child views of the window: WKWebView on macOS, WebView2 on
+//! Windows.
 
 use std::cell::Cell;
 
+#[cfg(target_os = "macos")]
 use objc2_quartz_core::CACornerMask;
 use raw_window_handle::HasWindowHandle;
+#[cfg(target_os = "macos")]
 use wry::WebViewExtMacOS as _;
 use wry::dpi::{LogicalPosition, LogicalSize};
 
@@ -81,6 +84,11 @@ impl Page {
         }
     }
 
+    /// Windows child views have no layer to round; they stay square.
+    #[cfg(target_os = "windows")]
+    fn round(&self, _: Frame) {}
+
+    #[cfg(target_os = "macos")]
     fn round(&self, frame: Frame) {
         let page = self.view.webview();
         page.setWantsLayer(true);

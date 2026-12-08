@@ -11,8 +11,8 @@ use std::fmt;
 
 use raw_window_handle::HasWindowHandle;
 
-#[cfg(target_os = "macos")]
-mod macos;
+#[cfg(any(target_os = "macos", target_os = "windows"))]
+mod native;
 
 /// The page's side of the bridge, run at the start of every document.
 ///
@@ -171,9 +171,9 @@ impl std::error::Error for Error {}
 
 /// A native page in a window. It starts hidden, and dropping it removes it.
 pub struct Page {
-    #[cfg(target_os = "macos")]
-    inner: macos::Page,
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(any(target_os = "macos", target_os = "windows"))]
+    inner: native::Page,
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
     never: std::convert::Infallible,
 }
 
@@ -187,13 +187,13 @@ impl Page {
         on_event: impl Fn(PageEvent) + 'static,
     ) -> Result<Self, Error> {
         parent.window_handle().map_err(|_| Error::NoWindow)?;
-        #[cfg(target_os = "macos")]
+        #[cfg(any(target_os = "macos", target_os = "windows"))]
         {
             Ok(Self {
-                inner: macos::Page::new(parent, html, on_event)?,
+                inner: native::Page::new(parent, html, on_event)?,
             })
         }
-        #[cfg(not(target_os = "macos"))]
+        #[cfg(not(any(target_os = "macos", target_os = "windows")))]
         {
             let _ = (html, on_event);
             Err(Error::Unsupported)
@@ -202,9 +202,9 @@ impl Page {
 
     /// Replace the document with `html`.
     pub fn load_html(&self, html: &str) {
-        #[cfg(target_os = "macos")]
+        #[cfg(any(target_os = "macos", target_os = "windows"))]
         self.inner.load_html(html);
-        #[cfg(not(target_os = "macos"))]
+        #[cfg(not(any(target_os = "macos", target_os = "windows")))]
         {
             let _ = html;
             match self.never {}
@@ -213,9 +213,9 @@ impl Page {
 
     /// Run `script` in the current document.
     pub fn evaluate(&self, script: &str) {
-        #[cfg(target_os = "macos")]
+        #[cfg(any(target_os = "macos", target_os = "windows"))]
         self.inner.evaluate(script);
-        #[cfg(not(target_os = "macos"))]
+        #[cfg(not(any(target_os = "macos", target_os = "windows")))]
         {
             let _ = script;
             match self.never {}
@@ -224,9 +224,9 @@ impl Page {
 
     /// Scale the page's content by `factor`.
     pub fn set_zoom(&self, factor: f64) {
-        #[cfg(target_os = "macos")]
+        #[cfg(any(target_os = "macos", target_os = "windows"))]
         self.inner.set_zoom(factor);
-        #[cfg(not(target_os = "macos"))]
+        #[cfg(not(any(target_os = "macos", target_os = "windows")))]
         {
             let _ = factor;
             match self.never {}
@@ -235,9 +235,9 @@ impl Page {
 
     /// Show the page in `frame`, or hide it.
     pub fn show(&self, frame: Option<Frame>) {
-        #[cfg(target_os = "macos")]
+        #[cfg(any(target_os = "macos", target_os = "windows"))]
         self.inner.show(frame);
-        #[cfg(not(target_os = "macos"))]
+        #[cfg(not(any(target_os = "macos", target_os = "windows")))]
         {
             let _ = frame;
             match self.never {}
