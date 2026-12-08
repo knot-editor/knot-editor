@@ -58,7 +58,7 @@ Status: `cc` ✅ (1.13.0 already newest, no change); generic-array held at
 (2.0 → 3.0, `Signature::unsafety` → `Safety` enum check); npm majors ✅
 (typescript 7.0.2 already newest; @types/node 24.19.0 → 26.6.11, extensions green);
 gpui trio ✅ (0.13.0 / 0.3.16 already newest, no change).
-wry 🚧 (0.57.4 → 0.58.2; no API drift; proc-macro-crate 2.0.0 → 3.5.0 folds in via the gtk chain).
+wry ✅ (0.57.4 → 0.58.2, no drift).
 
 Each checkpoint:
 
