@@ -4,14 +4,19 @@
 //! the bytes malloc holds live, which counts tree-sitter's C allocations, and
 //! `footprint`'s `phys_footprint`, which also counts freed pages malloc keeps.
 //!
+//! macOS only: it reads malloc zone statistics and runs `footprint`.
+//!
 //! Usage: `cargo run --release -p knot-model --example syntax_memory -- <file.rs>`
 
+#[cfg(target_os = "macos")]
 #[path = "../benches/common/mod.rs"]
 #[allow(dead_code)]
 mod common;
 
+#[cfg(target_os = "macos")]
 use knot_model::{buffer::BufferModel, syntax::SyntaxState};
 
+#[cfg(target_os = "macos")]
 #[repr(C)]
 #[derive(Default)]
 struct MallocStatistics {
@@ -21,10 +26,12 @@ struct MallocStatistics {
     size_allocated: usize,
 }
 
+#[cfg(target_os = "macos")]
 unsafe extern "C" {
     fn malloc_zone_statistics(zone: *const u8, statistics: *mut MallocStatistics);
 }
 
+#[cfg(target_os = "macos")]
 fn report(step: &str) {
     let mut statistics = MallocStatistics::default();
     // SAFETY: a null zone asks for the totals of every zone, written into
@@ -48,6 +55,12 @@ fn report(step: &str) {
     );
 }
 
+#[cfg(not(target_os = "macos"))]
+fn main() {
+    eprintln!("syntax_memory only runs on macOS");
+}
+
+#[cfg(target_os = "macos")]
 fn main() {
     let path = std::env::args()
         .nth(1)

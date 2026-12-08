@@ -2,6 +2,7 @@
 
 use super::extension_restart::resolves;
 use super::operations::empty_product_window;
+#[cfg(unix)]
 use super::processes::{is_alive, recorded_pid, wait_for_group_to_end};
 use super::*;
 use crate::app::extensions::consent::EntitlementConsentView;
@@ -408,6 +409,7 @@ fn manage_lists_only_installed_packages_that_declare_entitlements(cx: &mut TestA
     assert_eq!(candidates[1].state, EntitlementCandidateState::Denied);
 }
 
+#[cfg(unix)]
 #[gpui::test]
 fn revoking_a_running_package_kills_its_processes_and_updates_its_report(cx: &mut TestAppContext) {
     cx.update(|cx| {

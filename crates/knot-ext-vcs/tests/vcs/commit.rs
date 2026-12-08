@@ -238,6 +238,7 @@ fn a_commit_saves_the_modified_files_first(cx: &mut TestAppContext) {
     assert_eq!(git(root, &["show", "HEAD:a.txt"]), "typed a2\n");
 }
 
+#[cfg(unix)]
 #[gpui::test]
 fn a_commit_stops_when_a_file_cannot_be_saved(cx: &mut TestAppContext) {
     use std::os::unix::fs::PermissionsExt;

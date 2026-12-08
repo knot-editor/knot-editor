@@ -37,6 +37,7 @@ mod observation;
 mod operations;
 mod persistence;
 mod previews;
+#[cfg(unix)]
 mod processes;
 mod providers;
 mod recovery;
