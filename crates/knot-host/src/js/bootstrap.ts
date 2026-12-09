@@ -2141,11 +2141,18 @@ export async function registerView(contribution: unknown) {
     if (placement.location !== undefined) {
       location = string(placement.location, "view placement location must be text");
       if (
-        !["leftTop", "leftBottom", "rightTop", "rightBottom", "bottomLeft", "bottomRight"].includes(
-          location,
-        )
+        !["leftTop", "leftBottom", "rightTop", "rightBottom", "bottomLeft", "bottomRight", "emptyCenter"]
+          .includes(location)
       ) {
         throw new TypeError("view placement location is invalid");
+      }
+    }
+    if (location === "emptyCenter") {
+      if (content.kind !== "layout") {
+        throw new TypeError("the emptyCenter placement applies only to layout content");
+      }
+      if (placement.order !== undefined || placement.visible !== undefined) {
+        throw new TypeError("the emptyCenter placement has no order or visibility");
       }
     }
     if (placement.order !== undefined) {

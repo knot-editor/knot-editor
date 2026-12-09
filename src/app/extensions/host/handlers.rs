@@ -1615,11 +1615,15 @@ pub(crate) struct TreeArguments {
     pub drop: Option<String>,
     /// Whether composites host the view instead of a tool window.
     pub embedded: bool,
+    /// Whether the view shows in the empty center instead of a tool window.
+    pub empty_center: bool,
 }
 impl HostArguments for TreeArguments {
     fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        let location = match reader.text(4, "view placement must be text")?.as_str() {
-            "leftTop" => crate::app::workbench::Slot::LeftTop,
+        let placement = reader.text(4, "view placement must be text")?;
+        let empty_center = placement == "emptyCenter";
+        let location = match placement.as_str() {
+            "leftTop" | "emptyCenter" => crate::app::workbench::Slot::LeftTop,
             "leftBottom" => crate::app::workbench::Slot::LeftBottom,
             "rightTop" => crate::app::workbench::Slot::RightTop,
             "rightBottom" => crate::app::workbench::Slot::RightBottom,
@@ -1648,6 +1652,7 @@ impl HostArguments for TreeArguments {
             new_tab: reader.optional_text(9, "view new tab command must be text or null")?,
             drop: reader.optional_text(10, "view drop command must be text or null")?,
             embedded: reader.integer(11)? != 0,
+            empty_center,
         })
     }
 }

@@ -79,7 +79,11 @@ optionally, so disabling `start` disables nothing else.
 
 ## Checkpoints
 
-### 1. Empty-center view registration
+### 1. Empty-center view registration 🚧
+
+API shape: `placement: { location: "emptyCenter" }` on a layout view; a
+second one rejects with `EmptyCenterInUse`, and `show`, `hide`, `focus`,
+`toggle`, and `setBadge` do nothing for it.
 
 Deliverables: the `emptyCenter` placement for layout views in the API, the
 per-window `LayoutView` with `update` routing and retention, refusal of a

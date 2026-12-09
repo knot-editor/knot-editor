@@ -35,6 +35,7 @@ impl KnotWindow {
                 self.attach_contributed_view(definition, cx);
             }
         }
+        self.sync_empty_center_view(cx);
     }
 
     /// Route what a tree reports: popup focus stays with the window, the rest
@@ -144,26 +145,8 @@ impl KnotWindow {
                 )
             }
             knot_protocol::ViewContentKind::Layout => {
-                let view = cx.new(|cx| {
-                    crate::app::layout_view::LayoutView::new(
-                        definition.id.clone(),
-                        window.clone(),
-                        cx,
-                    )
-                });
-                let target = view.read(cx).target();
-                let tree_changed = cx.subscribe(&view, |_, _, _: &ViewTreeChanged, cx| {
-                    crate::app::extensions::host::application_changed(cx);
-                });
-                let focus_changed = cx.subscribe(&view, |_, _, _: &ViewFocusChanged, cx| {
-                    crate::app::extensions::host::application_changed(cx);
-                });
-                let observer = cx.observe(&view, |_, _, cx| cx.notify());
-                (
-                    crate::app::workbench::ExtensionView::Layout(view, target),
-                    Some(Subscription::join(tree_changed, focus_changed)),
-                    observer,
-                )
+                let view = self.new_layout_view(definition.id.clone(), cx);
+                (view.content, view._event, view._observer)
             }
         };
         if !crate::app::extensions::host::attach_view_instance(
@@ -208,6 +191,61 @@ impl KnotWindow {
                 crate::app::extensions::host::apply_retained_layout(kind, window, cx)
             });
         }
+    }
+
+    /// A layout view of the definition `id` in this window, which reports its
+    /// tree and focus changes to the extension host.
+    fn new_layout_view(&self, id: String, cx: &mut Context<Self>) -> ContributedView {
+        let window = window_id(cx.entity_id());
+        let view = cx.new(|cx| crate::app::layout_view::LayoutView::new(id, window, cx));
+        let target = view.read(cx).target();
+        let tree_changed = cx.subscribe(&view, |_, _, _: &ViewTreeChanged, cx| {
+            crate::app::extensions::host::application_changed(cx);
+        });
+        let focus_changed = cx.subscribe(&view, |_, _, _: &ViewFocusChanged, cx| {
+            crate::app::extensions::host::application_changed(cx);
+        });
+        let observer = cx.observe(&view, |_, _, cx| cx.notify());
+        ContributedView {
+            content: crate::app::workbench::ExtensionView::Layout(view, target),
+            _event: Some(Subscription::join(tree_changed, focus_changed)),
+            _observer: observer,
+        }
+    }
+
+    /// Build, replace, or drop this window's empty-center view to match the
+    /// one registered. It keeps its state while the registration lives.
+    fn sync_empty_center_view(&mut self, cx: &mut Context<Self>) {
+        let wanted = crate::app::extensions::host::empty_center_view(cx);
+        if self.empty_center.as_ref().map(|(id, _)| id) == wanted.as_ref() {
+            return;
+        }
+        if let Some((_, view)) = self.empty_center.take() {
+            crate::app::extensions::host::detach_view_instance(view.instance_id(cx), cx);
+        }
+        let Some(id) = wanted else { return };
+        let view = self.new_layout_view(id.clone(), cx);
+        let window = window_id(cx.entity_id());
+        if !crate::app::extensions::host::attach_view_instance(
+            id.clone(),
+            window.clone(),
+            view.content.clone(),
+            cx,
+        ) {
+            return;
+        }
+        self.empty_center = Some((id.clone(), view));
+        // The host binds the layout once the window is free.
+        cx.defer(move |cx| crate::app::extensions::host::apply_retained_layout(id, window, cx));
+        cx.notify();
+    }
+
+    /// The layout view the empty center shows, when a package registered one.
+    #[cfg(test)]
+    pub(crate) fn empty_center_layout(
+        &self,
+    ) -> Option<&Entity<crate::app::layout_view::LayoutView>> {
+        self.empty_center.as_ref().map(|(_, view)| view.layout())
     }
 
     pub(super) fn detach_contributed_view(&mut self, stable_id: &str, cx: &mut Context<Self>) {

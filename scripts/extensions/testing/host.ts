@@ -3545,6 +3545,14 @@ export const api: KnotApi = {
     lastFocusedDocument: async () => null,
     registerView: async (contribution) => {
       if (state.views.has(contribution.id)) throw hostError("ViewIdInUse");
+      if (contribution.placement?.location === "emptyCenter") {
+        if (contribution.content?.kind !== "layout") {
+          throw new TypeError("the emptyCenter placement applies only to layout content");
+        }
+        if ([...state.views.values()].some((view) => view.contribution.placement?.location === "emptyCenter")) {
+          throw hostError("EmptyCenterInUse");
+        }
+      }
       const registered: FakeView = {
         contribution,
         visible: contribution.placement?.visible ?? true,

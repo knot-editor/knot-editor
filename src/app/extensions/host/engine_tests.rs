@@ -3077,6 +3077,7 @@ fn install_semantic_providers(
             new_tab: None,
             drop: None,
             embedded: false,
+            empty_center: false,
         })
     );
     pool.respond(HostResponse {

@@ -820,6 +820,8 @@ pub(crate) struct KnotWindow {
     /// The container tool windows contributed by extensions, by stable ID,
     /// with the command that opens a tab in each.
     contributed_containers: BTreeMap<String, Option<String>>,
+    /// The layout view registered for the empty center, by stable ID.
+    empty_center: Option<(String, ContributedView)>,
     _contributed_view_release: Option<Subscription>,
     _window_closed: Option<Subscription>,
     _extension_host_release: Option<Subscription>,
@@ -1025,6 +1027,7 @@ impl KnotWindow {
             application_focus: Vec::new(),
             contributed_views: BTreeMap::new(),
             contributed_containers: BTreeMap::new(),
+            empty_center: None,
             _contributed_view_release: None,
             _window_closed: None,
             _extension_host_release: None,
@@ -1229,7 +1232,11 @@ impl KnotWindow {
                 cx.notify();
             }));
             self._contributed_view_release = Some(cx.on_release(|this, cx| {
-                for (_, instance) in std::mem::take(&mut this.contributed_views) {
+                let empty_center = this.empty_center.take().map(|(_, instance)| instance);
+                for instance in std::mem::take(&mut this.contributed_views)
+                    .into_values()
+                    .chain(empty_center)
+                {
                     super::extensions::host::detach_view_instance(instance.instance_id(cx), cx);
                 }
             }));
@@ -1238,6 +1245,7 @@ impl KnotWindow {
             self._extension_host_release = Some(cx.observe_release(&host, |this, _, cx| {
                 // The host is leased and losing ownership, so drop the frames
                 // without calling back into it.
+                this.empty_center = None;
                 let frames = std::mem::take(&mut this.contributed_views)
                     .into_keys()
                     .chain(std::mem::take(&mut this.contributed_containers).into_keys());

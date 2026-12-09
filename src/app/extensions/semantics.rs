@@ -37,6 +37,8 @@ pub(crate) enum SemanticError {
     InvalidViewId,
     #[error(code = "ViewIdInUse", message = "ViewIdInUse")]
     ViewIdInUse,
+    #[error(code = "EmptyCenterInUse", message = "EmptyCenterInUse")]
+    EmptyCenterInUse,
     #[error(code = "ViewNotFound", message = "ViewNotFound")]
     ViewNotFound,
     #[error(
@@ -85,6 +87,8 @@ pub(crate) struct ViewDefinition {
     pub(crate) badge: Option<crate::app::workbench::ToolBadge>,
     /// Composites host the view; it has no tool window.
     pub(crate) embedded: bool,
+    /// A layout view shown in the empty center; it has no tool window.
+    pub(crate) empty_center: bool,
 }
 
 struct TreeRegistration {
@@ -225,6 +229,7 @@ impl ExtensionSemanticBridge {
             new_tab,
             drop,
             embedded,
+            empty_center,
         } = arguments;
 
         if id.is_empty() || id.starts_with("knot.") {
@@ -236,6 +241,12 @@ impl ExtensionSemanticBridge {
             .any(|entry| entry.definition.id == id)
         {
             return Err(SemanticError::ViewIdInUse);
+        }
+        if empty_center && content != ViewContentKind::Layout {
+            return Err(SemanticError::ContentKindMismatch);
+        }
+        if empty_center && self.empty_center_definition().is_some() {
+            return Err(SemanticError::EmptyCenterInUse);
         }
         let registration = TreeProviderRegistrationId::new(self.next_tree_registration);
         let identity = TreeProviderIdentity {
@@ -262,6 +273,7 @@ impl ExtensionSemanticBridge {
             new_tab,
             badge: None,
             embedded,
+            empty_center,
         };
         if content == ViewContentKind::Tree {
             for view in self.live_tree_views(&id, None) {
@@ -489,6 +501,14 @@ impl ExtensionSemanticBridge {
         definitions
     }
 
+    /// The view shown in the empty center, when one is registered.
+    pub(crate) fn empty_center_definition(&self) -> Option<&ViewDefinition> {
+        self.tree_registrations
+            .values()
+            .map(|entry| &entry.definition)
+            .find(|definition| definition.empty_center)
+    }
+
     /// The content of the embedded view `id` that `owner` registered.
     pub(crate) fn embedded_content(
         &self,
@@ -688,6 +708,7 @@ mod tests {
             new_tab: None,
             drop: None,
             embedded: false,
+            empty_center: false,
         }
     }
 

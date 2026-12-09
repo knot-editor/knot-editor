@@ -1693,7 +1693,7 @@ declare module "knot" {
   export type HostErrorCode = "ContextUnavailable" | "InvalidTarget" | "OwnershipDisposed"
     | "Cancelled" | "UnsupportedOperation" | "BufferClosed" | "BufferReadOnly"
     | "InvalidRange" | "InvalidEditBatch" | "RevisionConflict" | "ContributionSetNotFound"
-    | "ViewNotFound" | "ViewIdInUse" | "InvalidViewId"
+    | "ViewNotFound" | "ViewIdInUse" | "InvalidViewId" | "EmptyCenterInUse"
     | "ViewRegistrationNotFound" | "ContentKindMismatch" | "TreeItemNotFound"
     | "ProviderRegistrationNotFound"
     | "ContractNotFound" | "ContractViolation" | "PersistKeyInUse"
@@ -2847,8 +2847,13 @@ declare module "knot" {
     | "bottomRight";
   /** Initial placement; remembered user layout overrides it on later windows. */
   export interface ViewPlacement {
-    /** Slot. Defaults to `leftTop`. */
-    readonly location?: ViewLocation;
+    /**
+     * Slot. Defaults to `leftTop`. `emptyCenter` is not a tool window: a
+     * layout view shown in place of the document center while that has no
+     * tabs, with no stripe button. At most one view has it at a time, and
+     * `order` and `visible` do not apply.
+     */
+    readonly location?: ViewLocation | "emptyCenter";
     /** Deterministic order among the tool windows of a slot; defaults after native tools. */
     readonly order?: number;
     /** Initial visibility. Defaults to true. */
@@ -2981,7 +2986,8 @@ declare module "knot" {
      */
     reveal(idPath: readonly string[], window?: WindowTarget): Promise<void>;
     /**
-     * Replace what a layout tool window shows: its `layout`, a row or column
+     * Replace what a layout tool window, or the `emptyCenter` view, shows
+     * (both "the tool window" below): its `layout`, a row or column
      * as in a composite view's, and the `toolbar` of buttons above it, each
      * when given. A keyed member that shows the same thing keeps its view,
      * with its handle, state, and focus; the same rules as a composite's
@@ -4232,9 +4238,12 @@ declare module "knot" {
      * contribution ID is the native view kind and command/keybinding scope.
      * Every window receives at most one live instance. Resolution
      * acknowledges native ownership; teardown racing registration rejects
-     * instead of publishing a late callable object.
-     * @throws HostError with ViewIdInUse, InvalidViewId or Cancelled; TypeError
-     * for invalid fields or a missing getChildren method.
+     * instead of publishing a late callable object. `show`, `hide`, `focus`,
+     * `toggle`, and `setBadge` do nothing for an `emptyCenter` view.
+     * @throws HostError with ViewIdInUse, InvalidViewId, EmptyCenterInUse
+     * while another view has the `emptyCenter` placement, or Cancelled;
+     * TypeError for invalid fields, a missing getChildren method, or an
+     * `emptyCenter` placement on content other than a layout.
      */
     registerView(contribution: ViewContribution): Promise<ViewRegistration>;
     /** The document whose tab in `window` most recently had focus, or null

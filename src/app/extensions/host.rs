@@ -616,15 +616,23 @@ impl ProductExtensionHost {
     }
 }
 
-/// The definitions that get a tool window, which excludes embedded views.
+/// The definitions that get a tool window, which excludes embedded and
+/// empty-center views.
 pub(crate) fn view_definitions(cx: &App) -> Vec<crate::app::extensions::semantics::ViewDefinition> {
     entity(cx)
         .map(|host| {
             let mut definitions = host.read(cx).semantics.definitions();
-            definitions.retain(|definition| !definition.embedded);
+            definitions.retain(|definition| !definition.embedded && !definition.empty_center);
             definitions
         })
         .unwrap_or_default()
+}
+
+/// The ID of the view registered for the empty center, when there is one.
+pub(crate) fn empty_center_view(cx: &App) -> Option<String> {
+    let host = entity(cx)?;
+    let definition = host.read(cx).semantics.empty_center_definition()?;
+    Some(definition.id.clone())
 }
 
 /// Attach one native view instance to its definition and command catalog.
@@ -4331,6 +4339,7 @@ impl ProductExtensionHost {
     > {
         let id = arguments.id.clone();
         let title = arguments.title.clone();
+        let tool_window = !arguments.empty_center;
         let registration = self
             .semantics
             .register_tree_provider(request, arguments, cx)?;
@@ -4338,6 +4347,10 @@ impl ProductExtensionHost {
             let catalog = self.commands.catalog();
             let mut catalog = catalog.borrow_mut();
             catalog.declare_view_kind(&id);
+        }
+        if tool_window {
+            let catalog = self.commands.catalog();
+            let mut catalog = catalog.borrow_mut();
             let _ = catalog.register_native(
                 crate::app::commands::dispatch::tool_toggle_command(&id).into(),
                 crate::app::commands::catalog::CommandMetadata {
