@@ -1331,7 +1331,8 @@ impl Shared {
 
     /// Give focus to the nearest tree before the focused one, or after it
     /// when `forward`, in their continuous column, selecting that tree's
-    /// last or first row. Trees with no row to select are passed over.
+    /// last or first row and clearing the selection of the tree it leaves.
+    /// Trees with no row to select are passed over.
     /// Returns whether a tree took focus.
     pub(crate) fn step_tree(&self, forward: bool, cx: &mut App) -> bool {
         let candidates = chain_steps(&self.chains.borrow(), self.focused.get(), forward);
@@ -1340,10 +1341,14 @@ impl Shared {
             Leaf::Tree(tree) => tree.update(cx, |tree, cx| tree.select_edge(!forward, cx)),
             _ => false,
         });
-        if let Some(index) = found {
-            self.focused.set(index);
+        let Some(index) = found else {
+            return false;
+        };
+        // Only the tree with focus shows a selection.
+        if let Leaf::Tree(left) = &leaves[self.focused.replace(index)] {
+            left.update(cx, |tree, cx| tree.clear_selection(cx));
         }
-        found.is_some()
+        true
     }
 }
 

@@ -1432,6 +1432,14 @@ impl TreeView {
         true
     }
 
+    /// Select no row, as when arrows leave the tree for a neighbor.
+    pub(crate) fn clear_selection(&mut self, cx: &mut Context<Self>) {
+        self.selected = None;
+        self.action_focus = None;
+        self.search = None;
+        cx.notify();
+    }
+
     /// The disclosure icon's name; none for a row that cannot expand.
     fn disclosure_name(item: &TreeItem, expanded: bool) -> Option<&'static str> {
         if item.kind == TreeItemKind::Group || item.collapsible_state == TreeCollapsibleState::None

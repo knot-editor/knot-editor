@@ -370,7 +370,8 @@ so selection and navigation stay usable during a refresh. Arrows and speed
 search skip rows that are not `selectable`. Up on the first selectable row and
 Down on the last are left unclaimed; in a layout column with continuous
 navigation the window then moves focus natively to the nearest tree member in
-that direction that has a row to select.
+that direction that has a row to select, and the tree it leaves selects
+nothing.
 
 A row's actions also form its context menu, a [native context
 menu](commands.md#keymaps) that the tree owns. Right-clicking a row selects it and opens the menu there;

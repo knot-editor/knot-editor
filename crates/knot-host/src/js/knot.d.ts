@@ -3817,7 +3817,8 @@ declare module "knot" {
     /** For a column: with `continuous`, Up on a tree member's first row
      * moves focus to the nearest tree member above that has a row to select,
      * selecting its last row, and Down on the last row moves to the next,
-     * selecting its first. Other members are passed over. */
+     * selecting its first. The tree it leaves selects nothing. Other members
+     * are passed over. */
     readonly navigation?: "continuous";
   }
   /** Members of which one shows at a time, chosen from a strip of their

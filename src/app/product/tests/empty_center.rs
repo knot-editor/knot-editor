@@ -639,8 +639,14 @@ fn arrows_cross_the_trees_of_a_continuous_column(cx: &mut TestAppContext) {
                 focused(&handle, fixture.native_window, cx)
             })
             .expect("a tree has focus");
-        let selected = cx.read(|cx| [one, two, three][tree].read(cx).selected_item_id());
-        (tree, selected.unwrap_or_default())
+        let selected = cx.read(|cx| {
+            [one, two, three].map(|tree| tree.read(cx).selected_item_id().unwrap_or_default())
+        });
+        // Only the focused tree shows a selection.
+        for (index, row) in selected.iter().enumerate() {
+            assert!(index == tree || row.is_empty(), "tree {index} keeps {row}");
+        }
+        (tree, selected[tree].clone())
     };
     let step = |key: &str, cx: &mut TestAppContext| {
         press(&fixture, key, cx);
