@@ -1,7 +1,7 @@
 # D061 — Start surface in the empty center
 
 Status: 🚧 approved, not started. Source: [roadmap D061](../roadmap.md).
-Checkpoints 4 and 5 use optional package dependencies (`optional` in the
+Checkpoints 5 and 6 use optional package dependencies (`optional` in the
 manifest).
 
 ## Outcome
@@ -73,7 +73,7 @@ optionally, so disabling `start` disables nothing else.
 ## Deferred decisions
 
 - Row limits per section and the default `start.commands` list. Picked in
-  checkpoint 3 and checkpoint 4 from how the surface looks.
+  checkpoint 3 and checkpoint 5 from how the surface looks.
 - Whether the surface shows a title or an empty-state line when every section
   is empty.
 
@@ -102,33 +102,36 @@ in the empty center go through the same paths untested. The gpui test
 platform reports no focus on clicks, so click-to-focus was checked in the
 app. 
 
-### 3. `@knot/start` with the Commands section 🚧
+### 3. `@knot/start` with the Commands section ✅
 
-Deliverables: the bundled package, registered in
-`crates/knot-ext-workbench/build.rs`. It shows the per-window Markdown buffer
-in the empty center, with the Commands section from `start.commands` and the
-`start.sections` ordering in place. Rows run their command.
+Done: the bundled `@knot/start` shows a per-window read-only Markdown buffer
+in the empty center with the Commands section from `start.commands` and the
+`start.sections` order; rows run their command. Tests in
+`extensions/@knot/start/test` and
+`crates/knot-ext-workbench/tests/workbench/start.rs`. A line action given by
+name runs with null arguments, which native commands require. The plain
+Markdown text looks bare (raw `#` markers, ragged key column, no icons), so
+checkpoint 4 tries a tree layout.
 
-Validation: TS unit tests for the buffer text and line actions built from
-sections and settings. A Rust integration test that an empty window shows the
-surface and Enter runs a command.
+### 4. Try the tree layout
 
-Review gate: `just check`, then open an empty window, run a command from the
-surface, and change `start.commands` in the settings.
+Deliverables: `@knot/start` shows its sections as a tree view the package
+registers and its empty-center layout embeds, in place of the Markdown
+buffer: section headers as parents, rows with icons, a label, a dimmed
+description, and the key binding, and Enter, arrow, and click activation
+running the row's command. If an embedded tree does not work in the empty
+center, or cannot show the keys or icons, say what is missing and fall back
+to the Markdown buffer with colored headings, aligned keys, and no markers.
 
-**Implementation context:** mirror a package such as
-`extensions/@knot/search-everywhere` (manifest `knot.jsonc`, `src/`, `test/`).
-Read-only buffers with line actions: `buffers.create` and `setText` in
-`knot.d.ts`, and their use in `extensions/@knot/search`. Integration tests go
-in `crates/knot-ext-workbench/tests/workbench/` as `start.rs`, registered in
-`main.rs`.
+Validation: TS tests for the rows; the Rust integration test of checkpoint 3
+adapted to the tree.
 
-**Note:** a line action given by name now runs with null arguments instead of
-`{}`, which native commands such as New Document reject.
+Review gate: `just check`, then open an empty window and compare its look
+with the Markdown buffer's: icons, alignment, focus, keys, clicks, and drops.
 
 **Model:** Sonnet.
 
-### 4. Section contract and Recent Files
+### 5. Section contract and Recent Files
 
 Uses `optional` dependencies.
 
@@ -154,7 +157,7 @@ contract module is already declared in its `knot.jsonc`.
 
 **Model:** Sonnet.
 
-### 5. Recent Projects
+### 6. Recent Projects
 
 Uses `optional` dependencies.
 
