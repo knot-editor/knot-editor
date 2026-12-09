@@ -113,23 +113,28 @@ name runs with null arguments, which native commands require. The plain
 Markdown text looks bare (raw `#` markers, ragged key column, no icons), so
 checkpoint 4 tries a tree layout.
 
-### 4. Try the tree layout 🚧
+### 4. Rich read-only text surfaces
 
-Deliverables: `@knot/start` shows its sections as a tree view the package
-registers and its empty-center layout embeds, in place of the Markdown
-buffer: section headers as parents, rows with icons, a label, a dimmed
-description, and the key binding, and Enter, arrow, and click activation
-running the row's command. Whatever the tree lacks for this (embedding in
-the empty center, icons, a dimmed description, right-aligned keys), we build
-in the tree API rather than fall back to text.
+The tree layout was tried and rejected: it stretches across the center and
+styles rows only as label, description, and status. Other editors give
+extensions rich buffers (Emacs text properties, Neovim extmarks, Sublime
+phantoms) or web views, never a general element tree. We extend read-only
+buffers instead, generically, so any generated surface benefits.
 
-Validation: TS tests for the rows; the Rust integration test of checkpoint 3
-adapted to the tree.
+Deliverables: first a design, agreed with the user before any code: a mockup
+of the target start surface (centered column, large title, muted section
+titles, icon slot, key chips, soft row selection) and the exact additions it
+needs, expected to be presentation attributes on highlight layers and
+decorations (size, weight, italic, underline, theme color key), inline icon
+and chip decorations with right-aligned segments, and a centered maximum
+width on the editor member. Then the implementation of what the design
+settles, and `@knot/start` rendered with it, replacing the tree.
 
-Review gate: `just check`, then open an empty window and compare its look
-with the Markdown buffer's: icons, alignment, focus, keys, clicks, and drops.
+Validation: decided with the design.
 
-**Model:** Sonnet.
+Review gate: `just check`, then compare the empty window with the mockup.
+
+**Model:** Opus, for the design.
 
 ### 5. Section contract and Recent Files
 
