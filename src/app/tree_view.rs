@@ -976,7 +976,7 @@ impl TreeView {
     }
 
     /// The rows the tree shows, before scrolling.
-    #[cfg(any(test, feature = "test-support"))]
+    #[cfg(test)]
     pub(crate) fn row_count(&self) -> usize {
         self.visible_rows().len()
     }

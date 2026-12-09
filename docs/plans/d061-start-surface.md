@@ -149,7 +149,14 @@ arrow focus. The tree left behind clears its selection. Tests in
 `src/app/extensions/host/composites.rs`, and
 `src/app/product/tests/empty_center.rs`.
 
-### 6. Tree presentation
+### 6. Tree presentation 🚧
+
+`style: "launcher"` on tree content (see `TreeStyle` in `knot.d.ts`) with the
+`launcher.*` and `keycap.*` theme keys, and `dividers: false` on a row or
+column drops the lines between members. Key chips split the `commands.list`
+key text into one chip per key (`⇧⌘P` is three chips). Paint checks cover
+chip layout and row heights; the selection's color is checked through the
+style table only, since the test platform exposes no painted colors.
 
 Deliverables: a small typed, themeable presentation style for trees: group
 title look (small, uppercase, muted), keycap-chip `statusText`, soft rounded
