@@ -118,27 +118,24 @@ name runs with null arguments, which native commands require. The plain
 Markdown text looks bare (raw `#` markers, ragged key column, no icons), so
 checkpoint 4 tries a tree layout.
 
-### 4. Layout sizing 🚧
+### 4. Layout sizing ✅
 
 The tree layout was tried and rejected: it stretched across the center with
-default row styling. The target look is the HTML mockup next to this plan: a centered column, a
-styled header, and sections that are trees. We add the generic pieces it needs
-to layouts, trees, and read-only buffers, one checkpoint each, then rebuild
-`@knot/start` (checkpoint 8). Other editors give extensions rich buffers
-(Emacs text properties, Neovim extmarks, Sublime phantoms) or web views, never
-a general element tree, so no new element system.
+default row styling. The target look is the HTML mockup next to this plan: a
+centered column, a styled header, and sections that are trees. Checkpoints 4
+to 7 add the generic pieces it needs to layouts, trees, and read-only buffers,
+then checkpoint 8 rebuilds `@knot/start`. Other editors give extensions rich
+buffers (Emacs text properties, Neovim extmarks, Sublime phantoms) or web
+views, never a general element tree, so no new element system.
 
-Deliverables: composite layout members gain a `maxWidth` that centers the
-column horizontally, and a fit-to-content height so stacked trees take their
-natural size.
-
-Validation: model tests for the size resolution; a driver test of a centered,
-fit-sized layout.
-
-Review gate: `just check`, then a layout view in the empty center shows
-centered at its natural size.
-
-**Model:** Opus.
+Done: `maxWidth` on a row or column centers it, and `size: "fit"` on a column
+member takes its natural height (see `CompositeSize` and `CompositeGroup` in
+`knot.d.ts`). Fit, popover, and zone editors never scroll past their last
+line. Tests in `src/app/view_layout.rs`, `src/app/extensions/host/composites.rs`,
+and `src/app/product/tests/empty_center.rs`. Fit members stack at the top of
+the center: the mockup's top margin has no spacer member yet. The 1px line
+between members always shows; checkpoint 6 should let the start surface drop
+it.
 
 ### 5. Tree navigation
 
