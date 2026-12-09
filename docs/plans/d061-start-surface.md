@@ -39,9 +39,14 @@ Rejected alternatives:
 
 ### `@knot/start`
 
-A new bundled package in `knot-ext-workbench` owns the surface: one read-only
-Markdown buffer per window (`buffers.create`), with a heading per section and a
-line action per row, rebuilt when the window's roots or a section change. It
+A new bundled package in `knot-ext-workbench` owns the surface: a centered
+column with a styled read-only header buffer and one embedded tree per section
+(one root group whose label is the section title, one row per entry), rebuilt
+when the window's roots or a section change. The look is the agreed HTML mockup
+([plain](d061-start-mockup.html), and
+[annotated](d061-start-mockup-annotated.html) with which parts are text, tree,
+and layout): a large light title, muted uppercase section titles,
+icon slot, dimmed detail, keycap chips for bindings, soft row selection. It
 owns the section contract and two settings:
 
 - `start.commands`: the command names of the Commands section, which `start`
@@ -54,7 +59,7 @@ owns the section contract and two settings:
 The contract follows `@knot/vcs`'s backend pattern. A provider announces a
 section ID through `start`'s client contract and serves
 `sectionContract(id)`. `start` pulls rows from it per window. A row is a label,
-a detail, a command, and its arguments. A failed call drops that section, which
+a detail, a command, and its arguments, shown as one tree. A failed call drops that section, which
 also covers a provider that unloaded. Providers depend on `@knot/start`
 optionally, so disabling `start` disables nothing else.
 
@@ -113,30 +118,83 @@ name runs with null arguments, which native commands require. The plain
 Markdown text looks bare (raw `#` markers, ragged key column, no icons), so
 checkpoint 4 tries a tree layout.
 
-### 4. Rich read-only text surfaces
+### 4. Layout sizing
 
-The tree layout was tried and rejected: it stretches across the center and
-styles rows only as label, description, and status. Other editors give
-extensions rich buffers (Emacs text properties, Neovim extmarks, Sublime
-phantoms) or web views, never a general element tree. We extend read-only
-buffers instead, generically, so any generated surface benefits.
+The tree layout was tried and rejected: it stretched across the center with
+default row styling. The target look is the HTML mockup next to this plan: a centered column, a
+styled header, and sections that are trees. We add the generic pieces it needs
+to layouts, trees, and read-only buffers, one checkpoint each, then rebuild
+`@knot/start` (checkpoint 8). Other editors give extensions rich buffers
+(Emacs text properties, Neovim extmarks, Sublime phantoms) or web views, never
+a general element tree, so no new element system.
 
-Deliverables: first a design, agreed with the user before any code: a mockup
-of the target start surface (centered column, large title, muted section
-titles, icon slot, key chips, soft row selection) and the exact additions it
-needs, expected to be presentation attributes on highlight layers and
-decorations (size, weight, italic, underline, theme color key), inline icon
-and chip decorations with right-aligned segments, and a centered maximum
-width on the editor member. Then the implementation of what the design
-settles, and `@knot/start` rendered with it, replacing the tree.
+Deliverables: composite layout members gain a `maxWidth` that centers the
+column horizontally, and a fit-to-content height so stacked trees take their
+natural size.
 
-Validation: decided with the design.
+Validation: model tests for the size resolution; a driver test of a centered,
+fit-sized layout.
 
-Review gate: `just check`, then compare the empty window with the mockup.
+Review gate: `just check`, then a layout view in the empty center shows
+centered at its natural size.
 
-**Model:** Opus, for the design.
+**Model:** Opus.
 
-### 5. Section contract and Recent Files
+### 5. Tree navigation
+
+Deliverables: group rows can be non-selectable, so arrows skip them. Trees hand
+Up at the first row and Down at the last to their parent. A column with
+`navigation: "continuous"` moves focus to the previous or next focusable member,
+selecting its last or first row. Handled natively, with no JavaScript round
+trip.
+
+Validation: model tests for the boundary hand-off and skipped group rows; a
+driver test of arrows crossing three trees in a column.
+
+Review gate: `just check`, then arrow through trees stacked in one column.
+
+**Model:** Opus.
+
+### 6. Tree presentation
+
+Deliverables: a small typed, themeable presentation style for trees: group
+title look (small, uppercase, muted), keycap-chip `statusText`, soft rounded
+selection, and icon accent. Colors are theme keys, never raw values. Existing
+trees keep their default look.
+
+Validation: unit tests for the style resolution; paint checks for the chip and
+selection.
+
+Review gate: `just check`, then compare a styled tree with the mockup.
+
+**Model:** Opus.
+
+### 7. Text attributes
+
+Deliverables: presentation attributes on read-only buffers' highlight layers
+and decorations: size, weight, italic, underline, and a theme color key.
+
+Validation: unit tests for attribute resolution and layering; a paint check of
+a large light title.
+
+Review gate: `just check`, then a generated buffer with a large title and muted
+text.
+
+**Model:** Opus.
+
+### 8. `@knot/start` rebuild
+
+Deliverables: `@knot/start` renders a centered continuous column: a styled
+header buffer and one styled tree for Commands, replacing the single tree.
+
+Validation: update the TS and integration tests for the new structure.
+
+Review gate: `just check`, then close every tab and compare the empty window
+with the mockup.
+
+**Model:** Sonnet.
+
+### 9. Section contract and Recent Files
 
 Uses `optional` dependencies.
 
@@ -162,7 +220,7 @@ contract module is already declared in its `knot.jsonc`.
 
 **Model:** Sonnet.
 
-### 6. Recent Projects
+### 10. Recent Projects
 
 Uses `optional` dependencies.
 
