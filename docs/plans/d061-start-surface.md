@@ -100,9 +100,9 @@ window returns to it. Tests in `src/app/product/tests/empty_center.rs` and
 `resource_drop.rs` cover editor members only; trees, controls, and web views
 in the empty center go through the same paths untested. The gpui test
 platform reports no focus on clicks, so click-to-focus was checked in the
-app. Remove the `try.start` block from `post-init.js` before checkpoint 3.
+app. 
 
-### 3. `@knot/start` with the Commands section
+### 3. `@knot/start` with the Commands section 🚧
 
 Deliverables: the bundled package, registered in
 `crates/knot-ext-workbench/build.rs`. It shows the per-window Markdown buffer
@@ -122,6 +122,9 @@ Read-only buffers with line actions: `buffers.create` and `setText` in
 `knot.d.ts`, and their use in `extensions/@knot/search`. Integration tests go
 in `crates/knot-ext-workbench/tests/workbench/` as `start.rs`, registered in
 `main.rs`.
+
+**Note:** a line action given by name now runs with null arguments instead of
+`{}`, which native commands such as New Document reject.
 
 **Model:** Sonnet.
 

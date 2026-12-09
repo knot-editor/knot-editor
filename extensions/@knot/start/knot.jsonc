@@ -1,0 +1,11 @@
+{
+  // Bundled start surface: what the empty center shows.
+  "name": "@knot/start",
+  "apiVersion": 1,
+  "version": "0.1.0",
+  "main": "dist/main.js",
+  "displayName": "Start",
+  "description": "Show common commands with their key bindings in the empty center, and open them with Enter or a click.",
+  "author": "Knot",
+  "license": "GPL-3.0-or-later",
+}

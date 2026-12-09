@@ -252,7 +252,7 @@ impl KnotWindow {
     }
 
     /// The layout view the empty center shows, when a package registered one.
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-support"))]
     pub(crate) fn empty_center_layout(
         &self,
     ) -> Option<&Entity<crate::app::layout_view::LayoutView>> {

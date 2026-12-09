@@ -11,6 +11,7 @@ mod project_sessions;
 mod projects;
 mod search;
 mod search_everywhere;
+mod start;
 mod themes;
 mod word_highlight;
 mod words;

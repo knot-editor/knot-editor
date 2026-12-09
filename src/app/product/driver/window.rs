@@ -546,6 +546,23 @@ impl TestWindow {
         self.tool_editors(view, cx).into_iter().next()
     }
 
+    /// Paint the window, which gives the empty center its focus.
+    pub fn paint(&self, cx: &mut TestAppContext) {
+        cx.refresh().unwrap();
+        settle(cx);
+    }
+
+    /// The text of the first editor of the layout view the empty center shows.
+    pub fn empty_center_text(&self, cx: &mut TestAppContext) -> Option<String> {
+        cx.read(|cx| {
+            let window = self.window.read(cx);
+            let layout = window.empty_center_layout()?.read(cx);
+            let leaves = layout.leaves();
+            let editor = leaves.iter().find_map(|leaf| leaf.editor())?;
+            Some(editor.read(cx).model().read(cx).text())
+        })
+    }
+
     /// The placeholder of the first editor of the layout tool window `view`.
     pub fn tool_placeholder(&self, view: &str, cx: &mut TestAppContext) -> Option<String> {
         let tool = self.layout_tool(view, cx);
