@@ -270,10 +270,16 @@ pub(crate) async fn run_line_action(context: CommandContext, (): ()) -> Result<(
         .await
 }
 
-/// The command a line action runs: its name, with its arguments as given.
+/// The command a line action runs: its name, with its arguments as given, or
+/// none for an action that has none.
 pub(crate) fn line_command(action: knot_protocol::ContributionCommand) -> Command {
+    let arguments = if action.arguments.is_empty() {
+        CommandArgumentValue::Null
+    } else {
+        CommandArgumentValue::Object(action.arguments)
+    };
     Command {
         name: action.name.as_str().into(),
-        arguments: CommandArgumentValue::Object(action.arguments),
+        arguments,
     }
 }

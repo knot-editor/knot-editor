@@ -2109,7 +2109,8 @@ declare module "knot" {
      * on a click on the line that selects nothing or on Enter with the caret
      * on it; entry `i` is line `i`, and a null or missing entry leaves a line
      * without one. Enter runs it ahead of a package's own key contexts. The
-     * command receives its `arguments` as given. Read-only buffers only.
+     * command receives its `arguments` as given, or null when it has none.
+     * Read-only buffers only.
      * Each `setText` replaces the actions, so leaving this out removes them.
      */
     readonly lineActions?: readonly (ContributionCommand | null)[];

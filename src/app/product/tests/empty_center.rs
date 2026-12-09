@@ -386,7 +386,7 @@ fn the_empty_center_view_takes_focus_and_keys_once_the_last_tab_closes(cx: &mut 
     let mut visual = VisualTestContext::from_window(fixture.native_window, cx);
     visual.simulate_click(point, Modifiers::default());
     settle(&mut visual);
-    assert_eq!(hit(cx), serde_json::json!({ "args": {}, "editor": true }));
+    assert_eq!(hit(cx), serde_json::json!({ "args": null, "editor": true }));
 }
 
 #[gpui::test]

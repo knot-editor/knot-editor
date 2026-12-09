@@ -198,7 +198,7 @@ fn enter_runs_the_command_of_the_caret_line(cx: &mut TestAppContext) {
     fixture.press("down enter", cx);
     assert_eq!(
         Fixture::hit(cx),
-        serde_json::json!({ "args": {}, "editor": true })
+        serde_json::json!({ "args": null, "editor": true })
     );
     let editor = fixture.editor(cx);
     let text = cx.read(|cx| editor.read(cx).model().read(cx).text());
