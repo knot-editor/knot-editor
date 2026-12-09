@@ -84,6 +84,9 @@ pub(crate) struct LayoutWire {
     /// Names the size the user drags a pixel-sized member to.
     #[serde(default)]
     resize: Option<String>,
+    /// The widest a row or column is, centered in its place.
+    #[serde(default)]
+    max_width: Option<f32>,
     #[serde(flatten)]
     content: ContentWire,
 }
@@ -149,6 +152,8 @@ enum ContentWire {
 pub(crate) enum SizeWire {
     Weight(f32),
     Pixels(f32),
+    /// As tall as the member's content, in a column.
+    Fit,
 }
 
 impl Default for SizeWire {
@@ -169,7 +174,8 @@ impl LayoutWire {
 
     /// The root of a layout is a row or column with at least one view
     /// beneath it, at most one member asking for focus per group, sizes that
-    /// are positive and finite, a title on exactly the members of tabs, keys
+    /// are positive and finite, `fit` only in a column, a maximum width that
+    /// is positive and finite and only on a row or column, a title on exactly the members of tabs, keys
     /// that are not empty and name one member each, and connectors that join
     /// two editors by key and have no key, focus, or tabs of their own,
     /// controls that have no key, size, focus, or tabs either and are not
@@ -195,9 +201,20 @@ impl LayoutWire {
             {
                 return Err("a composite key is not empty and names one member");
             }
-            let (SizeWire::Weight(value) | SizeWire::Pixels(value)) = node.size.unwrap_or_default();
-            if !value.is_finite() || value <= 0. {
+            if let SizeWire::Weight(value) | SizeWire::Pixels(value) = node.size.unwrap_or_default()
+                && (!value.is_finite() || value <= 0.)
+            {
                 return Err("composite size must be a positive number");
+            }
+            if let Some(width) = node.max_width
+                && (!width.is_finite()
+                    || width <= 0.
+                    || !matches!(
+                        node.content,
+                        ContentWire::Row { .. } | ContentWire::Column { .. }
+                    ))
+            {
+                return Err("only a row or column has a maxWidth, a positive number");
             }
             match (in_tabs, &node.title) {
                 (true, None) => return Err("a composite tab needs a title"),
@@ -247,6 +264,13 @@ impl LayoutWire {
             if children.iter().filter(|child| child.focused).count() > 1 {
                 return Err("a composite group has one focused member");
             }
+            if arrangement != Arrangement::Column
+                && children
+                    .iter()
+                    .any(|child| child.size == Some(SizeWire::Fit))
+            {
+                return Err("only a member of a column fits its content");
+            }
             children.iter().try_fold(0, |views, child| {
                 Ok(views
                     + check(
@@ -279,6 +303,7 @@ impl LayoutWire {
         let content = match self.children() {
             Some((arrangement, children)) => ContentSpec::Group(GroupSpec {
                 arrangement,
+                max_width: self.max_width,
                 members: children
                     .iter()
                     .map(|child| child.spec(leaf))
@@ -289,6 +314,7 @@ impl LayoutWire {
         let size = match (self.size, &self.content) {
             (Some(SizeWire::Weight(weight)), _) => LayoutSize::Weight(weight),
             (Some(SizeWire::Pixels(pixels)), _) => LayoutSize::Pixels(pixels),
+            (Some(SizeWire::Fit), _) => LayoutSize::Fit,
             (None, ContentWire::Connector(_)) => LayoutSize::Pixels(CONNECTOR_WIDTH),
             (None, ContentWire::Controls { .. }) => LayoutSize::Auto,
             (None, _) => LayoutSize::default(),
@@ -635,6 +661,59 @@ mod tests {
         };
         let limits: Vec<_> = group.members.iter().map(|member| member.limit).collect();
         assert_eq!(limits, [Some(5), Some(7), None]);
+    }
+
+    fn checked(json: &str) -> Result<(), &'static str> {
+        serde_json::from_str::<LayoutWire>(json)
+            .unwrap()
+            .check(false)
+    }
+
+    #[test]
+    fn fit_sizes_only_members_of_a_column() {
+        let tree = |parent: &str| {
+            format!(
+                r#"{{"type":"{parent}","children":[{{"type":"tree","view":"t","size":"fit"}}]}}"#
+            )
+        };
+        assert_eq!(checked(&tree("column")), Ok(()));
+        let refused = Err("only a member of a column fits its content");
+        assert_eq!(checked(&tree("row")), refused);
+        assert_eq!(
+            checked(&format!(
+                r#"{{"type":"row","children":[{{"type":"tabs","children":[{}]}}]}}"#,
+                r#"{"type":"tree","view":"t","title":"T","size":"fit"}"#
+            )),
+            refused
+        );
+    }
+
+    #[test]
+    fn a_max_width_belongs_to_a_row_or_column_and_reaches_its_spec() {
+        let json = r#"{"type":"column","maxWidth":560,"children":[
+            {"type":"row","maxWidth":200,"children":[{"type":"tree","view":"t"}]}]}"#;
+        assert_eq!(checked(json), Ok(()));
+        let wire: LayoutWire = serde_json::from_str(json).unwrap();
+        let ContentSpec::Group(root) = wire
+            .spec(&mut |_| Ok::<_, ()>(ContentSpec::Tree(String::new())))
+            .unwrap()
+            .content
+        else {
+            panic!("a group");
+        };
+        let ContentSpec::Group(inner) = &root.members[0].content else {
+            panic!("a group");
+        };
+        assert_eq!((root.max_width, inner.max_width), (Some(560.), Some(200.)));
+        let refused = Err("only a row or column has a maxWidth, a positive number");
+        assert_eq!(
+            checked(r#"{"type":"column","children":[{"type":"tree","view":"t","maxWidth":5}]}"#),
+            refused
+        );
+        assert_eq!(
+            checked(r#"{"type":"column","maxWidth":0,"children":[{"type":"tree","view":"t"}]}"#),
+            refused
+        );
     }
 
     #[test]

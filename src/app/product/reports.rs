@@ -75,6 +75,7 @@ impl KnotWindow {
         crate::app::languages::set_language(&buffer, MARKDOWN.into(), cx);
         let layout = GroupSpec {
             arrangement: Arrangement::Column,
+            max_width: None,
             members: vec![MemberSpec {
                 key: None,
                 size: Default::default(),

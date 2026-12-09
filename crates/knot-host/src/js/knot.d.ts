@@ -3732,10 +3732,14 @@ declare module "knot" {
   export type CompositeToolbarItem = CompositeButton | CompositeBadge | CompositeSpacer;
   /** How much of its group's main axis a layout member takes. */
   export type CompositeSize =
-    /** A share of the space the `pixels` members leave, in proportion to the
-     * other weights. Defaults to `{ weight: 1 }`. */
+    /** A share of the space the `pixels` and `fit` members leave, in
+     * proportion to the other weights. Defaults to `{ weight: 1 }`. */
     | { readonly weight: number }
-    | { readonly pixels: number };
+    | { readonly pixels: number }
+    /** As tall as the member's content: every line of an editor and row of
+     * a tree, or the members of a group, up to the room the column has.
+     * Only for a member of a `column`. */
+    | "fit";
   interface CompositeLayoutMember {
     /** In a popover or zone, the most lines an `editor` or `text` member shows
      * before it scrolls (default 12). Not for composite views. */
@@ -3803,6 +3807,9 @@ declare module "knot" {
   export interface CompositeGroup extends CompositeLayoutMember {
     readonly type: "row" | "column";
     readonly children: readonly CompositeLayout[];
+    /** The widest the group is, in pixels; it is centered horizontally in
+     * the space it is given. */
+    readonly maxWidth?: number;
   }
   /** Members of which one shows at a time, chosen from a strip of their
    * titles. A composite view of its own in the view tree, whose children are

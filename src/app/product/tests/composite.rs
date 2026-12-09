@@ -1745,6 +1745,7 @@ mod documents {
                     CompositeTab::default(),
                     GroupSpec {
                         arrangement: Arrangement::Row,
+                        max_width: None,
                         members: vec![
                             editor(a, &a_model),
                             editor(a, &a_model),
@@ -1895,6 +1896,7 @@ mod documents {
         });
         let layout = GroupSpec {
             arrangement: Arrangement::Row,
+            max_width: None,
             members: documents
                 .iter()
                 .map(|&document| {

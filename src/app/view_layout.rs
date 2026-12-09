@@ -122,8 +122,10 @@ pub(crate) enum LayoutSize {
     /// other weights.
     Weight(f32),
     Pixels(f32),
-    /// As much as the member's content takes.
+    /// As much as the member's content takes, as the content lays itself out.
     Auto,
+    /// As tall as the member's natural height, for a member of a column.
+    Fit,
 }
 
 impl Default for LayoutSize {
@@ -173,9 +175,54 @@ pub(crate) enum Sizing {
     Natural,
 }
 
-/// The lines an editor and the rows a tree show before
-/// scrolling, unless a member sets its own limit.
+/// The lines an editor and the rows a tree of a layout sized to its content
+/// show before scrolling, unless a member sets its own limit.
 const DEFAULT_LIMIT: u32 = 12;
+
+/// The most lines or rows a member's natural height counts: its own limit,
+/// else the default one where the layout is sized to its content, and all of
+/// them where it fills its place.
+fn natural_limit(limit: Option<u32>, sizing: Sizing) -> usize {
+    match (limit, sizing) {
+        (Some(limit), _) => limit as usize,
+        (None, Sizing::Natural) => DEFAULT_LIMIT as usize,
+        (None, Sizing::Fill) => usize::MAX,
+    }
+}
+
+/// How a member's slot takes its group's main axis.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum SlotBasis {
+    /// A share of the space left, in proportion to the other weights.
+    Grow(f32),
+    /// Exactly this many window pixels.
+    Fixed(f32),
+    /// This natural height, shrinking when the column has too little room.
+    Natural(f32),
+    /// What the content lays itself out to.
+    Content,
+}
+
+/// The basis of a member sized `size` in a row or column of a layout sized
+/// `sizing`. `pixels` scales a pixel size to window pixels and `natural` is
+/// the member's natural height.
+fn slot_basis(
+    size: LayoutSize,
+    row: bool,
+    sizing: Sizing,
+    pixels: impl FnOnce(f32) -> f32,
+    natural: impl FnOnce() -> f32,
+) -> SlotBasis {
+    match size {
+        LayoutSize::Fit if !row => SlotBasis::Natural(natural()),
+        LayoutSize::Weight(_) if !row && sizing == Sizing::Natural => SlotBasis::Natural(natural()),
+        LayoutSize::Weight(weight) => SlotBasis::Grow(weight),
+        // A row's members have no natural width.
+        LayoutSize::Fit => SlotBasis::Grow(1.),
+        LayoutSize::Auto => SlotBasis::Content,
+        LayoutSize::Pixels(size) => SlotBasis::Fixed(pixels(size)),
+    }
+}
 
 /// Heights of the chrome a layout draws itself, in logical pixels.
 pub(crate) const TOOLBAR_HEIGHT: f32 = 37.;
@@ -187,6 +234,9 @@ pub(crate) const CONNECTOR_WIDTH: f32 = 32.;
 /// A group of members the package describes, in order.
 pub(crate) struct GroupSpec {
     pub arrangement: Arrangement,
+    /// The widest the group is, centered in its place, in the units of
+    /// `pixels`.
+    pub max_width: Option<f32>,
     pub members: Vec<MemberSpec>,
 }
 
@@ -408,20 +458,19 @@ impl Leaf {
 
     /// The height of the view's content, showing at most `limit` lines or
     /// rows.
-    fn natural_height(&self, limit: u32, cx: &App) -> f32 {
+    fn natural_height(&self, limit: usize, cx: &App) -> f32 {
         let lines = |view: &Entity<EditorView>| {
             let view = view.read(cx);
-            let count = view.model().read(cx).line_count().min(limit as usize);
+            let count = view.model().read(cx).line_count().min(limit);
             count as f32 * view.line_height()
         };
         match self {
             Self::Editor(view) => lines(view),
             Self::Tree(view) => {
-                let rows = view.read(cx).row_count().min(limit as usize);
+                let rows = view.read(cx).row_count().min(limit);
                 rows as f32 * tokens::list::ROW_HEIGHT * zoom::factor(cx)
             }
-            // Popovers and zones, which size layouts to their content, hold
-            // no web views.
+            // A web view has no height of its own.
             Self::Web(_) => 0.,
         }
     }
@@ -491,7 +540,8 @@ struct Member {
     source: Source,
     size: LayoutSize,
     title: Option<String>,
-    limit: u32,
+    /// The lines or rows the package limits the member's natural height to.
+    limit: Option<u32>,
     resize: Option<String>,
     content: Content,
 }
@@ -565,9 +615,11 @@ impl Member {
     }
 
     /// The natural height of the member's content.
-    fn extent(&self, cx: &App) -> Extent {
+    fn extent(&self, sizing: Sizing, cx: &App) -> Extent {
         match &self.content {
-            Content::Leaf(leaf) => Extent::Leaf(leaf.natural_height(self.limit, cx)),
+            Content::Leaf(leaf) => {
+                Extent::Leaf(leaf.natural_height(natural_limit(self.limit, sizing), cx))
+            }
             Content::Group(group) => group.read(cx).0.extent(cx),
             Content::Connector(_) | Content::Controls(_) => Extent::Leaf(0.),
         }
@@ -615,6 +667,8 @@ impl Content {
 struct Group {
     sizing: Sizing,
     arrangement: Arrangement,
+    /// The widest the group is, centered in its place.
+    max_width: Option<f32>,
     members: Vec<Member>,
     /// The member tabs show.
     active: usize,
@@ -736,7 +790,7 @@ impl Group {
                     source,
                     size: member.size,
                     title: member.title,
-                    limit: member.limit.unwrap_or(DEFAULT_LIMIT),
+                    limit: member.limit,
                     resize: member.resize,
                     content,
                 }
@@ -745,6 +799,7 @@ impl Group {
         Self {
             sizing,
             arrangement: spec.arrangement,
+            max_width: spec.max_width,
             members,
             active: named.or(active).unwrap_or(0),
         }
@@ -936,7 +991,7 @@ impl Group {
                     LayoutSize::Pixels(pixels) if sized => {
                         Extent::Leaf(member.pixels(pixels, cx) * scale)
                     }
-                    _ => member.extent(cx),
+                    _ => member.extent(self.sizing, cx),
                 })
                 .collect()
         };
@@ -958,7 +1013,8 @@ impl Group {
         }
     }
 
-    /// A row or column of its members.
+    /// A row or column of its members, centered in its place when it has a
+    /// maximum width.
     fn render(&self, cx: &App) -> Div {
         let scale = self.scale(cx);
         let border = theme(cx).paint_color(color::BORDER);
@@ -971,24 +1027,32 @@ impl Group {
         };
         for (index, member) in self.members.iter().enumerate() {
             let mut slot = div().min_w_0().min_h_0().flex_shrink(1.);
-            match member.size {
-                LayoutSize::Weight(_) if !row && self.sizing == Sizing::Natural => {
-                    slot = slot.flex_basis(px(member.extent(cx).height()));
-                }
-                LayoutSize::Weight(weight) => {
+            let basis = slot_basis(
+                member.size,
+                row,
+                self.sizing,
+                |pixels| member.pixels(pixels, cx) * scale,
+                || member.extent(self.sizing, cx).height(),
+            );
+            match basis {
+                SlotBasis::Grow(weight) => {
                     slot = slot.flex_basis(px(0.));
                     slot.style().flex_grow = Some(weight);
                 }
-                LayoutSize::Auto => slot = slot.flex_none(),
-                LayoutSize::Pixels(pixels) => {
+                SlotBasis::Natural(height) => slot = slot.flex_basis(px(height)),
+                SlotBasis::Content => slot = slot.flex_none(),
+                SlotBasis::Fixed(pixels) => {
                     slot = slot.flex_none();
-                    let pixels = member.pixels(pixels, cx);
                     slot = if row {
-                        slot.w(px(pixels * scale))
+                        slot.w(px(pixels))
                     } else {
-                        slot.h(px(pixels * scale))
+                        slot.h(px(pixels))
                     };
                 }
+            }
+            if let Some(key) = &member.key {
+                let key = key.clone();
+                slot = slot.debug_selector(move || format!("layout-member-{key}"));
             }
             if index > 0 {
                 slot = if row {
@@ -1010,7 +1074,17 @@ impl Group {
                     .children(handle),
             );
         }
-        group
+        match self.max_width {
+            Some(width) => div()
+                .flex()
+                .flex_row()
+                .justify_center()
+                .size_full()
+                .min_w_0()
+                .min_h_0()
+                .child(group.max_w(px(width * scale))),
+            None => group,
+        }
     }
 }
 
@@ -1683,4 +1757,54 @@ pub(crate) fn toolbar(
             .border_color(theme.paint_color(color::BORDER))
             .children(toolbar_items(buttons, name, running, unavailable, run, cx)),
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{LayoutSize, Sizing, SlotBasis, natural_limit, slot_basis};
+
+    fn basis(size: LayoutSize, row: bool, sizing: Sizing) -> SlotBasis {
+        slot_basis(size, row, sizing, |pixels| pixels * 2., || 90.)
+    }
+
+    #[test]
+    fn a_fit_member_of_a_column_takes_its_natural_height_however_the_layout_is_sized() {
+        for sizing in [Sizing::Fill, Sizing::Natural] {
+            assert_eq!(
+                basis(LayoutSize::Fit, false, sizing),
+                SlotBasis::Natural(90.)
+            );
+        }
+    }
+
+    #[test]
+    fn a_weighted_member_of_a_column_grows_only_where_the_layout_fills_its_place() {
+        let weight = LayoutSize::Weight(3.);
+        assert_eq!(basis(weight, false, Sizing::Fill), SlotBasis::Grow(3.));
+        assert_eq!(
+            basis(weight, false, Sizing::Natural),
+            SlotBasis::Natural(90.)
+        );
+        assert_eq!(basis(weight, true, Sizing::Natural), SlotBasis::Grow(3.));
+    }
+
+    #[test]
+    fn pixel_and_auto_members_keep_their_size() {
+        assert_eq!(
+            basis(LayoutSize::Pixels(40.), false, Sizing::Fill),
+            SlotBasis::Fixed(80.)
+        );
+        assert_eq!(
+            basis(LayoutSize::Auto, false, Sizing::Fill),
+            SlotBasis::Content
+        );
+    }
+
+    #[test]
+    fn a_layout_that_fills_its_place_counts_every_line_of_a_member_without_a_limit() {
+        assert_eq!(natural_limit(None, Sizing::Fill), usize::MAX);
+        assert_eq!(natural_limit(None, Sizing::Natural), 12);
+        assert_eq!(natural_limit(Some(3), Sizing::Fill), 3);
+        assert_eq!(natural_limit(Some(3), Sizing::Natural), 3);
+    }
 }

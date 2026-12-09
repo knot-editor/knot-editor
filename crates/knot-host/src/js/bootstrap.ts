@@ -2773,13 +2773,19 @@ function compositeLayout(node: unknown, root: boolean, inTabs: boolean, seen: Co
   if (inTabs ? typeof title !== "string" : title !== undefined) {
     throw new TypeError("a member of tabs needs a title, and no other member has one");
   }
-  if (size !== undefined) {
+  if (size !== undefined && size !== "fit") {
     const given = record(size, "composite size must be an object");
     const names = Object.keys(given);
     const value = given[names[0] ?? ""];
     if (names.length !== 1 || (names[0] !== "weight" && names[0] !== "pixels")
       || typeof value !== "number" || !Number.isFinite(value) || value <= 0) {
-      throw new TypeError("composite size must be a positive weight or pixels");
+      throw new TypeError("composite size must be fit or a positive weight or pixels");
+    }
+  }
+  if (given.maxWidth !== undefined) {
+    const width = given.maxWidth;
+    if ((type !== "row" && type !== "column") || typeof width !== "number" || !Number.isFinite(width) || width <= 0) {
+      throw new TypeError("only a row or column has a maxWidth, a positive number");
     }
   }
   const limit = type === "tree" ? "maxRows" : "maxLines";
@@ -2800,6 +2806,7 @@ function compositeLayout(node: unknown, root: boolean, inTabs: boolean, seen: Co
     ...(size === undefined ? {} : { size }),
     ...(focused === undefined ? {} : { focused }),
     ...(title === undefined ? {} : { title }),
+    ...(given.maxWidth === undefined ? {} : { maxWidth: given.maxWidth }),
   };
   if (type === "editor" && key !== undefined) seen.editors.add(key as string);
   if (given.resize !== undefined) {
@@ -2860,6 +2867,9 @@ function compositeLayout(node: unknown, root: boolean, inTabs: boolean, seen: Co
     const children = given.children.map((child) => compositeLayout(child, false, type === "tabs", seen));
     if (children.filter((child) => child.focused === true).length > 1) {
       throw new TypeError("a composite group has one focused member");
+    }
+    if (type !== "column" && children.some((child) => child.size === "fit")) {
+      throw new TypeError("only a member of a column fits its content");
     }
     wire.children = children;
   }

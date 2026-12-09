@@ -31,6 +31,7 @@ fn limited(shown: gpui::Entity<Buffer>, line: usize, focus: bool, limit: u32) ->
         toolbar: Vec::new(),
         layout: GroupSpec {
             arrangement: Arrangement::Column,
+            max_width: None,
             members: vec![MemberSpec {
                 key: None,
                 size: LayoutSize::default(),

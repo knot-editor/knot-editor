@@ -118,7 +118,7 @@ name runs with null arguments, which native commands require. The plain
 Markdown text looks bare (raw `#` markers, ragged key column, no icons), so
 checkpoint 4 tries a tree layout.
 
-### 4. Layout sizing
+### 4. Layout sizing 🚧
 
 The tree layout was tried and rejected: it stretched across the center with
 default row styling. The target look is the HTML mockup next to this plan: a centered column, a
