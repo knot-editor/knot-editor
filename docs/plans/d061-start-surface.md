@@ -90,36 +90,17 @@ holds its `LayoutView` beside its tool windows (`sync_empty_center_view` in
 re-registration under the same ID before a window syncs keeps that window's
 old instance.
 
-### 2. Rendering and focus in the empty center 🚧
+### 2. Rendering and focus in the empty center ✅
 
-Deliverables: the empty center renders the registered `LayoutView`. Focus
-goes to its focused leaf wherever it goes to the empty center today, and the
-view keeps its state across center emptying and filling. Tab and file drops
-and opening documents or terminals behave as on the blank surface.
-
-Scope decisions: a command captured in the empty center targets its layout
-(`ProductCommandTarget::center`) rather than a tab, and is valid while the
-center stays empty. Escape in a tool window returns focus to the surface, as
-it returns to the editor otherwise; with no registration it still does
-nothing.
-
-Validation: product tests for focus after the last tab closes and in a fresh
-window, keys and line actions reaching the layout's editor, a drop onto the
-surface opening a pane, and the blank surface without a registration.
-
-Review gate: `just check`, then try it with a Try: layout in `post-init.js`
-that registers an empty-center view with a read-only buffer: close every tab,
-check focus, Enter on a line, and drop a tab onto it.
-
-**Implementation context:** `src/app/product/render.rs` (the `empty-center`
-element, `empty_focus`, `empty_center_drag_geometry`). Focus handoff lives
-where `empty_focus` is used (four sites in `src/app`). Resource and tab drops
-are tested in `src/app/product/tests/resource_drop.rs` and
-`src/app/product/tab_drag/cross_window_tests.rs`. Line actions in
-`src/app/product/tests/line_actions.rs`.
-
-**Model:** Opus. Focus routing and its invariants for fresh and emptied
-centers.
+Done: the empty center paints the registered layout view; see the empty
+center paragraph in
+[workbench and lifecycle](../architecture/workbench-and-lifecycle.md) and
+command capture in [commands](../architecture/commands.md). Escape in a tool
+window returns to it. Tests in `src/app/product/tests/empty_center.rs` and
+`resource_drop.rs` cover editor members only; trees, controls, and web views
+in the empty center go through the same paths untested. The gpui test
+platform reports no focus on clicks, so click-to-focus was checked in the
+app. Remove the `try.start` block from `post-init.js` before checkpoint 3.
 
 ### 3. `@knot/start` with the Commands section
 
