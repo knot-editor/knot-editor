@@ -79,32 +79,16 @@ optionally, so disabling `start` disables nothing else.
 
 ## Checkpoints
 
-### 1. Empty-center view registration 🚧
+### 1. Empty-center view registration ✅
 
-API shape: `placement: { location: "emptyCenter" }` on a layout view; a
-second one rejects with `EmptyCenterInUse`, and `show`, `hide`, `focus`,
-`toggle`, and `setBadge` do nothing for it.
-
-Deliverables: the `emptyCenter` placement for layout views in the API, the
-per-window `LayoutView` with `update` routing and retention, refusal of a
-second registration, and lifecycle teardown. Nothing renders it yet.
-
-Validation: Rust tests that cover registration, update to all windows and to
-one, retention for a window created later, refusal of a second registration,
-and teardown on package restart.
-
-Review gate: `just check`, and a read of the API typings.
-
-**Implementation context:** API typings in `crates/knot-host/src/js/knot.d.ts`
-(`ViewPlacement`, `ViewContent`, `ViewContribution`, and the views `update`
-doc). Registration and update handling in
-`src/app/extensions/host/handlers.rs` and `src/app/extensions/host.rs`.
-Layout views are built in `src/app/product/tools.rs`
-(`update_layout_view`, `ExtensionView::Layout`), mirrored here without the
-tool-window slot. Tests mirror `src/app/product/tests/layout_tool.rs`.
-
-**Model:** Opus. It adds per-window, lifecycle-owned state beside tool
-windows.
+Done: `placement: { location: "emptyCenter" }` on a layout view (see
+`ViewPlacement` and `registerView` in `knot.d.ts`); a second one rejects with
+`EmptyCenterInUse`, and presentation calls do nothing for it. Each window
+holds its `LayoutView` beside its tool windows (`sync_empty_center_view` in
+`src/app/product/tools.rs`), not yet rendered. Tests in
+`src/app/product/tests/empty_center.rs`. Like layout tool windows, a
+re-registration under the same ID before a window syncs keeps that window's
+old instance.
 
 ### 2. Rendering and focus in the empty center
 
