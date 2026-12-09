@@ -264,6 +264,12 @@ native_colors! {
     INPUT_BACKGROUND = "input.background", "Text fields in editor bars.", Key(EDITOR_BACKGROUND), Key(EDITOR_BACKGROUND);
     INPUT_BORDER = "input.border", "Border of a text field.", Key(BORDER), Key(BORDER);
     INPUT_FOCUSED_BORDER = "input.focused.border", "Border of the text field with focus.", Key(BORDER_HOVER), Key(BORDER_HOVER);
+    KEYCAP_BACKGROUND = "keycap.background", "The chip around each key of a key binding.", Rgba(0xffffff0d), Rgba(0x0000000a);
+    KEYCAP_BORDER = "keycap.border", "Border of a key chip.", Key(BORDER), Rgb(0xd3d5db);
+    KEYCAP_FOREGROUND = "keycap.foreground", "The key in a key chip.", Key(TEXT_MUTED), Key(TEXT_MUTED);
+    LAUNCHER_ICON = "launcher.icon", "Icons that choose no color in a launcher-style tree.", Key(TEXT_ACCENT), Key(TEXT_ACCENT);
+    LAUNCHER_SECTION_FOREGROUND = "launcher.section.foreground", "Section titles of a launcher-style tree.", Key(TEXT_MUTED), Key(TEXT_MUTED);
+    LAUNCHER_SELECTED_BACKGROUND = "launcher.selected.background", "The selected row of a launcher-style tree.", Rgba(0xffffff1a), Rgba(0x00000012);
     LIST_GROUP_BACKGROUND = "list.group.background", "Group headers in trees.", Rgb(0x2b2d30), Rgb(0xf7f8fa);
     LIST_MATCH_FOREGROUND = "list.match.foreground", "Characters a filter query matched in a list row.", Key(TEXT_ACCENT), Key(TEXT_ACCENT);
     LIST_HOVER_BACKGROUND = "list.hover.background", "A list or tree row under the pointer.", Rgb(0x35373b), Rgb(0xf2f3f6);

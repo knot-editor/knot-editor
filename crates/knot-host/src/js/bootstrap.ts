@@ -2105,6 +2105,7 @@ export async function registerView(contribution: unknown) {
     ? { kind: "container" }
     : record(value.content, "view content must be an object");
   let provider: { getChildren: Fn } | null = null;
+  let style = "standard";
   if (content.kind === "container" && value.content !== undefined) {
     throw new TypeError("view content kind must be \"tree\" or \"layout\"");
   }
@@ -2114,6 +2115,12 @@ export async function registerView(contribution: unknown) {
       throw new TypeError("tree provider requires a getChildren method");
     }
     provider = candidate as { getChildren: Fn };
+    if (content.style !== undefined) {
+      style = string(content.style, "tree style must be text");
+      if (style !== "standard" && style !== "launcher") {
+        throw new TypeError("tree style must be \"standard\" or \"launcher\"");
+      }
+    }
   } else if (content.kind !== "layout" && content.kind !== "container") {
     throw new TypeError("view content kind must be \"tree\" or \"layout\"");
   }
@@ -2180,6 +2187,7 @@ export async function registerView(contribution: unknown) {
     newTab,
     drop,
     embedded ? 1 : 0,
+    style,
   ));
   const owned = ownership(() => treeProviders.delete(registration),
     () => request("unregisterView", registration));

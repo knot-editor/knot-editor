@@ -68,6 +68,15 @@ pub(crate) mod list {
     pub(crate) const DETAIL_MAX_WIDTH: f32 = 560.;
     /// A tree group header.
     pub(crate) const GROUP_ROW_HEIGHT: f32 = 20.;
+    /// A row of a launcher-style tree.
+    pub(crate) const LAUNCHER_ROW_HEIGHT: f32 = 30.;
+    /// A section title of a launcher-style tree, with room above it that
+    /// sets it off from the section before.
+    pub(crate) const SECTION_ROW_HEIGHT: f32 = 34.;
+    /// The text size of a launcher-style tree's section titles.
+    pub(crate) const SECTION_TEXT_SIZE: f32 = 11.;
+    /// The text size of a key chip.
+    pub(crate) const KEYCAP_TEXT_SIZE: f32 = 11.;
     /// The gap between a list's edge and its rounded selection.
     pub(crate) const ROW_INSET: f32 = 4.;
     /// A tree row's content inset from the list's edge and the indent per depth level.

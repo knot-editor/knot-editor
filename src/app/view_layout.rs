@@ -21,7 +21,6 @@ use super::icons::{AppIcon, Spinner, ref_definition};
 use super::layout_sizes;
 use super::model::Buffer;
 use super::theme::{color, theme};
-use super::tokens;
 use super::tree_view::TreeView;
 use super::view_controls::{ControlItem, ControlsView};
 use super::view_tree::{ViewKind, ViewNode, ViewTree as _};
@@ -472,10 +471,7 @@ impl Leaf {
         };
         match self {
             Self::Editor(view) => lines(view),
-            Self::Tree(view) => {
-                let rows = view.read(cx).row_count().min(limit);
-                rows as f32 * tokens::list::ROW_HEIGHT * zoom::factor(cx)
-            }
+            Self::Tree(view) => view.read(cx).natural_height(limit) * zoom::factor(cx),
             // A web view has no height of its own.
             Self::Web(_) => 0.,
         }

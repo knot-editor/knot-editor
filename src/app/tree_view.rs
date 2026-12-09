@@ -21,10 +21,12 @@ use knot_protocol::{
 
 mod drag;
 mod edit;
+mod style;
 use drag::DragState;
 pub(crate) use drag::TreeDrag;
 use edit::TreeEdit;
 pub(crate) use edit::{EditSession, EditTarget};
+pub(crate) use style::TreeStyle;
 
 use super::TREE_KEY_CONTEXT;
 use super::icons::{AppIcon, Spinner, icon_definition, ref_definition};
@@ -223,6 +225,7 @@ pub(crate) struct TreeView {
     /// A row to bring into view once the list knows the rows it indexes.
     pending_scroll: Option<usize>,
     drag: DragState,
+    style: TreeStyle,
 }
 
 impl TreeView {
@@ -256,6 +259,15 @@ impl TreeView {
             row_keys: Vec::new(),
             pending_scroll: None,
             drag: DragState::default(),
+            style: TreeStyle::default(),
+        }
+    }
+
+    /// Set how the tree draws its rows.
+    pub(crate) fn set_style(&mut self, style: TreeStyle, cx: &mut Context<Self>) {
+        if self.style != style {
+            self.style = style;
+            cx.notify();
         }
     }
 
@@ -964,8 +976,29 @@ impl TreeView {
     }
 
     /// The rows the tree shows, before scrolling.
+    #[cfg(any(test, feature = "test-support"))]
     pub(crate) fn row_count(&self) -> usize {
         self.visible_rows().len()
+    }
+
+    /// The height of the first `limit` rows at 100% zoom; a row with detail
+    /// text counts as its least height.
+    pub(crate) fn natural_height(&self, limit: usize) -> f32 {
+        self.visible_rows()
+            .iter()
+            .take(limit)
+            .map(|row| match row {
+                VisibleRow::Item { item, .. } if item.detail.is_some() => {
+                    tokens::list::TWO_LINE_ROW_HEIGHT
+                }
+                VisibleRow::Item { item, .. } => {
+                    self.style
+                        .row(item.kind == TreeItemKind::Group, false, false)
+                        .height
+                }
+                VisibleRow::Draft { .. } | VisibleRow::Status { .. } => tokens::list::ROW_HEIGHT,
+            })
+            .sum()
     }
 
     #[cfg(any(test, feature = "test-support"))]
@@ -1537,6 +1570,7 @@ impl Render for TreeView {
             crate::app::product::unavailable_for_view(&self.window, &self.view_id, cx);
         let can_drop = self.takes_drops();
         let highlight = theme(cx).paint_color(color::LIST_SELECTED_BACKGROUND);
+        let style = self.style;
         let list = list(self.list.clone(), move |index, _, cx| {
             let theme = theme(cx);
             match &rows[index] {
@@ -1562,6 +1596,7 @@ impl Render for TreeView {
                     let is_selected = selected.as_deref() == Some(&item.id);
                     let decoration = row_decoration(item, cx);
                     let is_group = item.kind == TreeItemKind::Group;
+                    let look = style.row(is_group, is_selected, item.muted);
                     let row_action_focus = action_focus.as_ref().and_then(|focus| {
                         (focus.row.as_deref() == Some(item.id.as_str())).then_some(focus.index)
                     });
@@ -1656,7 +1691,7 @@ impl Render for TreeView {
                         .debug_selector(move || format!("extension-tree-row-{index}"))
                         .w_full()
                         .overflow_hidden()
-                        .rounded(crate::app::zoom::rems(tokens::radius::SM))
+                        .rounded(crate::app::zoom::rems(look.radius))
                         .pl(crate::app::zoom::rems(
                             tokens::list::TREE_INSET - tokens::list::ROW_INSET
                                 + *depth as f32 * tokens::list::TREE_INDENT,
@@ -1678,27 +1713,23 @@ impl Render for TreeView {
                         .when(!has_detail, |row| {
                             row.items_center()
                                 .py_0p5()
-                                .h(crate::app::zoom::rems(tokens::list::ROW_HEIGHT))
+                                .h(crate::app::zoom::rems(look.height))
                         })
-                        .when(is_group, |row| {
-                            row.bg(theme.paint_color(color::LIST_GROUP_BACKGROUND))
-                                .text_color(theme.paint_color(color::TEXT_MUTED))
-                                .text_xs()
-                                .h(crate::app::zoom::rems(tokens::list::GROUP_ROW_HEIGHT))
-                                .py_0()
+                        .when(is_group, |row| row.text_xs().py_0())
+                        // A section title sits at the bottom of its row, below
+                        // the room that sets it off from the section before.
+                        .when(look.section_title, |row| {
+                            row.items_end()
+                                .pb(crate::app::zoom::rems(4.))
+                                .text_size(crate::app::zoom::rems(tokens::list::SECTION_TEXT_SIZE))
+                                .font_weight(FontWeight::SEMIBOLD)
                         })
-                        .when(item.muted && !is_selected, |row| {
-                            row.text_color(theme.paint_color(color::TEXT_MUTED))
+                        .when_some(look.background, |row, key| row.bg(theme.paint_color(key)))
+                        .when_some(look.foreground, |row, key| {
+                            row.text_color(theme.paint_color(key))
                         })
-                        .when(is_selected, |row| {
-                            row.bg(theme.paint_color(color::LIST_SELECTED_BACKGROUND))
-                                .text_color(theme.paint_color(color::LIST_SELECTED_FOREGROUND))
-                        })
-                        // A selected row keeps its highlight while hovered.
-                        .when(!is_selected, |row| {
-                            row.hover(|style| {
-                                style.bg(theme.paint_color(color::LIST_HOVER_BACKGROUND))
-                            })
+                        .when_some(look.hover, |row, key| {
+                            row.hover(|style| style.bg(theme.paint_color(key)))
                         })
                         .child(first_line(
                             Self::disclosure(item, expanded.contains(&item.id), cx)
@@ -1709,8 +1740,9 @@ impl Render for TreeView {
                             if item.loading {
                                 Some(Spinner.into_any_element())
                             } else {
-                                Self::icon(item, expanded.contains(&item.id), cx)
-                                    .map(IntoElement::into_any_element)
+                                Self::icon(item, expanded.contains(&item.id), cx).map(|icon| {
+                                    icon.tinted(look.icon.map(str::to_owned)).into_any_element()
+                                })
                             }
                             .map(|icon| {
                                 // The icon of a card is larger than text.
@@ -1744,6 +1776,9 @@ impl Render for TreeView {
                                                 ranges,
                                                 theme.paint_color(color::LIST_MATCH_FOREGROUND),
                                             ))
+                                        }
+                                        (None, None) if look.section_title => {
+                                            div().truncate().child(item.label.to_uppercase())
                                         }
                                         (None, None) => div().truncate().child(item.label.clone()),
                                     }
@@ -1810,7 +1845,23 @@ impl Render for TreeView {
                             *selected_bounds.borrow_mut() = Some((id, bounds));
                         });
                     }
-                    if let Some(status) = item.status_text.clone() {
+                    if let Some(status) = item.status_text.as_deref().filter(|_| look.keycaps) {
+                        row = row.child(first_line(
+                            div()
+                                .flex_shrink_0()
+                                .flex()
+                                .flex_row()
+                                .gap(crate::app::zoom::rems(4.))
+                                .children(style::keycaps(status).into_iter().enumerate().map(
+                                    |(key_index, key)| {
+                                        keycap(key, cx).debug_selector(move || {
+                                            format!("extension-tree-keycap-{index}-{key_index}")
+                                        })
+                                    },
+                                ))
+                                .into_any_element(),
+                        ));
+                    } else if let Some(status) = item.status_text.clone() {
                         row = row.child(first_line(
                             div()
                                 .flex_shrink_0()
@@ -2019,6 +2070,24 @@ impl Render for TreeView {
 mod tests;
 
 /// The decoration the application paints on `item`'s resource, if any.
+/// One key of a binding, drawn as a key cap: a bordered chip whose bottom
+/// edge is heavier.
+fn keycap(key: &str, cx: &App) -> Div {
+    let theme = theme(cx);
+    div()
+        .px(crate::app::zoom::rems(6.))
+        .py(crate::app::zoom::rems(2.))
+        .border_1()
+        .border_b_2()
+        .rounded(crate::app::zoom::rems(tokens::radius::SM))
+        .border_color(theme.paint_color(color::KEYCAP_BORDER))
+        .bg(theme.paint_color(color::KEYCAP_BACKGROUND))
+        .text_color(theme.paint_color(color::KEYCAP_FOREGROUND))
+        .text_size(crate::app::zoom::rems(tokens::list::KEYCAP_TEXT_SIZE))
+        .line_height(relative(1.))
+        .child(key.to_owned())
+}
+
 fn row_decoration(item: &TreeItem, cx: &App) -> Option<ResolvedDecoration> {
     let resource = knot_model::resource::ResourceUri::parse(item.resource.as_deref()?).ok()?;
     cx.try_global::<ApplicationResourceDecorations>()?

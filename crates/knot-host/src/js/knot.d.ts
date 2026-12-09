@@ -836,6 +836,18 @@ declare module "knot" {
     readonly "input.border"?: string;
     /** Border of the text field with focus. */
     readonly "input.focused.border"?: string;
+    /** The chip around each key of a key binding. */
+    readonly "keycap.background"?: string;
+    /** Border of a key chip. */
+    readonly "keycap.border"?: string;
+    /** The key in a key chip. */
+    readonly "keycap.foreground"?: string;
+    /** Icons that choose no color in a launcher-style tree. */
+    readonly "launcher.icon"?: string;
+    /** Section titles of a launcher-style tree. */
+    readonly "launcher.section.foreground"?: string;
+    /** The selected row of a launcher-style tree. */
+    readonly "launcher.selected.background"?: string;
     /** Group headers in trees. */
     readonly "list.group.background"?: string;
     /** A list or tree row under the pointer. */
@@ -2869,8 +2881,18 @@ declare module "knot" {
    * provider; a layout tool window starts empty and is replaced with update.
    */
   export type ViewContent =
-    | Readonly<{ kind: "tree"; provider: TreeDataProvider }>
+    | Readonly<{ kind: "tree"; provider: TreeDataProvider; style?: TreeStyle }>
     | Readonly<{ kind: "layout" }>;
+  /**
+   * How a tree draws its rows. `standard`, the default, suits tool windows.
+   * `launcher` suits a short list of entries to pick from, such as a start
+   * page: groups are small uppercase section titles, `statusText` is read
+   * as a key binding formatted by `commands.list` and shows one chip per
+   * key, the selection is a soft rounded fill, and icons that choose
+   * no color take `launcher.icon`. Its colors are the `launcher.*` and
+   * `keycap.*` theme keys.
+   */
+  export type TreeStyle = "standard" | "launcher";
   /** One lifecycle-owned native view definition. */
   export interface ViewContribution {
     /** Stable, unique, namespaced identity; `knot.` is reserved. */

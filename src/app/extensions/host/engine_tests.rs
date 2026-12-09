@@ -3044,7 +3044,7 @@ fn install_semantic_providers(
                         collapsibleState: parentId === null ? "expanded" : "none",
                       }];
                     },
-                  } },
+                  }, style: "launcher" },
                 });
                 globalThis.completionProvider = await knot.completionContract.serve(
                   {
@@ -3078,6 +3078,7 @@ fn install_semantic_providers(
             drop: None,
             embedded: false,
             empty_center: false,
+            style: crate::app::tree_view::TreeStyle::Launcher,
         })
     );
     pool.respond(HostResponse {

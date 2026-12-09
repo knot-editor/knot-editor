@@ -1617,6 +1617,8 @@ pub(crate) struct TreeArguments {
     pub embedded: bool,
     /// Whether the view shows in the empty center instead of a tool window.
     pub empty_center: bool,
+    /// How a tree draws its rows.
+    pub style: crate::app::tree_view::TreeStyle,
 }
 impl HostArguments for TreeArguments {
     fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
@@ -1653,6 +1655,11 @@ impl HostArguments for TreeArguments {
             drop: reader.optional_text(10, "view drop command must be text or null")?,
             embedded: reader.integer(11)? != 0,
             empty_center,
+            style: match reader.text(12, "tree style must be text")?.as_str() {
+                "standard" => crate::app::tree_view::TreeStyle::Standard,
+                "launcher" => crate::app::tree_view::TreeStyle::Launcher,
+                _ => return Err(DecodeError::Type("invalid tree style")),
+            },
         })
     }
 }
