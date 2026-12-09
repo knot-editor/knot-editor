@@ -62,6 +62,7 @@ fn item(id: &str, label: &str, kind: TreeItemKind, actions: Vec<TreeAction>) -> 
         command: Some("example.activate".into()),
         arguments: CommandArgumentValue::Null,
         kind,
+        selectable: true,
         muted: false,
         status_text: Some("M".into()),
         badge: Some("warning".to_owned()),
@@ -168,6 +169,7 @@ fn stale_and_disposed_tree_responses_are_ignored(cx: &mut TestAppContext) {
                     command: None,
                     arguments: knot_protocol::CommandArgumentValue::Null,
                     kind: knot_protocol::TreeItemKind::Item,
+                    selectable: true,
                     muted: false,
                     status_text: None,
                     badge: None,
@@ -517,6 +519,64 @@ fn arrow_keys_move_selection_across_visible_rows(cx: &mut TestAppContext) {
         tree.invalidate(registration, None, cx).unwrap();
     });
     assert_eq!(press("up", cx).as_deref(), Some("a"));
+}
+
+#[gpui::test]
+fn arrows_skip_unselectable_rows_and_hand_back_the_edges(cx: &mut TestAppContext) {
+    let registration = TreeProviderRegistrationId::new(9);
+    let tree = tree(cx);
+    let generation = tree.update(cx, |tree, cx| {
+        tree.register_provider("example.git", owner(registration), Vec::new(), cx)
+            .unwrap();
+        tree.root_generation()
+    });
+    let view = cx.read(|cx| tree.read(cx).instance_id());
+    let unselectable = |id: &str| TreeItem {
+        selectable: false,
+        ..item(id, id, TreeItemKind::Item, Vec::new())
+    };
+    tree.update(cx, |tree, cx| {
+        assert!(tree.apply_response(
+            response(
+                registration,
+                view,
+                None,
+                generation,
+                vec![
+                    unselectable("title"),
+                    item("a", "a", TreeItemKind::Item, Vec::new()),
+                    unselectable("gap"),
+                    item("b", "b", TreeItemKind::Item, Vec::new()),
+                ],
+            ),
+            cx,
+        ));
+    });
+    let selected = |cx: &mut TestAppContext| cx.read(|cx| tree.read(cx).selected.clone());
+    assert!(press(&tree, "down", cx));
+    assert_eq!(selected(cx).as_deref(), Some("a"));
+    assert!(press(&tree, "down", cx));
+    assert_eq!(selected(cx).as_deref(), Some("b"));
+    assert!(!press(&tree, "down", cx), "the last row hands Down back");
+    assert_eq!(selected(cx).as_deref(), Some("b"));
+    assert!(press(&tree, "up", cx));
+    assert!(!press(&tree, "up", cx), "the first row hands Up back");
+    assert_eq!(selected(cx).as_deref(), Some("a"));
+
+    // Clicking an unselectable row selects nothing.
+    tree.update(cx, |tree, cx| {
+        tree.activate("title", TreeGesture::Click, cx)
+    });
+    assert_eq!(selected(cx).as_deref(), Some("a"));
+
+    // Entering from a neighbor selects the last or first selectable row.
+    assert!(tree.update(cx, |tree, cx| tree.select_edge(true, cx)));
+    assert_eq!(selected(cx).as_deref(), Some("b"));
+    assert!(tree.update(cx, |tree, cx| tree.select_edge(false, cx)));
+    assert_eq!(selected(cx).as_deref(), Some("a"));
+
+    let empty = cx.new(|cx| TreeView::new("example.git", "1", cx));
+    assert!(!empty.update(cx, |tree, cx| tree.select_edge(false, cx)));
 }
 
 #[gpui::test]

@@ -341,6 +341,21 @@ impl Workbench {
         self.command_view(self.focused_pane()?.active_tab())
     }
 
+    /// The views and focus of the layout the focused tab shows, if it shows
+    /// one.
+    pub(crate) fn focused_layout(&self) -> Option<std::rc::Rc<crate::app::view_layout::Shared>> {
+        match self
+            .views
+            .get(&self.focused_pane()?.active_tab().presentation())?
+        {
+            PresentationView::Composite(_, target, _) => Some(target.shared()),
+            PresentationView::Tool(ToolContent::Extension(ExtensionView::Layout(_, target))) => {
+                target.shared()
+            }
+            _ => None,
+        }
+    }
+
     pub(crate) fn tool_content(&self, id: ToolFrameId) -> Option<&ToolContent> {
         match self.views.get(&self.tool(id)?.presentation)? {
             PresentationView::Tool(content) => Some(content),

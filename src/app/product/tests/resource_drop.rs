@@ -25,6 +25,7 @@ fn row(id: &str, resource: Option<&str>) -> TreeItem {
         command: None,
         arguments: CommandArgumentValue::Null,
         kind: TreeItemKind::Item,
+        selectable: true,
         muted: false,
         status_text: None,
         badge: None,

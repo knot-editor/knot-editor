@@ -500,6 +500,10 @@ pub struct TreeItem {
     pub arguments: CommandArgumentValue,
     #[serde(default)]
     pub kind: TreeItemKind,
+    /// The row can take the selection; arrows skip a row that cannot, and
+    /// clicking it selects nothing.
+    #[serde(default = "selectable")]
+    pub selectable: bool,
     /// Paint the row dimmed, as for an ignored file.
     #[serde(default)]
     pub muted: bool,
@@ -526,6 +530,10 @@ pub struct TreeItem {
     /// be dropped onto the editor area, which opens it.
     #[serde(default)]
     pub resource: Option<String>,
+}
+
+fn selectable() -> bool {
+    true
 }
 
 /// Native content a contributed view definition provides in each window.

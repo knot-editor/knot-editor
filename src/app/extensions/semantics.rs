@@ -760,6 +760,7 @@ mod tests {
                         command: None,
                         arguments: knot_protocol::CommandArgumentValue::Null,
                         kind: knot_protocol::TreeItemKind::Item,
+                        selectable: true,
                         muted: false,
                         status_text: None,
                         badge: None,

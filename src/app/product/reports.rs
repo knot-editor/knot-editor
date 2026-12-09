@@ -76,6 +76,7 @@ impl KnotWindow {
         let layout = GroupSpec {
             arrangement: Arrangement::Column,
             max_width: None,
+            continuous: false,
             members: vec![MemberSpec {
                 key: None,
                 size: Default::default(),

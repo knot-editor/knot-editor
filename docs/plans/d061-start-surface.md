@@ -137,7 +137,7 @@ the center: the mockup's top margin has no spacer member yet. The 1px line
 between members always shows; checkpoint 6 should let the start surface drop
 it.
 
-### 5. Tree navigation
+### 5. Tree navigation 🚧
 
 Deliverables: group rows can be non-selectable, so arrows skip them. Trees hand
 Up at the first row and Down at the last to their parent. A column with

@@ -32,6 +32,7 @@ fn limited(shown: gpui::Entity<Buffer>, line: usize, focus: bool, limit: u32) ->
         layout: GroupSpec {
             arrangement: Arrangement::Column,
             max_width: None,
+            continuous: false,
             members: vec![MemberSpec {
                 key: None,
                 size: LayoutSize::default(),

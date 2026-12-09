@@ -240,6 +240,9 @@ pub(crate) struct GroupSpec {
     /// The widest the group is, centered in its place, in the units of
     /// `pixels`.
     pub max_width: Option<f32>,
+    /// Arrows past the first or last row of a tree member of this column
+    /// move to the tree member before or after it.
+    pub continuous: bool,
     pub members: Vec<MemberSpec>,
 }
 
@@ -672,6 +675,7 @@ struct Group {
     arrangement: Arrangement,
     /// The widest the group is, centered in its place.
     max_width: Option<f32>,
+    continuous: bool,
     members: Vec<Member>,
     /// The member tabs show.
     active: usize,
@@ -807,6 +811,7 @@ impl Group {
             sizing,
             arrangement: spec.arrangement,
             max_width: spec.max_width,
+            continuous: spec.continuous,
             members,
             active: named.or(active).unwrap_or(0),
         }
@@ -941,6 +946,30 @@ impl Group {
             }
         }
         leaves
+    }
+
+    /// Add to `chains` the layout-order indices of the tree members of each
+    /// continuous column beneath this group, this one included, whose views
+    /// start at index `start`. Returns how many views are beneath it.
+    fn tree_chains(&self, start: usize, chains: &mut Vec<Vec<usize>>, cx: &App) -> usize {
+        let mut index = start;
+        let mut chain = Vec::new();
+        for member in &self.members {
+            match &member.content {
+                Content::Leaf(leaf) => {
+                    if matches!(leaf, Leaf::Tree(_)) {
+                        chain.push(index);
+                    }
+                    index += 1;
+                }
+                Content::Group(group) => index += group.read(cx).0.tree_chains(index, chains, cx),
+                Content::Connector(_) | Content::Controls(_) => {}
+            }
+        }
+        if self.continuous {
+            chains.push(chain);
+        }
+        index - start
     }
 
     /// The nested groups beneath this one in layout order, this one's
@@ -1287,6 +1316,8 @@ impl Render for GroupView {
 pub(crate) struct Shared {
     leaves: RefCell<Rc<[Leaf]>>,
     focused: Cell<usize>,
+    /// The layout-order indices of the trees of each continuous column.
+    chains: RefCell<Vec<Vec<usize>>>,
 }
 
 impl Shared {
@@ -1296,6 +1327,40 @@ impl Shared {
 
     pub(crate) fn focused_leaf(&self) -> Leaf {
         self.leaves.borrow()[self.focused.get()].clone()
+    }
+
+    /// Give focus to the nearest tree before the focused one, or after it
+    /// when `forward`, in their continuous column, selecting that tree's
+    /// last or first row. Trees with no row to select are passed over.
+    /// Returns whether a tree took focus.
+    pub(crate) fn step_tree(&self, forward: bool, cx: &mut App) -> bool {
+        let candidates = chain_steps(&self.chains.borrow(), self.focused.get(), forward);
+        let leaves = self.leaves();
+        let found = candidates.into_iter().find(|index| match &leaves[*index] {
+            Leaf::Tree(tree) => tree.update(cx, |tree, cx| tree.select_edge(!forward, cx)),
+            _ => false,
+        });
+        if let Some(index) = found {
+            self.focused.set(index);
+        }
+        found.is_some()
+    }
+}
+
+/// The trees an arrow leaving the tree at `focused` may move to, nearest
+/// first: those before it in its continuous column, or after it when
+/// `forward`.
+fn chain_steps(chains: &[Vec<usize>], focused: usize, forward: bool) -> Vec<usize> {
+    let Some((chain, position)) = chains.iter().find_map(|chain| {
+        let position = chain.iter().position(|index| *index == focused)?;
+        Some((chain, position))
+    }) else {
+        return Vec::new();
+    };
+    if forward {
+        chain[position + 1..].to_vec()
+    } else {
+        chain[..position].iter().rev().copied().collect()
     }
 }
 
@@ -1345,12 +1410,15 @@ impl Layout {
         let hosted = hosted_ids(&leaves, cx);
         let placement = Rc::new(());
         place_web_views(&leaves, &placement, cx);
+        let mut chains = Vec::new();
+        root.tree_chains(0, &mut chains, cx);
         Self {
             root,
             run,
             shared: Rc::new(Shared {
                 leaves: RefCell::new(leaves),
                 focused: Cell::new(focused),
+                chains: RefCell::new(chains),
             }),
             hosted,
             focus_subscriptions: Vec::new(),
@@ -1407,6 +1475,9 @@ impl Layout {
         }
         place_web_views(&leaves, &self.placement, cx);
         self.hosted = hosted_ids(&leaves, cx);
+        let mut chains = Vec::new();
+        self.root.tree_chains(0, &mut chains, cx);
+        *self.shared.chains.borrow_mut() = chains;
         *self.shared.leaves.borrow_mut() = leaves;
         self.shared.focused.set(index);
         self.focus_subscriptions.clear();
@@ -1777,7 +1848,7 @@ pub(crate) fn toolbar(
 
 #[cfg(test)]
 mod tests {
-    use super::{LayoutSize, Sizing, SlotBasis, natural_limit, slot_basis};
+    use super::{LayoutSize, Sizing, SlotBasis, chain_steps, natural_limit, slot_basis};
 
     fn basis(size: LayoutSize, row: bool, sizing: Sizing) -> SlotBasis {
         slot_basis(size, row, sizing, |pixels| pixels * 2., || 90.)
@@ -1822,5 +1893,17 @@ mod tests {
         assert_eq!(natural_limit(None, Sizing::Natural), 12);
         assert_eq!(natural_limit(Some(3), Sizing::Fill), 3);
         assert_eq!(natural_limit(Some(3), Sizing::Natural), 3);
+    }
+
+    #[test]
+    fn an_arrow_leaving_a_tree_moves_through_the_trees_of_its_continuous_column() {
+        let chains = [vec![0, 2, 5], vec![3, 4]];
+        assert_eq!(chain_steps(&chains, 2, true), [5]);
+        assert_eq!(chain_steps(&chains, 5, false), [2, 0]);
+        assert!(chain_steps(&chains, 0, false).is_empty());
+        assert!(chain_steps(&chains, 5, true).is_empty());
+        assert_eq!(chain_steps(&chains, 3, true), [4]);
+        // A tree outside any continuous column keeps the arrow.
+        assert!(chain_steps(&chains, 1, true).is_empty());
     }
 }

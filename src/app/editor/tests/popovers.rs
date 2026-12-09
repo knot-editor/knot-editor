@@ -60,6 +60,7 @@ fn open(
                 layout: GroupSpec {
                     arrangement: Arrangement::Column,
                     max_width: None,
+                    continuous: false,
                     members: vec![MemberSpec {
                         key: None,
                         size: LayoutSize::default(),
@@ -223,6 +224,7 @@ fn a_toolbar_adds_its_height(cx: &mut TestAppContext) {
                 layout: GroupSpec {
                     arrangement: Arrangement::Column,
                     max_width: None,
+                    continuous: false,
                     members: vec![MemberSpec {
                         key: None,
                         size: LayoutSize::default(),

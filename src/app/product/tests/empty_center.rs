@@ -67,6 +67,30 @@ await commands.register("center.fit", async () => {
     },
   });
 });
+const embeddedTree = (id, rows) => workbench.registerView({
+  id, title: id, embedded: true,
+  content: { kind: "tree", provider: { getChildren: (parentId) => (parentId === null ? rows : []) } },
+});
+const row = (id, extra = {}) => ({ id, label: id, collapsibleState: "none", ...extra });
+await commands.register("center.trees", async () => {
+  const one = await embeddedTree("center.one", [row("title", { selectable: false }), row("a"), row("b")]);
+  const empty = await embeddedTree("center.empty", []);
+  const two = await embeddedTree("center.two", [row("c")]);
+  const three = await embeddedTree("center.three", [row("d")]);
+  const buffer = await buffers.create({ readOnly: true });
+  await start.update({
+    layout: {
+      type: "column", navigation: "continuous",
+      children: [
+        { type: "tree", view: one },
+        { type: "editor", buffer },
+        { type: "tree", view: empty },
+        { type: "tree", view: two },
+        { type: "tree", view: three },
+      ],
+    },
+  });
+});
 await commands.register("center.present", async () => {
   await start.show();
   await start.focus();
@@ -97,6 +121,12 @@ await commands.register("center.invalid", async () => {
   await rejected(() => start.update({
     layout: { type: "column", maxWidth: -1, children: [{ type: "editor", buffer }] },
   }), "negative maxWidth");
+  await rejected(() => start.update({
+    layout: { type: "row", navigation: "continuous", children: [{ type: "editor", buffer }] },
+  }), "navigation on a row");
+  await rejected(() => start.update({
+    layout: { type: "column", navigation: "wrap", children: [{ type: "editor", buffer }] },
+  }), "unknown navigation");
 });
 await commands.register("center.dispose", async () => {
   await start[Symbol.asyncDispose]();
@@ -570,4 +600,62 @@ fn a_centered_column_of_fit_members_stacks_them_at_their_natural_height(cx: &mut
             assert_eq!(editor.max_scroll_rows(), 0.);
         }
     });
+}
+
+#[gpui::test]
+fn arrows_cross_the_trees_of_a_continuous_column(cx: &mut TestAppContext) {
+    use crate::app::tree_view::TreeView;
+    use crate::app::view_layout::Leaf;
+
+    let fixture = start(cx);
+    run(&fixture, "center.trees", cx);
+    close_tab(&fixture.window, fixture.native_window, cx);
+    let view = center(&fixture.window, cx);
+    let trees: Vec<Entity<TreeView>> = cx.read(|cx| {
+        view.read(cx)
+            .leaves()
+            .into_iter()
+            .filter_map(|leaf| match leaf {
+                Leaf::Tree(tree) => Some(tree),
+                _ => None,
+            })
+            .collect()
+    });
+    let [one, _, two, three] = trees.as_slice() else {
+        panic!("four trees");
+    };
+    wait_for_api_condition(cx, |cx| {
+        [one, two, three]
+            .iter()
+            .all(|tree| tree.read(cx).row_count() > 0)
+    });
+    cx.refresh().unwrap();
+    settle(cx);
+    let state = |cx: &mut TestAppContext| {
+        let tree = [one, two, three]
+            .into_iter()
+            .position(|tree| {
+                let handle = cx.read(|cx| tree.focus_handle(cx));
+                focused(&handle, fixture.native_window, cx)
+            })
+            .expect("a tree has focus");
+        let selected = cx.read(|cx| [one, two, three][tree].read(cx).selected_item_id());
+        (tree, selected.unwrap_or_default())
+    };
+    let step = |key: &str, cx: &mut TestAppContext| {
+        press(&fixture, key, cx);
+        state(cx)
+    };
+    assert_eq!(state(cx), (0, String::new()));
+    // The title cannot be selected.
+    assert_eq!(step("down", cx), (0, "a".into()));
+    assert_eq!(step("down", cx), (0, "b".into()));
+    // The editor and the empty tree are passed over.
+    assert_eq!(step("down", cx), (1, "c".into()));
+    assert_eq!(step("down", cx), (2, "d".into()));
+    assert_eq!(step("down", cx), (2, "d".into()));
+    assert_eq!(step("up", cx), (1, "c".into()));
+    assert_eq!(step("up", cx), (0, "b".into()));
+    assert_eq!(step("up", cx), (0, "a".into()));
+    assert_eq!(step("up", cx), (0, "a".into()));
 }

@@ -496,6 +496,7 @@ function treeItem(value: unknown) {
     command: optionalText(value.command),
     arguments: value.arguments === undefined ? null : validateJsonValue(value.arguments),
     kind: kind === null ? "item" : kind,
+    selectable: value.selectable == null ? true : flag(value.selectable, "tree item selectable must be a boolean"),
     muted: value.muted == null ? false : flag(value.muted, "tree item muted must be a boolean"),
     bold: value.bold == null ? false : flag(value.bold, "tree item bold must be a boolean"),
     loading: value.loading == null ? false : flag(value.loading, "tree item loading must be a boolean"),
@@ -2788,6 +2789,9 @@ function compositeLayout(node: unknown, root: boolean, inTabs: boolean, seen: Co
       throw new TypeError("only a row or column has a maxWidth, a positive number");
     }
   }
+  if (given.navigation !== undefined && (type !== "column" || given.navigation !== "continuous")) {
+    throw new TypeError("only a column has a navigation, which is continuous");
+  }
   const limit = type === "tree" ? "maxRows" : "maxLines";
   for (const name of ["maxLines", "maxRows"]) {
     if (given[name] === undefined) continue;
@@ -2807,6 +2811,7 @@ function compositeLayout(node: unknown, root: boolean, inTabs: boolean, seen: Co
     ...(focused === undefined ? {} : { focused }),
     ...(title === undefined ? {} : { title }),
     ...(given.maxWidth === undefined ? {} : { maxWidth: given.maxWidth }),
+    ...(given.navigation === undefined ? {} : { navigation: given.navigation }),
   };
   if (type === "editor" && key !== undefined) seen.editors.add(key as string);
   if (given.resize !== undefined) {

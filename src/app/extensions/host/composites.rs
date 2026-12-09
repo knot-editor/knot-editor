@@ -87,8 +87,19 @@ pub(crate) struct LayoutWire {
     /// The widest a row or column is, centered in its place.
     #[serde(default)]
     max_width: Option<f32>,
+    /// How arrows move between the trees of a column.
+    #[serde(default)]
+    navigation: Option<NavigationWire>,
     #[serde(flatten)]
     content: ContentWire,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+enum NavigationWire {
+    /// Past a tree's first or last row, arrows move to the tree member
+    /// before or after it.
+    Continuous,
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq)]
@@ -175,7 +186,8 @@ impl LayoutWire {
     /// The root of a layout is a row or column with at least one view
     /// beneath it, at most one member asking for focus per group, sizes that
     /// are positive and finite, `fit` only in a column, a maximum width that
-    /// is positive and finite and only on a row or column, a title on exactly the members of tabs, keys
+    /// is positive and finite and only on a row or column, a navigation only
+    /// on a column, a title on exactly the members of tabs, keys
     /// that are not empty and name one member each, and connectors that join
     /// two editors by key and have no key, focus, or tabs of their own,
     /// controls that have no key, size, focus, or tabs either and are not
@@ -215,6 +227,9 @@ impl LayoutWire {
                     ))
             {
                 return Err("only a row or column has a maxWidth, a positive number");
+            }
+            if node.navigation.is_some() && !matches!(node.content, ContentWire::Column { .. }) {
+                return Err("only a column has a navigation");
             }
             match (in_tabs, &node.title) {
                 (true, None) => return Err("a composite tab needs a title"),
@@ -304,6 +319,7 @@ impl LayoutWire {
             Some((arrangement, children)) => ContentSpec::Group(GroupSpec {
                 arrangement,
                 max_width: self.max_width,
+                continuous: self.navigation == Some(NavigationWire::Continuous),
                 members: children
                     .iter()
                     .map(|child| child.spec(leaf))
@@ -713,6 +729,31 @@ mod tests {
         assert_eq!(
             checked(r#"{"type":"column","maxWidth":0,"children":[{"type":"tree","view":"t"}]}"#),
             refused
+        );
+    }
+
+    #[test]
+    fn continuous_navigation_belongs_to_a_column_and_reaches_its_spec() {
+        let json = r#"{"type":"column","navigation":"continuous","children":[
+            {"type":"column","children":[{"type":"tree","view":"t"}]}]}"#;
+        assert_eq!(checked(json), Ok(()));
+        let wire: LayoutWire = serde_json::from_str(json).unwrap();
+        let ContentSpec::Group(root) = wire
+            .spec(&mut |_| Ok::<_, ()>(ContentSpec::Tree(String::new())))
+            .unwrap()
+            .content
+        else {
+            panic!("a group");
+        };
+        let ContentSpec::Group(inner) = &root.members[0].content else {
+            panic!("a group");
+        };
+        assert_eq!((root.continuous, inner.continuous), (true, false));
+        assert_eq!(
+            checked(
+                r#"{"type":"row","navigation":"continuous","children":[{"type":"tree","view":"t"}]}"#
+            ),
+            Err("only a column has a navigation")
         );
     }
 

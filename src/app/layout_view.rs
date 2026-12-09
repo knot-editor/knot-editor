@@ -30,6 +30,11 @@ impl LayoutTarget {
     pub(crate) fn command_view(&self) -> Option<CommandView> {
         Some(self.0.borrow().as_ref()?.focused_leaf().command_view())
     }
+
+    /// The layout's views and focus, once it has views.
+    pub(crate) fn shared(&self) -> Option<Rc<Shared>> {
+        self.0.borrow().clone()
+    }
 }
 
 /// One contributed layout tool window in a window.

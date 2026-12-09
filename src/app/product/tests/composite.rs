@@ -1746,6 +1746,7 @@ mod documents {
                     GroupSpec {
                         arrangement: Arrangement::Row,
                         max_width: None,
+                        continuous: false,
                         members: vec![
                             editor(a, &a_model),
                             editor(a, &a_model),
@@ -1897,6 +1898,7 @@ mod documents {
         let layout = GroupSpec {
             arrangement: Arrangement::Row,
             max_width: None,
+            continuous: false,
             members: documents
                 .iter()
                 .map(|&document| {

@@ -113,6 +113,10 @@ impl CompositeCommandTarget {
     pub(crate) fn command_view(&self) -> CommandView {
         self.shared.focused_leaf().command_view()
     }
+
+    pub(crate) fn shared(&self) -> Rc<Shared> {
+        self.shared.clone()
+    }
 }
 
 pub(crate) struct CompositeView {

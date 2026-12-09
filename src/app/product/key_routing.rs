@@ -276,6 +276,7 @@ impl KnotWindow {
                 }
                 Some(CommandView::Extension(ExtensionView::Tree(tree))) => {
                     tree.update(cx, |tree, cx| tree.key_down(keystroke, cx))
+                        || self.leave_tree(keystroke, cx)
                 }
                 Some(CommandView::Editor(view)) => {
                     let editor = view.read(cx).editor().clone();
@@ -330,6 +331,32 @@ impl KnotWindow {
                 None => false,
             },
         }
+    }
+
+    /// Move focus to the neighboring tree of the focused layout's continuous
+    /// column for an Up or Down the focused tree handed back past its edge;
+    /// false when there is none.
+    fn leave_tree(&mut self, keystroke: &Keystroke, cx: &mut Context<Self>) -> bool {
+        let forward = match keystroke.key.as_str() {
+            _ if keystroke.modifiers.modified() => return false,
+            "up" => false,
+            "down" => true,
+            _ => return false,
+        };
+        let workbench = self.workbench.read(cx);
+        let layout = match workbench.focused_pane_id() {
+            Some(_) => workbench.focused_layout(),
+            None => self
+                .shown_empty_center(cx)
+                .and_then(|view| view.read(cx).target().shared()),
+        };
+        if !layout.is_some_and(|layout| layout.step_tree(forward, cx)) {
+            return false;
+        }
+        crate::app::extensions::host::application_changed(cx);
+        self.follow_focus(cx);
+        cx.notify();
+        true
     }
 
     /// Deliver an unclaimed key without a window: to the focused surface,

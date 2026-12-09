@@ -547,8 +547,10 @@ impl TreeView {
             .visible_rows()
             .into_iter()
             .filter_map(|row| match row {
-                VisibleRow::Item { item, .. } => Some((item.id, item.label)),
-                VisibleRow::Draft { .. } | VisibleRow::Status { .. } => None,
+                VisibleRow::Item { item, .. } if item.selectable => Some((item.id, item.label)),
+                VisibleRow::Item { .. } | VisibleRow::Draft { .. } | VisibleRow::Status { .. } => {
+                    None
+                }
             })
             .collect::<Vec<_>>();
         let styles = [MatchStyle::Substring, MatchStyle::Flex];
@@ -916,10 +918,12 @@ impl TreeView {
     }
 
     fn activate(&mut self, id: &str, gesture: TreeGesture, cx: &mut Context<Self>) {
-        self.selected = Some(id.to_owned());
         let Some(item) = self.item(id).cloned() else {
             return;
         };
+        if item.selectable {
+            self.selected = Some(id.to_owned());
+        }
         // Group headers organize rows and expose actions; they are not
         // activation targets themselves.
         if item.kind == TreeItemKind::Group {
@@ -1339,8 +1343,10 @@ impl TreeView {
             .filter_map(|(flat, row)| match row {
                 VisibleRow::Item {
                     item, parent_id, ..
-                } => Some((flat, item.id.as_str(), parent_id.as_deref())),
-                VisibleRow::Draft { .. } | VisibleRow::Status { .. } => None,
+                } if item.selectable => Some((flat, item.id.as_str(), parent_id.as_deref())),
+                VisibleRow::Item { .. } | VisibleRow::Draft { .. } | VisibleRow::Status { .. } => {
+                    None
+                }
             })
             .collect::<Vec<_>>();
         if item_rows.is_empty() {
@@ -1351,8 +1357,11 @@ impl TreeView {
             .as_deref()
             .and_then(|selected| item_rows.iter().position(|(_, id, _)| *id == selected));
         let index = match key.as_str() {
+            // Past the first or last row the key belongs to the tree's parent.
+            "up" if current == Some(0) => return false,
+            "down" if current == Some(item_rows.len() - 1) => return false,
             "up" => current.unwrap_or(1).saturating_sub(1),
-            "down" => (current.map_or(0, |index| index + 1)).min(item_rows.len() - 1),
+            "down" => current.map_or(0, |index| index + 1),
             "left" => {
                 let Some(index) = current else {
                     return false;
@@ -1361,7 +1370,9 @@ impl TreeView {
                 if self.expanded.remove(id) {
                     self.refresh_search(true);
                     cx.notify();
-                } else if let Some(parent) = parent {
+                } else if let Some(parent) = parent
+                    && self.item(parent).is_some_and(|item| item.selectable)
+                {
                     self.selected = Some(parent.to_owned());
                 }
                 return true;
@@ -1394,6 +1405,28 @@ impl TreeView {
         let (flat, id, _) = item_rows[index];
         self.selected = Some(id.to_owned());
         self.action_focus = None;
+        self.list.scroll_to_reveal_item(flat);
+        cx.notify();
+        true
+    }
+
+    /// Select the first selectable row, or the last when `last`, as arrows
+    /// entering the tree from a neighbor do; false when no row can take the
+    /// selection.
+    pub(crate) fn select_edge(&mut self, last: bool, cx: &mut Context<Self>) -> bool {
+        let rows = self.visible_rows();
+        let selectable = |(_, row): &(usize, &VisibleRow)| matches!(row, VisibleRow::Item { item, .. } if item.selectable);
+        let mut found = rows.iter().enumerate().filter(selectable);
+        let Some((flat, VisibleRow::Item { item, .. })) = (if last {
+            found.next_back()
+        } else {
+            found.next()
+        }) else {
+            return false;
+        };
+        self.selected = Some(item.id.clone());
+        self.action_focus = None;
+        self.search = None;
         self.list.scroll_to_reveal_item(flat);
         cx.notify();
         true

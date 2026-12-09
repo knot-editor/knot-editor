@@ -366,7 +366,11 @@ an action-focus mode on the current row; keyboard navigation indexes the
 rendered rows directly so scrolling stays aligned when a transient loading or
 error row is present. A root invalidation keeps stale rows visible while the
 refetch is pending and reloads group children when the refreshed result arrives,
-so selection and navigation stay usable during a refresh.
+so selection and navigation stay usable during a refresh. Arrows and speed
+search skip rows that are not `selectable`. Up on the first selectable row and
+Down on the last are left unclaimed; in a layout column with continuous
+navigation the window then moves focus natively to the nearest tree member in
+that direction that has a row to select.
 
 A row's actions also form its context menu, a [native context
 menu](commands.md#keymaps) that the tree owns. Right-clicking a row selects it and opens the menu there;

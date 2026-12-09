@@ -2786,6 +2786,10 @@ declare module "knot" {
     readonly arguments?: JsonValue;
     /** Row kind; defaults to "item". */
     readonly kind?: "item" | "group";
+    /** Whether the row can take the selection; defaults to true. Arrows skip
+     * a row that cannot, as for a section title, and clicking it selects
+     * nothing. */
+    readonly selectable?: boolean;
     /** Paint the row dimmed, as for an ignored file. */
     readonly muted?: boolean;
     /** Paint the label in a heavier weight, as for an unread entry. */
@@ -3810,6 +3814,11 @@ declare module "knot" {
     /** The widest the group is, in pixels; it is centered horizontally in
      * the space it is given. */
     readonly maxWidth?: number;
+    /** For a column: with `continuous`, Up on a tree member's first row
+     * moves focus to the nearest tree member above that has a row to select,
+     * selecting its last row, and Down on the last row moves to the next,
+     * selecting its first. Other members are passed over. */
+    readonly navigation?: "continuous";
   }
   /** Members of which one shows at a time, chosen from a strip of their
    * titles. A composite view of its own in the view tree, whose children are

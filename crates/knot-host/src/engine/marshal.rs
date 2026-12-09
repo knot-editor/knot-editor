@@ -1123,6 +1123,7 @@ pub(super) fn tree_item_from_v8<'s>(
         command: optional_text_property(scope, object, "command")?,
         arguments: optional_argument_property(scope, object, "arguments")?,
         kind,
+        selectable: flag_property_or(scope, object, "selectable", true)?,
         muted: optional_flag_property(scope, object, "muted")?,
         bold: optional_flag_property(scope, object, "bold")?,
         loading: optional_flag_property(scope, object, "loading")?,
@@ -1193,9 +1194,19 @@ fn optional_flag_property<'s>(
     object: v8::Local<'s, v8::Object>,
     name: &str,
 ) -> Result<bool, BoundaryError> {
+    flag_property_or(scope, object, name, false)
+}
+
+/// A tree item flag, `default` when absent.
+fn flag_property_or<'s>(
+    scope: &mut v8::PinScope<'s, '_>,
+    object: v8::Local<'s, v8::Object>,
+    name: &str,
+    default: bool,
+) -> Result<bool, BoundaryError> {
     let value = property(scope, object, name, "invalid tree item flag")?;
     if value.is_null_or_undefined() {
-        Ok(false)
+        Ok(default)
     } else if value.is_boolean() {
         Ok(value.is_true())
     } else {
