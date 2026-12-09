@@ -137,20 +137,17 @@ the center: the mockup's top margin has no spacer member yet. The 1px line
 between members always shows; checkpoint 6 should let the start surface drop
 it.
 
-### 5. Tree navigation 🚧
+### 5. Tree navigation ✅
 
-Deliverables: group rows can be non-selectable, so arrows skip them. Trees hand
-Up at the first row and Down at the last to their parent. A column with
-`navigation: "continuous"` moves focus to the previous or next focusable member,
-selecting its last or first row. Handled natively, with no JavaScript round
-trip.
-
-Validation: model tests for the boundary hand-off and skipped group rows; a
-driver test of arrows crossing three trees in a column.
-
-Review gate: `just check`, then arrow through trees stacked in one column.
-
-**Model:** Opus.
+Done: `selectable: false` on a tree row, and `navigation: "continuous"` on a
+column (see `TreeItem` and `CompositeGroup` in `knot.d.ts`, and the tree
+paragraph in [semantic UI](../architecture/semantic-ui.md)). Arrows cross only
+tree members directly in the column: editors, web views, nested groups, and
+trees with no selectable row are passed over, so the start header never takes
+arrow focus. The tree left behind clears its selection. Tests in
+`src/app/tree_view/tests.rs`, `src/app/view_layout.rs`,
+`src/app/extensions/host/composites.rs`, and
+`src/app/product/tests/empty_center.rs`.
 
 ### 6. Tree presentation
 
