@@ -432,6 +432,20 @@ fn scrolling_beyond_the_last_line_stops_with_the_last_row_at_the_top() {
 }
 
 #[test]
+fn an_editor_that_fits_its_text_never_scrolls_beyond_the_last_line() {
+    let mut f = hundred_lines();
+    let editor = &mut f.editor;
+    editor.viewport_rows = 101.;
+    editor.set_fits_text(true);
+    assert_eq!(editor.max_scroll_rows(), 0.);
+    // Settings resolved later keep it.
+    editor.set_settings(EditorSettings::default());
+    assert_eq!(editor.max_scroll_rows(), 0.);
+    editor.set_fits_text(false);
+    assert_eq!(editor.max_scroll_rows(), 100.);
+}
+
+#[test]
 fn view_state_round_trips_and_clamps_to_shorter_multibyte_text() {
     let mut f = Fixture::new("one\ntwo\nthree\nfour");
     let state = EditorViewState {

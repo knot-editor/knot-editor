@@ -561,5 +561,13 @@ fn a_centered_column_of_fit_members_stacks_them_at_their_natural_height(cx: &mut
     assert_eq!(a.top(), area.top());
     assert_eq!(a.size.height, gpui::px(3. * line_height));
     assert_eq!((b.top(), b.left()), (a.bottom(), a.left()));
-    assert_eq!(b.size.height, gpui::px(2. * line_height));
+    // Its top border is the line between them.
+    assert_eq!(b.size.height, gpui::px(2. * line_height + 1.));
+    // Neither scrolls past its last line, so neither shows a scrollbar.
+    cx.read(|cx| {
+        for leaf in view.read(cx).leaves() {
+            let editor = leaf.editor().unwrap().read(cx).editor().read(cx);
+            assert_eq!(editor.max_scroll_rows(), 0.);
+        }
+    });
 }

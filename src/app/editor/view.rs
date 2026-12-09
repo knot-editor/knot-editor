@@ -258,6 +258,15 @@ impl EditorView {
     }
 
     /// Show or hide the gutter of markers and line numbers.
+    /// Whether the view is as tall as its text, which stops scrolling at the
+    /// last line.
+    pub(crate) fn set_fits_text(&mut self, fits: bool, cx: &mut Context<Self>) {
+        self.editor.update(cx, |editor, cx| {
+            editor.set_fits_text(fits);
+            cx.notify();
+        });
+    }
+
     pub(crate) fn set_show_gutter(&mut self, show: bool, cx: &mut Context<Self>) {
         if self.rendering.show_gutter != show {
             self.rendering.show_gutter = show;

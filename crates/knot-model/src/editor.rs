@@ -261,6 +261,9 @@ pub struct EditorState {
     /// This editor's own wrap choice, for a buffer with no document to hold
     /// one; it beats the resolved `editor.softWrap`.
     soft_wrap_override: Option<bool>,
+    /// The view is as tall as the text, so it never scrolls past the last
+    /// line, whatever `editor.scrollBeyondLastLine` says.
+    fits_text: bool,
     /// Work queued for the owner, drained by [`Self::take_effects`].
     effects: Vec<EditorEffect>,
     /// The model's line count as of the last refresh.
@@ -358,6 +361,7 @@ impl EditorState {
             view_kind: kind.into(),
             settings,
             soft_wrap_override: None,
+            fits_text: false,
             effects: Vec::new(),
             line_count,
             seen_revision,
@@ -454,6 +458,13 @@ impl EditorState {
         if let Some(wrap) = self.soft_wrap_override {
             self.settings.soft_wrap = wrap;
         }
+        self.clamp_scroll();
+    }
+
+    /// Whether the view is as tall as the text, which stops scrolling at the
+    /// last line.
+    pub fn set_fits_text(&mut self, fits: bool) {
+        self.fits_text = fits;
         self.clamp_scroll();
     }
 
@@ -1230,7 +1241,7 @@ impl EditorState {
     /// it stops at the bottom edge.
     pub fn max_scroll_rows(&self) -> f32 {
         let rows = self.wrap.row_count() as f32;
-        if self.settings.scroll_beyond_last_line {
+        if self.settings.scroll_beyond_last_line && !self.fits_text {
             (rows - 1.).max(0.)
         } else {
             (rows - self.viewport_rows).max(0.)

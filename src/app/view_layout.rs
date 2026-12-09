@@ -228,6 +228,9 @@ fn slot_basis(
 pub(crate) const TOOLBAR_HEIGHT: f32 = 37.;
 const TAB_STRIP_HEIGHT: f32 = 34.;
 
+/// The width of the line between a group's members.
+const MEMBER_BORDER: f32 = 1.;
+
 /// How wide a connector is unless its member sets a size.
 pub(crate) const CONNECTOR_WIDTH: f32 = 32.;
 
@@ -711,6 +714,8 @@ impl Group {
                 if member.key.as_deref().is_some_and(|key| Some(key) == shown) {
                     named = Some(index);
                 }
+                // An editor as tall as its text stops scrolling at its last line.
+                let fits = sizing == Sizing::Natural || member.size == LayoutSize::Fit;
                 let content = match (member.content, reused) {
                     (ContentSpec::Group(group), Some(Content::Group(entity))) => {
                         let before = entity.read(cx).0.shown_key();
@@ -744,6 +749,7 @@ impl Group {
                                 view.set_show_gutter(gutter, cx);
                                 view.set_rulers(rulers, cx);
                                 view.set_follow(follow);
+                                view.set_fits_text(fits, cx);
                             });
                         }
                         content
@@ -765,6 +771,7 @@ impl Group {
                         view.set_show_gutter(gutter, cx);
                         view.set_rulers(rulers, cx);
                         view.set_follow(follow);
+                        view.set_fits_text(fits, cx);
                         view
                     }))),
                     (ContentSpec::Tree(kind), None) => Content::Leaf(Leaf::Tree(
@@ -996,7 +1003,12 @@ impl Group {
                 .collect()
         };
         match self.arrangement {
-            Arrangement::Column => Extent::Sum(members(true)),
+            Arrangement::Column => {
+                let mut members: Vec<Extent> = members(true);
+                let borders = members.len().saturating_sub(1) as f32 * MEMBER_BORDER;
+                members.push(Extent::Leaf(borders));
+                Extent::Sum(members)
+            }
             Arrangement::Row => Extent::Max(members(false)),
             Arrangement::Tabs => Extent::Sum(vec![
                 Extent::Leaf(TAB_STRIP_HEIGHT * zoom::factor(cx)),
@@ -1039,7 +1051,11 @@ impl Group {
                     slot = slot.flex_basis(px(0.));
                     slot.style().flex_grow = Some(weight);
                 }
-                SlotBasis::Natural(height) => slot = slot.flex_basis(px(height)),
+                // The border between members is inside the slot.
+                SlotBasis::Natural(height) => {
+                    let border = if index > 0 { MEMBER_BORDER } else { 0. };
+                    slot = slot.flex_basis(px(height + border));
+                }
                 SlotBasis::Content => slot = slot.flex_none(),
                 SlotBasis::Fixed(pixels) => {
                     slot = slot.flex_none();
