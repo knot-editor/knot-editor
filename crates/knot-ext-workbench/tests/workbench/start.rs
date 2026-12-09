@@ -5,25 +5,19 @@ use super::bundled::only;
 use knot::test_support::{TestProduct, wait_until};
 
 #[gpui::test]
-fn an_empty_window_shows_the_surface_and_enter_runs_a_command(cx: &mut TestAppContext) {
+fn an_empty_window_shows_the_tree_and_a_row_runs_its_command(cx: &mut TestAppContext) {
     let product = TestProduct::launch_windowed(only(&["@knot/start"]), cx);
     let window = product.active_window(cx);
-    wait_until(cx, |cx| window.empty_center_text(cx).is_some());
-    let text = window.empty_center_text(cx).unwrap();
-    assert!(
-        text.starts_with("# Start\n\n## Commands\n\nNew Document"),
-        "{text}"
-    );
+    let tree = window.tree("start.tree", cx);
+    wait_until(cx, |cx| tree.labels(cx).len() > 1);
+    assert_eq!(tree.labels(cx)[0], "Commands");
+    assert!(tree.labels(cx).contains(&"New Document".to_owned()));
     assert!(!window.has_center_pane(cx));
 
-    // A setting change rebuilds the surface.
+    // A setting change rebuilds the tree.
     product.set_setting("start.commands", serde_json::json!(["file.new"]), cx);
-    wait_until(cx, |cx| {
-        window
-            .empty_center_text(cx)
-            .is_some_and(|text| text.lines().count() == 5)
-    });
-    window.paint(cx);
-    window.press("down down down down enter", cx);
+    wait_until(cx, |cx| tree.labels(cx).len() == 2);
+    let row = tree.row_id("New Document", cx).expect("the row");
+    tree.activate_row(&row, cx);
     wait_until(cx, |cx| window.document_tabs(cx).len() == 1);
 }

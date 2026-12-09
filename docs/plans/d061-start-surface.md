@@ -113,7 +113,7 @@ name runs with null arguments, which native commands require. The plain
 Markdown text looks bare (raw `#` markers, ragged key column, no icons), so
 checkpoint 4 tries a tree layout.
 
-### 4. Try the tree layout
+### 4. Try the tree layout 🚧
 
 Deliverables: `@knot/start` shows its sections as a tree view the package
 registers and its empty-center layout embeds, in place of the Markdown

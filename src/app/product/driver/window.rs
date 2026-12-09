@@ -1459,7 +1459,9 @@ impl TestWindow {
                                     crate::app::workbench::ExtensionView::Layout(..)
                                 )
                             })
-                            .flat_map(|view| view.layout().read(cx).hosted_views())
+                            .map(|view| view.layout().clone())
+                            .chain(window.empty_center_layout().cloned())
+                            .flat_map(|layout| layout.read(cx).hosted_views())
                             .find_map(|hosted| match &hosted {
                                 crate::app::workbench::ExtensionView::Tree(tree)
                                     if hosted.kind(cx) == id =>
@@ -1611,7 +1613,10 @@ impl TestTree {
 
     /// Activate the row `row`, as Enter on it would.
     pub fn activate_row(&self, row: &str, cx: &mut TestAppContext) {
-        self.activate_tab(cx);
+        // A tree in the empty center has no tab to select.
+        if cx.read(|cx| self.located(cx)).is_some() {
+            self.activate_tab(cx);
+        }
         in_window(self.native_window, cx, |cx| {
             self.tree
                 .update(cx, |tree, cx| tree.activate_row_for_test(row, cx));

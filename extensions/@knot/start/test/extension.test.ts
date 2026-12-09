@@ -1,56 +1,52 @@
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 import { commands, settings } from "knot";
-import type { ExtensionBuffer } from "knot";
 import * as host from "knot/testing";
-import { start, VIEW_ID } from "../src/extension.js";
+import { start, TREE_ID, VIEW_ID } from "../src/extension.js";
 
-const noop = () => {};
+const ran: unknown[] = [];
 
 beforeEach(async () => {
   host.reset();
-  await commands.register("file.new", noop, { title: "New Document" });
-  await commands.register("file.open", noop, { title: "Open…" });
-  await commands.register("workspace.search-everywhere", noop, { title: "Search Everywhere" });
+  ran.length = 0;
+  await commands.register("file.new", (context) => void ran.push(context.arguments), { title: "New Document" });
+  await commands.register("file.open", () => {}, { title: "Open…" });
+  await commands.register("workspace.search-everywhere", () => {}, { title: "Search Everywhere" });
   host.bindKey("file.new", "cmd-n", false);
 });
 
-function surface(window: unknown) {
-  const update = host.view(VIEW_ID).updates.find((candidate) => candidate.window === window);
-  assert.ok(update, "the window has a surface");
-  const editor = (update.layout as unknown as { children: { buffer: ExtensionBuffer }[] }).children[0]!;
-  return editor.buffer;
+async function rows() {
+  const window = host.openWindow();
+  const roots = await host.treeItems(TREE_ID, window);
+  const children = await host.treeItems(TREE_ID, window, roots[0]!.id);
+  return { roots, children };
 }
 
-test("a window's surface lists the commands that exist with their keys", async () => {
-  const window = host.openWindow();
+test("the empty center embeds a tree of the commands that exist, with their keys", async () => {
   await start();
-  const buffer = surface(window);
-  assert.equal(
-    (await buffer.snapshot()).text,
-    "# Start\n\n## Commands\n\nSearch Everywhere\nNew Document  cmd-n\nOpen…\n",
+  const { roots, children } = await rows();
+  assert.deepEqual(roots.map((item) => item.label), ["Commands"]);
+  assert.deepEqual(
+    children.map((item) => [item.label, item.statusText]),
+    [["Search Everywhere", null], ["New Document", "cmd-n"], ["Open…", null]],
   );
-  assert.deepEqual(host.lineActions(buffer).slice(4), ["workspace.search-everywhere", "file.new", "file.open"]);
+  const layout = host.view(VIEW_ID).updates[0]!.layout as unknown as { children: { type: string }[] };
+  assert.deepEqual(layout.children.map((member) => member.type), ["tree"]);
 });
 
-test("a window opened later gets its own surface, and a closed window's ends", async () => {
+test("a row's command runs the command it stands for, without the tree's gesture", async () => {
   await start();
-  const window = host.openWindow();
-  await host.emit({ type: "windowOpened", window: { target: window } as never });
-  const buffer = surface(window);
-  host.closeWindow(window);
-  await host.emit({ type: "windowClosed", window });
-  await assert.rejects(buffer.snapshot());
+  const { children } = await rows();
+  const row = children.find((item) => item.label === "New Document")!;
+  await commands.invoke(row.command!, { gesture: "enter", arguments: row.arguments ?? null });
+  assert.deepEqual(ran, [null]);
 });
 
-test("changing the settings rebuilds every surface", async () => {
-  const first = host.openWindow();
-  const second = host.openWindow();
+test("changing the settings invalidates the tree", async () => {
   await start();
+  const before = host.view(TREE_ID).invalidations;
   await settings.set("start.commands", ["file.open"]);
-  for (const window of [first, second]) {
-    assert.equal((await surface(window).snapshot()).text, "# Start\n\n## Commands\n\nOpen…\n");
-  }
-  await settings.set("start.commands", []);
-  assert.equal((await surface(first).snapshot()).text, "# Start\n");
+  assert.ok(host.view(TREE_ID).invalidations > before);
+  const { children } = await rows();
+  assert.deepEqual(children.map((item) => item.label), ["Open…"]);
 });

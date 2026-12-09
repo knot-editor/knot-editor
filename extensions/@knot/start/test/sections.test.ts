@@ -1,21 +1,17 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { orderSections, render } from "../src/sections.js";
+import { orderSections, RUN, treeItems } from "../src/sections.js";
 import type { Section } from "../src/sections.js";
 
 const commands: Section = {
   id: "commands",
   title: "Commands",
   rows: [
-    { label: "New Document", detail: "cmd-n", command: "file.new" },
-    { label: "Open…", detail: null, command: "file.open" },
+    { label: "New Document", description: "Create one", key: "cmd-n", icon: "file", command: "file.new" },
+    { label: "Open…", description: null, key: null, command: "file.open", arguments: { a: 1 } },
   ],
 };
-const files: Section = {
-  id: "files",
-  title: "Recent Files",
-  rows: [{ label: "main.rs", detail: "src", command: "file.open", arguments: { uri: "file:///a" } }],
-};
+const files: Section = { id: "files", title: "Recent Files", rows: [{ label: "a", description: null, key: null, command: "x" }] };
 const empty: Section = { id: "empty", title: "Empty", rows: [] };
 
 test("sections are ordered by the setting, the others following, and empty ones are dropped", () => {
@@ -24,19 +20,17 @@ test("sections are ordered by the setting, the others following, and empty ones 
   assert.deepEqual(orderSections([commands, empty], []).map((s) => s.id), ["commands"]);
 });
 
-test("each row is a line with its action, and headings have none", () => {
-  const { text, actions } = render([commands, files]);
-  assert.equal(
-    text,
-    "# Start\n\n## Commands\n\nNew Document  cmd-n\nOpen…\n\n## Recent Files\n\nmain.rs  src\n",
+test("the roots are expanded groups, and a group's rows run their command", () => {
+  assert.deepEqual(
+    treeItems([commands, files], null).map((item) => [item.id, item.label, item.kind]),
+    [["commands", "Commands", "group"], ["files", "Recent Files", "group"]],
   );
-  assert.deepEqual(actions, [
-    null, null, null, null, "file.new", "file.open",
-    null, null, null, { name: "file.open", arguments: { uri: "file:///a" } },
-  ]);
-  assert.equal(text.split("\n").length - 1, actions.length);
-});
-
-test("no sections leave the title alone", () => {
-  assert.deepEqual(render([]), { text: "# Start\n", actions: [null] });
+  const [first, second] = treeItems([commands], "commands");
+  assert.deepEqual(
+    [first!.label, first!.description, first!.statusText, first!.icon, first!.command],
+    ["New Document", "Create one", "cmd-n", "file", RUN],
+  );
+  assert.deepEqual(first!.arguments, { command: "file.new", arguments: null });
+  assert.deepEqual(second!.arguments, { command: "file.open", arguments: { a: 1 } });
+  assert.deepEqual(treeItems([commands], "missing"), []);
 });
