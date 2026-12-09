@@ -2800,6 +2800,9 @@ function compositeLayout(node: unknown, root: boolean, inTabs: boolean, seen: Co
   if (given.navigation !== undefined && (type !== "column" || given.navigation !== "continuous")) {
     throw new TypeError("only a column has a navigation, which is continuous");
   }
+  if (given.dividers !== undefined && ((type !== "row" && type !== "column") || typeof given.dividers !== "boolean")) {
+    throw new TypeError("only a row or column has dividers, a boolean");
+  }
   const limit = type === "tree" ? "maxRows" : "maxLines";
   for (const name of ["maxLines", "maxRows"]) {
     if (given[name] === undefined) continue;
@@ -2820,6 +2823,7 @@ function compositeLayout(node: unknown, root: boolean, inTabs: boolean, seen: Co
     ...(title === undefined ? {} : { title }),
     ...(given.maxWidth === undefined ? {} : { maxWidth: given.maxWidth }),
     ...(given.navigation === undefined ? {} : { navigation: given.navigation }),
+    ...(given.dividers === undefined ? {} : { dividers: given.dividers }),
   };
   if (type === "editor" && key !== undefined) seen.editors.add(key as string);
   if (given.resize !== undefined) {

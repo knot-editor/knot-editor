@@ -33,6 +33,7 @@ fn limited(shown: gpui::Entity<Buffer>, line: usize, focus: bool, limit: u32) ->
             arrangement: Arrangement::Column,
             max_width: None,
             continuous: false,
+            dividers: true,
             members: vec![MemberSpec {
                 key: None,
                 size: LayoutSize::default(),

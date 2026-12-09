@@ -90,6 +90,9 @@ pub(crate) struct LayoutWire {
     /// How arrows move between the trees of a column.
     #[serde(default)]
     navigation: Option<NavigationWire>,
+    /// Whether a line separates the members of a row or column.
+    #[serde(default)]
+    dividers: Option<bool>,
     #[serde(flatten)]
     content: ContentWire,
 }
@@ -187,7 +190,7 @@ impl LayoutWire {
     /// beneath it, at most one member asking for focus per group, sizes that
     /// are positive and finite, `fit` only in a column, a maximum width that
     /// is positive and finite and only on a row or column, a navigation only
-    /// on a column, a title on exactly the members of tabs, keys
+    /// on a column, dividers only on a row or column, a title on exactly the members of tabs, keys
     /// that are not empty and name one member each, and connectors that join
     /// two editors by key and have no key, focus, or tabs of their own,
     /// controls that have no key, size, focus, or tabs either and are not
@@ -230,6 +233,14 @@ impl LayoutWire {
             }
             if node.navigation.is_some() && !matches!(node.content, ContentWire::Column { .. }) {
                 return Err("only a column has a navigation");
+            }
+            if node.dividers.is_some()
+                && !matches!(
+                    node.content,
+                    ContentWire::Row { .. } | ContentWire::Column { .. }
+                )
+            {
+                return Err("only a row or column has dividers");
             }
             match (in_tabs, &node.title) {
                 (true, None) => return Err("a composite tab needs a title"),
@@ -320,6 +331,7 @@ impl LayoutWire {
                 arrangement,
                 max_width: self.max_width,
                 continuous: self.navigation == Some(NavigationWire::Continuous),
+                dividers: self.dividers.unwrap_or(true),
                 members: children
                     .iter()
                     .map(|child| child.spec(leaf))
@@ -729,6 +741,31 @@ mod tests {
         assert_eq!(
             checked(r#"{"type":"column","maxWidth":0,"children":[{"type":"tree","view":"t"}]}"#),
             refused
+        );
+    }
+
+    #[test]
+    fn dividers_belong_to_a_row_or_column_and_reach_its_spec() {
+        let json = r#"{"type":"column","dividers":false,"children":[
+            {"type":"row","children":[{"type":"tree","view":"t"}]}]}"#;
+        assert_eq!(checked(json), Ok(()));
+        let wire: LayoutWire = serde_json::from_str(json).unwrap();
+        let ContentSpec::Group(root) = wire
+            .spec(&mut |_| Ok::<_, ()>(ContentSpec::Tree(String::new())))
+            .unwrap()
+            .content
+        else {
+            panic!("a group");
+        };
+        let ContentSpec::Group(inner) = &root.members[0].content else {
+            panic!("a group");
+        };
+        assert_eq!((root.dividers, inner.dividers), (false, true));
+        assert_eq!(
+            checked(
+                r#"{"type":"column","children":[{"type":"tree","view":"t","dividers":false}]}"#
+            ),
+            Err("only a row or column has dividers")
         );
     }
 

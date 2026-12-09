@@ -242,6 +242,8 @@ pub(crate) struct GroupSpec {
     /// Arrows past the first or last row of a tree member of this column
     /// move to the tree member before or after it.
     pub continuous: bool,
+    /// A line separates the members.
+    pub dividers: bool,
     pub members: Vec<MemberSpec>,
 }
 
@@ -672,6 +674,8 @@ struct Group {
     /// The widest the group is, centered in its place.
     max_width: Option<f32>,
     continuous: bool,
+    /// A line separates the members.
+    dividers: bool,
     members: Vec<Member>,
     /// The member tabs show.
     active: usize,
@@ -808,6 +812,7 @@ impl Group {
             arrangement: spec.arrangement,
             max_width: spec.max_width,
             continuous: spec.continuous,
+            dividers: spec.dividers,
             members,
             active: named.or(active).unwrap_or(0),
         }
@@ -1030,7 +1035,7 @@ impl Group {
         match self.arrangement {
             Arrangement::Column => {
                 let mut members: Vec<Extent> = members(true);
-                let borders = members.len().saturating_sub(1) as f32 * MEMBER_BORDER;
+                let borders = members.len().saturating_sub(1) as f32 * self.divider();
                 members.push(Extent::Leaf(borders));
                 Extent::Sum(members)
             }
@@ -1040,6 +1045,11 @@ impl Group {
                 Extent::Max(members(false)),
             ]),
         }
+    }
+
+    /// The width of the line between members.
+    fn divider(&self) -> f32 {
+        if self.dividers { MEMBER_BORDER } else { 0. }
     }
 
     /// What a member's `pixels` are multiplied by.
@@ -1078,7 +1088,7 @@ impl Group {
                 }
                 // The border between members is inside the slot.
                 SlotBasis::Natural(height) => {
-                    let border = if index > 0 { MEMBER_BORDER } else { 0. };
+                    let border = if index > 0 { self.divider() } else { 0. };
                     slot = slot.flex_basis(px(height + border));
                 }
                 SlotBasis::Content => slot = slot.flex_none(),
@@ -1095,7 +1105,7 @@ impl Group {
                 let key = key.clone();
                 slot = slot.debug_selector(move || format!("layout-member-{key}"));
             }
-            if index > 0 {
+            if index > 0 && self.dividers {
                 slot = if row {
                     slot.border_l_1()
                 } else {

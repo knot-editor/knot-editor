@@ -664,6 +664,7 @@ fn an_editor_on_a_document_in_a_popover_counts_as_a_view_of_it(cx: &mut TestAppC
             arrangement: Arrangement::Column,
             max_width: None,
             continuous: false,
+            dividers: true,
             members: vec![MemberSpec {
                 key: None,
                 size: LayoutSize::default(),

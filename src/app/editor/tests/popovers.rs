@@ -61,6 +61,7 @@ fn open(
                     arrangement: Arrangement::Column,
                     max_width: None,
                     continuous: false,
+                    dividers: true,
                     members: vec![MemberSpec {
                         key: None,
                         size: LayoutSize::default(),
@@ -225,6 +226,7 @@ fn a_toolbar_adds_its_height(cx: &mut TestAppContext) {
                     arrangement: Arrangement::Column,
                     max_width: None,
                     continuous: false,
+                    dividers: true,
                     members: vec![MemberSpec {
                         key: None,
                         size: LayoutSize::default(),

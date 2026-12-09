@@ -3842,6 +3842,8 @@ declare module "knot" {
      * selecting its first. The tree it leaves selects nothing. Other members
      * are passed over. */
     readonly navigation?: "continuous";
+    /** Whether a line separates the members. Defaults to true. */
+    readonly dividers?: boolean;
   }
   /** Members of which one shows at a time, chosen from a strip of their
    * titles. A composite view of its own in the view tree, whose children are

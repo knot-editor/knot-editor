@@ -1747,6 +1747,7 @@ mod documents {
                         arrangement: Arrangement::Row,
                         max_width: None,
                         continuous: false,
+                        dividers: true,
                         members: vec![
                             editor(a, &a_model),
                             editor(a, &a_model),
@@ -1899,6 +1900,7 @@ mod documents {
             arrangement: Arrangement::Row,
             max_width: None,
             continuous: false,
+            dividers: true,
             members: documents
                 .iter()
                 .map(|&document| {

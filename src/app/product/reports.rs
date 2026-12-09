@@ -77,6 +77,7 @@ impl KnotWindow {
             arrangement: Arrangement::Column,
             max_width: None,
             continuous: false,
+            dividers: true,
             members: vec![MemberSpec {
                 key: None,
                 size: Default::default(),

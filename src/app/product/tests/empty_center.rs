@@ -54,7 +54,7 @@ await commands.register("center.lines", async () => {
     layout: { type: "column", children: [{ type: "editor", key: "lines", buffer, gutter: false }] },
   });
 });
-await commands.register("center.fit", async () => {
+const fitColumn = async (dividers) => {
   const editor = async (key, text) => {
     const buffer = await buffers.create({ readOnly: true });
     await buffer.setText(text);
@@ -62,11 +62,13 @@ await commands.register("center.fit", async () => {
   };
   await start.update({
     layout: {
-      type: "column", maxWidth: 400,
+      type: "column", maxWidth: 400, ...dividers,
       children: [await editor("a", "one\ntwo\nthree"), await editor("b", "four\nfive")],
     },
   });
-});
+};
+await commands.register("center.fit", () => fitColumn({}));
+await commands.register("center.fit-flush", () => fitColumn({ dividers: false }));
 const embeddedTree = (id, rows) => workbench.registerView({
   id, title: id, embedded: true,
   content: { kind: "tree", provider: { getChildren: (parentId) => (parentId === null ? rows : []) } },
@@ -121,6 +123,9 @@ await commands.register("center.invalid", async () => {
   await rejected(() => start.update({
     layout: { type: "column", maxWidth: -1, children: [{ type: "editor", buffer }] },
   }), "negative maxWidth");
+  await rejected(() => start.update({
+    layout: { type: "column", children: [{ type: "editor", buffer, dividers: false }] },
+  }), "dividers on an editor");
   await rejected(() => start.update({
     layout: { type: "row", navigation: "continuous", children: [{ type: "editor", buffer }] },
   }), "navigation on a row");
@@ -600,6 +605,28 @@ fn a_centered_column_of_fit_members_stacks_them_at_their_natural_height(cx: &mut
             assert_eq!(editor.max_scroll_rows(), 0.);
         }
     });
+}
+
+#[gpui::test]
+fn a_column_without_dividers_draws_no_line_between_its_members(cx: &mut TestAppContext) {
+    let fixture = start(cx);
+    run(&fixture, "center.fit-flush", cx);
+    close_tab(&fixture.window, fixture.native_window, cx);
+    cx.refresh().unwrap();
+    settle(cx);
+    let view = center(&fixture.window, cx);
+    let line_height = cx.read(|cx| {
+        view.read(cx).leaves()[0]
+            .editor()
+            .unwrap()
+            .read(cx)
+            .line_height()
+    });
+    let mut visual = VisualTestContext::from_window(fixture.native_window, cx);
+    let mut bounds = |selector: &'static str| visual.debug_bounds(selector).unwrap();
+    let (a, b) = (bounds("layout-member-a"), bounds("layout-member-b"));
+    assert_eq!(b.top(), a.bottom());
+    assert_eq!(b.size.height, gpui::px(2. * line_height));
 }
 
 #[gpui::test]
