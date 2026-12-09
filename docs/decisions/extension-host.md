@@ -332,9 +332,14 @@ cause mistakes.
   native aggregation and failure isolation instead of `client()` semantics,
   since Knot is the consumer. Paste is a memoized per-language factory so a
   paste allocates nothing.
-- **No optional dependencies yet.** An import requires a `requires` entry, and
-  a tolerant consumer catches the `client()` rejection. Optional dependencies
-  are wanted and tracked as D226.
+- **Optional dependencies are a separate `optional` list.** Object entries
+  inside `requires` were rejected to keep both lists plain strings, as npm keeps
+  `optionalDependencies` beside `dependencies`. A present optional dependency
+  loads first, and its contract module (which imports only `knot/contract`)
+  resolves while its provider is disabled or failed, so a tolerant consumer
+  catches the `client()` rejection. ES modules cannot link named imports
+  against a stub, so an installed package importing an uninstalled optional
+  dependency fails to load; dynamic `import()` for that case is D278.
 - **No subscriptions, callbacks, or handles cross a contract.** Tasks
   interleave at awaits, so a call needs no refusal for a provider waiting on
   the caller; only a call to the caller's own package is rejected, since its

@@ -32,6 +32,12 @@ import { greeter } from "@example/greeter";
 const text = await (await greeter.client()).greet("knot");
 ```
 
+A package that works without the provider lists it in `optional` instead of
+`requires`: it loads after the provider when present, and starts whether the
+provider is disabled, failed, or denied. Catch the `ContractNotFound` that
+`client()` then rejects. An installed package can import an optional
+dependency only when it is installed.
+
 A runnable version is in [`contract.js`](../../scripts/extensions/examples/contract.js)
 and [`serve.js`](../../scripts/extensions/examples/serve.js). A contract is identified by its package and name, so the author writes only the
 name. Types are inferred from the schemas, which accept JSON-shaped values

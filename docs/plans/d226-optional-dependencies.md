@@ -1,6 +1,6 @@
 # D226 — Optional package dependencies
 
-Status: 🚧 checkpoint 1 approved. Source: [roadmap D226](../roadmap.md).
+Status: 🚧 checkpoint 2 ready for review. Source: [roadmap D226](../roadmap.md).
 [D061](d061-start-surface.md) checkpoints 4 and 5 depend on it.
 
 ## Outcome
@@ -82,7 +82,7 @@ an import of a contractless dependency is reported
 
 **Model:** Sonnet.
 
-### 2. Vim on optional dependencies, and documentation
+### 2. 🚧 Vim on optional dependencies, and documentation
 
 Deliverables: `@knot/vim` lists `@knot/search-everywhere` and
 `@knot/bookmarks` in `optional`. File completion in the command line returns

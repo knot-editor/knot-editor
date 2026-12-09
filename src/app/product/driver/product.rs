@@ -85,7 +85,22 @@ impl TestProduct {
         post_init: Option<&str>,
         cx: &mut TestAppContext,
     ) -> Self {
+        Self::start_with_config(packages, None, post_init, cx)
+    }
+
+    /// Start `packages` under a personal config with the given `pre-init.js`
+    /// and `post-init.js`, and require that each one loaded but those
+    /// `extensions.disabled` names.
+    pub fn start_with_config(
+        packages: &'static [knot_bundled::BundledSource],
+        pre_init: Option<&str>,
+        post_init: Option<&str>,
+        cx: &mut TestAppContext,
+    ) -> Self {
         let product = Self::new_directories();
+        if let Some(source) = pre_init {
+            std::fs::write(product.config.path().join("pre-init.js"), source).unwrap();
+        }
         if let Some(source) = post_init {
             std::fs::write(product.config.path().join("post-init.js"), source).unwrap();
         }
@@ -107,7 +122,9 @@ impl TestProduct {
         let failures: Vec<_> = product
             .load_report(cx)
             .into_iter()
-            .filter(|entry| !entry.loaded)
+            .filter(|entry| {
+                !entry.loaded && !entry.detail.contains("disabled by extensions.disabled")
+            })
             .collect();
         assert!(failures.is_empty(), "{failures:?}");
         // Launch opens a window when nothing else does; close it, since a

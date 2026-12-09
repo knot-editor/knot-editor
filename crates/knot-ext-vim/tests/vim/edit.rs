@@ -63,13 +63,21 @@ struct Fixture {
 }
 
 fn fixture(with_files: bool, cx: &mut TestAppContext) -> Fixture {
+    fixture_with(packages(with_files), None, cx)
+}
+
+fn fixture_with(
+    packages: &'static [knot_bundled::BundledSource],
+    pre_init: Option<&'static str>,
+    cx: &mut TestAppContext,
+) -> Fixture {
     let directory = resolved_tempdir();
     let root = directory.path().to_path_buf();
     std::fs::create_dir_all(root.join("src/ui")).unwrap();
     std::fs::write(root.join("src/main.rs"), "fn main() {}").unwrap();
     std::fs::write(root.join("src/ui/button.rs"), "struct Button;").unwrap();
     std::fs::write(root.join("README.md"), "# readme").unwrap();
-    let product = TestProduct::start_with_post_init(packages(with_files), Some(ENABLE), cx);
+    let product = TestProduct::start_with_config(packages, pre_init, Some(ENABLE), cx);
     let editor = product.editor("scratch", None, (0, 0), cx);
     editor.set_roots(&[&file_uri(&root)], cx);
     Fixture {
@@ -118,6 +126,35 @@ fn with_no_match_enter_opens_the_typed_path(cx: &mut TestAppContext) {
 #[gpui::test]
 fn without_a_served_file_list_the_path_still_opens(cx: &mut TestAppContext) {
     let fixture = fixture(false, cx);
+    let keys = format!(":e {}/src/main.rs<cr>", typed(&fixture.directory));
+    fixture.editor.press_unsettled(&keys, cx);
+    opened(&fixture, "fn main() {}", cx);
+}
+
+/// Go to File and Bookmarks are installed but disabled: Vim still loads, and
+/// `:e` completion lists nothing while a typed path opens.
+#[gpui::test]
+fn vim_loads_and_completes_no_files_with_its_optional_packages_disabled(cx: &mut TestAppContext) {
+    const DISABLE: &str = r#"import { settings } from "knot";
+await settings.set("extensions.disabled", ["@knot/search-everywhere", "@knot/bookmarks"]);
+"#;
+    let packages = packages(true);
+    let fixture = fixture_with(packages, Some(DISABLE), cx);
+    wait_until(cx, |cx| {
+        fixture.editor.active_contexts(cx) == ["vim.normal"]
+    });
+    fixture.editor.press_unsettled(":e butt<tab><cr>", cx);
+    // With no row to take, the typed word opens as a new, empty file.
+    opened(&fixture, "", cx);
+    assert!(
+        !fixture
+            .editor
+            .tab_titles(cx)
+            .contains(&"button.rs".to_owned())
+    );
+    wait_until(cx, |cx| {
+        fixture.editor.active_contexts(cx) == ["vim.normal"]
+    });
     let keys = format!(":e {}/src/main.rs<cr>", typed(&fixture.directory));
     fixture.editor.press_unsettled(&keys, cx);
     opened(&fixture, "fn main() {}", cx);
