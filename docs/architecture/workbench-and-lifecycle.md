@@ -299,7 +299,10 @@ dot on its button, which `ViewRegistration.setBadge` sets in every window.
 Splitting a document creates another view. Empty panes collapse, keeping their siblings' ratios. The
 center may be empty; it then paints a blank surface that takes keyboard focus
 while no pane has it, opens new documents and terminals, and accepts dropped
-tabs. When the focused pane goes, focus moves to another pane of its area, then
+tabs. A package's empty-center layout view (`placement: { location:
+"emptyCenter" }`) paints on that surface instead, and its focused view takes
+the focus and keys the surface would; Escape in a tool window returns there.
+The view keeps its state while documents cover it. When the focused pane goes, focus moves to another pane of its area, then
 the center's last focused pane, else to the empty center; a tool window takes
 focus only when the user or a command focuses it, so a fresh window or an
 emptied center never leaves keys aimed at a tool.

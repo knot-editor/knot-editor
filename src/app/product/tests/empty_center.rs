@@ -1,10 +1,13 @@
 //! The layout view a package registers for the empty center: one per window,
-//! no tool window, updates to every window or one, and its lifecycle.
+//! no tool window, updates to every window or one, its lifecycle, and its
+//! focus, keys, and clicks while the center is empty.
 
 use crate::test_support::settle;
 
 use super::*;
+use crate::app::editor::EditorView;
 use crate::app::layout_view::LayoutView;
+use gpui::{Modifiers, VisualTestContext};
 use knot_protocol::ExtensionKey;
 
 const SOURCE: &str = r#"
@@ -38,6 +41,18 @@ await commands.register("center.show", async () => {
 await commands.register("center.show-here", async () => {
   const [window] = await windows.list();
   await start.update({ layout: await column(1) }, { window: window.target });
+});
+await commands.register("center.hit", async ({ editor, arguments: args }) => {
+  await workbench.writeClipboardText(JSON.stringify({ args, editor: editor !== null }));
+});
+await commands.register("center.lines", async () => {
+  const buffer = await buffers.create({ readOnly: true });
+  await buffer.setText("start\n  one\n  two\n", {
+    lineActions: [null, { name: "center.hit", arguments: { id: 1 } }, "center.hit"],
+  });
+  await start.update({
+    layout: { type: "column", children: [{ type: "editor", key: "lines", buffer, gutter: false }] },
+  });
 });
 await commands.register("center.present", async () => {
   await start.show();
@@ -100,6 +115,7 @@ struct Fixture {
 
 fn start(cx: &mut TestAppContext) -> Fixture {
     let documents = install_globals(cx);
+    cx.update(crate::app::commands::keymaps::install);
     let host = cx.update(crate::app::extensions::host::install);
     let document = cx.update(|cx| create_untitled_document(&documents, cx));
     let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
@@ -271,4 +287,226 @@ fn disposal_and_package_restart_remove_the_view_and_a_new_registration_replaces_
     wait_for_api_condition(cx, |cx| {
         fixture.window.read(cx).empty_center_layout().is_some()
     });
+}
+
+/// The editor of the `center.lines` layout.
+fn lines_editor(window: &Entity<KnotWindow>, cx: &TestAppContext) -> Entity<EditorView> {
+    let view = center(window, cx);
+    cx.read(|cx| view.read(cx).leaves()[0].editor().unwrap().clone())
+}
+
+fn caret_line(editor: &Entity<EditorView>, cx: &TestAppContext) -> usize {
+    cx.read(|cx| editor.read(cx).editor().read(cx).caret().0)
+}
+
+fn focused(
+    handle: &gpui::FocusHandle,
+    native_window: gpui::AnyWindowHandle,
+    cx: &mut TestAppContext,
+) -> bool {
+    cx.update_window(native_window, |_, window, _| handle.is_focused(window))
+        .unwrap()
+}
+
+fn editor_focused(fixture: &Fixture, cx: &mut TestAppContext) -> bool {
+    let editor = lines_editor(&fixture.window, cx);
+    let handle = cx.read(|cx| editor.focus_handle(cx));
+    focused(&handle, fixture.native_window, cx)
+}
+
+fn close_tab(
+    window: &Entity<KnotWindow>,
+    native_window: gpui::AnyWindowHandle,
+    cx: &mut TestAppContext,
+) {
+    cx.update_window(native_window, |_, native_window, cx| {
+        window.update(cx, |window, cx| window.close_active_tab(native_window, cx));
+    })
+    .unwrap();
+    settle(cx);
+    cx.read(|cx| assert!(window.read(cx).workbench.read(cx).center().is_none()));
+}
+
+fn shows_empty_center(native_window: gpui::AnyWindowHandle, cx: &mut TestAppContext) -> bool {
+    VisualTestContext::from_window(native_window, cx)
+        .debug_bounds("empty-center")
+        .is_some()
+}
+
+fn press(fixture: &Fixture, keys: &str, cx: &mut TestAppContext) {
+    cx.refresh().unwrap();
+    cx.simulate_keystrokes(fixture.native_window, keys);
+    crate::app::product::driver::settle_window(&fixture.window, cx);
+}
+
+fn clear_clipboard(cx: &mut TestAppContext) {
+    cx.update(|cx| cx.write_to_clipboard(gpui::ClipboardItem::new_string(String::new())));
+}
+
+/// What `center.hit` last wrote, once it has.
+fn hit(cx: &mut TestAppContext) -> serde_json::Value {
+    let mut seen = None;
+    crate::test_support::wait_until(cx, |cx| {
+        seen = cx
+            .read_from_clipboard()
+            .and_then(|item| item.text())
+            .filter(|text| !text.is_empty());
+        seen.is_some()
+    });
+    serde_json::from_str(&seen.unwrap()).unwrap()
+}
+
+#[gpui::test]
+fn the_empty_center_view_takes_focus_and_keys_once_the_last_tab_closes(cx: &mut TestAppContext) {
+    let fixture = start(cx);
+    run(&fixture, "center.lines", cx);
+    // Hidden behind the open document, it neither has focus nor takes keys.
+    cx.refresh().unwrap();
+    settle(cx);
+    assert!(!editor_focused(&fixture, cx));
+    assert!(!shows_empty_center(fixture.native_window, cx));
+
+    close_tab(&fixture.window, fixture.native_window, cx);
+    cx.refresh().unwrap();
+    settle(cx);
+    assert!(editor_focused(&fixture, cx));
+    let editor = lines_editor(&fixture.window, cx);
+    press(&fixture, "down", cx);
+    assert_eq!(caret_line(&editor, cx), 1);
+    clear_clipboard(cx);
+    press(&fixture, "enter", cx);
+    assert_eq!(
+        hit(cx),
+        serde_json::json!({ "args": { "id": 1 }, "editor": true })
+    );
+
+    // A click on a line runs its command.
+    clear_clipboard(cx);
+    let point = cx.read(|cx| editor.read(cx).click_point_for_test(None, 2));
+    let mut visual = VisualTestContext::from_window(fixture.native_window, cx);
+    visual.simulate_click(point, Modifiers::default());
+    settle(&mut visual);
+    assert_eq!(hit(cx), serde_json::json!({ "args": {}, "editor": true }));
+}
+
+#[gpui::test]
+fn the_empty_center_view_keeps_its_state_while_documents_cover_it(cx: &mut TestAppContext) {
+    let fixture = start(cx);
+    run(&fixture, "center.lines", cx);
+    close_tab(&fixture.window, fixture.native_window, cx);
+    let view = center(&fixture.window, cx);
+    let editor = lines_editor(&fixture.window, cx);
+    press(&fixture, "down", cx);
+
+    // A new document replaces it and takes the keys.
+    fixture.window.update(cx, |window, cx| window.new_tab(cx));
+    settle(cx);
+    cx.refresh().unwrap();
+    settle(cx);
+    assert!(!shows_empty_center(fixture.native_window, cx));
+    assert!(!editor_focused(&fixture, cx));
+    press(&fixture, "down", cx);
+    assert_eq!(caret_line(&editor, cx), 1);
+
+    close_tab(&fixture.window, fixture.native_window, cx);
+    cx.refresh().unwrap();
+    settle(cx);
+    assert_eq!(center(&fixture.window, cx).entity_id(), view.entity_id());
+    assert!(editor_focused(&fixture, cx));
+    assert_eq!(caret_line(&editor, cx), 1);
+}
+
+#[gpui::test]
+fn a_fresh_window_focuses_the_empty_center_view(cx: &mut TestAppContext) {
+    let fixture = start(cx);
+    run(&fixture, "center.lines", cx);
+    let handle = cx.add_window(|_, cx| {
+        let workbench = cx.new(|_| crate::app::workbench::Workbench::empty());
+        KnotWindow::new(workbench, cx)
+    });
+    let window = handle.root(cx).unwrap();
+    let native_window = gpui::AnyWindowHandle::from(handle);
+    cx.update_window(native_window, |_, native_window, cx| {
+        window.update(cx, |window, cx| {
+            window.observe_extension_host(native_window, cx);
+            window.observe_application(cx);
+        });
+    })
+    .unwrap();
+    wait_for_api_condition(cx, |cx| {
+        window
+            .read(cx)
+            .empty_center_layout()
+            .is_some_and(|view| !view.read(cx).leaves().is_empty())
+    });
+    cx.refresh().unwrap();
+    settle(cx);
+    let editor = lines_editor(&window, cx);
+    let editor = cx.read(|cx| editor.focus_handle(cx));
+    assert!(focused(&editor, native_window, cx));
+}
+
+#[gpui::test]
+fn without_a_registration_the_blank_center_takes_focus(cx: &mut TestAppContext) {
+    let documents = install_globals(cx);
+    let document = cx.update(|cx| create_untitled_document(&documents, cx));
+    let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
+    let (window, native_window) = product_window(document, model, cx);
+    close_tab(&window, native_window, cx);
+    cx.refresh().unwrap();
+    settle(cx);
+    let blank = cx.read(|cx| window.read(cx).empty_focus.clone());
+    assert!(focused(&blank, native_window, cx));
+    assert!(shows_empty_center(native_window, cx));
+}
+
+#[gpui::test]
+fn escape_and_a_click_bring_focus_from_a_tool_window_back_to_the_empty_center_view(
+    cx: &mut TestAppContext,
+) {
+    let fixture = start(cx);
+    run(&fixture, "center.lines", cx);
+    close_tab(&fixture.window, fixture.native_window, cx);
+    let focus_tool = |cx: &mut TestAppContext| {
+        fixture.window.update(cx, |window, cx| {
+            window.ensure_test_tool(true, cx);
+            let frame = window.test_tool_frame(cx).unwrap();
+            let (pane, _) = window.workbench.read(cx).tool_tab(frame).unwrap();
+            window.focus_pane_surface(pane, cx);
+        });
+        cx.refresh().unwrap();
+        settle(cx);
+    };
+    let pane_focused = |cx: &TestAppContext| {
+        cx.read(|cx| fixture.window.read(cx).workbench.read(cx).focused_pane_id())
+    };
+
+    focus_tool(cx);
+    assert!(pane_focused(cx).is_some());
+    assert!(!editor_focused(&fixture, cx));
+    press(&fixture, "escape", cx);
+    assert_eq!(pane_focused(cx), None);
+    assert!(editor_focused(&fixture, cx));
+
+    focus_tool(cx);
+    clear_clipboard(cx);
+    let editor = lines_editor(&fixture.window, cx);
+    let point = cx.read(|cx| editor.read(cx).click_point_for_test(None, 1));
+    let mut visual = VisualTestContext::from_window(fixture.native_window, cx);
+    visual.simulate_click(point, Modifiers::default());
+    settle(&mut visual);
+    assert_eq!(
+        hit(cx),
+        serde_json::json!({ "args": { "id": 1 }, "editor": true })
+    );
+    // The window reports the focus the click gave the editor.
+    let handle = cx.read(|cx| editor.focus_handle(cx));
+    cx.update_window(fixture.native_window, |_, window, cx| {
+        super::focus_view(&handle, window, cx)
+    })
+    .unwrap();
+    cx.refresh().unwrap();
+    settle(cx);
+    assert_eq!(pane_focused(cx), None);
+    assert!(editor_focused(&fixture, cx));
 }

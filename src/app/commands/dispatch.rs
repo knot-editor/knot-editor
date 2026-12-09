@@ -136,6 +136,10 @@ pub(crate) struct ProductCommandTarget {
     /// editor is that exact view, whatever has focus later; a leaf that has
     /// left the tab's views makes the target invalid.
     pub(crate) leaf: Option<gpui::EntityId>,
+    /// The empty center's layout view, when the command was captured there
+    /// with no tab. It holds the target's views as a tab does, while the
+    /// center stays empty.
+    pub(crate) center: Option<WeakEntity<crate::app::layout_view::LayoutView>>,
 }
 
 impl ProductCommandTarget {
@@ -219,23 +223,39 @@ impl ProductCommandTarget {
         }
     }
 
-    pub(crate) fn command_view(&self, cx: &App) -> Option<crate::app::workbench::CommandView> {
+    /// The view commands act on and the tree of views it belongs to: the
+    /// captured tab's, or the empty center's layout while the center is empty.
+    fn root(
+        &self,
+        cx: &App,
+    ) -> Option<(
+        crate::app::workbench::CommandView,
+        crate::app::view_tree::ViewNode,
+    )> {
+        use crate::app::view_tree::ViewTree as _;
+        if let Some(center) = &self.center {
+            let layout = center.upgrade()?;
+            let workbench = self.workbench.upgrade()?;
+            if self.window(cx).is_none() || workbench.read(cx).center().is_some() {
+                return None;
+            }
+            let view = layout.read(cx).target().command_view()?;
+            return Some((view, layout.view_node(cx)));
+        }
         let tab = self.validate_tab(cx).ok()?;
         let workbench = self.workbench.upgrade()?;
         let workbench = workbench.read(cx);
         let tab = workbench.tab(tab.pane, tab.tab)?;
-        let view = workbench.command_view(tab)?;
+        Some((workbench.command_view(tab)?, workbench.view_node(tab, cx)?))
+    }
+
+    pub(crate) fn command_view(&self, cx: &App) -> Option<crate::app::workbench::CommandView> {
+        let (view, root) = self.root(cx)?;
         let Some(leaf) = self.leaf else {
             return Some(view);
         };
         // A captured editor stays the command's editor wherever focus moved.
-        match workbench
-            .view_node(tab, cx)?
-            .path_to(leaf)?
-            .last()?
-            .editor
-            .clone()
-        {
+        match root.path_to(leaf)?.last()?.editor.clone() {
             Some(editor) => Some(crate::app::workbench::CommandView::Editor(editor)),
             None => Some(view),
         }
@@ -248,10 +268,7 @@ impl ProductCommandTarget {
         cx: &App,
     ) -> Option<gpui::Entity<crate::app::editor::EditorView>> {
         let leaf = self.leaf?;
-        let tab = self.validate_tab(cx).ok()?;
-        let workbench = self.workbench.upgrade()?;
-        let workbench = workbench.read(cx);
-        let root = workbench.view_node(workbench.tab(tab.pane, tab.tab)?, cx)?;
+        let (_, root) = self.root(cx)?;
         let path = root.path_to(leaf)?;
         path.windows(2)
             .find(|pair| {
@@ -270,17 +287,7 @@ impl ProductCommandTarget {
         let Some(leaf) = self.leaf else {
             return Vec::new();
         };
-        let Ok(tab) = self.validate_tab(cx) else {
-            return Vec::new();
-        };
-        let Some(workbench) = self.workbench.upgrade() else {
-            return Vec::new();
-        };
-        let workbench = workbench.read(cx);
-        let Some(root) = workbench
-            .tab(tab.pane, tab.tab)
-            .and_then(|tab| workbench.view_node(tab, cx))
-        else {
+        let Some((_, root)) = self.root(cx) else {
             return Vec::new();
         };
         root.path_to(leaf)
@@ -288,12 +295,14 @@ impl ProductCommandTarget {
             .unwrap_or_default()
     }
 
-    /// Validate the captured tab and its view, or, for a target captured
-    /// without a tab, the session; a command that needs a tab asks for it
+    /// Validate the captured tab or empty center and its view, or, for a
+    /// target captured without either, the session; a command that needs a tab asks for it
     /// with [`tab`](Self::tab).
     pub(crate) fn validate(&self, cx: &App) -> Result<(), CommandOutcome> {
         if self.tab.is_some() {
             self.validate_tab(cx)?;
+            self.validate_view(cx)
+        } else if self.center.is_some() {
             self.validate_view(cx)
         } else {
             self.window(cx)

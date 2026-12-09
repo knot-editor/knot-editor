@@ -104,6 +104,7 @@ impl KnotWindow {
                         focused: true,
                         view: None,
                         leaf: None,
+                        center: None,
                     }),
                 }
             }));
@@ -228,6 +229,7 @@ impl KnotWindow {
             focused: true,
             view: None,
             leaf: None,
+            center: None,
         };
         // Protected closure updates this window, so it starts outside the
         // current update.

@@ -224,7 +224,18 @@ impl KnotWindow {
             crate::app::extensions::host::detach_view_instance(view.instance_id(cx), cx);
         }
         let Some(id) = wanted else { return };
-        let view = self.new_layout_view(id.clone(), cx);
+        let mut view = self.new_layout_view(id.clone(), cx);
+        // Views a layout brings take focus while the empty center has it.
+        let follow = cx.subscribe(view.layout(), |this, _, _: &ViewTreeChanged, cx| {
+            if this.focus == Focus::Workbench && this.workbench.read(cx).focused_pane_id().is_none()
+            {
+                this.follow_focus(cx);
+            }
+        });
+        view._event = Some(match view._event.take() {
+            Some(event) => Subscription::join(event, follow),
+            None => follow,
+        });
         let window = window_id(cx.entity_id());
         if !crate::app::extensions::host::attach_view_instance(
             id.clone(),

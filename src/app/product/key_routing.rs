@@ -191,10 +191,16 @@ impl KnotWindow {
             .is_some_and(|pane| workbench.pane_tool(pane).is_some())
     }
 
-    /// Focus the editor and leave the tool window shown.
+    /// Focus the editor, or the empty center's view, and leave the tool
+    /// window shown.
     fn focus_editor_from_tool(&mut self, cx: &mut Context<Self>) -> bool {
         let Some(pane) = self.workbench.read(cx).center_pane() else {
-            return false;
+            if self.shown_empty_center(cx).is_none() {
+                return false;
+            }
+            self.focus_empty_center(cx);
+            cx.notify();
+            return true;
         };
         self.workbench
             .update(cx, |workbench, _| workbench.focus_pane(pane));
@@ -345,9 +351,14 @@ impl KnotWindow {
         }
     }
 
-    /// The view of the focused pane's active tab.
-    fn focused_command_view(&self, cx: &App) -> Option<CommandView> {
-        self.workbench.read(cx).focused_command_view()
+    /// The view of the focused pane's active tab, or, while no pane has
+    /// focus, the empty center's.
+    pub(super) fn focused_command_view(&self, cx: &App) -> Option<CommandView> {
+        let workbench = self.workbench.read(cx);
+        match workbench.focused_pane_id() {
+            Some(_) => workbench.focused_command_view(),
+            None => self.empty_center_command_view(cx),
+        }
     }
 
     /// Route a typed key while the workbench has focus; false when the
@@ -568,6 +579,7 @@ impl KnotWindow {
         if self.focused_picker().is_some() {
             // A picker's keys act on the picker, not on the pane behind it.
             target.tab = None;
+            target.center = None;
             target.view = None;
         }
         let editor = Self::target_editor(&target, cx);

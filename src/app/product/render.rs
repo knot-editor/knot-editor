@@ -71,6 +71,7 @@ impl KnotWindow {
                 .track_focus(&self.empty_focus)
                 .relative()
                 .size_full()
+                .children(self.shown_empty_center(cx).cloned())
                 .child(self.empty_center_drag_geometry())
                 .into_any_element(),
         };

@@ -901,7 +901,6 @@ impl ContributedView {
         self.content.instance_id(cx)
     }
 
-    #[cfg(any(test, feature = "test-support"))]
     pub(crate) fn layout(&self) -> &Entity<super::layout_view::LayoutView> {
         match &self.content {
             super::workbench::ExtensionView::Layout(view, _) => view,
@@ -1281,6 +1280,10 @@ impl KnotWindow {
                     .command_view(tab)
                     .map(|view| view.focus_handle(cx))
             })
+            .chain(
+                self.empty_center_command_view(cx)
+                    .map(|view| view.focus_handle(cx)),
+            )
             .collect::<Vec<_>>();
         self.application_focus
             .retain(|(handle, _, _)| handles.contains(handle));
@@ -1349,6 +1352,9 @@ impl KnotWindow {
                     })
             })
         else {
+            if self.empty_center_holds(handle, cx) {
+                self.focus_empty_center(cx);
+            }
             return;
         };
         // A menu inside the view holds focus there, so the layer stays.
@@ -1364,6 +1370,18 @@ impl KnotWindow {
         if leaf_is_editor {
             self.last_focused_editor_tab = Some(tab);
         }
+        self.save_unfocused_document(cx);
+        self.follow_focus(cx);
+    }
+
+    /// Give Knot-side focus to the empty center, leaving the tool windows
+    /// shown.
+    pub(super) fn focus_empty_center(&mut self, cx: &mut Context<Self>) {
+        if self.focus != Focus::Popup {
+            self.focus = Focus::Workbench;
+        }
+        self.workbench
+            .update(cx, |workbench, _| workbench.focus_center());
         self.save_unfocused_document(cx);
         self.follow_focus(cx);
     }
@@ -1851,7 +1869,7 @@ impl KnotWindow {
                     Some(_) => workbench
                         .focused_command_view()
                         .map(|view| view.focus_handle(cx)),
-                    None => Some(self.empty_focus.clone()),
+                    None => Some(self.empty_center_focus(cx)),
                 }
             }
             Focus::Palette => self
@@ -1955,6 +1973,12 @@ impl KnotWindow {
         let workbench = self.workbench.read(cx);
         let focused = matches!(self.focus, Focus::Workbench | Focus::Popup);
         let pane = workbench.focused_pane();
+        if pane.is_none()
+            && focused
+            && let Some(target) = self.empty_center_target(cx)
+        {
+            return target;
+        }
         let view = pane
             .and_then(|pane| workbench.command_view(pane.active_tab()))
             .and_then(|view| match view {
@@ -1978,7 +2002,75 @@ impl KnotWindow {
             focused,
             view,
             leaf: pane.and_then(|pane| workbench.focused_leaf(pane.active_tab(), cx)),
+            center: None,
         }
+    }
+
+    /// The empty center's layout view while the center is empty and a
+    /// package registered one.
+    pub(super) fn shown_empty_center(
+        &self,
+        cx: &App,
+    ) -> Option<&Entity<super::layout_view::LayoutView>> {
+        if self.workbench.read(cx).center().is_some() {
+            return None;
+        }
+        self.empty_center.as_ref().map(|(_, view)| view.layout())
+    }
+
+    /// The handle the empty center focuses: its layout's focused view, else
+    /// the blank surface's.
+    fn empty_center_focus(&self, cx: &App) -> FocusHandle {
+        match self.shown_empty_center(cx) {
+            Some(layout) => layout.focus_handle(cx),
+            None => self.empty_focus.clone(),
+        }
+    }
+
+    /// Whether `handle` is the focus handle of a view in the shown empty
+    /// center's layout.
+    fn empty_center_holds(&self, handle: &FocusHandle, cx: &App) -> bool {
+        self.shown_empty_center(cx).is_some_and(|layout| {
+            let layout = layout.read(cx);
+            layout.focus_handle(cx) == *handle
+                || layout
+                    .target()
+                    .command_view()
+                    .is_some_and(|view| view.focus_handle(cx) == *handle)
+        })
+    }
+
+    /// The view commands act on in the shown empty center's layout.
+    pub(super) fn empty_center_command_view(
+        &self,
+        cx: &App,
+    ) -> Option<super::workbench::CommandView> {
+        self.shown_empty_center(cx)?
+            .read(cx)
+            .target()
+            .command_view()
+    }
+
+    /// The target of a command run in the shown empty center's layout, at its
+    /// focused view; none before the layout has views.
+    fn empty_center_target(&self, cx: &Context<Self>) -> Option<ProductCommandTarget> {
+        use super::view_tree::ViewTree as _;
+        let layout = self.shown_empty_center(cx)?;
+        let view = self.empty_center_command_view(cx)?;
+        Some(ProductCommandTarget {
+            window: cx.entity().downgrade(),
+            workbench: self.workbench.downgrade(),
+            tab: None,
+            focused: true,
+            view: match view {
+                super::workbench::CommandView::Extension(extension) => {
+                    Some(extension.instance_id(cx))
+                }
+                _ => None,
+            },
+            leaf: Some(layout.view_node(cx).focused_leaf().id),
+            center: Some(layout.downgrade()),
+        })
     }
 
     /// Run the command of a clicked contribution against the view that was
@@ -2029,12 +2121,18 @@ impl KnotWindow {
     ) -> Option<ProductCommandTarget> {
         let focus = focus.upgrade()?;
         let workbench = self.workbench.read(cx);
-        let (pane, tab, view) = workbench.panes().iter().find_map(|pane| {
+        let found = workbench.panes().iter().find_map(|pane| {
             pane.tabs().iter().find_map(|tab| {
                 let view = workbench.command_view(tab)?;
                 (view.focus_handle(cx) == focus).then(|| (pane.id(), tab, view))
             })
-        })?;
+        });
+        let Some((pane, tab, view)) = found else {
+            return self
+                .empty_center_holds(&focus, cx)
+                .then(|| self.empty_center_target(cx))
+                .flatten();
+        };
         Some(ProductCommandTarget {
             window: cx.entity().downgrade(),
             workbench: self.workbench.downgrade(),
@@ -2052,6 +2150,7 @@ impl KnotWindow {
                 _ => None,
             },
             leaf: workbench.focused_leaf(tab, cx),
+            center: None,
         })
     }
 
@@ -2081,6 +2180,9 @@ impl KnotWindow {
         layout: &Entity<super::layout_view::LayoutView>,
         cx: &Context<Self>,
     ) -> Option<ProductCommandTarget> {
+        if self.shown_empty_center(cx) == Some(layout) {
+            return self.empty_center_target(cx);
+        }
         let workbench = self.workbench.read(cx);
         let found = workbench
             .tool_presenting(layout.entity_id())
@@ -2211,6 +2313,7 @@ impl KnotWindow {
                 _ => None,
             },
             leaf,
+            center: None,
         }
     }
 
@@ -2378,10 +2481,7 @@ impl KnotWindow {
             layer: restore_focus,
             ..self.focus_target(cx)
         };
-        let editor = match (
-            restore_focus,
-            self.workbench.read(cx).focused_command_view(),
-        ) {
+        let editor = match (restore_focus, self.focused_command_view(cx)) {
             (Focus::Workbench, Some(super::workbench::CommandView::Editor(view))) => {
                 Some(view.read(cx).editor().clone())
             }

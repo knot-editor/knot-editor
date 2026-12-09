@@ -276,3 +276,53 @@ fn a_resource_row_dropped_in_the_empty_center_opens_there(cx: &mut TestAppContex
     assert!(previewed);
     assert_eq!(open_files(&window, cx), [["notes.txt"]]);
 }
+
+#[gpui::test]
+fn a_resource_row_dropped_on_an_empty_center_view_opens_there(cx: &mut TestAppContext) {
+    const SOURCE: &str = r#"
+import { buffers, workbench } from "knot";
+const view = await workbench.registerView({
+  id: "drop.start", title: "Start", content: { kind: "layout" },
+  placement: { location: "emptyCenter" },
+});
+const buffer = await buffers.create({ readOnly: true });
+await buffer.setText("start\n");
+await view.update({ layout: { type: "column", children: [{ type: "editor", buffer }] } });
+"#;
+    let (window, native_window) = fixture(cx);
+    let host = cx.update(crate::app::extensions::host::install);
+    let key = knot_protocol::ExtensionKey::new(ExtensionId::new(974), ExtensionLifecycleId::new(1));
+    host.update(cx, |host, cx| {
+        let execution = host.load_test_source(key, SOURCE).unwrap();
+        cx.spawn(async move |_, _| execution.await.unwrap())
+            .detach();
+    });
+    // The window was opened before the host.
+    window.update(cx, |window, cx| window.observe_application(cx));
+    wait_for_api_condition(cx, |cx| {
+        window
+            .read(cx)
+            .empty_center_layout()
+            .is_some_and(|view| !view.read(cx).leaves().is_empty())
+    });
+    cx.update_window(native_window, |_, native_window, cx| {
+        window.update(cx, |window, cx| {
+            window.workbench.update(cx, |workbench, _| {
+                let center = workbench.center_pane().unwrap();
+                workbench.focus_pane(center);
+            });
+            window.close_active_tab(native_window, cx)
+        });
+    })
+    .unwrap();
+    settle(cx);
+    let previewed = drag_row(
+        &window,
+        native_window,
+        0,
+        |visual| visual.debug_bounds("empty-center").unwrap().center(),
+        cx,
+    );
+    assert!(previewed);
+    assert_eq!(open_files(&window, cx), [["notes.txt"]]);
+}

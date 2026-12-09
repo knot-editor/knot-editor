@@ -464,6 +464,7 @@ pub(crate) fn close_presentation_unattended(presentation: PresentationTarget, cx
         focused: true,
         view: None,
         leaf: None,
+        center: None,
     };
     KnotWindow::begin_protected_operation(
         ProtectedCloseRequest {
@@ -609,6 +610,7 @@ pub(crate) fn command_scope(
                 focused: false,
                 view: None,
                 leaf: None,
+                center: None,
             },
             Default::default(),
             cx,
@@ -622,6 +624,7 @@ pub(crate) fn command_scope(
         focused: true,
         view: None,
         leaf: None,
+        center: None,
     };
     let keys = window.read(cx).key_contexts().clone();
     Ok(KnotWindow::context_scope(&origin, keys, cx))
@@ -868,6 +871,7 @@ pub(crate) fn close_presentation(
         focused: true,
         view: None,
         leaf: None,
+        center: None,
     };
     super::super::commands::dispatch::break_captured_history_group(&origin, cx);
     KnotWindow::begin_protected_operation(

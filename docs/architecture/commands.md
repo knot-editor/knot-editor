@@ -51,7 +51,9 @@ An invocation captures the
 pane, and tab), workbench, tab, surface, and exact presentation, with no native
 window or focus handle. A window with no focused pane, such as one with an
 empty center, captures no tab: commands that need one report unavailable, and
-New, Open, and terminal commands open in the center. Routing offers it to the
+New, Open, and terminal commands open in the center. When the empty center
+shows a package's layout view, it captures that layout and its focused view in
+place of a tab, valid while the center stays empty. Routing offers it to the
 captured focused view, then workbench, then application. Commands, native editing and movement
 included, run against a window without a native window.
 Participants synchronously claim/decline before starting typed async work; all

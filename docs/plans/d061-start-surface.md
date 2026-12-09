@@ -90,12 +90,18 @@ holds its `LayoutView` beside its tool windows (`sync_empty_center_view` in
 re-registration under the same ID before a window syncs keeps that window's
 old instance.
 
-### 2. Rendering and focus in the empty center
+### 2. Rendering and focus in the empty center 🚧
 
 Deliverables: the empty center renders the registered `LayoutView`. Focus
 goes to its focused leaf wherever it goes to the empty center today, and the
 view keeps its state across center emptying and filling. Tab and file drops
 and opening documents or terminals behave as on the blank surface.
+
+Scope decisions: a command captured in the empty center targets its layout
+(`ProductCommandTarget::center`) rather than a tab, and is valid while the
+center stays empty. Escape in a tool window returns focus to the surface, as
+it returns to the editor otherwise; with no registration it still does
+nothing.
 
 Validation: product tests for focus after the last tab closes and in a fresh
 window, keys and line actions reaching the layout's editor, a drop onto the

@@ -696,7 +696,7 @@ impl Workbench {
     }
 
     /// Focus the center's last focused pane, or the empty center.
-    fn focus_center(&mut self) {
+    pub fn focus_center(&mut self) {
         match self.area_focus(Area::Center) {
             Some(pane) => self.set_focus(pane),
             None => {
