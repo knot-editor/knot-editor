@@ -32,7 +32,6 @@ point.
 - D271 — Markdown preview.
 - D243 — Git languages and Knot as the git editor.
 - D088 — VS Code keymap preset; the other presets are not needed for launch.
-- D226 — Optional package dependencies, which D061 needs.
 - D061 — Start surface in the empty center.
 - D166 — Guided personal configuration.
 - D246 — Render whitespace.
@@ -223,7 +222,7 @@ hold the analyses that support some items.
     a special built-in project so it is one click away.
 
 - **D061 — Start surface in the empty center** 🚧
-  - Depends on: D226
+  - Depends on: none
   - Description: An empty center paints a blank surface that opens documents
     and takes drops, but lists nothing. Draw a start surface (recent projects
     and files, common commands) in the empty center, keeping its focus and
@@ -261,16 +260,6 @@ hold the analyses that support some items.
     storage stops, with an extension API such as `application.onWillQuit`
     whose handlers may write storage and run for a short, fixed time, then
     use it in `@knot/bookmarks` to flush its record.
-
-- **D226 — Optional package dependencies** 🚧
-  - Depends on: none
-  - Description: A package that imports another's contract must list it in
-    `requires`, so the dependency loads first and a missing one blocks the
-    consumer. Some consumers only enhance themselves when a provider exists,
-    such as Vim's file completion or a feature that uses `@knot/vcs` when
-    present. Add an optional dependency kind whose import still resolves, with
-    a client that rejects while no provider is served.
-    [Plan](plans/d226-optional-dependencies.md).
 
 - **D242 — Shared libraries between packages**
   - Depends on: none
@@ -685,7 +674,7 @@ Items worth having that no current workflow needs. They follow the same shape
 and may move into a section above when daily use asks for them.
 
 - **D278 — Optional dependencies that are not installed**
-  - Depends on: D226
+  - Depends on: none
   - Description: An installed package that imports an optional dependency
     which is not installed fails to load, since a static import cannot link
     without the provider's contract module. Do it when a third-party package

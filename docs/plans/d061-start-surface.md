@@ -1,8 +1,8 @@
 # D061 — Start surface in the empty center
 
 Status: 🚧 approved, not started. Source: [roadmap D061](../roadmap.md).
-Checkpoints 4 and 5 depend on D226 (optional package dependencies), planned
-separately.
+Checkpoints 4 and 5 use optional package dependencies (`optional` in the
+manifest).
 
 ## Outcome
 
@@ -56,7 +56,7 @@ section ID through `start`'s client contract and serves
 `sectionContract(id)`. `start` pulls rows from it per window. A row is a label,
 a detail, a command, and its arguments. A failed call drops that section, which
 also covers a provider that unloaded. Providers depend on `@knot/start`
-optionally (D226), so disabling `start` disables nothing else.
+optionally, so disabling `start` disables nothing else.
 
 - **Recent Files**: `@knot/search-everywhere`, which owns the recent-files
   history, limited to the window's roots as in Open Recent.
@@ -152,7 +152,7 @@ in `crates/knot-ext-workbench/tests/workbench/` as `start.rs`, registered in
 
 ### 4. Section contract and Recent Files
 
-Depends on D226.
+Uses `optional` dependencies.
 
 Deliverables: `start`'s contract module with the announce call and
 `sectionContract(id)`, per-window row pulls, and dropping a section whose call
@@ -178,7 +178,7 @@ contract module is already declared in its `knot.jsonc`.
 
 ### 5. Recent Projects
 
-Depends on D226.
+Uses `optional` dependencies.
 
 Deliverables: `@knot/projects` optionally depends on `start` and serves Recent
 Projects: projects other than the window's own, by recency. A row opens the
