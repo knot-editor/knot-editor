@@ -1,6 +1,6 @@
 # D226 — Optional package dependencies
 
-Status: 🚧 approved, not started. Source: [roadmap D226](../roadmap.md).
+Status: 🚧 checkpoint 1 approved. Source: [roadmap D226](../roadmap.md).
 [D061](d061-start-surface.md) checkpoints 4 and 5 depend on it.
 
 ## Outcome
@@ -49,7 +49,7 @@ None.
 
 ## Checkpoints
 
-### 1. 🚧 `optional` in the manifest, startup, and module graph
+### 1. ✅ `optional` in the manifest, startup, and module graph
 
 Deliverables: the `optional` manifest field with its validation; dependency
 planning that orders by discovered optional dependencies without failing on
@@ -64,7 +64,9 @@ an optional edge, a consumer importing a disabled provider's contract whose
 `client()` rejects `ContractNotFound`, the not-installed import cause, and
 restart without the optional dependency loaded.
 
-Review gate: `just check`.
+Completion: `optional` is validated with `requires`, orders and never blocks startup, and
+an import of one that is not installed (or has no contract) fails to load with a cause
+naming it. Restart already checked only `requires`.
 
 **Implementation context:** `Manifest` and `validate_manifest` in
 `crates/knot-model/src/extensions/package.rs`. `DependencyPlan` in
