@@ -119,9 +119,9 @@ Deliverables: `@knot/start` shows its sections as a tree view the package
 registers and its empty-center layout embeds, in place of the Markdown
 buffer: section headers as parents, rows with icons, a label, a dimmed
 description, and the key binding, and Enter, arrow, and click activation
-running the row's command. If an embedded tree does not work in the empty
-center, or cannot show the keys or icons, say what is missing and fall back
-to the Markdown buffer with colored headings, aligned keys, and no markers.
+running the row's command. Whatever the tree lacks for this (embedding in
+the empty center, icons, a dimmed description, right-aligned keys), we build
+in the tree API rather than fall back to text.
 
 Validation: TS tests for the rows; the Rust integration test of checkpoint 3
 adapted to the tree.
