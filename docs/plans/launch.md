@@ -37,7 +37,7 @@ with ✅ and 🚧, and remove this plan once every step is done.
 - ✅ D236 — Symbols and outline from the syntax tree.
 - D088 — VS Code keymap preset; the other presets are not needed for launch.
 - D166 — Guided personal configuration.
-- D061 — Start surface in the empty center.
+- ✅ D061 — Start surface in the empty center.
 - ✅ D237 — Performance pass ([report](../reports/performance.md)).
 
 ## 2. macOS distribution

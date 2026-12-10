@@ -28,8 +28,8 @@ point.
 
 ## Next up
 
-- D061 — Start surface in the empty center.
 - docs/plans/open-in-new-window.md
+- D263 — Project badges in Open Recent
 - D278 — Optional dependencies that are not installed
 - D276 — Windows test parity
 - docs/plans/dependency-update.md
@@ -225,13 +225,6 @@ hold the analyses that support some items.
     users: on first launch, create an `AGENTS.md` in the user config folder
     that tells coding agents how to customize Knot, and present that folder as
     a special built-in project so it is one click away.
-
-- **D061 — Start surface in the empty center** 🚧
-  - Depends on: none
-  - Description: An empty center paints a blank surface that opens documents
-    and takes drops, but lists nothing. Draw a start surface (recent projects
-    and files, common commands) in the empty center, keeping its focus and
-    drop behavior. [Plan](plans/d061-start-surface.md).
 
 - **D205 — Drag tree rows to other apps**
   - Depends on: none
