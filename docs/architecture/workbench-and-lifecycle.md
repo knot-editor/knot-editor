@@ -302,7 +302,12 @@ while no pane has it, opens new documents and terminals, and accepts dropped
 tabs. A package's empty-center layout view (`placement: { location:
 "emptyCenter" }`) paints on that surface instead, and its focused view takes
 the focus and keys the surface would; Escape in a tool window returns there.
-The view keeps its state while documents cover it. When the focused pane goes, focus moves to another pane of its area, then
+The view keeps its state while documents cover it. The bundled `@knot/welcome`
+registers that view as the start surface: common commands with their key
+bindings, and sections that other packages announce through its contract and
+serve per window, such as Recent Files (`@knot/search-everywhere`) and the
+other projects by recency (`@knot/projects`). A section whose provider is gone
+or fails is left out. When the focused pane goes, focus moves to another pane of its area, then
 the center's last focused pane, else to the empty center; a tool window takes
 focus only when the user or a command focuses it, so a fresh window or an
 emptied center never leaves keys aimed at a tool.

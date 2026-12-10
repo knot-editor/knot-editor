@@ -35,7 +35,8 @@ fn window_with_roots(
 fn a_file_passed_at_launch_roots_its_window_at_the_checkout(cx: &mut TestAppContext) {
     let parent = tempfile::tempdir().unwrap();
     let (root, file) = checkout(parent.path(), "repo");
-    let product = TestProduct::launch_opening(only(&["@knot/projects"]), &[&file], cx);
+    let product =
+        TestProduct::launch_opening(only(&["@knot/projects", "@knot/welcome"]), &[&file], cx);
     let root_uri = file_uri(&root);
 
     wait_until(cx, |cx| {

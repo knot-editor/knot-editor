@@ -59,6 +59,12 @@ export async function reload(state: ProjectsState) {
   }
 }
 
+/** The registry as stored now. */
+export async function reloadedRegistry(state: ProjectsState) {
+  await reload(state);
+  return state.registry;
+}
+
 /** Brings each window's widget, title, and accent up to date. */
 export async function refreshWidget(state: ProjectsState) {
   await state.toolbar?.sync();

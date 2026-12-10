@@ -45,3 +45,27 @@ fn a_recently_opened_file_shows_in_recent_files_and_its_row_opens_it(cx: &mut Te
     tree.activate_row(&row, cx);
     wait_until(cx, |cx| window.document_texts(cx) == ["# notes".to_owned()]);
 }
+
+#[gpui::test]
+fn a_recent_project_row_replaces_the_windows_session(cx: &mut TestAppContext) {
+    let product = TestProduct::launch_windowed(only(&["@knot/welcome", "@knot/projects"]), cx);
+    let first_dir = tempfile::tempdir().unwrap();
+    let second_dir = tempfile::tempdir().unwrap();
+    let first_uri = super::projects::file_uri(first_dir.path());
+    let second_uri = super::projects::file_uri(second_dir.path());
+    let window = product.active_window(cx);
+    let window = super::projects::create_project(&product, &window, first_dir.path(), "First", cx);
+    let window =
+        super::projects::create_project(&product, &window, second_dir.path(), "Second", cx);
+    assert_eq!(window.roots(cx), [second_uri]);
+
+    let tree = window.tree("welcome.tree", cx);
+    wait_until(cx, |cx| tree.labels(cx).contains(&"First".to_owned()));
+    assert!(tree.labels(cx).contains(&"Recent Projects".to_owned()));
+    assert!(!tree.labels(cx).contains(&"Second".to_owned()));
+    let row = tree.row_id("First", cx).expect("the row");
+    tree.activate_row(&row, cx);
+    wait_until(cx, |cx| {
+        product.active_window(cx).roots(cx) == [first_uri.clone()]
+    });
+}

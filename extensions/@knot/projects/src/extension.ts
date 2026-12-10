@@ -57,4 +57,5 @@ export async function start() {
   await trackDocuments(state);
   // A package restarted after launch sees it in the snapshot instead of an event.
   if (observation.snapshot.launched) await afterLaunch(state);
+  return state;
 }

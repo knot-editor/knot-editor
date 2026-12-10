@@ -1,7 +1,7 @@
-// The part of `@knot/welcome`'s contracts Search Everywhere serves. A bundled
-// package compiles alone, so it cannot import the provider's TypeScript
-// source for its types; this declaration restates the shapes the provider's
-// schemas check on every call (see welcome/src/contract.ts).
+// The part of `@knot/welcome`'s contracts that section providers use. A bundled
+// package compiles alone, so it cannot import this package's TypeScript
+// source for its types; this declaration restates the shapes the schemas check
+// on every call (see contract.ts). Each provider's tsconfig includes it.
 declare module "@knot/welcome" {
   import type { JsonValue } from "knot";
   import type { Contract, FnSchema } from "knot/contract";

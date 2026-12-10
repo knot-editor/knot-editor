@@ -93,6 +93,19 @@ export async function registerCommands(state: ProjectsState) {
     description: "Open the Git repository that contains this document as a project.",
   });
 
+  // What a Recent Projects row of the welcome surface runs.
+  await serial.register("projects.open-project", async ({ target, arguments: given }) => {
+    await reload(state);
+    await syncBindings(state, await windows.list());
+    const id = (given as { id?: unknown } | null)?.id;
+    const project = typeof id === "string" ? projectById(state.registry, id) : null;
+    if (project === null) {
+      await report("this project is no longer known");
+      return;
+    }
+    await openProject(state, project, target.windowTarget);
+  }, { title: "Open Project", description: "Open a known project.", palette: false });
+
   await serial.register("projects.rename-current", async ({ target }) => {
     const project = await currentProject(state, target.windowTarget);
     if (project !== null) await renameProject(state, project);
@@ -215,6 +228,13 @@ async function missingProjects(state: ProjectsState): Promise<Set<string>> {
   return missing;
 }
 
+/** Opens the project in the window, or focuses or opens beside it when another window has it. */
+async function openProject(state: ProjectsState, project: Project, origin: WindowTarget, beside = false) {
+  if (state.bindings.get(origin) === project.id) return;
+  const bound = [...state.bindings.values()].includes(project.id);
+  await switchTo(state, project, origin, beside || bound ? { origin: "keep" } : {});
+}
+
 async function openProjects(state: ProjectsState, origin: WindowTarget) {
   let query = "";
   for (;;) {
@@ -243,9 +263,7 @@ async function openProjects(state: ProjectsState, origin: WindowTarget) {
     const project = projectById(state.registry, picked.id);
     if (project === null) return;
     if (picked.kind === "selected") {
-      if (state.bindings.get(origin) === project.id) return;
-      const bound = [...state.bindings.values()].includes(project.id);
-      await switchTo(state, project, origin, picked.alternate === true || bound ? { origin: "keep" } : {});
+      await openProject(state, project, origin, picked.alternate === true);
       return;
     }
     query = picked.query;

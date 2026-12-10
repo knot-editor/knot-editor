@@ -212,7 +212,7 @@ load (D278), so tests that load `@knot/search-everywhere` also load
 Done: the package is `@knot/welcome`, with contract, view, command, icon, and
 setting IDs under `welcome`.
 
-### 12. Recent Projects
+### 12. Recent Projects 🚧
 
 Uses `optional` dependencies.
 

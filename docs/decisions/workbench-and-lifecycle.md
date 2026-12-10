@@ -57,6 +57,22 @@ already exports `Window`.
 
 Reference: [workbench and lifecycle](../architecture/workbench-and-lifecycle.md#workbench-and-protected-closure).
 
+## Start surface in the empty center
+
+The empty center shows a package's layout view, so the core stays unaware of
+what a start surface lists: `@knot/welcome` draws it and other packages add
+sections through a contract, the way `@knot/vcs` takes backends, with optional
+dependencies so disabling it disables nothing else. A web view was rejected as
+too heavy for an empty center and a complication for focus and drops. A Welcome
+tab was rejected because it must be closed, while the empty center goes away
+when a document opens. A native surface with a native commands list was
+rejected because it would make the core a special surface. Editors that offer
+extensions rich buffers or web views never a general element tree, so layouts
+gained only generic pieces (sizing, spacers, tree presentation, text
+attributes) rather than a new element system.
+
+Reference: [workbench and lifecycle](../architecture/workbench-and-lifecycle.md#workbench-and-protected-closure).
+
 ## Workbench navigation
 
 Ordinary splits record ratios so sizes survive restarts and project switches,
