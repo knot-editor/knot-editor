@@ -85,27 +85,6 @@ pub(super) fn row_height(look: &RowLook, index: usize) -> f32 {
     }
 }
 
-/// The keys of a key binding, read the way `display_key` formats one: each
-/// modifier symbol (`⇧⌘P`) or `+`-joined part (`Ctrl+P`) of each
-/// space-separated keystroke.
-pub(super) fn keycaps(text: &str) -> Vec<&str> {
-    let mut keys = Vec::new();
-    for stroke in text.split_whitespace() {
-        let mut rest = stroke;
-        while let Some(symbol) = rest.chars().next().filter(|c| "⌃⌥⇧⌘".contains(*c)) {
-            let (modifier, tail) = rest.split_at(symbol.len_utf8());
-            keys.push(modifier);
-            rest = tail;
-        }
-        if rest.len() > 1 && rest.contains('+') {
-            keys.extend(rest.split('+').filter(|part| !part.is_empty()));
-        } else if !rest.is_empty() {
-            keys.push(rest);
-        }
-    }
-    keys
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -152,15 +131,5 @@ mod tests {
             row_height(&row(TreeDensity::Comfortable, false, false, false, true), 0),
             tokens::list::COMFORTABLE_ROW_HEIGHT
         );
-    }
-
-    #[test]
-    fn keycaps_split_a_key_sequence_into_keys() {
-        assert_eq!(keycaps("⇧⌘P"), vec!["⇧", "⌘", "P"]);
-        assert_eq!(keycaps("⌘K →"), vec!["⌘", "K", "→"]);
-        assert_eq!(keycaps("Ctrl+Shift+P"), vec!["Ctrl", "Shift", "P"]);
-        assert_eq!(keycaps("⌘+"), vec!["⌘", "+"]);
-        assert_eq!(keycaps("M"), vec!["M"]);
-        assert_eq!(keycaps("  "), Vec::<&str>::new());
     }
 }

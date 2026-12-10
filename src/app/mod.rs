@@ -25,6 +25,7 @@ mod file_index;
 mod file_watch;
 use knot_model::{entry, filesystem, indentation, keys, open, resource, style, syntax, workspace};
 mod icons;
+mod keycaps;
 mod languages;
 mod launcher;
 pub(crate) mod logging;

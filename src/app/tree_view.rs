@@ -1944,19 +1944,12 @@ impl Render for TreeView {
                     }
                     if let Some(keys) = item.keys.as_deref() {
                         row = row.child(first_line(
-                            div()
-                                .flex_shrink_0()
-                                .flex()
-                                .flex_row()
-                                .gap(crate::app::zoom::rems(4.))
-                                .children(style::keycaps(keys).into_iter().enumerate().map(
-                                    |(key_index, key)| {
-                                        keycap(key, cx).debug_selector(move || {
-                                            format!("extension-tree-keycap-{index}-{key_index}")
-                                        })
-                                    },
-                                ))
-                                .into_any_element(),
+                            crate::app::keycaps::keycap_row(
+                                keys,
+                                Some(format!("extension-tree-keycap-{index}")),
+                                cx,
+                            )
+                            .into_any_element(),
                         ));
                     }
                     if let Some(decoration) = &decoration {
@@ -2157,24 +2150,6 @@ impl Render for TreeView {
 mod tests;
 
 /// The decoration the application paints on `item`'s resource, if any.
-/// One key of a binding, drawn as a key cap: a bordered chip whose bottom
-/// edge is heavier.
-fn keycap(key: &str, cx: &App) -> Div {
-    let theme = theme(cx);
-    div()
-        .px(crate::app::zoom::rems(6.))
-        .py(crate::app::zoom::rems(2.))
-        .border_1()
-        .border_b_2()
-        .rounded(crate::app::zoom::rems(tokens::radius::SM))
-        .border_color(theme.paint_color(color::KEYCAP_BORDER))
-        .bg(theme.paint_color(color::KEYCAP_BACKGROUND))
-        .text_color(theme.paint_color(color::KEYCAP_FOREGROUND))
-        .text_size(crate::app::zoom::rems(tokens::list::KEYCAP_TEXT_SIZE))
-        .line_height(relative(1.))
-        .child(key.to_owned())
-}
-
 fn row_decoration(item: &TreeItem, cx: &App) -> Option<ResolvedDecoration> {
     let resource = knot_model::resource::ResourceUri::parse(item.resource.as_deref()?).ok()?;
     cx.try_global::<ApplicationResourceDecorations>()?
