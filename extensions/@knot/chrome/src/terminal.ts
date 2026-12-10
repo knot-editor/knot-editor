@@ -70,6 +70,7 @@ export async function registerTerminal() {
     description: "Open a terminal in the last focused editor pane.",
   });
   await commands.register(NEW_TERMINAL_HERE, openHere, {
+    icon: "terminal",
     title: "New Terminal Here",
     description: "Open a terminal in a folder.",
     palette: false,

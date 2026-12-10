@@ -78,11 +78,13 @@ async function change(buffer: NonNullable<CommandContext["buffer"]>, repository:
 export async function registerStaging() {
   return [
     await commands.register("git.stageHunk", act(true), {
+      icon: "git.stageHunk",
       title: "Git: Stage Hunk",
       description: "Stage the changes of the hunk at the cursor.",
       when: idle,
     }),
     await commands.register("git.unstageHunk", act(false), {
+      icon: "git.unstageHunk",
       title: "Git: Unstage Hunk",
       description: "Unstage the changes of the hunk at the cursor.",
       when: idle,

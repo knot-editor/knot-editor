@@ -101,17 +101,19 @@ export async function start() {
     await markAllRead();
   }, { palette: false });
   await commands.register(CLEAR, () => workbench.clearNotifications(), {
+    icon: CLEAR_ICON,
     title: "Clear Notifications",
     description: "Remove every notice from the history.",
   });
   await commands.register(MARK_ALL_READ, markAllRead, {
+    icon: MARK_READ_ICON,
     title: "Mark All Notifications Read",
     description: "Mark every notice in the history read.",
   });
   await commands.register(DISMISS, async ({ arguments: args }) => {
     const id = noticeId(args);
     if (id !== null) await workbench.dismissNotification(id);
-  }, { palette: false });
+  }, { icon: DISMISS_ICON, palette: false });
   await commands.register(RUN_ACTION, async ({ arguments: args }) => {
     const id = noticeId(args);
     const index = object(args)?.index;

@@ -187,6 +187,7 @@ async function remove(state: ExplorerState, ctx: CommandContext, selected: boole
 }
 
 export async function registerActions(state: ExplorerState) {
+  const ICONS: Record<string, string> = { [NEW_FILE]: "file.new", [NEW_FOLDER]: "folder.new", [RENAME]: "edit.rename", [DELETE]: "edit.delete", [DELETE_NOW]: "edit.delete" };
   const definitions: [string, string, string, (ctx: CommandContext, selected: boolean) => Promise<void>][] = [
     [NEW_FILE, "New File…", "Create a file in the selected folder of the explorer.", (ctx, selected) => create(state, ctx, false, selected)],
     [NEW_FOLDER, "New Folder…", "Create a folder in the selected folder of the explorer.", (ctx, selected) => create(state, ctx, true, selected)],
@@ -197,7 +198,7 @@ export async function registerActions(state: ExplorerState) {
   for (const [name, title, description, run] of definitions) {
     // The global handler serves the palette, acting on the active file; the
     // view's handler acts on the selected row.
-    await commands.register(name, (ctx) => run(ctx, false), { title, description });
+    await commands.register(name, (ctx) => run(ctx, false), { title, description, icon: ICONS[name]! });
     await commands.registerForView(VIEW_ID, name, (ctx) => run(ctx, true));
   }
   keymaps.bind("f2", RENAME, { view: VIEW_ID });

@@ -97,7 +97,7 @@ export async function registerActions() {
           if (past !== undefined) await confirm(`${past} ${what}.`);
         });
       },
-      { title, description, palette: false, when: idle },
+      { title, description, icon: name, palette: false, when: idle },
     );
   const own = (group: string) => [group as keyof Groups];
   return [

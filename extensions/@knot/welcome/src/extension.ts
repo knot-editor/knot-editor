@@ -11,14 +11,10 @@ import { COMMANDS, defineSettings, ROWS, SECTIONS } from "./settings.js";
 export const TREE_ID = "welcome.tree";
 export const VIEW_ID = "welcome.surface";
 
-/** The icon of the commands the welcome surface knows; others show none. */
+/** The icons of the commands that carry none of their own. */
 const ICONS: Record<string, string> = {
   "workspace.search-everywhere": "welcome.search",
   "workbench.show-command-palette": "welcome.palette",
-  "file.new": "file",
-  "file.open": "folder",
-  "projects.open": "folder",
-  "terminal.new-in-center": "terminal",
 };
 
 const TAGLINE = "A programmable editor, native to the core.";
@@ -29,7 +25,7 @@ async function commandsSection(): Promise<Section> {
   const rows = names.flatMap((name) => {
     const info = known.get(name);
     if (info === undefined) return [];
-    return [{ label: info.title, description: null, key: info.key, icon: ICONS[name], command: name }];
+    return [{ label: info.title, description: null, key: info.key, icon: info.icon ?? ICONS[name], command: name }];
   });
   return { id: "commands", title: "Commands", rows };
 }

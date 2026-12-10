@@ -63,7 +63,7 @@ command's key caps through `MenuRow`. Groups use gpui-component's own
 separator, which is faint in dark themes; a custom separator can't be compact
 because the library gives every custom row a minimum height.
 
-### 4. Review command icons
+### 4. Review command icons 🚧
 
 List every native and bundled command with a proposed icon (or none), agree
 on the list with the user, then apply it: `icon` on native declarations and

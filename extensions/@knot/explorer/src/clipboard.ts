@@ -115,13 +115,14 @@ async function drop(state: ExplorerState, { arguments: args, target }: CommandCo
 }
 
 export async function registerClipboard(state: ExplorerState) {
+  const ICONS: Record<string, string> = { [CUT]: "edit.cut", [COPY]: "edit.copy", [PASTE]: "edit.paste" };
   const definitions: [string, string, string, (ctx: CommandContext, selected: boolean) => Promise<void>][] = [
     [CUT, "Cut", "Cut the selected file or folder of the explorer, to move it with Paste.", (ctx, s) => take(state, ctx, s, true)],
     [COPY, "Copy", "Copy the selected file or folder of the explorer, to duplicate it with Paste.", (ctx, s) => take(state, ctx, s, false)],
     [PASTE, "Paste", "Paste the cut or copied file or folder into the selected folder of the explorer.", (ctx, s) => paste(state, ctx, s)],
   ];
   for (const [name, title, description, run] of definitions) {
-    await commands.register(name, (ctx) => run(ctx, false), { title, description });
+    await commands.register(name, (ctx) => run(ctx, false), { title, description, icon: ICONS[name]! });
     await commands.registerForView(VIEW_ID, name, (ctx) => run(ctx, true));
   }
   // The view handler needs the global command of its name.

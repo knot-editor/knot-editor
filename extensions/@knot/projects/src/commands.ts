@@ -38,6 +38,7 @@ export async function registerCommands(state: ProjectsState) {
   };
   await serial.register("projects.open", ({ target }) => openProjects(state, target.windowTarget), {
     title: "Projects…",
+    icon: "folder.open",
     description: "Open, switch, rename, recolor, and forget projects.",
   });
   keymaps.bind(`${platform === "macos" ? "cmd" : "ctrl"}-alt-o`, "projects.open");

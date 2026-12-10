@@ -122,9 +122,10 @@ export async function registerCommands(state: ExplorerState) {
     if (typeof uri === "string") await documents.open(uri);
   }, { palette: false });
   await commands.registerForView(VIEW_ID, ACTIVATE, openRow);
-  await commands.register(SPLIT_CHAIN, (ctx) => changeChain(ctx, state, true), { palette: false });
-  await commands.register(JOIN_CHAIN, (ctx) => changeChain(ctx, state, false), { palette: false });
+  await commands.register(SPLIT_CHAIN, (ctx) => changeChain(ctx, state, true), { icon: "explorer.compact-folders", palette: false });
+  await commands.register(JOIN_CHAIN, (ctx) => changeChain(ctx, state, false), { icon: "explorer.compact-folders", palette: false });
   await commands.register(OPEN_FOLDER, openFolder, {
+    icon: "folder.open",
     title: "Open Folder…",
     description: "Choose a folder to show in a new window.",
     palette: false,
@@ -136,7 +137,7 @@ export async function registerCommands(state: ExplorerState) {
     if (state.view === null) return;
     await state.view.show(ctx.target.windowTarget);
     if (await revealFile(state, ctx.target.windowTarget, uri)) await state.view.focus(ctx.target.windowTarget);
-  }, { title: "Reveal in Explorer", description: "Select the active file in the explorer." });
+  }, { icon: "file.reveal", title: "Reveal in Explorer", description: "Select the active file in the explorer." });
 
   await commands.register("explorer.toggle", async ({ target }) => {
     await state.view?.toggle(target.windowTarget);

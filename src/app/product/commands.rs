@@ -5,7 +5,7 @@ use crate::app::commands::declarations::{CommandContext, command};
 use crate::app::workbench::{PaneId, Slot, SplitDirection, SplitEdge, Workbench};
 use knot_protocol::{CommandArgumentValue, CommandOutcome};
 
-#[command("file.new", title = "New Document", description = "Open an untitled document.", id = NEW_COMMAND, participant = Workbench)]
+#[command("file.new", title = "New Document", icon = "file.new", description = "Open an untitled document.", id = NEW_COMMAND, participant = Workbench)]
 pub(crate) async fn new(context: CommandContext, (): ()) -> Result<(), CommandOutcome> {
     context
         .foreground(move |target, cx| {
@@ -68,7 +68,7 @@ pub(crate) async fn new_terminal(context: CommandContext, (): ()) -> Result<(), 
 }
 
 #[cfg(test)]
-#[command("terminal.new-in-center", title = "New Terminal in Editor", keywords = ["shell", "console"], description = "Open a terminal in the editor.", id = NEW_TERMINAL_IN_CENTER_COMMAND, participant = Workbench)]
+#[command("terminal.new-in-center", title = "New Terminal in Editor", icon = "terminal", keywords = ["shell", "console"], description = "Open a terminal in the editor.", id = NEW_TERMINAL_IN_CENTER_COMMAND, participant = Workbench)]
 pub(crate) async fn new_terminal_in_center(
     context: CommandContext,
     (): (),
@@ -114,7 +114,7 @@ pub(crate) async fn reopen_closed_tab(
         .await
 }
 
-#[command("workbench.close-other-tabs", title = "Close Other Tabs", description = "Close every unpinned tab of the focused pane except the focused one.", id = CLOSE_OTHER_TABS_COMMAND, participant = Workbench)]
+#[command("workbench.close-other-tabs", title = "Close Other Tabs", icon = "tab.close-others", description = "Close every unpinned tab of the focused pane except the focused one.", id = CLOSE_OTHER_TABS_COMMAND, participant = Workbench)]
 pub(crate) async fn close_other_tabs(
     context: CommandContext,
     (): (),
@@ -128,7 +128,7 @@ pub(crate) async fn close_other_tabs(
     close_target(&context, ProtectedCloseKind::OtherTabs).await
 }
 
-#[command("workbench.close-tabs-to-right", title = "Close Tabs to the Right", description = "Close every unpinned tab after the focused one in its pane.", id = CLOSE_TABS_TO_RIGHT_COMMAND, participant = Workbench)]
+#[command("workbench.close-tabs-to-right", title = "Close Tabs to the Right", icon = "tab.close-right", description = "Close every unpinned tab after the focused one in its pane.", id = CLOSE_TABS_TO_RIGHT_COMMAND, participant = Workbench)]
 pub(crate) async fn close_tabs_to_right(
     context: CommandContext,
     (): (),
@@ -142,7 +142,7 @@ pub(crate) async fn close_tabs_to_right(
     close_target(&context, ProtectedCloseKind::TabsToRight).await
 }
 
-#[command("workbench.close-pane", title = "Close All Tabs", description = "Close every tab of the focused pane.", id = CLOSE_PANE_COMMAND, participant = Workbench)]
+#[command("workbench.close-pane", title = "Close All Tabs", icon = "tab.close-all", description = "Close every tab of the focused pane.", id = CLOSE_PANE_COMMAND, participant = Workbench)]
 pub(crate) async fn close_pane(
     context: CommandContext,
     (): (),
@@ -550,7 +550,7 @@ pub(crate) async fn toggle_maximize_pane(
         .await
 }
 
-#[command("file.open", title = "Open…", description = "Open a file or folder.", id = OPEN_COMMAND, participant = Workbench)]
+#[command("file.open", title = "Open…", icon = "folder.open", description = "Open a file or folder.", id = OPEN_COMMAND, participant = Workbench)]
 pub(crate) async fn open(
     context: CommandContext,
     (): (),
@@ -798,7 +798,7 @@ fn copy_text(text: String, cx: &mut App) {
     cx.write_to_clipboard(gpui::ClipboardItem::new_string(text));
 }
 
-#[command("file.copy-path", title = "Copy Path", description = "Copy the path of a file or the selected row.", id = COPY_PATH_COMMAND, participant = Workbench)]
+#[command("file.copy-path", title = "Copy Path", icon = "edit.copy", description = "Copy the path of a file or the selected row.", id = COPY_PATH_COMMAND, participant = Workbench)]
 pub(crate) async fn copy_path(
     context: CommandContext,
     file: FileArgument,
@@ -809,7 +809,7 @@ pub(crate) async fn copy_path(
     .await
 }
 
-#[command("file.copy-relative-path", title = "Copy Relative Path", description = "Copy the path of a file below its workspace root.", id = COPY_RELATIVE_PATH_COMMAND, participant = Workbench)]
+#[command("file.copy-relative-path", title = "Copy Relative Path", icon = "edit.copy", description = "Copy the path of a file below its workspace root.", id = COPY_RELATIVE_PATH_COMMAND, participant = Workbench)]
 pub(crate) async fn copy_relative_path(
     context: CommandContext,
     file: FileArgument,
@@ -820,7 +820,7 @@ pub(crate) async fn copy_relative_path(
     .await
 }
 
-#[command("file.copy-name", title = "Copy File Name", description = "Copy the name of a file or the selected row.", id = COPY_NAME_COMMAND, participant = Workbench)]
+#[command("file.copy-name", title = "Copy File Name", icon = "edit.copy", description = "Copy the name of a file or the selected row.", id = COPY_NAME_COMMAND, participant = Workbench)]
 pub(crate) async fn copy_name(
     context: CommandContext,
     file: FileArgument,
@@ -832,7 +832,7 @@ pub(crate) async fn copy_name(
 macro_rules! reveal_command {
     ($title:literal, $platform:meta) => {
         #[cfg($platform)]
-        #[command("file.reveal", title = $title, description = "Show a file or the selected row in the file manager.", id = REVEAL_COMMAND, participant = Workbench)]
+        #[command("file.reveal", title = $title, icon = "file.reveal", description = "Show a file or the selected row in the file manager.", id = REVEAL_COMMAND, participant = Workbench)]
         pub(crate) async fn reveal(
             context: CommandContext,
             file: FileArgument,

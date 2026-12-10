@@ -176,18 +176,19 @@ export async function registerChanges(deps: ChangesDeps): Promise<Changes> {
   registrations.push(
     await commands.register(SHOW_FILE_CHANGES, showFileChanges, {
       title: "Show File Changes",
+      icon: "diff.tab",
       description: "Open the changes of a file in its Changes group.",
       palette: false,
     }),
     await commands.registerForView(TREE_ID, SHOW_FILE_CHANGES, showFileChanges),
-    await commands.register(TOGGLE_DIFF_BASE, toggleDiffBase, { title: "Compare with Staged", palette: false }),
+    await commands.register(TOGGLE_DIFF_BASE, toggleDiffBase, { title: "Compare with Staged", icon: "diff.tab", palette: false }),
     await commands.register(
       OPEN_FILE,
       async ({ target, arguments: args }) => {
         const uri = object(args)?.uri;
         if (typeof uri === "string") await documents.open(uri, { target: target.windowTarget });
       },
-      { palette: false },
+      { icon: "file", palette: false },
     ),
     await commands.register(
       TOGGLE_LAYOUT,
