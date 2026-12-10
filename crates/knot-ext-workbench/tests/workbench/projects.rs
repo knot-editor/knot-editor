@@ -55,6 +55,8 @@ impl Projects {
     }
 
     fn over(product: TestProduct, cx: &mut TestAppContext) -> Self {
+        // These tests exercise switching a window in place.
+        product.set_setting("projects.openInNewWindow", false.into(), cx);
         let window = product.active_window(cx);
         Self { product, window }
     }
