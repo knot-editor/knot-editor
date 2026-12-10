@@ -6,7 +6,7 @@ import { REVEAL_ACTIVE } from "./rows.js";
 
 /** Between the copied paths and the file manager entry of the tab menu. */
 const TAB_ITEMS: readonly MenuItemOptions[] = [
-  { command: REVEAL_ACTIVE, title: "Reveal in Explorer View", group: "3_file", order: 2 },
+  { command: REVEAL_ACTIVE, group: "3_file", order: 2 },
 ];
 
 export async function registerMenus() {

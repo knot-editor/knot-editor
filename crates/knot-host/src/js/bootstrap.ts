@@ -1454,10 +1454,11 @@ export async function registerCommand(name: unknown, handler: unknown, options: 
   if (keywords.some((keyword) => keyword.trim().length === 0)) {
     throw new TypeError("command keywords must not be blank");
   }
+  const icon = optionalText(fields.icon);
   const when = textList(fields.when, "command when terms must be text");
   const registration = await registerCallable(
     (registration: number) => commandHandlers.set(registration, handler),
-    () => request("registerCommand", name, title, description, palette, keywords, when));
+    () => request("registerCommand", name, title, description, palette, keywords, when, icon));
   const owned = ownership(() => commandHandlers.delete(registration),
     () => request("unregisterCommand", registration));
   return disposableHandle(owned);
@@ -1951,7 +1952,6 @@ export async function addMenuItem(location: unknown, item: unknown) {
   if (context != null && view == null) throw new TypeError("a menu item context needs a view");
   const registration = await request("addMenuItem", location, {
     command,
-    title: optionalText(value.title),
     arguments: value.arguments === undefined ? null : validateJsonValue(value.arguments),
     group: optionalText(value.group),
     order,

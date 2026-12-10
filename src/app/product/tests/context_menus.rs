@@ -22,7 +22,6 @@ fn add(command: &str, group: &str, view: Option<&str>, cx: &mut TestAppContext) 
                 MenuLocation::Tab,
                 MenuItem {
                     command: command.into(),
-                    title: None,
                     arguments: CommandArgumentValue::Null,
                     group: Some(group.into()),
                     order: 0,
@@ -236,7 +235,6 @@ fn add_content(command: &str, view: &str, cx: &mut TestAppContext) {
                 MenuLocation::Content,
                 MenuItem {
                     command: command.into(),
-                    title: None,
                     arguments: CommandArgumentValue::Null,
                     group: Some("1_clipboard".into()),
                     order: 0,

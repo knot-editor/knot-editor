@@ -32,6 +32,9 @@ pub struct CommandDefinition {
     pub palette: bool,
     /// Search hints the palette matches beside the title; never shown.
     pub keywords: Vec<String>,
+    /// The icon menus show beside the title: a native icon name or one defined
+    /// with `icons.define`.
+    pub icon: Option<String>,
     /// What must hold for the command to be available; empty always holds.
     pub when: Condition,
     pub owner: CommandOwner,
@@ -44,6 +47,7 @@ pub struct CommandMetadata {
     pub description: Option<String>,
     pub palette: bool,
     pub keywords: Vec<String>,
+    pub icon: Option<String>,
     pub when: Condition,
 }
 
@@ -54,6 +58,7 @@ impl From<&str> for CommandMetadata {
             description: None,
             palette: true,
             keywords: Vec::new(),
+            icon: None,
             when: Condition::default(),
         }
     }
@@ -67,6 +72,7 @@ impl CommandDefinition {
             description: metadata.description,
             palette: metadata.palette,
             keywords: metadata.keywords,
+            icon: metadata.icon,
             when: metadata.when,
             owner,
         }
@@ -431,6 +437,7 @@ mod tests {
                 "knot.fixture.edit".into(),
                 CommandMetadata {
                     keywords: vec!["change".into()],
+                    icon: Some("pencil".into()),
                     ..CommandMetadata::from("Edit fixture")
                 },
                 extension,
@@ -446,6 +453,7 @@ mod tests {
                 description: None,
                 palette: true,
                 keywords: vec!["change".into()],
+                icon: Some("pencil".into()),
                 when: Condition::default(),
                 owner: CommandOwner::Extension {
                     extension,
@@ -558,6 +566,7 @@ mod tests {
                 description: None,
                 palette: true,
                 keywords: Vec::new(),
+                icon: None,
                 when: Condition::default(),
                 owner: CommandOwner::Native,
             }]
@@ -672,6 +681,7 @@ mod tests {
             description: None,
             palette: true,
             keywords: Vec::new(),
+            icon: None,
             when: Condition::default(),
             owner: CommandOwner::Native,
         };
@@ -681,6 +691,7 @@ mod tests {
             description: None,
             palette: true,
             keywords: Vec::new(),
+            icon: None,
             when: Condition::default(),
             owner: CommandOwner::Extension {
                 extension: ExtensionId::new(7),

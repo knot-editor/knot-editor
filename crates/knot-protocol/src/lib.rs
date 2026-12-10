@@ -1076,6 +1076,8 @@ pub struct CommandInfo {
     pub description: Option<String>,
     /// Search hints that are not part of the title.
     pub keywords: Vec<String>,
+    /// The command's icon name, if it has one.
+    pub icon: Option<String>,
     /// The key binding to show, formatted for display.
     pub key: Option<String>,
 }

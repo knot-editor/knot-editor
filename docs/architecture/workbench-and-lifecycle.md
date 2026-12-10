@@ -154,7 +154,7 @@ the theme's `toolbarTint` chrome value.
 Right-clicking a tab header opens the tab context menu from the `tab` items of
 the menu registry ([context menus](commands.md#context-menus)). The bundled
 `@knot/chrome` package adds Close, Close Other Tabs, Close Tabs to the Right,
-Close All, Split Right, and Split Down, and the `content` items: Cut, Copy,
+Close All Tabs, Split Right, and Split Down, and the `content` items: Cut, Copy,
 and Paste for editors, and Copy and Paste for terminals.
 
 The same package registers the built-in status items on the right: the cursor

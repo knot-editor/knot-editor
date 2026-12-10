@@ -10,7 +10,6 @@ fn owner(lifecycle: u64) -> MenuOwner {
 fn item(command: &str) -> MenuItem {
     MenuItem {
         command: command.into(),
-        title: None,
         arguments: CommandArgumentValue::Null,
         group: None,
         order: 0,
@@ -75,21 +74,19 @@ fn items_sort_by_group_then_order_then_title_whatever_the_registration_order() {
 }
 
 #[test]
-fn a_title_overrides_the_commands_and_arguments_travel() {
+fn arguments_travel_with_the_item() {
     let mut registry = MenuRegistry::default();
     registry
         .add(
             owner(1),
             MenuLocation::Tab,
             MenuItem {
-                title: Some("Mine".into()),
                 arguments: CommandArgumentValue::Boolean(true),
                 ..item("a.b")
             },
         )
         .unwrap();
     let groups = show(&registry, None, &[]);
-    assert_eq!(groups[0][0].title, "Mine");
     assert_eq!(groups[0][0].command, "a.b");
     assert_eq!(groups[0][0].arguments, CommandArgumentValue::Boolean(true));
 }

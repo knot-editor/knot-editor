@@ -42,7 +42,7 @@ fn the_tab_menu_closes_splits_and_lists_file_commands_for_the_clicked_tab(cx: &m
                 "Close Tab",
                 "Close Other Tabs",
                 "Close Tabs to the Right",
-                "Close All"
+                "Close All Tabs"
             ],
             vec!["Split Right", "Split Down"],
             vec!["Copy Path", "Copy Relative Path", reveal],

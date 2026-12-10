@@ -49,9 +49,6 @@ impl MenuLocation {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct MenuItem {
     pub command: String,
-    /// The label; the command's title when absent.
-    #[serde(default)]
-    pub title: Option<String>,
     #[serde(default = "no_arguments")]
     pub arguments: CommandArgumentValue,
     /// Items of one group sit together, groups in alphabetical order and
@@ -175,7 +172,7 @@ impl MenuRegistry {
 
     /// The groups of a menu at `location` for a surface in `scope`, in
     /// display order; a separator sits between groups. `title` gives an
-    /// item's label when it has none of its own.
+    /// item's label from its command.
     pub fn groups(
         &self,
         location: MenuLocation,
@@ -208,8 +205,7 @@ impl MenuRegistry {
             })
             .map(|registration| {
                 let item = &registration.item;
-                let label = item.title.clone().unwrap_or_else(|| title(&item.command));
-                (item, label)
+                (item, title(&item.command))
             })
             .collect::<Vec<_>>();
         items.sort_by(|(a, a_title), (b, b_title)| {

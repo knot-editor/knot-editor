@@ -2725,6 +2725,9 @@ declare module "knot" {
      * a command titled Discard. Never shown, and never invoke anything.
      */
     readonly keywords?: readonly string[];
+    /** The icon menus show beside the command's title: a native icon name or
+     * one defined with `icons.define`. */
+    readonly icon?: string;
     /**
      * Terms that must all hold for the command to be available: a key
      * context name, `!name`, `view:<kind>`, or `!view:<kind>`. A key context
@@ -3467,8 +3470,6 @@ declare module "knot" {
     /** The command to run, with its menu's target: the clicked tab or
      * surface, not the focused one. An unavailable command does nothing. */
     readonly command: string;
-    /** The label. Defaults to the command's title. */
-    readonly title?: string;
     readonly arguments?: JsonValue;
     /** Items of a group sit together, groups in alphabetical order, with a
      * separator between them (`"1_close"`, `"2_split"`). Ungrouped items come
@@ -3692,6 +3693,8 @@ declare module "knot" {
     readonly description: string | null;
     /** Search hints the title lacks; never shown. */
     readonly keywords: readonly string[];
+    /** The command's icon name; null when it has none. */
+    readonly icon: string | null;
     /** The key binding shown for the view given to `commands.list`, formatted
      * for display; null when it has none. */
     readonly key: string | null;

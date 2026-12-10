@@ -369,6 +369,7 @@ impl ProductCommandDispatcher {
                             .iter()
                             .map(|word| (*word).to_owned())
                             .collect(),
+                        icon: metadata.icon.map(str::to_owned),
                         when: Condition::parse(metadata.when)
                             .expect("native command conditions are valid"),
                     },

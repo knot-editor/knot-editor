@@ -123,7 +123,9 @@ separate call, rather than a field of `CommandOptions`, lets one command appear
 in several locations with different arguments. Items scope by view kind and key
 context with the keymap's rule, so one scope vocabulary covers keys and menus.
 Order comes from group, order, and title, never activation order, so menus stay
-stable across restarts.
+stable across restarts. A menu item is only a command with arguments and
+placement, so one title and icon serve the palette and every menu; a label
+needed in a menu alone means a command of its own.
 
 A menu acts on the clicked surface through a captured target and does not move
 focus; the alternative, focusing first, changes what the user was working in
@@ -138,7 +140,7 @@ are unavailable changes. Contributed items use a window-only action so they are
 disabled with no window.
 
 Excluded for want of a consumer: contributions to another package's tree rows
-(row actions belong to the owning provider), submenus, icons, and checkmarks.
+(row actions belong to the owning provider), submenus and checkmarks.
 
 References: [context menus](../architecture/commands.md#context-menus) and
 [menus](../architecture/commands.md#menus).

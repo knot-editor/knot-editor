@@ -142,7 +142,7 @@ pub(crate) async fn close_tabs_to_right(
     close_target(&context, ProtectedCloseKind::TabsToRight).await
 }
 
-#[command("workbench.close-pane", title = "Close Pane", description = "Close every tab of the focused pane.", id = CLOSE_PANE_COMMAND, participant = Workbench)]
+#[command("workbench.close-pane", title = "Close All Tabs", description = "Close every tab of the focused pane.", id = CLOSE_PANE_COMMAND, participant = Workbench)]
 pub(crate) async fn close_pane(
     context: CommandContext,
     (): (),

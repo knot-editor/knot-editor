@@ -64,6 +64,7 @@ struct CommandOptions {
     description: Option<LitStr>,
     palette: bool,
     keywords: Vec<LitStr>,
+    icon: Option<LitStr>,
     when: Vec<LitStr>,
     /// The constant a literal name defines.
     id: Option<syn::Ident>,
@@ -82,6 +83,7 @@ impl syn::parse::Parse for CommandOptions {
         let mut description = None;
         let mut palette = true;
         let mut keywords = Vec::new();
+        let mut icon = None;
         let mut when = Vec::new();
         let mut id = None;
         let mut participant = None;
@@ -105,6 +107,7 @@ impl syn::parse::Parse for CommandOptions {
                         .into_iter()
                         .collect();
                 }
+                "icon" => icon = Some(input.parse()?),
                 "when" => {
                     let list;
                     syn::bracketed!(list in input);
@@ -119,7 +122,7 @@ impl syn::parse::Parse for CommandOptions {
                 _ => {
                     return Err(syn::Error::new_spanned(
                         key,
-                        "expected title, description, palette, keywords, when, id, participant, or claim",
+                        "expected title, description, palette, keywords, icon, when, id, participant, or claim",
                     ));
                 }
             }
@@ -129,6 +132,7 @@ impl syn::parse::Parse for CommandOptions {
             description,
             palette,
             keywords,
+            icon,
             when,
             id: match (&name, id) {
                 (CommandName::Literal(_), Some(id)) => Some(id),
@@ -236,6 +240,10 @@ fn expand_handler(
         };
         let palette = options.palette;
         let keywords = options.keywords;
+        let icon = match options.icon {
+            Some(icon) => quote! { Some(#icon) },
+            None => quote! { None },
+        };
         let when = options.when;
         let participant = options.participant;
         let marker = quote::format_ident!("__command_{}", marker_name);
@@ -254,6 +262,7 @@ fn expand_handler(
                         description: #description,
                         palette: #palette,
                         keywords: &[#(#keywords),*],
+                        icon: #icon,
                         when: &[#(#when),*],
                     },
                     crate::app::commands::declarations::Participant::#participant, #claim)
@@ -490,7 +499,7 @@ mod tests {
         );
         let options = syn::parse2::<CommandOptions>(quote! {
             "example", title = "Example", description = "Does the example.", palette = false,
-            keywords = ["one", "two"], when = ["a", "!view:editor"], id = EXAMPLE,
+            keywords = ["one", "two"], icon = "copy", when = ["a", "!view:editor"], id = EXAMPLE,
             participant = Editor, claim = claim_example
         })
         .unwrap();
@@ -510,6 +519,7 @@ mod tests {
         assert!(expanded.contains("description : Some (\"Does the example.\")"));
         assert!(expanded.contains("palette : false"));
         assert!(expanded.contains("keywords : & [\"one\" , \"two\"]"));
+        assert!(expanded.contains("icon : Some (\"copy\")"));
         assert!(expanded.contains("when : & [\"a\" , \"!view:editor\"]"));
         assert!(expanded.contains("const EXAMPLE"));
     }

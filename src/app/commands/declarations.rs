@@ -7,6 +7,7 @@
 //! An optional `description = "…"` is shown in the command palette, and
 //! `palette = false` hides a low-level input command from it, and
 //! `keywords = ["a", "b"]` adds search hints the palette matches without showing.
+//! `icon = "name"` names the icon menus show beside the title.
 //! Repeated attributes share an implementation; `context.name` identifies its
 //! declaration. An optional `claim = path` predicate returns false to decline
 //! synchronously, preserving routing before any handler work starts.
@@ -212,6 +213,7 @@ pub(crate) struct NativeCommandMetadata {
     pub(crate) description: Option<&'static str>,
     pub(crate) palette: bool,
     pub(crate) keywords: &'static [&'static str],
+    pub(crate) icon: Option<&'static str>,
     /// Condition terms; see [`knot_model::commands::condition::Condition`].
     pub(crate) when: &'static [&'static str],
 }
@@ -398,6 +400,7 @@ mod tests {
             description: None,
             palette: true,
             keywords: &[],
+            icon: None,
             when: &[],
         }
     }

@@ -7,13 +7,17 @@ use knot_protocol::ExtensionKey;
 
 const SOURCE: &str = r##"
 import { commands, menus, workbench } from "knot";
-await commands.register("bar.run", async ({ arguments: [n] }) => {
+const run = async ({ arguments: [n] }) => {
   await workbench.writeClipboardText(`ran ${n}`);
-}, { title: "Run Bar" });
-await menus.add("menubar.file", { command: "bar.run", title: "Bar Save", arguments: [7], group: "3_save", order: 5 });
+};
+await commands.register("bar.run", run, { title: "Run Bar" });
+await commands.register("bar.save", run, { title: "Bar Save" });
+await commands.register("bar.go", run, { title: "Go Bar" });
+await commands.register("bar.dropped", run, { title: "Dropped" });
+await menus.add("menubar.file", { command: "bar.save", arguments: [7], group: "3_save", order: 5 });
 await menus.add("menubar.file", { command: "bar.run", group: "5_extra" });
-await menus.add("menubar.go", { command: "bar.run", title: "Go Bar" });
-const dropped = await menus.add("menubar.view", { command: "bar.run", title: "Dropped", group: "3_view" });
+await menus.add("menubar.go", { command: "bar.go" });
+const dropped = await menus.add("menubar.view", { command: "bar.dropped", group: "3_view" });
 await commands.register("bar.drop", async () => { await dropped[Symbol.asyncDispose](); });
 "##;
 

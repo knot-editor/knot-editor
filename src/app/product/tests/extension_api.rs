@@ -1053,6 +1053,11 @@ await commands.register("editor.custom", async (context) => {
   if (custom?.title !== "Custom Title" || custom.description !== "About it") throw new Error("not listed");
   if (listed.some((command) => command.name === "picker.next-tab")) throw new Error("hidden command listed");
   if (custom.keywords.join() !== "tweak,adjust") throw new Error("keywords missing");
+  if (custom.icon !== "copy") throw new Error("icon missing");
+  if (listed.find((command) => command.name === "keymaps.show").icon !== null) throw new Error("unexpected icon");
+  let badIcon = false;
+  try { await commands.register("editor.bad", async () => {}, { icon: 1 }); } catch (error) { badIcon = error instanceof TypeError; }
+  if (!badIcon) throw new Error("bad icon accepted");
   if (listed.find((command) => command.name === "extensions.show-startup-report").keywords.length !== 0) throw new Error("unexpected keywords");
   for (const keywords of [[" "], "tweak", [1]]) {
     let rejected = false;
@@ -1064,7 +1069,7 @@ await commands.register("editor.custom", async (context) => {
   if (!listed.some((command) => command.name === "keymaps.show")) throw new Error("native missing");
   const titles = listed.map((command) => command.title);
   if (titles.join() !== [...titles].sort().join()) throw new Error("unsorted");
-}, { title: "Custom Title", description: "About it", keywords: ["tweak", "adjust"] });
+}, { title: "Custom Title", description: "About it", keywords: ["tweak", "adjust"], icon: "copy" });
 "#,
             )
             .unwrap();

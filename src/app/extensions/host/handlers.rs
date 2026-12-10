@@ -3815,6 +3815,7 @@ impl HostArguments for RegisterCommandArguments {
                 description: reader.optional_text(4, "UnsupportedOperation")?,
                 palette: reader.integer(5)? != 0,
                 keywords: reader.text_list(6)?,
+                icon: reader.optional_text(8, "UnsupportedOperation")?,
                 when: Condition::parse(&reader.text_list(7)?)
                     .map_err(|_| DecodeError::Range("command condition has an invalid term"))?,
             },
@@ -4014,6 +4015,7 @@ async fn list_commands(
                 title: definition.title,
                 description: definition.description,
                 keywords: definition.keywords,
+                icon: definition.icon,
             })
             .collect::<Vec<_>>();
         commands.sort_by(|left, right| left.title.cmp(&right.title));

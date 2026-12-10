@@ -588,7 +588,7 @@ fn the_tab_menu_offers_file_actions_on_editor_tabs(cx: &mut TestAppContext) {
     });
     let menu = explorer.window.tab_menu(0, cx);
     assert_eq!(menu.len(), 1, "the explorer contributes one group");
-    assert_eq!(&menu[0][..1], ["Reveal in Explorer View"]);
+    assert_eq!(&menu[0][..1], ["Reveal in Explorer"]);
 }
 
 #[gpui::test]

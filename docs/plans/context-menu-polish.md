@@ -41,7 +41,7 @@ none).
 
 ## Checkpoints
 
-### 1. Command icons
+### 1. Command icons 🚧
 
 Commands carry an optional icon end to end; nothing paints it yet.
 

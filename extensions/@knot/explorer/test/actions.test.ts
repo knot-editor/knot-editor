@@ -158,7 +158,7 @@ test("Cut refuses a taken name, and a root can be neither cut nor copied", async
 
 test("the tab menu lists the explorer's reveal beside the native file commands", () => {
   assert.deepEqual(host.menuItems("tab"), [
-    { command: REVEAL_ACTIVE, title: "Reveal in Explorer View", group: "3_file", order: 2, view: "editor" },
+    { command: REVEAL_ACTIVE, group: "3_file", order: 2, view: "editor" },
   ]);
 });
 
