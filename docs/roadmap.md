@@ -13,7 +13,7 @@ Every item has the same shape:
 - **Description** says what is missing today and when it becomes worth doing,
   then what to build.
 
-The next unused ID is **D279**, and for bugs **B005**; take it for a new item and bump this line.
+The next unused ID is **D280**, and for bugs **B005**; take it for a new item and bump this line.
 
 Each section is ordered so that an item comes after the items it depends on,
 wherever the sections allow it. Items with no dependencies are ordered by
@@ -136,6 +136,15 @@ hold the analyses that support some items.
     the collection, and the callback fires on every buffer notification, not
     only text commits. This is clumsy; find a design where a consumer
     declares what it needs (text commits, persistence, removal) in one place.
+
+- **D279 — Strip the nightly binary and archive its dSYM**
+  - Depends on: none
+  - Description: The nightly `knot` binary is ~148 MiB, mostly V8, the
+    tree-sitter grammars, and gpui linked statically; stripping saves ~36 MiB
+    (line tables ~9 MiB, symbols ~27 MiB, measured Dec 2025) while leaving
+    112 MiB behind. Do it once download size matters: strip the shipped
+    binary and archive its dSYM with the nightly release so user backtraces
+    stay symbolizable.
 
 ## Features
 
