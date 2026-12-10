@@ -73,8 +73,6 @@ export const ONE_LIGHT: ThemeDefinition = {
     "keycap.background": "#0000000a",
     "keycap.border": "#0000001f",
     "keycap.foreground": "#696c77",
-    "launcher.icon": blue,
-    "launcher.selected.background": "#00000012",
     "list.group.foreground": "#696c77",
     "list.hover.background": "#dbdbdc",
     "list.match.foreground": blue,

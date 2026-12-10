@@ -73,8 +73,6 @@ export const ONE_DARK: ThemeDefinition = {
     "keycap.background": "#ffffff0d",
     "keycap.border": "#ffffff1f",
     "keycap.foreground": "#6b717d",
-    "launcher.icon": blue,
-    "launcher.selected.background": "#ffffff1a",
     "list.group.foreground": "#6b717d",
     "list.hover.background": "#2c313a",
     "list.match.foreground": blue,

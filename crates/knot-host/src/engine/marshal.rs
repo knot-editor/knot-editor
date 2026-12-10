@@ -1128,6 +1128,8 @@ pub(super) fn tree_item_from_v8<'s>(
         bold: optional_flag_property(scope, object, "bold")?,
         loading: optional_flag_property(scope, object, "loading")?,
         status_text: optional_text_property(scope, object, "statusText")?,
+        keys: optional_text_property(scope, object, "keys")?,
+        icon_color: optional_text_property(scope, object, "iconColor")?,
         badge: optional_text_property(scope, object, "badge")?,
         actions: tree_actions_from_v8(scope, object, "actions")?,
         draggable: optional_flag_property(scope, object, "draggable")?,

@@ -28,6 +28,8 @@ fn row(id: &str, resource: Option<&str>) -> TreeItem {
         selectable: true,
         muted: false,
         status_text: None,
+        keys: None,
+        icon_color: None,
         badge: None,
         actions: Vec::new(),
         draggable: true,

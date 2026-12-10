@@ -345,12 +345,11 @@ Items are ordinary content or `group` headers. A group is neither activatable
 nor disclosable: its children are fetched when it first appears and remain
 visible, so a grouped list is one provider tree rather than a second model.
 Items expose optional right-aligned status text and a badge dot in a named
-color key. Items name an [icon](#icons). The registration's style picks the
-row look: `standard` for tool windows, or `launcher` for a short pick list
-such as the start surface, whose groups are section titles, whose status text
-is read as a key binding and drawn as one chip per key, and whose selection is
-a soft fill. Each style resolves a row's state to theme keys and sizes in one
-table (`tree_view/style.rs`), and a `fit` layout member sums those sizes.
+color key, a key binding drawn as one chip per key, and an
+[icon](#icons) with an optional color key. Groups draw as small uppercase
+section titles. A tree's density picks standard rows, or taller
+comfortable rows for a short pick list. Each row's state resolves to theme keys and sizes in one table
+(`tree_view/style.rs`), and a `fit` layout member sums those sizes.
 Actions are labeled commands; an action with an `icon` renders as an icon
 button that shows its label as a tooltip.
 

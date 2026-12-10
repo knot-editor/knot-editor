@@ -26,7 +26,7 @@ use drag::DragState;
 pub(crate) use drag::TreeDrag;
 use edit::TreeEdit;
 pub(crate) use edit::{EditSession, EditTarget};
-pub(crate) use style::TreeStyle;
+pub(crate) use style::TreeDensity;
 
 use super::TREE_KEY_CONTEXT;
 use super::icons::{AppIcon, Spinner, icon_definition, ref_definition};
@@ -228,7 +228,7 @@ pub(crate) struct TreeView {
     /// A row to bring into view once the list knows the rows it indexes.
     pending_scroll: Option<usize>,
     drag: DragState,
-    style: TreeStyle,
+    density: TreeDensity,
 }
 
 impl TreeView {
@@ -262,14 +262,14 @@ impl TreeView {
             row_keys: Vec::new(),
             pending_scroll: None,
             drag: DragState::default(),
-            style: TreeStyle::default(),
+            density: TreeDensity::default(),
         }
     }
 
-    /// Set how the tree draws its rows.
-    pub(crate) fn set_style(&mut self, style: TreeStyle, cx: &mut Context<Self>) {
-        if self.style != style {
-            self.style = style;
+    /// Set how much room the tree's rows take.
+    pub(crate) fn set_density(&mut self, density: TreeDensity, cx: &mut Context<Self>) {
+        if self.density != density {
+            self.density = density;
             cx.notify();
         }
     }
@@ -1010,9 +1010,7 @@ impl TreeView {
                     tokens::list::TWO_LINE_ROW_HEIGHT
                 }
                 VisibleRow::Item { item, .. } => style::row_height(
-                    &self
-                        .style
-                        .row(item.kind == TreeItemKind::Group, false, false),
+                    &style::row(self.density, item.kind == TreeItemKind::Group, false, false),
                     index,
                 ),
                 VisibleRow::Draft { .. } | VisibleRow::Status { .. } => tokens::list::ROW_HEIGHT,
@@ -1588,8 +1586,8 @@ impl Render for TreeView {
         let unavailable =
             crate::app::product::unavailable_for_view(&self.window, &self.view_id, cx);
         let can_drop = self.takes_drops();
+        let density = self.density;
         let highlight = theme(cx).paint_color(color::LIST_SELECTED_BACKGROUND);
-        let style = self.style;
         let list = list(self.list.clone(), move |index, _, cx| {
             let theme = theme(cx);
             match &rows[index] {
@@ -1620,7 +1618,7 @@ impl Render for TreeView {
                     let is_selected = selected.as_deref() == Some(&item.id);
                     let decoration = row_decoration(item, cx);
                     let is_group = item.kind == TreeItemKind::Group;
-                    let look = style.row(is_group, is_selected, item.muted);
+                    let look = style::row(density, is_group, is_selected, item.muted);
                     let row_action_focus = action_focus.as_ref().and_then(|focus| {
                         (focus.row.as_deref() == Some(item.id.as_str())).then_some(focus.index)
                     });
@@ -1717,7 +1715,7 @@ impl Render for TreeView {
                         .debug_selector(move || format!("extension-tree-row-{index}"))
                         .w_full()
                         .overflow_hidden()
-                        .rounded(crate::app::zoom::rems(look.radius))
+                        .rounded(crate::app::zoom::rems(tokens::radius::SM))
                         .pl(crate::app::zoom::rems(
                             tokens::list::TREE_INSET - tokens::list::ROW_INSET
                                 + *depth as f32 * tokens::list::TREE_INDENT,
@@ -1773,7 +1771,7 @@ impl Render for TreeView {
                                 Some(Spinner.into_any_element())
                             } else {
                                 Self::icon(item, expanded.contains(&item.id), cx).map(|icon| {
-                                    icon.tinted(look.icon.map(str::to_owned)).into_any_element()
+                                    icon.tinted(item.icon_color.clone()).into_any_element()
                                 })
                             }
                             .map(|icon| {
@@ -1881,23 +1879,7 @@ impl Render for TreeView {
                             *selected_bounds.borrow_mut() = Some((id, bounds));
                         });
                     }
-                    if let Some(status) = item.status_text.as_deref().filter(|_| look.keycaps) {
-                        row = row.child(first_line(
-                            div()
-                                .flex_shrink_0()
-                                .flex()
-                                .flex_row()
-                                .gap(crate::app::zoom::rems(4.))
-                                .children(style::keycaps(status).into_iter().enumerate().map(
-                                    |(key_index, key)| {
-                                        keycap(key, cx).debug_selector(move || {
-                                            format!("extension-tree-keycap-{index}-{key_index}")
-                                        })
-                                    },
-                                ))
-                                .into_any_element(),
-                        ));
-                    } else if let Some(status) = item.status_text.clone() {
+                    if let Some(status) = item.status_text.clone() {
                         row = row.child(first_line(
                             div()
                                 .flex_shrink_0()
@@ -1905,6 +1887,23 @@ impl Render for TreeView {
                                 .text_xs()
                                 .text_color(theme.paint_color(color::TEXT_MUTED))
                                 .child(status)
+                                .into_any_element(),
+                        ));
+                    }
+                    if let Some(keys) = item.keys.as_deref() {
+                        row = row.child(first_line(
+                            div()
+                                .flex_shrink_0()
+                                .flex()
+                                .flex_row()
+                                .gap(crate::app::zoom::rems(4.))
+                                .children(style::keycaps(keys).into_iter().enumerate().map(
+                                    |(key_index, key)| {
+                                        keycap(key, cx).debug_selector(move || {
+                                            format!("extension-tree-keycap-{index}-{key_index}")
+                                        })
+                                    },
+                                ))
                                 .into_any_element(),
                         ));
                     }

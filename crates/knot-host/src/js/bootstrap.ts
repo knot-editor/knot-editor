@@ -501,6 +501,8 @@ function treeItem(value: unknown) {
     bold: value.bold == null ? false : flag(value.bold, "tree item bold must be a boolean"),
     loading: value.loading == null ? false : flag(value.loading, "tree item loading must be a boolean"),
     statusText: optionalText(value.statusText),
+    keys: optionalText(value.keys),
+    iconColor: optionalText(value.iconColor),
     badge: optionalText(value.badge),
     actions: treeActions(value.actions),
     draggable: value.draggable == null ? false : flag(value.draggable, "tree item draggable must be a boolean"),
@@ -2105,7 +2107,7 @@ export async function registerView(contribution: unknown) {
     ? { kind: "container" }
     : record(value.content, "view content must be an object");
   let provider: { getChildren: Fn } | null = null;
-  let style = "standard";
+  let density = "standard";
   if (content.kind === "container" && value.content !== undefined) {
     throw new TypeError("view content kind must be \"tree\" or \"layout\"");
   }
@@ -2115,10 +2117,10 @@ export async function registerView(contribution: unknown) {
       throw new TypeError("tree provider requires a getChildren method");
     }
     provider = candidate as { getChildren: Fn };
-    if (content.style !== undefined) {
-      style = string(content.style, "tree style must be text");
-      if (style !== "standard" && style !== "launcher") {
-        throw new TypeError("tree style must be \"standard\" or \"launcher\"");
+    if (content.density !== undefined) {
+      density = string(content.density, "tree density must be text");
+      if (density !== "standard" && density !== "comfortable") {
+        throw new TypeError("tree density must be \"standard\" or \"comfortable\"");
       }
     }
   } else if (content.kind !== "layout" && content.kind !== "container") {
@@ -2187,7 +2189,7 @@ export async function registerView(contribution: unknown) {
     newTab,
     drop,
     embedded ? 1 : 0,
-    style,
+    density,
   ));
   const owned = ownership(() => treeProviders.delete(registration),
     () => request("unregisterView", registration));

@@ -515,6 +515,12 @@ pub struct TreeItem {
     pub loading: bool,
     #[serde(default)]
     pub status_text: Option<String>,
+    /// A key binding as `display_key` formats one, shown as a chip per key.
+    #[serde(default)]
+    pub keys: Option<String>,
+    /// The theme color key of an icon that chooses no color.
+    #[serde(default)]
+    pub icon_color: Option<String>,
     /// The theme color key of the row's badge.
     #[serde(default)]
     pub badge: Option<String>,

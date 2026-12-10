@@ -96,8 +96,8 @@ struct TreeRegistration {
     identity: TreeProviderIdentity,
     /// A tree's command that runs when a row is dropped onto another.
     drop: Option<String>,
-    /// How a tree draws its rows.
-    style: crate::app::tree_view::TreeStyle,
+    /// How much room the tree's rows take.
+    density: crate::app::tree_view::TreeDensity,
     /// What the last update to every window set on a layout, which windows
     /// created later start with.
     layout: RetainedLayout,
@@ -159,11 +159,11 @@ impl ExtensionSemanticBridge {
         {
             let actions = registration.definition.actions.clone();
             let drop = registration.drop.clone();
-            let style = registration.style;
+            let density = registration.density;
             view.update(cx, |tree, cx| {
                 tree.register_provider(&kind, registration.identity, actions, cx)?;
                 tree.set_drop_command(drop);
-                tree.set_style(style, cx);
+                tree.set_density(density, cx);
                 Ok(())
             })?;
         }
@@ -234,7 +234,7 @@ impl ExtensionSemanticBridge {
             drop,
             embedded,
             empty_center,
-            style,
+            density,
         } = arguments;
 
         if id.is_empty() || id.starts_with("knot.") {
@@ -285,7 +285,7 @@ impl ExtensionSemanticBridge {
                 view.update(cx, |tree, cx| {
                     tree.register_provider(&id, identity, actions.clone(), cx)?;
                     tree.set_drop_command(drop.clone());
-                    tree.set_style(style, cx);
+                    tree.set_density(density, cx);
                     Ok(())
                 })
                 .map_err(map_tree_error)?;
@@ -301,7 +301,7 @@ impl ExtensionSemanticBridge {
                 definition,
                 identity,
                 drop,
-                style,
+                density,
                 layout: RetainedLayout::default(),
             },
         );
@@ -716,7 +716,7 @@ mod tests {
             drop: None,
             embedded: false,
             empty_center: false,
-            style: crate::app::tree_view::TreeStyle::Standard,
+            density: crate::app::tree_view::TreeDensity::Standard,
         }
     }
 
@@ -771,6 +771,8 @@ mod tests {
                         selectable: true,
                         muted: false,
                         status_text: None,
+                        keys: None,
+                        icon_color: None,
                         badge: None,
                         actions: Vec::new(),
                         draggable: false,

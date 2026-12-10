@@ -65,6 +65,8 @@ fn item(id: &str, label: &str, kind: TreeItemKind, actions: Vec<TreeAction>) -> 
         selectable: true,
         muted: false,
         status_text: Some("M".into()),
+        keys: None,
+        icon_color: None,
         badge: Some("warning".to_owned()),
         actions,
         draggable: false,
@@ -172,6 +174,8 @@ fn stale_and_disposed_tree_responses_are_ignored(cx: &mut TestAppContext) {
                     selectable: true,
                     muted: false,
                     status_text: None,
+                    keys: None,
+                    icon_color: None,
                     badge: None,
                     actions: Vec::new(),
                     draggable: false,
@@ -1813,48 +1817,18 @@ impl EditFixture {
         let mut visual = gpui::VisualTestContext::from_window(self.window.into(), cx);
         visual.debug_bounds(Box::leak(selector.into_boxed_str()))
     }
-
-    fn set_style(&self, cx: &mut TestAppContext, style: super::TreeStyle) {
-        self.window
-            .update(cx, |tree, _, cx| tree.set_style(style, cx))
-            .unwrap();
-        draw(cx, self.window);
-    }
 }
 
 fn keyed(id: &str, key: &str) -> TreeItem {
     let mut row = plain(id);
-    row.status_text = Some(key.into());
+    row.keys = Some(key.into());
     row
 }
 
 #[gpui::test]
-fn launcher_rows_draw_key_chips_and_section_titles(cx: &mut TestAppContext) {
-    use crate::app::tokens::list;
+fn a_rows_keys_draw_as_one_chip_each(cx: &mut TestAppContext) {
     let fixture = EditFixture::new(cx);
-    let mut group = plain("g");
-    group.kind = TreeItemKind::Group;
-    group.selectable = false;
-    fixture.load(
-        cx,
-        vec![keyed("p", "⇧⌘P"), keyed("k", "⌘K →"), group.clone()],
-    );
-    // The standard style shows the status text as plain text.
-    assert!(
-        fixture
-            .bounds(cx, "extension-tree-keycap-0-0".into())
-            .is_none()
-    );
-    assert_eq!(fixture.row_height(cx, 0), list::ROW_HEIGHT);
-
-    fixture.set_style(cx, super::TreeStyle::Launcher);
-    fixture
-        .window
-        .update(cx, |tree, _, cx| assert!(tree.select_item("p", cx)))
-        .unwrap();
-    draw(cx, fixture.window);
-    assert_eq!(fixture.row_height(cx, 0), list::LAUNCHER_ROW_HEIGHT);
-    assert_eq!(fixture.row_height(cx, 2), list::GROUP_ROW_HEIGHT);
+    fixture.load(cx, vec![keyed("p", "⇧⌘P"), keyed("k", "⌘K →"), plain("x")]);
 
     // One chip per key, left to right, inside the row's right edge.
     let chips = |fixture: &EditFixture, cx: &mut TestAppContext, row: usize| {
@@ -1862,32 +1836,20 @@ fn launcher_rows_draw_key_chips_and_section_titles(cx: &mut TestAppContext) {
             .map_while(|key| fixture.bounds(cx, format!("extension-tree-keycap-{row}-{key}")))
             .collect::<Vec<_>>()
     };
-    let selected = chips(&fixture, cx, 0);
-    assert_eq!(selected.len(), 3);
+    let first = chips(&fixture, cx, 0);
+    assert_eq!(first.len(), 3);
     assert_eq!(chips(&fixture, cx, 1).len(), 3);
+    assert!(chips(&fixture, cx, 2).is_empty());
     assert!(
-        selected
+        first
             .windows(2)
             .all(|pair| pair[0].right() <= pair[1].left())
     );
     let row = fixture
         .bounds(cx, "extension-tree-row-0".into())
         .expect("row 0 is laid out");
-    assert!(selected[2].right() <= row.right());
-    assert!(
-        selected
-            .iter()
-            .all(|chip| chip.size.height < row.size.height)
-    );
-
-    let natural = fixture
-        .window
-        .update(cx, |tree, _, _| tree.natural_height(3))
-        .unwrap();
-    assert_eq!(
-        natural,
-        2. * list::LAUNCHER_ROW_HEIGHT + list::GROUP_ROW_HEIGHT
-    );
+    assert!(first[2].right() <= row.right());
+    assert!(first.iter().all(|chip| chip.size.height < row.size.height));
 }
 
 #[gpui::test]

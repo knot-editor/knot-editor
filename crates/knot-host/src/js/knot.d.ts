@@ -842,10 +842,6 @@ declare module "knot" {
     readonly "keycap.border"?: string;
     /** The key in a key chip. */
     readonly "keycap.foreground"?: string;
-    /** Icons that choose no color in a launcher-style tree. */
-    readonly "launcher.icon"?: string;
-    /** The selected row of a launcher-style tree. */
-    readonly "launcher.selected.background"?: string;
     /** Group titles in trees. */
     readonly "list.group.foreground"?: string;
     /** A list or tree row under the pointer. */
@@ -2808,6 +2804,12 @@ declare module "knot" {
     readonly loading?: boolean;
     /** Right-aligned short status text, e.g. a Git change letter. */
     readonly statusText?: string | null;
+    /** A key binding as `commands.list` gives it, such as `⇧⌘P`, shown at
+     * the right as one key chip per key. */
+    readonly keys?: string | null;
+    /** The color of the row's icon when the icon chooses none, such as
+     * `text.accent`. */
+    readonly iconColor?: ColorKey | null;
     /** A badge dot in this key's color; put any short label in statusText. */
     readonly badge?: ColorKey | null;
     /** Row or group actions; frame actions belong to the contribution. */
@@ -2879,18 +2881,14 @@ declare module "knot" {
    * provider; a layout tool window starts empty and is replaced with update.
    */
   export type ViewContent =
-    | Readonly<{ kind: "tree"; provider: TreeDataProvider; style?: TreeStyle }>
+    | Readonly<{ kind: "tree"; provider: TreeDataProvider; density?: TreeDensity }>
     | Readonly<{ kind: "layout" }>;
   /**
-   * How a tree draws its rows. `standard`, the default, suits tool windows.
-   * `launcher` suits a short list of entries to pick from, such as a start
-   * page: groups are small uppercase section titles, `statusText` is read
-   * as a key binding formatted by `commands.list` and shows one chip per
-   * key, the selection is a soft rounded fill, and icons that choose
-   * no color take `launcher.icon`. Its colors are the `launcher.*` and
-   * `keycap.*` theme keys.
+   * How much room a tree's rows take. `standard`, the default, suits tool
+   * windows; `comfortable` rows are taller, for a short list to pick from
+   * such as a start page.
    */
-  export type TreeStyle = "standard" | "launcher";
+  export type TreeDensity = "standard" | "comfortable";
   /** One lifecycle-owned native view definition. */
   export interface ViewContribution {
     /** Stable, unique, namespaced identity; `knot.` is reserved. */

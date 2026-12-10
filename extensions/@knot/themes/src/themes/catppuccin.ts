@@ -84,8 +84,6 @@ function catppuccin(name: string, appearance: "dark" | "light", p: Flavor): Them
       "keycap.background": dark ? "#ffffff0d" : "#0000000a",
       "keycap.border": dark ? "#ffffff1f" : "#0000001f",
       "keycap.foreground": p.overlay1,
-      "launcher.icon": p.blue,
-      "launcher.selected.background": dark ? "#ffffff1a" : "#00000012",
       "list.group.foreground": p.overlay1,
       "list.hover.background": p.surface0,
       "list.match.foreground": p.blue,
