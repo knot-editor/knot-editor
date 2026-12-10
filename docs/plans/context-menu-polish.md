@@ -55,7 +55,7 @@ Menu rows show the command's icon, label, and key caps through
 from `src/app/keycaps.rs`. Native commands use the icons added to
 `NATIVE_ICONS` (`edit.*`, `tab.close`, `split.*`).
 
-### 3. Grouped tree menus
+### 3. Grouped tree menus 🚧
 
 - `TreeAction` gains `group` and `order` (protocol, `knot.d.ts`, the
   `@knot/vcs` contract that forwards actions).
