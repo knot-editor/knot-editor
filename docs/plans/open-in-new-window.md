@@ -35,7 +35,13 @@ in `extensions/@knot/projects/src/commands.ts`; setting on/off ×
 Enter/alternate covered in `extensions/@knot/projects/test/commands.test.ts`
 (`switch.test.ts` pins the replace path). Extension suite green.
 
-## Checkpoint 2 — Folder opens honor the setting 🚧
+## Checkpoint 2 — Folder opens honor the setting ✅
+
+Done: picker's Open Folder row and explorer's Open Folder follow
+`projects.openInNewWindow` (`windows.open({ roots })` when set, in place
+for rootless or same-root reusable origins); `workspaces.openFolder`
+faked in the shared test host; both packages cover rooted/rootless ×
+on/off. Suite green.
 
 **Implementation context:** `openFolder` in `projects/commands.ts:273`
 (`workspaces.pickFolder` + `workspaces.openFolder` → branch to
