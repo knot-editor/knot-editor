@@ -2949,7 +2949,12 @@ export const api: KnotApi = {
       const window = state.windows.find((candidate) => candidate.target === target);
       return window === undefined ? null : workspaceInfo(window);
     },
-    openFolder: notFaked("workspaces.openFolder"),
+    openFolder: async (uri, options = {}) => {
+      maybeFail("workspaces.openFolder");
+      const target = options.target ?? state.windows[0]?.target;
+      if (target === undefined) throw hostError("ContextUnavailable");
+      return setRoots(target, [uri]);
+    },
     replaceRoots: async (roots, options = {}) => {
       maybeFail("workspaces.replaceRoots");
       const target = options.target ?? state.windows[0]?.target;

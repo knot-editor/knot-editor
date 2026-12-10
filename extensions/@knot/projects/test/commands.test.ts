@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 import { recovery, settings } from "knot";
+import type { WindowTarget } from "knot";
 import * as host from "knot/testing";
 import { ALPHA, BETA, registry, seedProject, seedSession, session, startLaunched } from "./support.js";
 
@@ -227,4 +228,47 @@ test("Open Folder asks for a folder in this window", async () => {
   host.answer("pickFolder", { kind: "dismissed" });
   await host.run("projects.open");
   assert.equal(host.prompts().filter((prompt) => prompt.kind === "pickFolder").length, 1);
+});
+
+const FOLDER = "file:///src/folder/";
+
+async function openFolderFromPicker(origin: WindowTarget) {
+  host.answer("showPicker", { kind: "selected", id: "open-folder" });
+  host.answer("pickFolder", { kind: "selected", uri: FOLDER });
+  await host.run("projects.open", { window: origin });
+}
+
+test("Open Folder opens a new window from a rooted origin when set", async () => {
+  const origin = host.openWindow({ roots: [ALPHA] });
+  await startLaunched();
+  assert.equal(await settings.get("projects.openInNewWindow"), true);
+  await openFolderFromPicker(origin);
+  assert.deepEqual(host.rootsOf(origin), [ALPHA]);
+  assert.deepEqual(host.windowTargets().map(host.rootsOf).sort(), [[ALPHA], [FOLDER]]);
+});
+
+test("Open Folder reuses a rootless origin even when set", async () => {
+  const origin = host.openWindow();
+  await startLaunched();
+  await openFolderFromPicker(origin);
+  assert.deepEqual(host.windowTargets(), [origin]);
+  assert.deepEqual(host.rootsOf(origin), [FOLDER]);
+});
+
+test("Open Folder leaves a rootless origin with documents alone when set", async () => {
+  const draft = host.addDocument({ text: "unsaved" });
+  const origin = host.openWindow({ documents: [draft] });
+  await startLaunched();
+  await openFolderFromPicker(origin);
+  assert.deepEqual(host.rootsOf(origin), []);
+  assert.deepEqual(host.windowTargets().map(host.rootsOf).sort(), [[], [FOLDER]]);
+});
+
+test("Open Folder replaces in place with the setting off", async () => {
+  const origin = host.openWindow({ roots: [ALPHA] });
+  await settings.set("projects.openInNewWindow", false);
+  await startLaunched();
+  await openFolderFromPicker(origin);
+  assert.deepEqual(host.windowTargets(), [origin]);
+  assert.deepEqual(host.rootsOf(origin), [FOLDER]);
 });

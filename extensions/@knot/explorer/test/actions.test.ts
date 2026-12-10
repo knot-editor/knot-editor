@@ -4,7 +4,7 @@ import type { WindowTarget } from "knot";
 import * as host from "knot/testing";
 import { start } from "../src/extension.js";
 import {
-  COPY, CUT, DELETE, DROP, NEW_FILE, NEW_FOLDER, PASTE, RENAME, REVEAL_ACTIVE, VIEW_ID, parseRowId, rowId,
+  COPY, CUT, DELETE, DROP, NEW_FILE, NEW_FOLDER, OPEN_FOLDER, PASTE, RENAME, REVEAL_ACTIVE, VIEW_ID, parseRowId, rowId,
 } from "../src/rows.js";
 import { childUri, copyName, pathSegments, renameSelection } from "../src/names.js";
 
@@ -227,4 +227,46 @@ test("dropping onto a taken name or into a folder's own descendant is refused", 
   await host.run(DROP, { arguments: dropArguments(id("src"), id("src"), true) });
   assert.equal(await api.files.readText(`${ROOT}/src/deep/x.ts`), "x");
   assert.equal(await api.files.stat(`${ROOT}/src/deep/src`), null);
+});
+
+const FRESH = "file:///work/fresh";
+
+/** The projects package defines this key at startup in production. */
+async function defineNewWindowSetting() {
+  const api = await import("knot");
+  await api.settings.define({
+    key: "projects.openInNewWindow",
+    type: "boolean",
+    default: true,
+    description: "Open projects and folders in a new window instead of replacing the current window.",
+  });
+}
+
+async function openFolder(target: WindowTarget) {
+  host.answer("pickFolder", { kind: "selected", uri: FRESH });
+  await host.run(OPEN_FOLDER, { window: target });
+}
+
+test("Open Folder opens a new window from a rooted window by default", async () => {
+  await defineNewWindowSetting();
+  await openFolder(window);
+  assert.deepEqual(host.rootsOf(window), [ROOT]);
+  assert.deepEqual(host.windowTargets().map(host.rootsOf).sort(), [[ROOT], [FRESH]]);
+});
+
+test("Open Folder reuses a rootless window by default", async () => {
+  await defineNewWindowSetting();
+  const bare = host.openWindow();
+  await openFolder(bare);
+  assert.deepEqual(host.rootsOf(bare), [FRESH]);
+  assert.deepEqual(host.windowTargets().map(host.rootsOf).sort(), [[ROOT], [FRESH]]);
+});
+
+test("Open Folder replaces in place with the setting off", async () => {
+  await defineNewWindowSetting();
+  const api = await import("knot");
+  await api.settings.set("projects.openInNewWindow", false);
+  await openFolder(window);
+  assert.deepEqual(host.windowTargets(), [window]);
+  assert.deepEqual(host.rootsOf(window), [FRESH]);
 });
