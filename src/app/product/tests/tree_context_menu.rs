@@ -26,11 +26,12 @@ await workbench.registerView({
 });
 await commands.register("test.copy", async ({ arguments: [text] }) => {
   await workbench.writeClipboardText(`copied ${text}`);
-});
+}, { icon: "edit.copy" });
 await commands.register("test.global", async () => {
   await workbench.writeClipboardText("global");
 });
 keymaps.bind("f5", "test.global");
+keymaps.bind("f6", "test.copy");
 "#;
 
 fn load_source(
@@ -370,4 +371,14 @@ fn tree_rows_are_inset_from_their_pane(cx: &mut TestAppContext) {
         .expect("the pane holding the row is laid out");
     assert!(row.left() > pane.left(), "{row:?} within {pane:?}");
     assert!(row.right() < pane.right(), "{row:?} within {pane:?}");
+}
+
+#[gpui::test]
+fn menu_rows_show_the_commands_icon_and_key_caps(cx: &mut TestAppContext) {
+    let fixture = Fixture::start(cx);
+    fixture.right_click(0, cx);
+    assert!(fixture.menu_open(cx));
+    let mut window_cx = VisualTestContext::from_window(fixture.native_window, cx);
+    assert!(window_cx.debug_bounds("menu-icon-Copy one").is_some());
+    assert!(window_cx.debug_bounds("menu-keycap-Copy one-0").is_some());
 }

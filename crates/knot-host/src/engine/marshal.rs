@@ -1058,6 +1058,21 @@ pub(super) fn optional_text_property<'s>(
     optional_string(scope, value, "property must be text or null")
 }
 
+fn optional_integer_property<'s>(
+    scope: &mut v8::PinScope<'s, '_>,
+    object: v8::Local<'s, v8::Object>,
+    name: &str,
+) -> Result<i64, BoundaryError> {
+    let value = property(scope, object, name, "invalid number property")?;
+    if value.is_null_or_undefined() {
+        return Ok(0);
+    }
+    match value.number_value(scope) {
+        Some(number) if value.is_number() && number.fract() == 0.0 => Ok(number as i64),
+        _ => Err(BoundaryError::Type("property must be an integer")),
+    }
+}
+
 pub(super) fn provider_items_from_v8<'s, T>(
     scope: &mut v8::PinScope<'s, '_>,
     value: v8::Local<'s, v8::Value>,
@@ -1334,6 +1349,8 @@ pub(super) fn tree_action_from_v8<'s>(
         arguments,
         icon: icon_name_property(scope, object)?,
         menu_only: optional_flag_property(scope, object, "menuOnly")?,
+        group: optional_text_property(scope, object, "group")?,
+        order: optional_integer_property(scope, object, "order")?,
         show_on_hover: optional_flag_property(scope, object, "showOnHover")?,
         toggled: optional_flag_property(scope, object, "toggled")?,
     })

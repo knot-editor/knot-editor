@@ -7,7 +7,7 @@ use std::rc::Rc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use gpui::{prelude::FluentBuilder, *};
-use gpui_component::{ElementExt as _, menu::PopupMenuItem};
+use gpui_component::ElementExt as _;
 
 use super::keys::Keystroke;
 use knot_model::matching::{MatchStyle, Matcher, Query};
@@ -70,6 +70,22 @@ pub(super) fn label_highlights(
     };
     let matches = matches.iter().map(|range| (range.clone(), matched));
     combine_highlights(pieces, matches).collect()
+}
+
+/// The context menu's actions in display order, split into groups: groups
+/// alphabetical with ungrouped actions last, then by `order`.
+fn menu_groups(mut actions: Vec<TreeAction>) -> Vec<Vec<TreeAction>> {
+    actions.sort_by(|a, b| {
+        (a.group.is_none(), &a.group, a.order).cmp(&(b.group.is_none(), &b.group, b.order))
+    });
+    let mut groups: Vec<Vec<TreeAction>> = Vec::new();
+    for action in actions {
+        match groups.last_mut() {
+            Some(last) if last[0].group == action.group => last.push(action),
+            _ => groups.push(vec![action]),
+        }
+    }
+    groups
 }
 
 /// An action's face: its icon when it has one, else its label.
@@ -1315,35 +1331,45 @@ impl TreeView {
         self.action_focus = None;
         let tree = cx.entity().downgrade();
         let focus = self.focus.clone();
+        let labels = crate::app::product::KnotWindow::command_labels(cx);
+        let bindings =
+            crate::app::product::KnotWindow::view_shown_bindings(Some(self.view_id.as_str()), cx);
+        let groups = menu_groups(actions);
         let menu = crate::app::context_menu::ContextMenu::open(
             window,
             cx,
             position,
             Some(focus),
             move |menu| {
-                actions.into_iter().fold(menu, |menu, action| {
-                    let (tree, row) = (tree.clone(), row.clone());
-                    let started = running.as_deref() == Some(action.command.as_str());
-                    let item = if started {
-                        let label = SharedString::from(action.label.clone());
-                        PopupMenuItem::element(move |_, _| {
-                            div()
-                                .flex()
-                                .items_center()
-                                .gap_2()
-                                .child(Spinner)
-                                .child(label.clone())
-                        })
-                    } else {
-                        PopupMenuItem::new(action.label.clone())
-                    };
-                    let disabled = running.is_some() || unavailable.contains(&action.command);
-                    menu.item(item.disabled(disabled).on_click(move |_, _, cx| {
-                        let _ = tree.update(cx, |tree, cx| {
-                            tree.invoke_action(Some(row.clone()), action.clone(), cx)
-                        });
-                    }))
-                })
+                let mut menu = menu;
+                for (index, group) in groups.into_iter().enumerate() {
+                    if index > 0 {
+                        menu = menu.separator();
+                    }
+                    for action in group {
+                        let (tree, row) = (tree.clone(), row.clone());
+                        let icon = match &action.icon {
+                            Some(knot_protocol::IconRef::Name(name)) => Some(name.clone()),
+                            _ => labels
+                                .get(&action.command)
+                                .and_then(|label| label.icon.clone()),
+                        };
+                        let item = crate::app::context_menu::MenuRow {
+                            icon,
+                            title: action.label.clone(),
+                            keys: bindings.get(&action.command).cloned(),
+                            disabled: running.is_some() || unavailable.contains(&action.command),
+                            busy: running.as_deref() == Some(action.command.as_str()),
+                        }
+                        .item();
+                        menu = menu.item(item.on_click(move |_, _, cx| {
+                            let _ = tree.update(cx, |tree, cx| {
+                                tree.invoke_action(Some(row.clone()), action.clone(), cx)
+                            });
+                        }));
+                    }
+                }
+                menu
             },
             Self::close_context_menu,
         );

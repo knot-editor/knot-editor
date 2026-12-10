@@ -78,6 +78,8 @@ function backendActions(
       arguments: { repository: repository.root, group: group.id, path },
       ...(action.icon === undefined ? {} : { icon: action.icon }),
       ...(action.menuOnly === undefined ? {} : { menuOnly: action.menuOnly }),
+      ...(action.group === undefined ? {} : { group: action.group }),
+      ...(action.order === undefined ? {} : { order: action.order }),
       ...(action.showOnHover === undefined ? {} : { showOnHover: action.showOnHover }),
     }));
 }

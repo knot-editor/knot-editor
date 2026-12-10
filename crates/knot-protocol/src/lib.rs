@@ -490,6 +490,13 @@ pub struct TreeAction {
     /// Offer the action only in the context menu.
     #[serde(default)]
     pub menu_only: bool,
+    /// Context menu actions of one group sit together, groups in alphabetical
+    /// order and ungrouped actions last, with a separator between groups.
+    #[serde(default)]
+    pub group: Option<String>,
+    /// Within a group, lower values come first.
+    #[serde(default)]
+    pub order: i64,
     /// Show the action's button only while the row is pointed at or selected.
     #[serde(default)]
     pub show_on_hover: bool,

@@ -55,6 +55,8 @@ const action = s.object({
   command: s.string(),
   on: s.array(s.enum(["group", "folder", "file"])),
   menuOnly: s.optional(s.boolean()),
+  group: s.optional(s.string()),
+  order: s.optional(s.number()),
   showOnHover: s.optional(s.boolean()),
 });
 

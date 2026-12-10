@@ -397,6 +397,8 @@ fn set_frame_actions_replaces_the_toolbar_and_drops_a_stale_focus(cx: &mut TestA
         arguments: CommandArgumentValue::Null,
         icon: None,
         menu_only: false,
+        group: None,
+        order: 0,
         show_on_hover: false,
         toggled,
     };
@@ -429,6 +431,8 @@ fn actions_carry_arguments_and_enter_keyboard_focus(cx: &mut TestAppContext) {
         arguments: CommandArgumentValue::Null,
         icon: None,
         menu_only: false,
+        group: None,
+        order: 0,
         show_on_hover: false,
         toggled: false,
     };
@@ -450,6 +454,8 @@ fn actions_carry_arguments_and_enter_keyboard_focus(cx: &mut TestAppContext) {
         ),
         icon: Some("action.stage".into()),
         menu_only: false,
+        group: None,
+        order: 0,
         show_on_hover: false,
         toggled: false,
     };
@@ -1378,6 +1384,8 @@ fn a_hover_only_action_stays_an_inline_action(cx: &mut TestAppContext) {
         arguments: CommandArgumentValue::Null,
         icon: None,
         menu_only: false,
+        group: None,
+        order: 0,
         show_on_hover: true,
         toggled: false,
     }];
@@ -1445,6 +1453,8 @@ fn inline_actions_of_a_row_with_detail_sit_under_its_text(cx: &mut TestAppContex
         arguments: CommandArgumentValue::Null,
         icon: None,
         menu_only: false,
+        group: None,
+        order: 0,
         show_on_hover,
         toggled: false,
     };
@@ -1942,4 +1952,33 @@ fn label_pieces_style_their_ranges_under_the_typeahead_matches() {
     );
     // A selected row keeps the font and drops the color.
     assert_eq!(spans(&[], true), [(4..7, None, None, italic)]);
+}
+
+#[test]
+fn menu_actions_group_alphabetically_then_by_order_with_ungrouped_last() {
+    let action = |label: &str, group: Option<&str>, order| TreeAction {
+        label: label.into(),
+        command: "example.run".into(),
+        arguments: CommandArgumentValue::Null,
+        icon: None,
+        menu_only: true,
+        group: group.map(str::to_owned),
+        order,
+        show_on_hover: false,
+        toggled: false,
+    };
+    let groups = super::menu_groups(vec![
+        action("Loose", None, 0),
+        action("Delete", Some("z"), 0),
+        action("Rename", Some("a"), 2),
+        action("Open", Some("a"), 1),
+    ]);
+    let labels = groups
+        .iter()
+        .map(|group| group.iter().map(|a| a.label.as_str()).collect::<Vec<_>>())
+        .collect::<Vec<_>>();
+    assert_eq!(
+        labels,
+        vec![vec!["Open", "Rename"], vec!["Delete"], vec!["Loose"]]
+    );
 }

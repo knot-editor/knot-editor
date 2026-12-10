@@ -15,7 +15,7 @@ use gpui::{
 use gpui_component::menu::{PopupMenu, PopupMenuItem};
 
 use super::convert::ThemePaint as _;
-use super::icons::{AppIcon, icon_definition};
+use super::icons::{AppIcon, Spinner, icon_definition};
 use super::keycaps::keycap_row;
 use super::theme::{color, theme};
 
@@ -26,6 +26,8 @@ pub(crate) struct MenuRow {
     pub title: String,
     pub keys: Option<String>,
     pub disabled: bool,
+    /// The icon is replaced by a spinner.
+    pub busy: bool,
 }
 
 impl MenuRow {
@@ -38,12 +40,14 @@ impl MenuRow {
             title,
             keys,
             disabled,
+            busy,
         } = self;
         let title = SharedString::from(title);
         PopupMenuItem::element(move |_, cx| {
             let icon = match &icon_name {
-                Some(name) => AppIcon::new(icon_definition(name, cx)),
-                None => AppIcon::blank(),
+                _ if busy => Spinner.into_any_element(),
+                Some(name) => AppIcon::new(icon_definition(name, cx)).into_any_element(),
+                None => AppIcon::blank().into_any_element(),
             };
             let selector = title.to_string();
             div()

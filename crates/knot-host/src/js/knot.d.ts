@@ -2780,6 +2780,12 @@ declare module "knot" {
     /** Offer the action only in the context menu, not as a button on the row
      * or toolbar. */
     readonly menuOnly?: boolean;
+    /** In the context menu, actions of one group sit together, groups in
+     * alphabetical order and ungrouped actions last, with a separator between
+     * groups. */
+    readonly group?: string;
+    /** Within a group, lower values come first. */
+    readonly order?: number;
     /** Show the button on a row only while the row is pointed at or selected. */
     readonly showOnHover?: boolean;
     /** Draw the button pressed. It applies to the buttons of the view's toolbar. */

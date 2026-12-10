@@ -127,8 +127,16 @@ impl KnotWindow {
         cx: &App,
     ) -> std::collections::HashMap<String, String> {
         let (view, _) = Self::target_scope(target, cx);
+        Self::view_shown_bindings(view.as_deref(), cx)
+    }
+
+    /// The key bindings shown for the commands of a view of kind `view`.
+    pub(crate) fn view_shown_bindings(
+        view: Option<&str>,
+        cx: &App,
+    ) -> std::collections::HashMap<String, String> {
         cx.try_global::<crate::app::commands::keymaps::ApplicationKeymaps>()
-            .map(|keymaps| keymaps.0.shown_bindings(view.as_deref()))
+            .map(|keymaps| keymaps.0.shown_bindings(view))
             .unwrap_or_default()
             .into_iter()
             .map(|(command, key)| {
@@ -242,6 +250,7 @@ impl KnotWindow {
                             title: entry.title.clone(),
                             keys: bindings.get(&entry.command).cloned(),
                             disabled: unavailable.contains(&entry.command),
+                            busy: false,
                         };
                         menu = menu.item(row.item().on_click(move |_, _, cx| {
                             let command = knot_protocol::Command {
