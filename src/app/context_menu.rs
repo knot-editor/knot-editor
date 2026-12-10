@@ -78,19 +78,6 @@ impl MenuRow {
     }
 }
 
-/// A line between two groups of a menu, in the popover border color. It is
-/// disabled, so the arrows skip it.
-pub(crate) fn separator() -> PopupMenuItem {
-    PopupMenuItem::element(|_, cx| {
-        div()
-            .w_full()
-            .h(px(1.))
-            .my_1()
-            .bg(theme(cx).paint_color(color::POPOVER_BORDER))
-    })
-    .disabled(true)
-}
-
 /// An open context menu, which closes when dismissed or blurred.
 pub(crate) struct ContextMenu {
     menu: Entity<PopupMenu>,
