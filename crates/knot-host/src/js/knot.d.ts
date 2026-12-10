@@ -844,12 +844,10 @@ declare module "knot" {
     readonly "keycap.foreground"?: string;
     /** Icons that choose no color in a launcher-style tree. */
     readonly "launcher.icon"?: string;
-    /** Section titles of a launcher-style tree. */
-    readonly "launcher.section.foreground"?: string;
     /** The selected row of a launcher-style tree. */
     readonly "launcher.selected.background"?: string;
-    /** Group headers in trees. */
-    readonly "list.group.background"?: string;
+    /** Group titles in trees. */
+    readonly "list.group.foreground"?: string;
     /** A list or tree row under the pointer. */
     readonly "list.hover.background"?: string;
     /** Characters a filter query matched in a list row. */

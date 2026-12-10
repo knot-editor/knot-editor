@@ -66,15 +66,27 @@ pub(crate) mod list {
     pub(crate) const DETAIL_ICON_SIZE: f32 = 16.;
     /// The widest a row's detail text runs, to keep lines readable in a wide view.
     pub(crate) const DETAIL_MAX_WIDTH: f32 = 560.;
-    /// A tree group header.
-    pub(crate) const GROUP_ROW_HEIGHT: f32 = 20.;
+    /// The line of a tree group's title.
+    pub(crate) const GROUP_TITLE_LINE_HEIGHT: f32 = 16.;
+    /// The room above a tree group's title, which sets it off from the rows
+    /// before.
+    pub(crate) const GROUP_SPACE_ABOVE: f32 = 20.;
+    /// The room above a tree group's title when it opens the tree.
+    pub(crate) const GROUP_FIRST_SPACE_ABOVE: f32 = 10.;
+    /// The room between a tree group's title and its first row.
+    pub(crate) const GROUP_SPACE_BELOW: f32 = 8.;
+    /// A tree group's title row.
+    pub(crate) const GROUP_ROW_HEIGHT: f32 =
+        GROUP_SPACE_ABOVE + GROUP_TITLE_LINE_HEIGHT + GROUP_SPACE_BELOW;
+    /// A tree group's title row when it opens the tree.
+    pub(crate) const GROUP_FIRST_ROW_HEIGHT: f32 =
+        GROUP_FIRST_SPACE_ABOVE + GROUP_TITLE_LINE_HEIGHT + GROUP_SPACE_BELOW;
     /// A row of a launcher-style tree.
     pub(crate) const LAUNCHER_ROW_HEIGHT: f32 = 30.;
-    /// A section title of a launcher-style tree, with room above it that
-    /// sets it off from the section before.
-    pub(crate) const SECTION_ROW_HEIGHT: f32 = 34.;
-    /// The text size of a launcher-style tree's section titles.
-    pub(crate) const SECTION_TEXT_SIZE: f32 = 11.;
+    /// The text size of a tree group's title.
+    pub(crate) const GROUP_TEXT_SIZE: f32 = 11.;
+    /// The space between the letters of a tree group's title.
+    pub(crate) const GROUP_LETTER_SPACING: f32 = 0.5;
     /// The text size of a key chip.
     pub(crate) const KEYCAP_TEXT_SIZE: f32 = 11.;
     /// The gap between a list's edge and its rounded selection.

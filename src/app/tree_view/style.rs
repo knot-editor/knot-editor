@@ -38,6 +38,24 @@ pub(super) struct RowLook {
 impl TreeStyle {
     /// The look of a group header or item row, as selected and muted.
     pub(super) fn row(self, group: bool, selected: bool, muted: bool) -> RowLook {
+        // A group is a small title over its rows, with room above it that
+        // sets it off from the rows before.
+        if group {
+            return RowLook {
+                background: selected.then_some(color::LIST_SELECTED_BACKGROUND),
+                foreground: Some(if selected {
+                    color::LIST_SELECTED_FOREGROUND
+                } else {
+                    color::LIST_GROUP_FOREGROUND
+                }),
+                hover: None,
+                icon: None,
+                section_title: true,
+                keycaps: false,
+                radius: tokens::radius::SM,
+                height: tokens::list::GROUP_ROW_HEIGHT,
+            };
+        }
         match self {
             Self::Standard => {
                 let (background, foreground) = if selected {
@@ -45,8 +63,6 @@ impl TreeStyle {
                         Some(color::LIST_SELECTED_BACKGROUND),
                         Some(color::LIST_SELECTED_FOREGROUND),
                     )
-                } else if group {
-                    (Some(color::LIST_GROUP_BACKGROUND), Some(color::TEXT_MUTED))
                 } else {
                     (None, muted.then_some(color::TEXT_MUTED))
                 };
@@ -58,23 +74,9 @@ impl TreeStyle {
                     section_title: false,
                     keycaps: false,
                     radius: tokens::radius::SM,
-                    height: if group {
-                        tokens::list::GROUP_ROW_HEIGHT
-                    } else {
-                        tokens::list::ROW_HEIGHT
-                    },
+                    height: tokens::list::ROW_HEIGHT,
                 }
             }
-            Self::Launcher if group => RowLook {
-                background: None,
-                foreground: Some(color::LAUNCHER_SECTION_FOREGROUND),
-                hover: None,
-                icon: None,
-                section_title: true,
-                keycaps: false,
-                radius: tokens::radius::MD,
-                height: tokens::list::SECTION_ROW_HEIGHT,
-            },
             Self::Launcher => RowLook {
                 background: selected.then_some(color::LAUNCHER_SELECTED_BACKGROUND),
                 foreground: (muted && !selected).then_some(color::TEXT_MUTED),
@@ -86,6 +88,16 @@ impl TreeStyle {
                 height: tokens::list::LAUNCHER_ROW_HEIGHT,
             },
         }
+    }
+}
+
+/// The height of a row of `look` that is the tree's `index`th: a group
+/// that opens the tree has no room above its title.
+pub(super) fn row_height(look: &RowLook, index: usize) -> f32 {
+    if look.section_title && index == 0 {
+        tokens::list::GROUP_FIRST_ROW_HEIGHT
+    } else {
+        look.height
     }
 }
 
@@ -123,10 +135,15 @@ mod tests {
         assert!(!item.keycaps && !item.section_title && item.icon.is_none());
         assert_eq!(item.height, tokens::list::ROW_HEIGHT);
 
-        let group = TreeStyle::Standard.row(true, false, false);
-        assert_eq!(group.background, Some(color::LIST_GROUP_BACKGROUND));
-        assert_eq!(group.foreground, Some(color::TEXT_MUTED));
-        assert_eq!(group.height, tokens::list::GROUP_ROW_HEIGHT);
+        // A group is a title without a band in every style.
+        for style in [TreeStyle::Standard, TreeStyle::Launcher] {
+            let group = style.row(true, false, false);
+            assert!(group.section_title);
+            assert_eq!(group.background, None);
+            assert_eq!(group.hover, None);
+            assert_eq!(group.foreground, Some(color::LIST_GROUP_FOREGROUND));
+            assert_eq!(group.height, tokens::list::GROUP_ROW_HEIGHT);
+        }
 
         let selected = TreeStyle::Standard.row(false, true, true);
         assert_eq!(selected.background, Some(color::LIST_SELECTED_BACKGROUND));
@@ -139,13 +156,6 @@ mod tests {
 
     #[test]
     fn launcher_rows_use_section_titles_chips_and_a_soft_selection() {
-        let group = TreeStyle::Launcher.row(true, false, false);
-        assert!(group.section_title);
-        assert_eq!(group.background, None);
-        assert_eq!(group.hover, None);
-        assert_eq!(group.foreground, Some(color::LAUNCHER_SECTION_FOREGROUND));
-        assert_eq!(group.height, tokens::list::SECTION_ROW_HEIGHT);
-
         let item = TreeStyle::Launcher.row(false, false, false);
         assert!(item.keycaps && !item.section_title);
         assert_eq!(item.icon, Some(color::LAUNCHER_ICON));
@@ -160,6 +170,15 @@ mod tests {
         );
         assert_eq!(selected.foreground, None);
         assert_eq!(selected.hover, None);
+    }
+
+    #[test]
+    fn only_a_group_after_other_rows_takes_room_above_its_title() {
+        let group = TreeStyle::Standard.row(true, false, false);
+        assert_eq!(row_height(&group, 0), tokens::list::GROUP_FIRST_ROW_HEIGHT);
+        assert_eq!(row_height(&group, 3), tokens::list::GROUP_ROW_HEIGHT);
+        let item = TreeStyle::Standard.row(false, false, false);
+        assert_eq!(row_height(&item, 0), tokens::list::ROW_HEIGHT);
     }
 
     #[test]

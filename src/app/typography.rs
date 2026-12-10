@@ -8,6 +8,30 @@ use knot_model::typography::FontSettings;
 /// The reference text size, which chrome and text inputs scale from.
 pub(crate) const TEXT_SIZE: f32 = 14.;
 
+/// Text with `spacing` pixels between its characters, for a short label
+/// such as a title: gpui styles no letter spacing, so each character is an
+/// element of a row.
+pub(crate) fn spaced_text(text: &str, spacing: f32) -> gpui::Div {
+    use gpui::{ParentElement as _, Styled as _};
+    gpui::div()
+        .flex()
+        .flex_row()
+        .flex_none()
+        .gap(super::zoom::rems(spacing))
+        .children(spaced_characters(text))
+}
+
+/// The characters of `text` as `spaced_text` lays them out; a space keeps
+/// its width as a no-break space.
+fn spaced_characters(text: &str) -> Vec<String> {
+    text.chars()
+        .map(|character| match character {
+            ' ' => '\u{a0}'.to_string(),
+            character => character.to_string(),
+        })
+        .collect()
+}
+
 /// Turns off macOS font smoothing for this application, so glyphs rasterize
 /// at their natural stem weight like Ghostty's, not thickened by the
 /// emulated CoreGraphics dilation. Must run before the first glyph paints.
@@ -151,6 +175,12 @@ pub(crate) fn line_height(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn spaced_text_lays_out_each_character_and_keeps_spaces() {
+        assert_eq!(spaced_characters("A B"), ["A", "\u{a0}", "B"]);
+        assert!(spaced_characters("").is_empty());
+    }
 
     #[derive(Clone, Default)]
     struct Captured(std::sync::Arc<Mutex<Vec<u8>>>);

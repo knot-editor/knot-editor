@@ -133,6 +133,9 @@ enum VisibleRow {
         item: Box<TreeItem>,
         parent_id: Option<String>,
         depth: usize,
+        /// Whether the row keeps a slot for the expand arrow, which lines
+        /// it up with siblings that can expand.
+        arrow_slot: bool,
     },
     /// The new row an edit is typing, first among its parent's children.
     Draft {
@@ -836,7 +839,7 @@ impl TreeView {
     fn visible_rows(&self) -> Vec<VisibleRow> {
         let mut rows = Vec::new();
         let mut visited = HashSet::new();
-        self.append_children(None, 0, &mut visited, &mut rows);
+        self.append_children(None, 0, true, &mut visited, &mut rows);
         rows
     }
 
@@ -844,6 +847,7 @@ impl TreeView {
         &self,
         parent_id: Option<&str>,
         depth: usize,
+        top_level: bool,
         visited: &mut HashSet<String>,
         rows: &mut Vec<VisibleRow>,
     ) {
@@ -870,6 +874,14 @@ impl TreeView {
                 });
             }
         }
+        // Top-level rows start at the left edge, under a group's title,
+        // unless a sibling has an arrow to line up with; nested rows keep
+        // the slot so they line up with their parent's icon.
+        let arrow_slot = !top_level
+            || state.items.iter().any(|item| {
+                item.kind != TreeItemKind::Group
+                    && item.collapsible_state != TreeCollapsibleState::None
+            });
         for item in &state.items {
             if !visited.insert(item.id.clone()) {
                 continue;
@@ -878,6 +890,7 @@ impl TreeView {
                 item: Box::new(item.clone()),
                 parent_id: key.clone(),
                 depth,
+                arrow_slot,
             });
             if let Some(TreeEdit {
                 target: EditTarget::Label(id),
@@ -892,8 +905,12 @@ impl TreeView {
                     error: true,
                 });
             }
-            if item.kind == TreeItemKind::Group || self.expanded.contains(&item.id) {
-                self.append_children(Some(&item.id), depth + 1, visited, rows);
+            // A group's rows line up with its title: it cannot collapse, so
+            // an indent would say nothing.
+            if item.kind == TreeItemKind::Group {
+                self.append_children(Some(&item.id), depth, true, visited, rows);
+            } else if self.expanded.contains(&item.id) {
+                self.append_children(Some(&item.id), depth + 1, false, visited, rows);
             }
         }
         if state.loading {
@@ -987,15 +1004,17 @@ impl TreeView {
         self.visible_rows()
             .iter()
             .take(limit)
-            .map(|row| match row {
+            .enumerate()
+            .map(|(index, row)| match row {
                 VisibleRow::Item { item, .. } if item.detail.is_some() => {
                     tokens::list::TWO_LINE_ROW_HEIGHT
                 }
-                VisibleRow::Item { item, .. } => {
-                    self.style
-                        .row(item.kind == TreeItemKind::Group, false, false)
-                        .height
-                }
+                VisibleRow::Item { item, .. } => style::row_height(
+                    &self
+                        .style
+                        .row(item.kind == TreeItemKind::Group, false, false),
+                    index,
+                ),
                 VisibleRow::Draft { .. } | VisibleRow::Status { .. } => tokens::list::ROW_HEIGHT,
             })
             .sum()
@@ -1574,7 +1593,12 @@ impl Render for TreeView {
         let list = list(self.list.clone(), move |index, _, cx| {
             let theme = theme(cx);
             match &rows[index] {
-                VisibleRow::Item { item, depth, .. } => {
+                VisibleRow::Item {
+                    item,
+                    depth,
+                    arrow_slot,
+                    ..
+                } => {
                     let has_detail = item.detail.is_some();
                     let hover_group = SharedString::from(format!("extension-tree-row-{index}"));
                     // Beside a row's first line: the leading and trailing
@@ -1618,8 +1642,10 @@ impl Render for TreeView {
                         let target = action.clone();
                         let row_id = item.id.clone();
                         let entity = entity.clone();
-                        let under = has_detail && !action.show_on_hover;
-                        let hidden = action.show_on_hover && !focused && !is_selected;
+                        // A group's buttons stay quiet beside its title.
+                        let on_hover = action.show_on_hover || is_group;
+                        let under = has_detail && !on_hover;
+                        let hidden = on_hover && !focused && !is_selected;
                         let group = hover_group.clone();
                         let button = div()
                             .id(("extension-tree-action", index * 1024 + action_index))
@@ -1643,7 +1669,7 @@ impl Render for TreeView {
                                     .bg(theme.paint_color(color::BUTTON_BACKGROUND))
                             })
                             // A hover-only button is a quiet glyph until pointed at.
-                            .when(action.show_on_hover && !focused, |button| {
+                            .when(on_hover && !focused, |button| {
                                 button
                                     .bg(gpui::transparent_black())
                                     .text_color(theme.paint_color(color::TEXT_MUTED))
@@ -1713,15 +1739,18 @@ impl Render for TreeView {
                         .when(!has_detail, |row| {
                             row.items_center()
                                 .py_0p5()
-                                .h(crate::app::zoom::rems(look.height))
+                                .h(crate::app::zoom::rems(style::row_height(&look, index)))
                         })
                         .when(is_group, |row| row.text_xs().py_0())
                         // A section title sits at the bottom of its row, below
                         // the room that sets it off from the section before.
                         .when(look.section_title, |row| {
                             row.items_end()
-                                .pb(crate::app::zoom::rems(4.))
-                                .text_size(crate::app::zoom::rems(tokens::list::SECTION_TEXT_SIZE))
+                                .pb(crate::app::zoom::rems(tokens::list::GROUP_SPACE_BELOW))
+                                .text_size(crate::app::zoom::rems(tokens::list::GROUP_TEXT_SIZE))
+                                .line_height(crate::app::zoom::rems(
+                                    tokens::list::GROUP_TITLE_LINE_HEIGHT,
+                                ))
                                 .font_weight(FontWeight::SEMIBOLD)
                         })
                         .when_some(look.background, |row, key| row.bg(theme.paint_color(key)))
@@ -1731,10 +1760,13 @@ impl Render for TreeView {
                         .when_some(look.hover, |row, key| {
                             row.hover(|style| style.bg(theme.paint_color(key)))
                         })
-                        .child(first_line(
-                            Self::disclosure(item, expanded.contains(&item.id), cx)
-                                .into_any_element(),
-                        ))
+                        // A group's title starts at the rows' left edge.
+                        .when(!is_group && *arrow_slot, |row| {
+                            row.child(first_line(
+                                Self::disclosure(item, expanded.contains(&item.id), cx)
+                                    .into_any_element(),
+                            ))
+                        })
                         .children(
                             // A loading row shows the spinner where its icon would be.
                             if item.loading {
@@ -1778,7 +1810,11 @@ impl Render for TreeView {
                                             ))
                                         }
                                         (None, None) if look.section_title => {
-                                            div().truncate().child(item.label.to_uppercase())
+                                            crate::app::typography::spaced_text(
+                                                &item.label.to_uppercase(),
+                                                tokens::list::GROUP_LETTER_SPACING,
+                                            )
+                                            .overflow_hidden()
                                         }
                                         (None, None) => div().truncate().child(item.label.clone()),
                                     }

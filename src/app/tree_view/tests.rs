@@ -1353,8 +1353,8 @@ fn rows_take_the_height_of_their_content(cx: &mut TestAppContext) {
         .map(|index| fixture.row_height(cx, index))
         .collect::<Vec<_>>();
     // A row without detail keeps the plain height, a longer detail grows
-    // its row, a line cap cuts it back, and a group header is shorter than
-    // an ordinary row.
+    // its row, a line cap cuts it back, and a group title takes its own
+    // height.
     assert_eq!(heights[0], crate::app::tokens::list::ROW_HEIGHT);
     assert!(heights[1] >= crate::app::tokens::list::TWO_LINE_ROW_HEIGHT);
     assert!(heights[2] > heights[1]);
@@ -1854,7 +1854,7 @@ fn launcher_rows_draw_key_chips_and_section_titles(cx: &mut TestAppContext) {
         .unwrap();
     draw(cx, fixture.window);
     assert_eq!(fixture.row_height(cx, 0), list::LAUNCHER_ROW_HEIGHT);
-    assert_eq!(fixture.row_height(cx, 2), list::SECTION_ROW_HEIGHT);
+    assert_eq!(fixture.row_height(cx, 2), list::GROUP_ROW_HEIGHT);
 
     // One chip per key, left to right, inside the row's right edge.
     let chips = |fixture: &EditFixture, cx: &mut TestAppContext, row: usize| {
@@ -1886,6 +1886,48 @@ fn launcher_rows_draw_key_chips_and_section_titles(cx: &mut TestAppContext) {
         .unwrap();
     assert_eq!(
         natural,
-        2. * list::LAUNCHER_ROW_HEIGHT + list::SECTION_ROW_HEIGHT
+        2. * list::LAUNCHER_ROW_HEIGHT + list::GROUP_ROW_HEIGHT
+    );
+}
+
+#[gpui::test]
+fn a_groups_rows_line_up_with_its_title(cx: &mut TestAppContext) {
+    let fixture = EditFixture::new(cx);
+    let group = |id: &str| {
+        let mut group = plain(id);
+        group.kind = TreeItemKind::Group;
+        group
+    };
+    fixture.load(cx, vec![group("g"), group("h")]);
+    fixture.answer(cx, Some("g"), &["f-one"]);
+    fixture.answer(cx, Some("h"), &["f-two", "three"]);
+    let rows = fixture
+        .window
+        .update(cx, |tree, _, _| {
+            tree.visible_rows()
+                .iter()
+                .filter_map(|row| match row {
+                    super::VisibleRow::Item {
+                        item,
+                        depth,
+                        arrow_slot,
+                        ..
+                    } => Some((item.id.clone(), *depth, *arrow_slot)),
+                    _ => None,
+                })
+                .collect::<Vec<_>>()
+        })
+        .unwrap();
+    // A group's rows take its depth; they keep the arrow slot only beside a
+    // sibling that can expand.
+    let row = |id: &str, slot: bool| (id.to_owned(), 0, slot);
+    assert_eq!(
+        rows[1..],
+        [
+            row("f-one", false),
+            row("h", false),
+            row("f-two", true),
+            row("three", true)
+        ]
     );
 }
