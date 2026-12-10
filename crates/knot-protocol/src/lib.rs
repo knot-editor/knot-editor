@@ -496,7 +496,7 @@ pub struct TreeAction {
     pub group: Option<String>,
     /// Within a group, lower values come first.
     #[serde(default)]
-    pub order: i64,
+    pub order: f64,
     /// Show the action's button only while the row is pointed at or selected.
     #[serde(default)]
     pub show_on_hover: bool,

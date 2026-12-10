@@ -76,7 +76,9 @@ pub(super) fn label_highlights(
 /// alphabetical with ungrouped actions last, then by `order`.
 fn menu_groups(mut actions: Vec<TreeAction>) -> Vec<Vec<TreeAction>> {
     actions.sort_by(|a, b| {
-        (a.group.is_none(), &a.group, a.order).cmp(&(b.group.is_none(), &b.group, b.order))
+        (a.group.is_none(), &a.group)
+            .cmp(&(b.group.is_none(), &b.group))
+            .then(a.order.total_cmp(&b.order))
     });
     let mut groups: Vec<Vec<TreeAction>> = Vec::new();
     for action in actions {

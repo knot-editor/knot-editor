@@ -398,7 +398,7 @@ fn set_frame_actions_replaces_the_toolbar_and_drops_a_stale_focus(cx: &mut TestA
         icon: None,
         menu_only: false,
         group: None,
-        order: 0,
+        order: 0.0,
         show_on_hover: false,
         toggled,
     };
@@ -432,7 +432,7 @@ fn actions_carry_arguments_and_enter_keyboard_focus(cx: &mut TestAppContext) {
         icon: None,
         menu_only: false,
         group: None,
-        order: 0,
+        order: 0.0,
         show_on_hover: false,
         toggled: false,
     };
@@ -455,7 +455,7 @@ fn actions_carry_arguments_and_enter_keyboard_focus(cx: &mut TestAppContext) {
         icon: Some("action.stage".into()),
         menu_only: false,
         group: None,
-        order: 0,
+        order: 0.0,
         show_on_hover: false,
         toggled: false,
     };
@@ -1385,7 +1385,7 @@ fn a_hover_only_action_stays_an_inline_action(cx: &mut TestAppContext) {
         icon: None,
         menu_only: false,
         group: None,
-        order: 0,
+        order: 0.0,
         show_on_hover: true,
         toggled: false,
     }];
@@ -1454,7 +1454,7 @@ fn inline_actions_of_a_row_with_detail_sit_under_its_text(cx: &mut TestAppContex
         icon: None,
         menu_only: false,
         group: None,
-        order: 0,
+        order: 0.0,
         show_on_hover,
         toggled: false,
     };
@@ -1968,10 +1968,10 @@ fn menu_actions_group_alphabetically_then_by_order_with_ungrouped_last() {
         toggled: false,
     };
     let groups = super::menu_groups(vec![
-        action("Loose", None, 0),
-        action("Delete", Some("z"), 0),
-        action("Rename", Some("a"), 2),
-        action("Open", Some("a"), 1),
+        action("Loose", None, 0.0),
+        action("Delete", Some("z"), 0.0),
+        action("Rename", Some("a"), 2.0),
+        action("Open", Some("a"), 1.0),
     ]);
     let labels = groups
         .iter()
