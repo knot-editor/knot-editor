@@ -149,34 +149,31 @@ arrow focus. The tree left behind clears its selection. Tests in
 `src/app/extensions/host/composites.rs`, and
 `src/app/product/tests/empty_center.rs`.
 
-### 6. Tree presentation 🚧
+### 6. Tree presentation ✅
 
-`style: "launcher"` on tree content (see `TreeStyle` in `knot.d.ts`) with the
-`launcher.*` and `keycap.*` theme keys, and `dividers: false` on a row or
-column drops the lines between members. Key chips split the `commands.list`
-key text into one chip per key (`⇧⌘P` is three chips). Paint checks cover
-chip layout and row heights; the selection's color is checked through the
+A single `style: "launcher"` preset was tried and rejected: extensions need
+pieces they can combine, and one meaning must look the same in every tree.
+Done, in every tree: groups are spaced uppercase section titles in line with
+their rows; rows take `keys` (one chip per key) and `iconColor`; one softer
+selection blue, gray in a tree without focus; `density: "comfortable"` on
+tree content. `dividers: false` on a row or column drops the lines between
+members, and a column of fit members that don't fit scrolls as one page,
+revealing the selected row. See `TreeItem`, `TreeDensity`, and `CompositeSize`
+in `knot.d.ts` and the tree paragraph in
+[semantic UI](../architecture/semantic-ui.md). Tests in
+`src/app/tree_view/tests.rs`, `src/app/tree_view/style.rs`, and
+`src/app/product/tests/empty_center.rs`. Colors are checked through the
 style table only, since the test platform exposes no painted colors.
-
-Deliverables: a small typed, themeable presentation style for trees: group
-title look (small, uppercase, muted), keycap-chip `statusText`, soft rounded
-selection, and icon accent. Colors are theme keys, never raw values. Existing
-trees keep their default look.
-
-Validation: unit tests for the style resolution; paint checks for the chip and
-selection.
-
-Review gate: `just check`, then compare a styled tree with the mockup.
-
-**Model:** Opus.
 
 ### 7. Text attributes
 
 Deliverables: presentation attributes on read-only buffers' highlight layers
-and decorations: size, weight, italic, underline, and a theme color key.
+and decorations: size, weight, italic, underline, and a theme color key. The
+same attributes on tree labels given as styled pieces (a bold matched part, a
+colored tag), for any tree such as Git changes.
 
 Validation: unit tests for attribute resolution and layering; a paint check of
-a large light title.
+a large light title and of a tree label with styled pieces.
 
 Review gate: `just check`, then a generated buffer with a large title and muted
 text.
@@ -186,7 +183,8 @@ text.
 ### 8. `@knot/start` rebuild
 
 Deliverables: `@knot/start` renders a centered continuous column: a styled
-header buffer and one styled tree for Commands, replacing the single tree.
+header buffer and a comfortable Commands tree with key chips and accent
+icons, replacing the single tree.
 
 Validation: update the TS and integration tests for the new structure.
 
