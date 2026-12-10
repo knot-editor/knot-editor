@@ -144,7 +144,8 @@ hold the analyses that support some items.
     of the project their file belongs to. A picker row can show an icon or a
     badge but not both, and `search-everywhere` has no way to tell which
     project owns a file; both need to be added. Bookmarks group by the
-    window's roots until then, and should group by project with it.
+    window's roots until then, and should group by project with it. The start
+    surface's Recent Projects rows need the badge too.
 
 - **D222 — HTTP client for extensions**
   - Depends on: none

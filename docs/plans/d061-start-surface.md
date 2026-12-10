@@ -212,27 +212,30 @@ load (D278), so tests that load `@knot/search-everywhere` also load
 Done: the package is `@knot/welcome`, with contract, view, command, icon, and
 setting IDs under `welcome`.
 
-### 12. Recent Projects 🚧
+### 12. Recent Projects ✅
 
-Uses `optional` dependencies.
+Done: `@knot/projects` serves Recent Projects (other projects by recency,
+missing folders left out), and a row runs the hidden `projects.open-project`.
+The start surface is described in
+[workbench and lifecycle](../architecture/workbench-and-lifecycle.md) and its
+choices are in the
+[decisions](../decisions/workbench-and-lifecycle.md#start-surface-in-the-empty-center).
+Providers share one `@knot/welcome` declaration file, `welcome/src/provider.d.ts`.
+Rows have no icon and no project badge yet (checkpoint 13, D263).
 
-Deliverables: `@knot/projects` optionally depends on `welcome` and serves Recent
-Projects: projects other than the window's own, by recency. A row opens the
-project as the picker's Enter does. Projects whose folders are gone are left
-out. Documentation: the start surface in the architecture references and the
-choices in the decisions. Remove this plan and the roadmap item.
+### 13. Section icons
 
-Validation: TS tests in projects for the rows. An integration test that
-opening a recent project from the surface replaces the window's session.
+Recent Files and Recent Projects rows have no icon: the section contract's row
+has no icon field. Add an optional one (a file's icon by name, a folder icon
+for projects) and have `welcome` show it.
 
-Review gate: `just check`, then switch between two projects, close every tab,
-and open the other project from the surface.
+**Model:** Sonnet.
 
-**Implementation context:** the project registry and recency in
-`extensions/@knot/projects/src/registry.ts` and the picker's rows and open
-action in `src/picker.ts` and `src/switch.ts`. The package has no contract
-module yet: add one to its `knot.jsonc` only if serving `welcome`'s section
-needs it. Docs: `docs/architecture/workbench-and-lifecycle.md` (the empty
-center paragraph) and `docs/decisions/workbench-and-lifecycle.md`.
+### 14. The window's project in the header
+
+A window that opened a project from the surface, or any rooted window, shows
+nothing of it. Show the window's project name and folder in the header, beside
+or in place of the tagline. Remove this plan and the roadmap item after
+approval.
 
 **Model:** Sonnet.
