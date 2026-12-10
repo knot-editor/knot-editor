@@ -59,50 +59,17 @@ startup), and the `workbench.restoreViewState` setting ([settings](../settings.m
 Nothing records or applies state yet; `recall`, `remember`, and `schedule`
 carry `#[allow(dead_code)]` until checkpoint 2 uses them.
 
-### 2. Record on close and apply on open 🚧
+### 2. Record on close and apply on open ✅
 
-Deliverables: editor views of file documents record their state when they go
-away, and new tabs from ordinary opens apply it, both gated by the setting.
-
-Scope decisions: window close records in `KnotWindow::close_window`, before
-the window's documents go, and quit records in the Quit branch of protected
-closure; replacing a tab's document applies like an open; splits keep a fresh
-view. No positioned open exists yet, so the `file:line` case is tested as a
-position set after the open completes. Session replacement records through
-`remove_document_tabs` and has no dedicated test.
-
-**Implementation context:**
-- Apply: `Workbench::attach_editor` in `src/app/workbench.rs` is the one path
-  for new document tabs (`open_tab_for_document`, `open_document_in_center`,
-  `open_preview_for_document`). Look up the document's URI and, when the
-  setting is on, restore through `EditorView::editor().restore_view_state`, as
-  `ArrangedView::create` does. Layout and Reopen Closed Tab go through
-  `ArrangedView`/`insert_arranged` and stay untouched.
-- Record: `Workbench::drop_ended_views` drops views whose tab closed;
-  capture the view state of the editors it drops before they go. Window close
-  (`KnotWindow::close_window` in `src/app/product.rs`), session replacement
-  (`src/app/product/sessions.rs`), and quit drop whole workbenches, so record
-  every open editor there too, before the state database flush that quit
-  already runs. Relocation (`views.remove` in `workbench.rs` around the
-  cross-window move) moves a view and must not record.
-- Capture uses `EditorView::view_state` (`src/app/editor.rs`) and the
-  document's resource URI from the `Documents` global; untitled documents are
-  skipped.
-
-Validation: product tests beside `src/app/product/tests/reopen.rs`: close and
-reopen a file restores caret, scroll, and folds; a second window opening the
-same file gets the recorded state; closing a window and quitting record; a
-`file:line` open wins over the recorded caret; the setting off neither records
-nor applies; Reopen Closed Tab and layout restore are unchanged.
-
-Review gate: `just check`; in the app, fold a region and move the caret far
-down a file, close its tab, reopen it from the file picker, and check the
-caret, scroll, and fold come back; quit, relaunch with the tab closed, and
-reopen it again.
-
-**Model:** Opus — the recording hooks span tab close, window close, session
-replacement, and quit, and must run before the quit flush and not fire on
-relocation.
+Ordinary opens, including replacing a tab's document, apply the recorded
+state (`Workbench::attach_opened_editor`); splits, Reopen Closed Tab, and
+layout restore keep their own. Tab close, preview and session replacement
+record in `drop_ended_views`, window close in `KnotWindow::close_window`
+(before the window's documents go), and quit in the Quit branch of protected
+closure, before the state flush. Tests: `src/app/product/tests/view_state.rs`.
+Limits: no positioned open exists, so `file:line` is tested as a position set
+after the open; session replacement and quit-then-relaunch have no product
+test of their own.
 
 ### 3. Documentation
 
