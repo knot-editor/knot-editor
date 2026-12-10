@@ -198,38 +198,14 @@ focuses its focused view. Tests in `src/app/view_layout.rs`,
 `src/app/extensions/host/composites.rs`, and
 `src/app/product/tests/empty_center.rs`.
 
-### 10. Section contract and Recent Files 🚧
+### 10. Section contract and Recent Files ✅
 
-Uses `optional` dependencies.
-
-Deliverables: `start`'s contract module with the announce call and
-`sectionContract(id)`, per-window row pulls, and dropping a section whose call
-fails. `@knot/search-everywhere` optionally depends on `start` and serves
-Recent Files for the window's roots.
-
-Validation: TS tests in `start` for section merging, ordering, and failure,
-with a test provider. TS tests in search-everywhere for the rows. An
-integration test that a recently opened file shows on the surface and Enter
-opens it.
-
-Review gate: `just check`, then open and close a few files and check the
-surface lists them. Disable `@knot/start` and check Search Everywhere still
-works.
-
-Built: `start`'s `contract.ts` (`start.register({ id, title })`, `start.changed(id)`,
-`sectionContract(id).rows({ roots })`); rows are pulled per tree request with
-the window's roots, and a window's tree refreshes on `presentationsChanged`
-and `workspaceChanged`. Recent Files shows at most `start.rows` rows (default 5). An optional
-dependency must be installed, so tests that load `@knot/search-everywhere` also
-load `@knot/start`, which puts the surface in their empty center.
-
-**Implementation context:** mirror `extensions/@knot/vcs/src/contract.ts`
-(`backendContract(id)`, the announce call) and its consumer in
-`extensions/@knot/vcs/src/repositories.ts`. Recent files come from
-`recentFiles` in `extensions/@knot/search-everywhere/src/recent.ts`, whose
-contract module is already declared in its `knot.jsonc`.
-
-**Model:** Sonnet.
+Done: `@knot/start`'s contract module (`start.register`, `start.changed`,
+`sectionContract(id).rows({ roots, limit })`) and `@knot/search-everywhere`'s
+Recent Files section, capped by `start.rows`. A window's tree refreshes when
+its tabs or roots change. An optional dependency must still be installed to
+load (D278), so tests that load `@knot/search-everywhere` also load
+`@knot/start`.
 
 ### 11. Rename `@knot/start`
 
