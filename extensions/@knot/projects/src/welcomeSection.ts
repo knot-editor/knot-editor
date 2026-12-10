@@ -34,6 +34,7 @@ export async function welcomeRows(registry: Registry, roots: readonly string[], 
     rows.push({
       label: displayName(project),
       detail: rootsPath(project),
+      icon: { folder: displayName(project) },
       command: OPEN_PROJECT,
       arguments: { id: project.id },
     });

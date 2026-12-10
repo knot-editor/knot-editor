@@ -32,6 +32,7 @@ test("the rows are the other projects by recency, without missing ones", async (
   assert.deepEqual(rows[0], {
     label: "Beta",
     detail: rows[0]!.detail,
+    icon: { folder: "Beta" },
     command: OPEN_PROJECT,
     arguments: { id: "b" },
   });

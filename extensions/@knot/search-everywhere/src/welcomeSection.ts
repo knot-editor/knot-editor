@@ -15,6 +15,7 @@ export async function welcomeRows(roots: readonly string[], limit: number) {
     return {
       label: file.path.slice(cut + 1),
       detail: cut < 0 ? null : file.path.slice(0, cut),
+      icon: { file: file.path.slice(cut + 1) },
       command: OPEN_FILE,
       arguments: { uri: file.uri },
     };

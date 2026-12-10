@@ -223,7 +223,7 @@ choices are in the
 Providers share one `@knot/welcome` declaration file, `welcome/src/provider.d.ts`.
 Rows have no icon and no project badge yet (checkpoint 13, D263).
 
-### 13. Section icons
+### 13. Section icons 🚧
 
 Recent Files and Recent Projects rows have no icon: the section contract's row
 has no icon field. Add an optional one (a file's icon by name, a folder icon

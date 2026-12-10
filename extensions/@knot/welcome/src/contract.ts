@@ -18,6 +18,8 @@ export const welcome = defineContract("welcome", {
 const row = s.object({
   label: s.string(),
   detail: s.optional(s.nullable(s.string())),
+  /** An icon name, or `{ file }` or `{ folder }` with a name the icon associations resolve. */
+  icon: s.optional(s.union([s.string(), s.object({ file: s.string() }), s.object({ folder: s.string() })])),
   command: s.string(),
   arguments: s.optional(s.json()),
 });

@@ -28,6 +28,7 @@ export function createProviders() {
                 label: row.label,
                 description: row.detail ?? null,
                 key: null,
+                ...(row.icon === undefined ? {} : { icon: row.icon }),
                 command: row.command,
                 ...(row.arguments === undefined ? {} : { arguments: row.arguments }),
               })),

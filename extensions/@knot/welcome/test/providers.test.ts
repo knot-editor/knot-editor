@@ -19,7 +19,7 @@ beforeEach(async () => {
   await start();
 });
 
-async function provide(id: string, title: string, rows: () => { label: string; detail?: string | null; command: string }[]) {
+async function provide(id: string, title: string, rows: () => { label: string; detail?: string | null; icon?: { file: string }; command: string }[]) {
   await sectionContract(id).serve({
     rows: ({ roots, limit }) => {
       asked.push(roots);
@@ -43,6 +43,12 @@ test("a provider's section follows the commands, with the window's roots asked f
   assert.ok(asked.every((roots) => roots.length === 1 && roots[0] === ROOT));
   const [row] = await host.treeItems(TREE_ID, window, (await host.treeItems(TREE_ID, window))[1]!.id);
   assert.equal(row!.description, "src");
+});
+
+test("a row's icon reaches the tree item", async () => {
+  await provide("recent", "Recent Files", () => [{ label: "a.ts", icon: { file: "a.ts" }, command: "open" }]);
+  const [row] = await host.treeItems(TREE_ID, window, (await host.treeItems(TREE_ID, window))[1]!.id);
+  assert.deepEqual(row!.icon, { file: "a.ts" });
 });
 
 test("welcome.sections orders providers' sections and an empty one is left out", async () => {

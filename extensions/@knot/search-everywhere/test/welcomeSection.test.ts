@@ -18,8 +18,8 @@ test("the rows are the existing recent files of the roots, newest first, with th
     await history.record("recent-files", uri);
   }
   assert.deepEqual(await welcomeRows([ROOT], 5), [
-    { label: "b.ts", detail: "src", command: OPEN_FILE, arguments: { uri: `${ROOT}/src/b.ts` } },
-    { label: "a.ts", detail: null, command: OPEN_FILE, arguments: { uri: `${ROOT}/a.ts` } },
+    { label: "b.ts", detail: "src", icon: { file: "b.ts" }, command: OPEN_FILE, arguments: { uri: `${ROOT}/src/b.ts` } },
+    { label: "a.ts", detail: null, icon: { file: "a.ts" }, command: OPEN_FILE, arguments: { uri: `${ROOT}/a.ts` } },
   ]);
 });
 

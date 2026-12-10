@@ -1,6 +1,6 @@
 // The welcome surface's rows: a group per section, and a row per entry that
 // runs a command.
-import type { JsonValue, TreeItem } from "knot";
+import type { IconRef, JsonValue, TreeItem } from "knot";
 
 /** The package command every row runs; it invokes the row's own command. */
 export const RUN = "welcome.run";
@@ -11,7 +11,7 @@ export type Row = {
   label: string;
   description: string | null;
   key: string | null;
-  icon?: string | undefined;
+  icon?: IconRef | undefined;
   command: string;
   arguments?: JsonValue;
 };
