@@ -396,12 +396,46 @@ function token<const T extends string>(value: unknown, allowed: readonly T[]): T
   if (!allowed.includes(value as T)) throw new TypeError("invalid semantic token");
   return value as T;
 }
+/** The `fontWeight` and `fontStyle` that `value` gives. */
+function fontFace(value: Rec, what: string) {
+  const face: Rec = {};
+  if (value.fontWeight != null) {
+    const weight = value.fontWeight;
+    if (!Number.isInteger(weight) || (weight as number) < 100 || (weight as number) > 900) {
+      throw new TypeError(`${what} fontWeight must be an integer from 100 to 900`);
+    }
+    face.fontWeight = weight;
+  }
+  if (value.fontStyle != null) {
+    if (value.fontStyle !== "normal" && value.fontStyle !== "italic") {
+      throw new TypeError(`${what} fontStyle must be "normal" or "italic"`);
+    }
+    face.fontStyle = value.fontStyle;
+  }
+  return face;
+}
+/** The `color`, font, and `underline` that `value` gives. */
+function textStyle(value: Rec, what: string) {
+  const style: Rec = fontFace(value, what);
+  if (value.color != null) style.color = string(value.color, `${what} color must be a color key`);
+  if (value.underline != null) style.underline = flag(value.underline, `${what} underline must be a boolean`);
+  return style;
+}
+/** Text given as a string or as styled `{ text }` pieces. */
+function styledText(value: unknown, what: string) {
+  if (typeof value === "string") return value;
+  if (!Array.isArray(value)) throw new TypeError(`${what} must be text or an array of { text } pieces`);
+  return value.map((piece: unknown) => {
+    expectRecord(piece, `${what} piece must be an object`);
+    return { text: string(piece.text, `${what} piece text must be text`), ...textStyle(piece, what) };
+  });
+}
 function decoration(value: unknown) {
   if (value == null) return null;
   expectRecord(value, "decoration must be an object");
-  const style = token(value.style, ["background", "line", "underline", "wavy", "text", "bold"]);
+  const style = token(value.style, ["background", "line", "underline", "wavy", "text"]);
   if (style === null) throw new TypeError("decoration needs a style");
-  return { color: string(value.color, "decoration color must be text"), style };
+  return { color: string(value.color, "decoration color must be text"), style, ...fontFace(value, "decoration") };
 }
 function gutterMark(value: unknown) {
   if (value == null) return null;
@@ -486,7 +520,7 @@ function treeItem(value: unknown) {
   const kind = token(value.kind, ["item", "group"]);
   return {
     id: string(value.id, "tree item ID must be text"),
-    label: string(value.label, "tree item label must be text"),
+    label: styledText(value.label, "tree item label"),
     description: optionalText(value.description),
     tooltip: optionalText(value.tooltip),
     detail: optionalText(value.detail),
@@ -2715,10 +2749,19 @@ function compositeControls(value: unknown): Rec[] {
     const given = record(item, "composite control must be an object");
     const { type } = given;
     if (type === "label") {
+      const known = ["type", "text", "size", "color", "fontWeight", "fontStyle", "underline"];
       for (const name of Object.keys(given)) {
-        if (name !== "type" && name !== "text") throw new TypeError(`composite label has no ${name}`);
+        if (!known.includes(name)) throw new TypeError(`composite label has no ${name}`);
       }
-      return { type, text: string(given.text, "composite label text must be text") };
+      const label: Rec = { type, text: string(given.text, "composite label text must be text") };
+      if (given.size != null) {
+        const size = given.size;
+        if (typeof size !== "number" || !(size >= 0.5 && size <= 4)) {
+          throw new TypeError("composite label size must be a number from 0.5 to 4");
+        }
+        label.size = size;
+      }
+      return { ...label, ...textStyle(given, "composite label") };
     }
     if (type !== "checkbox" && type !== "button") {
       throw new TypeError("composite control type must be label, checkbox or button");

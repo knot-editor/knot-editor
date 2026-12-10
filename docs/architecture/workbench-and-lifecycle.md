@@ -458,9 +458,11 @@ layout changes hide pages without tracking them. Messages to the page wait
 until its bridge reports ready after each load. Without a native window, as in
 tests, the view paints a placeholder.
 
-A controls member, a wrapping row of checkboxes and buttons, is not a view
-either: it holds no state, so a package changes it by sending the layout again,
-and its height is its content's.
+A controls member, a wrapping row of labels, checkboxes, and buttons, is not a
+view either: it holds no state, so a package changes it by sending the layout
+again, and its height is its content's. A label takes a size, as a multiple of
+interface text, and the text style tree label pieces take, so a member can be
+a large title; only plain labels draw as a compact header.
 
 The toolbar belongs to the tab's data. A click on it or on a control captures a
 command target for the composite's own tab and its focused leaf, as a click on

@@ -39,11 +39,12 @@ use knot_protocol::{
     ApplicationChange, ApplicationEvent, BufferChange, BufferHandle, BufferSubscriptionId,
     ByteRange, Command, CommandArgumentValue, CommandInvocation, CommandInvocationId,
     CommandOutcome, ContributionCommand, Decoration, DecorationStyle, EditorContribution,
-    EditorEvent, ExtensionId, GutterMark, GutterStyle, HostRequest, HostResponse,
+    EditorEvent, ExtensionId, FontFace, GutterMark, GutterStyle, HostRequest, HostResponse,
     KeybindingMutation, ProviderCallRequest, ProviderCallResponse, ProviderIdentity, RequestId,
-    SettingsSubscriptionId, SnapshotText, SurfaceCallbackRequest, SymbolsSubscriptionId, TextEdit,
-    TextSnapshot, TreeAction, TreeChildrenRequest, TreeChildrenResponse, TreeCollapsibleState,
-    TreeItem, TreeItemKind, TreeProviderError, WatchSubscriptionId, WorkbenchSubscriptionId,
+    SettingsSubscriptionId, SnapshotText, StyledRange, SurfaceCallbackRequest,
+    SymbolsSubscriptionId, TextEdit, TextSnapshot, TextStyle, TreeAction, TreeChildrenRequest,
+    TreeChildrenResponse, TreeCollapsibleState, TreeItem, TreeItemKind, TreeProviderError,
+    WatchSubscriptionId, WorkbenchSubscriptionId,
 };
 
 static V8_INITIALIZATION: Once = Once::new();

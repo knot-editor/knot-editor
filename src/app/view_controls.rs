@@ -9,11 +9,13 @@ use gpui::{prelude::*, *};
 use gpui_component::button::{Button, ButtonVariants as _};
 use gpui_component::checkbox::Checkbox;
 use gpui_component::{Disableable as _, Sizable as _};
-use knot_protocol::{Command, CommandArgumentValue};
+use knot_model::style::FontStyle;
+use knot_protocol::{Command, CommandArgumentValue, FontFace, TextStyle};
 
 use super::icons::Spinner;
 use super::running::track_index;
 use super::theme::{color, theme};
+use super::typography;
 use super::view_layout::RunCommand;
 use super::zoom;
 use crate::app::convert::ThemePaint as _;
@@ -27,8 +29,21 @@ use crate::app::convert::ThemePaint as _;
     deny_unknown_fields
 )]
 pub(crate) enum ControlItem {
-    /// Muted text.
-    Label { text: String },
+    /// Text, muted unless its style gives a color.
+    Label {
+        text: String,
+        /// Times the size of interface text.
+        #[serde(default)]
+        size: Option<f32>,
+        #[serde(default)]
+        color: Option<String>,
+        #[serde(default)]
+        font_weight: Option<u16>,
+        #[serde(default)]
+        font_style: Option<FontStyle>,
+        #[serde(default)]
+        underline: bool,
+    },
     Checkbox {
         label: String,
         #[serde(default)]
@@ -58,6 +73,21 @@ fn no_arguments() -> CommandArgumentValue {
 }
 
 impl ControlItem {
+    /// Whether the item is a label with no size or style of its own.
+    fn plain_label(&self) -> bool {
+        matches!(
+            self,
+            Self::Label {
+                size: None,
+                color: None,
+                font_weight: None,
+                font_style: None,
+                underline: false,
+                ..
+            }
+        )
+    }
+
     /// The command a click runs; a label has none.
     fn command(&self) -> Option<Command> {
         let (Self::Checkbox {
@@ -90,7 +120,7 @@ impl ControlsView {
         self.items
             .iter()
             .filter_map(|item| match item {
-                ControlItem::Label { text } => Some(text.clone()),
+                ControlItem::Label { text, .. } => Some(text.clone()),
                 _ => None,
             })
             .collect()
@@ -133,10 +163,31 @@ impl Render for ControlsView {
                 .command()
                 .is_some_and(|command| unavailable.contains(command.name.as_ref()));
             let control = match item {
-                ControlItem::Label { text } => div()
-                    .text_color(theme(cx).paint_color(color::TEXT_MUTED))
-                    .child(text.clone())
-                    .into_any_element(),
+                ControlItem::Label {
+                    text,
+                    size,
+                    color: key,
+                    font_weight,
+                    font_style,
+                    underline,
+                } => {
+                    let style = theme(cx).paint_text_style(&TextStyle {
+                        color: Some(key.clone().unwrap_or_else(|| color::TEXT_MUTED.into())),
+                        font: FontFace {
+                            weight: *font_weight,
+                            italic: *font_style == Some(FontStyle::Italic),
+                        },
+                        underline: *underline,
+                    });
+                    let text =
+                        StyledText::new(text.clone()).with_highlights([(0..text.len(), style)]);
+                    div()
+                        .when_some(*size, |label, size| {
+                            label.text_size(zoom::rems(size * typography::TEXT_SIZE))
+                        })
+                        .child(text)
+                        .into_any_element()
+                }
                 ControlItem::Checkbox {
                     label,
                     checked,
@@ -195,10 +246,7 @@ impl Render for ControlsView {
             if first_button { slot.ml_auto() } else { slot }.child(control)
         });
         // A row of only labels is a header: small muted text over a hairline.
-        let header = self
-            .items
-            .iter()
-            .all(|item| matches!(item, ControlItem::Label { .. }));
+        let header = self.items.iter().all(ControlItem::plain_label);
         div()
             .when(header, |row| {
                 row.text_xs()

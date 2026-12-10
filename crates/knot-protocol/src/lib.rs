@@ -8,7 +8,7 @@ extern crate self as knot_protocol;
 
 pub mod declarations;
 
-use std::{borrow::Borrow, collections::BTreeMap, fmt, sync::Arc};
+use std::{borrow::Borrow, collections::BTreeMap, fmt, ops::Range, sync::Arc};
 
 /// An extension-owned identity, opaque outside the host boundary.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
@@ -389,6 +389,10 @@ pub enum GutterStyle {
 pub struct Decoration {
     pub color: String,
     pub style: DecorationStyle,
+    /// The weight and slant of the characters of an `underline`, `wavy`, or
+    /// `text` decoration.
+    #[serde(default)]
+    pub font: FontFace,
 }
 
 impl Decoration {
@@ -396,13 +400,13 @@ impl Decoration {
         Self {
             color: color.to_owned(),
             style,
+            font: FontFace::default(),
         }
     }
 }
 
 /// What a decoration draws: a background behind its text, a band across its
-/// whole lines, a straight underline, a wavy one, or its text in the color,
-/// plain or bold.
+/// whole lines, a straight underline, a wavy one, or its text in the color.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, serde::Deserialize, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum DecorationStyle {
@@ -411,7 +415,40 @@ pub enum DecorationStyle {
     Underline,
     Wavy,
     Text,
-    Bold,
+}
+
+/// The weight and slant of text; unset keeps its surface's own.
+#[derive(
+    Clone, Copy, Debug, Default, Eq, Hash, PartialEq, serde::Deserialize, serde::Serialize,
+)]
+#[serde(rename_all = "camelCase")]
+pub struct FontFace {
+    /// From 100 to 900; 700 is bold.
+    #[serde(default)]
+    pub weight: Option<u16>,
+    #[serde(default)]
+    pub italic: bool,
+}
+
+/// How a piece of text draws over its surface's own style.
+#[derive(Clone, Debug, Default, Eq, Hash, PartialEq, serde::Deserialize, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TextStyle {
+    /// The theme color key of the characters.
+    #[serde(default)]
+    pub color: Option<String>,
+    #[serde(default)]
+    pub font: FontFace,
+    #[serde(default)]
+    pub underline: bool,
+}
+
+/// A styled part of a text, by byte range.
+#[derive(Clone, Debug, Eq, PartialEq, serde::Deserialize, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StyledRange {
+    pub range: Range<usize>,
+    pub style: TextStyle,
 }
 
 /// Whether a tree item can be expanded.
@@ -476,6 +513,9 @@ pub enum TreeItemKind {
 pub struct TreeItem {
     pub id: String,
     pub label: String,
+    /// Styled parts of `label`, sorted and apart, on char boundaries.
+    #[serde(default)]
+    pub label_styles: Vec<StyledRange>,
     #[serde(default)]
     pub description: Option<String>,
     /// Plain text shown while the pointer is over the row.

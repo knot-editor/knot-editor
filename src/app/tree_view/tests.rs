@@ -51,6 +51,7 @@ fn item(id: &str, label: &str, kind: TreeItemKind, actions: Vec<TreeAction>) -> 
     TreeItem {
         id: id.into(),
         label: label.into(),
+        label_styles: Vec::new(),
         description: None,
         tooltip: None,
         detail: None,
@@ -160,6 +161,7 @@ fn stale_and_disposed_tree_responses_are_ignored(cx: &mut TestAppContext) {
                 result: Ok(vec![TreeItem {
                     id: "root".into(),
                     label: "Root".into(),
+                    label_styles: Vec::new(),
                     description: None,
                     tooltip: None,
                     detail: None,
@@ -1892,4 +1894,52 @@ fn a_groups_rows_line_up_with_its_title(cx: &mut TestAppContext) {
             row("three", true)
         ]
     );
+}
+
+#[test]
+fn label_pieces_style_their_ranges_under_the_typeahead_matches() {
+    use crate::app::convert::ThemePaint as _;
+    use crate::app::theme::color;
+    use knot_model::theme::Theme;
+    use knot_protocol::{FontFace, StyledRange, TextStyle};
+
+    let theme = Theme::defaults(
+        knot_model::theme::Appearance::Dark,
+        &knot_model::theme::native_color_definitions(),
+    );
+    let mut row = plain("r");
+    row.label = "fix tag".into();
+    row.label_styles = vec![StyledRange {
+        range: 4..7,
+        style: TextStyle {
+            color: Some(color::TEXT_ACCENT.into()),
+            font: FontFace {
+                weight: None,
+                italic: true,
+            },
+            underline: false,
+        },
+    }];
+    let accent = theme.paint_color(color::TEXT_ACCENT);
+    let matched = theme.paint_color(color::LIST_MATCH_FOREGROUND);
+    let spans = |matches: &[std::ops::Range<usize>], selected| {
+        super::label_highlights(&row, matches, selected, &theme)
+            .into_iter()
+            .map(|(range, style)| (range, style.color, style.font_weight, style.font_style))
+            .collect::<Vec<_>>()
+    };
+    let italic = Some(gpui::FontStyle::Italic);
+    let bold = Some(gpui::FontWeight::BOLD);
+    assert_eq!(spans(&[], false), [(4..7, Some(accent), None, italic)]);
+    // A match draws over a piece and keeps the piece's slant.
+    assert_eq!(
+        spans(&[std::ops::Range { start: 2, end: 5 }], false),
+        [
+            (2..4, Some(matched), bold, None),
+            (4..5, Some(matched), bold, italic),
+            (5..7, Some(accent), None, italic),
+        ]
+    );
+    // A selected row keeps the font and drops the color.
+    assert_eq!(spans(&[], true), [(4..7, None, None, italic)]);
 }

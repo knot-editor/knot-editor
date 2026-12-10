@@ -107,6 +107,26 @@ await commands.register("center.tall", async () => {
     },
   });
 });
+await commands.register("center.styled", async () => {
+  const tags = await embeddedTree("center.tags", [
+    row("a", { label: [{ text: "fix " }, { text: "bug", fontWeight: 700, color: "text.accent", underline: true }] }),
+  ]);
+  await start.update({
+    layout: {
+      type: "column", dividers: false,
+      children: [
+        { type: "controls", items: [
+          { type: "label", text: "Knot", size: 3, fontWeight: 300, color: "text" },
+          { type: "label", text: "An editor", color: "text.muted", fontStyle: "italic" },
+        ] },
+        { type: "tree", view: tags },
+      ],
+    },
+  });
+  for (const [label, what] of [[{ type: "label", text: "T", size: 5 }, "label size"], [{ type: "label", text: "T", fontWeight: 1 }, "label weight"], [{ type: "label", text: "T", tint: "x" }, "unknown label field"]]) {
+    await rejected(() => start.update({ layout: { type: "column", children: [{ type: "tree", view: tags }, { type: "controls", items: [label] }] } }), what);
+  }
+});
 await commands.register("center.present", async () => {
   await start.show();
   await start.focus();
@@ -641,6 +661,28 @@ fn a_column_without_dividers_draws_no_line_between_its_members(cx: &mut TestAppC
     let (a, b) = (bounds("layout-member-a"), bounds("layout-member-b"));
     assert_eq!(b.top(), a.bottom());
     assert_eq!(b.size.height, gpui::px(2. * line_height));
+}
+
+#[gpui::test]
+fn a_sized_light_label_draws_as_a_title_above_a_tree_of_styled_labels(cx: &mut TestAppContext) {
+    let fixture = start(cx);
+    run(&fixture, "center.styled", cx);
+    close_tab(&fixture.window, fixture.native_window, cx);
+    cx.refresh().unwrap();
+    settle(cx);
+    let mut visual = VisualTestContext::from_window(fixture.native_window, cx);
+    let mut bounds = |selector: &'static str| visual.debug_bounds(selector).unwrap();
+    let (title, line, row) = (
+        bounds("control-0"),
+        bounds("control-1"),
+        bounds("extension-tree-row-0"),
+    );
+    // Three times the text size, so about three times as tall.
+    assert!(
+        title.size.height > line.size.height * 2.5,
+        "{title:?} {line:?}"
+    );
+    assert!(row.top() >= title.bottom());
 }
 
 #[gpui::test]

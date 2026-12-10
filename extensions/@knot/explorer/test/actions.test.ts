@@ -180,9 +180,10 @@ test("rows declare drags: entries drag and take drops, roots only take drops", a
   assert.equal(root?.draggable, undefined);
   assert.equal(root?.dropTarget, true);
   for (const item of await rows(rootRow)) {
-    assert.equal(item.draggable, true, item.label);
-    assert.equal(item.dropTarget, true, item.label);
-    assert.equal(item.resource, `${ROOT}/${item.label}`, item.label);
+    const label = item.label as string;
+    assert.equal(item.draggable, true, label);
+    assert.equal(item.dropTarget, true, label);
+    assert.equal(item.resource, `${ROOT}/${label}`, label);
   }
 });
 

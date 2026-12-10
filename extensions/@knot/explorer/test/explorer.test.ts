@@ -243,7 +243,7 @@ async function seedChain() {
 
 async function libRow() {
   const [app] = await children();
-  return { app: app!, lib: (await children(app!.id)).find((item) => item.label.startsWith("lib"))! };
+  return { app: app!, lib: (await children(app!.id)).find((item) => (item.label as string).startsWith("lib"))! };
 }
 
 test("a chain of folders that each hold only one folder is one row for the deepest", async () => {
@@ -345,7 +345,7 @@ test("Show Folders Separately splits one chain, and Compact Folders joins it aga
   host.seedFile(`${WEB}/logo.png`, "logo");
   const { app, lib } = await libRow();
   const view = host.view(VIEW_ID);
-  const rows = async () => labels((await children(app.id)).filter((item) => /^(lib|web)/.test(item.label)));
+  const rows = async () => labels((await children(app.id)).filter((item) => /^(lib|web)/.test(item.label as string)));
   assert.deepEqual(await rows(), ["lib/main/java", "web/static/img"]);
   assert.equal(menuArguments(lib, JOIN_CHAIN), undefined);
 

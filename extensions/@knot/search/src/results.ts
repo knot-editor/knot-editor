@@ -76,7 +76,7 @@ export function render(result: TextSearchResult, severalRoots: boolean): Rendere
     const header = names[index]!;
     contributions.push({
       range: { startByteOffset: offset, endByteOffset: offset + utf8Length(header) },
-      decoration: { color: file.document === null ? FILE_NAME_COLOR : UNTITLED_COLOR, style: "bold" },
+      decoration: { color: file.document === null ? FILE_NAME_COLOR : UNTITLED_COLOR, style: "text", fontWeight: 700 },
     });
     add(header, first === undefined ? null : openCommand(matchOf(sourceOf(file), first)));
     for (const line of file.lines) {

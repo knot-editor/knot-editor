@@ -53,7 +53,7 @@ use std::{
 
 use knot_core::anchored_range::AnchoredRangeId;
 use knot_protocol::{
-    ByteRange, ContributionCommand, DecorationStyle, GutterStyle, ProviderRegistrationId,
+    ByteRange, ContributionCommand, DecorationStyle, FontFace, GutterStyle, ProviderRegistrationId,
 };
 
 use crate::{
@@ -145,6 +145,7 @@ pub struct RenderedDecoration {
     pub end: usize,
     pub key: String,
     pub style: DecorationStyle,
+    pub font: FontFace,
 }
 
 /// The mark a gutter lane shows on `line`: the most severe of the line's
@@ -1496,6 +1497,7 @@ fn project_contributions(
                         end: 0,
                         key: decoration.color.clone(),
                         style: decoration.style,
+                        font: decoration.font,
                     });
                 }
             } else if let Some(decoration) = &contribution.decoration
@@ -1507,6 +1509,7 @@ fn project_contributions(
                     end: segment_end - line_start,
                     key: decoration.color.clone(),
                     style: decoration.style,
+                    font: decoration.font,
                 });
             }
 

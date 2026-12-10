@@ -28,12 +28,13 @@ const result = {
   more: false,
 };
 
-/** The text each contribution of `rendered` covers, with its style. */
+/** The text each contribution of `rendered` covers, with its style, `bold`
+ * for bold text. */
 function covered(rendered: ReturnType<typeof render>) {
   const bytes = Buffer.from(rendered.text);
   return rendered.contributions.map(({ range, decoration }) => [
     bytes.subarray(range.startByteOffset, range.endByteOffset).toString(),
-    decoration?.style,
+    decoration?.fontWeight === 700 ? "bold" : decoration?.style,
   ]);
 }
 
@@ -106,7 +107,7 @@ test("a document without a file is headed in brackets, colored apart, and opens 
   });
   const rendered = render({ files: [untitled("d1"), untitled("d2")], more: false }, false);
   assert.equal(rendered.text, "[Untitled]\n  1: andrea\n\n[Untitled 2]\n  1: andrea\n");
-  assert.deepEqual(rendered.contributions.filter(({ decoration }) => decoration?.style === "bold").map(({ decoration }) => decoration?.color), [
+  assert.deepEqual(rendered.contributions.filter(({ decoration }) => decoration?.fontWeight === 700).map(({ decoration }) => decoration?.color), [
     "search.untitled",
     "search.untitled",
   ]);

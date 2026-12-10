@@ -390,17 +390,19 @@ fn decoration_layers(editor: &Editor, line: usize, theme: &Theme) -> Vec<Vec<Hig
                 )
         })
     };
-    let mut layers: Vec<(&str, DecorationStyle)> = Vec::new();
+    let mut layers: Vec<(&str, DecorationStyle, FontFace)> = Vec::new();
     for decoration in underlines() {
-        let layer = (decoration.key.as_str(), decoration.style);
+        let layer = (decoration.key.as_str(), decoration.style, decoration.font);
         layers.retain(|existing| *existing != layer);
         layers.push(layer);
     }
     layers
         .into_iter()
-        .map(|(key, style)| {
+        .map(|(key, style, font)| {
             let mut ranges: Vec<Range<usize>> = underlines()
-                .filter(|decoration| decoration.key == key && decoration.style == style)
+                .filter(|decoration| {
+                    decoration.key == key && decoration.style == style && decoration.font == font
+                })
                 .map(|decoration| decoration.start..decoration.end)
                 .collect();
             ranges.sort_unstable_by_key(|range| range.start);
@@ -411,7 +413,7 @@ fn decoration_layers(editor: &Editor, line: usize, theme: &Theme) -> Vec<Vec<Hig
                     _ => merged.push(range),
                 }
             }
-            let style = theme.decoration_style(key, style);
+            let style = theme.decoration_style(key, style, font);
             merged
                 .into_iter()
                 .map(|range| HighlightSpan { range, style })

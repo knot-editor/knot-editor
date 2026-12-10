@@ -2,7 +2,7 @@
 //! windows convert here; the rest of the application uses Knot's types.
 
 use gpui::{FontStyle as GpuiFontStyle, FontWeight, Hsla, StrikethroughStyle, UnderlineStyle, px};
-use knot_protocol::DecorationStyle;
+use knot_protocol::{DecorationStyle, FontFace, TextStyle};
 
 use super::{
     keys,
@@ -86,7 +86,14 @@ pub(crate) trait ThemePaint {
     /// The style of a syntax highlight.
     fn highlight_style(&self, highlight: Highlight) -> gpui::HighlightStyle;
     /// The text style of a decoration naming color `key`.
-    fn decoration_style(&self, key: &str, style: DecorationStyle) -> gpui::HighlightStyle;
+    fn decoration_style(
+        &self,
+        key: &str,
+        style: DecorationStyle,
+        font: FontFace,
+    ) -> gpui::HighlightStyle;
+    /// The style a piece of text asks for.
+    fn paint_text_style(&self, style: &TextStyle) -> gpui::HighlightStyle;
 }
 
 impl ThemePaint for Theme {
@@ -98,8 +105,17 @@ impl ThemePaint for Theme {
         highlight_to_gpui(&self.style(highlight))
     }
 
-    fn decoration_style(&self, key: &str, style: DecorationStyle) -> gpui::HighlightStyle {
-        highlight_to_gpui(&self.decoration(key, style))
+    fn decoration_style(
+        &self,
+        key: &str,
+        style: DecorationStyle,
+        font: FontFace,
+    ) -> gpui::HighlightStyle {
+        highlight_to_gpui(&self.decoration(key, style, font))
+    }
+
+    fn paint_text_style(&self, style: &TextStyle) -> gpui::HighlightStyle {
+        highlight_to_gpui(&Theme::text_style(self, style))
     }
 }
 

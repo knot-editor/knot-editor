@@ -757,6 +757,7 @@ mod tests {
                     result: Ok(vec![TreeItem {
                         id: "root".into(),
                         label: "Root".into(),
+                        label_styles: Vec::new(),
                         description: None,
                         tooltip: None,
                         detail: None,

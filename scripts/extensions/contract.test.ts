@@ -191,6 +191,14 @@ const styled: import("knot").EditorContribution[] = (["background", "line", "und
   range: { startByteOffset: 0, endByteOffset: 1 },
   decoration: { color: "diff.add", style },
 }));
+const weighted: import("knot").Decoration = { color: "search.match", style: "text", fontWeight: 700, fontStyle: "italic" };
+// @ts-expect-error bold is a font weight, not a decoration style
+const bold: import("knot").Decoration = { color: "error", style: "bold" };
+const pieces: import("knot").TreeItem = {
+  id: "pieces", collapsibleState: "none",
+  label: [{ text: "fix " }, { text: "bug", fontWeight: 700, color: "text.accent", underline: true }],
+};
+const title: import("knot").CompositeControlLabel = { type: "label", text: "Knot", size: 3, fontWeight: 300 };
 // @ts-expect-error clipboard requires text
 await workbench.writeClipboardText(null);
 // @ts-expect-error contextual targets cannot be null

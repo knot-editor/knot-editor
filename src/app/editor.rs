@@ -38,7 +38,7 @@ use gpui::{prelude::*, *};
 use unicode_segmentation::UnicodeSegmentation;
 
 use knot_protocol::{
-    ByteRange, ContributionCommand, DecorationStyle, GutterStyle, ProviderRegistrationId,
+    ByteRange, ContributionCommand, DecorationStyle, FontFace, GutterStyle, ProviderRegistrationId,
 };
 
 pub(crate) use knot_model::editor::*;

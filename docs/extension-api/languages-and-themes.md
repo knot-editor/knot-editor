@@ -253,7 +253,9 @@ teardown removes your definitions.
 Editor decorations, gutter marks, and tree badges name the color key they
 paint with, native or defined, so a contribution looks right under every
 theme. A decoration's style is `background`, `line`, a straight or `wavy`
-underline, or `text` or `bold`, which color the characters, and a range that wants two styles is two contributions. A gutter
+underline, or `text`, which colors the characters, and a range that wants two styles is two contributions. An
+underline or `text` decoration may also set the characters' `fontWeight`
+(100 to 900, 700 is bold) and `fontStyle` (`italic`). A gutter
 mark is `{ color, style, hover? }`, where `hover` is plain text (newlines
 allowed, nonempty) that a tooltip shows over the mark, and `style` picks a `dot` beside the range's first line, a `bar`
 along every line it spans, or a `deletion` wedge on the boundary above its

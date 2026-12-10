@@ -17,7 +17,7 @@ use std::collections::HashMap;
 
 use crate::style::{Color, FontStyle, HighlightStyle, Underline};
 
-use knot_protocol::DecorationStyle;
+use knot_protocol::{DecorationStyle, FontFace, TextStyle};
 
 /// Every name a syntax capture or semantic token can resolve to.
 pub const CAPTURE_NAMES: &[&str] = &[
@@ -559,31 +559,55 @@ impl Theme {
     }
 
     /// The text style of a decoration naming color `key`: a straight or
-    /// wavy underline in that color, or the text in it, plain or bold.
+    /// wavy underline in that color, or the text in it, each in `font`.
     /// Background styles paint behind the text instead and add nothing here.
-    pub fn decoration(&self, key: &str, style: DecorationStyle) -> HighlightStyle {
+    pub fn decoration(&self, key: &str, style: DecorationStyle, font: FontFace) -> HighlightStyle {
         let (thickness, wavy) = match style {
             DecorationStyle::Underline => (1., false),
             DecorationStyle::Wavy => (1.5, true),
-            DecorationStyle::Text => return HighlightStyle::color(self.color(key)),
-            DecorationStyle::Bold => {
-                return HighlightStyle {
-                    font_weight: Some(700),
-                    ..HighlightStyle::color(self.color(key))
-                };
+            DecorationStyle::Text => {
+                return with_font(HighlightStyle::color(self.color(key)), font);
             }
             DecorationStyle::Background | DecorationStyle::Line => {
                 return HighlightStyle::default();
             }
         };
-        HighlightStyle {
+        let underline = HighlightStyle {
             underline: Some(Underline {
                 thickness,
                 color: Some(self.color(key)),
                 wavy,
             }),
             ..Default::default()
-        }
+        };
+        with_font(underline, font)
+    }
+
+    /// The style a piece of text asks for, its underline in its own color.
+    pub fn text_style(&self, style: &TextStyle) -> HighlightStyle {
+        let text = HighlightStyle {
+            color: style.color.as_deref().map(|key| self.color(key)),
+            underline: style.underline.then_some(Underline {
+                thickness: 1.,
+                color: None,
+                wavy: false,
+            }),
+            ..Default::default()
+        };
+        with_font(text, style.font)
+    }
+}
+
+/// `style` in the weight and slant `font` sets.
+fn with_font(style: HighlightStyle, font: FontFace) -> HighlightStyle {
+    HighlightStyle {
+        font_weight: font.weight.or(style.font_weight),
+        font_style: if font.italic {
+            Some(FontStyle::Italic)
+        } else {
+            style.font_style
+        },
+        ..style
     }
 }
 
@@ -805,7 +829,7 @@ mod tests {
             assert_eq!(theme.appearance, appearance);
             let underline = |key| {
                 theme
-                    .decoration(key, DecorationStyle::Wavy)
+                    .decoration(key, DecorationStyle::Wavy, FontFace::default())
                     .underline
                     .unwrap()
                     .color
@@ -816,6 +840,47 @@ mod tests {
             assert_ne!(underline("diff.add"), theme.color(color::TEXT));
             assert_eq!(underline("undefined"), theme.color(color::TEXT));
         }
+    }
+
+    #[test]
+    fn text_styles_resolve_their_key_font_and_underline() {
+        let theme = Theme::defaults(Appearance::Dark, &native_color_definitions());
+        let bold = FontFace {
+            weight: Some(700),
+            italic: false,
+        };
+        let style = theme.text_style(&TextStyle {
+            color: Some(color::TEXT_ACCENT.into()),
+            font: FontFace {
+                weight: Some(300),
+                italic: true,
+            },
+            underline: true,
+        });
+        assert_eq!(style.color, Some(theme.color(color::TEXT_ACCENT)));
+        assert_eq!(
+            (style.font_weight, style.font_style),
+            (Some(300), Some(FontStyle::Italic))
+        );
+        // The underline takes the characters' own color.
+        assert_eq!(style.underline.unwrap().color, None);
+        assert_eq!(
+            theme.text_style(&TextStyle::default()),
+            HighlightStyle::default()
+        );
+
+        let text = theme.decoration(color::ERROR, DecorationStyle::Text, bold);
+        assert_eq!(
+            (text.color, text.font_weight),
+            (Some(theme.color(color::ERROR)), Some(700))
+        );
+        let wavy = theme.decoration(color::ERROR, DecorationStyle::Wavy, bold);
+        assert_eq!((wavy.color, wavy.font_weight), (None, Some(700)));
+        // Behind the text, a decoration has no font face.
+        assert_eq!(
+            theme.decoration(color::ERROR, DecorationStyle::Background, bold),
+            HighlightStyle::default()
+        );
     }
 
     #[test]

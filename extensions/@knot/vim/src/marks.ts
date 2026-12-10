@@ -46,15 +46,18 @@ export function renderMarks(rows: readonly MarkRow[], names: string | null): Ren
   const lines = ["mark line  col file/text"];
   const actions: (ContributionCommand | null)[] = [null];
   const contributions: EditorContribution[] = [];
-  const color = (start: number, end: number, key: string, style: "text" | "bold") =>
-    contributions.push({ range: { startByteOffset: start, endByteOffset: end }, decoration: { color: key, style } });
+  const color = (start: number, end: number, key: string, bold = false) =>
+    contributions.push({
+      range: { startByteOffset: start, endByteOffset: end },
+      decoration: { color: key, style: "text", ...(bold ? { fontWeight: 700 } : {}) },
+    });
   let offset = utf8Length(lines[0]!) + 1;
-  color(0, offset - 1, NUMBER_COLOR, "text");
+  color(0, offset - 1, NUMBER_COLOR);
   for (const row of shown) {
     const line = ` ${row.name} ${String(row.line + 1).padStart(6)} ${String(row.col).padStart(4)} ${row.text}`;
     // The name is one ASCII character and the numbers 11 more after a space.
-    color(offset + 1, offset + 2, NAME_COLOR, "bold");
-    color(offset + 3, offset + 14, NUMBER_COLOR, "text");
+    color(offset + 1, offset + 2, NAME_COLOR, true);
+    color(offset + 3, offset + 14, NUMBER_COLOR);
     lines.push(line);
     actions.push({ name: JUMP_TO_MARK, arguments: row.target });
     offset += utf8Length(line) + 1;

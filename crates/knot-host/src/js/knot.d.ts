@@ -1813,11 +1813,31 @@ declare module "knot" {
    * row, `line` as a band across every line the range touches (a range ending
    * at column 0 of a later line leaves that line out, and an empty range
    * paints its own line), a straight `underline` or `wavy` underline, or the
-   * range's characters in the color, `text` plain or `bold`.
+   * range's characters in the color, `text`.
    */
-  export type DecorationStyle = "background" | "line" | "underline" | "wavy" | "text" | "bold";
-  /** How a contribution paints its range, in the color of a theme key. */
-  export interface Decoration {
+  export type DecorationStyle = "background" | "line" | "underline" | "wavy" | "text";
+  /** The weight and slant of text; what it leaves out keeps the surface's own. */
+  export interface FontFace {
+    /** From 100 to 900; 700 is bold and 300 light. */
+    readonly fontWeight?: number;
+    readonly fontStyle?: "normal" | "italic";
+  }
+  /** How a piece of text draws over its surface's own style. */
+  export interface TextStyle extends FontFace {
+    /** The characters' color, such as `text.accent`. */
+    readonly color?: ColorKey | null;
+    /** A line under the characters, in their color. */
+    readonly underline?: boolean;
+  }
+  /** One part of a text given as pieces, in its own style. */
+  export interface TextPiece extends TextStyle {
+    readonly text: string;
+  }
+  /** How a contribution paints its range, in the color of a theme key. An
+   * `underline`, `wavy`, or `text` decoration also draws the range's
+   * characters in its font face; overlapping decorations apply in their
+   * paint order. */
+  export interface Decoration extends FontFace {
     readonly color: ColorKey;
     readonly style: DecorationStyle;
   }
@@ -2767,7 +2787,9 @@ declare module "knot" {
   export interface TreeItem {
     /** Author-supplied identity, stable and unique within the provider tree. */
     readonly id: string;
-    readonly label: string;
+    /** Plain text, or pieces in their own style, such as a bold match or a
+     * colored tag. A selected row keeps its pieces' font but not their color. */
+    readonly label: string | readonly TextPiece[];
     readonly description?: string | null;
     /** Plain text shown while the pointer is over the row. */
     readonly tooltip?: string | null;
@@ -3879,11 +3901,15 @@ declare module "knot" {
      * `diff.added.background`. */
     readonly color: string;
   }
-  /** Muted text in a controls member, which runs nothing. A member of only
-   * labels draws as a compact header, such as a title above an editor. */
-  export interface CompositeControlLabel {
+  /** Text in a controls member, which runs nothing: muted unless its style
+   * gives a color. A member of only labels with no style draws as a compact
+   * header, such as a title above an editor; styled labels draw as text, such
+   * as a large light title. */
+  export interface CompositeControlLabel extends TextStyle {
     readonly type: "label";
     readonly text: string;
+    /** Times the size of interface text, from 0.5 to 4. */
+    readonly size?: number;
   }
   /** A checkbox of a controls member. Clicking it runs `command` with the
    * composite's tab or the tool window as the target; the package sends the

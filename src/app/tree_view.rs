@@ -10,7 +10,6 @@ use gpui::{prelude::FluentBuilder, *};
 use gpui_component::{ElementExt as _, menu::PopupMenuItem};
 
 use super::keys::Keystroke;
-use super::picker::highlighted;
 use knot_model::matching::{MatchStyle, Matcher, Query};
 
 use knot_protocol::{
@@ -35,6 +34,43 @@ use super::theme::{color, theme};
 use super::tokens;
 use super::view_layout::{toolbar_button_face, toolbar_tooltip};
 use knot_model::icons::IconDefinition;
+
+/// `item`'s label in the style of its pieces, with typeahead `matches`
+/// drawn over them.
+fn styled_label(
+    item: &TreeItem,
+    matches: &[std::ops::Range<usize>],
+    selected: bool,
+    theme: &knot_model::theme::Theme,
+) -> StyledText {
+    StyledText::new(item.label.clone())
+        .with_highlights(label_highlights(item, matches, selected, theme))
+}
+
+/// The styles of `item`'s label pieces, with typeahead `matches` on top. A
+/// selected row keeps its pieces' font but not their color, which might not
+/// read on the selection.
+pub(super) fn label_highlights(
+    item: &TreeItem,
+    matches: &[std::ops::Range<usize>],
+    selected: bool,
+    theme: &knot_model::theme::Theme,
+) -> Vec<(std::ops::Range<usize>, HighlightStyle)> {
+    let pieces = item.label_styles.iter().map(|piece| {
+        let mut style = theme.paint_text_style(&piece.style);
+        if selected {
+            style.color = None;
+        }
+        (piece.range.clone(), style)
+    });
+    let matched = HighlightStyle {
+        color: Some(theme.paint_color(color::LIST_MATCH_FOREGROUND)),
+        font_weight: Some(FontWeight::BOLD),
+        ..HighlightStyle::default()
+    };
+    let matches = matches.iter().map(|range| (range.clone(), matched));
+    combine_highlights(pieces, matches).collect()
+}
 
 /// An action's face: its icon when it has one, else its label.
 fn action_content(action: &TreeAction, cx: &App) -> AnyElement {
@@ -1817,13 +1853,9 @@ impl Render for TreeView {
                                         search_ranges.get(&item.id),
                                     ) {
                                         (Some((_, input)), _) => Self::edit_field(input, cx),
-                                        (None, Some(ranges)) => {
-                                            div().truncate().child(highlighted(
-                                                item.label.clone(),
-                                                ranges,
-                                                theme.paint_color(color::LIST_MATCH_FOREGROUND),
-                                            ))
-                                        }
+                                        (None, Some(ranges)) => div()
+                                            .truncate()
+                                            .child(styled_label(item, ranges, is_selected, theme)),
                                         (None, None) if look.section_title => {
                                             crate::app::typography::spaced_text(
                                                 &item.label.to_uppercase(),
@@ -1831,6 +1863,9 @@ impl Render for TreeView {
                                             )
                                             .overflow_hidden()
                                         }
+                                        (None, None) if !item.label_styles.is_empty() => div()
+                                            .truncate()
+                                            .child(styled_label(item, &[], is_selected, theme)),
                                         (None, None) => div().truncate().child(item.label.clone()),
                                     }
                                     .when(has_detail, |label| {

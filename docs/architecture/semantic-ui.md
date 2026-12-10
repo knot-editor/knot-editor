@@ -58,7 +58,7 @@ into nvim-treesitter's standard capture names by longest dotted prefix, and the
 names a color key instead, so a query can never draw one.
 
 A decoration also names one style, which picks its paint path. `underline`,
-`wavy`, and `text` and `bold`, which color the characters, are text-run layers, one per key and style in the model's paint
+`wavy`, and `text`, which colors the characters, are text-run layers, one per key, style, and font face (weight and slant) in the model's paint
 order, which puts `error`, `warning`, and `info` above other keys with the
 most severe on top. `background` and `line` paint as quads behind the text:
 a background covers the decorated text of each visual row and stops at the
@@ -346,7 +346,9 @@ nor disclosable: its children are fetched when it first appears and remain
 visible, so a grouped list is one provider tree rather than a second model.
 Items expose optional right-aligned status text and a badge dot in a named
 color key, a key binding drawn as one chip per key, and an
-[icon](#icons) with an optional color key. Groups draw as small uppercase
+[icon](#icons) with an optional color key. A label may come as pieces, each
+with a color key, weight, slant, and underline, which a typeahead match draws
+over and a selected row keeps without their color. Groups draw as small uppercase
 section titles. A tree's density picks standard rows, or taller
 comfortable rows for a short pick list. Each row's state resolves to theme keys and sizes in one table
 (`tree_view/style.rs`), and a `fit` layout member sums those sizes.

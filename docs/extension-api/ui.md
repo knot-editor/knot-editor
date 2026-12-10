@@ -113,6 +113,9 @@ rows toggle on click and Enter instead. A command bound to a key with
 `keymaps.bind(key, command, { view })` learns the selected row from
 `workbench.selectedTreeItem()`. `ViewRegistration.reveal(idPath)` expands each
 ancestor, waiting for its children, then selects and scrolls to the last ID. A
+row's `label` may be pieces, `[{ text: "fix " }, { text: "bug", fontWeight: 700,
+color: "text.accent" }]`, each with an optional `color`, `fontWeight`,
+`fontStyle`, and `underline`; a selected row drops their color. A
 row may be `muted` or `bold`, or `loading`, which shows the running spinner in place of its icon, and an action `menuOnly` or `showOnHover`. Every
 tree has speed search: typing on a focused tree highlights and jumps to
 matching loaded rows.
@@ -301,7 +304,12 @@ A click runs the item's `command` with `arguments`, with the tab as the
 command's target and the view focused in it as its focus, as a toolbar button
 does; it holds no state, so send the layout again to change `checked` or
 `disabled`. Controls have no `key`, `size`, or `focus`, are not members of
-`tabs`, and do not count as a view, so a layout still needs an editor or tree. An `editor` member takes a `placeholder`, shown muted while its
+`tabs`, and do not count as a view, so a layout still needs an editor or tree.
+A `{ type: "label", text }` item is muted text; a row of only such labels draws
+as a compact header. A label may take a `size` (0.5 to 4 times interface text)
+and a text style, `color`, `fontWeight`, `fontStyle`, and `underline`, so
+`{ type: "label", text: "Knot", size: 3, fontWeight: 300, color: "text" }` is a
+large light title. An `editor` member takes a `placeholder`, shown muted while its
 buffer is empty, `gutter: false` to drop its line numbers, markers, and
 current line highlight, and `rulers: [72]` to draw vertical guides at those
 columns in place of the `editor.rulers` setting.

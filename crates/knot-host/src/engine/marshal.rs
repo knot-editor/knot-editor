@@ -721,12 +721,12 @@ pub(super) fn editor_contributions(
                 "underline" => DecorationStyle::Underline,
                 "wavy" => DecorationStyle::Wavy,
                 "text" => DecorationStyle::Text,
-                "bold" => DecorationStyle::Bold,
                 _ => return Err(error.into()),
             };
             Some(Decoration {
                 color: required_string(scope, color_value, error)?,
                 style,
+                font: font_face(scope, decoration)?,
             })
         };
         let gutter_value = property(scope, object, "gutter", error)?;
@@ -1111,9 +1111,11 @@ pub(super) fn tree_item_from_v8<'s>(
         },
     };
     let icon = icon_name_property(scope, object)?;
+    let (label, label_styles) = styled_text(scope, object, "label")?;
     Ok(TreeItem {
         id: string_property(scope, object, "id")?,
-        label: string_property(scope, object, "label")?,
+        label,
+        label_styles,
         description: optional_text_property(scope, object, "description")?,
         tooltip: optional_text_property(scope, object, "tooltip")?,
         detail: optional_text_property(scope, object, "detail")?,
@@ -1136,6 +1138,72 @@ pub(super) fn tree_item_from_v8<'s>(
         drop_target: optional_flag_property(scope, object, "dropTarget")?,
         resource: optional_text_property(scope, object, "resource")?,
     })
+}
+
+/// The weight and slant an object's `fontWeight` and `fontStyle` ask for.
+pub(super) fn font_face<'s>(
+    scope: &mut v8::PinScope<'s, '_>,
+    object: v8::Local<'s, v8::Object>,
+) -> Result<FontFace, BoundaryError> {
+    let weight = property(scope, object, "fontWeight", "invalid fontWeight")?;
+    let weight = if weight.is_null_or_undefined() {
+        None
+    } else {
+        let invalid = BoundaryError::Type("fontWeight must be an integer from 100 to 900");
+        let weight = weight
+            .number_value(scope)
+            .filter(|weight| weight.fract() == 0. && (100. ..=900.).contains(weight))
+            .ok_or(invalid)?;
+        Some(weight as u16)
+    };
+    let italic = match optional_text_property(scope, object, "fontStyle")?.as_deref() {
+        None | Some("normal") => false,
+        Some("italic") => true,
+        Some(_) => return Err(BoundaryError::Type("fontStyle is \"normal\" or \"italic\"")),
+    };
+    Ok(FontFace { weight, italic })
+}
+
+/// A piece of text's style: its `color` key, font, and `underline`.
+fn text_style<'s>(
+    scope: &mut v8::PinScope<'s, '_>,
+    object: v8::Local<'s, v8::Object>,
+) -> Result<TextStyle, BoundaryError> {
+    Ok(TextStyle {
+        color: optional_text_property(scope, object, "color")?,
+        font: font_face(scope, object)?,
+        underline: optional_flag_property(scope, object, "underline")?,
+    })
+}
+
+/// Property `name` as text: a string, or styled pieces that join into the
+/// text, with the byte range and style of each piece that has one.
+fn styled_text<'s>(
+    scope: &mut v8::PinScope<'s, '_>,
+    object: v8::Local<'s, v8::Object>,
+    name: &str,
+) -> Result<(String, Vec<StyledRange>), BoundaryError> {
+    let value = property(scope, object, name, "invalid text")?;
+    if value.is_string() {
+        return Ok((value.to_rust_string_lossy(scope), Vec::new()));
+    }
+    let invalid = "text must be a string or an array of { text } pieces";
+    let pieces = v8::Local::<v8::Array>::try_from(value).map_err(|_| invalid)?;
+    let (mut text, mut styles) = (String::new(), Vec::new());
+    for index in 0..pieces.length() {
+        let piece = pieces.get_index(scope, index).ok_or(invalid)?;
+        let piece = v8::Local::<v8::Object>::try_from(piece).map_err(|_| invalid)?;
+        let start = text.len();
+        text.push_str(&string_property(scope, piece, "text")?);
+        let style = text_style(scope, piece)?;
+        if start < text.len() && style != TextStyle::default() {
+            styles.push(StyledRange {
+                range: start..text.len(),
+                style,
+            });
+        }
+    }
+    Ok((text, styles))
 }
 
 /// An icon reference: an icon name, or an object with a `file` or `folder`

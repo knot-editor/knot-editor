@@ -145,7 +145,6 @@ use knot_host::{
     module_graph::{ConfigPhase, ModuleGraph},
     scheduler::PoolConfig,
 };
-use knot_protocol::IconRef;
 use knot_protocol::{
     ApplicationChange, ApplicationEvent, BufferChange, BufferHandle, BufferSubscriptionId,
     ByteRange, CommandArgumentValue, CommandInvocation, CommandInvocationId, CommandInvokeDispatch,
@@ -155,6 +154,7 @@ use knot_protocol::{
     TreeProviderRegistrationId, WorkbenchSubscriptionId, declarations::HostFailure,
 };
 use knot_protocol::{ExtensionKey, ExtensionLifecycleId};
+use knot_protocol::{FontFace, IconRef, StyledRange, TextStyle};
 use std::{collections::BTreeMap, num::NonZeroUsize, process::Command, sync::mpsc};
 use std::{
     pin::pin,
@@ -625,8 +625,11 @@ fn facade_rejects_malformed_coordinates_revisions_and_json_before_transport() {
       await expect(() => buffer.contributions.replace([]), "TypeError");
       await expect(() => buffer.snapshot({ startByteOffset: 2, endByteOffset: 1 }), "RangeError");
       await expect(() => buffer.applyEdits([{ range: { startByteOffset: 0, endByteOffset: 0 }, text: 4 }], { ifRevision: 0 }), "TypeError");
-      for (const decoration of [4, "error", { color: "error" }, { color: "error", style: "dotted" }, { color: 4, style: "wavy" }]) {
+      for (const decoration of [4, "error", { color: "error" }, { color: "error", style: "dotted" }, { color: "error", style: "bold" }, { color: 4, style: "wavy" }, { color: "error", style: "text", fontStyle: "oblique" }]) {
         await expect(() => buffer.contributions.replace([{ range: { startByteOffset: 0, endByteOffset: 0 }, decoration }], { ifRevision: 0 }), "TypeError");
+      }
+      for (const fontWeight of [50, 1000, 450.5]) {
+        await expect(() => buffer.contributions.replace([{ range: { startByteOffset: 0, endByteOffset: 0 }, decoration: { color: "error", style: "text", fontWeight } }], { ifRevision: 0 }), "TypeError");
       }
       const cyclic = {}; cyclic.self = cyclic;
       const custom = { toJSON() { return {}; } };
@@ -1377,6 +1380,83 @@ fn tree_item_tooltip_reaches_native_and_must_be_text() {
 }
 
 #[test]
+fn tree_item_label_pieces_join_into_the_label_with_their_styles() {
+    let pool = RuntimePool::new(PoolConfig::single_worker());
+    let runtime = key(198);
+    pool.load(runtime, IsolateConfig::default()).unwrap();
+    let setup = pool.execute_fixture_module(runtime, "file:///fixtures/pieces.js", r#"
+      import { workbench } from "knot";
+      await workbench.registerView({ id: "example.outline", title: "Outline", content: { kind: "tree", provider: {
+        getChildren(parent) {
+          const label = parent === "bad"
+            ? [{ text: "x", fontWeight: 50 }]
+            : [{ text: "Fix " }, { text: "é", fontWeight: 700, color: "text.accent" }, { text: "", underline: true }, { text: " tag", fontStyle: "italic", underline: true }];
+          return [{ id: "id", label, collapsibleState: "none" }];
+        },
+      } } });
+    "#).unwrap();
+    let request = pool.receive_request().unwrap();
+    pool.respond(HostResponse {
+        extension: runtime.extension,
+        lifecycle: runtime.lifecycle,
+        id: request.id,
+        result: Ok(success::<declared::register_tree_provider>(
+            TreeProviderRegistrationId::new(910),
+        )),
+    })
+    .unwrap();
+    setup.wait().unwrap();
+    let children = |parent: &str| {
+        pool.request_tree_children(
+            runtime,
+            TreeChildrenRequest {
+                registration: TreeProviderRegistrationId::new(910),
+                window: "1".into(),
+                view: knot_protocol::ViewId::new(1),
+                parent_id: Some(parent.into()),
+                generation: 1,
+            },
+        )
+        .unwrap()
+        .wait()
+        .unwrap()
+        .result
+    };
+    let item = children("good").unwrap().remove(0);
+    assert_eq!(item.label, "Fix é tag");
+    // Unstyled and empty pieces leave no range; ranges are in bytes.
+    assert_eq!(
+        item.label_styles,
+        [
+            StyledRange {
+                range: 4..6,
+                style: TextStyle {
+                    color: Some("text.accent".into()),
+                    font: FontFace {
+                        weight: Some(700),
+                        italic: false,
+                    },
+                    underline: false,
+                },
+            },
+            StyledRange {
+                range: 6..10,
+                style: TextStyle {
+                    color: None,
+                    font: FontFace {
+                        weight: None,
+                        italic: true,
+                    },
+                    underline: true,
+                },
+            },
+        ]
+    );
+    assert!(children("bad").is_err());
+    pool.shutdown();
+}
+
+#[test]
 fn registration_response_racing_unload_cannot_publish_late_ownership() {
     for operation in [
         "commands.register('late', () => {})",
@@ -1982,7 +2062,7 @@ fn buffer_requests_and_typed_responses_round_trip() {
                 }], { ifRevision: 7 });
                 await buffer.contributions.replace([{
                   range: { startByteOffset: 0, endByteOffset: 2 },
-                  decoration: { color: "warning", style: "wavy" }, gutter: { color: "error", style: "dot", hover: "Broken\nline" }, command: "fixture.command",
+                  decoration: { color: "warning", style: "wavy", fontWeight: 300, fontStyle: "italic" }, gutter: { color: "error", style: "dot", hover: "Broken\nline" }, command: "fixture.command",
                 }], { ifRevision: 8 });
                 const disposable = await buffer.onDidChange(() => {});
                 await disposable[Symbol.asyncDispose]();
@@ -2060,7 +2140,13 @@ fn buffer_requests_and_typed_responses_round_trip() {
                     start_byte_offset: 0,
                     end_byte_offset: 2
                 },
-                decoration: Some(Decoration::new("warning", DecorationStyle::Wavy)),
+                decoration: Some(Decoration {
+                    font: FontFace {
+                        weight: Some(300),
+                        italic: true,
+                    },
+                    ..Decoration::new("warning", DecorationStyle::Wavy)
+                }),
                 gutter: Some(GutterMark {
                     hover: Some("Broken\nline".into()),
                     ..GutterMark::new("error", GutterStyle::Dot)

@@ -25,7 +25,7 @@ use crate::app::{
 };
 use knot_protocol::{
     ByteRange, Decoration, DecorationStyle, EditorContribution, ExtensionId, ExtensionLifecycleId,
-    GutterMark, GutterStyle, LanguageInfo,
+    FontFace, GutterMark, GutterStyle, LanguageInfo,
 };
 
 #[gpui::test]
@@ -742,7 +742,7 @@ fn layered_runs_apply_layers_in_order_and_fill_gaps() {
     let semantic = [span(0..3, "type")];
     let decorations = [HighlightSpan {
         range: 6..11,
-        style: theme.decoration_style(color::ERROR, DecorationStyle::Wavy),
+        style: theme.decoration_style(color::ERROR, DecorationStyle::Wavy, FontFace::default()),
     }];
 
     let runs = runs_for(
@@ -933,17 +933,28 @@ fn underline_styles_paint_as_separate_layers(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn text_styles_color_the_characters_and_bold_also_weighs_them(cx: &mut TestAppContext) {
+fn text_decorations_color_the_characters_in_their_font_face(cx: &mut TestAppContext) {
     let model = cx.new(|_| Buffer::new(BufferModel::from_text("abcdefgh")));
     let editor = cx.new(|cx| EditorView::new(model.clone(), cx));
-    let decoration = |range: std::ops::Range<usize>, style| EditorContribution {
+    let decoration = |range: std::ops::Range<usize>, style, font| EditorContribution {
         range: ByteRange {
             start_byte_offset: range.start,
             end_byte_offset: range.end,
         },
-        decoration: Some(Decoration::new("diff.add", style)),
+        decoration: Some(Decoration {
+            font,
+            ..Decoration::new("diff.add", style)
+        }),
         gutter: None,
         command: None,
+    };
+    let bold = FontFace {
+        weight: Some(700),
+        italic: false,
+    };
+    let italic = FontFace {
+        weight: None,
+        italic: true,
     };
     model.update(cx, |model, cx| {
         let revision = model.revision();
@@ -951,8 +962,8 @@ fn text_styles_color_the_characters_and_bold_also_weighs_them(cx: &mut TestAppCo
             .replace_contributions(
                 ContributionSource::fixture(),
                 &[
-                    decoration(0..3, DecorationStyle::Bold),
-                    decoration(5..8, DecorationStyle::Text),
+                    decoration(0..3, DecorationStyle::Text, bold),
+                    decoration(2..6, DecorationStyle::Underline, italic),
                 ],
                 revision,
             )
@@ -967,16 +978,27 @@ fn text_styles_color_the_characters_and_bold_also_weighs_them(cx: &mut TestAppCo
             theme.paint_color("diff.add"),
             theme.paint_color(crate::app::theme::color::EDITOR_FOREGROUND),
         );
+        let (upright, slanted) = (gpui::FontStyle::Normal, gpui::FontStyle::Italic);
         let runs = line_runs(&editor, 0, "abcdefgh", cx)
             .iter()
-            .map(|run| (run.len, run.color, run.font.weight))
+            .map(|run| {
+                (
+                    run.len,
+                    run.color,
+                    run.font.weight,
+                    run.font.style,
+                    run.underline.is_some(),
+                )
+            })
             .collect::<Vec<_>>();
+        // The underline's layer lays its slant over the text layer's weight.
         assert_eq!(
             runs,
             [
-                (3, color, gpui::FontWeight::BOLD),
-                (2, plain, gpui::FontWeight::NORMAL),
-                (3, color, gpui::FontWeight::NORMAL),
+                (2, color, gpui::FontWeight::BOLD, upright, false),
+                (1, color, gpui::FontWeight::BOLD, slanted, true),
+                (3, plain, gpui::FontWeight::NORMAL, slanted, true),
+                (2, plain, gpui::FontWeight::NORMAL, upright, false),
             ]
         );
     });
