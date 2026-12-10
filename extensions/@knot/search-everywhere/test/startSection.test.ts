@@ -17,7 +17,7 @@ test("the rows are the existing recent files of the roots, newest first, with th
   for (const uri of [`${ROOT}/a.ts`, "file:///elsewhere/c.ts", `${ROOT}/src/b.ts`, `${ROOT}/gone.ts`]) {
     await history.record("recent-files", uri);
   }
-  assert.deepEqual(await startRows([ROOT]), [
+  assert.deepEqual(await startRows([ROOT], 5), [
     { label: "b.ts", detail: "src", command: OPEN_FILE, arguments: { uri: `${ROOT}/src/b.ts` } },
     { label: "a.ts", detail: null, command: OPEN_FILE, arguments: { uri: `${ROOT}/a.ts` } },
   ]);
@@ -25,5 +25,10 @@ test("the rows are the existing recent files of the roots, newest first, with th
 
 test("a window without roots has no rows", async () => {
   await history.record("recent-files", `${ROOT}/a.ts`);
-  assert.deepEqual(await startRows([]), []);
+  assert.deepEqual(await startRows([], 5), []);
+});
+
+test("the limit caps the rows", async () => {
+  for (const uri of [`${ROOT}/a.ts`, `${ROOT}/src/b.ts`]) await history.record("recent-files", uri);
+  assert.deepEqual((await startRows([ROOT], 1)).map((row) => row.label), ["b.ts"]);
 });

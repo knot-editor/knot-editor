@@ -14,7 +14,7 @@ declare module "@knot/start" {
   /** The contract of the section `id`, served by its provider. */
   export function sectionContract(id: string): Contract<{
     rows: FnSchema<
-      { roots: readonly string[] },
+      { roots: readonly string[]; limit: number },
       readonly { label: string; detail?: string | null; command: string; arguments?: JsonValue }[]
     >;
   }>;

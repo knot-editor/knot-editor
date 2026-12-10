@@ -16,11 +16,11 @@ export function createProviders() {
       titles.set(id, title);
     },
     /** The announced sections for a window with these root URIs, in announcement order. */
-    async pull(roots: readonly string[]): Promise<Section[]> {
+    async pull(roots: readonly string[], limit: number): Promise<Section[]> {
       const sections = await Promise.all(
         [...titles].map(async ([id, title]): Promise<Section | null> => {
           try {
-            const rows = await (await sectionContract(id).client()).rows({ roots });
+            const rows = await (await sectionContract(id).client()).rows({ roots, limit });
             return {
               id,
               title,

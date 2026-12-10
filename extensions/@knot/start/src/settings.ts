@@ -6,11 +6,14 @@ declare module "knot" {
     "start.commands": readonly string[];
     /** The order of the start surface's sections, by ID. */
     "start.sections": readonly string[];
+    /** How many rows each of the start surface's provided sections shows at most. */
+    "start.rows": number;
   }
 }
 
 export const COMMANDS = "start.commands";
 export const SECTIONS = "start.sections";
+export const ROWS = "start.rows";
 
 export const DEFAULT_COMMANDS = [
   "workspace.search-everywhere",
@@ -33,5 +36,11 @@ export async function defineSettings() {
     type: "strings",
     default: ["commands"],
     description: "The order of the start surface's sections, by ID. Sections it does not list follow the listed ones.",
+  });
+  await settings.define({
+    key: ROWS,
+    type: "integer",
+    default: 5,
+    description: "The most rows the start surface shows in each section that other packages provide, such as Recent Files.",
   });
 }

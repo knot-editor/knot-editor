@@ -26,8 +26,8 @@ const sections = new Map<string, ReturnType<typeof defineSection>>();
 
 function defineSection(id: string) {
   return defineContract(`section.${id}`, {
-    /** The rows of the section for a window with these root URIs, most relevant first. */
-    rows: s.fn(s.object({ roots: s.array(s.string()) }), s.array(row)),
+    /** At most `limit` rows of the section for a window with these root URIs, most relevant first. */
+    rows: s.fn(s.object({ roots: s.array(s.string()), limit: s.int() }), s.array(row)),
   });
 }
 

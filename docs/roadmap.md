@@ -680,7 +680,12 @@ and may move into a section above when daily use asks for them.
     without the provider's contract module. Do it when a third-party package
     needs an optional dependency on another installed package: let a package
     `import()` an optional dependency's contract module, resolving when the
-    provider is discovered and rejecting when it is not.
+    provider is discovered and rejecting when it is not. Today a package whose
+    optional dependency is not installed cannot be loaded, which also forces
+    every test that picks packages by hand to install the optional
+    dependencies of the ones it loads (`@knot/search-everywhere` on
+    `@knot/start`, `@knot/vim` on `@knot/search-everywhere`); those test
+    package lists should drop the extra packages once this lands.
 
 - **D276 — Web views in tool windows without per-window wiring**
   - Depends on: D021

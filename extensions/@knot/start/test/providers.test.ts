@@ -8,10 +8,12 @@ import { start, TREE_ID } from "../src/extension.js";
 const ROOT = "file:///work/app";
 let window: ReturnType<typeof host.openWindow>;
 let asked: (readonly string[])[];
+let limits: number[];
 
 beforeEach(async () => {
   host.reset();
   asked = [];
+  limits = [];
   window = host.openWindow({ roots: [ROOT] });
   await commands.register("file.new", () => {}, { title: "New Document" });
   await start();
@@ -19,8 +21,9 @@ beforeEach(async () => {
 
 async function provide(id: string, title: string, rows: () => { label: string; detail?: string | null; command: string }[]) {
   await sectionContract(id).serve({
-    rows: ({ roots }) => {
+    rows: ({ roots, limit }) => {
       asked.push(roots);
+      limits.push(limit);
       return rows();
     },
   });
@@ -66,4 +69,13 @@ test("a window's tabs changing invalidates the tree", async () => {
   const before = host.view(TREE_ID).invalidations;
   await host.emit({ type: "presentationsChanged", window: { target: window } as never });
   assert.ok(host.view(TREE_ID).invalidations > before);
+});
+
+test("providers are asked for as many rows as start.rows allows", async () => {
+  await provide("recent", "Recent Files", () => []);
+  await sections();
+  assert.equal(limits.at(-1), 5);
+  await settings.set("start.rows", 2);
+  await sections();
+  assert.equal(limits.at(-1), 2);
 });

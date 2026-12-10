@@ -6,7 +6,7 @@ import { start as startContract } from "./contract.js";
 import { createProviders } from "./providers.js";
 import { orderSections, RUN, treeItems } from "./sections.js";
 import type { Section } from "./sections.js";
-import { COMMANDS, defineSettings, SECTIONS } from "./settings.js";
+import { COMMANDS, defineSettings, ROWS, SECTIONS } from "./settings.js";
 
 export const TREE_ID = "start.tree";
 export const VIEW_ID = "start.surface";
@@ -36,7 +36,7 @@ async function commandsSection(): Promise<Section> {
 
 async function sectionsOf(providers: ReturnType<typeof createProviders>, window: WindowTarget): Promise<Section[]> {
   const roots = ((await workspaces.get(window))?.roots ?? []).map((root) => root.uri);
-  const sections = [await commandsSection(), ...(await providers.pull(roots))];
+  const sections = [await commandsSection(), ...(await providers.pull(roots, (await settings.get(ROWS)) ?? 5))];
   return orderSections(sections, (await settings.get(SECTIONS)) ?? []);
 }
 
@@ -106,5 +106,6 @@ export async function start() {
   });
   await settings.observe(COMMANDS, () => invalidate());
   await settings.observe(SECTIONS, () => invalidate());
+  await settings.observe(ROWS, () => invalidate());
   await surface.update({ layout: surfaceLayout(tree) });
 }

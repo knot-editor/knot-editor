@@ -219,7 +219,7 @@ works.
 Built: `start`'s `contract.ts` (`start.register({ id, title })`, `start.changed(id)`,
 `sectionContract(id).rows({ roots })`); rows are pulled per tree request with
 the window's roots, and a window's tree refreshes on `presentationsChanged`
-and `workspaceChanged`. Recent Files shows the five latest. An optional
+and `workspaceChanged`. Recent Files shows at most `start.rows` rows (default 5). An optional
 dependency must be installed, so tests that load `@knot/search-everywhere` also
 load `@knot/start`, which puts the surface in their empty center.
 

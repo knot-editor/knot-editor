@@ -3,7 +3,7 @@ import { start } from "./extension.js";
 import { SECTION, startRows, TITLE } from "./startSection.js";
 
 await start();
-await sectionContract(SECTION).serve({ rows: ({ roots }) => startRows(roots) });
+await sectionContract(SECTION).serve({ rows: ({ roots, limit }) => startRows(roots, limit) });
 try {
   await (await startSurface.client()).register({ id: SECTION, title: TITLE });
 } catch {

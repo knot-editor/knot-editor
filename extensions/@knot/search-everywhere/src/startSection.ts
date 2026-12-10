@@ -6,11 +6,10 @@ export const SECTION = "recent-files";
 export const TITLE = "Recent Files";
 /** The command a row runs, with `{ uri }`. */
 export const OPEN_FILE = "workspace.open-file";
-const LIMIT = 5;
 
-/** The rows for a window with these `roots`: the file's name, and its folder below the root. */
-export async function startRows(roots: readonly string[]) {
-  const recent = (await recentIn(roots, null)).slice(0, LIMIT);
+/** At most `limit` rows for a window with these `roots`: the file's name, and its folder below the root. */
+export async function startRows(roots: readonly string[], limit: number) {
+  const recent = (await recentIn(roots, null)).slice(0, limit);
   return recent.map((file) => {
     const cut = file.path.lastIndexOf("/");
     return {
