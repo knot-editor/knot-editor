@@ -27,11 +27,17 @@ test("the empty center embeds a tree of the commands that exist, with their keys
   const { roots, children } = await rows();
   assert.deepEqual(roots.map((item) => item.label), ["Commands"]);
   assert.deepEqual(
-    children.map((item) => [item.label, item.statusText]),
+    children.map((item) => [item.label, item.keys]),
     [["Search Everywhere", null], ["New Document", "cmd-n"], ["Open…", null]],
   );
-  const layout = host.view(VIEW_ID).updates[0]!.layout as unknown as { children: { type: string }[] };
-  assert.deepEqual(layout.children.map((member) => member.type), ["tree"]);
+  const layout = host.view(VIEW_ID).updates[0]!.layout as unknown as {
+    maxWidth: number;
+    navigation: string;
+    dividers: boolean;
+    children: { type: string; size?: string }[];
+  };
+  assert.deepEqual(layout.children.map((member) => member.type), ["controls", "controls", "tree"]);
+  assert.deepEqual([layout.maxWidth, layout.navigation, layout.dividers, layout.children[2]!.size], [640, "continuous", false, "fit"]);
 });
 
 test("a row's command runs the command it stands for, without the tree's gesture", async () => {

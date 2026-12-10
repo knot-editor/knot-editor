@@ -27,8 +27,8 @@ test("the roots are expanded groups, and a group's rows run their command", () =
   );
   const [first, second] = treeItems([commands], "commands");
   assert.deepEqual(
-    [first!.label, first!.description, first!.statusText, first!.icon, first!.command],
-    ["New Document", "Create one", "cmd-n", "file", RUN],
+    [first!.label, first!.description, first!.keys, first!.icon, first!.iconColor, first!.command],
+    ["New Document", "Create one", "cmd-n", "file", "text.accent", RUN],
   );
   assert.deepEqual(first!.arguments, { command: "file.new", arguments: null });
   assert.deepEqual(second!.arguments, { command: "file.open", arguments: { a: 1 } });

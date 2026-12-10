@@ -5,7 +5,7 @@ import type { JsonValue, TreeItem } from "knot";
 /** The package command every row runs; it invokes the row's own command. */
 export const RUN = "start.run";
 
-/** One row: a label, a muted description, the key shown at its right, an
+/** One row: a label, a muted description, the key binding shown at its right as chips, an
  * icon, and the command it runs. */
 export type Row = {
   label: string;
@@ -42,8 +42,9 @@ export function treeItems(sections: readonly Section[], parentId: string | null)
     id: `${parentId}/${index}`,
     label: row.label,
     description: row.description,
-    statusText: row.key,
+    keys: row.key,
     icon: row.icon ?? null,
+    iconColor: row.icon === undefined ? null : "text.accent",
     collapsibleState: "none",
     command: RUN,
     arguments: { command: row.command, arguments: row.arguments ?? null },

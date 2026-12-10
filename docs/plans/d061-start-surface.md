@@ -180,7 +180,7 @@ in `crates/knot-model/src/theme.rs`, `src/app/editor/tests.rs`,
 `src/app/product/tests/empty_center.rs`; the paint check compares bounds
 only.
 
-### 8. `@knot/start` rebuild
+### 8. `@knot/start` rebuild 🚧
 
 Deliverables: `@knot/start` renders a centered continuous column: a header
 of a large light title label and a muted tagline, and a comfortable Commands
