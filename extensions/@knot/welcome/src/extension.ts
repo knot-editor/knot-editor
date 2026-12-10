@@ -4,7 +4,7 @@ import { commands, icons, settings, workbench, workspaces } from "knot";
 import type { CompositeGroup, ViewRegistration, WindowTarget } from "knot";
 import { welcome as welcomeContract } from "./contract.js";
 import { createProviders } from "./providers.js";
-import { orderSections, RUN, treeItems } from "./sections.js";
+import { orderSections, projectItem, RUN, treeItems } from "./sections.js";
 import type { Section } from "./sections.js";
 import { COMMANDS, defineSettings, ROWS, SECTIONS } from "./settings.js";
 
@@ -34,8 +34,12 @@ async function commandsSection(): Promise<Section> {
   return { id: "commands", title: "Commands", rows };
 }
 
+async function rootsOf(window: WindowTarget): Promise<string[]> {
+  return ((await workspaces.get(window))?.roots ?? []).map((root) => root.uri);
+}
+
 async function sectionsOf(providers: ReturnType<typeof createProviders>, window: WindowTarget): Promise<Section[]> {
-  const roots = ((await workspaces.get(window))?.roots ?? []).map((root) => root.uri);
+  const roots = await rootsOf(window);
   const sections = [await commandsSection(), ...(await providers.pull(roots, (await settings.get(ROWS)) ?? 5))];
   return orderSections(sections, (await settings.get(SECTIONS)) ?? []);
 }
@@ -70,7 +74,7 @@ export async function start() {
       kind: "tree",
       density: "comfortable",
       provider: { getChildren: async (parentId, { window }) =>
-          treeItems(await sectionsOf(providers, window), parentId),
+          treeItems(await sectionsOf(providers, window), parentId, projectItem(await rootsOf(window))),
       },
     },
   });

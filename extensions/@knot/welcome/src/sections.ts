@@ -26,17 +26,34 @@ export function orderSections(sections: readonly Section[], order: readonly stri
   return [...listed, ...rest].filter((section) => section.rows.length > 0);
 }
 
+/** The row that names the window's project, from its first root's URI: the
+ * folder's name, with its path muted. Null for a window with no root. */
+export function projectItem(roots: readonly string[]): TreeItem | null {
+  const root = roots[0];
+  if (root === undefined) return null;
+  const path = decodeURIComponent(root.replace(/^file:\/\//, "")).replace(/\/+$/, "");
+  return {
+    id: "project",
+    label: path.slice(path.lastIndexOf("/") + 1) || path,
+    description: path,
+    icon: "folder",
+    iconColor: "text.accent",
+    collapsibleState: "none",
+    selectable: false,
+  };
+}
+
 /** The children of `parentId` in the tree of `sections`; null asks for the
- * section groups. */
-export function treeItems(sections: readonly Section[], parentId: string | null): TreeItem[] {
+ * window's project row, if any, then the section groups. */
+export function treeItems(sections: readonly Section[], parentId: string | null, project: TreeItem | null = null): TreeItem[] {
   if (parentId === null) {
-    return sections.map((section) => ({
+    return [...(project === null ? [] : [project]), ...sections.map((section): TreeItem => ({
       id: section.id,
       label: section.title,
       kind: "group",
       collapsibleState: "expanded",
       selectable: false,
-    }));
+    }))];
   }
   const section = sections.find((candidate) => candidate.id === parentId);
   return (section?.rows ?? []).map((row, index) => ({

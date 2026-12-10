@@ -57,3 +57,11 @@ test("changing the settings invalidates the tree", async () => {
   const { children } = await rows();
   assert.deepEqual(children.map((item) => item.label), ["Open…"]);
 });
+
+test("a window with a project shows it first in the tree", async () => {
+  await start();
+  const window = host.openWindow({ roots: ["file:///work/app/"] });
+  const roots = await host.treeItems(TREE_ID, window);
+  assert.deepEqual(roots.map((item) => item.label), ["app", "Commands"]);
+  assert.equal(roots[0]!.description, "/work/app");
+});

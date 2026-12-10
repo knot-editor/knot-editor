@@ -31,7 +31,7 @@ async function provide(id: string, title: string, rows: () => { label: string; d
 }
 
 async function sections() {
-  const roots = await host.treeItems(TREE_ID, window);
+  const roots = (await host.treeItems(TREE_ID, window)).filter((root) => root.kind === "group");
   return Promise.all(
     roots.map(async (root) => [root.label, (await host.treeItems(TREE_ID, window, root.id)).map((item) => item.label)] as const),
   );
@@ -41,13 +41,13 @@ test("a provider's section follows the commands, with the window's roots asked f
   await provide("recent", "Recent Files", () => [{ label: "a.ts", detail: "src", command: "open" }]);
   assert.deepEqual(await sections(), [["Commands", ["New Document"]], ["Recent Files", ["a.ts"]]]);
   assert.ok(asked.every((roots) => roots.length === 1 && roots[0] === ROOT));
-  const [row] = await host.treeItems(TREE_ID, window, (await host.treeItems(TREE_ID, window))[1]!.id);
+  const [row] = await host.treeItems(TREE_ID, window, (await host.treeItems(TREE_ID, window))[2]!.id);
   assert.equal(row!.description, "src");
 });
 
 test("a row's icon reaches the tree item", async () => {
   await provide("recent", "Recent Files", () => [{ label: "a.ts", icon: { file: "a.ts" }, command: "open" }]);
-  const [row] = await host.treeItems(TREE_ID, window, (await host.treeItems(TREE_ID, window))[1]!.id);
+  const [row] = await host.treeItems(TREE_ID, window, (await host.treeItems(TREE_ID, window))[2]!.id);
   assert.deepEqual(row!.icon, { file: "a.ts" });
 });
 

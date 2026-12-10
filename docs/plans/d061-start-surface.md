@@ -229,11 +229,11 @@ Done: a section row takes an optional icon (a name, or a file or folder name
 the icon associations resolve), and the surface shows it in the accent color.
 Recent Files rows show the file's icon and Recent Projects rows a folder.
 
-### 14. The window's project in the header
+### 14. The window's project on the surface 🚧
 
 A window that opened a project from the surface, or any rooted window, shows
-nothing of it. Show the window's project name and folder in the header, beside
-or in place of the tagline. Remove this plan and the roadmap item after
+nothing of it. The header layout is shared by all windows, so the window's project name and
+folder show as a first, non-selectable tree row (decided with the user). Remove this plan and the roadmap item after
 approval.
 
 **Model:** Sonnet.

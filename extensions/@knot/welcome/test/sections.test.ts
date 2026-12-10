@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { orderSections, RUN, treeItems } from "../src/sections.js";
+import { orderSections, projectItem, RUN, treeItems } from "../src/sections.js";
 import type { Section } from "../src/sections.js";
 
 const commands: Section = {
@@ -33,4 +33,15 @@ test("the roots are expanded groups, and a group's rows run their command", () =
   assert.deepEqual(first!.arguments, { command: "file.new", arguments: null });
   assert.deepEqual(second!.arguments, { command: "file.open", arguments: { a: 1 } });
   assert.deepEqual(treeItems([commands], "missing"), []);
+});
+
+test("the project row names the first root's folder with its path, ahead of the sections", () => {
+  assert.equal(projectItem([]), null);
+  const project = projectItem(["file:///Users/me/My%20Project/"])!;
+  assert.deepEqual(
+    [project.label, project.description, project.icon, project.selectable],
+    ["My Project", "/Users/me/My Project", "folder", false],
+  );
+  assert.deepEqual(treeItems([commands], null, project).map((item) => item.id), ["project", "commands"]);
+  assert.deepEqual(treeItems([commands], null).map((item) => item.id), ["commands"]);
 });
