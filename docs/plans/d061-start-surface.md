@@ -1,7 +1,7 @@
 # D061 — Start surface in the empty center
 
 Status: 🚧 approved, not started. Source: [roadmap D061](../roadmap.md).
-Checkpoints 10 and 11 use optional package dependencies (`optional` in the
+Checkpoints 10 and 12 use optional package dependencies (`optional` in the
 manifest).
 
 ## Outcome
@@ -231,7 +231,27 @@ contract module is already declared in its `knot.jsonc`.
 
 **Model:** Sonnet.
 
-### 11. Recent Projects
+### 11. Rename `@knot/start`
+
+The name reads badly as a settings prefix (`start.commands`, `start.sections`,
+`start.rows`) and as a verb. Candidate: `@knot/welcome`, as VS Code and
+JetBrains call this screen; agree on the name first.
+
+Deliverables: the package, its directory, contract (`start`), view and command
+IDs, settings keys, icon names, and the bundled package list in
+`knot-ext-workbench`, plus every reference in the tests, the manifests that
+list it in `optional`, the docs, and this plan. No migration of stored
+settings.
+
+Validation: `just check`; no remaining occurrence of the old name outside Git
+history.
+
+Review gate: launch the app and check the surface still shows, with the
+renamed settings in the settings file.
+
+**Model:** Sonnet.
+
+### 12. Recent Projects
 
 Uses `optional` dependencies.
 
