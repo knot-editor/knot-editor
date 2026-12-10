@@ -207,25 +207,10 @@ its tabs or roots change. An optional dependency must still be installed to
 load (D278), so tests that load `@knot/search-everywhere` also load
 `@knot/welcome`.
 
-### 11. Rename `@knot/start` 🚧
+### 11. Rename `@knot/start` ✅
 
-The name reads badly as a settings prefix (`start.commands`, `start.sections`,
-`start.rows`) and as a verb. Candidate: `@knot/welcome`, as VS Code and
-JetBrains call this screen; agree on the name first.
-
-Deliverables: the package, its directory, contract (`start`), view and command
-IDs, settings keys, icon names, and the bundled package list in
-`knot-ext-workbench`, plus every reference in the tests, the manifests that
-list it in `optional`, the docs, and this plan. No migration of stored
-settings.
-
-Validation: `just check`; no remaining occurrence of the old name outside Git
-history.
-
-Review gate: launch the app and check the surface still shows, with the
-renamed settings in the settings file.
-
-**Model:** Sonnet.
+Done: the package is `@knot/welcome`, with contract, view, command, icon, and
+setting IDs under `welcome`.
 
 ### 12. Recent Projects
 
