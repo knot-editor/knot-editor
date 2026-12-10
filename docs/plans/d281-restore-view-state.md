@@ -51,37 +51,13 @@ turns this off.
 
 ## Checkpoints
 
-### 1. Keyed view-state store and setting 🚧
+### 1. Keyed view-state store and setting ✅
 
-Deliverables: a keyed record store in the state database, a view-state memory
-over it with least-recently-used pruning at 1000 files, and the registered
-`workbench.restoreViewState` setting.
-
-**Implementation context:**
-- `crates/knot-model/src/state_database.rs` holds only single-row records
-  (`schema`, `read`, `write`, `RecordStore`, `PendingRecord`). Add a keyed
-  table kind (key `TEXT PRIMARY KEY`, version, payload, last-used) whose handle
-  loads all rows once, caches them, and implements `PendingRecord` with
-  pending upserts and deletes, so `flush_job` and debounced writes cover it
-  unchanged. Mirror the existing tests (damaged rows read as absent, other
-  tables stay readable, flush skips dropped stores).
-- Put the view-state memory policy (put, get, touch, prune to the cap) in
-  `knot-model` beside `EditorViewState` (`crates/knot-model/src/editor.rs`) or
-  in a small new module, with plain tests.
-- `src/app/record_store.rs` wraps the plain store with the executor; add the
-  keyed handle there. Mirror `src/app/picker_queries.rs` for a global owned by
-  `ApplicationState` and installed at startup.
-- Setting: add the constant beside `WORKBENCH_PREVIEW_TABS` in
-  `crates/knot-model/src/settings.rs`, register it with the other workbench
-  settings, and add its row to the Workbench table in `docs/settings.md`.
-
-Validation: model unit tests for the keyed table (round trip through a file,
-upsert and delete, pruning order, damaged row, version change) and for the
-memory policy.
-
-Review gate: `just check`; read the new table's schema and the pruning test.
-
-**Model:** Sonnet.
+A keyed table kind in the state database (`KeyedStore`, with last-used pruning),
+the app-level `ApplicationViewStateMemory` (1000-file cap, installed at
+startup), and the `workbench.restoreViewState` setting ([settings](../settings.md)).
+Nothing records or applies state yet; `recall`, `remember`, and `schedule`
+carry `#[allow(dead_code)]` until checkpoint 2 uses them.
 
 ### 2. Record on close and apply on open
 
