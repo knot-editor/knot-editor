@@ -48,7 +48,7 @@ Commands carry an optional icon end to end (macro, `commands.register`,
 See [commands and settings](../decisions/commands-and-settings.md).
 
 
-### 2. Icons and key caps in tab and content menus
+### 2. Icons and key caps in tab and content menus 🚧
 
 - Extract `keycap` and its row from `src/app/tree_view.rs` into a shared
   module (e.g. `src/app/keycaps.rs`).
