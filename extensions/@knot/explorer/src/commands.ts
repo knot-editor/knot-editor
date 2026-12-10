@@ -126,7 +126,7 @@ export async function registerCommands(state: ExplorerState) {
   await commands.register(JOIN_CHAIN, (ctx) => changeChain(ctx, state, false), { palette: false });
   await commands.register(OPEN_FOLDER, openFolder, {
     title: "Open Folder…",
-    description: "Choose a folder to show in this window.",
+    description: "Choose a folder to show in a new window.",
     palette: false,
   });
 

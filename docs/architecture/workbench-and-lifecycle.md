@@ -591,10 +591,15 @@ Projects… (`projects.open`, `cmd-alt-o`, or a click on the toolbar widget)
 opens a picker in two sections: **Open** lists projects that have a window, in
 window order with the current one marked, and **Recent** lists the rest by
 recency; an **Open Folder…** row follows. Enter focuses an open project's
-window, or replaces this window's session with a recent one. A project
+window, or opens a recent one in a new window, leaving this window as it is;
+with the `projects.openInNewWindow` setting off, Enter replaces this window's
+session instead. A project
 whose folders no longer exist is struck through, cannot be opened, and offers
-only rename and forget. Cmd+Enter opens a project in
-a new window, or focuses its window. Cmd+K, or → at the end of the query,
+only rename and forget. Cmd+Enter does the opposite of the setting:
+it replaces this window when the setting is on, and opens a new window when
+it is off. The **Open Folder…** row follows the same setting, except a window
+that can host the folder — no folders, or already showing just it with nothing
+beyond an empty document — is reused in place. Cmd+K, or → at the end of the query,
 shows the row's actions: open or focus, open in a new window, rename, change
 color, and forget; the picker then reopens on the earlier query. Every project
 has one of ten colors, its own or one hashed from its ID, set as the

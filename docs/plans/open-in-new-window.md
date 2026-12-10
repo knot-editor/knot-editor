@@ -60,7 +60,7 @@ rootless origin, under each setting value.
 
 **Model:** Sonnet — same shape as checkpoint 1.
 
-## Checkpoint 3 — Docs + check
+## Checkpoint 3 — Docs + check 🚧
 
 Deliverables: `docs/settings.md` gets the `projects.openInNewWindow` row
 (Global scope, `@knot/projects` owner); the picker paragraph in
