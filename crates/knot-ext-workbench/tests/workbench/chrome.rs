@@ -64,7 +64,10 @@ fn the_editor_menu_offers_the_clipboard_at_the_pointer_and_at_the_caret(cx: &mut
     let product = TestProduct::start(only(&["@knot/chrome"]), cx);
     let editor = product.windowed_editor("one two", cx);
     wait_until(cx, |cx| !editor.content_menu(cx).is_empty());
-    assert_eq!(editor.content_menu(cx), [vec!["Cut", "Copy", "Paste"]]);
+    assert_eq!(
+        editor.content_menu(cx),
+        [vec!["Cut", "Copy", "Paste"], vec!["Select All"]]
+    );
 
     // A right-click outside the selection moves the caret to the click, then
     // Paste (the third item) acts on that editor.

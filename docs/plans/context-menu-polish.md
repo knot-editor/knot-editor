@@ -8,8 +8,9 @@ reviewed. See [context menus](../architecture/commands.md#context-menus),
 
 ## Outcome
 
-- Every context menu item shows its command's icon at the left and its key
-  binding at the right, drawn as the same key caps the welcome surface uses.
+- Every context menu item shows its key binding at the right, drawn as the
+  same key caps the welcome surface uses. Tree row menus also show the icon at
+  the left; text menus (tab, editor, terminal) show none, like other editors.
 - Tree row menus are grouped with separators, like tab and content menus.
 - The bundled menus (editor, terminal, tab, explorer, changes, tool windows,
   stripe buttons, notifications) offer the commands a user expects, in
@@ -29,6 +30,9 @@ reviewed. See [context menus](../architecture/commands.md#context-menus),
   surface's view kind, the source the palette and welcome already use; an
   item shows its command's binding whatever its arguments. The key cap element moves out of `src/app/tree_view.rs`
   into a shared module, so trees and menus paint the same caps.
+- **Icons per menu.** `MenuRow.icons` says whether a menu draws an icon
+  gutter; tab and content menus set it false and skip the gutter, whatever
+  icons their commands have. It is native, not a `menus.add` option.
 - **One menu builder.** Tab, content, and tree menus build their items through
   one function in `src/app/context_menu.rs` that takes entries (label, icon,
   keys, disabled, a click handler) and groups, so all three look alike.

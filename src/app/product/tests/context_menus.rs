@@ -352,7 +352,8 @@ fn a_menu_row_shows_the_commands_icon_and_key_caps(cx: &mut TestAppContext) {
     });
     right_click_tab(&window, native_window, 1, cx);
     let mut visual = VisualTestContext::from_window(native_window, cx);
-    assert!(visual.debug_bounds("menu-icon-Close Tab").is_some());
+    // Tab and content menus draw no icons, whatever their commands have.
+    assert!(visual.debug_bounds("menu-icon-Close Tab").is_none());
     assert!(visual.debug_bounds("menu-keycap-Close Tab-0").is_some());
     // A command without a binding shows no key cap.
     assert!(

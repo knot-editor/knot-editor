@@ -1357,6 +1357,7 @@ impl TreeView {
                                 .and_then(|label| label.icon.clone()),
                         };
                         let item = crate::app::context_menu::MenuRow {
+                            icons: true,
                             icon,
                             title: action.label.clone(),
                             keys: bindings.get(&action.command).cloned(),

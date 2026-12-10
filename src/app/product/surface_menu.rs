@@ -246,6 +246,7 @@ impl KnotWindow {
                         let window = window.clone();
                         let target = target.clone();
                         let row = MenuRow {
+                            icons: false,
                             icon: entry.icon.clone(),
                             title: entry.title.clone(),
                             keys: bindings.get(&entry.command).cloned(),

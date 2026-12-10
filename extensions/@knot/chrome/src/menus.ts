@@ -15,11 +15,12 @@ const TAB_ITEMS: readonly MenuItemOptions[] = [
   { command: "file.reveal", view: "editor", group: "3_file", order: 3 },
 ];
 
-/** The editor's menu: the clipboard commands. */
+/** The editor's menu: the clipboard commands, then selection. */
 const EDITOR_ITEMS: readonly MenuItemOptions[] = [
   { command: "editor.cut", view: "editor", group: "1_clipboard", order: 0 },
   { command: "copy", view: "editor", group: "1_clipboard", order: 1 },
   { command: "editor.paste", view: "editor", group: "1_clipboard", order: 2 },
+  { command: "editor.select-all", view: "editor", group: "2_select", order: 0 },
 ];
 
 /** The terminal's menu. */
