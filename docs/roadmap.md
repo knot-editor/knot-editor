@@ -13,7 +13,7 @@ Every item has the same shape:
 - **Description** says what is missing today and when it becomes worth doing,
   then what to build.
 
-The next unused ID is **D281**, and for bugs **B005**; take it for a new item and bump this line.
+The next unused ID is **D282**, and for bugs **B005**; take it for a new item and bump this line.
 
 Each section is ordered so that an item comes after the items it depends on,
 wherever the sections allow it. Items with no dependencies are ordered by
@@ -28,6 +28,7 @@ point.
 
 ## Next up
 
+- D281 — Restore a file's view state when it reopens
 - docs/plans/git-ui-polish.md
 - D263 — Project badges in Open Recent
 - D278 — Optional dependencies that are not installed
@@ -150,6 +151,14 @@ hold the analyses that support some items.
 ## Features
 
 ### Workspace, projects, and files
+
+- **D281 — Restore a file's view state when it reopens** 🚧
+  - Depends on: none
+  - Description: Reopening a closed file starts at its top with no folds;
+    only hot exit and Reopen Closed Tab restore an editor's selection,
+    scroll, and folds. Remember them per file and restore them on every
+    open, behind a setting that defaults to on.
+    [Plan](plans/d281-restore-view-state.md).
 
 - **D263 — Project badges in Open Recent**
   - Depends on: none
