@@ -596,6 +596,15 @@ impl KnotWindow {
                 Err(_) => Err(ProtectedCloseFailure::InvalidTarget),
             },
             ProtectedCloseKind::Quit => {
+                // Before quit flushes the state database.
+                for window in super::windows(cx) {
+                    let workbench = if window.entity_id() == cx.entity_id() {
+                        self.workbench.clone()
+                    } else {
+                        window.read(cx).workbench.clone()
+                    };
+                    workbench.read(cx).record_view_states(cx);
+                }
                 Self::close_terminal_ids(
                     current_scope.iter().filter_map(|key| match key.surface {
                         TabSurfaceId::Terminal(id) => Some(id),
@@ -628,8 +637,8 @@ impl KnotWindow {
         let open_view_count = cx.global::<ApplicationWindows>().view_count(document, cx);
         let documents = Self::documents(cx);
         let document_is_dirty = documents.read(cx).get(document).unwrap().is_dirty(cx);
-        let outcome = self.workbench.update(cx, |workbench, _cx| {
-            workbench.request_close_tab(pane, tab, document, document_is_dirty, open_view_count)
+        let outcome = self.workbench.update(cx, |workbench, cx| {
+            workbench.request_close_tab(pane, tab, document, document_is_dirty, open_view_count, cx)
         });
         let Some(outcome) = outcome else {
             return CommandOutcome::InvalidTarget;
@@ -674,12 +683,12 @@ impl KnotWindow {
             return Ok(());
         }
         if let TabSurfaceId::Composite(composite) = surface {
-            let (outcome, released) = self.workbench.update(cx, |workbench, _| {
+            let (outcome, released) = self.workbench.update(cx, |workbench, cx| {
                 let documents = workbench
                     .tab(pane, tab)
                     .map(|t| workbench.shown_documents(t))
                     .unwrap_or_default();
-                let outcome = workbench.request_close_composite_tab(pane, tab, composite);
+                let outcome = workbench.request_close_composite_tab(pane, tab, composite, cx);
                 let released = documents
                     .into_iter()
                     .filter(|document| workbench.view_count(*document) == 0)
@@ -705,8 +714,8 @@ impl KnotWindow {
             let TabSurfaceId::Terminal(session_id) = surface else {
                 unreachable!()
             };
-            let outcome = self.workbench.update(cx, |workbench, _| {
-                workbench.request_close_terminal_tab(pane, tab, session_id)
+            let outcome = self.workbench.update(cx, |workbench, cx| {
+                workbench.request_close_terminal_tab(pane, tab, session_id, cx)
             });
             if outcome.is_none() {
                 return Err(ProtectedCloseFailure::InvalidTarget);
@@ -722,18 +731,19 @@ impl KnotWindow {
             .read(cx)
             .get(document)
             .is_some_and(|document| document.is_dirty(cx));
-        let outcome = self.workbench.update(cx, |workbench, _| {
-            workbench.request_close_tab(pane, tab, document, document_is_dirty, open_view_count)
+        let outcome = self.workbench.update(cx, |workbench, cx| {
+            workbench.request_close_tab(pane, tab, document, document_is_dirty, open_view_count, cx)
         });
         let transition = match outcome {
             Some(CloseRequestOutcome::Closed(transition)) => transition,
             Some(CloseRequestOutcome::Pending(pending)) => self
                 .workbench
-                .update(cx, |workbench, _| {
+                .update(cx, |workbench, cx| {
                     workbench.resolve_pending_close(
                         pending,
                         CloseConfirmation::Close,
                         open_view_count,
+                        cx,
                     )
                 })
                 .unwrap(),

@@ -265,9 +265,9 @@ impl KnotWindow {
             return;
         }
         let view_id = instance.map(|instance| instance.instance_id(cx));
-        self.workbench.update(cx, |workbench, _| {
+        self.workbench.update(cx, |workbench, cx| {
             if let Some(frame) = workbench.tool_by_stable_id(stable_id) {
-                workbench.unregister_tool(frame);
+                workbench.unregister_tool(frame, cx);
             }
         });
         if let Some(view_id) = view_id {

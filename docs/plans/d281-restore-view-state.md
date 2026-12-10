@@ -59,10 +59,17 @@ startup), and the `workbench.restoreViewState` setting ([settings](../settings.m
 Nothing records or applies state yet; `recall`, `remember`, and `schedule`
 carry `#[allow(dead_code)]` until checkpoint 2 uses them.
 
-### 2. Record on close and apply on open
+### 2. Record on close and apply on open 🚧
 
 Deliverables: editor views of file documents record their state when they go
 away, and new tabs from ordinary opens apply it, both gated by the setting.
+
+Scope decisions: window close records in `KnotWindow::close_window`, before
+the window's documents go, and quit records in the Quit branch of protected
+closure; replacing a tab's document applies like an open; splits keep a fresh
+view. No positioned open exists yet, so the `file:line` case is tested as a
+position set after the open completes. Session replacement records through
+`remove_document_tabs` and has no dedicated test.
 
 **Implementation context:**
 - Apply: `Workbench::attach_editor` in `src/app/workbench.rs` is the one path

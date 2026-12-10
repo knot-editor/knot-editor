@@ -272,6 +272,12 @@ pub(crate) fn editor_folding(context: &SettingsScope, cx: &App) -> Folding {
     }
 }
 
+/// Whether a document in `context` remembers and restores its view state.
+pub(crate) fn workbench_restore_view_state(context: &SettingsScope, cx: &App) -> bool {
+    resolve(WORKBENCH_RESTORE_VIEW_STATE, context, cx, Value::as_bool)
+        .expect("workbench.restoreViewState is a native boolean setting")
+}
+
 /// What the editor gutter's fold lane shows.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub(crate) enum Folding {

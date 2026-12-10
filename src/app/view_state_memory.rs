@@ -6,11 +6,17 @@
 
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use gpui::{App, Global};
+use gpui::{App, Entity, Global};
 
 use knot_model::{editor::EditorViewState, state_database::KeyedStore};
 
-use super::record_store::StateDatabase;
+use super::{
+    documents::ApplicationDocuments,
+    editor::EditorView,
+    model::Buffer,
+    record_store::StateDatabase,
+    settings::{self, SettingsScope},
+};
 
 const VERSION: u32 = 1;
 /// How many files keep a remembered view state.
@@ -33,7 +39,6 @@ impl ApplicationViewStateMemory {
     }
 }
 
-#[allow(dead_code)]
 fn now() -> i64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -42,7 +47,6 @@ fn now() -> i64 {
 
 /// The state remembered for the file at `uri`; `None` when nothing is
 /// remembered or there is no memory.
-#[allow(dead_code)]
 pub(crate) fn recall(uri: &str, cx: &App) -> Option<EditorViewState> {
     let state = cx.try_global::<ApplicationViewStateMemory>()?;
     let recalled = state.store.get(uri)?;
@@ -51,7 +55,6 @@ pub(crate) fn recall(uri: &str, cx: &App) -> Option<EditorViewState> {
 }
 
 /// Remember the state a file's editor closed with.
-#[allow(dead_code)]
 pub(crate) fn remember(uri: &str, view: EditorViewState, cx: &App) {
     let Some(state) = cx.try_global::<ApplicationViewStateMemory>() else {
         return;
@@ -59,6 +62,40 @@ pub(crate) fn remember(uri: &str, view: EditorViewState, cx: &App) {
     state
         .database
         .schedule(state.store.put(uri, view, now(), CAPACITY));
+}
+
+/// The key of the file `model` holds, when it has one and its
+/// `workbench.restoreViewState` is on.
+fn file_key(model: &Entity<Buffer>, cx: &App) -> Option<String> {
+    let buffer = model.read(cx);
+    let identity = buffer.document()?;
+    let documents = cx.try_global::<ApplicationDocuments>()?.0.read(cx);
+    let uri = documents.document_by_identity(identity)?.resource_uri()?;
+    let scope = SettingsScope {
+        language: Some(super::languages::effective_language(buffer, cx)),
+        view: None,
+        document: Some(identity.to_string()),
+    };
+    settings::workbench_restore_view_state(&scope, cx).then(|| uri.to_string())
+}
+
+/// Remember the state of an editor of a file as it goes away.
+pub(crate) fn record(editor: &Entity<EditorView>, cx: &App) {
+    let view = editor.read(cx);
+    if let Some(key) = file_key(view.model(), cx) {
+        remember(&key, view.editor().read(cx).view_state(cx), cx);
+    }
+}
+
+/// Put a new editor of a file where the last editor of it left off.
+pub(crate) fn apply(editor: &Entity<EditorView>, cx: &mut App) {
+    let view = editor.read(cx);
+    let Some(state) = file_key(view.model(), cx).and_then(|key| recall(&key, cx)) else {
+        return;
+    };
+    view.editor()
+        .clone()
+        .update(cx, |editor, cx| editor.restore_view_state(state, cx));
 }
 
 #[cfg(test)]

@@ -71,7 +71,6 @@ impl StateDatabase {
     }
 
     /// Run a keyed store's debounced write once its delay passes.
-    #[allow(dead_code)]
     pub(crate) fn schedule(&self, write: Option<plain::DebouncedWrite>) {
         let Some(write) = write else {
             return;

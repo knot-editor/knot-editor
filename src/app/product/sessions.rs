@@ -497,7 +497,7 @@ fn commit(
             window.next_open_generation();
             window
                 .workbench
-                .update(cx, |workbench, _| workbench.remove_document_tabs());
+                .update(cx, |workbench, cx| workbench.remove_document_tabs(cx));
             window
                 .workbench
                 .read(cx)

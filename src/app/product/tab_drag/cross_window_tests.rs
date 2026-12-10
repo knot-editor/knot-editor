@@ -230,7 +230,7 @@ fn an_empty_center_takes_a_dropped_document(cx: &mut TestAppContext) {
     destination.update(cx, |window, cx| {
         window
             .workbench
-            .update(cx, |workbench, _| workbench.remove_document_tabs());
+            .update(cx, |workbench, cx| workbench.remove_document_tabs(cx));
         cx.notify();
     });
     settle(cx);

@@ -1152,6 +1152,9 @@ impl KnotWindow {
     /// Close the native window, which ends the window, or end a window
     /// without one.
     fn close_window(&mut self, cx: &mut Context<Self>) -> Result<(), ProtectedCloseFailure> {
+        // Ending the native window is deferred past the removal of the
+        // window's documents, which takes their resources.
+        self.workbench.read(cx).record_view_states(cx);
         let Some(native_window) = self.native_window else {
             self.end(cx);
             return Ok(());
@@ -1251,7 +1254,7 @@ impl KnotWindow {
                 for id in frames {
                     if let Some(frame) = this.workbench.read(cx).tool_by_stable_id(&id) {
                         this.workbench
-                            .update(cx, |workbench, _| workbench.unregister_tool(frame));
+                            .update(cx, |workbench, cx| workbench.unregister_tool(frame, cx));
                     }
                 }
             }));

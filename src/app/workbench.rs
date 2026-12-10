@@ -419,6 +419,30 @@ impl Workbench {
             .insert(presentation, PresentationView::Editor(editor));
     }
 
+    /// Attach the editor of a tab an ordinary open creates, placed where the
+    /// file's last editor left off.
+    fn attach_opened_editor(
+        &mut self,
+        presentation: PresentationId,
+        model: Entity<Buffer>,
+        cx: &mut Context<Self>,
+    ) {
+        self.attach_editor(presentation, model, cx);
+        if let Some(PresentationView::Editor(editor)) = self.views.get(&presentation) {
+            super::view_state_memory::apply(editor, cx);
+        }
+    }
+
+    /// Remember the view state of every editor tab, as the workbench goes
+    /// away.
+    pub(crate) fn record_view_states(&self, cx: &App) {
+        for view in self.views.values() {
+            if let PresentationView::Editor(editor) = view {
+                super::view_state_memory::record(editor, cx);
+            }
+        }
+    }
+
     fn show_breadcrumbs(&self, editor: &Entity<EditorView>, cx: &mut Context<Self>) {
         let roots = self.workspace_roots.clone();
         editor.update(cx, |editor, cx| editor.set_workspace_roots(roots, cx));
@@ -447,15 +471,20 @@ impl Workbench {
         }
     }
 
-    /// Drop the views whose presentation no tab or tool still shows.
-    fn drop_ended_views(&mut self) {
+    /// Drop the views whose presentation no tab or tool still shows,
+    /// remembering the view state of the editors among them.
+    fn drop_ended_views(&mut self, cx: &App) {
         let layout = &self.layout;
-        self.views.retain(|presentation, _| {
-            layout.tabs().any(|tab| tab.presentation() == *presentation)
+        self.views.retain(|presentation, view| {
+            let shown = layout.tabs().any(|tab| tab.presentation() == *presentation)
                 || layout
                     .tools()
                     .iter()
-                    .any(|tool| tool.presentation == *presentation)
+                    .any(|tool| tool.presentation == *presentation);
+            if !shown && let PresentationView::Editor(editor) = view {
+                super::view_state_memory::record(editor, cx);
+            }
+            shown
         });
     }
 
@@ -467,7 +496,7 @@ impl Workbench {
         cx: &mut Context<Self>,
     ) -> Option<TabId> {
         let tab = self.layout.open_tab_for_document(pane_id, document_id)?;
-        self.attach_editor(self.presentation_of(pane_id, tab), model, cx);
+        self.attach_opened_editor(self.presentation_of(pane_id, tab), model, cx);
         Some(tab)
     }
 
@@ -478,7 +507,7 @@ impl Workbench {
         cx: &mut Context<Self>,
     ) -> (PaneId, TabId) {
         let (pane, tab) = self.layout.open_document_in_center(document);
-        self.attach_editor(self.presentation_of(pane, tab), model, cx);
+        self.attach_opened_editor(self.presentation_of(pane, tab), model, cx);
         (pane, tab)
     }
 
@@ -494,8 +523,8 @@ impl Workbench {
         let opened = self
             .layout
             .open_preview_for_document(pane_id, document_id)?;
-        self.attach_editor(self.presentation_of(opened.0, opened.1), model, cx);
-        self.drop_ended_views();
+        self.attach_opened_editor(self.presentation_of(opened.0, opened.1), model, cx);
+        self.drop_ended_views(cx);
         Some(opened)
     }
 
@@ -508,8 +537,8 @@ impl Workbench {
         cx: &mut Context<Self>,
     ) -> (PaneId, TabId, Option<TabSurfaceId>) {
         let opened = self.layout.open_preview_in_center(document_id);
-        self.attach_editor(self.presentation_of(opened.0, opened.1), model, cx);
-        self.drop_ended_views();
+        self.attach_opened_editor(self.presentation_of(opened.0, opened.1), model, cx);
+        self.drop_ended_views(cx);
         opened
     }
 
@@ -527,8 +556,8 @@ impl Workbench {
         {
             return false;
         }
-        self.attach_editor(self.presentation_of(pane_id, tab_id), model, cx);
-        self.drop_ended_views();
+        self.attach_opened_editor(self.presentation_of(pane_id, tab_id), model, cx);
+        self.drop_ended_views(cx);
         true
     }
 
@@ -650,7 +679,7 @@ impl Workbench {
             self.presentation_of(pane, tab_id),
             PresentationView::Composite(view, target, subscriptions),
         );
-        self.drop_ended_views();
+        self.drop_ended_views(cx);
         (pane, tab_id, replaced)
     }
 
@@ -677,11 +706,12 @@ impl Workbench {
         pane_id: PaneId,
         tab_id: TabId,
         composite: CompositeViewId,
+        cx: &App,
     ) -> Option<layout::CloseTransition> {
         let transition = self
             .layout
             .request_close_composite_tab(pane_id, tab_id, composite);
-        self.drop_ended_views();
+        self.drop_ended_views(cx);
         transition
     }
 
@@ -722,14 +752,14 @@ impl Workbench {
         }
     }
 
-    pub(crate) fn unregister_tool(&mut self, id: ToolFrameId) {
+    pub(crate) fn unregister_tool(&mut self, id: ToolFrameId, cx: &App) {
         self.layout.unregister_tool(id);
-        self.drop_ended_views();
+        self.drop_ended_views(cx);
     }
 
-    pub(crate) fn remove_document_tabs(&mut self) -> Vec<DocumentId> {
+    pub(crate) fn remove_document_tabs(&mut self, cx: &App) -> Vec<DocumentId> {
         let removed = self.layout.remove_document_tabs();
-        self.drop_ended_views();
+        self.drop_ended_views(cx);
         removed
     }
 
@@ -740,6 +770,7 @@ impl Workbench {
         document_id: DocumentId,
         document_is_dirty: bool,
         open_view_count: usize,
+        cx: &App,
     ) -> Option<CloseRequestOutcome> {
         let outcome = self.layout.request_close_tab(
             pane_id,
@@ -748,7 +779,7 @@ impl Workbench {
             document_is_dirty,
             open_view_count,
         );
-        self.drop_ended_views();
+        self.drop_ended_views(cx);
         outcome
     }
 
@@ -757,11 +788,12 @@ impl Workbench {
         pane_id: PaneId,
         tab_id: TabId,
         session_id: TerminalSessionId,
+        cx: &App,
     ) -> Option<layout::CloseTransition> {
         let transition = self
             .layout
             .request_close_terminal_tab(pane_id, tab_id, session_id);
-        self.drop_ended_views();
+        self.drop_ended_views(cx);
         transition
     }
 
@@ -770,11 +802,12 @@ impl Workbench {
         pending: layout::PendingClose,
         confirmation: CloseConfirmation,
         open_view_count: usize,
+        cx: &App,
     ) -> Option<layout::CloseTransition> {
         let transition = self
             .layout
             .resolve_pending_close(pending, confirmation, open_view_count);
-        self.drop_ended_views();
+        self.drop_ended_views(cx);
         transition
     }
 
@@ -843,7 +876,7 @@ impl Workbench {
         let installed = self
             .layout
             .arrange(arrangement.map(&mut ArrangedTab::split));
-        self.drop_ended_views();
+        self.drop_ended_views(cx);
         for (presentation, view) in installed {
             if let Some(view) = view {
                 let view = view.create(cx);
@@ -956,7 +989,7 @@ mod tests {
                 .unwrap()
                 .downgrade();
             let outcome = workbench
-                .request_close_tab(pane, second_tab, second, false, 1)
+                .request_close_tab(pane, second_tab, second, false, 1, cx)
                 .unwrap();
             assert!(matches!(outcome, CloseRequestOutcome::Closed(_)));
             assert_eq!(workbench.focused_pane().unwrap().active_tab_id(), first_tab);
@@ -987,7 +1020,7 @@ mod tests {
         let workbench = cx.new(|_| Workbench::empty());
         let tree = cx.new(|cx| crate::app::tree_view::TreeView::new("example.tool", "1", cx));
         let weak = tree.downgrade();
-        workbench.update(cx, |workbench, _| {
+        workbench.update(cx, |workbench, cx| {
             let id = workbench.register_tool(
                 "example.tool",
                 "Tool",
@@ -1004,7 +1037,7 @@ mod tests {
             workbench.show_tool(id).unwrap();
             assert!(workbench.hide_tool(id));
             assert!(workbench.tool_content(id).is_some());
-            workbench.unregister_tool(id);
+            workbench.unregister_tool(id, cx);
             assert!(workbench.tool_content(id).is_none());
         });
         settle(cx);

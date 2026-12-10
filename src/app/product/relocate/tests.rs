@@ -344,7 +344,7 @@ fn terminal_moves_within_window_then_hands_off_into_existing_window(cx: &mut Tes
     })
     .unwrap();
     source.update(cx, |window, cx| {
-        window.workbench.update(cx, |workbench, _| {
+        window.workbench.update(cx, |workbench, cx| {
             let pane = workbench.focused_pane().unwrap();
             let pane_id = pane.id();
             let document_tab = pane
@@ -354,7 +354,7 @@ fn terminal_moves_within_window_then_hands_off_into_existing_window(cx: &mut Tes
                 .unwrap()
                 .id();
             workbench
-                .request_close_tab(pane_id, document_tab, document, false, 2)
+                .request_close_tab(pane_id, document_tab, document, false, 2, cx)
                 .unwrap();
         })
     });
