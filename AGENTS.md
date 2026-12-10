@@ -13,7 +13,7 @@ do.
 
 Knot is building the real product: correctness comes first, and when a
 feature needs a new core component we build it rather than bend a cheaper,
-ill-fitting surface, or "deferring". Every completed
+ill-fitting surface. Every completed
 slice needs automated tests that cover its model, lifecycle, command, and
 persistence paths, so later changes can't silently break it. Prefer focused
 tests, and add UI or integration tests only when a lower boundary can't check
@@ -50,6 +50,11 @@ command names freely, with no migrations or compatibility shims.
 - Assume the user knows the rules, and don't restate them or the user's
   instructions.
 
+- If a feature needs something the API, native layer, or a package lacks (a
+  layout property, a tree option, a hook), never work around it with a hack
+  such as a blank label, a magic constant, or abusing another feature. Stop and
+  ask "should we build X?" with a proposed design, then wait. This applies even
+  when the gap looks tiny.
 - Never create a git worktree (directly or through options like
   `isolation: "worktree"`) without explicit approval.
 - When executing multiple steps or tasks, commit each logical step as soon as
