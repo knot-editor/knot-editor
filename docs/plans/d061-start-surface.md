@@ -165,24 +165,20 @@ in `knot.d.ts` and the tree paragraph in
 `src/app/product/tests/empty_center.rs`. Colors are checked through the
 style table only, since the test platform exposes no painted colors.
 
-### 7. Text attributes 🚧
+### 7. Text attributes ✅
 
-Scope decision: editor rows keep one line height, so read-only buffers take
-no text size; the title is a sized label in a controls member instead.
-
-Deliverables: `fontWeight` and `fontStyle` on decorations, replacing the
-`bold` style; tree labels given as styled pieces (color key, weight, slant,
-underline) for any tree; control labels with a `size` and the same text
-style. See `TextStyle`, `TextPiece`, `Decoration`, `TreeItem`, and
-`CompositeControlLabel` in `knot.d.ts`.
-
-Validation: style resolution in `knot-model/src/theme.rs`, layering in
-`src/app/editor/tests.rs` and `src/app/tree_view/tests.rs`, the host boundary
-in `src/app/extensions/host/engine_tests.rs`, and a paint check of a large
-light title above a tree of styled labels in
-`src/app/product/tests/empty_center.rs`.
-
-Review gate: `just check`, then the Try: command in post-init.js.
+Done: editor rows keep one line height, so read-only buffers take no text
+size; a title is a control label with a `size`. Decorations take
+`fontWeight` and `fontStyle` in place of the `bold` style, tree labels may be
+styled pieces, and control labels take a size and the same text style (see
+`TextStyle`, `TextPiece`, `Decoration`, `TreeItem`, and
+`CompositeControlLabel` in `knot.d.ts`, the tree paragraph in
+[semantic UI](../architecture/semantic-ui.md), and controls in
+[workbench and lifecycle](../architecture/workbench-and-lifecycle.md)). Tests
+in `crates/knot-model/src/theme.rs`, `src/app/editor/tests.rs`,
+`src/app/tree_view/tests.rs`, `src/app/extensions/host/engine_tests.rs`, and
+`src/app/product/tests/empty_center.rs`; the paint check compares bounds
+only.
 
 ### 8. `@knot/start` rebuild
 
