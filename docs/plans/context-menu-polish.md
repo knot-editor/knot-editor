@@ -55,26 +55,13 @@ Menu rows show the command's icon, label, and key caps through
 from `src/app/keycaps.rs`. Native commands use the icons added to
 `NATIVE_ICONS` (`edit.*`, `tab.close`, `split.*`).
 
-### 3. Grouped tree menus 🚧
+### 3. Grouped tree menus ✅
 
-- `TreeAction` gains `group` and `order` (protocol, `knot.d.ts`, the
-  `@knot/vcs` contract that forwards actions).
-- `TreeView::open_context_menu` sorts and groups actions and builds through
-  the shared builder, keeping the running spinner entry; each entry shows the
-  action's icon, else its command's, and the command's key caps for the
-  tree's view kind.
-- Tests: model or tree test for action ordering and separators; extend
-  `src/app/product/tests/tree_context_menu.rs` for icons, key caps, and groups.
-
-**Implementation context:** `src/app/tree_view.rs` (`open_context_menu`,
-`actions_for_row`), `crates/knot-protocol/src/lib.rs` (tree action),
-`extensions/@knot/vcs/src/contract.ts` and `rows.ts`,
-`src/app/product/tests/tree_context_menu.rs`.
-
-**Review gate:** `just check`, then right-click rows in the explorer and the
-changes view.
-
-**Model:** Sonnet.
+Tree actions carry `group` and `order`, sorted and separated like the other
+menus, and each row shows the action's icon (else its command's) and the
+command's key caps through `MenuRow`. Groups use gpui-component's own
+separator, which is faint in dark themes; a custom separator can't be compact
+because the library gives every custom row a minimum height.
 
 ### 4. Review command icons
 
