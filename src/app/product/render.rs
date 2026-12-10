@@ -65,15 +65,35 @@ impl KnotWindow {
         let center = workbench.center().cloned();
         let center = match center {
             Some(layout) => self.render_layout(&layout, cx),
-            None => div()
-                .id("empty-center")
-                .debug_selector(|| "empty-center".to_owned())
-                .track_focus(&self.empty_focus)
-                .relative()
-                .size_full()
-                .children(self.shown_empty_center(cx).cloned())
+            None => {
+                let shown = self.shown_empty_center(cx).cloned();
+                let blank = div()
+                    .id("empty-center")
+                    .debug_selector(|| "empty-center".to_owned())
+                    .relative()
+                    .size_full();
+                // A click on the registered view's blank parts focuses its
+                // focused view, as a click on its rows does.
+                match shown {
+                    Some(layout) => blank
+                        .on_mouse_down(
+                            MouseButton::Left,
+                            cx.listener(|this, _, window, cx| {
+                                this.focus_empty_center(cx);
+                                if let Some(layout) = this.shown_empty_center(cx) {
+                                    let handle = layout.focus_handle(cx);
+                                    if !handle.contains_focused(window, cx) {
+                                        window.focus(&handle, cx);
+                                    }
+                                }
+                            }),
+                        )
+                        .child(layout),
+                    None => blank.track_focus(&self.empty_focus),
+                }
                 .child(self.empty_center_drag_geometry())
-                .into_any_element(),
+                .into_any_element()
+            }
         };
         let mut docks = [None, None, None];
         for (dock, shown) in DockLocation::ALL.into_iter().zip(sides) {

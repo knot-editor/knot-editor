@@ -727,6 +727,29 @@ fn a_spacer_takes_space_and_is_passed_over_by_arrows(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn a_click_on_a_blank_part_of_the_empty_center_view_focuses_its_view(cx: &mut TestAppContext) {
+    let fixture = start(cx);
+    run(&fixture, "center.spacer", cx);
+    close_tab(&fixture.window, fixture.native_window, cx);
+    cx.refresh().unwrap();
+    settle(cx);
+    let view = center(&fixture.window, cx);
+    let handle = cx.read(|cx| view.read(cx).leaves()[0].focus_handle(cx));
+    cx.update_window(fixture.native_window, |_, window, cx| window.blur(cx))
+        .unwrap();
+    assert!(!focused(&handle, fixture.native_window, cx));
+    let mut visual = VisualTestContext::from_window(fixture.native_window, cx);
+    let area = visual.debug_bounds("empty-center").unwrap();
+    // The spacer above the tree.
+    visual.simulate_click(
+        gpui::point(area.left() + gpui::px(10.), area.top() + gpui::px(10.)),
+        Modifiers::default(),
+    );
+    settle(&mut visual);
+    assert!(focused(&handle, fixture.native_window, cx));
+}
+
+#[gpui::test]
 fn arrows_cross_the_trees_of_a_continuous_column(cx: &mut TestAppContext) {
     use crate::app::tree_view::TreeView;
     use crate::app::view_layout::Leaf;
