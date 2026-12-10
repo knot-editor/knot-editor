@@ -28,7 +28,6 @@ point.
 
 ## Next up
 
-- D281 — Restore a file's view state when it reopens
 - docs/plans/context-menu-polish.md
 - docs/plans/git-ui-polish.md
 - D263 — Project badges in Open Recent
@@ -152,14 +151,6 @@ hold the analyses that support some items.
 ## Features
 
 ### Workspace, projects, and files
-
-- **D281 — Restore a file's view state when it reopens** 🚧
-  - Depends on: none
-  - Description: Reopening a closed file starts at its top with no folds;
-    only hot exit and Reopen Closed Tab restore an editor's selection,
-    scroll, and folds. Remember them per file and restore them on every
-    open, behind a setting that defaults to on.
-    [Plan](plans/d281-restore-view-state.md).
 
 - **D263 — Project badges in Open Recent**
   - Depends on: none
