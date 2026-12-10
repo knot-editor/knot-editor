@@ -13,7 +13,7 @@ Every item has the same shape:
 - **Description** says what is missing today and when it becomes worth doing,
   then what to build.
 
-The next unused ID is **D280**, and for bugs **B005**; take it for a new item and bump this line.
+The next unused ID is **D281**, and for bugs **B005**; take it for a new item and bump this line.
 
 Each section is ordered so that an item comes after the items it depends on,
 wherever the sections allow it. Items with no dependencies are ordered by
@@ -28,6 +28,7 @@ point.
 
 ## Next up
 
+- docs/plans/git-ui-polish.md
 - D263 — Project badges in Open Recent
 - D278 — Optional dependencies that are not installed
 - D276 — Windows test parity
@@ -461,6 +462,13 @@ These build on [version control](architecture/version-control.md).
     or the staged text; nothing shows the last commit against the staged text
     alone. Do it when reviewing exactly what a commit will contain needs more
     than dimmed staged hunks: a third base, both sides read-only.
+
+- **D280 — Commit to several repositories at once**
+  - Depends on: none
+  - Description: The commit panel commits one repository. Do it if a change
+    spanning repositories becomes common: one message committed to every
+    repository with staged changes, with per-file inclusion, as JetBrains'
+    commit dialog does.
 
 ### Package manager
 
