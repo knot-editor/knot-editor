@@ -31,7 +31,7 @@ async function provide(id: string, title: string, rows: () => { label: string; d
 }
 
 async function sections() {
-  const roots = (await host.treeItems(TREE_ID, window)).filter((root) => root.kind === "group");
+  const roots = (await host.treeItems(TREE_ID, window)).filter((root) => root.kind === "group" && root.id !== "project");
   return Promise.all(
     roots.map(async (root) => [root.label, (await host.treeItems(TREE_ID, window, root.id)).map((item) => item.label)] as const),
   );

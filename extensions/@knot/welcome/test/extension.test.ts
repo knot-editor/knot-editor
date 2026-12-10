@@ -62,6 +62,7 @@ test("a window with a project shows it first in the tree", async () => {
   await start();
   const window = host.openWindow({ roots: ["file:///work/app/"] });
   const roots = await host.treeItems(TREE_ID, window);
-  assert.deepEqual(roots.map((item) => item.label), ["app", "Commands"]);
-  assert.equal(roots[0]!.description, "/work/app");
+  assert.deepEqual(roots.map((item) => item.label), ["Current Project", "Commands"]);
+  const [project] = await host.treeItems(TREE_ID, window, roots[0]!.id);
+  assert.deepEqual([project!.label, project!.description], ["app", "/work/app"]);
 });

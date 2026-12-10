@@ -33,21 +33,28 @@ export function projectItem(roots: readonly string[]): TreeItem | null {
   if (root === undefined) return null;
   const path = decodeURIComponent(root.replace(/^file:\/\//, "")).replace(/\/+$/, "");
   return {
-    id: "project",
+    id: "project/root",
     label: path.slice(path.lastIndexOf("/") + 1) || path,
     description: path,
-    icon: "folder",
-    iconColor: "text.accent",
+    bold: true,
     collapsibleState: "none",
     selectable: false,
   };
 }
 
 /** The children of `parentId` in the tree of `sections`; null asks for the
- * window's project row, if any, then the section groups. */
+ * window's "Current Project" group, if it has a project, then the section
+ * groups. */
 export function treeItems(sections: readonly Section[], parentId: string | null, project: TreeItem | null = null): TreeItem[] {
   if (parentId === null) {
-    return [...(project === null ? [] : [project]), ...sections.map((section): TreeItem => ({
+    const group: TreeItem = {
+      id: "project",
+      label: "Current Project",
+      kind: "group",
+      collapsibleState: "expanded",
+      selectable: false,
+    };
+    return [...(project === null ? [] : [group]), ...sections.map((section): TreeItem => ({
       id: section.id,
       label: section.title,
       kind: "group",
@@ -55,6 +62,7 @@ export function treeItems(sections: readonly Section[], parentId: string | null,
       selectable: false,
     }))];
   }
+  if (parentId === "project") return project === null ? [] : [project];
   const section = sections.find((candidate) => candidate.id === parentId);
   return (section?.rows ?? []).map((row, index) => ({
     id: `${parentId}/${index}`,

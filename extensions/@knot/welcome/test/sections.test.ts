@@ -35,13 +35,15 @@ test("the roots are expanded groups, and a group's rows run their command", () =
   assert.deepEqual(treeItems([commands], "missing"), []);
 });
 
-test("the project row names the first root's folder with its path, ahead of the sections", () => {
+test("the project row names the first root's folder with its path, under its own group", () => {
   assert.equal(projectItem([]), null);
   const project = projectItem(["file:///Users/me/My%20Project/"])!;
   assert.deepEqual(
-    [project.label, project.description, project.icon, project.selectable],
-    ["My Project", "/Users/me/My Project", "folder", false],
+    [project.label, project.description, project.bold, project.selectable],
+    ["My Project", "/Users/me/My Project", true, false],
   );
-  assert.deepEqual(treeItems([commands], null, project).map((item) => item.id), ["project", "commands"]);
-  assert.deepEqual(treeItems([commands], null).map((item) => item.id), ["commands"]);
+  const ids = (items: { id: string }[]) => items.map((item) => item.id);
+  assert.deepEqual(ids(treeItems([commands], null, project)), ["project", "commands"]);
+  assert.deepEqual(ids(treeItems([commands], "project", project)), ["project/root"]);
+  assert.deepEqual(ids(treeItems([commands], null)), ["commands"]);
 });
