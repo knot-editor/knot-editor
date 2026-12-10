@@ -12,7 +12,7 @@ import type { CommandContext } from "knot";
 import { workspace } from "./contract.js";
 import { actionRows, buffersRows, filesRows, listProvider } from "./lists.js";
 import { recordActive } from "./recent.js";
-import { OPEN_FILE } from "./startSection.js";
+import { OPEN_FILE } from "./welcomeSection.js";
 import { searchEverywhere } from "./searchEverywhere.js";
 import { ALL_TAB, RECENT_TABS, clearRecent, recentRows } from "./openRecent.js";
 

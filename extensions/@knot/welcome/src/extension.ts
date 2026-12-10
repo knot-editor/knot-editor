@@ -1,20 +1,20 @@
-// The bundled start surface: a tree of sections shown in the empty center of
+// The bundled welcome surface: a tree of sections shown in the empty center of
 // every window, rebuilt when the settings change.
 import { commands, icons, settings, workbench, workspaces } from "knot";
 import type { CompositeGroup, ViewRegistration, WindowTarget } from "knot";
-import { start as startContract } from "./contract.js";
+import { welcome as welcomeContract } from "./contract.js";
 import { createProviders } from "./providers.js";
 import { orderSections, RUN, treeItems } from "./sections.js";
 import type { Section } from "./sections.js";
 import { COMMANDS, defineSettings, ROWS, SECTIONS } from "./settings.js";
 
-export const TREE_ID = "start.tree";
-export const VIEW_ID = "start.surface";
+export const TREE_ID = "welcome.tree";
+export const VIEW_ID = "welcome.surface";
 
-/** The icon of the commands the start surface knows; others show none. */
+/** The icon of the commands the welcome surface knows; others show none. */
 const ICONS: Record<string, string> = {
-  "workspace.search-everywhere": "start.search",
-  "workbench.show-command-palette": "start.palette",
+  "workspace.search-everywhere": "welcome.search",
+  "workbench.show-command-palette": "welcome.palette",
   "file.new": "file",
   "file.open": "folder",
   "projects.open": "folder",
@@ -59,12 +59,12 @@ function surfaceLayout(tree: ViewRegistration): CompositeGroup {
 
 export async function start() {
   await defineSettings();
-  await icons.define("start.search", { lucide: "search" });
-  await icons.define("start.palette", { lucide: "command" });
+  await icons.define("welcome.search", { lucide: "search" });
+  await icons.define("welcome.palette", { lucide: "command" });
   const providers = createProviders();
   const tree: ViewRegistration = await workbench.registerView({
     id: TREE_ID,
-    title: "Start",
+    title: "Welcome",
     embedded: true,
     content: {
       kind: "tree",
@@ -76,7 +76,7 @@ export async function start() {
   });
   const surface = await workbench.registerView({
     id: VIEW_ID,
-    title: "Start",
+    title: "Welcome",
     content: { kind: "layout" },
     placement: { location: "emptyCenter" },
   });
@@ -92,7 +92,7 @@ export async function start() {
   const invalidate = async (window?: WindowTarget) => {
     await tree.invalidate(null, window).catch(() => {});
   };
-  await startContract.serve({
+  await welcomeContract.serve({
     register: ({ id, title }) => {
       providers.register(id, title);
       return invalidate();

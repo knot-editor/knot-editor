@@ -6,7 +6,7 @@ fn main() {
         "word-highlight",
         "words",
         "search-everywhere",
-        "start",
+        "welcome",
         "search",
         "explorer",
         "outline",

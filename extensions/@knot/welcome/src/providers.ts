@@ -1,4 +1,4 @@
-// The sections other packages announce through the `start` contract. Their
+// The sections other packages announce through the `welcome` contract. Their
 // rows are pulled per window; a section whose call fails is left out, and
 // one whose provider is gone is forgotten.
 import { sectionContract } from "./contract.js";

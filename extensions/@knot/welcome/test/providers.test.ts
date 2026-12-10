@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 import { commands, settings } from "knot";
 import * as host from "knot/testing";
-import { sectionContract, start as startContract } from "../src/contract.js";
+import { sectionContract, welcome as welcomeContract } from "../src/contract.js";
 import { start, TREE_ID } from "../src/extension.js";
 
 const ROOT = "file:///work/app";
@@ -27,7 +27,7 @@ async function provide(id: string, title: string, rows: () => { label: string; d
       return rows();
     },
   });
-  await (await startContract.client()).register({ id, title });
+  await (await welcomeContract.client()).register({ id, title });
 }
 
 async function sections() {
@@ -45,10 +45,10 @@ test("a provider's section follows the commands, with the window's roots asked f
   assert.equal(row!.description, "src");
 });
 
-test("start.sections orders providers' sections and an empty one is left out", async () => {
+test("welcome.sections orders providers' sections and an empty one is left out", async () => {
   await provide("recent", "Recent Files", () => [{ label: "a.ts", command: "open" }]);
   await provide("none", "Nothing", () => []);
-  await settings.set("start.sections", ["recent"]);
+  await settings.set("welcome.sections", ["recent"]);
   assert.deepEqual((await sections()).map(([title]) => title), ["Recent Files", "Commands"]);
 });
 
@@ -59,7 +59,7 @@ test("a section whose call fails is dropped, and a change invalidates the tree",
     return [{ label: "a.ts", command: "open" }];
   });
   const before = host.view(TREE_ID).invalidations;
-  await (await startContract.client()).changed("recent");
+  await (await welcomeContract.client()).changed("recent");
   assert.ok(host.view(TREE_ID).invalidations > before);
   fail = true;
   assert.deepEqual((await sections()).map(([title]) => title), ["Commands"]);
@@ -71,11 +71,11 @@ test("a window's tabs changing invalidates the tree", async () => {
   assert.ok(host.view(TREE_ID).invalidations > before);
 });
 
-test("providers are asked for as many rows as start.rows allows", async () => {
+test("providers are asked for as many rows as welcome.rows allows", async () => {
   await provide("recent", "Recent Files", () => []);
   await sections();
   assert.equal(limits.at(-1), 5);
-  await settings.set("start.rows", 2);
+  await settings.set("welcome.rows", 2);
   await sections();
   assert.equal(limits.at(-1), 2);
 });

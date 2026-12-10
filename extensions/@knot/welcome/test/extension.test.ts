@@ -52,7 +52,7 @@ test("a row's command runs the command it stands for, without the tree's gesture
 test("changing the settings invalidates the tree", async () => {
   await start();
   const before = host.view(TREE_ID).invalidations;
-  await settings.set("start.commands", ["file.open"]);
+  await settings.set("welcome.commands", ["file.open"]);
   assert.ok(host.view(TREE_ID).invalidations > before);
   const { children } = await rows();
   assert.deepEqual(children.map((item) => item.label), ["Open…"]);

@@ -5,7 +5,7 @@
   "version": "0.1.0",
   "main": "dist/main.js",
   "contract": "dist/contract.js",
-  "optional": ["@knot/start"],
+  "optional": ["@knot/welcome"],
   "displayName": "Search Everywhere",
   "description": "Open a file of the window's roots by typing part of its path, or one of the recently active files. Search Everywhere finds buffers, files, and commands.",
   "author": "Knot",

@@ -37,7 +37,7 @@ Rejected alternatives:
 - A native start surface with a native commands list. It would make the core
   a special surface.
 
-### `@knot/start`
+### `@knot/welcome`
 
 A new bundled package in `knot-ext-workbench` owns the surface: a centered
 column with a header of styled labels and one embedded tree per section
@@ -49,19 +49,19 @@ and layout): a large light title, muted uppercase section titles,
 icon slot, dimmed detail, keycap chips for bindings, soft row selection. It
 owns the section contract and two settings:
 
-- `start.commands`: the command names of the Commands section, which `start`
+- `welcome.commands`: the command names of the Commands section, which `welcome`
   contributes itself. They are shown with their bindings through
   `commands.list`.
-- `start.sections`: section order. Unlisted sections follow the listed ones.
+- `welcome.sections`: section order. Unlisted sections follow the listed ones.
 
 ### Section contract
 
 The contract follows `@knot/vcs`'s backend pattern. A provider announces a
-section ID through `start`'s client contract and serves
-`sectionContract(id)`. `start` pulls rows from it per window. A row is a label,
+section ID through `welcome`'s client contract and serves
+`sectionContract(id)`. `welcome` pulls rows from it per window. A row is a label,
 a detail, a command, and its arguments, shown as one tree. A failed call drops that section, which
-also covers a provider that unloaded. Providers depend on `@knot/start`
-optionally, so disabling `start` disables nothing else.
+also covers a provider that unloaded. Providers depend on `@knot/welcome`
+optionally, so disabling `welcome` disables nothing else.
 
 - **Recent Files**: `@knot/search-everywhere`, which owns the recent-files
   history, limited to the window's roots as in Open Recent.
@@ -77,7 +77,7 @@ optionally, so disabling `start` disables nothing else.
 
 ## Deferred decisions
 
-- Row limits per section and the default `start.commands` list. Picked in
+- Row limits per section and the default `welcome.commands` list. Picked in
   checkpoint 3 and checkpoint 5 from how the surface looks.
 - Whether the surface shows a title or an empty-state line when every section
   is empty.
@@ -107,13 +107,13 @@ in the empty center go through the same paths untested. The gpui test
 platform reports no focus on clicks, so click-to-focus was checked in the
 app. 
 
-### 3. `@knot/start` with the Commands section ✅
+### 3. `@knot/welcome` with the Commands section ✅
 
-Done: the bundled `@knot/start` shows a per-window read-only Markdown buffer
-in the empty center with the Commands section from `start.commands` and the
-`start.sections` order; rows run their command. Tests in
-`extensions/@knot/start/test` and
-`crates/knot-ext-workbench/tests/workbench/start.rs`. A line action given by
+Done: the bundled `@knot/welcome` shows a per-window read-only Markdown buffer
+in the empty center with the Commands section from `welcome.commands` and the
+`welcome.sections` order; rows run their command. Tests in
+`extensions/@knot/welcome/test` and
+`crates/knot-ext-workbench/tests/workbench/welcome.rs`. A line action given by
 name runs with null arguments, which native commands require. The plain
 Markdown text looks bare (raw `#` markers, ragged key column, no icons), so
 checkpoint 4 tries a tree layout.
@@ -124,7 +124,7 @@ The tree layout was tried and rejected: it stretched across the center with
 default row styling. The target look is the HTML mockup next to this plan: a
 centered column, a styled header, and sections that are trees. Checkpoints 4
 to 7 add the generic pieces it needs to layouts, trees, and read-only buffers,
-then checkpoint 8 rebuilds `@knot/start`. Other editors give extensions rich
+then checkpoint 8 rebuilds `@knot/welcome`. Other editors give extensions rich
 buffers (Emacs text properties, Neovim extmarks, Sublime phantoms) or web
 views, never a general element tree, so no new element system.
 
@@ -180,9 +180,9 @@ in `crates/knot-model/src/theme.rs`, `src/app/editor/tests.rs`,
 `src/app/product/tests/empty_center.rs`; the paint check compares bounds
 only.
 
-### 8. `@knot/start` rebuild ✅
+### 8. `@knot/welcome` rebuild ✅
 
-Done: `@knot/start` renders a centered continuous column with a large light
+Done: `@knot/welcome` renders a centered continuous column with a large light
 title, a muted tagline, and one comfortable tree of sections with key chips
 and accent icons. Every default command has an icon, defined by the package
 where none is native.
@@ -192,7 +192,7 @@ where none is native.
 Done: a `spacer` layout member, `{ type: "spacer", size }` (see
 `CompositeLayoutSpacer` in `knot.d.ts` and the connector paragraph in
 [workbench and lifecycle](../architecture/workbench-and-lifecycle.md)). It is
-refused with a key, focus, `fit`, in `tabs`, a popover, or a zone. `@knot/start`
+refused with a key, focus, `fit`, in `tabs`, a popover, or a zone. `@knot/welcome`
 uses one for its top margin. A click on the empty center view's blank parts now
 focuses its focused view. Tests in `src/app/view_layout.rs`,
 `src/app/extensions/host/composites.rs`, and
@@ -200,14 +200,14 @@ focuses its focused view. Tests in `src/app/view_layout.rs`,
 
 ### 10. Section contract and Recent Files ✅
 
-Done: `@knot/start`'s contract module (`start.register`, `start.changed`,
+Done: `@knot/welcome`'s contract module (`welcome.register`, `welcome.changed`,
 `sectionContract(id).rows({ roots, limit })`) and `@knot/search-everywhere`'s
-Recent Files section, capped by `start.rows`. A window's tree refreshes when
+Recent Files section, capped by `welcome.rows`. A window's tree refreshes when
 its tabs or roots change. An optional dependency must still be installed to
 load (D278), so tests that load `@knot/search-everywhere` also load
-`@knot/start`.
+`@knot/welcome`.
 
-### 11. Rename `@knot/start`
+### 11. Rename `@knot/start` 🚧
 
 The name reads badly as a settings prefix (`start.commands`, `start.sections`,
 `start.rows`) and as a verb. Candidate: `@knot/welcome`, as VS Code and
@@ -231,7 +231,7 @@ renamed settings in the settings file.
 
 Uses `optional` dependencies.
 
-Deliverables: `@knot/projects` optionally depends on `start` and serves Recent
+Deliverables: `@knot/projects` optionally depends on `welcome` and serves Recent
 Projects: projects other than the window's own, by recency. A row opens the
 project as the picker's Enter does. Projects whose folders are gone are left
 out. Documentation: the start surface in the architecture references and the
@@ -246,7 +246,7 @@ and open the other project from the surface.
 **Implementation context:** the project registry and recency in
 `extensions/@knot/projects/src/registry.ts` and the picker's rows and open
 action in `src/picker.ts` and `src/switch.ts`. The package has no contract
-module yet: add one to its `knot.jsonc` only if serving `start`'s section
+module yet: add one to its `knot.jsonc` only if serving `welcome`'s section
 needs it. Docs: `docs/architecture/workbench-and-lifecycle.md` (the empty
 center paragraph) and `docs/decisions/workbench-and-lifecycle.md`.
 

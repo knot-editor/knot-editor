@@ -1,13 +1,13 @@
-// What `@knot/start` defines for packages that add a section to the start
+// What `@knot/welcome` defines for packages that add a section to the welcome
 // surface, in both directions because no callbacks cross a contract and
 // `client()` binds only the latest registration. A provider imports this
-// module from "@knot/start" and lists `@knot/start` in its manifest's
+// module from "@knot/welcome" and lists `@knot/welcome` in its manifest's
 // `optional`. This module is pure schema code, so it imports only
 // "knot/contract".
 import { defineContract, s } from "knot/contract";
 
-/** Served by `@knot/start`, called by providers. */
-export const start = defineContract("start", {
+/** Served by `@knot/welcome`, called by providers. */
+export const welcome = defineContract("welcome", {
   /** Announces the section `id`, titled `title`, whose `sectionContract(id)` the caller serves. */
   register: s.fn(s.object({ id: s.string(), title: s.string() }), s.void()),
   /** The section's rows changed, so the surfaces pull them again. */
@@ -33,7 +33,7 @@ function defineSection(id: string) {
 
 /**
  * The contract of the section `id`, served by its provider and called by
- * `@knot/start`. The same `id` yields the same contract.
+ * `@knot/welcome`. The same `id` yields the same contract.
  */
 export function sectionContract(id: string) {
   if (typeof id !== "string" || id === "") throw new TypeError("sectionContract requires a section ID");

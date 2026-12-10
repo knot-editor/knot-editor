@@ -1,11 +1,11 @@
-import { sectionContract, start as startSurface } from "@knot/start";
+import { sectionContract, welcome as welcomeSurface } from "@knot/welcome";
 import { start } from "./extension.js";
-import { SECTION, startRows, TITLE } from "./startSection.js";
+import { SECTION, welcomeRows, TITLE } from "./welcomeSection.js";
 
 await start();
-await sectionContract(SECTION).serve({ rows: ({ roots, limit }) => startRows(roots, limit) });
+await sectionContract(SECTION).serve({ rows: ({ roots, limit }) => welcomeRows(roots, limit) });
 try {
-  await (await startSurface.client()).register({ id: SECTION, title: TITLE });
+  await (await welcomeSurface.client()).register({ id: SECTION, title: TITLE });
 } catch {
-  // `@knot/start` is disabled or failed.
+  // `@knot/welcome` is disabled or failed.
 }

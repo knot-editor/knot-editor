@@ -1170,7 +1170,7 @@ await commands.register("try.diff", async () => {{
     let packages: &'static [knot_bundled::BundledSource] = Box::leak(packages.into_boxed_slice());
     let product = TestProduct::launch_with_post_init(packages, &post_init, cx);
     let window = product.active_window(cx);
-    // An open document, so the start surface does not hold the empty center.
+    // An open document, so the welcome surface does not hold the empty center.
     let directory = resolved_tempdir();
     std::fs::write(directory.path().join("file.txt"), "text").unwrap();
     window.open_path(&directory.path().join("file.txt"), cx);
@@ -1690,7 +1690,7 @@ fn vim_and_requirements() -> Vec<knot_bundled::BundledSource> {
             .manifest
             .contains("\"name\": \"@knot/search-everywhere\"")
             || package.manifest.contains("\"name\": \"@knot/bookmarks\"")
-            || package.manifest.contains("\"name\": \"@knot/start\"")
+            || package.manifest.contains("\"name\": \"@knot/welcome\"")
     }));
     packages
 }

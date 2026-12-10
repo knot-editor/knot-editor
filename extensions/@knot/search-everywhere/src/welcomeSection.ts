@@ -1,4 +1,4 @@
-// The Recent Files section of the start surface: the files of the window's
+// The Recent Files section of the welcome surface: the files of the window's
 // roots that were active last, each opening in the window.
 import { recentIn } from "./recent.js";
 
@@ -8,7 +8,7 @@ export const TITLE = "Recent Files";
 export const OPEN_FILE = "workspace.open-file";
 
 /** At most `limit` rows for a window with these `roots`: the file's name, and its folder below the root. */
-export async function startRows(roots: readonly string[], limit: number) {
+export async function welcomeRows(roots: readonly string[], limit: number) {
   const recent = (await recentIn(roots, null)).slice(0, limit);
   return recent.map((file) => {
     const cut = file.path.lastIndexOf("/");
