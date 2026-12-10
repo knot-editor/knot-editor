@@ -1333,7 +1333,6 @@ impl TreeView {
         self.action_focus = None;
         let tree = cx.entity().downgrade();
         let focus = self.focus.clone();
-        let labels = crate::app::product::KnotWindow::command_labels(cx);
         let bindings =
             crate::app::product::KnotWindow::view_shown_bindings(Some(self.view_id.as_str()), cx);
         let groups = menu_groups(actions);
@@ -1350,15 +1349,9 @@ impl TreeView {
                     }
                     for action in group {
                         let (tree, row) = (tree.clone(), row.clone());
-                        let icon = match &action.icon {
-                            Some(knot_protocol::IconRef::Name(name)) => Some(name.clone()),
-                            _ => labels
-                                .get(&action.command)
-                                .and_then(|label| label.icon.clone()),
-                        };
                         let item = crate::app::context_menu::MenuRow {
-                            icons: true,
-                            icon,
+                            icons: false,
+                            icon: None,
                             title: action.label.clone(),
                             keys: bindings.get(&action.command).cloned(),
                             disabled: running.is_some() || unavailable.contains(&action.command),

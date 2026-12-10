@@ -374,12 +374,12 @@ fn tree_rows_are_inset_from_their_pane(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn menu_rows_show_the_commands_icon_and_key_caps(cx: &mut TestAppContext) {
+fn menu_rows_show_key_caps_and_no_icon(cx: &mut TestAppContext) {
     let fixture = Fixture::start(cx);
     fixture.right_click(0, cx);
     assert!(fixture.menu_open(cx));
     let mut window_cx = VisualTestContext::from_window(fixture.native_window, cx);
-    assert!(window_cx.debug_bounds("menu-icon-Copy one").is_some());
+    assert!(window_cx.debug_bounds("menu-icon-Copy one").is_none());
     assert!(window_cx.debug_bounds("menu-keycap-Copy one-0").is_some());
 }
 

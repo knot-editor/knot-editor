@@ -221,13 +221,13 @@ test("a file row carries its resource, ID, activation, and the actions of the ba
   assert.deepEqual(file!.arguments, { backend: "one", repository: ROOT, group: "unstaged", file: `${ROOT}/a.txt` });
   assert.deepEqual(
     file!.actions!.map((action) => action.label),
-    ["Stage", "Discard Including Staged", "Show Diff", "Open File", "Copy Path", "Copy Relative Path", "Copy File Name", file!.actions!.at(-1)!.label],
+    ["Stage", "Discard Including Staged", "Show Diff", "Open File", file!.actions!.at(-4)!.label, "Copy Path", "Copy Relative Path", "Copy File Name"],
   );
   const stage = file!.actions![0]!;
   assert.deepEqual(stage.arguments, { repository: ROOT, group: "unstaged", path: `${ROOT}/a.txt` });
   assert.equal(stage.showOnHover, true);
   assert.equal(file!.actions![1]!.menuOnly, true);
-  assert.equal(file!.actions!.at(-1)!.command, "file.reveal");
+  assert.equal(file!.actions!.at(-4)!.command, "file.reveal");
 });
 
 test("group and folder rows run the actions meant for them with the repository root or the folder as path", async () => {

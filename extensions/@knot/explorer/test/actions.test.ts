@@ -44,9 +44,9 @@ const TERMINAL = "terminal.new-here";
 test("rows offer new items in folders and rename and delete below the roots", async () => {
   const [src, readme] = await rows(rootRow);
   const commands = (item: typeof src) => item?.actions?.map((action) => action.command);
-  assert.deepEqual(commands((await rows())[0]), [NEW_FILE, NEW_FOLDER, PASTE, ...PATHS, REVEAL, TERMINAL]);
-  assert.deepEqual(commands(src), [NEW_FILE, NEW_FOLDER, CUT, COPY, PASTE, ...PATHS, RENAME, DELETE, REVEAL, TERMINAL]);
-  assert.deepEqual(commands(readme), [CUT, COPY, PASTE, ...PATHS, RENAME, DELETE, REVEAL]);
+  assert.deepEqual(commands((await rows())[0]), [NEW_FILE, NEW_FOLDER, REVEAL, TERMINAL, PASTE, ...PATHS]);
+  assert.deepEqual(commands(src), [NEW_FILE, NEW_FOLDER, REVEAL, TERMINAL, CUT, COPY, PASTE, ...PATHS, RENAME, DELETE]);
+  assert.deepEqual(commands(readme), [REVEAL, CUT, COPY, PASTE, ...PATHS, RENAME, DELETE]);
   assert.ok(src?.actions?.every((action) => action.menuOnly === true));
   assert.deepEqual(src?.actions?.[0]?.arguments, { id: src?.id });
   const copyPath = src?.actions?.find((action) => action.command === "file.copy-path");

@@ -39,31 +39,37 @@ export const REVEAL_LABEL =
  * rename and delete for anything but a root, copied paths, and, on a joined
  * row, splitting its chain (or, on the top of a split chain, joining it). */
 function menuActions(id: string, uri: string, folder: boolean, root: boolean, chain: ChainChange | null = null): TreeAction[] {
-  const action = (label: string, command: string, args: Record<string, string> = { id }): TreeAction => ({
+  const action = (
+    group: string,
+    label: string,
+    command: string,
+    args: Record<string, string> = { id },
+  ): TreeAction => ({
     label,
     command,
     arguments: args,
     menuOnly: true,
+    group,
   });
-  const file = (label: string, command: string) => action(label, command, { uri });
+  const file = (group: string, label: string, command: string) => action(group, label, command, { uri });
   return [
-    ...(folder ? [action("New File…", NEW_FILE), action("New Folder…", NEW_FOLDER)] : []),
-    ...(root ? [] : [action("Cut", CUT), action("Copy", COPY)]),
-    action("Paste", PASTE),
-    file("Copy Path", FILE_COPY_PATH),
-    file("Copy Relative Path", FILE_COPY_RELATIVE_PATH),
-    file("Copy File Name", FILE_COPY_NAME),
-    ...(root ? [] : [action("Rename…", RENAME), action("Delete…", DELETE)]),
+    ...(folder ? [action("1_new", "New File…", NEW_FILE), action("1_new", "New Folder…", NEW_FOLDER)] : []),
+    file("2_reveal", REVEAL_LABEL, FILE_REVEAL),
+    ...(folder ? [file("2_reveal", "Open in Terminal", TERMINAL_HERE)] : []),
     ...(chain === null
       ? []
       : [
-          action(chain.join ? "Compact Folders" : "Show Folders Separately", chain.join ? JOIN_CHAIN : SPLIT_CHAIN, {
+          action("2_reveal", chain.join ? "Compact Folders" : "Show Folders Separately", chain.join ? JOIN_CHAIN : SPLIT_CHAIN, {
             id,
             folders: chain.folders.join("\n"),
           }),
         ]),
-    file(REVEAL_LABEL, FILE_REVEAL),
-    ...(folder ? [file("Open in Terminal", TERMINAL_HERE)] : []),
+    ...(root ? [] : [action("3_clipboard", "Cut", CUT), action("3_clipboard", "Copy", COPY)]),
+    action("3_clipboard", "Paste", PASTE),
+    file("4_paths", "Copy Path", FILE_COPY_PATH),
+    file("4_paths", "Copy Relative Path", FILE_COPY_RELATIVE_PATH),
+    file("4_paths", "Copy File Name", FILE_COPY_NAME),
+    ...(root ? [] : [action("5_modify", "Rename…", RENAME), action("5_modify", "Delete…", DELETE)]),
   ];
 }
 

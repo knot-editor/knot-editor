@@ -9,8 +9,8 @@ reviewed. See [context menus](../architecture/commands.md#context-menus),
 ## Outcome
 
 - Every context menu item shows its key binding at the right, drawn as the
-  same key caps the welcome surface uses. Tree row menus also show the icon at
-  the left; text menus (tab, editor, terminal) show none, like other editors.
+  same key caps the welcome surface uses. Text menus (tab, editor, terminal, and tree rows) show no icons, like
+  other editors.
 - Tree row menus are grouped with separators, like tab and content menus.
 - The bundled menus (editor, terminal, tab, explorer, changes, tool windows,
   stripe buttons, notifications) offer the commands a user expects, in
@@ -93,7 +93,7 @@ without a selection), and a terminal.
 
 **Model:** Sonnet.
 
-### 6. Review the tree row menus
+### 6. Review the tree row menus ✅
 
 The explorer, changes, and notifications row menus: their actions' groups and
 order, and which actions are `menuOnly`.

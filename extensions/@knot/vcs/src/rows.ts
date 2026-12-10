@@ -78,19 +78,16 @@ function backendActions(
       arguments: { repository: repository.root, group: group.id, path },
       ...(action.icon === undefined ? {} : { icon: action.icon }),
       ...(action.menuOnly === undefined ? {} : { menuOnly: action.menuOnly }),
-      ...(action.group === undefined ? {} : { group: action.group }),
+      group: action.group ?? "1_changes",
       ...(action.order === undefined ? {} : { order: action.order }),
       ...(action.showOnHover === undefined ? {} : { showOnHover: action.showOnHover }),
     }));
 }
 
 const native = (uri: string): TreeAction[] =>
-  [...NATIVE, [REVEAL_LABEL, REVEAL] as const].map(([label, command]) => ({
-    label,
-    command,
-    arguments: { uri },
-    menuOnly: true,
-  }));
+  [[REVEAL_LABEL, REVEAL, "3_reveal"] as const, ...NATIVE.map(([label, command]) => [label, command, "4_paths"] as const)].map(
+    ([label, command, group]) => ({ label, command, arguments: { uri }, menuOnly: true, group }),
+  );
 
 /** The arguments of the command that opens a file's changes. */
 export const changesArguments = (repository: Repository, group: string, file: string): JsonValue => ({
@@ -159,8 +156,8 @@ function fileItem(repository: Repository, group: Group, uri: string, detail: str
     arguments: changesArguments(repository, group.id, uri),
     actions: [
       ...backendActions(group.actions, "file", repository, group, uri),
-      { label: "Show Diff", command: SHOW_FILE_CHANGES, arguments: changesArguments(repository, group.id, uri), menuOnly: true },
-      { label: "Open File", command: OPEN_FILE, arguments: { uri }, menuOnly: true },
+      { label: "Show Diff", command: SHOW_FILE_CHANGES, arguments: changesArguments(repository, group.id, uri), menuOnly: true, group: "2_open" },
+      { label: "Open File", command: OPEN_FILE, arguments: { uri }, menuOnly: true, group: "2_open" },
       ...native(uri),
     ],
   };
