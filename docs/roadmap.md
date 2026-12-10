@@ -28,7 +28,6 @@ point.
 
 ## Next up
 
-- docs/plans/open-in-new-window.md
 - D263 — Project badges in Open Recent
 - D278 — Optional dependencies that are not installed
 - D276 — Windows test parity
