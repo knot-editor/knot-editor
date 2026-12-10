@@ -700,7 +700,7 @@ pub(crate) async fn open_log(
         .await
 }
 
-#[command("app.open-personal-config", title = "Knot: Open Personal Configuration", keywords = ["settings", "preferences"], description = "Open the post-init.js of the personal configuration directory.", id = OPEN_PERSONAL_CONFIG_COMMAND, participant = Workbench)]
+#[command("app.open-personal-config", title = "Knot: Open Personal Configuration", keywords = ["settings", "preferences", "post-init.js"], description = "Open the post-init.js of the personal configuration directory.", id = OPEN_PERSONAL_CONFIG_COMMAND, participant = Workbench)]
 pub(crate) async fn open_personal_config(
     context: CommandContext,
     (): (),
