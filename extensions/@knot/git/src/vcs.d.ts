@@ -36,6 +36,8 @@ declare module "@knot/vcs" {
             command: string;
             on: readonly ("group" | "folder" | "file")[];
             menuOnly?: boolean;
+            group?: string;
+            order?: number;
             showOnHover?: boolean;
           }[];
         }[];

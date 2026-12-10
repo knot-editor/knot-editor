@@ -125,6 +125,8 @@ type Action = {
   readonly command: string;
   readonly on: readonly ("group" | "folder" | "file")[];
   readonly menuOnly?: boolean;
+  readonly group?: string;
+  readonly order?: number;
   readonly showOnHover?: boolean;
 };
 
