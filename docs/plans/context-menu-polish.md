@@ -41,34 +41,12 @@ none).
 
 ## Checkpoints
 
-### 1. Command icons 🚧
+### 1. Command icons ✅
 
-Commands carry an optional icon end to end; nothing paints it yet.
+Commands carry an optional icon end to end (macro, `commands.register`,
+`commands.list`); menu items no longer take a title. Nothing paints icons yet.
+See [commands and settings](../decisions/commands-and-settings.md).
 
-- `CommandDefinition` and `CommandMetadata` gain `icon: Option<String>`;
-  the declaration macro accepts `icon = "..."`; the protocol's command
-  registration and `commands.register` options accept `icon`; `knot.d.ts`
-  documents it.
-- Drop `title` from `MenuItem` and `MenuItemOptions`. Rename the two commands
-  that relied on it so one title fits palette and menu:
-  `workbench.close-pane` to "Close All Tabs" and
-  `explorer.reveal-active-file` to "Reveal in Explorer".
-- Update the commands-and-settings decision: icons are no longer excluded,
-  and menu items carry no label.
-- Tests: macro expansion, protocol round trip, catalog registration, a package
-  test registering a command with an icon; menu tests no longer use titles.
-
-**Implementation context:** `crates/knot-model/src/commands/catalog.rs`
-(definition, metadata), `crates/knot-handler-macros/src/lib.rs` (mirror
-`keywords`), `src/app/commands/declarations.rs`,
-`src/app/commands/dispatch.rs` (metadata conversion around `keywords`),
-`crates/knot-protocol/src/lib.rs` (command registration struct near
-`keywords`), `crates/knot-host/src/js/knot.d.ts` (`commands.register`
-options).
-
-**Review gate:** `just check`.
-
-**Model:** Sonnet.
 
 ### 2. Icons and key caps in tab and content menus
 
