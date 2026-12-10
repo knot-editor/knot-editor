@@ -80,7 +80,7 @@ Checkpoints 5 to 7 each review one family of menus: first list, with the user,
 each menu's current items and the proposed contents and groups, then apply the
 agreed changes. An added command that lacks an icon gets one, in the family style of the existing ones.
 
-### 5. Review the editor, terminal, and tab menus
+### 5. Review the editor, terminal, and tab menus ✅
 
 The `content` menus of editors and terminals, and the `tab` menu.
 
