@@ -28,11 +28,15 @@ point.
 
 ## Next up
 
+- D061 — Start surface in the empty center.
+- docs/plans/open-in-new-window.md
+- D278 — Optional dependencies that are not installed
+- D276 — Windows test parity
+- docs/plans/dependency-update.md
 - D021 — Web view surface for packages.
 - D271 — Markdown preview.
 - D243 — Git languages and Knot as the git editor.
 - D088 — VS Code keymap preset; the other presets are not needed for launch.
-- D061 — Start surface in the empty center.
 - D166 — Guided personal configuration.
 - D246 — Render whitespace.
 - D042 — Terminal links to files, such as compiler errors.
