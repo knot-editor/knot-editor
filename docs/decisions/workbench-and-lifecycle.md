@@ -239,6 +239,22 @@ second and listeners write only changed records.
 References: [window layouts](../architecture/workbench-and-lifecycle.md#window-layouts)
 and [projects](../architecture/workbench-and-lifecycle.md#projects).
 
+## Application-wide file view-state memory
+
+A file's view state is remembered once per file across the whole application,
+as Emacs `save-place` does, rather than per workspace as VS Code and JetBrains
+do: a file may belong to several projects, and nothing in the feature needs to
+know about projects. Per-project memory is not planned; revisit it if
+application-wide state proves wrong in use.
+
+State is recorded when an editor view goes away, not on every change, so a
+keyed table row is written once per close instead of rewriting one JSON record
+as the cursor moves. A crash loses only the state of files that were open,
+which hot exit already restores. Clamping byte offsets, as window layouts do,
+means a file changed on disk needs no staleness check.
+
+Reference: [file view-state memory](../architecture/workbench-and-lifecycle.md#file-view-state-memory).
+
 ## Session replacement contract
 
 `workbench.replaceWindows` knows windows, documents, and retained captures but

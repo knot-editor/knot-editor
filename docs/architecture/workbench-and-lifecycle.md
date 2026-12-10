@@ -537,6 +537,27 @@ from the last one it reported sends a `viewStateChanged` observation event, and
 a changed layout or root set re-records the window for
 [hot exit](#native-window-hot-exit).
 
+## File view-state memory
+
+`ApplicationViewStateMemory` (`src/app/view_state_memory.rs`) remembers one
+`EditorViewState` per file, keyed by normalized resource URI and shared by all
+windows and projects. Untitled documents are never recorded. It is a keyed
+table of the [state database](#automatic-tool-layout-memory), one row per URI
+with a last-used time, that keeps the 1000 most recently used files and prunes
+on write. Reads come from an in-memory cache loaded at startup; writes are
+debounced and flushed at quit.
+
+A file's state is recorded when an editor view of it goes away: a tab closes,
+its window closes, a session replaces it, or Knot quits. With several views the
+last to close wins. Every editor tab an ordinary open creates, including one
+for a document already open elsewhere or a replaced tab's document, applies the
+recorded state (`Workbench::attach_opened_editor`); a caller that positions the
+editor afterwards overrides it. Splits, Reopen Closed Tab, and
+[window layouts](#window-layouts) keep their own state. Offsets clamp as for any
+[restored view state](editor-and-languages.md#editor-views).
+`workbench.restoreViewState`, read in the document's scope, gates both
+recording and applying and leaves stored entries alone.
+
 ## Session replacement
 
 `workbench.replaceWindows` closes a set of windows and opens their replacements

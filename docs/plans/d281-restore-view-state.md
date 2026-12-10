@@ -71,7 +71,7 @@ Limits: no positioned open exists, so `file:line` is tested as a position set
 after the open; session replacement and quit-then-relaunch have no product
 test of their own.
 
-### 3. Documentation
+### 3. Documentation 🚧
 
 Deliverables: the view-state memory described in
 `docs/architecture/workbench-and-lifecycle.md` (beside window layouts) and

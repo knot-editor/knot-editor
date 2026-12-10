@@ -253,6 +253,8 @@ touches.
   unchanged runs as mirrored hidden folds.
 - [Window layouts and restoration by position](decisions/workbench-and-lifecycle.md#window-layouts-and-restoration-by-position):
   one versioned JSON layout for hot exit and project sessions.
+- [Application-wide file view-state memory](decisions/workbench-and-lifecycle.md#application-wide-file-view-state-memory):
+  one entry per file across projects, recorded when an editor view closes.
 - [Session replacement contract](decisions/workbench-and-lifecycle.md#session-replacement-contract):
   staged reads and one revalidated protected commit.
 - [Native window hot exit and launch precedence](decisions/workbench-and-lifecycle.md#native-window-hot-exit-and-launch-precedence):

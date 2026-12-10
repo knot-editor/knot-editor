@@ -282,7 +282,9 @@ collapsed folds as byte ranges, from the first line's start to the last line's
 content end; restoring replaces the view's folds with them, clamped to the text
 and dropped once they span fewer than two lines. The editor handle's view state
 carries no folds and leaves them as they are. Zoom is application state and
-wrapping follows settings, so neither is recorded.
+wrapping follows settings, so neither is recorded. Besides window layouts and
+Reopen Closed Tab, a [per-file memory](workbench-and-lifecycle.md#file-view-state-memory)
+restores it when a file opens.
 
 An editor also takes a caret shape (`bar`, `block`, or `underline`) from an
 extension, kept per lifecycle like
