@@ -57,7 +57,6 @@ pub mod syntax;
 pub mod theme;
 pub mod themes;
 pub mod typography;
-pub mod view_state_memory;
 pub mod watch;
 pub mod window_title;
 pub mod workbench;

@@ -1,22 +1,24 @@
 //! The view state remembered per file, under `workbench.restoreViewState`.
 //!
-//! The model's [`ViewStateMemory`] is one keyed table in the application
-//! state database, so states survive restarts. Without the global, nothing
-//! is remembered.
+//! One keyed table in the application state database, pruned to the most
+//! recently used files, so states survive restarts. Without the global,
+//! nothing is remembered.
 
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use gpui::{App, Global};
 
-use knot_model::{editor::EditorViewState, view_state_memory::ViewStateMemory};
+use knot_model::{editor::EditorViewState, state_database::KeyedStore};
 
 use super::record_store::StateDatabase;
 
 const VERSION: u32 = 1;
+/// How many files keep a remembered view state.
+const CAPACITY: usize = 1000;
 const WRITE_DEBOUNCE: Duration = Duration::from_millis(500);
 
 pub(crate) struct ApplicationViewStateMemory {
-    memory: ViewStateMemory,
+    store: KeyedStore<EditorViewState>,
     database: StateDatabase,
 }
 
@@ -25,7 +27,7 @@ impl Global for ApplicationViewStateMemory {}
 impl ApplicationViewStateMemory {
     pub(crate) fn open(database: &StateDatabase) -> Self {
         Self {
-            memory: ViewStateMemory::new(database.keyed("view_state", VERSION, WRITE_DEBOUNCE)),
+            store: database.keyed("view_state", VERSION, WRITE_DEBOUNCE),
             database: database.clone(),
         }
     }
@@ -43,9 +45,9 @@ fn now() -> i64 {
 #[allow(dead_code)]
 pub(crate) fn recall(uri: &str, cx: &App) -> Option<EditorViewState> {
     let state = cx.try_global::<ApplicationViewStateMemory>()?;
-    let (recalled, write) = state.memory.recall(uri, now());
-    state.database.schedule(write);
-    recalled
+    let recalled = state.store.get(uri)?;
+    state.database.schedule(state.store.touch(uri, now()));
+    Some(recalled)
 }
 
 /// Remember the state a file's editor closed with.
@@ -56,7 +58,7 @@ pub(crate) fn remember(uri: &str, view: EditorViewState, cx: &App) {
     };
     state
         .database
-        .schedule(state.memory.remember(uri, view, now()));
+        .schedule(state.store.put(uri, view, now(), CAPACITY));
 }
 
 #[cfg(test)]
