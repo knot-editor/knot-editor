@@ -60,16 +60,13 @@ rootless origin, under each setting value.
 
 **Model:** Sonnet — same shape as checkpoint 1.
 
-## Checkpoint 3 — Docs + check 🚧
+## Checkpoint 3 — Docs + check ✅
 
-Deliverables: `docs/settings.md` gets the `projects.openInNewWindow` row
-(Global scope, `@knot/projects` owner); the picker paragraph in
-`docs/architecture/workbench-and-lifecycle.md` (~line 590: "Selecting a
-project suspends…") updated to the new default; explorer command
-description ("Choose a folder to show in this window") adjusted if its
-behavior is now setting-dependent.
-
-Review gate: `just check` clean (per repo rules, before reporting done).
+Done: `projects.openInNewWindow` row in [settings.md](../settings.md);
+picker paragraph in
+[workbench-and-lifecycle.md](../architecture/workbench-and-lifecycle.md)
+states the new default; explorer Open Folder description names the new
+window. `just check` clean.
 
 **Model:** Sonnet — docs only.
 
