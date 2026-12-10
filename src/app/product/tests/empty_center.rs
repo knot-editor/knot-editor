@@ -93,6 +93,20 @@ await commands.register("center.trees", async () => {
     },
   });
 });
+await commands.register("center.tall", async () => {
+  const rows = (prefix) => Array.from({ length: 30 }, (_, i) => row(`${prefix}${i}`));
+  const first = await embeddedTree("center.tall-one", rows("a"));
+  const second = await embeddedTree("center.tall-two", rows("b"));
+  await start.update({
+    layout: {
+      type: "column", navigation: "continuous", dividers: false,
+      children: [
+        { type: "tree", key: "first", view: first, size: "fit", limit: 30 },
+        { type: "tree", key: "second", view: second, size: "fit", limit: 30 },
+      ],
+    },
+  });
+});
 await commands.register("center.present", async () => {
   await start.show();
   await start.focus();
@@ -691,4 +705,61 @@ fn arrows_cross_the_trees_of_a_continuous_column(cx: &mut TestAppContext) {
     assert_eq!(step("up", cx), (0, "b".into()));
     assert_eq!(step("up", cx), (0, "a".into()));
     assert_eq!(step("up", cx), (0, "a".into()));
+}
+
+#[gpui::test]
+fn a_column_of_fit_members_too_tall_for_its_place_scrolls_as_a_whole(cx: &mut TestAppContext) {
+    use crate::app::tree_view::TreeView;
+    use crate::app::view_layout::Leaf;
+
+    let fixture = start(cx);
+    run(&fixture, "center.tall", cx);
+    close_tab(&fixture.window, fixture.native_window, cx);
+    let view = center(&fixture.window, cx);
+    let trees: Vec<Entity<TreeView>> = cx.read(|cx| {
+        view.read(cx)
+            .leaves()
+            .into_iter()
+            .filter_map(|leaf| match leaf {
+                Leaf::Tree(tree) => Some(tree),
+                _ => None,
+            })
+            .collect()
+    });
+    wait_for_api_condition(cx, |cx| {
+        trees.iter().all(|tree| tree.read(cx).row_count() == 30)
+    });
+    cx.refresh().unwrap();
+    settle(cx);
+    let mut visual = VisualTestContext::from_window(fixture.native_window, cx);
+    let area = visual.debug_bounds("empty-center").unwrap();
+    let first = visual.debug_bounds("layout-member-first").unwrap();
+    let second = visual.debug_bounds("layout-member-second").unwrap();
+    // Each member keeps all its rows, so together they overflow the area.
+    let natural = cx.read(|cx| trees[0].read(cx).natural_height(30));
+    assert_eq!(first.size.height, gpui::px(natural));
+    assert_eq!(second.top(), first.bottom());
+    assert!(second.bottom() > area.bottom());
+
+    // Arrowing to the last row scrolls the column to show it.
+    let shown = |tree: &Entity<TreeView>, cx: &mut TestAppContext| {
+        // Draw the frame the scroll asked for.
+        cx.refresh().unwrap();
+        settle(cx);
+        VisualTestContext::from_window(fixture.native_window, cx).debug_bounds("empty-center");
+        cx.read(|cx| tree.read(cx).selected_row_bounds())
+    };
+    for _ in 0..60 {
+        press(&fixture, "down", cx);
+    }
+    let (row, bounds) = shown(&trees[1], cx).expect("the last tree has the selection");
+    assert_eq!(row, "b29");
+    assert_eq!(bounds.bottom(), area.bottom());
+    // Arrowing back to the first row scrolls back up.
+    for _ in 0..60 {
+        press(&fixture, "up", cx);
+    }
+    let (row, bounds) = shown(&trees[0], cx).expect("the first tree has the selection");
+    assert_eq!(row, "a0");
+    assert!(bounds.top() >= area.top());
 }

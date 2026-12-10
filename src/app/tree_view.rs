@@ -278,6 +278,15 @@ impl TreeView {
         self.instance_id
     }
 
+    /// The selected row and its bounds when it was last painted.
+    pub(crate) fn selected_row_bounds(&self) -> Option<(String, Bounds<Pixels>)> {
+        let selected = self.selected.as_ref()?;
+        self.selected_bounds
+            .borrow()
+            .clone()
+            .filter(|(row, _)| row == selected)
+    }
+
     pub(crate) fn selected_item_id(&self) -> Option<String> {
         self.selected.clone()
     }
@@ -1015,7 +1024,8 @@ impl TreeView {
                 ),
                 VisibleRow::Draft { .. } | VisibleRow::Status { .. } => tokens::list::ROW_HEIGHT,
             })
-            .sum()
+            .sum::<f32>()
+            + tokens::list::ROW_INSET
     }
 
     #[cfg(any(test, feature = "test-support"))]

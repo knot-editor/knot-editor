@@ -3759,8 +3759,9 @@ declare module "knot" {
     | { readonly weight: number }
     | { readonly pixels: number }
     /** As tall as the member's content: every line of an editor and row of
-     * a tree, or the members of a group, up to the room the column has.
-     * Only for a member of a `column`. */
+     * a tree, or the members of a group. A column without weighted members
+     * scrolls as a whole when they don't fit, and an arrow key scrolls it to
+     * show the selected tree row. Only for a member of a `column`. */
     | "fit";
   interface CompositeLayoutMember {
     /** In a popover or zone, the most lines an `editor` or `text` member shows

@@ -1,4 +1,4 @@
-Knot
+not
 
 **A modern programmable editor.**
 

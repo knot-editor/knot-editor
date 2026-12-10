@@ -679,6 +679,10 @@ struct Group {
     members: Vec<Member>,
     /// The member tabs show.
     active: usize,
+    /// The scroll of a column whose members all keep their size.
+    scroll: ScrollHandle,
+    /// The tree and row the column last scrolled into view.
+    revealed: Rc<RefCell<Option<(EntityId, String)>>>,
 }
 
 struct GroupView(Group);
@@ -813,6 +817,8 @@ impl Group {
             max_width: spec.max_width,
             continuous: spec.continuous,
             dividers: spec.dividers,
+            scroll: ScrollHandle::new(),
+            revealed: Rc::default(),
             members,
             active: named.or(active).unwrap_or(0),
         }
@@ -1061,26 +1067,42 @@ impl Group {
     }
 
     /// A row or column of its members, centered in its place when it has a
-    /// maximum width.
+    /// maximum width. A column whose members all keep their size scrolls as a
+    /// whole when they don't fit, rather than shrinking them.
     fn render(&self, cx: &App) -> Div {
         let scale = self.scale(cx);
         let border = theme(cx).paint_color(color::BORDER);
         let row = self.arrangement == Arrangement::Row;
-        let group = div().flex().size_full().min_w_0().min_h_0();
+        let bases: Vec<SlotBasis> = self
+            .members
+            .iter()
+            .map(|member| {
+                slot_basis(
+                    member.size,
+                    row,
+                    self.sizing,
+                    |pixels| member.pixels(pixels, cx) * scale,
+                    || member.extent(self.sizing, cx).height(),
+                )
+            })
+            .collect();
+        let scrolls = self.arrangement == Arrangement::Column
+            && !bases
+                .iter()
+                .any(|basis| matches!(basis, SlotBasis::Grow(_)));
+        let group = div().flex().min_w_0().min_h_0();
+        let group = if scrolls {
+            group.w_full()
+        } else {
+            group.size_full()
+        };
         let mut group = if row {
             group.flex_row()
         } else {
             group.flex_col()
         };
-        for (index, member) in self.members.iter().enumerate() {
+        for (index, (member, basis)) in self.members.iter().zip(bases).enumerate() {
             let mut slot = div().min_w_0().min_h_0().flex_shrink(1.);
-            let basis = slot_basis(
-                member.size,
-                row,
-                self.sizing,
-                |pixels| member.pixels(pixels, cx) * scale,
-                || member.extent(self.sizing, cx).height(),
-            );
             match basis {
                 SlotBasis::Grow(weight) => {
                     slot = slot.flex_basis(px(0.));
@@ -1089,7 +1111,11 @@ impl Group {
                 // The border between members is inside the slot.
                 SlotBasis::Natural(height) => {
                     let border = if index > 0 { self.divider() } else { 0. };
-                    slot = slot.flex_basis(px(height + border));
+                    slot = if scrolls {
+                        slot.flex_none().h(px(height + border))
+                    } else {
+                        slot.flex_basis(px(height + border))
+                    };
                 }
                 SlotBasis::Content => slot = slot.flex_none(),
                 SlotBasis::Fixed(pixels) => {
@@ -1125,18 +1151,82 @@ impl Group {
                     .children(handle),
             );
         }
-        match self.max_width {
+        let group = match self.max_width {
             Some(width) => div()
                 .flex()
                 .flex_row()
                 .justify_center()
-                .size_full()
+                .w_full()
                 .min_w_0()
                 .min_h_0()
+                .when(!scrolls, |centered| centered.size_full())
                 .child(group.max_w(px(width * scale))),
             None => group,
+        };
+        if !scrolls {
+            return group;
         }
+        let trees: Vec<Entity<TreeView>> = self
+            .leaves(cx)
+            .into_iter()
+            .filter_map(|leaf| match leaf {
+                Leaf::Tree(tree) => Some(tree),
+                _ => None,
+            })
+            .collect();
+        let scroll = self.scroll.clone();
+        let revealed = self.revealed.clone();
+        div().size_full().min_h_0().child(
+            div()
+                .on_children_prepainted(move |_, window, cx| {
+                    reveal_selection(&trees, &scroll, &revealed, window, cx);
+                })
+                .id("layout-column-scroll")
+                .size_full()
+                .overflow_y_scroll()
+                .track_scroll(&self.scroll)
+                .child(group),
+        )
     }
+}
+
+/// Scroll a column so the selected row of its focused tree shows, once each
+/// time that tree or row changes, so the column scrolls freely otherwise.
+fn reveal_selection(
+    trees: &[Entity<TreeView>],
+    scroll: &ScrollHandle,
+    revealed: &RefCell<Option<(EntityId, String)>>,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    let Some((tree, row, bounds)) = trees.iter().find_map(|tree| {
+        let view = tree.read(cx);
+        if !view.focus_handle(cx).contains_focused(window, cx) {
+            return None;
+        }
+        let (row, bounds) = view.selected_row_bounds()?;
+        Some((tree.entity_id(), row, bounds))
+    }) else {
+        return;
+    };
+    let key = (tree, row);
+    if revealed.borrow().as_ref() == Some(&key) {
+        return;
+    }
+    *revealed.borrow_mut() = Some(key);
+    let viewport = scroll.bounds();
+    let offset = scroll.offset();
+    let shift = if bounds.top() < viewport.top() {
+        viewport.top() - bounds.top()
+    } else if bounds.bottom() > viewport.bottom() {
+        viewport.bottom() - bounds.bottom()
+    } else {
+        return;
+    };
+    scroll.set_offset(point(offset.x, offset.y + shift));
+    // This frame is already laid out, so the view drawing the column draws
+    // again with the new scroll.
+    cx.notify(window.current_view());
 }
 
 /// The strip between two editors, with a band joining each link's lines on
