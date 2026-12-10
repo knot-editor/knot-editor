@@ -221,15 +221,13 @@ The start surface is described in
 choices are in the
 [decisions](../decisions/workbench-and-lifecycle.md#start-surface-in-the-empty-center).
 Providers share one `@knot/welcome` declaration file, `welcome/src/provider.d.ts`.
-Rows have no icon and no project badge yet (checkpoint 13, D263).
+Rows have no project badge yet (D263).
 
-### 13. Section icons 🚧
+### 13. Section icons ✅
 
-Recent Files and Recent Projects rows have no icon: the section contract's row
-has no icon field. Add an optional one (a file's icon by name, a folder icon
-for projects) and have `welcome` show it.
-
-**Model:** Sonnet.
+Done: a section row takes an optional icon (a name, or a file or folder name
+the icon associations resolve), and the surface shows it in the accent color.
+Recent Files rows show the file's icon and Recent Projects rows a folder.
 
 ### 14. The window's project in the header
 
