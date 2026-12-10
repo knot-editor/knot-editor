@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 import type { CaptureId, DocumentId, WindowTarget } from "knot";
+import { settings } from "knot";
 import * as host from "knot/testing";
 import { problem } from "../src/switch.js";
 import { ALPHA, BETA, seedProject, seedSession, session, startLaunched } from "./support.js";
@@ -16,6 +17,8 @@ async function alphaWithDraft() {
   const file = host.addDocument({ uri: `${ALPHA}main.rs` });
   const draft = host.addDocument({ text: "unsaved" });
   const window = host.openWindow({ roots: [ALPHA], documents: [file, draft] });
+  // These tests cover the replace path, so pin the picker to replace.
+  await settings.set("projects.openInNewWindow", false);
   await startLaunched();
   return { window, file, draft };
 }
