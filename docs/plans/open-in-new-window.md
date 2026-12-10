@@ -27,24 +27,13 @@ opts into replacing. A rootless (empty) window is still reused in place.
 - Out of scope: CLI/`knot <folder>` launch behavior, start-surface rows
   (they route through `projects.open`), `workspaces.openFolder` contract.
 
-## Checkpoint 1 — Setting + picker flip 🚧
+## Checkpoint 1 — Setting + picker flip ✅
 
-**Implementation context:** `extensions/@knot/projects/src/prune.ts`
-(`defineSettings`, `REMEMBERED_LIMIT` pattern — or a new `settings.ts` if
-the second key makes `prune.ts` the wrong home); `commands.ts`
-`openProjects` (lines ~245-260: `picked.alternate`, `bound`, `origin:
-"keep"`); `switch.ts` `SwitchOptions`. Mirror the existing package-test
-style in `extensions/@knot/projects/test/commands.test.ts` + `support.ts`.
-
-Deliverables: setting defined with description; Enter/Cmd+Enter follow it;
-row actions unchanged; already-open project focuses; package tests cover
-setting true/false × Enter/alternate.
-
-Review gate: run the `@knot/projects` package tests. Try: the package's
-test command with the picker selecting a recent project under each setting
-value.
-
-**Model:** Sonnet — small, well-tested seam.
+Done: `projects.openInNewWindow` (default `true`) in
+`extensions/@knot/projects/src/prune.ts`; picker Enter/alternate follow it
+in `extensions/@knot/projects/src/commands.ts`; setting on/off ×
+Enter/alternate covered in `extensions/@knot/projects/test/commands.test.ts`
+(`switch.test.ts` pins the replace path). Extension suite green.
 
 ## Checkpoint 2 — Folder opens honor the setting
 
