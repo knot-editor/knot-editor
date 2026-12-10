@@ -90,13 +90,8 @@ export interface RecentFile {
   readonly path: string;
 }
 
-/**
- * The recent files under `roots`, most recent first, without the file the
- * window's last focused editor shows.
- */
-export async function recentFiles(window: WindowTarget, roots: readonly string[]): Promise<RecentFile[]> {
-  const info = await windows.get(window);
-  const current = info?.statusView ? await fileOf(info.statusView) : null;
+/** The recent files under `roots`, most recent first, without `current`. */
+export async function recentIn(roots: readonly string[], current: string | null): Promise<RecentFile[]> {
   const inRoots = (await history.recent(HISTORY)).filter((uri) => uri !== current && rootOf(roots, uri) !== undefined);
   const present = await existing(inRoots, roots);
   await Promise.all(inRoots.filter((uri) => !present.has(uri)).map((uri) => history.forget(HISTORY, uri)));
@@ -106,6 +101,15 @@ export async function recentFiles(window: WindowTarget, roots: readonly string[]
       const root = rootOf(roots, uri)!;
       return { uri, root, path: decoded(uri.slice(root.replace(/\/+$/, "").length + 1)) };
     });
+}
+
+/**
+ * The recent files under `roots`, most recent first, without the file the
+ * window's last focused editor shows.
+ */
+export async function recentFiles(window: WindowTarget, roots: readonly string[]): Promise<RecentFile[]> {
+  const info = await windows.get(window);
+  return recentIn(roots, info?.statusView ? await fileOf(info.statusView) : null);
 }
 
 /** The recent files matching `query` on their path, best first. */

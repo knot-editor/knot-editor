@@ -12,6 +12,7 @@ import type { CommandContext } from "knot";
 import { workspace } from "./contract.js";
 import { actionRows, buffersRows, filesRows, listProvider } from "./lists.js";
 import { recordActive } from "./recent.js";
+import { OPEN_FILE } from "./startSection.js";
 import { searchEverywhere } from "./searchEverywhere.js";
 import { ALL_TAB, RECENT_TABS, clearRecent, recentRows } from "./openRecent.js";
 
@@ -87,6 +88,9 @@ export async function start() {
     when: ["view:editor"],
     description: "Jump to a function, type, or heading of the document.",
   });
+  await commands.register(OPEN_FILE, async ({ arguments: argument }) => {
+    await documents.open((argument as { uri: string }).uri);
+  }, { palette: false });
   await commands.register(OPEN_RECENT_COMMAND, openRecent, {
     title: "Open Recent…",
     description: "Open one of the recently active files.",

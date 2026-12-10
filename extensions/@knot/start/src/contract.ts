@@ -1,0 +1,46 @@
+// What `@knot/start` defines for packages that add a section to the start
+// surface, in both directions because no callbacks cross a contract and
+// `client()` binds only the latest registration. A provider imports this
+// module from "@knot/start" and lists `@knot/start` in its manifest's
+// `optional`. This module is pure schema code, so it imports only
+// "knot/contract".
+import { defineContract, s } from "knot/contract";
+
+/** Served by `@knot/start`, called by providers. */
+export const start = defineContract("start", {
+  /** Announces the section `id`, titled `title`, whose `sectionContract(id)` the caller serves. */
+  register: s.fn(s.object({ id: s.string(), title: s.string() }), s.void()),
+  /** The section's rows changed, so the surfaces pull them again. */
+  changed: s.fn(s.string(), s.void()),
+});
+
+/** One entry of a section: running it runs `command` with `arguments`. */
+const row = s.object({
+  label: s.string(),
+  detail: s.optional(s.nullable(s.string())),
+  command: s.string(),
+  arguments: s.optional(s.json()),
+});
+
+const sections = new Map<string, ReturnType<typeof defineSection>>();
+
+function defineSection(id: string) {
+  return defineContract(`section.${id}`, {
+    /** The rows of the section for a window with these root URIs, most relevant first. */
+    rows: s.fn(s.object({ roots: s.array(s.string()) }), s.array(row)),
+  });
+}
+
+/**
+ * The contract of the section `id`, served by its provider and called by
+ * `@knot/start`. The same `id` yields the same contract.
+ */
+export function sectionContract(id: string) {
+  if (typeof id !== "string" || id === "") throw new TypeError("sectionContract requires a section ID");
+  let contract = sections.get(id);
+  if (contract === undefined) {
+    contract = defineSection(id);
+    sections.set(id, contract);
+  }
+  return contract;
+}

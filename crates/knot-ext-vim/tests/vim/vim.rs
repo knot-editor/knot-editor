@@ -22,7 +22,9 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use knot::test_support::cases::{Failures, Text, package_files, read_groups, topics, unmark};
-use knot::test_support::{TestEditor, TestProduct, settle, wait_until, wait_until_eq};
+use knot::test_support::{
+    TestEditor, TestProduct, resolved_tempdir, settle, wait_until, wait_until_eq,
+};
 
 const ENABLE: &str = r#"import { settings } from "knot";
 await settings.set("vim.enabled", true);
@@ -1168,6 +1170,10 @@ await commands.register("try.diff", async () => {{
     let packages: &'static [knot_bundled::BundledSource] = Box::leak(packages.into_boxed_slice());
     let product = TestProduct::launch_with_post_init(packages, &post_init, cx);
     let window = product.active_window(cx);
+    // An open document, so the start surface does not hold the empty center.
+    let directory = resolved_tempdir();
+    std::fs::write(directory.path().join("file.txt"), "text").unwrap();
+    window.open_path(&directory.path().join("file.txt"), cx);
     assert_eq!(
         window.run_command("try.diff", cx),
         knot::test_support::CommandOutcome::Completed
@@ -1684,6 +1690,7 @@ fn vim_and_requirements() -> Vec<knot_bundled::BundledSource> {
             .manifest
             .contains("\"name\": \"@knot/search-everywhere\"")
             || package.manifest.contains("\"name\": \"@knot/bookmarks\"")
+            || package.manifest.contains("\"name\": \"@knot/start\"")
     }));
     packages
 }

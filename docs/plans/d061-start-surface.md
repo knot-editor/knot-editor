@@ -198,7 +198,7 @@ focuses its focused view. Tests in `src/app/view_layout.rs`,
 `src/app/extensions/host/composites.rs`, and
 `src/app/product/tests/empty_center.rs`.
 
-### 10. Section contract and Recent Files
+### 10. Section contract and Recent Files 🚧
 
 Uses `optional` dependencies.
 
@@ -215,6 +215,13 @@ opens it.
 Review gate: `just check`, then open and close a few files and check the
 surface lists them. Disable `@knot/start` and check Search Everywhere still
 works.
+
+Built: `start`'s `contract.ts` (`start.register({ id, title })`, `start.changed(id)`,
+`sectionContract(id).rows({ roots })`); rows are pulled per tree request with
+the window's roots, and a window's tree refreshes on `presentationsChanged`
+and `workspaceChanged`. Recent Files shows the five latest. An optional
+dependency must be installed, so tests that load `@knot/search-everywhere` also
+load `@knot/start`, which puts the surface in their empty center.
 
 **Implementation context:** mirror `extensions/@knot/vcs/src/contract.ts`
 (`backendContract(id)`, the announce call) and its consumer in

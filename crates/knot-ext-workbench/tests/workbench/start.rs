@@ -2,7 +2,7 @@
 use gpui::TestAppContext;
 
 use super::bundled::only;
-use knot::test_support::{TestProduct, wait_until};
+use knot::test_support::{TestProduct, settle, wait_until};
 
 #[gpui::test]
 fn an_empty_window_shows_the_tree_and_a_row_runs_its_command(cx: &mut TestAppContext) {
@@ -20,4 +20,28 @@ fn an_empty_window_shows_the_tree_and_a_row_runs_its_command(cx: &mut TestAppCon
     let row = tree.row_id("New Document", cx).expect("the row");
     tree.activate_row(&row, cx);
     wait_until(cx, |cx| window.document_tabs(cx).len() == 1);
+}
+
+#[gpui::test]
+fn a_recently_opened_file_shows_in_recent_files_and_its_row_opens_it(cx: &mut TestAppContext) {
+    let directory = knot::test_support::resolved_tempdir();
+    std::fs::write(directory.path().join("notes.md"), "# notes").unwrap();
+
+    let product =
+        TestProduct::launch_windowed(only(&["@knot/start", "@knot/search-everywhere"]), cx);
+    let window = product.active_window(cx);
+    window.set_roots(&[&super::projects::file_uri(directory.path())], cx);
+    window.open_path(&directory.path().join("notes.md"), cx);
+    wait_until(cx, |cx| window.document_tabs(cx).len() == 1);
+    // The file is recorded once the extension has seen its tab.
+    settle(cx);
+    window.run_command("workbench.close-tab", cx);
+    wait_until(cx, |cx| window.document_tabs(cx).is_empty());
+
+    let tree = window.tree("start.tree", cx);
+    wait_until(cx, |cx| tree.labels(cx).contains(&"notes.md".to_owned()));
+    assert!(tree.labels(cx).contains(&"Recent Files".to_owned()));
+    let row = tree.row_id("notes.md", cx).expect("the row");
+    tree.activate_row(&row, cx);
+    wait_until(cx, |cx| window.document_texts(cx) == ["# notes".to_owned()]);
 }

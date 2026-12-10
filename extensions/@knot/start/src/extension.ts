@@ -1,7 +1,9 @@
 // The bundled start surface: a tree of sections shown in the empty center of
 // every window, rebuilt when the settings change.
-import { commands, icons, settings, workbench } from "knot";
-import type { CompositeGroup, ViewRegistration } from "knot";
+import { commands, icons, settings, workbench, workspaces } from "knot";
+import type { CompositeGroup, ViewRegistration, WindowTarget } from "knot";
+import { start as startContract } from "./contract.js";
+import { createProviders } from "./providers.js";
 import { orderSections, RUN, treeItems } from "./sections.js";
 import type { Section } from "./sections.js";
 import { COMMANDS, defineSettings, SECTIONS } from "./settings.js";
@@ -32,8 +34,10 @@ async function commandsSection(): Promise<Section> {
   return { id: "commands", title: "Commands", rows };
 }
 
-async function sectionsOf(): Promise<Section[]> {
-  return orderSections([await commandsSection()], (await settings.get(SECTIONS)) ?? []);
+async function sectionsOf(providers: ReturnType<typeof createProviders>, window: WindowTarget): Promise<Section[]> {
+  const roots = ((await workspaces.get(window))?.roots ?? []).map((root) => root.uri);
+  const sections = [await commandsSection(), ...(await providers.pull(roots))];
+  return orderSections(sections, (await settings.get(SECTIONS)) ?? []);
 }
 
 /** A centered column: a large light title, a muted tagline, and the sections'
@@ -57,6 +61,7 @@ export async function start() {
   await defineSettings();
   await icons.define("start.search", { lucide: "search" });
   await icons.define("start.palette", { lucide: "command" });
+  const providers = createProviders();
   const tree: ViewRegistration = await workbench.registerView({
     id: TREE_ID,
     title: "Start",
@@ -64,7 +69,9 @@ export async function start() {
     content: {
       kind: "tree",
       density: "comfortable",
-      provider: { getChildren: async (parentId) => treeItems(await sectionsOf(), parentId) },
+      provider: { getChildren: async (parentId, { window }) =>
+          treeItems(await sectionsOf(providers, window), parentId),
+      },
     },
   });
   const surface = await workbench.registerView({
@@ -82,10 +89,22 @@ export async function start() {
     },
     { palette: false },
   );
-  const invalidate = async () => {
-    await tree.invalidate(null).catch(() => {});
+  const invalidate = async (window?: WindowTarget) => {
+    await tree.invalidate(null, window).catch(() => {});
   };
-  await settings.observe(COMMANDS, invalidate);
-  await settings.observe(SECTIONS, invalidate);
+  await startContract.serve({
+    register: ({ id, title }) => {
+      providers.register(id, title);
+      return invalidate();
+    },
+    changed: () => invalidate(),
+  });
+  // Tabs opening and closing are what make recent files and projects stale.
+  await workbench.observe(async (event) => {
+    if (event.type === "workspaceChanged") await invalidate(event.workspace.window);
+    if (event.type === "presentationsChanged") await invalidate(event.window.target);
+  });
+  await settings.observe(COMMANDS, () => invalidate());
+  await settings.observe(SECTIONS, () => invalidate());
   await surface.update({ layout: surfaceLayout(tree) });
 }

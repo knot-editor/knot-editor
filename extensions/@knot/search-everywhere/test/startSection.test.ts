@@ -1,0 +1,29 @@
+import assert from "node:assert/strict";
+import { beforeEach, test } from "node:test";
+import { history } from "knot";
+import * as host from "knot/testing";
+import { OPEN_FILE, startRows } from "../src/startSection.js";
+
+const ROOT = "file:///work/app";
+
+beforeEach(() => {
+  host.reset();
+  host.seedFile(`${ROOT}/a.ts`, "a");
+  host.seedFile(`${ROOT}/src/b.ts`, "b");
+  host.seedFile("file:///elsewhere/c.ts", "c");
+});
+
+test("the rows are the existing recent files of the roots, newest first, with their folder", async () => {
+  for (const uri of [`${ROOT}/a.ts`, "file:///elsewhere/c.ts", `${ROOT}/src/b.ts`, `${ROOT}/gone.ts`]) {
+    await history.record("recent-files", uri);
+  }
+  assert.deepEqual(await startRows([ROOT]), [
+    { label: "b.ts", detail: "src", command: OPEN_FILE, arguments: { uri: `${ROOT}/src/b.ts` } },
+    { label: "a.ts", detail: null, command: OPEN_FILE, arguments: { uri: `${ROOT}/a.ts` } },
+  ]);
+});
+
+test("a window without roots has no rows", async () => {
+  await history.record("recent-files", `${ROOT}/a.ts`);
+  assert.deepEqual(await startRows([]), []);
+});
