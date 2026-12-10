@@ -69,6 +69,20 @@ fn match_keys(
     }
 }
 
+/// `keystroke` with its typed letter uppercased when Caps Lock is on, which
+/// the platform's key text ignores. A shifted key already carries its
+/// uppercase text.
+pub(in crate::app) fn with_capslock(mut keystroke: Keystroke, capslock: bool) -> Keystroke {
+    if capslock
+        && !keystroke.modifiers.shift
+        && let Some(text) = &keystroke.key_char
+        && text.chars().all(char::is_lowercase)
+    {
+        keystroke.key_char = Some(text.to_uppercase());
+    }
+    keystroke
+}
+
 /// Marks the interceptor installed, so installing it again changes nothing.
 struct KeyInterception;
 
@@ -89,12 +103,12 @@ pub(in crate::app) fn intercept_keys(cx: &mut App) {
             return;
         };
         // An unhandled key propagates to the window's text input.
+        let keystroke = with_capslock(
+            keystroke_from_gpui(&event.keystroke),
+            native_window.capslock().on,
+        );
         let handled = window.update(cx, |window, cx| {
-            window.key_down(
-                keystroke_from_gpui(&event.keystroke),
-                Some(native_window),
-                cx,
-            )
+            window.key_down(keystroke, Some(native_window), cx)
         });
         if handled {
             cx.stop_propagation();

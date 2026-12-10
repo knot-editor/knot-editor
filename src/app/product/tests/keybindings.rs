@@ -1288,3 +1288,18 @@ fn about_shows_the_compiled_build_identity(cx: &mut TestAppContext) {
         );
     });
 }
+
+#[test]
+fn capslock_uppercases_unshifted_letters_only() {
+    use crate::app::product::key_routing::with_capslock;
+    let typed = |key: &str, text: &str| {
+        let mut stroke = crate::app::keys::Keystroke::parse(key).unwrap();
+        stroke.key_char = Some(text.into());
+        stroke
+    };
+    let text = |stroke: crate::app::keys::Keystroke| stroke.key_char.unwrap();
+    assert_eq!(text(with_capslock(typed("a", "a"), true)), "A");
+    assert_eq!(text(with_capslock(typed("a", "a"), false)), "a");
+    assert_eq!(text(with_capslock(typed("shift-a", "A"), true)), "A");
+    assert_eq!(text(with_capslock(typed("1", "1"), true)), "1");
+}
