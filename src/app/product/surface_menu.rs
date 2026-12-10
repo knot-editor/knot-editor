@@ -240,7 +240,7 @@ impl KnotWindow {
                 let mut menu = menu;
                 for (index, group) in groups.into_iter().enumerate() {
                     if index > 0 {
-                        menu = menu.separator();
+                        menu = menu.item(crate::app::context_menu::separator());
                     }
                     for entry in group {
                         let window = window.clone();
