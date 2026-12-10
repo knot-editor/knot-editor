@@ -63,19 +63,9 @@ command's key caps through `MenuRow`. Groups use gpui-component's own
 separator, which is faint in dark themes; a custom separator can't be compact
 because the library gives every custom row a minimum height.
 
-### 4. Review command icons 🚧
+### 4. Review command icons ✅
 
-List every native and bundled command with a proposed icon (or none), agree
-on the list with the user, then apply it: `icon` on native declarations and
-`commands.register` calls, each name native or defined with `icons.define`.
-Commands of one family share a visual language (close, split, copy, Git
-operations). The welcome surface's own icon map gives way to command icons
-where they match.
-
-**Implementation context:** native declarations (grep the `command(` macro
-under `src/app`), `commands.register` calls under `extensions/@knot/*/src`,
-`extensions/@knot/welcome/src/extension.ts` (`ICONS`),
-`crates/knot-model/src/icons.rs` (`NATIVE_ICONS`).
+Commands of today's menus and tree actions carry icons; the other commands get one when a menu adds them (checkpoints 5 to 7). The welcome surface reads command icons first.
 
 **Review gate:** `just check`, then open the menus from checkpoints 2 and 3
 and check no icon paints a question mark.
@@ -84,8 +74,7 @@ and check no icon paints a question mark.
 
 Checkpoints 5 to 7 each review one family of menus: first list, with the user,
 each menu's current items and the proposed contents and groups, then apply the
-agreed changes. An added command that lacks an icon gets one, following
-checkpoint 4's list.
+agreed changes. An added command that lacks an icon gets one, in the family style of the existing ones.
 
 ### 5. Review the editor, terminal, and tab menus
 
