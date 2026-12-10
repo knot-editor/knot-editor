@@ -36,8 +36,8 @@ test("the empty center embeds a tree of the commands that exist, with their keys
     dividers: boolean;
     children: { type: string; size?: string }[];
   };
-  assert.deepEqual(layout.children.map((member) => member.type), ["controls", "controls", "tree"]);
-  assert.deepEqual([layout.maxWidth, layout.navigation, layout.dividers, layout.children[2]!.size], [640, "continuous", false, "fit"]);
+  assert.deepEqual(layout.children.map((member) => member.type), ["controls", "controls", "controls", "tree"]);
+  assert.deepEqual([layout.maxWidth, layout.navigation, layout.dividers, layout.children[3]!.size], [640, "continuous", false, "fit"]);
 });
 
 test("a row's command runs the command it stands for, without the tree's gesture", async () => {

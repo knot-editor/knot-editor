@@ -1,6 +1,6 @@
 // The bundled start surface: a tree of sections shown in the empty center of
 // every window, rebuilt when the settings change.
-import { commands, settings, workbench } from "knot";
+import { commands, icons, settings, workbench } from "knot";
 import type { CompositeGroup, ViewRegistration } from "knot";
 import { orderSections, RUN, treeItems } from "./sections.js";
 import type { Section } from "./sections.js";
@@ -11,6 +11,8 @@ export const VIEW_ID = "start.surface";
 
 /** The icon of the commands the start surface knows; others show none. */
 const ICONS: Record<string, string> = {
+  "workspace.search-everywhere": "start.search",
+  "workbench.show-command-palette": "start.palette",
   "file.new": "file",
   "file.open": "folder",
   "projects.open": "folder",
@@ -43,6 +45,7 @@ function surfaceLayout(tree: ViewRegistration): CompositeGroup {
     dividers: false,
     navigation: "continuous",
     children: [
+      { type: "controls", items: [{ type: "label", text: " ", size: 2.4 }] },
       { type: "controls", items: [{ type: "label", text: "Knot", size: 2.4, fontWeight: 300, color: "text" }] },
       { type: "controls", items: [{ type: "label", text: TAGLINE, fontWeight: 400 }] },
       { type: "tree", view: tree, size: "fit" },
@@ -52,6 +55,8 @@ function surfaceLayout(tree: ViewRegistration): CompositeGroup {
 
 export async function start() {
   await defineSettings();
+  await icons.define("start.search", { lucide: "search" });
+  await icons.define("start.palette", { lucide: "command" });
   const tree: ViewRegistration = await workbench.registerView({
     id: TREE_ID,
     title: "Start",

@@ -17,7 +17,6 @@ export const DEFAULT_COMMANDS = [
   "file.new",
   "file.open",
   "projects.open",
-  "search.find-in-files",
   "terminal.new-in-center",
   "workbench.show-command-palette",
 ];
