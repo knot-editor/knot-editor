@@ -26,6 +26,7 @@ test("the empty center embeds a tree of the commands that exist, with their keys
   await start();
   const { roots, children } = await rows();
   assert.deepEqual(roots.map((item) => item.label), ["Commands"]);
+  assert.deepEqual(roots.map((item) => item.selectable), [false]);
   assert.deepEqual(
     children.map((item) => [item.label, item.keys]),
     [["Search Everywhere", null], ["New Document", "cmd-n"], ["Open…", null]],

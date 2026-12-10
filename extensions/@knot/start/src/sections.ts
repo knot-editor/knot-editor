@@ -35,6 +35,7 @@ export function treeItems(sections: readonly Section[], parentId: string | null)
       label: section.title,
       kind: "group",
       collapsibleState: "expanded",
+      selectable: false,
     }));
   }
   const section = sections.find((candidate) => candidate.id === parentId);
