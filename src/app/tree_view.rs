@@ -1019,7 +1019,13 @@ impl TreeView {
                     tokens::list::TWO_LINE_ROW_HEIGHT
                 }
                 VisibleRow::Item { item, .. } => style::row_height(
-                    &style::row(self.density, item.kind == TreeItemKind::Group, false, false),
+                    &style::row(
+                        self.density,
+                        item.kind == TreeItemKind::Group,
+                        false,
+                        false,
+                        true,
+                    ),
                     index,
                 ),
                 VisibleRow::Draft { .. } | VisibleRow::Status { .. } => tokens::list::ROW_HEIGHT,
@@ -1551,7 +1557,7 @@ impl Focusable for TreeView {
 }
 
 impl Render for TreeView {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let rows = self.visible_rows();
         let selected = self.selected.clone();
         let expanded = self.expanded.clone();
@@ -1597,6 +1603,7 @@ impl Render for TreeView {
             crate::app::product::unavailable_for_view(&self.window, &self.view_id, cx);
         let can_drop = self.takes_drops();
         let density = self.density;
+        let focused = self.focus.contains_focused(window, cx);
         let highlight = theme(cx).paint_color(color::LIST_SELECTED_BACKGROUND);
         let list = list(self.list.clone(), move |index, _, cx| {
             let theme = theme(cx);
@@ -1628,7 +1635,7 @@ impl Render for TreeView {
                     let is_selected = selected.as_deref() == Some(&item.id);
                     let decoration = row_decoration(item, cx);
                     let is_group = item.kind == TreeItemKind::Group;
-                    let look = style::row(density, is_group, is_selected, item.muted);
+                    let look = style::row(density, is_group, is_selected, item.muted, focused);
                     let row_action_focus = action_focus.as_ref().and_then(|focus| {
                         (focus.row.as_deref() == Some(item.id.as_str())).then_some(focus.index)
                     });

@@ -78,6 +78,7 @@ export const ONE_DARK: ThemeDefinition = {
     "list.match.foreground": blue,
     "list.selected.background": "#3a3f4b",
     "list.selected.foreground": "#d7dae0",
+    "list.selected.inactive.background": "#2c313a",
     "notification.background": panel,
     "notification.border": "#3b4048",
     "notification.description.foreground": "#6b717d",

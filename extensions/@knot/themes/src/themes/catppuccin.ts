@@ -89,6 +89,7 @@ function catppuccin(name: string, appearance: "dark" | "light", p: Flavor): Them
       "list.match.foreground": p.blue,
       "list.selected.background": p.surface1,
       "list.selected.foreground": p.text,
+      "list.selected.inactive.background": p.surface0,
       "notification.background": dark ? p.mantle : p.base,
       "notification.border": dark ? p.surface0 : p.surface1,
       "notification.description.foreground": p.overlay1,

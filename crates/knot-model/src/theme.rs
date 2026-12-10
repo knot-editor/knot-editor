@@ -270,7 +270,8 @@ native_colors! {
     LIST_GROUP_FOREGROUND = "list.group.foreground", "Group titles in trees.", Key(TEXT_MUTED), Key(TEXT_MUTED);
     LIST_MATCH_FOREGROUND = "list.match.foreground", "Characters a filter query matched in a list row.", Key(TEXT_ACCENT), Key(TEXT_ACCENT);
     LIST_HOVER_BACKGROUND = "list.hover.background", "A list or tree row under the pointer.", Rgb(0x35373b), Rgb(0xf2f3f6);
-    LIST_SELECTED_BACKGROUND = "list.selected.background", "The selected list or tree row.", Rgb(0x2e436e), Rgb(0xd4e2ff);
+    LIST_SELECTED_BACKGROUND = "list.selected.background", "The selected list or tree row.", Rgb(0x2a3d62), Rgb(0xdbe6fd);
+    LIST_SELECTED_INACTIVE_BACKGROUND = "list.selected.inactive.background", "The selected row of a tree without focus.", Rgb(0x393b40), Rgb(0xe4e6eb);
     LIST_SELECTED_FOREGROUND = "list.selected.foreground", "Text of the selected list or tree row.", Rgb(0xdfe1e5), Key(TEXT);
     NOTIFICATION_BACKGROUND = "notification.background", "Notification popup cards.", Key(POPOVER_BACKGROUND), Key(POPOVER_BACKGROUND);
     NOTIFICATION_BORDER = "notification.border", "Border of notification popup cards.", Key(POPOVER_BORDER), Key(POPOVER_BORDER);

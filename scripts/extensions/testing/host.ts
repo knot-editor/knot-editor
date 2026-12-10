@@ -2495,7 +2495,7 @@ export const NATIVE_COLOR_KEYS: readonly string[] = [
   "diff.removed.inline", "dropTarget.background", "editor.background", "editor.bar.background", "editor.bar.border", "editor.bracketMatch", "editor.cursor", "editor.findMatch", "editor.findMatchCurrent", "editor.findScope", "editor.foldPlaceholder", "editor.foreground", "editor.generated.detail", "editor.generated.heading",
   "editor.gutter.background", "editor.lineHighlight", "editor.lineNumber", "editor.lineNumber.active",
   "editor.markedText", "editor.ruler", "editor.selection", "editor.selectionHighlight", "editor.wordHighlight", "error", "icon", "info", "input.background", "input.border", "input.focused.border", "keycap.background", "keycap.border", "keycap.foreground", "list.group.foreground",
-  "list.hover.background", "list.match.foreground", "list.selected.background", "list.selected.foreground",
+  "list.hover.background", "list.match.foreground", "list.selected.background", "list.selected.foreground", "list.selected.inactive.background",
   "notification.background", "notification.border", "notification.description.foreground", "notification.error", "notification.foreground", "notification.info", "notification.warning",
   "popover.background", "popover.border",
   "project.color0", "project.color1", "project.color2", "project.color3", "project.color4", "project.color5", "project.color6", "project.color7", "project.color8", "project.color9", "scrim", "scrollbar.thumb",

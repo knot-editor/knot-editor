@@ -852,6 +852,8 @@ declare module "knot" {
     readonly "list.selected.background"?: string;
     /** Text of the selected list or tree row. */
     readonly "list.selected.foreground"?: string;
+    /** The selected row of a tree without focus. */
+    readonly "list.selected.inactive.background"?: string;
     /** Notification popup cards. */
     readonly "notification.background"?: string;
     /** Border of notification popup cards. */

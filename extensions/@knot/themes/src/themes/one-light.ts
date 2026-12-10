@@ -78,6 +78,7 @@ export const ONE_LIGHT: ThemeDefinition = {
     "list.match.foreground": blue,
     "list.selected.background": "#d0d0d1",
     "list.selected.foreground": "#232324",
+    "list.selected.inactive.background": "#e2e2e3",
     "notification.background": "#f2f2f2",
     "notification.border": "#dbdbdc",
     "notification.description.foreground": "#696c77",

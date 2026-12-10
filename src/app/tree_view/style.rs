@@ -28,13 +28,26 @@ pub(super) struct RowLook {
 }
 
 /// The look of a group header or item row of a tree of `density`, as
-/// selected and muted.
-pub(super) fn row(density: TreeDensity, group: bool, selected: bool, muted: bool) -> RowLook {
+/// selected and muted, in a tree that has focus or not.
+pub(super) fn row(
+    density: TreeDensity,
+    group: bool,
+    selected: bool,
+    muted: bool,
+    focused: bool,
+) -> RowLook {
+    // A tree without focus shows its selection in gray, so the blue marks
+    // where the keyboard is.
+    let selection = if focused {
+        color::LIST_SELECTED_BACKGROUND
+    } else {
+        color::LIST_SELECTED_INACTIVE_BACKGROUND
+    };
     // A group is a small title over its rows, with room above it that sets
     // it off from the rows before.
     if group {
         return RowLook {
-            background: selected.then_some(color::LIST_SELECTED_BACKGROUND),
+            background: selected.then_some(selection),
             foreground: Some(if selected {
                 color::LIST_SELECTED_FOREGROUND
             } else {
@@ -46,10 +59,7 @@ pub(super) fn row(density: TreeDensity, group: bool, selected: bool, muted: bool
         };
     }
     let (background, foreground) = if selected {
-        (
-            Some(color::LIST_SELECTED_BACKGROUND),
-            Some(color::LIST_SELECTED_FOREGROUND),
-        )
+        (Some(selection), Some(color::LIST_SELECTED_FOREGROUND))
     } else {
         (None, muted.then_some(color::TEXT_MUTED))
     };
@@ -102,40 +112,44 @@ mod tests {
 
     #[test]
     fn rows_and_groups_take_their_look() {
-        let item = row(TreeDensity::Standard, false, false, false);
+        let item = row(TreeDensity::Standard, false, false, false, true);
         assert_eq!(item.background, None);
         assert_eq!(item.foreground, None);
         assert_eq!(item.hover, Some(color::LIST_HOVER_BACKGROUND));
         assert!(!item.section_title);
 
-        let group = row(TreeDensity::Standard, true, false, false);
+        let group = row(TreeDensity::Standard, true, false, false, true);
         assert!(group.section_title);
         assert_eq!(group.background, None);
         assert_eq!(group.hover, None);
         assert_eq!(group.foreground, Some(color::LIST_GROUP_FOREGROUND));
 
-        let selected = row(TreeDensity::Standard, false, true, true);
+        let selected = row(TreeDensity::Standard, false, true, true, true);
         assert_eq!(selected.background, Some(color::LIST_SELECTED_BACKGROUND));
         assert_eq!(selected.foreground, Some(color::LIST_SELECTED_FOREGROUND));
         assert_eq!(selected.hover, None);
+        assert_eq!(
+            row(TreeDensity::Standard, false, true, false, false).background,
+            Some(color::LIST_SELECTED_INACTIVE_BACKGROUND)
+        );
 
         assert_eq!(
-            row(TreeDensity::Standard, false, false, true).foreground,
+            row(TreeDensity::Standard, false, false, true, true).foreground,
             Some(color::TEXT_MUTED)
         );
     }
 
     #[test]
     fn only_a_group_after_other_rows_takes_full_room_above_its_title() {
-        let group = row(TreeDensity::Comfortable, true, false, false);
+        let group = row(TreeDensity::Comfortable, true, false, false, true);
         assert_eq!(row_height(&group, 0), tokens::list::GROUP_FIRST_ROW_HEIGHT);
         assert_eq!(row_height(&group, 3), tokens::list::GROUP_ROW_HEIGHT);
         assert_eq!(
-            row_height(&row(TreeDensity::Standard, false, false, false), 0),
+            row_height(&row(TreeDensity::Standard, false, false, false, true), 0),
             tokens::list::ROW_HEIGHT
         );
         assert_eq!(
-            row_height(&row(TreeDensity::Comfortable, false, false, false), 0),
+            row_height(&row(TreeDensity::Comfortable, false, false, false, true), 0),
             tokens::list::COMFORTABLE_ROW_HEIGHT
         );
     }
