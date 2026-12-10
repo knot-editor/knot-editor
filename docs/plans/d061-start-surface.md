@@ -40,7 +40,7 @@ Rejected alternatives:
 ### `@knot/start`
 
 A new bundled package in `knot-ext-workbench` owns the surface: a centered
-column with a styled read-only header buffer and one embedded tree per section
+column with a header of styled labels and one embedded tree per section
 (one root group whose label is the section title, one row per entry), rebuilt
 when the window's roots or a section change. The look is the agreed HTML mockup
 ([plain](d061-start-mockup.html), and
@@ -165,26 +165,30 @@ in `knot.d.ts` and the tree paragraph in
 `src/app/product/tests/empty_center.rs`. Colors are checked through the
 style table only, since the test platform exposes no painted colors.
 
-### 7. Text attributes
+### 7. Text attributes 🚧
 
-Deliverables: presentation attributes on read-only buffers' highlight layers
-and decorations: size, weight, italic, underline, and a theme color key. The
-same attributes on tree labels given as styled pieces (a bold matched part, a
-colored tag), for any tree such as Git changes.
+Scope decision: editor rows keep one line height, so read-only buffers take
+no text size; the title is a sized label in a controls member instead.
 
-Validation: unit tests for attribute resolution and layering; a paint check of
-a large light title and of a tree label with styled pieces.
+Deliverables: `fontWeight` and `fontStyle` on decorations, replacing the
+`bold` style; tree labels given as styled pieces (color key, weight, slant,
+underline) for any tree; control labels with a `size` and the same text
+style. See `TextStyle`, `TextPiece`, `Decoration`, `TreeItem`, and
+`CompositeControlLabel` in `knot.d.ts`.
 
-Review gate: `just check`, then a generated buffer with a large title and muted
-text.
+Validation: style resolution in `knot-model/src/theme.rs`, layering in
+`src/app/editor/tests.rs` and `src/app/tree_view/tests.rs`, the host boundary
+in `src/app/extensions/host/engine_tests.rs`, and a paint check of a large
+light title above a tree of styled labels in
+`src/app/product/tests/empty_center.rs`.
 
-**Model:** Opus.
+Review gate: `just check`, then the Try: command in post-init.js.
 
 ### 8. `@knot/start` rebuild
 
-Deliverables: `@knot/start` renders a centered continuous column: a styled
-header buffer and a comfortable Commands tree with key chips and accent
-icons, replacing the single tree.
+Deliverables: `@knot/start` renders a centered continuous column: a header
+of a large light title label and a muted tagline, and a comfortable Commands
+tree with key chips and accent icons, replacing the single tree.
 
 Validation: update the TS and integration tests for the new structure.
 
