@@ -368,6 +368,11 @@ function checkEmbedded(layout: Knot.CompositeLayout, views: Map<string, FakeView
     for (const name of ["key", "size", "focused"]) {
       if (name in layout) throw new TypeError("composite controls have no key, size, or focus");
     }
+  } else if (layout.type === "spacer") {
+    for (const name of ["key", "focused", "title"]) {
+      if (name in layout) throw new TypeError("a composite spacer has no key, focus, or title");
+    }
+    if ((layout.size as unknown) === "fit") throw new TypeError("a composite spacer is not fit");
   } else if (layout.type === "web") {
     if (!(webViews.get(layout.view) ?? false)) throw new TypeError("composite web view must be a live view of web.create");
   } else if (layout.type !== "editor" && layout.type !== "connector" && views.get(layout.view.id)?.contribution.embedded !== true) {

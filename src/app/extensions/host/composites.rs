@@ -150,6 +150,8 @@ enum ContentWire {
     Controls {
         items: Vec<ControlItem>,
     },
+    /// Space along the group's axis that draws nothing.
+    Spacer,
     Row {
         children: Vec<LayoutWire>,
     },
@@ -194,7 +196,8 @@ impl LayoutWire {
     /// that are not empty and name one member each, and connectors that join
     /// two editors by key and have no key, focus, or tabs of their own,
     /// controls that have no key, size, focus, or tabs either and are not
-    /// in a popover, and web views that are not in a popover either.
+    /// in a popover, spacers that have no key, focus, or fit size and are
+    /// in no tabs or popover, and web views that are not in a popover either.
     ///
     /// A popover's layout may hold no view, leaving only its toolbar.
     pub(crate) fn check(&self, popover: bool) -> Result<(), &'static str> {
@@ -265,6 +268,19 @@ impl LayoutWire {
                 if node.key.is_some() || node.size.is_some() || node.focused || in_tabs || popover {
                     return Err(
                         "composite controls have no key, size, or focus and are not in tabs or popovers",
+                    );
+                }
+                return Ok(0);
+            }
+            if matches!(node.content, ContentWire::Spacer) {
+                if node.key.is_some()
+                    || node.focused
+                    || in_tabs
+                    || popover
+                    || node.size == Some(SizeWire::Fit)
+                {
+                    return Err(
+                        "a composite spacer has no key or focus, is not fit, and is not in tabs or popovers",
                     );
                 }
                 return Ok(0);
@@ -483,6 +499,7 @@ impl ProductExtensionHost {
                 .ok_or(OpenError::WebViewClosed),
             ContentWire::Connector(connector) => Ok(ContentSpec::Connector(connector.clone())),
             ContentWire::Controls { items } => Ok(ContentSpec::Controls(items.clone())),
+            ContentWire::Spacer => Ok(ContentSpec::Spacer),
             ContentWire::Row { .. } | ContentWire::Column { .. } | ContentWire::Tabs { .. } => {
                 Err(AccessError::InvalidTarget.into())
             }
@@ -792,6 +809,33 @@ mod tests {
             ),
             Err("only a column has a navigation")
         );
+    }
+
+    #[test]
+    fn a_spacer_has_no_key_focus_or_fit_and_is_not_in_tabs_or_popovers() {
+        let column = |spacer: &str| {
+            format!(r#"{{"type":"column","children":[{{"type":"tree","view":"t"}},{spacer}]}}"#)
+        };
+        assert_eq!(
+            checked(&column(r#"{"type":"spacer","size":{"pixels":8}}"#)),
+            Ok(())
+        );
+        for spacer in [
+            r#"{"type":"spacer","key":"s"}"#,
+            r#"{"type":"spacer","focused":true}"#,
+            r#"{"type":"spacer","size":"fit"}"#,
+        ] {
+            assert!(checked(&column(spacer)).is_err(), "{spacer}");
+        }
+        assert!(checked(&column(r#"{"type":"spacer","size":{"pixels":0}}"#)).is_err());
+        assert!(
+            checked(
+                r#"{"type":"row","children":[{"type":"tabs","children":[{"type":"spacer","title":"S"}]}]}"#
+            )
+            .is_err()
+        );
+        let wire: LayoutWire = serde_json::from_str(&column(r#"{"type":"spacer"}"#)).unwrap();
+        assert!(wire.check(true).is_err());
     }
 
     #[test]

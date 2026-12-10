@@ -45,7 +45,7 @@ function surfaceLayout(tree: ViewRegistration): CompositeGroup {
     dividers: false,
     navigation: "continuous",
     children: [
-      { type: "controls", items: [{ type: "label", text: " ", size: 2.4 }] },
+      { type: "spacer", size: { pixels: 48 } },
       { type: "controls", items: [{ type: "label", text: "Knot", size: 2.4, fontWeight: 300, color: "text" }] },
       { type: "controls", items: [{ type: "label", text: TAGLINE, fontWeight: 400 }] },
       { type: "tree", view: tree, size: "fit" },

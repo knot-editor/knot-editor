@@ -3946,7 +3946,16 @@ declare module "knot" {
     readonly type: "controls";
     readonly items: readonly (CompositeControlLabel | CompositeCheckbox | CompositeControlButton)[];
   }
-  export type CompositeLayout = CompositeEditor | CompositeTree | CompositeWeb | CompositeGroup | CompositeTabs | CompositeConnector | CompositeControls;
+  /** Space along its group's axis that draws nothing, such as a margin above
+   * a title. It takes no focus and arrows pass over it. Its `size` defaults to
+   * `{ weight: 1 }`; `"fit"` is a TypeError, and it has no key, `focused`, or
+   * `title`, so it is not a member of `tabs`, and it is not in a popover or
+   * zone. */
+  export interface CompositeLayoutSpacer {
+    readonly type: "spacer";
+    readonly size?: Exclude<CompositeSize, "fit">;
+  }
+  export type CompositeLayout = CompositeEditor | CompositeTree | CompositeWeb | CompositeGroup | CompositeTabs | CompositeConnector | CompositeControls | CompositeLayoutSpacer;
   /** Which lines of two editors lie side by side, so scrolling one scrolls
    * the other to the same place. */
   export interface CompositeScrollLink {

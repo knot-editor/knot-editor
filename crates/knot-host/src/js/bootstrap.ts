@@ -2806,8 +2806,8 @@ function compositeConnector(given: Rec, seen: CompositeSeen): Rec {
 function compositeLayout(node: unknown, root: boolean, inTabs: boolean, seen: CompositeSeen): Rec {
   const given = record(node, "composite layout must be an object");
   const { type, size, focused, title, key } = given;
-  if (type !== "row" && type !== "column" && type !== "tabs" && type !== "editor" && type !== "tree" && type !== "web" && type !== "connector" && type !== "controls") {
-    throw new TypeError("composite layout type must be row, column, tabs, editor, text, tree, web, connector, or controls");
+  if (type !== "row" && type !== "column" && type !== "tabs" && type !== "editor" && type !== "tree" && type !== "web" && type !== "connector" && type !== "controls" && type !== "spacer") {
+    throw new TypeError("composite layout type must be row, column, tabs, editor, text, tree, web, connector, controls, or spacer");
   }
   if (type === "web" && seen.popover) throw new TypeError("a web view is not in a popover or zone");
   if (root && type !== "row" && type !== "column") throw new TypeError("composite layout must be a row or column");
@@ -2816,6 +2816,9 @@ function compositeLayout(node: unknown, root: boolean, inTabs: boolean, seen: Co
   }
   if (type === "controls" && (key !== undefined || size !== undefined || focused !== undefined || inTabs || seen.popover)) {
     throw new TypeError("composite controls have no key, size, or focus and are not in tabs or popovers");
+  }
+  if (type === "spacer" && (key !== undefined || focused !== undefined || size === "fit" || inTabs || seen.popover)) {
+    throw new TypeError("a composite spacer has no key or focus, is not fit, and is not in tabs or popovers");
   }
   if (focused !== undefined && typeof focused !== "boolean") throw new TypeError("composite focused must be a boolean");
   if (key !== undefined) {
@@ -2905,6 +2908,8 @@ function compositeLayout(node: unknown, root: boolean, inTabs: boolean, seen: Co
     Object.assign(wire, compositeConnector(given, seen));
   } else if (type === "controls") {
     wire.items = compositeControls(given.items);
+  } else if (type === "spacer") {
+    // Nothing more: a spacer has only a size.
   } else if (type === "editor" && given.document !== undefined) {
     if (given.buffer !== undefined) throw new TypeError("a composite editor shows a buffer or a document");
     if (typeof given.document !== "string") throw new TypeError("composite document must be a document ID");

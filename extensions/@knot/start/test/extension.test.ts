@@ -36,7 +36,7 @@ test("the empty center embeds a tree of the commands that exist, with their keys
     dividers: boolean;
     children: { type: string; size?: string }[];
   };
-  assert.deepEqual(layout.children.map((member) => member.type), ["controls", "controls", "controls", "tree"]);
+  assert.deepEqual(layout.children.map((member) => member.type), ["spacer", "controls", "controls", "tree"]);
   assert.deepEqual([layout.maxWidth, layout.navigation, layout.dividers, layout.children[3]!.size], [640, "continuous", false, "fit"]);
 });
 

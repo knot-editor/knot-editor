@@ -441,6 +441,9 @@ paint, filled with the link's theme color key. Following the scroll costs the
 package nothing, but a change of text needs the package to send the links again
 with the layout.
 
+A spacer member is likewise not a view: it takes its size along its group's
+axis, draws nothing, and navigation passes over it.
+
 A web member shows a web view a package created (`src/app/web_view.rs`). The
 lifecycle that created it owns it, so it outlives any layout. It shows in one
 place at a time: the layout that shows it holds its placement, which ends with

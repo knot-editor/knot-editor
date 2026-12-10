@@ -188,13 +188,14 @@ and accent icons. Every default command has an icon, defined by the package
 where none is native. The top margin is a blank label until checkpoint 9
 replaces it with a spacer.
 
-### 9. Layout spacer
+### 9. Layout spacer 🚧
 
 Deliverables: a `spacer` layout member, `{ type: "spacer", size }`, that
 takes space along its group's axis and draws nothing. It takes no focus, is
 passed over by navigation, and is refused in `tabs`, a popover, and a zone.
 `@knot/start` replaces the blank label above its title with one. Document it
-in `knot.d.ts` and [semantic UI](../architecture/semantic-ui.md).
+in `knot.d.ts` and [workbench and lifecycle](../architecture/workbench-and-lifecycle.md)
+(next to the connector member).
 
 Validation: Rust tests for sizing and for navigation passing over it, in
 `src/app/view_layout.rs` and the empty center tests; TS tests in `start` for

@@ -93,6 +93,19 @@ await commands.register("center.trees", async () => {
     },
   });
 });
+await commands.register("center.spacer", async () => {
+  const tree = await embeddedTree("center.spaced", [row("a"), row("b")]);
+  await start.update({
+    layout: {
+      type: "column", dividers: false, navigation: "continuous",
+      children: [
+        { type: "spacer", size: { pixels: 50 } },
+        { type: "tree", view: tree, size: "fit" },
+        { type: "spacer", size: { pixels: 30 } },
+      ],
+    },
+  });
+});
 await commands.register("center.tall", async () => {
   const rows = (prefix) => Array.from({ length: 30 }, (_, i) => row(`${prefix}${i}`));
   const first = await embeddedTree("center.tall-one", rows("a"));
@@ -163,6 +176,17 @@ await commands.register("center.invalid", async () => {
   await rejected(() => start.update({
     layout: { type: "row", navigation: "continuous", children: [{ type: "editor", buffer }] },
   }), "navigation on a row");
+  for (const [spacer, what] of [
+    [{ type: "spacer", key: "s" }, "a spacer with a key"],
+    [{ type: "spacer", focused: true }, "a focused spacer"],
+    [{ type: "spacer", size: "fit" }, "a fit spacer"],
+    [{ type: "spacer", size: { pixels: -1 } }, "a negative spacer"],
+  ]) {
+    await rejected(() => start.update({ layout: { type: "column", children: [{ type: "editor", buffer }, spacer] } }), what);
+  }
+  await rejected(() => start.update({
+    layout: { type: "column", children: [{ type: "tabs", children: [{ type: "spacer", title: "S" }] }, { type: "editor", buffer }] },
+  }), "a spacer in tabs");
   await rejected(() => start.update({
     layout: { type: "column", navigation: "wrap", children: [{ type: "editor", buffer }] },
   }), "unknown navigation");
@@ -683,6 +707,23 @@ fn a_sized_light_label_draws_as_a_title_above_a_tree_of_styled_labels(cx: &mut T
         "{title:?} {line:?}"
     );
     assert!(row.top() >= title.bottom());
+}
+
+#[gpui::test]
+fn a_spacer_takes_space_and_is_passed_over_by_arrows(cx: &mut TestAppContext) {
+    let fixture = start(cx);
+    run(&fixture, "center.spacer", cx);
+    close_tab(&fixture.window, fixture.native_window, cx);
+    cx.refresh().unwrap();
+    settle(cx);
+    let mut visual = VisualTestContext::from_window(fixture.native_window, cx);
+    let mut bounds = |selector: &'static str| visual.debug_bounds(selector).unwrap();
+    let (area, row) = (bounds("empty-center"), bounds("extension-tree-row-0"));
+    let gap = f32::from(row.top() - area.top());
+    assert!((50. ..70.).contains(&gap), "{gap}");
+    let view = center(&fixture.window, cx);
+    // Only the tree is a view: the spacers are not.
+    assert_eq!(cx.read(|cx| view.read(cx).leaves().len()), 1);
 }
 
 #[gpui::test]

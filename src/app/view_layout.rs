@@ -289,6 +289,8 @@ pub(crate) enum ContentSpec {
     Connector(ConnectorSpec),
     /// A wrapping row of checkboxes and buttons.
     Controls(Vec<ControlItem>),
+    /// Space along the group's axis that draws nothing.
+    Spacer,
     Group(GroupSpec),
 }
 
@@ -296,7 +298,7 @@ impl ContentSpec {
     fn leaf_count(&self) -> usize {
         match self {
             Self::Group(group) => group.leaf_count(),
-            Self::Connector(_) | Self::Controls(_) => 0,
+            Self::Connector(_) | Self::Controls(_) | Self::Spacer => 0,
             _ => 1,
         }
     }
@@ -513,6 +515,7 @@ enum Source {
     Web(EntityId),
     Connector,
     Controls,
+    Spacer,
     Group,
 }
 
@@ -524,6 +527,7 @@ impl Source {
             ContentSpec::Web(view) => Self::Web(view.entity_id()),
             ContentSpec::Connector(_) => Self::Connector,
             ContentSpec::Controls(_) => Self::Controls,
+            ContentSpec::Spacer => Self::Spacer,
             ContentSpec::Group(_) => Self::Group,
         }
     }
@@ -625,7 +629,7 @@ impl Member {
                 Extent::Leaf(leaf.natural_height(natural_limit(self.limit, sizing), cx))
             }
             Content::Group(group) => group.read(cx).0.extent(cx),
-            Content::Connector(_) | Content::Controls(_) => Extent::Leaf(0.),
+            Content::Connector(_) | Content::Controls(_) | Content::Spacer => Extent::Leaf(0.),
         }
     }
 }
@@ -640,6 +644,7 @@ enum Content {
     Group(Entity<GroupView>),
     Connector(Entity<ConnectorView>),
     Controls(Entity<ControlsView>),
+    Spacer,
 }
 
 impl Content {
@@ -652,7 +657,7 @@ impl Content {
                 let group = &group.read(cx).0;
                 group.members.get(group.shown())?.content.entry_leaf(cx)
             }
-            Self::Connector(_) | Self::Controls(_) => None,
+            Self::Connector(_) | Self::Controls(_) | Self::Spacer => None,
         }
     }
 
@@ -662,6 +667,7 @@ impl Content {
             Self::Group(group) => group.clone().into_any_element(),
             Self::Connector(connector) => connector.clone().into_any_element(),
             Self::Controls(controls) => controls.clone().into_any_element(),
+            Self::Spacer => div().into_any_element(),
         }
     }
 }
@@ -795,6 +801,7 @@ impl Group {
                     (ContentSpec::Controls(items), _) => {
                         Content::Controls(cx.new(|_| ControlsView::new(items, run.clone())))
                     }
+                    (ContentSpec::Spacer, _) => Content::Spacer,
                     (ContentSpec::Group(group), None) => {
                         let group = Self::build(group, window, sizing, run, kept, None, cx);
                         Content::Group(cx.new(|_| GroupView(group)))
@@ -864,7 +871,7 @@ impl Group {
             match &member.content {
                 Content::Connector(connector) => connectors.push(connector.clone()),
                 Content::Group(group) => connectors.extend(group.read(cx).0.connectors(cx)),
-                Content::Leaf(_) | Content::Controls(_) => {}
+                Content::Leaf(_) | Content::Controls(_) | Content::Spacer => {}
             }
         }
         connectors
@@ -878,7 +885,7 @@ impl Group {
             .flat_map(|member| match &member.content {
                 Content::Controls(controls) => controls.read(cx).labels(),
                 Content::Group(group) => group.read(cx).0.control_labels(cx),
-                Content::Leaf(_) | Content::Connector(_) => Vec::new(),
+                Content::Leaf(_) | Content::Connector(_) | Content::Spacer => Vec::new(),
             })
             .collect()
     }
@@ -891,7 +898,7 @@ impl Group {
             .flat_map(|member| match &member.content {
                 Content::Controls(controls) => vec![controls.read(cx).running()],
                 Content::Group(group) => group.read(cx).0.controls_running(cx),
-                Content::Leaf(_) | Content::Connector(_) => Vec::new(),
+                Content::Leaf(_) | Content::Connector(_) | Content::Spacer => Vec::new(),
             })
             .collect()
     }
@@ -922,7 +929,7 @@ impl Group {
                     cx.notify();
                     found
                 }),
-                Content::Connector(_) | Content::Controls(_) => false,
+                Content::Connector(_) | Content::Controls(_) | Content::Spacer => false,
             };
             if contains {
                 if self.arrangement == Arrangement::Tabs {
@@ -949,7 +956,7 @@ impl Group {
             match &member.content {
                 Content::Leaf(leaf) => leaves.push(leaf.clone()),
                 Content::Group(group) => leaves.extend(group.read(cx).0.leaves(cx)),
-                Content::Connector(_) | Content::Controls(_) => {}
+                Content::Connector(_) | Content::Controls(_) | Content::Spacer => {}
             }
         }
         leaves
@@ -970,7 +977,7 @@ impl Group {
                     index += 1;
                 }
                 Content::Group(group) => index += group.read(cx).0.tree_chains(index, chains, cx),
-                Content::Connector(_) | Content::Controls(_) => {}
+                Content::Connector(_) | Content::Controls(_) | Content::Spacer => {}
             }
         }
         if self.continuous {
@@ -1007,7 +1014,7 @@ impl Group {
                     focused,
                     cx,
                 )),
-                Content::Connector(_) | Content::Controls(_) => None,
+                Content::Connector(_) | Content::Controls(_) | Content::Spacer => None,
             })
             .collect();
         ViewNode {
