@@ -120,10 +120,18 @@ struct Registration {
     item: MenuItem,
 }
 
+/// What a menu shows for a command: its title and optional icon.
+#[derive(Clone, Debug, PartialEq)]
+pub struct CommandLabel {
+    pub title: String,
+    pub icon: Option<String>,
+}
+
 /// An item a menu shows, with its label resolved.
 #[derive(Clone, Debug, PartialEq)]
 pub struct MenuEntry {
     pub title: String,
+    pub icon: Option<String>,
     pub command: String,
     pub arguments: CommandArgumentValue,
 }
@@ -171,16 +179,16 @@ impl MenuRegistry {
     }
 
     /// The groups of a menu at `location` for a surface in `scope`, in
-    /// display order; a separator sits between groups. `title` gives an
+    /// display order; a separator sits between groups. `label` gives an
     /// item's label from its command.
     pub fn groups(
         &self,
         location: MenuLocation,
         scope: MenuScope<'_>,
-        title: impl Fn(&str) -> String,
+        label: impl Fn(&str) -> CommandLabel,
     ) -> Vec<Vec<MenuEntry>> {
         let mut groups: Vec<(Option<String>, Vec<MenuEntry>)> = Vec::new();
-        for (group, entry) in self.entries(location, scope, title) {
+        for (group, entry) in self.entries(location, scope, label) {
             match groups.last_mut() {
                 Some((last, entries)) if *last == group => entries.push(entry),
                 _ => groups.push((group, vec![entry])),
@@ -195,7 +203,7 @@ impl MenuRegistry {
         &self,
         location: MenuLocation,
         scope: MenuScope<'_>,
-        title: impl Fn(&str) -> String,
+        label: impl Fn(&str) -> CommandLabel,
     ) -> Vec<(Option<String>, MenuEntry)> {
         let mut items = self
             .registrations
@@ -205,22 +213,23 @@ impl MenuRegistry {
             })
             .map(|registration| {
                 let item = &registration.item;
-                (item, title(&item.command))
+                (item, label(&item.command))
             })
             .collect::<Vec<_>>();
-        items.sort_by(|(a, a_title), (b, b_title)| {
-            (a.group.is_none(), &a.group, a.order, a_title).cmp(&(
+        items.sort_by(|(a, a_label), (b, b_label)| {
+            (a.group.is_none(), &a.group, a.order, &a_label.title).cmp(&(
                 b.group.is_none(),
                 &b.group,
                 b.order,
-                b_title,
+                &b_label.title,
             ))
         });
         items
             .into_iter()
             .map(|(item, label)| {
                 let entry = MenuEntry {
-                    title: label,
+                    title: label.title,
+                    icon: label.icon,
                     command: item.command.clone(),
                     arguments: item.arguments.clone(),
                 };

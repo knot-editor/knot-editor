@@ -5,9 +5,20 @@
 
 use super::*;
 use crate::app::context_menu::ContextMenu;
-use crate::app::menus::{ApplicationMenus, MenuEntry, MenuLocation, MenuScope};
+use crate::app::menus::{ApplicationMenus, CommandLabel, MenuEntry, MenuLocation, MenuScope};
 use crate::app::workbench::CommandView;
 use gpui_component::menu::PopupMenuItem;
+
+/// The label of `command`, which is its name when the catalog lacks it.
+pub(crate) fn command_label(
+    labels: &std::collections::HashMap<String, CommandLabel>,
+    command: &str,
+) -> CommandLabel {
+    labels.get(command).cloned().unwrap_or_else(|| CommandLabel {
+        title: command.to_owned(),
+        icon: None,
+    })
+}
 
 impl KnotWindow {
     /// A command target for the tab `tab` of `pane`, which is not necessarily
@@ -88,14 +99,22 @@ impl KnotWindow {
             .collect()
     }
 
-    /// Each command's title, for items that have none of their own.
-    pub(crate) fn command_titles(cx: &App) -> std::collections::HashMap<String, String> {
+    /// Each command's title and icon, which its menu items show.
+    pub(crate) fn command_labels(cx: &App) -> std::collections::HashMap<String, CommandLabel> {
         Self::command_dispatcher(cx)
             .read(cx)
             .catalog()
             .borrow()
             .definitions()
-            .map(|definition| (definition.name.to_string(), definition.title.clone()))
+            .map(|definition| {
+                (
+                    definition.name.to_string(),
+                    CommandLabel {
+                        title: definition.title.clone(),
+                        icon: definition.icon.clone(),
+                    },
+                )
+            })
             .collect()
     }
 
@@ -110,19 +129,14 @@ impl KnotWindow {
         let Some(menus) = cx.try_global::<ApplicationMenus>() else {
             return Vec::new();
         };
-        let titles = Self::command_titles(cx);
+        let labels = Self::command_labels(cx);
         menus.0.groups(
             location,
             MenuScope {
                 view: view.as_deref(),
                 contexts: &contexts,
             },
-            |command| {
-                titles
-                    .get(command)
-                    .cloned()
-                    .unwrap_or_else(|| command.to_owned())
-            },
+            |command| command_label(&labels, command),
         )
     }
 

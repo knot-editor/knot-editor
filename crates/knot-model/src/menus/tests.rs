@@ -27,7 +27,10 @@ fn titles(groups: &[Vec<MenuEntry>]) -> Vec<Vec<&str>> {
 
 fn show(registry: &MenuRegistry, view: Option<&str>, contexts: &[&str]) -> Vec<Vec<MenuEntry>> {
     registry.groups(MenuLocation::Tab, MenuScope { view, contexts }, |command| {
-        command.to_uppercase()
+        CommandLabel {
+            title: command.to_uppercase(),
+            icon: (command == "iconic").then(|| "copy".to_owned()),
+        }
     })
 }
 
@@ -71,6 +74,19 @@ fn items_sort_by_group_then_order_then_title_whatever_the_registration_order() {
             vec!["UNGROUPED"],
         ]
     );
+}
+
+#[test]
+fn entries_carry_the_commands_icon() {
+    let mut registry = MenuRegistry::default();
+    for command in ["iconic", "plain"] {
+        registry
+            .add(owner(1), MenuLocation::Tab, item(command))
+            .unwrap();
+    }
+    let groups = show(&registry, None, &[]);
+    assert_eq!(groups[0][0].icon.as_deref(), Some("copy"));
+    assert_eq!(groups[0][1].icon, None);
 }
 
 #[test]

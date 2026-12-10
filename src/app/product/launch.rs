@@ -1,7 +1,8 @@
 //! Application launch, windows, the launch gate, menus, and default keys.
 
 use super::*;
-use crate::app::menus::{ApplicationMenus, MenuEntry, MenuLocation, MenuScope};
+use super::surface_menu::command_label;
+use crate::app::menus::{ApplicationMenus, CommandLabel, MenuEntry, MenuLocation, MenuScope};
 
 pub(super) fn product_filesystems() -> Arc<FileSystemProviderRegistry> {
     static FILESYSTEMS: OnceLock<Arc<FileSystemProviderRegistry>> = OnceLock::new();
@@ -759,16 +760,13 @@ pub(super) fn refresh_menu_availability(cx: &mut App) {
 /// The items packages placed at `location`, in menu order with their groups.
 fn contributions(
     location: MenuLocation,
-    titles: &std::collections::HashMap<String, String>,
+    labels: &std::collections::HashMap<String, CommandLabel>,
     cx: &App,
 ) -> Vec<(Option<String>, MenuEntry)> {
     cx.try_global::<ApplicationMenus>()
         .map(|menus| {
             menus.0.entries(location, MenuScope::default(), |command| {
-                titles
-                    .get(command)
-                    .cloned()
-                    .unwrap_or_else(|| command.to_owned())
+                command_label(labels, command)
             })
         })
         .unwrap_or_default()
@@ -832,14 +830,14 @@ pub(super) fn product_menus(
         checked: false,
         disabled: unavailable.contains(command),
     };
-    let titles = if cx.has_global::<ApplicationProductCommands>() {
-        KnotWindow::command_titles(cx)
+    let labels = if cx.has_global::<ApplicationProductCommands>() {
+        KnotWindow::command_labels(cx)
     } else {
         Default::default()
     };
     let menu = |name: &'static str, native, location| Menu {
         name: name.into(),
-        items: merge_groups(native, contributions(location, &titles, cx), unavailable),
+        items: merge_groups(native, contributions(location, &labels, cx), unavailable),
         disabled: false,
     };
     let go = menu("Go", Vec::new(), MenuLocation::MenubarGo);
