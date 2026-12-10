@@ -48,32 +48,12 @@ Commands carry an optional icon end to end (macro, `commands.register`,
 See [commands and settings](../decisions/commands-and-settings.md).
 
 
-### 2. Icons and key caps in tab and content menus 🚧
+### 2. Icons and key caps in tab and content menus ✅
 
-- Extract `keycap` and its row from `src/app/tree_view.rs` into a shared
-  module (e.g. `src/app/keycaps.rs`).
-- `src/app/context_menu.rs` gains the shared builder; each entry renders as a
-  `PopupMenuItem::element` row with the icon (`AppIcon`, resolved through the
-  icon registry), the label, and the key caps right-aligned; a disabled entry
-  is muted.
-- `MenuEntry` gains the command's icon; `open_surface_menu` resolves icons
-  and `shown_bindings` for the target's view kind.
-- Give a few bundled commands icons so the menus show them (cut, copy, paste,
-  close, split).
-- Tests: model test that `groups` carries the command icon; app test that the
-  tab menu renders an icon and a key cap for a bound command.
-
-**Implementation context:** `src/app/product/surface_menu.rs`
-(`open_surface_menu`, `menu_groups`, `command_titles`),
-`crates/knot-model/src/menus.rs` (`MenuEntry`, `entries`),
-`src/app/tree_view.rs` (`keycap`, `style::keycaps`),
-`src/app/extensions/host/handlers.rs` (existing `shown_bindings` use),
-`src/app/product/tests/` for app tests.
-
-**Review gate:** `just check`, then in the app right-click a tab, an editor,
-and a terminal.
-
-**Model:** Sonnet.
+Menu rows show the command's icon, label, and key caps through
+`MenuRow` in `src/app/context_menu.rs`, with the key caps shared with trees
+from `src/app/keycaps.rs`. Native commands use the icons added to
+`NATIVE_ICONS` (`edit.*`, `tab.close`, `split.*`).
 
 ### 3. Grouped tree menus
 
