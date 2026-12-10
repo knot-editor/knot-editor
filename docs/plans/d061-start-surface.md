@@ -185,26 +185,18 @@ only.
 Done: `@knot/start` renders a centered continuous column with a large light
 title, a muted tagline, and one comfortable tree of sections with key chips
 and accent icons. Every default command has an icon, defined by the package
-where none is native. The top margin is a blank label until checkpoint 9
-replaces it with a spacer.
+where none is native.
 
-### 9. Layout spacer 🚧
+### 9. Layout spacer ✅
 
-Deliverables: a `spacer` layout member, `{ type: "spacer", size }`, that
-takes space along its group's axis and draws nothing. It takes no focus, is
-passed over by navigation, and is refused in `tabs`, a popover, and a zone.
-`@knot/start` replaces the blank label above its title with one. Document it
-in `knot.d.ts` and [workbench and lifecycle](../architecture/workbench-and-lifecycle.md)
-(next to the connector member).
-
-Validation: Rust tests for sizing and for navigation passing over it, in
-`src/app/view_layout.rs` and the empty center tests; TS tests in `start` for
-the layout.
-
-Review gate: `just check`, then close every tab and check the space above the
-title.
-
-**Model:** Sonnet.
+Done: a `spacer` layout member, `{ type: "spacer", size }` (see
+`CompositeLayoutSpacer` in `knot.d.ts` and the connector paragraph in
+[workbench and lifecycle](../architecture/workbench-and-lifecycle.md)). It is
+refused with a key, focus, `fit`, in `tabs`, a popover, or a zone. `@knot/start`
+uses one for its top margin. A click on the empty center view's blank parts now
+focuses its focused view. Tests in `src/app/view_layout.rs`,
+`src/app/extensions/host/composites.rs`, and
+`src/app/product/tests/empty_center.rs`.
 
 ### 10. Section contract and Recent Files
 
