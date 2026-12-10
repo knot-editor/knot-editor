@@ -57,6 +57,34 @@ impl StateDatabase {
         }
     }
 
+    /// Load every row of a keyed table synchronously and return its handle.
+    pub(crate) fn keyed<T>(
+        &self,
+        table: &'static str,
+        version: u32,
+        debounce: Duration,
+    ) -> plain::KeyedStore<T>
+    where
+        T: Clone + PartialEq + Serialize + DeserializeOwned + Send + 'static,
+    {
+        self.database.keyed(table, version, debounce)
+    }
+
+    /// Run a keyed store's debounced write once its delay passes.
+    #[allow(dead_code)]
+    pub(crate) fn schedule(&self, write: Option<plain::DebouncedWrite>) {
+        let Some(write) = write else {
+            return;
+        };
+        let executor = self.executor.clone();
+        self.executor
+            .spawn(async move {
+                executor.timer(write.delay()).await;
+                write.run();
+            })
+            .detach();
+    }
+
     /// Write every record's pending value now, off the foreground. Every
     /// record is attempted; the first failure is reported.
     pub(crate) fn flush(&self) -> Task<Result<(), String>> {

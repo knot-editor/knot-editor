@@ -643,6 +643,7 @@ pub(crate) fn run(
         cx.set_global(crate::app::picker_queries::ApplicationPickerQueries::open(
             &state,
         ));
+        cx.set_global(crate::app::view_state_memory::ApplicationViewStateMemory::open(&state));
         cx.set_global(crate::app::extensions::entitlements::ApplicationEntitlements::open(&state));
         cx.set_global(crate::app::record_store::ApplicationState(state));
         cx.set_global(ApplicationLaunchGate(RefCell::new(LaunchGate::Pending(

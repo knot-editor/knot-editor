@@ -51,7 +51,7 @@ turns this off.
 
 ## Checkpoints
 
-### 1. Keyed view-state store and setting
+### 1. Keyed view-state store and setting 🚧
 
 Deliverables: a keyed record store in the state database, a view-state memory
 over it with least-recently-used pruning at 1000 files, and the registered

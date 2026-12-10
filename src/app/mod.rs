@@ -36,6 +36,7 @@ mod picker;
 mod picker_queries;
 mod product;
 mod shell_command;
+mod view_state_memory;
 #[cfg(any(test, feature = "test-support"))]
 pub(crate) use product::driver;
 mod layout_sizes;

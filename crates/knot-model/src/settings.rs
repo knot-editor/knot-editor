@@ -90,6 +90,8 @@ pub const ICONS_PACK: &str = "icons.pack";
 pub const KEYMAP_PRESET: &str = "keymap.preset";
 /// Whether documents browsed from the explorer and search open as previews.
 pub const WORKBENCH_PREVIEW_TABS: &str = "workbench.previewTabs";
+/// Whether a reopened file's editor gets back its last selection, scroll, and folds.
+pub const WORKBENCH_RESTORE_VIEW_STATE: &str = "workbench.restoreViewState";
 /// Where the bottom dock sits: `contained` between the side docks or `full` width.
 pub const WORKBENCH_BOTTOM_DOCK_LAYOUT: &str = "workbench.bottomDockLayout";
 /// Whether windows show the tool stripes on the left and right edges.
@@ -520,6 +522,12 @@ fn native_definitions() -> Vec<SettingDefinition> {
             value_type: SettingType::Boolean,
             default: true.into(),
             description: "Open documents browsed from the explorer or search, and diffs, as preview tabs that the next preview replaces".into(),
+        },
+        SettingDefinition {
+            key: WORKBENCH_RESTORE_VIEW_STATE.into(),
+            value_type: SettingType::Boolean,
+            default: true.into(),
+            description: "Reopen a file with the selection, scroll position, and folds its last editor had".into(),
         },
         text(
             WORKBENCH_BOTTOM_DOCK_LAYOUT,

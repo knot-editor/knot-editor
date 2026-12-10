@@ -90,6 +90,7 @@ and `icons.pack` when the user runs Select Icon Pack.
 | --- | --- | --- | --- | --- | --- |
 | `keymap.preset` | string | `"knot"` | Global; an unregistered name selects `knot` | native | Keymap preset that supplies default key bindings. |
 | `workbench.previewTabs` | boolean | `true` | Global | native | Open documents browsed from the explorer or search, and diffs, as preview tabs that the next preview replaces. |
+| `workbench.restoreViewState` | boolean | `true` | Any (read in the document's scope) | native | Reopen a file with the selection, scroll position, and folds its last editor had. Off neither records nor applies; remembered states are kept. The most recent 1000 files are remembered, across all projects. |
 | `workbench.bottomDockLayout` | string | `"contained"` | Global; an unknown value is `contained` | native | Where the bottom slots sit: `"contained"` under the center between the side slots, or `"full"` across the window width under them. |
 | `workbench.toolStripes` | boolean | `true` | Global | native | Show a stripe of tool buttons on the left and right window edges. |
 | `breadcrumbs.visible` | boolean | `true` | Global | native | Show the path of a file above its editor's text. |

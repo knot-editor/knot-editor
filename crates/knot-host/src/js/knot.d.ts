@@ -575,6 +575,9 @@ declare module "knot" {
      * with `preview`, open as preview tabs that the next preview replaces.
      * Native default true. */
     "workbench.previewTabs": boolean;
+    /** Whether a reopened file gets back the selection, scroll position, and
+     * folds its last editor had. Native default true. */
+    "workbench.restoreViewState": boolean;
     /** Where the bottom side sits: "contained" under the center between the
      * left and right sides, or "full" across the window width under them.
      * Native default "contained". */
