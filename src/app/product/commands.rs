@@ -87,7 +87,7 @@ pub(crate) async fn toggle_terminal(context: CommandContext, (): ()) -> Result<(
         .await
 }
 
-#[command("workbench.close-tab", title = "Close Tab", description = "Close the focused tab, or the window when no tab has focus.", id = CLOSE_TAB_COMMAND, participant = Workbench)]
+#[command("workbench.close-tab", title = "Close Tab", icon = "tab.close", description = "Close the focused tab, or the window when no tab has focus.", id = CLOSE_TAB_COMMAND, participant = Workbench)]
 pub(crate) async fn close_tab(
     context: CommandContext,
     (): (),
@@ -200,7 +200,7 @@ pub(crate) async fn keep_tab_open(context: CommandContext, (): ()) -> Result<(),
         .await
 }
 
-#[command("workbench.split-horizontal", title = "Split Right", description = "Split the focused pane to the right.", id = SPLIT_HORIZONTAL_COMMAND, participant = Workbench)]
+#[command("workbench.split-horizontal", title = "Split Right", icon = "split.right", description = "Split the focused pane to the right.", id = SPLIT_HORIZONTAL_COMMAND, participant = Workbench)]
 pub(crate) async fn split_horizontal(
     context: CommandContext,
     (): (),
@@ -236,7 +236,7 @@ pub(crate) async fn split_up(context: CommandContext, (): ()) -> Result<(), Comm
     split(&context, SplitDirection::Vertical, SplitPlacement::Before).await
 }
 
-#[command("workbench.split-vertical", title = "Split Down", description = "Split the focused pane downward.", id = SPLIT_VERTICAL_COMMAND, participant = Workbench)]
+#[command("workbench.split-vertical", title = "Split Down", icon = "split.down", description = "Split the focused pane downward.", id = SPLIT_VERTICAL_COMMAND, participant = Workbench)]
 pub(crate) async fn split_vertical(context: CommandContext, (): ()) -> Result<(), CommandOutcome> {
     context
         .foreground(move |target, cx| {

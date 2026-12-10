@@ -8,10 +8,70 @@
 //! dispatch, where the menu's own actions run.
 
 use gpui::{
-    Context, DismissEvent, Entity, FocusHandle, Focusable as _, IntoElement, ParentElement as _,
-    Pixels, Point, Subscription, Window, anchored, deferred, px,
+    Context, DismissEvent, Entity, FocusHandle, Focusable as _, InteractiveElement as _,
+    IntoElement, ParentElement as _, Pixels, Point, SharedString, Styled as _, Subscription,
+    Window, anchored, deferred, div, prelude::FluentBuilder as _, px,
 };
-use gpui_component::menu::PopupMenu;
+use gpui_component::menu::{PopupMenu, PopupMenuItem};
+
+use super::convert::ThemePaint as _;
+use super::icons::{AppIcon, icon_definition};
+use super::keycaps::keycap_row;
+use super::theme::{color, theme};
+
+/// One row of a menu: an icon, a label, and the key caps of the command's
+/// binding at the right edge.
+pub(crate) struct MenuRow {
+    pub icon: Option<String>,
+    pub title: String,
+    pub keys: Option<String>,
+    pub disabled: bool,
+}
+
+impl MenuRow {
+    /// The row as a menu item that runs nothing yet. A disabled row is muted.
+    /// Tests find its icon as `menu-icon-{title}` and its key caps as
+    /// `menu-keycap-{title}-{n}`.
+    pub(crate) fn item(self) -> PopupMenuItem {
+        let Self {
+            icon: icon_name,
+            title,
+            keys,
+            disabled,
+        } = self;
+        let title = SharedString::from(title);
+        PopupMenuItem::element(move |_, cx| {
+            let icon = match &icon_name {
+                Some(name) => AppIcon::new(icon_definition(name, cx)),
+                None => AppIcon::blank(),
+            };
+            let selector = title.to_string();
+            div()
+                .flex()
+                .flex_row()
+                .items_center()
+                .gap_2()
+                .w_full()
+                .when(disabled, |row| {
+                    row.text_color(theme(cx).paint_color(color::TEXT_MUTED))
+                })
+                .child(
+                    div()
+                        .debug_selector({
+                            let selector = selector.clone();
+                            move || format!("menu-icon-{selector}")
+                        })
+                        .child(icon),
+                )
+                .child(div().flex_1().child(title.clone()))
+                .children(
+                    keys.as_deref()
+                        .map(|keys| keycap_row(keys, Some(format!("menu-keycap-{selector}")), cx)),
+                )
+        })
+        .disabled(disabled)
+    }
+}
 
 /// An open context menu, which closes when dismissed or blurred.
 pub(crate) struct ContextMenu {

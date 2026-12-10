@@ -4,20 +4,22 @@
 //! surface's menu from the keyboard.
 
 use super::*;
-use crate::app::context_menu::ContextMenu;
+use crate::app::context_menu::{ContextMenu, MenuRow};
 use crate::app::menus::{ApplicationMenus, CommandLabel, MenuEntry, MenuLocation, MenuScope};
 use crate::app::workbench::CommandView;
-use gpui_component::menu::PopupMenuItem;
 
 /// The label of `command`, which is its name when the catalog lacks it.
 pub(crate) fn command_label(
     labels: &std::collections::HashMap<String, CommandLabel>,
     command: &str,
 ) -> CommandLabel {
-    labels.get(command).cloned().unwrap_or_else(|| CommandLabel {
-        title: command.to_owned(),
-        icon: None,
-    })
+    labels
+        .get(command)
+        .cloned()
+        .unwrap_or_else(|| CommandLabel {
+            title: command.to_owned(),
+            icon: None,
+        })
 }
 
 impl KnotWindow {
@@ -118,6 +120,26 @@ impl KnotWindow {
             .collect()
     }
 
+    /// The key bindings shown for the commands of the surface `target`
+    /// captured, as `display_key` formats them.
+    fn shown_bindings(
+        target: &ProductCommandTarget,
+        cx: &App,
+    ) -> std::collections::HashMap<String, String> {
+        let (view, _) = Self::target_scope(target, cx);
+        cx.try_global::<crate::app::commands::keymaps::ApplicationKeymaps>()
+            .map(|keymaps| keymaps.0.shown_bindings(view.as_deref()))
+            .unwrap_or_default()
+            .into_iter()
+            .map(|(command, key)| {
+                (
+                    command.to_string(),
+                    crate::app::commands::keymaps::display_key(&key),
+                )
+            })
+            .collect()
+    }
+
     /// The groups of a menu at `location` for the surface `target` captured.
     pub(crate) fn menu_groups(
         location: MenuLocation,
@@ -199,6 +221,7 @@ impl KnotWindow {
             &Self::context_scope(&target, self.key_contexts().clone(), cx),
             cx,
         );
+        let bindings = Self::shown_bindings(&target, cx);
         let window = cx.entity().downgrade();
         let menu = ContextMenu::open(
             native_window,
@@ -214,20 +237,21 @@ impl KnotWindow {
                     for entry in group {
                         let window = window.clone();
                         let target = target.clone();
-                        let disabled = unavailable.contains(&entry.command);
-                        menu =
-                            menu.item(PopupMenuItem::new(entry.title).disabled(disabled).on_click(
-                                move |_, _, cx| {
-                                    let command = knot_protocol::Command {
-                                        name: entry.command.clone().into(),
-                                        arguments: entry.arguments.clone(),
-                                    };
-                                    let target = target.clone();
-                                    let _ = window.update(cx, |this, cx| {
-                                        this.dispatch_command(command, target, cx)
-                                    });
-                                },
-                            ));
+                        let row = MenuRow {
+                            icon: entry.icon.clone(),
+                            title: entry.title.clone(),
+                            keys: bindings.get(&entry.command).cloned(),
+                            disabled: unavailable.contains(&entry.command),
+                        };
+                        menu = menu.item(row.item().on_click(move |_, _, cx| {
+                            let command = knot_protocol::Command {
+                                name: entry.command.clone().into(),
+                                arguments: entry.arguments.clone(),
+                            };
+                            let target = target.clone();
+                            let _ = window
+                                .update(cx, |this, cx| this.dispatch_command(command, target, cx));
+                        }));
                     }
                 }
                 menu

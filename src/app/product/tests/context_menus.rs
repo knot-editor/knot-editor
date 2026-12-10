@@ -327,3 +327,37 @@ fn a_command_with_a_false_condition_is_unavailable_in_a_menu_surface(cx: &mut Te
     });
     assert!(!unavailable(cx).contains("workspace.remove-folder"));
 }
+
+#[gpui::test]
+fn a_menu_row_shows_the_commands_icon_and_key_caps(cx: &mut TestAppContext) {
+    let (window, native_window, _) = fixture(cx);
+    add("workbench.close-tab", "1_close", None, cx);
+    add("workbench.close-tabs-to-right", "2_pin", None, cx);
+    cx.update(|cx| {
+        use crate::app::commands::keymaps::ApplicationKeymaps;
+        use knot_model::commands::keymaps::BindingOwner;
+        crate::app::commands::keymaps::install(cx);
+        cx.global_mut::<ApplicationKeymaps>()
+            .0
+            .set(
+                BindingOwner::Extension(ExtensionId::new(0), ExtensionLifecycleId::new(1)),
+                "cmd-w",
+                None,
+                Some(Command {
+                    name: "workbench.close-tab".into(),
+                    arguments: CommandArgumentValue::Null,
+                }),
+            )
+            .unwrap();
+    });
+    right_click_tab(&window, native_window, 1, cx);
+    let mut visual = VisualTestContext::from_window(native_window, cx);
+    assert!(visual.debug_bounds("menu-icon-Close Tab").is_some());
+    assert!(visual.debug_bounds("menu-keycap-Close Tab-0").is_some());
+    // A command without a binding shows no key cap.
+    assert!(
+        visual
+            .debug_bounds("menu-keycap-Close Tabs to the Right-0")
+            .is_none()
+    );
+}

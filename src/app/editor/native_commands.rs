@@ -83,9 +83,9 @@ fn claim_editor(command: &Command, target: &ProductCommandTarget, cx: &App) -> b
 #[command(knot_model::editor::commands::SELECT_ALL_COMMAND, title = "Select All", description = "Select the whole document.", participant = Editor)]
 #[command(knot_model::editor::commands::UNDO_COMMAND, title = "Undo", keywords = ["revert"], description = "Undo the last edit.", participant = Editor)]
 #[command(knot_model::editor::commands::REDO_COMMAND, title = "Redo", description = "Redo the last undone edit.", participant = Editor)]
-#[command(knot_model::editor::commands::CUT_COMMAND, title = "Cut", description = "Cut the selection to the clipboard.", participant = Editor)]
-#[command(knot_model::editor::commands::COPY_COMMAND, title = "Copy", description = "Copy the selection to the clipboard.", participant = Editor, claim = claim_editor)]
-#[command(knot_model::editor::commands::PASTE_COMMAND, title = "Paste", description = "Paste from the clipboard.", participant = Editor)]
+#[command(knot_model::editor::commands::CUT_COMMAND, title = "Cut", icon = "edit.cut", description = "Cut the selection to the clipboard.", participant = Editor)]
+#[command(knot_model::editor::commands::COPY_COMMAND, title = "Copy", icon = "edit.copy", description = "Copy the selection to the clipboard.", participant = Editor, claim = claim_editor)]
+#[command(knot_model::editor::commands::PASTE_COMMAND, title = "Paste", icon = "edit.paste", description = "Paste from the clipboard.", participant = Editor)]
 pub(crate) async fn editing(context: CommandContext, (): ()) -> Result<(), CommandOutcome> {
     let name = context.name;
     let pending = context

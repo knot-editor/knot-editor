@@ -54,13 +54,18 @@ pub(crate) fn keycap_row(binding: &str, selector: Option<String>, cx: &App) -> D
         .flex()
         .flex_row()
         .gap(super::zoom::rems(4.))
-        .children(split_keys(binding).into_iter().enumerate().map(|(index, key)| {
-            let cap = keycap(key, cx);
-            match selector.clone() {
-                Some(selector) => cap.debug_selector(move || format!("{selector}-{index}")),
-                None => cap,
-            }
-        }))
+        .children(
+            split_keys(binding)
+                .into_iter()
+                .enumerate()
+                .map(|(index, key)| {
+                    let cap = keycap(key, cx);
+                    match selector.clone() {
+                        Some(selector) => cap.debug_selector(move || format!("{selector}-{index}")),
+                        None => cap,
+                    }
+                }),
+        )
 }
 
 #[cfg(test)]

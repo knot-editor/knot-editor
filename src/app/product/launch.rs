@@ -1,7 +1,7 @@
 //! Application launch, windows, the launch gate, menus, and default keys.
 
-use super::*;
 use super::surface_menu::command_label;
+use super::*;
 use crate::app::menus::{ApplicationMenus, CommandLabel, MenuEntry, MenuLocation, MenuScope};
 
 pub(super) fn product_filesystems() -> Arc<FileSystemProviderRegistry> {

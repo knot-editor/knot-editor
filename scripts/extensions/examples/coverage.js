@@ -118,7 +118,7 @@ async function exerciseStorage() {
 }
 
 async function exerciseMenusAndKeymaps() {
-  const command = await commands.register("coverage.command", async () => {}, { icon: "copy" });
+  const command = await commands.register("coverage.command", async () => {}, { icon: "edit.copy" });
   const item = await menus.add("content", {
     command: "coverage.command", arguments: { source: "menu" },
     group: "9_coverage", order: 1, view: "editor", context: "normal",
