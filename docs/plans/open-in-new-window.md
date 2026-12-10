@@ -35,7 +35,7 @@ in `extensions/@knot/projects/src/commands.ts`; setting on/off ×
 Enter/alternate covered in `extensions/@knot/projects/test/commands.test.ts`
 (`switch.test.ts` pins the replace path). Extension suite green.
 
-## Checkpoint 2 — Folder opens honor the setting
+## Checkpoint 2 — Folder opens honor the setting 🚧
 
 **Implementation context:** `openFolder` in `projects/commands.ts:273`
 (`workspaces.pickFolder` + `workspaces.openFolder` → branch to

@@ -1,9 +1,9 @@
-import { commands, documents, settings, workspaces } from "knot";
-import type { CommandContext, JsonValue } from "knot";
+import { commands, documents, settings, windows, workspaces } from "knot";
+import type { CommandContext, DocumentId, JsonValue, ViewNodeInfo, WindowTarget } from "knot";
 import { activeFile, capturedUri, revealFile } from "./reveal.js";
 import { splitIn } from "./chains.js";
 import { ACTIVATE, JOIN_CHAIN, OPEN_FOLDER, parentOf, parseRowId, REVEAL_ACTIVE, SPLIT_CHAIN, VIEW_ID } from "./rows.js";
-import { COMPACT_FOLDERS, SHOW_IGNORED } from "./settings.js";
+import { COMPACT_FOLDERS, OPEN_IN_NEW_WINDOW, SHOW_IGNORED } from "./settings.js";
 import type { ExplorerState } from "./state.js";
 import { TOGGLE_COMPACT } from "./tree.js";
 import { refreshFolder } from "./watch.js";
@@ -49,8 +49,44 @@ async function openRow({ target, arguments: args }: CommandContext) {
 async function openFolder({ target, arguments: args }: CommandContext) {
   const gesture = gestureOf(args);
   if (gesture !== null && gesture !== "click" && gesture !== "enter") return;
-  const picked = await workspacesPick(target.windowTarget);
-  if (picked !== null) await workspaces.openFolder(picked, { target: target.windowTarget });
+  const origin = target.windowTarget;
+  const picked = await workspacesPick(origin);
+  if (picked === null) return;
+  if (((await settings.get(OPEN_IN_NEW_WINDOW)) ?? true) && !(await reusableOrigin(origin, picked))) {
+    await windows.open({ roots: [picked] });
+    return;
+  }
+  await workspaces.openFolder(picked, { target: origin });
+}
+
+/** Whether the folder can open in the origin window: rootless, or already
+ * showing just it, with nothing beyond one clean, empty untitled document.
+ * Mirrors `isReusable` in @knot/projects; cross-package import would couple
+ * the bundles, so the check lives here. */
+async function reusableOrigin(origin: WindowTarget, uri: string): Promise<boolean> {
+  const [list, docs] = await Promise.all([windows.list(), documents.list()]);
+  const window = list.find((window) => window.target === origin) ?? null;
+  if (window === null) return false;
+  const own = window.workspace.roots.map((root) => root.uri);
+  if (own.length > 0 && (own.length !== 1 || own[0] !== uri)) return false;
+  const byId = new Map(docs.map((document) => [document.id, document]));
+  const ids: DocumentId[] = [];
+  for (const pane of window.panes) {
+    for (const tab of pane.tabs) {
+      if (tab.document !== null && !ids.includes(tab.document)) ids.push(tab.document);
+      nodeDocuments(tab.root, ids);
+    }
+  }
+  const [first, ...rest] = ids;
+  if (first === undefined) return true;
+  const document = rest.length === 0 ? byId.get(first) : undefined;
+  if (document === undefined) return false;
+  return document.kind === "untitled" && !document.dirty && (await document.buffer.snapshot()).text.length === 0;
+}
+
+function nodeDocuments(node: ViewNodeInfo, ids: DocumentId[]) {
+  if (node.document !== null && !ids.includes(node.document)) ids.push(node.document);
+  for (const child of node.children) nodeDocuments(child, ids);
 }
 
 async function workspacesPick(window: CommandContext["target"]["windowTarget"]): Promise<string | null> {

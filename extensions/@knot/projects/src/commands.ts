@@ -3,7 +3,7 @@ import type { CommandContext, CommandOptions, WindowTarget } from "knot";
 import { adopt } from "./adopt.js";
 import { syncBindings } from "./bindings.js";
 import { repositoryRoot, windowWithRoot } from "./inference.js";
-import { selectedDocument } from "./layout.js";
+import { documentsById, isReusable, selectedDocument } from "./layout.js";
 import { ACTIONS, OPEN_FOLDER, SECTIONS, colorRows, projectRows } from "./picker.js";
 import {
   displayName,
@@ -295,8 +295,21 @@ async function openProjects(state: ProjectsState, origin: WindowTarget) {
 async function openFolder(origin: WindowTarget) {
   try {
     const folder = await workspaces.pickFolder({ target: origin });
-    if (folder.kind === "selected") await workspaces.openFolder(folder.uri, { target: origin });
+    if (folder.kind !== "selected") return;
+    if (((await settings.get(OPEN_IN_NEW_WINDOW)) ?? true) && !(await reusableOrigin(origin, folder.uri))) {
+      await windows.open({ roots: [folder.uri] });
+      return;
+    }
+    await workspaces.openFolder(folder.uri, { target: origin });
   } catch (error) {
     await report(`cannot open the folder: ${describe(error)}`);
   }
+}
+
+/** Whether the folder can open in the origin window: rootless, or already
+ * showing just it, with nothing beyond one clean, empty untitled document. */
+async function reusableOrigin(origin: WindowTarget, uri: string): Promise<boolean> {
+  const [list, docs] = await Promise.all([windows.list(), documents.list()]);
+  const window = list.find((window) => window.target === origin) ?? null;
+  return window !== null && isReusable(window, documentsById(docs), [uri]);
 }
