@@ -47,6 +47,11 @@ from the first `paint` of the new revision.
 `scripts/test-timings.py` runs the suite under the `timings` profile and prints the
 slowest tests and the totals per binary and module; compare runs on one
 machine, since parallel runs include contention.
+[Test speed](reports/test-speed.md) records what was measured and why. Write
+randomized tests as `proptest` properties, not hand-rolled seeded generators,
+so failures shrink. A test that builds a whole application opens its window
+with `add_window` and `VisualTestContext::from_window`, never `add_window_view`,
+which leaks the application.
 
 The [CI workflow](../.github/workflows/ci.yml) runs on pull requests and pushes
 to `main`:

@@ -14,7 +14,8 @@ Current sources of truth:
 - [plans/](plans/) contains active executable slice plans.
 - [reports/](reports/) contains analyses that support deferred roadmap items;
   remove a report once its item is completed or dropped. The exception is
-  [benchmarks.md](reports/benchmarks.md), the living benchmark baseline.
+  [benchmarks.md](reports/benchmarks.md), the living benchmark baseline, and
+  [test-speed.md](reports/test-speed.md), the test-suite timings.
 - [settings.md](settings.md) lists every native and bundled-package setting
   with its type, default, and scope.
 - [extension-api/](extension-api/README.md) is the extension-author guide for setup and common
