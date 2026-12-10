@@ -52,6 +52,7 @@ impl MenuRow {
                 .items_center()
                 .gap_2()
                 .w_full()
+                .min_w(crate::app::zoom::rems(288.))
                 .when(disabled, |row| {
                     row.text_color(theme(cx).paint_color(color::TEXT_MUTED))
                 })
