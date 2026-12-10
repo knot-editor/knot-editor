@@ -1,7 +1,7 @@
 # D061 — Start surface in the empty center
 
 Status: 🚧 approved, not started. Source: [roadmap D061](../roadmap.md).
-Checkpoints 5 and 6 use optional package dependencies (`optional` in the
+Checkpoints 10 and 11 use optional package dependencies (`optional` in the
 manifest).
 
 ## Outcome
@@ -180,20 +180,32 @@ in `crates/knot-model/src/theme.rs`, `src/app/editor/tests.rs`,
 `src/app/product/tests/empty_center.rs`; the paint check compares bounds
 only.
 
-### 8. `@knot/start` rebuild 🚧
+### 8. `@knot/start` rebuild ✅
 
-Deliverables: `@knot/start` renders a centered continuous column: a header
-of a large light title label and a muted tagline, and a comfortable Commands
-tree with key chips and accent icons, replacing the single tree.
+Done: `@knot/start` renders a centered continuous column with a large light
+title, a muted tagline, and one comfortable tree of sections with key chips
+and accent icons. Every default command has an icon, defined by the package
+where none is native. The top margin is a blank label until checkpoint 9
+replaces it with a spacer.
 
-Validation: update the TS and integration tests for the new structure.
+### 9. Layout spacer
 
-Review gate: `just check`, then close every tab and compare the empty window
-with the mockup.
+Deliverables: a `spacer` layout member, `{ type: "spacer", size }`, that
+takes space along its group's axis and draws nothing. It takes no focus, is
+passed over by navigation, and is refused in `tabs`, a popover, and a zone.
+`@knot/start` replaces the blank label above its title with one. Document it
+in `knot.d.ts` and [semantic UI](../architecture/semantic-ui.md).
+
+Validation: Rust tests for sizing and for navigation passing over it, in
+`src/app/view_layout.rs` and the empty center tests; TS tests in `start` for
+the layout.
+
+Review gate: `just check`, then close every tab and check the space above the
+title.
 
 **Model:** Sonnet.
 
-### 9. Section contract and Recent Files
+### 10. Section contract and Recent Files
 
 Uses `optional` dependencies.
 
@@ -219,7 +231,7 @@ contract module is already declared in its `knot.jsonc`.
 
 **Model:** Sonnet.
 
-### 10. Recent Projects
+### 11. Recent Projects
 
 Uses `optional` dependencies.
 
