@@ -8,11 +8,16 @@ declare module "knot" {
   interface Settings {
     /** How many unnamed projects the registry remembers. */
     "projects.rememberedLimit": number;
+    /** Whether opening a project or folder uses a new window. */
+    "projects.openInNewWindow": boolean;
   }
 }
 
 export const REMEMBERED_LIMIT = "projects.rememberedLimit";
 const DEFAULT_LIMIT = 30;
+
+export const OPEN_IN_NEW_WINDOW = "projects.openInNewWindow";
+const DEFAULT_OPEN_IN_NEW_WINDOW = true;
 
 export async function defineSettings() {
   await settings.define({
@@ -21,6 +26,12 @@ export async function defineSettings() {
     default: DEFAULT_LIMIT,
     description:
       "How many unnamed projects to remember. The least recently opened are forgotten first; named and active projects, and projects holding unsaved text, are kept.",
+  });
+  await settings.define({
+    key: OPEN_IN_NEW_WINDOW,
+    type: "boolean",
+    default: DEFAULT_OPEN_IN_NEW_WINDOW,
+    description: "Open projects and folders in a new window instead of replacing the current window.",
   });
 }
 

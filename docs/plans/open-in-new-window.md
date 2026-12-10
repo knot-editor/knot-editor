@@ -27,7 +27,7 @@ opts into replacing. A rootless (empty) window is still reused in place.
 - Out of scope: CLI/`knot <folder>` launch behavior, start-surface rows
   (they route through `projects.open`), `workspaces.openFolder` contract.
 
-## Checkpoint 1 — Setting + picker flip
+## Checkpoint 1 — Setting + picker flip 🚧
 
 **Implementation context:** `extensions/@knot/projects/src/prune.ts`
 (`defineSettings`, `REMEMBERED_LIMIT` pattern — or a new `settings.ts` if

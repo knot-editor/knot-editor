@@ -1,4 +1,4 @@
-import { commands, documents, files, keymaps, platform, storage, windows, workbench, workspaces } from "knot";
+import { commands, documents, files, keymaps, platform, settings, storage, windows, workbench, workspaces } from "knot";
 import type { CommandContext, CommandOptions, WindowTarget } from "knot";
 import { adopt } from "./adopt.js";
 import { syncBindings } from "./bindings.js";
@@ -14,6 +14,7 @@ import {
   withoutProject,
   type Project,
 } from "./registry.js";
+import { OPEN_IN_NEW_WINDOW } from "./prune.js";
 import { describe, report } from "./report.js";
 import { capturesOf, sessionKey } from "./session.js";
 import { commit, exclusive, refreshWidget, release, reload, type ProjectsState } from "./state.js";
@@ -263,7 +264,10 @@ async function openProjects(state: ProjectsState, origin: WindowTarget) {
     const project = projectById(state.registry, picked.id);
     if (project === null) return;
     if (picked.kind === "selected") {
-      await openProject(state, project, origin, picked.alternate === true);
+      // Enter follows the setting; the alternate accept does the opposite.
+      const openInNew = (await settings.get(OPEN_IN_NEW_WINDOW)) ?? true;
+      const alternate = picked.alternate === true;
+      await openProject(state, project, origin, alternate ? !openInNew : openInNew);
       return;
     }
     query = picked.query;
