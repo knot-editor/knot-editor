@@ -17,7 +17,7 @@ await workbench.registerView({
       return parentId === null ? [
         { id: "with", label: "With actions", collapsibleState: "none", actions: [
           { label: "Copy one", command: "test.copy", arguments: ["one"] },
-          { label: "Copy two", command: "test.copy", arguments: ["two"] },
+          { label: "Copy two", command: "test.copy", arguments: ["two"], group: "g", order: 3 },
         ] },
         { id: "without", label: "Without actions", collapsibleState: "none" },
       ] : [];
@@ -381,4 +381,12 @@ fn menu_rows_show_the_commands_icon_and_key_caps(cx: &mut TestAppContext) {
     let mut window_cx = VisualTestContext::from_window(fixture.native_window, cx);
     assert!(window_cx.debug_bounds("menu-icon-Copy one").is_some());
     assert!(window_cx.debug_bounds("menu-keycap-Copy one-0").is_some());
+}
+
+#[gpui::test]
+fn a_tree_action_keeps_its_group_and_order(cx: &mut TestAppContext) {
+    let fixture = Fixture::start(cx);
+    let actions = cx.read(|cx| fixture.tree.read(cx).actions_for_row_for_test("with"));
+    assert_eq!(actions[1].group.as_deref(), Some("g"));
+    assert_eq!(actions[1].order, 3);
 }

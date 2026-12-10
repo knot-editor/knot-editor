@@ -498,6 +498,10 @@ function iterableItems<T>(value: unknown, convert: (item: unknown) => T): T[] {
   }
   return Array.from(value as Iterable<unknown>, convert);
 }
+function treeActionOrder(value: unknown) {
+  if (typeof value !== "number" || !Number.isInteger(value)) throw new TypeError("tree action order must be an integer");
+  return value;
+}
 function treeAction(value: unknown) {
   expectRecord(value, "tree action must be an object");
   return {
@@ -505,6 +509,8 @@ function treeAction(value: unknown) {
     command: string(value.command, "tree action command must be text"),
     icon: iconRef(value.icon),
     menuOnly: value.menuOnly == null ? false : flag(value.menuOnly, "tree action menuOnly must be a boolean"),
+    group: value.group == null ? null : string(value.group, "tree action group must be text"),
+    order: value.order == null ? 0 : treeActionOrder(value.order),
     showOnHover: value.showOnHover == null ? false : flag(value.showOnHover, "tree action showOnHover must be a boolean"),
     toggled: value.toggled == null ? false : flag(value.toggled, "tree action toggled must be a boolean"),
     arguments: value.arguments === undefined ? null : validateJsonValue(value.arguments),
