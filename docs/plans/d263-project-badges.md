@@ -90,7 +90,7 @@ none; see [semantic UI](../architecture/semantic-ui.md#extension-transient-inter
 An uninstalled optional provider still fails the consumer's load (D278), so
 test sets loading Search Everywhere install `@knot/projects`.
 
-### 5. Welcome Recent Projects badges
+### 5. 🚧 Welcome Recent Projects badges
 
 Deliverable: welcome section rows accept a `pill`; Recent Projects sends the
 project's badge instead of a folder icon.

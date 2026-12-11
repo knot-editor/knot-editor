@@ -29,6 +29,7 @@ export function createProviders() {
                 description: row.detail ?? null,
                 key: null,
                 ...(row.icon === undefined ? {} : { icon: row.icon }),
+                ...(row.pill === undefined ? {} : { pill: row.pill }),
                 command: row.command,
                 ...(row.arguments === undefined ? {} : { arguments: row.arguments }),
               })),

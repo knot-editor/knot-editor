@@ -20,6 +20,8 @@ const row = s.object({
   detail: s.optional(s.nullable(s.string())),
   /** An icon name, or `{ file }` or `{ folder }` with a name the icon associations resolve. */
   icon: s.optional(s.union([s.string(), s.object({ file: s.string() }), s.object({ folder: s.string() })])),
+  /** A colored label shown beside the icon, like a project's initials badge. */
+  pill: s.optional(s.object({ text: s.string(), color: s.string() })),
   command: s.string(),
   arguments: s.optional(s.json()),
 });

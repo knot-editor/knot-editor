@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 import * as host from "knot/testing";
-import { emptyRegistry } from "../src/registry.js";
+import { badgeOf, emptyRegistry } from "../src/registry.js";
 import { OPEN_PROJECT, welcomeRows } from "../src/welcomeSection.js";
 
 function project(id: string, name: string, root: string, lastOpenedAt: number | null) {
@@ -32,7 +32,7 @@ test("the rows are the other projects by recency, without missing ones", async (
   assert.deepEqual(rows[0], {
     label: "Beta",
     detail: rows[0]!.detail,
-    icon: { folder: "Beta" },
+    pill: badgeOf(registry.projects.find((project) => project.id === "b")!),
     command: OPEN_PROJECT,
     arguments: { id: "b" },
   });

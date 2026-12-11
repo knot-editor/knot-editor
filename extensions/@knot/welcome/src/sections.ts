@@ -12,6 +12,7 @@ export type Row = {
   description: string | null;
   key: string | null;
   icon?: IconRef | undefined;
+  pill?: { text: string; color: string } | undefined;
   command: string;
   arguments?: JsonValue;
 };
@@ -71,6 +72,7 @@ export function treeItems(sections: readonly Section[], parentId: string | null,
     keys: row.key,
     icon: row.icon ?? null,
     iconColor: row.icon === undefined ? null : "text.accent",
+    pill: row.pill ?? null,
     collapsibleState: "none",
     command: RUN,
     arguments: { command: row.command, arguments: row.arguments ?? null },

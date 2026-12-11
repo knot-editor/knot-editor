@@ -2,7 +2,7 @@
 // the window's own, most recently opened first, each opening as the picker's
 // Enter does.
 import { files } from "knot";
-import { displayName, rootsPath, sameRoots, type Project, type Registry } from "./registry.js";
+import { badgeOf, displayName, rootsPath, sameRoots, type Project, type Registry } from "./registry.js";
 
 export const SECTION = "recent-projects";
 export const TITLE = "Recent Projects";
@@ -34,7 +34,7 @@ export async function welcomeRows(registry: Registry, roots: readonly string[], 
     rows.push({
       label: displayName(project),
       detail: rootsPath(project),
-      icon: { folder: displayName(project) },
+      pill: badgeOf(project),
       command: OPEN_PROJECT,
       arguments: { id: project.id },
     });
