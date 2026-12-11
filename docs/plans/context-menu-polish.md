@@ -14,7 +14,7 @@ reviewed. See [context menus](../architecture/commands.md#context-menus),
 - Tree row menus are grouped with separators, like tab and content menus.
 - The bundled menus (editor, terminal, tab, explorer, changes, tool windows,
   stripe buttons, notifications) offer the commands a user expects, in
-  sensible groups, each with an icon.
+  sensible groups.
 
 ## Design
 
@@ -107,7 +107,7 @@ explorer, a file and a group in the changes view, and a notification.
 
 **Model:** Sonnet.
 
-### 7. Review the tool window menus
+### 7. Review the tool window menus ✅
 
 The stripe button menu and any other menu of tool windows, moved onto the
 shared builder if they do not use it yet.
