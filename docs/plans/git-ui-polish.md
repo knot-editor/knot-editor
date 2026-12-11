@@ -59,28 +59,13 @@ and [semantic UI](../architecture/semantic-ui.md).
 
 ## Checkpoints
 
-### 1. Collapsible section titles 🚧
+### 1. Collapsible section titles ✅
 
-Deliverables: group items honor `collapsibleState`; chevron, click toggle,
-keyboard selection and Left/Right/Enter; expansion kept by row ID; `none`
-groups unchanged. Document it in `semantic-ui.md` and the extension API's
-tree reference.
-
-Validation: `src/app/tree_view/tests.rs` cases for toggling, keyboard on a
-collapsible header, a non-collapsible header staying unselectable, and
-expansion surviving a root invalidation.
-
-Review gate: `just check`; in the running app, the welcome surface is
-unchanged.
-
-**Implementation context:** `TreeItemKind` and `TreeItem` in
-`crates/knot-protocol/src/lib.rs`; group rendering, disclosure, and
-selectability in `src/app/tree_view.rs` and its row style table
-`src/app/tree_view/style.rs`; group children fetching in
-`src/app/extensions/semantics.rs`. Mirror how ordinary rows draw their
-chevron and store expansion.
-
-**Model:** Sonnet.
+Group items honor `collapsibleState`: chevron at the end of the title, click
+and keyboard toggling, expansion kept by row ID. Section titles are a
+row-height box with a separator line above every title after the first. See
+[semantic UI](../architecture/semantic-ui.md) and the
+[extension API](../extension-api/ui.md).
 
 ### 2. Changes view: repository row and sections
 
