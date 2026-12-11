@@ -70,25 +70,11 @@ A picker's `badgeSide` (`"start"` by default, or `"end"`) places every row's
 badge; see [ui](../extension-api/ui.md) and
 [semantic UI](../architecture/semantic-ui.md#extension-transient-interactions).
 
-### 2. 🚧 Tree row pill
+### 2. ✅ Tree row pill
 
-Deliverable: `TreeItem.pill` through protocol, `knot.d.ts`, and the tree view,
-placed by the icon rule.
-
-Validation: tree view tests for a pill with and without an icon, and with
-`statusText` and a dot `badge`; protocol round-trip.
-
-Review gate: Try: snippet in post-init.js registering a tree with both kinds of
-rows.
-
-**Implementation context:** `TreeItem` in `crates/knot-protocol/src/lib.rs:547`;
-`interface TreeItem` in `knot.d.ts`; painting in `src/app/tree_view.rs` near
-the `status_text`, decoration badge, and `item.badge` children (~2040–2120);
-tests in `src/app/tree_view/tests.rs`; reuse the badge tokens
-(`tokens::list::PICKER_BADGE_*`); document in
-[ui](../extension-api/ui.md) and [semantic UI](../architecture/semantic-ui.md).
-
-**Model:** Sonnet.
+`TreeItem.pill` places a tinted pill in the icon's slot, or after the status
+text beside an icon; see [ui](../extension-api/ui.md) and
+[semantic UI](../architecture/semantic-ui.md).
 
 ### 3. The `projects` contract
 
