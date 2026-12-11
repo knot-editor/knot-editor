@@ -28,9 +28,10 @@ and [semantic UI](../architecture/semantic-ui.md).
   expansion survives invalidations by row ID like any other row's. A group
   with `none` keeps today's behavior (always open, not selectable), so the
   welcome surface is unchanged.
-- **Repository row.** A lone repository is a plain branch header; several are collapsible rows. Their status text is the
-  backend's ref label (`main ↑1↓2`), so it shares the ref item's source. It is
-  the place for the per-repository busy state.
+- **Repository row.** Every repository, a lone one included, has a header
+  row; several are collapsible, a lone one is not. Its status text is the
+  backend's ref label (`⎇ main ↑1↓2`), so it shares the ref item's source. It
+  is the place for the per-repository busy state.
 - **Busy.** `@knot/git`'s lock reports every locked operation through the
   existing `vcs.busy({ repository, label })`, not only remote operations.
   `@knot/vcs` feeds that one signal to the ref item (as today), the Changes
@@ -67,7 +68,9 @@ row-height box with a separator line above every title after the first. See
 [semantic UI](../architecture/semantic-ui.md) and the
 [extension API](../extension-api/ui.md).
 
-### 2. Changes view: repository row and sections 🚧
+### 2. Changes view: repository row and sections ✅
+
+Superseded by 2b for the look.
 
 Deliverables: the repository row is always shown, with the ref label as
 status text, refreshed when the ref changes; groups render as collapsible section
@@ -89,7 +92,7 @@ recomputed).
 
 **Model:** Sonnet.
 
-### 2b. Changes view redesign
+### Changes view redesign (2b, 2c)
 
 The checkpoint 2 look (uppercase titles, separator lines, tall rows) was
 rejected after review in the app; the target is the
@@ -97,30 +100,74 @@ rejected after review in the app; the target is the
 JetBrains. The user chose its v3 (one repository) and v2 (several):
 
 - A repository header for every repository, one included: bold name and
-  chevron at the start, `⎇ branch ↑n↓n` at the end, on a background band with
-  its own theme color `list.header.background` (set in every bundled theme).
-  Several repositories are collapsible and separated by vertical whitespace;
-  a lone one has no chevron.
-- Section titles in sentence case and normal text color, chevron first, the
-  count as a pill that gives way to the hover actions, and no separator lines.
-- Rows about 20px high; a flat list showing the file name with its folder
-  muted beside it as the default layout, the tree staying behind the toggle.
-- A per-file-type icon (neutral), the name in plain text, and the status only
-  as the letter at the end, colored.
+  chevron at the start, `⎇ branch ↑n↓n` muted in normal weight at the end, on
+  a rounded band inset from the panel edges, in its own theme color
+  `list.header.background` (set in every bundled theme). Several repositories
+  are collapsible and separated by vertical whitespace; a lone one has no
+  chevron, its name keeping the chevron's place.
+- Section titles bold, in sentence case and normal text color, chevron first,
+  the count as a pill that gives way to the hover actions, and no separator
+  lines.
+- File rows about 26px high, indented under their section; a flat list
+  showing the file name with its folder muted beside it as the default
+  layout (a file at the root shows no folder), the tree staying behind the
+  toggle.
+- A per-file-type icon in its own color, the name in plain text color, and
+  the status only as the letter at the end, colored. A deleted file's name is
+  muted and struck through.
 
 What exists from checkpoint 2: the `header` tree item option (band from the
-hover color, room and a line above it), a branch header for a lone repository,
-bold repository name without status color, chevron-first section titles. The
-`header` option's band moves to a new theme color `list.header.background`
-(in `theme.rs`, `knot.d.ts`, the testing host's key list, and every bundled
-theme, since a test requires each theme to set every key) and its line goes.
-The section title look (sentence case, pill, no lines) must stay opt-in so the
-welcome surface keeps its uppercase titles.
+hover color, room and a line above it), a branch header (`refItem`) for a lone
+repository, bold repository name without status color, chevron-first section
+titles. The work splits into the native tree (2b) and the extension (2c).
 
-Validation and review gate: to agree at the start of the checkpoint;
-screenshot comparison with the mock.
+### 2b. Native tree pieces for the redesign
 
-**Model:** Opus — visual design across the tree widget and the extension.
+Deliverables:
+
+- The `header` band moves to a new theme color `list.header.background` (in
+  `theme.rs`, `knot.d.ts`, the testing host's key list, and every bundled
+  theme, since a test requires each theme to set every key), becomes rounded
+  and inset, and its line goes; consecutive headers keep vertical whitespace
+  between them.
+- An opt-in section title look: sentence case, bold, count pill hidden on
+  hover in favor of the actions, no lines. The welcome surface keeps its
+  uppercase titles.
+- `decorationColor: "badge"`, a new tree item option: the resource
+  decoration's color paints only the badge letter, not the label. Trees
+  without it keep tinted names.
+- `strikethrough` on `TextStyle`, so a label piece can be struck through.
+- Check in the app that `{ file: name }` icons are colored by type; if not,
+  agree how before coding.
+- Document the options in the [extension API](../extension-api/ui.md) and
+  [semantic UI](../architecture/semantic-ui.md).
+
+Validation: native tests for the section title look, `decorationColor`,
+`strikethrough`, and the theme key; existing tree style tests adjusted.
+
+Review gate: `just check`; Try: commands in `post-init.js` showing a demo tree
+with headers, both section title looks, a badge-only decorated row, and a
+struck-through label.
+
+**Model:** Opus — visual design in the tree widget.
+
+### 2c. Changes view on the new tree pieces
+
+Deliverables: a lone repository uses `repositoryItem` with
+`collapsibleState: "none"`, and `refItem` goes; the ref label gains `⎇`;
+groups opt into the new title look; file rows set `decorationColor: "badge"`,
+and deleted ones a muted struck-through label; the default layout becomes
+`list`, with the folder as `description` rather than `detail`. Update
+`version-control.md`'s Changes view.
+
+Validation: `@knot/vcs` unit tests for the lone and several-repository
+headers and the list rows (description, decoration option, deleted label);
+`changes.rs` and `panel.rs` updated.
+
+Review gate: `just check`; screenshot of the Changes view in a one-repo and a
+two-repo window compared with the mock.
+
+**Model:** Sonnet.
 
 ### 3. Busy state for every Git operation
 
