@@ -42,6 +42,8 @@ type Fake = {
   answer: { summary: string } | null | Error;
   /** What commit waits on before answering. */
   hold?: Promise<void>;
+  /** The ref label of each repository. */
+  refs?: Record<string, string>;
 };
 
 async function backend(id: string, roots: string[], fake: Fake) {
@@ -69,7 +71,7 @@ async function backend(id: string, roots: string[], fake: Fake) {
       return fake.answer;
     },
     hunkActions: () => [],
-    ref: () => null,
+    ref: (repository) => (fake.refs?.[repository] === undefined ? null : { label: fake.refs[repository]! }),
   });
   await (await vcs.client()).register(id);
   await settle();
@@ -80,7 +82,10 @@ const fake = (): Fake => ({ calls: [], statuses: [], answer: { summary: "abc1234
 type Layout = { children: any[] };
 const layout = (): Layout => host.view("vcs.changes").updates.at(-1)!.layout as unknown as Layout;
 const editor = () => layout().children.find((member) => member.type === "editor");
-const controls = () => layout().children.find((member) => member.type === "controls").items as any[];
+const controls = () => layout().children.filter((member) => member.type === "controls").at(-1).items as any[];
+/** The controls row above the message editor. */
+const header = () => layout().children.find((member) => member.type === "controls").items as any[];
+const headerText = () => header()[0].text.map((piece: { text: string }) => piece.text).join("");
 const checkbox = (label: string) => controls().find((item) => item.label === label);
 const commitButton = () => checkbox("Commit");
 
@@ -106,7 +111,7 @@ async function commit() {
 test("the panel is a tree over a message editor and the backend's options, with Commit disabled while empty", async () => {
   host.openWindow({ roots: [ROOT] });
   await backend("one", [ROOT], fake());
-  assert.equal(layout().children[0].type, "tree");
+  assert.deepEqual(layout().children.map((member) => member.type), ["tree", "controls", "editor", "controls"]);
   assert.equal(editor().placeholder, "Commit message (⌘⏎ to commit)");
   assert.equal((editor() as { resize?: string }).resize, "commit-message");
   assert.deepEqual((editor() as { rulers?: number[] }).rulers, [72]);
@@ -231,18 +236,61 @@ test("Amend swaps the draft for the suggested message and puts the user's draft 
   assert.equal(checkbox("Amend").checked, false);
 });
 
-test("with several repositories the panel commits the one of the last chosen file, and names it", async () => {
+test("the header names the repository in bold and its ref, with no switch for a lone repository", async () => {
+  host.openWindow({ roots: [ROOT] });
+  const calls = fake();
+  calls.refs = { [ROOT]: "main ↑1" };
+  await backend("one", [ROOT], calls);
+  assert.equal(headerText(), "Commit to work on main ↑1");
+  assert.equal(header()[0].text[1].fontWeight, 700);
+  assert.equal(header().length, 1);
+});
+
+test("the header follows a ref change", async () => {
+  host.openWindow({ roots: [ROOT] });
+  const calls = fake();
+  await backend("one", [ROOT], calls);
+  assert.equal(headerText(), "Commit to work");
+  calls.refs = { [ROOT]: "feature" };
+  await (await vcs.client()).changed({ backend: "one", repository: ROOT });
+  await settle();
+  assert.equal(headerText(), "Commit to work on feature");
+});
+
+test("with several repositories the header's switch picks the repository to commit to", async () => {
+  host.openWindow({ roots: [ROOT, OTHER] });
+  const calls = fake();
+  calls.refs = { [ROOT]: "main", [OTHER]: "dev" };
+  await backend("one", [ROOT, OTHER], calls);
+  assert.equal(headerText(), "Commit to work on main");
+  const button = header()[1];
+  assert.deepEqual([button.type, button.icon, button.command], ["button", "vcs.commit.repository", "vcs.commit.chooseRepository"]);
+  host.answer("showPicker", { kind: "selected", id: "one\0file:///other" });
+  assert.equal(await host.run(button.command, { view: "vcs.changes" }), "completed");
+  const picker = host.prompts().at(-1)!.options as { items: { label: string; description: string; selected?: boolean }[] };
+  assert.deepEqual(
+    picker.items.map((item) => [item.label, item.description, item.selected ?? false]),
+    [["work", "main", true], ["other", "dev", false]],
+  );
+  await settle();
+  assert.equal(headerText(), "Commit to other on dev");
+  await type("In other");
+  await commit();
+  assert.equal(calls.calls[0]!.repository, OTHER);
+});
+
+test("with several repositories the panel commits the one of the last chosen file", async () => {
   const window = host.openWindow({ roots: [ROOT, OTHER] });
   const calls = fake();
   await backend("one", [ROOT, OTHER], calls);
-  assert.equal(editor().placeholder, "Commit message for work (⌘⏎ to commit)");
+  assert.equal(headerText(), "Commit to work");
   await host.run("vcs.showFileChanges", {
     window,
     view: "vcs.changes.tree",
     arguments: { backend: "one", repository: OTHER, group: "staged", file: `${OTHER}/a.txt` },
   }).catch(() => {});
   await settle();
-  assert.equal(editor().placeholder, "Commit message for other (⌘⏎ to commit)");
+  assert.equal(headerText(), "Commit to other");
   await type("In other");
   await commit();
   assert.equal(calls.calls[0]!.repository, OTHER);

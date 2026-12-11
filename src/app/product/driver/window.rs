@@ -580,6 +580,12 @@ impl TestWindow {
         cx.read(|cx| tool.read(cx).control_buttons(cx))
     }
 
+    /// The text of each label of the layout tool window `view`'s controls.
+    pub fn tool_labels(&self, view: &str, cx: &mut TestAppContext) -> Vec<String> {
+        let tool = self.layout_tool(view, cx);
+        cx.read(|cx| tool.read(cx).control_labels(cx))
+    }
+
     /// The commands of the toolbar buttons of the layout tool window `view`.
     pub fn tool_toolbar(&self, view: &str, cx: &mut TestAppContext) -> Vec<String> {
         let tool = self.layout_tool(view, cx);

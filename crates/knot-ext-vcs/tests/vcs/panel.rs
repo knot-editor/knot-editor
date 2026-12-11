@@ -76,3 +76,29 @@ fn the_history_picker_recalls_an_earlier_message(cx: &mut TestAppContext) {
         "First",
     );
 }
+
+#[gpui::test]
+fn the_header_names_the_repository_above_the_message(cx: &mut TestAppContext) {
+    let (repository, _tree) = show(cx);
+    let window = &repository.window;
+    let name = repository
+        .root()
+        .file_name()
+        .unwrap()
+        .to_string_lossy()
+        .into_owned();
+    wait_until_eq(
+        cx,
+        |cx| window.tool_labels(TOOL, cx),
+        [format!("Commit to {name}")],
+    );
+    assert_eq!(window.tool_buttons(TOOL, cx), [("Commit".to_owned(), true)]);
+    assert_eq!(
+        window.tool_placeholder(TOOL, cx).as_deref(),
+        Some(if cfg!(target_os = "macos") {
+            "Commit message (⌘⏎ to commit)"
+        } else {
+            "Commit message (Ctrl+⏎ to commit)"
+        })
+    );
+}

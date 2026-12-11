@@ -1,7 +1,8 @@
 // The Changes tool window and its commit panel: the tree of changes over a
-// message editor, the backend's options as checkboxes, and a Commit button, for
-// the repository the window's last chosen file belongs to (or its first).
-// Each repository has one draft, a persisted buffer cleared by a commit.
+// header naming the repository and its ref, a message editor, the backend's
+// options as checkboxes, and a Commit button, for the repository the window's
+// last chosen file or the header's switch picked (or its first). Each
+// repository has one draft, a persisted buffer cleared by a commit.
 import { buffers, commands, history, icons, keymaps, platform, windows, workbench } from "knot";
 import type {
   CommandContext,
@@ -16,6 +17,7 @@ import { backendContract } from "./contract.js";
 import { SHOW_OUTPUT } from "./output.js";
 import { isGone, type Repository } from "./repositories.js";
 import { VIEW_ID } from "./rows.js";
+import { repositoryName } from "./ref.js";
 import { keyOf } from "./status.js";
 
 export const COMMIT = "vcs.commit";
@@ -24,6 +26,7 @@ export const FOCUS_MESSAGE = "vcs.focusCommitMessage";
 export const MESSAGE_HISTORY = "vcs.commitMessageHistory";
 const MESSAGE_HISTORY_FROM_MESSAGE = "vcs.commitMessageHistory.fromMessage";
 export const TOGGLE_OPTION = "vcs.commit.toggleOption";
+export const CHOOSE_REPOSITORY = "vcs.commit.chooseRepository";
 
 type Option = { readonly id: string; readonly label: string; readonly tooltip?: string };
 
@@ -54,6 +57,8 @@ export type PanelDeps = {
   changed(repository: Repository): void;
   /** The command that toggles the tree between folders and a list. */
   readonly toggleLayout: string;
+  /** What the backend shows for a repository's checked-out ref, or null. */
+  refLabel(repository: Repository): Promise<string | null>;
 };
 
 export type Panel = Disposable & {
@@ -61,6 +66,8 @@ export type Panel = Disposable & {
   select(window: WindowTarget, repository: Repository): void;
   /** Lays every window out again. */
   render(): Promise<void>;
+  /** The refs may have changed; lays the windows out again if a shown one did. */
+  refreshRefs(): Promise<void>;
 };
 
 const isInvalidTarget = (error: unknown) => (error as { code?: string }).code === "InvalidTarget";
@@ -77,6 +84,8 @@ export async function createPanel(deps: PanelDeps): Promise<Panel> {
   const chosen = new Map<WindowTarget, Repository>();
   /** The repositories whose commit is running. */
   const committing = new Set<string>();
+  /** The ref label each window's header last showed, by repository key. */
+  const refsShown = new Map<string, { repository: Repository; label: string | null }>();
   let view: ViewRegistration | null = null;
   let rendering: Promise<unknown> = Promise.resolve();
 
@@ -131,23 +140,48 @@ export async function createPanel(deps: PanelDeps): Promise<Panel> {
 
   const messageKey = (repository: Repository) => `message:${keyOf(repository)}`;
 
+  const labelOf = (repository: Repository) => deps.refLabel(repository).catch(() => null);
+
+  /** "Commit to name on ref", with the switch when the window has several repositories. */
+  async function headerOf(repository: Repository, several: boolean) {
+    const label = await labelOf(repository);
+    refsShown.set(keyOf(repository), { repository, label });
+    const strong = { color: "text", fontWeight: 700 } as const;
+    return {
+      type: "controls",
+      items: [
+        {
+          type: "label" as const,
+          text: [
+            { text: "Commit to " },
+            { text: repositoryName(repository.root), ...strong },
+            ...(label === null ? [] : [{ text: " on " }, { text: label, color: "text" }]),
+          ],
+        },
+        ...(several
+          ? [{ type: "button" as const, label: "Choose Repository", icon: "vcs.commit.repository", command: CHOOSE_REPOSITORY }]
+          : []),
+      ],
+    } as const;
+  }
+
   async function layoutOf(window: WindowInfo): Promise<CompositeGroup> {
     const tree = { type: "tree", key: "changes", view: deps.tree } as const;
     const repository = await targetOf(window);
     if (repository === null) return { type: "column", children: [tree] };
     const draft = await draftOf(repository);
     const several = (await deps.covering(window.workspace.roots.map((root) => root.uri))).length > 1;
-    const name = repository.root.replace(/\/+$/, "").split("/").pop() ?? repository.root;
     const key = keyOf(repository);
     return {
       type: "column",
       children: [
         tree,
+        await headerOf(repository, several),
         {
           type: "editor",
           key: messageKey(repository),
           buffer: draft.buffer,
-          placeholder: `${several ? `Commit message for ${name}` : "Commit message"} (${platform === "macos" ? "⌘" : "Ctrl+"}⏎ to commit)`,
+          placeholder: `Commit message (${platform === "macos" ? "⌘" : "Ctrl+"}⏎ to commit)`,
           size: { pixels: 96 },
           resize: "commit-message",
           focused: true,
@@ -185,6 +219,7 @@ export async function createPanel(deps: PanelDeps): Promise<Panel> {
 
   async function renderNow() {
     if (view === null) return;
+    refsShown.clear();
     for (const window of await windows.list()) {
       try {
         await view.update({ layout: await layoutOf(window), toolbar }, { window: window.target });
@@ -288,6 +323,33 @@ export async function createPanel(deps: PanelDeps): Promise<Panel> {
     await workbench.showMessage(`Committed ${result.summary}`, { target: window.target });
   }
 
+  /** Picks the repository the window's panel commits, among those covering it. */
+  async function chooseRepository(context: CommandContext) {
+    const window = await windowOf(context);
+    const repositories = await deps.covering(window.workspace.roots.map((root) => root.uri));
+    if (repositories.length < 2) commands.unavailable();
+    const current = await targetOf(window);
+    const items = await Promise.all(
+      repositories.map(async (repository) => ({
+        id: keyOf(repository),
+        label: repositoryName(repository.root),
+        description: await labelOf(repository),
+        detail: decodeURI(repository.root.replace(/\/+$/, "").replace(/^file:\/\//, "")),
+        ...(current !== null && keyOf(current) === keyOf(repository) ? { selected: true } : {}),
+      })),
+    );
+    const picked = await workbench.showPicker({ title: "Commit to Repository", items });
+    if (picked.kind !== "selected") return;
+    const repository = repositories.find((one) => keyOf(one) === picked.id);
+    if (repository !== undefined) select(window.target, repository);
+  }
+
+  function select(window: WindowTarget, repository: Repository) {
+    const previous = chosen.get(window);
+    chosen.set(window, repository);
+    if (previous === undefined || keyOf(previous) !== keyOf(repository)) void render().catch(() => {});
+  }
+
   /** Cmd+Enter is bound in every editor; only the panel's own message commits. */
   async function commitFromMessage(context: CommandContext) {
     if (context.target.tool !== VIEW_ID) commands.unavailable();
@@ -328,6 +390,7 @@ export async function createPanel(deps: PanelDeps): Promise<Panel> {
   }
 
   await icons.define("vcs.changes.layout", { lucide: "list-tree" });
+  await icons.define("vcs.commit.repository", { lucide: "chevrons-up-down" });
   await icons.define(`tool.${VIEW_ID}`, { lucide: "git-pull-request-arrow" });
   view = await workbench.registerView({
     id: VIEW_ID,
@@ -353,6 +416,10 @@ export async function createPanel(deps: PanelDeps): Promise<Panel> {
     }),
     await commands.register(MESSAGE_HISTORY_FROM_MESSAGE, pickMessageFromMessage, { palette: false }),
     await commands.register(TOGGLE_OPTION, toggleOption, { palette: false }),
+    await commands.register(CHOOSE_REPOSITORY, chooseRepository, {
+      title: "Choose Commit Repository…",
+      description: "Pick which of the window's repositories the Changes panel commits to.",
+    }),
   ];
   const mod = platform === "macos" ? "cmd" : "ctrl";
   keymaps.bind(`${mod}-alt-c`, FOCUS_MESSAGE);
@@ -360,12 +427,13 @@ export async function createPanel(deps: PanelDeps): Promise<Panel> {
   keymaps.bind(`${mod}-enter`, COMMIT_FROM_MESSAGE, { view: "editor" });
 
   return {
-    select(window, repository) {
-      const previous = chosen.get(window);
-      chosen.set(window, repository);
-      if (previous === undefined || keyOf(previous) !== keyOf(repository)) void render().catch(() => {});
-    },
+    select,
     render,
+    async refreshRefs() {
+      for (const shown of [...refsShown.values()]) {
+        if ((await labelOf(shown.repository)) !== shown.label) return render();
+      }
+    },
     async [Symbol.asyncDispose]() {
       for (const registration of registrations.reverse()) await registration[Symbol.asyncDispose]().catch(() => {});
       for (const draft of drafts.values()) {

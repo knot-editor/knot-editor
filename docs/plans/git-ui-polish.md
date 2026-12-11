@@ -151,7 +151,7 @@ runs (every commit goes through it, so no label matching). A label shows from
 when the lock is taken, prompts of the operation included. See
 [version control](../architecture/version-control.md#changes-view).
 
-### 4. Commit target header
+### 4. Commit target header 🚧
 
 Deliverables: a controls row above the message editor naming the repository
 and branch, with a switch button when several repositories cover the window

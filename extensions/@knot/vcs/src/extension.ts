@@ -171,7 +171,10 @@ export async function start(): Promise<Disposable> {
     fetch: async (repository) => (await backendContract(repository.backend).client()).ref(repository.root),
     gone: drop,
     busy: (repository) => running.get(keyOf(repository)),
-    refreshed: () => void changes.refreshRefs().catch(() => {}),
+    refreshed: () => {
+      void changes.refreshRefs().catch(() => {});
+      void panel.refreshRefs().catch(() => {});
+    },
   });
 
   const output = await createOutput();
@@ -195,6 +198,7 @@ export async function start(): Promise<Disposable> {
     gone: drop,
     changed: (repository) => statuses.request(keyOf(repository)),
     toggleLayout: TOGGLE_LAYOUT,
+    refLabel: async (repository) => (await (await backendContract(repository.backend).client()).ref(repository.root))?.label ?? null,
   });
   await panel.render();
 

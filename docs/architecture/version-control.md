@@ -186,11 +186,14 @@ Keep prompt after it.
 
 ## Commit panel
 
-`@knot/vcs` lays the Changes tool window out per window as the tree, a message
-editor, and a row of controls: the backend's options as checkboxes, then Commit.
-The panel commits one repository, the one of the file last chosen in the window's
-tree, or else the first covering the window; with several repositories the
-editor's placeholder names it. Each repository has one draft, an extension buffer
+`@knot/vcs` lays the Changes tool window out per window as the tree, a header,
+a message editor, and a row of controls: the backend's options as checkboxes,
+then Commit. The panel commits one repository, the one last chosen in the
+window, or else the first covering the window. The header says where the commit
+goes, "Commit to **name** on `ref`" with the backend's ref label, refreshed when
+the ref changes. With several repositories it has a switch,
+`vcs.commit.chooseRepository`, picking among them as choosing a file in the tree
+does. Each repository has one draft, an extension buffer
 persisted under a key of the repository and cleared after a commit. Commit is
 disabled while the draft is empty and Amend is off, and reads "Committing…",
 disabled, while `vcs.commit` waits on the backend, whichever way it was run.
