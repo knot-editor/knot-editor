@@ -257,26 +257,42 @@ test("the header follows a ref change", async () => {
   assert.equal(headerText(), "Commit to work on feature");
 });
 
-test("with several repositories the header's switch picks the repository to commit to", async () => {
+test("with several repositories the header's dropdown picks the repository to commit to", async () => {
+  host.setHomeUri("file:///other");
   host.openWindow({ roots: [ROOT, OTHER] });
   const calls = fake();
   calls.refs = { [ROOT]: "main", [OTHER]: "dev" };
   await backend("one", [ROOT, OTHER], calls);
   assert.equal(headerText(), "Commit to work on main");
-  const button = header()[1];
-  assert.deepEqual([button.type, button.icon, button.command], ["button", "vcs.commit.repository", "vcs.commit.chooseRepository"]);
-  host.answer("showPicker", { kind: "selected", id: "one\0file:///other" });
-  assert.equal(await host.run(button.command, { view: "vcs.changes" }), "completed");
-  const picker = host.prompts().at(-1)!.options as { items: { label: string; description: string; selected?: boolean }[] };
+  const dropdown = header()[1];
+  assert.deepEqual([dropdown.type, dropdown.icon, dropdown.command], ["dropdown", "vcs.commit.repository", "vcs.commit.chooseRepository"]);
+  const options = dropdown.options as { id: string; label: string; description: string; detail: string; selected?: boolean }[];
   assert.deepEqual(
-    picker.items.map((item) => [item.label, item.description, item.selected ?? false]),
-    [["work", "main", true], ["other", "dev", false]],
+    options.map((option) => [option.label, option.description, option.detail, option.selected ?? false]),
+    [["work", "main", "/work", true], ["other", "dev", "~", false]],
   );
+  assert.equal(await host.run(dropdown.command, { view: "vcs.changes", arguments: { choice: options[1]!.id } }), "completed");
   await settle();
   assert.equal(headerText(), "Commit to other on dev");
   await type("In other");
   await commit();
   assert.equal(calls.calls[0]!.repository, OTHER);
+});
+
+test("the palette's Choose Commit Repository picks from a picker", async () => {
+  host.openWindow({ roots: [ROOT, OTHER] });
+  const calls = fake();
+  calls.refs = { [ROOT]: "main", [OTHER]: "dev" };
+  await backend("one", [ROOT, OTHER], calls);
+  host.answer("showPicker", { kind: "selected", id: "one\0file:///other" });
+  assert.equal(await host.run("vcs.commit.chooseRepository", { view: "vcs.changes" }), "completed");
+  const picker = host.prompts().at(-1)!.options as { items: { label: string; selected?: boolean }[] };
+  assert.deepEqual(
+    picker.items.map((item) => [item.label, item.selected ?? false]),
+    [["work", true], ["other", false]],
+  );
+  await settle();
+  assert.equal(headerText(), "Commit to other on dev");
 });
 
 test("with several repositories the panel commits the one of the last chosen file", async () => {

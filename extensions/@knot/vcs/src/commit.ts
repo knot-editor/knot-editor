@@ -1,9 +1,9 @@
 // The Changes tool window and its commit panel: the tree of changes over a
 // header naming the repository and its ref, a message editor, the backend's
 // options as checkboxes, and a Commit button, for the repository the window's
-// last chosen file or the header's switch picked (or its first). Each
+// last chosen file or the header's dropdown picked (or its first). Each
 // repository has one draft, a persisted buffer cleared by a commit.
-import { buffers, commands, history, icons, keymaps, platform, windows, workbench } from "knot";
+import { buffers, commands, history, homeUri, icons, keymaps, platform, windows, workbench } from "knot";
 import type {
   CommandContext,
   CompositeGroup,
@@ -79,6 +79,16 @@ function message(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+/** A repository's folder as a path, with the home folder shown as `~`. */
+function folderOf(root: string): string {
+  const pathOf = (uri: string) => decodeURI(uri.replace(/\/+$/, "").replace(/^file:\/\//, ""));
+  const folder = pathOf(root);
+  if (homeUri === null) return folder;
+  const home = pathOf(homeUri);
+  if (folder === home) return "~";
+  return folder.startsWith(`${home}/`) ? `~${folder.slice(home.length)}` : folder;
+}
+
 export async function createPanel(deps: PanelDeps): Promise<Panel> {
   const drafts = new Map<string, Promise<Draft>>();
   const chosen = new Map<WindowTarget, Repository>();
@@ -142,10 +152,28 @@ export async function createPanel(deps: PanelDeps): Promise<Panel> {
 
   const labelOf = (repository: Repository) => deps.refLabel(repository).catch(() => null);
 
-  /** "Commit to name on ref", with the switch when the window has several repositories. */
-  async function headerOf(repository: Repository, several: boolean) {
+  /** A repository's ref label, remembered so a change to it lays the panel out again. */
+  async function shownLabelOf(repository: Repository) {
     const label = await labelOf(repository);
     refsShown.set(keyOf(repository), { repository, label });
+    return label;
+  }
+
+  /** A repository as a choice of the header's dropdown or the picker. */
+  async function choiceOf(repository: Repository, current: Repository) {
+    const description = await shownLabelOf(repository);
+    return {
+      id: keyOf(repository),
+      label: repositoryName(repository.root),
+      ...(description === null ? {} : { description }),
+      detail: folderOf(repository.root),
+      ...(keyOf(current) === keyOf(repository) ? { selected: true } : {}),
+    };
+  }
+
+  /** "Commit to name on ref", with a dropdown of `repositories` when there are several. */
+  async function headerOf(repository: Repository, repositories: readonly Repository[]) {
+    const label = await shownLabelOf(repository);
     const strong = { color: "text", fontWeight: 700 } as const;
     return {
       type: "controls",
@@ -158,8 +186,16 @@ export async function createPanel(deps: PanelDeps): Promise<Panel> {
             ...(label === null ? [] : [{ text: " on " }, { text: label, color: "text" }]),
           ],
         },
-        ...(several
-          ? [{ type: "button" as const, label: "Choose Repository", icon: "vcs.commit.repository", command: CHOOSE_REPOSITORY }]
+        ...(repositories.length > 1
+          ? [
+              {
+                type: "dropdown" as const,
+                label: "Choose Repository",
+                icon: "vcs.commit.repository",
+                command: CHOOSE_REPOSITORY,
+                options: await Promise.all(repositories.map((one) => choiceOf(one, repository))),
+              },
+            ]
           : []),
       ],
     } as const;
@@ -170,13 +206,13 @@ export async function createPanel(deps: PanelDeps): Promise<Panel> {
     const repository = await targetOf(window);
     if (repository === null) return { type: "column", children: [tree] };
     const draft = await draftOf(repository);
-    const several = (await deps.covering(window.workspace.roots.map((root) => root.uri))).length > 1;
+    const repositories = await deps.covering(window.workspace.roots.map((root) => root.uri));
     const key = keyOf(repository);
     return {
       type: "column",
       children: [
         tree,
-        await headerOf(repository, several),
+        await headerOf(repository, repositories),
         {
           type: "editor",
           key: messageKey(repository),
@@ -323,24 +359,21 @@ export async function createPanel(deps: PanelDeps): Promise<Panel> {
     await workbench.showMessage(`Committed ${result.summary}`, { target: window.target });
   }
 
-  /** Picks the repository the window's panel commits, among those covering it. */
+  /** Picks the repository the window's panel commits, among those covering
+   * it: the header dropdown's `choice`, else one from a picker. */
   async function chooseRepository(context: CommandContext) {
     const window = await windowOf(context);
     const repositories = await deps.covering(window.workspace.roots.map((root) => root.uri));
-    if (repositories.length < 2) commands.unavailable();
     const current = await targetOf(window);
-    const items = await Promise.all(
-      repositories.map(async (repository) => ({
-        id: keyOf(repository),
-        label: repositoryName(repository.root),
-        description: await labelOf(repository),
-        detail: decodeURI(repository.root.replace(/\/+$/, "").replace(/^file:\/\//, "")),
-        ...(current !== null && keyOf(current) === keyOf(repository) ? { selected: true } : {}),
-      })),
-    );
-    const picked = await workbench.showPicker({ title: "Commit to Repository", items });
-    if (picked.kind !== "selected") return;
-    const repository = repositories.find((one) => keyOf(one) === picked.id);
+    if (repositories.length < 2 || current === null) commands.unavailable();
+    let choice = (context.arguments as { choice?: unknown } | null)?.choice;
+    if (typeof choice !== "string") {
+      const items = await Promise.all(repositories.map((one) => choiceOf(one, current)));
+      const picked = await workbench.showPicker({ title: "Commit to Repository", items });
+      if (picked.kind !== "selected") return;
+      choice = picked.id;
+    }
+    const repository = repositories.find((one) => keyOf(one) === choice);
     if (repository !== undefined) select(window.target, repository);
   }
 
