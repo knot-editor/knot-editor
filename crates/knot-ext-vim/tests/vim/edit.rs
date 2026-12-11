@@ -290,3 +290,21 @@ fn an_uppercase_mark_in_an_untitled_document_says_it_needs_a_file(cx: &mut TestA
     });
     assert!(fixture.product.notice_messages(cx).is_empty());
 }
+
+/// Escape with the completion list open closes it and leaves insert mode.
+#[gpui::test]
+fn escape_with_completions_open_leaves_insert(cx: &mut TestAppContext) {
+    let fixture = fixture(true, cx);
+    wait_until(cx, |cx| {
+        fixture.editor.active_contexts(cx) == ["vim.normal"]
+    });
+    fixture.editor.press("i", cx);
+    fixture.editor.press("f", cx);
+    fixture.editor.run_command("editor.show-completions", cx);
+    wait_until(cx, |cx| fixture.editor.completion_rows(cx).is_some());
+    fixture.editor.press_unsettled("<esc>", cx);
+    wait_until(cx, |cx| {
+        fixture.editor.active_contexts(cx) == ["vim.normal"]
+    });
+    assert!(fixture.editor.completion_rows(cx).is_none());
+}

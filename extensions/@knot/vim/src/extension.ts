@@ -185,6 +185,10 @@ export async function start() {
     keymaps.bind("escape", "vim.leave-insert", scope);
     keymaps.bind("ctrl-[", "vim.leave-insert", scope);
   }
+  // The completion list outranks the mode contexts, so Escape would only
+  // close it; leaving insert closes the list too.
+  keymaps.bind("escape", "vim.leave-insert", { view: "editor", context: "completion" });
+  keymaps.bind("ctrl-[", "vim.leave-insert", { view: "editor", context: "completion" });
 
   const observation = await workbench.observe(async (event) => {
     switch (event.type) {

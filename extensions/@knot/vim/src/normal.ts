@@ -1500,6 +1500,7 @@ export async function replaceKey(state: State, key: string) {
 }
 
 export async function leaveInsert(state: State) {
+  await commands.invoke("editor.completion-dismiss").catch(() => {});
   const entries = await finishSession(state);
   // A count runs the typed input again, on a new line each time after `o`.
   const { count, open } = state.repeat;
