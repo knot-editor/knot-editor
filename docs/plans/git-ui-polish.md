@@ -131,23 +131,16 @@ way to their actions; `decorationColor: "badge"` keeps a row's label color;
 already colored by type. See the [extension API](../extension-api/ui.md) and
 [semantic UI](../architecture/semantic-ui.md).
 
-### 2c. Changes view on the new tree pieces 🚧
+### 2c. Changes view on the new tree pieces ✅
 
-Deliverables: a lone repository uses `repositoryItem` with
-`collapsibleState: "none"`, and `refItem` goes; the ref label gains `⎇`;
-groups opt into the new title look; file rows set `decorationColor: "badge"`,
-and deleted ones a muted struck-through label; the default layout becomes
-`list`, with the folder as `description` rather than `detail`. Update
-`version-control.md`'s Changes view.
-
-Validation: `@knot/vcs` unit tests for the lone and several-repository
-headers and the list rows (description, decoration option, deleted label);
-`changes.rs` and `panel.rs` updated.
-
-Review gate: `just check`; screenshot of the Changes view in a one-repo and a
-two-repo window compared with the mock.
-
-**Model:** Sonnet.
+Done: every repository has a header band with `⎇` and its ref, a lone one not
+collapsible; groups use the bold title look; the list layout is the default,
+the folder following the name; file rows color only the badge, and a deleted
+file is struck through. Review also fixed a crash from hover styles that
+toggled display (hover-only buttons now render from the pointed row and take
+no room otherwise) and kept the badge in place when buttons show. See
+[version control](../architecture/version-control.md#changes-view) and
+[semantic UI](../architecture/semantic-ui.md).
 
 ### 3. Busy state for every Git operation
 
