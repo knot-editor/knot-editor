@@ -317,7 +317,9 @@ A `{ type: "label", text }` item is muted text; a row of only such labels draws
 as a compact header. A label may take a `size` (0.5 to 4 times interface text)
 and a text style, `color`, `fontWeight`, `fontStyle`, and `underline`, so
 `{ type: "label", text: "Knot", size: 3, fontWeight: 300, color: "text" }` is a
-large light title. An `editor` member takes a `placeholder`, shown muted while its
+large light title. Its `text` may be `{ text }` pieces in their own style over
+the label's, as a tree item's label, such as a bold name inside muted text. A
+button with an `icon` draws as a toolbar button, `label` being its tooltip. An `editor` member takes a `placeholder`, shown muted while its
 buffer is empty, `gutter: false` to drop its line numbers, markers, and
 current line highlight, and `rulers: [72]` to draw vertical guides at those
 columns in place of the `editor.rulers` setting.

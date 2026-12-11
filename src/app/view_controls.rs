@@ -1,5 +1,5 @@
-//! The checkboxes and buttons of a layout's controls member, laid out in a
-//! wrapping row.
+//! The labels, checkboxes, and buttons of a layout's controls member, laid
+//! out in a wrapping row.
 //!
 //! The controls hold no state of their own: a click runs the item's command
 //! with the owner of the layout as target, and the package sends the items
@@ -10,13 +10,13 @@ use gpui_component::button::{Button, ButtonVariants as _};
 use gpui_component::checkbox::Checkbox;
 use gpui_component::{Disableable as _, Sizable as _};
 use knot_model::style::FontStyle;
-use knot_protocol::{Command, CommandArgumentValue, FontFace, TextStyle};
+use knot_protocol::{Command, CommandArgumentValue, FontFace, IconRef, TextStyle};
 
-use super::icons::Spinner;
+use super::icons::{AppIcon, Spinner, ref_definition};
 use super::running::track_index;
 use super::theme::{color, theme};
 use super::typography;
-use super::view_layout::RunCommand;
+use super::view_layout::{RunCommand, toolbar_button_face, toolbar_tooltip};
 use super::zoom;
 use crate::app::convert::ThemePaint as _;
 
@@ -31,7 +31,7 @@ use crate::app::convert::ThemePaint as _;
 pub(crate) enum ControlItem {
     /// Text, muted unless its style gives a color.
     Label {
-        text: String,
+        text: LabelText,
         /// Times the size of interface text.
         #[serde(default)]
         size: Option<f32>,
@@ -55,7 +55,11 @@ pub(crate) enum ControlItem {
         tooltip: Option<String>,
     },
     Button {
+        /// The tooltip when the button has an icon.
         label: String,
+        /// Drawn as an icon button in place of the label.
+        #[serde(default)]
+        icon: Option<IconRef>,
         /// Drawn as the main action.
         #[serde(default)]
         primary: bool,
@@ -66,6 +70,68 @@ pub(crate) enum ControlItem {
         #[serde(default = "no_arguments")]
         arguments: CommandArgumentValue,
     },
+}
+
+/// The text of a label: plain, or pieces in their own style.
+#[derive(Clone, Debug, PartialEq, serde::Deserialize)]
+#[serde(untagged)]
+pub(crate) enum LabelText {
+    Plain(String),
+    Pieces(Vec<LabelPiece>),
+}
+
+/// A part of a label, styled over the label's own style.
+#[derive(Clone, Debug, PartialEq, serde::Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub(crate) struct LabelPiece {
+    text: String,
+    #[serde(default)]
+    color: Option<String>,
+    #[serde(default)]
+    font_weight: Option<u16>,
+    #[serde(default)]
+    font_style: Option<FontStyle>,
+    #[serde(default)]
+    underline: Option<bool>,
+    #[serde(default)]
+    strikethrough: Option<bool>,
+}
+
+impl LabelText {
+    /// The whole text.
+    fn joined(&self) -> String {
+        match self {
+            Self::Plain(text) => text.clone(),
+            Self::Pieces(pieces) => pieces.iter().map(|piece| piece.text.as_str()).collect(),
+        }
+    }
+
+    /// Each piece's byte range in the whole text and its style over `base`.
+    fn styles(&self, base: &TextStyle) -> Vec<(std::ops::Range<usize>, TextStyle)> {
+        let Self::Pieces(pieces) = self else {
+            return vec![(0..self.joined().len(), base.clone())];
+        };
+        let mut start = 0;
+        pieces
+            .iter()
+            .map(|piece| {
+                let range = start..start + piece.text.len();
+                start = range.end;
+                let style = TextStyle {
+                    color: piece.color.clone().or_else(|| base.color.clone()),
+                    font: FontFace {
+                        weight: piece.font_weight.or(base.font.weight),
+                        italic: piece
+                            .font_style
+                            .map_or(base.font.italic, |style| style == FontStyle::Italic),
+                    },
+                    underline: piece.underline.unwrap_or(base.underline),
+                    strikethrough: piece.strikethrough.unwrap_or(base.strikethrough),
+                };
+                (range, style)
+            })
+            .collect()
+    }
 }
 
 fn no_arguments() -> CommandArgumentValue {
@@ -120,7 +186,7 @@ impl ControlsView {
         self.items
             .iter()
             .filter_map(|item| match item {
-                ControlItem::Label { text, .. } => Some(text.clone()),
+                ControlItem::Label { text, .. } => Some(text.joined()),
                 _ => None,
             })
             .collect()
@@ -185,7 +251,7 @@ impl Render for ControlsView {
                     font_style,
                     underline,
                 } => {
-                    let style = theme(cx).paint_text_style(&TextStyle {
+                    let base = TextStyle {
                         color: Some(key.clone().unwrap_or_else(|| color::TEXT_MUTED.into())),
                         font: FontFace {
                             weight: *font_weight,
@@ -193,9 +259,13 @@ impl Render for ControlsView {
                         },
                         underline: *underline,
                         strikethrough: false,
-                    });
-                    let text =
-                        StyledText::new(text.clone()).with_highlights([(0..text.len(), style)]);
+                    };
+                    let theme = theme(cx);
+                    let styles = text
+                        .styles(&base)
+                        .into_iter()
+                        .map(|(range, style)| (range, theme.paint_text_style(&style)));
+                    let text = StyledText::new(text.joined()).with_highlights(styles);
                     div()
                         .when_some(*size, |label, size| {
                             label.text_size(zoom::rems(size * typography::TEXT_SIZE))
@@ -225,6 +295,25 @@ impl Render for ControlsView {
                         .gap(zoom::rems(4.))
                         .child(checkbox)
                         .when(started, |row| row.child(Spinner))
+                        .into_any_element()
+                }
+                ControlItem::Button {
+                    label,
+                    icon: Some(icon),
+                    disabled,
+                    ..
+                } => {
+                    let disabled = *disabled || blocked || (running.is_some() && !started);
+                    toolbar_button_face(div().id(("control", index)), false, disabled, false, cx)
+                        .when(!disabled && !started, |button| {
+                            button.on_click(move |_, window, cx| click(window, cx))
+                        })
+                        .child(if started {
+                            Spinner.into_any_element()
+                        } else {
+                            AppIcon::new(ref_definition(icon, false, cx)).into_any_element()
+                        })
+                        .tooltip(toolbar_tooltip(SharedString::from(label.clone())))
                         .into_any_element()
                 }
                 ControlItem::Button {
@@ -277,5 +366,34 @@ impl Render for ControlsView {
             .gap(zoom::rems(8.))
             .when(!header, |row| row.px(zoom::rems(8.)).py(zoom::rems(4.)))
             .children(items)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{ControlItem, TextStyle};
+
+    #[test]
+    fn label_pieces_style_their_ranges_over_the_labels_style() {
+        let item: ControlItem = serde_json::from_str(
+            r#"{ "type": "label", "text": [{ "text": "to " }, { "text": "knöt", "fontWeight": 700, "color": "text" }, { "text": " on" }], "underline": true }"#,
+        )
+        .unwrap();
+        let ControlItem::Label { text, .. } = item else {
+            panic!("a label");
+        };
+        assert_eq!(text.joined(), "to knöt on");
+        let base = TextStyle {
+            color: Some("muted".into()),
+            underline: true,
+            ..TextStyle::default()
+        };
+        let styles = text.styles(&base);
+        let ranges: Vec<_> = styles.iter().map(|(range, _)| range.clone()).collect();
+        assert_eq!(ranges, [0..3, 3..8, 8..11]);
+        assert_eq!(styles[0].1, base);
+        assert_eq!(styles[1].1.color.as_deref(), Some("text"));
+        assert_eq!(styles[1].1.font.weight, Some(700));
+        assert!(styles[1].1.underline);
     }
 }

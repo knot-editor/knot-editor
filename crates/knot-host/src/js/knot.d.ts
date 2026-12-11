@@ -3944,7 +3944,9 @@ declare module "knot" {
    * as a large light title. */
   export interface CompositeControlLabel extends TextStyle {
     readonly type: "label";
-    readonly text: string;
+    /** Plain text, or pieces in their own style over the label's, such as a
+     * bold name. */
+    readonly text: string | readonly TextPiece[];
     /** Times the size of interface text, from 0.5 to 4. */
     readonly size?: number;
   }
@@ -3961,10 +3963,13 @@ declare module "knot" {
     readonly tooltip?: string;
   }
   /** A button of a controls member, which runs `command` as a toolbar
-   * button does. */
+   * button does. With an `icon` it draws as a toolbar button does, showing
+   * `label` as its tooltip. */
   export interface CompositeControlButton {
     readonly type: "button";
     readonly label: string;
+    /** An icon such as `action.refresh`, drawn in place of the label. */
+    readonly icon?: IconRef;
     /** Draws the button as the main action. Defaults to false. */
     readonly primary?: boolean;
     /** Dims the button and ignores clicks. Defaults to false. */

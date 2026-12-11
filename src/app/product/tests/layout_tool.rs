@@ -105,6 +105,20 @@ await commands.register("layout.log", async () => {
 await commands.register("layout.relayout", async () => {
   await tool.update({ layout: layoutOf(true, "Changed") });
 });
+await commands.register("layout.show-pieces", async () => {
+  await tool.update({
+    layout: { type: "column", children: [
+      { type: "tree", key: "files", view: files },
+      { type: "controls", items: [
+        { type: "label", text: [{ text: "Commit to " }, { text: "knot", fontWeight: 700, color: "text" }, { text: " on main" }] },
+        { type: "button", label: "Switch", icon: "file", command: "layout.click", arguments: "switch" },
+      ] },
+    ] },
+  });
+});
+await commands.register("layout.expect-switch", async () => {
+  check(JSON.stringify(clicks) === '["switch"]', `clicks: ${JSON.stringify(clicks)}`);
+});
 // Controls and a toolbar button whose command needs an application key.
 await commands.register("layout.gated", async () => { clicks.push("gated"); }, { when: ["layout.on"] });
 await commands.register("layout.gate", () => workbench.setKeyContext("layout.on", true));
@@ -134,6 +148,12 @@ await commands.register("layout.invalid", async () => {
   await rejected(() => tool.update({ layout: { type: "row", children: [] } }), "no view");
   await rejected(() => tool.update({ layout: { type: "row", children: [{ type: "editor", buffer: {} }] } }), "foreign buffer");
   await rejected(() => tool.update({ toolbar: "x" }), "toolbar not a list");
+  await rejected(() => tool.update({ layout: { type: "column", children: [
+    { type: "tree", view: files }, { type: "controls", items: [{ type: "label", text: [{ fontWeight: 700 }] }] },
+  ] } }), "label piece without text");
+  await rejected(() => tool.update({ layout: { type: "column", children: [
+    { type: "tree", view: files }, { type: "controls", items: [{ type: "checkbox", label: "x", icon: "file", command: "x" }] },
+  ] } }), "checkbox with an icon");
   await rejected(() => tool.update({ layout: { type: "column", children: [
     { type: "editor", buffer: message, resize: "x" },
   ] } }), "resize without pixels");
@@ -329,6 +349,22 @@ fn controls_and_toolbar_buttons_run_their_commands_with_the_tool_window_as_targe
         "layout.expect-amend-commit-output",
         cx,
     );
+}
+
+#[gpui::test]
+fn a_label_joins_its_pieces_and_an_icon_button_runs_its_command(cx: &mut TestAppContext) {
+    use super::composite::click_toolbar_button;
+
+    let (window, native_window) = window_with_layout_tool(cx);
+    run(&window, native_window, "layout.show-pieces", cx);
+    let view = tool(&window, cx);
+    cx.read(|cx| {
+        let view = view.read(cx);
+        assert_eq!(view.control_labels(cx), ["Commit to knot on main"]);
+        assert_eq!(view.control_buttons(cx), [("Switch".to_owned(), false)]);
+    });
+    click_toolbar_button(native_window, "control-1", cx);
+    run(&window, native_window, "layout.expect-switch", cx);
 }
 
 #[gpui::test]

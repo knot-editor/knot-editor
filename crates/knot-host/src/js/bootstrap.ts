@@ -2774,7 +2774,7 @@ function compositeControls(value: unknown): Rec[] {
       for (const name of Object.keys(given)) {
         if (!known.includes(name)) throw new TypeError(`composite label has no ${name}`);
       }
-      const label: Rec = { type, text: string(given.text, "composite label text must be text") };
+      const label: Rec = { type, text: styledText(given.text, "composite label text") };
       if (given.size != null) {
         const size = given.size;
         if (typeof size !== "number" || !(size >= 0.5 && size <= 4)) {
@@ -2796,7 +2796,7 @@ function compositeControls(value: unknown): Rec[] {
     if (type === "checkbox" && given.tooltip !== undefined && typeof given.tooltip !== "string") {
       throw new TypeError("composite control tooltip must be text");
     }
-    const known = ["type", "label", "command", "arguments", ...flags, ...(type === "checkbox" ? ["tooltip"] : [])];
+    const known = ["type", "label", "command", "arguments", ...flags, ...(type === "checkbox" ? ["tooltip"] : ["icon"])];
     for (const name of Object.keys(given)) {
       if (!known.includes(name)) throw new TypeError(`composite ${type} has no ${name}`);
     }
@@ -2806,6 +2806,7 @@ function compositeControls(value: unknown): Rec[] {
       command: string(given.command, "composite control command must be text"),
       arguments: given.arguments === undefined ? null : validateJsonValue(given.arguments),
       ...Object.fromEntries(Object.entries(given).filter(([name]) => name === "tooltip" || flags.includes(name))),
+      ...(given.icon == null ? {} : { icon: iconRef(given.icon) }),
     };
   });
 }

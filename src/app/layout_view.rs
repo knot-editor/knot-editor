@@ -167,6 +167,15 @@ impl LayoutView {
         &self.toolbar
     }
 
+    /// The text of every label of the controls, in layout order.
+    #[cfg(any(test, feature = "test-support"))]
+    pub(crate) fn control_labels(&self, cx: &App) -> Vec<String> {
+        self.layout
+            .as_ref()
+            .map(|layout| layout.control_labels(cx))
+            .unwrap_or_default()
+    }
+
     /// Every button's label and whether it is disabled, in layout order.
     #[cfg(any(test, feature = "test-support"))]
     pub(crate) fn control_buttons(&self, cx: &App) -> Vec<(String, bool)> {
