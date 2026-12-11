@@ -2,7 +2,7 @@
 //! window, grouped by the slot it sits in.
 
 use super::*;
-use crate::app::context_menu::ContextMenu;
+use crate::app::context_menu::{ContextMenu, MenuRow};
 use crate::app::convert::ThemePaint as _;
 use crate::app::theme::{chrome, color, theme};
 use crate::app::tokens;
@@ -415,34 +415,48 @@ impl KnotWindow {
             position,
             None,
             move |menu| {
-                let mut items = Vec::new();
+                let row = |title: String| {
+                    MenuRow {
+                        icons: false,
+                        icon: None,
+                        title,
+                        keys: None,
+                        disabled: false,
+                        busy: false,
+                    }
+                    .item()
+                };
+                // Groups of rows, separated in the menu.
+                let mut groups: Vec<Vec<PopupMenuItem>> = Vec::new();
+                let mut first = Vec::new();
                 if with_hide && visible {
                     let window = window.clone();
-                    items.push(PopupMenuItem::new("Hide").on_click(move |_, _, cx| {
+                    first.push(row("Hide".into()).on_click(move |_, _, cx| {
                         let _ = window.update(cx, |this, cx| this.click_stripe_button(id, cx));
                     }));
                 }
                 if let Some((pane, tab)) = terminal {
                     let window = window.clone();
-                    items.push(
-                        PopupMenuItem::new("Move to Editor").on_click(move |_, _, cx| {
-                            let _ = window.update(cx, |this, cx| {
-                                let _ = this.move_tab_to_area(pane, tab, Area::Center, cx);
-                            });
-                        }),
-                    );
+                    first.push(row("Move to Editor".into()).on_click(move |_, _, cx| {
+                        let _ = window.update(cx, |this, cx| {
+                            let _ = this.move_tab_to_area(pane, tab, Area::Center, cx);
+                        });
+                    }));
                 }
-                for slot in Slot::ALL.into_iter().filter(|slot| *slot != current) {
-                    let window = window.clone();
-                    items.push(
-                        PopupMenuItem::new(format!("Move to {}", slot_name(slot))).on_click(
-                            move |_, _, cx| {
+                groups.push(first);
+                groups.push(
+                    Slot::ALL
+                        .into_iter()
+                        .filter(|slot| *slot != current)
+                        .map(|slot| {
+                            let window = window.clone();
+                            row(format!("Move to {}", slot_name(slot))).on_click(move |_, _, cx| {
                                 let _ = window
                                     .update(cx, |this, cx| this.move_tool_to_slot(id, slot, cx));
-                            },
-                        ),
-                    );
-                }
+                            })
+                        })
+                        .collect(),
+                );
                 let edges = match side {
                     DockLocation::Bottom => {
                         [(SplitEdge::Top, "Top"), (SplitEdge::Bottom, "Bottom")]
@@ -451,23 +465,35 @@ impl KnotWindow {
                         [(SplitEdge::Left, "Left"), (SplitEdge::Right, "Right")]
                     }
                 };
-                for (edge, name) in edges {
-                    let window = window.clone();
-                    items.push(PopupMenuItem::new(format!("Stretch to {name}")).on_click(
-                        move |_, _, cx| {
-                            let _ = window.update(cx, |this, cx| {
-                                let _ = this.stretch_tool_from_menu(id, edge, cx);
-                            });
-                        },
-                    ));
-                }
-                let window = window.clone();
-                items.push(
-                    PopupMenuItem::new("Remove from Sidebar").on_click(move |_, _, cx| {
-                        let _ = window.update(cx, |this, cx| this.remove_tool_from_sidebar(id, cx));
-                    }),
+                groups.push(
+                    edges
+                        .into_iter()
+                        .map(|(edge, name)| {
+                            let window = window.clone();
+                            row(format!("Stretch to {name}")).on_click(move |_, _, cx| {
+                                let _ = window.update(cx, |this, cx| {
+                                    let _ = this.stretch_tool_from_menu(id, edge, cx);
+                                });
+                            })
+                        })
+                        .collect(),
                 );
-                items.into_iter().fold(menu, |menu, item| menu.item(item))
+                let window = window.clone();
+                groups.push(vec![row("Remove from Sidebar".into()).on_click(
+                    move |_, _, cx| {
+                        let _ = window.update(cx, |this, cx| this.remove_tool_from_sidebar(id, cx));
+                    },
+                )]);
+                let mut menu = menu;
+                let mut separate = false;
+                for group in groups.into_iter().filter(|group| !group.is_empty()) {
+                    if separate {
+                        menu = menu.separator();
+                    }
+                    separate = true;
+                    menu = group.into_iter().fold(menu, |menu, item| menu.item(item));
+                }
+                menu
             },
             Self::close_stripe_menu,
         );
