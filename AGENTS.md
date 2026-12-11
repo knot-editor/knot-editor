@@ -61,6 +61,7 @@ command names freely, with no migrations or compatibility shims.
   it is done and verified, before starting the next one. Never accumulate
   several steps of work and try to split them into commits at the end.
 - Don't use conventional commits.
+- Commit only files you have modified. NEVER use `git add -A` or similar.
 - Code comments and module documentation must describe the current design and
   behavior only. Do not record migrations, previous locations, roadmap phases,
   or implementation history in code; Git history is the source for that.
