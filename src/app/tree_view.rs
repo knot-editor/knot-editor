@@ -1824,11 +1824,14 @@ impl Render for TreeView {
                                 .h(crate::app::zoom::rems(style::row_height(&look, index)))
                         })
                         .when(is_group, |row| row.text_xs().py_0())
-                        // A section title sits at the bottom of its row, below
-                        // the room that sets it off from the section before.
+                        // A section title's own box is just its line; the room
+                        // around it belongs to the wrapper, outside the
+                        // selection.
                         .when(look.section_title, |row| {
-                            row.items_end()
-                                .pb(crate::app::zoom::rems(tokens::list::GROUP_SPACE_BELOW))
+                            row.items_center()
+                                .h(crate::app::zoom::rems(
+                                    tokens::list::GROUP_TITLE_LINE_HEIGHT,
+                                ))
                                 .text_size(crate::app::zoom::rems(tokens::list::GROUP_TEXT_SIZE))
                                 .line_height(crate::app::zoom::rems(
                                     tokens::list::GROUP_TITLE_LINE_HEIGHT,
@@ -1843,17 +1846,12 @@ impl Render for TreeView {
                             row.hover(|style| style.bg(theme.paint_color(key)))
                         })
                         // A group's title starts at the rows' left edge.
-                        .when(
-                            (!is_group && *arrow_slot)
-                                || (is_group
-                                    && item.collapsible_state != TreeCollapsibleState::None),
-                            |row| {
-                                row.child(first_line(
-                                    Self::disclosure(item, expanded.contains(&item.id), cx)
-                                        .into_any_element(),
-                                ))
-                            },
-                        )
+                        .when(!is_group && *arrow_slot, |row| {
+                            row.child(first_line(
+                                Self::disclosure(item, expanded.contains(&item.id), cx)
+                                    .into_any_element(),
+                            ))
+                        })
                         .children(
                             // A loading row shows the spinner where its icon would be.
                             if item.loading {
@@ -2033,11 +2031,28 @@ impl Render for TreeView {
                     }
                     row = drag::row_hooks(row, &entity, item, instance, can_drop, highlight);
                     row = row.children(trailing);
+                    // A collapsible section title has its chevron at the end.
+                    if is_group && item.collapsible_state != TreeCollapsibleState::None {
+                        row = row.child(first_line(
+                            Self::disclosure(item, expanded.contains(&item.id), cx)
+                                .into_any_element(),
+                        ));
+                    }
                     // The row is inset from the list's edges, so its rounded
                     // selection and hover float inside the card.
+                    let section_space = look.section_title.then(|| {
+                        style::row_height(&look, index)
+                            - tokens::list::GROUP_TITLE_LINE_HEIGHT
+                            - tokens::list::GROUP_SPACE_BELOW
+                    });
                     div()
                         .w_full()
                         .px(crate::app::zoom::rems(tokens::list::ROW_INSET))
+                        .when_some(section_space, |wrapper, above| {
+                            wrapper
+                                .pt(crate::app::zoom::rems(above))
+                                .pb(crate::app::zoom::rems(tokens::list::GROUP_SPACE_BELOW))
+                        })
                         .child(
                             row.on_click({
                                 let entity = entity.clone();

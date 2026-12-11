@@ -1479,13 +1479,16 @@ fn rows_take_the_height_of_their_content(cx: &mut TestAppContext) {
         .map(|index| fixture.row_height(cx, index))
         .collect::<Vec<_>>();
     // A row without detail keeps the plain height, a longer detail grows
-    // its row, a line cap cuts it back, and a group title takes its own
-    // height.
+    // its row, a line cap cuts it back, and a group title's row is just its
+    // line, the room around it lying outside.
     assert_eq!(heights[0], crate::app::tokens::list::ROW_HEIGHT);
     assert!(heights[1] >= crate::app::tokens::list::TWO_LINE_ROW_HEIGHT);
     assert!(heights[2] > heights[1]);
     assert!(heights[3] > heights[1] && heights[3] < heights[2]);
-    assert_eq!(heights[4], crate::app::tokens::list::GROUP_ROW_HEIGHT);
+    assert_eq!(
+        heights[4],
+        crate::app::tokens::list::GROUP_TITLE_LINE_HEIGHT
+    );
 }
 
 #[gpui::test]
