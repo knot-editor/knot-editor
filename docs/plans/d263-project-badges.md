@@ -1,6 +1,6 @@
 # D263 — Project badges in Open Recent
 
-Status: 🚧 approved, not started. Source: [roadmap D263](../roadmap.md).
+Status: ✅ all checkpoints approved. Source: [roadmap D263](../roadmap.md).
 
 ## Outcome
 
@@ -95,23 +95,9 @@ test sets loading Search Everywhere install `@knot/projects`.
 Welcome section rows accept a `pill`; Recent Projects sends the project's badge
 instead of a folder icon; see [workbench](../architecture/workbench-and-lifecycle.md).
 
-### 6. 🚧 Bookmarks badges under Other
+### 6. ✅ Bookmarks badges under Other
 
-Deliverable: in the Other group, file rows of the tool window and bookmark rows
-of the picker show the owning project's badge.
-
-Validation: `rows.test.ts` with owners given as data; no badges without a
-provider.
-
-Review gate: bookmark lines in two projects, then open the Bookmarks tool
-window and the bookmarks picker from one of them.
-
-**Implementation context:** `childRows` and `pickerRows` in
-`extensions/@knot/bookmarks/src/rows.ts` take an owner map;
-the bookmarks picker opens with `badgeSide: "end"`;
-`extension.ts` fetches it from the contract (add `optional` in `knot.jsonc`).
-Update the [Bookmarks decision](../decisions/bundled-packages.md#bookmarks)
-and its index line in [decisions](../decisions.md), which say grouping waits
-for D263.
-
-**Model:** Sonnet.
+File rows of the tool window and bookmark rows of the picker under Other show
+the owning project's badge, none without a provider; see
+[semantic UI](../architecture/semantic-ui.md) and the
+[Bookmarks decision](../decisions/bundled-packages.md#bookmarks).
