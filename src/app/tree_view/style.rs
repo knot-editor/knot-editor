@@ -2,6 +2,7 @@
 
 use super::super::theme::color;
 use super::super::tokens;
+use knot_protocol::TreeDecorationColor;
 
 /// How much room a tree's rows take.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
@@ -85,6 +86,17 @@ pub(super) fn row_height(look: &RowLook, index: usize) -> f32 {
     }
 }
 
+/// The color key a row's label takes from its resource decoration's
+/// `color`: none when the decoration colors only the badge, or on a selected
+/// row, which keeps a foreground that reads on the selection.
+pub(super) fn decorated_label_color(
+    color: Option<&str>,
+    paints: TreeDecorationColor,
+    selected: bool,
+) -> Option<&str> {
+    color.filter(|_| paints == TreeDecorationColor::Label && !selected)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -115,6 +127,23 @@ mod tests {
         assert_eq!(
             row(TreeDensity::Standard, false, false, true, true).foreground,
             Some(color::TEXT_MUTED)
+        );
+    }
+
+    #[test]
+    fn a_decoration_colors_the_label_unless_it_paints_only_the_badge() {
+        let modified = Some("vcs.modified");
+        assert_eq!(
+            decorated_label_color(modified, TreeDecorationColor::Label, false),
+            modified
+        );
+        assert_eq!(
+            decorated_label_color(modified, TreeDecorationColor::Badge, false),
+            None
+        );
+        assert_eq!(
+            decorated_label_color(modified, TreeDecorationColor::Label, true),
+            None
         );
     }
 

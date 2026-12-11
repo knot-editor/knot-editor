@@ -712,7 +712,9 @@ bar describes, observe `statusView` on each window, and locate it with
 
 A package can color and badge any resource URI. Trees paint a decoration on
 every row whose `resource` is that URI, and document tabs tint their title and
-show the tooltip. Create a source, then set the URIs it decorates:
+show the tooltip. A tree row with `decorationColor: "badge"` keeps its label
+color and takes the color only on the badge. Create a source, then set the
+URIs it decorates:
 
 ```js
 const source = await decorations.createSource();

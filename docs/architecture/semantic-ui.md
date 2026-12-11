@@ -300,9 +300,9 @@ the decoration's color.
 Surfaces:
 
 - **Tree rows**: every row whose `resource` is set, in every tree. The color
-  tints the label and the badge sits after the row's `statusText`, before its
-  own badge dot; the tooltip shows on hovering the row. A selected row keeps its
-  own foreground.
+  tints the label, unless the row sets `decorationColor: "badge"`, and the
+  badge sits after the row's `statusText`, before its own badge dot; the
+  tooltip shows on hovering the row. A selected row keeps its own foreground.
 - **Document tabs**: the color tints the title and the tooltip shows on
   hovering the tab. Tabs paint no badge, and the dirty dot, the pin, preview
   italics, and the " (deleted)" suffix are unchanged. Untitled documents have no

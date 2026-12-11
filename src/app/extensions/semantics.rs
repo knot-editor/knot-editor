@@ -780,6 +780,7 @@ mod tests {
                         draggable: false,
                         drop_target: false,
                         resource: None,
+                        decoration_color: Default::default(),
                     }]),
                 },
                 cx,

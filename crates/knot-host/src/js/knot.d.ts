@@ -2863,6 +2863,10 @@ declare module "knot" {
     /** The resource URI the row stands for. A `draggable` row with one can
      * be dropped onto the editor area, which opens it as a tab. */
     readonly resource?: string;
+    /** What the resource's decoration colors: the label and the badge
+     * (`label`, the default), or only the badge, the label keeping the row's
+     * color. */
+    readonly decorationColor?: "label" | "badge";
   }
   /** The argument value of a tree's `drop` command. */
   export interface TreeDrop {

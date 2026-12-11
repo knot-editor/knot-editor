@@ -517,6 +517,17 @@ pub enum TreeItemKind {
     Group,
 }
 
+/// What a row's resource decoration colors.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, serde::Deserialize, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum TreeDecorationColor {
+    /// The label and the badge.
+    #[default]
+    Label,
+    /// Only the badge; the label keeps the row's color.
+    Badge,
+}
+
 /// Renderer-neutral semantics for one extension-provided tree item.
 #[derive(Clone, Debug, PartialEq, serde::Deserialize, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -590,6 +601,9 @@ pub struct TreeItem {
     /// be dropped onto the editor area, which opens it.
     #[serde(default)]
     pub resource: Option<String>,
+    /// What the resource's decoration colors.
+    #[serde(default)]
+    pub decoration_color: TreeDecorationColor,
 }
 
 fn selectable() -> bool {

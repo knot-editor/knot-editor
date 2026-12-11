@@ -1916,13 +1916,14 @@ impl Render for TreeView {
                                         ))
                                     })
                                     .when(item.bold, |label| label.font_weight(FontWeight::BOLD))
-                                    // A selected row keeps its own foreground, which
-                                    // stays readable on the selection color.
                                     .when_some(
-                                        decoration
-                                            .as_ref()
-                                            .and_then(|decoration| decoration.color.as_ref())
-                                            .filter(|_| !is_selected),
+                                        style::decorated_label_color(
+                                            decoration
+                                                .as_ref()
+                                                .and_then(|decoration| decoration.color.as_deref()),
+                                            item.decoration_color,
+                                            is_selected,
+                                        ),
                                         |label, key| label.text_color(theme.paint_color(key)),
                                     ),
                                 )

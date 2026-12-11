@@ -37,6 +37,7 @@ fn row(id: &str, resource: Option<&str>) -> TreeItem {
         draggable: true,
         drop_target: false,
         resource: resource.map(str::to_owned),
+        decoration_color: Default::default(),
     }
 }
 

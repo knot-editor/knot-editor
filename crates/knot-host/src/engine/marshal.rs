@@ -1125,6 +1125,14 @@ pub(super) fn tree_item_from_v8<'s>(
             _ => return Err(BoundaryError::Type("invalid tree item kind")),
         },
     };
+    let decoration_color = match optional_text_property(scope, object, "decorationColor")? {
+        None => TreeDecorationColor::Label,
+        Some(color) => match color.as_str() {
+            "label" => TreeDecorationColor::Label,
+            "badge" => TreeDecorationColor::Badge,
+            _ => return Err(BoundaryError::Type("invalid tree item decorationColor")),
+        },
+    };
     let icon = icon_name_property(scope, object)?;
     let (label, label_styles) = styled_text(scope, object, "label")?;
     Ok(TreeItem {
@@ -1153,6 +1161,7 @@ pub(super) fn tree_item_from_v8<'s>(
         draggable: optional_flag_property(scope, object, "draggable")?,
         drop_target: optional_flag_property(scope, object, "dropTarget")?,
         resource: optional_text_property(scope, object, "resource")?,
+        decoration_color,
     })
 }
 

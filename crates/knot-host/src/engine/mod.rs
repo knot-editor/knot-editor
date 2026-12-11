@@ -43,7 +43,7 @@ use knot_protocol::{
     KeybindingMutation, ProviderCallRequest, ProviderCallResponse, ProviderIdentity, RequestId,
     SettingsSubscriptionId, SnapshotText, StyledRange, SurfaceCallbackRequest,
     SymbolsSubscriptionId, TextEdit, TextSnapshot, TextStyle, TreeAction, TreeChildrenRequest,
-    TreeChildrenResponse, TreeCollapsibleState, TreeItem, TreeItemKind, TreeProviderError,
+    TreeChildrenResponse, TreeCollapsibleState, TreeDecorationColor, TreeItem, TreeItemKind, TreeProviderError,
     WatchSubscriptionId, WorkbenchSubscriptionId,
 };
 

@@ -74,6 +74,7 @@ fn item(id: &str, label: &str, kind: TreeItemKind, actions: Vec<TreeAction>) -> 
         draggable: false,
         drop_target: false,
         resource: None,
+        decoration_color: Default::default(),
     }
 }
 
@@ -185,6 +186,7 @@ fn stale_and_disposed_tree_responses_are_ignored(cx: &mut TestAppContext) {
                     draggable: false,
                     drop_target: false,
                     resource: None,
+                    decoration_color: Default::default(),
                 }]),
             },
             cx,
