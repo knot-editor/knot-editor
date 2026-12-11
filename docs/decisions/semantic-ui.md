@@ -435,6 +435,12 @@ entries instead of hiding them from a path the user is already on. The popup
 state is model data with no file-specific policy, so the symbol segments hold
 symbol rows in the same stack.
 
+A layout's controls reuse the popup as a `dropdown` item whose options travel
+with the layout, rather than an anchored `workbench.showPicker`. The menu then
+opens with no JavaScript round trip, and the API needs no way to name the
+clicked control as an anchor. An anchored picker is the generic version, to
+build once a native surface needs one too.
+
 Reference: [breadcrumbs](../architecture/editor-and-languages.md#breadcrumbs).
 
 ## Document symbols

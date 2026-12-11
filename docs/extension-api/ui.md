@@ -298,8 +298,8 @@ Links do not follow edits, so send the layout again with new links after each
 rediff; the keyed editors keep their views. A connector that does not name two
 different editors of its layout is a `TypeError`.
 
-A `controls` member is a wrapping row of checkboxes and buttons, as tall as
-its content:
+A `controls` member is a wrapping row of checkboxes, buttons, and dropdowns,
+as tall as its content:
 
 ```js
 { type: "controls", items: [
@@ -319,7 +319,12 @@ and a text style, `color`, `fontWeight`, `fontStyle`, and `underline`, so
 `{ type: "label", text: "Knot", size: 3, fontWeight: 300, color: "text" }` is a
 large light title. Its `text` may be `{ text }` pieces in their own style over
 the label's, as a tree item's label, such as a bold name inside muted text. A
-button with an `icon` draws as a toolbar button, `label` being its tooltip. An `editor` member takes a `placeholder`, shown muted while its
+button with an `icon` draws as a toolbar button, `label` being its tooltip.
+A `{ type: "dropdown", label, icon, command, arguments, options }` item draws
+the same way, and its click lists `options`, each `{ id, label, description?,
+detail?, selected? }`, under it, as the breadcrumbs' dropdown does: typing
+filters them, and choosing one runs `command` with `{ ...arguments, choice: id
+}`. Its `arguments` must be an object. An `editor` member takes a `placeholder`, shown muted while its
 buffer is empty, `gutter: false` to drop its line numbers, markers, and
 current line highlight, and `rulers: [72]` to draw vertical guides at those
 columns in place of the `editor.rulers` setting.

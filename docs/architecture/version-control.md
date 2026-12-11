@@ -191,9 +191,10 @@ a message editor, and a row of controls: the backend's options as checkboxes,
 then Commit. The panel commits one repository, the one last chosen in the
 window, or else the first covering the window. The header says where the commit
 goes, "Commit to **name** on `ref`" with the backend's ref label, refreshed when
-the ref changes. With several repositories it has a switch,
-`vcs.commit.chooseRepository`, picking among them as choosing a file in the tree
-does. Each repository has one draft, an extension buffer
+the ref changes. With several repositories it has a dropdown of them, each with
+its ref label, running `vcs.commit.chooseRepository` with the choice, which
+picks the repository as choosing a file in the tree does; from the palette the
+command asks with a picker. Each repository has one draft, an extension buffer
 persisted under a key of the repository and cleared after a commit. Commit is
 disabled while the draft is empty and Amend is off, and reads "Committing…",
 disabled, while `vcs.commit` waits on the backend, whichever way it was run.

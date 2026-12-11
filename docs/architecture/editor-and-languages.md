@@ -353,7 +353,8 @@ segment has an icon before its label (a folder's, the file's, or the symbol
 kind's) unless `breadcrumbs.icons` is off.
 
 Clicking a segment opens a dropdown under it, owned by the window
-(`src/app/product/breadcrumbs.rs`), listing the segment's folder, or for the
+(`src/app/product/dropdown.rs`, which also lists a controls dropdown's
+choices as `Choice` rows), listing the segment's folder, or for the
 file's segment the file's siblings with the file selected. Folders come first,
 then files, each sorted by name with the icon registry's icons; the window's
 ignore policy hides entries and the dropdown dims ignored ones. The list is

@@ -117,7 +117,8 @@ touches.
   items with per-window values.
 - [Breadcrumb dropdowns](decisions/semantic-ui.md#breadcrumb-dropdowns):
   native anchored popup over the centered picker; nested lists over a tree;
-  ignored entries dimmed.
+  ignored entries dimmed; controls dropdowns carry their options over an
+  anchored picker.
 - [Document symbols](decisions/semantic-ui.md#document-symbols): one
   asynchronous revision-tagged read with a native fallback for future language
   servers; tree-sitter tags queries.
