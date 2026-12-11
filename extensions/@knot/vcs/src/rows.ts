@@ -15,6 +15,7 @@ export const SHOW_FILE_CHANGES = "vcs.showFileChanges";
 export const OPEN_FILE = "vcs.changes.openFile";
 export const NO_REPOSITORY = "vcs.changes.none";
 export const NO_CHANGES = "vcs.changes.clean";
+export const REF = "vcs.changes.ref";
 export const LOADING = "vcs.changes.loading";
 
 export { nameOf };
@@ -97,22 +98,36 @@ export const changesArguments = (repository: Repository, group: string, file: st
   file,
 });
 
-export function repositoryItem(repository: Repository, loading = false): TreeItem {
+/** A repository's row, with its ref label (branch and ahead/behind counts) as status text. */
+export function repositoryItem(repository: Repository, loading = false, ref: string | null = null): TreeItem {
   const name = nameOf(repository.root);
   return {
     id: idOf(["repository", repository.backend, repository.root]),
     label: name === "" ? repository.root : name,
     icon: { folder: name },
+    bold: true,
+    header: true,
     collapsibleState: "expanded",
-    resource: repository.root,
+    ...(ref === null || ref === "" ? {} : { statusText: ref }),
     ...(loading ? { loading } : {}),
   };
 }
+
+/** The header of a window's only repository: its ref label, with no row of its own to collapse. */
+export const refItem = (label: string): TreeItem => ({
+  id: REF,
+  label,
+  icon: "vcs.branch",
+  collapsibleState: "none",
+  selectable: false,
+});
 
 export function groupItem(repository: Repository, group: Group): TreeItem {
   return {
     id: idOf(["group", repository.backend, repository.root, group.id]),
     label: group.label,
+    kind: "group",
+    selectable: true,
     statusText: String(group.files.length),
     collapsibleState: "expanded",
     actions: backendActions(group.actions, "group", repository, group, repository.root),

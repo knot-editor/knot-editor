@@ -224,7 +224,7 @@ fn staging_with_git_moves_a_file_between_the_changes_groups(cx: &mut TestAppCont
     let window = product.active_window(cx);
     window.set_roots(&[&uri(root)], cx);
     let tree = window.tree("vcs.changes.tree", cx);
-    wait_until_eq(cx, |cx| tree.labels(cx), ["Unstaged", "a.txt"]);
+    wait_until_eq(cx, |cx| crate::git_rows(&tree, cx), ["Unstaged", "a.txt"]);
     git(root, &["add", "a.txt"]);
-    wait_until_eq(cx, |cx| tree.labels(cx), ["Staged", "a.txt"]);
+    wait_until_eq(cx, |cx| crate::git_rows(&tree, cx), ["Staged", "a.txt"]);
 }

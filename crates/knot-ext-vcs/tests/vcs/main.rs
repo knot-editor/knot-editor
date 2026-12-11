@@ -34,5 +34,13 @@ pub(crate) fn texts(
     vec![(original.text, modified.text)]
 }
 
+/// The rows of the Changes tree of a real repository below its branch header.
+pub(crate) fn git_rows(
+    tree: &knot::test_support::TestTree,
+    cx: &mut gpui::TestAppContext,
+) -> Vec<String> {
+    tree.labels(cx).into_iter().skip(1).collect()
+}
+
 /// The extensions wait this long after an edit before comparing.
 pub(crate) const DEBOUNCE: std::time::Duration = std::time::Duration::from_millis(150);

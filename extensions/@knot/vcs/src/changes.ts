@@ -16,6 +16,7 @@ import {
   noChangesItem,
   noRepositoryItem,
   parseId,
+  refItem,
   repositoryItem,
   type Layout,
 } from "./rows.js";
@@ -37,6 +38,8 @@ export const TOGGLE_LAYOUT = "vcs.changes.toggleLayout";
 export type ChangesDeps = {
   /** The repositories covering the roots of a window. */
   covering(roots: readonly string[]): Promise<Repository[]>;
+  /** The ref label of a repository (branch and ahead/behind counts), or null. */
+  refLabel(repository: Repository): Promise<string | null>;
   /** What a repository's backend last reported. */
   snapshot(repository: Repository): Snapshot | undefined;
   /** Whether a repository's status is being pulled. */
@@ -54,6 +57,8 @@ export type Changes = Disposable & {
   refresh(repository: Repository | null): Promise<void>;
   /** The repositories being pulled changed. */
   refreshLoading(): Promise<void>;
+  /** The repositories' refs may have changed; the rows update if a label did. */
+  refreshRefs(): Promise<void>;
 };
 
 type Request = { readonly repository: Repository; readonly file: string; readonly base?: Base };
@@ -86,6 +91,10 @@ export async function registerChanges(deps: ChangesDeps): Promise<Changes> {
   /** The parents whose children were requested, which a refresh asks again. */
   const loaded = new Set<string>();
   let view: ViewRegistration | null = null;
+  /** The ref label each shown repository's row last had. */
+  const labelsShown = new Map<string, { repository: Repository; label: string | null }>();
+
+  const labelOf = (repository: Repository): Promise<string | null> => deps.refLabel(repository).catch(() => null);
 
   const layout = async (): Promise<Layout> => ((await settings.get(LAYOUT)) === "list" ? "list" : "tree");
 
@@ -108,8 +117,20 @@ export async function registerChanges(deps: ChangesDeps): Promise<Changes> {
       const roots = ((await workspaces.get(window))?.roots ?? []).map((root) => root.uri);
       const repositories = await deps.covering(roots);
       if (repositories.length === 0) return [noRepositoryItem()];
-      if (repositories.length > 1) return repositories.map((repository) => repositoryItem(repository, deps.loading(repository)));
-      return groupsOf(repositories[0]!);
+      labelsShown.clear();
+      const labels = await Promise.all(
+        repositories.map(async (repository) => {
+          const label = await labelOf(repository);
+          labelsShown.set(`${repository.backend}\0${repository.root}`, { repository, label });
+          return label;
+        }),
+      );
+      // A lone repository is a plain header over its groups; several are rows to collapse.
+      if (repositories.length === 1) {
+        const label = labels[0]!;
+        return [...(label === null || label === "" ? [] : [refItem(label)]), ...groupsOf(repositories[0]!)];
+      }
+      return repositories.map((repository, index) => repositoryItem(repository, deps.loading(repository), labels[index]!));
     }
     loaded.add(parentId);
     const id = parseId(parentId);
@@ -202,6 +223,17 @@ export async function registerChanges(deps: ChangesDeps): Promise<Changes> {
   return {
     tree: view,
     refreshLoading: invalidate,
+    async refreshRefs() {
+      let changed = false;
+      for (const [key, shown] of [...labelsShown]) {
+        const label = await labelOf(shown.repository);
+        if (label !== shown.label) {
+          labelsShown.set(key, { repository: shown.repository, label });
+          changed = true;
+        }
+      }
+      if (changed) await invalidate();
+    },
     async refresh(repository) {
       await invalidate();
       await deps.fileDiffs.refresh(repository);

@@ -131,9 +131,10 @@ action that waits on `changed` runs.
 The `vcs.changes` layout tool window, titled Changes, sits at `leftTop` after the
 Explorer. It holds the embedded `vcs.changes.tree` over the [commit panel](#commit-panel),
 and its toolbar toggles the layout and opens the output. The tree covers the known repositories that cover the window's roots. One
-repository shows its groups at the top level; several show each repository as an
-expanded row named after its root. A window with none shows a "No repository"
-row. Each new status snapshot invalidates the view, and row IDs (repository,
+repository is a plain header with the backend's ref label (`main ↑1↓2`) over its
+groups; several are expanded rows named after their roots, with the label as
+status text. Groups are collapsible section titles, and the labels refresh when a
+ref changes. A window with none shows a "No repository" row. Each new status snapshot invalidates the view, and row IDs (repository,
 group, path) are stable, so selection and expansion survive.
 
 While a repository's status is being pulled, its row shows the running spinner

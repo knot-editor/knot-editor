@@ -63,7 +63,7 @@ fn show(
     let window = product.active_window(cx);
     window.set_roots(&[&uri(root)], cx);
     let tree = window.tree("vcs.changes.tree", cx);
-    wait_until_eq(cx, |cx| tree.labels(cx), rows);
+    wait_until_eq(cx, |cx| crate::git_rows(&tree, cx), rows);
     (product, window, tree, directory)
 }
 
@@ -148,7 +148,7 @@ fn stage_acts_on_a_file_a_folder_and_a_group(cx: &mut TestAppContext) {
     );
     wait_until_eq(
         cx,
-        |cx| tree.labels(cx),
+        |cx| crate::git_rows(&tree, cx),
         ["Staged", "src", "b.txt", "a.txt", "new.txt", "s.txt"],
     );
 }
@@ -181,7 +181,7 @@ fn unstage_acts_on_a_file_and_a_group(cx: &mut TestAppContext) {
 
     wait_until_eq(
         cx,
-        |cx| tree.labels(cx),
+        |cx| crate::git_rows(&tree, cx),
         [
             "Staged",
             "src",

@@ -2832,6 +2832,9 @@ declare module "knot" {
      * a row that cannot, as for a section title, and clicking it selects
      * nothing. */
     readonly selectable?: boolean;
+    /** Set the row off as a header: a background band, and room and a line
+     * above it unless it opens the tree. */
+    readonly header?: boolean;
     /** Paint the row dimmed, as for an ignored file. */
     readonly muted?: boolean;
     /** Paint the label in a heavier weight, as for an unread entry. */

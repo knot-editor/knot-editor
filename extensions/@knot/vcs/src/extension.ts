@@ -168,6 +168,7 @@ export async function start(): Promise<Disposable> {
     covering: (roots) => discovery.covering(roots),
     fetch: async (repository) => (await backendContract(repository.backend).client()).ref(repository.root),
     gone: drop,
+    refreshed: () => void changes.refreshRefs().catch(() => {}),
   });
 
   const output = await createOutput();
@@ -180,6 +181,7 @@ export async function start(): Promise<Disposable> {
     covering: (rootUris) => discovery.covering(rootUris),
     snapshot: (repository) => statuses.snapshot(repository),
     loading: (repository) => statuses.loading(repository),
+    refLabel: async (repository) => (await (await backendContract(repository.backend).client()).ref(repository.root))?.label ?? null,
     fileDiffs,
     selected: (window, repository) => panel.select(window, repository),
   });

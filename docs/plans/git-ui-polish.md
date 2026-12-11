@@ -28,7 +28,7 @@ and [semantic UI](../architecture/semantic-ui.md).
   expansion survives invalidations by row ID like any other row's. A group
   with `none` keeps today's behavior (always open, not selectable), so the
   welcome surface is unchanged.
-- **Repository row.** Always shown, even for one repository. Detail is the
+- **Repository row.** A lone repository is a plain branch header; several are collapsible rows. Their status text is the
   backend's ref label (`main ↑1↓2`), so it shares the ref item's source. It is
   the place for the per-repository busy state.
 - **Busy.** `@knot/git`'s lock reports every locked operation through the
@@ -67,15 +67,15 @@ row-height box with a separator line above every title after the first. See
 [semantic UI](../architecture/semantic-ui.md) and the
 [extension API](../extension-api/ui.md).
 
-### 2. Changes view: repository row and sections
+### 2. Changes view: repository row and sections 🚧
 
 Deliverables: the repository row is always shown, with the ref label as
-detail, refreshed when the ref changes; groups render as collapsible section
+status text, refreshed when the ref changes; groups render as collapsible section
 titles (`kind: "group"`, expanded by default) with the count and hover
 actions. Update `version-control.md`'s Changes view.
 
 Validation: `extensions/@knot/vcs/test/changes.test.ts` for the single-repo
-row and its detail; `crates/knot-ext-vcs/tests/vcs/changes.rs` and
+row and its status text; `crates/knot-ext-vcs/tests/vcs/changes.rs` and
 `panel.rs` updated for the new row shape.
 
 Review gate: `just check`; open the Changes view on a one-repo and a

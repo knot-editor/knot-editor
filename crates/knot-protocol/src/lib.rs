@@ -551,6 +551,10 @@ pub struct TreeItem {
     /// clicking it selects nothing.
     #[serde(default = "selectable")]
     pub selectable: bool,
+    /// Set the row off as a header: a background band, and room and a line
+    /// above it unless it opens the tree.
+    #[serde(default)]
+    pub header: bool,
     /// Paint the row dimmed, as for an ignored file.
     #[serde(default)]
     pub muted: bool,

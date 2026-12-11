@@ -6,7 +6,7 @@ import type { TreeItem } from "knot";
 import * as host from "knot/testing";
 import { backendContract, vcs } from "../src/contract.js";
 import { start } from "../src/extension.js";
-import { folderChildren, idOf, listChildren, parseId } from "../src/rows.js";
+import { REF, folderChildren, idOf, listChildren, parseId } from "../src/rows.js";
 import type { Group, GroupAction } from "../src/status.js";
 
 const ROOT = "file:///work";
@@ -100,7 +100,9 @@ async function backend(id: string, answers: Answers, root = ROOT) {
   return serving;
 }
 
-const rootRows = (window: ReturnType<typeof host.openWindow>) => host.treeItems(VIEW, window);
+const topRows = (window: ReturnType<typeof host.openWindow>) => host.treeItems(VIEW, window);
+/** The top-level rows of a lone repository, below its ref header. */
+const rootRows = async (window: ReturnType<typeof host.openWindow>) => (await topRows(window)).filter((row) => row.id !== REF);
 const labels = (items: TreeItem[]) => items.map((item) => item.label);
 
 const group = (id: string, label: string, files: string[], actions: GroupAction[] = []): Group => ({ id, label, files, actions });
@@ -114,12 +116,26 @@ test("a repository's non-empty groups are the top level, each with its file coun
   assert.deepEqual(labels(rows), ["Unstaged", "Untracked"]);
   assert.deepEqual(rows.map((row) => row.statusText), ["2", "1"]);
   assert.deepEqual(parseId(rows[0]!.id), ["group", "one", ROOT, "unstaged"]);
+  assert.deepEqual(rows.map((row) => [row.kind, row.selectable, row.collapsibleState]), [["group", true, "expanded"], ["group", true, "expanded"]]);
+});
+
+test("a lone repository is a plain ref header over its groups, refreshed when the ref changes", async () => {
+  const window = host.openWindow({ roots: [ROOT] });
+  const answers: Answers = { groups: [group("unstaged", "Unstaged", [`${ROOT}/a.txt`])], ref: "main ↑1" };
+  await backend("one", answers);
+  const [header, ...others] = await topRows(window);
+  assert.deepEqual([header!.id, header!.label, header!.collapsibleState, header!.selectable], [REF, "main ↑1", "none", false]);
+  assert.deepEqual(labels(others), ["Unstaged"]);
+  answers.ref = "dev";
+  await (await vcs.client()).changed({ backend: "one", repository: ROOT });
+  await settle();
+  assert.equal((await topRows(window))[0]!.label, "dev");
 });
 
 test("a window without a repository shows one row, and a clean repository says so", async () => {
   const bare = host.openWindow({ roots: [] });
   await running();
-  assert.deepEqual(labels(await rootRows(bare)), ["No repository"]);
+  assert.deepEqual(labels(await topRows(bare)), ["No repository"]);
 
   const window = host.openWindow({ roots: [ROOT] });
   await backend("one", { groups: [group("staged", "Staged", [])] });
@@ -146,11 +162,12 @@ test("several repositories are rows named after their roots, with their groups u
   const window = host.openWindow({ roots: [ROOT, "file:///other"] });
   await backend("one", { groups: [group("unstaged", "Unstaged", [`${ROOT}/a.txt`])] });
   await backend("two", { groups: [group("staged", "Staged", [`file:///other/x.txt`])] }, "file:///other");
-  const rows = await rootRows(window);
+  const rows = await topRows(window);
   assert.ok(rows.length >= 2);
   const first = rows[0]!;
   assert.equal(first.label, "work");
   assert.equal(first.collapsibleState, "expanded");
+  assert.equal(first.statusText, "main");
   assert.deepEqual(labels(await host.treeItems(VIEW, window, first.id)), ["Unstaged"]);
 });
 

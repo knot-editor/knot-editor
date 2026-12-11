@@ -1141,6 +1141,7 @@ pub(super) fn tree_item_from_v8<'s>(
         arguments: optional_argument_property(scope, object, "arguments")?,
         kind,
         selectable: flag_property_or(scope, object, "selectable", true)?,
+        header: optional_flag_property(scope, object, "header")?,
         muted: optional_flag_property(scope, object, "muted")?,
         bold: optional_flag_property(scope, object, "bold")?,
         loading: optional_flag_property(scope, object, "loading")?,

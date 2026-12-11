@@ -1839,19 +1839,27 @@ impl Render for TreeView {
                                 .font_weight(FontWeight::SEMIBOLD)
                         })
                         .when_some(look.background, |row, key| row.bg(theme.paint_color(key)))
+                        .when(item.header && look.background.is_none(), |row| {
+                            row.bg(theme.paint_color(color::LIST_HOVER_BACKGROUND))
+                        })
                         .when_some(look.foreground, |row, key| {
                             row.text_color(theme.paint_color(key))
                         })
                         .when_some(look.hover, |row, key| {
                             row.hover(|style| style.bg(theme.paint_color(key)))
                         })
-                        // A group's title starts at the rows' left edge.
-                        .when(!is_group && *arrow_slot, |row| {
-                            row.child(first_line(
-                                Self::disclosure(item, expanded.contains(&item.id), cx)
-                                    .into_any_element(),
-                            ))
-                        })
+                        // A collapsible section title has its chevron first, as a row does.
+                        .when(
+                            (!is_group && *arrow_slot)
+                                || (is_group
+                                    && item.collapsible_state != TreeCollapsibleState::None),
+                            |row| {
+                                row.child(first_line(
+                                    Self::disclosure(item, expanded.contains(&item.id), cx)
+                                        .into_any_element(),
+                                ))
+                            },
+                        )
                         .children(
                             // A loading row shows the spinner where its icon would be.
                             if item.loading {
@@ -2031,13 +2039,6 @@ impl Render for TreeView {
                     }
                     row = drag::row_hooks(row, &entity, item, instance, can_drop, highlight);
                     row = row.children(trailing);
-                    // A collapsible section title has its chevron at the end.
-                    if is_group && item.collapsible_state != TreeCollapsibleState::None {
-                        row = row.child(first_line(
-                            Self::disclosure(item, expanded.contains(&item.id), cx)
-                                .into_any_element(),
-                        ));
-                    }
                     // The row is inset from the list's edges, so its rounded
                     // selection and hover float inside the card.
                     let section_space = look.section_title.then(|| {
@@ -2048,6 +2049,22 @@ impl Render for TreeView {
                     div()
                         .w_full()
                         .px(crate::app::zoom::rems(tokens::list::ROW_INSET))
+                        .when(item.header && !look.section_title && index > 0, |wrapper| {
+                            // Room above the line sets the row off from what precedes it.
+                            wrapper
+                                .pt(crate::app::zoom::rems(
+                                    tokens::list::GROUP_TITLE_LINE_HEIGHT / 2.,
+                                ))
+                                .child(
+                                    div()
+                                        .mx_1()
+                                        .my(crate::app::zoom::rems(
+                                            tokens::list::GROUP_SEPARATOR_MARGIN,
+                                        ))
+                                        .h(crate::app::zoom::rems(1.))
+                                        .bg(theme.paint_color(color::BORDER)),
+                                )
+                        })
                         .when_some(section_space, |wrapper, above| {
                             // A title after other rows has a separator line
                             // over it; the first has plain room.

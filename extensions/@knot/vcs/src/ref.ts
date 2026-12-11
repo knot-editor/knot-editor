@@ -23,6 +23,8 @@ export type RefDeps = {
   fetch(repository: Repository): Promise<Ref | null>;
   /** A backend whose contract no longer binds. */
   gone(backend: string): void;
+  /** The item was brought up to date. */
+  refreshed?(): void;
 };
 
 export type Refs = {
@@ -132,6 +134,7 @@ export async function createRefs(deps: RefDeps): Promise<Refs> {
     } finally {
       running = false;
     }
+    deps.refreshed?.();
   }
 
   return {
