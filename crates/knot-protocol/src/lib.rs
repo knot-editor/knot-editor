@@ -605,6 +605,10 @@ pub struct TreeItem {
     /// The theme color key of the row's badge.
     #[serde(default)]
     pub badge: Option<String>,
+    /// Text in a tinted pill: in the icon's slot for a row without an icon,
+    /// after the status text for one with an icon.
+    #[serde(default)]
+    pub pill: Option<PickerBadge>,
     #[serde(default)]
     pub actions: Vec<TreeAction>,
     /// The row can be dragged onto a `drop_target` row of its tree.
@@ -671,8 +675,8 @@ pub struct PickerSection {
     pub label: Option<String>,
 }
 
-/// Text in a pill tinted with a theme color, painted before a picker row's
-/// label in place of its icon.
+/// Text in a pill tinted with a theme color: a picker row's badge or a tree
+/// row's pill.
 #[derive(Clone, Debug, PartialEq, serde::Deserialize, serde::Serialize)]
 pub struct PickerBadge {
     pub text: String,
@@ -714,7 +718,6 @@ pub struct PickerItem {
     /// absent.
     #[serde(default)]
     pub section: Option<String>,
-    /// Replaces the icon.
     #[serde(default)]
     pub badge: Option<PickerBadge>,
     /// The row is struck through and dimmed, and accepting it does nothing;

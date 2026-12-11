@@ -70,7 +70,7 @@ A picker's `badgeSide` (`"start"` by default, or `"end"`) places every row's
 badge; see [ui](../extension-api/ui.md) and
 [semantic UI](../architecture/semantic-ui.md#extension-transient-interactions).
 
-### 2. Tree row pill
+### 2. 🚧 Tree row pill
 
 Deliverable: `TreeItem.pill` through protocol, `knot.d.ts`, and the tree view,
 placed by the icon rule.

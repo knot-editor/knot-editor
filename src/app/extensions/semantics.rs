@@ -780,6 +780,7 @@ mod tests {
                         draggable: false,
                         drop_target: false,
                         resource: None,
+                        pill: None,
                         decoration_color: Default::default(),
                         group_style: Default::default(),
                     }]),

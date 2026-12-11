@@ -2863,6 +2863,9 @@ declare module "knot" {
     readonly iconColor?: ColorKey | null;
     /** A badge dot in this key's color; put any short label in statusText. */
     readonly badge?: ColorKey | null;
+    /** Text in a tinted pill: where the icon would be for a row without an
+     * icon, after `statusText` for one with an icon. */
+    readonly pill?: PickerBadge | null;
     /** Row or group actions; frame actions belong to the contribution. */
     readonly actions?: readonly TreeAction[];
     /** Whether the row can be dragged onto a `dropTarget` row of its tree.

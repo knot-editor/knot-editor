@@ -1105,6 +1105,22 @@ pub(super) fn provider_items_from_v8<'s, T>(
     Ok(items)
 }
 
+fn pill_property<'s>(
+    scope: &mut v8::PinScope<'s, '_>,
+    object: v8::Local<'s, v8::Object>,
+) -> Result<Option<knot_protocol::PickerBadge>, BoundaryError> {
+    let value = property(scope, object, "pill", "invalid tree item pill")?;
+    if value.is_null_or_undefined() {
+        return Ok(None);
+    }
+    let pill = v8::Local::<v8::Object>::try_from(value)
+        .map_err(|_| BoundaryError::Type("tree item pill must be an object"))?;
+    Ok(Some(knot_protocol::PickerBadge {
+        text: string_property(scope, pill, "text")?,
+        color: string_property(scope, pill, "color")?,
+    }))
+}
+
 pub(super) fn tree_item_from_v8<'s>(
     scope: &mut v8::PinScope<'s, '_>,
     value: v8::Local<'s, v8::Value>,
@@ -1166,6 +1182,7 @@ pub(super) fn tree_item_from_v8<'s>(
         keys: optional_text_property(scope, object, "keys")?,
         icon_color: optional_text_property(scope, object, "iconColor")?,
         badge: optional_text_property(scope, object, "badge")?,
+        pill: pill_property(scope, object)?,
         actions: tree_actions_from_v8(scope, object, "actions")?,
         draggable: optional_flag_property(scope, object, "draggable")?,
         drop_target: optional_flag_property(scope, object, "dropTarget")?,

@@ -74,6 +74,7 @@ fn item(id: &str, label: &str, kind: TreeItemKind, actions: Vec<TreeAction>) -> 
         draggable: false,
         drop_target: false,
         resource: None,
+        pill: None,
         decoration_color: Default::default(),
         group_style: Default::default(),
     }
@@ -187,6 +188,7 @@ fn stale_and_disposed_tree_responses_are_ignored(cx: &mut TestAppContext) {
                     draggable: false,
                     drop_target: false,
                     resource: None,
+                    pill: None,
                     decoration_color: Default::default(),
                     group_style: Default::default(),
                 }]),
@@ -2247,4 +2249,35 @@ fn menu_actions_group_alphabetically_then_by_order_with_ungrouped_last() {
         labels,
         vec![vec!["Open", "Rename"], vec!["Delete"], vec!["Loose"]]
     );
+}
+
+#[gpui::test]
+fn a_pill_takes_the_icon_slot_or_follows_the_status_text(cx: &mut TestAppContext) {
+    let fixture = EditFixture::new(cx);
+    let pill = |text: &str| {
+        Some(knot_protocol::PickerBadge {
+            text: text.into(),
+            color: "project.color1".into(),
+        })
+    };
+    let mut bare = plain("bare");
+    bare.description = Some("note".into());
+    bare.pill = pill("AB");
+    let mut iconic = plain("iconic");
+    iconic.icon = Some("folder".into());
+    iconic.status_text = Some("3".into());
+    iconic.badge = Some("warning".into());
+    iconic.pill = pill("CD");
+    fixture.load(cx, vec![bare, iconic]);
+    let bounds = |cx: &mut TestAppContext, selector: &str| {
+        fixture.bounds(cx, selector.into()).expect(selector)
+    };
+    let label_pill = bounds(cx, "extension-tree-pill-0");
+    let description = bounds(cx, "extension-tree-description-0");
+    assert!(label_pill.right() <= description.left());
+    // Beside an icon the pill comes after the label, ahead of the dot.
+    let trailing_pill = bounds(cx, "extension-tree-pill-1");
+    let dot = bounds(cx, "extension-tree-badge-1");
+    assert!(trailing_pill.right() <= dot.left());
+    assert!(trailing_pill.left() > label_pill.right());
 }

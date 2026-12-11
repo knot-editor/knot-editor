@@ -551,6 +551,7 @@ function treeItem(value: unknown) {
     keys: optionalText(value.keys),
     iconColor: optionalText(value.iconColor),
     badge: optionalText(value.badge),
+    pill: pickerBadge(value.pill),
     actions: treeActions(value.actions),
     draggable: value.draggable == null ? false : flag(value.draggable, "tree item draggable must be a boolean"),
     dropTarget: value.dropTarget == null ? false : flag(value.dropTarget, "tree item dropTarget must be a boolean"),

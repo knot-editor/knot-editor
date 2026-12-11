@@ -90,6 +90,32 @@ fn menu_groups(mut actions: Vec<TreeAction>) -> Vec<Vec<TreeAction>> {
     groups
 }
 
+/// A row's pill: text tinted with a theme color, as a picker paints its badge.
+fn pill_element(
+    pill: &knot_protocol::PickerBadge,
+    index: usize,
+    leading: bool,
+    theme: &knot_model::theme::Theme,
+) -> Div {
+    let tint = theme.paint_color(&pill.color);
+    div()
+        .debug_selector(move || format!("extension-tree-pill-{index}"))
+        .flex_shrink_0()
+        .flex()
+        .items_center()
+        .justify_center()
+        .when(leading, |pill| pill.mr(crate::app::zoom::rems(4.)))
+        .when(!leading, |pill| pill.mx(crate::app::zoom::rems(6.)))
+        .h(crate::app::zoom::rems(18.))
+        .w(crate::app::zoom::rems(tokens::list::PICKER_BADGE_WIDTH))
+        .rounded(crate::app::zoom::rems(9.))
+        .text_size(crate::app::zoom::rems(tokens::list::PICKER_BADGE_SIZE))
+        .font_weight(FontWeight::SEMIBOLD)
+        .bg(tint.opacity(0.18))
+        .text_color(tint)
+        .child(SharedString::from(pill.text.clone()))
+}
+
 /// An action's face: its icon when it has one, else its label.
 fn action_content(action: &TreeAction, cx: &App) -> AnyElement {
     match action.icon.as_ref() {
@@ -1911,6 +1937,17 @@ impl Render for TreeView {
                             },
                         )
                         .children(
+                            // A row without an icon shows its pill where the icon would be.
+                            item.pill
+                                .as_ref()
+                                .filter(|_| item.icon.is_none() && !item.loading)
+                                .map(|pill| {
+                                    first_line(
+                                        pill_element(pill, index, true, theme).into_any_element(),
+                                    )
+                                }),
+                        )
+                        .children(
                             // A loading row shows the spinner where its icon would be.
                             if item.loading {
                                 Some(Spinner.into_any_element())
@@ -2063,6 +2100,15 @@ impl Render for TreeView {
                                 .text_color(theme.paint_color(color::TEXT_MUTED))
                                 .child(status)
                                 .into_any_element(),
+                        ));
+                    }
+                    if let Some(pill) = item
+                        .pill
+                        .as_ref()
+                        .filter(|_| item.icon.is_some() || item.loading)
+                    {
+                        row = row.child(first_line(
+                            pill_element(pill, index, false, theme).into_any_element(),
                         ));
                     }
                     if let Some(keys) = item.keys.as_deref() {

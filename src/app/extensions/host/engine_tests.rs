@@ -1391,7 +1391,7 @@ fn tree_item_label_pieces_join_into_the_label_with_their_styles() {
           const label = parent === "bad"
             ? [{ text: "x", fontWeight: 50 }]
             : [{ text: "Fix " }, { text: "é", fontWeight: 700, color: "text.accent" }, { text: "", underline: true }, { text: " tag", fontStyle: "italic", underline: true, strikethrough: true }];
-          return [{ id: "id", label, collapsibleState: "none", decorationColor: "badge", groupStyle: "bold" }];
+          return [{ id: "id", label, collapsibleState: "none", decorationColor: "badge", groupStyle: "bold", pill: { text: "AB", color: "project.color1" } }];
         },
       } } });
     "#).unwrap();
@@ -1429,6 +1429,13 @@ fn tree_item_label_pieces_join_into_the_label_with_their_styles() {
         knot_protocol::TreeDecorationColor::Badge
     );
     assert_eq!(item.group_style, knot_protocol::TreeGroupStyle::Bold);
+    assert_eq!(
+        item.pill,
+        Some(knot_protocol::PickerBadge {
+            text: "AB".into(),
+            color: "project.color1".into(),
+        })
+    );
     // Unstyled and empty pieces leave no range; ranges are in bytes.
     assert_eq!(
         item.label_styles,

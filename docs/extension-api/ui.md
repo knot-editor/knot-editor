@@ -59,7 +59,8 @@ while they show. Items carry optional muted text under the label,
 `detail`, an optional `statusText` at the row's top right, an optional plain-text
 `tooltip` shown while the pointer is over the row, and a
 `badge` naming a [color key](languages-and-themes.md#register-a-theme-and-define-colors), such as
-`warning` or `text.muted`, and either kind may declare command-backed `actions`. A
+`warning` or `text.muted`, an optional `pill` (`{ text, color }`, as a picker row's badge) that takes the
+icon's slot on a row without an icon and follows the `statusText` on one with an icon, and either kind may declare command-backed `actions`. A
 contribution's own `actions` populate the frame toolbar, and
 `view.setActions(actions)` replaces them in every window, including windows
 opened later. A toolbar action with `toggled: true` draws pressed, so a button

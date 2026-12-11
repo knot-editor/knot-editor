@@ -347,8 +347,9 @@ of `expanded` or `collapsed` draws a chevron and toggles like an ordinary
 row, opening by its initial state only when it first appears so a refresh keeps
 the user's choice. A grouped list is one provider tree rather than a second
 model.
-Items expose optional right-aligned status text and a badge dot in a named
-color key, a key binding drawn as one chip per key, and an
+Items expose optional right-aligned status text, a badge dot in a named
+color key, a pill of tinted text (in the icon's slot without an icon, after
+the status text with one), a key binding drawn as one chip per key, and an
 [icon](#icons) with an optional color key. A label may come as pieces, each
 with a color key, weight, slant, underline, and strikethrough, which a
 typeahead match draws
