@@ -29,7 +29,6 @@ point.
 ## Next up
 
 - docs/plans/git-ui-polish.md
-- D263 — Project badges in Open Recent
 - D278 — Optional dependencies that are not installed
 - D276 — Windows test parity
 - docs/plans/dependency-update.md
@@ -150,16 +149,6 @@ hold the analyses that support some items.
 ## Features
 
 ### Workspace, projects, and files
-
-- **D263 — Project badges in Open Recent** 🚧
-  - Depends on: none
-  - Description: Rows of the All Projects tab should carry the colored badge
-    of the project their file belongs to. A picker row can show an icon or a
-    badge but not both, and `search-everywhere` has no way to tell which
-    project owns a file; both need to be added. Bookmarks group by the
-    window's roots until then, and should group by project with it. The start
-    surface's Recent Projects rows need the badge too.
-    [Plan](plans/d263-project-badges.md).
 
 - **D222 — HTTP client for extensions**
   - Depends on: none
