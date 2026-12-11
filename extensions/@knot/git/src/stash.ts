@@ -79,10 +79,10 @@ export async function dropStash(repository: string) {
 }
 
 /** The choices of the menu's Stash… level. */
-export const stashActions: readonly { id: string; label: string; run(repository: string): Promise<void> }[] = [
-  { id: "stash", label: "Stash", run: stash },
-  { id: "untracked", label: "Stash Including Untracked", run: stashUntracked },
-  { id: "apply", label: "Apply Stash…", run: applyStash },
-  { id: "pop", label: "Pop Stash…", run: popStash },
-  { id: "drop", label: "Drop Stash…", run: dropStash },
+export const stashActions: readonly { id: string; label: string; busy: string; run(repository: string): Promise<void> }[] = [
+  { id: "stash", label: "Stash", busy: "Stashing…", run: stash },
+  { id: "untracked", label: "Stash Including Untracked", busy: "Stashing…", run: stashUntracked },
+  { id: "apply", label: "Apply Stash…", busy: "Applying stash…", run: applyStash },
+  { id: "pop", label: "Pop Stash…", busy: "Popping stash…", run: popStash },
+  { id: "drop", label: "Drop Stash…", busy: "Dropping stash…", run: dropStash },
 ];

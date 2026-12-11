@@ -97,13 +97,25 @@ export const changesArguments = (repository: Repository, group: string, file: st
   file,
 });
 
+type RepositoryState = {
+  /** The only repository, which heads the groups that follow it instead of collapsing over them. */
+  readonly lone: boolean;
+  /** Its status is being pulled. */
+  readonly loading?: boolean;
+  /** The ref label: branch and ahead/behind counts. */
+  readonly ref?: string | null;
+  /** The label of the operation the backend is running on it. */
+  readonly busy?: string | undefined;
+};
+
 /**
- * A repository's header, with its ref label (branch and ahead/behind counts)
- * as status text. One of several collapses over its groups; a lone one heads
- * the groups that follow it.
+ * A repository's header, with its ref label as status text, or the label of a
+ * running operation beside a spinner. One of several collapses over its
+ * groups; a lone one heads the groups that follow it.
  */
-export function repositoryItem(repository: Repository, lone: boolean, loading = false, ref: string | null = null): TreeItem {
+export function repositoryItem(repository: Repository, { lone, loading = false, ref = null, busy }: RepositoryState): TreeItem {
   const name = nameOf(repository.root);
+  const status = busy ?? (ref === null || ref === "" ? null : `⎇ ${ref}`);
   return {
     id: idOf(["repository", repository.backend, repository.root]),
     label: name === "" ? repository.root : name,
@@ -111,8 +123,8 @@ export function repositoryItem(repository: Repository, lone: boolean, loading = 
     header: true,
     collapsibleState: lone ? "none" : "expanded",
     ...(lone ? { selectable: false } : {}),
-    ...(ref === null || ref === "" ? {} : { statusText: `⎇ ${ref}` }),
-    ...(loading ? { loading } : {}),
+    ...(status === null ? {} : { statusText: status }),
+    ...(loading || busy !== undefined ? { loading: true } : {}),
   };
 }
 

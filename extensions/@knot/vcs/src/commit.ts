@@ -75,6 +75,8 @@ function message(error: unknown): string {
 export async function createPanel(deps: PanelDeps): Promise<Panel> {
   const drafts = new Map<string, Promise<Draft>>();
   const chosen = new Map<WindowTarget, Repository>();
+  /** The repositories whose commit is running. */
+  const committing = new Set<string>();
   let view: ViewRegistration | null = null;
   let rendering: Promise<unknown> = Promise.resolve();
 
@@ -165,9 +167,9 @@ export async function createPanel(deps: PanelDeps): Promise<Panel> {
             })),
             {
               type: "button" as const,
-              label: "Commit",
+              label: committing.has(key) ? "Committing…" : "Commit",
               primary: true,
-              disabled: draft.empty && !draft.options.includes("amend"),
+              disabled: committing.has(key) || (draft.empty && !draft.options.includes("amend")),
               command: COMMIT,
             },
           ],
@@ -252,6 +254,10 @@ export async function createPanel(deps: PanelDeps): Promise<Panel> {
       return;
     }
     let result: { summary: string } | null;
+    let failure: unknown = null;
+    const key = keyOf(repository);
+    committing.add(key);
+    void render().catch(() => {});
     try {
       result = await (await backendContract(repository.backend).client()).commit({
         repository: repository.root,
@@ -259,11 +265,17 @@ export async function createPanel(deps: PanelDeps): Promise<Panel> {
         options: draft.options,
       });
     } catch (error) {
-      if (isGone(error)) deps.gone(repository.backend);
-      await notice({ message: `Commit failed: ${message(error)}`, severity: "error" });
+      result = null;
+      failure = error;
+    }
+    committing.delete(key);
+    if (result === null) {
+      await render();
+      if (failure === null) return;
+      if (isGone(failure)) deps.gone(repository.backend);
+      await notice({ message: `Commit failed: ${message(failure)}`, severity: "error" });
       return;
     }
-    if (result === null) return;
     draft.options = [];
     draft.suggestion = null;
     draft.saved = "";

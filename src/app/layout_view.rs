@@ -167,6 +167,15 @@ impl LayoutView {
         &self.toolbar
     }
 
+    /// Every button's label and whether it is disabled, in layout order.
+    #[cfg(any(test, feature = "test-support"))]
+    pub(crate) fn control_buttons(&self, cx: &App) -> Vec<(String, bool)> {
+        self.layout
+            .as_ref()
+            .map(|layout| layout.control_buttons(cx))
+            .unwrap_or_default()
+    }
+
     /// The views of the layout in layout order.
     #[cfg(any(test, feature = "test-support"))]
     pub(crate) fn leaves(&self) -> Vec<crate::app::view_layout::Leaf> {

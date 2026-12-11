@@ -4,7 +4,6 @@
 import { icons, windows, workbench } from "knot";
 import type { JsonValue, StatusItem, WindowInfo, WindowTarget } from "knot";
 import { isGone, type Repository } from "./repositories.js";
-import { keyOf } from "./status.js";
 
 type Ref = {
   label: string;
@@ -23,6 +22,8 @@ export type RefDeps = {
   fetch(repository: Repository): Promise<Ref | null>;
   /** A backend whose contract no longer binds. */
   gone(backend: string): void;
+  /** The label of the operation a repository is running, if any. */
+  busy(repository: Repository): string | undefined;
   /** The item was brought up to date. */
   refreshed?(): void;
 };
@@ -30,8 +31,6 @@ export type RefDeps = {
 export type Refs = {
   /** The repositories or what they have checked out may have changed; resolves once the item shows it. */
   refresh(): Promise<void>;
-  /** Shows `label` on the repository's item while an operation runs; null clears it. */
-  busy(repository: Repository, label: string | null): void;
   [Symbol.asyncDispose](): Promise<void>;
 };
 
@@ -61,8 +60,6 @@ export async function createRefs(deps: RefDeps): Promise<Refs> {
   const item: StatusItem = await workbench.registerStatusItem(ID, PLACE);
   /** The text each window shows now, so an unchanged value sends nothing. */
   const shown = new Map<WindowTarget, string>();
-  /** The label of the operation each repository is running. */
-  const busy = new Map<string, string>();
   let running = false;
   let pending = false;
   let closed = false;
@@ -81,7 +78,7 @@ export async function createRefs(deps: RefDeps): Promise<Refs> {
         deps.gone(repository.backend);
       }
     }
-    const working = repository === null ? undefined : busy.get(keyOf(repository));
+    const working = repository === null ? undefined : deps.busy(repository);
     if (ref !== null && repository !== null) {
       const multi = (await deps.covering(roots)).length > 1;
       const path = pathOf(repository.root);
@@ -139,11 +136,6 @@ export async function createRefs(deps: RefDeps): Promise<Refs> {
 
   return {
     refresh: () => run().catch(() => {}),
-    busy(repository, label) {
-      if (label === null) busy.delete(keyOf(repository));
-      else busy.set(keyOf(repository), label);
-      void run().catch(() => {});
-    },
     async [Symbol.asyncDispose]() {
       closed = true;
       await item[Symbol.asyncDispose]().catch(() => {});

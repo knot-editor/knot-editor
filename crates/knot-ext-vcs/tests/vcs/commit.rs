@@ -277,8 +277,20 @@ fn git_is_disabled_and_refuses_other_operations_while_one_runs(cx: &mut TestAppC
     std::fs::set_permissions(&hook, std::fs::Permissions::from_mode(0o755)).unwrap();
 
     write_message(&window, "Held", cx);
+    let header = tree
+        .row_id(root.file_name().unwrap().to_str().unwrap(), cx)
+        .unwrap();
     let command = window.start_command("vcs.commit", cx);
     wait_until(cx, |_| started.exists());
+    // The repository's row and the panel's button show the running commit.
+    wait_until(cx, |cx| {
+        tree.status(&header, cx).as_deref() == Some("Committing…") && tree.loading(&header, cx)
+    });
+    wait_until_eq(
+        cx,
+        |cx| window.tool_buttons(TOOL, cx),
+        [("Committing…".to_owned(), true)],
+    );
 
     for name in ["vcs.commit", "git.stageHunk", "git.fetch", "git.push"] {
         assert_eq!(
@@ -298,6 +310,14 @@ fn git_is_disabled_and_refuses_other_operations_while_one_runs(cx: &mut TestAppC
     std::fs::write(&release, "").unwrap();
     assert_eq!(command.finish(cx), CommandOutcome::Completed);
     assert_eq!(git(root, &["log", "--format=%s"]), "Held\nbase\n");
+    wait_until(cx, |cx| {
+        tree.status(&header, cx).as_deref() == Some("⎇ main") && !tree.loading(&header, cx)
+    });
+    wait_until_eq(
+        cx,
+        |cx| window.tool_buttons(TOOL, cx),
+        [("Commit".to_owned(), true)],
+    );
     // Idle again: the commands are available.
     assert_ne!(
         window.run_command("git.fetch", cx),

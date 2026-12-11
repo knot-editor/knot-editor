@@ -126,6 +126,20 @@ impl ControlsView {
             .collect()
     }
 
+    /// Each button's label and whether it is disabled.
+    #[cfg(any(test, feature = "test-support"))]
+    pub(crate) fn buttons(&self) -> Vec<(String, bool)> {
+        self.items
+            .iter()
+            .filter_map(|item| match item {
+                ControlItem::Button {
+                    label, disabled, ..
+                } => Some((label.clone(), *disabled)),
+                _ => None,
+            })
+            .collect()
+    }
+
     #[cfg(test)]
     pub(crate) fn running(&self) -> Option<usize> {
         self.running

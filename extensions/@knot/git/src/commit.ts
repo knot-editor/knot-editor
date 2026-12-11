@@ -40,7 +40,7 @@ export async function commit(
   options: readonly string[],
   window: WindowTarget | null,
 ): Promise<{ summary: string } | null> {
-  return (await exclusive(() => commitLocked(repository, message, options, window))) ?? null;
+  return (await exclusive(repository, "Committing…", () => commitLocked(repository, message, options, window))) ?? null;
 }
 
 async function commitLocked(

@@ -1,8 +1,10 @@
 // One lock for every operation that changes a repository. While it is held the
 // `git.busy` key context is set, which the commands' `when` condition reads, so
 // the palette, keys, and controls skip them; a command that gets through anyway
-// is refused with a notice.
+// is refused with a notice. The operation's label shows on its repository
+// through `vcs.busy`.
 import { workbench } from "knot";
+import { vcs } from "@knot/vcs";
 
 export const BUSY = "git.busy";
 
@@ -11,11 +13,21 @@ export const idle = ["!git.busy"];
 
 let held = false;
 
+/** Shows `label` on the repository in `@knot/vcs`; null clears it. */
+async function report(repository: string, label: string | null) {
+  try {
+    await (await vcs.client()).busy({ backend: "git", repository, label });
+  } catch {
+    // Without `@knot/vcs` there is nothing to show it on.
+  }
+}
+
 /**
- * Runs `run` while holding the lock. When it is already held, raises a "Git is
- * busy" notice and resolves undefined without running it.
+ * Runs `run` on `repository` while holding the lock, showing `label`, such as
+ * "Committing…", on the repository. When the lock is already held, raises a
+ * "Git is busy" notice and resolves undefined without running it.
  */
-export async function exclusive<T>(run: () => Promise<T>): Promise<T | undefined> {
+export async function exclusive<T>(repository: string, label: string, run: () => Promise<T>): Promise<T | undefined> {
   if (held) {
     await workbench.showNotice({ title: "Git", message: "Git is busy.", severity: "warning" });
     return undefined;
@@ -23,9 +35,11 @@ export async function exclusive<T>(run: () => Promise<T>): Promise<T | undefined
   held = true;
   try {
     await workbench.setKeyContext(BUSY, true);
+    await report(repository, label);
     return await run();
   } finally {
     held = false;
+    await report(repository, null);
     await workbench.setKeyContext(BUSY, false).catch(() => {});
   }
 }

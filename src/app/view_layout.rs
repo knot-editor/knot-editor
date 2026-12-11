@@ -890,6 +890,19 @@ impl Group {
             .collect()
     }
 
+    /// Every button of the controls members, in layout order.
+    #[cfg(any(test, feature = "test-support"))]
+    fn control_buttons(&self, cx: &App) -> Vec<(String, bool)> {
+        self.members
+            .iter()
+            .flat_map(|member| match &member.content {
+                Content::Controls(controls) => controls.read(cx).buttons(),
+                Content::Group(group) => group.read(cx).0.control_buttons(cx),
+                Content::Leaf(_) | Content::Connector(_) | Content::Spacer => Vec::new(),
+            })
+            .collect()
+    }
+
     /// The running control of every controls member, in layout order.
     #[cfg(test)]
     fn controls_running(&self, cx: &App) -> Vec<Option<usize>> {
@@ -1718,6 +1731,12 @@ impl Layout {
     #[cfg(any(test, feature = "test-support"))]
     pub(crate) fn control_labels(&self, cx: &App) -> Vec<String> {
         self.root.control_labels(cx)
+    }
+
+    /// Every button's label and whether it is disabled, in layout order.
+    #[cfg(any(test, feature = "test-support"))]
+    pub(crate) fn control_buttons(&self, cx: &App) -> Vec<(String, bool)> {
+        self.root.control_buttons(cx)
     }
 
     /// The running control of every controls member, in layout order.

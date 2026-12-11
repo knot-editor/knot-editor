@@ -573,6 +573,13 @@ impl TestWindow {
         })
     }
 
+    /// The buttons of the layout tool window `view`: each label and whether
+    /// it is disabled.
+    pub fn tool_buttons(&self, view: &str, cx: &mut TestAppContext) -> Vec<(String, bool)> {
+        let tool = self.layout_tool(view, cx);
+        cx.read(|cx| tool.read(cx).control_buttons(cx))
+    }
+
     /// The commands of the toolbar buttons of the layout tool window `view`.
     pub fn tool_toolbar(&self, view: &str, cx: &mut TestAppContext) -> Vec<String> {
         let tool = self.layout_tool(view, cx);
@@ -1501,6 +1508,11 @@ impl TestTree {
                 .status_for_test(row)
                 .and_then(|(status, _)| status)
         })
+    }
+
+    /// Whether the row `row` shows a spinner.
+    pub fn loading(&self, row: &str, cx: &mut TestAppContext) -> bool {
+        cx.read(|cx| self.tree.read(cx).loading_for_test(row))
     }
 
     /// The decoration painted on the row `row`: its color key, badge, and

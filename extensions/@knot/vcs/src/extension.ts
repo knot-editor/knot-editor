@@ -139,6 +139,8 @@ export async function start(): Promise<Disposable> {
     statuses.request();
     refs.refresh();
   };
+  /** The label of the operation each repository's backend is running. */
+  const running = new Map<string, string>();
   const discovery = createDiscovery(() => [...registered], drop);
   const statuses = createStatuses({
     // The repositories of every root, and those of followed documents outside any root.
@@ -152,7 +154,7 @@ export async function start(): Promise<Disposable> {
     },
     fetch: async (repository) => (await backendContract(repository.backend).client()).status(repository.root),
     gone: drop,
-    loadingChanged: () => changes.refreshLoading(),
+    loadingChanged: () => changes.refreshStates(),
     changed: async (repository) => {
       await Promise.all([changes.refresh(repository).catch(() => {}), panel.render().catch(() => {})]);
     },
@@ -168,6 +170,7 @@ export async function start(): Promise<Disposable> {
     covering: (roots) => discovery.covering(roots),
     fetch: async (repository) => (await backendContract(repository.backend).client()).ref(repository.root),
     gone: drop,
+    busy: (repository) => running.get(keyOf(repository)),
     refreshed: () => void changes.refreshRefs().catch(() => {}),
   });
 
@@ -181,6 +184,7 @@ export async function start(): Promise<Disposable> {
     covering: (rootUris) => discovery.covering(rootUris),
     snapshot: (repository) => statuses.snapshot(repository),
     loading: (repository) => statuses.loading(repository),
+    busy: (repository) => running.get(keyOf(repository)),
     refLabel: async (repository) => (await (await backendContract(repository.backend).client()).ref(repository.root))?.label ?? null,
     fileDiffs,
     selected: (window, repository) => panel.select(window, repository),
@@ -400,7 +404,12 @@ export async function start(): Promise<Disposable> {
       if (registered.has(entry.backend)) await output.append(entry);
     },
     async busy({ backend, repository, label }) {
-      if (registered.has(backend)) refs.busy({ backend, root: repository }, label);
+      if (!registered.has(backend)) return;
+      const key = keyOf({ backend, root: repository });
+      if (label === null) running.delete(key);
+      else running.set(key, label);
+      void refs.refresh();
+      void changes.refreshStates().catch(() => {});
     },
     async backends() {
       // A backend that stopped without unregistering has nothing to bind.

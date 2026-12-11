@@ -52,14 +52,14 @@ async function restore(repository: string, paths: readonly string[]) {
 
 /** Restores `path` to HEAD, as `vcs.discardFile` asks. */
 export const discard = (repository: string, path: string) =>
-  exclusive(async () => {
+  exclusive(repository, "Discarding…", async () => {
     const paths = await listed(repository, path, ["staged", "unstaged"]);
     if (paths.length > 0) await restore(repository, paths);
   });
 
 /** Resets the index entry of the file at `path` to HEAD, as `vcs.unstageFile` asks. */
 export const unstageFile = (repository: string, path: string) =>
-  exclusive(async () => {
+  exclusive(repository, "Unstaging…", async () => {
     const file = relative(repository, path);
     if (file === null) throw new Error(`${path} is not in the repository ${repository}`);
     await unstage(repository, [file]);
@@ -75,6 +75,7 @@ export async function registerActions() {
     name: string,
     title: string,
     description: string,
+    busy: string,
     groups: (group: string) => (keyof Groups)[],
     perform: (repository: string, paths: string[], group: string) => Promise<void>,
     prompt?: (what: string, group: string) => { title: string; message: string; confirmLabel: string },
@@ -85,7 +86,7 @@ export async function registerActions() {
       async ({ arguments: given }) => {
         const { repository, group, path } = (given ?? {}) as Partial<Arguments>;
         if (typeof repository !== "string" || typeof group !== "string" || typeof path !== "string") commands.unavailable();
-        await exclusive(async () => {
+        await exclusive(repository, busy, async () => {
           const paths = await listed(repository, path, groups(group));
           if (paths.length === 0) return;
           const what = paths.length === 1 ? paths[0]!.replace(/\/+$/, "").split("/").pop()! : `${paths.length} files`;
@@ -101,12 +102,13 @@ export async function registerActions() {
     );
   const own = (group: string) => [group as keyof Groups];
   return [
-    await act("git.stage", "Git: Stage", "Stage the changes of a file, folder, or group.", own, stage, undefined, "Staged"),
-    await act("git.unstage", "Git: Unstage", "Unstage the changes of a file, folder, or group.", own, unstage, undefined, "Unstaged"),
+    await act("git.stage", "Git: Stage", "Stage the changes of a file, folder, or group.", "Staging…", own, stage, undefined, "Staged"),
+    await act("git.unstage", "Git: Unstage", "Unstage the changes of a file, folder, or group.", "Unstaging…", own, unstage, undefined, "Unstaged"),
     await act(
       "git.discard",
       "Git: Discard Changes",
       "Discard the unstaged changes of a file, folder, or group, or delete untracked files.",
+      "Discarding…",
       own,
       async (repository, paths, group) => {
         if (group === "untracked") await run(repository, ["clean", "-f", "-d", "--", ...paths]);
@@ -122,6 +124,7 @@ export async function registerActions() {
       "git.discardWithStaged",
       "Git: Discard Including Staged Changes",
       "Restore a file, folder, or group to the last commit, in the index and on disk.",
+      "Discarding…",
       own,
       restore,
       (what) => ({

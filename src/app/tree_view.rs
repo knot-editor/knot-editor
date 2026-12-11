@@ -1166,6 +1166,11 @@ impl TreeView {
     }
 
     #[cfg(any(test, feature = "test-support"))]
+    pub(crate) fn loading_for_test(&self, id: &str) -> bool {
+        self.item(id).is_some_and(|item| item.loading)
+    }
+
+    #[cfg(any(test, feature = "test-support"))]
     pub(crate) fn decoration_for_test(&self, id: &str, cx: &App) -> Option<ResolvedDecoration> {
         row_decoration(self.item(id)?, cx)
     }

@@ -33,8 +33,8 @@ export const vcs = defineContract("vcs", {
     s.void(),
   ),
   /**
-   * Shows `label`, such as "Pushing…", on the repository's ref item while the
-   * backend runs a long operation; null clears it.
+   * Shows `label`, such as "Pushing…", on the repository's ref item and
+   * Changes row while the backend runs an operation; null clears it.
    */
   busy: s.fn(
     s.object({ backend: s.string(), repository: s.string(), label: s.nullable(s.string()) }),

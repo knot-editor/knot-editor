@@ -41,7 +41,7 @@ async function writeIndex(repository: string, path: string, text: string) {
 
 /** Writes `text` as the staged text of the file at `path`, as `vcs.stageFile` asks. */
 export const stageFile = (repository: string, path: string, text: string) =>
-  exclusive(async () => {
+  exclusive(repository, "Staging…", async () => {
     const file = relative(repository, path);
     if (file === null) throw new Error(`${path} is not in the repository ${repository}`);
     await writeIndex(repository, file, text);
@@ -55,7 +55,7 @@ const act = (staging: boolean) => async ({ buffer, arguments: given }: CommandCo
   }
   const path = relative(repository, file);
   if (path === null) commands.unavailable();
-  await exclusive(() => change(buffer, repository, path, line, staging));
+  await exclusive(repository, staging ? "Staging…" : "Unstaging…", () => change(buffer, repository, path, line, staging));
 };
 
 /** Computes the new index text of the hunk at `line` of the buffer and writes it. */

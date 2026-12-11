@@ -138,6 +138,32 @@ test("a lone repository is a header over its groups that does not collapse, its 
   assert.equal((await topRows(window))[0]!.statusText, "⎇ dev");
 });
 
+test("a busy repository's header shows the operation beside a spinner until it is cleared", async () => {
+  const window = host.openWindow({ roots: [ROOT, "file:///other"] });
+  await backend("one", { groups: [group("unstaged", "Unstaged", [`${ROOT}/a.txt`])] });
+  await backend("two", { groups: [] }, "file:///other");
+  const client = await vcs.client();
+  await client.busy({ backend: "one", repository: ROOT, label: "Committing…" });
+  await settle();
+  const rows = await topRows(window);
+  assert.deepEqual(rows.map((row) => [row.label, row.statusText, row.loading]), [
+    ["work", "Committing…", true],
+    ["other", "⎇ main", undefined],
+  ]);
+  await client.busy({ backend: "one", repository: ROOT, label: null });
+  await settle();
+  assert.deepEqual((await topRows(window)).map((row) => [row.statusText, row.loading]), [["⎇ main", undefined], ["⎇ main", undefined]]);
+});
+
+test("a lone busy repository's header shows the operation beside a spinner", async () => {
+  const window = host.openWindow({ roots: [ROOT] });
+  await backend("one", { groups: [group("unstaged", "Unstaged", [`${ROOT}/a.txt`])] });
+  await (await vcs.client()).busy({ backend: "one", repository: ROOT, label: "Pushing…" });
+  await settle();
+  const [header] = await topRows(window);
+  assert.deepEqual([header!.statusText, header!.loading], ["Pushing…", true]);
+});
+
 test("a window without a repository shows one row, and a clean repository says so", async () => {
   const bare = host.openWindow({ roots: [] });
   await running();

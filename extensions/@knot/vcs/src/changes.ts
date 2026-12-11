@@ -43,6 +43,8 @@ export type ChangesDeps = {
   snapshot(repository: Repository): Snapshot | undefined;
   /** Whether a repository's status is being pulled. */
   loading(repository: Repository): boolean;
+  /** The label of the operation a repository's backend is running, if any. */
+  busy(repository: Repository): string | undefined;
   /** The per-file diffs the rows open. */
   readonly fileDiffs: FileDiffs;
   /** A file of the repository was chosen in the tree of the window. */
@@ -54,8 +56,8 @@ export type Changes = Disposable & {
   readonly tree: ViewRegistration;
   /** A repository's snapshot was replaced, or the shown repositories changed (null). */
   refresh(repository: Repository | null): Promise<void>;
-  /** The repositories being pulled changed. */
-  refreshLoading(): Promise<void>;
+  /** The repositories being pulled or running an operation changed. */
+  refreshStates(): Promise<void>;
   /** The repositories' refs may have changed; the rows update if a label did. */
   refreshRefs(): Promise<void>;
 };
@@ -125,8 +127,10 @@ export async function registerChanges(deps: ChangesDeps): Promise<Changes> {
         }),
       );
       // A lone repository's header sits over its groups; several are rows to collapse.
-      if (repositories.length === 1) return [repositoryItem(repositories[0]!, true, false, labels[0]!), ...groupsOf(repositories[0]!)];
-      return repositories.map((repository, index) => repositoryItem(repository, false, deps.loading(repository), labels[index]!));
+      const row = (repository: Repository, index: number, lone: boolean) =>
+        repositoryItem(repository, { lone, loading: !lone && deps.loading(repository), ref: labels[index]!, busy: deps.busy(repository) });
+      if (repositories.length === 1) return [row(repositories[0]!, 0, true), ...groupsOf(repositories[0]!)];
+      return repositories.map((repository, index) => row(repository, index, false));
     }
     loaded.add(parentId);
     const id = parseId(parentId);
@@ -220,7 +224,7 @@ export async function registerChanges(deps: ChangesDeps): Promise<Changes> {
 
   return {
     tree: view,
-    refreshLoading: invalidate,
+    refreshStates: invalidate,
     async refreshRefs() {
       let changed = false;
       for (const [key, shown] of [...labelsShown]) {

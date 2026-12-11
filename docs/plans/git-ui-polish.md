@@ -142,7 +142,13 @@ no room otherwise) and kept the badge in place when buttons show. See
 [version control](../architecture/version-control.md#changes-view) and
 [semantic UI](../architecture/semantic-ui.md).
 
-### 3. Busy state for every Git operation
+### 3. Busy state for every Git operation 🚧
+
+Decision: the panel's "Committing…" comes from its own `vcs.commit` call in
+flight (every commit goes through it), not from matching the busy label;
+Commit is already disabled while `git.busy` holds. A label is reported from
+when the lock is taken, so it also shows while the operation's own prompt
+(branch name, confirmation) is open.
 
 Deliverables: `exclusive` in `@knot/git` takes the repository and a label and
 reports `vcs.busy` for the operation's duration ("Committing…", "Staging…",

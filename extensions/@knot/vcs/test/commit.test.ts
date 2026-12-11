@@ -40,6 +40,8 @@ type Fake = {
   statuses: string[];
   /** What commit answers: a summary, null for a cancelled commit, or an error. */
   answer: { summary: string } | null | Error;
+  /** What commit waits on before answering. */
+  hold?: Promise<void>;
 };
 
 async function backend(id: string, roots: string[], fake: Fake) {
@@ -60,8 +62,9 @@ async function backend(id: string, roots: string[], fake: Fake) {
       { id: "signoff", label: "Sign-off", tooltip: "Add a Signed-off-by line" },
     ],
     commitMessage: ({ options }) => (options.includes("amend") ? "previous message" : null),
-    commit: ({ repository, message, options }) => {
+    commit: async ({ repository, message, options }) => {
       fake.calls.push({ repository, message, options: [...options] });
+      await fake.hold;
       if (fake.answer instanceof Error) throw fake.answer;
       return fake.answer;
     },
@@ -143,6 +146,32 @@ test("committing sends the message and options, clears the draft, refreshes the 
   assert.ok(calls.statuses.length > before);
   assert.deepEqual(host.shownMessages().map((message) => message.text), ["Committed abc1234: Subject"]);
   assert.deepEqual(host.notices(), []);
+});
+
+test("while a commit runs, Commit is disabled and reads Committing…, whatever started it", async () => {
+  host.openWindow({ roots: [ROOT] });
+  const calls = fake();
+  let release = () => {};
+  calls.hold = new Promise<void>((resolve) => (release = resolve));
+  await backend("one", [ROOT], calls);
+  await type("Slow hook");
+  const running = host.run("vcs.commit", { view: "vcs.changes" });
+  await settle();
+  assert.deepEqual([controls().at(-1).label, controls().at(-1).disabled], ["Committing…", true]);
+  release();
+  assert.equal(await running, "completed");
+  await settle();
+  assert.deepEqual([controls().at(-1).label, controls().at(-1).disabled], ["Commit", true]);
+});
+
+test("a failed commit leaves Commit ready to try again", async () => {
+  host.openWindow({ roots: [ROOT] });
+  const calls = fake();
+  calls.answer = new Error("hook failed");
+  await backend("one", [ROOT], calls);
+  await type("Again");
+  await commit();
+  assert.deepEqual([commitButton().label, commitButton().disabled], ["Commit", false]);
 });
 
 test("a failed commit keeps the draft and raises an error notice with a Show Output action", async () => {

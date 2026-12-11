@@ -140,6 +140,9 @@ group, path) are stable, so selection and expansion survive.
 While one of several repositories' status is being pulled, its row shows the
 running spinner (`loading`); a single repository with no snapshot yet shows
 a "Loading changes…" row instead, so a slow repository does not look empty.
+While a backend reports an operation on a repository through `vcs.busy`, its
+row shows the spinner and the operation's label ("Committing…") in place of
+the ref.
 
 The backend's `status` answer is `{ files, groups }`. `groups` are ordered
 `{ id, label, files, actions }`, with `files` as file URIs; a file can be in
@@ -189,7 +192,8 @@ The panel commits one repository, the one of the file last chosen in the window'
 tree, or else the first covering the window; with several repositories the
 editor's placeholder names it. Each repository has one draft, an extension buffer
 persisted under a key of the repository and cleared after a commit. Commit is
-disabled while the draft is empty and Amend is off.
+disabled while the draft is empty and Amend is off, and reads "Committing…",
+disabled, while `vcs.commit` waits on the backend, whichever way it was run.
 
 A backend serves three methods: `commitOptions(repository)` (the toggles, all off
 at first), `commitMessage({ repository, options })` (the message the options
@@ -217,7 +221,7 @@ as one undoable edit; with no history it raises a notice.
 The `vcs.ref` status item, at the right end of the bar, shows a branch icon, the backend's `ref` label, and
 its tooltip. The backend's answer may carry a `command`, which a click runs; Git's
 opens its repository's menu, which in a window with several repositories sits one level below the repository list. The menu has Actions (Pull, Push, Fetch, New Branch…, and Stash…, which opens Stash, Stash Including Untracked, and Apply, Pop, and Drop Stash as a nested level that picks from `git stash list`, Drop confirming), Local Branches (the current one first), and Remote Branches. Enter on a branch checks it out, and Cmd+K lists Checkout, Rename…, Delete, and Merge into Current for the branch. A conflicting pop or merge raises an error notice and keeps the work. A push with no upstream sets one, asking which remote when there are several. In a multi-repo window `Git: Menu` opens the repository list (`name  branch ↑↓`, the focused file's repository first), and every other Git palette command asks which repository with that list unless it was given a `repository` argument. Git's label appends `↑ahead ↓behind` counts against the
-upstream when either is non-zero. While a backend reports a long operation
+upstream when either is non-zero. While a backend reports an operation
 through `vcs.busy`, the item shows a busy icon and that label as its tooltip. Each window shows the ref of the repository
 of its focused editor's file, falling back to that of its first root; a window
 with neither, or a backend with no ref, shows nothing. It is recomputed when the
@@ -407,7 +411,9 @@ not register.
 - **Busy** blocks overlap. Every operation that changes a repository (the
   actions above, the hunk actions, commit, branches, stash, fetch, pull, push)
   runs under one lock in `@knot/git`, and while it is held `git.busy` is set as
-  an application key context. Those commands, and `@knot/vcs`'s stage, unstage,
+  an application key context and the operation's label ("Staging…",
+  "Checking out…", "Pushing…") is reported through `vcs.busy` for its
+  repository. Those commands, and `@knot/vcs`'s stage, unstage,
   discard-file, and commit commands, require `!git.busy`, so the palette and
   keys skip them and the Changes tree, toolbars, hunk popup, and Commit render
   disabled. The key does not name a repository, so an operation blocks Git in

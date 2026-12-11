@@ -13,20 +13,20 @@ import { applyStash, dropStash, popStash, stash, stashActions, stashUntracked } 
 const STASH = "action:stash";
 
 /** The menu's actions, before the branches; Stash… opens a level of its own. */
-const actions: readonly { id: string; label: string; run?(repository: string): Promise<void> }[] = [
-  { id: "pull", label: "Pull", run: pull },
-  { id: "push", label: "Push", run: push },
-  { id: "fetch", label: "Fetch", run: fetch },
-  { id: "new", label: "New Branch…", run: newBranch },
+const actions: readonly { id: string; label: string; busy?: string; run?(repository: string): Promise<void> }[] = [
+  { id: "pull", label: "Pull", busy: "Pulling…", run: pull },
+  { id: "push", label: "Push", busy: "Pushing…", run: push },
+  { id: "fetch", label: "Fetch", busy: "Fetching…", run: fetch },
+  { id: "new", label: "New Branch…", busy: "Creating branch…", run: newBranch },
   { id: "stash", label: "Stash…" },
 ];
 
 /** What can be done to a branch row besides checking it out with Enter. */
 const branchActions = [
-  { id: "checkout", label: "Checkout" },
-  { id: "rename", label: "Rename…" },
-  { id: "delete", label: "Delete" },
-  { id: "merge", label: "Merge into Current" },
+  { id: "checkout", label: "Checkout", busy: "Checking out…" },
+  { id: "rename", label: "Rename…", busy: "Renaming branch…" },
+  { id: "delete", label: "Delete", busy: "Deleting branch…" },
+  { id: "merge", label: "Merge into Current", busy: "Merging…" },
 ];
 
 /** The rows of the local branches, the current one first, then the remote ones; `inMenu` adds their sections and actions. */
@@ -56,7 +56,7 @@ function menuLevel(title: string, found: Branches) {
       { id: "local", label: "Local Branches" },
       { id: "remote", label: "Remote Branches" },
     ],
-    actions: branchActions,
+    actions: branchActions.map(({ id, label }) => ({ id, label })),
     items: [
       ...actions.map(({ id, label }) => ({
         id: `action:${id}`,
@@ -95,10 +95,20 @@ async function menu(repository: string, list: readonly string[], explicit: boole
       : { ...menuLevel(title(repository), await branches(repository)), onOpen },
   );
   if (picked.kind !== "selected" && picked.kind !== "action") return;
-  await exclusive(() => dispatch(picked, split(picked.path)));
+  const target = split(picked.path);
+  await exclusive(target[0], busyLabel(picked, target[1]), () => dispatch(picked, target));
 }
 
 type Picked = Extract<Awaited<ReturnType<typeof workbench.showPicker>>, { kind: "selected" | "action" }>;
+
+/** What the repository shows while what the user picked in the Git menu runs. */
+function busyLabel(picked: Picked, inner: readonly string[]): string {
+  const [kind, ...rest] = picked.id.split(":");
+  if (inner[0] === STASH) return stashActions.find((action) => action.id === picked.id)?.busy ?? "Stashing…";
+  if (picked.kind === "action") return branchActions.find((action) => action.id === picked.action)?.busy ?? "Working…";
+  if (kind === "action") return actions.find((action) => action.id === rest.join(":"))?.busy ?? "Working…";
+  return "Checking out…";
+}
 
 /** Runs what the user picked in the Git menu. */
 async function dispatch(picked: Picked, [target, inner]: [string, readonly string[]]) {
@@ -121,12 +131,19 @@ async function dispatch(picked: Picked, [target, inner]: [string, readonly strin
 
 /** Registers the Git picker and the branch commands. */
 export async function registerMenu() {
-  const act = (name: string, title: string, description: string, run: (repository: string) => Promise<void>, keywords: string[] = []) =>
+  const act = (
+    name: string,
+    title: string,
+    description: string,
+    busy: string,
+    run: (repository: string) => Promise<void>,
+    keywords: string[] = [],
+  ) =>
     commands.register(
       name,
       async (context: CommandContext) => {
         const repository = await repositoryFor(context, title.replace(/^Git: /, ""));
-        if (repository !== null) await exclusive(() => run(repository));
+        if (repository !== null) await exclusive(repository, busy, () => run(repository));
       },
       { title, description, keywords, when: idle },
     );
@@ -142,7 +159,7 @@ export async function registerMenu() {
       },
       { title: "Git: Menu", description: "Show Git actions and branches.", keywords: [] },
     ),
-    await act("git.checkout", "Git: Checkout Branch", "Check out a branch.", async (repository) => {
+    await act("git.checkout", "Git: Checkout Branch", "Check out a branch.", "Checking out…", async (repository) => {
       const picked = await workbench.showPicker({
         title: "Checkout Branch",
         items: branchItems(await branches(repository), false),
@@ -151,16 +168,16 @@ export async function registerMenu() {
       const remoteBranch = picked.id.startsWith("remote:");
       await checkout(repository, picked.id.slice(picked.id.indexOf(":") + 1), remoteBranch);
     }, ["switch branch"]),
-    await act("git.fetch", "Git: Fetch", "Fetch all remotes.", fetch),
-    await act("git.pull", "Git: Pull", "Pull the current branch from its upstream.", pull),
-    await act("git.push", "Git: Push", "Push the current branch, setting its upstream if it has none.", push),
-    await act("git.newBranch", "Git: New Branch", "Create a branch at HEAD and switch to it.", newBranch),
-    await act("git.renameBranch", "Git: Rename Branch", "Rename the current branch.", renameBranch),
-    await act("git.stash", "Git: Stash", "Stash the working changes.", stash, ["shelve"]),
-    await act("git.stashUntracked", "Git: Stash Including Untracked", "Stash the working changes and untracked files.", stashUntracked),
-    await act("git.applyStash", "Git: Apply Stash", "Apply a stash and keep it.", applyStash, ["unshelve"]),
-    await act("git.popStash", "Git: Pop Stash", "Apply a stash and drop it.", popStash, ["unshelve"]),
-    await act("git.dropStash", "Git: Drop Stash", "Delete a stash.", dropStash),
-    await act("git.deleteBranch", "Git: Delete Branch", "Delete a local branch.", deleteBranch),
+    await act("git.fetch", "Git: Fetch", "Fetch all remotes.", "Fetching…", fetch),
+    await act("git.pull", "Git: Pull", "Pull the current branch from its upstream.", "Pulling…", pull),
+    await act("git.push", "Git: Push", "Push the current branch, setting its upstream if it has none.", "Pushing…", push),
+    await act("git.newBranch", "Git: New Branch", "Create a branch at HEAD and switch to it.", "Creating branch…", newBranch),
+    await act("git.renameBranch", "Git: Rename Branch", "Rename the current branch.", "Renaming branch…", renameBranch),
+    await act("git.stash", "Git: Stash", "Stash the working changes.", "Stashing…", stash, ["shelve"]),
+    await act("git.stashUntracked", "Git: Stash Including Untracked", "Stash the working changes and untracked files.", "Stashing…", stashUntracked),
+    await act("git.applyStash", "Git: Apply Stash", "Apply a stash and keep it.", "Applying stash…", applyStash, ["unshelve"]),
+    await act("git.popStash", "Git: Pop Stash", "Apply a stash and drop it.", "Popping stash…", popStash, ["unshelve"]),
+    await act("git.dropStash", "Git: Drop Stash", "Delete a stash.", "Dropping stash…", dropStash),
+    await act("git.deleteBranch", "Git: Delete Branch", "Delete a local branch.", "Deleting branch…", deleteBranch),
   ];
 }
