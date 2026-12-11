@@ -83,28 +83,12 @@ and [decisions](../decisions/bundled-packages.md#bundled-project-registry).
 Only the owner policy and provider replacement are tested; the `serve` wiring
 in `main.ts` is not exercised by the test host.
 
-### 4. 🚧 Open Recent badges
+### 4. ✅ Open Recent badges
 
-Deliverable: All Projects rows carry their owner's badge; This Project rows
-carry none.
-
-Validation: search-everywhere tests with a fake `projects` provider: owned,
-unowned, and no provider.
-
-Review gate: open a few files in two projects, run Open Recent in All Projects
-(`cmd-shift-E`), and switch tabs.
-
-**Implementation context:** `rowOf` and `recentRows` in
-`extensions/@knot/search-everywhere/src/openRecent.ts`, which share one row for
-both tabs today (`tabs: [PROJECT_TAB.id, ALL_TAB.id]`): split it into a
-badged All Projects row and a plain This Project row, checking first that the
-picker accepts one ID in disjoint tabs (ask if it does not). Open
-the picker with `badgeSide: "end"`. Add
-`@knot/projects` to `optional` in `knot.jsonc`; tests in
-`extensions/@knot/search-everywhere/test/`. Update Open Recent in
-[semantic UI](../architecture/semantic-ui.md).
-
-**Model:** Sonnet.
+All Projects rows end with their owner's badge and This Project rows carry
+none; see [semantic UI](../architecture/semantic-ui.md#extension-transient-interactions).
+An uninstalled optional provider still fails the consumer's load (D278), so
+test sets loading Search Everywhere install `@knot/projects`.
 
 ### 5. Welcome Recent Projects badges
 
