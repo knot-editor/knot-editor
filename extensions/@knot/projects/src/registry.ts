@@ -195,3 +195,38 @@ export function initials(name: string): string {
     : [...(words[0] ?? "?")].slice(0, 2);
   return letters.join("").toUpperCase();
 }
+
+/** A project's badge: its initials on its color. */
+export function badgeOf(project: Project, color = colorOf(project)) {
+  return { text: initials(displayName(project)), color: colorKey(color) };
+}
+
+function contains(root: string, uri: string) {
+  const base = root.replace(/\/+$/, "");
+  return uri === base || uri.startsWith(`${base}/`);
+}
+
+/**
+ * The project owning each file: the one with the deepest root containing it,
+ * the most recently opened among equal roots, or null under no root.
+ */
+export function ownersOf(registry: Registry, uris: readonly string[]) {
+  return uris.map((uri) => {
+    let best: Project | null = null;
+    let bestDepth = -1;
+    for (const project of registry.projects) {
+      for (const root of project.roots) {
+        if (!contains(root, uri)) continue;
+        const depth = root.replace(/\/+$/, "").length;
+        if (
+          depth > bestDepth ||
+          (depth === bestDepth && (project.lastOpenedAt ?? -1) > (best?.lastOpenedAt ?? -1))
+        ) {
+          best = project;
+          bestDepth = depth;
+        }
+      }
+    }
+    return best === null ? null : { id: best.id, name: displayName(best), badge: badgeOf(best) };
+  });
+}

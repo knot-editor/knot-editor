@@ -2,10 +2,9 @@
 // the registry, the window bindings, and the missing roots.
 import type { PickerAction, PickerItem, PickerSection, WindowTarget } from "knot";
 import {
-  colorKey,
+  badgeOf,
   colorOf,
   displayName,
-  initials,
   rootsPath,
   type Project,
   type Registry,
@@ -39,11 +38,6 @@ export type PickerInput = {
   /** Projects whose roots no longer exist. */
   missing: ReadonlySet<string>;
 };
-
-/** A project's badge: its initials on its color. */
-export function badgeOf(project: Project, color = colorOf(project)) {
-  return { text: initials(displayName(project)), color: colorKey(color) };
-}
 
 /** The projects with a window, in window order, then the rest by recency. */
 export function projectRows(input: PickerInput): PickerItem[] {

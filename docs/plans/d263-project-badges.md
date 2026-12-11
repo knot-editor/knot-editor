@@ -76,7 +76,7 @@ badge; see [ui](../extension-api/ui.md) and
 text beside an icon; see [ui](../extension-api/ui.md) and
 [semantic UI](../architecture/semantic-ui.md).
 
-### 3. The `projects` contract
+### 3. 🚧 The `projects` contract
 
 Deliverable: `@knot/projects` serves `owners(uris)` as designed.
 

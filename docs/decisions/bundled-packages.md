@@ -171,6 +171,13 @@ Projects follow root edits, so a project stays one root set across its windows
 without a separate Add Folder to Project command. Clearing the roots, or choosing
 another project's set, unbinds the window rather than merging projects.
 
+Which project owns a file is a `projects` contract served by `@knot/projects`,
+because only the registry knows projects without a window, and an alternative
+project manager replaces it by serving the same contract. The owner is the
+deepest containing root, the most recently opened among equals, and a missing
+project still owns its files. Storing names and colors in native workspaces was
+rejected, since they exist only while a window shows them.
+
 References: [projects](../architecture/workbench-and-lifecycle.md#projects) and
 [automatic tool-layout memory](../architecture/workbench-and-lifecycle.md#automatic-tool-layout-memory).
 
