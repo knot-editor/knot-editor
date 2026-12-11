@@ -156,28 +156,14 @@ runs (every commit goes through it, so no label matching). A label shows from
 when the lock is taken, prompts of the operation included. See
 [version control](../architecture/version-control.md#changes-view).
 
-### 4. Commit target header 🚧
+### 4. Commit target header ✅
 
-Deliverables: a controls row above the message editor naming the repository
-and branch, with a switch button when several repositories cover the window
-(the picker lists them as Git's menu does); the choice updates the panel and
-re-renders on ref changes; the placeholder drops the name. Update the Commit
-panel section.
-
-Validation: `extensions/@knot/vcs/test/commit.test.ts` for the header text,
-the switch's presence, and switching; `panel.rs` for the layout in the
-product.
-
-Review gate: `just check`; in a two-repo window, switch the target from the
-header and commit to each.
-
-**Implementation context:** `layoutOf`, `targetOf`, and `chosen` in
-`extensions/@knot/vcs/src/commit.ts`; the repository picker rows mirror
-`repositoryRows` in `extensions/@knot/git/src/operation.ts`, built in
-`@knot/vcs` from its own ref labels; `controls` `label` items as in
-`extensions/@knot/diff/src/extension.ts`.
-
-**Model:** Sonnet.
+Done: a header above the message editor reads "Commit to **name** on ref"
+(the backend's full ref label, ahead/behind included), refreshed on ref
+changes; with several repositories an icon switch opens a centered picker,
+which 4b replaces with a dropdown. `controls` labels take styled pieces and
+buttons an `icon`. See the [extension API](../extension-api/ui.md) and
+[version control](../architecture/version-control.md#commit-panel).
 
 ### 4b. Repository dropdown in the commit header
 
