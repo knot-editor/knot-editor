@@ -121,37 +121,15 @@ hover color, room and a line above it), a branch header (`refItem`) for a lone
 repository, bold repository name without status color, chevron-first section
 titles. The work splits into the native tree (2b) and the extension (2c).
 
-### 2b. Native tree pieces for the redesign 🚧
+### 2b. Native tree pieces for the redesign ✅
 
-Deliverables:
-
-- The `header` band moves to a new theme color `list.header.background` (in
-  `theme.rs`, `knot.d.ts`, the testing host's key list, and every bundled
-  theme, since a test requires each theme to set every key), becomes rounded
-  and inset, and its line goes; consecutive headers keep vertical whitespace
-  between them.
-- An opt-in section title look, `groupStyle: "bold"` on a group: sentence
-  case, bold, count pill (its own key, `list.count.background`) hidden on
-  hover in favor of the actions, no lines. The welcome surface keeps its
-  uppercase titles.
-- `decorationColor: "badge"`, a new tree item option: the resource
-  decoration's color paints only the badge letter, not the label. Trees
-  without it keep tinted names.
-- `strikethrough` on `TextStyle`, so a label piece can be struck through.
-- Check in the app that `{ file: name }` icons are colored by type; if not,
-  agree how before coding. They are: language packages define them with a
-  color key.
-- Document the options in the [extension API](../extension-api/ui.md) and
-  [semantic UI](../architecture/semantic-ui.md).
-
-Validation: native tests for the section title look, `decorationColor`,
-`strikethrough`, and the theme key; existing tree style tests adjusted.
-
-Review gate: `just check`; Try: commands in `post-init.js` showing a demo tree
-with headers, both section title looks, a badge-only decorated row, and a
-struck-through label.
-
-**Model:** Opus — visual design in the tree widget.
+Done: header rows are rounded bands in `list.header.background` with room
+above instead of a line; `groupStyle: "bold"` groups have bold sentence-case
+titles, indented rows, and a count pill in `list.count.background` that gives
+way to their actions; `decorationColor: "badge"` keeps a row's label color;
+`TextStyle` has `strikethrough`; descriptions are 12px. `{ file }` icons are
+already colored by type. See the [extension API](../extension-api/ui.md) and
+[semantic UI](../architecture/semantic-ui.md).
 
 ### 2c. Changes view on the new tree pieces
 
