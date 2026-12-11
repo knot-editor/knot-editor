@@ -1753,14 +1753,10 @@ impl Render for TreeView {
                         let group = hover_group.clone();
                         let button = div()
                             .id(("extension-tree-action", index * 1024 + action_index))
-                            // A bold title's hidden button takes no room, so
-                            // the count sits at the end.
-                            .when(hidden && bold_title, |button| {
-                                button
-                                    .hidden()
-                                    .group_hover(group.clone(), |style| style.flex())
-                            })
-                            .when(hidden && !bold_title, |button| {
+                            // Hover toggles visibility, never display: a
+                            // hover that changes between prepaint and paint
+                            // must not add an element.
+                            .when(hidden, |button| {
                                 button
                                     .invisible()
                                     .group_hover(group, |style| style.visible())
@@ -2014,9 +2010,10 @@ impl Render for TreeView {
                             *selected_bounds.borrow_mut() = Some((id, bounds));
                         });
                     }
+                    let mut count_pill = None;
                     if let Some(count) = item.status_text.clone().filter(|_| bold_title) {
                         if !actions_show {
-                            row = row.child(
+                            count_pill = Some(
                                 div()
                                     .debug_selector(move || format!("extension-tree-count-{index}"))
                                     .flex_shrink_0()
@@ -2028,11 +2025,6 @@ impl Render for TreeView {
                                     .line_height(crate::app::zoom::rems(
                                         tokens::list::COUNT_LINE_HEIGHT,
                                     ))
-                                    .when(!trailing.is_empty(), |pill| {
-                                        pill.group_hover(hover_group.clone(), |style| {
-                                            style.hidden()
-                                        })
-                                    })
                                     .child(count),
                             );
                         }
@@ -2101,7 +2093,32 @@ impl Render for TreeView {
                         ));
                     }
                     row = drag::row_hooks(row, &entity, item, instance, can_drop, highlight);
-                    row = row.children(trailing);
+                    row = match count_pill {
+                        Some(pill) if !trailing.is_empty() => {
+                            // The count lies over the hidden buttons at the
+                            // end and gives way to them on hover.
+                            row.child(
+                                div()
+                                    .relative()
+                                    .flex()
+                                    .items_center()
+                                    .children(trailing)
+                                    .child(
+                                        div()
+                                            .absolute()
+                                            .top_0()
+                                            .bottom_0()
+                                            .right_0()
+                                            .flex()
+                                            .items_center()
+                                            .child(pill.group_hover(hover_group, |style| {
+                                                style.invisible()
+                                            })),
+                                    ),
+                            )
+                        }
+                        pill => row.children(pill).children(trailing),
+                    };
                     // The row is inset from the list's edges, so its rounded
                     // selection and hover float inside the card.
                     let caps_space =
