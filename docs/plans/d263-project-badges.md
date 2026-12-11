@@ -76,25 +76,12 @@ badge; see [ui](../extension-api/ui.md) and
 text beside an icon; see [ui](../extension-api/ui.md) and
 [semantic UI](../architecture/semantic-ui.md).
 
-### 3. 🚧 The `projects` contract
+### 3. ✅ The `projects` contract
 
-Deliverable: `@knot/projects` serves `owners(uris)` as designed.
-
-Validation: package tests for deepest root, tie by recency, no owner, missing
-projects, and batch order; a test that another package serving the same
-contract replaces the provider for a consumer.
-
-Review gate: tests only.
-
-**Implementation context:** new `extensions/@knot/projects/src/contract.ts`
-mirroring `@knot/bookmarks` and `@knot/search-everywhere` (`defineContract`,
-manifest `contract: "dist/contract.js"` in `knot.jsonc`); owner policy as a
-pure function in `registry.ts`; `badgeOf` from `picker.ts` (move to
-`registry.ts`); serve in `extension.ts`; add the contract to the bundled
-contracts table in [packages](../extension-api/packages.md); record the
-contract choice in [decisions](../decisions/bundled-packages.md).
-
-**Model:** Sonnet.
+`@knot/projects` serves `owners(uris)`; see [packages](../extension-api/packages.md)
+and [decisions](../decisions/bundled-packages.md#bundled-project-registry).
+Only the owner policy and provider replacement are tested; the `serve` wiring
+in `main.ts` is not exercised by the test host.
 
 ### 4. Open Recent badges
 
