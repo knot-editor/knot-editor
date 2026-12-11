@@ -852,8 +852,13 @@ impl TreeView {
         match response.result {
             Ok(items) => {
                 for item in &items {
+                    if item.collapsible_state != TreeCollapsibleState::Expanded {
+                        continue;
+                    }
+                    // A section title opens only when it first appears, so a
+                    // refresh keeps the user's choice.
                     if item.kind != TreeItemKind::Group
-                        && item.collapsible_state == TreeCollapsibleState::Expanded
+                        || !state.items.iter().any(|old| old.id == item.id)
                     {
                         self.expanded.insert(item.id.clone());
                     }
@@ -968,10 +973,14 @@ impl TreeView {
                     error: true,
                 });
             }
-            // A group's rows line up with its title: it cannot collapse, so
-            // an indent would say nothing.
+            // A group's rows line up with its title, so an indent would say
+            // nothing; a collapsible title hides them while collapsed.
             if item.kind == TreeItemKind::Group {
-                self.append_children(Some(&item.id), depth, true, visited, rows);
+                if item.collapsible_state == TreeCollapsibleState::None
+                    || self.expanded.contains(&item.id)
+                {
+                    self.append_children(Some(&item.id), depth, true, visited, rows);
+                }
             } else if self.expanded.contains(&item.id) {
                 self.append_children(Some(&item.id), depth + 1, false, visited, rows);
             }
@@ -1016,9 +1025,10 @@ impl TreeView {
         if item.selectable {
             self.selected = Some(id.to_owned());
         }
-        // Group headers organize rows and expose actions; they are not
-        // activation targets themselves.
-        if item.kind == TreeItemKind::Group {
+        // A group header organizes rows and exposes actions; it only
+        // toggles when it is collapsible.
+        if item.kind == TreeItemKind::Group && item.collapsible_state == TreeCollapsibleState::None
+        {
             cx.notify();
             return;
         }
@@ -1566,8 +1576,7 @@ impl TreeView {
 
     /// The disclosure icon's name; none for a row that cannot expand.
     fn disclosure_name(item: &TreeItem, expanded: bool) -> Option<&'static str> {
-        if item.kind == TreeItemKind::Group || item.collapsible_state == TreeCollapsibleState::None
-        {
+        if item.collapsible_state == TreeCollapsibleState::None {
             None
         } else if expanded {
             Some("tree.expanded")
@@ -1834,12 +1843,17 @@ impl Render for TreeView {
                             row.hover(|style| style.bg(theme.paint_color(key)))
                         })
                         // A group's title starts at the rows' left edge.
-                        .when(!is_group && *arrow_slot, |row| {
-                            row.child(first_line(
-                                Self::disclosure(item, expanded.contains(&item.id), cx)
-                                    .into_any_element(),
-                            ))
-                        })
+                        .when(
+                            (!is_group && *arrow_slot)
+                                || (is_group
+                                    && item.collapsible_state != TreeCollapsibleState::None),
+                            |row| {
+                                row.child(first_line(
+                                    Self::disclosure(item, expanded.contains(&item.id), cx)
+                                        .into_any_element(),
+                                ))
+                            },
+                        )
                         .children(
                             // A loading row shows the spinner where its icon would be.
                             if item.loading {

@@ -59,7 +59,7 @@ and [semantic UI](../architecture/semantic-ui.md).
 
 ## Checkpoints
 
-### 1. Collapsible section titles
+### 1. Collapsible section titles 🚧
 
 Deliverables: group items honor `collapsibleState`; chevron, click toggle,
 keyboard selection and Left/Right/Enter; expansion kept by row ID; `none`

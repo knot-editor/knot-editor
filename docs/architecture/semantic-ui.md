@@ -341,9 +341,12 @@ to each instance. Its generation rejects responses from a replaced request.
 Clicking an item focuses its tree before emitting its command. The window
 routes that event after the tree update through the captured command path.
 
-Items are ordinary content or `group` headers. A group is neither activatable
-nor disclosable: its children are fetched when it first appears and remain
-visible, so a grouped list is one provider tree rather than a second model.
+Items are ordinary content or `group` headers. A group is not activatable: its children are fetched when it first appears
+and, unless it is collapsible, remain visible. A group with a `collapsibleState`
+of `expanded` or `collapsed` draws a chevron and toggles like an ordinary
+row, opening by its initial state only when it first appears so a refresh keeps
+the user's choice. A grouped list is one provider tree rather than a second
+model.
 Items expose optional right-aligned status text and a badge dot in a named
 color key, a key binding drawn as one chip per key, and an
 [icon](#icons) with an optional color key. A label may come as pieces, each

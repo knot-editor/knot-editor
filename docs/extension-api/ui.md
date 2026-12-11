@@ -48,8 +48,11 @@ when no tab was focused.
 ### Groups, status, and actions
 
 An item is `item` by default. A `group` is a non-activatable header that
-organizes child rows: the native view fetches its children immediately, shows no
-disclosure, and keeps them visible. Items carry optional muted text under the label,
+organizes child rows: the native view fetches its children immediately. With
+`collapsibleState: "none"` it shows no disclosure and keeps them visible; with
+`"expanded"` or `"collapsed"` it draws a chevron and toggles on click, Enter, and
+the Left and Right keys when `selectable`, keeping its expansion across
+refreshes. Items carry optional muted text under the label,
 `detail`, an optional `statusText` at the row's top right, an optional plain-text
 `tooltip` shown while the pointer is over the row, and a
 `badge` naming a [color key](languages-and-themes.md#register-a-theme-and-define-colors), such as

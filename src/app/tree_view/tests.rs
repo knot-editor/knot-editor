@@ -711,7 +711,121 @@ fn only_expandable_item_rows_have_a_disclosure_icon() {
     assert_eq!(TreeView::disclosure_name(&leaf, false), None);
     let mut group = item("c", "c", TreeItemKind::Group, Vec::new());
     group.collapsible_state = TreeCollapsibleState::Expanded;
+    assert_eq!(
+        TreeView::disclosure_name(&group, true),
+        Some("tree.expanded")
+    );
+    group.collapsible_state = TreeCollapsibleState::None;
     assert_eq!(TreeView::disclosure_name(&group, true), None);
+}
+
+/// A tree with a root of `root` and `file.rs` under the group `staged`.
+fn grouped(
+    cx: &mut TestAppContext,
+    state: TreeCollapsibleState,
+    selectable: bool,
+) -> (
+    gpui::Entity<TreeView>,
+    TreeProviderRegistrationId,
+    knot_protocol::ViewId,
+    TreeItem,
+) {
+    let registration = TreeProviderRegistrationId::new(7);
+    let tree = cx.new(|cx| TreeView::new("example.git", "1", cx));
+    let mut group = item("staged", "Staged", TreeItemKind::Group, Vec::new());
+    group.collapsible_state = state;
+    group.selectable = selectable;
+    let generation = tree.update(cx, |tree, cx| {
+        tree.register_provider("example.git", owner(registration), Vec::new(), cx)
+            .unwrap();
+        tree.root_generation()
+    });
+    let view = cx.read(|cx| tree.read(cx).instance_id());
+    answer_grouped(cx, &tree, registration, view, generation, &group);
+    (tree, registration, view, group)
+}
+
+fn answer_grouped(
+    cx: &mut TestAppContext,
+    tree: &gpui::Entity<TreeView>,
+    registration: TreeProviderRegistrationId,
+    view: knot_protocol::ViewId,
+    generation: u64,
+    group: &TreeItem,
+) {
+    let root = vec![
+        group.clone(),
+        item("notes", "notes.txt", TreeItemKind::Item, Vec::new()),
+    ];
+    tree.update(cx, |tree, cx| {
+        assert!(tree.apply_response(response(registration, view, None, generation, root), cx));
+        let group_generation = tree.children[&Some("staged".to_owned())].generation;
+        assert!(tree.apply_response(
+            response(
+                registration,
+                view,
+                Some("staged".into()),
+                group_generation,
+                vec![item("file", "file.rs", TreeItemKind::Item, Vec::new())],
+            ),
+            cx,
+        ));
+    });
+}
+
+fn labels(tree: &gpui::Entity<TreeView>, cx: &mut TestAppContext) -> Vec<String> {
+    cx.read(|cx| tree.read(cx).visible_labels())
+}
+
+#[gpui::test]
+fn a_collapsible_group_toggles_on_click(cx: &mut TestAppContext) {
+    let (tree, ..) = grouped(cx, TreeCollapsibleState::Expanded, true);
+    assert_eq!(labels(&tree, cx), ["Staged", "file.rs", "notes.txt"]);
+    tree.update(cx, |tree, cx| tree.activate_row_for_test("staged", cx));
+    assert_eq!(labels(&tree, cx), ["Staged", "notes.txt"]);
+    tree.update(cx, |tree, cx| tree.activate_row_for_test("staged", cx));
+    assert_eq!(labels(&tree, cx), ["Staged", "file.rs", "notes.txt"]);
+}
+
+#[gpui::test]
+fn a_collapsible_group_takes_the_keyboard(cx: &mut TestAppContext) {
+    let (tree, ..) = grouped(cx, TreeCollapsibleState::Collapsed, true);
+    assert_eq!(labels(&tree, cx), ["Staged", "notes.txt"]);
+    assert!(press(&tree, "down", cx));
+    assert_eq!(
+        cx.read(|cx| tree.read(cx).selected.clone()).as_deref(),
+        Some("staged")
+    );
+    assert!(press(&tree, "right", cx));
+    assert_eq!(labels(&tree, cx), ["Staged", "file.rs", "notes.txt"]);
+    assert!(press(&tree, "left", cx));
+    assert_eq!(labels(&tree, cx), ["Staged", "notes.txt"]);
+    assert!(press(&tree, "enter", cx));
+    assert_eq!(labels(&tree, cx), ["Staged", "file.rs", "notes.txt"]);
+}
+
+#[gpui::test]
+fn a_group_without_collapsing_stays_open_and_unselectable(cx: &mut TestAppContext) {
+    let (tree, ..) = grouped(cx, TreeCollapsibleState::None, false);
+    assert!(press(&tree, "down", cx));
+    assert_eq!(
+        cx.read(|cx| tree.read(cx).selected.clone()).as_deref(),
+        Some("file")
+    );
+    tree.update(cx, |tree, cx| tree.activate_row_for_test("staged", cx));
+    assert_eq!(labels(&tree, cx), ["Staged", "file.rs", "notes.txt"]);
+}
+
+#[gpui::test]
+fn a_collapsed_group_stays_collapsed_across_a_root_invalidation(cx: &mut TestAppContext) {
+    let (tree, registration, view, group) = grouped(cx, TreeCollapsibleState::Expanded, true);
+    tree.update(cx, |tree, cx| tree.activate_row_for_test("staged", cx));
+    let generation = tree.update(cx, |tree, cx| {
+        tree.invalidate(registration, None, cx).unwrap();
+        tree.children[&None].generation
+    });
+    answer_grouped(cx, &tree, registration, view, generation, &group);
+    assert_eq!(labels(&tree, cx), ["Staged", "notes.txt"]);
 }
 
 #[gpui::test]
