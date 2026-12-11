@@ -2836,8 +2836,9 @@ declare module "knot" {
     readonly kind?: "item" | "group";
     /** How a group draws its title: `caps` (the default), small, uppercase,
      * and muted, with a line above it after other rows; or `bold`, in
-     * sentence case and the text color, its `statusText` a count pill that
-     * gives way to the group's actions while they show. */
+     * sentence case and the text color, its rows indented under it and its
+     * `statusText` a count pill that gives way to the group's actions while
+     * they show. */
     readonly groupStyle?: "caps" | "bold";
     /** Whether the row can take the selection; defaults to true. Arrows skip
      * a row that cannot, as for a section title, and clicking it selects

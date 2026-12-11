@@ -57,6 +57,8 @@ pub(crate) mod list {
     pub(crate) const PICKER_BADGE_WIDTH: f32 = 28.;
     /// The text size of tree and picker rows.
     pub(crate) const TEXT_SIZE: f32 = 13.;
+    /// The text size of a tree row's muted description beside its label.
+    pub(crate) const DESCRIPTION_TEXT_SIZE: f32 = 12.;
     /// The least height of a tree row with detail text.
     pub(crate) const TWO_LINE_ROW_HEIGHT: f32 = 44.;
     /// The line a tree row's label, icon, and trailing parts share when the

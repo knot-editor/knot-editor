@@ -353,8 +353,10 @@ color key, a key binding drawn as one chip per key, and an
 with a color key, weight, slant, underline, and strikethrough, which a
 typeahead match draws
 over and a selected row keeps without their color. Groups draw as small uppercase
-section titles, or with `groupStyle: "bold"` as bold sentence-case titles whose
-status text is a count pill that hides while the group's actions show. A tree's density picks standard rows, or taller
+section titles over rows at their depth, or with `groupStyle: "bold"` as bold
+sentence-case titles over indented rows, whose status text is a count pill that
+hides while the group's actions show. A row's description beside its label is
+a size smaller than the label. A tree's density picks standard rows, or taller
 comfortable rows for a short pick list. Each row's state resolves to theme keys and sizes in one table
 (`tree_view/style.rs`), and a `fit` layout member sums those sizes.
 Actions are labeled commands; an action with an `icon` renders as an icon

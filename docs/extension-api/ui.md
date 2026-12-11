@@ -53,8 +53,9 @@ organizes child rows: the native view fetches its children immediately. With
 `"expanded"` or `"collapsed"` it draws a chevron and toggles on click, Enter, and
 the Left and Right keys when `selectable`, keeping its expansion across
 refreshes. Its title is small, uppercase, and muted by default; with
-`groupStyle: "bold"` it is bold in sentence case, and its `statusText` is a
-count pill that gives way to the group's actions while they show. Items carry optional muted text under the label,
+`groupStyle: "bold"` it is bold in sentence case, its rows indent under it,
+and its `statusText` is a count pill that gives way to the group's actions
+while they show. Items carry optional muted text under the label,
 `detail`, an optional `statusText` at the row's top right, an optional plain-text
 `tooltip` shown while the pointer is over the row, and a
 `badge` naming a [color key](languages-and-themes.md#register-a-theme-and-define-colors), such as

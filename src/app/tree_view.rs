@@ -973,13 +973,21 @@ impl TreeView {
                     error: true,
                 });
             }
-            // A group's rows line up with its title, so an indent would say
-            // nothing; a collapsible title hides them while collapsed.
+            // A caps group's rows line up with its title, which stands
+            // apart by its look; a bold title's rows nest under it as a
+            // folder's do. A collapsible title hides them while collapsed.
             if item.kind == TreeItemKind::Group {
                 if item.collapsible_state == TreeCollapsibleState::None
                     || self.expanded.contains(&item.id)
                 {
-                    self.append_children(Some(&item.id), depth, true, visited, rows);
+                    match item.group_style {
+                        TreeGroupStyle::Caps => {
+                            self.append_children(Some(&item.id), depth, true, visited, rows)
+                        }
+                        TreeGroupStyle::Bold => {
+                            self.append_children(Some(&item.id), depth + 1, false, visited, rows)
+                        }
+                    }
                 }
             } else if self.expanded.contains(&item.id) {
                 self.append_children(Some(&item.id), depth + 1, false, visited, rows);
@@ -1991,6 +1999,9 @@ impl Render for TreeView {
                             let mut description_cell = div()
                                 .min_w_0()
                                 .truncate()
+                                .text_size(crate::app::zoom::rems(
+                                    tokens::list::DESCRIPTION_TEXT_SIZE,
+                                ))
                                 .text_color(theme.paint_color(color::TEXT_MUTED))
                                 .child(description);
                             description_cell.style().flex_shrink = Some(1000.);

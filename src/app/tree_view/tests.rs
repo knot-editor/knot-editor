@@ -2084,9 +2084,12 @@ fn a_groups_rows_line_up_with_its_title(cx: &mut TestAppContext) {
         group.kind = TreeItemKind::Group;
         group
     };
-    fixture.load(cx, vec![group("g"), group("h")]);
+    let mut bold = group("b");
+    bold.group_style = knot_protocol::TreeGroupStyle::Bold;
+    fixture.load(cx, vec![group("g"), group("h"), bold]);
     fixture.answer(cx, Some("g"), &["f-one"]);
     fixture.answer(cx, Some("h"), &["f-two", "three"]);
+    fixture.answer(cx, Some("b"), &["f-four"]);
     let rows = fixture
         .window
         .update(cx, |tree, _, _| {
@@ -2105,7 +2108,7 @@ fn a_groups_rows_line_up_with_its_title(cx: &mut TestAppContext) {
         })
         .unwrap();
     // A group's rows take its depth; they keep the arrow slot only beside a
-    // sibling that can expand.
+    // sibling that can expand. A bold title's rows nest under it.
     let row = |id: &str, slot: bool| (id.to_owned(), 0, slot);
     assert_eq!(
         rows[1..],
@@ -2113,7 +2116,9 @@ fn a_groups_rows_line_up_with_its_title(cx: &mut TestAppContext) {
             row("f-one", false),
             row("h", false),
             row("f-two", true),
-            row("three", true)
+            row("three", true),
+            row("b", false),
+            ("f-four".to_owned(), 1, true),
         ]
     );
 }

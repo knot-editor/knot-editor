@@ -524,8 +524,9 @@ pub enum TreeGroupStyle {
     /// Small, uppercase, and muted, with a line above it after other rows.
     #[default]
     Caps,
-    /// Bold in sentence case and the text color, its status text a count
-    /// pill that gives way to the group's actions.
+    /// Bold in sentence case and the text color, its rows indented under it
+    /// and its status text a count pill that gives way to the group's
+    /// actions.
     Bold,
 }
 
