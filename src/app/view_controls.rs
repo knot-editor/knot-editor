@@ -178,6 +178,7 @@ impl Render for ControlsView {
                             italic: *font_style == Some(FontStyle::Italic),
                         },
                         underline: *underline,
+                        strikethrough: false,
                     });
                     let text =
                         StyledText::new(text.clone()).with_highlights([(0..text.len(), style)]);

@@ -441,6 +441,9 @@ pub struct TextStyle {
     pub font: FontFace,
     #[serde(default)]
     pub underline: bool,
+    /// A line through the characters, in their color.
+    #[serde(default)]
+    pub strikethrough: bool,
 }
 
 /// A styled part of a text, by byte range.

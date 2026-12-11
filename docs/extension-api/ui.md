@@ -118,7 +118,8 @@ rows toggle on click and Enter instead. A command bound to a key with
 ancestor, waiting for its children, then selects and scrolls to the last ID. A
 row's `label` may be pieces, `[{ text: "fix " }, { text: "bug", fontWeight: 700,
 color: "text.accent" }]`, each with an optional `color`, `fontWeight`,
-`fontStyle`, and `underline`; a selected row drops their color. A
+`fontStyle`, `underline`, and `strikethrough`; a selected row drops their
+color. A
 row may be `muted` or `bold`, be a `header`, with a background band and room and a line above it (unless it opens the tree), or be `loading`, which shows the running spinner in place of its icon, and an action `menuOnly` or `showOnHover`. Every
 tree has speed search: typing on a focused tree highlights and jumps to
 matching loaded rows.

@@ -1831,6 +1831,8 @@ declare module "knot" {
     readonly color?: ColorKey | null;
     /** A line under the characters, in their color. */
     readonly underline?: boolean;
+    /** A line through the characters, in their color. */
+    readonly strikethrough?: boolean;
   }
   /** One part of a text given as pieces, in its own style. */
   export interface TextPiece extends TextStyle {

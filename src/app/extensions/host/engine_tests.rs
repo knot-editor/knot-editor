@@ -1390,7 +1390,7 @@ fn tree_item_label_pieces_join_into_the_label_with_their_styles() {
         getChildren(parent) {
           const label = parent === "bad"
             ? [{ text: "x", fontWeight: 50 }]
-            : [{ text: "Fix " }, { text: "é", fontWeight: 700, color: "text.accent" }, { text: "", underline: true }, { text: " tag", fontStyle: "italic", underline: true }];
+            : [{ text: "Fix " }, { text: "é", fontWeight: 700, color: "text.accent" }, { text: "", underline: true }, { text: " tag", fontStyle: "italic", underline: true, strikethrough: true }];
           return [{ id: "id", label, collapsibleState: "none" }];
         },
       } } });
@@ -1437,6 +1437,7 @@ fn tree_item_label_pieces_join_into_the_label_with_their_styles() {
                         italic: false,
                     },
                     underline: false,
+                    strikethrough: false,
                 },
             },
             StyledRange {
@@ -1448,6 +1449,7 @@ fn tree_item_label_pieces_join_into_the_label_with_their_styles() {
                         italic: true,
                     },
                     underline: true,
+                    strikethrough: true,
                 },
             },
         ]

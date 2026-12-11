@@ -1180,7 +1180,8 @@ pub(super) fn font_face<'s>(
     Ok(FontFace { weight, italic })
 }
 
-/// A piece of text's style: its `color` key, font, and `underline`.
+/// A piece of text's style: its `color` key, font, `underline`, and
+/// `strikethrough`.
 fn text_style<'s>(
     scope: &mut v8::PinScope<'s, '_>,
     object: v8::Local<'s, v8::Object>,
@@ -1189,6 +1190,7 @@ fn text_style<'s>(
         color: optional_text_property(scope, object, "color")?,
         font: font_face(scope, object)?,
         underline: optional_flag_property(scope, object, "underline")?,
+        strikethrough: optional_flag_property(scope, object, "strikethrough")?,
     })
 }
 

@@ -2047,6 +2047,7 @@ fn label_pieces_style_their_ranges_under_the_typeahead_matches() {
                 italic: true,
             },
             underline: false,
+            strikethrough: false,
         },
     }];
     let accent = theme.paint_color(color::TEXT_ACCENT);

@@ -350,7 +350,8 @@ model.
 Items expose optional right-aligned status text and a badge dot in a named
 color key, a key binding drawn as one chip per key, and an
 [icon](#icons) with an optional color key. A label may come as pieces, each
-with a color key, weight, slant, and underline, which a typeahead match draws
+with a color key, weight, slant, underline, and strikethrough, which a
+typeahead match draws
 over and a selected row keeps without their color. Groups draw as small uppercase
 section titles. A tree's density picks standard rows, or taller
 comfortable rows for a short pick list. Each row's state resolves to theme keys and sizes in one table

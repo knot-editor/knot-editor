@@ -583,7 +583,8 @@ impl Theme {
         with_font(underline, font)
     }
 
-    /// The style a piece of text asks for, its underline in its own color.
+    /// The style a piece of text asks for, its underline and strikethrough in
+    /// its own color.
     pub fn text_style(&self, style: &TextStyle) -> HighlightStyle {
         let text = HighlightStyle {
             color: style.color.as_deref().map(|key| self.color(key)),
@@ -592,6 +593,7 @@ impl Theme {
                 color: None,
                 wavy: false,
             }),
+            strikethrough: style.strikethrough,
             ..Default::default()
         };
         with_font(text, style.font)
@@ -843,7 +845,7 @@ mod tests {
     }
 
     #[test]
-    fn text_styles_resolve_their_key_font_and_underline() {
+    fn text_styles_resolve_their_key_font_and_lines() {
         let theme = Theme::defaults(Appearance::Dark, &native_color_definitions());
         let bold = FontFace {
             weight: Some(700),
@@ -856,8 +858,10 @@ mod tests {
                 italic: true,
             },
             underline: true,
+            strikethrough: true,
         });
         assert_eq!(style.color, Some(theme.color(color::TEXT_ACCENT)));
+        assert!(style.strikethrough);
         assert_eq!(
             (style.font_weight, style.font_style),
             (Some(300), Some(FontStyle::Italic))

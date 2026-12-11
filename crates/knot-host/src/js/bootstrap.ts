@@ -414,11 +414,14 @@ function fontFace(value: Rec, what: string) {
   }
   return face;
 }
-/** The `color`, font, and `underline` that `value` gives. */
+/** The `color`, font, `underline`, and `strikethrough` that `value` gives. */
 function textStyle(value: Rec, what: string) {
   const style: Rec = fontFace(value, what);
   if (value.color != null) style.color = string(value.color, `${what} color must be a color key`);
   if (value.underline != null) style.underline = flag(value.underline, `${what} underline must be a boolean`);
+  if (value.strikethrough != null) {
+    style.strikethrough = flag(value.strikethrough, `${what} strikethrough must be a boolean`);
+  }
   return style;
 }
 /** Text given as a string or as styled `{ text }` pieces. */
