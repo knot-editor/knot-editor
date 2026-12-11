@@ -161,38 +161,20 @@ when the lock is taken, prompts of the operation included. See
 Done: a header above the message editor reads "Commit to **name** on ref"
 (the backend's full ref label, ahead/behind included), refreshed on ref
 changes; with several repositories an icon switch opens a centered picker,
-which 4b replaces with a dropdown. `controls` labels take styled pieces and
+which 4b replaced with a dropdown. `controls` labels take styled pieces and
 buttons an `icon`. See the [extension API](../extension-api/ui.md) and
 [version control](../architecture/version-control.md#commit-panel).
 
-### 4b. Repository dropdown in the commit header
+### 4b. Repository dropdown in the commit header ✅
 
-Deliverables: a `{ type: "dropdown", label, icon, command, arguments,
-options: [{ id, label, description?, detail?, selected? }] }` controls item,
-drawn as an icon button, whose click opens the breadcrumbs' `ListPopup` under
-it (same look, keys, typing to filter, `Focus::Popup` layer; Escape or a click
-outside closes it and returns focus); choosing runs `command` with `{
-...arguments, choice: id }`. The commit header's switch becomes this dropdown,
-its options the repositories with their ref labels; the palette command keeps
-the centered picker. Update the extension API, semantic UI, and the Commit
-panel section, and record the decision in `decisions/semantic-ui.md` (dropdown
-item over an anchored `showPicker`; build the anchored picker as soon as a
-native surface needs it) with its index line.
-
-Validation: host validation of the item in `layout_tool.rs`; a product test
-opening the dropdown, filtering, and choosing; `commit.test.ts` for the
-options and the `choice` argument.
-
-Review gate: `just check`; in a two-repo window, open the dropdown, type to
-filter, choose the other repository, and commit to it.
-
-**Implementation context:** `ControlItem` in `src/app/view_controls.rs`; the
-breadcrumb dropdown in `src/app/product/breadcrumbs.rs` and
-`knot_model::popup_list`; `compositeControls` in
-`crates/knot-host/src/js/bootstrap.ts`; `headerOf` and `chooseRepository` in
-`extensions/@knot/vcs/src/commit.ts`.
-
-**Model:** Opus — popup focus and anchoring across views.
+Done: a `dropdown` controls item, an icon button that opens the window's list
+dropdown (the breadcrumbs' popup, now shared) on its options under it, or above
+it without room below, and runs its command with `choice`. The commit header's
+switch is this dropdown, each repository with its ref label and its folder
+(`~` for home); the palette command keeps the centered picker. See the
+[extension API](../extension-api/ui.md),
+[version control](../architecture/version-control.md#commit-panel), and
+[decisions](../decisions/semantic-ui.md#breadcrumb-dropdowns).
 
 ### 5. Commit controls styling
 
