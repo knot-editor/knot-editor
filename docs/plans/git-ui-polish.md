@@ -11,9 +11,9 @@ and [semantic UI](../architecture/semantic-ui.md).
   disabled controls: the repository's row shows a spinner and the operation,
   and Commit reads "Committing…" while a commit (and its hooks) runs, however
   it was started.
-- The Changes view always shows the repository row, with its branch and
+- The Changes view always shows the repository header, with its branch and
   ahead/behind counts, and its Staged/Unstaged/… groups as collapsible
-  section titles.
+  section titles, looking as in the [mock](git-ui-polish-changes-mock.html).
 - The commit panel always says where the commit goes ("Commit to knot on
   main"), and lets the user switch repository when the window has several.
 - The commit options and button look deliberate.
@@ -88,6 +88,39 @@ two-repo window, collapse Staged, stage a file, and check it stays collapsed.
 recomputed).
 
 **Model:** Sonnet.
+
+### 2b. Changes view redesign
+
+The checkpoint 2 look (uppercase titles, separator lines, tall rows) was
+rejected after review in the app; the target is the
+[mock](git-ui-polish-changes-mock.html), modelled on Zed, VS Code, and
+JetBrains. The user chose its v3 (one repository) and v2 (several):
+
+- A repository header for every repository, one included: bold name and
+  chevron at the start, `⎇ branch ↑n↓n` at the end, on a background band with
+  its own theme color `list.header.background` (set in every bundled theme).
+  Several repositories are collapsible and separated by vertical whitespace;
+  a lone one has no chevron.
+- Section titles in sentence case and normal text color, chevron first, the
+  count as a pill that gives way to the hover actions, and no separator lines.
+- Rows about 20px high; a flat list showing the file name with its folder
+  muted beside it as the default layout, the tree staying behind the toggle.
+- A per-file-type icon (neutral), the name in plain text, and the status only
+  as the letter at the end, colored.
+
+What exists from checkpoint 2: the `header` tree item option (band from the
+hover color, room and a line above it), a branch header for a lone repository,
+bold repository name without status color, chevron-first section titles. The
+`header` option's band moves to a new theme color `list.header.background`
+(in `theme.rs`, `knot.d.ts`, the testing host's key list, and every bundled
+theme, since a test requires each theme to set every key) and its line goes.
+The section title look (sentence case, pill, no lines) must stay opt-in so the
+welcome surface keeps its uppercase titles.
+
+Validation and review gate: to agree at the start of the checkpoint;
+screenshot comparison with the mock.
+
+**Model:** Opus — visual design across the tree widget and the extension.
 
 ### 3. Busy state for every Git operation
 
