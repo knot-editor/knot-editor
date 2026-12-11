@@ -64,25 +64,11 @@ None.
 
 ## Checkpoints
 
-### 1. 🚧 Picker badge beside an icon
+### 1. ✅ Picker badge beside an icon
 
-Deliverable: `badgeSide` on `showPicker`; a row with both `icon` and `badge`
-paints both, the badge on the picker's side.
-
-Validation: picker view test that badges share the side `badgeSide` names, with
-and without an icon.
-
-Review gate: run Projects… (`cmd-alt-o`) and check the badges are unchanged.
-Try: Picker badges at start / at end (post-init.js).
-
-**Implementation context:** `picker_row` in `src/app/picker.rs`; `followPicker` arguments in
-`src/app/extensions/host/handlers.rs` and `showPicker` in `bootstrap.ts`;
-`PickerBadge` in `crates/knot-protocol/src/lib.rs`; `PickerRow.badge` docs in
-`crates/knot-host/src/js/knot.d.ts`; badge sentence in
-[semantic UI](../architecture/semantic-ui.md#extension-transient-interactions)
-("A row's badge … replaces its icon").
-
-**Model:** Sonnet.
+A picker's `badgeSide` (`"start"` by default, or `"end"`) places every row's
+badge; see [ui](../extension-api/ui.md) and
+[semantic UI](../architecture/semantic-ui.md#extension-transient-interactions).
 
 ### 2. Tree row pill
 
