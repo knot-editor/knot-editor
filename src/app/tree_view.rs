@@ -14,8 +14,8 @@ use knot_model::matching::{MatchStyle, Matcher, Query};
 
 use knot_protocol::{
     Command, CommandArgumentValue, ExtensionId, ExtensionLifecycleId, TreeAction,
-    TreeChildrenRequest, TreeChildrenResponse, TreeCollapsibleState, TreeItem, TreeItemKind,
-    TreeProviderRegistrationId, ViewId,
+    TreeChildrenRequest, TreeChildrenResponse, TreeCollapsibleState, TreeGroupStyle, TreeItem,
+    TreeItemKind, TreeProviderRegistrationId, ViewId,
 };
 
 mod drag;
@@ -1082,16 +1082,19 @@ impl TreeView {
                 VisibleRow::Item { item, .. } if item.detail.is_some() => {
                     tokens::list::TWO_LINE_ROW_HEIGHT
                 }
-                VisibleRow::Item { item, .. } => style::row_height(
-                    &style::row(
-                        self.density,
-                        item.kind == TreeItemKind::Group,
-                        false,
-                        false,
-                        true,
-                    ),
-                    index,
-                ),
+                VisibleRow::Item { item, .. } => {
+                    let group = item.kind == TreeItemKind::Group;
+                    style::row_height(
+                        &style::row(
+                            self.density,
+                            group.then_some(item.group_style),
+                            false,
+                            false,
+                            true,
+                        ),
+                        index,
+                    ) + style::header_space_above(item.header, group, index)
+                }
                 VisibleRow::Draft { .. } | VisibleRow::Status { .. } => tokens::list::ROW_HEIGHT,
             })
             .sum::<f32>()
@@ -1702,7 +1705,17 @@ impl Render for TreeView {
                     let is_selected = selected.as_deref() == Some(&item.id);
                     let decoration = row_decoration(item, cx);
                     let is_group = item.kind == TreeItemKind::Group;
-                    let look = style::row(density, is_group, is_selected, item.muted, focused);
+                    let look = style::row(
+                        density,
+                        is_group.then_some(item.group_style),
+                        is_selected,
+                        item.muted,
+                        focused,
+                    );
+                    let bold_title = look.section_title == Some(TreeGroupStyle::Bold);
+                    // A bold title's count gives way to its actions while
+                    // they show.
+                    let mut actions_show = false;
                     let row_action_focus = action_focus.as_ref().and_then(|focus| {
                         (focus.row.as_deref() == Some(item.id.as_str())).then_some(focus.index)
                     });
@@ -1728,10 +1741,18 @@ impl Render for TreeView {
                         let on_hover = action.show_on_hover || is_group;
                         let under = has_detail && !on_hover;
                         let hidden = on_hover && !focused && !is_selected;
+                        actions_show |= !hidden;
                         let group = hover_group.clone();
                         let button = div()
                             .id(("extension-tree-action", index * 1024 + action_index))
-                            .when(hidden, |button| {
+                            // A bold title's hidden button takes no room, so
+                            // the count sits at the end.
+                            .when(hidden && bold_title, |button| {
+                                button
+                                    .hidden()
+                                    .group_hover(group.clone(), |style| style.flex())
+                            })
+                            .when(hidden && !bold_title, |button| {
                                 button
                                     .invisible()
                                     .group_hover(group, |style| style.visible())
@@ -1823,24 +1844,30 @@ impl Render for TreeView {
                                 .py_0p5()
                                 .h(crate::app::zoom::rems(style::row_height(&look, index)))
                         })
-                        .when(is_group, |row| row.text_xs().py_0())
                         // A section title's own box is just its line; the room
                         // around it belongs to the wrapper, outside the
                         // selection.
-                        .when(look.section_title, |row| {
-                            row.items_center()
+                        .when_some(look.section_title, |row, title| {
+                            row.py_0()
+                                .items_center()
                                 .h(crate::app::zoom::rems(
                                     tokens::list::GROUP_TITLE_LINE_HEIGHT,
                                 ))
-                                .text_size(crate::app::zoom::rems(tokens::list::GROUP_TEXT_SIZE))
+                                .text_size(crate::app::zoom::rems(match title {
+                                    TreeGroupStyle::Caps => tokens::list::GROUP_TEXT_SIZE,
+                                    TreeGroupStyle::Bold => tokens::list::TEXT_SIZE,
+                                }))
                                 .line_height(crate::app::zoom::rems(
                                     tokens::list::GROUP_TITLE_LINE_HEIGHT,
                                 ))
                                 .font_weight(FontWeight::SEMIBOLD)
                         })
                         .when_some(look.background, |row, key| row.bg(theme.paint_color(key)))
+                        .when(item.header, |row| {
+                            row.rounded(crate::app::zoom::rems(tokens::radius::MD))
+                        })
                         .when(item.header && look.background.is_none(), |row| {
-                            row.bg(theme.paint_color(color::LIST_HOVER_BACKGROUND))
+                            row.bg(theme.paint_color(color::LIST_HEADER_BACKGROUND))
                         })
                         .when_some(look.foreground, |row, key| {
                             row.text_color(theme.paint_color(key))
@@ -1898,7 +1925,9 @@ impl Render for TreeView {
                                         (None, Some(ranges)) => div()
                                             .truncate()
                                             .child(styled_label(item, ranges, is_selected, theme)),
-                                        (None, None) if look.section_title => {
+                                        (None, None)
+                                            if look.section_title == Some(TreeGroupStyle::Caps) =>
+                                        {
                                             crate::app::typography::spaced_text(
                                                 &item.label.to_uppercase(),
                                                 tokens::list::GROUP_LETTER_SPACING,
@@ -1974,7 +2003,29 @@ impl Render for TreeView {
                             *selected_bounds.borrow_mut() = Some((id, bounds));
                         });
                     }
-                    if let Some(status) = item.status_text.clone() {
+                    if let Some(count) = item.status_text.clone().filter(|_| bold_title) {
+                        if !actions_show {
+                            row = row.child(
+                                div()
+                                    .debug_selector(move || format!("extension-tree-count-{index}"))
+                                    .flex_shrink_0()
+                                    .px(crate::app::zoom::rems(7.))
+                                    .rounded_full()
+                                    .bg(theme.paint_color(color::LIST_COUNT_BACKGROUND))
+                                    .text_xs()
+                                    .font_weight(FontWeight::MEDIUM)
+                                    .line_height(crate::app::zoom::rems(
+                                        tokens::list::COUNT_LINE_HEIGHT,
+                                    ))
+                                    .when(!trailing.is_empty(), |pill| {
+                                        pill.group_hover(hover_group.clone(), |style| {
+                                            style.hidden()
+                                        })
+                                    })
+                                    .child(count),
+                            );
+                        }
+                    } else if let Some(status) = item.status_text.clone() {
                         row = row.child(first_line(
                             div()
                                 .flex_shrink_0()
@@ -2042,31 +2093,24 @@ impl Render for TreeView {
                     row = row.children(trailing);
                     // The row is inset from the list's edges, so its rounded
                     // selection and hover float inside the card.
-                    let section_space = look.section_title.then(|| {
-                        style::row_height(&look, index)
-                            - tokens::list::GROUP_TITLE_LINE_HEIGHT
-                            - tokens::list::GROUP_SPACE_BELOW
-                    });
+                    let caps_space =
+                        (look.section_title == Some(TreeGroupStyle::Caps)).then(|| {
+                            style::row_height(&look, index)
+                                - tokens::list::GROUP_TITLE_LINE_HEIGHT
+                                - tokens::list::GROUP_SPACE_BELOW
+                        });
+                    let header_space = style::header_space_above(item.header, is_group, index);
                     div()
                         .w_full()
                         .px(crate::app::zoom::rems(tokens::list::ROW_INSET))
-                        .when(item.header && !look.section_title && index > 0, |wrapper| {
-                            // Room above the line sets the row off from what precedes it.
-                            wrapper
-                                .pt(crate::app::zoom::rems(
-                                    tokens::list::GROUP_TITLE_LINE_HEIGHT / 2.,
-                                ))
-                                .child(
-                                    div()
-                                        .mx_1()
-                                        .my(crate::app::zoom::rems(
-                                            tokens::list::GROUP_SEPARATOR_MARGIN,
-                                        ))
-                                        .h(crate::app::zoom::rems(1.))
-                                        .bg(theme.paint_color(color::BORDER)),
-                                )
+                        .pt(crate::app::zoom::rems(header_space))
+                        .when(bold_title, |wrapper| {
+                            wrapper.pt(crate::app::zoom::rems(
+                                style::row_height(&look, index)
+                                    - tokens::list::GROUP_TITLE_LINE_HEIGHT,
+                            ))
                         })
-                        .when_some(section_space, |wrapper, above| {
+                        .when_some(caps_space, |wrapper, above| {
                             // A title after other rows has a separator line
                             // over it; the first has plain room.
                             let wrapper = if index > 0 {

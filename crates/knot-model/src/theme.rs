@@ -267,7 +267,9 @@ native_colors! {
     KEYCAP_BACKGROUND = "keycap.background", "The chip around each key of a key binding.", Rgba(0xffffff0d), Rgba(0x0000000a);
     KEYCAP_BORDER = "keycap.border", "Border of a key chip.", Key(BORDER), Rgb(0xd3d5db);
     KEYCAP_FOREGROUND = "keycap.foreground", "The key in a key chip.", Key(TEXT_MUTED), Key(TEXT_MUTED);
+    LIST_COUNT_BACKGROUND = "list.count.background", "The pill behind a tree section title's count.", Rgb(0x43454a), Rgb(0xdfe1e5);
     LIST_GROUP_FOREGROUND = "list.group.foreground", "Group titles in trees.", Key(TEXT_MUTED), Key(TEXT_MUTED);
+    LIST_HEADER_BACKGROUND = "list.header.background", "The band behind a header row of a tree.", Rgb(0x33353a), Rgb(0xebecf0);
     LIST_MATCH_FOREGROUND = "list.match.foreground", "Characters a filter query matched in a list row.", Key(TEXT_ACCENT), Key(TEXT_ACCENT);
     LIST_HOVER_BACKGROUND = "list.hover.background", "A list or tree row under the pointer.", Rgb(0x35373b), Rgb(0xf2f3f6);
     LIST_SELECTED_BACKGROUND = "list.selected.background", "The selected list or tree row.", Rgb(0x2a3d62), Rgb(0xdbe6fd);

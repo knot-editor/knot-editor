@@ -527,6 +527,7 @@ function treeItem(value: unknown) {
   const collapsibleState = token(value.collapsibleState, ["none", "collapsed", "expanded"]);
   if (collapsibleState === null) throw new TypeError("collapsibleState is required");
   const kind = token(value.kind, ["item", "group"]);
+  const groupStyle = token(value.groupStyle, ["caps", "bold"]);
   const decorationColor = token(value.decorationColor, ["label", "badge"]);
   return {
     id: string(value.id, "tree item ID must be text"),
@@ -540,6 +541,7 @@ function treeItem(value: unknown) {
     command: optionalText(value.command),
     arguments: value.arguments === undefined ? null : validateJsonValue(value.arguments),
     kind: kind === null ? "item" : kind,
+    groupStyle: groupStyle === null ? "caps" : groupStyle,
     selectable: value.selectable == null ? true : flag(value.selectable, "tree item selectable must be a boolean"),
     header: value.header == null ? false : flag(value.header, "tree item header must be a boolean"),
     muted: value.muted == null ? false : flag(value.muted, "tree item muted must be a boolean"),

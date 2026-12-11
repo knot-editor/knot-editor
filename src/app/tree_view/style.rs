@@ -2,7 +2,7 @@
 
 use super::super::theme::color;
 use super::super::tokens;
-use knot_protocol::TreeDecorationColor;
+use knot_protocol::{TreeDecorationColor, TreeGroupStyle};
 
 /// How much room a tree's rows take.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
@@ -22,17 +22,17 @@ pub(super) struct RowLook {
     pub foreground: Option<&'static str>,
     /// The background under the pointer; none for a row that shows no hover.
     pub hover: Option<&'static str>,
-    /// Whether the label is a section title: uppercase and semibold.
-    pub section_title: bool,
+    /// How the label draws as a section title, for a group.
+    pub section_title: Option<TreeGroupStyle>,
     /// The height of a row without detail text, in pixels.
     pub height: f32,
 }
 
-/// The look of a group header or item row of a tree of `density`, as
-/// selected and muted, in a tree that has focus or not.
+/// The look of an item row, or of a group header of `group` style, of a
+/// tree of `density`, as selected and muted, in a tree that has focus or not.
 pub(super) fn row(
     density: TreeDensity,
-    group: bool,
+    group: Option<TreeGroupStyle>,
     selected: bool,
     muted: bool,
     focused: bool,
@@ -44,19 +44,26 @@ pub(super) fn row(
     } else {
         color::LIST_SELECTED_INACTIVE_BACKGROUND
     };
-    // A group is a small title over its rows, with room above it that sets
-    // it off from the rows before.
-    if group {
+    // A group is a title over its rows, with room above it that sets it off
+    // from the rows before.
+    if let Some(style) = group {
+        let (foreground, height) = match style {
+            TreeGroupStyle::Caps => (
+                Some(color::LIST_GROUP_FOREGROUND),
+                tokens::list::GROUP_ROW_HEIGHT,
+            ),
+            TreeGroupStyle::Bold => (None, tokens::list::BOLD_GROUP_ROW_HEIGHT),
+        };
         return RowLook {
             background: selected.then_some(selection),
-            foreground: Some(if selected {
-                color::LIST_SELECTED_FOREGROUND
+            foreground: if selected {
+                Some(color::LIST_SELECTED_FOREGROUND)
             } else {
-                color::LIST_GROUP_FOREGROUND
-            }),
+                foreground
+            },
             hover: None,
-            section_title: true,
-            height: tokens::list::GROUP_ROW_HEIGHT,
+            section_title: Some(style),
+            height,
         };
     }
     let (background, foreground) = if selected {
@@ -68,7 +75,7 @@ pub(super) fn row(
         background,
         foreground,
         hover: (!selected).then_some(color::LIST_HOVER_BACKGROUND),
-        section_title: false,
+        section_title: None,
         height: match density {
             TreeDensity::Standard => tokens::list::ROW_HEIGHT,
             TreeDensity::Comfortable => tokens::list::COMFORTABLE_ROW_HEIGHT,
@@ -79,10 +86,20 @@ pub(super) fn row(
 /// The height of a row of `look` that is the tree's `index`th: a group
 /// that opens the tree has less room above its title.
 pub(super) fn row_height(look: &RowLook, index: usize) -> f32 {
-    if look.section_title && index == 0 {
-        tokens::list::GROUP_FIRST_ROW_HEIGHT
+    match look.section_title {
+        Some(TreeGroupStyle::Caps) if index == 0 => tokens::list::GROUP_FIRST_ROW_HEIGHT,
+        Some(TreeGroupStyle::Bold) if index == 0 => tokens::list::BOLD_GROUP_FIRST_ROW_HEIGHT,
+        _ => look.height,
+    }
+}
+
+/// The room above a `header` item row that is the tree's `index`th, which
+/// sets it off from the rows before.
+pub(super) fn header_space_above(header: bool, group: bool, index: usize) -> f32 {
+    if header && !group && index > 0 {
+        tokens::list::HEADER_SPACE_ABOVE
     } else {
-        look.height
+        0.
     }
 }
 
@@ -101,31 +118,43 @@ pub(super) fn decorated_label_color(
 mod tests {
     use super::*;
 
+    const CAPS: TreeGroupStyle = TreeGroupStyle::Caps;
+    const BOLD: TreeGroupStyle = TreeGroupStyle::Bold;
+
     #[test]
     fn rows_and_groups_take_their_look() {
-        let item = row(TreeDensity::Standard, false, false, false, true);
+        let item = row(TreeDensity::Standard, None, false, false, true);
         assert_eq!(item.background, None);
         assert_eq!(item.foreground, None);
         assert_eq!(item.hover, Some(color::LIST_HOVER_BACKGROUND));
-        assert!(!item.section_title);
+        assert_eq!(item.section_title, None);
 
-        let group = row(TreeDensity::Standard, true, false, false, true);
-        assert!(group.section_title);
+        let group = row(TreeDensity::Standard, Some(CAPS), false, false, true);
+        assert_eq!(group.section_title, Some(CAPS));
         assert_eq!(group.background, None);
         assert_eq!(group.hover, None);
         assert_eq!(group.foreground, Some(color::LIST_GROUP_FOREGROUND));
 
-        let selected = row(TreeDensity::Standard, false, true, true, true);
+        // A bold title keeps the tree's text color.
+        let bold = row(TreeDensity::Standard, Some(BOLD), false, false, true);
+        assert_eq!(bold.section_title, Some(BOLD));
+        assert_eq!(bold.foreground, None);
+        assert_eq!(
+            row(TreeDensity::Standard, Some(BOLD), true, false, true).foreground,
+            Some(color::LIST_SELECTED_FOREGROUND)
+        );
+
+        let selected = row(TreeDensity::Standard, None, true, true, true);
         assert_eq!(selected.background, Some(color::LIST_SELECTED_BACKGROUND));
         assert_eq!(selected.foreground, Some(color::LIST_SELECTED_FOREGROUND));
         assert_eq!(selected.hover, None);
         assert_eq!(
-            row(TreeDensity::Standard, false, true, false, false).background,
+            row(TreeDensity::Standard, None, true, false, false).background,
             Some(color::LIST_SELECTED_INACTIVE_BACKGROUND)
         );
 
         assert_eq!(
-            row(TreeDensity::Standard, false, false, true, true).foreground,
+            row(TreeDensity::Standard, None, false, true, true).foreground,
             Some(color::TEXT_MUTED)
         );
     }
@@ -149,16 +178,33 @@ mod tests {
 
     #[test]
     fn only_a_group_after_other_rows_takes_full_room_above_its_title() {
-        let group = row(TreeDensity::Comfortable, true, false, false, true);
+        let group = row(TreeDensity::Comfortable, Some(CAPS), false, false, true);
         assert_eq!(row_height(&group, 0), tokens::list::GROUP_FIRST_ROW_HEIGHT);
         assert_eq!(row_height(&group, 3), tokens::list::GROUP_ROW_HEIGHT);
+        let bold = row(TreeDensity::Standard, Some(BOLD), false, false, true);
         assert_eq!(
-            row_height(&row(TreeDensity::Standard, false, false, false, true), 0),
+            row_height(&bold, 0),
+            tokens::list::BOLD_GROUP_FIRST_ROW_HEIGHT
+        );
+        assert_eq!(row_height(&bold, 3), tokens::list::BOLD_GROUP_ROW_HEIGHT);
+        assert_eq!(
+            row_height(&row(TreeDensity::Standard, None, false, false, true), 0),
             tokens::list::ROW_HEIGHT
         );
         assert_eq!(
-            row_height(&row(TreeDensity::Comfortable, false, false, false, true), 0),
+            row_height(&row(TreeDensity::Comfortable, None, false, false, true), 0),
             tokens::list::COMFORTABLE_ROW_HEIGHT
         );
+    }
+
+    #[test]
+    fn a_header_after_other_rows_has_room_above_it() {
+        assert_eq!(header_space_above(true, false, 0), 0.);
+        assert_eq!(
+            header_space_above(true, false, 2),
+            tokens::list::HEADER_SPACE_ABOVE
+        );
+        assert_eq!(header_space_above(false, false, 2), 0.);
+        assert_eq!(header_space_above(true, true, 2), 0.);
     }
 }

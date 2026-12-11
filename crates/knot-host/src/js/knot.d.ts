@@ -845,8 +845,12 @@ declare module "knot" {
     readonly "keycap.border"?: string;
     /** The key in a key chip. */
     readonly "keycap.foreground"?: string;
+    /** The pill behind a tree section title's count. */
+    readonly "list.count.background"?: string;
     /** Group titles in trees. */
     readonly "list.group.foreground"?: string;
+    /** The band behind a header row of a tree. */
+    readonly "list.header.background"?: string;
     /** A list or tree row under the pointer. */
     readonly "list.hover.background"?: string;
     /** Characters a filter query matched in a list row. */
@@ -2830,12 +2834,17 @@ declare module "knot" {
     readonly arguments?: JsonValue;
     /** Row kind; defaults to "item". */
     readonly kind?: "item" | "group";
+    /** How a group draws its title: `caps` (the default), small, uppercase,
+     * and muted, with a line above it after other rows; or `bold`, in
+     * sentence case and the text color, its `statusText` a count pill that
+     * gives way to the group's actions while they show. */
+    readonly groupStyle?: "caps" | "bold";
     /** Whether the row can take the selection; defaults to true. Arrows skip
      * a row that cannot, as for a section title, and clicking it selects
      * nothing. */
     readonly selectable?: boolean;
-    /** Set the row off as a header: a background band, and room and a line
-     * above it unless it opens the tree. */
+    /** Set the row off as a header: a rounded band, and room above it
+     * unless it opens the tree. */
     readonly header?: boolean;
     /** Paint the row dimmed, as for an ignored file. */
     readonly muted?: boolean;

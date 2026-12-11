@@ -85,6 +85,17 @@ pub(crate) mod list {
     /// A tree group's title row when it opens the tree.
     pub(crate) const GROUP_FIRST_ROW_HEIGHT: f32 =
         GROUP_FIRST_SPACE_ABOVE + GROUP_TITLE_LINE_HEIGHT + GROUP_SPACE_BELOW;
+    /// The room above a bold tree group's title.
+    pub(crate) const BOLD_GROUP_SPACE_ABOVE: f32 = 6.;
+    /// A bold tree group's title row.
+    pub(crate) const BOLD_GROUP_ROW_HEIGHT: f32 = BOLD_GROUP_SPACE_ABOVE + GROUP_TITLE_LINE_HEIGHT;
+    /// A bold tree group's title row when it opens the tree.
+    pub(crate) const BOLD_GROUP_FIRST_ROW_HEIGHT: f32 =
+        GROUP_FIRST_SPACE_ABOVE + GROUP_TITLE_LINE_HEIGHT;
+    /// The line of the count pill of a bold tree group's title.
+    pub(crate) const COUNT_LINE_HEIGHT: f32 = 18.;
+    /// The room above a tree header row that follows other rows.
+    pub(crate) const HEADER_SPACE_ABOVE: f32 = 14.;
     /// The text size of a tree group's title.
     pub(crate) const GROUP_TEXT_SIZE: f32 = 11.;
     /// The space between the letters of a tree group's title.

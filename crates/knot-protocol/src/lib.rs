@@ -517,6 +517,18 @@ pub enum TreeItemKind {
     Group,
 }
 
+/// How a group draws its title.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, serde::Deserialize, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum TreeGroupStyle {
+    /// Small, uppercase, and muted, with a line above it after other rows.
+    #[default]
+    Caps,
+    /// Bold in sentence case and the text color, its status text a count
+    /// pill that gives way to the group's actions.
+    Bold,
+}
+
 /// What a row's resource decoration colors.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, serde::Deserialize, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -561,12 +573,15 @@ pub struct TreeItem {
     pub arguments: CommandArgumentValue,
     #[serde(default)]
     pub kind: TreeItemKind,
+    /// How a group draws its title.
+    #[serde(default)]
+    pub group_style: TreeGroupStyle,
     /// The row can take the selection; arrows skip a row that cannot, and
     /// clicking it selects nothing.
     #[serde(default = "selectable")]
     pub selectable: bool,
-    /// Set the row off as a header: a background band, and room and a line
-    /// above it unless it opens the tree.
+    /// Set the row off as a header: a rounded band, and room above it unless
+    /// it opens the tree.
     #[serde(default)]
     pub header: bool,
     /// Paint the row dimmed, as for an ignored file.

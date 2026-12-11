@@ -75,6 +75,7 @@ fn item(id: &str, label: &str, kind: TreeItemKind, actions: Vec<TreeAction>) -> 
         drop_target: false,
         resource: None,
         decoration_color: Default::default(),
+        group_style: Default::default(),
     }
 }
 
@@ -187,6 +188,7 @@ fn stale_and_disposed_tree_responses_are_ignored(cx: &mut TestAppContext) {
                     drop_target: false,
                     resource: None,
                     decoration_color: Default::default(),
+                    group_style: Default::default(),
                 }]),
             },
             cx,
@@ -1493,6 +1495,95 @@ fn rows_take_the_height_of_their_content(cx: &mut TestAppContext) {
         heights[4],
         crate::app::tokens::list::GROUP_TITLE_LINE_HEIGHT
     );
+}
+
+#[gpui::test]
+fn a_header_has_room_above_and_a_bold_group_shows_a_count_pill(cx: &mut TestAppContext) {
+    use crate::app::tokens::list;
+    let fixture = EditFixture::new(cx);
+    let mut header = plain("h");
+    header.header = true;
+    let mut bold = plain("b");
+    bold.kind = TreeItemKind::Group;
+    bold.group_style = knot_protocol::TreeGroupStyle::Bold;
+    bold.status_text = Some("3".into());
+    let mut caps = bold.clone();
+    caps.id = "c".into();
+    caps.group_style = knot_protocol::TreeGroupStyle::Caps;
+    fixture.load(cx, vec![plain("p"), header, bold, caps]);
+
+    let first = fixture.bounds(cx, "extension-tree-row-0".into()).unwrap();
+    let band = fixture.bounds(cx, "extension-tree-row-1".into()).unwrap();
+    assert_eq!(
+        f32::from(band.top() - first.bottom()),
+        list::HEADER_SPACE_ABOVE
+    );
+    assert_eq!(fixture.row_height(cx, 1), list::ROW_HEIGHT);
+    assert_eq!(fixture.row_height(cx, 2), list::GROUP_TITLE_LINE_HEIGHT);
+    // Only the bold title draws its status text as a pill.
+    assert!(
+        fixture
+            .bounds(cx, "extension-tree-count-2".into())
+            .is_some()
+    );
+    assert!(
+        fixture
+            .bounds(cx, "extension-tree-count-3".into())
+            .is_none()
+    );
+    let natural = fixture
+        .window
+        .update(cx, |tree, _, _| tree.natural_height(3))
+        .unwrap();
+    assert_eq!(
+        natural,
+        2. * list::ROW_HEIGHT
+            + list::HEADER_SPACE_ABOVE
+            + list::BOLD_GROUP_ROW_HEIGHT
+            + list::ROW_INSET
+    );
+
+    // While its actions show, on a selected title, the count gives way.
+    let mut acting = bold_with_action();
+    acting.id = "a".into();
+    fixture.load(cx, vec![acting]);
+    assert!(
+        fixture
+            .bounds(cx, "extension-tree-count-0".into())
+            .is_some()
+    );
+    fixture
+        .window
+        .update(cx, |tree, _, cx| assert!(tree.select_item("a", cx)))
+        .unwrap();
+    draw(cx, fixture.window);
+    assert!(
+        fixture
+            .bounds(cx, "extension-tree-count-0".into())
+            .is_none()
+    );
+}
+
+fn bold_with_action() -> TreeItem {
+    let mut group = item(
+        "g",
+        "Staged",
+        TreeItemKind::Group,
+        vec![TreeAction {
+            label: "Unstage All".into(),
+            command: "example.unstage".into(),
+            arguments: CommandArgumentValue::Null,
+            icon: None,
+            menu_only: false,
+            group: None,
+            order: 0.0,
+            show_on_hover: false,
+            toggled: false,
+        }],
+    );
+    group.group_style = knot_protocol::TreeGroupStyle::Bold;
+    group.status_text = Some("1".into());
+    group
 }
 
 #[gpui::test]

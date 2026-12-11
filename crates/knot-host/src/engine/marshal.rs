@@ -1125,6 +1125,14 @@ pub(super) fn tree_item_from_v8<'s>(
             _ => return Err(BoundaryError::Type("invalid tree item kind")),
         },
     };
+    let group_style = match optional_text_property(scope, object, "groupStyle")? {
+        None => TreeGroupStyle::Caps,
+        Some(style) => match style.as_str() {
+            "caps" => TreeGroupStyle::Caps,
+            "bold" => TreeGroupStyle::Bold,
+            _ => return Err(BoundaryError::Type("invalid tree item groupStyle")),
+        },
+    };
     let decoration_color = match optional_text_property(scope, object, "decorationColor")? {
         None => TreeDecorationColor::Label,
         Some(color) => match color.as_str() {
@@ -1148,6 +1156,7 @@ pub(super) fn tree_item_from_v8<'s>(
         command: optional_text_property(scope, object, "command")?,
         arguments: optional_argument_property(scope, object, "arguments")?,
         kind,
+        group_style,
         selectable: flag_property_or(scope, object, "selectable", true)?,
         header: optional_flag_property(scope, object, "header")?,
         muted: optional_flag_property(scope, object, "muted")?,

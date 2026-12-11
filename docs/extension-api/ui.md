@@ -52,7 +52,9 @@ organizes child rows: the native view fetches its children immediately. With
 `collapsibleState: "none"` it shows no disclosure and keeps them visible; with
 `"expanded"` or `"collapsed"` it draws a chevron and toggles on click, Enter, and
 the Left and Right keys when `selectable`, keeping its expansion across
-refreshes. Items carry optional muted text under the label,
+refreshes. Its title is small, uppercase, and muted by default; with
+`groupStyle: "bold"` it is bold in sentence case, and its `statusText` is a
+count pill that gives way to the group's actions while they show. Items carry optional muted text under the label,
 `detail`, an optional `statusText` at the row's top right, an optional plain-text
 `tooltip` shown while the pointer is over the row, and a
 `badge` naming a [color key](languages-and-themes.md#register-a-theme-and-define-colors), such as
@@ -120,7 +122,7 @@ row's `label` may be pieces, `[{ text: "fix " }, { text: "bug", fontWeight: 700,
 color: "text.accent" }]`, each with an optional `color`, `fontWeight`,
 `fontStyle`, `underline`, and `strikethrough`; a selected row drops their
 color. A
-row may be `muted` or `bold`, be a `header`, with a background band and room and a line above it (unless it opens the tree), or be `loading`, which shows the running spinner in place of its icon, and an action `menuOnly` or `showOnHover`. Every
+row may be `muted` or `bold`, be a `header`, a rounded band in `list.header.background` with room above it (unless it opens the tree), or be `loading`, which shows the running spinner in place of its icon, and an action `menuOnly` or `showOnHover`. Every
 tree has speed search: typing on a focused tree highlights and jumps to
 matching loaded rows.
 
