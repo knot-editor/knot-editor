@@ -121,7 +121,7 @@ hover color, room and a line above it), a branch header (`refItem`) for a lone
 repository, bold repository name without status color, chevron-first section
 titles. The work splits into the native tree (2b) and the extension (2c).
 
-### 2b. Native tree pieces for the redesign
+### 2b. Native tree pieces for the redesign 🚧
 
 Deliverables:
 
@@ -130,7 +130,8 @@ Deliverables:
   theme, since a test requires each theme to set every key), becomes rounded
   and inset, and its line goes; consecutive headers keep vertical whitespace
   between them.
-- An opt-in section title look: sentence case, bold, count pill hidden on
+- An opt-in section title look, `groupStyle: "bold"` on a group: sentence
+  case, bold, count pill (its own key, `list.count.background`) hidden on
   hover in favor of the actions, no lines. The welcome surface keeps its
   uppercase titles.
 - `decorationColor: "badge"`, a new tree item option: the resource
@@ -138,7 +139,8 @@ Deliverables:
   without it keep tinted names.
 - `strikethrough` on `TextStyle`, so a label piece can be struck through.
 - Check in the app that `{ file: name }` icons are colored by type; if not,
-  agree how before coding.
+  agree how before coding. They are: language packages define them with a
+  color key.
 - Document the options in the [extension API](../extension-api/ui.md) and
   [semantic UI](../architecture/semantic-ui.md).
 
