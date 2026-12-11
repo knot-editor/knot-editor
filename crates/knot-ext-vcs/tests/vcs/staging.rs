@@ -38,7 +38,7 @@ const TREE: [&str; 8] = [
 /// A repository whose `s.txt` is staged, `a.txt` and `src/b.txt` are edited,
 /// and `new.txt` is untracked, after `prepare` has run on it, shown in the
 /// Changes view of a native window, which prompts need, once its rows are
-/// `rows`.
+/// `rows` in the tree layout.
 fn show(
     prepare: impl FnOnce(&Path),
     rows: &[&str],
@@ -60,10 +60,11 @@ fn show(
     prepare(root);
 
     let product = TestProduct::launch_windowed(knot_ext_vcs::PACKAGES, cx);
+    product.set_setting("vcs.changes.layout", "tree".into(), cx);
     let window = product.active_window(cx);
     window.set_roots(&[&uri(root)], cx);
     let tree = window.tree("vcs.changes.tree", cx);
-    wait_until_eq(cx, |cx| crate::git_rows(&tree, cx), rows);
+    wait_until_eq(cx, |cx| crate::change_rows(&tree, cx), rows);
     (product, window, tree, directory)
 }
 
@@ -148,7 +149,7 @@ fn stage_acts_on_a_file_a_folder_and_a_group(cx: &mut TestAppContext) {
     );
     wait_until_eq(
         cx,
-        |cx| crate::git_rows(&tree, cx),
+        |cx| crate::change_rows(&tree, cx),
         ["Staged", "src", "b.txt", "a.txt", "new.txt", "s.txt"],
     );
 }
@@ -181,7 +182,7 @@ fn unstage_acts_on_a_file_and_a_group(cx: &mut TestAppContext) {
 
     wait_until_eq(
         cx,
-        |cx| crate::git_rows(&tree, cx),
+        |cx| crate::change_rows(&tree, cx),
         [
             "Staged",
             "src",

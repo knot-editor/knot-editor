@@ -15,7 +15,6 @@ export const SHOW_FILE_CHANGES = "vcs.showFileChanges";
 export const OPEN_FILE = "vcs.changes.openFile";
 export const NO_REPOSITORY = "vcs.changes.none";
 export const NO_CHANGES = "vcs.changes.clean";
-export const REF = "vcs.changes.ref";
 export const LOADING = "vcs.changes.loading";
 
 export { nameOf };
@@ -98,35 +97,31 @@ export const changesArguments = (repository: Repository, group: string, file: st
   file,
 });
 
-/** A repository's row, with its ref label (branch and ahead/behind counts) as status text. */
-export function repositoryItem(repository: Repository, loading = false, ref: string | null = null): TreeItem {
+/**
+ * A repository's header, with its ref label (branch and ahead/behind counts)
+ * as status text. One of several collapses over its groups; a lone one heads
+ * the groups that follow it.
+ */
+export function repositoryItem(repository: Repository, lone: boolean, loading = false, ref: string | null = null): TreeItem {
   const name = nameOf(repository.root);
   return {
     id: idOf(["repository", repository.backend, repository.root]),
     label: name === "" ? repository.root : name,
-    icon: { folder: name },
     bold: true,
     header: true,
-    collapsibleState: "expanded",
-    ...(ref === null || ref === "" ? {} : { statusText: ref }),
+    collapsibleState: lone ? "none" : "expanded",
+    ...(lone ? { selectable: false } : {}),
+    ...(ref === null || ref === "" ? {} : { statusText: `⎇ ${ref}` }),
     ...(loading ? { loading } : {}),
   };
 }
-
-/** The header of a window's only repository: its ref label, with no row of its own to collapse. */
-export const refItem = (label: string): TreeItem => ({
-  id: REF,
-  label,
-  icon: "vcs.branch",
-  collapsibleState: "none",
-  selectable: false,
-});
 
 export function groupItem(repository: Repository, group: Group): TreeItem {
   return {
     id: idOf(["group", repository.backend, repository.root, group.id]),
     label: group.label,
     kind: "group",
+    groupStyle: "bold",
     selectable: true,
     statusText: String(group.files.length),
     collapsibleState: "expanded",
@@ -157,16 +152,18 @@ export const noChangesItem = (): TreeItem => ({
   muted: true,
 });
 
-function fileItem(repository: Repository, group: Group, uri: string, detail: string | null): TreeItem {
+/** A file's row: its folder beside the name in the list layout, and a deleted file's name muted and struck through. */
+function fileItem(repository: Repository, group: Group, uri: string, folder: string | null, deleted: boolean): TreeItem {
   const name = nameOf(uri);
   const id = idOf(["file", repository.backend, repository.root, group.id, uri]);
   return {
     id,
-    label: name,
+    label: deleted ? [{ text: name, color: "text.muted", strikethrough: true }] : name,
     icon: { file: name },
     collapsibleState: "none",
     resource: uri,
-    ...(detail === null || detail === "" ? {} : { detail }),
+    decorationColor: "badge",
+    ...(folder === null || folder === "" ? {} : { description: folder }),
     command: SHOW_FILE_CHANGES,
     arguments: changesArguments(repository, group.id, uri),
     actions: [
@@ -212,7 +209,13 @@ function entriesBelow(group: Group, base: string) {
 }
 
 /** The rows of `group` that are directly below the folder `base`: folders first, then files. With `compact`, a folder whose only entry is a folder joins it into one row. */
-export async function folderChildren(repository: Repository, group: Group, base: string, compact: boolean): Promise<TreeItem[]> {
+export async function folderChildren(
+  repository: Repository,
+  group: Group,
+  base: string,
+  compact: boolean,
+  deleted: ReadonlySet<string> = new Set(),
+): Promise<TreeItem[]> {
   const { folders, files } = entriesBelow(group, base);
   const below = async (uri: string): Promise<readonly ChainEntry[]> => {
     const entries = entriesBelow(group, uri);
@@ -228,32 +231,38 @@ export async function folderChildren(repository: Repository, group: Group, base:
     rows.push(folderItem(repository, group, chain.folders, chain.label, (await below(chain.deepest.uri)).length === 0));
   }
   for (const uri of files.sort((left, right) => compare(nameOf(left), nameOf(right)))) {
-    rows.push(fileItem(repository, group, uri, null));
+    rows.push(fileItem(repository, group, uri, null, deleted.has(uri)));
   }
   return rows;
 }
 
-/** Every file of `group` as a flat list ordered by path, each with its directory as detail. */
-export function listChildren(repository: Repository, group: Group): TreeItem[] {
+/** Every file of `group` as a flat list ordered by path, each with its directory as description. */
+export function listChildren(repository: Repository, group: Group, deleted: ReadonlySet<string> = new Set()): TreeItem[] {
   return [...group.files]
     .sort((left, right) => compare(relative(repository.root, left), relative(repository.root, right)))
     .map((uri) => {
       const path = relative(repository.root, uri);
       const cut = path.lastIndexOf("/");
-      return fileItem(repository, group, uri, cut < 0 ? null : path.slice(0, cut));
+      return fileItem(repository, group, uri, cut < 0 ? null : path.slice(0, cut), deleted.has(uri));
     });
 }
 
-/** The rows below `id` for a layout, or null for an ID that names no parent. */
-export async function childrenOf(id: RowId, group: Group | undefined, layout: Layout, compact: boolean): Promise<TreeItem[] | null> {
+/** The rows below `id` for a layout, or null for an ID that names no parent; `deleted` holds the files whose status is deleted. */
+export async function childrenOf(
+  id: RowId,
+  group: Group | undefined,
+  layout: Layout,
+  compact: boolean,
+  deleted: ReadonlySet<string>,
+): Promise<TreeItem[] | null> {
   if (id[0] === "group") {
     if (group === undefined) return [];
     const repository = { backend: id[1], root: id[2] };
-    return layout === "list" ? listChildren(repository, group) : folderChildren(repository, group, repository.root, compact);
+    return layout === "list" ? listChildren(repository, group, deleted) : folderChildren(repository, group, repository.root, compact, deleted);
   }
   if (id[0] === "folder") {
     if (group === undefined) return [];
-    return folderChildren({ backend: id[1], root: id[2] }, group, id[4], compact);
+    return folderChildren({ backend: id[1], root: id[2] }, group, id[4], compact, deleted);
   }
   return null;
 }

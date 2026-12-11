@@ -16,7 +16,6 @@ import {
   noChangesItem,
   noRepositoryItem,
   parseId,
-  refItem,
   repositoryItem,
   type Layout,
 } from "./rows.js";
@@ -96,7 +95,7 @@ export async function registerChanges(deps: ChangesDeps): Promise<Changes> {
 
   const labelOf = (repository: Repository): Promise<string | null> => deps.refLabel(repository).catch(() => null);
 
-  const layout = async (): Promise<Layout> => ((await settings.get(LAYOUT)) === "list" ? "list" : "tree");
+  const layout = async (): Promise<Layout> => ((await settings.get(LAYOUT)) === "tree" ? "tree" : "list");
 
   const compact = async (): Promise<boolean> => (await settings.get(COMPACT_FOLDERS)) ?? true;
 
@@ -125,19 +124,18 @@ export async function registerChanges(deps: ChangesDeps): Promise<Changes> {
           return label;
         }),
       );
-      // A lone repository is a plain header over its groups; several are rows to collapse.
-      if (repositories.length === 1) {
-        const label = labels[0]!;
-        return [...(label === null || label === "" ? [] : [refItem(label)]), ...groupsOf(repositories[0]!)];
-      }
-      return repositories.map((repository, index) => repositoryItem(repository, deps.loading(repository), labels[index]!));
+      // A lone repository's header sits over its groups; several are rows to collapse.
+      if (repositories.length === 1) return [repositoryItem(repositories[0]!, true, false, labels[0]!), ...groupsOf(repositories[0]!)];
+      return repositories.map((repository, index) => repositoryItem(repository, false, deps.loading(repository), labels[index]!));
     }
     loaded.add(parentId);
     const id = parseId(parentId);
     if (id === null) return [];
     if (id[0] === "repository") return groupsOf({ backend: id[1], root: id[2] });
     if (id[0] === "file") return [];
-    return (await childrenOf(id, find({ backend: id[1], root: id[2], group: id[3] }), await layout(), await compact())) ?? [];
+    const repository = { backend: id[1], root: id[2] };
+    const deleted = new Set((deps.snapshot(repository)?.entries ?? []).filter((entry) => entry.status === "deleted").map((entry) => entry.file));
+    return (await childrenOf(id, find({ ...repository, group: id[3] }), await layout(), await compact(), deleted)) ?? [];
   }
 
   /** Asks the rows to be fetched again. */
@@ -177,8 +175,8 @@ export async function registerChanges(deps: ChangesDeps): Promise<Changes> {
   await settings.define({
     key: LAYOUT,
     type: "string",
-    default: "tree",
-    description: "How the Changes view lists files: `tree` for folders, `list` for a flat list.",
+    default: "list",
+    description: "How the Changes view lists files: `list` for a flat list, `tree` for folders.",
   });
   await settings.define({
     key: COMPACT_FOLDERS,

@@ -3,16 +3,15 @@ use gpui::TestAppContext;
 use serde_json::json;
 
 use super::fake::{Repository, uri};
-use super::texts;
+use super::{change_rows, texts};
 use knot::test_support::{CommandOutcome, TestTree, resolved_tempdir, wait_until, wait_until_eq};
 
-const TREE: [&str; 8] = [
+const LIST: [&str; 7] = [
     "Staged",
     "s.txt",
     "Unstaged",
-    "src",
-    "b.txt",
     "a.txt",
+    "b.txt",
     "Untracked",
     "new.txt",
 ];
@@ -48,24 +47,22 @@ fn show(cx: &mut TestAppContext) -> (Repository, TestTree) {
     );
     repository.set_status(&[STAGED, UNSTAGED, UNTRACKED], cx);
     let tree = repository.window.tree("vcs.changes.tree", cx);
-    wait_until_eq(cx, |cx| tree.labels(cx), TREE);
+    wait_until_eq(cx, |cx| change_rows(&tree, cx), LIST);
     (repository, tree)
 }
 
 #[gpui::test]
-fn the_groups_list_their_files_in_folders_and_a_window_without_repository_says_so(
-    cx: &mut TestAppContext,
-) {
+fn the_groups_list_their_files_and_a_window_without_repository_says_so(cx: &mut TestAppContext) {
     let (shown, tree) = show(cx);
     let outside = resolved_tempdir();
     shown.window.set_roots(&[&uri(outside.path())], cx);
     wait_until_eq(cx, |cx| tree.labels(cx), ["No repository"]);
     shown.window.set_roots(&[&uri(shown.root())], cx);
-    wait_until_eq(cx, |cx| tree.labels(cx), TREE);
+    wait_until_eq(cx, |cx| change_rows(&tree, cx), LIST);
 }
 
 #[gpui::test]
-fn the_toggle_switches_between_folders_and_a_flat_list(cx: &mut TestAppContext) {
+fn the_toggle_switches_between_a_flat_list_and_folders(cx: &mut TestAppContext) {
     let (shown, tree) = show(cx);
     let window = &shown.window;
     assert_eq!(
@@ -78,19 +75,20 @@ fn the_toggle_switches_between_folders_and_a_flat_list(cx: &mut TestAppContext) 
     );
     wait_until_eq(
         cx,
-        |cx| tree.labels(cx),
+        |cx| change_rows(&tree, cx),
         [
             "Staged",
             "s.txt",
             "Unstaged",
-            "a.txt",
+            "src",
             "b.txt",
+            "a.txt",
             "Untracked",
             "new.txt",
         ],
     );
     window.run_command("vcs.changes.toggleLayout", cx);
-    wait_until_eq(cx, |cx| tree.labels(cx), TREE);
+    wait_until_eq(cx, |cx| change_rows(&tree, cx), LIST);
 }
 
 #[gpui::test]
@@ -106,13 +104,12 @@ fn a_new_status_moves_the_file_between_groups(cx: &mut TestAppContext) {
     );
     wait_until_eq(
         cx,
-        |cx| tree.labels(cx),
+        |cx| change_rows(&tree, cx),
         [
             "Staged",
             "a.txt",
             "s.txt",
             "Unstaged",
-            "src",
             "b.txt",
             "Untracked",
             "new.txt",
@@ -224,6 +221,7 @@ fn a_chain_of_changed_folders_is_one_row_and_its_action_gets_the_deepest_folder(
     cx: &mut TestAppContext,
 ) {
     let (shown, tree) = show(cx);
+    shown.window.run_command("vcs.changes.toggleLayout", cx);
     std::fs::create_dir_all(shown.root().join("x/y")).unwrap();
     shown.set_status(
         &[

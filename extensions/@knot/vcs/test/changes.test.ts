@@ -6,7 +6,7 @@ import type { TreeItem } from "knot";
 import * as host from "knot/testing";
 import { backendContract, vcs } from "../src/contract.js";
 import { start } from "../src/extension.js";
-import { REF, folderChildren, idOf, listChildren, parseId } from "../src/rows.js";
+import { folderChildren, idOf, listChildren, parseId } from "../src/rows.js";
 import type { Group, GroupAction } from "../src/status.js";
 
 const ROOT = "file:///work";
@@ -101,8 +101,11 @@ async function backend(id: string, answers: Answers, root = ROOT) {
 }
 
 const topRows = (window: ReturnType<typeof host.openWindow>) => host.treeItems(VIEW, window);
-/** The top-level rows of a lone repository, below its ref header. */
-const rootRows = async (window: ReturnType<typeof host.openWindow>) => (await topRows(window)).filter((row) => row.id !== REF);
+const HEADER = idOf(["repository", "one", ROOT]);
+/** The top-level rows of a lone repository, below its header. */
+const rootRows = async (window: ReturnType<typeof host.openWindow>) => (await topRows(window)).filter((row) => row.id !== HEADER);
+/** Shows the folders of the tree layout rather than the default flat list. */
+const treeLayout = () => settings.set("vcs.changes.layout", "tree");
 const labels = (items: TreeItem[]) => items.map((item) => item.label);
 
 const group = (id: string, label: string, files: string[], actions: GroupAction[] = []): Group => ({ id, label, files, actions });
@@ -116,20 +119,23 @@ test("a repository's non-empty groups are the top level, each with its file coun
   assert.deepEqual(labels(rows), ["Unstaged", "Untracked"]);
   assert.deepEqual(rows.map((row) => row.statusText), ["2", "1"]);
   assert.deepEqual(parseId(rows[0]!.id), ["group", "one", ROOT, "unstaged"]);
-  assert.deepEqual(rows.map((row) => [row.kind, row.selectable, row.collapsibleState]), [["group", true, "expanded"], ["group", true, "expanded"]]);
+  assert.deepEqual(rows.map((row) => [row.kind, row.groupStyle, row.selectable, row.collapsibleState]), [["group", "bold", true, "expanded"], ["group", "bold", true, "expanded"]]);
 });
 
-test("a lone repository is a plain ref header over its groups, refreshed when the ref changes", async () => {
+test("a lone repository is a header over its groups that does not collapse, its ref refreshed when it changes", async () => {
   const window = host.openWindow({ roots: [ROOT] });
   const answers: Answers = { groups: [group("unstaged", "Unstaged", [`${ROOT}/a.txt`])], ref: "main ↑1" };
   await backend("one", answers);
   const [header, ...others] = await topRows(window);
-  assert.deepEqual([header!.id, header!.label, header!.collapsibleState, header!.selectable], [REF, "main ↑1", "none", false]);
+  assert.deepEqual(
+    [header!.id, header!.label, header!.header, header!.bold, header!.icon, header!.collapsibleState, header!.selectable, header!.statusText],
+    [HEADER, "work", true, true, undefined, "none", false, "⎇ main ↑1"],
+  );
   assert.deepEqual(labels(others), ["Unstaged"]);
   answers.ref = "dev";
   await (await vcs.client()).changed({ backend: "one", repository: ROOT });
   await settle();
-  assert.equal((await topRows(window))[0]!.label, "dev");
+  assert.equal((await topRows(window))[0]!.statusText, "⎇ dev");
 });
 
 test("a window without a repository shows one row, and a clean repository says so", async () => {
@@ -166,8 +172,7 @@ test("several repositories are rows named after their roots, with their groups u
   assert.ok(rows.length >= 2);
   const first = rows[0]!;
   assert.equal(first.label, "work");
-  assert.equal(first.collapsibleState, "expanded");
-  assert.equal(first.statusText, "main");
+  assert.deepEqual([first.header, first.icon, first.collapsibleState, first.statusText], [true, undefined, "expanded", "⎇ main"]);
   assert.deepEqual(labels(await host.treeItems(VIEW, window, first.id)), ["Unstaged"]);
 });
 
@@ -207,6 +212,7 @@ test("nothing joins with compact folders off", async () => {
   assert.deepEqual(labels(await folderChildren(REPOSITORY, unstaged, ROOT, false)), ["src"]);
   const window = host.openWindow({ roots: [ROOT] });
   await backend("one", { groups: [unstaged] });
+  await treeLayout();
   await settings.set("vcs.changes.compactFolders", false);
   const [groupRow] = await rootRows(window);
   assert.deepEqual(labels(await host.treeItems(VIEW, window, groupRow!.id)), ["src"]);
@@ -217,16 +223,32 @@ test("nothing joins with compact folders off", async () => {
 test("groups and repositories never join", async () => {
   const window = host.openWindow({ roots: [ROOT] });
   await backend("one", { groups: [group("unstaged", "Unstaged", [`${ROOT}/a/b/c.rs`])] });
+  await treeLayout();
   const [groupRow] = await rootRows(window);
   assert.equal(groupRow!.label, "Unstaged");
   assert.deepEqual(labels(await host.treeItems(VIEW, window, groupRow!.id)), ["a/b"]);
 });
 
-test("the list layout is one ordered list, each file with its directory as detail", () => {
+test("the list layout is one ordered list, each file with its directory beside it and its status color only on the badge", () => {
   const unstaged = group("unstaged", "Unstaged", [`${ROOT}/z.txt`, `${ROOT}/src/b%20c.rs`, `${ROOT}/src/a.rs`]);
   const rows = listChildren(REPOSITORY, unstaged);
   assert.deepEqual(labels(rows), ["a.rs", "b c.rs", "z.txt"]);
-  assert.deepEqual(rows.map((row) => row.detail), ["src", "src", undefined]);
+  assert.deepEqual(rows.map((row) => [row.description, row.detail]), [["src", undefined], ["src", undefined], [undefined, undefined]]);
+  assert.deepEqual(rows.map((row) => row.decorationColor), ["badge", "badge", "badge"]);
+});
+
+test("a deleted file's name is muted and struck through in either layout", async () => {
+  const window = host.openWindow({ roots: [ROOT] });
+  const files = [`${ROOT}/gone.txt`, `${ROOT}/kept.txt`];
+  await backend("one", {
+    groups: [group("unstaged", "Unstaged", files)],
+    files: [{ file: files[0]!, status: "deleted" }, { file: files[1]!, status: "modified" }],
+  });
+  const [groupRow] = await rootRows(window);
+  const struck = [[{ text: "gone.txt", color: "text.muted", strikethrough: true }], "kept.txt"];
+  assert.deepEqual(labels(await host.treeItems(VIEW, window, groupRow!.id)), struck);
+  await treeLayout();
+  assert.deepEqual(labels(await host.treeItems(VIEW, window, groupRow!.id)), struck);
 });
 
 test("a file row carries its resource, ID, activation, and the actions of the backend then the menu", async () => {
@@ -251,6 +273,7 @@ test("group and folder rows run the actions meant for them with the repository r
   const window = host.openWindow({ roots: [ROOT] });
   const unstaged = group("unstaged", "Unstaged", [`${ROOT}/src/a.rs`], [{ ...STAGE, on: ["file", "folder"] }, { label: "Stage All", command: "git.stage", on: ["group"] as const }]);
   await backend("one", { groups: [unstaged] });
+  await treeLayout();
   const [header] = await rootRows(window);
   assert.deepEqual(header!.actions!.map((action) => action.label), ["Stage All"]);
   assert.deepEqual(header!.actions![0]!.arguments, { repository: ROOT, group: "unstaged", path: ROOT });
@@ -262,12 +285,12 @@ test("the layout setting switches the rows of a group, and the toggle command fl
   const window = host.openWindow({ roots: [ROOT] });
   await backend("one", { groups: [group("unstaged", "Unstaged", [`${ROOT}/src/a.rs`])] });
   const [header] = await rootRows(window);
-  assert.deepEqual(labels(await host.treeItems(VIEW, window, header!.id)), ["src"]);
-  assert.equal(await host.run("vcs.changes.toggleLayout"), "completed");
-  assert.equal(await settings.get("vcs.changes.layout"), "list");
   assert.deepEqual(labels(await host.treeItems(VIEW, window, header!.id)), ["a.rs"]);
-  await host.run("vcs.changes.toggleLayout");
+  assert.equal(await host.run("vcs.changes.toggleLayout"), "completed");
   assert.equal(await settings.get("vcs.changes.layout"), "tree");
+  assert.deepEqual(labels(await host.treeItems(VIEW, window, header!.id)), ["src"]);
+  await host.run("vcs.changes.toggleLayout");
+  assert.equal(await settings.get("vcs.changes.layout"), "list");
 });
 
 test("the view is invalidated when a snapshot arrives, and shows what the backend then reports", async () => {

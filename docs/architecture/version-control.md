@@ -130,28 +130,30 @@ action that waits on `changed` runs.
 
 The `vcs.changes` layout tool window, titled Changes, sits at `leftTop` after the
 Explorer. It holds the embedded `vcs.changes.tree` over the [commit panel](#commit-panel),
-and its toolbar toggles the layout and opens the output. The tree covers the known repositories that cover the window's roots. One
-repository is a plain header with the backend's ref label (`main ↑1↓2`) over its
-groups; several are expanded rows named after their roots, with the label as
-status text. Groups are collapsible section titles, and the labels refresh when a
-ref changes. A window with none shows a "No repository" row. Each new status snapshot invalidates the view, and row IDs (repository,
+and its toolbar toggles the layout and opens the output. The tree covers the known repositories that cover the window's roots. Each
+repository is a `header` row named after its root, with the backend's ref label
+as status text (`⎇ main ↑1↓2`), refreshed when the ref changes. One repository's
+header does not collapse and sits over its groups; several are expanded rows
+holding theirs. Groups are collapsible section titles in the `bold` group style. A window with none shows a "No repository" row. Each new status snapshot invalidates the view, and row IDs (repository,
 group, path) are stable, so selection and expansion survive.
 
-While a repository's status is being pulled, its row shows the running spinner
-in place of its icon (`loading`); a single repository with no snapshot yet shows
+While one of several repositories' status is being pulled, its row shows the
+running spinner (`loading`); a single repository with no snapshot yet shows
 a "Loading changes…" row instead, so a slow repository does not look empty.
 
 The backend's `status` answer is `{ files, groups }`. `groups` are ordered
 `{ id, label, files, actions }`, with `files` as file URIs; a file can be in
 several groups, and order and membership are the backend's. The view lists only
-non-empty groups, with the file count as status text. In tree layout, files sit
-in folder rows shaped like the explorer's, expanded by default, and a chain of
-folders that each hold only one changed folder is one row for the deepest
-folder, labelled with the joined path (`vcs.changes.compactFolders`); in list layout, a
-file's directory below the repository is its detail text. The header button
-toggles `vcs.changes.layout` (`tree` or `list`). File rows carry `resource`, so
-they drag into the editor and take the [status decorations](#file-status); the
-view sets no status of its own. An untracked folder that Git lists as one entry is
+non-empty groups, with the file count as status text. In list layout, the
+default, a file's directory below the repository is its description. In tree
+layout, files sit in folder rows shaped like the explorer's, expanded by
+default, and a chain of folders that each hold only one changed folder is one
+row for the deepest folder, labelled with the joined path
+(`vcs.changes.compactFolders`). The header button toggles `vcs.changes.layout`
+(`list` or `tree`). File rows carry `resource`, so they drag into the editor and
+take the [status decorations](#file-status), colored on the badge alone
+(`decorationColor: "badge"`); a file whose status is deleted has its name muted
+and struck through. The view sets no status of its own. An untracked folder that Git lists as one entry is
 a row with no children.
 
 An action is `{ label, icon?, command, on, menuOnly?, showOnHover? }`: `command`

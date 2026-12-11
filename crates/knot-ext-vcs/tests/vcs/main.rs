@@ -34,8 +34,8 @@ pub(crate) fn texts(
     vec![(original.text, modified.text)]
 }
 
-/// The rows of the Changes tree of a real repository below its branch header.
-pub(crate) fn git_rows(
+/// The rows of the Changes tree of a lone repository, below its header.
+pub(crate) fn change_rows(
     tree: &knot::test_support::TestTree,
     cx: &mut gpui::TestAppContext,
 ) -> Vec<String> {

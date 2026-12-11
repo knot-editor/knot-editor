@@ -131,7 +131,7 @@ way to their actions; `decorationColor: "badge"` keeps a row's label color;
 already colored by type. See the [extension API](../extension-api/ui.md) and
 [semantic UI](../architecture/semantic-ui.md).
 
-### 2c. Changes view on the new tree pieces
+### 2c. Changes view on the new tree pieces 🚧
 
 Deliverables: a lone repository uses `repositoryItem` with
 `collapsibleState: "none"`, and `refItem` goes; the ref label gains `⎇`;

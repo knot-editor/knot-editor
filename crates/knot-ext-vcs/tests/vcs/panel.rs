@@ -14,7 +14,7 @@ fn show(cx: &mut TestAppContext) -> (Repository, knot::test_support::TestTree) {
     repository.set_status(&[("Staged", &[("a.txt", "modified")])], cx);
     let window = &repository.window;
     let tree = window.tree("vcs.changes.tree", cx);
-    wait_until_eq(cx, |cx| tree.labels(cx), ["Staged", "a.txt"]);
+    wait_until_eq(cx, |cx| crate::change_rows(&tree, cx), ["Staged", "a.txt"]);
     wait_until_eq(cx, |cx| window.tool_editors(TOOL, cx).len(), 1);
     (repository, tree)
 }
