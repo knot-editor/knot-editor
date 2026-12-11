@@ -2075,6 +2075,9 @@ impl Render for TreeView {
                             .into_any_element(),
                         ));
                     }
+                    // The buttons come before the badge, which keeps its
+                    // place when they show.
+                    row = row.children(count_pill).children(trailing);
                     if let Some(decoration) = &decoration {
                         if let Some(badge) = &decoration.badge {
                             let tint = decoration.color.clone().filter(|_| !is_selected);
@@ -2111,6 +2114,7 @@ impl Render for TreeView {
                     if let Some(badge) = &item.badge {
                         row = row.child(first_line(
                             div()
+                                .debug_selector(move || format!("extension-tree-badge-{index}"))
                                 .size(crate::app::zoom::rems(tokens::list::BADGE_SIZE))
                                 .flex_shrink_0()
                                 .rounded_full()
@@ -2124,14 +2128,11 @@ impl Render for TreeView {
                     // prepaint and paint would paint what was never laid out.
                     let hover_id = item.id.clone();
                     let hover_entity = entity.clone();
-                    row =
-                        row.children(count_pill)
-                            .children(trailing)
-                            .on_hover(move |over, _, cx| {
-                                hover_entity.update(cx, |tree, cx| {
-                                    tree.set_hovered(&hover_id, *over, cx);
-                                });
-                            });
+                    row = row.on_hover(move |over, _, cx| {
+                        hover_entity.update(cx, |tree, cx| {
+                            tree.set_hovered(&hover_id, *over, cx);
+                        });
+                    });
                     // The row is inset from the list's edges, so its rounded
                     // selection and hover float inside the card.
                     let caps_space =

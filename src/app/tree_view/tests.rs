@@ -1601,9 +1601,12 @@ fn a_hover_only_action_stays_an_inline_action(cx: &mut TestAppContext) {
         show_on_hover: true,
         toggled: false,
     }];
+    row.badge = Some("warning".into());
     let mut title = bold_with_action();
     title.actions[0].show_on_hover = true;
     fixture.load(cx, vec![row, title]);
+    let badge = fixture.bounds(cx, "extension-tree-badge-0".into());
+    assert!(badge.is_some());
     // Only its button's presence depends on the pointer, so keyboard action
     // navigation still reaches it.
     fixture
@@ -1627,6 +1630,8 @@ fn a_hover_only_action_stays_an_inline_action(cx: &mut TestAppContext) {
         draw(cx, fixture.window);
         if id == "row" {
             assert!(shown(&fixture, cx, "extension-tree-action-0-0"));
+            // The badge at the end keeps its place.
+            assert_eq!(fixture.bounds(cx, "extension-tree-badge-0".into()), badge);
         } else if over {
             assert!(!shown(&fixture, cx, "extension-tree-action-0-0"));
             assert!(shown(&fixture, cx, "extension-tree-action-1-0"));
