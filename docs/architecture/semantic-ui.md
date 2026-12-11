@@ -629,7 +629,10 @@ Open Recent (`workspace.open-recent`, cmd-E, optional `{ tab }`) is a separate
 picker with Search Everywhere's rows over two tabs: This Project, the recent
 files under the window's roots, and All Projects, every recent file, newest
 first. `workspace.open-recent-all` (cmd-shift-E) starts it on All Projects.
-Files that no longer exist are dropped and forgotten.
+Files that no longer exist are dropped and forgotten. All Projects rows end
+with the badge of the project owning the file, from the `projects` contract of
+`@knot/projects`; without a provider they show none, and This Project rows never
+do.
 
 The matcher serves every list that filters by a typed query. Its styles
 (`prefix`, `substring`, `flex`, `orderless`) are the user's ordered

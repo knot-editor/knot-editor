@@ -83,7 +83,7 @@ and [decisions](../decisions/bundled-packages.md#bundled-project-registry).
 Only the owner policy and provider replacement are tested; the `serve` wiring
 in `main.ts` is not exercised by the test host.
 
-### 4. Open Recent badges
+### 4. 🚧 Open Recent badges
 
 Deliverable: All Projects rows carry their owner's badge; This Project rows
 carry none.

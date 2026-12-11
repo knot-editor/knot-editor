@@ -3,6 +3,7 @@
 // Files that no longer exist are dropped and forgotten.
 import { history, homeUri } from "knot";
 import type { PickerRow } from "knot";
+import { projects } from "@knot/projects";
 import { HISTORY, decoded, existing, parentOf, rootOf } from "./recent.js";
 import { rootName, rowFor } from "./rows.js";
 
@@ -20,17 +21,32 @@ function tilde(directory: string): string {
   return directory.startsWith(`${home}/`) ? `~${directory.slice(home.length)}` : directory;
 }
 
-function rowOf(uri: string, roots: readonly string[], labelled: boolean): PickerRow {
+type Badge = NonNullable<PickerRow["badge"]>;
+
+/** The rows of a file: one for each tab it shows in, so that only the All
+ * Projects row carries the badge of the project owning the file. */
+function rowsOf(uri: string, roots: readonly string[], labelled: boolean, badge: Badge | null): PickerRow[] {
   const root = rootOf(roots, uri);
   const name = decoded(uri.slice(uri.lastIndexOf("/") + 1));
+  const badged = (row: PickerRow, tabs: string[]): PickerRow => ({ ...row, tabs, ...(badge === null ? {} : { badge }) });
   if (root !== undefined) {
     const path = decoded(uri.slice(root.replace(/\/+$/, "").length + 1));
     const row = rowFor({ uri, directory: root, path, name, ranges: [] }, labelled ? rootName(root) : null);
-    return { ...row, tabs: [PROJECT_TAB.id, ALL_TAB.id] };
+    return [{ ...row, tabs: [PROJECT_TAB.id] }, badged(row, [ALL_TAB.id])];
   }
   const directory = tilde(decoded(parentOf(uri).replace(SCHEME, "")));
   const path = directory === "" ? name : `${directory}/${name}`;
-  return { ...rowFor({ uri, directory, path, name, ranges: [] }, null), tabs: [ALL_TAB.id] };
+  return [badged(rowFor({ uri, directory, path, name, ranges: [] }, null), [ALL_TAB.id])];
+}
+
+/** The badge of the project owning each file, or none without `@knot/projects`. */
+async function badgesOf(uris: readonly string[]): Promise<(Badge | null)[]> {
+  try {
+    return (await (await projects.client()).owners([...uris])).map((owner) => owner?.badge ?? null);
+  } catch (error) {
+    if ((error as { code?: string }).code === "ContractNotFound") return uris.map(() => null);
+    throw error;
+  }
 }
 
 /** The rows of the recent files that still exist, forgetting the others. */
@@ -38,7 +54,9 @@ export async function recentRows(roots: readonly string[]): Promise<PickerRow[]>
   const recorded = await history.recent(HISTORY);
   const present = await existing(recorded, roots);
   await Promise.all(recorded.filter((uri) => !present.has(uri)).map((uri) => history.forget(HISTORY, uri)));
-  return recorded.filter((uri) => present.has(uri)).map((uri) => rowOf(uri, roots, roots.length > 1));
+  const uris = recorded.filter((uri) => present.has(uri));
+  const badges = await badgesOf(uris);
+  return uris.flatMap((uri, index) => rowsOf(uri, roots, roots.length > 1, badges[index] ?? null));
 }
 
 /** Empties the list of recent files. */

@@ -1,5 +1,5 @@
 {
   "extends": "../../../scripts/extensions/tsconfig.base.json",
   "compilerOptions": { "rootDir": "src", "outDir": "dist" },
-  "include": ["src", "../welcome/src/provider.d.ts"]
+  "include": ["src", "../welcome/src/provider.d.ts", "../projects/src/owners.d.ts"]
 }

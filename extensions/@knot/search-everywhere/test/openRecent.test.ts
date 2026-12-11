@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 import type { JsonValue, PickerRow } from "knot";
 import * as host from "knot/testing";
+import { projects } from "@knot/projects";
 import { CLEAR_RECENT_COMMAND, OPEN_RECENT_ALL_COMMAND, OPEN_RECENT_COMMAND, start } from "../src/extension.js";
 
 const ROOT = "file:///work/app";
@@ -29,7 +30,7 @@ async function shown(command = OPEN_RECENT_COMMAND, argument: JsonValue = null):
 }
 
 async function rows() {
-  return (await shown()).items ?? [];
+  return ((await shown()).items ?? []).filter((row) => row.tabs?.includes("all"));
 }
 
 const inTab = (items: readonly PickerRow[], tab: string) =>
@@ -131,7 +132,8 @@ test("This Project lists the files under the roots and All Projects lists all", 
   await activate(`${ROOT}/src/c.ts`);
 
   const items = await rows();
-  assert.deepEqual(inTab(items, "project"), ["c.ts", "a.ts"]);
+  const all = (await shown()).items ?? [];
+  assert.deepEqual(inTab(all, "project"), ["c.ts", "a.ts"]);
   assert.deepEqual(inTab(items, "all"), ["c.ts", "x.ts", "a.ts"]);
 });
 
@@ -148,4 +150,29 @@ test("a file under the home directory shows it as ~", async () => {
   await activate("file:///elsewhere/my%20dir/x.ts");
 
   assert.deepEqual((await rows()).map((row) => row.description), ["~/my dir"]);
+});
+
+const ALPHA = { id: "a", name: "Alpha", badge: { text: "AL", color: "project.color2" } };
+
+async function serveOwners(owned: (uri: string) => typeof ALPHA | null) {
+  await projects.serve({ owners: (uris) => uris.map(owned) });
+}
+
+test("All Projects rows carry the badge of their owner and This Project rows none", async () => {
+  await serveOwners((uri) => (uri.startsWith(ROOT) ? ALPHA : null));
+  await activate(`${ROOT}/a.ts`);
+  await activate("file:///elsewhere/my%20dir/x.ts");
+
+  const options = await shown();
+  assert.equal((options as { badgeSide?: string }).badgeSide, "end");
+  const items = options.items ?? [];
+  const byTab = (tab: string) => items.filter((row) => row.tabs?.includes(tab)).map((row) => [row.label, row.badge ?? null]);
+  assert.deepEqual(byTab("all"), [["x.ts", null], ["a.ts", ALPHA.badge]]);
+  assert.deepEqual(byTab("project"), [["a.ts", null]]);
+});
+
+test("rows have no badge without a projects provider", async () => {
+  await activate(`${ROOT}/a.ts`);
+
+  assert.deepEqual((await shown()).items?.map((row) => row.badge ?? null), [null, null]);
 });

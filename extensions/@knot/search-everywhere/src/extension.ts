@@ -51,6 +51,7 @@ async function openRecent({ target, arguments: argument }: CommandContext) {
     title: "Open Recent",
     items,
     tabs: RECENT_TABS,
+    badgeSide: "end",
     ...(initialTab === undefined ? {} : { initialTab }),
   });
   if (result.kind === "selected") await documents.open(result.id);
