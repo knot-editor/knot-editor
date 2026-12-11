@@ -53,3 +53,15 @@ test("picker rows carry the text, file and line, and the mark's name in their ca
   ]);
   assert.deepEqual(rows[0]!.actions, ["remove"]);
 });
+
+test("only the Other bookmarks carry their owner's badge", () => {
+  const badge = { text: "EL", color: "#123456" };
+  const badges = new Map([["file:///elsewhere/c.txt", badge], ["file:///work/b.txt", { text: "WK", color: "#654321" }]]);
+  const [file] = childRows(list, null, roots, "group:other", badges);
+  assert.deepEqual(file!.pill, badge);
+  assert.equal(childRows(list, null, roots, "group:workspace", badges)[0]!.pill, undefined);
+  const rows = pickerRows(list, "file:///work/a.txt", roots, badges);
+  assert.deepEqual(rows.map((row) => row.badge), [undefined, undefined, badge]);
+  assert.equal(childRows(list, null, roots, "group:other")[0]!.pill, undefined);
+  assert.equal(pickerRows(list, null, roots)[2]!.badge, undefined);
+});

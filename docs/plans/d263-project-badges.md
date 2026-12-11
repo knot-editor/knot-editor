@@ -95,7 +95,7 @@ test sets loading Search Everywhere install `@knot/projects`.
 Welcome section rows accept a `pill`; Recent Projects sends the project's badge
 instead of a folder icon; see [workbench](../architecture/workbench-and-lifecycle.md).
 
-### 6. Bookmarks badges under Other
+### 6. 🚧 Bookmarks badges under Other
 
 Deliverable: in the Other group, file rows of the tool window and bookmark rows
 of the picker show the owning project's badge.

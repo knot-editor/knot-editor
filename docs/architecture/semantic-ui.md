@@ -460,7 +460,8 @@ activating a row moves the caret there.
 The bundled `@knot/bookmarks` package keeps line bookmarks in one storage
 record and follows open documents with native marks, painting each as a gutter
 dot contribution. Its tool window and picker split them into the window's
-current file, files under its roots, and the rest.
+current file, files under its roots, and the rest, which show the badge of
+the project owning each file (the picker opens with `badgeSide: "end"`).
 
 ## Running controls
 

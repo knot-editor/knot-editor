@@ -19,7 +19,10 @@ fn uri(path: &std::path::Path) -> String {
 fn show(text: &str, cx: &mut TestAppContext) -> (TestProduct, TestWindow, tempfile::TempDir) {
     let directory = tempfile::tempdir().unwrap();
     std::fs::write(directory.path().join("file.txt"), text).unwrap();
-    let product = TestProduct::launch_windowed(only(&["@knot/bookmarks"]), cx);
+    let product = TestProduct::launch_windowed(
+        only(&["@knot/bookmarks", "@knot/projects", "@knot/welcome"]),
+        cx,
+    );
     let window = product.active_window(cx);
     window.tree(VIEW, cx);
     window.set_roots(&[&uri(directory.path())], cx);
@@ -178,7 +181,8 @@ fn a_shorter_file_clamps_a_bookmark_to_its_last_line(cx: &mut TestAppContext) {
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("file.txt");
     std::fs::write(&path, "one\ntwo\nthree").unwrap();
-    let product = TestProduct::launch_windowed(only(&[OWNER]), cx);
+    let product =
+        TestProduct::launch_windowed(only(&[OWNER, "@knot/projects", "@knot/welcome"]), cx);
     product.write_record(
         OWNER,
         "bookmarks",
@@ -199,7 +203,10 @@ fn a_shorter_file_clamps_a_bookmark_to_its_last_line(cx: &mut TestAppContext) {
 fn a_renamed_file_keeps_its_bookmark(cx: &mut TestAppContext) {
     let directory = tempfile::tempdir().unwrap();
     std::fs::write(directory.path().join("file.txt"), "one\ntwo\nthree\n").unwrap();
-    let product = TestProduct::launch_windowed(only(&[OWNER, "@knot/explorer"]), cx);
+    let product = TestProduct::launch_windowed(
+        only(&[OWNER, "@knot/explorer", "@knot/projects", "@knot/welcome"]),
+        cx,
+    );
     let window = product.active_window(cx);
     window.tree(VIEW, cx);
     window.set_roots(&[&uri(directory.path())], cx);
@@ -257,7 +264,8 @@ fn seeded(
     std::fs::write(&a, "one\ntwo\nthree\n").unwrap();
     std::fs::write(&b, "x\ny\nz\n").unwrap();
     std::fs::write(&c, "c\n").unwrap();
-    let product = TestProduct::launch_windowed(only(&[OWNER]), cx);
+    let product =
+        TestProduct::launch_windowed(only(&[OWNER, "@knot/projects", "@knot/welcome"]), cx);
     product.write_record(
         OWNER,
         "bookmarks",

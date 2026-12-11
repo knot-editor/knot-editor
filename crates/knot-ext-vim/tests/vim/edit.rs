@@ -35,8 +35,8 @@ fn packages(with_files: bool) -> &'static [knot_bundled::BundledSource] {
     let mut packages = knot_ext_vim::PACKAGES.to_vec();
     packages.extend(knot_ext_workbench::PACKAGES.iter().filter(|package| {
         package.manifest.contains("\"name\": \"@knot/bookmarks\"")
-            || (with_files && package.manifest.contains("\"name\": \"@knot/welcome\""))
-            || (with_files && package.manifest.contains("\"name\": \"@knot/projects\""))
+            || package.manifest.contains("\"name\": \"@knot/projects\"")
+            || package.manifest.contains("\"name\": \"@knot/welcome\"")
             || (with_files
                 && package
                     .manifest

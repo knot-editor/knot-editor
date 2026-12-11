@@ -190,8 +190,8 @@ touches.
   Vim patterns translated to its syntax; Ex commands over generic document and
   file primitives.
 - [Bookmarks](decisions/bundled-packages.md#bookmarks): line bookmarks as marks
-  and gutter contributions in a package; categories by current file and roots
-  until D263; a tool window beside the picker; Vim letter marks as named
+  and gutter contributions in a package; categories by current file and roots,
+  Other bookmarks badged by project; a tool window beside the picker; Vim letter marks as named
   bookmarks, local for buffers without a file.
 - [Bundled explorer](decisions/bundled-packages.md#bundled-explorer): public
   API only, every gap closed generally; the taken item stays in the extension;

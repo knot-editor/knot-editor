@@ -121,8 +121,8 @@ while its file is open, and a storage record otherwise, so a bookmark follows
 edits and returns when its file opens again. A tool window beside the picker
 serves browsing a list that stays visible, and the picker serves quick jumps
 with a preview. Both group bookmarks by the window's current file, files under
-its roots, and the rest, because bookmarks carry no project identity until
-[D263](../roadmap.md) tells a package which project owns a file. Vim's letter
+its roots, and the rest, not per project: the rest show the badge of the
+project owning their file, from `@knot/projects` when installed. Vim's letter
 marks are stored as named bookmarks, lowercase unique per file and uppercase
 global as in Vim, so one list holds every kind.
 

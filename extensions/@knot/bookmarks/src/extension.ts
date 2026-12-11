@@ -1,12 +1,13 @@
 // The bundled bookmarks. A bookmark of an open file is a native mark that
 // follows edits, painted as a dot in the gutter; a deletion of its text drops
 // it. Commands toggle, remove, open, and step between bookmarks.
+import { projects } from "@knot/projects";
 import { commands, documents, files, icons, keymaps, storage, windows, workbench, workspaces } from "knot";
 import type { Buffer, BufferChange, CommandContext, ContributionCommand, DocumentId, DocumentInfo, EditorContribution, EditorViewState, Mark, ViewRegistration, ViewTarget, WindowTarget } from "knot";
 import { defineColors, MARKER_COLOR } from "./colors.js";
 import { bookmarks as contract } from "./contract.js";
 import { applyRead, categorize, clampColumn, clampLine, follow, fromRecord, inFile, isGlobalName, moveFile, neighbor, offsetInText, place, RECORD_KEY, reread, restoreSaved, sameIdentity, toRecord, UNKNOWN_LINES, type Bookmark, type Category, type Lines, type Placement, type Read, type Span } from "./model.js";
-import { childRows, parentIds, PICKER_REMOVE, PICKER_SECTIONS, pickerRows, REMOVE_ICON, VIEW_ID } from "./rows.js";
+import { childRows, parentIds, PICKER_REMOVE, PICKER_SECTIONS, pickerRows, REMOVE_ICON, VIEW_ID, type Badges } from "./rows.js";
 
 export const TOGGLE = "bookmarks.toggle";
 export const NEXT = "bookmarks.next";
@@ -353,6 +354,20 @@ async function removeId(id: string | null) {
   await exclusive(document, () => removeFrom(document, bookmark.id));
 }
 
+/** The badges of the projects owning the files of the bookmarks the window
+ * lists under Other bookmarks; none without `@knot/projects`. */
+async function badgesOf(currentUri: string | null, roots: readonly string[]): Promise<Badges> {
+  const uris = [...new Set(categorize(bookmarks, currentUri, roots).other.map((bookmark) => bookmark.uri))];
+  if (uris.length === 0) return new Map();
+  try {
+    const owners = await (await projects.client()).owners(uris);
+    return new Map(uris.flatMap((uri, index) => (owners[index] === null || owners[index] === undefined ? [] : [[uri, owners[index]!.badge] as const])));
+  } catch (error) {
+    if (code(error) === "ContractNotFound") return new Map();
+    throw error;
+  }
+}
+
 /** What a window lists: the file of its status editor (the focused editor,
  * else the last focused one while its tab is shown) and its roots. */
 async function viewOf(window: WindowTarget) {
@@ -472,7 +487,8 @@ async function show(context: CommandContext) {
       title: "Bookmarks",
       query,
       sections: PICKER_SECTIONS,
-      items: pickerRows(bookmarks, currentUri, roots),
+      badgeSide: "end",
+      items: pickerRows(bookmarks, currentUri, roots, await badgesOf(currentUri, roots)),
       actions: [{ id: PICKER_REMOVE, label: "Remove" }],
       onHighlight: async (id) => {
         if (id !== null) await preview(window, id, origin);
@@ -504,7 +520,7 @@ async function registerView(): Promise<ViewRegistration> {
       provider: {
         async getChildren(parentId, context) {
           const { currentUri, roots } = await viewOf(context.window);
-          return childRows(bookmarks, currentUri, roots, parentId);
+          return childRows(bookmarks, currentUri, roots, parentId, await badgesOf(currentUri, roots));
         },
       },
     },

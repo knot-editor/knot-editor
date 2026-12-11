@@ -21,6 +21,10 @@ const TITLES: Record<Category, string> = {
 /** Whether a category's bookmarks sit under a row per file. */
 const byFile = (category: Category) => category !== "current";
 
+/** The badge of the project owning each file, by file URI; a file with no
+ * owner has no entry. */
+export type Badges = ReadonlyMap<string, { text: string; color: string }>;
+
 /** The last path segment of a file URI, decoded. */
 export function fileName(uri: string): string {
   const last = uri.slice(uri.lastIndexOf("/") + 1);
@@ -44,9 +48,17 @@ function lineRow(bookmark: Bookmark): TreeItem {
   };
 }
 
-function fileRow(category: Category, uri: string): TreeItem {
+function fileRow(category: Category, uri: string, badges: Badges): TreeItem {
   const name = fileName(uri);
-  return { id: `${FILE}${category}:${uri}`, label: name, tooltip: uri, icon: { file: name }, collapsibleState: "expanded" };
+  const pill = category === "other" ? badges.get(uri) : undefined;
+  return {
+    id: `${FILE}${category}:${uri}`,
+    label: name,
+    tooltip: uri,
+    icon: { file: name },
+    ...(pill === undefined ? {} : { pill }),
+    collapsibleState: "expanded",
+  };
 }
 
 function groupRow(category: Category): TreeItem {
@@ -71,12 +83,14 @@ export function parentIds(list: readonly Bookmark[]): string[] {
 }
 
 /** The rows below `parentId` (null for the top level) for `list` as a window
- * showing `currentUri` with `roots` sees it. */
+ * showing `currentUri` with `roots` sees it. The file rows under Other bookmarks
+ * carry their owner's badge. */
 export function childRows(
   list: readonly Bookmark[],
   currentUri: string | null,
   roots: readonly string[],
   parentId: string | null,
+  badges: Badges = new Map(),
 ): TreeItem[] {
   const categories = categorize(list, currentUri, roots);
   if (parentId === null) {
@@ -89,7 +103,7 @@ export function childRows(
     const members = categories[category] ?? [];
     if (!byFile(category)) return members.map(lineRow);
     const uris = [...new Set(members.map((bookmark) => bookmark.uri))];
-    return uris.map((uri) => fileRow(category, uri));
+    return uris.map((uri) => fileRow(category, uri, badges));
   }
   if (parentId.startsWith(FILE)) {
     const rest = parentId.slice(FILE.length);
@@ -107,18 +121,21 @@ export const PICKER_SECTIONS: PickerSection[] = (Object.keys(TITLES) as Category
 export const PICKER_REMOVE = "remove";
 
 /** The picker's rows: the line's text, the file and line, and the name of a
- * Vim mark, in the section of the bookmark's category. */
-export function pickerRows(list: readonly Bookmark[], currentUri: string | null, roots: readonly string[]): PickerRow[] {
+ * Vim mark, in the section of the bookmark's category. Bookmarks under Other
+ * carry their owner's badge. */
+export function pickerRows(list: readonly Bookmark[], currentUri: string | null, roots: readonly string[], badges: Badges = new Map()): PickerRow[] {
   const categories = categorize(list, currentUri, roots);
   return (Object.keys(categories) as Category[]).flatMap((category) =>
     categories[category].map((bookmark) => {
       const text = bookmark.text.trim();
+      const badge = category === "other" ? badges.get(bookmark.uri) : undefined;
       return {
         id: bookmark.id,
         label: text === "" ? `Line ${bookmark.line + 1}` : text,
         description: `${fileName(bookmark.uri)}:${bookmark.line + 1}`,
         ...(bookmark.name === undefined ? {} : { hint: bookmark.name }),
         icon: { file: fileName(bookmark.uri) },
+        ...(badge === undefined ? {} : { badge }),
         section: category,
         actions: [PICKER_REMOVE],
       };
