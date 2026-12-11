@@ -355,8 +355,8 @@ typeahead match draws
 over and a selected row keeps without their color. Groups draw as small uppercase
 section titles over rows at their depth, or with `groupStyle: "bold"` as bold
 sentence-case titles over indented rows, whose status text is a count pill that
-hides while the group's actions show. A row's description beside its label is
-a size smaller than the label. A tree's density picks standard rows, or taller
+hides while the group's actions show. A row's description follows its label,
+a size smaller, and gives up its width first. A tree's density picks standard rows, or taller
 comfortable rows for a short pick list. Each row's state resolves to theme keys and sizes in one table
 (`tree_view/style.rs`), and a `fit` layout member sums those sizes.
 Actions are labeled commands; an action with an `icon` renders as an icon
@@ -398,8 +398,10 @@ render inside the tree's focus subtree, and the window follows focus entering
 a view without leaving the `Popup` layer, so an action runs when another view
 held focus before the right click.
 An action marked `menuOnly` appears in the menu and not as a row button; one
-marked `showOnHover` is a row button visible only while the row is pointed at or
-selected. On a row with detail text the other buttons sit under the text.
+marked `showOnHover` is a row button that takes no room until the row is
+pointed at or selected. The tree records the pointed row and renders the button
+then, rather than toggling display by hover style, which could change between
+layout and paint. On a row with detail text the other buttons sit under the text.
 
 A row's command receives how it was activated (`click`, `doubleClick`,
 `middleClick`, `rightClick`, or `enter`) and the row's `arguments`. A double

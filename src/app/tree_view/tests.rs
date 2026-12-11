@@ -1601,8 +1601,10 @@ fn a_hover_only_action_stays_an_inline_action(cx: &mut TestAppContext) {
         show_on_hover: true,
         toggled: false,
     }];
-    fixture.load(cx, vec![row]);
-    // Only its button's visibility depends on the pointer, so keyboard action
+    let mut title = bold_with_action();
+    title.actions[0].show_on_hover = true;
+    fixture.load(cx, vec![row, title]);
+    // Only its button's presence depends on the pointer, so keyboard action
     // navigation still reaches it.
     fixture
         .window
@@ -1610,6 +1612,47 @@ fn a_hover_only_action_stays_an_inline_action(cx: &mut TestAppContext) {
             assert_eq!(tree.inline_actions_for_row("row").len(), 1);
         })
         .unwrap();
+    let shown = |fixture: &EditFixture, cx: &mut TestAppContext, selector: &'static str| {
+        fixture.bounds(cx, selector.into()).is_some()
+    };
+    // The button takes no room until the row is pointed at; a title's count
+    // gives way to it.
+    assert!(!shown(&fixture, cx, "extension-tree-action-0-0"));
+    assert!(shown(&fixture, cx, "extension-tree-count-1"));
+    for (id, over) in [("row", true), ("g", true), ("g", false)] {
+        fixture
+            .window
+            .update(cx, |tree, _, cx| tree.set_hovered(id, over, cx))
+            .unwrap();
+        draw(cx, fixture.window);
+        if id == "row" {
+            assert!(shown(&fixture, cx, "extension-tree-action-0-0"));
+        } else if over {
+            assert!(!shown(&fixture, cx, "extension-tree-action-0-0"));
+            assert!(shown(&fixture, cx, "extension-tree-action-1-0"));
+            assert!(!shown(&fixture, cx, "extension-tree-count-1"));
+        } else {
+            assert!(!shown(&fixture, cx, "extension-tree-action-1-0"));
+            assert!(shown(&fixture, cx, "extension-tree-count-1"));
+        }
+    }
+}
+
+#[gpui::test]
+fn a_description_follows_its_label(cx: &mut TestAppContext) {
+    let fixture = EditFixture::new(cx);
+    let mut row = plain("row");
+    row.description = Some("src".into());
+    fixture.load(cx, vec![row]);
+    let row = fixture.bounds(cx, "extension-tree-row-0".into()).unwrap();
+    let description = fixture
+        .bounds(cx, "extension-tree-description-0".into())
+        .unwrap();
+    assert!(
+        f32::from(description.left() - row.left()) < 120.,
+        "the description starts at {:?} in {row:?}",
+        description.left()
+    );
 }
 
 #[gpui::test]

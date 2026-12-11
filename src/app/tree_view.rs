@@ -267,6 +267,8 @@ pub(crate) struct TreeView {
     search: Option<SpeedSearch>,
     edit: Option<TreeEdit>,
     action_focus: Option<ActionFocus>,
+    /// The row under the pointer, whose hover-only actions show.
+    hovered: Option<String>,
     /// The command each row is running, by row ID and command name; the
     /// row's other actions wait for it.
     running: HashMap<String, String>,
@@ -308,6 +310,7 @@ impl TreeView {
             search: None,
             edit: None,
             action_focus: None,
+            hovered: None,
             running: HashMap::new(),
             context_menu: None,
             selected_bounds: Rc::default(),
@@ -1634,6 +1637,24 @@ impl Focusable for TreeView {
     }
 }
 
+impl TreeView {
+    /// Records whether the pointer is over row `id`, which shows its
+    /// hover-only actions.
+    fn set_hovered(&mut self, id: &str, over: bool, cx: &mut Context<Self>) {
+        let hovered = if over {
+            Some(id.to_owned())
+        } else if self.hovered.as_deref() == Some(id) {
+            None
+        } else {
+            return;
+        };
+        if self.hovered != hovered {
+            self.hovered = hovered;
+            cx.notify();
+        }
+    }
+}
+
 impl Render for TreeView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let rows = self.visible_rows();
@@ -1641,6 +1662,7 @@ impl Render for TreeView {
         let expanded = self.expanded.clone();
         let action_focus = self.action_focus.clone();
         let running = self.running.clone();
+        let hovered = self.hovered.clone();
         let selected_bounds = self.selected_bounds.clone();
         let search_ranges = self
             .search
@@ -1693,7 +1715,6 @@ impl Render for TreeView {
                     ..
                 } => {
                     let has_detail = item.detail.is_some();
-                    let hover_group = SharedString::from(format!("extension-tree-row-{index}"));
                     // Beside a row's first line: the leading and trailing
                     // parts of a row with a detail line up with its label.
                     let first_line = |part: AnyElement| {
@@ -1728,6 +1749,7 @@ impl Render for TreeView {
                         (focus.row.as_deref() == Some(item.id.as_str())).then_some(focus.index)
                     });
                     let row_running = running.get(&item.id);
+                    let row_hovered = hovered.as_deref() == Some(item.id.as_str());
                     // On a row with detail text, the buttons sit under the text as
                     // in a notification popup; hover-only ones stay at the top right.
                     let mut trailing = Vec::new();
@@ -1748,18 +1770,16 @@ impl Render for TreeView {
                         // A group's buttons stay quiet beside its title.
                         let on_hover = action.show_on_hover || is_group;
                         let under = has_detail && !on_hover;
-                        let hidden = on_hover && !focused && !is_selected;
-                        actions_show |= !hidden;
-                        let group = hover_group.clone();
+                        // A hover-only button takes no room until its row
+                        // is pointed at, selected, or the button focused.
+                        if on_hover && !focused && !is_selected && !row_hovered {
+                            continue;
+                        }
+                        actions_show = true;
                         let button = div()
                             .id(("extension-tree-action", index * 1024 + action_index))
-                            // Hover toggles visibility, never display: a
-                            // hover that changes between prepaint and paint
-                            // must not add an element.
-                            .when(hidden, |button| {
-                                button
-                                    .invisible()
-                                    .group_hover(group, |style| style.visible())
+                            .debug_selector(move || {
+                                format!("extension-tree-action-{index}-{action_index}")
                             })
                             .rounded(crate::app::zoom::rems(crate::app::tokens::radius::SM))
                             .text_xs()
@@ -1830,7 +1850,6 @@ impl Render for TreeView {
                                 + *depth as f32 * tokens::list::TREE_INDENT,
                         ))
                         .pr_2()
-                        .group(hover_group.clone())
                         .flex()
                         .flex_row()
                         .gap_1()
@@ -1917,6 +1936,9 @@ impl Render for TreeView {
                         .child(
                             div()
                                 .flex_auto()
+                                // A description follows the label directly
+                                // and takes the rest of the row.
+                                .when(item.description.is_some(), |column| column.flex_initial())
                                 .min_w_0()
                                 .flex()
                                 .flex_col()
@@ -1993,6 +2015,9 @@ impl Render for TreeView {
                             // The description gives up its width before the
                             // label does.
                             let mut description_cell = div()
+                                .debug_selector(move || {
+                                    format!("extension-tree-description-{index}")
+                                })
                                 .min_w_0()
                                 .truncate()
                                 .text_size(crate::app::zoom::rems(
@@ -2000,6 +2025,7 @@ impl Render for TreeView {
                                 ))
                                 .text_color(theme.paint_color(color::TEXT_MUTED))
                                 .child(description);
+                            description_cell.style().flex_grow = Some(1.);
                             description_cell.style().flex_shrink = Some(1000.);
                             row.child(first_line(description_cell.into_any_element()))
                         });
@@ -2093,32 +2119,19 @@ impl Render for TreeView {
                         ));
                     }
                     row = drag::row_hooks(row, &entity, item, instance, can_drop, highlight);
-                    row = match count_pill {
-                        Some(pill) if !trailing.is_empty() => {
-                            // The count lies over the hidden buttons at the
-                            // end and gives way to them on hover.
-                            row.child(
-                                div()
-                                    .relative()
-                                    .flex()
-                                    .items_center()
-                                    .children(trailing)
-                                    .child(
-                                        div()
-                                            .absolute()
-                                            .top_0()
-                                            .bottom_0()
-                                            .right_0()
-                                            .flex()
-                                            .items_center()
-                                            .child(pill.group_hover(hover_group, |style| {
-                                                style.invisible()
-                                            })),
-                                    ),
-                            )
-                        }
-                        pill => row.children(pill).children(trailing),
-                    };
+                    // Hover is state the next render reads, never a hover
+                    // style that adds an element: one that changes between
+                    // prepaint and paint would paint what was never laid out.
+                    let hover_id = item.id.clone();
+                    let hover_entity = entity.clone();
+                    row =
+                        row.children(count_pill)
+                            .children(trailing)
+                            .on_hover(move |over, _, cx| {
+                                hover_entity.update(cx, |tree, cx| {
+                                    tree.set_hovered(&hover_id, *over, cx);
+                                });
+                            });
                     // The row is inset from the list's edges, so its rounded
                     // selection and hover float inside the card.
                     let caps_space =
