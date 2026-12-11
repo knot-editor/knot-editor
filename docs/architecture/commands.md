@@ -314,7 +314,12 @@ commands against a target captured for the clicked tab (`capture_tab_target`), n
 focus and the active tab stay. The `tab` location opens on a tab header and
 `content` inside an editor or terminal, from the pane's content area;
 `workbench.show-context-menu` (Shift+F10) opens the focused tree row's menu or
-the editor's `content` menu below the caret. A terminal opens its `content`
+the editor's `content` menu below the caret. Every item shows its command's key
+binding as key caps, from the keymap's shown bindings for the clicked surface.
+Menus paint no icons, like other editors' text menus; a menu may opt into an
+icon gutter (`MenuRow.icons`), a native per-menu choice and not a `menus.add`
+option, so a package cannot mix styles. Tree row menus group their actions by
+`group` and `order` like `menus.add` items, with separators between groups. A terminal opens its `content`
 menu on a right-click its program does not take, so mouse reporting, short of
 Shift, keeps it from opening. While a menu is open the window's focus is
 `Focus::Popup`: only global bindings match, and other keys reach the menu's own

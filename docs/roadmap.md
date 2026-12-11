@@ -28,7 +28,6 @@ point.
 
 ## Next up
 
-- docs/plans/context-menu-polish.md
 - docs/plans/git-ui-polish.md
 - D263 — Project badges in Open Recent
 - D278 — Optional dependencies that are not installed
