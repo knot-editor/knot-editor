@@ -1,7 +1,9 @@
-//! The dropdown a click on a breadcrumb segment opens: a native list of the
-//! segment's directory, or a symbol segment's siblings, anchored under the
-//! segment. It holds focus in the `Popup` layer, narrows its rows as the user
-//! types, and opens the file or jumps to the symbol of the chosen row.
+//! The anchored list dropdown. A click on a breadcrumb segment opens a list
+//! of the segment's directory, or a symbol segment's siblings, under the
+//! segment, and opens the file or jumps to the symbol of the chosen row. A
+//! controls dropdown opens its choices under its button and reports the
+//! chosen one. The dropdown holds focus in the `Popup` layer and narrows its
+//! rows as the user types.
 
 use super::*;
 use std::{cell::RefCell, rc::Rc};
@@ -10,15 +12,20 @@ use crate::app::picker::{PickerEntry, PickerRowContent, picker_row};
 use gpui_component::ElementExt as _;
 use knot_model::{
     filesystem::ResourceKind,
-    popup_list::{EscapeOutcome, ListPopup, Listing, PopupEntry, PopupStack},
+    popup_list::{Choice, EscapeOutcome, ListPopup, Listing, PopupEntry, PopupStack},
 };
 use knot_protocol::CommandOutcome;
 
 /// The narrowest and widest a dropdown is, at 100% zoom.
 const MIN_WIDTH: f32 = 180.;
+/// The narrowest a list with two-line rows is, at 100% zoom.
+const TWO_LINE_MIN_WIDTH: f32 = 260.;
 const MAX_WIDTH: f32 = 360.;
-/// The height of a row, at 100% zoom.
+/// The height of a row, and of one with a second line, at 100% zoom.
 const ROW_HEIGHT: f32 = 24.;
+const TWO_LINE_ROW_HEIGHT: f32 = 44.;
+/// The space between rows with a second line, at 100% zoom.
+const TWO_LINE_ROW_GAP: f32 = 2.;
 /// The most rows a dropdown shows before it scrolls.
 const MAX_ROWS: f32 = 14.;
 
@@ -30,13 +37,30 @@ pub(super) struct LevelLayout {
     scroll: ScrollHandle,
 }
 
-/// An open breadcrumb dropdown and the editor tab it belongs to.
-pub(super) struct BreadcrumbDropdown {
+/// What opened a dropdown, and what its rows lead to.
+enum DropdownSource {
+    /// A breadcrumb segment of the editor of a tab.
+    Breadcrumbs {
+        /// The path and the segment whose list is open.
+        click: Box<crate::app::editor::BreadcrumbClick>,
+        pane: PaneId,
+        tab: TabId,
+    },
+    /// A controls dropdown, whose list hangs from the bottom right of its
+    /// button, or rises from its top right when there is no room below.
+    Choices {
+        button: Bounds<Pixels>,
+        choose: Rc<ChooseFn>,
+    },
+}
+
+/// Reports the ID of the chosen choice.
+type ChooseFn = dyn Fn(String, &mut App);
+
+/// An open dropdown.
+pub(super) struct ListDropdown {
     pub(super) list: PopupStack,
-    /// The path and the segment whose list is open.
-    pub(super) click: crate::app::editor::BreadcrumbClick,
-    pane: PaneId,
-    tab: TabId,
+    source: DropdownSource,
     focus: FocusHandle,
     /// One entry per list of `list`, kept in step by [`Self::sync_layout`].
     pub(super) layout: Rc<RefCell<Vec<LevelLayout>>>,
@@ -44,7 +68,16 @@ pub(super) struct BreadcrumbDropdown {
     listings: Vec<Task<()>>,
 }
 
-impl BreadcrumbDropdown {
+impl ListDropdown {
+    /// The breadcrumb segments a breadcrumb dropdown moves along.
+    #[cfg(test)]
+    pub(super) fn breadcrumb_click(&self) -> Option<&crate::app::editor::BreadcrumbClick> {
+        match &self.source {
+            DropdownSource::Breadcrumbs { click, .. } => Some(click),
+            DropdownSource::Choices { .. } => None,
+        }
+    }
+
     /// Drop what belongs to lists that closed.
     fn sync_levels(&mut self) {
         self.listings.truncate(self.list.levels().len());
@@ -70,6 +103,33 @@ pub(crate) fn open_breadcrumb_dropdown(click: crate::app::editor::BreadcrumbClic
     let _ = cx.update_window(click.window, |_, native_window, cx| {
         window.update(cx, |window, cx| {
             window.open_breadcrumb_dropdown(&click, native_window, cx)
+        })
+    });
+}
+
+/// Open a list of `choices` in the native window `handle` under `button`;
+/// choosing one calls `choose` with its ID.
+pub(crate) fn open_choice_dropdown(
+    handle: AnyWindowHandle,
+    button: Bounds<Pixels>,
+    choices: Vec<Choice>,
+    choose: impl Fn(String, &mut App) + 'static,
+    cx: &mut App,
+) {
+    let Some(window) = cx
+        .try_global::<ApplicationWindows>()
+        .and_then(|windows| windows.in_native_window(handle))
+    else {
+        return;
+    };
+    let _ = cx.update_window(handle, |_, native_window, cx| {
+        window.update(cx, |window, cx| {
+            let list = PopupStack::new(ListPopup::choices(choices, KnotWindow::match_styles(cx)));
+            let source = DropdownSource::Choices {
+                button,
+                choose: Rc::new(choose),
+            };
+            window.show_list_dropdown(list, source, Task::ready(()), native_window, cx);
         })
     });
 }
@@ -126,26 +186,46 @@ impl KnotWindow {
         cx: &mut Context<Self>,
     ) {
         let (list, listing) = self.breadcrumb_stack(&click, cx);
-        let focus = cx.focus_handle();
-        let blur = cx.on_blur(&focus, native_window, |this, _, cx| {
-            this.close_breadcrumb_dropdown(false, cx)
-        });
-        focus.focus(native_window, cx);
-        self.breadcrumb_dropdown = Some(BreadcrumbDropdown {
-            list,
-            click,
+        let source = DropdownSource::Breadcrumbs {
+            click: Box::new(click),
             pane,
             tab,
+        };
+        self.show_list_dropdown(list, source, listing, native_window, cx);
+    }
+
+    fn show_list_dropdown(
+        &mut self,
+        list: PopupStack,
+        source: DropdownSource,
+        listing: Task<()>,
+        native_window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let focus = cx.focus_handle();
+        let blur = cx.on_blur(&focus, native_window, |this, _, cx| {
+            this.close_list_dropdown(false, cx)
+        });
+        focus.focus(native_window, cx);
+        let dropdown = ListDropdown {
+            list,
+            source,
             focus,
             layout: Rc::default(),
             _blur: blur,
             listings: vec![listing],
-        });
-        if let Some(dropdown) = &self.breadcrumb_dropdown {
-            dropdown.sync_layout();
-        }
+        };
+        dropdown.sync_layout();
+        self.list_dropdown = Some(dropdown);
         self.set_focus(Focus::Popup, cx);
         cx.notify();
+    }
+
+    fn match_styles(cx: &App) -> Vec<knot_model::matching::MatchStyle> {
+        knot_model::matching::styles_from_names(&crate::app::settings::strings(
+            crate::app::settings::COMPLETION_STYLES,
+            cx,
+        ))
     }
 
     /// The list of the segment `click` selects, and the task listing it.
@@ -154,12 +234,9 @@ impl KnotWindow {
         click: &crate::app::editor::BreadcrumbClick,
         cx: &mut Context<Self>,
     ) -> (PopupStack, Task<()>) {
-        self.breadcrumb_generation += 1;
-        let generation = self.breadcrumb_generation;
-        let styles = knot_model::matching::styles_from_names(&crate::app::settings::strings(
-            crate::app::settings::COMPLETION_STYLES,
-            cx,
-        ));
+        self.dropdown_generation += 1;
+        let generation = self.dropdown_generation;
+        let styles = Self::match_styles(cx);
         if let Some(symbol) = click
             .index
             .checked_sub(click.path.len())
@@ -185,10 +262,13 @@ impl KnotWindow {
     /// Show the list of the segment `delta` places along the path, if there
     /// is one.
     fn move_breadcrumb_segment(&mut self, delta: isize, cx: &mut Context<Self>) {
-        let Some(dropdown) = self.breadcrumb_dropdown.as_mut() else {
+        let Some(ListDropdown {
+            source: DropdownSource::Breadcrumbs { click, .. },
+            ..
+        }) = self.list_dropdown.as_mut()
+        else {
             return;
         };
-        let click = &mut dropdown.click;
         let Some(index) = click
             .index
             .checked_add_signed(delta)
@@ -199,7 +279,7 @@ impl KnotWindow {
         click.index = index;
         let click = click.clone();
         let (list, listing) = self.breadcrumb_stack(&click, cx);
-        let Some(dropdown) = self.breadcrumb_dropdown.as_mut() else {
+        let Some(dropdown) = self.list_dropdown.as_mut() else {
             return;
         };
         dropdown.list = list;
@@ -231,9 +311,9 @@ impl KnotWindow {
     /// Open the folder of the visible row `row` of list `level` as a nested
     /// list. A file row only becomes selected, and nothing opens.
     fn open_breadcrumb_folder(&mut self, level: usize, row: usize, cx: &mut Context<Self>) -> bool {
-        self.breadcrumb_generation += 1;
-        let generation = self.breadcrumb_generation;
-        let Some(dropdown) = self.breadcrumb_dropdown.as_mut() else {
+        self.dropdown_generation += 1;
+        let generation = self.dropdown_generation;
+        let Some(dropdown) = self.list_dropdown.as_mut() else {
             return false;
         };
         if !dropdown.list.open_folder(level, row, generation) {
@@ -246,7 +326,7 @@ impl KnotWindow {
             }
             None => Task::ready(()),
         };
-        let Some(dropdown) = self.breadcrumb_dropdown.as_mut() else {
+        let Some(dropdown) = self.list_dropdown.as_mut() else {
             return false;
         };
         // Tasks of the lists that just closed are dropped with them.
@@ -264,7 +344,7 @@ impl KnotWindow {
         result: Result<Vec<knot_model::files::ListedEntry>, String>,
         cx: &mut Context<Self>,
     ) {
-        let Some(dropdown) = self.breadcrumb_dropdown.as_mut() else {
+        let Some(dropdown) = self.list_dropdown.as_mut() else {
             return;
         };
         if dropdown.list.apply_listing(generation, result) {
@@ -274,7 +354,7 @@ impl KnotWindow {
     }
 
     /// Scroll every list to its selected row.
-    fn scroll_to_selection(dropdown: &BreadcrumbDropdown) {
+    fn scroll_to_selection(dropdown: &ListDropdown) {
         for (level, layout) in dropdown
             .list
             .levels()
@@ -288,8 +368,8 @@ impl KnotWindow {
     }
 
     /// Close the dropdown, and give the editor focus back when `refocus`.
-    fn close_breadcrumb_dropdown(&mut self, refocus: bool, cx: &mut Context<Self>) {
-        if self.breadcrumb_dropdown.take().is_none() {
+    fn close_list_dropdown(&mut self, refocus: bool, cx: &mut Context<Self>) {
+        if self.list_dropdown.take().is_none() {
             return;
         }
         if refocus || self.focus == Focus::Popup {
@@ -298,13 +378,13 @@ impl KnotWindow {
         cx.notify();
     }
 
-    fn breadcrumb_key_down(
+    fn dropdown_key_down(
         &mut self,
         event: &KeyDownEvent,
         _window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let Some(dropdown) = self.breadcrumb_dropdown.as_mut() else {
+        let Some(dropdown) = self.list_dropdown.as_mut() else {
             return;
         };
         let keystroke = &event.keystroke;
@@ -313,7 +393,7 @@ impl KnotWindow {
         let list = dropdown.list.innermost_mut();
         match keystroke.key.as_str() {
             "escape" => match dropdown.list.escape() {
-                EscapeOutcome::Close => self.close_breadcrumb_dropdown(true, cx),
+                EscapeOutcome::Close => self.close_list_dropdown(true, cx),
                 EscapeOutcome::ClosedLevel => dropdown.sync_levels(),
                 EscapeOutcome::ClearedQuery => {}
             },
@@ -343,7 +423,7 @@ impl KnotWindow {
             "backspace" => list.backspace(),
             "enter" => {
                 if let Some(index) = list.selected() {
-                    self.activate_breadcrumb_row(level, index, modifiers.shift, cx);
+                    self.activate_dropdown_row(level, index, modifiers.shift, cx);
                 }
             }
             _ => match keystroke.key_char.as_deref() {
@@ -358,7 +438,7 @@ impl KnotWindow {
                 _ => return,
             },
         }
-        if let Some(dropdown) = self.breadcrumb_dropdown.as_ref() {
+        if let Some(dropdown) = self.list_dropdown.as_ref() {
             Self::scroll_to_selection(dropdown);
         }
         cx.stop_propagation();
@@ -367,15 +447,15 @@ impl KnotWindow {
 
     /// Open the visible row `index` of list `level`: a folder as a nested
     /// list, a file in its tab, or in a split to the right when
-    /// `to_the_side`.
-    fn activate_breadcrumb_row(
+    /// `to_the_side`; or report the chosen choice.
+    fn activate_dropdown_row(
         &mut self,
         level: usize,
         index: usize,
         to_the_side: bool,
         cx: &mut Context<Self>,
     ) {
-        let Some(dropdown) = self.breadcrumb_dropdown.as_ref() else {
+        let Some(dropdown) = self.list_dropdown.as_ref() else {
             return;
         };
         let Some(listed) = dropdown
@@ -386,7 +466,18 @@ impl KnotWindow {
         else {
             return;
         };
-        let (pane, tab) = (dropdown.pane, dropdown.tab);
+        let (pane, tab) = match &dropdown.source {
+            DropdownSource::Breadcrumbs { pane, tab, .. } => (*pane, *tab),
+            DropdownSource::Choices { choose, .. } => {
+                let PopupEntry::Choice(choice) = listed else {
+                    return;
+                };
+                let (choose, id) = (choose.clone(), choice.id.clone());
+                self.close_list_dropdown(true, cx);
+                cx.defer(move |cx| choose(id, cx));
+                return;
+            }
+        };
         let uri = match listed {
             PopupEntry::Resource(listed) if listed.entry.kind == ResourceKind::Directory => {
                 self.open_breadcrumb_folder(level, index, cx);
@@ -395,12 +486,13 @@ impl KnotWindow {
             PopupEntry::Resource(listed) => listed.entry.uri.clone(),
             PopupEntry::Symbol(symbol) => {
                 let offset = symbol.name_range.start;
-                self.close_breadcrumb_dropdown(true, cx);
+                self.close_list_dropdown(true, cx);
                 self.go_to_breadcrumb_symbol(pane, tab, offset, cx);
                 return;
             }
+            PopupEntry::Choice(_) => return,
         };
-        self.close_breadcrumb_dropdown(true, cx);
+        self.close_list_dropdown(true, cx);
         let (pane, tab, preview) = if to_the_side {
             if !self.split_pane(
                 pane,
@@ -456,12 +548,12 @@ impl KnotWindow {
     }
 
     /// The open dropdown's lists, painted above the window's content.
-    pub(super) fn render_breadcrumb_dropdown(
+    pub(super) fn render_list_dropdown(
         &self,
         window: &Window,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
-        let dropdown = self.breadcrumb_dropdown.as_ref()?;
+        let dropdown = self.list_dropdown.as_ref()?;
         let layout = dropdown.layout.borrow().clone();
         let viewport = window.viewport_size();
         let zoom = crate::app::zoom::factor(cx);
@@ -474,10 +566,14 @@ impl KnotWindow {
             // A nested list opens beside the row of its parent, on the other
             // side when there is no room.
             let (position, anchor) = if level == 0 {
-                (
-                    dropdown.click.anchors[dropdown.click.index],
-                    Anchor::TopLeft,
-                )
+                match &dropdown.source {
+                    DropdownSource::Breadcrumbs { click, .. } => {
+                        (click.anchors[click.index], Anchor::TopLeft)
+                    }
+                    DropdownSource::Choices { button, .. } => {
+                        Self::choices_position(dropdown, *button, viewport.height, cx)
+                    }
+                }
             } else {
                 let parent = &dropdown.list.levels()[level - 1];
                 let row = parent
@@ -504,9 +600,54 @@ impl KnotWindow {
         nested
     }
 
+    /// Under the bottom right of `button`, or above its top right when the
+    /// list, at its full length, would not fit below.
+    fn choices_position(
+        dropdown: &ListDropdown,
+        button: Bounds<Pixels>,
+        viewport: Pixels,
+        cx: &App,
+    ) -> (Point<Pixels>, Anchor) {
+        let list = dropdown.list.innermost();
+        let count = match list.listing() {
+            Listing::Ready(entries) => entries.len(),
+            _ => 1,
+        };
+        let height = px(Self::row_height(list, cx) * (count as f32).min(MAX_ROWS) + 10.);
+        let gap = px(2.);
+        if button.bottom() + gap + height > viewport && button.top() > height {
+            (
+                point(button.right(), button.top() - gap),
+                Anchor::BottomRight,
+            )
+        } else {
+            (
+                point(button.right(), button.bottom() + gap),
+                Anchor::TopRight,
+            )
+        }
+    }
+
+    /// Whether a choice of `list` has a second line.
+    fn two_lines(list: &ListPopup) -> bool {
+        matches!(list.listing(), Listing::Ready(entries)
+            if entries.iter().any(|entry| matches!(entry, PopupEntry::Choice(choice) if choice.detail.is_some())))
+    }
+
+    /// The height of a row of `list`, taller when a choice has a second
+    /// line.
+    fn row_height(list: &ListPopup, cx: &App) -> f32 {
+        crate::app::zoom::factor(cx)
+            * if Self::two_lines(list) {
+                TWO_LINE_ROW_HEIGHT
+            } else {
+                ROW_HEIGHT
+            }
+    }
+
     fn render_breadcrumb_list(
         &self,
-        dropdown: &BreadcrumbDropdown,
+        dropdown: &ListDropdown,
         level: usize,
         position: Point<Pixels>,
         anchor: Anchor,
@@ -517,8 +658,8 @@ impl KnotWindow {
         use crate::app::theme::{color, theme};
         let theme = theme(cx);
         let muted = theme.paint_color(color::TEXT_MUTED);
-        let height = ROW_HEIGHT * crate::app::zoom::factor(cx);
         let list = &dropdown.list.levels()[level];
+        let height = Self::row_height(list, cx);
         let layout = dropdown.layout.clone();
         let scroll = layout.borrow()[level].scroll.clone();
         let rows: Vec<AnyElement> = match list.listing() {
@@ -541,24 +682,37 @@ impl KnotWindow {
                 .map(|(index, row)| {
                     let listed = list.entry(index).expect("a visible row has an entry");
                     let name = listed.name().to_owned();
-                    let (icon, ignored) = match listed {
+                    let (icon, ignored, description, detail) = match listed {
                         PopupEntry::Resource(listed) => (
-                            if listed.entry.kind == ResourceKind::Directory {
+                            Some(if listed.entry.kind == ResourceKind::Directory {
                                 knot_protocol::IconRef::Folder {
                                     folder: name.clone(),
                                 }
                             } else {
                                 knot_protocol::IconRef::File { file: name.clone() }
-                            },
+                            }),
                             listed.ignored,
+                            None,
+                            None,
                         ),
-                        PopupEntry::Symbol(symbol) => {
-                            (knot_protocol::IconRef::Name(symbol.kind.icon()), false)
-                        }
+                        PopupEntry::Symbol(symbol) => (
+                            Some(knot_protocol::IconRef::Name(symbol.kind.icon())),
+                            false,
+                            None,
+                            None,
+                        ),
+                        PopupEntry::Choice(choice) => (
+                            None,
+                            false,
+                            choice.description.clone(),
+                            choice.detail.clone(),
+                        ),
                     };
                     let entry = PickerEntry {
                         label: name,
-                        icon: Some(icon),
+                        description,
+                        detail,
+                        icon,
                         ..PickerEntry::default()
                     };
                     let window = cx.entity().downgrade();
@@ -578,7 +732,7 @@ impl KnotWindow {
                         move |event, _, cx| {
                             let side = event.modifiers().shift;
                             let _ = window.update(cx, |this, cx| {
-                                this.activate_breadcrumb_row(level, index, side, cx)
+                                this.activate_dropdown_row(level, index, side, cx)
                             });
                         },
                         cx,
@@ -606,58 +760,68 @@ impl KnotWindow {
         });
         let place = layout.clone();
         let outside = layout.clone();
-        let content = div()
-            .id(("breadcrumb-dropdown", level))
-            .debug_selector(move || format!("breadcrumb-dropdown-{level}"))
-            .when(level == 0, |card| {
-                card.track_focus(&dropdown.focus).on_key_down(cx.listener(
-                    |this, event, window, cx| this.breadcrumb_key_down(event, window, cx),
-                ))
-            })
-            // A click in a nested list keeps the focus on the dropdown.
-            .when(level > 0, |card| {
-                let focus = dropdown.focus.clone();
-                card.on_mouse_down(MouseButton::Left, move |_, window, cx| {
-                    focus.focus(window, cx);
-                    window.prevent_default();
+        let content =
+            div()
+                .id(("breadcrumb-dropdown", level))
+                .debug_selector(move || format!("breadcrumb-dropdown-{level}"))
+                .when(level == 0, |card| {
+                    card.track_focus(&dropdown.focus).on_key_down(cx.listener(
+                        |this, event, window, cx| this.dropdown_key_down(event, window, cx),
+                    ))
                 })
-            })
-            .min_w(crate::app::zoom::rems(MIN_WIDTH))
-            .max_w(crate::app::zoom::rems(MAX_WIDTH))
-            .py_1()
-            .rounded_md()
-            .border_1()
-            .border_color(theme.paint_color(color::POPOVER_BORDER))
-            .bg(theme.paint_color(color::POPOVER_BACKGROUND))
-            .text_size(crate::app::zoom::rems(
-                crate::app::editor::BREADCRUMB_TEXT_SIZE,
-            ))
-            .shadow_md()
-            .on_prepaint(move |bounds, _, _| {
-                if let Some(level) = place.borrow_mut().get_mut(level) {
-                    level.card = bounds;
-                }
-            })
-            // A click on none of the lists dismisses them all.
-            .on_mouse_down_out(cx.listener(move |this, event: &MouseDownEvent, _, cx| {
-                if !outside
-                    .borrow()
-                    .iter()
-                    .any(|level| level.card.contains(&event.position))
-                {
-                    this.close_breadcrumb_dropdown(false, cx)
-                }
-            }))
-            .children(query)
-            .child(
-                div()
-                    .id(("breadcrumb-rows", level))
-                    .max_h(px(height * MAX_ROWS))
-                    .overflow_y_scroll()
-                    .track_scroll(&scroll)
-                    .children(rows),
-            )
-            .children(nested);
+                // A click in a nested list keeps the focus on the dropdown.
+                .when(level > 0, |card| {
+                    let focus = dropdown.focus.clone();
+                    card.on_mouse_down(MouseButton::Left, move |_, window, cx| {
+                        focus.focus(window, cx);
+                        window.prevent_default();
+                    })
+                })
+                .min_w(crate::app::zoom::rems(if Self::two_lines(list) {
+                    TWO_LINE_MIN_WIDTH
+                } else {
+                    MIN_WIDTH
+                }))
+                .max_w(crate::app::zoom::rems(MAX_WIDTH))
+                .py_1()
+                .rounded_md()
+                .border_1()
+                .border_color(theme.paint_color(color::POPOVER_BORDER))
+                .bg(theme.paint_color(color::POPOVER_BACKGROUND))
+                .text_size(crate::app::zoom::rems(
+                    crate::app::editor::BREADCRUMB_TEXT_SIZE,
+                ))
+                .shadow_md()
+                .on_prepaint(move |bounds, _, _| {
+                    if let Some(level) = place.borrow_mut().get_mut(level) {
+                        level.card = bounds;
+                    }
+                })
+                // A click on none of the lists dismisses them all.
+                .on_mouse_down_out(cx.listener(move |this, event: &MouseDownEvent, _, cx| {
+                    if !outside
+                        .borrow()
+                        .iter()
+                        .any(|level| level.card.contains(&event.position))
+                    {
+                        this.close_list_dropdown(false, cx)
+                    }
+                }))
+                .children(query)
+                .child(
+                    div()
+                        .id(("breadcrumb-rows", level))
+                        .when(Self::two_lines(list), |rows| {
+                            rows.flex()
+                                .flex_col()
+                                .gap(crate::app::zoom::rems(TWO_LINE_ROW_GAP))
+                        })
+                        .max_h(px(height * MAX_ROWS))
+                        .overflow_y_scroll()
+                        .track_scroll(&scroll)
+                        .children(rows),
+                )
+                .children(nested);
         deferred(
             anchored()
                 .position(position)

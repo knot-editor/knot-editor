@@ -157,7 +157,7 @@ fn click_segment(
 /// The row names of every list of the dropdown, outermost first.
 fn levels(window: &Entity<KnotWindow>, cx: &TestAppContext) -> Vec<Vec<String>> {
     cx.read(|cx| {
-        let Some(dropdown) = window.read(cx).breadcrumb_dropdown.as_ref() else {
+        let Some(dropdown) = window.read(cx).list_dropdown.as_ref() else {
             return Vec::new();
         };
         dropdown
@@ -180,7 +180,7 @@ fn rows(window: &Entity<KnotWindow>, cx: &TestAppContext) -> Vec<String> {
 
 fn selected_row(window: &Entity<KnotWindow>, cx: &TestAppContext) -> Option<String> {
     cx.read(|cx| {
-        let dropdown = window.read(cx).breadcrumb_dropdown.as_ref()?;
+        let dropdown = window.read(cx).list_dropdown.as_ref()?;
         Some(
             dropdown
                 .list
@@ -326,12 +326,12 @@ fn enter_opens_the_file_as_a_preview_and_shift_enter_splits(cx: &mut TestAppCont
 fn a_listing_after_the_dropdown_closed_changes_nothing(cx: &mut TestAppContext) {
     let (window, native_window) = dropdown_fixture(cx);
     click_segment(native_window, "breadcrumb-2", cx);
-    let generation = cx.read(|cx| window.read(cx).breadcrumb_generation);
+    let generation = cx.read(|cx| window.read(cx).dropdown_generation);
     press(&window, native_window, "escape", cx);
     window.update(cx, |window, cx| {
         window.apply_breadcrumb_listing(generation, Ok(Vec::new()), cx)
     });
-    assert!(cx.read(|cx| window.read(cx).breadcrumb_dropdown.is_none()));
+    assert!(cx.read(|cx| window.read(cx).list_dropdown.is_none()));
 
     // A listing of an earlier dropdown does not reach a newer one.
     click_segment(native_window, "breadcrumb-0", cx);
@@ -409,7 +409,7 @@ fn click_row(
     cx: &mut TestAppContext,
 ) {
     let center = cx.read(|cx| {
-        let dropdown = window.read(cx).breadcrumb_dropdown.as_ref().unwrap();
+        let dropdown = window.read(cx).list_dropdown.as_ref().unwrap();
         dropdown.layout.borrow()[level].rows[index].center()
     });
     VisualTestContext::from_window(native_window, cx).simulate_click(center, Modifiers::default());
@@ -460,7 +460,7 @@ fn a_listing_for_a_closed_level_changes_nothing(cx: &mut TestAppContext) {
     let (window, native_window) = dropdown_fixture(cx);
     click_segment(native_window, "breadcrumb-0", cx);
     press(&window, native_window, "right", cx);
-    let generation = cx.read(|cx| window.read(cx).breadcrumb_generation);
+    let generation = cx.read(|cx| window.read(cx).dropdown_generation);
     press(&window, native_window, "left", cx);
     window.update(cx, |window, cx| {
         window.apply_breadcrumb_listing(generation, Ok(Vec::new()), cx)
@@ -484,10 +484,11 @@ fn segment(window: &Entity<KnotWindow>, cx: &TestAppContext) -> usize {
     cx.read(|cx| {
         window
             .read(cx)
-            .breadcrumb_dropdown
+            .list_dropdown
             .as_ref()
             .unwrap()
-            .click
+            .breadcrumb_click()
+            .unwrap()
             .index
     })
 }

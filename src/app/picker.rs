@@ -42,6 +42,8 @@ use super::tokens::list::PANEL_WIDTH;
 const PANEL_MAX_HEIGHT: f32 = 420.;
 const LINE_HEIGHT: f32 = 24.;
 const ROW_PADDING: f32 = 4.;
+/// The text size of a compact row's detail line, at 100% zoom.
+const COMPACT_DETAIL_SIZE: f32 = 11.;
 const PAGE_ROWS: isize = 10;
 
 /// One row offered to a picker.
@@ -1454,7 +1456,16 @@ pub(crate) fn picker_row(
                 })
                 .child(line)
                 .when_some(entry.detail.clone(), |row, detail| {
-                    row.child(div().truncate().text_xs().text_color(muted).child(detail))
+                    row.child(
+                        div()
+                            .truncate()
+                            .when(compact, |line| {
+                                line.text_size(zoom::rems(COMPACT_DETAIL_SIZE))
+                            })
+                            .when(!compact, |line| line.text_xs())
+                            .text_color(muted)
+                            .child(detail),
+                    )
                 })
                 .on_click(on_click),
         )

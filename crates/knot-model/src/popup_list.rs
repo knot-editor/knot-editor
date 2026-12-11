@@ -1,6 +1,6 @@
-//! The state of an anchored popup that lists the entries of a directory or the
-//! symbols of a document: its rows, selection, and type-to-filter query. The
-//! application paints it and feeds it listings.
+//! The state of an anchored popup that lists the entries of a directory, the
+//! symbols of a document, or a dropdown's choices: its rows, selection, and
+//! type-to-filter query. The application paints it and feeds it listings.
 
 use std::ops::Range;
 
@@ -12,11 +12,27 @@ use crate::{
     syntax::symbols::DocumentSymbol,
 };
 
-/// One row of a list: a directory's entry, or a symbol with its children.
+/// One row of a list: a directory's entry, a symbol with its children, or a
+/// dropdown's choice.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum PopupEntry {
     Resource(ListedEntry),
     Symbol(DocumentSymbol),
+    Choice(Choice),
+}
+
+/// One choice of a dropdown.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct Choice {
+    /// What the dropdown reports when the choice is made.
+    pub id: String,
+    pub label: String,
+    /// Muted text beside the label.
+    pub description: Option<String>,
+    /// A muted second line.
+    pub detail: Option<String>,
+    /// The list opens with this choice selected.
+    pub selected: bool,
 }
 
 impl PopupEntry {
@@ -24,6 +40,7 @@ impl PopupEntry {
         match self {
             Self::Resource(listed) => &listed.entry.name,
             Self::Symbol(symbol) => &symbol.name,
+            Self::Choice(choice) => &choice.label,
         }
     }
 
@@ -33,6 +50,7 @@ impl PopupEntry {
         match self {
             Self::Resource(listed) => listed.entry.kind == ResourceKind::Directory,
             Self::Symbol(symbol) => !symbol.children.is_empty(),
+            Self::Choice(_) => false,
         }
     }
 }
@@ -121,6 +139,25 @@ impl ListPopup {
         popup
     }
 
+    /// A list of a dropdown's `choices`, ready at once, selecting the one
+    /// marked selected.
+    pub fn choices(choices: Vec<Choice>, styles: Vec<MatchStyle>) -> Self {
+        let current = choices.iter().position(|choice| choice.selected);
+        let mut popup = Self {
+            directory: None,
+            current: None,
+            generation: 0,
+            styles,
+            listing: Listing::Ready(choices.into_iter().map(PopupEntry::Choice).collect()),
+            query: String::new(),
+            visible: Vec::new(),
+            selected: 0,
+        };
+        popup.refilter();
+        popup.select(current.unwrap_or(0));
+        popup
+    }
+
     pub fn directory(&self) -> Option<&ResourceUri> {
         self.directory.as_ref()
     }
@@ -142,6 +179,7 @@ impl ListPopup {
             PopupEntry::Symbol(symbol) => {
                 Self::symbols(&symbol.children, None, self.styles.clone())
             }
+            PopupEntry::Choice(_) => return None,
         })
     }
 
@@ -594,5 +632,33 @@ mod tests {
         assert!(stack.open_folder(0, 0, 5));
         assert_eq!(names(stack.innermost()), ["inner"]);
         assert!(matches!(stack.innermost().listing(), Listing::Ready(_)));
+    }
+
+    fn choice(id: &str, selected: bool) -> Choice {
+        Choice {
+            id: id.to_owned(),
+            label: id.to_owned(),
+            selected,
+            ..Choice::default()
+        }
+    }
+
+    #[test]
+    fn a_choice_list_keeps_its_order_selects_the_selected_choice_and_filters() {
+        let choices = vec![
+            choice("knot", false),
+            choice("vendor", true),
+            choice("docs", false),
+        ];
+        let mut stack = PopupStack::new(ListPopup::choices(
+            choices,
+            crate::matching::DEFAULT_STYLES.to_vec(),
+        ));
+        let list = stack.innermost_mut();
+        assert_eq!(names(list), ["knot", "vendor", "docs"]);
+        assert_eq!(list.selected(), Some(1));
+        list.type_text("doc");
+        assert_eq!(names(list), ["docs"]);
+        assert!(!stack.open_folder(0, 0, 1));
     }
 }

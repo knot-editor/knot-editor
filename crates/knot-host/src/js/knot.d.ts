@@ -3977,8 +3977,33 @@ declare module "knot" {
     readonly command: string;
     readonly arguments?: JsonValue;
   }
+  /** An option of a controls dropdown. */
+  export interface CompositeDropdownOption {
+    /** Passed to the dropdown's command as `choice`. */
+    readonly id: string;
+    readonly label: string;
+    /** Muted text beside the label. */
+    readonly description?: string;
+    /** A muted second line. */
+    readonly detail?: string;
+    /** The list opens on this option. */
+    readonly selected?: boolean;
+  }
+  /** An icon button of a controls member, showing `label` as its tooltip,
+   * whose click lists `options` under it. Typing filters them; choosing one
+   * runs `command` as a button does, with `{ ...arguments, choice: id }` as
+   * its arguments. */
+  export interface CompositeDropdown {
+    readonly type: "dropdown";
+    readonly label: string;
+    readonly icon: IconRef;
+    readonly command: string;
+    /** Must be an object. */
+    readonly arguments?: { readonly [key: string]: JsonValue };
+    readonly options: readonly CompositeDropdownOption[];
+  }
   /**
-   * A wrapping row of labels, checkboxes, and buttons, as tall as its content. It is
+   * A wrapping row of labels, checkboxes, buttons, and dropdowns, as tall as its content. It is
    * not a view: it has no key, size, or focus, and is not a member of `tabs`
    * or in a popover. A click runs the item's command with the tab or tool
    * window as the target, and the view focused there as its focus, wherever
@@ -3986,7 +4011,7 @@ declare module "knot" {
    */
   export interface CompositeControls {
     readonly type: "controls";
-    readonly items: readonly (CompositeControlLabel | CompositeCheckbox | CompositeControlButton)[];
+    readonly items: readonly (CompositeControlLabel | CompositeCheckbox | CompositeControlButton | CompositeDropdown)[];
   }
   /** Space along its group's axis that draws nothing, such as a margin above
    * a title. It takes no focus and arrows pass over it. Its `size` defaults to

@@ -119,6 +119,24 @@ await commands.register("layout.show-pieces", async () => {
 await commands.register("layout.expect-switch", async () => {
   check(JSON.stringify(clicks) === '["switch"]', `clicks: ${JSON.stringify(clicks)}`);
 });
+await commands.register("layout.show-dropdown", async () => {
+  await tool.update({ layout: { type: "column", children: [
+    { type: "tree", key: "files", view: files },
+    { type: "controls", items: [
+      { type: "label", text: "Commit to knot" },
+      { type: "dropdown", label: "Choose", icon: "file", command: "layout.choose", arguments: { from: "test" }, options: [
+        { id: "knot", label: "knot", description: "main", detail: "/src/knot" },
+        { id: "vendor", label: "vendor", description: "dev", selected: true },
+        { id: "docs", label: "docs" },
+      ] },
+    ] },
+  ] } });
+});
+await commands.register("layout.choose", async (context) => { clicks.push(context.arguments); });
+await commands.register("layout.expect-docs", async () => {
+  const [chosen] = clicks;
+  check(clicks.length === 1 && chosen.choice === "docs" && chosen.from === "test", `clicks: ${JSON.stringify(clicks)}`);
+});
 // Controls and a toolbar button whose command needs an application key.
 await commands.register("layout.gated", async () => { clicks.push("gated"); }, { when: ["layout.on"] });
 await commands.register("layout.gate", () => workbench.setKeyContext("layout.on", true));
@@ -154,6 +172,16 @@ await commands.register("layout.invalid", async () => {
   await rejected(() => tool.update({ layout: { type: "column", children: [
     { type: "tree", view: files }, { type: "controls", items: [{ type: "checkbox", label: "x", icon: "file", command: "x" }] },
   ] } }), "checkbox with an icon");
+  const dropdown = { type: "dropdown", label: "x", icon: "file", command: "x", options: [{ id: "a", label: "A" }] };
+  await rejected(() => tool.update({ layout: { type: "column", children: [
+    { type: "tree", view: files }, { type: "controls", items: [{ ...dropdown, arguments: "a" }] },
+  ] } }), "dropdown arguments not an object");
+  await rejected(() => tool.update({ layout: { type: "column", children: [
+    { type: "tree", view: files }, { type: "controls", items: [{ ...dropdown, options: [{ label: "A" }] }] },
+  ] } }), "dropdown option without id");
+  await rejected(() => tool.update({ layout: { type: "column", children: [
+    { type: "tree", view: files }, { type: "controls", items: [{ ...dropdown, primary: true }] },
+  ] } }), "dropdown primary");
   await rejected(() => tool.update({ layout: { type: "column", children: [
     { type: "editor", buffer: message, resize: "x" },
   ] } }), "resize without pixels");
@@ -365,6 +393,90 @@ fn a_label_joins_its_pieces_and_an_icon_button_runs_its_command(cx: &mut TestApp
     });
     click_toolbar_button(native_window, "control-1", cx);
     run(&window, native_window, "layout.expect-switch", cx);
+}
+
+/// The rows of the open dropdown and the selected one.
+fn dropdown_rows(
+    window: &Entity<KnotWindow>,
+    cx: &TestAppContext,
+) -> Option<(Vec<String>, Option<String>)> {
+    cx.read(|cx| {
+        let list = window.read(cx).list_dropdown.as_ref()?.list.innermost();
+        let names = (0..list.visible().len())
+            .map(|index| list.entry(index).unwrap().name().to_owned())
+            .collect();
+        let selected = list.selected_entry().map(|entry| entry.name().to_owned());
+        Some((names, selected))
+    })
+}
+
+fn press(
+    window: &Entity<KnotWindow>,
+    native_window: gpui::AnyWindowHandle,
+    keys: &str,
+    cx: &mut TestAppContext,
+) {
+    cx.refresh().unwrap();
+    cx.simulate_keystrokes(native_window, keys);
+    crate::app::product::driver::settle_window(window, cx);
+}
+
+#[gpui::test]
+fn a_dropdown_lists_its_options_under_it_filters_them_and_runs_its_command_with_the_choice(
+    cx: &mut TestAppContext,
+) {
+    use super::composite::click_toolbar_button;
+
+    let (window, native_window) = window_with_layout_tool(cx);
+    run(&window, native_window, "layout.show-dropdown", cx);
+    cx.refresh().unwrap();
+    let button = gpui::VisualTestContext::from_window(native_window, cx)
+        .debug_bounds("control-1")
+        .unwrap();
+    click_toolbar_button(native_window, "control-1", cx);
+    settle(cx);
+    assert_eq!(
+        dropdown_rows(&window, cx),
+        Some((
+            vec!["knot".into(), "vendor".into(), "docs".into()],
+            Some("vendor".into())
+        ))
+    );
+    assert_eq!(
+        cx.read(|cx| window.read(cx).focus),
+        crate::app::product::Focus::Popup
+    );
+    // With no room below, the list rises from the button's top right.
+    cx.refresh().unwrap();
+    let card = gpui::VisualTestContext::from_window(native_window, cx)
+        .debug_bounds("breadcrumb-dropdown-0")
+        .unwrap();
+    assert!(card.bottom() <= button.top(), "{card:?} {button:?}");
+    assert!(card.right() <= button.right());
+
+    // Escape closes it, and nothing runs.
+    press(&window, native_window, "escape", cx);
+    assert_eq!(dropdown_rows(&window, cx), None);
+    assert_ne!(
+        cx.read(|cx| window.read(cx).focus),
+        crate::app::product::Focus::Popup
+    );
+
+    click_toolbar_button(native_window, "control-1", cx);
+    settle(cx);
+    press(&window, native_window, "d o c", cx);
+    assert_eq!(
+        dropdown_rows(&window, cx),
+        Some((vec!["docs".into()], Some("docs".into())))
+    );
+    press(&window, native_window, "enter", cx);
+    assert_eq!(dropdown_rows(&window, cx), None);
+    assert_ne!(
+        cx.read(|cx| window.read(cx).focus),
+        crate::app::product::Focus::Popup
+    );
+    settle(cx);
+    run(&window, native_window, "layout.expect-docs", cx);
 }
 
 #[gpui::test]

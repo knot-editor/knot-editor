@@ -1,5 +1,5 @@
-//! The labels, checkboxes, and buttons of a layout's controls member, laid
-//! out in a wrapping row.
+//! The labels, checkboxes, buttons, and dropdowns of a layout's controls
+//! member, laid out in a wrapping row.
 //!
 //! The controls hold no state of their own: a click runs the item's command
 //! with the owner of the layout as target, and the package sends the items
@@ -8,9 +8,11 @@
 use gpui::{prelude::*, *};
 use gpui_component::button::{Button, ButtonVariants as _};
 use gpui_component::checkbox::Checkbox;
-use gpui_component::{Disableable as _, Sizable as _};
+use gpui_component::{Disableable as _, ElementExt as _, Sizable as _};
+use knot_model::popup_list::Choice;
 use knot_model::style::FontStyle;
 use knot_protocol::{Command, CommandArgumentValue, FontFace, IconRef, TextStyle};
+use std::{cell::Cell, rc::Rc};
 
 use super::icons::{AppIcon, Spinner, ref_definition};
 use super::running::track_index;
@@ -20,7 +22,7 @@ use super::view_layout::{RunCommand, toolbar_button_face, toolbar_tooltip};
 use super::zoom;
 use crate::app::convert::ThemePaint as _;
 
-/// One checkbox or button of a controls member.
+/// One label, checkbox, button, or dropdown of a controls member.
 #[derive(Clone, Debug, PartialEq, serde::Deserialize)]
 #[serde(
     tag = "type",
@@ -70,6 +72,54 @@ pub(crate) enum ControlItem {
         #[serde(default = "no_arguments")]
         arguments: CommandArgumentValue,
     },
+    /// An icon button whose click lists `options` under it; choosing one runs
+    /// the command with the option's ID as the `choice` argument.
+    Dropdown {
+        /// The tooltip.
+        label: String,
+        icon: IconRef,
+        command: String,
+        /// An object, or null.
+        #[serde(default = "no_arguments")]
+        arguments: CommandArgumentValue,
+        options: Vec<DropdownOption>,
+    },
+}
+
+/// One option of a dropdown.
+#[derive(Clone, Debug, PartialEq, serde::Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub(crate) struct DropdownOption {
+    id: String,
+    label: String,
+    #[serde(default)]
+    description: Option<String>,
+    #[serde(default)]
+    detail: Option<String>,
+    #[serde(default)]
+    selected: bool,
+}
+
+impl DropdownOption {
+    fn choice(&self) -> Choice {
+        Choice {
+            id: self.id.clone(),
+            label: self.label.clone(),
+            description: self.description.clone(),
+            detail: self.detail.clone(),
+            selected: self.selected,
+        }
+    }
+}
+
+/// `arguments` with `choice` added.
+fn with_choice(arguments: &CommandArgumentValue, choice: String) -> CommandArgumentValue {
+    let mut object = match arguments {
+        CommandArgumentValue::Object(object) => object.clone(),
+        _ => Default::default(),
+    };
+    object.insert("choice".into(), CommandArgumentValue::String(choice));
+    CommandArgumentValue::Object(object)
 }
 
 /// The text of a label: plain, or pieces in their own style.
@@ -139,6 +189,10 @@ fn no_arguments() -> CommandArgumentValue {
 }
 
 impl ControlItem {
+    fn is_button(&self) -> bool {
+        matches!(self, Self::Button { .. } | Self::Dropdown { .. })
+    }
+
     /// Whether the item is a label with no size or style of its own.
     fn plain_label(&self) -> bool {
         matches!(
@@ -154,12 +208,16 @@ impl ControlItem {
         )
     }
 
-    /// The command a click runs; a label has none.
+    /// The command a click runs, a dropdown's without its choice; a label has
+    /// none.
     fn command(&self) -> Option<Command> {
         let (Self::Checkbox {
             command, arguments, ..
         }
         | Self::Button {
+            command, arguments, ..
+        }
+        | Self::Dropdown {
             command, arguments, ..
         }) = self
         else {
@@ -226,6 +284,7 @@ impl Render for ControlsView {
         let owner = cx.weak_entity();
         let unavailable = self.run.unavailable(window.window_handle(), cx);
         let items = self.items.iter().enumerate().map(|(index, item)| {
+            let dropdown_owner = owner.clone();
             let (run, command, owner) = (self.run.clone(), item.command(), owner.clone());
             let click = move |window: &mut Window, cx: &mut App| {
                 let handle = window.window_handle();
@@ -304,16 +363,63 @@ impl Render for ControlsView {
                     ..
                 } => {
                     let disabled = *disabled || blocked || (running.is_some() && !started);
-                    toolbar_button_face(div().id(("control", index)), false, disabled, false, cx)
+                    icon_button(index, label, icon, disabled, started, cx)
                         .when(!disabled && !started, |button| {
                             button.on_click(move |_, window, cx| click(window, cx))
                         })
-                        .child(if started {
-                            Spinner.into_any_element()
-                        } else {
-                            AppIcon::new(ref_definition(icon, false, cx)).into_any_element()
+                        .into_any_element()
+                }
+                ControlItem::Dropdown {
+                    label,
+                    icon,
+                    command,
+                    arguments,
+                    options,
+                } => {
+                    let disabled = blocked || (running.is_some() && !started);
+                    let bounds = Rc::new(Cell::new(Bounds::default()));
+                    let open = {
+                        let (bounds, run, owner) =
+                            (bounds.clone(), self.run.clone(), dropdown_owner);
+                        let (command, arguments) = (command.clone(), arguments.clone());
+                        let choices: Vec<Choice> =
+                            options.iter().map(DropdownOption::choice).collect();
+                        move |window: &mut Window, cx: &mut App| {
+                            let handle = window.window_handle();
+                            let bounds = bounds.get();
+                            let (run, owner, command, arguments, choices) = (
+                                run.clone(),
+                                owner.clone(),
+                                command.clone(),
+                                arguments.clone(),
+                                choices.clone(),
+                            );
+                            let choose = move |choice: String, cx: &mut App| {
+                                let command = Command {
+                                    name: command.as_str().into(),
+                                    arguments: with_choice(&arguments, choice),
+                                };
+                                let completion = run.run(handle, command, cx);
+                                track_index(
+                                    owner.clone(),
+                                    index,
+                                    completion,
+                                    |this| &mut this.running,
+                                    cx,
+                                );
+                            };
+                            cx.defer(move |cx| {
+                                crate::app::product::open_choice_dropdown(
+                                    handle, bounds, choices, choose, cx,
+                                )
+                            });
+                        }
+                    };
+                    icon_button(index, label, icon, disabled, started, cx)
+                        .on_prepaint(move |painted, _, _| bounds.set(painted))
+                        .when(!disabled && !started, |button| {
+                            button.on_click(move |_, window, cx| open(window, cx))
                         })
-                        .tooltip(toolbar_tooltip(SharedString::from(label.clone())))
                         .into_any_element()
                 }
                 ControlItem::Button {
@@ -342,10 +448,8 @@ impl Render for ControlsView {
                 }
             };
             // Buttons gather at the right of the row, after the options.
-            let first_button = matches!(item, ControlItem::Button { .. })
-                && !self.items[..index]
-                    .iter()
-                    .any(|item| matches!(item, ControlItem::Button { .. }));
+            let first_button =
+                item.is_button() && !self.items[..index].iter().any(ControlItem::is_button);
             let slot = div().debug_selector(move || format!("control-{index}"));
             if first_button { slot.ml_auto() } else { slot }.child(control)
         });
@@ -367,6 +471,24 @@ impl Render for ControlsView {
             .when(!header, |row| row.px(zoom::rems(8.)).py(zoom::rems(4.)))
             .children(items)
     }
+}
+
+/// A toolbar-style button showing `icon`, or a spinner once `started`.
+fn icon_button(
+    index: usize,
+    label: &str,
+    icon: &IconRef,
+    disabled: bool,
+    started: bool,
+    cx: &App,
+) -> Stateful<Div> {
+    toolbar_button_face(div().id(("control", index)), false, disabled, false, cx)
+        .child(if started {
+            Spinner.into_any_element()
+        } else {
+            AppIcon::new(ref_definition(icon, false, cx)).into_any_element()
+        })
+        .tooltip(toolbar_tooltip(SharedString::from(label.to_owned())))
 }
 
 #[cfg(test)]

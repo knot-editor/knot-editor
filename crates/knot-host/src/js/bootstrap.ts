@@ -2784,8 +2784,9 @@ function compositeControls(value: unknown): Rec[] {
       }
       return { ...label, ...textStyle(given, "composite label") };
     }
+    if (type === "dropdown") return compositeDropdown(given);
     if (type !== "checkbox" && type !== "button") {
-      throw new TypeError("composite control type must be label, checkbox or button");
+      throw new TypeError("composite control type must be label, checkbox, button or dropdown");
     }
     const flags = type === "checkbox" ? ["checked"] : ["primary", "disabled"];
     for (const flag of flags) {
@@ -2809,6 +2810,42 @@ function compositeControls(value: unknown): Rec[] {
       ...(given.icon == null ? {} : { icon: iconRef(given.icon) }),
     };
   });
+}
+function compositeDropdown(given: Rec): Rec {
+  const known = ["type", "label", "icon", "command", "arguments", "options"];
+  for (const name of Object.keys(given)) {
+    if (!known.includes(name)) throw new TypeError(`composite dropdown has no ${name}`);
+  }
+  if (given.arguments != null && !isObject(given.arguments)) {
+    throw new TypeError("composite dropdown arguments must be an object");
+  }
+  if (!Array.isArray(given.options)) throw new TypeError("composite dropdown options must be an array");
+  const options = given.options.map((option) => {
+    const one = record(option, "composite dropdown option must be an object");
+    for (const name of Object.keys(one)) {
+      if (!["id", "label", "description", "detail", "selected"].includes(name)) {
+        throw new TypeError(`composite dropdown option has no ${name}`);
+      }
+    }
+    if (one.selected !== undefined && typeof one.selected !== "boolean") {
+      throw new TypeError("composite dropdown option selected must be a boolean");
+    }
+    return {
+      id: string(one.id, "composite dropdown option id must be text"),
+      label: string(one.label, "composite dropdown option label must be text"),
+      ...(one.description == null ? {} : { description: string(one.description, "composite dropdown option description must be text") }),
+      ...(one.detail == null ? {} : { detail: string(one.detail, "composite dropdown option detail must be text") }),
+      ...(one.selected === true ? { selected: true } : {}),
+    };
+  });
+  return {
+    type: "dropdown",
+    label: string(given.label, "composite dropdown label must be text"),
+    icon: iconRef(given.icon),
+    command: string(given.command, "composite dropdown command must be text"),
+    arguments: given.arguments == null ? null : validateJsonValue(given.arguments),
+    options,
+  };
 }
 function compositeConnector(given: Rec, seen: CompositeSeen): Rec {
   const first = string(given.first, "composite connector first must be a member key");

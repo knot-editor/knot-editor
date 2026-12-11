@@ -19,10 +19,10 @@ use gpui::{prelude::FluentBuilder, *};
 
 mod about;
 mod application_log;
-mod breadcrumbs;
 mod closure;
 pub(super) mod commands;
 mod document_watch;
+mod dropdown;
 mod extension_entitlements;
 mod extension_restart;
 mod key_hold;
@@ -54,8 +54,8 @@ mod view_state;
 
 #[cfg(test)]
 use super::commands::dispatch::SHOW_COMPLETIONS_COMMAND;
-pub(crate) use breadcrumbs::open_breadcrumb_dropdown;
 use closure::install_protected_window_close;
+pub(crate) use dropdown::{open_breadcrumb_dropdown, open_choice_dropdown};
 use knot_model::launch::{Destination, PlacedRequest, PlacementWindow, place};
 #[cfg(test)]
 pub(super) use launch::bind_product_keys;
@@ -775,8 +775,8 @@ pub(crate) struct KnotWindow {
     /// The open right-click menu of a tab header.
     surface_menu: Option<crate::app::context_menu::ContextMenu>,
     /// The open dropdown of a breadcrumb segment.
-    breadcrumb_dropdown: Option<breadcrumbs::BreadcrumbDropdown>,
-    breadcrumb_generation: u64,
+    list_dropdown: Option<dropdown::ListDropdown>,
+    dropdown_generation: u64,
     /// Whether a stripe button is being dragged, which shows empty stripes.
     stripe_dragging: std::rc::Rc<std::cell::Cell<bool>>,
     split_resize: Option<SplitResizeDrag>,
@@ -999,8 +999,8 @@ impl KnotWindow {
             dock_resize: None,
             slot_resize: None,
             stripe_menu: None,
-            breadcrumb_dropdown: None,
-            breadcrumb_generation: 0,
+            list_dropdown: None,
+            dropdown_generation: 0,
             surface_menu: None,
             stripe_dragging: Default::default(),
             split_resize: None,
