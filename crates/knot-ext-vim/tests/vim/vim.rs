@@ -1243,7 +1243,8 @@ fn packages_with_chrome() -> &'static [knot_bundled::BundledSource] {
 
 /// A motion and an edit cost a bounded number of host requests across every
 /// extension that reacts to the key: Vim's reads and writes, the status
-/// bar's position, and word highlight, which clears its highlights on an edit.
+/// bar's position, word highlight, which clears its highlights on an edit,
+/// and Projects, which tracks documents and refreshes the window title.
 #[gpui::test]
 fn a_key_costs_a_bounded_number_of_requests_across_extensions(cx: &mut TestAppContext) {
     let product = TestProduct::start_with_post_init(packages_with_chrome(), Some(ENABLE), cx);
@@ -1253,7 +1254,7 @@ fn a_key_costs_a_bounded_number_of_requests_across_extensions(cx: &mut TestAppCo
     test_editor.work_per_key(&["l"], cx);
     let keys = ["j", "w", "x"];
     // At most this many foreground requests per key.
-    let bounds = [10, 8, 15];
+    let bounds = [10, 8, 24];
     let counts = test_editor.work_per_key(&keys, cx);
     let report = keys
         .iter()
@@ -1691,6 +1692,7 @@ fn vim_and_requirements() -> Vec<knot_bundled::BundledSource> {
             .contains("\"name\": \"@knot/search-everywhere\"")
             || package.manifest.contains("\"name\": \"@knot/bookmarks\"")
             || package.manifest.contains("\"name\": \"@knot/welcome\"")
+            || package.manifest.contains("\"name\": \"@knot/projects\"")
     }));
     packages
 }

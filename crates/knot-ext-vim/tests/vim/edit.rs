@@ -36,6 +36,7 @@ fn packages(with_files: bool) -> &'static [knot_bundled::BundledSource] {
     packages.extend(knot_ext_workbench::PACKAGES.iter().filter(|package| {
         package.manifest.contains("\"name\": \"@knot/bookmarks\"")
             || (with_files && package.manifest.contains("\"name\": \"@knot/welcome\""))
+            || (with_files && package.manifest.contains("\"name\": \"@knot/projects\""))
             || (with_files
                 && package
                     .manifest

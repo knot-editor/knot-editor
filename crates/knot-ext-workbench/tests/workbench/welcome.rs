@@ -27,8 +27,10 @@ fn a_recently_opened_file_shows_in_recent_files_and_its_row_opens_it(cx: &mut Te
     let directory = knot::test_support::resolved_tempdir();
     std::fs::write(directory.path().join("notes.md"), "# notes").unwrap();
 
-    let product =
-        TestProduct::launch_windowed(only(&["@knot/welcome", "@knot/search-everywhere"]), cx);
+    let product = TestProduct::launch_windowed(
+        only(&["@knot/welcome", "@knot/search-everywhere", "@knot/projects"]),
+        cx,
+    );
     let window = product.active_window(cx);
     window.set_roots(&[&super::projects::file_uri(directory.path())], cx);
     window.open_path(&directory.path().join("notes.md"), cx);

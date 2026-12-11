@@ -20,7 +20,10 @@ fn the_key_lists_matching_files_and_enter_opens_the_highlighted_one(cx: &mut Tes
     std::fs::write(directory.path().join("src/ui/button.rs"), "struct Button;").unwrap();
     std::fs::write(directory.path().join("README.md"), "# readme").unwrap();
 
-    let product = TestProduct::launch(only(&["@knot/search-everywhere", "@knot/welcome"]), cx);
+    let product = TestProduct::launch(
+        only(&["@knot/search-everywhere", "@knot/welcome", "@knot/projects"]),
+        cx,
+    );
     let window = product.active_window(cx);
     window.set_roots(&[&file_uri(directory.path())], cx);
 
@@ -42,7 +45,10 @@ fn files_of_every_root_are_ranked_as_one_list(cx: &mut TestAppContext) {
     let second = tempfile::tempdir().unwrap();
     std::fs::write(second.path().join("button.rs"), "struct Button;").unwrap();
 
-    let product = TestProduct::launch(only(&["@knot/search-everywhere", "@knot/welcome"]), cx);
+    let product = TestProduct::launch(
+        only(&["@knot/search-everywhere", "@knot/welcome", "@knot/projects"]),
+        cx,
+    );
     let window = product.active_window(cx);
     window.set_roots(&[&file_uri(first.path()), &file_uri(second.path())], cx);
 
@@ -66,7 +72,10 @@ fn the_key_then_enter_returns_to_the_previous_file(cx: &mut TestAppContext) {
     std::fs::write(directory.path().join("first.rs"), "first").unwrap();
     std::fs::write(directory.path().join("second.rs"), "second").unwrap();
 
-    let product = TestProduct::launch(only(&["@knot/search-everywhere", "@knot/welcome"]), cx);
+    let product = TestProduct::launch(
+        only(&["@knot/search-everywhere", "@knot/welcome", "@knot/projects"]),
+        cx,
+    );
     let window = product.active_window(cx);
     window.set_roots(&[&file_uri(directory.path())], cx);
     window.open_path(&directory.path().join("first.rs"), cx);
@@ -90,7 +99,10 @@ fn the_key_then_enter_returns_to_the_previous_file(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn ctrl_g_previews_and_keeps_a_typed_line_in_the_editor(cx: &mut TestAppContext) {
-    let product = TestProduct::start(only(&["@knot/search-everywhere", "@knot/welcome"]), cx);
+    let product = TestProduct::start(
+        only(&["@knot/search-everywhere", "@knot/welcome", "@knot/projects"]),
+        cx,
+    );
     let editor = product.windowed_editor("one\ntwo\nthree é\nfour\n", cx);
     let target = "one\ntwo\nthree ".len();
     // The picker keeps the package's command waiting, so keys go in unsettled
@@ -118,7 +130,10 @@ fn ctrl_g_previews_and_keeps_a_typed_line_in_the_editor(cx: &mut TestAppContext)
 
 #[gpui::test]
 fn a_bare_line_in_the_files_tab_previews_and_escape_restores(cx: &mut TestAppContext) {
-    let product = TestProduct::start(only(&["@knot/search-everywhere", "@knot/welcome"]), cx);
+    let product = TestProduct::start(
+        only(&["@knot/search-everywhere", "@knot/welcome", "@knot/projects"]),
+        cx,
+    );
     let editor = product.windowed_editor("one\ntwo\nthree\n", cx);
 
     editor.press_unsettled(PICKER_KEYSTROKE, cx);
@@ -148,7 +163,10 @@ fn open_recent_lists_active_files_newest_first_and_drops_deleted_ones(cx: &mut T
         std::fs::write(directory.path().join(name), name).unwrap();
     }
 
-    let product = TestProduct::launch(only(&["@knot/search-everywhere", "@knot/welcome"]), cx);
+    let product = TestProduct::launch(
+        only(&["@knot/search-everywhere", "@knot/welcome", "@knot/projects"]),
+        cx,
+    );
     product.watch_files(cx);
     let window = product.active_window(cx);
     window.set_roots(&[&file_uri(directory.path())], cx);
@@ -189,7 +207,10 @@ fn open_recent_keys_start_on_this_project_and_all_projects(cx: &mut TestAppConte
     std::fs::write(project.path().join("inside.rs"), "inside").unwrap();
     std::fs::write(elsewhere.path().join("outside.rs"), "outside").unwrap();
 
-    let product = TestProduct::launch(only(&["@knot/search-everywhere", "@knot/welcome"]), cx);
+    let product = TestProduct::launch(
+        only(&["@knot/search-everywhere", "@knot/welcome", "@knot/projects"]),
+        cx,
+    );
     product.watch_files(cx);
     let window = product.active_window(cx);
     window.set_roots(&[&file_uri(project.path())], cx);
@@ -246,7 +267,8 @@ await commands.register("lists.keyword", async () => {
   await workbench.writeClipboardText(JSON.stringify(await call("actions", "giraffe")));
 });
 "#;
-    let mut packages = only(&["@knot/search-everywhere", "@knot/welcome"]).to_vec();
+    let mut packages =
+        only(&["@knot/search-everywhere", "@knot/welcome", "@knot/projects"]).to_vec();
     packages.push(knot_bundled::BundledSource {
         manifest: MANIFEST,
         sources: &[("dist/main.js", MAIN)],
