@@ -142,38 +142,14 @@ no room otherwise) and kept the badge in place when buttons show. See
 [version control](../architecture/version-control.md#changes-view) and
 [semantic UI](../architecture/semantic-ui.md).
 
-### 3. Busy state for every Git operation 🚧
+### 3. Busy state for every Git operation ✅
 
-Decision: the panel's "Committing…" comes from its own `vcs.commit` call in
-flight (every commit goes through it), not from matching the busy label;
-Commit is already disabled while `git.busy` holds. A label is reported from
-when the lock is taken, so it also shows while the operation's own prompt
-(branch name, confirmation) is open.
-
-Deliverables: `exclusive` in `@knot/git` takes the repository and a label and
-reports `vcs.busy` for the operation's duration ("Committing…", "Staging…",
-"Checking out…", …), cleared in `finally`; the remote operations' own busy
-wrapper folds into it. `@knot/vcs` shows the label and a spinner on the
-repository row, and the commit panel renders Commit disabled as
-"Committing…" while its repository commits. Update the Busy and Changes view
-sections of `version-control.md`.
-
-Validation: `@knot/vcs` unit tests for the row and panel under a busy label;
-`crates/knot-ext-vcs/tests/vcs/commit.rs` with a slow `pre-commit` hook,
-asserting the row's busy state and the button's label while it runs and their
-clearing after.
-
-Review gate: `just check`; add a `sleep 5` pre-commit hook to a scratch
-repository and commit from the palette: the row and Commit show the running
-state.
-
-**Implementation context:** `extensions/@knot/git/src/lock.ts` and its
-callers (`actions.ts`, `commit.ts`, `branches.ts`, `stash.ts`, `hunks.ts`,
-`remotes.ts`'s `busy`); the `busy` handler in
-`extensions/@knot/vcs/src/extension.ts` and `refs.busy` in `ref.ts`; panel
-layout in `extensions/@knot/vcs/src/commit.ts` (`layoutOf`).
-
-**Model:** Sonnet.
+Done: every operation under `@knot/git`'s lock reports its label through
+`vcs.busy`; the Changes view's repository row shows a spinner and the label in
+place of the ref, and Commit reads "Committing…" while the panel's own commit
+runs (every commit goes through it, so no label matching). A label shows from
+when the lock is taken, prompts of the operation included. See
+[version control](../architecture/version-control.md#changes-view).
 
 ### 4. Commit target header
 
