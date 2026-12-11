@@ -6,7 +6,7 @@ use crate::app::context_menu::{ContextMenu, MenuRow};
 use crate::app::convert::ThemePaint as _;
 use crate::app::theme::{chrome, color, theme};
 use crate::app::tokens;
-use crate::app::workbench::{Slot, SplitEdge, StripeClick, Stripes, ToolBadge};
+use crate::app::workbench::{Slot, StripeClick, Stripes, ToolBadge};
 use crate::app::zoom;
 use gpui_component::menu::PopupMenuItem;
 use knot_model::icons::IconDefinition;
@@ -396,7 +396,6 @@ impl KnotWindow {
             return;
         };
         let (visible, current) = (workbench.tool_visible(id), tool.slot());
-        let side = current.side();
         // The terminal tab a header menu can send to the editor.
         let terminal = (!with_hide)
             .then(|| {
@@ -453,27 +452,6 @@ impl KnotWindow {
                             row(format!("Move to {}", slot_name(slot))).on_click(move |_, _, cx| {
                                 let _ = window
                                     .update(cx, |this, cx| this.move_tool_to_slot(id, slot, cx));
-                            })
-                        })
-                        .collect(),
-                );
-                let edges = match side {
-                    DockLocation::Bottom => {
-                        [(SplitEdge::Top, "Top"), (SplitEdge::Bottom, "Bottom")]
-                    }
-                    DockLocation::Left | DockLocation::Right => {
-                        [(SplitEdge::Left, "Left"), (SplitEdge::Right, "Right")]
-                    }
-                };
-                groups.push(
-                    edges
-                        .into_iter()
-                        .map(|(edge, name)| {
-                            let window = window.clone();
-                            row(format!("Stretch to {name}")).on_click(move |_, _, cx| {
-                                let _ = window.update(cx, |this, cx| {
-                                    let _ = this.stretch_tool_from_menu(id, edge, cx);
-                                });
                             })
                         })
                         .collect(),

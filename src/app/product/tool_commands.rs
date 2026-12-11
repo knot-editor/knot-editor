@@ -104,24 +104,6 @@ impl KnotWindow {
         Ok(())
     }
 
-    /// Stretch a tool window's side from its menu.
-    pub(super) fn stretch_tool_from_menu(
-        &mut self,
-        tool: ToolFrameId,
-        edge: SplitEdge,
-        cx: &mut Context<Self>,
-    ) -> Result<(), CommandOutcome> {
-        if !self
-            .workbench
-            .update(cx, |workbench, _| workbench.stretch_tool(tool, edge))
-        {
-            return Err(CommandOutcome::Unavailable);
-        }
-        self.publish_tool_layout(cx);
-        cx.notify();
-        Ok(())
-    }
-
     /// Move the active tool window to `slot`.
     pub(super) fn move_active_tool(
         &mut self,

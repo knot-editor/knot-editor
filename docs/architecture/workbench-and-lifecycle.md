@@ -284,7 +284,7 @@ document's dot takes the button's place until hover, and a pinned tab shows a
 pin icon. A tool window's header carries its bold title at the start of its
 first pane, and its actions, options menu, and hide button at the end;
 double-clicking it maximizes the window. The options menu offers Move to
-(slots), Stretch, and Remove from Sidebar. Stripes on the left and right window
+(slots) and Remove from Sidebar. Stripes on the left and right window
 edges (`workbench.toolStripes`; a stripe without buttons is not painted,
 except while a button is dragged) group buttons by slot (`Workbench::stripes`):
 the left stripe shows left top, a separator, left bottom, and bottom left at
