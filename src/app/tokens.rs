@@ -69,14 +69,16 @@ pub(crate) mod list {
     /// A row of a comfortable tree.
     pub(crate) const COMFORTABLE_ROW_HEIGHT: f32 = 30.;
     /// The line of a tree group's title.
-    pub(crate) const GROUP_TITLE_LINE_HEIGHT: f32 = 16.;
+    pub(crate) const GROUP_TITLE_LINE_HEIGHT: f32 = 24.;
     /// The room above a tree group's title, which sets it off from the rows
     /// before.
-    pub(crate) const GROUP_SPACE_ABOVE: f32 = 26.;
+    pub(crate) const GROUP_SPACE_ABOVE: f32 = 13.;
     /// The room above a tree group's title when it opens the tree.
-    pub(crate) const GROUP_FIRST_SPACE_ABOVE: f32 = 10.;
+    pub(crate) const GROUP_FIRST_SPACE_ABOVE: f32 = 2.;
     /// The room between a tree group's title and its first row.
-    pub(crate) const GROUP_SPACE_BELOW: f32 = 8.;
+    pub(crate) const GROUP_SPACE_BELOW: f32 = 2.;
+    /// The room above and below the separator line over a tree group's title.
+    pub(crate) const GROUP_SEPARATOR_MARGIN: f32 = 6.;
     /// A tree group's title row.
     pub(crate) const GROUP_ROW_HEIGHT: f32 =
         GROUP_SPACE_ABOVE + GROUP_TITLE_LINE_HEIGHT + GROUP_SPACE_BELOW;

@@ -2049,9 +2049,22 @@ impl Render for TreeView {
                         .w_full()
                         .px(crate::app::zoom::rems(tokens::list::ROW_INSET))
                         .when_some(section_space, |wrapper, above| {
-                            wrapper
-                                .pt(crate::app::zoom::rems(above))
-                                .pb(crate::app::zoom::rems(tokens::list::GROUP_SPACE_BELOW))
+                            // A title after other rows has a separator line
+                            // over it; the first has plain room.
+                            let wrapper = if index > 0 {
+                                wrapper.child(
+                                    div()
+                                        .mx_1()
+                                        .my(crate::app::zoom::rems(
+                                            tokens::list::GROUP_SEPARATOR_MARGIN,
+                                        ))
+                                        .h(crate::app::zoom::rems(1.))
+                                        .bg(theme.paint_color(color::BORDER)),
+                                )
+                            } else {
+                                wrapper.pt(crate::app::zoom::rems(above))
+                            };
+                            wrapper.pb(crate::app::zoom::rems(tokens::list::GROUP_SPACE_BELOW))
                         })
                         .child(
                             row.on_click({
