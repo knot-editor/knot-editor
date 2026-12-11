@@ -407,6 +407,7 @@ impl Render for InputView {
                                 label_matches: &label_matches,
                                 description_matches: &description_matches,
                                 badge_slot: false,
+                                badge_at_end: false,
                                 compact: false,
                             },
                             index,

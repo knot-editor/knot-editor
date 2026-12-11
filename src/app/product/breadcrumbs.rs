@@ -569,6 +569,7 @@ impl KnotWindow {
                             label_matches: &row.ranges,
                             description_matches: &[],
                             badge_slot: false,
+                            badge_at_end: false,
                             compact: true,
                         },
                         index,

@@ -331,6 +331,8 @@ pub(crate) struct Picker {
     /// Whether the alternate accept key settles with the query even when no
     /// row can be accepted.
     accepts_query: bool,
+    /// Whether row badges end their rows instead of leading them.
+    badges_at_end: bool,
     /// Enter was pressed on rows that did not answer the field. The field is
     /// frozen and the highlighted row is confirmed once they do.
     confirm_pending: bool,
@@ -402,6 +404,7 @@ impl Picker {
             answered: None,
             footer: None,
             accepts_query: false,
+            badges_at_end: false,
             confirm_pending: false,
             _input_subscription: subscription,
         };
@@ -711,6 +714,10 @@ impl Picker {
 
     /// Settle with the query when the alternate accept key does, even with
     /// no row to accept.
+    pub(crate) fn set_badges_at_end(&mut self, at_end: bool) {
+        self.badges_at_end = at_end;
+    }
+
     pub(crate) fn set_accepts_query(&mut self, accepts: bool) {
         self.accepts_query = accepts;
     }
@@ -1298,6 +1305,8 @@ pub(crate) struct PickerRowContent<'a> {
     pub(crate) description_matches: &'a [Range<usize>],
     /// Rows without a badge keep its slot empty, so labels line up.
     pub(crate) badge_slot: bool,
+    /// Whether a badge ends the row instead of leading it.
+    pub(crate) badge_at_end: bool,
     /// Tighter spacing for a list set in small text; the caller sets the
     /// text size and the row height.
     pub(crate) compact: bool,
@@ -1320,38 +1329,40 @@ pub(crate) fn picker_row(
         label_matches,
         description_matches,
         badge_slot,
+        badge_at_end,
         compact,
     } = content;
     let theme = theme(cx);
     let muted = theme.paint_color(color::TEXT_MUTED);
     let matched = theme.paint_color(color::LIST_MATCH_FOREGROUND);
+    let mut badge_pill = entry.badge.as_ref().map(|badge| {
+        let tint = theme.paint_color(&badge.color);
+        div()
+            .debug_selector(move || format!("picker-badge-{index}"))
+            .flex_shrink_0()
+            .flex()
+            .items_center()
+            .justify_center()
+            .h(zoom::rems(18.))
+            .w(zoom::rems(tokens::list::PICKER_BADGE_WIDTH))
+            .rounded(zoom::rems(9.))
+            .text_size(zoom::rems(tokens::list::PICKER_BADGE_SIZE))
+            .font_weight(FontWeight::SEMIBOLD)
+            .bg(tint.opacity(0.18))
+            .text_color(tint)
+            .child(SharedString::from(badge.text.clone()))
+    });
     let line = div()
         .flex()
         .flex_row()
         .items_center()
         .when(compact, |line| line.gap_2())
         .when(!compact, |line| line.gap_4())
-        .when_some(entry.badge.as_ref(), |line, badge| {
-            let tint = theme.paint_color(&badge.color);
-            line.child(
-                div()
-                    .debug_selector(move || format!("picker-badge-{index}"))
-                    .flex_shrink_0()
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .h(zoom::rems(18.))
-                    .w(zoom::rems(tokens::list::PICKER_BADGE_WIDTH))
-                    .rounded(zoom::rems(9.))
-                    .text_size(zoom::rems(tokens::list::PICKER_BADGE_SIZE))
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .bg(tint.opacity(0.18))
-                    .text_color(tint)
-                    .child(SharedString::from(badge.text.clone())),
-            )
+        .when(!badge_at_end, |line| {
+            line.when_some(badge_pill.take(), |line, pill| line.child(pill))
         })
         .when(
-            badge_slot && entry.badge.is_none() && entry.icon.is_none(),
+            badge_slot && !badge_at_end && entry.badge.is_none() && entry.icon.is_none(),
             |line| {
                 line.child(
                     div()
@@ -1360,16 +1371,13 @@ pub(crate) fn picker_row(
                 )
             },
         )
-        .when_some(
-            entry.icon.as_ref().filter(|_| entry.badge.is_none()),
-            |line, icon| {
-                line.child(
-                    div()
-                        .debug_selector(move || format!("picker-icon-{index}"))
-                        .child(AppIcon::new(ref_definition(icon, false, cx))),
-                )
-            },
-        )
+        .when_some(entry.icon.as_ref(), |line, icon| {
+            line.child(
+                div()
+                    .debug_selector(move || format!("picker-icon-{index}"))
+                    .child(AppIcon::new(ref_definition(icon, false, cx))),
+            )
+        })
         .child(
             div()
                 .flex_shrink_0()
@@ -1401,6 +1409,7 @@ pub(crate) fn picker_row(
         .when(entry.description.is_none(), |line| {
             line.child(div().flex_1())
         })
+        .when_some(badge_pill.take(), |line, pill| line.child(pill))
         .when_some(entry.hint.clone(), |line, hint| {
             line.child(
                 div()
@@ -1500,6 +1509,7 @@ impl Picker {
                 label_matches: &found.label,
                 description_matches: &found.description,
                 badge_slot,
+                badge_at_end: self.badges_at_end,
                 compact: false,
             },
             index,

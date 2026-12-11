@@ -410,8 +410,9 @@ the section changes; answer `{ rows, sections, footer, tab }` to bring the secti
 a line of muted text under the rows, such as a match count, and the ID of a tab to
 switch to, as when a typed prefix names one (the rows are that tab's, so it asks
 for nothing again). Headers can't be highlighted. A row's `badge` (`{ text,
-color }`, the color a theme color key) paints an initials pill in place of its
-icon.
+color }`, the color a theme color key) paints an initials pill, before the
+row's icon and label or after its description as the picker's `badgeSide`
+(`"start"`, the default, or `"end"`) says.
 
 ```js
 const picked = await workbench.showPicker({

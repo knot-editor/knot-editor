@@ -570,7 +570,7 @@ wherever the section changes, and an answer may bring sections of its own,
 such as one per file of a search, a footer of muted text under the rows, such as a
 match count, and a tab to switch to. A section with no match shows nothing, and the
 highlight skips headers. A row's badge, an initials pill tinted with a theme
-color, replaces its icon.
+color, leads its row or ends it, as the picker's `badgeSide` says.
 
 Cmd+Enter (`picker.accept-alternate`) accepts the highlighted row of an
 extension picker as `{ kind: "selected", id, alternate: true }`; a picker with

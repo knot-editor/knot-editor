@@ -3118,7 +3118,7 @@ declare module "knot" {
      * when omitted.
      * @throws TypeError when it names none of `sections`. */
     readonly section?: string | null;
-    /** An initials pill painted in place of `icon`. */
+    /** An initials pill, placed by the picker's `badgeSide`. */
     readonly badge?: PickerBadge | null;
     /** Strikes the row through and dims it, and accepting it (Enter, a click,
      * or the alternate key) does nothing. Its actions still work. */
@@ -3307,6 +3307,9 @@ declare module "knot" {
      * `{ kind: "query" }`, even with no row to accept, such as a search that
      * opens its results elsewhere. */
     readonly acceptsQuery?: boolean;
+    /** Where every row's `badge` shows: `"start"` (the default) before the
+     * icon and label, or `"end"` after the description. */
+    readonly badgeSide?: "start" | "end";
     /**
      * Called with the highlighted item's ID, or null when nothing matches,
      * first for the initial highlight and then whenever it changes. Calls are

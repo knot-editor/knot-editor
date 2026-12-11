@@ -2,6 +2,7 @@
 use super::operations::{empty_headless_window, empty_product_window};
 use super::*;
 use crate::app::extensions::host::handlers::TransientError;
+use crate::app::product::PickerScope;
 use crate::app::transient::{InputSpec, InputView, PromptText, TransientOutcome, TransientOwner};
 use knot_protocol::{CommandInvocationId, PickerItem};
 
@@ -67,6 +68,50 @@ fn settle(
         outcome.is_some()
     });
     outcome.unwrap()
+}
+
+#[gpui::test]
+fn picker_badges_lead_or_end_rows_by_the_picker_side(cx: &mut TestAppContext) {
+    for at_end in [false, true] {
+        let documents = install_globals(cx);
+        let (window, native_window) = empty_product_window(&documents, cx);
+        let mut items = picker_items();
+        for item in &mut items {
+            item.badge = Some(knot_protocol::PickerBadge {
+                text: "AB".into(),
+                color: "project.color0".into(),
+            });
+        }
+        let _picker = cx
+            .update_window(native_window, |_, _, cx| {
+                window.update(cx, |window, cx| {
+                    window.begin_tabbed_picker(
+                        owner(None),
+                        "Pick".into(),
+                        items,
+                        PickerScope {
+                            badges_at_end: at_end,
+                            ..PickerScope::default()
+                        },
+                        (None, None),
+                        cx,
+                    )
+                })
+            })
+            .unwrap()
+            .unwrap();
+        let mut visual = gpui::VisualTestContext::from_window(native_window, cx);
+        crate::test_support::settle(&mut visual);
+        let icon = visual.debug_bounds("picker-icon-0").unwrap();
+        let badge = visual.debug_bounds("picker-badge-0").unwrap();
+        assert_eq!(badge.left() >= icon.right(), at_end);
+        let other = visual.debug_bounds("picker-badge-1").unwrap();
+        if at_end {
+            assert_eq!(other.right(), badge.right(), "badges share a side");
+        } else {
+            assert_eq!(other.left(), badge.left(), "badges share a side");
+        }
+    }
 }
 
 #[gpui::test]

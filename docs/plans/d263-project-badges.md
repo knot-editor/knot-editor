@@ -42,9 +42,10 @@ new native component with one user).
 
 ### A badge beside an icon
 
-- **Picker rows**: a badge no longer replaces the icon. A row without an icon
-  paints the badge first, as today; a row with an icon paints it at the row's
-  end, after the description, so file icons and names stay aligned.
+- **Picker rows**: the badge no longer replaces the icon. A picker option
+  `badgeSide: "start" | "end"` (default `"start"`) places every row's badge
+  before the icon and label, or after the description, so a picker's rows
+  never mix sides.
 - **Tree rows**: `TreeItem.pill: { text, color } | null`, painted like the
   picker badge and placed by the same rule (in the icon's slot without an icon,
   after `statusText` with one). Named `pill` because `TreeItem.badge` is the
@@ -63,20 +64,19 @@ None.
 
 ## Checkpoints
 
-### 1. Picker badge beside an icon
+### 1. 🚧 Picker badge beside an icon
 
-Deliverable: a picker row with both `icon` and `badge` paints the icon first
-and the badge at the row's end; rows with only a badge are unchanged.
+Deliverable: `badgeSide` on `showPicker`; a row with both `icon` and `badge`
+paints both, the badge on the picker's side.
 
-Validation: picker view tests that a row with both shows `picker-icon-N` and
-`picker-badge-N`, and a badge-only row keeps the badge first.
+Validation: picker view test that badges share the side `badgeSide` names, with
+and without an icon.
 
 Review gate: run Projects… (`cmd-alt-o`) and check the badges are unchanged.
-Write a Try: snippet to post-init.js opening a picker with a file icon and a
-badge on the same row.
+Try: Picker badges at start / at end (post-init.js).
 
-**Implementation context:** `picker_row` in `src/app/picker.rs` (the
-`entry.badge` / `entry.icon.filter(|_| entry.badge.is_none())` branches);
+**Implementation context:** `picker_row` in `src/app/picker.rs`; `followPicker` arguments in
+`src/app/extensions/host/handlers.rs` and `showPicker` in `bootstrap.ts`;
 `PickerBadge` in `crates/knot-protocol/src/lib.rs`; `PickerRow.badge` docs in
 `crates/knot-host/src/js/knot.d.ts`; badge sentence in
 [semantic UI](../architecture/semantic-ui.md#extension-transient-interactions)
@@ -139,7 +139,8 @@ Review gate: open a few files in two projects, run Open Recent in All Projects
 `extensions/@knot/search-everywhere/src/openRecent.ts`, which share one row for
 both tabs today (`tabs: [PROJECT_TAB.id, ALL_TAB.id]`): split it into a
 badged All Projects row and a plain This Project row, checking first that the
-picker accepts one ID in disjoint tabs (ask if it does not). Add
+picker accepts one ID in disjoint tabs (ask if it does not). Open
+the picker with `badgeSide: "end"`. Add
 `@knot/projects` to `optional` in `knot.jsonc`; tests in
 `extensions/@knot/search-everywhere/test/`. Update Open Recent in
 [semantic UI](../architecture/semantic-ui.md).
@@ -177,6 +178,7 @@ window and the bookmarks picker from one of them.
 
 **Implementation context:** `childRows` and `pickerRows` in
 `extensions/@knot/bookmarks/src/rows.ts` take an owner map;
+the bookmarks picker opens with `badgeSide: "end"`;
 `extension.ts` fetches it from the contract (add `optional` in `knot.jsonc`).
 Update the [Bookmarks decision](../decisions/bundled-packages.md#bookmarks)
 and its index line in [decisions](../decisions.md), which say grouping waits

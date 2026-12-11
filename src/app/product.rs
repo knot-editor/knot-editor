@@ -969,6 +969,8 @@ pub(crate) struct PickerScope {
     pub(crate) levels: Vec<knot_protocol::PickerLevel>,
     /// Whether the alternate accept key settles with the query.
     pub(crate) accepts_query: bool,
+    /// Whether row badges end their rows instead of leading them.
+    pub(crate) badges_at_end: bool,
 }
 
 impl KnotWindow {
@@ -2685,8 +2687,12 @@ impl KnotWindow {
             path,
             levels,
             accepts_query,
+            badges_at_end,
         } = scope;
-        view.update(cx, |picker, _| picker.set_accepts_query(accepts_query));
+        view.update(cx, |picker, _| {
+            picker.set_accepts_query(accepts_query);
+            picker.set_badges_at_end(badges_at_end);
+        });
         if !toggles.is_empty() {
             view.update(cx, |picker, cx| {
                 picker.set_toggles(
