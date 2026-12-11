@@ -90,23 +90,10 @@ none; see [semantic UI](../architecture/semantic-ui.md#extension-transient-inter
 An uninstalled optional provider still fails the consumer's load (D278), so
 test sets loading Search Everywhere install `@knot/projects`.
 
-### 5. 🚧 Welcome Recent Projects badges
+### 5. ✅ Welcome Recent Projects badges
 
-Deliverable: welcome section rows accept a `pill`; Recent Projects sends the
-project's badge instead of a folder icon.
-
-Validation: welcome `sections` tests mapping `pill` to `TreeItem.pill`;
-`welcomeSection` test in projects.
-
-Review gate: open an empty window and look at Recent Projects.
-
-**Implementation context:** `row` schema in
-`extensions/@knot/welcome/src/contract.ts`; mapping in
-`extensions/@knot/welcome/src/sections.ts` (~line 66);
-`extensions/@knot/projects/src/welcomeSection.ts`; welcome paragraph in
-[workbench](../architecture/workbench-and-lifecycle.md).
-
-**Model:** Sonnet.
+Welcome section rows accept a `pill`; Recent Projects sends the project's badge
+instead of a folder icon; see [workbench](../architecture/workbench-and-lifecycle.md).
 
 ### 6. Bookmarks badges under Other
 
