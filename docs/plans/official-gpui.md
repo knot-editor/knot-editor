@@ -4,8 +4,7 @@ Source task: gpui now lives in its own repository
 (<https://github.com/zed-industries/gpui>), published on crates.io as `gpui`
 and `gpui_platform` 0.3.0. Move Knot onto it and drop gpui-component.
 
-Depends on: [git-ui-polish 5b](git-ui-polish.md#5b-one-design-system-for-native-views).
-The native widgets here are built on its tokens.
+The native widgets here are built on the [design system tokens](../architecture/semantic-ui.md#themes-and-color-keys).
 
 ## Outcome
 

@@ -28,7 +28,6 @@ point.
 
 ## Next up
 
-- docs/plans/git-ui-polish.md
 - D278 — Optional dependencies that are not installed
 - D276 — Windows test parity
 - docs/plans/dependency-update.md
