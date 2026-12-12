@@ -45,25 +45,10 @@ crates.io unless CP6 finds a fix only available on `main`.
 
 ## Checkpoints
 
-### CP1 — Native tooltip and prepaint hook 🚧
+### CP1 — Native tooltip and prepaint hook ✅
 
-Deliverables: a Knot tooltip view replaces `gpui_component::tooltip::Tooltip`
-at all its sites, and a Knot `on_prepaint` element extension replaces
-`gpui_component::ElementExt`.
-
-Validation: existing view tests stay green; a test that a hovered element
-with a tooltip shows its text.
-
-Review gate: `just check`; hover a tree action, a picker row, a tab-stripe
-button, and an editor bar item.
-
-**Implementation context:** sites from `rg 'Tooltip::new|ElementExt'
-src` (`tree_view.rs`, `picker.rs`, `product/render.rs`,
-`product/stripes.rs`, `editor/{bars,paint,breadcrumbs}.rs`,
-`view_layout.rs`, `view_controls.rs`, `product/dropdown.rs`); new
-`src/app/tooltip.rs`. Mirror the popup tokens from 5b.
-
-**Model:** Sonnet.
+Done: `src/app/tooltip.rs` (styled by `design_system::tooltip`) and
+`src/app/prepaint.rs` replace gpui-component's `Tooltip` and `ElementExt`.
 
 ### CP2 — Native button and checkbox
 
