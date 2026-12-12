@@ -493,18 +493,140 @@ pub(super) fn throw_module_error(scope: &mut v8::PinScope<'_, '_>, message: &str
     }
 }
 
-pub(super) fn reject_dynamic_import<'s>(
+/// `import()`, which a package's modules may use only for its optional
+/// dependencies: it resolves to the contract module namespace of an installed
+/// one, the same instance static imports of it get.
+pub(super) fn import_optional_dependency<'s>(
     scope: &mut v8::PinScope<'s, '_>,
     _options: v8::Local<'s, v8::Data>,
-    _resource_name: v8::Local<'s, v8::Value>,
-    _specifier: v8::Local<'s, v8::String>,
+    resource_name: v8::Local<'s, v8::Value>,
+    specifier: v8::Local<'s, v8::String>,
     _attributes: v8::Local<'s, v8::FixedArray>,
 ) -> Option<v8::Local<'s, v8::Promise>> {
     let resolver = v8::PromiseResolver::new(scope)?;
-    let message = v8::String::new(scope, "dynamic imports are unavailable to extensions")?;
-    let error = v8::Exception::type_error(scope, message);
-    resolver.reject(scope, error);
+    let request = specifier.to_rust_string_lossy(scope);
+    let referrer = resource_name.to_rust_string_lossy(scope);
+    let outcome = match scope.get_slot::<Arc<RuntimeLocalState>>().cloned() {
+        Some(state) => import_optional_contract(scope, &state, &request, &referrer),
+        None => Err(type_error(scope, "extension runtime state is unavailable")),
+    };
+    match outcome {
+        Ok(namespace) => {
+            let namespace = v8::Local::new(scope, namespace);
+            resolver.resolve(scope, namespace);
+        }
+        Err(error) => {
+            let error = v8::Local::new(scope, error);
+            resolver.reject(scope, error);
+        }
+    }
     Some(resolver.get_promise(scope))
+}
+
+/// Compiles, instantiates, and evaluates the contract graph of the optional
+/// dependency `request`, returning its namespace or the error to reject with.
+fn import_optional_contract(
+    scope: &mut v8::PinScope<'_, '_>,
+    state: &RuntimeLocalState,
+    request: &str,
+    referrer: &str,
+) -> Result<v8::Global<v8::Value>, v8::Global<v8::Value>> {
+    let contract = optional_contract_url(&state.modules.lock().unwrap(), request, referrer)
+        .map_err(|message| type_error(scope, &message))?;
+    v8::tc_scope!(let try_catch, scope);
+    let (module_count, resolution_count) = {
+        let modules = state.modules.lock().unwrap();
+        (modules.modules.len(), modules.resolutions.len())
+    };
+    let compiled = {
+        let mut modules = state.modules.lock().unwrap();
+        compile_module_graph(try_catch, &mut modules, &contract, None, true)
+    };
+    let thrown = |try_catch: &mut v8::PinnedRef<'_, v8::TryCatch<v8::HandleScope>>,
+                  fallback: &str| {
+        match try_catch.exception() {
+            Some(exception) => v8::Global::new(try_catch, exception),
+            None => type_error(try_catch, fallback),
+        }
+    };
+    let module = match compiled {
+        Ok(module) => v8::Local::new(try_catch, &module),
+        Err(failure) => {
+            let error = if try_catch.has_caught() {
+                thrown(try_catch, "")
+            } else {
+                let error = failure.report(try_catch, &contract);
+                type_error(try_catch, error.message())
+            };
+            rollback_module_graph(state, module_count, resolution_count);
+            return Err(error);
+        }
+    };
+    if module.instantiate_module(try_catch, resolve_module_callback) != Some(true) {
+        let error = thrown(try_catch, &format!("cannot link {contract}"));
+        rollback_module_graph(state, module_count, resolution_count);
+        return Err(error);
+    }
+    let Some(evaluation) = module.evaluate(try_catch) else {
+        return Err(thrown(try_catch, &format!("cannot evaluate {contract}")));
+    };
+    let evaluation = v8::Local::<v8::Promise>::try_from(evaluation)
+        .map_err(|_| type_error(try_catch, "V8 module evaluation did not return a promise"))?;
+    evaluation.mark_as_handled();
+    match evaluation.state() {
+        v8::PromiseState::Fulfilled => {
+            Ok(v8::Global::new(try_catch, module.get_module_namespace()))
+        }
+        v8::PromiseState::Rejected => {
+            let reason = evaluation.result(try_catch);
+            Err(v8::Global::new(try_catch, reason))
+        }
+        v8::PromiseState::Pending => Err(type_error(
+            try_catch,
+            &format!("contract module of {request} awaits at its top level"),
+        )),
+    }
+}
+
+/// The contract module URL `import(request)` resolves to from a module of the
+/// package at `referrer`, or why it cannot be imported.
+fn optional_contract_url(
+    registry: &ModuleRegistry,
+    request: &str,
+    referrer: &str,
+) -> Result<String, String> {
+    let own_module = registry.package.is_some()
+        && registry
+            .package_root
+            .as_deref()
+            .is_some_and(|root| referrer.starts_with(root));
+    if own_module
+        && registry
+            .optional
+            .iter()
+            .any(|package| &**package == request)
+        && let Some(contract) = registry
+            .dependencies
+            .iter()
+            .find(|dependency| &*dependency.package == request)
+            .and_then(|dependency| dependency.contract.as_deref())
+    {
+        return Ok(contract.to_owned());
+    }
+    if own_module && registry.absent.iter().any(|package| &**package == request) {
+        return Err(format!(
+            "optional package {request} is not installed or publishes no contract module to import"
+        ));
+    }
+    Err(format!(
+        "import() is available only for a package's optional dependencies: {request}"
+    ))
+}
+
+fn type_error(scope: &mut v8::PinScope<'_, '_>, message: &str) -> v8::Global<v8::Value> {
+    let message = v8::String::new(scope, message).unwrap_or_else(|| v8::String::empty(scope));
+    let error = v8::Exception::type_error(scope, message);
+    v8::Global::new(scope, error)
 }
 
 pub(super) fn resolve_module_callback<'s>(

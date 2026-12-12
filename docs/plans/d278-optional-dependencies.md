@@ -43,7 +43,7 @@ load.
 
 ## Checkpoints
 
-### 1. `import()` of optional dependencies in the host
+### 1. 🚧 `import()` of optional dependencies in the host
 
 Deliverables: `ModuleGraph` marks optional dependencies; the dynamic import
 callback resolves a present optional dependency's contract module and rejects

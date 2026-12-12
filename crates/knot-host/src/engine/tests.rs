@@ -560,6 +560,143 @@ fn importing_an_optional_package_that_is_not_installed_says_so() {
     pool.shutdown();
 }
 
+/// A consumer graph whose package has `@example/provider`, with `provider`
+/// files and the contract module `contract.js`, as an installed optional
+/// dependency, and `@example/absent` as one that is not installed.
+fn optional_consumer_graph(own: &[(&str, &str)], provider: &[(&str, &str)]) -> ModuleGraph {
+    let files = provider
+        .iter()
+        .map(|(path, source)| ((*path).into(), Arc::from(*source)))
+        .collect();
+    package_graph(CONSUMER_ROOT, "main.js", own)
+        .owned_by("@example/consumer", None)
+        .unwrap()
+        .with_optional_dependency(
+            "@example/provider",
+            PROVIDER_ROOT,
+            "main.js",
+            "contract.js",
+            &files,
+        )
+        .unwrap()
+        .with_absent_optional_dependency("@example/absent")
+}
+
+const GREETER_PROVIDER: &[(&str, &str)] = &[
+    ("main.js", "globalThis.providerMainRan = true;"),
+    ("contract.js", GREETER),
+    ("name.js", "export const name = 'greeter';"),
+];
+
+#[test]
+fn import_resolves_an_installed_optional_dependency_to_its_contract_module() {
+    let pool = RuntimePool::new(PoolConfig::single_worker());
+    let graph = optional_consumer_graph(
+        &[
+            ("main.js", "import './nested/check.js';"),
+            (
+                "nested/check.js",
+                r#"
+                    import { greeter } from "@example/provider";
+                    const dynamic = await import("@example/provider");
+                    if (dynamic.greeter !== greeter) throw new Error("a second contract instance");
+                    if ((await import("@example/provider")) !== dynamic) throw new Error("a second namespace");
+                    if (typeof greeter.client !== "function") throw new Error("unexpected contract");
+                    if (globalThis.providerMainRan) throw new Error("the provider's main ran");
+                "#,
+            ),
+        ],
+        GREETER_PROVIDER,
+    );
+    pool.load_package(key(350), IsolateConfig::default(), graph)
+        .unwrap()
+        .wait()
+        .unwrap();
+    pool.shutdown();
+}
+
+#[test]
+fn import_rejects_absent_optional_dependencies_and_other_specifiers() {
+    let pool = RuntimePool::new(PoolConfig::single_worker());
+    let graph = optional_consumer_graph(
+        &[
+            (
+                "main.js",
+                r#"
+                    const reason = async (specifier) => {
+                      try {
+                        await import(specifier);
+                      } catch (error) {
+                        return String(error.message);
+                      }
+                      throw new Error(`import(${specifier}) resolved`);
+                    };
+                    const expect = async (specifier, text) => {
+                      const message = await reason(specifier);
+                      if (!message.includes(text)) throw new Error(`${specifier}: ${message}`);
+                    };
+                    await expect("@example/absent", "optional package @example/absent is not installed");
+                    const only = "import() is available only for a package's optional dependencies";
+                    await expect("@example/required", only);
+                    await expect("@example/other", only);
+                    await expect("./other.js", only);
+                    await expect("knot", only);
+                "#,
+            ),
+            ("other.js", "export {};"),
+        ],
+        GREETER_PROVIDER,
+    )
+    .with_dependency(
+        "@example/required",
+        "file:///extensions/%40example/required/",
+        "main.js",
+        "contract.js",
+        &std::collections::BTreeMap::from([
+            ("main.js".into(), Arc::from("")),
+            ("contract.js".into(), Arc::from("export {};")),
+        ]),
+    )
+    .unwrap();
+    pool.load_package(key(351), IsolateConfig::default(), graph)
+        .unwrap()
+        .wait()
+        .unwrap();
+    pool.shutdown();
+}
+
+#[test]
+fn a_failed_import_leaves_no_partial_module_graph() {
+    let pool = RuntimePool::new(PoolConfig::single_worker());
+    // Without rollback, the second import would find the half-compiled
+    // contract module and fail to link instead.
+    let graph = optional_consumer_graph(
+        &[(
+            "main.js",
+            r#"
+                for (let attempt = 0; attempt < 2; attempt++) {
+                  try {
+                    await import("@example/provider");
+                    throw new Error("import resolved");
+                  } catch (error) {
+                    if (!String(error.message).includes("may import only knot/contract")) throw error;
+                  }
+                }
+            "#,
+        )],
+        &[
+            ("main.js", ""),
+            ("contract.js", "import './name.js'; export {};"),
+            ("name.js", "import 'knot';"),
+        ],
+    );
+    pool.load_package(key(352), IsolateConfig::default(), graph)
+        .unwrap()
+        .wait()
+        .unwrap();
+    pool.shutdown();
+}
+
 #[test]
 fn a_contract_graph_imports_only_the_builder_and_its_own_modules() {
     let pool = RuntimePool::new(PoolConfig::single_worker());
@@ -699,7 +836,7 @@ fn package_module_errors_report_generated_locations_and_dynamic_import_rejection
     assert!(
         dynamic
             .message()
-            .contains("dynamic imports are unavailable"),
+            .contains("import() is available only for a package's optional dependencies"),
         "{dynamic}"
     );
     pool.unload(runtime).unwrap();

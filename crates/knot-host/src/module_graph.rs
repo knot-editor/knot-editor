@@ -46,6 +46,9 @@ pub struct ModuleGraph {
     /// The required packages that publish no contract module, so an import of
     /// one can say so.
     contractless: Arc<Vec<Arc<str>>>,
+    /// The installed optional packages among `dependencies`, whose contract
+    /// modules this graph reaches through `import()`.
+    optional: Arc<Vec<Arc<str>>>,
     /// The optional packages that are not installed or publish no contract, so an import of one can
     /// say so.
     absent: Arc<Vec<Arc<str>>>,
@@ -100,6 +103,7 @@ impl ModuleGraph {
             package: None,
             dependencies: Arc::default(),
             contractless: Arc::default(),
+            optional: Arc::default(),
             absent: Arc::default(),
         })
     }
@@ -133,6 +137,21 @@ impl ModuleGraph {
         Arc::make_mut(&mut self.sources).extend(sources);
         Arc::make_mut(&mut self.dependencies).push(modules);
         Ok(self)
+    }
+
+    /// Adds an installed optional package like [`Self::with_dependency`], so
+    /// this graph can `import()` its contract module.
+    pub fn with_optional_dependency(
+        self,
+        package: &str,
+        root: &str,
+        main: &str,
+        contract: &str,
+        files: &BTreeMap<String, Arc<str>>,
+    ) -> Result<Self, String> {
+        let mut graph = self.with_dependency(package, root, main, contract, files)?;
+        Arc::make_mut(&mut graph.optional).push(package.into());
+        Ok(graph)
     }
 
     /// The modules and sources of a package a graph rooted at `own_root` may
@@ -196,6 +215,10 @@ impl ModuleGraph {
     pub fn with_absent_optional_dependency(mut self, package: &str) -> Self {
         Arc::make_mut(&mut self.absent).push(package.into());
         self
+    }
+
+    pub fn optional_dependencies(&self) -> &[Arc<str>] {
+        &self.optional
     }
 
     pub fn absent_optional_dependencies(&self) -> &[Arc<str>] {

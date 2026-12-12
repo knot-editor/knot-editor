@@ -139,7 +139,7 @@ fn graph_for_package(
     }
     for dependency in &package.manifest.optional {
         if let Some(provider) = contracts.get(dependency) {
-            graph = graph.with_dependency(
+            graph = graph.with_optional_dependency(
                 dependency,
                 &provider.module_root()?,
                 &provider.manifest.main,

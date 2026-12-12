@@ -39,7 +39,7 @@ impl RuntimeCapsule {
             v8::Isolate::new(v8::CreateParams::default().heap_limits(0, config.heap_limit_bytes));
         isolate.set_microtasks_policy(v8::MicrotasksPolicy::Explicit);
         isolate.set_promise_reject_callback(promise_reject_callback);
-        isolate.set_host_import_module_dynamically_callback(reject_dynamic_import);
+        isolate.set_host_import_module_dynamically_callback(import_optional_dependency);
         isolate.set_slot(Arc::clone(&local_state));
         let handle = isolate.thread_safe_handle();
         let mut heap_state = Box::new(HeapLimitState {
