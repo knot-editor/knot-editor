@@ -88,7 +88,7 @@ in [platform](../decisions/platform.md#gpui-and-native-widgets).
 Done: Knot builds on `gpui`/`gpui_platform` 0.3.0 from crates.io with no API
 drift ([platform](../decisions/platform.md#gpui-and-native-widgets)).
 
-### CP6b — Measure and record
+### CP6b — Measure and record 🚧
 
 Deliverables: the suite time and release binary size, measured against the
 platform decision's numbers and recorded there. D274's presentation delay is
