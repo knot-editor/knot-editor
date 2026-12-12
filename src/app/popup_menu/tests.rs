@@ -52,6 +52,7 @@ impl Host {
             cx,
             point(px(20.), px(20.)),
             groups,
+            None,
             |this: &mut Self, cx| {
                 if this.menu.take().is_some() {
                     this.log.borrow_mut().push("closed".to_owned());

@@ -12,18 +12,72 @@
 use std::rc::Rc;
 
 use gpui::{
-    App, AppContext as _, Context, DismissEvent, Entity, EventEmitter, FocusHandle,
-    InteractiveElement as _, IntoElement, ParentElement as _, Pixels, Point, Render,
+    App, AppContext as _, Context, DismissEvent, Div, Entity, EventEmitter, FocusHandle,
+    InteractiveElement as _, IntoElement, ParentElement as _, Pixels, Point, Render, SharedString,
     StatefulInteractiveElement as _, Styled as _, Subscription, Window, anchored, deferred, div,
     prelude::FluentBuilder as _, px,
 };
 
-use super::context_menu::MenuRow;
 use super::convert::ThemePaint as _;
+use super::icons::{AppIcon, Spinner, icon_definition};
+use super::keycaps::keycap_row;
 use super::theme::{color, theme};
 use crate::app::design_system::{self, menu as tokens};
 use crate::app::keys::Keystroke;
 use crate::app::zoom;
+
+/// One row of a menu: an icon, a label, and the key caps of the command's
+/// binding at the right edge.
+#[derive(Clone)]
+pub(crate) struct MenuRow {
+    /// Whether the menu draws an icon gutter. A menu without one skips it,
+    /// whatever icons its commands have.
+    pub icons: bool,
+    pub icon: Option<String>,
+    pub title: String,
+    pub keys: Option<String>,
+    pub disabled: bool,
+    /// The icon is replaced by a spinner.
+    pub busy: bool,
+}
+
+impl MenuRow {
+    /// The row's content. A disabled row is muted. Tests find its icon as
+    /// `menu-icon-{title}` and its key caps as `menu-keycap-{title}-{n}`.
+    pub(crate) fn content(&self, cx: &App) -> Div {
+        let icon = match &self.icon {
+            _ if !self.icons => None,
+            _ if self.busy => Some(Spinner.into_any_element()),
+            Some(name) => Some(AppIcon::new(icon_definition(name, cx)).into_any_element()),
+            None => Some(AppIcon::blank().into_any_element()),
+        };
+        let selector = self.title.clone();
+        div()
+            .flex()
+            .flex_row()
+            .items_center()
+            .gap(zoom::rems(design_system::space::MD))
+            .w_full()
+            .min_w(zoom::rems(design_system::popup::CONTEXT_MENU_MIN_WIDTH))
+            .when(self.disabled, |row| {
+                row.text_color(theme(cx).paint_color(color::TEXT_MUTED))
+            })
+            .children(icon.map(|icon| {
+                div()
+                    .debug_selector({
+                        let selector = selector.clone();
+                        move || format!("menu-icon-{selector}")
+                    })
+                    .child(icon)
+            }))
+            .child(div().flex_1().child(SharedString::from(self.title.clone())))
+            .children(
+                self.keys
+                    .as_deref()
+                    .map(|keys| keycap_row(keys, Some(format!("menu-keycap-{selector}")), cx)),
+            )
+    }
+}
 
 /// What a row runs when it is activated.
 type MenuAction = Rc<dyn Fn(&mut App)>;
@@ -220,20 +274,29 @@ pub(crate) struct PopupMenu {
 
 impl PopupMenu {
     /// Show a menu of `groups` at `position` and give it focus. `on_close`
-    /// runs when the menu is dismissed, activated, or loses focus.
+    /// runs when the menu is dismissed, activated, or loses focus; the first
+    /// two give focus to `return_focus` first.
     pub(crate) fn open<T: 'static>(
         window: &mut Window,
         cx: &mut Context<T>,
         position: Point<Pixels>,
         groups: Vec<Vec<MenuEntry>>,
+        return_focus: Option<FocusHandle>,
         on_close: fn(&mut T, &mut Context<T>),
     ) -> Self {
         let menu = cx.new(|cx| Menu::new(groups, cx));
         let focus = menu.read(cx).focus.clone();
         let subscriptions = [
-            cx.subscribe_in(&menu, window, move |this, _, _: &DismissEvent, _, cx| {
-                on_close(this, cx)
-            }),
+            cx.subscribe_in(
+                &menu,
+                window,
+                move |this, _, _: &DismissEvent, window, cx| {
+                    if let Some(focus) = &return_focus {
+                        focus.focus(window, cx);
+                    }
+                    on_close(this, cx)
+                },
+            ),
             cx.on_blur(&focus, window, move |this, _, cx| on_close(this, cx)),
         ];
         focus.focus(window, cx);

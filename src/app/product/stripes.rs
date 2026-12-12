@@ -2,9 +2,9 @@
 //! window, grouped by the slot it sits in.
 
 use super::*;
-use crate::app::context_menu::MenuRow;
 use crate::app::convert::ThemePaint as _;
 use crate::app::design_system;
+use crate::app::popup_menu::MenuRow;
 use crate::app::popup_menu::{MenuEntry, PopupMenu};
 use crate::app::theme::{chrome, color, theme};
 use crate::app::workbench::{Slot, StripeClick, Stripes, ToolBadge};
@@ -444,6 +444,7 @@ impl KnotWindow {
             cx,
             position,
             vec![first, moves, vec![remove]],
+            None,
             Self::close_stripe_menu,
         );
         self.stripe_menu = Some(menu);
@@ -473,6 +474,7 @@ impl KnotWindow {
             cx,
             position,
             vec![rows],
+            None,
             Self::close_stripe_menu,
         );
         self.stripe_menu = Some(menu);

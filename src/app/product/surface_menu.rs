@@ -4,8 +4,8 @@
 //! surface's menu from the keyboard.
 
 use super::*;
-use crate::app::context_menu::{ContextMenu, MenuRow};
 use crate::app::menus::{ApplicationMenus, CommandLabel, MenuEntry, MenuLocation, MenuScope};
+use crate::app::popup_menu::{self, MenuRow, PopupMenu};
 use crate::app::workbench::CommandView;
 
 /// The label of `command`, which is its name when the catalog lacks it.
@@ -231,18 +231,12 @@ impl KnotWindow {
         );
         let bindings = Self::shown_bindings(&target, cx);
         let window = cx.entity().downgrade();
-        let menu = ContextMenu::open(
-            native_window,
-            cx,
-            position,
-            None,
-            move |menu| {
-                let mut menu = menu;
-                for (index, group) in groups.into_iter().enumerate() {
-                    if index > 0 {
-                        menu = menu.separator();
-                    }
-                    for entry in group {
+        let groups = groups
+            .into_iter()
+            .map(|group| {
+                group
+                    .into_iter()
+                    .map(|entry| {
                         let window = window.clone();
                         let target = target.clone();
                         let row = MenuRow {
@@ -253,7 +247,7 @@ impl KnotWindow {
                             disabled: unavailable.contains(&entry.command),
                             busy: false,
                         };
-                        menu = menu.item(row.item().on_click(move |_, _, cx| {
+                        popup_menu::MenuEntry::new(row, move |cx| {
                             let command = knot_protocol::Command {
                                 name: entry.command.clone().into(),
                                 arguments: entry.arguments.clone(),
@@ -261,11 +255,17 @@ impl KnotWindow {
                             let target = target.clone();
                             let _ = window
                                 .update(cx, |this, cx| this.dispatch_command(command, target, cx));
-                        }));
-                    }
-                }
-                menu
-            },
+                        })
+                    })
+                    .collect()
+            })
+            .collect();
+        let menu = PopupMenu::open(
+            native_window,
+            cx,
+            position,
+            groups,
+            None,
             Self::close_surface_menu,
         );
         self.surface_menu = Some(menu);

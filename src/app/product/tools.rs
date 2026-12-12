@@ -38,19 +38,22 @@ impl KnotWindow {
         self.sync_empty_center_view(cx);
     }
 
-    /// Route what a tree reports: popup focus stays with the window, the rest
-    /// goes to the extension host.
+    /// Route what a tree reports: popup focus and the open menu's keys stay
+    /// with the window, the rest goes to the extension host.
     fn handle_tree_event(
         &mut self,
+        tree: Entity<crate::app::tree_view::TreeView>,
         event: &crate::app::tree_view::TreeViewEvent,
         cx: &mut Context<Self>,
     ) {
         match event {
             crate::app::tree_view::TreeViewEvent::ContextMenuOpened => {
+                self.menu_tree = Some(tree.downgrade());
                 self.set_focus(Focus::Popup, cx);
                 return;
             }
             crate::app::tree_view::TreeViewEvent::ContextMenuClosed => {
+                self.menu_tree = None;
                 self.close_popup_focus(cx);
                 return;
             }
@@ -95,8 +98,10 @@ impl KnotWindow {
         use crate::app::workbench::ExtensionView;
         match view {
             ExtensionView::Tree(tree) => {
-                cx.subscribe(tree, |this, _, event, cx| this.handle_tree_event(event, cx))
-                    .detach();
+                cx.subscribe(tree, |this, tree, event, cx| {
+                    this.handle_tree_event(tree, event, cx)
+                })
+                .detach();
                 cx.observe(tree, |_, _, cx| cx.notify()).detach();
             }
             ExtensionView::Layout(layout, _) => cx.observe(layout, |_, _, cx| cx.notify()).detach(),
@@ -134,8 +139,8 @@ impl KnotWindow {
                 let view = cx.new(|cx| {
                     crate::app::tree_view::TreeView::new(definition.id.clone(), window.clone(), cx)
                 });
-                let event = cx.subscribe(&view, |this, _, event, cx| {
-                    this.handle_tree_event(event, cx)
+                let event = cx.subscribe(&view, |this, tree, event, cx| {
+                    this.handle_tree_event(tree, event, cx)
                 });
                 let observer = cx.observe(&view, |_, _, cx| cx.notify());
                 (

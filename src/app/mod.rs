@@ -15,7 +15,6 @@ mod commands;
 mod completion;
 mod components;
 mod composite_view;
-mod context_menu;
 mod convert;
 mod documents;
 mod editor;

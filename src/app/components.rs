@@ -6,7 +6,7 @@
 //! every field of [`COLORS`] from its native key. Fields without a fitting
 //! key keep the built-in colors.
 
-use gpui::{App, Global, Hsla, KeyBinding};
+use gpui::{App, Hsla};
 use gpui_component::{Theme as ComponentTheme, ThemeColor, ThemeMode};
 
 use super::{
@@ -64,34 +64,10 @@ component_colors! {
     warning = color::WARNING;
 }
 
-/// The key bindings gpui-component installs, which the keymap restores
-/// whenever it rebuilds gpui's bindings.
-#[derive(Default)]
-struct Bindings(Vec<KeyBinding>);
-
-impl Global for Bindings {}
-
 /// Initialize gpui-component and paint it with the current theme.
 pub(crate) fn init(cx: &mut App) {
-    let before = cx.key_bindings().borrow().bindings().len();
     gpui_component::init(cx);
-    let bindings = cx
-        .key_bindings()
-        .borrow()
-        .bindings()
-        .skip(before)
-        .cloned()
-        .collect();
-    cx.set_global(Bindings(bindings));
     apply_theme(cx);
-}
-
-/// The key bindings of gpui-component's own actions, such as a popup
-/// menu's arrows, Enter, and Escape in its key context.
-pub(crate) fn key_bindings(cx: &App) -> Vec<KeyBinding> {
-    cx.try_global::<Bindings>()
-        .map(|bindings| bindings.0.clone())
-        .unwrap_or_default()
 }
 
 /// Paint gpui-component with the current application theme; nothing before

@@ -263,7 +263,7 @@ page, on macOS and smoke-checked on Windows and X11.
   when the overlay closes.
 
 **Implementation context:** the overlay sources are `src/app/picker.rs`,
-`src/app/transient.rs`, `src/app/completion.rs`, `src/app/context_menu.rs`,
+`src/app/transient.rs`, `src/app/completion.rs`, `src/app/popup_menu.rs`,
 `src/app/notifications.rs`, `src/app/product/tab_drag.rs`, and popovers. The
 snapshot API lives in `knot-webview`: WKWebView `takeSnapshot`, WebView2
 `CapturePreview`, and WebKitGTK `get_snapshot`.

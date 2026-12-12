@@ -773,7 +773,9 @@ pub(crate) struct KnotWindow {
     /// The open menu of a tool stripe button or tool window header.
     stripe_menu: Option<crate::app::popup_menu::PopupMenu>,
     /// The open right-click menu of a tab header.
-    surface_menu: Option<crate::app::context_menu::ContextMenu>,
+    surface_menu: Option<crate::app::popup_menu::PopupMenu>,
+    /// The tree whose context menu is open, which takes the menu's keys.
+    menu_tree: Option<WeakEntity<crate::app::tree_view::TreeView>>,
     /// The open dropdown of a breadcrumb segment.
     list_dropdown: Option<dropdown::ListDropdown>,
     dropdown_generation: u64,
@@ -1002,6 +1004,7 @@ impl KnotWindow {
             list_dropdown: None,
             dropdown_generation: 0,
             surface_menu: None,
+            menu_tree: None,
             stripe_dragging: Default::default(),
             split_resize: None,
             recent_walk: None,

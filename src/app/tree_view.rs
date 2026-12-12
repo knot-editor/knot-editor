@@ -304,7 +304,7 @@ pub(crate) struct TreeView {
     /// The command each row is running, by row ID and command name; the
     /// row's other actions wait for it.
     running: HashMap<String, String>,
-    context_menu: Option<crate::app::context_menu::ContextMenu>,
+    context_menu: Option<crate::app::popup_menu::PopupMenu>,
     /// The selected row and its bounds when last painted.
     selected_bounds: Rc<RefCell<RowBounds>>,
     focus: FocusHandle,
@@ -1394,41 +1394,38 @@ impl TreeView {
         self.selected = Some(id.to_owned());
         self.action_focus = None;
         let tree = cx.entity().downgrade();
-        let focus = self.focus.clone();
         let bindings =
             crate::app::product::KnotWindow::view_shown_bindings(Some(self.view_id.as_str()), cx);
-        let groups = menu_groups(actions);
-        let menu = crate::app::context_menu::ContextMenu::open(
-            window,
-            cx,
-            position,
-            Some(focus),
-            move |menu| {
-                let mut menu = menu;
-                for (index, group) in groups.into_iter().enumerate() {
-                    if index > 0 {
-                        menu = menu.separator();
-                    }
-                    for action in group {
+        let groups = menu_groups(actions)
+            .into_iter()
+            .map(|group| {
+                group
+                    .into_iter()
+                    .map(|action| {
                         let (tree, row) = (tree.clone(), row.clone());
-                        let item = crate::app::context_menu::MenuRow {
+                        let item = crate::app::popup_menu::MenuRow {
                             icons: false,
                             icon: None,
                             title: action.label.clone(),
                             keys: bindings.get(&action.command).cloned(),
                             disabled: running.is_some() || unavailable.contains(&action.command),
                             busy: running.as_deref() == Some(action.command.as_str()),
-                        }
-                        .item();
-                        menu = menu.item(item.on_click(move |_, _, cx| {
+                        };
+                        crate::app::popup_menu::MenuEntry::new(item, move |cx| {
                             let _ = tree.update(cx, |tree, cx| {
                                 tree.invoke_action(Some(row.clone()), action.clone(), cx)
                             });
-                        }));
-                    }
-                }
-                menu
-            },
+                        })
+                    })
+                    .collect()
+            })
+            .collect();
+        let menu = crate::app::popup_menu::PopupMenu::open(
+            window,
+            cx,
+            position,
+            groups,
+            Some(self.focus.clone()),
             Self::close_context_menu,
         );
         self.context_menu = Some(menu);
@@ -1466,6 +1463,14 @@ impl TreeView {
     #[cfg(test)]
     pub(crate) fn context_menu_open(&self) -> bool {
         self.context_menu.is_some()
+    }
+
+    /// Give the open context menu a key the keymap left; false when no menu
+    /// is open or it ignores the key.
+    pub(crate) fn menu_key_down(&self, keystroke: &Keystroke, cx: &mut App) -> bool {
+        self.context_menu
+            .as_ref()
+            .is_some_and(|menu| menu.key_down(keystroke, cx))
     }
 
     /// Handle a key the keymap left unclaimed; false when the tree ignores

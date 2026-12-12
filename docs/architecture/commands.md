@@ -116,14 +116,11 @@ handles its own keys, such as a tree's arrows, the palette's Enter, or a
 terminal's bytes, and a key that surface ignores becomes typed text, as if
 unbound. While a context menu is open the window's focus layer is `Popup`:
 the router still matches first, so global and extension bindings win, and a
-key it leaves goes to the menu. The stripe button menu is Knot's own
+key it leaves goes to the menu. Every menu is Knot's own
 `src/app/popup_menu.rs`, to which the window hands the key: Up and Down move
-over the enabled rows, Enter runs one, and Escape closes it. The tree's row
-menu and the tab and content menus go through `src/app/context_menu.rs`,
-which builds a gpui-component menu whose own bindings take the key through
-gpui's dispatch. Either menu takes focus and reports dismissal, a click
-outside, or blur; the window ends the layer then and refocuses the active
-surface. A sequence that stops matching runs its longest bound prefix, or
+over the enabled rows, Enter runs one, and Escape closes it. A menu takes
+focus and reports dismissal, a click outside, or blur; the window ends the
+layer then and refocuses the active surface. A sequence that stops matching runs its longest bound prefix, or
 delivers its first key natively, and routes the rest again, and a pending
 sequence flushes the same way after one second or ends when focus moves. Keys
 typed in the palette or a transient interaction skip the router and go to
@@ -311,7 +308,7 @@ Packages fill context menus through `menus.add`; the registry in
 items per lifecycle, and teardown removes them. Items sort by group, order,
 then title, and an item scoped to a view kind or key context shows only where
 the surface has it, by the keymap's scope rule. A menu opens through the shared
-helper in `src/app/context_menu.rs`, which paints an item disabled when its
+`src/app/popup_menu.rs`, and the window paints an item disabled when its
 command's condition is false in the clicked surface's scope, and runs its
 commands against a target captured for the clicked tab (`capture_tab_target`), not the focused one, so
 focus and the active tab stay. The `tab` location opens on a tab header and
@@ -325,8 +322,7 @@ option, so a package cannot mix styles. Tree row menus group their actions by
 `group` and `order` like `menus.add` items, with separators between groups. A terminal opens its `content`
 menu on a right-click its program does not take, so mouse reporting, short of
 Shift, keeps it from opening. While a menu is open the window's focus is
-`Focus::Popup`: only global bindings match, and other keys reach the menu's own
-actions.
+`Focus::Popup`: only global bindings match, and other keys reach the menu.
 
 The breadcrumb dropdown ([breadcrumbs](editor-and-languages.md#breadcrumbs))
 takes the same `Focus::Popup` layer but is native: it handles its own key
