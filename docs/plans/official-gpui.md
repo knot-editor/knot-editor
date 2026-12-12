@@ -83,22 +83,10 @@ Done: gpui-component and its theme bridge are gone; leaf widgets are
 described in [semantic UI](../architecture/semantic-ui.md), and the rationale
 in [platform](../decisions/platform.md#gpui-and-native-widgets).
 
-### CP6a — Swap gpui-pre for official gpui 🚧
+### CP6a — Swap gpui-pre for official gpui ✅
 
-Deliverables: `gpui`/`gpui_platform` 0.3.0 from crates.io replace
-`gpui-pre`/`gpui-pre-platform`; API drift is fixed; the dev-profile override
-is renamed.
-
-Validation: `just check`; full suite green.
-
-Review gate: `just check`; a manual pass of typing, scrolling, the terminal,
-the web view, menus, and window open/close.
-
-**Implementation context:** root `Cargo.toml` (`[workspace.dependencies]`,
-`[profile.dev.package.gpui-pre]`), `crates/*/Cargo.toml` test-support
-features, `crates/knot-app` (platform crate).
-
-**Model:** Opus. Upstream drift across every view, plus focus and presentation behavior.
+Done: Knot builds on `gpui`/`gpui_platform` 0.3.0 from crates.io with no API
+drift ([platform](../decisions/platform.md#gpui-and-native-widgets)).
 
 ### CP6b — Measure and record
 
