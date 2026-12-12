@@ -182,7 +182,6 @@ impl Render for Menu {
                 Item::Separator => div()
                     .debug_selector(|| "menu-separator".to_owned())
                     .h(zoom::rems(tokens::SEPARATOR))
-                    .mx(-zoom::rems(tokens::PADDING))
                     .my(zoom::rems(tokens::SEPARATOR_MARGIN_Y))
                     .bg(line)
                     .into_any_element(),

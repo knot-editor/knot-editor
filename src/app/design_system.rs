@@ -224,7 +224,7 @@ pub(crate) mod menu {
     pub(crate) const ROW_HEIGHT: f32 = size::CONTROL_HEIGHT;
     pub(crate) const ROW_PADDING_X: f32 = space::MD;
     pub(crate) const ROW_RADIUS: f32 = radius::MD;
-    /// The line between groups, which spans the card's padding.
+    /// The line between groups, inset like the rows.
     pub(crate) const SEPARATOR: f32 = 2.;
     pub(crate) const SEPARATOR_MARGIN_Y: f32 = space::XXS;
 }
