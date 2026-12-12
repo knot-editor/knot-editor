@@ -66,25 +66,11 @@ Search Everywhere is `cmd-t` on macOS only
 `@knot/bookmarks` binds with ctrl on Windows and Linux. The Windows and Linux
 fold keys (bound as `ctrl-{` and `ctrl-}`) were not tried on those platforms.
 
-### 2. Terminal pass-through for every preset 🚧
+### 2. Terminal pass-through for every preset ✅
 
-Move the Windows and Linux terminal pass-through (global plain ctrl+printable
-keys unbound in terminals, except Go to File, plus ctrl-shift-c and
-ctrl-shift-v) from `knot_preset` to where the selected preset is installed,
-so registered presets get it too.
-
-**Implementation context:** `knot_preset` and `reaches_the_shell` in
-`src/app/commands/keymaps/presets.rs`; `PresetRegistry::select` in
-`crates/knot-model/src/commands/keymaps/presets.rs` is the place that returns
-the bindings to install, so the rule becomes model code with plain tests there
-(taking the platform). `getPreset("knot")` must keep returning the bindings
-without the pass-through, so a derived preset does not copy it twice.
-
-**Validation:** model tests: a registered preset with a global ctrl-letter key
-is unbound in terminals on Windows and Linux, but not on macOS; Go to File keeps
-its key; the Knot preset's effective map is unchanged.
-**Review gate:** `just check`; no manual check (no user-visible change).
-**Model:** Sonnet.
+Done. `PresetRegistry::select` adds the pass-through for the platform to
+whichever preset it installs; `getPreset("knot")` stays without it
+([commands](../architecture/commands.md#keymaps)).
 
 ### 3. `@knot/keymaps` with the VS Code preset
 
