@@ -268,7 +268,7 @@ impl EditorView {
                 .overflow_hidden()
                 .px(zoom::rems(design_system::space::XS))
                 .pt(zoom::rems(design_system::space::XXS))
-                .pb(crate::app::zoom::rems(3.))
+                .pb(zoom::rems(design_system::chrome::BREADCRUMBS_SPACE_BELOW))
                 .text_size(crate::app::zoom::rems(TEXT_SIZE))
                 .bg(theme.paint_color(color::BREADCRUMBS_BACKGROUND))
                 .children(children)

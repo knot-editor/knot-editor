@@ -585,9 +585,11 @@ impl KnotWindow {
                 // The first row of the nested list lines up with the parent's.
                 let top = row.top() - px(1. + 4. * zoom);
                 if row.right() + px(max_width) > viewport.width && row.left() > px(max_width) {
-                    (point(row.left() - px(2.), top), Anchor::TopRight)
+                    let gap = px(design_system::popup::GAP);
+                    (point(row.left() - gap, top), Anchor::TopRight)
                 } else {
-                    (point(row.right() + px(2.), top), Anchor::TopLeft)
+                    let gap = px(design_system::popup::GAP);
+                    (point(row.right() + gap, top), Anchor::TopLeft)
                 }
             };
             nested = Some(self.render_breadcrumb_list(
@@ -616,7 +618,7 @@ impl KnotWindow {
             _ => 1,
         };
         let height = px(Self::row_height(list, cx) * (count as f32).min(MAX_ROWS) + 10.);
-        let gap = px(2.);
+        let gap = px(design_system::popup::GAP);
         if button.bottom() + gap + height > viewport && button.top() > height {
             (
                 point(button.right(), button.top() - gap),
@@ -739,7 +741,7 @@ impl KnotWindow {
                         },
                         cx,
                     )
-                    .when(ignored, |row| row.opacity(0.5))
+                    .when(ignored, |row| row.opacity(design_system::opacity::MUTED))
                     .on_prepaint(move |bounds, _, _| {
                         if let Some(level) = place.borrow_mut().get_mut(level) {
                             if level.rows.len() <= index {
@@ -828,7 +830,7 @@ impl KnotWindow {
             anchored()
                 .position(position)
                 .anchor(anchor)
-                .snap_to_window_with_margin(px(8.))
+                .snap_to_window_with_margin(px(design_system::popup::WINDOW_MARGIN))
                 .child(content),
         )
         .with_priority(1 + level)

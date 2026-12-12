@@ -172,6 +172,44 @@ pub(crate) mod notice {
     pub(crate) const MORE_PADDING_Y: f32 = 3.;
 }
 
+/// A key cap: one key of a binding.
+pub(crate) mod keycap {
+    use super::{space, text};
+
+    pub(crate) const PADDING_X: f32 = space::SM;
+    pub(crate) const PADDING_Y: f32 = space::XXS;
+    pub(crate) const TEXT_SIZE: f32 = text::CAPTION;
+    /// The space between the caps of a binding.
+    pub(crate) const GAP: f32 = space::XS;
+}
+
+/// The transient message over the bottom of an editor.
+pub(crate) mod message {
+    use super::space;
+
+    /// The room between the message and the editor's edges.
+    pub(crate) const MARGIN: f32 = space::XXL;
+    pub(crate) const PADDING_X: f32 = space::XL;
+    pub(crate) const PADDING_Y: f32 = space::XS;
+}
+
+/// Popups: menus, dropdowns, and the completion list.
+pub(crate) mod popup {
+    use super::space;
+
+    /// The least room a popup keeps from the window's edges.
+    pub(crate) const WINDOW_MARGIN: f32 = space::MD;
+    pub(crate) const CONTEXT_MENU_MIN_WIDTH: f32 = 288.;
+    pub(crate) const COMPLETION_WIDTH: f32 = 360.;
+    /// The room the completion list keeps from its editor's right edge.
+    pub(crate) const COMPLETION_MARGIN: f32 = space::XXXL;
+    /// The height the completion list keeps clear below the caret's line
+    /// before it moves up.
+    pub(crate) const COMPLETION_ROOM_HEIGHT: f32 = 230.;
+    /// The space between a dropdown and its button or parent row.
+    pub(crate) const GAP: f32 = space::XXS;
+}
+
 /// A tooltip.
 pub(crate) mod tooltip {
     use super::text;
@@ -269,6 +307,10 @@ pub(crate) mod chrome {
     pub(crate) const FRAMED_TEXT_INSET: f32 = 8.;
     /// The text size of a framed editor, a text field among controls.
     pub(crate) const FRAMED_TEXT_SIZE: f32 = 13.;
+    /// The width of a text field in an editor bar.
+    pub(crate) const BAR_FIELD_WIDTH: f32 = 240.;
+    /// The room below the breadcrumbs.
+    pub(crate) const BREADCRUMBS_SPACE_BELOW: f32 = 3.;
 }
 
 /// Lists, trees, and pickers.
@@ -288,7 +330,7 @@ pub(crate) mod list {
     /// The room above the first section header, and below every one.
     pub(crate) const PICKER_HEADER_PADDING: f32 = super::space::XS;
     /// The text size of a picker section header.
-    pub(crate) const PICKER_HEADER_SIZE: f32 = 11.;
+    pub(crate) const PICKER_HEADER_SIZE: f32 = super::text::CAPTION;
     /// The text size of tree and picker rows.
     pub(crate) const TEXT_SIZE: f32 = 13.;
     /// The text size of a tree row's muted description beside its label.
@@ -339,11 +381,9 @@ pub(crate) mod list {
     /// The room above a tree header row that follows other rows.
     pub(crate) const HEADER_SPACE_ABOVE: f32 = 14.;
     /// The text size of a tree group's title.
-    pub(crate) const GROUP_TEXT_SIZE: f32 = 11.;
+    pub(crate) const GROUP_TEXT_SIZE: f32 = super::text::CAPTION;
     /// The space between the letters of a tree group's title.
     pub(crate) const GROUP_LETTER_SPACING: f32 = 0.5;
-    /// The text size of a key chip.
-    pub(crate) const KEYCAP_TEXT_SIZE: f32 = 11.;
     /// The gap between a list's edge and its rounded selection.
     pub(crate) const ROW_INSET: f32 = 4.;
     /// A tree row's content inset from the list's edge and the indent per depth level.

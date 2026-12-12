@@ -15,9 +15,15 @@ impl EditorView {
         let y = px((row.index as f32 + 1. - editor.scroll_top()) * self.metrics.line_height);
         // Keep the popup, with a margin, inside the view.
         let popup = |pixels| crate::app::zoom::scaled(pixels, cx);
+        let size = crate::app::design_system::popup::COMPLETION_WIDTH
+            + crate::app::design_system::popup::COMPLETION_MARGIN;
         point(
-            x.min((self.bounds.size.width - popup(380.)).max(px(0.))),
-            y.min((self.bounds.size.height - popup(230.)).max(px(0.))),
+            x.min((self.bounds.size.width - popup(size)).max(px(0.))),
+            y.min(
+                (self.bounds.size.height
+                    - popup(crate::app::design_system::popup::COMPLETION_ROOM_HEIGHT))
+                .max(px(0.)),
+            ),
         )
     }
 }

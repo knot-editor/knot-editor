@@ -244,7 +244,7 @@ impl EditorView {
                     let target = self.editor.clone();
                     Some(
                         div()
-                            .w(crate::app::zoom::rems(240.))
+                            .w(zoom::rems(design_system::chrome::BAR_FIELD_WIDTH))
                             .flex_shrink_0()
                             .px(zoom::rems(design_system::space::XS))
                             .rounded(crate::app::zoom::rems(

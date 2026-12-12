@@ -33,15 +33,15 @@ pub(crate) fn split_keys(text: &str) -> Vec<&str> {
 fn keycap(key: &str, cx: &App) -> Div {
     let theme = theme(cx);
     div()
-        .px(super::zoom::rems(6.))
-        .py(super::zoom::rems(2.))
+        .px(super::zoom::rems(design_system::keycap::PADDING_X))
+        .py(super::zoom::rems(design_system::keycap::PADDING_Y))
         .border_1()
         .border_b_2()
         .rounded(super::zoom::rems(design_system::radius::SM))
         .border_color(theme.paint_color(color::KEYCAP_BORDER))
         .bg(theme.paint_color(color::KEYCAP_BACKGROUND))
         .text_color(theme.paint_color(color::KEYCAP_FOREGROUND))
-        .text_size(super::zoom::rems(design_system::list::KEYCAP_TEXT_SIZE))
+        .text_size(super::zoom::rems(design_system::keycap::TEXT_SIZE))
         .line_height(relative(1.))
         .child(key.to_owned())
 }
@@ -53,7 +53,7 @@ pub(crate) fn keycap_row(binding: &str, selector: Option<String>, cx: &App) -> D
         .flex_shrink_0()
         .flex()
         .flex_row()
-        .gap(super::zoom::rems(4.))
+        .gap(super::zoom::rems(design_system::keycap::GAP))
         .children(
             split_keys(binding)
                 .into_iter()

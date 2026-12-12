@@ -63,7 +63,7 @@ impl MenuRow {
                 .items_center()
                 .gap(zoom::rems(design_system::space::MD))
                 .w_full()
-                .min_w(crate::app::zoom::rems(288.))
+                .min_w(zoom::rems(design_system::popup::CONTEXT_MENU_MIN_WIDTH))
                 .when(disabled, |row| {
                     row.text_color(theme(cx).paint_color(color::TEXT_MUTED))
                 })
@@ -131,7 +131,7 @@ impl ContextMenu {
         deferred(
             anchored()
                 .position(self.position)
-                .snap_to_window_with_margin(px(8.))
+                .snap_to_window_with_margin(px(design_system::popup::WINDOW_MARGIN))
                 .child(self.menu.clone()),
         )
         .with_priority(1)

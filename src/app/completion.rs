@@ -62,7 +62,7 @@ pub(crate) fn render_completion(
         .absolute()
         .left(anchor.x)
         .top(anchor.y)
-        .w(crate::app::zoom::rems(360.))
+        .w(zoom::rems(design_system::popup::COMPLETION_WIDTH))
         .py(zoom::rems(design_system::space::XS))
         .overflow_hidden()
         .rounded(zoom::rems(design_system::radius::MD))
