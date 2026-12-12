@@ -60,6 +60,7 @@ Status: `cc` ✅ (1.13.0 already newest, no change); generic-array held at
 gpui trio ✅ (0.13.0 / 0.3.16 already newest, no change).
 wry ✅ (0.57.4 → 0.58.2, no drift).
 v8 ✅ (152.2.0 → 158.1.0, no drift).
+windows-sys 🚧 (0.61.2 → 0.101.0 on Windows, no drift; launch check pending).
 
 Each checkpoint:
 

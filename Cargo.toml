@@ -74,7 +74,7 @@ unicode-width = "0.2"
 url = "2"
 uuid = { version = "1", features = ["v4"] }
 v8 = "158"
-windows-sys = "0.61"
+windows-sys = "0.101"
 winreg = "0.56"
 wry = "0.58"
 
