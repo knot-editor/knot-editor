@@ -176,7 +176,9 @@ switch is this dropdown, each repository with its ref label and its folder
 [version control](../architecture/version-control.md#commit-panel), and
 [decisions](../decisions/semantic-ui.md#breadcrumb-dropdowns).
 
-### 5. Commit controls styling
+### 5. Commit controls styling 🚧
+
+Target: variant B of the [mock](git-ui-polish-commit-mock.html).
 
 Deliverables: a native styling pass on the `controls` member's checkboxes and
 buttons (sizes, spacing, alignment, primary button), from screenshots the
