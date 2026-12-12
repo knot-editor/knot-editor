@@ -11,7 +11,8 @@ use knot_protocol::ExtensionKey;
 use super::*;
 use crate::app::convert::ThemePaint as _;
 use crate::app::running::track_index;
-use crate::app::view_layout::{GroupSpec, Layout, Sizing, TOOLBAR_HEIGHT, ToolbarButton, toolbar};
+use crate::app::tokens;
+use crate::app::view_layout::{GroupSpec, Layout, Sizing, ToolbarButton, toolbar};
 use crate::app::view_tree::{ViewKind, ViewNode};
 use crate::app::workbench::ExtensionView;
 
@@ -166,7 +167,7 @@ impl PopoverContent {
         let toolbar = if self.toolbar.is_empty() {
             0.
         } else {
-            TOOLBAR_HEIGHT * crate::app::zoom::factor(cx)
+            tokens::toolbar::HEIGHT * crate::app::zoom::factor(cx)
         };
         let layout = self
             .layout

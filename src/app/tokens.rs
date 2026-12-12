@@ -1,15 +1,174 @@
-//! The application's shared sizes for native surfaces.
+//! The design tokens of native views: every visual length, text size,
+//! weight, and opacity they set.
 //!
-//! Every length is in pixels at 100% zoom; surfaces convert one with
-//! [`zoom::rems`] (style lengths) or [`zoom::scaled`] (painted lengths), so
-//! the chrome zooms as one. Colors come from the theme's color keys, and the
-//! chrome's shape and weight from its [`Chrome`](crate::app::theme::Chrome).
+//! The scales ([`space`], [`text`], [`radius`], [`size`], [`opacity`]) are
+//! the system; the component modules below them name what each piece uses,
+//! mostly in terms of the scales, so the same piece looks the same wherever
+//! it appears. Views use these in place of literals. Every length is in
+//! pixels at 100% zoom; surfaces convert one with [`zoom::rems`] (style
+//! lengths) or [`zoom::scaled`] (painted lengths), so the chrome zooms as
+//! one. Colors come only from the theme's color keys, and the chrome's shape
+//! from its [`Chrome`](crate::app::theme::Chrome).
+
+use gpui::FontWeight;
+
+/// The spacing scale, for margins, paddings, and gaps.
+pub(crate) mod space {
+    pub(crate) const XXS: f32 = 2.;
+    pub(crate) const XS: f32 = 4.;
+    pub(crate) const SM: f32 = 6.;
+    pub(crate) const MD: f32 = 8.;
+    pub(crate) const LG: f32 = 10.;
+    pub(crate) const XL: f32 = 12.;
+    pub(crate) const XXL: f32 = 16.;
+    pub(crate) const XXXL: f32 = 20.;
+}
+
+/// The type scale: text sizes by role.
+pub(crate) mod text {
+    /// Badges inside a row.
+    pub(crate) const MICRO: f32 = 10.;
+    /// Section headers and key chips.
+    pub(crate) const CAPTION: f32 = 11.;
+    /// Secondary text: descriptions, status, hints, toolbar faces.
+    pub(crate) const SMALL: f32 = 12.;
+    /// Lists, trees, controls, and tabs.
+    pub(crate) const BODY: f32 = 13.;
+    /// The reference size: text inputs and prose.
+    pub(crate) const UI: f32 = 14.;
+    /// Glyph faces that stand for an icon.
+    pub(crate) const LARGE: f32 = 16.;
+    /// Dialog titles.
+    pub(crate) const TITLE: f32 = 18.;
+}
+
+/// Font weights by role.
+pub(crate) mod weight {
+    use super::FontWeight;
+
+    /// Buttons and tags.
+    pub(crate) const CONTROL: FontWeight = FontWeight::MEDIUM;
+    /// Badges, pills, and titles that lead a section.
+    pub(crate) const EMPHASIS: FontWeight = FontWeight::SEMIBOLD;
+    /// Bold text and headers.
+    pub(crate) const STRONG: FontWeight = FontWeight::BOLD;
+}
 
 /// The corner radii.
 pub(crate) mod radius {
     pub(crate) const SM: f32 = 4.;
     pub(crate) const MD: f32 = 6.;
     pub(crate) const LG: f32 = 10.;
+}
+
+/// Sizes shared by several pieces.
+pub(crate) mod size {
+    /// A line: borders, separators, and rules.
+    pub(crate) const LINE: f32 = 1.;
+    /// A button or toolbar button.
+    pub(crate) const CONTROL_HEIGHT: f32 = 26.;
+    /// An icon beside text.
+    pub(crate) const ICON: f32 = 16.;
+    /// A pill: a count or a status badge inside a row.
+    pub(crate) const PILL_HEIGHT: f32 = 18.;
+}
+
+/// Opacities by role, for a piece or a tint of a theme color.
+pub(crate) mod opacity {
+    /// A control that cannot be used now.
+    pub(crate) const DISABLED: f32 = 0.4;
+    /// A control whose operation runs.
+    pub(crate) const BUSY: f32 = 0.7;
+    /// A row that does not take part, such as an ignored file.
+    pub(crate) const MUTED: f32 = 0.5;
+    /// The background of a pill or badge in its own color.
+    pub(crate) const TINT: f32 = 0.18;
+    /// A soft wash of a foreground color, for a hover.
+    pub(crate) const WASH: f32 = 0.1;
+    /// A faint line or hover in a foreground color.
+    pub(crate) const FAINT: f32 = 0.25;
+}
+
+/// A bar of icon buttons: a tool window's toolbar, and icon buttons side by
+/// side in a controls row.
+pub(crate) mod toolbar {
+    use super::{radius, size, space, text};
+
+    pub(crate) const HEIGHT: f32 = 37.;
+    /// The space between the bar's edges and its buttons.
+    pub(crate) const EDGE_PADDING: f32 = space::MD;
+    /// The space between buttons.
+    pub(crate) const GAP: f32 = space::XS;
+    /// A button's height and least width.
+    pub(crate) const BUTTON_SIZE: f32 = size::CONTROL_HEIGHT;
+    pub(crate) const BUTTON_PADDING: f32 = space::XS;
+    pub(crate) const BUTTON_RADIUS: f32 = radius::MD;
+    pub(crate) const BUTTON_TEXT_SIZE: f32 = text::SMALL;
+    /// A status badge among the buttons.
+    pub(crate) const BADGE_HEIGHT: f32 = 20.;
+    pub(crate) const BADGE_WIDTH: f32 = 76.;
+    pub(crate) const BADGE_PADDING: f32 = space::MD;
+    pub(crate) const BADGE_TEXT_SIZE: f32 = text::SMALL;
+}
+
+/// A pill: a short text in a theme color on a tint of it, such as a row's
+/// badge or count.
+pub(crate) mod pill {
+    use super::{size, space, text, weight};
+    use gpui::FontWeight;
+
+    pub(crate) const HEIGHT: f32 = size::PILL_HEIGHT;
+    /// The width of a row's badge, which also marks the slot rows without
+    /// one keep empty.
+    pub(crate) const WIDTH: f32 = 28.;
+    pub(crate) const TEXT_SIZE: f32 = text::MICRO;
+    pub(crate) const WEIGHT: FontWeight = weight::EMPHASIS;
+    /// The space after a pill that leads its row.
+    pub(crate) const LEADING_GAP: f32 = space::XS;
+    /// The space around a pill that follows a row's label.
+    pub(crate) const MARGIN: f32 = space::SM;
+}
+
+/// A tooltip.
+pub(crate) mod tooltip {
+    use super::text;
+
+    pub(crate) const TEXT_SIZE: f32 = text::SMALL;
+}
+
+/// The tabs of a composite view.
+pub(crate) mod tabs {
+    use super::{space, text};
+
+    pub(crate) const STRIP_HEIGHT: f32 = 34.;
+    pub(crate) const PADDING_X: f32 = space::XL;
+    pub(crate) const PADDING_Y: f32 = space::SM;
+    pub(crate) const TEXT_SIZE: f32 = text::UI;
+}
+
+/// A row of controls: labels, checkboxes, and buttons.
+pub(crate) mod controls {
+    use super::{radius, size, space, text, weight};
+    use gpui::FontWeight;
+
+    pub(crate) const TEXT_SIZE: f32 = text::BODY;
+    /// The space between the row's edges and its controls; icon buttons at
+    /// the end keep a toolbar's edge padding.
+    pub(crate) const EDGE_PADDING: f32 = space::XL;
+    pub(crate) const GAP: f32 = space::XL;
+    /// The room above and below a row that is not a header.
+    pub(crate) const PADDING_TOP: f32 = space::XXS;
+    pub(crate) const PADDING_BOTTOM: f32 = space::LG;
+    /// The height of a header row: labels and icon buttons.
+    pub(crate) const HEADER_HEIGHT: f32 = 30.;
+    /// The space between a control and its spinner.
+    pub(crate) const SPINNER_GAP: f32 = space::XS;
+    /// The primary button.
+    pub(crate) const BUTTON_HEIGHT: f32 = size::CONTROL_HEIGHT;
+    pub(crate) const BUTTON_PADDING: f32 = space::XL;
+    pub(crate) const BUTTON_GAP: f32 = space::SM;
+    pub(crate) const BUTTON_RADIUS: f32 = radius::MD;
+    pub(crate) const BUTTON_WEIGHT: FontWeight = weight::CONTROL;
 }
 
 /// Heights and widths of the workbench chrome.
@@ -54,11 +213,6 @@ pub(crate) mod list {
     pub(crate) const PICKER_INPUT_SIZE: f32 = 14.;
     /// The text size of a picker section header.
     pub(crate) const PICKER_HEADER_SIZE: f32 = 11.;
-    /// The text size of a picker row's badge.
-    pub(crate) const PICKER_BADGE_SIZE: f32 = 10.;
-    /// The width of a picker row's badge, which also marks the slot rows
-    /// without one keep empty.
-    pub(crate) const PICKER_BADGE_WIDTH: f32 = 28.;
     /// The text size of tree and picker rows.
     pub(crate) const TEXT_SIZE: f32 = 13.;
     /// The text size of a tree row's muted description beside its label.

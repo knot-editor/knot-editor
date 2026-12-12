@@ -1345,12 +1345,12 @@ pub(crate) fn picker_row(
             .flex()
             .items_center()
             .justify_center()
-            .h(zoom::rems(18.))
-            .w(zoom::rems(tokens::list::PICKER_BADGE_WIDTH))
-            .rounded(zoom::rems(9.))
-            .text_size(zoom::rems(tokens::list::PICKER_BADGE_SIZE))
-            .font_weight(FontWeight::SEMIBOLD)
-            .bg(tint.opacity(0.18))
+            .h(zoom::rems(tokens::pill::HEIGHT))
+            .w(zoom::rems(tokens::pill::WIDTH))
+            .rounded_full()
+            .text_size(zoom::rems(tokens::pill::TEXT_SIZE))
+            .font_weight(tokens::pill::WEIGHT)
+            .bg(tint.opacity(tokens::opacity::TINT))
             .text_color(tint)
             .child(SharedString::from(badge.text.clone()))
     });
@@ -1365,13 +1365,7 @@ pub(crate) fn picker_row(
         })
         .when(
             badge_slot && !badge_at_end && entry.badge.is_none() && entry.icon.is_none(),
-            |line| {
-                line.child(
-                    div()
-                        .flex_shrink_0()
-                        .w(zoom::rems(tokens::list::PICKER_BADGE_WIDTH)),
-                )
-            },
+            |line| line.child(div().flex_shrink_0().w(zoom::rems(tokens::pill::WIDTH))),
         )
         .when_some(entry.icon.as_ref(), |line, icon| {
             line.child(

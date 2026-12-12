@@ -11,7 +11,7 @@ use super::super::popovers::PopoverFrame;
 use super::super::{Buffer, BufferModel, Editor, EditorView, PopoverContentSpec};
 use super::blocks::owner;
 use crate::app::view_layout::{
-    Arrangement, ContentSpec, GroupSpec, LayoutSize, MemberSpec, TOOLBAR_HEIGHT, ToolbarButton,
+    Arrangement, ContentSpec, GroupSpec, LayoutSize, MemberSpec, ToolbarButton,
 };
 
 const LINE_HEIGHT: f32 = 22.;
@@ -250,5 +250,8 @@ fn a_toolbar_adds_its_height(cx: &mut TestAppContext) {
             cx,
         );
     });
-    assert_eq!(frames(&view, cx)[0].2, TOOLBAR_HEIGHT + 2. * lh + 2.);
+    assert_eq!(
+        frames(&view, cx)[0].2,
+        crate::app::tokens::toolbar::HEIGHT + 2. * lh + 2.
+    );
 }

@@ -117,6 +117,23 @@ await commands.register("layout.show-pieces", async () => {
     ] },
   });
 });
+await commands.register("layout.show-icons", async () => {
+  await tool.update({
+    layout: { type: "column", children: [
+      { type: "tree", key: "files", view: files },
+      { type: "controls", items: [
+        { type: "label", text: "Commit to knot" },
+        { type: "button", label: "One", icon: "file", command: "layout.click" },
+        { type: "button", label: "Two", icon: "file", command: "layout.click" },
+      ] },
+    ] },
+    toolbar: [
+      { label: "Spacer", spacer: true, command: "layout.click" },
+      { label: "One", icon: "file", command: "layout.click" },
+      { label: "Two", icon: "file", command: "layout.click" },
+    ],
+  });
+});
 await commands.register("layout.expect-switch", async () => {
   check(JSON.stringify(clicks) === '["switch"]', `clicks: ${JSON.stringify(clicks)}`);
 });
@@ -407,6 +424,35 @@ fn a_label_joins_its_pieces_and_an_icon_button_runs_its_command(cx: &mut TestApp
     });
     click_toolbar_button(native_window, "control-1", cx);
     run(&window, native_window, "layout.expect-switch", cx);
+}
+
+#[gpui::test]
+fn a_controls_rows_icon_buttons_are_spaced_as_a_toolbars(cx: &mut TestAppContext) {
+    let (window, native_window) = window_with_layout_tool(cx);
+    run(&window, native_window, "layout.show-icons", cx);
+    cx.refresh().unwrap();
+    let mut visual = gpui::VisualTestContext::from_window(native_window, cx);
+    let mut bounds = |selector| visual.debug_bounds(selector).unwrap();
+    let (tool_one, tool_two) = (bounds("layout-toolbar-1"), bounds("layout-toolbar-2"));
+    let (row_one, row_two) = (bounds("control-1"), bounds("control-2"));
+    let hide = cx.read(|cx| {
+        let workbench = window.read(cx).workbench.read(cx);
+        let tool = workbench.tool_by_stable_id("layout.tool").unwrap();
+        workbench.area_panes(crate::app::workbench::Area::Tool(tool))[0]
+    });
+    let mut visual = gpui::VisualTestContext::from_window(native_window, cx);
+    let hide = visual
+        .debug_bounds(Box::leak(
+            format!("hide-pane-{}", hide.value()).into_boxed_str(),
+        ))
+        .unwrap();
+    assert_eq!(
+        tool_two.left() - tool_one.right(),
+        row_two.left() - row_one.right()
+    );
+    assert_eq!(tool_one.size, row_one.size);
+    // The header's last button and the row's end at the same edge.
+    assert_eq!(hide.right(), row_two.right());
 }
 
 /// The rows of the open dropdown and the selected one.

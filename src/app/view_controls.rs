@@ -350,7 +350,7 @@ impl Render for ControlsView {
                 } => {
                     let checkbox = Checkbox::new(("control", index))
                         .small()
-                        .text_size(zoom::rems(tokens::list::TEXT_SIZE))
+                        .text_size(zoom::rems(tokens::controls::TEXT_SIZE))
                         .label(label.clone())
                         .checked(*checked)
                         .disabled(blocked || running.is_some())
@@ -362,7 +362,7 @@ impl Render for ControlsView {
                     div()
                         .flex()
                         .items_center()
-                        .gap(zoom::rems(4.))
+                        .gap(zoom::rems(tokens::controls::SPINNER_GAP))
                         .child(checkbox)
                         .when(started, |row| row.child(Spinner))
                         .into_any_element()
@@ -461,7 +461,7 @@ impl Render for ControlsView {
                         .label(label.clone())
                         .disabled(*disabled || blocked || (running.is_some() && !started))
                         .when(started, |button| {
-                            button.opacity(0.7).child(
+                            button.opacity(tokens::opacity::BUSY).child(
                                 div()
                                     .debug_selector(move || format!("control-spinner-{index}"))
                                     .child(Spinner),
@@ -473,7 +473,7 @@ impl Render for ControlsView {
                             }
                         });
                     button
-                        .text_size(zoom::rems(tokens::list::TEXT_SIZE))
+                        .text_size(zoom::rems(tokens::controls::TEXT_SIZE))
                         .into_any_element()
                 }
             };
@@ -493,7 +493,7 @@ impl Render for ControlsView {
                     div()
                         .flex()
                         .items_center()
-                        .gap(zoom::rems(TOOLBAR_GAP))
+                        .gap(zoom::rems(tokens::toolbar::GAP))
                         .when(first_button, |cluster| cluster.ml_auto())
                 });
                 icons = Some(cluster.child(slot));
@@ -507,23 +507,28 @@ impl Render for ControlsView {
         children.extend(icons.map(IntoElement::into_any_element));
         let header = is_header(&self.items);
         div()
-            .text_size(zoom::rems(tokens::list::TEXT_SIZE))
-            .pl(zoom::rems(12.))
-            // A toolbar button's own padding stands in for the row's.
-            .pr(zoom::rems(if ends_with_icons { 6. } else { 12. }))
-            .when(header, |row| row.h(zoom::rems(30.)))
+            .text_size(zoom::rems(tokens::controls::TEXT_SIZE))
+            .pl(zoom::rems(tokens::controls::EDGE_PADDING))
+            .pr(zoom::rems(if ends_with_icons {
+                tokens::toolbar::EDGE_PADDING
+            } else {
+                tokens::controls::EDGE_PADDING
+            }))
+            .when(header, |row| {
+                row.h(zoom::rems(tokens::controls::HEADER_HEIGHT))
+            })
             .flex()
             .flex_row()
             .flex_wrap()
             .items_center()
-            .gap(zoom::rems(12.))
-            .when(!header, |row| row.pt(zoom::rems(2.)).pb(zoom::rems(10.)))
+            .gap(zoom::rems(tokens::controls::GAP))
+            .when(!header, |row| {
+                row.pt(zoom::rems(tokens::controls::PADDING_TOP))
+                    .pb(zoom::rems(tokens::controls::PADDING_BOTTOM))
+            })
             .children(children)
     }
 }
-
-/// The space between icon buttons side by side, as in a toolbar.
-const TOOLBAR_GAP: f32 = 4.;
 
 /// Whether a row of `items` is a header, drawn as small muted text: plain
 /// labels, with icon buttons or not.
@@ -541,17 +546,17 @@ fn primary_button(index: usize, label: &str, disabled: bool, cx: &App) -> Statef
     let hover = theme.paint_color(color::BUTTON_PRIMARY_HOVER_BACKGROUND);
     div()
         .id(("control", index))
-        .h(zoom::rems(26.))
-        .px(zoom::rems(14.))
+        .h(zoom::rems(tokens::controls::BUTTON_HEIGHT))
+        .px(zoom::rems(tokens::controls::BUTTON_PADDING))
         .flex()
         .items_center()
-        .gap(zoom::rems(6.))
-        .rounded(zoom::rems(5.))
+        .gap(zoom::rems(tokens::controls::BUTTON_GAP))
+        .rounded(zoom::rems(tokens::controls::BUTTON_RADIUS))
         .bg(theme.paint_color(color::BUTTON_PRIMARY_BACKGROUND))
         .text_color(theme.paint_color(color::BUTTON_PRIMARY_FOREGROUND))
-        .font_weight(FontWeight::MEDIUM)
+        .font_weight(tokens::controls::BUTTON_WEIGHT)
         .child(label.to_owned())
-        .when(disabled, |button| button.opacity(0.5))
+        .when(disabled, |button| button.opacity(tokens::opacity::DISABLED))
         .when(!disabled, |button| {
             button.cursor_pointer().hover(|style| style.bg(hover))
         })

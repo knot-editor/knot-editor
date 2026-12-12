@@ -65,7 +65,7 @@ pub(super) fn label_highlights(
     });
     let matched = HighlightStyle {
         color: Some(theme.paint_color(color::LIST_MATCH_FOREGROUND)),
-        font_weight: Some(FontWeight::BOLD),
+        font_weight: Some(tokens::weight::STRONG),
         ..HighlightStyle::default()
     };
     let matches = matches.iter().map(|range| (range.clone(), matched));
@@ -104,14 +104,18 @@ fn pill_element(
         .flex()
         .items_center()
         .justify_center()
-        .when(leading, |pill| pill.mr(crate::app::zoom::rems(4.)))
-        .when(!leading, |pill| pill.mx(crate::app::zoom::rems(6.)))
-        .h(crate::app::zoom::rems(18.))
-        .w(crate::app::zoom::rems(tokens::list::PICKER_BADGE_WIDTH))
-        .rounded(crate::app::zoom::rems(9.))
-        .text_size(crate::app::zoom::rems(tokens::list::PICKER_BADGE_SIZE))
-        .font_weight(FontWeight::SEMIBOLD)
-        .bg(tint.opacity(0.18))
+        .when(leading, |pill| {
+            pill.mr(crate::app::zoom::rems(tokens::pill::LEADING_GAP))
+        })
+        .when(!leading, |pill| {
+            pill.mx(crate::app::zoom::rems(tokens::pill::MARGIN))
+        })
+        .h(crate::app::zoom::rems(tokens::pill::HEIGHT))
+        .w(crate::app::zoom::rems(tokens::pill::WIDTH))
+        .rounded_full()
+        .text_size(crate::app::zoom::rems(tokens::pill::TEXT_SIZE))
+        .font_weight(tokens::pill::WEIGHT)
+        .bg(tint.opacity(tokens::opacity::TINT))
         .text_color(tint)
         .child(SharedString::from(pill.text.clone()))
 }
@@ -1267,8 +1271,7 @@ impl TreeView {
             .flex()
             .flex_row()
             .items_center()
-            .gap(crate::app::zoom::rems(4.))
-            .pr(crate::app::zoom::rems(6.));
+            .gap(crate::app::zoom::rems(tokens::toolbar::GAP));
         for (action_index, action) in tree.frame_actions.iter().enumerate() {
             let target = action.clone();
             let entity = entity.clone();

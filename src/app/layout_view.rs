@@ -291,8 +291,7 @@ impl LayoutView {
                 .flex()
                 .flex_row()
                 .items_center()
-                .gap(super::zoom::rems(4.))
-                .pr(super::zoom::rems(6.))
+                .gap(super::zoom::rems(super::tokens::toolbar::GAP))
                 .children(items),
         )
     }

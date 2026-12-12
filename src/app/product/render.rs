@@ -773,15 +773,24 @@ impl KnotWindow {
                             .bg(theme(cx).paint_color(color::BORDER)),
                     )
                     .when(in_dock, |bar| {
-                        bar.child(div().flex_1())
-                            .children(frame_actions)
-                            .when(container, |bar| {
-                                bar.child(self.render_new_tab_button(pane_id, tool_id, cx))
-                            })
-                            .when(header_end, |bar| {
-                                bar.children(tool_id.map(|id| self.render_options_button(id, cx)))
+                        bar.child(div().flex_1()).child(
+                            div()
+                                .flex()
+                                .flex_row()
+                                .items_center()
+                                .gap(zoom::rems(tokens::toolbar::GAP))
+                                .pr(zoom::rems(tokens::toolbar::EDGE_PADDING))
+                                .children(frame_actions)
+                                .when(container, |bar| {
+                                    bar.child(self.render_new_tab_button(pane_id, tool_id, cx))
+                                })
+                                .when(header_end, |bar| {
+                                    bar.children(
+                                        tool_id.map(|id| self.render_options_button(id, cx)),
+                                    )
                                     .child(self.render_hide_button(pane_id, cx))
-                            })
+                                }),
+                        )
                     }),
             )
             .child(
@@ -808,24 +817,27 @@ impl KnotWindow {
     }
 }
 
+/// A dock header's own toolbar button, showing the Lucide icon `glyph`.
+fn header_button(button: Stateful<Div>, glyph: &str, cx: &App) -> Stateful<Div> {
+    crate::app::view_layout::toolbar_button_face(button, false, false, false, cx).child(
+        crate::app::icons::AppIcon::new(knot_model::icons::IconDefinition::lucide(glyph)),
+    )
+}
+
 impl KnotWindow {
     /// The button at a dock header's right that hides the pane's active tool,
     /// or the dock's terminals when a terminal is active.
     fn render_hide_button(&self, pane_id: PaneId, cx: &mut Context<Self>) -> Stateful<Div> {
-        let hover = theme(cx).paint_color(color::BUTTON_HOVER_BACKGROUND);
-        div()
-            .id(("hide-pane", pane_id.value()))
-            .debug_selector(move || format!("hide-pane-{}", pane_id.value()))
-            .px_1p5()
-            .mx_1()
-            .rounded(zoom::rems(tokens::radius::SM))
-            .cursor_pointer()
-            .text_color(theme(cx).paint_color(color::TAB_INACTIVE_FOREGROUND))
-            .hover(move |style| style.bg(hover))
-            .child("–")
-            .on_click(cx.listener(move |this, _, _, cx| {
-                this.hide_pane_from_header(pane_id, cx);
-            }))
+        header_button(
+            div()
+                .id(("hide-pane", pane_id.value()))
+                .debug_selector(move || format!("hide-pane-{}", pane_id.value())),
+            "minus",
+            cx,
+        )
+        .on_click(cx.listener(move |this, _, _, cx| {
+            this.hide_pane_from_header(pane_id, cx);
+        }))
     }
 
     /// The header button that opens a tab in the container tool window,
@@ -836,41 +848,35 @@ impl KnotWindow {
         tool: Option<ToolFrameId>,
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
-        let hover = theme(cx).paint_color(color::BUTTON_HOVER_BACKGROUND);
-        div()
-            .id(("new-terminal", pane_id.value()))
-            .debug_selector(move || format!("new-terminal-{}", pane_id.value()))
-            .px_1p5()
-            .rounded(zoom::rems(tokens::radius::SM))
-            .cursor_pointer()
-            .text_color(theme(cx).paint_color(color::TAB_INACTIVE_FOREGROUND))
-            .hover(move |style| style.bg(hover))
-            .child("+")
-            .on_click(cx.listener(move |this, _, _, cx| {
-                if let Some(tool) = tool {
-                    this.workbench
-                        .update(cx, |workbench, _| workbench.focus_pane(pane_id));
-                    this.focus_active_surface(cx);
-                    this.run_new_tab(tool, cx);
-                }
-            }))
+        header_button(
+            div()
+                .id(("new-terminal", pane_id.value()))
+                .debug_selector(move || format!("new-terminal-{}", pane_id.value())),
+            "plus",
+            cx,
+        )
+        .on_click(cx.listener(move |this, _, _, cx| {
+            if let Some(tool) = tool {
+                this.workbench
+                    .update(cx, |workbench, _| workbench.focus_pane(pane_id));
+                this.focus_active_surface(cx);
+                this.run_new_tab(tool, cx);
+            }
+        }))
     }
 
     /// The header's options button (⋮), which opens the window's menu.
     fn render_options_button(&self, tool: ToolFrameId, cx: &mut Context<Self>) -> Stateful<Div> {
-        let hover = theme(cx).paint_color(color::BUTTON_HOVER_BACKGROUND);
-        div()
-            .id(("tool-options", tool.value()))
-            .debug_selector(move || format!("tool-options-{}", tool.value()))
-            .px_1p5()
-            .rounded(zoom::rems(tokens::radius::SM))
-            .cursor_pointer()
-            .text_color(theme(cx).paint_color(color::TAB_INACTIVE_FOREGROUND))
-            .hover(move |style| style.bg(hover))
-            .child("⋮")
-            .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
-                this.open_tool_menu(tool, false, event.position(), window, cx);
-            }))
+        header_button(
+            div()
+                .id(("tool-options", tool.value()))
+                .debug_selector(move || format!("tool-options-{}", tool.value())),
+            "ellipsis-vertical",
+            cx,
+        )
+        .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
+            this.open_tool_menu(tool, false, event.position(), window, cx);
+        }))
     }
 
     /// Hide the tool window a pane belongs to.
