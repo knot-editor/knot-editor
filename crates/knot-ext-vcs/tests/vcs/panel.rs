@@ -95,7 +95,7 @@ fn the_header_names_the_repository_above_the_message(cx: &mut TestAppContext) {
     assert_eq!(
         window.tool_buttons(TOOL, cx),
         [
-            ("Commit Message History…".to_owned(), false),
+            ("Commit Message History…".to_owned(), true),
             ("Commit".to_owned(), true)
         ]
     );

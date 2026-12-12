@@ -290,7 +290,7 @@ fn git_is_disabled_and_refuses_other_operations_while_one_runs(cx: &mut TestAppC
         cx,
         |cx| window.tool_buttons(TOOL, cx),
         [
-            ("Commit Message History…".to_owned(), false),
+            ("Commit Message History…".to_owned(), true),
             ("Committing…".to_owned(), true),
         ],
     );

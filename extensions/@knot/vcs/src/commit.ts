@@ -171,10 +171,11 @@ export async function createPanel(deps: PanelDeps): Promise<Panel> {
     };
   }
 
-  /** "Commit to name on ref", a button for the message history, and a dropdown of
-   * `repositories` when there are several. */
+  /** "Commit to name on ref", a button for the message history, disabled while it
+   * is empty, and a dropdown of `repositories` when there are several. */
   async function headerOf(repository: Repository, repositories: readonly Repository[]) {
     const label = await shownLabelOf(repository);
+    const earlier = await history.recent(historyOf(repository));
     const strong = { color: "text", fontWeight: 700 } as const;
     return {
       type: "controls",
@@ -191,6 +192,7 @@ export async function createPanel(deps: PanelDeps): Promise<Panel> {
           type: "button" as const,
           label: "Commit Message History…",
           icon: "vcs.commit.history",
+          disabled: earlier.length === 0,
           command: MESSAGE_HISTORY,
         },
         ...(repositories.length > 1

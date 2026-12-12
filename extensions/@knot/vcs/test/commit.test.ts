@@ -249,8 +249,8 @@ test("the header names the repository in bold and its ref, with the history butt
   assert.equal(headerText(), "Commit to work on main ↑1");
   assert.equal(header()[0].text[1].fontWeight, 700);
   assert.deepEqual(
-    header().slice(1).map((item) => [item.type, item.icon, item.command]),
-    [["button", "vcs.commit.history", "vcs.commitMessageHistory"]],
+    header().slice(1).map((item) => [item.type, item.icon, item.command, item.disabled]),
+    [["button", "vcs.commit.history", "vcs.commitMessageHistory", true]],
   );
 });
 

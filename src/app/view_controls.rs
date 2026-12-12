@@ -477,16 +477,40 @@ impl Render for ControlsView {
                         .into_any_element()
                 }
             };
-            // Buttons gather at the right of the row, after the options.
-            let first_button =
-                item.is_button() && !self.items[..index].iter().any(ControlItem::is_button);
             let slot = div().debug_selector(move || format!("control-{index}"));
-            if first_button { slot.ml_auto() } else { slot }.child(control)
+            (item.is_icon_button(), slot.child(control))
         });
+        // Buttons gather at the right of the row, after the options; icon
+        // buttons side by side are spaced as in a toolbar.
+        let mut children: Vec<AnyElement> = Vec::new();
+        let mut icons: Option<Div> = None;
+        let mut buttons_started = false;
+        for ((icon, slot), item) in items.zip(&self.items) {
+            let first_button = item.is_button() && !buttons_started;
+            buttons_started |= item.is_button();
+            if icon {
+                let cluster = icons.take().unwrap_or_else(|| {
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(zoom::rems(TOOLBAR_GAP))
+                        .when(first_button, |cluster| cluster.ml_auto())
+                });
+                icons = Some(cluster.child(slot));
+                continue;
+            }
+            children.extend(icons.take().map(IntoElement::into_any_element));
+            let slot = if first_button { slot.ml_auto() } else { slot };
+            children.push(slot.into_any_element());
+        }
+        let ends_with_icons = icons.is_some();
+        children.extend(icons.map(IntoElement::into_any_element));
         let header = is_header(&self.items);
         div()
             .text_size(zoom::rems(tokens::list::TEXT_SIZE))
-            .px(zoom::rems(12.))
+            .pl(zoom::rems(12.))
+            // A toolbar button's own padding stands in for the row's.
+            .pr(zoom::rems(if ends_with_icons { 6. } else { 12. }))
             .when(header, |row| row.h(zoom::rems(30.)))
             .flex()
             .flex_row()
@@ -494,9 +518,12 @@ impl Render for ControlsView {
             .items_center()
             .gap(zoom::rems(12.))
             .when(!header, |row| row.pt(zoom::rems(2.)).pb(zoom::rems(10.)))
-            .children(items)
+            .children(children)
     }
 }
+
+/// The space between icon buttons side by side, as in a toolbar.
+const TOOLBAR_GAP: f32 = 4.;
 
 /// Whether a row of `items` is a header, drawn as small muted text: plain
 /// labels, with icon buttons or not.
