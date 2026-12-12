@@ -1822,16 +1822,14 @@ impl Render for TreeView {
                             .debug_selector(move || {
                                 format!("extension-tree-action-{index}-{action_index}")
                             })
-                            .rounded(crate::app::zoom::rems(
-                                crate::app::design_system::radius::SM,
-                            ))
+                            .rounded(zoom::rems(design_system::link_button::RADIUS))
                             .text_size(zoom::rems(design_system::text::SMALL))
                             .text_color(theme.paint_color(color::TEXT_ACCENT))
                             .when(under, |button| {
                                 button
-                                    .px(crate::app::zoom::rems(8.))
-                                    .py(crate::app::zoom::rems(2.))
-                                    .font_weight(FontWeight::MEDIUM)
+                                    .px(zoom::rems(design_system::link_button::PADDING_X))
+                                    .py(zoom::rems(design_system::link_button::PADDING_Y))
+                                    .font_weight(design_system::link_button::WEIGHT)
                             })
                             .when(!under, |button| {
                                 button
@@ -1852,7 +1850,9 @@ impl Render for TreeView {
                                     style.bg(theme.paint_color(color::BUTTON_HOVER_BACKGROUND))
                                 })
                             })
-                            .when(waiting, |button| button.opacity(0.4))
+                            .when(waiting, |button| {
+                                button.opacity(design_system::opacity::DISABLED)
+                            })
                             .child(if started {
                                 Spinner.into_any_element()
                             } else {
@@ -1930,7 +1930,7 @@ impl Render for TreeView {
                                 .line_height(crate::app::zoom::rems(
                                     design_system::list::GROUP_TITLE_LINE_HEIGHT,
                                 ))
-                                .font_weight(FontWeight::SEMIBOLD)
+                                .font_weight(design_system::weight::EMPHASIS)
                         })
                         .when_some(look.background, |row, key| row.bg(theme.paint_color(key)))
                         .when(item.header, |row| {
@@ -2028,7 +2028,9 @@ impl Render for TreeView {
                                             design_system::list::FIRST_LINE_HEIGHT,
                                         ))
                                     })
-                                    .when(item.bold, |label| label.font_weight(FontWeight::BOLD))
+                                    .when(item.bold, |label| {
+                                        label.font_weight(design_system::weight::STRONG)
+                                    })
                                     .when_some(
                                         style::decorated_label_color(
                                             decoration
@@ -2043,7 +2045,7 @@ impl Render for TreeView {
                                 .when_some(item.detail.clone(), |column, detail| {
                                     column.child(
                                         div()
-                                            .mt(crate::app::zoom::rems(2.))
+                                            .mt(zoom::rems(design_system::list::DETAIL_SPACE_ABOVE))
                                             .line_height(relative(1.4))
                                             .when_some(item.detail_max_lines, |detail, lines| {
                                                 detail.line_clamp(lines as usize).text_ellipsis()
@@ -2062,9 +2064,11 @@ impl Render for TreeView {
                                             .flex()
                                             .flex_row()
                                             .flex_wrap()
-                                            .gap(crate::app::zoom::rems(4.))
-                                            .mt(crate::app::zoom::rems(4.))
-                                            .ml(crate::app::zoom::rems(-8.))
+                                            .gap(zoom::rems(design_system::link_button::GAP))
+                                            .mt(zoom::rems(
+                                                design_system::list::ACTIONS_SPACE_ABOVE,
+                                            ))
+                                            .ml(zoom::rems(design_system::link_button::ROW_INDENT))
                                             .children(below),
                                     )
                                 }),
@@ -2101,11 +2105,11 @@ impl Render for TreeView {
                                 div()
                                     .debug_selector(move || format!("extension-tree-count-{index}"))
                                     .flex_shrink_0()
-                                    .px(crate::app::zoom::rems(7.))
+                                    .px(zoom::rems(design_system::list::COUNT_PADDING_X))
                                     .rounded_full()
                                     .bg(theme.paint_color(color::LIST_COUNT_BACKGROUND))
                                     .text_size(zoom::rems(design_system::text::SMALL))
-                                    .font_weight(FontWeight::MEDIUM)
+                                    .font_weight(design_system::weight::CONTROL)
                                     .line_height(crate::app::zoom::rems(
                                         design_system::list::COUNT_LINE_HEIGHT,
                                     ))
@@ -2231,7 +2235,7 @@ impl Render for TreeView {
                                         .my(crate::app::zoom::rems(
                                             design_system::list::GROUP_SEPARATOR_MARGIN,
                                         ))
-                                        .h(crate::app::zoom::rems(1.))
+                                        .h(zoom::rems(design_system::size::LINE))
                                         .bg(theme.paint_color(color::BORDER)),
                                 )
                             } else {

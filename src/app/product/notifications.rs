@@ -400,13 +400,13 @@ impl KnotWindow {
                     .id("notice-more-pill")
                     .cursor_pointer()
                     .on_click(cx.listener(|this, _, _, cx| this.show_notice_history(cx)))
-                    .px(zoom::rems(10.))
-                    .py(zoom::rems(3.))
+                    .px(zoom::rems(design_system::notice::MORE_PADDING_X))
+                    .py(zoom::rems(design_system::notice::MORE_PADDING_Y))
                     .rounded_full()
                     .border_1()
                     .border_color(theme.paint_color(color::NOTIFICATION_BORDER))
                     .bg(theme.paint_color(color::NOTIFICATION_BACKGROUND))
-                    .text_size(zoom::rems(design_system::chrome::STATUS_TEXT_SIZE))
+                    .text_size(zoom::rems(design_system::notice::TEXT_SIZE))
                     .text_color(theme.paint_color(color::NOTIFICATION_DESCRIPTION_FOREGROUND))
                     .child(format!("+{} more", self.notices.more)),
             )
@@ -481,12 +481,12 @@ impl KnotWindow {
                 div()
                     .id(SharedString::from(selector.clone()))
                     .debug_selector(move || selector.clone())
-                    .px(zoom::rems(8.))
-                    .py(zoom::rems(2.))
-                    .rounded(zoom::rems(design_system::radius::SM))
+                    .px(zoom::rems(design_system::link_button::PADDING_X))
+                    .py(zoom::rems(design_system::link_button::PADDING_Y))
+                    .rounded(zoom::rems(design_system::link_button::RADIUS))
                     .cursor_pointer()
-                    .text_size(zoom::rems(design_system::chrome::STATUS_TEXT_SIZE))
-                    .font_weight(FontWeight::MEDIUM)
+                    .text_size(zoom::rems(design_system::notice::TEXT_SIZE))
+                    .font_weight(design_system::link_button::WEIGHT)
                     .text_color(theme.paint_color(color::TEXT_ACCENT))
                     .hover(move |style| style.bg(hover))
                     .child(action.title.clone())
@@ -500,9 +500,9 @@ impl KnotWindow {
             .id(SharedString::from(close_selector.clone()))
             .debug_selector(move || close_selector.clone())
             .absolute()
-            .top(zoom::rems(8.))
-            .right(zoom::rems(8.))
-            .size(zoom::rems(18.))
+            .top(zoom::rems(design_system::notice::CLOSE_INSET))
+            .right(zoom::rems(design_system::notice::CLOSE_INSET))
+            .size(zoom::rems(design_system::notice::CLOSE_SIZE))
             .flex()
             .items_center()
             .justify_center()
@@ -519,12 +519,12 @@ impl KnotWindow {
             .flex_col()
             .flex_1()
             .min_w_0()
-            .gap(zoom::rems(2.))
-            .pr(zoom::rems(14.))
+            .gap(zoom::rems(design_system::notice::BODY_GAP))
+            .pr(zoom::rems(design_system::notice::CLOSE_ROOM))
             .when_some(notice.title.clone(), |body, title| {
                 body.child(
                     div()
-                        .font_weight(FontWeight::SEMIBOLD)
+                        .font_weight(design_system::weight::EMPHASIS)
                         .text_color(foreground)
                         .child(title),
                 )
@@ -532,7 +532,7 @@ impl KnotWindow {
             .child(
                 div()
                     .line_clamp(4)
-                    .text_size(zoom::rems(design_system::chrome::STATUS_TEXT_SIZE + 0.5))
+                    .text_size(zoom::rems(design_system::notice::MESSAGE_TEXT_SIZE))
                     .text_color(if notice.title.is_some() {
                         description
                     } else {
@@ -546,9 +546,9 @@ impl KnotWindow {
                         .flex()
                         .flex_row()
                         .flex_wrap()
-                        .gap(zoom::rems(4.))
-                        .mt(zoom::rems(6.))
-                        .ml(zoom::rems(-8.))
+                        .gap(zoom::rems(design_system::link_button::GAP))
+                        .mt(zoom::rems(design_system::notice::ACTIONS_SPACE_ABOVE))
+                        .ml(zoom::rems(design_system::link_button::ROW_INDENT))
                         .children(actions),
                 )
             });
@@ -560,9 +560,9 @@ impl KnotWindow {
             .flex()
             .flex_row()
             .items_start()
-            .gap(zoom::rems(10.))
+            .gap(zoom::rems(design_system::notice::GAP))
             .w_full()
-            .p(zoom::rems(12.))
+            .p(zoom::rems(design_system::notice::PADDING))
             .rounded(zoom::rems(
                 chrome(cx).card_radius.max(design_system::radius::MD),
             ))
@@ -572,7 +572,11 @@ impl KnotWindow {
             .shadow_lg()
             .text_size(zoom::rems(design_system::list::TEXT_SIZE))
             .text_color(foreground)
-            .child(div().pt(zoom::rems(1.)).child(icon))
+            .child(
+                div()
+                    .pt(zoom::rems(design_system::notice::ICON_SPACE_ABOVE))
+                    .child(icon),
+            )
             .child(body)
             .child(close);
         let from_left = matches!(position, Position::BottomLeft | Position::TopLeft);

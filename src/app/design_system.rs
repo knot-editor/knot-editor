@@ -131,6 +131,47 @@ pub(crate) mod pill {
     pub(crate) const MARGIN: f32 = space::SM;
 }
 
+/// A text button in the accent color, such as a row's or a notice's
+/// action, set in a row below its owner's text.
+pub(crate) mod link_button {
+    use super::{radius, space, weight};
+    use gpui::FontWeight;
+
+    pub(crate) const PADDING_X: f32 = space::MD;
+    pub(crate) const PADDING_Y: f32 = space::XXS;
+    pub(crate) const RADIUS: f32 = radius::SM;
+    pub(crate) const WEIGHT: FontWeight = weight::CONTROL;
+    /// The space between buttons in their row.
+    pub(crate) const GAP: f32 = space::XS;
+    /// The row pulls left by a button's padding, so the first label lines up
+    /// with the text above.
+    pub(crate) const ROW_INDENT: f32 = -PADDING_X;
+}
+
+/// A notice: a card in the window's corner.
+pub(crate) mod notice {
+    use super::{size, space, text};
+
+    pub(crate) const PADDING: f32 = space::XL;
+    /// The space between the icon and the body.
+    pub(crate) const GAP: f32 = space::LG;
+    /// The space between the title and the message.
+    pub(crate) const BODY_GAP: f32 = space::XXS;
+    /// The room after the body that keeps it clear of the close button.
+    pub(crate) const CLOSE_ROOM: f32 = 14.;
+    pub(crate) const CLOSE_SIZE: f32 = size::PILL_HEIGHT;
+    pub(crate) const CLOSE_INSET: f32 = space::MD;
+    /// The room above the actions row.
+    pub(crate) const ACTIONS_SPACE_ABOVE: f32 = space::SM;
+    /// The room above the icon, which centers it on the first line.
+    pub(crate) const ICON_SPACE_ABOVE: f32 = size::LINE;
+    pub(crate) const TEXT_SIZE: f32 = text::SMALL;
+    pub(crate) const MESSAGE_TEXT_SIZE: f32 = text::SMALL + 0.5;
+    /// The pill that opens the notice history.
+    pub(crate) const MORE_PADDING_X: f32 = space::LG;
+    pub(crate) const MORE_PADDING_Y: f32 = 3.;
+}
+
 /// A tooltip.
 pub(crate) mod tooltip {
     use super::text;
@@ -226,6 +267,12 @@ pub(crate) mod list {
     pub(crate) const FIRST_LINE_HEIGHT: f32 = 20.;
     /// The size of the icon of a row with detail text.
     pub(crate) const DETAIL_ICON_SIZE: f32 = 16.;
+    /// The room above a row's detail text.
+    pub(crate) const DETAIL_SPACE_ABOVE: f32 = super::space::XXS;
+    /// The room above the action buttons under a row.
+    pub(crate) const ACTIONS_SPACE_ABOVE: f32 = super::space::XS;
+    /// The padding beside a bold group title's count.
+    pub(crate) const COUNT_PADDING_X: f32 = 7.;
     /// The widest a row's detail text runs, to keep lines readable in a wide view.
     pub(crate) const DETAIL_MAX_WIDTH: f32 = 560.;
     /// A row of a comfortable tree.
