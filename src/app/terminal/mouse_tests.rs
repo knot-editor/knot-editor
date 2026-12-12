@@ -177,7 +177,10 @@ fn the_cell_grid_starts_after_the_left_inset(cx: &mut TestAppContext) {
     let (view, cx) = cx.add_window_view(|_, cx| TerminalView::new(fixture.session.clone(), cx));
     cx.refresh().unwrap();
     let (bounds, first) = cx.read(|cx| (view.read(cx).interaction_bounds, cell(&view, cx, 0, 0)));
-    assert_eq!(bounds.origin.x, px(crate::app::tokens::chrome::TEXT_INSET));
+    assert_eq!(
+        bounds.origin.x,
+        px(crate::app::design_system::chrome::TEXT_INSET)
+    );
     assert!(first.x > bounds.origin.x);
     cx.simulate_mouse_down(first, MouseButton::Left, Modifiers::default());
     cx.simulate_mouse_up(first, MouseButton::Left, Modifiers::default());

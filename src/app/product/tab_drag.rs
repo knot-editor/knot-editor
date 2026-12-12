@@ -3,8 +3,8 @@
 use super::relocate::{TabRelocationDestination, TabRelocationSource};
 use super::*;
 use crate::app::convert::ThemePaint as _;
+use crate::app::design_system;
 use crate::app::theme::{color, theme};
-use crate::app::tokens;
 use crate::app::tree_view::TreeDrag;
 use crate::app::workbench::{
     DockLocation, SplitEdge, TabMoveCapture, TabMoveDestination, TabMovePlacement, TabSurfaceId,
@@ -483,13 +483,13 @@ impl Render for TabDragLabel {
                     .left(correction.x)
                     .top(correction.y)
                     .debug_selector(|| "tab-drag-label".to_owned())
-                    .px(zoom::rems(tokens::space::XL))
-                    .py(zoom::rems(tokens::space::XS))
+                    .px(zoom::rems(design_system::space::XL))
+                    .py(zoom::rems(design_system::space::XS))
                     .flex()
                     .flex_row()
                     .items_center()
-                    .gap(zoom::rems(tokens::space::XS))
-                    .text_size(zoom::rems(tokens::text::UI))
+                    .gap(zoom::rems(design_system::space::XS))
+                    .text_size(zoom::rems(design_system::text::UI))
                     .bg(theme(cx).paint_color(color::LIST_SELECTED_BACKGROUND))
                     .text_color(theme(cx).paint_color(color::LIST_SELECTED_FOREGROUND))
                     .children(self.icon.clone().map(crate::app::icons::AppIcon::new))

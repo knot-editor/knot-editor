@@ -1,7 +1,7 @@
 //! How a tree draws its rows: the theme keys and shapes of each row.
 
+use super::super::design_system;
 use super::super::theme::color;
-use super::super::tokens;
 use knot_protocol::{TreeDecorationColor, TreeGroupStyle};
 
 /// How much room a tree's rows take.
@@ -50,9 +50,9 @@ pub(super) fn row(
         let (foreground, height) = match style {
             TreeGroupStyle::Caps => (
                 Some(color::LIST_GROUP_FOREGROUND),
-                tokens::list::GROUP_ROW_HEIGHT,
+                design_system::list::GROUP_ROW_HEIGHT,
             ),
-            TreeGroupStyle::Bold => (None, tokens::list::BOLD_GROUP_ROW_HEIGHT),
+            TreeGroupStyle::Bold => (None, design_system::list::BOLD_GROUP_ROW_HEIGHT),
         };
         return RowLook {
             background: selected.then_some(selection),
@@ -77,8 +77,8 @@ pub(super) fn row(
         hover: (!selected).then_some(color::LIST_HOVER_BACKGROUND),
         section_title: None,
         height: match density {
-            TreeDensity::Standard => tokens::list::ROW_HEIGHT,
-            TreeDensity::Comfortable => tokens::list::COMFORTABLE_ROW_HEIGHT,
+            TreeDensity::Standard => design_system::list::ROW_HEIGHT,
+            TreeDensity::Comfortable => design_system::list::COMFORTABLE_ROW_HEIGHT,
         },
     }
 }
@@ -87,8 +87,10 @@ pub(super) fn row(
 /// that opens the tree has less room above its title.
 pub(super) fn row_height(look: &RowLook, index: usize) -> f32 {
     match look.section_title {
-        Some(TreeGroupStyle::Caps) if index == 0 => tokens::list::GROUP_FIRST_ROW_HEIGHT,
-        Some(TreeGroupStyle::Bold) if index == 0 => tokens::list::BOLD_GROUP_FIRST_ROW_HEIGHT,
+        Some(TreeGroupStyle::Caps) if index == 0 => design_system::list::GROUP_FIRST_ROW_HEIGHT,
+        Some(TreeGroupStyle::Bold) if index == 0 => {
+            design_system::list::BOLD_GROUP_FIRST_ROW_HEIGHT
+        }
         _ => look.height,
     }
 }
@@ -97,7 +99,7 @@ pub(super) fn row_height(look: &RowLook, index: usize) -> f32 {
 /// sets it off from the rows before.
 pub(super) fn header_space_above(header: bool, group: bool, index: usize) -> f32 {
     if header && !group && index > 0 {
-        tokens::list::HEADER_SPACE_ABOVE
+        design_system::list::HEADER_SPACE_ABOVE
     } else {
         0.
     }
@@ -179,21 +181,27 @@ mod tests {
     #[test]
     fn only_a_group_after_other_rows_takes_full_room_above_its_title() {
         let group = row(TreeDensity::Comfortable, Some(CAPS), false, false, true);
-        assert_eq!(row_height(&group, 0), tokens::list::GROUP_FIRST_ROW_HEIGHT);
-        assert_eq!(row_height(&group, 3), tokens::list::GROUP_ROW_HEIGHT);
+        assert_eq!(
+            row_height(&group, 0),
+            design_system::list::GROUP_FIRST_ROW_HEIGHT
+        );
+        assert_eq!(row_height(&group, 3), design_system::list::GROUP_ROW_HEIGHT);
         let bold = row(TreeDensity::Standard, Some(BOLD), false, false, true);
         assert_eq!(
             row_height(&bold, 0),
-            tokens::list::BOLD_GROUP_FIRST_ROW_HEIGHT
+            design_system::list::BOLD_GROUP_FIRST_ROW_HEIGHT
         );
-        assert_eq!(row_height(&bold, 3), tokens::list::BOLD_GROUP_ROW_HEIGHT);
+        assert_eq!(
+            row_height(&bold, 3),
+            design_system::list::BOLD_GROUP_ROW_HEIGHT
+        );
         assert_eq!(
             row_height(&row(TreeDensity::Standard, None, false, false, true), 0),
-            tokens::list::ROW_HEIGHT
+            design_system::list::ROW_HEIGHT
         );
         assert_eq!(
             row_height(&row(TreeDensity::Comfortable, None, false, false, true), 0),
-            tokens::list::COMFORTABLE_ROW_HEIGHT
+            design_system::list::COMFORTABLE_ROW_HEIGHT
         );
     }
 
@@ -202,7 +210,7 @@ mod tests {
         assert_eq!(header_space_above(true, false, 0), 0.);
         assert_eq!(
             header_space_above(true, false, 2),
-            tokens::list::HEADER_SPACE_ABOVE
+            design_system::list::HEADER_SPACE_ABOVE
         );
         assert_eq!(header_space_above(false, false, 2), 0.);
         assert_eq!(header_space_above(true, true, 2), 0.);

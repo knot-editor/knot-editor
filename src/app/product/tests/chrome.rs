@@ -61,7 +61,10 @@ fn islands_leave_a_gap_between_cards_and_flat_cards_meet_at_borders(cx: &mut Tes
     // No gap: the center card starts where the dock's ends, and its content
     // starts after the card's own border. The handle stays grabbable.
     assert_eq!(center_left - dock_right, px(1.));
-    assert_eq!(handle, px(crate::app::tokens::chrome::MIN_RESIZE_HANDLE));
+    assert_eq!(
+        handle,
+        px(crate::app::design_system::chrome::MIN_RESIZE_HANDLE)
+    );
 }
 
 #[gpui::test]

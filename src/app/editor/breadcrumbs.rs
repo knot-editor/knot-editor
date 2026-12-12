@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::app::convert::ThemePaint as _;
-use crate::app::tokens;
+use crate::app::design_system;
 use crate::app::zoom;
 use gpui_component::ElementExt as _;
 use knot_model::{
@@ -232,7 +232,9 @@ impl EditorView {
                     .items_center()
                     .gap(crate::app::zoom::rems(ICON_GAP))
                     .px(crate::app::zoom::rems(SEGMENT_PADDING))
-                    .rounded(crate::app::zoom::rems(crate::app::tokens::radius::SM))
+                    .rounded(crate::app::zoom::rems(
+                        crate::app::design_system::radius::SM,
+                    ))
                     .text_color(if shown == last { active } else { muted })
                     .hover(move |style| style.bg(hover))
                     .when(icons, |segment| {
@@ -264,8 +266,8 @@ impl EditorView {
                 .flex_shrink_0()
                 .items_center()
                 .overflow_hidden()
-                .px(zoom::rems(tokens::space::XS))
-                .pt(zoom::rems(tokens::space::XXS))
+                .px(zoom::rems(design_system::space::XS))
+                .pt(zoom::rems(design_system::space::XXS))
                 .pb(crate::app::zoom::rems(3.))
                 .text_size(crate::app::zoom::rems(TEXT_SIZE))
                 .bg(theme.paint_color(color::BREADCRUMBS_BACKGROUND))

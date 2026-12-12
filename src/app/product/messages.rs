@@ -9,7 +9,7 @@ use std::time::Duration;
 use super::*;
 use crate::app::convert::ThemePaint;
 use crate::app::theme::{color, theme};
-use crate::app::{settings, tokens, zoom};
+use crate::app::{design_system, settings, zoom};
 use knot_model::messages::{MessageSlot, Placement};
 
 const DEFAULT_TIMEOUT: f32 = 4.;
@@ -90,12 +90,12 @@ impl KnotWindow {
                         .overflow_hidden()
                         .whitespace_nowrap()
                         .text_ellipsis()
-                        .rounded(zoom::rems(tokens::radius::SM))
+                        .rounded(zoom::rems(design_system::radius::SM))
                         .border_1()
                         .border_color(theme.paint_color(color::NOTIFICATION_BORDER))
                         .bg(theme.paint_color(color::NOTIFICATION_BACKGROUND))
                         .text_color(theme.paint_color(color::NOTIFICATION_FOREGROUND))
-                        .text_size(zoom::rems(tokens::chrome::STATUS_TEXT_SIZE))
+                        .text_size(zoom::rems(design_system::chrome::STATUS_TEXT_SIZE))
                         .child(text),
                 )
                 .into_any_element(),

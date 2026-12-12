@@ -18,7 +18,7 @@ use super::convert::ThemePaint as _;
 use super::icons::{AppIcon, Spinner, icon_definition};
 use super::keycaps::keycap_row;
 use super::theme::{color, theme};
-use crate::app::tokens;
+use crate::app::design_system;
 use crate::app::zoom;
 
 /// One row of a menu: an icon, a label, and the key caps of the command's
@@ -61,7 +61,7 @@ impl MenuRow {
                 .flex()
                 .flex_row()
                 .items_center()
-                .gap(zoom::rems(tokens::space::MD))
+                .gap(zoom::rems(design_system::space::MD))
                 .w_full()
                 .min_w(crate::app::zoom::rems(288.))
                 .when(disabled, |row| {

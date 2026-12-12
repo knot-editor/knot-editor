@@ -436,7 +436,7 @@ fn the_toolbar_row_sits_above_the_workbench_on_the_window_frame(cx: &mut TestApp
     if let Some(toolbar) = toolbar {
         assert_eq!(
             toolbar.size.height,
-            px(crate::app::tokens::chrome::TOOLBAR_HEIGHT)
+            px(crate::app::design_system::chrome::TOOLBAR_HEIGHT)
         );
         assert!(dock.top() > toolbar.bottom());
     }

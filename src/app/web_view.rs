@@ -23,7 +23,7 @@ use knot_webview::{Page, PageEvent};
 use super::convert::ThemePaint as _;
 use super::theme::{chrome, color, theme};
 use super::zoom;
-use crate::app::tokens;
+use crate::app::design_system;
 
 /// What the page sends its package.
 #[derive(Clone, Debug, PartialEq)]
@@ -323,7 +323,7 @@ impl Render for WebView {
                 .items_center()
                 .justify_center()
                 .bg(theme.paint_color(color::EDITOR_BACKGROUND))
-                .text_size(zoom::rems(tokens::text::UI))
+                .text_size(zoom::rems(design_system::text::UI))
                 .text_color(theme.paint_color(color::TEXT_MUTED))
                 .child(label)
         });

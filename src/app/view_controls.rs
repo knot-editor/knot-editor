@@ -14,10 +14,10 @@ use knot_model::style::FontStyle;
 use knot_protocol::{Command, CommandArgumentValue, FontFace, IconRef, TextStyle};
 use std::{cell::Cell, rc::Rc};
 
+use super::design_system;
 use super::icons::{AppIcon, Spinner, ref_definition};
 use super::running::track_index;
 use super::theme::{color, theme};
-use super::tokens;
 use super::typography;
 use super::view_layout::{RunCommand, toolbar_button_face, toolbar_tooltip};
 use super::zoom;
@@ -350,7 +350,7 @@ impl Render for ControlsView {
                 } => {
                     let checkbox = Checkbox::new(("control", index))
                         .small()
-                        .text_size(zoom::rems(tokens::controls::TEXT_SIZE))
+                        .text_size(zoom::rems(design_system::controls::TEXT_SIZE))
                         .label(label.clone())
                         .checked(*checked)
                         .disabled(blocked || running.is_some())
@@ -362,7 +362,7 @@ impl Render for ControlsView {
                     div()
                         .flex()
                         .items_center()
-                        .gap(zoom::rems(tokens::controls::SPINNER_GAP))
+                        .gap(zoom::rems(design_system::controls::SPINNER_GAP))
                         .child(checkbox)
                         .when(started, |row| row.child(Spinner))
                         .into_any_element()
@@ -461,7 +461,7 @@ impl Render for ControlsView {
                         .label(label.clone())
                         .disabled(*disabled || blocked || (running.is_some() && !started))
                         .when(started, |button| {
-                            button.opacity(tokens::opacity::BUSY).child(
+                            button.opacity(design_system::opacity::BUSY).child(
                                 div()
                                     .debug_selector(move || format!("control-spinner-{index}"))
                                     .child(Spinner),
@@ -473,7 +473,7 @@ impl Render for ControlsView {
                             }
                         });
                     button
-                        .text_size(zoom::rems(tokens::controls::TEXT_SIZE))
+                        .text_size(zoom::rems(design_system::controls::TEXT_SIZE))
                         .into_any_element()
                 }
             };
@@ -493,7 +493,7 @@ impl Render for ControlsView {
                     div()
                         .flex()
                         .items_center()
-                        .gap(zoom::rems(tokens::toolbar::GAP))
+                        .gap(zoom::rems(design_system::toolbar::GAP))
                         .when(first_button, |cluster| cluster.ml_auto())
                 });
                 icons = Some(cluster.child(slot));
@@ -507,24 +507,24 @@ impl Render for ControlsView {
         children.extend(icons.map(IntoElement::into_any_element));
         let header = is_header(&self.items);
         div()
-            .text_size(zoom::rems(tokens::controls::TEXT_SIZE))
-            .pl(zoom::rems(tokens::controls::EDGE_PADDING))
+            .text_size(zoom::rems(design_system::controls::TEXT_SIZE))
+            .pl(zoom::rems(design_system::controls::EDGE_PADDING))
             .pr(zoom::rems(if ends_with_icons {
-                tokens::toolbar::EDGE_PADDING
+                design_system::toolbar::EDGE_PADDING
             } else {
-                tokens::controls::EDGE_PADDING
+                design_system::controls::EDGE_PADDING
             }))
             .when(header, |row| {
-                row.h(zoom::rems(tokens::controls::HEADER_HEIGHT))
+                row.h(zoom::rems(design_system::controls::HEADER_HEIGHT))
             })
             .flex()
             .flex_row()
             .flex_wrap()
             .items_center()
-            .gap(zoom::rems(tokens::controls::GAP))
+            .gap(zoom::rems(design_system::controls::GAP))
             .when(!header, |row| {
-                row.pt(zoom::rems(tokens::controls::PADDING_TOP))
-                    .pb(zoom::rems(tokens::controls::PADDING_BOTTOM))
+                row.pt(zoom::rems(design_system::controls::PADDING_TOP))
+                    .pb(zoom::rems(design_system::controls::PADDING_BOTTOM))
             })
             .children(children)
     }
@@ -546,17 +546,19 @@ fn primary_button(index: usize, label: &str, disabled: bool, cx: &App) -> Statef
     let hover = theme.paint_color(color::BUTTON_PRIMARY_HOVER_BACKGROUND);
     div()
         .id(("control", index))
-        .h(zoom::rems(tokens::controls::BUTTON_HEIGHT))
-        .px(zoom::rems(tokens::controls::BUTTON_PADDING))
+        .h(zoom::rems(design_system::controls::BUTTON_HEIGHT))
+        .px(zoom::rems(design_system::controls::BUTTON_PADDING))
         .flex()
         .items_center()
-        .gap(zoom::rems(tokens::controls::BUTTON_GAP))
-        .rounded(zoom::rems(tokens::controls::BUTTON_RADIUS))
+        .gap(zoom::rems(design_system::controls::BUTTON_GAP))
+        .rounded(zoom::rems(design_system::controls::BUTTON_RADIUS))
         .bg(theme.paint_color(color::BUTTON_PRIMARY_BACKGROUND))
         .text_color(theme.paint_color(color::BUTTON_PRIMARY_FOREGROUND))
-        .font_weight(tokens::controls::BUTTON_WEIGHT)
+        .font_weight(design_system::controls::BUTTON_WEIGHT)
         .child(label.to_owned())
-        .when(disabled, |button| button.opacity(tokens::opacity::DISABLED))
+        .when(disabled, |button| {
+            button.opacity(design_system::opacity::DISABLED)
+        })
         .when(!disabled, |button| {
             button.cursor_pointer().hover(|style| style.bg(hover))
         })

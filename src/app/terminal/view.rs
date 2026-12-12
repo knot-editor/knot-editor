@@ -849,7 +849,7 @@ impl Render for TerminalView {
                     .track_focus(&self.focus)
                     .key_context(TERMINAL_KEY_CONTEXT)
                     .pl(crate::app::zoom::rems(
-                        crate::app::tokens::chrome::TEXT_INSET,
+                        crate::app::design_system::chrome::TEXT_INSET,
                     ))
                     .child(TerminalElement { entity }),
             )

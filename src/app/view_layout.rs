@@ -16,12 +16,12 @@ use knot_model::workbench::DocumentId;
 use knot_protocol::{Command, CommandArgumentValue, IconRef, ViewId};
 
 use super::convert::ThemePaint as _;
+use super::design_system;
 use super::editor::EditorView;
 use super::icons::{AppIcon, Spinner, ref_definition};
 use super::layout_sizes;
 use super::model::Buffer;
 use super::theme::{color, theme};
-use super::tokens;
 use super::tree_view::TreeView;
 use super::view_controls::{ControlItem, ControlsView};
 use super::view_tree::{ViewKind, ViewNode, ViewTree as _};
@@ -225,7 +225,7 @@ fn slot_basis(
 }
 
 /// The width of the line between a group's members.
-const MEMBER_BORDER: f32 = tokens::size::LINE;
+const MEMBER_BORDER: f32 = design_system::size::LINE;
 
 /// How wide a connector is unless its member sets a size.
 pub(crate) const CONNECTOR_WIDTH: f32 = 32.;
@@ -591,10 +591,10 @@ fn resize_handle(name: &str, size: f32, scale: f32, cx: &App) -> Stateful<Div> {
             move || format!("layout-resize-{name}")
         })
         .absolute()
-        .top(px(-tokens::chrome::MIN_RESIZE_HANDLE / 2.))
+        .top(px(-design_system::chrome::MIN_RESIZE_HANDLE / 2.))
         .left_0()
         .w_full()
-        .h(px(tokens::chrome::MIN_RESIZE_HANDLE))
+        .h(px(design_system::chrome::MIN_RESIZE_HANDLE))
         .cursor(CursorStyle::ResizeUpDown)
         .hover(move |style| style.bg(hover))
         .on_drag(drag, |drag, _, window, cx| {
@@ -1071,7 +1071,7 @@ impl Group {
             }
             Arrangement::Row => Extent::Max(members(false)),
             Arrangement::Tabs => Extent::Sum(vec![
-                Extent::Leaf(tokens::tabs::STRIP_HEIGHT * zoom::factor(cx)),
+                Extent::Leaf(design_system::tabs::STRIP_HEIGHT * zoom::factor(cx)),
                 Extent::Max(members(false)),
             ]),
         }
@@ -1377,7 +1377,7 @@ impl GroupView {
             .flex()
             .flex_row()
             .flex_none()
-            .h(zoom::rems(tokens::tabs::STRIP_HEIGHT))
+            .h(zoom::rems(design_system::tabs::STRIP_HEIGHT))
             .items_end()
             .bg(theme.paint_color(color::TAB_BAR_BACKGROUND))
             .border_b_1()
@@ -1388,9 +1388,9 @@ impl GroupView {
                 div()
                     .id(("composite-tab", index))
                     .debug_selector(move || format!("composite-tab-{index}"))
-                    .px(zoom::rems(tokens::tabs::PADDING_X))
-                    .py(zoom::rems(tokens::tabs::PADDING_Y))
-                    .text_size(zoom::rems(tokens::tabs::TEXT_SIZE))
+                    .px(zoom::rems(design_system::tabs::PADDING_X))
+                    .py(zoom::rems(design_system::tabs::PADDING_Y))
+                    .text_size(zoom::rems(design_system::tabs::TEXT_SIZE))
                     .cursor_pointer()
                     .border_b_2()
                     .when(active, |tab| {
@@ -1823,18 +1823,20 @@ pub(crate) fn toolbar_button_face(
     let hover = theme.paint_color(color::BUTTON_HOVER_BACKGROUND);
     let selected = theme.paint_color(color::LIST_SELECTED_BACKGROUND);
     button
-        .h(zoom::rems(tokens::toolbar::BUTTON_SIZE))
-        .min_w(zoom::rems(tokens::toolbar::BUTTON_SIZE))
-        .px(zoom::rems(tokens::toolbar::BUTTON_PADDING))
+        .h(zoom::rems(design_system::toolbar::BUTTON_SIZE))
+        .min_w(zoom::rems(design_system::toolbar::BUTTON_SIZE))
+        .px(zoom::rems(design_system::toolbar::BUTTON_PADDING))
         .flex()
         .items_center()
         .justify_center()
-        .rounded(zoom::rems(tokens::toolbar::BUTTON_RADIUS))
-        .text_size(zoom::rems(tokens::toolbar::BUTTON_TEXT_SIZE))
+        .rounded(zoom::rems(design_system::toolbar::BUTTON_RADIUS))
+        .text_size(zoom::rems(design_system::toolbar::BUTTON_TEXT_SIZE))
         .text_color(theme.paint_color(color::TEXT))
         .when(toggled, |button| button.bg(selected))
         .when(focused, |button| button.bg(selected))
-        .when(disabled, |button| button.opacity(tokens::opacity::DISABLED))
+        .when(disabled, |button| {
+            button.opacity(design_system::opacity::DISABLED)
+        })
         .when(!disabled, |button| {
             button.cursor_pointer().hover(|style| style.bg(hover))
         })
@@ -1846,7 +1848,7 @@ pub(crate) fn toolbar_tooltip(
 ) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {
     move |window, cx| {
         gpui_component::tooltip::Tooltip::new(label.clone())
-            .text_size(zoom::rems(tokens::tooltip::TEXT_SIZE))
+            .text_size(zoom::rems(design_system::tooltip::TEXT_SIZE))
             .build(window, cx)
     }
 }
@@ -1902,14 +1904,14 @@ pub(crate) fn toolbar_items(
                     .flex()
                     .items_center()
                     .justify_center()
-                    .h(zoom::rems(tokens::toolbar::BADGE_HEIGHT))
-                    .w(zoom::rems(tokens::toolbar::BADGE_WIDTH))
-                    .px(zoom::rems(tokens::toolbar::BADGE_PADDING))
-                    .mr(zoom::rems(tokens::toolbar::GAP))
+                    .h(zoom::rems(design_system::toolbar::BADGE_HEIGHT))
+                    .w(zoom::rems(design_system::toolbar::BADGE_WIDTH))
+                    .px(zoom::rems(design_system::toolbar::BADGE_PADDING))
+                    .mr(zoom::rems(design_system::toolbar::GAP))
                     .rounded_full()
-                    .text_size(zoom::rems(tokens::toolbar::BADGE_TEXT_SIZE))
-                    .font_weight(tokens::pill::WEIGHT)
-                    .bg(tint.opacity(tokens::opacity::TINT))
+                    .text_size(zoom::rems(design_system::toolbar::BADGE_TEXT_SIZE))
+                    .font_weight(design_system::pill::WEIGHT)
+                    .bg(tint.opacity(design_system::opacity::TINT))
                     .text_color(tint)
                     .child(SharedString::from(badge.text.clone()));
             }
@@ -1973,10 +1975,10 @@ pub(crate) fn toolbar(
             .flex()
             .flex_row()
             .flex_none()
-            .h(zoom::rems(tokens::toolbar::HEIGHT))
+            .h(zoom::rems(design_system::toolbar::HEIGHT))
             .items_center()
-            .gap(zoom::rems(tokens::toolbar::GAP))
-            .px(zoom::rems(tokens::toolbar::EDGE_PADDING))
+            .gap(zoom::rems(design_system::toolbar::GAP))
+            .px(zoom::rems(design_system::toolbar::EDGE_PADDING))
             .bg(theme.paint_color(color::EDITOR_BAR_BACKGROUND))
             .border_b_1()
             .border_color(theme.paint_color(color::BORDER))

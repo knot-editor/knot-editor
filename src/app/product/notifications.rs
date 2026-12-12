@@ -16,7 +16,7 @@ use crate::app::convert::ThemePaint as _;
 use crate::app::icons::{AppIcon, defined_icon};
 use crate::app::notifications::{self, ApplicationNotifications, Notice, Position, Severity};
 use crate::app::theme::{chrome, color, theme};
-use crate::app::{settings, tokens, zoom};
+use crate::app::{design_system, settings, zoom};
 
 /// The command that opens the notification history.
 const SHOW_NOTIFICATIONS_COMMAND: &str = "notifications.show";
@@ -355,14 +355,14 @@ impl KnotWindow {
         Some(
             if position.is_top() {
                 let toolbar = if toolbar {
-                    tokens::chrome::TOOLBAR_HEIGHT
+                    design_system::chrome::TOOLBAR_HEIGHT
                 } else {
                     0.
                 };
                 row.top(zoom::rems(toolbar + EDGE_GAP))
             } else {
                 let bar = if status_bar {
-                    tokens::chrome::STATUS_BAR_HEIGHT
+                    design_system::chrome::STATUS_BAR_HEIGHT
                 } else {
                     0.
                 };
@@ -406,7 +406,7 @@ impl KnotWindow {
                     .border_1()
                     .border_color(theme.paint_color(color::NOTIFICATION_BORDER))
                     .bg(theme.paint_color(color::NOTIFICATION_BACKGROUND))
-                    .text_size(zoom::rems(tokens::chrome::STATUS_TEXT_SIZE))
+                    .text_size(zoom::rems(design_system::chrome::STATUS_TEXT_SIZE))
                     .text_color(theme.paint_color(color::NOTIFICATION_DESCRIPTION_FOREGROUND))
                     .child(format!("+{} more", self.notices.more)),
             )
@@ -483,9 +483,9 @@ impl KnotWindow {
                     .debug_selector(move || selector.clone())
                     .px(zoom::rems(8.))
                     .py(zoom::rems(2.))
-                    .rounded(zoom::rems(tokens::radius::SM))
+                    .rounded(zoom::rems(design_system::radius::SM))
                     .cursor_pointer()
-                    .text_size(zoom::rems(tokens::chrome::STATUS_TEXT_SIZE))
+                    .text_size(zoom::rems(design_system::chrome::STATUS_TEXT_SIZE))
                     .font_weight(FontWeight::MEDIUM)
                     .text_color(theme.paint_color(color::TEXT_ACCENT))
                     .hover(move |style| style.bg(hover))
@@ -506,7 +506,7 @@ impl KnotWindow {
             .flex()
             .items_center()
             .justify_center()
-            .rounded(zoom::rems(tokens::radius::SM))
+            .rounded(zoom::rems(design_system::radius::SM))
             .cursor_pointer()
             .text_color(description)
             .hover(move |style| style.bg(hover))
@@ -532,7 +532,7 @@ impl KnotWindow {
             .child(
                 div()
                     .line_clamp(4)
-                    .text_size(zoom::rems(tokens::chrome::STATUS_TEXT_SIZE + 0.5))
+                    .text_size(zoom::rems(design_system::chrome::STATUS_TEXT_SIZE + 0.5))
                     .text_color(if notice.title.is_some() {
                         description
                     } else {
@@ -563,12 +563,14 @@ impl KnotWindow {
             .gap(zoom::rems(10.))
             .w_full()
             .p(zoom::rems(12.))
-            .rounded(zoom::rems(chrome(cx).card_radius.max(tokens::radius::MD)))
+            .rounded(zoom::rems(
+                chrome(cx).card_radius.max(design_system::radius::MD),
+            ))
             .border_1()
             .border_color(theme.paint_color(color::NOTIFICATION_BORDER))
             .bg(theme.paint_color(color::NOTIFICATION_BACKGROUND))
             .shadow_lg()
-            .text_size(zoom::rems(tokens::list::TEXT_SIZE))
+            .text_size(zoom::rems(design_system::list::TEXT_SIZE))
             .text_color(foreground)
             .child(div().pt(zoom::rems(1.)).child(icon))
             .child(body)

@@ -4,8 +4,8 @@
 use super::*;
 use crate::app::context_menu::{ContextMenu, MenuRow};
 use crate::app::convert::ThemePaint as _;
+use crate::app::design_system;
 use crate::app::theme::{chrome, color, theme};
-use crate::app::tokens;
 use crate::app::workbench::{Slot, StripeClick, Stripes, ToolBadge};
 use crate::app::zoom;
 use gpui_component::menu::PopupMenuItem;
@@ -26,8 +26,10 @@ struct StripeDragLabel(StripeDrag);
 impl Render for StripeDragLabel {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         stripe_face(self.0.icon.clone(), &self.0.title)
-            .size(zoom::rems(tokens::chrome::STRIPE_BUTTON))
-            .rounded(crate::app::zoom::rems(crate::app::tokens::radius::SM))
+            .size(zoom::rems(design_system::chrome::STRIPE_BUTTON))
+            .rounded(crate::app::zoom::rems(
+                crate::app::design_system::radius::SM,
+            ))
             .bg(theme(cx).paint_color(color::LIST_SELECTED_BACKGROUND))
             .text_color(theme(cx).paint_color(color::LIST_SELECTED_FOREGROUND))
     }
@@ -39,7 +41,7 @@ fn stripe_face(icon: Option<IconDefinition>, title: &str) -> Div {
         .flex()
         .items_center()
         .justify_center()
-        .text_size(zoom::rems(tokens::text::LARGE));
+        .text_size(zoom::rems(design_system::text::LARGE));
     match icon {
         Some(icon) => face.child(crate::app::icons::AppIcon::new(icon)),
         None => face.child(
@@ -80,8 +82,8 @@ impl KnotWindow {
                 .flex_col()
                 .h_full()
                 .w(zoom::rems(stripe_width))
-                .py(zoom::rems(tokens::space::XS))
-                .gap(zoom::rems(tokens::space::XS))
+                .py(zoom::rems(design_system::space::XS))
+                .gap(zoom::rems(design_system::space::XS))
                 .items_center()
         };
         let dragging = self.stripe_dragging.get();
@@ -93,7 +95,7 @@ impl KnotWindow {
             div()
                 .h(px(1.))
                 .my(zoom::rems(6.))
-                .w(zoom::rems(tokens::chrome::STRIPE_BUTTON * 0.8))
+                .w(zoom::rems(design_system::chrome::STRIPE_BUTTON * 0.8))
                 .bg(line)
         };
         // A separator sits between two groups that both have buttons.
@@ -148,10 +150,10 @@ impl KnotWindow {
             .flex()
             .flex_col()
             .items_center()
-            .gap(zoom::rems(tokens::space::XS))
+            .gap(zoom::rems(design_system::space::XS))
             .w_full()
             .when(dragging, |group| {
-                group.min_h(zoom::rems(tokens::chrome::STRIPE_GROUP_MIN_HEIGHT))
+                group.min_h(zoom::rems(design_system::chrome::STRIPE_GROUP_MIN_HEIGHT))
             })
             .drag_over::<StripeDrag>(move |style, _, _, _| style.bg(drop_hint))
             .on_drop(cx.listener(move |this, drag: &StripeDrag, _, cx| {
@@ -202,18 +204,20 @@ impl KnotWindow {
                     div()
                         .debug_selector(move || format!("stripe-badge-{key}"))
                         .absolute()
-                        .top(zoom::rems(tokens::chrome::STRIPE_BADGE_INSET))
-                        .right(zoom::rems(tokens::chrome::STRIPE_BADGE_INSET))
-                        .size(zoom::rems(tokens::chrome::STRIPE_BADGE))
+                        .top(zoom::rems(design_system::chrome::STRIPE_BADGE_INSET))
+                        .right(zoom::rems(design_system::chrome::STRIPE_BADGE_INSET))
+                        .size(zoom::rems(design_system::chrome::STRIPE_BADGE))
                         .rounded_full()
                         .bg(dot),
                 )
             })
             .id(SharedString::from(selector.clone()))
             .debug_selector(move || selector.clone())
-            .size(zoom::rems(tokens::chrome::STRIPE_BUTTON))
+            .size(zoom::rems(design_system::chrome::STRIPE_BUTTON))
             .flex_none()
-            .rounded(crate::app::zoom::rems(crate::app::tokens::radius::SM))
+            .rounded(crate::app::zoom::rems(
+                crate::app::design_system::radius::SM,
+            ))
             .cursor_pointer()
             .hover(move |style| style.bg(hover))
             .when(visible, |element| {
@@ -221,7 +225,7 @@ impl KnotWindow {
             })
             .tooltip(move |window, cx| {
                 gpui_component::tooltip::Tooltip::new(tooltip_title.clone())
-                    .text_size(zoom::rems(tokens::text::SMALL))
+                    .text_size(zoom::rems(design_system::text::SMALL))
                     .build(window, cx)
             })
             .on_drag(drag, {
@@ -257,14 +261,16 @@ impl KnotWindow {
         stripe_face(None, "⋯")
             .id("stripe-more")
             .debug_selector(|| "stripe-more".to_owned())
-            .size(zoom::rems(tokens::chrome::STRIPE_BUTTON))
+            .size(zoom::rems(design_system::chrome::STRIPE_BUTTON))
             .flex_none()
-            .rounded(crate::app::zoom::rems(crate::app::tokens::radius::SM))
+            .rounded(crate::app::zoom::rems(
+                crate::app::design_system::radius::SM,
+            ))
             .cursor_pointer()
             .hover(move |style| style.bg(hover))
             .tooltip(|window, cx| {
                 gpui_component::tooltip::Tooltip::new("More tool windows")
-                    .text_size(zoom::rems(tokens::text::SMALL))
+                    .text_size(zoom::rems(design_system::text::SMALL))
                     .build(window, cx)
             })
             .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {

@@ -9,7 +9,7 @@ use gpui::{prelude::FluentBuilder, *};
 
 use super::{
     CommandArgumentValue, TreeCollapsibleState, TreeItem, TreeView, TreeViewEvent, ViewId, color,
-    theme, tokens,
+    design_system, theme,
 };
 use crate::app::convert::ThemePaint as _;
 use crate::app::zoom;
@@ -46,10 +46,10 @@ impl Render for TreeDragLabel {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = theme(cx);
         div()
-            .px(zoom::rems(tokens::space::MD))
-            .py(zoom::rems(tokens::space::XXS))
-            .rounded(crate::app::zoom::rems(tokens::radius::SM))
-            .text_size(crate::app::zoom::rems(tokens::list::TEXT_SIZE))
+            .px(zoom::rems(design_system::space::MD))
+            .py(zoom::rems(design_system::space::XXS))
+            .rounded(crate::app::zoom::rems(design_system::radius::SM))
+            .text_size(crate::app::zoom::rems(design_system::list::TEXT_SIZE))
             .bg(theme.paint_color(color::LIST_SELECTED_BACKGROUND))
             .text_color(theme.paint_color(color::LIST_SELECTED_FOREGROUND))
             .child(self.0.label.clone())

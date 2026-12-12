@@ -40,6 +40,7 @@ mod shell_command;
 mod view_state_memory;
 #[cfg(any(test, feature = "test-support"))]
 pub(crate) use product::driver;
+mod design_system;
 mod layout_sizes;
 mod layout_view;
 mod link_open;
@@ -56,7 +57,6 @@ mod terminal;
 mod text_input;
 mod theme;
 mod themes;
-mod tokens;
 pub(crate) mod tool_layout;
 mod transient;
 mod tree_view;

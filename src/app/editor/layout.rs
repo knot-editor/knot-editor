@@ -46,7 +46,7 @@ impl EditorView {
         let font_settings = settings::font_settings(&scope, cx);
         let font = crate::app::typography::font(&font_settings);
         let font_size = if self.rendering.framed {
-            crate::app::tokens::chrome::FRAMED_TEXT_SIZE
+            crate::app::design_system::chrome::FRAMED_TEXT_SIZE
         } else {
             settings::font_size(&scope, cx)
         } * crate::app::zoom::factor(cx);

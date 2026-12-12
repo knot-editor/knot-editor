@@ -10,8 +10,8 @@ use knot_protocol::IconRef;
 
 use super::*;
 use crate::app::convert::ThemePaint as _;
+use crate::app::design_system;
 use crate::app::text_input::{TextInput, TextInputEvent};
-use crate::app::tokens;
 use crate::app::zoom;
 
 /// A field's text, typed by the user, changed in `owner`'s bar `bar`.
@@ -246,8 +246,10 @@ impl EditorView {
                         div()
                             .w(crate::app::zoom::rems(240.))
                             .flex_shrink_0()
-                            .px(zoom::rems(tokens::space::XS))
-                            .rounded(crate::app::zoom::rems(crate::app::tokens::radius::SM))
+                            .px(zoom::rems(design_system::space::XS))
+                            .rounded(crate::app::zoom::rems(
+                                crate::app::design_system::radius::SM,
+                            ))
                             .border_1()
                             .border_color(theme.paint_color(if has_focus {
                                 color::INPUT_FOCUSED_BORDER
@@ -291,9 +293,9 @@ impl EditorView {
                     .flex_row()
                     .flex_shrink_0()
                     .items_center()
-                    .gap(zoom::rems(tokens::space::MD))
-                    .px(zoom::rems(tokens::space::MD))
-                    .py(zoom::rems(tokens::space::XS))
+                    .gap(zoom::rems(design_system::space::MD))
+                    .px(zoom::rems(design_system::space::MD))
+                    .py(zoom::rems(design_system::space::XS))
                     .bg(theme.paint_color(color::EDITOR_BAR_BACKGROUND))
                     .border_b_1()
                     .border_color(theme.paint_color(color::EDITOR_BAR_BORDER))
@@ -313,7 +315,7 @@ impl EditorView {
                         row.child(
                             div()
                                 .truncate()
-                                .text_size(zoom::rems(tokens::text::UI))
+                                .text_size(zoom::rems(design_system::text::UI))
                                 .text_color(theme.paint_color(color::TEXT_MUTED))
                                 .child(message),
                         )
@@ -397,8 +399,10 @@ fn bar_control(
         .flex()
         .items_center()
         .justify_center()
-        .p(zoom::rems(tokens::space::XXS))
-        .rounded(crate::app::zoom::rems(crate::app::tokens::radius::SM))
+        .p(zoom::rems(design_system::space::XXS))
+        .rounded(crate::app::zoom::rems(
+            crate::app::design_system::radius::SM,
+        ))
         .cursor_pointer()
         .when(active == Some(true), |element| {
             element.bg(theme.paint_color(color::LIST_SELECTED_BACKGROUND))
@@ -408,7 +412,7 @@ fn bar_control(
             let tooltip = SharedString::from(tooltip);
             element.tooltip(move |window, cx| {
                 gpui_component::tooltip::Tooltip::new(tooltip.clone())
-                    .text_size(zoom::rems(tokens::text::SMALL))
+                    .text_size(zoom::rems(design_system::text::SMALL))
                     .build(window, cx)
             })
         })

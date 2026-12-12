@@ -17,8 +17,8 @@ use knot_model::extensions::entitlements::{Decision, UndecidedPackage};
 
 use crate::app::commands::dispatch::ApplicationCommandSource;
 use crate::app::convert::ThemePaint as _;
+use crate::app::design_system;
 use crate::app::theme::{color, theme};
-use crate::app::tokens;
 use crate::app::zoom;
 
 /// The packages the user decided on, with each decision.
@@ -101,15 +101,15 @@ impl EntitlementConsentView {
         div()
             .id(id)
             .cursor_pointer()
-            .rounded(zoom::rems(tokens::radius::MD))
+            .rounded(zoom::rems(design_system::radius::MD))
             .border_1()
             .border_color(theme.paint_color(if selected {
                 color::TEXT_ACCENT
             } else {
                 color::BORDER
             }))
-            .px(zoom::rems(tokens::space::XL))
-            .py(zoom::rems(tokens::space::XS))
+            .px(zoom::rems(design_system::space::XL))
+            .py(zoom::rems(design_system::space::XS))
             .text_color(theme.paint_color(color::TEXT_ACCENT))
             .child(label)
     }
@@ -134,8 +134,8 @@ impl Render for EntitlementConsentView {
                 div()
                     .flex()
                     .items_center()
-                    .gap(zoom::rems(tokens::space::XXL))
-                    .py(zoom::rems(tokens::space::MD))
+                    .gap(zoom::rems(design_system::space::XXL))
+                    .py(zoom::rems(design_system::space::MD))
                     .border_b_1()
                     .border_color(theme(cx).paint_color(color::BORDER))
                     .child(
@@ -143,18 +143,22 @@ impl Render for EntitlementConsentView {
                             .flex_1()
                             .flex()
                             .flex_col()
-                            .gap(zoom::rems(tokens::space::XS))
+                            .gap(zoom::rems(design_system::space::XS))
                             .child(
                                 div()
                                     .child(format!("{} {}", package.display_name, package.version)),
                             )
                             .child(
                                 div()
-                                    .text_size(zoom::rems(tokens::text::SMALL))
+                                    .text_size(zoom::rems(design_system::text::SMALL))
                                     .text_color(theme(cx).paint_color(color::TEXT_MUTED))
                                     .child(package.name.clone()),
                             )
-                            .child(div().text_size(zoom::rems(tokens::text::UI)).child(wants)),
+                            .child(
+                                div()
+                                    .text_size(zoom::rems(design_system::text::UI))
+                                    .child(wants),
+                            ),
                     )
                     .child(
                         self.button(
@@ -197,18 +201,18 @@ impl Render for EntitlementConsentView {
             .size_full()
             .flex()
             .flex_col()
-            .gap(zoom::rems(tokens::space::XXL))
-            .p(zoom::rems(tokens::space::XXXL))
+            .gap(zoom::rems(design_system::space::XXL))
+            .p(zoom::rems(design_system::space::XXXL))
             .bg(theme(cx).paint_color(color::BACKGROUND))
             .text_color(theme(cx).paint_color(color::TEXT))
             .child(
                 div()
-                    .text_size(zoom::rems(tokens::text::TITLE))
+                    .text_size(zoom::rems(design_system::text::TITLE))
                     .child("Extensions ask for permissions"),
             )
             .child(
                 div()
-                    .text_size(zoom::rems(tokens::text::UI))
+                    .text_size(zoom::rems(design_system::text::UI))
                     .text_color(theme(cx).paint_color(color::TEXT_MUTED))
                     .child(
                         "An extension that is denied, or not decided, does not load. \
@@ -225,7 +229,7 @@ impl Render for EntitlementConsentView {
             )
             .child(div().flex().justify_end().child(if answered {
                 div()
-                    .text_size(zoom::rems(tokens::text::UI))
+                    .text_size(zoom::rems(design_system::text::UI))
                     .child("Starting Knot…")
                     .into_any_element()
             } else {

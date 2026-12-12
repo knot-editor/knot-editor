@@ -252,6 +252,6 @@ fn a_toolbar_adds_its_height(cx: &mut TestAppContext) {
     });
     assert_eq!(
         frames(&view, cx)[0].2,
-        crate::app::tokens::toolbar::HEIGHT + 2. * lh + 2.
+        crate::app::design_system::toolbar::HEIGHT + 2. * lh + 2.
     );
 }

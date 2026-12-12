@@ -4,8 +4,8 @@
 use gpui::{App, Div, InteractiveElement as _, ParentElement as _, Styled as _, div, relative};
 
 use super::convert::ThemePaint as _;
+use super::design_system;
 use super::theme::{color, theme};
-use super::tokens;
 
 /// The keys of a key binding, read the way `display_key` formats one: each
 /// modifier symbol (`⇧⌘P`) or `+`-joined part (`Ctrl+P`) of each
@@ -37,11 +37,11 @@ fn keycap(key: &str, cx: &App) -> Div {
         .py(super::zoom::rems(2.))
         .border_1()
         .border_b_2()
-        .rounded(super::zoom::rems(tokens::radius::SM))
+        .rounded(super::zoom::rems(design_system::radius::SM))
         .border_color(theme.paint_color(color::KEYCAP_BORDER))
         .bg(theme.paint_color(color::KEYCAP_BACKGROUND))
         .text_color(theme.paint_color(color::KEYCAP_FOREGROUND))
-        .text_size(super::zoom::rems(tokens::list::KEYCAP_TEXT_SIZE))
+        .text_size(super::zoom::rems(design_system::list::KEYCAP_TEXT_SIZE))
         .line_height(relative(1.))
         .child(key.to_owned())
 }

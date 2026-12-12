@@ -2,10 +2,10 @@
 
 use super::*;
 use crate::app::convert::ThemePaint as _;
+use crate::app::design_system;
 use crate::app::documents::{DocumentDirty, ExternalChange};
 use crate::app::status_bar::{BarItem, StatusItem};
 use crate::app::theme::{Chrome, chrome, color, theme};
-use crate::app::tokens;
 use crate::app::tree_view::TreeDrag;
 use crate::app::workbench::{BottomDockLayout, ToolKind};
 use crate::app::zoom;
@@ -231,7 +231,9 @@ impl KnotWindow {
         let horizontal = direction == SplitDirection::Horizontal;
         // The handle is at least `MIN_RESIZE_HANDLE` wide; what exceeds the
         // gap overlaps the area before it, which the handle paints over.
-        let handle = chrome.card_gap.max(tokens::chrome::MIN_RESIZE_HANDLE);
+        let handle = chrome
+            .card_gap
+            .max(design_system::chrome::MIN_RESIZE_HANDLE);
         let overlap = handle - chrome.card_gap;
         let element = match divider {
             Divider::Dock(dock) => div()
@@ -581,7 +583,7 @@ impl KnotWindow {
                                 )
                                 .tooltip(move |window, cx| {
                                     gpui_component::tooltip::Tooltip::new(full.clone())
-                                        .text_size(zoom::rems(tokens::text::SMALL))
+                                        .text_size(zoom::rems(design_system::text::SMALL))
                                         .build(window, cx)
                                 })
                         } else if let Some(tooltip) = decoration
@@ -590,7 +592,7 @@ impl KnotWindow {
                         {
                             element.child(title.clone()).tooltip(move |window, cx| {
                                 gpui_component::tooltip::Tooltip::new(tooltip.clone())
-                                    .text_size(zoom::rems(tokens::text::SMALL))
+                                    .text_size(zoom::rems(design_system::text::SMALL))
                                     .build(window, cx)
                             })
                         } else {
@@ -618,7 +620,7 @@ impl KnotWindow {
                                     .flex()
                                     .items_center()
                                     .justify_center()
-                                    .rounded(zoom::rems(tokens::radius::SM))
+                                    .rounded(zoom::rems(design_system::radius::SM))
                                     .hover(|style| {
                                         style
                                             .bg(theme(cx)
@@ -778,8 +780,8 @@ impl KnotWindow {
                                 .flex()
                                 .flex_row()
                                 .items_center()
-                                .gap(zoom::rems(tokens::toolbar::GAP))
-                                .pr(zoom::rems(tokens::toolbar::EDGE_PADDING))
+                                .gap(zoom::rems(design_system::toolbar::GAP))
+                                .pr(zoom::rems(design_system::toolbar::EDGE_PADDING))
                                 .children(frame_actions)
                                 .when(container, |bar| {
                                     bar.child(self.render_new_tab_button(pane_id, tool_id, cx))
@@ -913,7 +915,7 @@ impl KnotWindow {
                 .items_center()
                 .justify_center()
                 .h_full()
-                .w(px(tokens::chrome::WINDOW_CONTROL_WIDTH))
+                .w(px(design_system::chrome::WINDOW_CONTROL_WIDTH))
                 .font_family("Segoe Fluent Icons")
                 .text_size(px(10.))
                 .window_control_area(area)
@@ -972,7 +974,7 @@ impl KnotWindow {
                 .flex_row()
                 .items_center()
                 .h_full()
-                .gap(zoom::rems(tokens::space::XS))
+                .gap(zoom::rems(design_system::space::XS))
         };
         Some(
             div()
@@ -986,21 +988,21 @@ impl KnotWindow {
                 .when(TOOLBAR_ROW_IS_TITLE_BAR, |row| {
                     // The window buttons are the title bar's, so the row's
                     // height is fixed, and on macOS so is their reserved width.
-                    row.h(px(tokens::chrome::TOOLBAR_HEIGHT))
+                    row.h(px(design_system::chrome::TOOLBAR_HEIGHT))
                 })
                 .when(NATIVE_TOOLBAR_ROW, |row| {
-                    row.pl(px(tokens::chrome::WINDOW_BUTTONS_WIDTH))
+                    row.pl(px(design_system::chrome::WINDOW_BUTTONS_WIDTH))
                 })
                 .when(!TOOLBAR_ROW_IS_TITLE_BAR, |row| {
-                    row.h(zoom::rems(tokens::chrome::TOOLBAR_HEIGHT))
+                    row.h(zoom::rems(design_system::chrome::TOOLBAR_HEIGHT))
                 })
                 .when(!TOOLBAR_ROW_HAS_CONTROLS, |row| {
-                    row.pr(zoom::rems(tokens::space::MD))
+                    row.pr(zoom::rems(design_system::space::MD))
                 })
                 .when(TOOLBAR_ROW_HAS_CONTROLS, |row| {
-                    row.pl(zoom::rems(tokens::space::MD))
+                    row.pl(zoom::rems(design_system::space::MD))
                 })
-                .text_size(zoom::rems(tokens::text::UI))
+                .text_size(zoom::rems(design_system::text::UI))
                 .bg(self.toolbar_background(cx))
                 .text_color(theme(cx).paint_color(color::STATUS_BAR_FOREGROUND))
                 .on_mouse_down(MouseButton::Left, |event, window, _| {
@@ -1024,7 +1026,7 @@ impl KnotWindow {
                 )
                 .child(group().children(right))
                 .when(TOOLBAR_ROW_HAS_CONTROLS, |row| {
-                    row.child(div().w(zoom::rems(tokens::space::MD)))
+                    row.child(div().w(zoom::rems(design_system::space::MD)))
                         .child(self.render_window_controls(window, cx))
                 })
                 .into_any_element(),
@@ -1117,9 +1119,9 @@ impl KnotWindow {
                 .flex_none()
                 .flex_row()
                 .items_center()
-                .h(zoom::rems(tokens::chrome::STATUS_BAR_HEIGHT))
-                .px(zoom::rems(tokens::list::ROW_INSET))
-                .text_size(zoom::rems(tokens::chrome::STATUS_TEXT_SIZE))
+                .h(zoom::rems(design_system::chrome::STATUS_BAR_HEIGHT))
+                .px(zoom::rems(design_system::list::ROW_INSET))
+                .text_size(zoom::rems(design_system::chrome::STATUS_TEXT_SIZE))
                 .bg(theme(cx).paint_color(color::STATUS_BAR_BACKGROUND))
                 .text_color(theme(cx).paint_color(color::STATUS_BAR_FOREGROUND))
                 .child(group().children(left))
@@ -1147,9 +1149,9 @@ impl KnotWindow {
             .debug_selector(move || item_selector.clone())
             .flex()
             .items_center()
-            .h(zoom::rems(tokens::chrome::STATUS_ITEM_HEIGHT))
+            .h(zoom::rems(design_system::chrome::STATUS_ITEM_HEIGHT))
             .px(zoom::rems(8.))
-            .rounded(zoom::rems(tokens::radius::SM))
+            .rounded(zoom::rems(design_system::radius::SM))
             // A press on an item never starts a window drag from a toolbar.
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .when_some(color_key.as_ref(), |element, key| {
@@ -1177,25 +1179,25 @@ impl KnotWindow {
                 let tooltip = SharedString::from(tooltip);
                 element.tooltip(move |window, cx| {
                     gpui_component::tooltip::Tooltip::new(tooltip.clone())
-                        .text_size(zoom::rems(tokens::text::SMALL))
+                        .text_size(zoom::rems(design_system::text::SMALL))
                         .build(window, cx)
                 })
             })
             .when_some(badge, |element, badge| {
                 let tint = theme(cx).paint_color(&badge.color);
                 let selector = format!("status-badge-{id}");
-                element.gap(zoom::rems(tokens::space::XS)).child(
+                element.gap(zoom::rems(design_system::space::XS)).child(
                     div()
                         .debug_selector(move || selector.clone())
                         .flex_shrink_0()
                         .flex()
                         .items_center()
                         .justify_center()
-                        .h(zoom::rems(tokens::chrome::STATUS_BADGE_HEIGHT))
-                        .min_w(zoom::rems(tokens::chrome::STATUS_BADGE_WIDTH))
+                        .h(zoom::rems(design_system::chrome::STATUS_BADGE_HEIGHT))
+                        .min_w(zoom::rems(design_system::chrome::STATUS_BADGE_WIDTH))
                         .px(zoom::rems(4.))
-                        .rounded(zoom::rems(tokens::chrome::STATUS_BADGE_HEIGHT / 2.))
-                        .text_size(zoom::rems(tokens::chrome::STATUS_BADGE_SIZE))
+                        .rounded(zoom::rems(design_system::chrome::STATUS_BADGE_HEIGHT / 2.))
+                        .text_size(zoom::rems(design_system::chrome::STATUS_BADGE_SIZE))
                         .font_weight(FontWeight::SEMIBOLD)
                         .bg(tint)
                         .text_color(gpui::white())
@@ -1209,7 +1211,7 @@ impl KnotWindow {
                 .tinted(color_key);
                 let selector = format!("status-icon-{id}");
                 element
-                    .gap(zoom::rems(tokens::space::XS))
+                    .gap(zoom::rems(design_system::space::XS))
                     .child(div().debug_selector(move || selector.clone()).child(icon))
             })
             .when(!text.is_empty(), |element| element.child(text))
@@ -1325,7 +1327,7 @@ impl Render for KnotWindow {
                         .flex()
                         .items_start()
                         .justify_center()
-                        .pt(zoom::rems(tokens::list::PANEL_TOP))
+                        .pt(zoom::rems(design_system::list::PANEL_TOP))
                         .bg(scrim)
                         .on_mouse_down(MouseButton::Left, dismiss_transient)
                         .child(transient),
@@ -1339,7 +1341,7 @@ impl Render for KnotWindow {
                         .flex()
                         .items_start()
                         .justify_center()
-                        .pt(zoom::rems(tokens::list::PANEL_TOP))
+                        .pt(zoom::rems(design_system::list::PANEL_TOP))
                         .bg(scrim)
                         .child(palette),
                 )

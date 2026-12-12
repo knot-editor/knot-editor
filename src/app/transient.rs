@@ -21,8 +21,8 @@ use super::theme::{color, theme};
 use knot_model::input_history::matching_entries;
 use knot_model::matching::{byte_ranges, utf16_ranges};
 
-use super::tokens::list::PANEL_WIDTH;
-use super::{tokens, zoom};
+use super::design_system::list::PANEL_WIDTH;
+use super::{design_system, zoom};
 
 /// Completion rows visible at once; the highlight scrolls into view.
 const MAX_VISIBLE_ROWS: usize = 8;
@@ -429,33 +429,35 @@ impl Render for InputView {
             .w(crate::app::zoom::rems(PANEL_WIDTH))
             .flex()
             .flex_col()
-            .rounded(crate::app::zoom::rems(crate::app::tokens::radius::MD))
+            .rounded(crate::app::zoom::rems(
+                crate::app::design_system::radius::MD,
+            ))
             .border_1()
             .border_color(theme(cx).paint_color(color::POPOVER_BORDER))
             .bg(theme(cx).paint_color(color::POPOVER_BACKGROUND))
             .shadow_lg()
-            .text_size(zoom::rems(tokens::list::TEXT_SIZE))
+            .text_size(zoom::rems(design_system::list::TEXT_SIZE))
             .key_context(super::TRANSIENT_KEY_CONTEXT)
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .child(
                 div()
-                    .px(zoom::rems(tokens::space::XL))
-                    .py(zoom::rems(tokens::space::MD))
-                    .text_size(zoom::rems(tokens::text::UI))
+                    .px(zoom::rems(design_system::space::XL))
+                    .py(zoom::rems(design_system::space::MD))
+                    .text_size(zoom::rems(design_system::text::UI))
                     .text_color(theme(cx).paint_color(color::TEXT))
                     .child(self.title.clone()),
             )
             .child(
                 div()
-                    .px(zoom::rems(tokens::space::XL))
-                    .pb(zoom::rems(tokens::space::XL))
+                    .px(zoom::rems(design_system::space::XL))
+                    .pb(zoom::rems(design_system::space::XL))
                     .flex()
                     .flex_row()
                     .items_center()
                     .children(self.prompt.clone().map(|prompt| {
                         div()
                             .flex_none()
-                            .pr(zoom::rems(tokens::space::XS))
+                            .pr(zoom::rems(design_system::space::XS))
                             .text_color(theme(cx).paint_color(color::TEXT_MUTED))
                             .child(prompt)
                     }))
@@ -463,9 +465,9 @@ impl Render for InputView {
             )
             .children(self.message.clone().map(|message| {
                 div()
-                    .px(zoom::rems(tokens::space::XL))
-                    .pb(zoom::rems(tokens::space::MD))
-                    .text_size(zoom::rems(tokens::text::UI))
+                    .px(zoom::rems(design_system::space::XL))
+                    .pb(zoom::rems(design_system::space::MD))
+                    .text_size(zoom::rems(design_system::text::UI))
                     .text_color(theme(cx).paint_color(color::TEXT_MUTED))
                     .child(message)
             }))

@@ -148,9 +148,10 @@ impl EditorView {
         if !self.rendering.show_gutter {
             self.gutter = GutterLayout {
                 width: if self.rendering.framed {
-                    crate::app::tokens::chrome::FRAMED_TEXT_INSET * crate::app::zoom::factor(cx)
+                    crate::app::design_system::chrome::FRAMED_TEXT_INSET
+                        * crate::app::zoom::factor(cx)
                 } else {
-                    crate::app::tokens::chrome::TEXT_INSET * self.metrics.scale()
+                    crate::app::design_system::chrome::TEXT_INSET * self.metrics.scale()
                 },
                 ..GutterLayout::default()
             };

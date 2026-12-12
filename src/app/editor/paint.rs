@@ -3,8 +3,8 @@
 use super::gap::{GapPaint, gap_buttons, gap_icon_size, gap_label, gap_padding};
 use super::*;
 use crate::app::convert::ThemePaint as _;
+use crate::app::design_system;
 use crate::app::scrollbar::{Axis, Scroll, hovered, paint_track};
-use crate::app::tokens;
 use crate::app::zoom;
 
 impl Render for EditorView {
@@ -55,7 +55,7 @@ impl Render for EditorView {
                     .h(bounds.size.height)
                     .tooltip(move |window, cx| {
                         gpui_component::tooltip::Tooltip::new(message.clone())
-                            .text_size(zoom::rems(tokens::text::SMALL))
+                            .text_size(zoom::rems(design_system::text::SMALL))
                             .build(window, cx)
                     })
             },
@@ -76,7 +76,7 @@ impl Render for EditorView {
                         .hover(move |style| style.bg(gap_color.opacity(0.25)))
                         .tooltip(move |window, cx| {
                             gpui_component::tooltip::Tooltip::new(message.clone())
-                                .text_size(zoom::rems(tokens::text::SMALL))
+                                .text_size(zoom::rems(design_system::text::SMALL))
                                 .build(window, cx)
                         })
                 });

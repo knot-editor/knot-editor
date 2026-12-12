@@ -29,7 +29,7 @@ use gpui::{prelude::*, *};
 
 use super::icons::{AppIcon, ref_definition};
 use super::keys::Keystroke;
-use super::{tokens, zoom};
+use super::{design_system, zoom};
 use knot_model::icons::IconDefinition;
 use knot_model::matching::{Matcher, Query, styles_from_names};
 
@@ -38,7 +38,7 @@ use super::{
     theme::{color, theme},
 };
 
-use super::tokens::list::PANEL_WIDTH;
+use super::design_system::list::PANEL_WIDTH;
 const PANEL_MAX_HEIGHT: f32 = 420.;
 const LINE_HEIGHT: f32 = 24.;
 const ROW_PADDING: f32 = 4.;
@@ -367,8 +367,9 @@ impl Picker {
         supplied: bool,
         cx: &mut Context<Self>,
     ) -> Self {
-        let input =
-            cx.new(|cx| TextInput::new("", cx).interface_text(tokens::list::PICKER_INPUT_SIZE));
+        let input = cx.new(|cx| {
+            TextInput::new("", cx).interface_text(design_system::list::PICKER_INPUT_SIZE)
+        });
         let subscription = cx.subscribe(
             &input,
             |this: &mut Self, _input, _event: &TextInputEvent, cx| {
@@ -1271,8 +1272,8 @@ fn picker_toggle(toggle: &PickerToggle, entity: &Entity<Picker>, cx: &App) -> An
         .flex()
         .items_center()
         .justify_center()
-        .p(zoom::rems(tokens::space::XXS))
-        .rounded(zoom::rems(tokens::radius::SM))
+        .p(zoom::rems(design_system::space::XXS))
+        .rounded(zoom::rems(design_system::radius::SM))
         .cursor_pointer()
         .when(toggle.on, |element| {
             element.bg(theme.paint_color(color::LIST_SELECTED_BACKGROUND))
@@ -1282,7 +1283,7 @@ fn picker_toggle(toggle: &PickerToggle, entity: &Entity<Picker>, cx: &App) -> An
             let tooltip = SharedString::from(tooltip);
             element.tooltip(move |window, cx| {
                 gpui_component::tooltip::Tooltip::new(tooltip.clone())
-                    .text_size(zoom::rems(tokens::text::SMALL))
+                    .text_size(zoom::rems(design_system::text::SMALL))
                     .build(window, cx)
             })
         })
@@ -1345,12 +1346,12 @@ pub(crate) fn picker_row(
             .flex()
             .items_center()
             .justify_center()
-            .h(zoom::rems(tokens::pill::HEIGHT))
-            .w(zoom::rems(tokens::pill::WIDTH))
+            .h(zoom::rems(design_system::pill::HEIGHT))
+            .w(zoom::rems(design_system::pill::WIDTH))
             .rounded_full()
-            .text_size(zoom::rems(tokens::pill::TEXT_SIZE))
-            .font_weight(tokens::pill::WEIGHT)
-            .bg(tint.opacity(tokens::opacity::TINT))
+            .text_size(zoom::rems(design_system::pill::TEXT_SIZE))
+            .font_weight(design_system::pill::WEIGHT)
+            .bg(tint.opacity(design_system::opacity::TINT))
             .text_color(tint)
             .child(SharedString::from(badge.text.clone()))
     });
@@ -1358,14 +1359,24 @@ pub(crate) fn picker_row(
         .flex()
         .flex_row()
         .items_center()
-        .when(compact, |line| line.gap(zoom::rems(tokens::space::MD)))
-        .when(!compact, |line| line.gap(zoom::rems(tokens::space::XXL)))
+        .when(compact, |line| {
+            line.gap(zoom::rems(design_system::space::MD))
+        })
+        .when(!compact, |line| {
+            line.gap(zoom::rems(design_system::space::XXL))
+        })
         .when(!badge_at_end, |line| {
             line.when_some(badge_pill.take(), |line, pill| line.child(pill))
         })
         .when(
             badge_slot && !badge_at_end && entry.badge.is_none() && entry.icon.is_none(),
-            |line| line.child(div().flex_shrink_0().w(zoom::rems(tokens::pill::WIDTH))),
+            |line| {
+                line.child(
+                    div()
+                        .flex_shrink_0()
+                        .w(zoom::rems(design_system::pill::WIDTH)),
+                )
+            },
         )
         .when_some(entry.icon.as_ref(), |line, icon| {
             line.child(
@@ -1396,7 +1407,7 @@ pub(crate) fn picker_row(
                     .child(
                         div()
                             .truncate()
-                            .text_size(zoom::rems(tokens::text::SMALL))
+                            .text_size(zoom::rems(design_system::text::SMALL))
                             .text_color(muted)
                             .child(highlighted(description, description_matches, matched)),
                     ),
@@ -1410,7 +1421,7 @@ pub(crate) fn picker_row(
             line.child(
                 div()
                     .flex_shrink_0()
-                    .text_size(zoom::rems(tokens::text::SMALL))
+                    .text_size(zoom::rems(design_system::text::SMALL))
                     .text_color(muted)
                     .child(hint),
             )
@@ -1421,21 +1432,21 @@ pub(crate) fn picker_row(
     div()
         .h(px(row_height))
         .px(zoom::rems(if compact {
-            tokens::list::COMPACT_INSET
+            design_system::list::COMPACT_INSET
         } else {
-            tokens::list::PICKER_INSET
+            design_system::list::PICKER_INSET
         }))
         .child(
             div()
                 .id(("picker-row", index))
                 .debug_selector(move || format!("picker-row-{index}"))
                 .size_full()
-                .when(compact, |row| row.px(zoom::rems(tokens::space::MD)))
-                .when(!compact, |row| row.px(zoom::rems(tokens::space::MD)))
+                .when(compact, |row| row.px(zoom::rems(design_system::space::MD)))
+                .when(!compact, |row| row.px(zoom::rems(design_system::space::MD)))
                 .rounded(zoom::rems(if compact {
-                    tokens::radius::SM
+                    design_system::radius::SM
                 } else {
-                    tokens::radius::MD
+                    design_system::radius::MD
                 }))
                 .flex()
                 .flex_col()
@@ -1457,7 +1468,7 @@ pub(crate) fn picker_row(
                                 line.text_size(zoom::rems(COMPACT_DETAIL_SIZE))
                             })
                             .when(!compact, |line| {
-                                line.text_size(zoom::rems(tokens::text::SMALL))
+                                line.text_size(zoom::rems(design_system::text::SMALL))
                             })
                             .text_color(muted)
                             .child(detail),
@@ -1474,17 +1485,17 @@ fn picker_header(label: String, line: usize, cx: &App) -> Div {
     let muted = theme.paint_color(color::TEXT_MUTED);
     div()
         .debug_selector(move || format!("picker-header-{line}"))
-        .px(zoom::rems(tokens::list::PICKER_INSET))
+        .px(zoom::rems(design_system::list::PICKER_INSET))
         .when(line > 0, |header| header.pt(zoom::rems(12.)))
         .child(
             div()
-                .px(zoom::rems(tokens::space::MD))
+                .px(zoom::rems(design_system::space::MD))
                 .pt(zoom::rems(if line > 0 { 8. } else { 4. }))
                 .pb(zoom::rems(4.))
                 .when(line > 0, |header| {
                     header.border_t_1().border_color(muted.opacity(0.25))
                 })
-                .text_size(zoom::rems(tokens::list::PICKER_HEADER_SIZE))
+                .text_size(zoom::rems(design_system::list::PICKER_HEADER_SIZE))
                 .font_weight(FontWeight::BOLD)
                 .text_color(muted)
                 .child(SharedString::from(label.to_uppercase())),
@@ -1534,11 +1545,11 @@ impl Picker {
         let theme = theme(cx);
         let entity = cx.entity();
         div()
-            .px(zoom::rems(tokens::list::PICKER_INSET))
-            .py(zoom::rems(tokens::space::XS))
+            .px(zoom::rems(design_system::list::PICKER_INSET))
+            .py(zoom::rems(design_system::space::XS))
             .flex()
             .flex_row()
-            .gap(zoom::rems(tokens::space::XS))
+            .gap(zoom::rems(design_system::space::XS))
             .border_b_1()
             .border_color(theme.paint_color(color::BORDER))
             .children(self.tabs.iter().enumerate().map(|(index, tab)| {
@@ -1547,9 +1558,9 @@ impl Picker {
                 div()
                     .id(("picker-tab", index))
                     .debug_selector(move || format!("picker-tab-{index}"))
-                    .px(zoom::rems(tokens::space::MD))
-                    .rounded(zoom::rems(tokens::radius::MD))
-                    .text_size(zoom::rems(tokens::text::SMALL))
+                    .px(zoom::rems(design_system::space::MD))
+                    .rounded(zoom::rems(design_system::radius::MD))
+                    .text_size(zoom::rems(design_system::text::SMALL))
                     .when(active, |chip| {
                         chip.bg(theme.paint_color(color::LIST_SELECTED_BACKGROUND))
                             .text_color(theme.paint_color(color::LIST_SELECTED_FOREGROUND))
@@ -1617,23 +1628,23 @@ impl Render for Picker {
             .w(px(PANEL_WIDTH * zoom))
             .flex()
             .flex_col()
-            .rounded(zoom::rems(tokens::radius::LG))
+            .rounded(zoom::rems(design_system::radius::LG))
             .border_1()
             .border_color(theme(cx).paint_color(color::POPOVER_BORDER))
             .bg(theme(cx).paint_color(color::POPOVER_BACKGROUND))
             .text_color(theme(cx).paint_color(color::TEXT))
             .shadow_lg()
-            .text_size(zoom::rems(tokens::list::TEXT_SIZE))
+            .text_size(zoom::rems(design_system::list::TEXT_SIZE))
             .key_context(self.key_context)
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .child(
                 div()
-                    .px(zoom::rems(tokens::space::XXL))
-                    .py(zoom::rems(tokens::space::XL))
+                    .px(zoom::rems(design_system::space::XXL))
+                    .py(zoom::rems(design_system::space::XL))
                     .flex()
                     .flex_row()
                     .items_center()
-                    .gap(zoom::rems(tokens::space::MD))
+                    .gap(zoom::rems(design_system::space::MD))
                     .border_b_1()
                     .border_color(theme(cx).paint_color(color::BORDER))
                     .child(if nested {
@@ -1642,7 +1653,7 @@ impl Render for Picker {
                             .id("picker-back")
                             .debug_selector(|| "picker-back".to_owned())
                             .cursor_pointer()
-                            .rounded(zoom::rems(tokens::radius::MD))
+                            .rounded(zoom::rems(design_system::radius::MD))
                             .hover(|style| {
                                 style.bg(theme(cx).paint_color(color::LIST_HOVER_BACKGROUND))
                             })
@@ -1676,12 +1687,12 @@ impl Render for Picker {
                 panel.child(
                     div()
                         .debug_selector(|| "picker-trail".to_owned())
-                        .px(zoom::rems(tokens::space::XXL))
-                        .py(zoom::rems(tokens::space::XS))
+                        .px(zoom::rems(design_system::space::XXL))
+                        .py(zoom::rems(design_system::space::XS))
                         .flex()
                         .flex_row()
                         .justify_between()
-                        .text_size(zoom::rems(tokens::text::SMALL))
+                        .text_size(zoom::rems(design_system::text::SMALL))
                         .text_color(theme(cx).paint_color(color::TEXT_MUTED))
                         .border_b_1()
                         .border_color(theme(cx).paint_color(color::BORDER))
@@ -1695,22 +1706,26 @@ impl Render for Picker {
             .when(rows == 0, |panel| {
                 panel.child(
                     div()
-                        .px(zoom::rems(tokens::space::XL))
-                        .py(zoom::rems(tokens::space::MD))
+                        .px(zoom::rems(design_system::space::XL))
+                        .py(zoom::rems(design_system::space::MD))
                         .text_color(theme(cx).paint_color(color::TEXT_MUTED))
                         .child("No matching items"),
                 )
             })
             .when(rows > 0, |panel| {
-                panel.child(div().py(zoom::rems(tokens::list::PICKER_INSET)).child(list))
+                panel.child(
+                    div()
+                        .py(zoom::rems(design_system::list::PICKER_INSET))
+                        .child(list),
+                )
             })
             .when_some(self.footer.clone(), |panel, footer| {
                 panel.child(
                     div()
                         .debug_selector(|| "picker-footer".to_owned())
-                        .px(zoom::rems(tokens::space::XXL))
-                        .py(zoom::rems(tokens::space::XS))
-                        .text_size(zoom::rems(tokens::text::SMALL))
+                        .px(zoom::rems(design_system::space::XXL))
+                        .py(zoom::rems(design_system::space::XS))
+                        .text_size(zoom::rems(design_system::text::SMALL))
                         .text_color(theme(cx).paint_color(color::TEXT_MUTED))
                         .border_t_1()
                         .border_color(theme(cx).paint_color(color::BORDER))

@@ -8,7 +8,7 @@ use crate::app::editor::Editor;
 use crate::app::picker::{PickerEntry, PickerRowContent, picker_row, row_height};
 
 use super::theme::{color, theme};
-use crate::app::tokens;
+use crate::app::design_system;
 use crate::app::zoom;
 
 pub(crate) use knot_model::completion::*;
@@ -63,29 +63,29 @@ pub(crate) fn render_completion(
         .left(anchor.x)
         .top(anchor.y)
         .w(crate::app::zoom::rems(360.))
-        .py(zoom::rems(tokens::space::XS))
+        .py(zoom::rems(design_system::space::XS))
         .overflow_hidden()
-        .rounded(zoom::rems(tokens::radius::MD))
+        .rounded(zoom::rems(design_system::radius::MD))
         .border_1()
         .border_color(theme.paint_color(color::POPOVER_BORDER))
         .bg(theme.paint_color(color::POPOVER_BACKGROUND))
-        .text_size(zoom::rems(tokens::text::UI))
+        .text_size(zoom::rems(design_system::text::UI))
         // A click on the list must not reach the text under it.
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
         .children(rows)
         .children(snapshot.failures.iter().map(|failure| {
             div()
-                .px(zoom::rems(tokens::space::XL))
-                .py(zoom::rems(tokens::space::XS))
+                .px(zoom::rems(design_system::space::XL))
+                .py(zoom::rems(design_system::space::XS))
                 .text_color(theme.paint_color(color::ERROR))
                 .child(format!("{}: {}", failure.provider_label, failure.message))
         }))
         .when(pending > 0, |list| {
             list.child(
                 div()
-                    .px(zoom::rems(tokens::space::XL))
-                    .py(zoom::rems(tokens::space::XS))
-                    .text_size(zoom::rems(tokens::text::SMALL))
+                    .px(zoom::rems(design_system::space::XL))
+                    .py(zoom::rems(design_system::space::XS))
+                    .text_size(zoom::rems(design_system::text::SMALL))
                     .text_color(theme.paint_color(color::TEXT_MUTED))
                     .child("Waiting for completions…"),
             )

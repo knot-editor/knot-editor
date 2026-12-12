@@ -11,9 +11,9 @@ use std::ops::Range;
 use gpui::*;
 
 use super::{TreeView, VisibleRow};
+use crate::app::design_system;
 use crate::app::keys::Keystroke;
 use crate::app::text_input::{TextInput, TextInputEvent};
-use crate::app::tokens;
 use crate::app::transient::TransientOutcome;
 use knot_protocol::IconRef;
 
@@ -80,8 +80,9 @@ impl TreeView {
             }
         }
         let length = value.len();
-        let input =
-            cx.new(|cx| TextInput::new(value.clone(), cx).interface_text(tokens::list::TEXT_SIZE));
+        let input = cx.new(|cx| {
+            TextInput::new(value.clone(), cx).interface_text(design_system::list::TEXT_SIZE)
+        });
         input.update(cx, |input, cx| {
             input.select_range(selection.unwrap_or(0..length), cx);
         });

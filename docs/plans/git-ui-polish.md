@@ -190,7 +190,7 @@ and [version control](../architecture/version-control.md#commit-panel).
 
 ### 5b. One design system for native views
 
-Deliverables: design tokens in `src/app/tokens.rs` for every visual
+Deliverables: design tokens in `src/app/design_system.rs` for every visual
 property native views set: a spacing scale for margins, paddings, and gaps,
 a type scale for font sizes and weights, sizes (row and control heights,
 icon sizes, radii), and colors only through theme keys, never literal

@@ -10,8 +10,8 @@ use knot_protocol::ExtensionKey;
 
 use super::*;
 use crate::app::convert::ThemePaint as _;
+use crate::app::design_system;
 use crate::app::running::track_index;
-use crate::app::tokens;
 use crate::app::view_layout::{GroupSpec, Layout, Sizing, ToolbarButton, toolbar};
 use crate::app::view_tree::{ViewKind, ViewNode};
 use crate::app::workbench::ExtensionView;
@@ -167,7 +167,7 @@ impl PopoverContent {
         let toolbar = if self.toolbar.is_empty() {
             0.
         } else {
-            tokens::toolbar::HEIGHT * crate::app::zoom::factor(cx)
+            design_system::toolbar::HEIGHT * crate::app::zoom::factor(cx)
         };
         let layout = self
             .layout
@@ -594,7 +594,9 @@ impl EditorView {
                         .h(px(frame.height))
                         .occlude()
                         .overflow_hidden()
-                        .rounded(crate::app::zoom::rems(crate::app::tokens::radius::SM))
+                        .rounded(crate::app::zoom::rems(
+                            crate::app::design_system::radius::SM,
+                        ))
                         .border_1()
                         .border_color(theme.paint_color(color::POPOVER_BORDER))
                         .bg(theme.paint_color(color::POPOVER_BACKGROUND))

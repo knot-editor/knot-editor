@@ -1,4 +1,4 @@
-//! The design tokens of native views: every visual length, text size,
+//! The design system of native views: every visual length, text size,
 //! weight, and opacity they set.
 //!
 //! The scales ([`space`], [`text`], [`radius`], [`size`], [`opacity`]) are
