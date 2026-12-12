@@ -33,6 +33,11 @@ export const vcs = defineContract("vcs", {
     s.void(),
   ),
   /**
+   * A debug line about `repository`, such as a watch batch arriving. It is
+   * timestamped and appended to the output when the `vcs.debug` setting is on.
+   */
+  trace: s.fn(s.object({ backend: s.string(), repository: s.string(), message: s.string() }), s.void()),
+  /**
    * Shows `label`, such as "Pushing…", on the repository's ref item and
    * Changes row while the backend runs an operation; null clears it.
    */

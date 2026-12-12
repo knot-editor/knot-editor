@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
+import { settings } from "knot";
 import * as host from "knot/testing";
 import { backendContract, vcs } from "../src/contract.js";
 import { start } from "../src/extension.js";
@@ -115,4 +116,14 @@ test("the Changes toolbar has an output button", async () => {
   for (let turn = 0; turn < 8; turn += 1) await new Promise((resolve) => setImmediate(resolve));
   const toolbar = host.view("vcs.changes").updates.at(-1)?.toolbar ?? [];
   assert.ok(toolbar.some((button) => "command" in button && button.command === SHOW_OUTPUT));
+});
+
+test("a trace line is timestamped and shown only when vcs.debug is on", async () => {
+  await backend("fake");
+  const client = await vcs.client();
+  await client.trace({ backend: "fake", repository: "file:///work", message: "hidden" });
+  assert.equal(await shown(), "");
+  await settings.set("vcs.debug", true);
+  await client.trace({ backend: "fake", repository: "file:///work", message: "changed received" });
+  assert.match(await shown(), /^\d\d:\d\d:\d\d\.\d{3} \[fake\] file:\/\/\/work changed received\n$/);
 });

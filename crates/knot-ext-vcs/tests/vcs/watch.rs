@@ -232,3 +232,54 @@ fn staging_with_git_moves_a_file_between_the_changes_groups(cx: &mut TestAppCont
     git(root, &["add", "a.txt"]);
     wait_until_eq(cx, |cx| crate::change_rows(&tree, cx), ["Staged", "a.txt"]);
 }
+
+/// A watching window whose Changes tree shows `a.txt` of a repository,
+/// modified.
+fn changes(cx: &mut TestAppContext) -> (TestProduct, TestTree, tempfile::TempDir) {
+    let directory = resolved_tempdir();
+    let root = directory.path();
+    repository(root, &[("a.txt", b"a1\n")]);
+    std::fs::write(root.join("a.txt"), "a2\n").unwrap();
+    let product = TestProduct::launch(knot_ext_vcs::PACKAGES, cx);
+    product.watch_files(cx);
+    let window = product.active_window(cx);
+    window.set_roots(&[&uri(root)], cx);
+    let tree = window.tree("vcs.changes.tree", cx);
+    wait_until_eq(
+        cx,
+        |cx| crate::change_rows(&tree, cx),
+        ["Unstaged", "a.txt"],
+    );
+    (product, tree, directory)
+}
+
+#[gpui::test]
+fn a_commit_made_while_a_status_pull_is_in_flight_empties_the_changes_tree(
+    cx: &mut TestAppContext,
+) {
+    let (_product, tree, directory) = changes(cx);
+    let root = directory.path();
+    // An edit starts a pull, and the commit follows at once.
+    std::fs::write(root.join("a.txt"), "a3\n").unwrap();
+    git(root, &["commit", "-q", "-a", "-m", "all"]);
+    wait_until_eq(cx, |cx| crate::change_rows(&tree, cx), ["No changes"]);
+}
+
+#[gpui::test]
+fn a_commit_whose_hook_edits_files_shows_what_the_hook_left(cx: &mut TestAppContext) {
+    let (_product, tree, directory) = changes(cx);
+    let root = directory.path();
+    let hook = root.join(".git/hooks/post-commit");
+    std::fs::write(&hook, "#!/bin/sh\nsleep 0.3\necho hook > a.txt\n").unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&hook, std::fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    git(root, &["commit", "-q", "-a", "-m", "all"]);
+    wait_until_eq(
+        cx,
+        |cx| crate::change_rows(&tree, cx),
+        ["Unstaged", "a.txt"],
+    );
+}

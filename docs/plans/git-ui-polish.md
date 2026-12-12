@@ -197,7 +197,12 @@ the color-literal test in `theme.rs`; see
 Tool window header buttons are now toolbar buttons (22px, 2px apart). Painted
 tints in the editor and terminal stay beside their painting code.
 
-### 6. Investigate slow detection of outside commits
+### 6. Investigate slow detection of outside commits 🚧
+
+Ready for review: the instrumentation (`vcs.debug` setting, `vcs.trace`) and
+the two `watch.rs` tests are in. Both tests pass without a fix, so the cause is
+not reproduced yet; it needs the user's timings from the real app (turn
+`vcs.debug` on, commit from a terminal).
 
 Deliverables: timestamps in the Version Control output (debug-level lines)
 for a watch batch arriving in `@knot/git`, `changed` being called, and the

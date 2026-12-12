@@ -1,7 +1,7 @@
 // The Version Control output tool window: a log of what backends ran on the
 // user's behalf, with each command line, its output, and its result, kept to
 // its last `LIMIT` characters and showing its end.
-import { buffers, commands, icons, workbench } from "knot";
+import { buffers, commands, icons, settings, workbench } from "knot";
 import type { Disposable, ViewRegistration } from "knot";
 
 export const OUTPUT_VIEW = "vcs.output";
@@ -22,7 +22,23 @@ export type LogEntry = {
 export type Output = Disposable & {
   /** Appends the block of a command. */
   append(entry: LogEntry): Promise<void>;
+  /** Appends a timestamped line about `repository` when the `vcs.debug` setting is on. */
+  trace(source: string, repository: string, message: string): Promise<void>;
 };
+
+declare module "knot" {
+  interface Settings {
+    /** Log timestamped debug lines in the Version Control output. */
+    "vcs.debug": boolean;
+  }
+}
+
+export const DEBUG = "vcs.debug";
+
+/** The time of day as `HH:MM:SS.mmm`, for debug lines. */
+export function stamp(date: Date): string {
+  return date.toTimeString().slice(0, 8) + "." + String(date.getMilliseconds()).padStart(3, "0");
+}
 
 /** The text of the block of `entry`. */
 export function block({ backend, repository, command, output, failed }: LogEntry): string {
@@ -55,13 +71,24 @@ export async function createOutput(): Promise<Output> {
     ({ target }) => view.focus(target.windowTarget),
     { title: "Show Version Control Output", description: "Show what version control ran on your behalf." },
   );
+  await settings.define({
+    key: DEBUG,
+    type: "boolean",
+    default: false,
+    description: "Log timestamped debug lines about repository watching and status in the Version Control output.",
+  });
+  const write = (addition: string) => {
+    text = trimmed(text + addition);
+    const pushed = text;
+    const done = writing.then(async () => buffer.setText(pushed));
+    writing = done.catch(() => {});
+    return done;
+  };
   return {
-    append(entry) {
-      text = trimmed(text + block(entry));
-      const pushed = text;
-      const write = writing.then(async () => buffer.setText(pushed));
-      writing = write.catch(() => {});
-      return write;
+    append: (entry) => write(block(entry)),
+    async trace(source, repository, message) {
+      if ((await settings.get(DEBUG)) !== true) return;
+      await write(`${stamp(new Date())} [${source}] ${repository} ${message}\n`);
     },
     async [Symbol.asyncDispose]() {
       await command[Symbol.asyncDispose]().catch(() => {});

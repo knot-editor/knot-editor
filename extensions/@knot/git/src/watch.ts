@@ -62,18 +62,29 @@ async function start(repository: string): Promise<Watched | null> {
     for (const disposable of disposables.splice(0)) await disposable[Symbol.asyncDispose]().catch(() => {});
     watched.delete(repository);
   };
+  const trace = async (message: string) => {
+    try {
+      await (await vcs.client()).trace({ backend: "git", repository, message });
+    } catch {
+      // `@knot/vcs` stopped: nothing to trace to.
+    }
+  };
   const listener = async (uris: readonly string[]) => {
-    if (!uris.some((uri) => matters(uri, everything))) return;
+    const relevant = uris.filter((uri) => matters(uri, everything));
+    void trace(`metadata batch of ${uris.length} (${relevant.length} relevant): ${uris.slice(0, 3).join(" ")}`);
+    if (relevant.length === 0) return;
     // A deleted repository ends its watches, and the files in it have no baseline.
     const gone = (await files.stat(own).catch(() => null)) === null;
     if (gone) await stop();
     try {
+      void trace("calling changed");
       await (await vcs.client()).changed({ backend: "git", repository });
     } catch {
       // `@knot/vcs` stopped: the next lookup watches again.
     }
   };
   const tree = async (uris: readonly string[]) => {
+    void trace(`working tree batch of ${uris.length}`);
     if (!(await anyTracked(uris))) return;
     try {
       await (await vcs.client()).statusChanged({ backend: "git", repository });
