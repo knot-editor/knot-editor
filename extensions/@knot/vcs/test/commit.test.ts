@@ -241,14 +241,17 @@ test("Amend swaps the draft for the suggested message and puts the user's draft 
   assert.equal(checkbox("Amend").checked, false);
 });
 
-test("the header names the repository in bold and its ref, with no switch for a lone repository", async () => {
+test("the header names the repository in bold and its ref, with the history button and no switch for a lone repository", async () => {
   host.openWindow({ roots: [ROOT] });
   const calls = fake();
   calls.refs = { [ROOT]: "main ↑1" };
   await backend("one", [ROOT], calls);
   assert.equal(headerText(), "Commit to work on main ↑1");
   assert.equal(header()[0].text[1].fontWeight, 700);
-  assert.equal(header().length, 1);
+  assert.deepEqual(
+    header().slice(1).map((item) => [item.type, item.icon, item.command]),
+    [["button", "vcs.commit.history", "vcs.commitMessageHistory"]],
+  );
 });
 
 test("the header follows a ref change", async () => {
@@ -269,7 +272,7 @@ test("with several repositories the header's dropdown picks the repository to co
   calls.refs = { [ROOT]: "main", [OTHER]: "dev" };
   await backend("one", [ROOT, OTHER], calls);
   assert.equal(headerText(), "Commit to work on main");
-  const dropdown = header()[1];
+  const dropdown = header()[2];
   assert.deepEqual([dropdown.type, dropdown.icon, dropdown.command], ["dropdown", "vcs.commit.repository", "vcs.commit.chooseRepository"]);
   const options = dropdown.options as { id: string; label: string; description: string; detail: string; selected?: boolean }[];
   assert.deepEqual(

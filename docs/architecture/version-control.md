@@ -191,7 +191,8 @@ with no lines between them, a header, a framed message editor, and a row of
 controls: the backend's options as checkboxes, then Commit. The panel commits one repository, the one last chosen in the
 window, or else the first covering the window. The header says where the commit
 goes, "Commit to **name** on `ref`" with the backend's ref label, refreshed when
-the ref changes. With several repositories it has a dropdown of them, each with
+the ref changes, and has a button for the message history. With several
+repositories it also has a dropdown of them, each with
 its ref label, running `vcs.commit.chooseRepository` with the choice, which
 picks the repository as choosing a file in the tree does; from the palette the
 command asks with a picker. Each repository has one draft, an extension buffer

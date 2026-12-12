@@ -171,7 +171,8 @@ export async function createPanel(deps: PanelDeps): Promise<Panel> {
     };
   }
 
-  /** "Commit to name on ref", with a dropdown of `repositories` when there are several. */
+  /** "Commit to name on ref", a button for the message history, and a dropdown of
+   * `repositories` when there are several. */
   async function headerOf(repository: Repository, repositories: readonly Repository[]) {
     const label = await shownLabelOf(repository);
     const strong = { color: "text", fontWeight: 700 } as const;
@@ -185,6 +186,12 @@ export async function createPanel(deps: PanelDeps): Promise<Panel> {
             { text: repositoryName(repository.root), ...strong },
             ...(label === null ? [] : [{ text: " on " }, { text: label, color: "text" }]),
           ],
+        },
+        {
+          type: "button" as const,
+          label: "Commit Message History…",
+          icon: "vcs.commit.history",
+          command: MESSAGE_HISTORY,
         },
         ...(repositories.length > 1
           ? [
@@ -432,6 +439,7 @@ export async function createPanel(deps: PanelDeps): Promise<Panel> {
 
   await icons.define("vcs.changes.layout", { lucide: "list-tree" });
   await icons.define("vcs.commit.repository", { lucide: "chevrons-up-down" });
+  await icons.define("vcs.commit.history", { lucide: "rotate-ccw-clock" });
   await icons.define(`tool.${VIEW_ID}`, { lucide: "git-pull-request-arrow" });
   view = await workbench.registerView({
     id: VIEW_ID,

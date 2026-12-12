@@ -289,7 +289,10 @@ fn git_is_disabled_and_refuses_other_operations_while_one_runs(cx: &mut TestAppC
     wait_until_eq(
         cx,
         |cx| window.tool_buttons(TOOL, cx),
-        [("Committing…".to_owned(), true)],
+        [
+            ("Commit Message History…".to_owned(), false),
+            ("Committing…".to_owned(), true),
+        ],
     );
 
     for name in ["vcs.commit", "git.stageHunk", "git.fetch", "git.push"] {
@@ -316,7 +319,10 @@ fn git_is_disabled_and_refuses_other_operations_while_one_runs(cx: &mut TestAppC
     wait_until_eq(
         cx,
         |cx| window.tool_buttons(TOOL, cx),
-        [("Commit".to_owned(), true)],
+        [
+            ("Commit Message History…".to_owned(), false),
+            ("Commit".to_owned(), true),
+        ],
     );
     // Idle again: the commands are available.
     assert_ne!(

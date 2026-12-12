@@ -92,7 +92,13 @@ fn the_header_names_the_repository_above_the_message(cx: &mut TestAppContext) {
         |cx| window.tool_labels(TOOL, cx),
         [format!("Commit to {name}")],
     );
-    assert_eq!(window.tool_buttons(TOOL, cx), [("Commit".to_owned(), true)]);
+    assert_eq!(
+        window.tool_buttons(TOOL, cx),
+        [
+            ("Commit Message History…".to_owned(), false),
+            ("Commit".to_owned(), true)
+        ]
+    );
     assert_eq!(
         window.tool_placeholder(TOOL, cx).as_deref(),
         Some(if cfg!(target_os = "macos") {
