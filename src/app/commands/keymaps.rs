@@ -1,8 +1,7 @@
 //! The application keymap and the toolkit's view of it.
 //!
 //! Knot matches keys itself (see `key_router`), so gpui holds bindings only
-//! to label menus with their key equivalents, and gpui-component's bindings
-//! for the keys its focused popups take.
+//! to label menus with their key equivalents.
 
 use gpui::{App, Global, KeyBinding, KeyBindingContextPredicate};
 

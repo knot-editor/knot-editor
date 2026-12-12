@@ -605,7 +605,6 @@ pub(crate) fn run(
     });
     application.run(move |cx| {
         cx.set_global(crate::app::perf::ApplicationPerf::from_environment());
-        crate::app::components::init(cx);
         let documents = cx.new(|_| DocumentCollection::new());
         cx.set_global(ApplicationDocuments(documents));
         // Install durable recovery before any document exists so every created

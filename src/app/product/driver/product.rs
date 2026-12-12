@@ -227,12 +227,6 @@ impl TestProduct {
         cx.read(|cx| crate::app::theme::theme(cx).paint_color(key))
     }
 
-    /// Each way gpui-component's theme differs from the current theme;
-    /// empty when the bridge follows it.
-    pub fn component_theme_drift(&self, cx: &mut TestAppContext) -> Vec<String> {
-        cx.read(crate::app::components::drift)
-    }
-
     /// Set the application-wide value of the setting `key`, notifying the
     /// packages that observe it.
     pub fn set_setting(&self, key: &str, value: Value, cx: &mut TestAppContext) {

@@ -21,10 +21,8 @@ default-members = [
 ]
 resolver = "3"
 
-# gpui-pre and its platform crate are one snapshot, and gpui-component pins
-# it exactly; upgrade the three together when gpui-component releases.
+# gpui-pre and its platform crate are one snapshot; upgrade them together.
 [workspace.dependencies]
-gpui-component = { version = "=0.13.0", default-features = false, features = ["gpui-pre"] }
 gpui = { package = "gpui-pre", version = "=0.3.16", default-features = false, features = ["font-kit", "windows-manifest"] }
 gpui_platform = { package = "gpui-pre-platform", version = "=0.3.16", default-features = false, features = ["font-kit"] }
 anyhow = "1"
@@ -100,7 +98,6 @@ directories = { workspace = true }
 interprocess = { workspace = true }
 futures = { workspace = true }
 gpui = { workspace = true }
-gpui-component = { workspace = true }
 libc = { workspace = true }
 jsonc-parser = { workspace = true }
 percent-encoding = { workspace = true }
@@ -132,7 +129,6 @@ winreg = { workspace = true }
 test-support = [
     "dep:pollster",
     "gpui/test-support",
-    "gpui-component/test-support",
     "knot-core/test-support",
     "knot-host/test-support",
     "knot-model/test-support",

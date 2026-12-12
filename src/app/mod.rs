@@ -13,7 +13,6 @@ mod build_info;
 mod command_palette;
 mod commands;
 mod completion;
-mod components;
 mod composite_view;
 mod convert;
 mod documents;
@@ -187,8 +186,7 @@ pub fn run(
         )
         .ok();
     typography::disable_font_smoothing();
-    // gpui-component widgets load their glyphs, such as a checkbox's check,
-    // by asset path.
+    // Icons load their glyphs by asset path.
     let application = create_application().with_assets(assets::KnotAssets);
     knot_model::perf::milestone("application created");
     product::run(application, batch, listener, packages);
