@@ -188,35 +188,14 @@ now sizes to its content, controls included. Spacing is still literal per
 view; 5b makes it one system. See the [extension API](../extension-api/ui.md)
 and [version control](../architecture/version-control.md#commit-panel).
 
-### 5b. One design system for native views 🚧
+### 5b. One design system for native views ✅
 
-Deliverables: design tokens in `src/app/design_system.rs` for every visual
-property native views set: a spacing scale for margins, paddings, and gaps,
-a type scale for font sizes and weights, sizes (row and control heights,
-icon sizes, radii), and colors only through theme keys, never literal
-colors. On top of them, per-component tokens (toolbar, tree rows, controls,
-headers, popups, pickers). Every native view uses them in place of literals,
-so the same piece looks the same everywhere: the controls row's icon buttons
-and the tool window toolbar share one gap and edge padding.
-
-Validation: existing view tests stay green; a test that the controls row's
-icon buttons and a toolbar's are spaced alike; a test or lint that fails on
-a literal color in `src/app`.
-
-Review gate: `just check`; screenshot comparison of the tool window
-toolbars, the Changes view and commit panel, trees, pickers, and the welcome
-surface against before.
-
-**Implementation context:** literals passed to `zoom::rems`, `px`, `gap`,
-`p*`/`m*`, `h`/`w`, `text_*`/`text_size`, `font_weight`, `rounded`, and
-`rgb`/`hsla` across `src/app`; `toolbar_button_face` and the
-toolbars in `view_layout.rs`; the tree's frame actions; `view_controls.rs`.
-
-**Model:** Opus.
-
-**Progress:** the header's ⋮, –, + are now toolbar buttons with Lucide
-icons; toolbar buttons are 22px, 2px apart. Painted tints in the editor and
-terminal (fold placeholder, block caret) stay beside their painting code.
+Done: native views take every length, text size, weight, radius, and opacity
+from `src/app/design_system.rs`, and colors only from theme keys, checked by
+the color-literal test in `theme.rs`; see
+[themes and color keys](../architecture/semantic-ui.md#themes-and-color-keys).
+Tool window header buttons are now toolbar buttons (22px, 2px apart). Painted
+tints in the editor and terminal stay beside their painting code.
 
 ### 6. Investigate slow detection of outside commits
 
