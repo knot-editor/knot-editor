@@ -53,17 +53,6 @@ hold the analyses that support some items.
 
 ## Bugs
 
-- **B001 — Explorer rename test flakes under load**
-  - Depends on: none
-  - Description: `explorer::rename_selects_the_stem_and_open_documents_follow`
-    fails about once in 1,000 runs under heavy load (40 parallel runs of the
-    test binary beside 100 `yes > /dev/null` processes): the "docs already
-    exists here" message never appears after renaming `src` to `docs`. A
-    suspected cause, not confirmed: renaming an open file reveals it twice,
-    and the later reveal can reselect `NOTES.md` after the test clicks `src`,
-    so F2 renames the wrong row. Print the edited row when the wait times
-    out, and stress until it fails.
-
 - **B004 — Tab targets change when a tab moves to another pane**
   - Depends on: none
   - Description: A tab's `ViewTarget` is keyed by its pane, so dragging a
