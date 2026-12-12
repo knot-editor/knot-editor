@@ -134,6 +134,7 @@ export const ISLANDS_DARK: ThemeDefinition = {
     "scrim": "#00000080",
     "scrollbar.thumb": "#ffffff26",
     "statusBar.background": "#26282c",
+    "statusBar.badge.foreground": "#ffffff",
     "statusBar.border": "#26282c",
     "statusBar.foreground": "#9fa2a8",
     "statusBar.item.hover.background": "#ffffff17",
@@ -158,6 +159,7 @@ export const ISLANDS_DARK: ThemeDefinition = {
     "toolbar.background": "#26282c",
     "warning": "#d59637",
     "window.background": "#26282c",
+    "window.close.hover.foreground": "#ffffff",
   },
   syntax: syntax({
     comment: "#7a7e85",
@@ -263,6 +265,7 @@ export const ISLANDS_LIGHT: ThemeDefinition = {
     "scrim": "#00000040",
     "scrollbar.thumb": "#00000040",
     "statusBar.background": "#e8e9ed",
+    "statusBar.badge.foreground": "#ffffff",
     "statusBar.border": "#e8e9ed",
     "statusBar.foreground": "#6c707e",
     "statusBar.item.hover.background": "#d0d3da",
@@ -287,6 +290,7 @@ export const ISLANDS_LIGHT: ThemeDefinition = {
     "toolbar.background": "#e9eaee",
     "warning": "#a46a00",
     "window.background": "#e9eaee",
+    "window.close.hover.foreground": "#ffffff",
   },
   syntax: syntax({
     comment: "#8c8c8c",
