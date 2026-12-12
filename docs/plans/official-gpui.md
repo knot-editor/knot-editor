@@ -57,24 +57,12 @@ Done: `src/app/view_controls.rs` paints buttons and checkboxes itself
 share the primary button's shape in the `button.*` and `text` colors, in
 place of gpui-component's unthemed defaults.
 
-### CP3 — Native icon element, own glyphs 🚧
+### CP3 — Native icon element, own glyphs ✅
 
-Deliverables: `AppIcon` paints tinted icons without `gpui_component::Icon`.
-The glyphs Knot references come from vendored SVGs under Knot's assets,
-and gpui-kit-assets is removed. Besides the native icon names, the
-checkbox's `check` and the spinner's `loader-circle` glyphs are vendored.
-
-Validation: `icons/tests.rs`: the asset source serves every glyph a native
-icon name maps to, and a tinted icon renders.
-
-Review gate: `just check`; the icons in trees, tabs, the gutter, and tool
-windows (no question marks).
-
-**Implementation context:** `src/app/icons.rs`, `src/app/icons/tests.rs`,
-`src/app/mod.rs` (`with_assets`), `NATIVE_ICONS` in
-`crates/knot-model/src/icons.rs`, root `Cargo.toml`.
-
-**Model:** Sonnet.
+Done: `AppIcon` and the spinner paint with gpui's `svg()`. Knot vendors the
+Lucide glyphs it uses under `assets/icons` and serves them from
+`src/app/assets.rs`; gpui-kit-assets is gone. An extension's `lucide:` name
+must be in that set ([semantic UI](../architecture/semantic-ui.md#themes-and-color-keys)).
 
 ### CP4a — Native popup menu, on the stripes menu
 
