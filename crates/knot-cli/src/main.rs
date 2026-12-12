@@ -37,12 +37,20 @@ fn decide(arguments: Vec<String>, current_dir: &Path) -> Action {
 }
 
 /// Where the editor lives: beside the launcher, or one folder up when the
-/// launcher sits in a `bin` folder.
+/// launcher sits in a `bin` folder. A launcher named like the editor (as
+/// `bin\knot.exe` is when installed) is never its own candidate.
 fn editor_candidates(launcher: &Path) -> Vec<PathBuf> {
     let Some(folder) = launcher.parent() else {
         return Vec::new();
     };
-    let mut candidates = vec![folder.join(EDITOR)];
+    let named_like_editor = launcher
+        .file_name()
+        .and_then(|name| name.to_str())
+        .is_some_and(|name| name.eq_ignore_ascii_case(EDITOR));
+    let mut candidates = Vec::new();
+    if !named_like_editor {
+        candidates.push(folder.join(EDITOR));
+    }
     if let Some(parent) = folder.parent() {
         candidates.push(parent.join(EDITOR));
     }
@@ -168,6 +176,15 @@ mod tests {
                 Path::new("root").join("bin").join(EDITOR),
                 Path::new("root").join(EDITOR)
             ]
+        );
+    }
+
+    #[test]
+    fn a_launcher_named_like_the_editor_is_not_its_own_editor() {
+        let launcher = Path::new("root").join("bin").join(EDITOR.to_uppercase());
+        assert_eq!(
+            editor_candidates(&launcher),
+            [Path::new("root").join(EDITOR)]
         );
     }
 }
