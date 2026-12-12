@@ -22,6 +22,7 @@ use super::icons::{AppIcon, Spinner, ref_definition};
 use super::layout_sizes;
 use super::model::Buffer;
 use super::theme::{color, theme};
+use super::tooltip::tooltip;
 use super::tree_view::TreeView;
 use super::view_controls::{ControlItem, ControlsView};
 use super::view_tree::{ViewKind, ViewNode, ViewTree as _};
@@ -1842,17 +1843,6 @@ pub(crate) fn toolbar_button_face(
         })
 }
 
-/// The tooltip of an icon button.
-pub(crate) fn toolbar_tooltip(
-    label: SharedString,
-) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {
-    move |window, cx| {
-        gpui_component::tooltip::Tooltip::new(label.clone())
-            .text_size(zoom::rems(design_system::tooltip::TEXT_SIZE))
-            .build(window, cx)
-    }
-}
-
 /// Recompute, once the frame that asked has been drawn, which commands the
 /// toolbar of `owner` shows disabled, and repaint it when they changed. A
 /// toolbar cannot ask while it renders: its target reads the view being
@@ -1951,7 +1941,7 @@ pub(crate) fn toolbar_items(
                         .map(|icon| AppIcon::new(ref_definition(icon, false, cx))),
                 )
             })
-            .tooltip(toolbar_tooltip(SharedString::from(button.label.clone())))
+            .tooltip(tooltip(button.label.clone()))
         })
         .collect()
 }

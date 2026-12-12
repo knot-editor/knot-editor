@@ -585,20 +585,14 @@ impl KnotWindow {
                                         .text_ellipsis()
                                         .child(title.clone()),
                                 )
-                                .tooltip(move |window, cx| {
-                                    gpui_component::tooltip::Tooltip::new(full.clone())
-                                        .text_size(zoom::rems(design_system::text::SMALL))
-                                        .build(window, cx)
-                                })
+                                .tooltip(crate::app::tooltip::tooltip(full))
                         } else if let Some(tooltip) = decoration
                             .and_then(|decoration| decoration.tooltip)
                             .map(SharedString::from)
                         {
-                            element.child(title.clone()).tooltip(move |window, cx| {
-                                gpui_component::tooltip::Tooltip::new(tooltip.clone())
-                                    .text_size(zoom::rems(design_system::text::SMALL))
-                                    .build(window, cx)
-                            })
+                            element
+                                .child(title.clone())
+                                .tooltip(crate::app::tooltip::tooltip(tooltip))
                         } else {
                             element.child(title.clone())
                         }
@@ -1188,11 +1182,7 @@ impl KnotWindow {
             })
             .when_some(tooltip, |element, tooltip| {
                 let tooltip = SharedString::from(tooltip);
-                element.tooltip(move |window, cx| {
-                    gpui_component::tooltip::Tooltip::new(tooltip.clone())
-                        .text_size(zoom::rems(design_system::text::SMALL))
-                        .build(window, cx)
-                })
+                element.tooltip(crate::app::tooltip::tooltip(tooltip))
             })
             .when_some(badge, |element, badge| {
                 let tint = theme(cx).paint_color(&badge.color);

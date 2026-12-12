@@ -53,11 +53,7 @@ impl Render for EditorView {
                     .top(bounds.origin.y)
                     .w(bounds.size.width)
                     .h(bounds.size.height)
-                    .tooltip(move |window, cx| {
-                        gpui_component::tooltip::Tooltip::new(message.clone())
-                            .text_size(zoom::rems(design_system::text::SMALL))
-                            .build(window, cx)
-                    })
+                    .tooltip(crate::app::tooltip::tooltip(message))
             },
         );
         let gap_color = theme(cx).paint_color(color::EDITOR_FOLD_PLACEHOLDER);
@@ -76,11 +72,7 @@ impl Render for EditorView {
                         .hover(move |style| {
                             style.bg(gap_color.opacity(design_system::opacity::FAINT))
                         })
-                        .tooltip(move |window, cx| {
-                            gpui_component::tooltip::Tooltip::new(message.clone())
-                                .text_size(zoom::rems(design_system::text::SMALL))
-                                .build(window, cx)
-                        })
+                        .tooltip(crate::app::tooltip::tooltip(message))
                 });
         let framed = self.rendering.framed;
         let body = div()

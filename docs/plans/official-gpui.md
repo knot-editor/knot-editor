@@ -45,7 +45,7 @@ crates.io unless CP6 finds a fix only available on `main`.
 
 ## Checkpoints
 
-### CP1 — Native tooltip and prepaint hook
+### CP1 — Native tooltip and prepaint hook 🚧
 
 Deliverables: a Knot tooltip view replaces `gpui_component::tooltip::Tooltip`
 at all its sites, and a Knot `on_prepaint` element extension replaces

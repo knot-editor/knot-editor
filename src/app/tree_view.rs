@@ -6,8 +6,8 @@ use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
+use crate::app::prepaint::PrepaintExt as _;
 use gpui::{prelude::FluentBuilder, *};
-use gpui_component::ElementExt as _;
 
 use super::keys::Keystroke;
 use knot_model::matching::{MatchStyle, Matcher, Query};
@@ -33,7 +33,8 @@ use super::design_system;
 use super::icons::{AppIcon, Spinner, icon_definition, ref_definition};
 use super::resource_decorations::{ApplicationResourceDecorations, Badge, ResolvedDecoration};
 use super::theme::{color, theme};
-use super::view_layout::{toolbar_button_face, toolbar_tooltip};
+use super::tooltip::tooltip;
+use super::view_layout::toolbar_button_face;
 use knot_model::icons::IconDefinition;
 
 /// `item`'s label in the style of its pieces, with typeahead `matches`
@@ -134,7 +135,7 @@ fn action_tooltip(
     action: &TreeAction,
 ) -> Option<impl Fn(&mut Window, &mut App) -> AnyView + use<>> {
     action.icon.as_ref()?;
-    Some(toolbar_tooltip(SharedString::from(action.label.clone())))
+    Some(tooltip(action.label.clone()))
 }
 
 pub(crate) static NEXT_VIEW_ID: AtomicU64 = AtomicU64::new(1);
@@ -2165,11 +2166,7 @@ impl Render for TreeView {
                         }
                         if let Some(tooltip) = decoration.tooltip.clone() {
                             let tooltip = SharedString::from(tooltip);
-                            row = row.tooltip(move |window, cx| {
-                                gpui_component::tooltip::Tooltip::new(tooltip.clone())
-                                    .text_size(zoom::rems(design_system::text::SMALL))
-                                    .build(window, cx)
-                            });
+                            row = row.tooltip(crate::app::tooltip::tooltip(tooltip));
                         }
                     }
                     if let Some(tooltip) = item
@@ -2178,11 +2175,7 @@ impl Render for TreeView {
                         .filter(|_| decoration.as_ref().is_none_or(|d| d.tooltip.is_none()))
                     {
                         let tooltip = SharedString::from(tooltip);
-                        row = row.tooltip(move |window, cx| {
-                            gpui_component::tooltip::Tooltip::new(tooltip.clone())
-                                .text_size(zoom::rems(design_system::text::SMALL))
-                                .build(window, cx)
-                        });
+                        row = row.tooltip(crate::app::tooltip::tooltip(tooltip));
                     }
                     if let Some(badge) = &item.badge {
                         row = row.child(first_line(

@@ -1281,11 +1281,7 @@ fn picker_toggle(toggle: &PickerToggle, entity: &Entity<Picker>, cx: &App) -> An
         .hover(move |style| style.bg(hover))
         .when_some(toggle.tooltip.clone(), |element, tooltip| {
             let tooltip = SharedString::from(tooltip);
-            element.tooltip(move |window, cx| {
-                gpui_component::tooltip::Tooltip::new(tooltip.clone())
-                    .text_size(zoom::rems(design_system::text::SMALL))
-                    .build(window, cx)
-            })
+            element.tooltip(crate::app::tooltip::tooltip(tooltip))
         })
         .on_click(move |_, _, cx| {
             entity.update(cx, |picker, cx| {

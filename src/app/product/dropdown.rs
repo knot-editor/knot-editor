@@ -10,8 +10,8 @@ use std::{cell::RefCell, rc::Rc};
 
 use crate::app::design_system;
 use crate::app::picker::{PickerEntry, PickerRowContent, picker_row};
+use crate::app::prepaint::PrepaintExt as _;
 use crate::app::zoom;
-use gpui_component::ElementExt as _;
 use knot_model::{
     filesystem::ResourceKind,
     popup_list::{Choice, EscapeOutcome, ListPopup, Listing, PopupEntry, PopupStack},

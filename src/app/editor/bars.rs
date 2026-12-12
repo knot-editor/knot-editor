@@ -410,11 +410,7 @@ fn bar_control(
         .hover(move |style| style.bg(hover))
         .when_some(tooltip.map(str::to_owned), |element, tooltip| {
             let tooltip = SharedString::from(tooltip);
-            element.tooltip(move |window, cx| {
-                gpui_component::tooltip::Tooltip::new(tooltip.clone())
-                    .text_size(zoom::rems(design_system::text::SMALL))
-                    .build(window, cx)
-            })
+            element.tooltip(crate::app::tooltip::tooltip(tooltip))
         })
         .on_click(move |_, window, cx| {
             let command = command.clone();

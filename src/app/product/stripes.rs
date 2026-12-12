@@ -223,11 +223,7 @@ impl KnotWindow {
             .when(visible, |element| {
                 element.bg(selected).text_color(selected_text)
             })
-            .tooltip(move |window, cx| {
-                gpui_component::tooltip::Tooltip::new(tooltip_title.clone())
-                    .text_size(zoom::rems(design_system::text::SMALL))
-                    .build(window, cx)
-            })
+            .tooltip(crate::app::tooltip::tooltip(tooltip_title))
             .on_drag(drag, {
                 let dragging = self.stripe_dragging.clone();
                 move |drag, _, _, cx| {
@@ -268,11 +264,7 @@ impl KnotWindow {
             ))
             .cursor_pointer()
             .hover(move |style| style.bg(hover))
-            .tooltip(|window, cx| {
-                gpui_component::tooltip::Tooltip::new("More tool windows")
-                    .text_size(zoom::rems(design_system::text::SMALL))
-                    .build(window, cx)
-            })
+            .tooltip(crate::app::tooltip::tooltip("More tool windows"))
             .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
                 let position = event.position();
                 this.open_more_menu(titles.clone(), position, window, cx);

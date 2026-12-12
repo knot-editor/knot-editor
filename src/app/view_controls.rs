@@ -8,7 +8,9 @@
 use gpui::{prelude::*, *};
 use gpui_component::button::Button;
 use gpui_component::checkbox::Checkbox;
-use gpui_component::{Disableable as _, ElementExt as _, Sizable as _};
+use gpui_component::{Disableable as _, Sizable as _};
+
+use super::prepaint::PrepaintExt as _;
 use knot_model::popup_list::Choice;
 use knot_model::style::FontStyle;
 use knot_protocol::{Command, CommandArgumentValue, FontFace, IconRef, TextStyle};
@@ -18,8 +20,9 @@ use super::design_system;
 use super::icons::{AppIcon, Spinner, ref_definition};
 use super::running::track_index;
 use super::theme::{color, theme};
+use super::tooltip::tooltip;
 use super::typography;
-use super::view_layout::{RunCommand, toolbar_button_face, toolbar_tooltip};
+use super::view_layout::{RunCommand, toolbar_button_face};
 use super::zoom;
 use crate::app::convert::ThemePaint as _;
 
@@ -579,7 +582,7 @@ fn icon_button(
         } else {
             AppIcon::new(ref_definition(icon, false, cx)).into_any_element()
         })
-        .tooltip(toolbar_tooltip(SharedString::from(label.to_owned())))
+        .tooltip(tooltip(label.to_owned()))
 }
 
 #[cfg(test)]

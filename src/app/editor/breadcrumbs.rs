@@ -3,8 +3,8 @@
 use super::*;
 use crate::app::convert::ThemePaint as _;
 use crate::app::design_system;
+use crate::app::prepaint::PrepaintExt as _;
 use crate::app::zoom;
-use gpui_component::ElementExt as _;
 use knot_model::{
     breadcrumbs::{Segment, SymbolSegment, segments, symbol_chain},
     resource::ResourceUri,

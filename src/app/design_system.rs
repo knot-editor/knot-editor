@@ -225,9 +225,14 @@ pub(crate) mod text_field {
 
 /// A tooltip.
 pub(crate) mod tooltip {
-    use super::text;
+    use super::{radius, space, text};
 
     pub(crate) const TEXT_SIZE: f32 = text::SMALL;
+    pub(crate) const PADDING_X: f32 = space::MD;
+    pub(crate) const PADDING_Y: f32 = space::XXS;
+    pub(crate) const RADIUS: f32 = radius::MD;
+    /// The room between the pointer and the tooltip.
+    pub(crate) const OFFSET: f32 = space::XL;
 }
 
 /// The tabs of a composite view.
