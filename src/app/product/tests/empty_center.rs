@@ -67,6 +67,25 @@ const fitColumn = async (dividers) => {
     },
   });
 };
+await commands.register("center.fit-group", async () => {
+  const buffer = await buffers.create({ readOnly: true });
+  await start.update({
+    layout: {
+      type: "column",
+      children: [
+        { type: "editor", key: "above", buffer: await buffers.create({ readOnly: true }) },
+        {
+          type: "column", key: "group", size: "fit", dividers: false,
+          children: [
+            { type: "controls", items: [{ type: "label", text: "Header" }] },
+            { type: "editor", key: "field", buffer, size: { pixels: 60 }, frame: true },
+            { type: "controls", items: [{ type: "button", label: "Go", command: "center.hit" }] },
+          ],
+        },
+      ],
+    },
+  });
+});
 await commands.register("center.fit", () => fitColumn({}));
 await commands.register("center.fit-flush", () => fitColumn({ dividers: false }));
 const embeddedTree = (id, rows) => workbench.registerView({
@@ -663,6 +682,27 @@ fn a_centered_column_of_fit_members_stacks_them_at_their_natural_height(cx: &mut
             assert_eq!(editor.max_scroll_rows(), 0.);
         }
     });
+}
+
+#[gpui::test]
+fn a_fit_group_is_as_tall_as_its_members_controls_included(cx: &mut TestAppContext) {
+    let fixture = start(cx);
+    run(&fixture, "center.fit-group", cx);
+    close_tab(&fixture.window, fixture.native_window, cx);
+    cx.refresh().unwrap();
+    settle(cx);
+    let mut visual = VisualTestContext::from_window(fixture.native_window, cx);
+    let mut bounds = |selector: &'static str| visual.debug_bounds(selector).unwrap();
+    let (area, group, field) = (
+        bounds("empty-center"),
+        bounds("layout-member-group"),
+        bounds("layout-member-field"),
+    );
+    assert_eq!(group.bottom(), area.bottom());
+    assert_eq!(field.size.height, gpui::px(60.));
+    // The header above the field and the button below it have room.
+    assert!(field.top() > group.top());
+    assert!(field.bottom() < group.bottom());
 }
 
 #[gpui::test]

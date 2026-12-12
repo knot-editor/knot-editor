@@ -128,7 +128,11 @@ impl Render for EditorView {
             .size_full()
             .flex()
             .flex_col()
-            .when(framed, |root| root.px(zoom::rems(8.)).py(zoom::rems(2.)))
+            .when(framed, |root| {
+                root.px(zoom::rems(8.))
+                    .pt(zoom::rems(6.))
+                    .pb(zoom::rems(2.))
+            })
             .when(!framed, |root| {
                 root.bg(theme(cx).paint_color(color::EDITOR_BACKGROUND))
             })

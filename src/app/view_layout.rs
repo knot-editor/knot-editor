@@ -1104,6 +1104,14 @@ impl Group {
             .members
             .iter()
             .map(|member| {
+                // A group lays itself out, controls included, which have no
+                // natural height of their own.
+                if !row
+                    && member.size == LayoutSize::Fit
+                    && matches!(member.content, Content::Group(_))
+                {
+                    return SlotBasis::Content;
+                }
                 slot_basis(
                     member.size,
                     row,
