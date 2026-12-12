@@ -407,6 +407,23 @@ mod tests {
                 .contains_key("file:///extensions/provider/dist/contract.js")
         );
         assert_eq!(graph.sources().len(), 4);
+        assert!(graph.optional_dependencies().is_empty());
+
+        let optional = ModuleGraph::new("file:///extensions/consumer/", "main.js", own.clone())
+            .unwrap()
+            .with_optional_dependency(
+                "@example/provider",
+                "file:///extensions/provider/",
+                "dist/main.js",
+                "dist/contract.js",
+                &dependency,
+            )
+            .unwrap();
+        assert_eq!(optional.dependencies(), graph.dependencies());
+        assert_eq!(
+            optional.optional_dependencies(),
+            [Arc::from("@example/provider")]
+        );
 
         let base = || ModuleGraph::new("file:///extensions/consumer/", "main.js", own.clone());
         assert!(

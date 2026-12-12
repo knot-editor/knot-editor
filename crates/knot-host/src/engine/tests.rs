@@ -666,6 +666,62 @@ fn import_rejects_absent_optional_dependencies_and_other_specifiers() {
 }
 
 #[test]
+fn import_rejects_with_the_error_a_contract_module_throws() {
+    let pool = RuntimePool::new(PoolConfig::single_worker());
+    let graph = optional_consumer_graph(
+        &[(
+            "main.js",
+            r#"
+                try {
+                  await import("@example/provider");
+                  throw new Error("import resolved");
+                } catch (error) {
+                  if (error.message !== "contract boom") throw error;
+                }
+            "#,
+        )],
+        &[
+            ("main.js", ""),
+            ("contract.js", "throw new Error('contract boom');"),
+        ],
+    );
+    pool.load_package(key(353), IsolateConfig::default(), graph)
+        .unwrap()
+        .wait()
+        .unwrap();
+    pool.shutdown();
+}
+
+#[test]
+fn a_dependencys_modules_cannot_import_the_consumers_optional_dependencies() {
+    let pool = RuntimePool::new(PoolConfig::single_worker());
+    let graph = optional_consumer_graph(
+        &[(
+            "main.js",
+            r#"
+                import { attempt } from "@example/provider";
+                const message = await attempt;
+                if (!message.includes("available only for a package's optional dependencies")) {
+                  throw new Error(message);
+                }
+            "#,
+        )],
+        &[
+            ("main.js", ""),
+            (
+                "contract.js",
+                r#"export const attempt = import("@example/provider").then(() => "resolved", (error) => error.message);"#,
+            ),
+        ],
+    );
+    pool.load_package(key(354), IsolateConfig::default(), graph)
+        .unwrap()
+        .wait()
+        .unwrap();
+    pool.shutdown();
+}
+
+#[test]
 fn a_failed_import_leaves_no_partial_module_graph() {
     let pool = RuntimePool::new(PoolConfig::single_worker());
     // Without rollback, the second import would find the half-compiled

@@ -312,6 +312,74 @@ fn a_present_optional_provider_is_served_to_the_consumer(cx: &mut TestAppContext
     );
 }
 
+/// A consumer that reaches the provider's contract module through `import()`.
+const IMPORTS_GREETER: &str = r#"
+import { commands, workbench } from "knot";
+const show = (value) => workbench.writeClipboardText(JSON.stringify(value ?? null));
+await commands.register("consumer.greet", async () => {
+  try {
+    const { greeter } = await import("@example/provider");
+    await show(await (await greeter.client()).greet("knot"));
+  } catch (error) {
+    await show({ code: error.code, message: error.message });
+  }
+});
+"#;
+
+#[gpui::test]
+fn an_imported_optional_provider_is_served_to_the_consumer(cx: &mut TestAppContext) {
+    let fixture = start_with_optional(
+        &[
+            (PROVIDER, &[], SERVES_GREETER, Some(GREETER)),
+            (CONSUMER, &[], IMPORTS_GREETER, None),
+        ],
+        &[(CONSUMER, &[PROVIDER])],
+        cx,
+    );
+    assert_eq!(
+        json(&fixture, "consumer.greet", cx),
+        serde_json::json!({ "greeting": "hello knot", "window": true })
+    );
+}
+
+#[gpui::test]
+fn importing_an_optional_provider_that_failed_to_start_finds_no_server(cx: &mut TestAppContext) {
+    let broken = format!("{SERVES_GREETER}\nthrow new Error('broken provider');");
+    let fixture = start_with_optional(
+        &[
+            (PROVIDER, &[], &broken, Some(GREETER)),
+            (CONSUMER, &[], IMPORTS_GREETER, None),
+        ],
+        &[(CONSUMER, &[PROVIDER])],
+        cx,
+    );
+    assert_eq!(
+        failure(&fixture, "consumer.greet", cx),
+        (
+            "ContractNotFound".into(),
+            "no package serves @example/provider greeter".into()
+        )
+    );
+}
+
+#[gpui::test]
+fn importing_an_optional_package_that_is_not_installed_rejects(cx: &mut TestAppContext) {
+    let fixture = start_with_optional(
+        &[(CONSUMER, &[], IMPORTS_GREETER, None)],
+        &[(CONSUMER, &[PROVIDER])],
+        cx,
+    );
+    assert_eq!(
+        fixture.report_entry(CONSUMER, cx),
+        crate::app::extensions::load::LoadResult::Loaded
+    );
+    let (_, message) = failure(&fixture, "consumer.greet", cx);
+    assert!(
+        message.contains("optional package @example/provider is not installed"),
+        "{message}"
+    );
+}
+
 #[gpui::test]
 fn importing_an_optional_package_that_is_not_installed_fails_to_load(cx: &mut TestAppContext) {
     let fixture = start_with_optional(
