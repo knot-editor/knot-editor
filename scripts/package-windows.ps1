@@ -30,7 +30,8 @@ Copy-Item 'target\release\knot.exe' (Join-Path $knot 'knot.exe')
 Copy-Item 'target\release\knot-cli.exe' (Join-Path $knot 'bin\knot.exe')
 
 Remove-Item -Force -ErrorAction SilentlyContinue (Join-Path $dist $archive), (Join-Path $dist "$archive.sha256")
-tar.exe -a -c -f (Join-Path $dist $archive) -C $staging Knot
+# Windows' own bsdtar writes zips; a Git tar earlier on PATH cannot.
+& (Join-Path $env:SystemRoot 'System32\tar.exe') -a -c -f (Join-Path $dist $archive) -C $staging Knot
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 Remove-Item -Recurse -Force $staging
 
