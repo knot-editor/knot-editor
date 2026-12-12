@@ -65,8 +65,10 @@ pub(crate) mod radius {
 pub(crate) mod size {
     /// A line: borders, separators, and rules.
     pub(crate) const LINE: f32 = 1.;
-    /// A button or toolbar button.
+    /// A button.
     pub(crate) const CONTROL_HEIGHT: f32 = 26.;
+    /// An icon button, as in a toolbar.
+    pub(crate) const ICON_BUTTON: f32 = 22.;
     /// An icon beside text.
     pub(crate) const ICON: f32 = 16.;
     /// A pill: a count or a status badge inside a row.
@@ -96,13 +98,13 @@ pub(crate) mod toolbar {
 
     pub(crate) const HEIGHT: f32 = 37.;
     /// The space between the bar's edges and its buttons.
-    pub(crate) const EDGE_PADDING: f32 = space::MD;
+    pub(crate) const EDGE_PADDING: f32 = space::SM;
     /// The space between buttons.
-    pub(crate) const GAP: f32 = space::XS;
+    pub(crate) const GAP: f32 = space::XXS;
     /// A button's height and least width.
-    pub(crate) const BUTTON_SIZE: f32 = size::CONTROL_HEIGHT;
-    pub(crate) const BUTTON_PADDING: f32 = space::XS;
-    pub(crate) const BUTTON_RADIUS: f32 = radius::MD;
+    pub(crate) const BUTTON_SIZE: f32 = size::ICON_BUTTON;
+    pub(crate) const BUTTON_PADDING: f32 = space::XXS;
+    pub(crate) const BUTTON_RADIUS: f32 = radius::SM;
     pub(crate) const BUTTON_TEXT_SIZE: f32 = text::SMALL;
     /// A status badge among the buttons.
     pub(crate) const BADGE_HEIGHT: f32 = 20.;
