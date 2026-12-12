@@ -911,6 +911,8 @@ declare module "knot" {
     readonly "scrollbar.thumb"?: string;
     /** The status bar below the workbench. */
     readonly "statusBar.background"?: string;
+    /** The text of a status bar badge, on its own color. */
+    readonly "statusBar.badge.foreground"?: string;
     /** The line above the status bar. */
     readonly "statusBar.border"?: string;
     /** Status bar items that choose no color. */
@@ -992,6 +994,8 @@ declare module "knot" {
     readonly "warning"?: string;
     /** The window behind the cards, the toolbar, and the status bar. */
     readonly "window.background"?: string;
+    /** The glyph of the window's close button under the pointer, on the error color. */
+    readonly "window.close.hover.foreground"?: string;
   }
   export interface ThemeSyntaxStyle {
     /** "#rrggbb" or "#rrggbbaa". */

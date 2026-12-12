@@ -73,7 +73,9 @@ mod tests {
             {
                 let source = std::fs::read_to_string(&path).unwrap();
                 for (index, line) in source.lines().enumerate() {
-                    if ["rgb(0x", "rgba(0x", "hsla("]
+                    // `transparent_black()` paints nothing, so it is no color.
+                    let line = line.replace("transparent_black()", "");
+                    if ["rgb(0x", "rgba(0x", "hsla(", "white()", "black()"]
                         .iter()
                         .any(|literal| line.contains(literal))
                     {

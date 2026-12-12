@@ -2505,7 +2505,7 @@ export const NATIVE_COLOR_KEYS: readonly string[] = [
   "notification.background", "notification.border", "notification.description.foreground", "notification.error", "notification.foreground", "notification.info", "notification.warning",
   "popover.background", "popover.border",
   "project.color0", "project.color1", "project.color2", "project.color3", "project.color4", "project.color5", "project.color6", "project.color7", "project.color8", "project.color9", "scrim", "scrollbar.thumb",
-  "statusBar.background", "statusBar.border", "statusBar.foreground", "statusBar.item.hover.background", "stripe.selected.background", "stripe.separator", "stripe.shown.background", "success",
+  "statusBar.background", "statusBar.badge.foreground", "statusBar.border", "statusBar.foreground", "statusBar.item.hover.background", "stripe.selected.background", "stripe.separator", "stripe.shown.background", "success",
   "tab.accent", "tab.active.background", "tab.active.border", "tab.active.foreground", "tab.active.unfocused.background", "tab.active.unfocused.border", "tab.bar.background",
   "tab.inactive.background", "tab.inactive.foreground", "terminal.ansi.black",
   "terminal.ansi.blue", "terminal.ansi.brightBlack", "terminal.ansi.brightBlue",
@@ -2513,7 +2513,7 @@ export const NATIVE_COLOR_KEYS: readonly string[] = [
   "terminal.ansi.brightRed", "terminal.ansi.brightWhite", "terminal.ansi.brightYellow",
   "terminal.ansi.cyan", "terminal.ansi.green", "terminal.ansi.magenta", "terminal.ansi.red",
   "terminal.ansi.white", "terminal.ansi.yellow", "terminal.background", "terminal.cursor",
-  "terminal.foreground", "terminal.selection", "text", "text.accent", "text.muted", "toolbar.background", "warning", "window.background",
+  "terminal.foreground", "terminal.selection", "text", "text.accent", "text.muted", "toolbar.background", "warning", "window.background", "window.close.hover.foreground",
 ];
 
 /** Every live theme registration, in registration order. */

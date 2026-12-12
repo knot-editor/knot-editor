@@ -907,6 +907,7 @@ impl KnotWindow {
     fn render_window_controls(&self, window: &Window, cx: &Context<Self>) -> AnyElement {
         let foreground = theme(cx).paint_color(color::STATUS_BAR_FOREGROUND);
         let danger = theme(cx).paint_color(color::ERROR);
+        let close_foreground = theme(cx).paint_color(color::WINDOW_CLOSE_HOVER_FOREGROUND);
         let button = |id: &'static str, glyph: &'static str, area: WindowControlArea| {
             let close = area == WindowControlArea::Close;
             div()
@@ -921,7 +922,7 @@ impl KnotWindow {
                 .window_control_area(area)
                 .hover(move |style| {
                     if close {
-                        style.bg(danger).text_color(gpui::white())
+                        style.bg(danger).text_color(close_foreground)
                     } else {
                         style.bg(foreground.opacity(0.1))
                     }
@@ -1200,7 +1201,7 @@ impl KnotWindow {
                         .text_size(zoom::rems(design_system::chrome::STATUS_BADGE_SIZE))
                         .font_weight(FontWeight::SEMIBOLD)
                         .bg(tint)
-                        .text_color(gpui::white())
+                        .text_color(theme(cx).paint_color(color::STATUS_BAR_BADGE_FOREGROUND))
                         .child(SharedString::from(badge.text)),
                 )
             })

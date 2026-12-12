@@ -300,6 +300,7 @@ native_colors! {
     SCRIM = "scrim", "Dims the window behind a modal surface.", Rgba(0x00000080), Rgba(0x00000040);
     SCROLLBAR_THUMB = "scrollbar.thumb", "Scrollbar thumb.", Rgba(0x6f737a80), Rgba(0x00000040);
     STATUS_BAR_BACKGROUND = "statusBar.background", "The status bar below the workbench.", Key(WINDOW_BACKGROUND), Key(WINDOW_BACKGROUND);
+    STATUS_BAR_BADGE_FOREGROUND = "statusBar.badge.foreground", "The text of a status bar badge, on its own color.", Rgb(0xffffff), Rgb(0xffffff);
     STATUS_BAR_BORDER = "statusBar.border", "The line above the status bar.", Key(WINDOW_BACKGROUND), Key(WINDOW_BACKGROUND);
     STATUS_BAR_FOREGROUND = "statusBar.foreground", "Status bar items that choose no color.", Key(TEXT_MUTED), Key(TEXT_MUTED);
     STATUS_BAR_ITEM_HOVER_BACKGROUND = "statusBar.item.hover.background", "A status bar item that runs a command, under the pointer.", Key(LIST_HOVER_BACKGROUND), Key(LIST_HOVER_BACKGROUND);
@@ -343,6 +344,7 @@ native_colors! {
     TAB_ACCENT = "tab.accent", "The line under the active tab.", Key(BORDER_HOVER), Key(BORDER_HOVER);
     TOOLBAR_BACKGROUND = "toolbar.background", "The main toolbar above the workbench.", Key(WINDOW_BACKGROUND), Key(WINDOW_BACKGROUND);
     WINDOW_BACKGROUND = "window.background", "The window behind the cards, the toolbar, and the status bar.", Rgb(0x1e1f22), Rgb(0xdfe1e5);
+    WINDOW_CLOSE_HOVER_FOREGROUND = "window.close.hover.foreground", "The glyph of the window's close button under the pointer, on the error color.", Rgb(0xffffff), Rgb(0xffffff);
     WARNING = "warning", "Warnings.", Rgb(0xf2c55c), Rgb(0xa46a00);
 }
 
