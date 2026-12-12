@@ -274,8 +274,12 @@ impl KnotWindow {
                 |element| {
                     element.child(
                         div()
-                            .when(horizontal, |element| element.w(px(1.)).h_full())
-                            .when(!horizontal, |element| element.h(px(1.)).w_full())
+                            .when(horizontal, |element| {
+                                element.w(px(design_system::size::LINE)).h_full()
+                            })
+                            .when(!horizontal, |element| {
+                                element.h(px(design_system::size::LINE)).w_full()
+                            })
                             .bg(theme(cx).paint_color(color::BORDER))
                             .hover({
                                 let hover = theme(cx).paint_color(color::BORDER_HOVER);
@@ -506,10 +510,10 @@ impl KnotWindow {
                     .on_drag(source, drag_label)
                     .child(self.tab_drag_geometry(pane_id, capture))
                     .h(zoom::rems(chrome.tab_bar_height - 2. * chrome.tab_inset))
-                    .pl(zoom::rems(12.))
-                    .pr(zoom::rems(10.))
+                    .pl(zoom::rems(design_system::workbench_tab::PADDING_LEFT))
+                    .pr(zoom::rems(design_system::workbench_tab::PADDING_RIGHT))
                     .cursor_pointer()
-                    .text_size(zoom::rems(13.))
+                    .text_size(zoom::rems(design_system::workbench_tab::TEXT_SIZE))
                     .rounded(zoom::rems(chrome.tab_radius))
                     .text_color(
                         theme(cx)
@@ -541,7 +545,7 @@ impl KnotWindow {
                     .flex()
                     .flex_row()
                     .items_center()
-                    .gap(zoom::rems(8.))
+                    .gap(zoom::rems(design_system::workbench_tab::GAP))
                     .when(tab.is_preview(), |element| element.italic())
                     .children(icon.map(|icon| {
                         div()
@@ -616,7 +620,7 @@ impl KnotWindow {
                                     .id(("close-tab", tab_id.value()))
                                     .debug_selector(move || format!("close-tab-{}", tab_id.value()))
                                     .group(format!("close-{}", tab_id.value()))
-                                    .size(zoom::rems(16.))
+                                    .size(zoom::rems(design_system::workbench_tab::CLOSE_SIZE))
                                     .flex()
                                     .items_center()
                                     .justify_center()
@@ -662,7 +666,9 @@ impl KnotWindow {
                                                 .group_hover(group, |style| style.opacity(0.))
                                                 .child(
                                                     div()
-                                                        .size(zoom::rems(7.))
+                                                        .size(zoom::rems(
+                                                            design_system::workbench_tab::DIRTY_DOT,
+                                                        ))
                                                         .rounded_full()
                                                         .bg(accent),
                                                 ),
@@ -707,9 +713,11 @@ impl KnotWindow {
         let header_title = header_title.map(|title| {
             div()
                 .debug_selector(move || format!("tool-title-{}", pane_id.value()))
-                .px(zoom::rems(10.))
-                .font_weight(FontWeight::BOLD)
-                .text_size(zoom::rems(13.))
+                .px(zoom::rems(
+                    design_system::workbench_tab::TOOL_TITLE_PADDING_X,
+                ))
+                .font_weight(design_system::workbench_tab::TOOL_TITLE_WEIGHT)
+                .text_size(zoom::rems(design_system::workbench_tab::TEXT_SIZE))
                 .text_color(theme(cx).paint_color(color::TAB_ACTIVE_FOREGROUND))
                 .child(title)
         });
@@ -747,7 +755,9 @@ impl KnotWindow {
                     .flex_none()
                     .h(zoom::rems(chrome.tab_bar_height))
                     .items_center()
-                    .when(pill, |bar| bar.pl(zoom::rems(6.)))
+                    .when(pill, |bar| {
+                        bar.pl(zoom::rems(design_system::workbench_tab::PILL_BAR_INSET))
+                    })
                     .relative()
                     .id(("tab-bar", pane_id.value()))
                     .debug_selector(move || format!("tab-bar-{}", pane_id.value()))
@@ -771,7 +781,7 @@ impl KnotWindow {
                             .bottom_0()
                             .left_0()
                             .right_0()
-                            .h(px(1.))
+                            .h(px(design_system::size::LINE))
                             .bg(theme(cx).paint_color(color::BORDER)),
                     )
                     .when(in_dock, |bar| {
@@ -918,13 +928,13 @@ impl KnotWindow {
                 .h_full()
                 .w(px(design_system::chrome::WINDOW_CONTROL_WIDTH))
                 .font_family("Segoe Fluent Icons")
-                .text_size(px(10.))
+                .text_size(px(design_system::chrome::WINDOW_CONTROL_GLYPH_SIZE))
                 .window_control_area(area)
                 .hover(move |style| {
                     if close {
                         style.bg(danger).text_color(close_foreground)
                     } else {
-                        style.bg(foreground.opacity(0.1))
+                        style.bg(foreground.opacity(design_system::opacity::WASH))
                     }
                 })
                 .child(glyph)
@@ -1106,7 +1116,7 @@ impl KnotWindow {
                 .debug_selector(|| "status-message".to_owned())
                 .flex_1()
                 .min_w_0()
-                .px(zoom::rems(8.))
+                .px(zoom::rems(design_system::chrome::STATUS_ITEM_PADDING_X))
                 .overflow_hidden()
                 .whitespace_nowrap()
                 .text_ellipsis()
@@ -1151,7 +1161,7 @@ impl KnotWindow {
             .flex()
             .items_center()
             .h(zoom::rems(design_system::chrome::STATUS_ITEM_HEIGHT))
-            .px(zoom::rems(8.))
+            .px(zoom::rems(design_system::chrome::STATUS_ITEM_PADDING_X))
             .rounded(zoom::rems(design_system::radius::SM))
             // A press on an item never starts a window drag from a toolbar.
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
@@ -1196,10 +1206,10 @@ impl KnotWindow {
                         .justify_center()
                         .h(zoom::rems(design_system::chrome::STATUS_BADGE_HEIGHT))
                         .min_w(zoom::rems(design_system::chrome::STATUS_BADGE_WIDTH))
-                        .px(zoom::rems(4.))
+                        .px(zoom::rems(design_system::chrome::STATUS_BADGE_PADDING_X))
                         .rounded(zoom::rems(design_system::chrome::STATUS_BADGE_HEIGHT / 2.))
                         .text_size(zoom::rems(design_system::chrome::STATUS_BADGE_SIZE))
-                        .font_weight(FontWeight::SEMIBOLD)
+                        .font_weight(design_system::weight::EMPHASIS)
                         .bg(tint)
                         .text_color(theme(cx).paint_color(color::STATUS_BAR_BADGE_FOREGROUND))
                         .child(SharedString::from(badge.text)),

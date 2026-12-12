@@ -93,8 +93,8 @@ impl KnotWindow {
         let line = theme(cx).paint_color(color::STRIPE_SEPARATOR);
         let separator = move || {
             div()
-                .h(px(1.))
-                .my(zoom::rems(6.))
+                .h(px(design_system::size::LINE))
+                .my(zoom::rems(design_system::chrome::STRIPE_SEPARATOR_MARGIN))
                 .w(zoom::rems(design_system::chrome::STRIPE_BUTTON * 0.8))
                 .bg(line)
         };

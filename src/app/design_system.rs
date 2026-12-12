@@ -214,6 +214,26 @@ pub(crate) mod controls {
     pub(crate) const BUTTON_WEIGHT: FontWeight = weight::CONTROL;
 }
 
+/// A workbench tab, and a tool window's title in its place.
+pub(crate) mod workbench_tab {
+    use super::{size, space, text, weight};
+    use gpui::FontWeight;
+
+    pub(crate) const PADDING_LEFT: f32 = space::XL;
+    /// Narrower than the left, as the close button has room of its own.
+    pub(crate) const PADDING_RIGHT: f32 = space::LG;
+    pub(crate) const TEXT_SIZE: f32 = text::BODY;
+    /// The space between the icon, the title, and the close button.
+    pub(crate) const GAP: f32 = space::MD;
+    pub(crate) const CLOSE_SIZE: f32 = size::ICON;
+    /// The dot that marks unsaved changes, in the close button's place.
+    pub(crate) const DIRTY_DOT: f32 = 7.;
+    /// The room before the first tab of a bar whose tabs are pills.
+    pub(crate) const PILL_BAR_INSET: f32 = space::SM;
+    pub(crate) const TOOL_TITLE_PADDING_X: f32 = space::LG;
+    pub(crate) const TOOL_TITLE_WEIGHT: FontWeight = weight::STRONG;
+}
+
 /// Heights and widths of the workbench chrome.
 pub(crate) mod chrome {
     pub(crate) const STATUS_BAR_HEIGHT: f32 = 24.;
@@ -223,6 +243,13 @@ pub(crate) mod chrome {
     pub(crate) const STATUS_BADGE_WIDTH: f32 = 32.;
     pub(crate) const STATUS_BADGE_SIZE: f32 = 11.;
     pub(crate) const STATUS_TEXT_SIZE: f32 = 12.;
+    /// The padding beside a status item's text.
+    pub(crate) const STATUS_ITEM_PADDING_X: f32 = super::space::MD;
+    pub(crate) const STATUS_BADGE_PADDING_X: f32 = super::space::XS;
+    /// The glyph size of a minimize, maximize, or close button in the toolbar row.
+    pub(crate) const WINDOW_CONTROL_GLYPH_SIZE: f32 = 10.;
+    /// The room above and below a separator between stripe groups.
+    pub(crate) const STRIPE_SEPARATOR_MARGIN: f32 = super::space::SM;
     pub(crate) const STRIPE_BUTTON: f32 = 30.;
     pub(crate) const STRIPE_GROUP_MIN_HEIGHT: f32 = 60.;
     /// The unread dot on a stripe button and its inset from the button corner.
@@ -254,6 +281,12 @@ pub(crate) mod list {
     pub(crate) const COMPACT_INSET: f32 = 4.;
     /// The picker query field's text size.
     pub(crate) const PICKER_INPUT_SIZE: f32 = 14.;
+    /// The room above a picker section header that follows rows, outside
+    /// its rule, and inside it.
+    pub(crate) const PICKER_HEADER_SPACE_ABOVE: f32 = super::space::XL;
+    pub(crate) const PICKER_HEADER_RULE_SPACE: f32 = super::space::MD;
+    /// The room above the first section header, and below every one.
+    pub(crate) const PICKER_HEADER_PADDING: f32 = super::space::XS;
     /// The text size of a picker section header.
     pub(crate) const PICKER_HEADER_SIZE: f32 = 11.;
     /// The text size of tree and picker rows.

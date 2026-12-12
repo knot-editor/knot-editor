@@ -1486,17 +1486,25 @@ fn picker_header(label: String, line: usize, cx: &App) -> Div {
     div()
         .debug_selector(move || format!("picker-header-{line}"))
         .px(zoom::rems(design_system::list::PICKER_INSET))
-        .when(line > 0, |header| header.pt(zoom::rems(12.)))
+        .when(line > 0, |header| {
+            header.pt(zoom::rems(design_system::list::PICKER_HEADER_SPACE_ABOVE))
+        })
         .child(
             div()
                 .px(zoom::rems(design_system::space::MD))
-                .pt(zoom::rems(if line > 0 { 8. } else { 4. }))
-                .pb(zoom::rems(4.))
+                .pt(zoom::rems(if line > 0 {
+                    design_system::list::PICKER_HEADER_RULE_SPACE
+                } else {
+                    design_system::list::PICKER_HEADER_PADDING
+                }))
+                .pb(zoom::rems(design_system::list::PICKER_HEADER_PADDING))
                 .when(line > 0, |header| {
-                    header.border_t_1().border_color(muted.opacity(0.25))
+                    header
+                        .border_t_1()
+                        .border_color(muted.opacity(design_system::opacity::FAINT))
                 })
                 .text_size(zoom::rems(design_system::list::PICKER_HEADER_SIZE))
-                .font_weight(FontWeight::BOLD)
+                .font_weight(design_system::weight::STRONG)
                 .text_color(muted)
                 .child(SharedString::from(label.to_uppercase())),
         )
