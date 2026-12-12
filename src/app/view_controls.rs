@@ -7,10 +7,10 @@
 
 use gpui::{prelude::*, *};
 use gpui_component::button::Button;
-use gpui_component::checkbox::Checkbox;
 use gpui_component::{Disableable as _, Sizable as _};
 
 use super::prepaint::PrepaintExt as _;
+use knot_model::icons::{IconColor, IconDefinition, IconSource};
 use knot_model::popup_list::Choice;
 use knot_model::style::FontStyle;
 use knot_protocol::{Command, CommandArgumentValue, FontFace, IconRef, TextStyle};
@@ -351,17 +351,14 @@ impl Render for ControlsView {
                     tooltip,
                     ..
                 } => {
-                    let checkbox = Checkbox::new(("control", index))
-                        .small()
-                        .text_size(zoom::rems(design_system::controls::TEXT_SIZE))
-                        .label(label.clone())
-                        .checked(*checked)
-                        .disabled(blocked || running.is_some())
-                        .on_click(move |_, window, cx| click(window, cx));
-                    let checkbox = match tooltip {
-                        Some(tooltip) => checkbox.tooltip(tooltip.clone()),
-                        None => checkbox,
-                    };
+                    let disabled = blocked || running.is_some();
+                    let checkbox = checkbox(index, label, *checked, disabled, cx)
+                        .when(!disabled, |checkbox| {
+                            checkbox.on_click(move |_, window, cx| click(window, cx))
+                        })
+                        .when_some(tooltip.clone(), |checkbox, text| {
+                            checkbox.tooltip(super::tooltip::tooltip(text))
+                        });
                     div()
                         .flex()
                         .items_center()
@@ -565,6 +562,55 @@ fn primary_button(index: usize, label: &str, disabled: bool, cx: &App) -> Statef
         .when(!disabled, |button| {
             button.cursor_pointer().hover(|style| style.bg(hover))
         })
+}
+
+/// A box, filled with a check mark in the primary button colors when
+/// `checked`, and its label; faded while `disabled`.
+fn checkbox(index: usize, label: &str, checked: bool, disabled: bool, cx: &App) -> Stateful<Div> {
+    use design_system::checkbox as tokens;
+    let theme = theme(cx);
+    let mark = IconDefinition {
+        source: IconSource::Lucide("check".to_owned()),
+        color: IconColor::Key(color::BUTTON_PRIMARY_FOREGROUND.to_owned()),
+    };
+    let indicator = div()
+        .size(zoom::rems(tokens::BOX_SIZE))
+        .flex_shrink_0()
+        .flex()
+        .items_center()
+        .justify_center()
+        .rounded(zoom::rems(tokens::RADIUS))
+        .border(zoom::rems(design_system::size::LINE))
+        .text_size(zoom::rems(tokens::MARK_SIZE))
+        .map(|indicator| {
+            if checked {
+                let primary = theme.paint_color(color::BUTTON_PRIMARY_BACKGROUND);
+                indicator
+                    .bg(primary)
+                    .border_color(primary)
+                    .child(AppIcon::new(mark))
+            } else {
+                indicator
+                    .bg(theme.paint_color(color::INPUT_BACKGROUND))
+                    .border_color(theme.paint_color(color::TEXT_MUTED))
+            }
+        })
+        .when(disabled, |indicator| {
+            indicator.opacity(design_system::opacity::MUTED)
+        });
+    div()
+        .id(("control", index))
+        .flex()
+        .items_center()
+        .gap(zoom::rems(tokens::GAP))
+        .text_color(theme.paint_color(if disabled {
+            color::TEXT_MUTED
+        } else {
+            color::TEXT
+        }))
+        .child(indicator)
+        .child(label.to_owned())
+        .when(!disabled, |checkbox| checkbox.cursor_pointer())
 }
 
 /// A toolbar-style button showing `icon`, or a spinner once `started`.

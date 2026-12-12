@@ -61,6 +61,9 @@ Validation: the existing `view_controls` tests stay green.
 Review gate: `just check`; the commit panel (primary button, amend
 checkbox) and any package view using controls.
 
+Progress: the checkbox is native (`design_system::checkbox`), pending
+review; buttons follow.
+
 **Implementation context:** `src/app/view_controls.rs`;
 `button.primary.*` theme keys; 5b control tokens.
 
@@ -70,7 +73,8 @@ checkbox) and any package view using controls.
 
 Deliverables: `AppIcon` paints tinted icons without `gpui_component::Icon`.
 The glyphs Knot references come from vendored SVGs under Knot's assets,
-and gpui-kit-assets is removed.
+and gpui-kit-assets is removed. Besides the native icon names, the
+checkbox's `check` and the spinner's `loader-circle` glyphs are vendored.
 
 Validation: `icons/tests.rs`: the asset source serves every glyph a native
 icon name maps to, and a tinted icon renders.

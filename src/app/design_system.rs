@@ -270,6 +270,17 @@ pub(crate) mod controls {
     pub(crate) const BUTTON_WEIGHT: FontWeight = weight::CONTROL;
 }
 
+/// A checkbox: its box, the check mark inside, and the label beside it.
+pub(crate) mod checkbox {
+    use super::{radius, space};
+
+    pub(crate) const BOX_SIZE: f32 = 14.;
+    pub(crate) const MARK_SIZE: f32 = 10.;
+    pub(crate) const RADIUS: f32 = radius::SM;
+    /// The space between the box and the label.
+    pub(crate) const GAP: f32 = space::XS;
+}
+
 /// A workbench tab, and a tool window's title in its place.
 pub(crate) mod workbench_tab {
     use super::{size, space, text, weight};
