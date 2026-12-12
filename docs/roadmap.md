@@ -29,7 +29,6 @@ point.
 ## Next up
 
 - D276 — Windows test parity
-- docs/plans/dependency-update.md
 - D021 — Web view surface for packages.
 - D271 — Markdown preview.
 - D243 — Git languages and Knot as the git editor.
