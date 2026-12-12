@@ -113,6 +113,12 @@ Notification popups paint with the `notification.*` keys: `background`,
 message, and the severity accents `info`, `warning`, and `error` for the icon
 and countdown ring. A theme or a user override restyles the cards fully.
 
+Native views set every other visual property from the design system in
+`src/app/design_system.rs`: scales for spacing, text sizes and weights, radii,
+sizes, and opacities, and per-component tokens built on them, so a piece looks
+the same wherever it appears. A test in `theme.rs` fails on a literal color in
+`src/app` outside the theme.
+
 gpui-component's widgets take their colors from the same resolution: each
 theme application switches gpui-component to the theme's appearance, which
 loads its built-in colors, then sets each field of the `COLORS` table in

@@ -188,7 +188,7 @@ now sizes to its content, controls included. Spacing is still literal per
 view; 5b makes it one system. See the [extension API](../extension-api/ui.md)
 and [version control](../architecture/version-control.md#commit-panel).
 
-### 5b. One design system for native views
+### 5b. One design system for native views 🚧
 
 Deliverables: design tokens in `src/app/design_system.rs` for every visual
 property native views set: a spacing scale for margins, paddings, and gaps,
@@ -214,17 +214,9 @@ toolbars in `view_layout.rs`; the tree's frame actions; `view_controls.rs`.
 
 **Model:** Opus.
 
-**Progress:** done: the scales (`space`, `text`, `weight`, `radius`,
-`size`, `opacity`) and the `toolbar`, `pill`, `tooltip`, `tabs`, and
-`controls` tokens; the toolbar, controls row, and dock header buttons share
-one gap and edge padding (the header's ⋮, –, + are now toolbar buttons with
-Lucide icons), with its test; gpui shorthand (`px_3()`, `text_xs()`,
-`rounded_md()`) converted to the scales; the color lint also catches
-`white()`/`black()`, with theme keys for the status badge text and the
-window close glyph. Remaining: the literal
-`zoom::rems(N)`/`px(N)` sizes, font weights, and opacities per view
-(tree, picker, transient, dropdown, completion, keycaps, product chrome,
-notifications, editor, terminal, dialogs) into component tokens; docs.
+**Progress:** the header's ⋮, –, + are now toolbar buttons with Lucide
+icons; toolbar buttons are 22px, 2px apart. Painted tints in the editor and
+terminal (fold placeholder, block caret) stay beside their painting code.
 
 ### 6. Investigate slow detection of outside commits
 
