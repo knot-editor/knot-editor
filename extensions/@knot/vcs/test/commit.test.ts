@@ -81,10 +81,12 @@ const fake = (): Fake => ({ calls: [], statuses: [], answer: { summary: "abc1234
 
 type Layout = { children: any[] };
 const layout = (): Layout => host.view("vcs.changes").updates.at(-1)!.layout as unknown as Layout;
-const editor = () => layout().children.find((member) => member.type === "editor");
-const controls = () => layout().children.filter((member) => member.type === "controls").at(-1).items as any[];
+/** The column under the tree: header, message editor, and controls. */
+const commitArea = (): Layout => layout().children[1];
+const editor = () => commitArea().children.find((member) => member.type === "editor");
+const controls = () => commitArea().children.filter((member) => member.type === "controls").at(-1).items as any[];
 /** The controls row above the message editor. */
-const header = () => layout().children.find((member) => member.type === "controls").items as any[];
+const header = () => commitArea().children.find((member) => member.type === "controls").items as any[];
 const headerText = () => header()[0].text.map((piece: { text: string }) => piece.text).join("");
 const checkbox = (label: string) => controls().find((item) => item.label === label);
 const commitButton = () => checkbox("Commit");
@@ -111,7 +113,10 @@ async function commit() {
 test("the panel is a tree over a message editor and the backend's options, with Commit disabled while empty", async () => {
   host.openWindow({ roots: [ROOT] });
   await backend("one", [ROOT], fake());
-  assert.deepEqual(layout().children.map((member) => member.type), ["tree", "controls", "editor", "controls"]);
+  assert.deepEqual(layout().children.map((member) => member.type), ["tree", "column"]);
+  assert.equal((commitArea() as { dividers?: boolean }).dividers, false);
+  assert.deepEqual(commitArea().children.map((member) => member.type), ["controls", "editor", "controls"]);
+  assert.equal((editor() as { frame?: boolean }).frame, true);
   assert.equal(editor().placeholder, "Commit message (⌘⏎ to commit)");
   assert.equal((editor() as { resize?: string }).resize, "commit-message");
   assert.deepEqual((editor() as { rulers?: number[] }).rulers, [72]);

@@ -186,9 +186,9 @@ Keep prompt after it.
 
 ## Commit panel
 
-`@knot/vcs` lays the Changes tool window out per window as the tree, a header,
-a message editor, and a row of controls: the backend's options as checkboxes,
-then Commit. The panel commits one repository, the one last chosen in the
+`@knot/vcs` lays the Changes tool window out per window as the tree, then,
+with no lines between them, a header, a framed message editor, and a row of
+controls: the backend's options as checkboxes, then Commit. The panel commits one repository, the one last chosen in the
 window, or else the first covering the window. The header says where the commit
 goes, "Commit to **name** on `ref`" with the backend's ref label, refreshed when
 the ref changes. With several repositories it has a dropdown of them, each with
