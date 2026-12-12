@@ -172,7 +172,7 @@ fn step(enabled: &[bool], from: Option<usize>, forward: bool) -> Option<usize> {
 
 impl Render for Menu {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let line = theme(cx).paint_color(color::BORDER);
+        let line = theme(cx).paint_color(color::POPOVER_BORDER);
         let rows = self
             .items
             .iter()
@@ -180,6 +180,7 @@ impl Render for Menu {
             .map(|(index, item)| match item {
                 Item::Row(entry) => self.render_row(index, entry, cx).into_any_element(),
                 Item::Separator => div()
+                    .debug_selector(|| "menu-separator".to_owned())
                     .h(zoom::rems(tokens::SEPARATOR))
                     .mx(-zoom::rems(tokens::PADDING))
                     .my(zoom::rems(tokens::SEPARATOR_MARGIN_Y))

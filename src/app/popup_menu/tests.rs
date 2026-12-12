@@ -155,3 +155,12 @@ fn losing_focus_closes_the_menu(cx: &mut TestAppContext) {
     settle(&mut visual);
     assert_eq!(*log.borrow(), ["closed"]);
 }
+
+#[gpui::test]
+fn a_separator_spans_the_card(cx: &mut TestAppContext) {
+    let (_, mut visual, _) = open_host(cx);
+    let card = visual.debug_bounds("popup-menu").unwrap();
+    let line = visual.debug_bounds("menu-separator").unwrap();
+    assert!(line.size.height > px(0.));
+    assert!(line.size.width >= card.size.width - px(2.));
+}
