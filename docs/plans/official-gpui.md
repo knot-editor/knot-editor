@@ -71,22 +71,11 @@ stripe menus. The window's `Focus::Popup` delivery hands it the keys the
 keymap leaves; there are no new keymap commands
 ([commands](../architecture/commands.md)).
 
-### CP4b — Context menus on the native menu 🚧
+### CP4b — Context menus on the native menu ✅
 
-Deliverables: `ContextMenu` and every owner use the CP4a menu. The keymap
-rebuild no longer restores gpui-component's bindings.
-
-Validation: existing context-menu tests stay green.
-
-Review gate: `just check`; open a tree, a tab, and an editor context menu,
-then navigate, activate, and dismiss.
-
-**Implementation context:** `src/app/context_menu.rs` (`MenuRow`,
-`ContextMenu`) and its callers; `components::key_bindings` and its
-caller in the keymap rebuild; `docs/architecture/commands.md` (context
-menu section).
-
-**Model:** Sonnet.
+Done: every context menu uses `src/app/popup_menu.rs`; a tree's menu returns
+focus to the tree when dismissed. The keymap rebuild no longer restores
+gpui-component's bindings ([commands](../architecture/commands.md)).
 
 ### CP5 — Drop gpui-component
 
