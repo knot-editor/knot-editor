@@ -214,6 +214,18 @@ toolbars in `view_layout.rs`; the tree's frame actions; `view_controls.rs`.
 
 **Model:** Opus.
 
+**Progress:** done: the scales (`space`, `text`, `weight`, `radius`,
+`size`, `opacity`) and the `toolbar`, `pill`, `tooltip`, `tabs`, and
+`controls` tokens; the toolbar, controls row, and dock header buttons share
+one gap and edge padding (the header's ⋮, –, + are now toolbar buttons with
+Lucide icons), with its test; gpui shorthand (`px_3()`, `text_xs()`,
+`rounded_md()`) converted to the scales. Remaining: the literal
+`zoom::rems(N)`/`px(N)` sizes, font weights, and opacities per view
+(tree, picker, transient, dropdown, completion, keycaps, product chrome,
+notifications, editor, terminal, dialogs) into component tokens; the
+color-literal lint extended to `gpui::white()`/`black()` (two uses in
+`product/render.rs` need theme keys); docs.
+
 ### 6. Investigate slow detection of outside commits
 
 Deliverables: timestamps in the Version Control output (debug-level lines)

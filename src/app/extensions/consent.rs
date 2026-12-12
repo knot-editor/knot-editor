@@ -18,6 +18,8 @@ use knot_model::extensions::entitlements::{Decision, UndecidedPackage};
 use crate::app::commands::dispatch::ApplicationCommandSource;
 use crate::app::convert::ThemePaint as _;
 use crate::app::theme::{color, theme};
+use crate::app::tokens;
+use crate::app::zoom;
 
 /// The packages the user decided on, with each decision.
 pub(crate) type Decisions = Vec<(UndecidedPackage, Decision)>;
@@ -99,15 +101,15 @@ impl EntitlementConsentView {
         div()
             .id(id)
             .cursor_pointer()
-            .rounded_md()
+            .rounded(zoom::rems(tokens::radius::MD))
             .border_1()
             .border_color(theme.paint_color(if selected {
                 color::TEXT_ACCENT
             } else {
                 color::BORDER
             }))
-            .px_3()
-            .py_1()
+            .px(zoom::rems(tokens::space::XL))
+            .py(zoom::rems(tokens::space::XS))
             .text_color(theme.paint_color(color::TEXT_ACCENT))
             .child(label)
     }
@@ -132,8 +134,8 @@ impl Render for EntitlementConsentView {
                 div()
                     .flex()
                     .items_center()
-                    .gap_4()
-                    .py_2()
+                    .gap(zoom::rems(tokens::space::XXL))
+                    .py(zoom::rems(tokens::space::MD))
                     .border_b_1()
                     .border_color(theme(cx).paint_color(color::BORDER))
                     .child(
@@ -141,18 +143,18 @@ impl Render for EntitlementConsentView {
                             .flex_1()
                             .flex()
                             .flex_col()
-                            .gap_1()
+                            .gap(zoom::rems(tokens::space::XS))
                             .child(
                                 div()
                                     .child(format!("{} {}", package.display_name, package.version)),
                             )
                             .child(
                                 div()
-                                    .text_xs()
+                                    .text_size(zoom::rems(tokens::text::SMALL))
                                     .text_color(theme(cx).paint_color(color::TEXT_MUTED))
                                     .child(package.name.clone()),
                             )
-                            .child(div().text_sm().child(wants)),
+                            .child(div().text_size(zoom::rems(tokens::text::UI)).child(wants)),
                     )
                     .child(
                         self.button(
@@ -195,14 +197,18 @@ impl Render for EntitlementConsentView {
             .size_full()
             .flex()
             .flex_col()
-            .gap_4()
-            .p_5()
+            .gap(zoom::rems(tokens::space::XXL))
+            .p(zoom::rems(tokens::space::XXXL))
             .bg(theme(cx).paint_color(color::BACKGROUND))
             .text_color(theme(cx).paint_color(color::TEXT))
-            .child(div().text_lg().child("Extensions ask for permissions"))
             .child(
                 div()
-                    .text_sm()
+                    .text_size(zoom::rems(tokens::text::TITLE))
+                    .child("Extensions ask for permissions"),
+            )
+            .child(
+                div()
+                    .text_size(zoom::rems(tokens::text::UI))
                     .text_color(theme(cx).paint_color(color::TEXT_MUTED))
                     .child(
                         "An extension that is denied, or not decided, does not load. \
@@ -218,7 +224,10 @@ impl Render for EntitlementConsentView {
                     .children(rows),
             )
             .child(div().flex().justify_end().child(if answered {
-                div().text_sm().child("Starting Knot…").into_any_element()
+                div()
+                    .text_size(zoom::rems(tokens::text::UI))
+                    .child("Starting Knot…")
+                    .into_any_element()
             } else {
                 self.button("continue-entitlements", "Continue", false, cx)
                     .on_click(cx.listener(|this, _, _, cx| this.finish(true, cx)))

@@ -12,6 +12,7 @@ use super::{
     theme, tokens,
 };
 use crate::app::convert::ThemePaint as _;
+use crate::app::zoom;
 
 /// How long a drag rests on a collapsed target before it expands.
 pub(super) const EXPAND_DELAY: Duration = Duration::from_millis(700);
@@ -45,8 +46,8 @@ impl Render for TreeDragLabel {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = theme(cx);
         div()
-            .px_2()
-            .py_0p5()
+            .px(zoom::rems(tokens::space::MD))
+            .py(zoom::rems(tokens::space::XXS))
             .rounded(crate::app::zoom::rems(tokens::radius::SM))
             .text_size(crate::app::zoom::rems(tokens::list::TEXT_SIZE))
             .bg(theme.paint_color(color::LIST_SELECTED_BACKGROUND))

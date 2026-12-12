@@ -9,6 +9,8 @@ use super::*;
 use std::{cell::RefCell, rc::Rc};
 
 use crate::app::picker::{PickerEntry, PickerRowContent, picker_row};
+use crate::app::tokens;
+use crate::app::zoom;
 use gpui_component::ElementExt as _;
 use knot_model::{
     filesystem::ResourceKind,
@@ -753,8 +755,8 @@ impl KnotWindow {
         let query = (!list.query().is_empty()).then(|| {
             div()
                 .debug_selector(move || format!("breadcrumb-query-{level}"))
-                .px_3()
-                .py_0p5()
+                .px(zoom::rems(tokens::space::XL))
+                .py(zoom::rems(tokens::space::XXS))
                 .text_color(muted)
                 .child(list.query().to_owned())
         });
@@ -783,8 +785,8 @@ impl KnotWindow {
                     MIN_WIDTH
                 }))
                 .max_w(crate::app::zoom::rems(MAX_WIDTH))
-                .py_1()
-                .rounded_md()
+                .py(zoom::rems(tokens::space::XS))
+                .rounded(zoom::rems(tokens::radius::MD))
                 .border_1()
                 .border_color(theme.paint_color(color::POPOVER_BORDER))
                 .bg(theme.paint_color(color::POPOVER_BACKGROUND))
@@ -836,8 +838,8 @@ impl KnotWindow {
 
 fn message(text: impl Into<SharedString>, color: Hsla) -> AnyElement {
     div()
-        .px_3()
-        .py_0p5()
+        .px(zoom::rems(tokens::space::XL))
+        .py(zoom::rems(tokens::space::XXS))
         .text_color(color)
         .child(text.into())
         .into_any_element()

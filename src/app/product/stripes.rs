@@ -35,7 +35,11 @@ impl Render for StripeDragLabel {
 
 /// A button's icon, or the initial of `title` when it has none.
 fn stripe_face(icon: Option<IconDefinition>, title: &str) -> Div {
-    let face = div().flex().items_center().justify_center().text_base();
+    let face = div()
+        .flex()
+        .items_center()
+        .justify_center()
+        .text_size(zoom::rems(tokens::text::LARGE));
     match icon {
         Some(icon) => face.child(crate::app::icons::AppIcon::new(icon)),
         None => face.child(
@@ -76,8 +80,8 @@ impl KnotWindow {
                 .flex_col()
                 .h_full()
                 .w(zoom::rems(stripe_width))
-                .py_1()
-                .gap_1()
+                .py(zoom::rems(tokens::space::XS))
+                .gap(zoom::rems(tokens::space::XS))
                 .items_center()
         };
         let dragging = self.stripe_dragging.get();
@@ -144,7 +148,7 @@ impl KnotWindow {
             .flex()
             .flex_col()
             .items_center()
-            .gap_1()
+            .gap(zoom::rems(tokens::space::XS))
             .w_full()
             .when(dragging, |group| {
                 group.min_h(zoom::rems(tokens::chrome::STRIPE_GROUP_MIN_HEIGHT))
@@ -217,7 +221,7 @@ impl KnotWindow {
             })
             .tooltip(move |window, cx| {
                 gpui_component::tooltip::Tooltip::new(tooltip_title.clone())
-                    .text_xs()
+                    .text_size(zoom::rems(tokens::text::SMALL))
                     .build(window, cx)
             })
             .on_drag(drag, {
@@ -260,7 +264,7 @@ impl KnotWindow {
             .hover(move |style| style.bg(hover))
             .tooltip(|window, cx| {
                 gpui_component::tooltip::Tooltip::new("More tool windows")
-                    .text_xs()
+                    .text_size(zoom::rems(tokens::text::SMALL))
                     .build(window, cx)
             })
             .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {

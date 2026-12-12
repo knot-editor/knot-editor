@@ -2,6 +2,8 @@
 
 use super::*;
 use crate::app::convert::ThemePaint as _;
+use crate::app::tokens;
+use crate::app::zoom;
 use gpui_component::ElementExt as _;
 use knot_model::{
     breadcrumbs::{Segment, SymbolSegment, segments, symbol_chain},
@@ -262,8 +264,8 @@ impl EditorView {
                 .flex_shrink_0()
                 .items_center()
                 .overflow_hidden()
-                .px_1()
-                .pt_0p5()
+                .px(zoom::rems(tokens::space::XS))
+                .pt(zoom::rems(tokens::space::XXS))
                 .pb(crate::app::zoom::rems(3.))
                 .text_size(crate::app::zoom::rems(TEXT_SIZE))
                 .bg(theme.paint_color(color::BREADCRUMBS_BACKGROUND))

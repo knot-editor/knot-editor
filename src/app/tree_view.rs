@@ -21,6 +21,7 @@ use knot_protocol::{
 mod drag;
 mod edit;
 mod style;
+use crate::app::zoom;
 use drag::DragState;
 pub(crate) use drag::TreeDrag;
 use edit::TreeEdit;
@@ -1638,7 +1639,7 @@ impl TreeView {
     fn edit_field(input: &Entity<crate::app::text_input::TextInput>, cx: &App) -> Div {
         let theme = theme(cx);
         div()
-            .px_1()
+            .px(zoom::rems(tokens::space::XS))
             .border_1()
             .rounded(crate::app::zoom::rems(crate::app::tokens::radius::SM))
             .border_color(theme.paint_color(color::INPUT_FOCUSED_BORDER))
@@ -1816,7 +1817,7 @@ impl Render for TreeView {
                                 format!("extension-tree-action-{index}-{action_index}")
                             })
                             .rounded(crate::app::zoom::rems(crate::app::tokens::radius::SM))
-                            .text_xs()
+                            .text_size(zoom::rems(tokens::text::SMALL))
                             .text_color(theme.paint_color(color::TEXT_ACCENT))
                             .when(under, |button| {
                                 button
@@ -1826,7 +1827,7 @@ impl Render for TreeView {
                             })
                             .when(!under, |button| {
                                 button
-                                    .px_1()
+                                    .px(zoom::rems(tokens::space::XS))
                                     .bg(theme.paint_color(color::BUTTON_BACKGROUND))
                             })
                             // A hover-only button is a quiet glyph until pointed at.
@@ -1883,22 +1884,22 @@ impl Render for TreeView {
                             tokens::list::TREE_INSET - tokens::list::ROW_INSET
                                 + *depth as f32 * tokens::list::TREE_INDENT,
                         ))
-                        .pr_2()
+                        .pr(zoom::rems(tokens::space::MD))
                         .flex()
                         .flex_row()
-                        .gap_1()
+                        .gap(zoom::rems(tokens::space::XS))
                         .text_size(crate::app::zoom::rems(tokens::list::TEXT_SIZE))
                         .when(has_detail, |row| {
                             row.items_start()
-                                .py_2()
-                                .pr_3()
+                                .py(zoom::rems(tokens::space::MD))
+                                .pr(zoom::rems(tokens::space::XL))
                                 .min_h(crate::app::zoom::rems(tokens::list::TWO_LINE_ROW_HEIGHT))
                         })
                         // A button's own padding stands in for the bottom edge.
-                        .when(has_below, |row| row.pb_1())
+                        .when(has_below, |row| row.pb(zoom::rems(tokens::space::XS)))
                         .when(!has_detail, |row| {
                             row.items_center()
-                                .py_0p5()
+                                .py(zoom::rems(tokens::space::XXS))
                                 .h(crate::app::zoom::rems(style::row_height(&look, index)))
                         })
                         // A section title's own box is just its line; the room
@@ -2038,7 +2039,7 @@ impl Render for TreeView {
                                             .max_w(crate::app::zoom::rems(
                                                 tokens::list::DETAIL_MAX_WIDTH,
                                             ))
-                                            .text_xs()
+                                            .text_size(zoom::rems(tokens::text::SMALL))
                                             .text_color(theme.paint_color(color::TEXT_MUTED))
                                             .child(detail),
                                     )
@@ -2091,7 +2092,7 @@ impl Render for TreeView {
                                     .px(crate::app::zoom::rems(7.))
                                     .rounded_full()
                                     .bg(theme.paint_color(color::LIST_COUNT_BACKGROUND))
-                                    .text_xs()
+                                    .text_size(zoom::rems(tokens::text::SMALL))
                                     .font_weight(FontWeight::MEDIUM)
                                     .line_height(crate::app::zoom::rems(
                                         tokens::list::COUNT_LINE_HEIGHT,
@@ -2103,8 +2104,10 @@ impl Render for TreeView {
                         row = row.child(first_line(
                             div()
                                 .flex_shrink_0()
-                                .when(has_detail, |status| status.mr_1())
-                                .text_xs()
+                                .when(has_detail, |status| {
+                                    status.mr(zoom::rems(tokens::space::XS))
+                                })
+                                .text_size(zoom::rems(tokens::text::SMALL))
                                 .text_color(theme.paint_color(color::TEXT_MUTED))
                                 .child(status)
                                 .into_any_element(),
@@ -2148,7 +2151,7 @@ impl Render for TreeView {
                             let tooltip = SharedString::from(tooltip);
                             row = row.tooltip(move |window, cx| {
                                 gpui_component::tooltip::Tooltip::new(tooltip.clone())
-                                    .text_xs()
+                                    .text_size(zoom::rems(tokens::text::SMALL))
                                     .build(window, cx)
                             });
                         }
@@ -2161,7 +2164,7 @@ impl Render for TreeView {
                         let tooltip = SharedString::from(tooltip);
                         row = row.tooltip(move |window, cx| {
                             gpui_component::tooltip::Tooltip::new(tooltip.clone())
-                                .text_xs()
+                                .text_size(zoom::rems(tokens::text::SMALL))
                                 .build(window, cx)
                         });
                     }
@@ -2212,7 +2215,7 @@ impl Render for TreeView {
                             let wrapper = if index > 0 {
                                 wrapper.child(
                                     div()
-                                        .mx_1()
+                                        .mx(zoom::rems(tokens::space::XS))
                                         .my(crate::app::zoom::rems(
                                             tokens::list::GROUP_SEPARATOR_MARGIN,
                                         ))
@@ -2271,12 +2274,12 @@ impl Render for TreeView {
                     .pl(crate::app::zoom::rems(
                         tokens::list::TREE_INSET + *depth as f32 * tokens::list::TREE_INDENT,
                     ))
-                    .pr_2()
-                    .py_0p5()
+                    .pr(zoom::rems(tokens::space::MD))
+                    .py(zoom::rems(tokens::space::XXS))
                     .flex()
                     .flex_row()
                     .items_center()
-                    .gap_1()
+                    .gap(zoom::rems(tokens::space::XS))
                     .text_size(crate::app::zoom::rems(tokens::list::TEXT_SIZE))
                     .h(crate::app::zoom::rems(tokens::list::ROW_HEIGHT))
                     .child(AppIcon::blank())
@@ -2301,8 +2304,8 @@ impl Render for TreeView {
                     .pl(crate::app::zoom::rems(
                         tokens::list::TREE_INSET + 14. + *depth as f32 * tokens::list::TREE_INDENT,
                     ))
-                    .pr_2()
-                    .py_0p5()
+                    .pr(zoom::rems(tokens::space::MD))
+                    .py(zoom::rems(tokens::space::XXS))
                     .text_size(crate::app::zoom::rems(tokens::list::TEXT_SIZE))
                     .truncate()
                     .h(crate::app::zoom::rems(tokens::list::ROW_HEIGHT))
@@ -2344,11 +2347,11 @@ impl Render for TreeView {
                     div()
                         .id("extension-tree-speed-search")
                         .w_full()
-                        .px_2()
-                        .py_0p5()
+                        .px(zoom::rems(tokens::space::MD))
+                        .py(zoom::rems(tokens::space::XXS))
                         .flex()
                         .flex_row()
-                        .gap_2()
+                        .gap(zoom::rems(tokens::space::MD))
                         .border_t_1()
                         .border_color(border)
                         .text_size(crate::app::zoom::rems(tokens::list::TEXT_SIZE))

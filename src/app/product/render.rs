@@ -581,7 +581,7 @@ impl KnotWindow {
                                 )
                                 .tooltip(move |window, cx| {
                                     gpui_component::tooltip::Tooltip::new(full.clone())
-                                        .text_xs()
+                                        .text_size(zoom::rems(tokens::text::SMALL))
                                         .build(window, cx)
                                 })
                         } else if let Some(tooltip) = decoration
@@ -590,7 +590,7 @@ impl KnotWindow {
                         {
                             element.child(title.clone()).tooltip(move |window, cx| {
                                 gpui_component::tooltip::Tooltip::new(tooltip.clone())
-                                    .text_xs()
+                                    .text_size(zoom::rems(tokens::text::SMALL))
                                     .build(window, cx)
                             })
                         } else {
@@ -618,7 +618,7 @@ impl KnotWindow {
                                     .flex()
                                     .items_center()
                                     .justify_center()
-                                    .rounded_sm()
+                                    .rounded(zoom::rems(tokens::radius::SM))
                                     .hover(|style| {
                                         style
                                             .bg(theme(cx)
@@ -966,7 +966,14 @@ impl KnotWindow {
             .into_iter()
             .map(|item| self.render_status_item(item, cx))
             .collect::<Vec<_>>();
-        let group = || div().flex().flex_row().items_center().h_full().gap_1();
+        let group = || {
+            div()
+                .flex()
+                .flex_row()
+                .items_center()
+                .h_full()
+                .gap(zoom::rems(tokens::space::XS))
+        };
         Some(
             div()
                 .id("toolbar")
@@ -987,9 +994,13 @@ impl KnotWindow {
                 .when(!TOOLBAR_ROW_IS_TITLE_BAR, |row| {
                     row.h(zoom::rems(tokens::chrome::TOOLBAR_HEIGHT))
                 })
-                .when(!TOOLBAR_ROW_HAS_CONTROLS, |row| row.pr_2())
-                .when(TOOLBAR_ROW_HAS_CONTROLS, |row| row.pl_2())
-                .text_sm()
+                .when(!TOOLBAR_ROW_HAS_CONTROLS, |row| {
+                    row.pr(zoom::rems(tokens::space::MD))
+                })
+                .when(TOOLBAR_ROW_HAS_CONTROLS, |row| {
+                    row.pl(zoom::rems(tokens::space::MD))
+                })
+                .text_size(zoom::rems(tokens::text::UI))
                 .bg(self.toolbar_background(cx))
                 .text_color(theme(cx).paint_color(color::STATUS_BAR_FOREGROUND))
                 .on_mouse_down(MouseButton::Left, |event, window, _| {
@@ -1013,7 +1024,7 @@ impl KnotWindow {
                 )
                 .child(group().children(right))
                 .when(TOOLBAR_ROW_HAS_CONTROLS, |row| {
-                    row.child(div().w_2())
+                    row.child(div().w(zoom::rems(tokens::space::MD)))
                         .child(self.render_window_controls(window, cx))
                 })
                 .into_any_element(),
@@ -1166,14 +1177,14 @@ impl KnotWindow {
                 let tooltip = SharedString::from(tooltip);
                 element.tooltip(move |window, cx| {
                     gpui_component::tooltip::Tooltip::new(tooltip.clone())
-                        .text_xs()
+                        .text_size(zoom::rems(tokens::text::SMALL))
                         .build(window, cx)
                 })
             })
             .when_some(badge, |element, badge| {
                 let tint = theme(cx).paint_color(&badge.color);
                 let selector = format!("status-badge-{id}");
-                element.gap_1().child(
+                element.gap(zoom::rems(tokens::space::XS)).child(
                     div()
                         .debug_selector(move || selector.clone())
                         .flex_shrink_0()
@@ -1198,7 +1209,7 @@ impl KnotWindow {
                 .tinted(color_key);
                 let selector = format!("status-icon-{id}");
                 element
-                    .gap_1()
+                    .gap(zoom::rems(tokens::space::XS))
                     .child(div().debug_selector(move || selector.clone()).child(icon))
             })
             .when(!text.is_empty(), |element| element.child(text))
