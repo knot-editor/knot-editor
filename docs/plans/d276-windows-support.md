@@ -112,23 +112,14 @@ spawned by `knot-process` use `CREATE_NO_WINDOW`, since a GUI process has no
 console to share. Its regression test is only meaningful when run from a
 console. See [architecture](../architecture.md#system-map).
 
-### CP9 — Windows nightly build 🚧
+### CP9 — Windows nightly build ✅
 
-**Model:** Sonnet.
-
-Add a `windows-build` job to `nightly.yml` that builds `knot.exe` and the
-launcher on `windows-latest`, assembles the layout (launcher in a `bin` folder
-beside the editor, as VS Code does, since `PATH` finds `.exe` before `.cmd`),
-and uploads a zip to the nightly release. Like `windows-tests`, it reports
-without gating the release, and Windows stays out of the launch.
-
-**Implementation context:** `.github/workflows/nightly.yml` (the macOS build
-jobs as a model), `docs/development.md#nightly-releases`.
-
-**Validation:** the job runs on a throwaway push-triggered copy, and the zip
-unpacks to the expected layout.
-**Review gate:** download the zip from CI, unpack it, run `bin\knot.exe --help`
-from a terminal and `knot.exe` from Explorer.
+The nightly adds a Windows zip (`Knot\knot.exe` and the launcher as
+`Knot\bin\knot.exe`) to the prerelease; see
+[development](../development.md#nightly-releases). The launcher no longer
+takes itself for the editor when named `knot.exe`. Validated on CI through a
+throwaway copy that built and unpacked the zip; the release upload step first
+runs in a real nightly.
 
 ### CP10 — Shell command install
 
