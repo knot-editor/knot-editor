@@ -535,7 +535,7 @@ fn importing_a_required_package_without_a_contract_says_so() {
 }
 
 #[test]
-fn importing_an_optional_package_that_is_not_installed_says_so() {
+fn a_static_import_of_an_absent_optional_package_points_to_import() {
     let pool = RuntimePool::new(PoolConfig::single_worker());
     let graph = package_graph(
         CONSUMER_ROOT,
@@ -554,7 +554,7 @@ fn importing_an_optional_package_that_is_not_installed_says_so() {
     assert!(
         failure
             .message()
-            .contains("@example/absent is not installed"),
+            .contains("@example/absent is reached with await import("),
         "{failure}"
     );
     pool.shutdown();
@@ -597,9 +597,8 @@ fn import_resolves_an_installed_optional_dependency_to_its_contract_module() {
             (
                 "nested/check.js",
                 r#"
-                    import { greeter } from "@example/provider";
                     const dynamic = await import("@example/provider");
-                    if (dynamic.greeter !== greeter) throw new Error("a second contract instance");
+                    const { greeter } = dynamic;
                     if ((await import("@example/provider")) !== dynamic) throw new Error("a second namespace");
                     if (typeof greeter.client !== "function") throw new Error("unexpected contract");
                     if (globalThis.providerMainRan) throw new Error("the provider's main ran");
@@ -612,6 +611,23 @@ fn import_resolves_an_installed_optional_dependency_to_its_contract_module() {
         .unwrap()
         .wait()
         .unwrap();
+    pool.shutdown();
+}
+
+#[test]
+fn a_static_import_of_an_installed_optional_package_points_to_import() {
+    let pool = RuntimePool::new(PoolConfig::single_worker());
+    let graph = optional_consumer_graph(
+        &[("main.js", "import { greeter } from \"@example/provider\";")],
+        GREETER_PROVIDER,
+    );
+    let failure = pool
+        .load_package(key(352), IsolateConfig::default(), graph)
+        .unwrap()
+        .wait()
+        .unwrap_err();
+    assert_eq!(failure.kind(), RuntimeErrorKind::ModuleResolution);
+    assert!(failure.message().contains("await import("), "{failure}");
     pool.shutdown();
 }
 
@@ -699,7 +715,7 @@ fn a_dependencys_modules_cannot_import_the_consumers_optional_dependencies() {
         &[(
             "main.js",
             r#"
-                import { attempt } from "@example/provider";
+                const { attempt } = await import("@example/provider");
                 const message = await attempt;
                 if (!message.includes("available only for a package's optional dependencies")) {
                   throw new Error(message);

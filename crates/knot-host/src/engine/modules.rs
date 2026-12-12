@@ -409,6 +409,17 @@ pub(super) fn resolve_module_specifier(
             if contract {
                 return Err(format!("{CONTRACT_IMPORTS}: {request}"));
             }
+            if !built_in
+                && registry
+                    .optional
+                    .iter()
+                    .chain(&registry.absent)
+                    .any(|package| &**package == request)
+            {
+                return Err(format!(
+                    "optional package {request} is reached with await import(\"{request}\"), not a static import"
+                ));
+            }
             if let Some(contract) = registry
                 .dependencies
                 .iter()

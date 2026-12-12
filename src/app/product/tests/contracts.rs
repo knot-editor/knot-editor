@@ -269,7 +269,7 @@ fn an_optional_provider_that_failed_to_start_leaves_the_consumer_loaded(cx: &mut
     let fixture = start_with_optional(
         &[
             (PROVIDER, &[], &broken, Some(GREETER)),
-            (CONSUMER, &[], CONSUMES_GREETER, None),
+            (CONSUMER, &[], IMPORTS_GREETER, None),
         ],
         &[(CONSUMER, &[PROVIDER])],
         cx,
@@ -293,22 +293,6 @@ fn an_optional_provider_that_failed_to_start_leaves_the_consumer_loaded(cx: &mut
     assert_eq!(
         fixture.restart(CONSUMER, cx).0,
         "Restarted @example/consumer"
-    );
-}
-
-#[gpui::test]
-fn a_present_optional_provider_is_served_to_the_consumer(cx: &mut TestAppContext) {
-    let fixture = start_with_optional(
-        &[
-            (PROVIDER, &[], SERVES_GREETER, Some(GREETER)),
-            (CONSUMER, &[], CONSUMES_GREETER, None),
-        ],
-        &[(CONSUMER, &[PROVIDER])],
-        cx,
-    );
-    assert_eq!(
-        json(&fixture, "consumer.greet", cx)["greeting"],
-        "hello knot"
     );
 }
 
@@ -381,7 +365,7 @@ fn importing_an_optional_package_that_is_not_installed_rejects(cx: &mut TestAppC
 }
 
 #[gpui::test]
-fn importing_an_optional_package_that_is_not_installed_fails_to_load(cx: &mut TestAppContext) {
+fn a_static_import_of_an_optional_package_fails_to_load(cx: &mut TestAppContext) {
     let fixture = start_with_optional(
         &[(CONSUMER, &[], CONSUMES_GREETER, None)],
         &[(CONSUMER, &[PROVIDER])],
@@ -389,7 +373,7 @@ fn importing_an_optional_package_that_is_not_installed_fails_to_load(cx: &mut Te
     );
     match fixture.report_entry(CONSUMER, cx) {
         crate::app::extensions::load::LoadResult::Failed(cause) => {
-            assert!(cause.contains(PROVIDER), "{cause}")
+            assert!(cause.contains("await import("), "{cause}")
         }
         result => panic!("the consumer loaded: {result:?}"),
     }
