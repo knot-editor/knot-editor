@@ -119,7 +119,7 @@ impl Render for EditorView {
                 .rounded(zoom::rems(6.))
                 .border_color(theme(cx).paint_color(border))
                 .bg(theme(cx).paint_color(color::INPUT_BACKGROUND))
-                .pt(zoom::rems(4.))
+                .pt(zoom::rems(6.))
         } else {
             body
         };
@@ -129,9 +129,9 @@ impl Render for EditorView {
             .flex()
             .flex_col()
             .when(framed, |root| {
-                root.px(zoom::rems(8.))
-                    .pt(zoom::rems(6.))
-                    .pb(zoom::rems(2.))
+                root.px(zoom::rems(12.))
+                    .pt(zoom::rems(2.))
+                    .pb(zoom::rems(8.))
             })
             .when(!framed, |root| {
                 root.bg(theme(cx).paint_color(color::EDITOR_BACKGROUND))
@@ -572,7 +572,11 @@ impl Element for EditorElement {
                     .filter(|(_, bar)| bar.style == GutterStyle::Deletion)
                     .map(|(span, bar)| (span.start, bar.below, theme.paint_color(&bar.key)))
                     .collect(),
-                background: theme.paint_color(color::EDITOR_GUTTER_BACKGROUND),
+                background: theme.paint_color(if view.rendering.framed {
+                    color::INPUT_BACKGROUND
+                } else {
+                    color::EDITOR_GUTTER_BACKGROUND
+                }),
                 number: theme.paint_color(color::EDITOR_LINE_NUMBER),
                 active_number: theme.paint_color(color::EDITOR_LINE_NUMBER_ACTIVE),
             };

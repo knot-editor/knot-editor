@@ -36,6 +36,10 @@ pub(crate) mod chrome {
     pub(crate) const WINDOW_CONTROL_WIDTH: f32 = 46.;
     /// The space between a text surface's left edge and its text, where no gutter sits.
     pub(crate) const TEXT_INSET: f32 = 4.;
+    /// The space between a framed editor's border and its text.
+    pub(crate) const FRAMED_TEXT_INSET: f32 = 8.;
+    /// The text size of a framed editor, a text field among controls.
+    pub(crate) const FRAMED_TEXT_SIZE: f32 = 12.;
 }
 
 /// Lists, trees, and pickers.

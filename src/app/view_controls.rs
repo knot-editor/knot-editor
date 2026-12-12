@@ -6,7 +6,7 @@
 //! again to change what they show.
 
 use gpui::{prelude::*, *};
-use gpui_component::button::{Button, ButtonVariants as _};
+use gpui_component::button::Button;
 use gpui_component::checkbox::Checkbox;
 use gpui_component::{Disableable as _, ElementExt as _, Sizable as _};
 use knot_model::popup_list::Choice;
@@ -17,6 +17,7 @@ use std::{cell::Cell, rc::Rc};
 use super::icons::{AppIcon, Spinner, ref_definition};
 use super::running::track_index;
 use super::theme::{color, theme};
+use super::tokens;
 use super::typography;
 use super::view_layout::{RunCommand, toolbar_button_face, toolbar_tooltip};
 use super::zoom;
@@ -349,6 +350,7 @@ impl Render for ControlsView {
                 } => {
                     let checkbox = Checkbox::new(("control", index))
                         .small()
+                        .text_size(zoom::rems(tokens::list::TEXT_SIZE))
                         .label(label.clone())
                         .checked(*checked)
                         .disabled(blocked || running.is_some())
@@ -433,9 +435,26 @@ impl Render for ControlsView {
                 }
                 ControlItem::Button {
                     label,
-                    primary,
+                    primary: true,
                     disabled,
                     ..
+                } => {
+                    let disabled = *disabled || blocked || (running.is_some() && !started);
+                    primary_button(index, label, disabled || started, cx)
+                        .when(started, |button| {
+                            button.child(
+                                div()
+                                    .debug_selector(move || format!("control-spinner-{index}"))
+                                    .child(Spinner),
+                            )
+                        })
+                        .when(!disabled && !started, |button| {
+                            button.on_click(move |_, window, cx| click(window, cx))
+                        })
+                        .into_any_element()
+                }
+                ControlItem::Button {
+                    label, disabled, ..
                 } => {
                     let button = Button::new(("control", index))
                         .small()
@@ -453,7 +472,9 @@ impl Render for ControlsView {
                                 click(window, cx);
                             }
                         });
-                    if *primary { button.primary() } else { button }.into_any_element()
+                    button
+                        .text_size(zoom::rems(tokens::list::TEXT_SIZE))
+                        .into_any_element()
                 }
             };
             // Buttons gather at the right of the row, after the options.
@@ -464,15 +485,15 @@ impl Render for ControlsView {
         });
         let header = is_header(&self.items);
         div()
-            .when(header, |row| {
-                row.text_xs().h(zoom::rems(22.)).px(zoom::rems(10.))
-            })
+            .text_size(zoom::rems(tokens::list::TEXT_SIZE))
+            .px(zoom::rems(12.))
+            .when(header, |row| row.h(zoom::rems(30.)))
             .flex()
             .flex_row()
             .flex_wrap()
             .items_center()
-            .gap(zoom::rems(8.))
-            .when(!header, |row| row.px(zoom::rems(8.)).py(zoom::rems(4.)))
+            .gap(zoom::rems(12.))
+            .when(!header, |row| row.pt(zoom::rems(2.)).pb(zoom::rems(10.)))
             .children(items)
     }
 }
@@ -484,6 +505,29 @@ fn is_header(items: &[ControlItem]) -> bool {
         && items
             .iter()
             .all(|item| item.plain_label() || item.is_icon_button())
+}
+
+/// The main action of a row: the theme's primary button colors, faded and
+/// inert while `disabled`.
+fn primary_button(index: usize, label: &str, disabled: bool, cx: &App) -> Stateful<Div> {
+    let theme = theme(cx);
+    let hover = theme.paint_color(color::BUTTON_PRIMARY_HOVER_BACKGROUND);
+    div()
+        .id(("control", index))
+        .h(zoom::rems(26.))
+        .px(zoom::rems(14.))
+        .flex()
+        .items_center()
+        .gap(zoom::rems(6.))
+        .rounded(zoom::rems(5.))
+        .bg(theme.paint_color(color::BUTTON_PRIMARY_BACKGROUND))
+        .text_color(theme.paint_color(color::BUTTON_PRIMARY_FOREGROUND))
+        .font_weight(FontWeight::MEDIUM)
+        .child(label.to_owned())
+        .when(disabled, |button| button.opacity(0.5))
+        .when(!disabled, |button| {
+            button.cursor_pointer().hover(|style| style.bg(hover))
+        })
 }
 
 /// A toolbar-style button showing `icon`, or a spinner once `started`.

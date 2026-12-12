@@ -45,7 +45,11 @@ impl EditorView {
         let scope = editor.settings_scope(self.model.read(cx), cx);
         let font_settings = settings::font_settings(&scope, cx);
         let font = crate::app::typography::font(&font_settings);
-        let font_size = settings::font_size(&scope, cx) * crate::app::zoom::factor(cx);
+        let font_size = if self.rendering.framed {
+            crate::app::tokens::chrome::FRAMED_TEXT_SIZE
+        } else {
+            settings::font_size(&scope, cx)
+        } * crate::app::zoom::factor(cx);
         let text = cx.text_system().clone();
         crate::app::typography::report_missing_family("editor", &font_settings, &text, cx);
         let text = &text;

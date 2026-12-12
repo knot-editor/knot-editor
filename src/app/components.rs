@@ -27,6 +27,10 @@ component_colors! {
     accent_foreground = color::TEXT;
     background = color::BACKGROUND;
     border = color::BORDER;
+    button_primary = color::BUTTON_PRIMARY_BACKGROUND;
+    button_primary_active = color::BUTTON_PRIMARY_HOVER_BACKGROUND;
+    button_primary_foreground = color::BUTTON_PRIMARY_FOREGROUND;
+    button_primary_hover = color::BUTTON_PRIMARY_HOVER_BACKGROUND;
     caret = color::EDITOR_CURSOR;
     danger = color::ERROR;
     drop_target = color::DROP_TARGET_BACKGROUND;
