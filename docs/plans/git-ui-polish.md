@@ -59,8 +59,6 @@ and [semantic UI](../architecture/semantic-ui.md).
 
 ## Deferred decisions
 
-- The fix for slow detection of outside commits, until checkpoint 6 finds the
-  cause.
 - The exact controls styling, until the screenshots of checkpoint 5.
 
 ## Checkpoints
@@ -197,28 +195,9 @@ the color-literal test in `theme.rs`; see
 Tool window header buttons are now toolbar buttons (22px, 2px apart). Painted
 tints in the editor and terminal stay beside their painting code.
 
-### 6. Investigate slow detection of outside commits 🚧
+### 6. Investigate slow detection of outside commits ✅
 
-Ready for review: the instrumentation (`vcs.debug` setting, `vcs.trace`) and
-the two `watch.rs` tests are in. Both tests pass without a fix, so the cause is
-not reproduced yet; it needs the user's timings from the real app (turn
-`vcs.debug` on, commit from a terminal).
-
-Deliverables: timestamps in the Version Control output (debug-level lines)
-for a watch batch arriving in `@knot/git`, `changed` being called, and the
-status and ref landing in `@knot/vcs`; a `watch.rs` test committing from
-outside while a status pull is in flight, and one committing with a hook that
-edits files. Report the cause and add the fix as a new checkpoint.
-
-Validation: the new `watch.rs` tests, which pass once the fix lands.
-
-Review gate: `just check`; the user commits from a terminal with the output
-open and reads the timings.
-
-**Implementation context:** `extensions/@knot/git/src/watch.ts` (`matters`,
-the listeners, watches ending when the git dir vanishes); pull coalescing in
-`extensions/@knot/vcs/src/status.ts` and `extension.ts`'s `changed`; the
-native watcher's coalescing in `crates/knot-model/src/watch.rs`.
-
-**Model:** Opus — races between watcher batches, coalesced pulls, and
-lifecycle.
+Done: not reproduced, in tests or in the app on a 20,000-file repository with
+a slow hook, so no fix. The `vcs.debug` setting adds timestamped watch and
+status lines to the Version Control output for a future report; see
+[version control](../architecture/version-control.md#git).
