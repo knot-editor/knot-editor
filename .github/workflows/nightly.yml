@@ -118,6 +118,7 @@ jobs:
       contents: write
     outputs:
       sha256: ${{ steps.package.outputs.sha256 }}
+      tag: ${{ steps.publish.outputs.tag }}
     env:
       VERSION: ${{ needs.decide.outputs.version }}
     steps:
@@ -140,6 +141,7 @@ jobs:
           scripts/package-macos-app.sh "$VERSION"
           echo "sha256=$(cut -d' ' -f1 dist/Knot-"$VERSION"-macos-*.zip.sha256)" >> "$GITHUB_OUTPUT"
       - name: Publish prerelease
+        id: publish
         env:
           SHA: ${{ github.sha }}
           PREVIOUS: ${{ needs.decide.outputs.previous }}
@@ -147,6 +149,7 @@ jobs:
           set -euo pipefail
           tag="nightly-${VERSION#nightly.}"
           tag="${tag/./-}"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
           notes="$RUNNER_TEMP/release-notes.md"
           {
             scripts/release-notes.sh "$SHA" "$PREVIOUS"
@@ -164,6 +167,34 @@ jobs:
             while read -r tag; do
               gh release delete "$tag" --cleanup-tag --yes
             done
+
+  windows-build:
+    needs: [decide, release]
+    runs-on: windows-latest
+    timeout-minutes: 90
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.decide.outputs.version }}
+      TAG: ${{ needs.release.outputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      - name: Select Rust toolchain
+        run: rustc --version
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          save-if: false
+      - name: Package
+        shell: pwsh
+        run: scripts/package-windows.ps1 $env:VERSION
+      - name: Upload to the prerelease
+        shell: bash
+        run: gh release upload "$TAG" dist/Knot-"$VERSION"-windows-*.zip dist/Knot-"$VERSION"-windows-*.zip.sha256 --repo "$GITHUB_REPOSITORY"
 
   publish-cask:
     needs: [decide, release]

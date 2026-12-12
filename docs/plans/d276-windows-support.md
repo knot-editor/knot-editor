@@ -112,7 +112,7 @@ spawned by `knot-process` use `CREATE_NO_WINDOW`, since a GUI process has no
 console to share. Its regression test is only meaningful when run from a
 console. See [architecture](../architecture.md#system-map).
 
-### CP9 — Windows nightly build
+### CP9 — Windows nightly build 🚧
 
 **Model:** Sonnet.
 
