@@ -15,8 +15,8 @@ touches.
   APIs; macOS first, with Windows and Linux smoke-checked.
 - [Crate boundaries](decisions/platform.md#crate-boundaries): a compiler-enforced
   gpui-free model, bundled packages in group crates injected into the library.
-- [gpui snapshots and native widgets](decisions/platform.md#gpui-snapshots-and-native-widgets):
-  pinned `gpui-pre` snapshots; Knot paints its own leaf widgets rather than
+- [gpui and native widgets](decisions/platform.md#gpui-and-native-widgets):
+  the official `gpui` crates at pinned versions; Knot paints its own leaf widgets rather than
   use gpui-component, and the keymap matches first.
 - [Views and extension UI](decisions/platform.md#views-and-extension-ui):
   extensions supply semantic data, never rendering callbacks; movement uses

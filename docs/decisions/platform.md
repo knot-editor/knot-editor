@@ -66,12 +66,13 @@ loop; an editor-file rebuild is dominated by the gpui shell and barely moved.
 References: [architecture](../architecture.md#system-map) and
 [development](../development.md).
 
-## gpui snapshots and native widgets
+## gpui and native widgets
 
-Knot depends on `gpui-pre` and `gpui-pre-platform`, weekly crates.io
-snapshots of Zed's gpui, at exact versions upgraded together. Zed's last
-crates.io release, 0.2.2, was a year behind its repository. On Apple M1 Pro
-the port took the full suite from 10.8 s to 10.0 s and the release binary
+Knot depends on the official `gpui` and `gpui_platform` crates from
+crates.io, at exact versions upgraded together. Before gpui moved to its own
+repository, Knot used `gpui-pre`, weekly snapshots of Zed's gpui, because
+Zed's crates.io release was a year behind. On Apple M1 Pro the port to
+`gpui-pre` took the full suite from 10.8 s to 10.0 s and the release binary
 from 91.7 MB to 93.3 MB (+1.7%). Only the `knot-app` binary links the
 platform crate: gpui's macOS constructor scans the executable's directory
 for a bundle, and with `target/debug/deps` full of stale files every linked
@@ -79,7 +80,7 @@ test binary paid for it at load, taking the suite to 105 s.
 
 Knot paints its own leaf widgets (tooltips, buttons, checkboxes, icons, and
 popup menus) from the design system and theme keys, and builds only those it
-uses. gpui-component is rejected: it pins an exact `gpui-pre`, which blocks
+uses. gpui-component is rejected: it pinned an exact `gpui-pre`, which blocked
 moving to the official `gpui` crate; it needs a bridge table from its color
 fields to native keys, whose unmapped fields keep colors no Knot theme sets;
 and Knot used only a handful of its widgets. Its dock, code editor, `Input`,

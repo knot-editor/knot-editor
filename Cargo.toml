@@ -21,10 +21,10 @@ default-members = [
 ]
 resolver = "3"
 
-# gpui-pre and its platform crate are one snapshot; upgrade them together.
+# gpui and its platform crate are released together; upgrade them together.
 [workspace.dependencies]
-gpui = { package = "gpui-pre", version = "=0.3.16", default-features = false, features = ["font-kit", "windows-manifest"] }
-gpui_platform = { package = "gpui-pre-platform", version = "=0.3.16", default-features = false, features = ["font-kit"] }
+gpui = { version = "=0.3.0", default-features = false, features = ["font-kit", "windows-manifest"] }
+gpui_platform = { version = "=0.3.0", default-features = false, features = ["font-kit"] }
 anyhow = "1"
 core-foundation = "0.10.1"
 core-foundation-sys = "0.8"
@@ -163,7 +163,7 @@ opt-level = 3
 
 # Tests draw every dirty window after each update, and unoptimized layout and
 # painting dominate product tests and the debug app.
-[profile.dev.package.gpui-pre]
+[profile.dev.package.gpui]
 opt-level = 3
 
 [profile.dev.package.taffy]

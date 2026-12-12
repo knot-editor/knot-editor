@@ -81,9 +81,9 @@ gpui-component's bindings ([commands](../architecture/commands.md)).
 
 Done: gpui-component and its theme bridge are gone; leaf widgets are
 described in [semantic UI](../architecture/semantic-ui.md), and the rationale
-in [platform](../decisions/platform.md#gpui-snapshots-and-native-widgets).
+in [platform](../decisions/platform.md#gpui-and-native-widgets).
 
-### CP6a — Swap gpui-pre for official gpui
+### CP6a — Swap gpui-pre for official gpui 🚧
 
 Deliverables: `gpui`/`gpui_platform` 0.3.0 from crates.io replace
 `gpui-pre`/`gpui-pre-platform`; API drift is fixed; the dev-profile override
