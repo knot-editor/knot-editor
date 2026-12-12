@@ -1721,7 +1721,7 @@ declare module "knot" {
     | "ViewNotFound" | "ViewIdInUse" | "InvalidViewId" | "EmptyCenterInUse"
     | "ViewRegistrationNotFound" | "ContentKindMismatch" | "TreeItemNotFound"
     | "ProviderRegistrationNotFound"
-    | "ContractNotFound" | "ContractViolation" | "PersistKeyInUse"
+    | "ContractNotFound" | "PackageNotInstalled" | "ContractViolation" | "PersistKeyInUse"
     | "CommandNameInUse" | "CommandNotFound"
     | "InvalidUri" | "DocumentNotFound" | "DocumentUnsaved" | "OperationInProgress" | "PersistenceFailed" | "ResourceNotFound" | "ResourceWrongKind" | "ResourceAlreadyExists" | "InvalidUtf8" | "ProviderFailure" | "StorageUnavailable"
     | "CaptureNotFound" | "RecoveryUnavailable" | "SessionConflict"

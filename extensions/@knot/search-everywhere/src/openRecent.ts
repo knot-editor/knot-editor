@@ -40,7 +40,8 @@ function rowsOf(uri: string, roots: readonly string[], labelled: boolean, badge:
 
 /** Whether `error` says no package serves `@knot/projects`: it is not installed, or has no provider. */
 function isAbsent(error: unknown): boolean {
-  return (error as { code?: string }).code === "ContractNotFound" || (error as Error).message.includes("is not installed");
+  const code = (error as { code?: string }).code;
+  return code === "ContractNotFound" || code === "PackageNotInstalled";
 }
 
 /** The badge of the project owning each file, or none without `@knot/projects`. */

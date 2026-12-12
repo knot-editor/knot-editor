@@ -543,7 +543,12 @@ fn import_optional_contract(
     referrer: &str,
 ) -> Result<v8::Global<v8::Value>, v8::Global<v8::Value>> {
     let contract = optional_contract_url(&state.modules.lock().unwrap(), request, referrer)
-        .map_err(|message| type_error(scope, &message))?;
+        .map_err(|error| match error {
+            OptionalImportError::NotInstalled(message) => {
+                coded_error(scope, "PackageNotInstalled", &message)
+            }
+            OptionalImportError::Unavailable(message) => type_error(scope, &message),
+        })?;
     v8::tc_scope!(let try_catch, scope);
     let (module_count, resolution_count) = {
         let modules = state.modules.lock().unwrap();
@@ -599,13 +604,21 @@ fn import_optional_contract(
     }
 }
 
+/// Why `import(request)` of an optional dependency cannot resolve.
+enum OptionalImportError {
+    /// The package is declared optional but not installed.
+    NotInstalled(String),
+    /// `import()` is not available for the specifier.
+    Unavailable(String),
+}
+
 /// The contract module URL `import(request)` resolves to from a module of the
 /// package at `referrer`, or why it cannot be imported.
 fn optional_contract_url(
     registry: &ModuleRegistry,
     request: &str,
     referrer: &str,
-) -> Result<String, String> {
+) -> Result<String, OptionalImportError> {
     let own_module = registry.package.is_some()
         && registry
             .package_root
@@ -625,13 +638,33 @@ fn optional_contract_url(
         return Ok(contract.to_owned());
     }
     if own_module && registry.absent.iter().any(|package| &**package == request) {
-        return Err(format!(
-            "optional package {request} is not installed or publishes no contract module to import"
-        ));
+        return Err(OptionalImportError::NotInstalled(format!(
+            "optional package {request} is not installed"
+        )));
     }
-    Err(format!(
+    Err(OptionalImportError::Unavailable(format!(
         "import() is available only for a package's optional dependencies: {request}"
-    ))
+    )))
+}
+
+/// An error with a stable host failure `code`, as host operations reject with.
+fn coded_error(
+    scope: &mut v8::PinScope<'_, '_>,
+    code: &str,
+    message: &str,
+) -> v8::Global<v8::Value> {
+    let message = v8::String::new(scope, message).unwrap_or_else(|| v8::String::empty(scope));
+    let error = v8::Exception::error(scope, message);
+    if let Some(object) = error.to_object(scope) {
+        for (key, value) in [("name", "KnotHostError"), ("code", code)] {
+            if let (Some(key), Some(value)) =
+                (v8::String::new(scope, key), v8::String::new(scope, value))
+            {
+                object.set(scope, key.into(), value.into());
+            }
+        }
+    }
+    v8::Global::new(scope, error)
 }
 
 fn type_error(scope: &mut v8::PinScope<'_, '_>, message: &str) -> v8::Global<v8::Value> {

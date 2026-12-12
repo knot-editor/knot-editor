@@ -643,7 +643,7 @@ fn import_rejects_absent_optional_dependencies_and_other_specifiers() {
                       try {
                         await import(specifier);
                       } catch (error) {
-                        return String(error.message);
+                        return `${error.code}: ${error.message}`;
                       }
                       throw new Error(`import(${specifier}) resolved`);
                     };
@@ -651,7 +651,7 @@ fn import_rejects_absent_optional_dependencies_and_other_specifiers() {
                       const message = await reason(specifier);
                       if (!message.includes(text)) throw new Error(`${specifier}: ${message}`);
                     };
-                    await expect("@example/absent", "optional package @example/absent is not installed");
+                    await expect("@example/absent", "PackageNotInstalled: optional package @example/absent is not installed");
                     const only = "import() is available only for a package's optional dependencies";
                     await expect("@example/required", only);
                     await expect("@example/other", only);

@@ -319,6 +319,8 @@ pub enum TransportError {
     Cancelled,
     #[error(code = "UnsupportedOperation", message = "UnsupportedOperation")]
     UnsupportedOperation,
+    #[error(code = "PackageNotInstalled", message = "PackageNotInstalled")]
+    PackageNotInstalled,
 }
 
 /// Shared typed call contract for native host operations and commands.

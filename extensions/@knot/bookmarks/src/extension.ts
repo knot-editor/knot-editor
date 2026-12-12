@@ -363,7 +363,7 @@ async function badgesOf(currentUri: string | null, roots: readonly string[]): Pr
     const owners = await (await projects.client()).owners(uris);
     return new Map(uris.flatMap((uri, index) => (owners[index] === null || owners[index] === undefined ? [] : [[uri, owners[index]!.badge] as const])));
   } catch (error) {
-    if (code(error) === "ContractNotFound" || String((error as Error).message).includes("is not installed")) return new Map();
+    if (code(error) === "ContractNotFound" || code(error) === "PackageNotInstalled") return new Map();
     throw error;
   }
 }

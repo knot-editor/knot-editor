@@ -758,8 +758,8 @@ export async function bookmarked<T>(call: (client: Awaited<ReturnType<typeof boo
     const { bookmarks } = await import("@knot/bookmarks");
     return await call(await bookmarks.client());
   } catch (error) {
-    const { code, message } = error as { code?: string; message?: string };
-    if (code === "ContractNotFound" || message?.includes("is not installed")) return none;
+    const code = (error as { code?: string }).code;
+    if (code === "ContractNotFound" || code === "PackageNotInstalled") return none;
     throw error;
   }
 }

@@ -57,7 +57,7 @@ discovered is ignored. Cycle detection counts optional edges, and Restart
 Extension checks only `requires`. A package reaches an optional dependency's
 contract module with `await import("<package>")`, the only use of `import()`
 an extension may make: it resolves to the contract module namespace of an
-installed dependency and rejects when the package is not installed, and
+installed dependency and rejects `PackageNotInstalled` when the package is not installed, and
 `client()` rejects `ContractNotFound` while no provider serves. A static import
 of an optional package, installed or not, fails to load.
 
