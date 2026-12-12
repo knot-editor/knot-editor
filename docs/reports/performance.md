@@ -136,6 +136,11 @@ The first frame drawn after the key holds the edit. Knot's remaining
 Later redraws of the same revision come from breadcrumbs (~180 ms), the
 Outline (~240 ms), and the window title (~1.3 s).
 
+On the official `gpui` 0.3.0 (release build, built-in 120 Hz display,
+20 presses after 6 warmup), the macOS platform paces frames with a
+`CADisplayLink` and Knot's typing median is 23.5 ms (p95 35.7 ms): the
+`CAMetalDisplayLink` delay above is gone.
+
 ## Large files
 
 The fixtures from `cargo run --release -p knot-model --example perf_fixtures -- <dir>`: the 10 MB and 100 MB generated Rust

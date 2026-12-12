@@ -71,9 +71,11 @@ References: [architecture](../architecture.md#system-map) and
 Knot depends on the official `gpui` and `gpui_platform` crates from
 crates.io, at exact versions upgraded together. Before gpui moved to its own
 repository, Knot used `gpui-pre`, weekly snapshots of Zed's gpui, because
-Zed's crates.io release was a year behind. On Apple M1 Pro the port to
-`gpui-pre` took the full suite from 10.8 s to 10.0 s and the release binary
-from 91.7 MB to 93.3 MB (+1.7%). Only the `knot-app` binary links the
+Zed's crates.io release was a year behind. On Apple M1 Pro the swap to the official crates left the full suite at 30.4 s
+(30.4 s before) and the release binary at 145.9 MB with debug info (+0.02%).
+The official macOS platform presents through a `CADisplayLink`, which removed
+the 30 ms presentation delay of `gpui-pre`'s `CAMetalDisplayLink`
+([report](../reports/performance.md#where-knots-typing-time-goes)). Only the `knot-app` binary links the
 platform crate: gpui's macOS constructor scans the executable's directory
 for a bundle, and with `target/debug/deps` full of stale files every linked
 test binary paid for it at load, taking the suite to 105 s.

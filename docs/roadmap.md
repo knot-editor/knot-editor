@@ -70,17 +70,6 @@ hold the analyses that support some items.
     and CI never runs it. Do it before Knot is offered to Windows users: make the
     suite pass and run it nightly. [Plan](plans/d276-windows-support.md).
 
-- **D274 — Present typed frames without the display link's delay**
-  - Depends on: none
-  - Description: On macOS 14 and later gpui-pre presents through a
-    `CAMetalDisplayLink`, which shows a frame about 30 ms after its commit
-    whenever the window drew in the last ~150 ms (always, while typing),
-    against 10–13 ms through its `CVDisplayLink` path. That is about 17 ms
-    of Knot's typing latency, and gpui-pre's own `input` example shows it
-    too ([report](reports/performance.md#where-knots-typing-time-goes)).
-    Report it upstream with those numbers and adopt the fix with the next
-    gpui-pre upgrade; Knot carries no gpui-pre patch.
-
 - **D265 — Faster highlighting of a minified file**
   - Depends on: none
   - Description: The 5 MB single-line fixture from `cargo run --release -p knot-model --example perf_fixtures -- <dir>`
