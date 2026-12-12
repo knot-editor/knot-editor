@@ -210,6 +210,25 @@ pub(crate) mod popup {
     pub(crate) const GAP: f32 = space::XXS;
 }
 
+/// A popup menu: a card of rows in groups.
+pub(crate) mod menu {
+    use super::{radius, size, space, text};
+
+    pub(crate) const PADDING: f32 = space::XS;
+    /// The space between rows.
+    pub(crate) const GAP: f32 = space::XXS;
+    pub(crate) const RADIUS: f32 = radius::MD;
+    pub(crate) const MIN_WIDTH: f32 = 128.;
+    pub(crate) const MAX_WIDTH: f32 = 500.;
+    pub(crate) const TEXT_SIZE: f32 = text::UI;
+    pub(crate) const ROW_HEIGHT: f32 = size::CONTROL_HEIGHT;
+    pub(crate) const ROW_PADDING_X: f32 = space::MD;
+    pub(crate) const ROW_RADIUS: f32 = radius::MD;
+    /// The line between groups, which spans the card's padding.
+    pub(crate) const SEPARATOR: f32 = 2.;
+    pub(crate) const SEPARATOR_MARGIN_Y: f32 = space::XXS;
+}
+
 /// A text field among controls: a framed editor.
 pub(crate) mod text_field {
     use super::{radius, space};

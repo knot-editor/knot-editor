@@ -116,11 +116,14 @@ handles its own keys, such as a tree's arrows, the palette's Enter, or a
 terminal's bytes, and a key that surface ignores becomes typed text, as if
 unbound. While a context menu is open the window's focus layer is `Popup`:
 the router still matches first, so global and extension bindings win, and a
-key it leaves goes on to gpui's dispatch, where the menu's own bindings
-run. Every native context menu (the tree's row menu, the stripe button
-menu, and the tab and content menus) goes through one helper, `src/app/context_menu.rs`, which builds the
-gpui-component menu, takes focus, and reports dismissal or blur; the window
-ends the layer then and refocuses the active surface. A sequence that stops matching runs its longest bound prefix, or
+key it leaves goes to the menu. The stripe button menu is Knot's own
+`src/app/popup_menu.rs`, to which the window hands the key: Up and Down move
+over the enabled rows, Enter runs one, and Escape closes it. The tree's row
+menu and the tab and content menus go through `src/app/context_menu.rs`,
+which builds a gpui-component menu whose own bindings take the key through
+gpui's dispatch. Either menu takes focus and reports dismissal, a click
+outside, or blur; the window ends the layer then and refocuses the active
+surface. A sequence that stops matching runs its longest bound prefix, or
 delivers its first key natively, and routes the rest again, and a pending
 sequence flushes the same way after one second or ends when focus moves. Keys
 typed in the palette or a transient interaction skip the router and go to

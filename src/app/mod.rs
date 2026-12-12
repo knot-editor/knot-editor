@@ -36,6 +36,7 @@ mod personal_config;
 mod personal_config_error;
 mod picker;
 mod picker_queries;
+mod popup_menu;
 mod prepaint;
 mod product;
 mod shell_command;

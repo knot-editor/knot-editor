@@ -64,7 +64,7 @@ Lucide glyphs it uses under `assets/icons` and serves them from
 `src/app/assets.rs`; gpui-kit-assets is gone. An extension's `lucide:` name
 must be in that set ([semantic UI](../architecture/semantic-ui.md#themes-and-color-keys)).
 
-### CP4a — Native popup menu, on the stripes menu
+### CP4a — Native popup menu, on the stripes menu 🚧
 
 Deliverables: a Knot popup menu entity. It has rows (icon, label, key caps,
 disabled, busy), separators between groups, hover and keyboard selection,
@@ -83,6 +83,11 @@ mouse and the keys, activate, and dismiss.
 key handling; reuse `MenuRow`'s rendering from `src/app/context_menu.rs`.
 
 **Model:** Opus. Focus, blur, and key-routing lifecycle.
+
+Scope decision: "bound in the popup layer" is the window's `Focus::Popup`
+delivery (`deliver_key`), which hands the keys the keymap leaves to the open
+menu; there are no new keymap commands. The More tool windows menu now uses
+`MenuRow`, so it is as wide as the other stripe menu.
 
 ### CP4b — Context menus on the native menu
 

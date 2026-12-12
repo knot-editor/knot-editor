@@ -8,7 +8,7 @@
 //! dispatch, where the menu's own actions run.
 
 use gpui::{
-    Context, DismissEvent, Entity, FocusHandle, Focusable as _, InteractiveElement as _,
+    App, Context, DismissEvent, Div, Entity, FocusHandle, Focusable as _, InteractiveElement as _,
     IntoElement, ParentElement as _, Pixels, Point, SharedString, Styled as _, Subscription,
     Window, anchored, deferred, div, prelude::FluentBuilder as _, px,
 };
@@ -23,6 +23,7 @@ use crate::app::zoom;
 
 /// One row of a menu: an icon, a label, and the key caps of the command's
 /// binding at the right edge.
+#[derive(Clone)]
 pub(crate) struct MenuRow {
     /// Whether the menu draws an icon gutter. A menu without one skips it,
     /// whatever icons its commands have.
@@ -36,52 +37,46 @@ pub(crate) struct MenuRow {
 }
 
 impl MenuRow {
-    /// The row as a menu item that runs nothing yet. A disabled row is muted.
-    /// Tests find its icon as `menu-icon-{title}` and its key caps as
-    /// `menu-keycap-{title}-{n}`.
+    /// The row as a menu item that runs nothing yet.
     pub(crate) fn item(self) -> PopupMenuItem {
-        let Self {
-            icons,
-            icon: icon_name,
-            title,
-            keys,
-            disabled,
-            busy,
-        } = self;
-        let title = SharedString::from(title);
-        PopupMenuItem::element(move |_, cx| {
-            let icon = match &icon_name {
-                _ if !icons => None,
-                _ if busy => Some(Spinner.into_any_element()),
-                Some(name) => Some(AppIcon::new(icon_definition(name, cx)).into_any_element()),
-                None => Some(AppIcon::blank().into_any_element()),
-            };
-            let selector = title.to_string();
-            div()
-                .flex()
-                .flex_row()
-                .items_center()
-                .gap(zoom::rems(design_system::space::MD))
-                .w_full()
-                .min_w(zoom::rems(design_system::popup::CONTEXT_MENU_MIN_WIDTH))
-                .when(disabled, |row| {
-                    row.text_color(theme(cx).paint_color(color::TEXT_MUTED))
-                })
-                .children(icon.map(|icon| {
-                    div()
-                        .debug_selector({
-                            let selector = selector.clone();
-                            move || format!("menu-icon-{selector}")
-                        })
-                        .child(icon)
-                }))
-                .child(div().flex_1().child(title.clone()))
-                .children(
-                    keys.as_deref()
-                        .map(|keys| keycap_row(keys, Some(format!("menu-keycap-{selector}")), cx)),
-                )
-        })
-        .disabled(disabled)
+        let disabled = self.disabled;
+        PopupMenuItem::element(move |_, cx| self.content(cx)).disabled(disabled)
+    }
+
+    /// The row's content. A disabled row is muted. Tests find its icon as
+    /// `menu-icon-{title}` and its key caps as `menu-keycap-{title}-{n}`.
+    pub(crate) fn content(&self, cx: &App) -> Div {
+        let icon = match &self.icon {
+            _ if !self.icons => None,
+            _ if self.busy => Some(Spinner.into_any_element()),
+            Some(name) => Some(AppIcon::new(icon_definition(name, cx)).into_any_element()),
+            None => Some(AppIcon::blank().into_any_element()),
+        };
+        let selector = self.title.clone();
+        div()
+            .flex()
+            .flex_row()
+            .items_center()
+            .gap(zoom::rems(design_system::space::MD))
+            .w_full()
+            .min_w(zoom::rems(design_system::popup::CONTEXT_MENU_MIN_WIDTH))
+            .when(self.disabled, |row| {
+                row.text_color(theme(cx).paint_color(color::TEXT_MUTED))
+            })
+            .children(icon.map(|icon| {
+                div()
+                    .debug_selector({
+                        let selector = selector.clone();
+                        move || format!("menu-icon-{selector}")
+                    })
+                    .child(icon)
+            }))
+            .child(div().flex_1().child(SharedString::from(self.title.clone())))
+            .children(
+                self.keys
+                    .as_deref()
+                    .map(|keys| keycap_row(keys, Some(format!("menu-keycap-{selector}")), cx)),
+            )
     }
 }
 

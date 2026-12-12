@@ -2,13 +2,13 @@
 //! window, grouped by the slot it sits in.
 
 use super::*;
-use crate::app::context_menu::{ContextMenu, MenuRow};
+use crate::app::context_menu::MenuRow;
 use crate::app::convert::ThemePaint as _;
 use crate::app::design_system;
+use crate::app::popup_menu::{MenuEntry, PopupMenu};
 use crate::app::theme::{chrome, color, theme};
 use crate::app::workbench::{Slot, StripeClick, Stripes, ToolBadge};
 use crate::app::zoom;
-use gpui_component::menu::PopupMenuItem;
 use knot_model::icons::IconDefinition;
 use knot_model::workbench::TabKind;
 
@@ -410,71 +410,40 @@ impl KnotWindow {
             })
             .flatten();
         let window = cx.entity().downgrade();
-        let menu = ContextMenu::open(
+        let mut first = Vec::new();
+        if with_hide && visible {
+            first.push(window_row(&window, "Hide".into(), move |this, cx| {
+                this.click_stripe_button(id, cx)
+            }));
+        }
+        if let Some((pane, tab)) = terminal {
+            first.push(window_row(
+                &window,
+                "Move to Editor".into(),
+                move |this, cx| {
+                    let _ = this.move_tab_to_area(pane, tab, Area::Center, cx);
+                },
+            ));
+        }
+        let moves = Slot::ALL
+            .into_iter()
+            .filter(|slot| *slot != current)
+            .map(|slot| {
+                window_row(
+                    &window,
+                    format!("Move to {}", slot_name(slot)),
+                    move |this, cx| this.move_tool_to_slot(id, slot, cx),
+                )
+            })
+            .collect();
+        let remove = window_row(&window, "Remove from Sidebar".into(), move |this, cx| {
+            this.remove_tool_from_sidebar(id, cx)
+        });
+        let menu = PopupMenu::open(
             native_window,
             cx,
             position,
-            None,
-            move |menu| {
-                let row = |title: String| {
-                    MenuRow {
-                        icons: false,
-                        icon: None,
-                        title,
-                        keys: None,
-                        disabled: false,
-                        busy: false,
-                    }
-                    .item()
-                };
-                // Groups of rows, separated in the menu.
-                let mut groups: Vec<Vec<PopupMenuItem>> = Vec::new();
-                let mut first = Vec::new();
-                if with_hide && visible {
-                    let window = window.clone();
-                    first.push(row("Hide".into()).on_click(move |_, _, cx| {
-                        let _ = window.update(cx, |this, cx| this.click_stripe_button(id, cx));
-                    }));
-                }
-                if let Some((pane, tab)) = terminal {
-                    let window = window.clone();
-                    first.push(row("Move to Editor".into()).on_click(move |_, _, cx| {
-                        let _ = window.update(cx, |this, cx| {
-                            let _ = this.move_tab_to_area(pane, tab, Area::Center, cx);
-                        });
-                    }));
-                }
-                groups.push(first);
-                groups.push(
-                    Slot::ALL
-                        .into_iter()
-                        .filter(|slot| *slot != current)
-                        .map(|slot| {
-                            let window = window.clone();
-                            row(format!("Move to {}", slot_name(slot))).on_click(move |_, _, cx| {
-                                let _ = window
-                                    .update(cx, |this, cx| this.move_tool_to_slot(id, slot, cx));
-                            })
-                        })
-                        .collect(),
-                );
-                let window = window.clone();
-                groups.push(vec![row("Remove from Sidebar".into()).on_click(
-                    move |_, _, cx| {
-                        let _ = window.update(cx, |this, cx| this.remove_tool_from_sidebar(id, cx));
-                    },
-                )]);
-                let mut menu = menu;
-                let mut separate = false;
-                for group in groups.into_iter().filter(|group| !group.is_empty()) {
-                    if separate {
-                        menu = menu.separator();
-                    }
-                    separate = true;
-                    menu = group.into_iter().fold(menu, |menu, item| menu.item(item));
-                }
-                menu
-            },
+            vec![first, moves, vec![remove]],
             Self::close_stripe_menu,
         );
         self.stripe_menu = Some(menu);
@@ -491,19 +460,19 @@ impl KnotWindow {
         cx: &mut Context<Self>,
     ) {
         let window = cx.entity().downgrade();
-        let menu = ContextMenu::open(
+        let rows = tools
+            .into_iter()
+            .map(|(id, title)| {
+                window_row(&window, title, move |this, cx| {
+                    this.restore_tool_to_sidebar(id, cx)
+                })
+            })
+            .collect();
+        let menu = PopupMenu::open(
             native_window,
             cx,
             position,
-            None,
-            move |menu| {
-                tools.iter().fold(menu, |menu, (id, title)| {
-                    let (window, id) = (window.clone(), *id);
-                    menu.item(PopupMenuItem::new(title.clone()).on_click(move |_, _, cx| {
-                        let _ = window.update(cx, |this, cx| this.restore_tool_to_sidebar(id, cx));
-                    }))
-                })
-            },
+            vec![rows],
             Self::close_stripe_menu,
         );
         self.stripe_menu = Some(menu);
@@ -517,6 +486,26 @@ impl KnotWindow {
             cx.notify();
         }
     }
+}
+
+/// A menu row with only a title, which runs `action` on `window`.
+fn window_row(
+    window: &WeakEntity<KnotWindow>,
+    title: String,
+    action: impl Fn(&mut KnotWindow, &mut Context<KnotWindow>) + 'static,
+) -> MenuEntry {
+    let window = window.clone();
+    let row = MenuRow {
+        icons: false,
+        icon: None,
+        title,
+        keys: None,
+        disabled: false,
+        busy: false,
+    };
+    MenuEntry::new(row, move |cx| {
+        let _ = window.update(cx, &action);
+    })
 }
 
 /// How the menus name a slot.

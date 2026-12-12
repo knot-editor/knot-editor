@@ -4,8 +4,8 @@
 //! unfinished key-invoked extension command, and otherwise routes it
 //! through its `KeyRouter` against the focused view's kind and live key
 //! contexts while the workbench has focus. A key the keymap does not claim
-//! goes to the surface with Knot-side focus, unless a gpui-component popup
-//! holds focus and takes it through gpui's dispatch; a key the surface
+//! goes to the surface with Knot-side focus: an open stripe menu takes it,
+//! and any other popup through gpui's dispatch; a key the surface
 //! ignores becomes typed text, as if no binding existed; the keys of a sequence that
 //! stops matching are delivered that way after the fact.
 
@@ -150,9 +150,10 @@ impl KnotWindow {
         {
             return true;
         }
-        // An open context menu takes the key through gpui's dispatch.
+        // A popup other than a stripe menu takes the key through gpui's
+        // dispatch.
         if self.focus == Focus::Popup {
-            return false;
+            return self.deliver_key(&keystroke, cx);
         }
         let escape = keystroke.key == "escape" && !keystroke.modifiers.modified();
         let in_tool = escape && self.focus == Focus::Workbench && self.focused_tool_view(cx);
@@ -330,7 +331,10 @@ impl KnotWindow {
                 };
                 picker.update(cx, |picker, cx| picker.key_down(keystroke, cx))
             }
-            Focus::Popup => false,
+            Focus::Popup => self
+                .stripe_menu
+                .as_ref()
+                .is_some_and(|menu| menu.key_down(keystroke, cx)),
             Focus::Transient => match self
                 .transient
                 .as_ref()

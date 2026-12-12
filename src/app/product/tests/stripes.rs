@@ -273,4 +273,21 @@ await workbench.registerView({
     let mut visual = VisualTestContext::from_window(native_window, cx);
     assert!(visual.debug_bounds("stripe-button-example.notes").is_some());
     assert!(visual.debug_bounds("stripe-more").is_none());
+
+    // The window hands the menu the keys the keymap leaves: Down selects
+    // Hide, and Enter runs it and closes the menu.
+    let at = visual
+        .debug_bounds("stripe-button-example.notes")
+        .unwrap()
+        .center();
+    visual.simulate_mouse_down(at, MouseButton::Right, Modifiers::default());
+    settle(&mut visual);
+    drop(visual);
+    cx.simulate_keystrokes(native_window, "down enter");
+    settle(cx);
+    assert!(!shown(cx)[1]);
+    window.read_with(cx, |window, _| {
+        assert!(window.stripe_menu.is_none());
+        assert_eq!(window.focus, Focus::Workbench);
+    });
 }

@@ -770,8 +770,8 @@ pub(crate) struct KnotWindow {
     tab_drag: std::rc::Rc<RefCell<tab_drag::TabDragState>>,
     dock_resize: Option<DockResizeDrag>,
     slot_resize: Option<SlotResizeDrag>,
-    /// The open right-click menu of a tool stripe button.
-    stripe_menu: Option<crate::app::context_menu::ContextMenu>,
+    /// The open menu of a tool stripe button or tool window header.
+    stripe_menu: Option<crate::app::popup_menu::PopupMenu>,
     /// The open right-click menu of a tab header.
     surface_menu: Option<crate::app::context_menu::ContextMenu>,
     /// The open dropdown of a breadcrumb segment.
