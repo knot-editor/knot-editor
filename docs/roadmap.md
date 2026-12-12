@@ -28,7 +28,6 @@ point.
 
 ## Next up
 
-- D278 — Optional dependencies that are not installed
 - D276 — Windows test parity
 - docs/plans/dependency-update.md
 - D021 — Web view surface for packages.
@@ -675,21 +674,6 @@ Kakoune mode could use them too. The
 
 Items worth having that no current workflow needs. They follow the same shape
 and may move into a section above when daily use asks for them.
-
-- **D278 — Optional dependencies that are not installed** 🚧
-  - Depends on: none
-  - Description: An installed package that imports an optional dependency
-    which is not installed fails to load, since a static import cannot link
-    without the provider's contract module. Do it when a third-party package
-    needs an optional dependency on another installed package: let a package
-    `import()` an optional dependency's contract module, resolving when the
-    provider is discovered and rejecting when it is not. Today a package whose
-    optional dependency is not installed cannot be loaded, which also forces
-    every test that picks packages by hand to install the optional
-    dependencies of the ones it loads (`@knot/search-everywhere` and
-    `@knot/projects` on `@knot/welcome`, `@knot/vim` on `@knot/search-everywhere`); those test
-    package lists should drop the extra packages once this lands.
-    [Plan](plans/d278-optional-dependencies.md).
 
 - **D276 — Web views in tool windows without per-window wiring**
   - Depends on: D021
