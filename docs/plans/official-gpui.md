@@ -61,8 +61,8 @@ Validation: the existing `view_controls` tests stay green.
 Review gate: `just check`; the commit panel (primary button, amend
 checkbox) and any package view using controls.
 
-Progress: the checkbox is native (`design_system::checkbox`), pending
-review; buttons follow.
+Progress: the checkbox is native and approved (`design_system::checkbox`);
+buttons remain.
 
 **Implementation context:** `src/app/view_controls.rs`;
 `button.primary.*` theme keys; 5b control tokens.
