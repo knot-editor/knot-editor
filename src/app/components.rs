@@ -40,6 +40,10 @@ component_colors! {
     overlay = color::SCRIM;
     popover = color::POPOVER_BACKGROUND;
     popover_foreground = color::TEXT;
+    primary = color::BUTTON_PRIMARY_BACKGROUND;
+    primary_active = color::BUTTON_PRIMARY_HOVER_BACKGROUND;
+    primary_foreground = color::BUTTON_PRIMARY_FOREGROUND;
+    primary_hover = color::BUTTON_PRIMARY_HOVER_BACKGROUND;
     scrollbar_thumb = color::SCROLLBAR_THUMB;
     secondary = color::BUTTON_BACKGROUND;
     secondary_foreground = color::TEXT;

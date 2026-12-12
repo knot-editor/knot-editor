@@ -763,6 +763,12 @@ declare module "knot" {
     readonly "button.background"?: string;
     /** An inline action button under the pointer. */
     readonly "button.hover.background"?: string;
+    /** The main action button, and checked checkboxes. */
+    readonly "button.primary.background"?: string;
+    /** The label of the main action button. */
+    readonly "button.primary.foreground"?: string;
+    /** The main action button under the pointer. */
+    readonly "button.primary.hover.background"?: string;
     /** The cards of the center and the docks. */
     readonly "card.background"?: string;
     /** The outline of the focused pane. */

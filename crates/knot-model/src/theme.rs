@@ -228,6 +228,9 @@ native_colors! {
     BREADCRUMBS_HOVER_BACKGROUND = "breadcrumbs.hover.background", "The breadcrumb segment under the pointer.", Key(LIST_HOVER_BACKGROUND), Key(LIST_HOVER_BACKGROUND);
     BUTTON_BACKGROUND = "button.background", "Inline action buttons.", Rgb(0x393b40), Rgb(0xebecf0);
     BUTTON_HOVER_BACKGROUND = "button.hover.background", "An inline action button under the pointer.", Rgb(0x43454a), Rgb(0xdfe1e5);
+    BUTTON_PRIMARY_BACKGROUND = "button.primary.background", "The main action button, and checked checkboxes.", Key(BORDER_HOVER), Key(BORDER_HOVER);
+    BUTTON_PRIMARY_FOREGROUND = "button.primary.foreground", "The label of the main action button.", Rgb(0xffffff), Rgb(0xffffff);
+    BUTTON_PRIMARY_HOVER_BACKGROUND = "button.primary.hover.background", "The main action button under the pointer.", Key(TEXT_ACCENT), Key(TEXT_ACCENT);
     DIFF_ADDED = "diff.added", "Lines a text added, in the gutter and in diffs.", Key(SUCCESS), Key(SUCCESS);
     DIFF_ADDED_INLINE = "diff.added.inline", "Words a diff view's modified side changed within a line, over the line band.", Rgba(0x4caf5060), Rgba(0x4caf5070);
     DIFF_ADDED_BACKGROUND = "diff.added.background", "Lines a diff view's other side lacks, behind the text.", Rgba(0x4caf5030), Rgba(0x4caf5038);

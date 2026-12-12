@@ -2495,6 +2495,7 @@ export const CAPTURE_NAMES: readonly string[] = [
 /** The color keys native code defines, as the native table lists them. */
 export const NATIVE_COLOR_KEYS: readonly string[] = [
   "background", "border", "border.hover", "breadcrumbs.active.foreground", "breadcrumbs.background", "breadcrumbs.foreground", "breadcrumbs.hover.background", "button.background", "button.hover.background",
+  "button.primary.background", "button.primary.foreground", "button.primary.hover.background",
   "card.background", "card.focusedBorder", "diff.added", "diff.added.background",
   "diff.added.inline", "diff.modified", "diff.modified.background", "diff.removed", "diff.removed.background",
   "diff.removed.inline", "dropTarget.background", "editor.background", "editor.bar.background", "editor.bar.border", "editor.bracketMatch", "editor.cursor", "editor.findMatch", "editor.findMatchCurrent", "editor.findScope", "editor.foldPlaceholder", "editor.foreground", "editor.generated.detail", "editor.generated.heading",
