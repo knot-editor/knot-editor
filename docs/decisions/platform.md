@@ -160,6 +160,13 @@ keeps logs and Ctrl-C for `cargo run`. The transport is `interprocess` local
 sockets on a plain listener thread; a tokio runtime would serve only this
 listener.
 
+On Windows the editor is a GUI-subsystem program, so Explorer and the Start
+menu open no console, and a separate console-subsystem launcher owns the
+terminal, as VS Code's `code.cmd` does. Attaching the GUI editor to its
+parent's console was rejected because that breaks piping and redirects. The
+launcher is an `.exe` named `knot` in a `bin` folder rather than a `.cmd`,
+because `PATH` lookup prefers `.exe`.
+
 Paths open in the window that already holds their project rather than always in
 a new window, because `knot file` from inside a project means that project.
 The install command links to the running executable instead of copying it, so

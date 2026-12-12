@@ -28,7 +28,6 @@ point.
 
 ## Next up
 
-- D276 — Windows test parity
 - D021 — Web view surface for packages.
 - D271 — Markdown preview.
 - D243 — Git languages and Knot as the git editor.
@@ -63,12 +62,6 @@ hold the analyses that support some items.
     `instance.update`. Give a tab one target for its whole life in a window.
 
 ## Architecture and technical debt
-
-- **D276 — Windows test parity** 🚧
-  - Depends on: none
-  - Description: The test suite does not build on Windows, 29 tests fail there,
-    and CI never runs it. Do it before Knot is offered to Windows users: make the
-    suite pass and run it nightly. [Plan](plans/d276-windows-support.md).
 
 - **D265 — Faster highlighting of a minified file**
   - Depends on: none
@@ -606,19 +599,19 @@ Kakoune mode could use them too. The
     crashes with a backtrace, and add a command that reveals them or opens a
     prefilled GitHub issue. Nothing is sent anywhere automatically.
 
-- **D188 — Good Windows citizen** 🚧
+- **D188 — Install the Windows launcher on PATH**
   - Depends on: none
-  - Description: `knot.exe` is a console-subsystem program so that the command
-    line launcher can print `--help`, errors, and exit codes, but starting it
-    from Explorer or the Start menu also opens a console window. Do it before
-    Knot is offered to Windows users: keep a console entry for the terminal (as
-    VS Code's `code.cmd` wrapper does) and launch the editor itself without a
-    console. [Plan](plans/d276-windows-support.md).
+  - Description: **Shell Command: Install 'knot' command in PATH** puts the
+    folder of the running GUI editor on `PATH`, so `knot` in a shell starts the
+    editor with no `--help`, errors, or exit codes. Do it before Knot is offered
+    to Windows users: put the launcher's `bin` folder first on `PATH` instead
+    (`src/app/shell_command/windows.rs`), with unit tests for the entry and its
+    uninstall.
 
 - **D189 — Windows installer**
   - Depends on: D188
-  - Description: Windows has no release artifact; users run a built `knot.exe`
-    and put it on the `PATH` with the palette install command. Do it when Knot
+  - Description: Windows ships only as a nightly zip that users unpack and put
+    on the `PATH` with the palette install command. Do it when Knot
     is ready to run on other Windows machines: choose an installer format with
     a per-user install location, an "Add to PATH" option, file associations,
     and an update path.

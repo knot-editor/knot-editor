@@ -14,7 +14,10 @@ directory, a named pipe named after the user on Windows), and a later `knot` tha
 sends its batch and exits; a stale socket file is replaced. With no Knot
 running, a `knot` inside `Knot.app` started from a shell has LaunchServices
 start the app with the paths (`open -a`), while any other binary, `cargo run`
-included, becomes the running Knot in the foreground.
+included, becomes the running Knot in the foreground. On Windows the editor
+`knot.exe` has no console; the console launcher (`knot-cli`, shipped as
+`bin\knot.exe` beside it) prints help and argument errors, forwards the batch,
+or starts the editor detached.
 
 Batches join a launch queue while
 [personal config and extensions](extension-host.md#package-admission-and-startup)
