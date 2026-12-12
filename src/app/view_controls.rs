@@ -193,6 +193,15 @@ impl ControlItem {
         matches!(self, Self::Button { .. } | Self::Dropdown { .. })
     }
 
+    /// Whether the item draws as an icon: a dropdown, or a button with an
+    /// icon.
+    fn is_icon_button(&self) -> bool {
+        matches!(
+            self,
+            Self::Dropdown { .. } | Self::Button { icon: Some(_), .. }
+        )
+    }
+
     /// Whether the item is a label with no size or style of its own.
     fn plain_label(&self) -> bool {
         matches!(
@@ -453,15 +462,10 @@ impl Render for ControlsView {
             let slot = div().debug_selector(move || format!("control-{index}"));
             if first_button { slot.ml_auto() } else { slot }.child(control)
         });
-        // A row of only labels is a header: small muted text over a hairline.
-        let header = self.items.iter().all(ControlItem::plain_label);
+        let header = is_header(&self.items);
         div()
             .when(header, |row| {
-                row.text_xs()
-                    .h(zoom::rems(22.))
-                    .px(zoom::rems(10.))
-                    .border_b_1()
-                    .border_color(theme(cx).paint_color(color::BORDER))
+                row.text_xs().h(zoom::rems(22.)).px(zoom::rems(10.))
             })
             .flex()
             .flex_row()
@@ -471,6 +475,15 @@ impl Render for ControlsView {
             .when(!header, |row| row.px(zoom::rems(8.)).py(zoom::rems(4.)))
             .children(items)
     }
+}
+
+/// Whether a row of `items` is a header, drawn as small muted text: plain
+/// labels, with icon buttons or not.
+fn is_header(items: &[ControlItem]) -> bool {
+    items.iter().any(ControlItem::plain_label)
+        && items
+            .iter()
+            .all(|item| item.plain_label() || item.is_icon_button())
 }
 
 /// A toolbar-style button showing `icon`, or a spinner once `started`.
@@ -493,7 +506,25 @@ fn icon_button(
 
 #[cfg(test)]
 mod tests {
-    use super::{ControlItem, TextStyle};
+    use super::{ControlItem, TextStyle, is_header};
+
+    fn items(json: &str) -> Vec<ControlItem> {
+        serde_json::from_str(json).unwrap()
+    }
+
+    #[test]
+    fn plain_labels_with_or_without_icon_buttons_are_a_header() {
+        let label = r#"{ "type": "label", "text": [{ "text": "to " }, { "text": "knot", "fontWeight": 700 }] }"#;
+        let dropdown = r#"{ "type": "dropdown", "label": "Pick", "icon": "file", "command": "c", "options": [] }"#;
+        let icon = r#"{ "type": "button", "label": "Go", "icon": "file", "command": "c" }"#;
+        let button = r#"{ "type": "button", "label": "Go", "command": "c" }"#;
+        let styled = r#"{ "type": "label", "text": "Knot", "size": 2 }"#;
+        assert!(is_header(&items(&format!("[{label}]"))));
+        assert!(is_header(&items(&format!("[{label}, {dropdown}, {icon}]"))));
+        assert!(!is_header(&items(&format!("[{label}, {button}]"))));
+        assert!(!is_header(&items(&format!("[{styled}]"))));
+        assert!(!is_header(&items(&format!("[{dropdown}]"))));
+    }
 
     #[test]
     fn label_pieces_style_their_ranges_over_the_labels_style() {

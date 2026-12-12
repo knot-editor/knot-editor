@@ -313,8 +313,8 @@ command's target and the view focused in it as its focus, as a toolbar button
 does; it holds no state, so send the layout again to change `checked` or
 `disabled`. Controls have no `key`, `size`, or `focus`, are not members of
 `tabs`, and do not count as a view, so a layout still needs an editor or tree.
-A `{ type: "label", text }` item is muted text; a row of only such labels draws
-as a compact header. A label may take a `size` (0.5 to 4 times interface text)
+A `{ type: "label", text }` item is muted text; a row of only such labels, with
+icon buttons or dropdowns or not, draws as a compact header. A label may take a `size` (0.5 to 4 times interface text)
 and a text style, `color`, `fontWeight`, `fontStyle`, and `underline`, so
 `{ type: "label", text: "Knot", size: 3, fontWeight: 300, color: "text" }` is a
 large light title. Its `text` may be `{ text }` pieces in their own style over

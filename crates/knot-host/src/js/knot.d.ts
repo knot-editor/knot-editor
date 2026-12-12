@@ -3942,8 +3942,8 @@ declare module "knot" {
     readonly color: string;
   }
   /** Text in a controls member, which runs nothing: muted unless its style
-   * gives a color. A member of only labels with no style draws as a compact
-   * header, such as a title above an editor; styled labels draw as text, such
+   * gives a color. A member of only labels with no style, and icon buttons or
+   * dropdowns, draws as a compact header, such as a title above an editor; styled labels draw as text, such
    * as a large light title. */
   export interface CompositeControlLabel extends TextStyle {
     readonly type: "label";
