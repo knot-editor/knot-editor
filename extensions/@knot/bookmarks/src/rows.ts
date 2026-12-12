@@ -61,11 +61,13 @@ function fileRow(category: Category, uri: string, badges: Badges): TreeItem {
   };
 }
 
-function groupRow(category: Category): TreeItem {
+function groupRow(category: Category, count: number): TreeItem {
   return {
     id: `${GROUP}${category}`,
     label: TITLES[category],
     kind: "group",
+    groupStyle: "bold",
+    statusText: String(count),
     collapsibleState: "expanded",
     actions: [{ label: "Remove All", icon: REMOVE_ICON, command: REMOVE_ALL, arguments: { category } }],
   };
@@ -96,7 +98,7 @@ export function childRows(
   if (parentId === null) {
     const shown = (Object.keys(categories) as Category[]).filter((category) => categories[category].length > 0);
     if (shown.length === 0) return [{ id: EMPTY_ID, label: "No bookmarks", muted: true, collapsibleState: "none" }];
-    return shown.map(groupRow);
+    return shown.map((category) => groupRow(category, categories[category].length));
   }
   if (parentId.startsWith(GROUP)) {
     const category = parentId.slice(GROUP.length) as Category;
