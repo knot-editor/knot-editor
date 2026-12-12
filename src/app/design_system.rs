@@ -210,6 +210,19 @@ pub(crate) mod popup {
     pub(crate) const GAP: f32 = space::XXS;
 }
 
+/// A text field among controls: a framed editor.
+pub(crate) mod text_field {
+    use super::{radius, space};
+
+    pub(crate) const RADIUS: f32 = radius::MD;
+    /// The room between the field's top border and its text.
+    pub(crate) const PADDING_TOP: f32 = space::SM;
+    /// The room around the field in its row.
+    pub(crate) const MARGIN_X: f32 = space::XL;
+    pub(crate) const MARGIN_TOP: f32 = space::XXS;
+    pub(crate) const MARGIN_BOTTOM: f32 = space::MD;
+}
+
 /// A tooltip.
 pub(crate) mod tooltip {
     use super::text;

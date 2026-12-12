@@ -73,7 +73,9 @@ impl Render for EditorView {
                         .top(bounds.origin.y)
                         .w(bounds.size.width)
                         .h(bounds.size.height)
-                        .hover(move |style| style.bg(gap_color.opacity(0.25)))
+                        .hover(move |style| {
+                            style.bg(gap_color.opacity(design_system::opacity::FAINT))
+                        })
                         .tooltip(move |window, cx| {
                             gpui_component::tooltip::Tooltip::new(message.clone())
                                 .text_size(zoom::rems(design_system::text::SMALL))
@@ -117,10 +119,10 @@ impl Render for EditorView {
                 color::INPUT_BORDER
             };
             body.border_1()
-                .rounded(zoom::rems(6.))
+                .rounded(zoom::rems(design_system::text_field::RADIUS))
                 .border_color(theme(cx).paint_color(border))
                 .bg(theme(cx).paint_color(color::INPUT_BACKGROUND))
-                .pt(zoom::rems(6.))
+                .pt(zoom::rems(design_system::text_field::PADDING_TOP))
         } else {
             body
         };
@@ -130,9 +132,9 @@ impl Render for EditorView {
             .flex()
             .flex_col()
             .when(framed, |root| {
-                root.px(zoom::rems(12.))
-                    .pt(zoom::rems(2.))
-                    .pb(zoom::rems(8.))
+                root.px(zoom::rems(design_system::text_field::MARGIN_X))
+                    .pt(zoom::rems(design_system::text_field::MARGIN_TOP))
+                    .pb(zoom::rems(design_system::text_field::MARGIN_BOTTOM))
             })
             .when(!framed, |root| {
                 root.bg(theme(cx).paint_color(color::EDITOR_BACKGROUND))
