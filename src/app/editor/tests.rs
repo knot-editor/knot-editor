@@ -590,7 +590,10 @@ fn views_share_model_state_and_keep_presentation_state_independent(cx: &mut Test
         EditorView::new_with_options(
             model.clone(),
             1,
-            EditorRenderingOptions { show_gutter: false },
+            EditorRenderingOptions {
+                show_gutter: false,
+                framed: false,
+            },
             cx,
         )
     });
@@ -1009,7 +1012,15 @@ fn the_gutter_reserves_its_lanes_beside_the_text(cx: &mut TestAppContext) {
     for show_gutter in [true, false] {
         let model = cx.new(|_| Buffer::new(BufferModel::from_text("abc")));
         let (editor, cx) = cx.add_window_view(|_, cx| {
-            EditorView::new_with_options(model, 0, EditorRenderingOptions { show_gutter }, cx)
+            EditorView::new_with_options(
+                model,
+                0,
+                EditorRenderingOptions {
+                    show_gutter,
+                    framed: false,
+                },
+                cx,
+            )
         });
         cx.refresh().unwrap();
         cx.update(|window, cx| {

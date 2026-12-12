@@ -3866,6 +3866,9 @@ declare module "knot" {
      * highlights the current line. Defaults to true; false suits a small
      * input such as a message. */
     readonly gutter?: boolean;
+    /** Draws the editor as a text field: inset from the edges of its place,
+     * in a rounded border that shows focus. Defaults to false. */
+    readonly frame?: boolean;
     /** Shows the end of the buffer after each replacement of the text of a
      * read-only buffer, as a log does. Defaults to false, which keeps the
      * position. */

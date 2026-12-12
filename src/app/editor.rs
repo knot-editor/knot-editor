@@ -98,11 +98,17 @@ pub(crate) struct EditorContributionAction {
 pub(crate) struct EditorRenderingOptions {
     /// Whether the view shows a gutter of markers and line numbers.
     pub show_gutter: bool,
+    /// Whether the view draws as a text field: inset, in a rounded border
+    /// that shows focus.
+    pub framed: bool,
 }
 
 impl Default for EditorRenderingOptions {
     fn default() -> Self {
-        Self { show_gutter: true }
+        Self {
+            show_gutter: true,
+            framed: false,
+        }
     }
 }
 

@@ -127,6 +127,9 @@ enum ContentWire {
         /// Whether the editor shows its gutter; true when absent.
         #[serde(default)]
         gutter: Option<bool>,
+        /// Whether the editor draws as a text field.
+        #[serde(default)]
+        frame: bool,
         /// Columns of vertical guides; the setting's when absent.
         #[serde(default)]
         rulers: Option<Vec<usize>>,
@@ -456,6 +459,7 @@ impl ProductExtensionHost {
                 buffer: Some(buffer),
                 placeholder,
                 gutter,
+                frame,
                 rulers,
                 follow,
                 ..
@@ -468,6 +472,7 @@ impl ProductExtensionHost {
                     document: None,
                     placeholder: placeholder.clone(),
                     gutter: gutter.unwrap_or(true),
+                    frame: *frame,
                     rulers: rulers.clone(),
                     follow: *follow,
                 })
@@ -476,6 +481,7 @@ impl ProductExtensionHost {
                 document: Some(identity),
                 placeholder,
                 gutter,
+                frame,
                 rulers,
                 follow,
                 ..
@@ -485,6 +491,7 @@ impl ProductExtensionHost {
                     document: Some(document),
                     placeholder: placeholder.clone(),
                     gutter: gutter.unwrap_or(true),
+                    frame: *frame,
                     rulers: rulers.clone(),
                     follow: *follow,
                 }

@@ -46,6 +46,7 @@ fn limited(shown: gpui::Entity<Buffer>, line: usize, focus: bool, limit: u32) ->
                     document: None,
                     placeholder: None,
                     gutter: false,
+                    frame: false,
                     rulers: None,
                     follow: false,
                 },

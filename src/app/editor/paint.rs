@@ -4,6 +4,7 @@ use super::gap::{GapPaint, gap_buttons, gap_icon_size, gap_label, gap_padding};
 use super::*;
 use crate::app::convert::ThemePaint as _;
 use crate::app::scrollbar::{Axis, Scroll, hovered, paint_track};
+use crate::app::zoom;
 
 impl Render for EditorView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
@@ -78,12 +79,59 @@ impl Render for EditorView {
                                 .build(window, cx)
                         })
                 });
+        let framed = self.rendering.framed;
+        let body = div()
+            .flex()
+            .flex_col()
+            .flex_1()
+            .min_h_0()
+            .children(breadcrumbs)
+            .children(bars)
+            .child(
+                div()
+                    .flex_1()
+                    .min_h_0()
+                    .relative()
+                    .child(EditorElement { entity })
+                    .children(hover_cells)
+                    .children(gap_cells)
+                    .child(
+                        div()
+                            .absolute()
+                            .top_0()
+                            .left_0()
+                            .size_full()
+                            .overflow_hidden()
+                            .children(zones),
+                    )
+                    .children(completion)
+                    .children(popovers),
+            );
+        // A text field: inset from the edges, in a rounded border that shows
+        // focus, the text clear of its top.
+        let body = if framed {
+            let border = if focused {
+                color::INPUT_FOCUSED_BORDER
+            } else {
+                color::INPUT_BORDER
+            };
+            body.border_1()
+                .rounded(zoom::rems(6.))
+                .border_color(theme(cx).paint_color(border))
+                .bg(theme(cx).paint_color(color::INPUT_BACKGROUND))
+                .pt(zoom::rems(4.))
+        } else {
+            body
+        };
         div()
             .id(("editor", self.element_id))
             .size_full()
             .flex()
             .flex_col()
-            .bg(theme(cx).paint_color(color::EDITOR_BACKGROUND))
+            .when(framed, |root| root.px(zoom::rems(8.)).py(zoom::rems(2.)))
+            .when(!framed, |root| {
+                root.bg(theme(cx).paint_color(color::EDITOR_BACKGROUND))
+            })
             // Track focus so clicking the pane focuses this view (gpui
             // auto-focuses a tracked element on mouse-down) and so on_key_down
             // listeners below actually receive keystrokes.
@@ -109,28 +157,7 @@ impl Render for EditorView {
             // ScrollEvent delta is positive for swipes upward (toward
             // content top), so we invert it here.
             .on_scroll(cx.listener(|this, ev: &ScrollEvent, _, cx| this.on_scroll(ev, cx)))
-            .children(breadcrumbs)
-            .children(bars)
-            .child(
-                div()
-                    .flex_1()
-                    .min_h_0()
-                    .relative()
-                    .child(EditorElement { entity })
-                    .children(hover_cells)
-                    .children(gap_cells)
-                    .child(
-                        div()
-                            .absolute()
-                            .top_0()
-                            .left_0()
-                            .size_full()
-                            .overflow_hidden()
-                            .children(zones),
-                    )
-                    .children(completion)
-                    .children(popovers),
-            )
+            .child(body)
     }
 }
 impl EditorView {

@@ -2951,6 +2951,11 @@ function compositeLayout(node: unknown, root: boolean, inTabs: boolean, seen: Co
     if (typeof given.gutter !== "boolean") throw new TypeError("composite gutter must be a boolean");
     wire.gutter = given.gutter;
   }
+  if (given.frame !== undefined) {
+    if (type !== "editor") throw new TypeError("only a composite editor has a frame");
+    if (typeof given.frame !== "boolean") throw new TypeError("composite frame must be a boolean");
+    wire.frame = given.frame;
+  }
   if (given.follow !== undefined) {
     if (type !== "editor") throw new TypeError("only a composite editor follows");
     if (typeof given.follow !== "boolean") throw new TypeError("composite follow must be a boolean");

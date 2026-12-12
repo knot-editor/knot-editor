@@ -276,6 +276,9 @@ pub(crate) enum ContentSpec {
         placeholder: Option<String>,
         /// Whether the editor shows its gutter and current line highlight.
         gutter: bool,
+        /// Whether the editor draws as a text field: inset, in a rounded
+        /// border that shows focus.
+        frame: bool,
         /// The columns of the editor's vertical guides; the `editor.rulers`
         /// setting when absent.
         rulers: Option<Vec<usize>>,
@@ -751,6 +754,7 @@ impl Group {
                         ContentSpec::Editor {
                             placeholder,
                             gutter,
+                            frame,
                             rulers,
                             follow,
                             ..
@@ -761,6 +765,7 @@ impl Group {
                             view.update(cx, |view, cx| {
                                 view.set_placeholder(placeholder, cx);
                                 view.set_show_gutter(gutter, cx);
+                                view.set_framed(frame, cx);
                                 view.set_rulers(rulers, cx);
                                 view.set_follow(follow);
                                 view.set_fits_text(fits, cx);
@@ -774,6 +779,7 @@ impl Group {
                             buffer,
                             placeholder,
                             gutter,
+                            frame,
                             rulers,
                             follow,
                             ..
@@ -783,6 +789,7 @@ impl Group {
                         let mut view = EditorView::new(buffer, cx);
                         view.set_placeholder(placeholder, cx);
                         view.set_show_gutter(gutter, cx);
+                        view.set_framed(frame, cx);
                         view.set_rulers(rulers, cx);
                         view.set_follow(follow);
                         view.set_fits_text(fits, cx);

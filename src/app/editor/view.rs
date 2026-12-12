@@ -274,6 +274,18 @@ impl EditorView {
         }
     }
 
+    pub(crate) fn set_framed(&mut self, framed: bool, cx: &mut Context<Self>) {
+        if self.rendering.framed != framed {
+            self.rendering.framed = framed;
+            cx.notify();
+        }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn is_framed(&self) -> bool {
+        self.rendering.framed
+    }
+
     #[cfg(any(test, feature = "test-support"))]
     pub(crate) fn interaction_bounds(&self) -> Bounds<Pixels> {
         self.bounds

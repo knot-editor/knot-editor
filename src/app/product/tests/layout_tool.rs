@@ -39,6 +39,7 @@ let clicks = [];
 const layoutOf = (checked, placeholder) => ({ type: "column", children: [
   { type: "tree", key: "files", view: files },
   { type: "editor", key: "message", buffer: message, placeholder, gutter: placeholder === "Message",
+    frame: placeholder !== "Message",
     rulers: placeholder === "Message" ? [72] : undefined,
     size: { pixels: 96 }, resize: "layout-message" },
   { type: "controls", items: [
@@ -279,6 +280,17 @@ fn shows_gutter(window: &Entity<KnotWindow>, cx: &TestAppContext) -> bool {
     })
 }
 
+fn framed(window: &Entity<KnotWindow>, cx: &TestAppContext) -> bool {
+    let view = tool(window, cx);
+    cx.read(|cx| {
+        view.read(cx).leaves()[1]
+            .editor()
+            .unwrap()
+            .read(cx)
+            .is_framed()
+    })
+}
+
 fn ruler_columns(window: &Entity<KnotWindow>, cx: &TestAppContext) -> Vec<usize> {
     let view = tool(window, cx);
     cx.read(|cx| {
@@ -310,6 +322,7 @@ fn a_layout_tool_window_is_empty_until_updated_and_then_hosts_its_views(cx: &mut
     assert_eq!(leaf_ids(&window, cx).len(), 2);
     assert_eq!(placeholder(&window, cx).as_deref(), Some("Message"));
     assert!(shows_gutter(&window, cx));
+    assert!(!framed(&window, cx));
     assert_eq!(ruler_columns(&window, cx), [72]);
     let view = tool(&window, cx);
     cx.read(|cx| {
@@ -331,6 +344,7 @@ fn an_update_keeps_the_views_of_keyed_members_and_changes_the_rest(cx: &mut Test
     assert_eq!(leaf_ids(&window, cx), before);
     assert_eq!(placeholder(&window, cx).as_deref(), Some("Changed"));
     assert!(!shows_gutter(&window, cx));
+    assert!(framed(&window, cx));
     assert!(ruler_columns(&window, cx).is_empty());
     // A toolbar left out of an update stays; `[]` removes it.
     let view = tool(&window, cx);

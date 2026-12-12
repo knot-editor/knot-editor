@@ -90,6 +90,7 @@ impl KnotWindow {
                     document: None,
                     placeholder: None,
                     gutter: true,
+                    frame: false,
                     rulers: None,
                     follow: false,
                 },

@@ -326,8 +326,9 @@ detail?, selected? }`, under it, as the breadcrumbs' dropdown does: typing
 filters them, and choosing one runs `command` with `{ ...arguments, choice: id
 }`. Its `arguments` must be an object. An `editor` member takes a `placeholder`, shown muted while its
 buffer is empty, `gutter: false` to drop its line numbers, markers, and
-current line highlight, and `rulers: [72]` to draw vertical guides at those
-columns in place of the `editor.rulers` setting.
+current line highlight, `frame: true` to draw it as a text field (inset, in a
+rounded border that shows focus), and `rulers: [72]` to draw vertical guides
+at those columns in place of the `editor.rulers` setting.
 
 ## Layout tool windows
 
