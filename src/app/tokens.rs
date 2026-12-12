@@ -39,7 +39,7 @@ pub(crate) mod chrome {
     /// The space between a framed editor's border and its text.
     pub(crate) const FRAMED_TEXT_INSET: f32 = 8.;
     /// The text size of a framed editor, a text field among controls.
-    pub(crate) const FRAMED_TEXT_SIZE: f32 = 12.;
+    pub(crate) const FRAMED_TEXT_SIZE: f32 = 13.;
 }
 
 /// Lists, trees, and pickers.
