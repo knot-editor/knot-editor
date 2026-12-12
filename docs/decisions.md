@@ -28,7 +28,8 @@ touches.
   prompts only ask for a decision.
 - [Command-line launcher](decisions/platform.md#command-line-launcher): the
   editor owns one socket for every build; macOS cold start through `open -a`,
-  not a fork; paths open in their project's window.
+  not a fork; on Windows a GUI editor and a console launcher; paths open in
+  their project's window.
 - [Application log](decisions/platform.md#application-log): `tracing` with a
   rotating file instead of an in-memory viewer; `knot::config` marks warnings
   the user can fix, and each site raises its own notice.
