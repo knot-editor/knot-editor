@@ -676,7 +676,7 @@ Kakoune mode could use them too. The
 Items worth having that no current workflow needs. They follow the same shape
 and may move into a section above when daily use asks for them.
 
-- **D278 — Optional dependencies that are not installed**
+- **D278 — Optional dependencies that are not installed** 🚧
   - Depends on: none
   - Description: An installed package that imports an optional dependency
     which is not installed fails to load, since a static import cannot link
@@ -689,6 +689,7 @@ and may move into a section above when daily use asks for them.
     dependencies of the ones it loads (`@knot/search-everywhere` and
     `@knot/projects` on `@knot/welcome`, `@knot/vim` on `@knot/search-everywhere`); those test
     package lists should drop the extra packages once this lands.
+    [Plan](plans/d278-optional-dependencies.md).
 
 - **D276 — Web views in tool windows without per-window wiring**
   - Depends on: D021
