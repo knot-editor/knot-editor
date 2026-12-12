@@ -13,7 +13,7 @@ Every item has the same shape:
 - **Description** says what is missing today and when it becomes worth doing,
   then what to build.
 
-The next unused ID is **D282**, and for bugs **B005**; take it for a new item and bump this line.
+The next unused ID is **D283**, and for bugs **B005**; take it for a new item and bump this line.
 
 Each section is ordered so that an item comes after the items it depends on,
 wherever the sections allow it. Items with no dependencies are ordered by
@@ -446,13 +446,17 @@ These build on [version control](architecture/version-control.md).
 
 ### Editing and languages
 
-- **D088 — VS Code, Zed, IntelliJ, and Sublime keymap presets**
+- **D088 — VS Code and IntelliJ keymap presets** 🚧
   - Depends on: none
   - Description: Map each editor's default bindings onto Knot's commands, per
-    platform, once the command set is stable. Commands with no equivalent stay
-    unbound. Add a test that every preset binding names a registered command,
-    and a Select Keymap Preset picker. Decide whether first launch asks for a
-    preset.
+    platform, with a Select Keymap Preset picker; the
+    [plan](plans/d088-keymap-presets.md) holds the design and checkpoints.
+
+- **D282 — Zed and Sublime keymap presets**
+  - Depends on: D088
+  - Description: Add Zed and Sublime Text presets to `@knot/keymaps` once
+    someone asks for them, derived from the Knot preset like the VS Code and
+    IntelliJ ones.
 
 - **D243 — Git languages and Knot as the git editor**
   - Depends on: none
