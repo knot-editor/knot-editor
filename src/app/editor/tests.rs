@@ -1584,6 +1584,7 @@ fn typing_traces_the_key_then_a_paint_of_the_new_revision(cx: &mut TestAppContex
             Ok(())
         }
     }
+    crate::app::logging::keep_callsites_visible_to_scoped_subscribers();
     cx.update(|cx| cx.set_global(ApplicationSettings::default()));
     let model = cx.new(|_| Buffer::new(BufferModel::from_text("abc")));
     let (editor, cx) = cx.add_window_view(|_, cx| EditorView::new(model.clone(), cx));
