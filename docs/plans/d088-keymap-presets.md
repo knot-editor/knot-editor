@@ -53,7 +53,18 @@ IntelliJ's double Shift opens Search Everywhere.
 
 ## Checkpoints
 
-### 1. Review the Knot preset
+### 1. Review the Knot preset 🚧
+
+**Agreed table.** The preset stays VS Code-based, with IntelliJ's fixed tool
+window numbers (`mod-1`–`4`), Recent Files (`mod-e`), and Zed's `mod-k` pane
+chords. Show Diff keeps `mod-d`, and Go to Line keeps `ctrl-g`. Added, all from VS Code: Save All
+`mod-alt-s`; Split Right `mod-\`; palette `f1`; Toggle Soft Wrap `alt-z`; Fold
+All `mod-k mod-0`; Unfold All `mod-k mod-j`; Trim Trailing Whitespace
+`mod-k mod-x`; Fold and Unfold on Windows and Linux `ctrl-shift-[` and
+`ctrl-shift-]`. Search Everywhere is `cmd-t` on macOS, as VS Code and Zed bind
+workspace symbols, and has no key on Windows and Linux, which leave ctrl-t to
+the shell. `@knot/bookmarks` binds its keys with ctrl instead of cmd on
+Windows and Linux.
 
 Hold a design discussion with the user about the Knot preset's defaults:
 compare each group (files and tabs, panes, tool windows, search and

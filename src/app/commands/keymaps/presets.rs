@@ -24,6 +24,7 @@ pub(crate) const COMPARE_WITH_SAVED_COMMAND: &str = "diff.compareWithSaved";
 pub(crate) const GO_TO_BUFFER_COMMAND: &str = "workspace.go-to-buffer";
 pub(crate) const OPEN_RECENT_COMMAND: &str = "workspace.open-recent";
 pub(crate) const OPEN_RECENT_ALL_COMMAND: &str = "workspace.open-recent-all";
+pub(crate) const SEARCH_EVERYWHERE_COMMAND: &str = "workspace.search-everywhere";
 /// The generated Toggle <View> commands the Knot preset binds.
 pub(crate) const TOGGLE_EXPLORER_COMMAND: &str = "builtin.explorer.toggle";
 pub(crate) const TOGGLE_OUTLINE_COMMAND: &str = "builtin.outline.toggle";
@@ -47,6 +48,7 @@ pub(crate) const BUNDLED_PACKAGE_COMMANDS: &[&str] = &[
     GO_TO_BUFFER_COMMAND,
     OPEN_RECENT_COMMAND,
     OPEN_RECENT_ALL_COMMAND,
+    SEARCH_EVERYWHERE_COMMAND,
     FIND_COMMAND,
     REPLACE_COMMAND,
     FIND_NEXT_COMMAND,
@@ -244,6 +246,18 @@ const SHARED_BINDINGS: &[PresetEntry] = &[
     ("alt-home", JUMP_TO_BREADCRUMBS_COMMAND, Some("editor")),
     ("ctrl-g", GO_TO_LINE_COMMAND, Some("editor")),
     ("secondary-shift-o", GO_TO_SYMBOL_COMMAND, Some("editor")),
+    ("alt-z", TOGGLE_SOFT_WRAP_COMMAND, Some("editor")),
+    ("secondary-k secondary-0", FOLD_ALL_COMMAND, Some("editor")),
+    (
+        "secondary-k secondary-j",
+        UNFOLD_ALL_COMMAND,
+        Some("editor"),
+    ),
+    (
+        "secondary-k secondary-x",
+        TRIM_TRAILING_WHITESPACE_COMMAND,
+        Some("editor"),
+    ),
     ("secondary-f", FIND_COMMAND, Some("editor")),
     ("secondary-f", FIND_COMMAND, Some("bar")),
     ("tab", PICKER_NEXT_TAB_COMMAND, Some("picker")),
@@ -284,8 +298,10 @@ const SHARED_BINDINGS: &[PresetEntry] = &[
     ("secondary-shift-e", OPEN_RECENT_ALL_COMMAND, None),
     ("secondary-s", SAVE_COMMAND, None),
     ("secondary-shift-s", SAVE_AS_COMMAND, None),
+    ("secondary-alt-s", SAVE_ALL_COMMAND, None),
     ("secondary-w", CLOSE_TAB_COMMAND, None),
     ("secondary-shift-w", CLOSE_WINDOW_COMMAND, None),
+    ("secondary-\\", SPLIT_HORIZONTAL_COMMAND, None),
     ("secondary-k right", SPLIT_HORIZONTAL_COMMAND, None),
     ("secondary-k down", SPLIT_VERTICAL_COMMAND, None),
     ("secondary-k left", SPLIT_LEFT_COMMAND, None),
@@ -315,6 +331,7 @@ const SHARED_BINDINGS: &[PresetEntry] = &[
     ("secondary-k o", CLOSE_OTHER_TABS_COMMAND, None),
     ("secondary-k w", CLOSE_PANE_COMMAND, None),
     ("secondary-shift-p", SHOW_COMMAND_PALETTE_COMMAND, None),
+    ("f1", SHOW_COMMAND_PALETTE_COMMAND, None),
     ("secondary-z", UNDO_COMMAND, None),
     ("secondary-shift-z", REDO_COMMAND, None),
     ("secondary-x", CUT_COMMAND, None),
@@ -336,6 +353,8 @@ const MACOS_BINDINGS: &[PresetEntry] = &[
     // Terminal emulators open a new tab with cmd-t. Other platforms keep
     // ctrl-t for the shell.
     ("cmd-t", NEW_TERMINAL_COMMAND, Some("terminal")),
+    // Other platforms leave ctrl-t to the shell.
+    ("cmd-t", SEARCH_EVERYWHERE_COMMAND, None),
     ("alt-cmd-h", HIDE_OTHERS_COMMAND, None),
     ("cmd-m", MINIMIZE_WINDOW_COMMAND, None),
     ("alt-cmd-f", REPLACE_COMMAND, Some("editor")),
@@ -424,6 +443,9 @@ const PC_BINDINGS: &[PresetEntry] = &[
         SELECT_DOCUMENT_END_COMMAND,
         Some("editor"),
     ),
+    // Keyboards report ctrl-shift-[ and ctrl-shift-] as ctrl-{ and ctrl-}.
+    ("ctrl-{", FOLD_COMMAND, Some("editor")),
+    ("ctrl-}", UNFOLD_COMMAND, Some("editor")),
     ("ctrl-y", REDO_COMMAND, None),
     ("ctrl-pagedown", NEXT_TAB_COMMAND, None),
     ("ctrl-pageup", PREVIOUS_TAB_COMMAND, None),

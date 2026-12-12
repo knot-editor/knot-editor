@@ -55,8 +55,9 @@ is why Go to Buffer is its own command.
 cannot leave the editor without a way to reach the extension report or Close.
 A minimal native palette (titles only, no bindings, descriptions, or recents)
 is the fallback; keeping the full native palette beside the package was
-rejected as two implementations of one list. Search Everywhere has no default
-key binding since cmd-p and the palette key are taken.
+rejected as two implementations of one list. Search Everywhere is cmd-t on
+macOS, the key VS Code and Zed give workspace symbols; Windows and Linux leave
+ctrl-t to the shell, so it has no key there.
 
 References: [semantic UI](../architecture/semantic-ui.md#extension-transient-interactions),
 [commands](../architecture/commands.md).

@@ -54,6 +54,7 @@ mod view_state;
 
 #[cfg(test)]
 use super::commands::dispatch::SHOW_COMPLETIONS_COMMAND;
+use super::commands::keymaps::SEARCH_EVERYWHERE_COMMAND;
 use closure::install_protected_window_close;
 pub(crate) use dropdown::{open_breadcrumb_dropdown, open_choice_dropdown};
 use knot_model::launch::{Destination, PlacedRequest, PlacementWindow, place};
@@ -752,8 +753,6 @@ impl OpenFailure {
     }
 }
 
-/// The extension command that is the command palette's Actions tab.
-const SEARCH_EVERYWHERE_COMMAND: &str = "workspace.search-everywhere";
 /// The title of the Show Extension Startup Report tab.
 pub(crate) const STARTUP_REPORT_TITLE: &str = "Extension Startup Report";
 /// The language reports show in.

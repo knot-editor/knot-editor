@@ -1,7 +1,7 @@
 // The bundled bookmarks. A bookmark of an open file is a native mark that
 // follows edits, painted as a dot in the gutter; a deletion of its text drops
 // it. Commands toggle, remove, open, and step between bookmarks.
-import { commands, documents, files, icons, keymaps, storage, windows, workbench, workspaces } from "knot";
+import { commands, documents, files, icons, keymaps, platform, storage, windows, workbench, workspaces } from "knot";
 import type { Buffer, BufferChange, CommandContext, ContributionCommand, DocumentId, DocumentInfo, EditorContribution, EditorViewState, Mark, ViewRegistration, ViewTarget, WindowTarget } from "knot";
 import { defineColors, MARKER_COLOR } from "./colors.js";
 import { bookmarks as contract } from "./contract.js";
@@ -578,10 +578,11 @@ export async function start() {
   await commands.register(SHOW, show, { title: "Show Bookmarks" });
   await commands.register(OPEN, open, { title: "Open Bookmark", palette: false });
   await commands.register(REMOVE_ALL, removeAll, { title: "Remove All Bookmarks", palette: false });
-  keymaps.bind("cmd-alt-k", TOGGLE, { view: "editor" });
-  keymaps.bind("cmd-alt-l", NEXT, { view: "editor" });
-  keymaps.bind("cmd-alt-j", PREVIOUS, { view: "editor" });
-  keymaps.bind("cmd-f3", SHOW, { view: "editor" });
+  const mod = platform === "macos" ? "cmd" : "ctrl";
+  keymaps.bind(`${mod}-alt-k`, TOGGLE, { view: "editor" });
+  keymaps.bind(`${mod}-alt-l`, NEXT, { view: "editor" });
+  keymaps.bind(`${mod}-alt-j`, PREVIOUS, { view: "editor" });
+  keymaps.bind(`${mod}-f3`, SHOW, { view: "editor" });
 
   const stored = await storage.read(RECORD_KEY);
   if (stored.found) {

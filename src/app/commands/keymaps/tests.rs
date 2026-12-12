@@ -141,6 +141,17 @@ fn every_platform_binds_the_pane_layout_chords() {
                 "{platform:?}: {key}"
             );
         }
+        for (key, command_name) in [
+            (format!("{secondary}-\\"), SPLIT_HORIZONTAL_COMMAND),
+            (format!("{secondary}-alt-s"), SAVE_ALL_COMMAND),
+            ("f1".to_owned(), SHOW_COMMAND_PALETTE_COMMAND),
+        ] {
+            assert_eq!(
+                resolved(&registry, &key, None).as_deref(),
+                Some(command_name),
+                "{platform:?}: {key}"
+            );
+        }
     }
 }
 
@@ -311,7 +322,10 @@ fn macos_preset_binds_cocoa_editing_keys_in_the_editor_only() {
     for key in ["ctrl-a", "ctrl-c", "ctrl-k", "ctrl-y"] {
         assert_eq!(resolved(&registry, key, Some("terminal")), None, "{key}");
     }
-    assert_eq!(resolved(&registry, "cmd-t", Some("editor")), None);
+    assert_eq!(
+        resolved(&registry, "cmd-t", Some("editor")).as_deref(),
+        Some(presets::SEARCH_EVERYWHERE_COMMAND)
+    );
 }
 
 #[test]
@@ -385,6 +399,31 @@ fn every_platform_binds_the_editing_commands_in_the_editor_only() {
             (
                 format!("{secondary}-shift-o"),
                 presets::GO_TO_SYMBOL_COMMAND,
+            ),
+            ("alt-z".to_owned(), TOGGLE_SOFT_WRAP_COMMAND),
+            (format!("{secondary}-k {secondary}-0"), FOLD_ALL_COMMAND),
+            (format!("{secondary}-k {secondary}-j"), UNFOLD_ALL_COMMAND),
+            (
+                format!("{secondary}-k {secondary}-x"),
+                TRIM_TRAILING_WHITESPACE_COMMAND,
+            ),
+            (
+                if platform == Platform::MacOs {
+                    "cmd-alt-["
+                } else {
+                    "ctrl-{"
+                }
+                .to_owned(),
+                FOLD_COMMAND,
+            ),
+            (
+                if platform == Platform::MacOs {
+                    "cmd-alt-]"
+                } else {
+                    "ctrl-}"
+                }
+                .to_owned(),
+                UNFOLD_COMMAND,
             ),
             (
                 if platform == Platform::Linux {
@@ -494,7 +533,7 @@ fn menu_shortcuts_follow_the_effective_global_keymap(cx: &mut TestAppContext) {
     });
     cx.read(|cx| {
         assert_eq!(menu_key(cx, SAVE_COMMAND), Some(key("cmd-s")));
-        assert_eq!(menu_key(cx, SPLIT_HORIZONTAL_COMMAND), None);
+        assert_eq!(menu_key(cx, SPLIT_VERTICAL_COMMAND), None);
         assert_eq!(menu_key(cx, MOVE_LEFT_COMMAND), None);
     });
 
