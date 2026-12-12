@@ -34,6 +34,21 @@ static GUARD: Mutex<Option<WorkerGuard>> = Mutex::new(None);
 #[cfg(test)]
 pub(crate) static TEST_DIRECTORY: Mutex<Option<PathBuf>> = Mutex::new(None);
 
+/// Keeps a second dispatcher alive for the whole test process.
+#[cfg(test)]
+static SECOND_DISPATCHER: std::sync::OnceLock<tracing::Dispatch> = std::sync::OnceLock::new();
+
+/// Call before a test installs a thread-local subscriber. While a single
+/// dispatcher is live, `tracing` caches a callsite's interest from whichever
+/// thread reaches it first, so a parallel test without a subscriber disables
+/// the callsite for the test that captures it. A second live dispatcher makes
+/// `tracing` consult every dispatcher instead.
+#[cfg(test)]
+pub(crate) fn keep_callsites_visible_to_scoped_subscribers() {
+    SECOND_DISPATCHER
+        .get_or_init(|| tracing::Dispatch::new(tracing::subscriber::NoSubscriber::default()));
+}
+
 /// The directory that holds the log files.
 pub(crate) fn log_directory() -> Option<PathBuf> {
     #[cfg(test)]
@@ -233,6 +248,7 @@ mod tests {
 
     #[test]
     fn records_reach_the_file_with_their_target_and_filter() {
+        keep_callsites_visible_to_scoped_subscribers();
         let directory = tempfile::tempdir().unwrap();
         let file = open_log(directory.path()).unwrap();
         let (writer, guard) = tracing_appender::non_blocking(file);

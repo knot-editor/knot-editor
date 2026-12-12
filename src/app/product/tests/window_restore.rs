@@ -886,6 +886,7 @@ impl CapturedLog {
 
 #[gpui::test]
 fn launch_logs_its_first_frame_once_and_quits_after_it_when_asked(cx: &mut TestAppContext) {
+    crate::app::logging::keep_callsites_visible_to_scoped_subscribers();
     let log = CapturedLog::default();
     let writer = log.clone();
     let _subscriber = tracing::subscriber::set_default(crate::app::logging::subscriber(
