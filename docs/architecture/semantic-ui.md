@@ -10,10 +10,9 @@ drawing callbacks, layout protocols, V8 values, and Rust objects do not cross
 the public boundary. Native surfaces own layout and interaction; painting and
 input never call JavaScript synchronously.
 
-Native views use gpui-component (`src/app/components.rs`) for presentational
-leaf widgets, such as tooltips and popup menus, painted from Knot's theme.
-Knot keeps its own workbench, editor, terminal, pickers, text input, and key
-routing.
+Native views paint their own leaf widgets: tooltips (`src/app/tooltip.rs`),
+buttons and checkboxes (`src/app/view_controls.rs`), icons, and popup menus
+(`src/app/popup_menu.rs`), styled like every other surface below.
 
 ## Semantic extension UI
 
@@ -118,12 +117,6 @@ Native views set every other visual property from the design system in
 sizes, and opacities, and per-component tokens built on them, so a piece looks
 the same wherever it appears. A test in `theme.rs` fails on a literal color in
 `src/app` outside the theme.
-
-gpui-component's widgets take their colors from the same resolution: each
-theme application switches gpui-component to the theme's appearance, which
-loads its built-in colors, then sets each field of the `COLORS` table in
-`src/app/components.rs` from its native key. Fields without a fitting key
-keep the built-in colors.
 
 The bundled `@knot/themes` package registers the themes the native selection
 defaults name and owns Select Theme. It keeps the settings it wrote in its own
@@ -273,7 +266,7 @@ surface tries `name.open` before `name` for each candidate in turn, and trees
 apply it to expanded rows. Picker items and input completions carry an icon.
 
 `AppIcon` paints a definition at the surrounding text size, so zoom needs no
-extra work. Tinted icons go through gpui-component's `Icon`, which gpui keys by
+extra work. Tinted icons go through gpui's `svg()`, which gpui keys by
 the SVG bytes, so replacing a definition invalidates the cache without an
 asset source; full-color icons go through gpui's `img()` with an SVG image.
 Surfaces: tree rows and disclosure icons, document tabs and their drag labels,

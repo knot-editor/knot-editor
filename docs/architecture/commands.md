@@ -125,8 +125,7 @@ delivers its first key natively, and routes the rest again, and a pending
 sequence flushes the same way after one second or ends when focus moves. Keys
 typed in the palette or a transient interaction skip the router and go to
 them, except in a [picker](#picker-keys). Menus and palette commands bypass keymaps. gpui holds bindings only for
-menu key equivalents, the config-error window's Quit, and the bindings
-gpui-component installs at startup, which every keymap rebuild restores.
+menu key equivalents and the config-error and entitlement-consent windows' Quit.
 
 Synchronous JavaScript keybinding calls form an ordered atomic batch per V8 turn.
 Changed effective maps rebuild bindings across windows; host-response ordering is
@@ -327,7 +326,7 @@ Shift, keeps it from opening. While a menu is open the window's focus is
 The breadcrumb dropdown ([breadcrumbs](editor-and-languages.md#breadcrumbs))
 takes the same `Focus::Popup` layer but is native: it handles its own key
 downs for typing and selection, because it filters and loads rows
-asynchronously, which gpui-component's menu does not.
+asynchronously, which the popup menu does not.
 
 ### File commands
 

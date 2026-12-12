@@ -77,7 +77,7 @@ Done: every context menu uses `src/app/popup_menu.rs`; a tree's menu returns
 focus to the tree when dismissed. The keymap rebuild no longer restores
 gpui-component's bindings ([commands](../architecture/commands.md)).
 
-### CP5 — Drop gpui-component
+### CP5 — Drop gpui-component 🚧
 
 Deliverables: `src/app/components.rs` (theme bridge, binding restore, and
 `drift` test hook) is removed, along with the gpui-component dependency
@@ -91,7 +91,7 @@ tooltip open.
 
 **Implementation context:** root `Cargo.toml`, `src/app/components.rs`
 and its callers (`init`, `apply_theme`, `key_bindings`);
-`docs/decisions/platform.md#gpui-snapshots-and-gpui-component`,
+`docs/decisions/platform.md#gpui-snapshots-and-native-widgets`,
 `docs/decisions/semantic-ui.md`, `docs/architecture/semantic-ui.md`,
 `docs/architecture/commands.md`.
 

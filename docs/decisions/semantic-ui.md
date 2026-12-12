@@ -424,7 +424,7 @@ Reference: [status bar](../architecture/workbench-and-lifecycle.md#status-bar).
 ## Breadcrumb dropdowns
 
 A breadcrumb segment opens a native anchored popup rather than the centered
-picker or a gpui-component menu. The list belongs under the segment that was
+picker or a popup menu. The list belongs under the segment that was
 clicked, as in VS Code, Xcode, and IntelliJ, and it needs type-to-narrow with
 the shared matcher, rows that arrive after an asynchronous listing, and
 nesting, which neither a menu nor a centered picker offers. Folders open

@@ -34,8 +34,8 @@ build with `knot-bundled`.
   generated C sources, and nothing else.
 - `knot-core` owns UI-, platform-, and scripting-independent text and edit primitives.
 - The root `knot` package (`src/app`) owns the gpui application, foreground
-  editor state as gpui entities and globals, native views (using
-  gpui-component for presentational leaf widgets), command dispatch, startup,
+  editor state as gpui entities and globals, native views and their leaf
+  widgets, command dispatch, startup,
   extension storage, and language registrations and document language
   detection over the model's registry.
 - `knot-protocol` owns the Knot-owned serde transport types and the typed

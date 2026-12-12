@@ -806,8 +806,8 @@ and may move into a section above when daily use asks for them.
 - **D030 — Accessibility bridge**
   - Depends on: none
   - Description: gpui has a public AccessKit bridge (`Element::a11y_role`,
-    `write_a11y_info`), and gpui-component's widgets publish roles through it,
-    but the editor, trees, terminal, palette, and pickers publish nothing,
+    `write_a11y_info`), but no native surface (editor, trees, terminal,
+    palette, pickers, menus, controls) publishes anything,
     though their semantic state is already retained. Do it when accessibility
     becomes a product priority, or a user needs a screen reader: give each
     native surface its roles and the editor its text and caret, starting from
