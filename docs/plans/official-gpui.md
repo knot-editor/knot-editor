@@ -88,18 +88,9 @@ in [platform](../decisions/platform.md#gpui-and-native-widgets).
 Done: Knot builds on `gpui`/`gpui_platform` 0.3.0 from crates.io with no API
 drift ([platform](../decisions/platform.md#gpui-and-native-widgets)).
 
-### CP6b — Measure and record 🚧
+### CP6b — Measure and record ✅
 
-Deliverables: the suite time and release binary size, measured against the
-platform decision's numbers and recorded there. D274's presentation delay is
-re-checked, and the roadmap item is updated or closed.
-
-Validation: none beyond the measurements.
-
-Review gate: the recorded numbers and D274's status.
-
-**Implementation context:** `docs/decisions/platform.md`,
-`docs/roadmap.md` D274, `docs/reports/performance.md` (typing-latency
-method).
-
-**Model:** Sonnet.
+Done: the suite time, binary size, and typing latency are recorded in the
+[platform decision](../decisions/platform.md#gpui-and-native-widgets) and the
+[performance report](../reports/performance.md#where-knots-typing-time-goes);
+D274 is closed.
