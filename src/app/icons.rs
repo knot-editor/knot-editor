@@ -2,25 +2,20 @@
 //!
 //! The `icons.pack` setting selects the active pack and is followed for the
 //! life of the application. A definition paints in one of two ways: a tinted
-//! icon goes through gpui-component's [`Icon`] fed with the SVG bytes, which
-//! gpui rasterizes as a single-color shape, and a full-color one through
+//! icon goes through gpui's svg element fed with the SVG bytes, which gpui
+//! rasterizes as a single-color shape, and a full-color one through
 //! gpui's image element. Both size to the surrounding text, so zoom needs no
 //! extra work.
 
-use std::{
-    borrow::Cow,
-    collections::HashMap,
-    sync::{Arc, Mutex, OnceLock},
-};
+use std::{borrow::Cow, sync::Arc};
 
 use gpui::{
     Animation, AnimationExt as _, App, Global, Image, ImageFormat, IntoElement, ObjectFit,
-    RenderOnce, Styled, Transformation, Window, div, img, percentage, prelude::*,
+    RenderOnce, Styled, Transformation, Window, div, img, percentage, prelude::*, svg,
 };
-use gpui_component::Icon;
-use gpui_kit_assets::AllAssets;
 
 use super::{
+    assets,
     convert::ThemePaint,
     settings::{self, ApplicationSettings, ICONS_PACK},
     theme::{color, theme},
@@ -71,19 +66,9 @@ pub(crate) fn glyph_exists(name: &str) -> bool {
     glyph_bytes(name).is_some()
 }
 
-/// The SVG document of the builtin glyph `name`. Each glyph is read once:
-/// the asset source reads the file on every call in debug builds, and icons
-/// render on every draw.
+/// The SVG document of the builtin glyph `name`.
 fn glyph_bytes(name: &str) -> Option<Cow<'static, [u8]>> {
-    type Glyphs = Mutex<HashMap<String, Option<Cow<'static, [u8]>>>>;
-    static GLYPHS: OnceLock<Glyphs> = OnceLock::new();
-    let mut glyphs = GLYPHS.get_or_init(Default::default).lock().unwrap();
-    if let Some(bytes) = glyphs.get(name) {
-        return bytes.clone();
-    }
-    let bytes = AllAssets::get(&format!("icons/{name}.svg")).map(|file| file.data);
-    glyphs.insert(name.to_owned(), bytes.clone());
-    bytes
+    assets::glyph(name).map(Cow::Borrowed)
 }
 
 /// The SVG document of the icon `name`, for native painting.
@@ -211,9 +196,10 @@ impl RenderOnce for AppIcon {
             IconColor::Key(key) => key,
         };
         let tint = theme(cx).paint_color(key);
-        Icon::default()
+        svg()
             .data(&bytes)
             .size(size)
+            .flex_shrink_0()
             .text_color(tint)
             .into_any_element()
     }
@@ -228,14 +214,15 @@ impl RenderOnce for Spinner {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let size = window.text_style().font_size.to_pixels(window.rem_size());
         let bytes = svg_bytes(&IconSource::Lucide("loader-circle".to_owned())).unwrap_or_default();
-        Icon::default()
+        svg()
             .data(&bytes)
             .size(size)
+            .flex_shrink_0()
             .text_color(theme(cx).paint_color(color::ICON))
             .with_animation(
                 "spinner",
                 Animation::new(std::time::Duration::from_millis(900)).repeat(),
-                |icon, delta| icon.transform(Transformation::rotate(percentage(delta))),
+                |icon, delta| icon.with_transformation(Transformation::rotate(percentage(delta))),
             )
     }
 }

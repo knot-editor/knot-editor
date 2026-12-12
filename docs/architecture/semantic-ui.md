@@ -243,9 +243,9 @@ The native table (`file`, `folder`, `folder.open`, `symbol`, `terminal`,
 `tool.knot.explorer`, `tree.collapsed`, `tree.expanded`, `fold.reveal-above`,
 `fold.reveal-below`, `fallback`) lives in Rust, as native color-key defaults do,
 because native surfaces paint before packages start and when they fail. Lucide
-glyphs come from `gpui-kit-assets`, a dependency of gpui-component under the
-ISC licence; Knot reads the SVG bytes and registers no asset source, and the
-host rejects an unknown Lucide name when a definition registers. Registrations,
+glyphs are the Lucide SVGs Knot vendors under `assets/icons` (ISC licence) and
+serves through its own asset source in `src/app/assets.rs`; the host rejects a
+Lucide name outside that set when a definition registers. Registrations,
 selection, and lifecycle teardown repaint every window, and icons register
 during activation, before startup restores windows, so load order does not
 change the first frame.

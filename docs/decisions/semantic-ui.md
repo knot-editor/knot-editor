@@ -208,8 +208,8 @@ repeat the language table. Language packages define `file.<id>` rather than
 carrying an icon field, which keeps language definitions free of presentation.
 
 The native table and Lucide glyphs stay in Rust: native surfaces paint before
-packages start and when they fail. Lucide comes from `gpui-kit-assets`, already
-a gpui-component dependency, so Knot adds no crate and no asset source.
+packages start and when they fail. Knot vendors only the Lucide glyphs it uses and
+serves them from its own asset source, so no icon crate is needed.
 Registrations apply live to every window instead of at startup, because a
 restart-only pack would make Select Icon Pack unusable. Package-shipped asset
 files, icon fonts, raster formats, and per-appearance variants are rejected for

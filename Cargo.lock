@@ -4344,7 +4344,6 @@ dependencies = [
  "directories",
  "futures",
  "gpui-component",
- "gpui-kit-assets",
  "gpui-pre",
  "interprocess",
  "inventory",

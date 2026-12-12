@@ -7,6 +7,7 @@ use knot_protocol::CommandOutcome;
 use gpui::*;
 
 mod application_observation;
+mod assets;
 mod autosave;
 mod build_info;
 mod command_palette;
@@ -188,7 +189,7 @@ pub fn run(
     typography::disable_font_smoothing();
     // gpui-component widgets load their glyphs, such as a checkbox's check,
     // by asset path.
-    let application = create_application().with_assets(gpui_kit_assets::AllAssets);
+    let application = create_application().with_assets(assets::KnotAssets);
     knot_model::perf::milestone("application created");
     product::run(application, batch, listener, packages);
 }

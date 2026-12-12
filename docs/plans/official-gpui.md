@@ -57,7 +57,7 @@ Done: `src/app/view_controls.rs` paints buttons and checkboxes itself
 share the primary button's shape in the `button.*` and `text` colors, in
 place of gpui-component's unthemed defaults.
 
-### CP3 — Native icon element, own glyphs
+### CP3 — Native icon element, own glyphs 🚧
 
 Deliverables: `AppIcon` paints tinted icons without `gpui_component::Icon`.
 The glyphs Knot references come from vendored SVGs under Knot's assets,

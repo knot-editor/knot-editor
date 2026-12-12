@@ -8,24 +8,20 @@ use knot_model::icons::NATIVE_ICONS;
 const RED_SQUARE: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24" fill="#ff0000"/></svg>"##;
 
 #[test]
-fn every_native_default_names_an_existing_lucide_glyph() {
+fn every_native_default_names_a_vendored_glyph() {
     for (name, glyph) in NATIVE_ICONS {
         assert!(
-            AllAssets::get(&format!("icons/{glyph}.svg")).is_some(),
+            assets::glyph(glyph).is_some(),
             "{name} names the missing Lucide glyph {glyph}"
         );
     }
 }
 
 #[test]
-fn the_application_asset_source_serves_gpui_component_glyphs() {
-    use gpui::AssetSource;
-    use gpui_component::IconNamed;
-    let path = gpui_component::IconName::Check.path();
-    assert!(
-        AllAssets.load(&path).unwrap().is_some(),
-        "{path} is missing"
-    );
+fn the_glyphs_knot_paints_itself_are_vendored() {
+    for glyph in ["check", "loader-circle", "chevron-left", "search"] {
+        assert!(glyph_exists(glyph), "{glyph} is missing");
+    }
 }
 
 const IDS: [&str; 4] = ["icon-0", "icon-1", "icon-2", "icon-3"];
