@@ -23,7 +23,7 @@ const PLATFORMS: [Platform; 3] = [Platform::MacOs, Platform::Windows, Platform::
 
 fn preset_registry(platform: Platform) -> BindingRegistry {
     let mut registry = BindingRegistry::new();
-    registry.replace_preset(&knot_preset(platform));
+    registry.replace_preset(&with_terminal_pass_through(knot_preset(platform), platform));
     registry
 }
 

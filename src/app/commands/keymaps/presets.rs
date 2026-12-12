@@ -6,8 +6,6 @@
 
 use gpui::{App, Global};
 
-use crate::app::keys::{Keystroke, Modifiers};
-
 use super::{ApplicationKeymaps, Platform, PresetBinding, PresetOwner, PresetRegistry, rebuild};
 use crate::app::commands::dispatch::*;
 use crate::app::product::surface_menu::SHOW_CONTEXT_MENU_COMMAND;
@@ -59,7 +57,10 @@ pub(crate) struct ApplicationKeymapPresets(pub(crate) PresetRegistry);
 
 impl Default for ApplicationKeymapPresets {
     fn default() -> Self {
-        Self(PresetRegistry::new(knot_preset(Platform::current())))
+        Self(PresetRegistry::new(
+            knot_preset(Platform::current()),
+            Platform::current(),
+        ))
     }
 }
 
@@ -111,13 +112,8 @@ pub(crate) fn remove_lifecycle(
 /// cmd on macOS and ctrl elsewhere.
 type PresetEntry = (&'static str, &'static str, Option<&'static str>);
 
-/// The Knot preset for a platform. On Windows and Linux, a global binding
-/// whose first keystroke is ctrl with a printable character other than
-/// backtick is unbound in terminals, so the shell receives readline and
-/// job-control keys, and the terminal copies and pastes with ctrl-shift-c and
-/// ctrl-shift-v instead. Named keys such as tab and pageup, and ctrl-`, stay
-/// global because shells do not use them, and Go to File keeps ctrl-p so the
-/// file finder opens from any surface, as in VS Code.
+/// The Knot preset for a platform, before the terminal pass-through that
+/// selecting any preset adds.
 pub(crate) fn knot_preset(platform: Platform) -> Vec<PresetBinding> {
     let (secondary, platform_entries, os_entries) = match platform {
         Platform::MacOs => ("cmd-", MACOS_BINDINGS, &[][..]),
@@ -150,49 +146,7 @@ pub(crate) fn knot_preset(platform: Platform) -> Vec<PresetBinding> {
         )
         .in_context(knot_model::editor::LINE_ACTION_KEY_CONTEXT),
     );
-    if platform != Platform::MacOs {
-        let mut pass_through = preset
-            .iter()
-            .filter(|binding| {
-                binding.view.is_none()
-                    && binding
-                        .command
-                        .as_ref()
-                        .is_none_or(|command| command.name.as_ref() != GO_TO_FILE_COMMAND)
-                    && reaches_the_shell(&binding.key)
-            })
-            .map(|binding| binding.key.clone())
-            .collect::<Vec<_>>();
-        pass_through.sort();
-        pass_through.dedup();
-        preset.extend(
-            pass_through
-                .into_iter()
-                .map(|key| PresetBinding::new(key, None, Some("terminal"))),
-        );
-        preset.extend(
-            PC_TERMINAL_BINDINGS
-                .iter()
-                .map(|&(key, command, view)| PresetBinding::new(key.into(), Some(command), view)),
-        );
-    }
     preset
-}
-
-/// Whether a binding's first keystroke is one a shell reads: plain ctrl with
-/// a printable character other than backtick.
-fn reaches_the_shell(key: &str) -> bool {
-    key.split_whitespace()
-        .next()
-        .and_then(|stroke| Keystroke::parse(stroke).ok())
-        .is_some_and(|stroke| {
-            let mut characters = stroke.key.chars();
-            stroke.modifiers == Modifiers::control()
-                && characters
-                    .next()
-                    .is_some_and(|key| key != '`' && key != '~')
-                && characters.next().is_none()
-        })
 }
 
 /// The completion list's keys, live in editors while the list shows.
@@ -477,9 +431,4 @@ const LINUX_BINDINGS: &[PresetEntry] = &[
         COPY_LINES_DOWN_COMMAND,
         Some("editor"),
     ),
-];
-
-const PC_TERMINAL_BINDINGS: &[PresetEntry] = &[
-    ("ctrl-shift-c", COPY_COMMAND, Some("terminal")),
-    ("ctrl-shift-v", PASTE_COMMAND, Some("terminal")),
 ];

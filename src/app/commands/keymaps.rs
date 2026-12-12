@@ -18,7 +18,10 @@ impl Global for ApplicationKeymaps {}
 
 pub(crate) fn install(cx: &mut App) {
     let mut registry = BindingRegistry::new();
-    registry.replace_preset(&knot_preset(Platform::current()));
+    registry.replace_preset(&with_terminal_pass_through(
+        knot_preset(Platform::current()),
+        Platform::current(),
+    ));
     cx.set_global(ApplicationKeymaps(registry));
     rebuild(cx);
 }

@@ -88,8 +88,9 @@ unbinds leave raw input available.
 
 The Knot preset is native data for each platform: `secondary-` entries become
 cmd on macOS and ctrl on Windows and Linux, and per-platform tables add
-movement keys and, on macOS, the Cocoa Emacs editing keys in editors. On
-Windows and Linux every global binding whose first keystroke is ctrl with a
+movement keys and, on macOS, the Cocoa Emacs editing keys in editors.
+Selecting any preset, Knot's or a registered one, adds this on Windows and
+Linux: every global binding whose first keystroke is ctrl with a
 printable character other than backtick is unbound in terminals, so the shell
 receives readline and job-control keys, and terminals copy and paste with
 ctrl-shift-c and ctrl-shift-v. Named keys such as tab and pageup, and ctrl-`,

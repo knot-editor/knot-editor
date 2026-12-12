@@ -562,7 +562,7 @@ fn preset_owner(lifecycle: u64) -> PresetOwner {
 
 #[test]
 fn latest_preset_registration_wins_and_removal_reveals_the_previous_one() {
-    let mut presets = PresetRegistry::new(Vec::new());
+    let mut presets = PresetRegistry::new(Vec::new(), Platform::MacOs);
     let first = presets.register(
         preset_owner(1),
         preset("emacs", &[("ctrl-x ctrl-s", Some("first"), None)]),
@@ -608,7 +608,7 @@ fn knot_is_native_and_the_fallback_for_unknown_selections() {
         Some("knot.command"),
         None,
     )];
-    let mut presets = PresetRegistry::new(native.clone());
+    let mut presets = PresetRegistry::new(native.clone(), Platform::MacOs);
     let knot = presets.get(KNOT_PRESET).unwrap();
     assert_eq!(knot.bindings, native);
     assert_eq!(
@@ -1320,4 +1320,58 @@ fn text_bindings_fall_through_past_unavailable_commands() {
     assert_eq!(resolve(&[]).as_deref(), Some("normal.text"));
     assert_eq!(resolve(&["normal.text"]).as_deref(), Some("editor.text"));
     assert_eq!(resolve(&["normal.text", "editor.text"]), None);
+}
+
+#[test]
+fn selecting_a_preset_unbinds_global_control_letters_in_terminals_except_on_macos() {
+    let bindings = vec![
+        PresetBinding::new("ctrl-r".into(), Some("derived.run"), None),
+        PresetBinding::new("ctrl-r".into(), Some("derived.editor-run"), Some("editor")),
+        PresetBinding::new("ctrl-p".into(), Some("workspace.go-to-file"), None),
+        PresetBinding::new("ctrl-tab".into(), Some("derived.tab"), None),
+    ];
+    let selected = |platform| {
+        let mut presets = PresetRegistry::new(Vec::new(), platform);
+        presets.register(
+            preset_owner(1),
+            KeymapPreset {
+                name: "derived".into(),
+                title: "Derived".into(),
+                bindings: bindings.clone(),
+            },
+        );
+        let selected = presets.select("derived".into(), false).unwrap();
+        let mut registry = BindingRegistry::new();
+        registry.replace_preset(&selected);
+        (selected, registry)
+    };
+    assert_eq!(selected(Platform::MacOs).0, bindings);
+    for platform in [Platform::Windows, Platform::Linux] {
+        let (_, registry) = selected(platform);
+        assert_eq!(
+            resolved(&registry, "ctrl-r", Some("terminal")).as_deref(),
+            Some("<unbound>")
+        );
+        assert_eq!(
+            resolved(&registry, "ctrl-r", Some("editor")).as_deref(),
+            Some("derived.editor-run")
+        );
+        assert_eq!(
+            resolved(&registry, "ctrl-p", Some("terminal")).as_deref(),
+            Some("workspace.go-to-file")
+        );
+        assert_eq!(
+            resolved(&registry, "ctrl-tab", Some("terminal")).as_deref(),
+            Some("derived.tab")
+        );
+        assert!(resolved(&registry, "ctrl-shift-c", Some("terminal")).is_some());
+    }
+}
+
+#[test]
+fn the_knot_preset_is_returned_without_the_pass_through() {
+    let native = vec![PresetBinding::new("ctrl-r".into(), Some("knot.run"), None)];
+    let mut presets = PresetRegistry::new(native.clone(), Platform::Linux);
+    assert_eq!(presets.get(KNOT_PRESET).unwrap().bindings, native);
+    assert!(presets.select(KNOT_PRESET.into(), false).unwrap().len() > native.len());
 }

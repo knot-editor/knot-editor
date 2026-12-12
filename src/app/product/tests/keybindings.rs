@@ -803,7 +803,9 @@ fn macos_emacs_keys_edit_through_the_knot_preset(cx: &mut TestAppContext) {
 
 #[gpui::test]
 async fn linux_preset_leaves_plain_control_keys_to_the_terminal(cx: &mut TestAppContext) {
-    use super::super::super::commands::keymaps::{BindingRegistry, Platform, knot_preset};
+    use super::super::super::commands::keymaps::{
+        BindingRegistry, Platform, knot_preset, with_terminal_pass_through,
+    };
     let documents = install_globals(cx);
     cx.update(super::super::bind_product_keys);
     let document = cx.update(|cx| create_untitled_document(&documents, cx));
@@ -811,7 +813,10 @@ async fn linux_preset_leaves_plain_control_keys_to_the_terminal(cx: &mut TestApp
     let (window, native_window) = product_window(document, model, cx);
     cx.update(|cx| {
         let mut registry = BindingRegistry::new();
-        registry.replace_preset(&knot_preset(Platform::Linux));
+        registry.replace_preset(&with_terminal_pass_through(
+            knot_preset(Platform::Linux),
+            Platform::Linux,
+        ));
         cx.global_mut::<ApplicationKeymaps>().0 = registry;
         super::super::super::commands::keymaps::rebuild(cx);
     });

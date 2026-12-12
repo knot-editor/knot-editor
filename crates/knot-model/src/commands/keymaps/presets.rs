@@ -12,7 +12,12 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 
 use super::canonical_key;
+use crate::editor::commands::{COPY_COMMAND, PASTE_COMMAND};
+use crate::keys::{Keystroke, Modifiers};
 use knot_protocol::{Command, CommandArgumentValue, ExtensionId, ExtensionLifecycleId};
+
+/// The command Go to File, which keeps its key in terminals.
+const GO_TO_FILE_COMMAND: &str = "workspace.go-to-file";
 
 /// The name of the native preset, which registrations cannot replace.
 pub const KNOT_PRESET: &str = "knot";
@@ -107,6 +112,7 @@ struct Registration {
 }
 
 pub struct PresetRegistry {
+    platform: Platform,
     /// The native Knot preset's bindings.
     knot: Vec<PresetBinding>,
     /// In registration order, so a later index wins.
@@ -117,9 +123,10 @@ pub struct PresetRegistry {
 }
 
 impl PresetRegistry {
-    /// A registry whose native Knot preset binds `knot`.
-    pub fn new(knot: Vec<PresetBinding>) -> Self {
+    /// A registry for `platform` whose native Knot preset binds `knot`.
+    pub fn new(knot: Vec<PresetBinding>, platform: Platform) -> Self {
         Self {
+            platform,
             knot,
             registrations: Vec::new(),
             next_id: 0,
@@ -195,7 +202,7 @@ impl PresetRegistry {
     }
 
     /// Select `selection` and return the bindings it names, falling back to
-    /// Knot; nothing when it is already selected and `force` is false.
+    /// Knot, with the platform's terminal pass-through; nothing when it is already selected and `force` is false.
     pub fn select(&mut self, selection: String, force: bool) -> Option<Vec<PresetBinding>> {
         if !force && self.applied.as_ref() == Some(&selection) {
             return None;
@@ -205,9 +212,72 @@ impl PresetRegistry {
             .or_else(|| self.get(KNOT_PRESET))
             .map(|preset| preset.bindings)
             .unwrap_or_default();
+        let bindings = with_terminal_pass_through(bindings, self.platform);
         self.applied = Some(selection);
         Some(bindings)
     }
+}
+
+/// `bindings` with the Windows and Linux terminal pass-through: a global
+/// binding whose first keystroke is ctrl with a printable character other
+/// than backtick is unbound in terminals, so the shell receives readline and
+/// job-control keys, and the terminal copies and pastes with ctrl-shift-c and
+/// ctrl-shift-v instead. Named keys such as tab and pageup, and ctrl-`, stay
+/// global because shells do not use them, and Go to File keeps its key so the
+/// file finder opens from any surface, as in VS Code. macOS is unchanged.
+pub fn with_terminal_pass_through(
+    mut bindings: Vec<PresetBinding>,
+    platform: Platform,
+) -> Vec<PresetBinding> {
+    if platform == Platform::MacOs {
+        return bindings;
+    }
+    let mut pass_through = bindings
+        .iter()
+        .filter(|binding| {
+            binding.view.is_none()
+                && binding
+                    .command
+                    .as_ref()
+                    .is_none_or(|command| command.name.as_ref() != GO_TO_FILE_COMMAND)
+                && reaches_the_shell(&binding.key)
+        })
+        .map(|binding| binding.key.clone())
+        .collect::<Vec<_>>();
+    pass_through.sort();
+    pass_through.dedup();
+    bindings.extend(
+        pass_through
+            .into_iter()
+            .map(|key| PresetBinding::new(key, None, Some("terminal"))),
+    );
+    bindings.push(PresetBinding::new(
+        "ctrl-shift-c".into(),
+        Some(COPY_COMMAND),
+        Some("terminal"),
+    ));
+    bindings.push(PresetBinding::new(
+        "ctrl-shift-v".into(),
+        Some(PASTE_COMMAND),
+        Some("terminal"),
+    ));
+    bindings
+}
+
+/// Whether a binding's first keystroke is one a shell reads: plain ctrl with
+/// a printable character other than backtick.
+fn reaches_the_shell(key: &str) -> bool {
+    key.split_whitespace()
+        .next()
+        .and_then(|stroke| Keystroke::parse(stroke).ok())
+        .is_some_and(|stroke| {
+            let mut characters = stroke.key.chars();
+            stroke.modifiers == Modifiers::control()
+                && characters
+                    .next()
+                    .is_some_and(|key| key != '`' && key != '~')
+                && characters.next().is_none()
+        })
 }
 
 /// The operating system whose conventions a preset follows.

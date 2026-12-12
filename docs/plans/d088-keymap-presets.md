@@ -66,7 +66,7 @@ Search Everywhere is `cmd-t` on macOS only
 `@knot/bookmarks` binds with ctrl on Windows and Linux. The Windows and Linux
 fold keys (bound as `ctrl-{` and `ctrl-}`) were not tried on those platforms.
 
-### 2. Terminal pass-through for every preset
+### 2. Terminal pass-through for every preset 🚧
 
 Move the Windows and Linux terminal pass-through (global plain ctrl+printable
 keys unbound in terminals, except Go to File, plus ctrl-shift-c and
