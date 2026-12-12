@@ -219,12 +219,12 @@ toolbars in `view_layout.rs`; the tree's frame actions; `view_controls.rs`.
 `controls` tokens; the toolbar, controls row, and dock header buttons share
 one gap and edge padding (the header's ⋮, –, + are now toolbar buttons with
 Lucide icons), with its test; gpui shorthand (`px_3()`, `text_xs()`,
-`rounded_md()`) converted to the scales. Remaining: the literal
+`rounded_md()`) converted to the scales; the color lint also catches
+`white()`/`black()`, with theme keys for the status badge text and the
+window close glyph. Remaining: the literal
 `zoom::rems(N)`/`px(N)` sizes, font weights, and opacities per view
 (tree, picker, transient, dropdown, completion, keycaps, product chrome,
-notifications, editor, terminal, dialogs) into component tokens; the
-color-literal lint extended to `gpui::white()`/`black()` (two uses in
-`product/render.rs` need theme keys); docs.
+notifications, editor, terminal, dialogs) into component tokens; docs.
 
 ### 6. Investigate slow detection of outside commits
 
