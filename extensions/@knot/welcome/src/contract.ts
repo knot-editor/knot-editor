@@ -1,9 +1,9 @@
 // What `@knot/welcome` defines for packages that add a section to the welcome
 // surface, in both directions because no callbacks cross a contract and
-// `client()` binds only the latest registration. A provider imports this
-// module from "@knot/welcome" and lists `@knot/welcome` in its manifest's
-// `optional`. This module is pure schema code, so it imports only
-// "knot/contract".
+// `client()` binds only the latest registration. A provider lists
+// `@knot/welcome` in its manifest's `optional` and reaches this module with
+// `await import("@knot/welcome")`. This module is pure schema code, so it
+// imports only "knot/contract".
 import { defineContract, s } from "knot/contract";
 
 /** Served by `@knot/welcome`, called by providers. */

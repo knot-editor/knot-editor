@@ -1,8 +1,8 @@
 // What `@knot/search-everywhere` offers other packages: the rows of the picker's
 // lists for a query, in the window of the command that calls. A package
-// imports `workspace` from "@knot/search-everywhere" and lists `@knot/search-everywhere`
-// in its manifest's `requires`. This module is pure schema code, so it
-// imports only "knot/contract".
+// lists `@knot/search-everywhere` in its manifest's `optional` and reaches
+// `workspace` with `await import("@knot/search-everywhere")`. This module is
+// pure schema code, so it imports only "knot/contract".
 import { defineContract, s } from "knot/contract";
 
 const ranges = s.array(s.tuple([s.int(), s.int()]));

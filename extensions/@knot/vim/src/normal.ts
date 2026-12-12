@@ -2,7 +2,7 @@
 // motions, text objects, and lines, and the commands that edit directly.
 // Text math is done here over line snapshots; indentation, joining, bracket
 // matching, and visual-row movement are the native editor commands.
-import { type BookmarkPosition, bookmarks } from "@knot/bookmarks";
+import type { BookmarkPosition, bookmarks } from "@knot/bookmarks";
 import { commands, documents, languages, settings, windows, workbench } from "knot";
 import type {
   Buffer, Disposable, DocumentId, EditorHandle, EditorSelection, FoldRange, Mark, RecordedCommand, Recording, ViewNodeTarget, ViewTarget,
@@ -755,9 +755,11 @@ export async function fileUri(state: State): Promise<string | null> {
  * serves it, as when it is restarting. */
 export async function bookmarked<T>(call: (client: Awaited<ReturnType<typeof bookmarks.client>>) => Promise<T>, none: T): Promise<T> {
   try {
+    const { bookmarks } = await import("@knot/bookmarks");
     return await call(await bookmarks.client());
   } catch (error) {
-    if ((error as { code?: string }).code === "ContractNotFound") return none;
+    const { code, message } = error as { code?: string; message?: string };
+    if (code === "ContractNotFound" || message?.includes("is not installed")) return none;
     throw error;
   }
 }

@@ -54,10 +54,12 @@ A package lists in `optional` the packages it uses only when present. Startup
 orders it after each discovered optional dependency and starts it whatever
 their outcome, so a disabled, failed, or denied one never blocks it; one not
 discovered is ignored. Cycle detection counts optional edges, and Restart
-Extension checks only `requires`. The module graph still resolves the import of
-a discovered optional dependency's contract, and `client()` rejects
-`ContractNotFound` while no provider serves. An installed package importing an
-optional dependency that is not installed fails to load.
+Extension checks only `requires`. A package reaches an optional dependency's
+contract module with `await import("<package>")`, the only use of `import()`
+an extension may make: it resolves to the contract module namespace of an
+installed dependency and rejects when the package is not installed, and
+`client()` rejects `ContractNotFound` while no provider serves. A static import
+of an optional package, installed or not, fails to load.
 
 The application retains an ordered startup report, publishing outcomes as they
 become known so one pending entry does not hide earlier failures. Developer:

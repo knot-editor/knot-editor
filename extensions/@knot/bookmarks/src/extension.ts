@@ -1,7 +1,6 @@
 // The bundled bookmarks. A bookmark of an open file is a native mark that
 // follows edits, painted as a dot in the gutter; a deletion of its text drops
 // it. Commands toggle, remove, open, and step between bookmarks.
-import { projects } from "@knot/projects";
 import { commands, documents, files, icons, keymaps, storage, windows, workbench, workspaces } from "knot";
 import type { Buffer, BufferChange, CommandContext, ContributionCommand, DocumentId, DocumentInfo, EditorContribution, EditorViewState, Mark, ViewRegistration, ViewTarget, WindowTarget } from "knot";
 import { defineColors, MARKER_COLOR } from "./colors.js";
@@ -360,10 +359,11 @@ async function badgesOf(currentUri: string | null, roots: readonly string[]): Pr
   const uris = [...new Set(categorize(bookmarks, currentUri, roots).other.map((bookmark) => bookmark.uri))];
   if (uris.length === 0) return new Map();
   try {
+    const { projects } = await import("@knot/projects");
     const owners = await (await projects.client()).owners(uris);
     return new Map(uris.flatMap((uri, index) => (owners[index] === null || owners[index] === undefined ? [] : [[uri, owners[index]!.badge] as const])));
   } catch (error) {
-    if (code(error) === "ContractNotFound") return new Map();
+    if (code(error) === "ContractNotFound" || String((error as Error).message).includes("is not installed")) return new Map();
     throw error;
   }
 }

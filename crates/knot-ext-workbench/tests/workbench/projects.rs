@@ -39,17 +39,14 @@ pub(super) struct Projects {
 
 impl Projects {
     pub(super) fn start(cx: &mut TestAppContext) -> Self {
-        Self::over(
-            TestProduct::launch(only(&["@knot/projects", "@knot/welcome"]), cx),
-            cx,
-        )
+        Self::over(TestProduct::launch(only(&["@knot/projects"]), cx), cx)
     }
 
     /// Start with native windows, for a test that answers native prompts or
     /// an input.
     pub(super) fn start_windowed(cx: &mut TestAppContext) -> Self {
         Self::over(
-            TestProduct::launch_windowed(only(&["@knot/projects", "@knot/welcome"]), cx),
+            TestProduct::launch_windowed(only(&["@knot/projects"]), cx),
             cx,
         )
     }

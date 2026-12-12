@@ -53,7 +53,7 @@ publishes no contract module", because the graph does not tell the two
 apart. Engine tests and product tests in `src/app/product/tests/contracts.rs`
 cover it.
 
-### 2. Require `import()` for optional dependencies
+### 2. 🚧 Require `import()` for optional dependencies
 
 Deliverables: `resolve_module_specifier` rejects a static import of an optional
 package (present or absent) with a message that points to `import()`.

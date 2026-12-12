@@ -3,7 +3,6 @@
 // Files that no longer exist are dropped and forgotten.
 import { history, homeUri } from "knot";
 import type { PickerRow } from "knot";
-import { projects } from "@knot/projects";
 import { HISTORY, decoded, existing, parentOf, rootOf } from "./recent.js";
 import { rootName, rowFor } from "./rows.js";
 
@@ -39,12 +38,18 @@ function rowsOf(uri: string, roots: readonly string[], labelled: boolean, badge:
   return [badged(rowFor({ uri, directory, path, name, ranges: [] }, null), [ALL_TAB.id])];
 }
 
+/** Whether `error` says no package serves `@knot/projects`: it is not installed, or has no provider. */
+function isAbsent(error: unknown): boolean {
+  return (error as { code?: string }).code === "ContractNotFound" || (error as Error).message.includes("is not installed");
+}
+
 /** The badge of the project owning each file, or none without `@knot/projects`. */
 async function badgesOf(uris: readonly string[]): Promise<(Badge | null)[]> {
   try {
+    const { projects } = await import("@knot/projects");
     return (await (await projects.client()).owners([...uris])).map((owner) => owner?.badge ?? null);
   } catch (error) {
-    if ((error as { code?: string }).code === "ContractNotFound") return uris.map(() => null);
+    if (isAbsent(error)) return uris.map(() => null);
     throw error;
   }
 }

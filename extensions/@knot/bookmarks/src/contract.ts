@@ -1,7 +1,7 @@
 // What `@knot/bookmarks` offers other packages: Vim's letter marks as named
-// bookmarks. A package imports `bookmarks` from "@knot/bookmarks" and lists
-// `@knot/bookmarks` in its manifest's `requires`. This module is pure schema
-// code, so it imports only "knot/contract".
+// bookmarks. A package lists `@knot/bookmarks` in its manifest's `optional` and
+// reaches `bookmarks` with `await import("@knot/bookmarks")`. This module is
+// pure schema code, so it imports only "knot/contract".
 import { defineContract, s } from "knot/contract";
 
 const name = s.string();

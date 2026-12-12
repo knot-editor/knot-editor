@@ -1,6 +1,6 @@
 // Runs the Ex line `:` opens in one followed editor, over native commands
 // and document-scoped settings, and returns the message it leaves.
-import { type FileRow, workspace } from "@knot/search-everywhere";
+import type { FileRow } from "@knot/search-everywhere";
 import { commands, completion, documents, files, settings, windows, workbench, workspaces } from "knot";
 import type { DocumentId, InputCompletion, ViewTarget } from "knot";
 import {
@@ -19,6 +19,7 @@ import { firstNonBlank, utf8Length } from "./text.js";
  * call fails, as when it is restarting. */
 async function fileRows(query: string): Promise<readonly FileRow[]> {
   try {
+    const { workspace } = await import("@knot/search-everywhere");
     return await (await workspace.client()).files(query);
   } catch {
     return [];

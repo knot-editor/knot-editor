@@ -338,8 +338,9 @@ cause mistakes.
   loads first, and its contract module (which imports only `knot/contract`)
   resolves while its provider is disabled or failed, so a tolerant consumer
   catches the `client()` rejection. ES modules cannot link named imports
-  against a stub, so an installed package importing an uninstalled optional
-  dependency fails to load; dynamic `import()` for that case is D278.
+  against a stub, so a package reaches an optional dependency's contract only
+  through `import()`, which rejects when it is not installed; a static import
+  is a resolution error.
 - **No subscriptions, callbacks, or handles cross a contract.** Tasks
   interleave at awaits, so a call needs no refusal for a provider waiting on
   the caller; only a call to the caller's own package is rejected, since its

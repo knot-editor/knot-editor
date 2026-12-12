@@ -1691,7 +1691,6 @@ fn vim_and_requirements() -> Vec<knot_bundled::BundledSource> {
             .manifest
             .contains("\"name\": \"@knot/search-everywhere\"")
             || package.manifest.contains("\"name\": \"@knot/bookmarks\"")
-            || package.manifest.contains("\"name\": \"@knot/welcome\"")
             || package.manifest.contains("\"name\": \"@knot/projects\"")
     }));
     packages
