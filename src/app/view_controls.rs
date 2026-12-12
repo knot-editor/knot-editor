@@ -6,8 +6,6 @@
 //! again to change what they show.
 
 use gpui::{prelude::*, *};
-use gpui_component::button::Button;
-use gpui_component::{Disableable as _, Sizable as _};
 
 use super::prepaint::PrepaintExt as _;
 use knot_model::icons::{IconColor, IconDefinition, IconSource};
@@ -435,12 +433,15 @@ impl Render for ControlsView {
                 }
                 ControlItem::Button {
                     label,
-                    primary: true,
+                    primary,
                     disabled,
                     ..
                 } => {
                     let disabled = *disabled || blocked || (running.is_some() && !started);
-                    primary_button(index, label, disabled || started, cx)
+                    button(index, label, *primary, disabled || started, cx)
+                        .when(started && !*primary, |button| {
+                            button.opacity(design_system::opacity::BUSY)
+                        })
                         .when(started, |button| {
                             button.child(
                                 div()
@@ -451,29 +452,6 @@ impl Render for ControlsView {
                         .when(!disabled && !started, |button| {
                             button.on_click(move |_, window, cx| click(window, cx))
                         })
-                        .into_any_element()
-                }
-                ControlItem::Button {
-                    label, disabled, ..
-                } => {
-                    let button = Button::new(("control", index))
-                        .small()
-                        .label(label.clone())
-                        .disabled(*disabled || blocked || (running.is_some() && !started))
-                        .when(started, |button| {
-                            button.opacity(design_system::opacity::BUSY).child(
-                                div()
-                                    .debug_selector(move || format!("control-spinner-{index}"))
-                                    .child(Spinner),
-                            )
-                        })
-                        .on_click(move |_, window, cx| {
-                            if !started {
-                                click(window, cx);
-                            }
-                        });
-                    button
-                        .text_size(zoom::rems(design_system::controls::TEXT_SIZE))
                         .into_any_element()
                 }
             };
@@ -539,11 +517,24 @@ fn is_header(items: &[ControlItem]) -> bool {
             .all(|item| item.plain_label() || item.is_icon_button())
 }
 
-/// The main action of a row: the theme's primary button colors, faded and
-/// inert while `disabled`.
-fn primary_button(index: usize, label: &str, disabled: bool, cx: &App) -> Stateful<Div> {
+/// A labeled button in the theme's button colors, or its primary button
+/// colors for the main action of a row; faded and inert while `disabled`.
+fn button(index: usize, label: &str, primary: bool, disabled: bool, cx: &App) -> Stateful<Div> {
     let theme = theme(cx);
-    let hover = theme.paint_color(color::BUTTON_PRIMARY_HOVER_BACKGROUND);
+    let (background, hover, foreground) = if primary {
+        (
+            color::BUTTON_PRIMARY_BACKGROUND,
+            color::BUTTON_PRIMARY_HOVER_BACKGROUND,
+            color::BUTTON_PRIMARY_FOREGROUND,
+        )
+    } else {
+        (
+            color::BUTTON_BACKGROUND,
+            color::BUTTON_HOVER_BACKGROUND,
+            color::TEXT,
+        )
+    };
+    let hover = theme.paint_color(hover);
     div()
         .id(("control", index))
         .h(zoom::rems(design_system::controls::BUTTON_HEIGHT))
@@ -552,8 +543,8 @@ fn primary_button(index: usize, label: &str, disabled: bool, cx: &App) -> Statef
         .items_center()
         .gap(zoom::rems(design_system::controls::BUTTON_GAP))
         .rounded(zoom::rems(design_system::controls::BUTTON_RADIUS))
-        .bg(theme.paint_color(color::BUTTON_PRIMARY_BACKGROUND))
-        .text_color(theme.paint_color(color::BUTTON_PRIMARY_FOREGROUND))
+        .bg(theme.paint_color(background))
+        .text_color(theme.paint_color(foreground))
         .font_weight(design_system::controls::BUTTON_WEIGHT)
         .child(label.to_owned())
         .when(disabled, |button| {

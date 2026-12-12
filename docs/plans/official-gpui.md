@@ -50,7 +50,7 @@ crates.io unless CP6 finds a fix only available on `main`.
 Done: `src/app/tooltip.rs` (styled by `design_system::tooltip`) and
 `src/app/prepaint.rs` replace gpui-component's `Tooltip` and `ElementExt`.
 
-### CP2 — Native button and checkbox
+### CP2 — Native button and checkbox 🚧
 
 Deliverables: `view_controls.rs` renders buttons (the primary one included,
 disabled faded) and checkboxes with Knot elements. Click, disabled state,
@@ -61,8 +61,9 @@ Validation: the existing `view_controls` tests stay green.
 Review gate: `just check`; the commit panel (primary button, amend
 checkbox) and any package view using controls.
 
-Progress: the checkbox is native and approved (`design_system::checkbox`);
-buttons remain.
+Progress: the checkbox is native and approved (`design_system::checkbox`).
+Plain buttons now share the primary button's shape in the `button.*` and
+`text` colors, replacing gpui-component's unthemed defaults.
 
 **Implementation context:** `src/app/view_controls.rs`;
 `button.primary.*` theme keys; 5b control tokens.
