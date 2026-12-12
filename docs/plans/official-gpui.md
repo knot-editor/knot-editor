@@ -77,25 +77,11 @@ Done: every context menu uses `src/app/popup_menu.rs`; a tree's menu returns
 focus to the tree when dismissed. The keymap rebuild no longer restores
 gpui-component's bindings ([commands](../architecture/commands.md)).
 
-### CP5 — Drop gpui-component 🚧
+### CP5 — Drop gpui-component ✅
 
-Deliverables: `src/app/components.rs` (theme bridge, binding restore, and
-`drift` test hook) is removed, along with the gpui-component dependency
-and its test-support feature. Docs describe the native widgets, and
-the platform decision is rewritten.
-
-Validation: `just check`; `cargo tree` shows no gpui-component crate.
-
-Review gate: `just check`; switch theme light/dark with a menu and a
-tooltip open.
-
-**Implementation context:** root `Cargo.toml`, `src/app/components.rs`
-and its callers (`init`, `apply_theme`, `key_bindings`);
-`docs/decisions/platform.md#gpui-snapshots-and-native-widgets`,
-`docs/decisions/semantic-ui.md`, `docs/architecture/semantic-ui.md`,
-`docs/architecture/commands.md`.
-
-**Model:** Sonnet.
+Done: gpui-component and its theme bridge are gone; leaf widgets are
+described in [semantic UI](../architecture/semantic-ui.md), and the rationale
+in [platform](../decisions/platform.md#gpui-snapshots-and-native-widgets).
 
 ### CP6a — Swap gpui-pre for official gpui
 
