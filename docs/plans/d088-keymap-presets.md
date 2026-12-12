@@ -53,36 +53,18 @@ IntelliJ's double Shift opens Search Everywhere.
 
 ## Checkpoints
 
-### 1. Review the Knot preset 🚧
+### 1. Review the Knot preset ✅
 
-**Agreed table.** The preset stays VS Code-based, with IntelliJ's fixed tool
-window numbers (`mod-1`–`4`), Recent Files (`mod-e`), and Zed's `mod-k` pane
-chords. Show Diff keeps `mod-d`, and Go to Line keeps `ctrl-g`. Added, all from VS Code: Save All
-`mod-alt-s`; Split Right `mod-\`; palette `f1`; Toggle Soft Wrap `alt-z`; Fold
-All `mod-k mod-0`; Unfold All `mod-k mod-j`; Trim Trailing Whitespace
-`mod-k mod-x`; Fold and Unfold on Windows and Linux `ctrl-shift-[` and
-`ctrl-shift-]`. Search Everywhere is `cmd-t` on macOS, as VS Code and Zed bind
-workspace symbols, and has no key on Windows and Linux, which leave ctrl-t to
-the shell. `@knot/bookmarks` binds its keys with ctrl instead of cmd on
-Windows and Linux.
-
-Hold a design discussion with the user about the Knot preset's defaults:
-compare each group (files and tabs, panes, tool windows, search and
-navigation, editing, terminal) with VS Code, IntelliJ, and Zed, and agree on a
-coherent set. Record the agreed table's rationale in this plan, then apply it
-to the native tables.
-
-**Implementation context:** `src/app/commands/keymaps/presets.rs`
-(`SHARED_BINDINGS`, `MACOS_BINDINGS`, `PC_BINDINGS`, and the OS tables); tests
-in `src/app/commands/keymaps/tests.rs` and `src/app/product/tests/keybindings.rs`.
-Docs that quote bindings: `docs/architecture/commands.md` (completion and
-picker keys), `docs/architecture/editor-and-languages.md`, and packages that
-document keys (grep the old key strings).
-
-**Validation:** existing keymap tests updated to the new table; `just check`.
-**Review gate:** the user approves the table before it is applied, then
-tries the changed keys in the running app.
-**Model:** Opus — it sets the defaults every other preset derives from.
+Done. The preset stays VS Code-based, with IntelliJ's fixed tool window
+numbers (`mod-1`–`4`), Recent Files (`mod-e`), and Zed's `mod-k` pane chords;
+Show Diff keeps `mod-d` and Go to Line `ctrl-g`. Added from VS Code: Save All
+`mod-alt-s`, Split Right `mod-\`, palette `f1`, Toggle Soft Wrap `alt-z`,
+Fold All `mod-k mod-0`, Unfold All `mod-k mod-j`, Trim Trailing Whitespace
+`mod-k mod-x`, and Fold/Unfold `ctrl-shift-[`/`]` on Windows and Linux.
+Search Everywhere is `cmd-t` on macOS only
+([decision](../decisions/bundled-packages.md#search-everywhere)).
+`@knot/bookmarks` binds with ctrl on Windows and Linux. The Windows and Linux
+fold keys (bound as `ctrl-{` and `ctrl-}`) were not tried on those platforms.
 
 ### 2. Terminal pass-through for every preset
 
