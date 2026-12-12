@@ -43,43 +43,15 @@ load.
 
 ## Checkpoints
 
-### 1. 🚧 `import()` of optional dependencies in the host
+### 1. ✅ `import()` of optional dependencies in the host
 
-Deliverables: `ModuleGraph` marks optional dependencies; the dynamic import
-callback resolves a present optional dependency's contract module and rejects
-an absent one; any other dynamic specifier is still rejected. Static imports of
-optional packages keep working in this checkpoint, so bundled packages are
-unaffected.
-
-Validation: engine tests in `crates/knot-host/src/engine/tests.rs`. Cover
-resolution to the contract namespace, the shared module instance between a
-static import of a required package and `import()` of the same contract,
-rejection for an absent optional dependency, rejection for non-optional
-specifiers, a dynamic import from a nested module of the package, and no
-leftover registry entries after a failed compile.
-
-Review gate: `just check`.
-
-**Implementation context:**
-- `crates/knot-host/src/module_graph.rs`: add an optional flag to
-  `with_dependency` / `PackageModules` (or a `with_optional_dependency`
-  sibling), next to `with_absent_optional_dependency`.
-- `src/app/extensions/host.rs` (`module_graph` builder, ~line 140): build
-  present optional dependencies with the optional flag.
-- `crates/knot-host/src/engine/modules.rs`: replace `reject_dynamic_import`
-  with a callback that reads `RuntimeLocalState` from the scope slot (as
-  `resolve_module_callback` does). It resolves the specifier against
-  `registry.dependencies` (optional only) and `registry.absent`, runs
-  `compile_module_graph(.., contract = true)`, instantiates it with
-  `resolve_module_callback`, evaluates it, and resolves the promise with
-  `module.get_module_namespace()`. On failure, roll back with
-  `rollback_module_graph`, as `evaluate_fixture_module` does.
-- `crates/knot-host/src/engine/capsule.rs:42`: register the new callback.
-- `crates/knot-host/src/engine/mod.rs` (~line 540): `absent` already flows
-  into the registry; carry the optional flag the same way.
-
-**Model:** Opus. It adds a V8 dynamic-import path that mutates the shared module
-registry at run time, with rollback and module-identity invariants.
+Done. `ModuleGraph::with_optional_dependency` marks installed optional
+dependencies, and `import_optional_dependency` in
+`crates/knot-host/src/engine/modules.rs` resolves their contract modules. An
+absent dependency rejects with "optional package X is not installed or
+publishes no contract module", because the graph does not tell the two
+apart. Engine tests and product tests in `src/app/product/tests/contracts.rs`
+cover it.
 
 ### 2. Require `import()` for optional dependencies
 
