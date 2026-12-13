@@ -86,7 +86,7 @@ for the edit and revision check. Icons through `icons.define`.
 
 **Model:** Sonnet.
 
-### 2. Keys and Vim 🚧
+### 2. Keys and Vim ✅
 
 Deliverables: Ctrl+Alt+Shift+Right / Left in the `diff` context; Vim `dp` and
 `do` running the apply commands with the direction resolved from the focused
