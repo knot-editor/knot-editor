@@ -30,7 +30,6 @@ point.
 
 - D021 — Web view surface for packages.
 - D271 — Markdown preview.
-- D243 — Git languages and Knot as the git editor.
 - D166 — Guided personal configuration.
 - D246 — Render whitespace.
 - D042 — Terminal links to files, such as compiler errors.
