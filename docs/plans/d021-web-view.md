@@ -225,40 +225,17 @@ Package web views show a WebView2 page on Windows through the shared wry code in
 stay square-cornered there. The review gate covered the Try: composite
 manually; creating a page during paint caused no problem.
 
-### 8. Focus and key routing 🚧
+### 8. Focus and key routing ✅
 
-- Knot focus moves native first responder to and from the web view; a click
-  in the page focuses its leaf.
-- A native key monitor sends keys through `KeyRouting`, and keys the keymap
-  claims never reach the page. Keys of a sequence that stops matching are
-  replayed into the page from their original native events.
-- A focused web leaf handles the clipboard, select-all, and undo commands by
-  sending them to the page.
-- A key that arrives while the app is already borrowed goes to the page.
-
-macOS is implemented and ready for review. A key the keymap leaves goes to
-the page's first responder directly, except ⌘ keys, which still pass
-through the window for the menu. Passed through the window, gpui's text
-input took keys without ⌘ first and typed their legacy character codes
-into the page. A key the page sends back unused is dropped. Undo and redo
-run as page scripts, because sending `undo:` to WKWebView raises an
-Objective-C exception. Checked with scripted input: End, Home, forward
-delete, ⌥-arrows, arrow scrolling, the edit commands, and a broken ⌘K x
-sequence. The palette opens from the page, but the page covers most of it
-until checkpoint 9. The Windows and X11 key hooks are deferred to roadmap
-D284 and D283; until then pages there get every key, and edit commands run
-`document.execCommand` scripts.
-
-**Implementation context:** `src/app/product/key_routing.rs` (the
-interceptor and `KeyRouter`); `knot-webview` exposes focus and a per-platform
-key hook: an `NSEvent` local monitor through wry's `WebViewExtMacOS`.
-
-**Validation:** routing tests at the `KeyRouting` boundary with a web leaf
-focused (claimed keys, unclaimed keys, a broken sequence).
-**Review gate:** in the Try: composite, the palette key opens the palette from
-inside the page, typing in a page `<input>` works, and arrow keys scroll the
-page, on macOS.
-**Model:** Opus — key routing invariants.
+On macOS a focused web page takes the keyboard, the keymap sees its keys
+first, and the edit commands act on the page; see
+[keymaps](../architecture/commands.md#keymaps) and
+[workbench and lifecycle](../architecture/workbench-and-lifecycle.md). Unclaimed
+keys go straight to the page: passed back through the window, gpui's text input
+typed their legacy character codes into it. Undo and redo run as page scripts,
+because sending `undo:` to WKWebView raises an Objective-C exception. Checked
+with scripted input; the palette opens from the page but stays mostly covered
+until checkpoint 9.
 
 ### 8b. Windows and X11 key hooks
 

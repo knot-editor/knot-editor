@@ -476,8 +476,10 @@ each prepaint, inset to its clip and rounding only the corners it shares with
 its card. The window root paints a frame end last, which hides every page of
 the window not painted that frame, so tab switches, hidden tool windows, and
 layout changes hide pages without tracking them. Messages to the page wait
-until its bridge reports ready after each load. Without a native window, as in
-tests, the view paints a placeholder.
+until its bridge reports ready after each load. Focus on the leaf gives the
+page the keyboard, focus leaving it gives the keyboard back, and a click in the
+page focuses the leaf; [keymaps](commands.md#keymaps) covers its keys. Without
+a native window, as in tests, the view paints a placeholder.
 
 A controls member, a wrapping row of labels, checkboxes, buttons, and
 dropdowns, is not a view either: it holds no state, so a package changes it by

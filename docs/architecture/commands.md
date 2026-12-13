@@ -134,6 +134,16 @@ typed in the palette or a transient interaction skip the router and go to
 them, except in a [picker](#picker-keys). Menus and palette commands bypass keymaps. gpui holds bindings only for
 menu key equivalents and the config-error and entitlement-consent windows' Quit.
 
+A web page holding the keyboard sees keys before the window
+(`crates/knot-webview`, macOS only; pages on Windows and X11 get every key).
+Its key monitor hands each key-down to the window's routing first: a key it
+claims never reaches the page, and any other key goes straight to the page,
+except a `⌘` key, which passes through the window so the menu can take it.
+A key the page sends back unused is dropped, and the keys of a sequence that
+stops matching replay into the page from their native events. A key that
+arrives while the application is in use goes to the page. With a web leaf
+focused, the clipboard, select-all, undo, and redo commands act on the page.
+
 Synchronous JavaScript keybinding calls form an ordered atomic batch per V8 turn.
 Changed effective maps rebuild bindings across windows; host-response ordering is
 specified in [transport](extension-host.md#handler-declarations-and-transport).
