@@ -20,7 +20,7 @@ test("each window's widget shows its project's name and follows renames and open
   await startLaunched();
 
   assert.deepEqual(widget(bound), [["Alpha", OPEN_COMMAND]]);
-  assert.deepEqual(widget(unbound), []);
+  assert.deepEqual(widget(unbound), [["Knot", OPEN_COMMAND]]);
 
   host.answer("showInput", { kind: "accepted", value: "Renamed", highlighted: null });
   await host.run("projects.rename-current", { window: bound });
@@ -30,7 +30,7 @@ test("each window's widget shows its project's name and follows renames and open
   await host.run(OPEN_COMMAND, { window: bound });
   // The window stays as it is and the project opens in a window of its own.
   const shown = host.windowTargets().flatMap((window) => host.toolbarItems(window).map((item) => item.text));
-  assert.deepEqual(shown.filter((text) => text !== "").sort(), ["Beta", "Renamed"]);
+  assert.deepEqual(shown.sort(), ["Beta", "Knot", "Renamed"]);
 });
 
 test("a window's badge, title, and accent name its project and its color", async () => {
