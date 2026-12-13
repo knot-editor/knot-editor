@@ -517,14 +517,11 @@ These build on [version control](architecture/version-control.md).
     `ctrl-v` in Vim's normal mode stays native paste or starts visual-block
     mode.
 
-- **D246 — Render whitespace**
+- **D246 — Render whitespace** 🚧
   - Depends on: none
   - Description: Editors draw spaces and tabs as blank space, so trailing
     whitespace, mixed indentation, and whitespace-only diff changes are
-    invisible. Do it when that hides a real problem in daily editing: an
-    `editor.renderWhitespace` setting (`none`, `trailing`, `all`) that paints a
-    dimmed dot for each space and an arrow for each tab in a theme color, with
-    a command to toggle it, and the same in diff editors.
+    invisible. Plan: [d246-render-whitespace](plans/d246-render-whitespace.md).
 
 ### Vim mode
 
