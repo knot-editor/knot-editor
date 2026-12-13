@@ -219,6 +219,12 @@ mechanism, so any package can hide ranges. The row that stands for a hidden
 fold is a gap in the wrap map: a zone is an extension-owned popover, and a
 block row needs a following line, which a fold at the end of the text lacks.
 
+Moving a hunk copies the source side's lines over the target's as one revision-checked
+edit into whichever side is a document; IntelliJ's "append" variant is left out
+because copy and paste covers it. The strip's arrows show only for the hovered
+link and need a press and release on the same button, so a drag or scroll over
+the strip never applies a hunk.
+
 Reference: [composite views](../architecture/workbench-and-lifecycle.md#composite-views)
 and the [diff package](../architecture/version-control.md#the-diff-package).
 

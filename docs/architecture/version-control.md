@@ -341,6 +341,17 @@ focused side (the modified one inline) to the first line of the nearest hunk, wr
 editors hold the `diff` key context while the tab is open, and the package
 releases its snapshots when the tab closes.
 
+`diff.applyToRight` and `diff.applyToLeft` (Ctrl+Alt+Shift+Right and Left, the
+toolbar's Apply buttons, and the strip's arrows) replace the target side's
+lines of one hunk with the source side's: the hunk at the focused editor's
+caret, or the one a `{ side, line }` argument names. They are unavailable when
+the target is a snapshot or the caret is on no hunk. The edit is one
+`applyEdits` at the diffed revision, computed by a pure function in
+`hunks.ts`, so it is one undo step and the edit's own notification rediffs. In
+Vim mode in a diff, `dp` puts the hunk from the focused side into the other and
+`do` obtains it from the other, through a `toward` argument of the apply
+commands.
+
 A diff opens with its unchanged runs hidden when `diff.collapseUnchanged` is on:
 a run longer than `2 × diff.contextLines + 3` lines hides all but the context
 lines beside a hunk (the first and last runs keep none at the text's ends), as

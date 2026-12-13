@@ -33,7 +33,6 @@ point.
 - D042 — Terminal links to files, such as compiler errors.
 - D166 — Guided personal configuration.
 - D131 — Richer language editing data.
-- D235 — Move hunks between diff sides.
 - D234 — Next hunk across files.
 - D232 — Multi-file diff view.
 - D145 — Virtual text and inlay hints.
@@ -396,16 +395,6 @@ These build on [version control](architecture/version-control.md).
     committing or in a commit's details (D218): one scrollable tab showing
     the diffs of all changed files, each collapsible, with navigation between
     files and hunks, as Zed's project diff and VS Code's multi-diff editor do.
-
-- **D235 — Move hunks between diff sides** 🚧
-  - Depends on: none
-  - Description: A diff shows the differences but cannot act on them: with
-    Compare with Saved or a file changed on disk (D174), taking one hunk from
-    the other side means retyping it. Add commands that apply the hunk at the
-    caret from one side to the other, into whichever side is an editable
-    document, as an ordinary undoable edit that refreshes the diff; then
-    controls on the hunks themselves, as IntelliJ's gutter arrows do. Shares
-    the hunk model with D219. Plan: [d235-move-hunks](plans/d235-move-hunks.md).
 
 - **D248 — Stage selected lines**
   - Depends on: none
