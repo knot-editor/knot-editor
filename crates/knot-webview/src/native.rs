@@ -380,15 +380,19 @@ impl Page {
             Edit::Copy => sel!(copy:),
             Edit::Paste => sel!(paste:),
             Edit::SelectAll => sel!(selectAll:),
-            Edit::Undo => sel!(undo:),
-            Edit::Redo => sel!(redo:),
+            // Sending `undo:` or `redo:` to the page raises an Objective-C
+            // exception, which unwinds through the caller.
+            Edit::Undo | Edit::Redo => {
+                self.evaluate(edit.script());
+                return;
+            }
         };
         let page = self.view.webview();
         // SAFETY: the action is sent to a view, which ignores what it lacks.
         let done = unsafe {
             NSApplication::sharedApplication(mtm).sendAction_to_from(action, Some(&page), None)
         };
-        // The page does not take every action natively, undo among them.
+        // The page does not take every action natively.
         if !done {
             self.evaluate(edit.script());
         }
