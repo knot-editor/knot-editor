@@ -3942,7 +3942,7 @@ declare module "knot" {
    * a band between the lines of each, following both editors' scrolling. It
    * is not a view: it has no key, focus, or place in the view tree, and is
    * not a member of `tabs`. Place it between the editors in a `row`. Its
-   * `size` defaults to `{ pixels: 64 }`, room for a link action at each
+   * `size` defaults to `{ pixels: 72 }`, room for a link action at each
    * edge. It joins editors by `key`, so both
    * keys must name editor members of the layout, and different ones; a
    * connector that does not is a TypeError. Send the links again with an

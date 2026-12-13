@@ -118,14 +118,16 @@ pub(crate) mod toolbar {
 pub(crate) mod connector {
     use super::space;
 
-    /// A button's side: the least hit target.
-    pub(crate) const BUTTON_SIZE: f32 = 20.;
+    /// A button's side as drawn.
+    pub(crate) const BUTTON_SIZE: f32 = 24.;
+    /// The side of the area around a button that clicks it.
+    pub(crate) const HIT_SIZE: f32 = 32.;
     /// The space between the strip's edges and its buttons, and between the
-    /// two buttons.
+    /// two buttons, as drawn; their hit areas meet in the middle.
     pub(crate) const INSET: f32 = space::MD;
     /// Wide enough for a button at each edge.
     pub(crate) const WIDTH: f32 = 2. * BUTTON_SIZE + 3. * INSET;
-    pub(crate) const ICON_SIZE: f32 = 14.;
+    pub(crate) const ICON_SIZE: f32 = 16.;
     /// How far the pointer may move between pressing a button and releasing
     /// it for the press to still click.
     pub(crate) const CLICK_SLOP: f32 = 4.;

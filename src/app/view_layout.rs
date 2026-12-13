@@ -1323,7 +1323,8 @@ pub(crate) fn band(
     ])
 }
 
-/// The bounds of a link's button in the strip between `x0` and `x1`: at
+/// The hit area of a link's button in the strip between `x0` and `x1`,
+/// around the button as drawn: at
 /// `edge`, for the link's span on that edge, or in the middle of the strip
 /// for the middle of both spans when the button is the link's only one. It
 /// sits at the span's top, or centered on it when the span has no lines, so a
@@ -1333,7 +1334,7 @@ pub(crate) fn action_bounds(
     edge: Option<ConnectorEdge>,
     (x0, x1): (Pixels, Pixels),
 ) -> Bounds<Pixels> {
-    use design_system::connector::{BUTTON_SIZE, INSET};
+    use design_system::connector::{BUTTON_SIZE, HIT_SIZE, INSET};
     let (left, span) = match edge {
         Some(ConnectorEdge::First) => (x0 + px(INSET), spans.0),
         Some(ConnectorEdge::Second) => (x1 - px(INSET + BUTTON_SIZE), spans.1),
@@ -1348,6 +1349,7 @@ pub(crate) fn action_bounds(
         span.0
     };
     Bounds::new(point(left, top), size(px(BUTTON_SIZE), px(BUTTON_SIZE)))
+        .dilate(px((HIT_SIZE - BUTTON_SIZE) / 2.))
 }
 
 /// A link as the strip lays it out: the index of its link, its band, and
@@ -1501,24 +1503,33 @@ impl ConnectorView {
         let spec = self.spec.links.get(link)?.actions.get(action)?;
         let theme = theme(cx);
         let origin = self.bounds.get().origin;
+        let hover = theme.paint_color(color::BUTTON_HOVER_BACKGROUND);
+        let face = div()
+            .size(px(BUTTON_SIZE))
+            .flex()
+            .items_center()
+            .justify_center()
+            .rounded(px(design_system::radius::SM))
+            .text_size(px(ICON_SIZE))
+            .text_color(theme.paint_color(color::TEXT))
+            .bg(theme.paint_color(color::BUTTON_BACKGROUND))
+            .group_hover("connector-action", move |style| style.bg(hover))
+            .child(AppIcon::new(ref_definition(&spec.icon, false, cx)));
+        // The hit area is larger than the button it surrounds.
         Some(
             div()
                 .id(("connector-action", action))
+                .group("connector-action")
                 .debug_selector(move || format!("connector-action-{link}-{action}"))
                 .absolute()
                 .left(bounds.left() - origin.x)
                 .top(bounds.top() - origin.y)
-                .size(px(BUTTON_SIZE))
+                .size(bounds.size.width)
                 .flex()
                 .items_center()
                 .justify_center()
-                .rounded(px(design_system::radius::SM))
-                .text_size(px(ICON_SIZE))
-                .text_color(theme.paint_color(color::TEXT))
-                .bg(theme.paint_color(color::BUTTON_BACKGROUND))
                 .cursor_pointer()
-                .hover(|style| style.bg(theme.paint_color(color::BUTTON_HOVER_BACKGROUND)))
-                .child(AppIcon::new(ref_definition(&spec.icon, false, cx)))
+                .child(face)
                 .tooltip(tooltip(spec.label.clone()))
                 .on_mouse_down(
                     MouseButton::Left,
