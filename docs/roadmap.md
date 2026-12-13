@@ -30,7 +30,6 @@ point.
 
 - D021 — Web view surface for packages.
 - D271 — Markdown preview.
-- D184 — Document-scoped settings survive hot exit.
 - D042 — Terminal links to files, such as compiler errors.
 - D166 — Guided personal configuration.
 - D131 — Richer language editing data.
@@ -185,17 +184,6 @@ hold the analyses that support some items.
     `path`-glob scope, and writes them from the root down to the nearest file,
     so last-write-wins reproduces EditorConfig's rule that the nearest file
     takes precedence.
-
-- **D184 — Document-scoped settings survive hot exit** 🚧
-  - Depends on: none
-  - Description: Values scoped to a document end with it, and a window layout
-    records only a document's explicit language. After quit and relaunch a
-    restored document keeps its language but loses its own `editor.tabSize` and
-    `editor.softWrap`. Do it when daily use resets a document's tab size or
-    wrapping on relaunch: record a document tab's document-scoped setting
-    values in the window layout and write them back on restore, as the explicit
-    language is, so nothing is kept for documents that are not open. Plan:
-    [d184-document-settings-hot-exit](plans/d184-document-settings-hot-exit.md).
 
 - **D166 — Guided personal configuration**
   - Depends on: none

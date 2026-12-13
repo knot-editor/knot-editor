@@ -369,6 +369,38 @@ fn releasing_a_document_drops_only_its_values() {
 }
 
 #[test]
+fn document_values_list_only_entries_scoped_exactly_to_the_document() {
+    let mut store = SettingsStore::default();
+    let only = |id: &str| SettingsScope {
+        document: Some(id.into()),
+        ..Default::default()
+    };
+    store.set(KEY, json!(4), only("a")).unwrap();
+    store.set("ext.unknown", json!("x"), only("a")).unwrap();
+    store.set(KEY, json!(5), only("b")).unwrap();
+    store.set(KEY, json!(8), rust_editor()).unwrap();
+    store
+        .set(
+            KEY,
+            json!(6),
+            SettingsScope {
+                document: Some("a".into()),
+                language: Some("rust".into()),
+                view: None,
+            },
+        )
+        .unwrap();
+    assert_eq!(
+        store.document_values("a"),
+        [
+            ("ext.unknown".to_owned(), json!("x")),
+            (KEY.to_owned(), json!(4))
+        ]
+    );
+    assert!(store.document_values("c").is_empty());
+}
+
+#[test]
 fn terminals_resolve_their_own_font_size() {
     let mut store = SettingsStore::default();
     let terminal = scope(None, Some("terminal"));

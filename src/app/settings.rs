@@ -53,6 +53,33 @@ pub(crate) fn set_document_insert_spaces(document: uuid::Uuid, spaces: bool, cx:
         .expect("editor.insertSpaces is a native boolean setting");
 }
 
+/// The values scoped to exactly this document.
+pub(crate) fn document_values(document: uuid::Uuid, cx: &App) -> Vec<(String, Value)> {
+    cx.try_global::<ApplicationSettings>()
+        .map(|settings| settings.0.document_values(&document.to_string()))
+        .unwrap_or_default()
+}
+
+/// Write recorded values at a document's own scope.
+pub(crate) fn restore_document_values(
+    document: uuid::Uuid,
+    values: impl IntoIterator<Item = (String, Value)>,
+    cx: &mut App,
+) {
+    let settings = &mut cx.default_global::<ApplicationSettings>().0;
+    for (key, value) in values {
+        // A value that no longer fits its definition is dropped.
+        let _ = settings.set(
+            &key,
+            value,
+            SettingsScope {
+                document: Some(document.to_string()),
+                ..Default::default()
+            },
+        );
+    }
+}
+
 /// Write a document's own `editor.tabSize` value, which beats language and
 /// global values.
 pub(crate) fn set_document_tab_size(document: uuid::Uuid, size: usize, cx: &mut App) {

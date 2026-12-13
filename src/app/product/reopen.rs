@@ -87,6 +87,7 @@ impl KnotWindow {
                 uri: Some(uri),
                 view,
                 language,
+                settings,
                 pinned,
                 ..
             } => {
@@ -95,7 +96,7 @@ impl KnotWindow {
                 let live = Self::documents(cx).read(cx).document_for_resource(&uri);
                 if let Some(document) = live {
                     self.install_reopened_document(
-                        pane, index, document, view, language, pinned, cx,
+                        pane, index, document, view, language, settings, pinned, cx,
                     );
                     self.focus_active_surface(cx);
                     return Ok(());
@@ -107,7 +108,7 @@ impl KnotWindow {
                         Ok(resource) => {
                             if let Some(document) = Self::resource_document(resource, cx) {
                                 this.install_reopened_document(
-                                    pane, index, document, view, language, pinned, cx,
+                                    pane, index, document, view, language, settings, pinned, cx,
                                 );
                                 this.focus_active_surface(cx);
                             }
@@ -136,16 +137,20 @@ impl KnotWindow {
         document: DocumentId,
         view: crate::app::editor::EditorViewState,
         language: Option<String>,
+        settings: std::collections::BTreeMap<String, serde_json::Value>,
         pinned: bool,
         cx: &mut Context<Self>,
     ) {
-        let Some((model, uri)) = Self::documents(cx)
-            .read(cx)
-            .get(document)
-            .map(|live| (live.model().clone(), live.resource_uri().cloned()))
-        else {
+        let Some((model, uri, identity)) = Self::documents(cx).read(cx).get(document).map(|live| {
+            (
+                live.model().clone(),
+                live.resource_uri().cloned(),
+                live.identity(),
+            )
+        }) else {
             return;
         };
+        crate::app::settings::restore_document_values(identity, settings, cx);
         if let Some(language) = language
             && !model.read(cx).language_is_explicit()
         {

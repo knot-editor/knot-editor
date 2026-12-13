@@ -826,6 +826,40 @@ fn an_explicit_language_survives_hot_exit(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn document_settings_survive_hot_exit(cx: &mut TestAppContext) {
+    let launch = Launch::new(cx);
+    // Load-time detection writes 2 for this file; the recorded 8 must win.
+    launch
+        .provider
+        .seed_file(uri("a/two.txt"), b"a\n  b\n  c\n  d\n")
+        .unwrap();
+    launch.start(Vec::new(), cx);
+    let (_, window) = windows_by_creation(cx).remove(0);
+    let document = launch.open_file(&window, "a/two.txt", cx);
+    let identity = cx.read(|cx| documents(cx).read(cx).get(document).unwrap().identity());
+    cx.update(|cx| {
+        crate::app::settings::set_document_tab_size(identity, 8, cx);
+        crate::app::settings::set_document_soft_wrap(identity, true, cx);
+    });
+    launch.restart(Vec::new(), cx);
+
+    let (_, window) = windows_by_creation(cx).remove(0);
+    let document = first_document(&window, cx);
+    cx.read(|cx| {
+        let identity = documents(cx).read(cx).get(document).unwrap().identity();
+        let values = crate::app::settings::document_values(identity, cx);
+        let value = |key: &str| {
+            values
+                .iter()
+                .find(|(k, _)| k == key)
+                .map(|(_, v)| v.clone())
+        };
+        assert_eq!(value("editor.tabSize"), Some(serde_json::json!(8)));
+        assert_eq!(value("editor.softWrap"), Some(serde_json::json!(true)));
+    });
+}
+
+#[gpui::test]
 fn closing_the_last_window_quits_and_restores_it_where_that_quits(cx: &mut TestAppContext) {
     let launch = Launch::new(cx);
     launch.start(Vec::new(), cx);

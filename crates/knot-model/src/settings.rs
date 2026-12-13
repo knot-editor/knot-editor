@@ -875,6 +875,27 @@ impl SettingsStore {
         entries.len() != before
     }
 
+    /// The values scoped to exactly the document with this UUID (no language
+    /// or view fact), defined or not, ordered by key.
+    pub fn document_values(&self, document: &str) -> Vec<(String, Value)> {
+        let mut values: Vec<(String, Value)> = self
+            .entries
+            .iter()
+            .flat_map(|(key, entries)| {
+                entries
+                    .iter()
+                    .filter(|entry| {
+                        entry.scope.document.as_deref() == Some(document)
+                            && entry.scope.language.is_none()
+                            && entry.scope.view.is_none()
+                    })
+                    .map(|entry| (key.clone(), entry.value.clone()))
+            })
+            .collect();
+        values.sort_by(|a, b| a.0.cmp(&b.0));
+        values
+    }
+
     /// Drop every entry scoped to the document with this UUID.
     pub fn release_document(&mut self, document: &str) {
         for entries in self.entries.values_mut() {

@@ -32,7 +32,7 @@ scoped to the document), not only its explicit language.
 - Entries scoped to a document together with a language or view fact.
 - Persisting document settings across closing a file (view-state memory).
 
-## Checkpoint 1 — Record and restore document settings
+## Checkpoint 1 — Record and restore document settings 🚧
 
 Deliverables:
 - `SettingsStore` lists the entries scoped exactly to a document.

@@ -32,7 +32,9 @@ detects it from the resource name and first line when a document enters it
 resource (Save As, a first save), unless the language is explicit; a plain Save
 or typing never re-detects. An explicit language is recorded in
 [window layouts](workbench-and-lifecycle.md#window-layouts), so it survives hot
-exit and project sessions without another store. Detection and registration
+exit and project sessions without another store, as are the values scoped to
+exactly the document (tab size, soft wrap, extension values); nothing is kept
+for documents that are not open. Detection and registration
 are described in [languages](editor-and-languages.md#syntax-highlighting-and-languages).
 
 ## Opening resources

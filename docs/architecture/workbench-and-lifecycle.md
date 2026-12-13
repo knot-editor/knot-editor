@@ -510,7 +510,7 @@ pane; the focused pane; and each editor tab's view state. Preview, maximize, rec
 are not recorded, so restored tabs are regular. Composite views are not recorded or
 kept for Reopen Closed Tab. Every
 other tab kind is restored by position and records only what recreates it: a document tab its
-document identity, resource URI, and explicit language, a fixed tool window records no tabs, and a terminal tab its shell's working
+document identity, resource URI, explicit language, and the values scoped to exactly that document, a fixed tool window records no tabs, and a terminal tab its shell's working
 directory and label, so a restored terminal starts a fresh shell there under
 its name. The value never contains pane, tab, view,
 or window handles.
@@ -526,7 +526,8 @@ the shared model, the registered tool frame, a new terminal session in its
 recorded directory, or the window's default when that no longer exists), so a
 split of one document restores as independent views of one model. A recorded
 language becomes the document's explicit language unless the live document
-already has one. Tools the
+already has one. Recorded document settings are written back at document scope after the
+document attaches, so they win over load-time indentation detection. Tools the
 layout does not name are hidden and keep their remembered placement; entries
 it does not place open in the center. Restoration never publishes the
 [tool-only default](#automatic-tool-layout-memory). An unsupported version or

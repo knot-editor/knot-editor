@@ -765,14 +765,20 @@ impl KnotWindow {
                     document,
                     view,
                     language,
+                    settings,
                 } => {
-                    let (model, uri) = {
+                    let (model, uri, identity) = {
                         let live = documents
                             .read(cx)
                             .get(document)
                             .expect("resolved documents are live");
-                        (live.model().clone(), live.resource_uri().cloned())
+                        (
+                            live.model().clone(),
+                            live.resource_uri().cloned(),
+                            live.identity(),
+                        )
                     };
+                    crate::app::settings::restore_document_values(identity, settings, cx);
                     if let Some(language) = language
                         && !model.read(cx).language_is_explicit()
                     {

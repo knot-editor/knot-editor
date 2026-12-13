@@ -228,6 +228,44 @@ fn untitled_documents_are_skipped_and_a_vanished_pane_falls_back_to_the_focused_
 }
 
 #[gpui::test]
+fn a_reopened_document_gets_its_settings_back(cx: &mut TestAppContext) {
+    let (window, native_window, _) = files_window(cx);
+    activate(&window, 2, cx);
+    let closed = active_document(&window, cx).unwrap();
+    let identity = cx.read(|cx| {
+        cx.global::<ApplicationDocuments>()
+            .0
+            .read(cx)
+            .get(closed)
+            .unwrap()
+            .identity()
+    });
+    cx.update(|cx| crate::app::settings::set_document_tab_size(identity, 8, cx));
+    assert_eq!(
+        run(&window, native_window, CLOSE_TAB_COMMAND, cx),
+        CommandOutcome::Completed
+    );
+    assert_eq!(
+        run(&window, native_window, REOPEN_CLOSED_TAB_COMMAND, cx),
+        CommandOutcome::Completed
+    );
+    let reopened = active_document(&window, cx).unwrap();
+    cx.read(|cx| {
+        let identity = cx
+            .global::<ApplicationDocuments>()
+            .0
+            .read(cx)
+            .get(reopened)
+            .unwrap()
+            .identity();
+        assert!(
+            crate::app::settings::document_values(identity, cx)
+                .contains(&("editor.tabSize".to_owned(), serde_json::json!(8)))
+        );
+    });
+}
+
+#[gpui::test]
 fn a_bulk_close_reopens_in_reverse_order(cx: &mut TestAppContext) {
     let (window, native_window, [a, b, c]) = files_window(cx);
     activate(&window, 3, cx);

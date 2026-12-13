@@ -28,7 +28,7 @@ use super::{
 };
 pub(crate) use knot_model::workbench::{Arrangement, PlanNode, Rect, ToolArrangement};
 
-pub(crate) const WINDOW_LAYOUT_VERSION: u32 = 4;
+pub(crate) const WINDOW_LAYOUT_VERSION: u32 = 5;
 
 /// Maps a document tab's identity and URI to a live document.
 type Resolve<'a, D> = dyn FnMut(Option<&str>, Option<&str>) -> Option<D> + 'a;
@@ -97,6 +97,9 @@ pub(crate) enum LayoutTab {
         /// recorded, so restoration detects them again.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         language: Option<String>,
+        /// The values scoped to exactly this document, by setting key.
+        #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+        settings: std::collections::BTreeMap<String, serde_json::Value>,
         #[serde(default, skip_serializing_if = "is_false")]
         pinned: bool,
     },
@@ -329,6 +332,13 @@ impl WindowLayout {
                         .filter(|model| model.language_is_explicit())
                         .and_then(|model| model.language())
                         .map(ToString::to_string),
+                    settings: document
+                        .map(|document| {
+                            crate::app::settings::document_values(document.identity(), cx)
+                                .into_iter()
+                                .collect()
+                        })
+                        .unwrap_or_default(),
                     pinned: tab.is_pinned(),
                 }
             }
@@ -417,6 +427,7 @@ impl WindowLayout {
                                 uri,
                                 view,
                                 language,
+                                settings,
                                 ..
                             } => (state.resolve)(document.as_deref(), uri.as_deref())
                                 .filter(|resolved| {
@@ -428,6 +439,7 @@ impl WindowLayout {
                                     document,
                                     view: view.clone(),
                                     language: language.clone(),
+                                    settings: settings.clone(),
                                 }),
                             LayoutTab::Terminal {
                                 directory, name, ..
@@ -523,6 +535,7 @@ pub(crate) enum PlannedTab<D> {
         document: D,
         view: EditorViewState,
         language: Option<String>,
+        settings: std::collections::BTreeMap<String, serde_json::Value>,
     },
     /// A fresh shell, started in `directory` when it still exists.
     Terminal {
@@ -626,7 +639,7 @@ mod tests {
         focused: Option<usize>,
     ) -> WindowLayout {
         WindowLayout::decode(&json!({
-            "version": 4,
+            "version": 5,
             "geometry": null,
             "center": center,
             "tools": tools,
@@ -697,6 +710,7 @@ mod tests {
                                          { "kind": "terminal" },
                                          { "kind": "document", "document": "b", "uri": null,
                                            "language": "rust",
+                                           "settings": { "editor.softWrap": true },
                                            "view": { "anchor": 0, "caret": 0, "top": 0, "scrollX": 0 } }] } }),
             json!([
                 tool_window("knot.explorer", "leftTop", true, json!(null)),
@@ -713,6 +727,7 @@ mod tests {
         let payload = encoded.to_string();
         // Only an explicit language and pinned tabs are recorded.
         assert_eq!(payload.matches("\"language\"").count(), 1);
+        assert_eq!(payload.matches("\"settings\"").count(), 1);
         assert_eq!(payload.matches("\"pinned\"").count(), 1);
         for forbidden in ["pane\":", "tab\":", "window\":", "presentation"] {
             assert!(!payload.contains(forbidden), "layout leaks {forbidden}");
@@ -735,10 +750,10 @@ mod tests {
             json!({ "version": 2, "root": null, "focused": null, "geometry": null,
                     "docks": { "left": { "size": 240, "visible": true, "root": null } } }),
             json!("layout"),
-            json!({ "version": 4, "center": { "kind": "window" }, "focused": null,
+            json!({ "version": 5, "center": { "kind": "window" }, "focused": null,
                     "geometry": null, "tools": [] }),
-            json!({ "version": 4, "center": null, "focused": null, "geometry": null }),
-            json!({ "version": 4, "center": null, "focused": null, "tools": [],
+            json!({ "version": 5, "center": null, "focused": null, "geometry": null }),
+            json!({ "version": 5, "center": null, "focused": null, "tools": [],
                     "geometry": { "x": 0, "y": 0, "width": 0, "height": 10,
                                   "state": "windowed", "display": null } }),
             infinite,
@@ -755,7 +770,7 @@ mod tests {
             json!({ "kind": "pane", "selected": 3, "tabs": [
                 document("a"), document("missing"), document("a"),
                 { "kind": "document", "document": null, "uri": "mem://c",
-                  "language": "rust",
+                  "language": "rust", "settings": { "editor.tabSize": 2 },
                   "view": { "anchor": 0, "caret": 0, "top": 0, "scrollX": 0 } },
                 { "kind": "terminal" },
                 { "kind": "terminal", "directory": "file:///work/", "name": "build" },
@@ -792,11 +807,13 @@ mod tests {
                         document: 1,
                         view: view(1),
                         language: None,
+                        settings: Default::default(),
                     },
                     PlannedTab::Document {
                         document: 3,
                         view: view(0),
                         language: Some("rust".into()),
+                        settings: [("editor.tabSize".to_owned(), json!(2))].into(),
                     },
                     PlannedTab::Terminal {
                         directory: None,
@@ -911,6 +928,7 @@ mod tests {
                     document: 2,
                     view: view(1),
                     language: None,
+                    settings: Default::default(),
                 }],
             })
         );
