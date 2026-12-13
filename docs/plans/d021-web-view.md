@@ -267,19 +267,12 @@ embedded by the `knot-bundled` build helper for bundled ones. Files resolving
 outside the folder are refused. The review gate loaded a script and an image
 from the personal config's `assets/` manually.
 
-### 12. Resource roots 🚧
+### 12. Resource roots ✅
 
-- `roots` in `create`; `knot://page/resource/<encodeURIComponent(uri)>` reads
-  through resource providers when the URI is within a root; anything else is
-  refused.
-
-**Implementation context:** root checks go in `knot-model::web`; reads go
-through the existing resource providers (see
-[documents and persistence](../architecture/documents-and-persistence.md)).
-
-**Validation:** model tests for root containment; scheme tests for reads.
-**Review gate:** the Try: page shows an image from the workspace folder.
-**Model:** Sonnet.
+`create` takes `roots`; a page reads `knot://page/resource/<encodeURIComponent(uri)>`
+through the resource providers when the URI is within a root, and anything else
+is refused. The review gate showed an image from the personal config's folder
+and blocked one outside it and one escaping with `..` manually.
 
 ### 13. `network` entitlement and remote content
 
