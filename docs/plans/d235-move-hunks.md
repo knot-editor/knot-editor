@@ -108,7 +108,7 @@ so Vim needs no side logic (it runs `diff.applyToRight` with it).
 
 **Model:** Sonnet.
 
-### 3. Strip buttons
+### 3. Strip buttons 🚧
 
 Deliverables: `actions` on `CompositeConnectorLink` (protocol, `knot.d.ts`,
 `ConnectorSpec`), painted and hit-tested by `ConnectorView` with the

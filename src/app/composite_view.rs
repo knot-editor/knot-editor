@@ -296,6 +296,12 @@ impl CompositeView {
         self.layout.connected_editors(cx)
     }
 
+    /// The links of the first connector as it last laid them out.
+    #[cfg(test)]
+    pub(crate) fn connector_shapes(&self, cx: &App) -> Vec<crate::app::view_layout::LinkShape> {
+        self.layout.connector_shapes(cx)
+    }
+
     /// The views in layout order.
     pub(crate) fn leaves(&self) -> Vec<crate::app::view_layout::Leaf> {
         self.layout.leaves().to_vec()

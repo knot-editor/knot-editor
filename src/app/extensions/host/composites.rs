@@ -20,8 +20,8 @@ use crate::app::extensions::semantics::SemanticError;
 use crate::app::product;
 use crate::app::view_controls::ControlItem;
 use crate::app::view_layout::{
-    Arrangement, CONNECTOR_WIDTH, ConnectorSpec, ContentSpec, GroupSpec, LayoutSize, MemberSpec,
-    ToolbarButton,
+    Arrangement, CONNECTOR_WIDTH, ConnectorEdge, ConnectorSpec, ContentSpec, GroupSpec, LayoutSize,
+    MemberSpec, ToolbarButton,
 };
 use knot_model::editor::popovers::{PopoverSpec, PopoverWidth};
 use knot_model::editor::zones::ZoneSpec;
@@ -291,6 +291,19 @@ impl LayoutWire {
             if let ContentWire::Connector(connector) = &node.content {
                 if node.key.is_some() || node.focused || in_tabs {
                     return Err("a composite connector has no key or focus and is not in tabs");
+                }
+                if connector.links.iter().any(|link| {
+                    [ConnectorEdge::First, ConnectorEdge::Second]
+                        .iter()
+                        .any(|edge| {
+                            link.actions
+                                .iter()
+                                .filter(|action| action.edge == *edge)
+                                .count()
+                                > 1
+                        })
+                }) {
+                    return Err("a connector link has at most one action at each edge");
                 }
                 seen.connectors
                     .push((connector.first.clone(), connector.second.clone()));

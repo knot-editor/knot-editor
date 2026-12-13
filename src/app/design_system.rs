@@ -113,6 +113,24 @@ pub(crate) mod toolbar {
     pub(crate) const BADGE_TEXT_SIZE: f32 = text::SMALL;
 }
 
+/// The strip that joins line ranges of two editors, in window pixels like
+/// the strip's width: the buttons of the band under the pointer.
+pub(crate) mod connector {
+    use super::space;
+
+    /// A button's side: the least hit target.
+    pub(crate) const BUTTON_SIZE: f32 = 20.;
+    /// The space between the strip's edges and its buttons, and between the
+    /// two buttons.
+    pub(crate) const INSET: f32 = space::XXS;
+    /// Wide enough for a button at each edge.
+    pub(crate) const WIDTH: f32 = 2. * BUTTON_SIZE + 3. * INSET;
+    pub(crate) const ICON_SIZE: f32 = 14.;
+    /// How far the pointer may move between pressing a button and releasing
+    /// it for the press to still click.
+    pub(crate) const CLICK_SLOP: f32 = 4.;
+}
+
 /// A pill: a short text in a theme color on a tint of it, such as a row's
 /// badge or count.
 pub(crate) mod pill {

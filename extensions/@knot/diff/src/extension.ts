@@ -236,7 +236,15 @@ export async function start(): Promise<Disposable> {
       type: "row",
       children: [
         headed(parts[0].label, { type: "editor", key: "original", ...source(parts[0]) }),
-        { type: "connector", first: "original", second: "modified", links: connectorLinks(hunks, flags) },
+        {
+          type: "connector",
+          first: "original",
+          second: "modified",
+          links: connectorLinks(hunks, flags, {
+            toRight: parts[1].owned === null ? APPLY_TO_RIGHT : null,
+            toLeft: parts[0].owned === null ? APPLY_TO_LEFT : null,
+          }),
+        },
         headed(parts[1].label, modified),
       ],
     };

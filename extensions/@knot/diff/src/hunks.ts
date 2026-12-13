@@ -40,8 +40,21 @@ export function stagedFlags(hunks: readonly DiffHunk[], unstaged: readonly DiffH
   return hunks.map((hunk) => !unstaged.some((other) => overlap(hunk.new, other.new)));
 }
 
-/** The strip's links: one band per hunk, colored by what the hunk does. */
-export function connectorLinks(hunks: readonly DiffHunk[], staged: readonly boolean[] = []): CompositeConnectorLink[] {
+/** The apply commands the strip's arrows run, each null when its target side is a snapshot. */
+export interface ApplyCommands {
+  readonly toRight: string | null;
+  readonly toLeft: string | null;
+}
+
+/**
+ * The strip's links: one band per hunk, colored by what the hunk does, with
+ * an arrow at each source edge that applies the hunk to an editable side.
+ */
+export function connectorLinks(
+  hunks: readonly DiffHunk[],
+  staged: readonly boolean[] = [],
+  apply: ApplyCommands = { toRight: null, toLeft: null },
+): CompositeConnectorLink[] {
   return hunks.map(({ old, new: now }, index) => ({
     first: old,
     second: now,
@@ -49,6 +62,30 @@ export function connectorLinks(hunks: readonly DiffHunk[], staged: readonly bool
       old.start === old.end ? ADDED_BACKGROUND : now.start === now.end ? REMOVED_BACKGROUND : MODIFIED_BACKGROUND,
       staged[index],
     ),
+    actions: [
+      ...(apply.toRight === null
+        ? []
+        : [
+            {
+              edge: "first" as const,
+              icon: "diff.applyToRight",
+              label: "Apply Hunk to Right",
+              command: apply.toRight,
+              arguments: { side: "original", line: old.start },
+            },
+          ]),
+      ...(apply.toLeft === null
+        ? []
+        : [
+            {
+              edge: "second" as const,
+              icon: "diff.applyToLeft",
+              label: "Apply Hunk to Left",
+              command: apply.toLeft,
+              arguments: { side: "modified", line: now.start },
+            },
+          ]),
+    ],
   }));
 }
 

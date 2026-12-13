@@ -2858,10 +2858,34 @@ function compositeConnector(given: Rec, seen: CompositeSeen): Rec {
       first: lineRange(link.first, "first", 0),
       second: lineRange(link.second, "second", 0),
       color: string(link.color, "composite connector color must be a color key"),
+      actions: connectorActions(link.actions),
     };
   });
   seen.connectors.push([first, second]);
   return { first, second, links };
+}
+/** A connector link's buttons: an icon, a command, and a tooltip each, at most one at each edge. */
+function connectorActions(value: unknown): Rec[] {
+  if (value === undefined) return [];
+  if (!Array.isArray(value)) throw new TypeError("composite connector actions must be an array");
+  const edges = new Set<string>();
+  return value.map((item) => {
+    const action = record(item, "composite connector action must be an object");
+    if (action.edge !== "first" && action.edge !== "second") {
+      throw new TypeError("composite connector action edge must be first or second");
+    }
+    if (edges.has(action.edge)) throw new TypeError("a connector link has at most one action at each edge");
+    edges.add(action.edge);
+    const icon = iconRef(action.icon);
+    if (icon === null) throw new TypeError("composite connector action needs an icon");
+    return {
+      edge: action.edge,
+      icon,
+      label: string(action.label, "composite connector action label must be text"),
+      command: string(action.command, "composite connector action command must be text"),
+      arguments: action.arguments === undefined ? null : validateJsonValue(action.arguments),
+    };
+  });
 }
 function compositeLayout(node: unknown, root: boolean, inTabs: boolean, seen: CompositeSeen): Rec {
   const given = record(node, "composite layout must be an object");

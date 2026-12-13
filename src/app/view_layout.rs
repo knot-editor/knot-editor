@@ -163,6 +163,31 @@ pub(crate) struct ConnectorLink {
     pub second: Range<u32>,
     /// The theme color key the band is filled with.
     pub color: String,
+    /// The buttons the band shows while the pointer is over it.
+    #[serde(default)]
+    pub actions: Vec<ConnectorAction>,
+}
+
+/// An icon button at one edge of a band, which runs a command with the
+/// composite as its target.
+#[derive(Clone, Debug, PartialEq, serde::Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub(crate) struct ConnectorAction {
+    pub edge: ConnectorEdge,
+    pub icon: IconRef,
+    /// The tooltip.
+    pub label: String,
+    pub command: String,
+    #[serde(default = "no_arguments")]
+    pub arguments: CommandArgumentValue,
+}
+
+/// The edge of a strip: the first editor's or the second's.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) enum ConnectorEdge {
+    First,
+    Second,
 }
 
 /// How a layout takes its space.
@@ -229,7 +254,7 @@ fn slot_basis(
 const MEMBER_BORDER: f32 = design_system::size::LINE;
 
 /// How wide a connector is unless its member sets a size.
-pub(crate) const CONNECTOR_WIDTH: f32 = 32.;
+pub(crate) const CONNECTOR_WIDTH: f32 = design_system::connector::WIDTH;
 
 /// A group of members the package describes, in order.
 pub(crate) struct GroupSpec {
@@ -798,10 +823,7 @@ impl Group {
                     )),
                     (ContentSpec::Web(view), None) => Content::Leaf(Leaf::Web(view)),
                     (ContentSpec::Connector(spec), None) => {
-                        Content::Connector(cx.new(|_| ConnectorView {
-                            spec,
-                            editors: None,
-                        }))
+                        Content::Connector(cx.new(|_| ConnectorView::new(spec, run.clone())))
                     }
                     (ContentSpec::Controls(items), _) => {
                         Content::Controls(cx.new(|_| ControlsView::new(items, run.clone())))
@@ -1263,11 +1285,20 @@ fn reveal_selection(
 }
 
 /// The strip between two editors, with a band joining each link's lines on
-/// one side to its lines on the other.
+/// one side to its lines on the other, and the buttons of the band under the
+/// pointer.
 struct ConnectorView {
     spec: ConnectorSpec,
     /// The editors the spec's keys name, when the layout has them.
     editors: Option<[Entity<EditorView>; 2]>,
+    run: RunCommand,
+    /// The strip's bounds as of its last paint.
+    bounds: Rc<Cell<Bounds<Pixels>>>,
+    /// The link whose buttons show.
+    hovered: Option<usize>,
+    /// The button pressed and not yet released, by link and action, and
+    /// where the press was.
+    pressed: Option<(usize, usize, Point<Pixels>)>,
 }
 
 /// The corners of the band that joins the vertical span `first` on the left
@@ -1292,10 +1323,79 @@ pub(crate) fn band(
     ])
 }
 
+/// The bounds of a link's button at `edge` of the strip between `x0` and
+/// `x1`, for the link's span on that edge: at the span's top, or centered on
+/// it when the span has no lines, so a pure insertion or removal keeps a
+/// full-size target at its boundary.
+pub(crate) fn action_bounds(
+    span: (Pixels, Pixels),
+    edge: ConnectorEdge,
+    (x0, x1): (Pixels, Pixels),
+) -> Bounds<Pixels> {
+    use design_system::connector::{BUTTON_SIZE, INSET};
+    let left = match edge {
+        ConnectorEdge::First => x0 + px(INSET),
+        ConnectorEdge::Second => x1 - px(INSET + BUTTON_SIZE),
+    };
+    let top = if span.0 == span.1 {
+        span.0 - px(BUTTON_SIZE / 2.)
+    } else {
+        span.0
+    };
+    Bounds::new(point(left, top), size(px(BUTTON_SIZE), px(BUTTON_SIZE)))
+}
+
+/// A link as the strip lays it out: the index of its link, its band, and
+/// the bounds of each of its buttons that shows whole, by action index.
+#[derive(Debug)]
+pub(crate) struct LinkShape {
+    pub link: usize,
+    pub corners: [Point<Pixels>; 4],
+    pub buttons: Vec<(usize, Bounds<Pixels>)>,
+}
+
+/// Whether `at` is inside the band of `corners`, between its edges.
+fn in_band(corners: &[Point<Pixels>; 4], at: Point<Pixels>) -> bool {
+    let (x0, x1) = (corners[0].x, corners[1].x);
+    if at.x < x0 || at.x >= x1 || x1 <= x0 {
+        return false;
+    }
+    let t = (at.x - x0) / (x1 - x0);
+    let top = corners[0].y + (corners[1].y - corners[0].y) * t;
+    let bottom = corners[3].y + (corners[2].y - corners[3].y) * t;
+    top <= at.y && at.y < bottom
+}
+
+/// The link whose buttons show with the pointer at `at`: the one whose band
+/// it is over, else the one whose button it is over.
+pub(crate) fn hovered_link(shapes: &[LinkShape], at: Point<Pixels>) -> Option<usize> {
+    shapes
+        .iter()
+        .find(|shape| in_band(&shape.corners, at))
+        .or_else(|| {
+            shapes
+                .iter()
+                .find(|shape| shape.buttons.iter().any(|(_, bounds)| bounds.contains(&at)))
+        })
+        .map(|shape| shape.link)
+}
+
 impl ConnectorView {
-    /// The bands to paint between the edges `x`, each with its color key,
-    /// following both editors' scrolling as of their last paint.
-    fn bands(&self, x: (Pixels, Pixels), cx: &App) -> Vec<(&str, [Point<Pixels>; 4])> {
+    fn new(spec: ConnectorSpec, run: RunCommand) -> Self {
+        Self {
+            spec,
+            editors: None,
+            run,
+            bounds: Rc::default(),
+            hovered: None,
+            pressed: None,
+        }
+    }
+
+    /// The links to paint between the edges `x`, following both editors'
+    /// scrolling as of their last paint. Buttons show only whole inside the
+    /// editors' text.
+    fn shapes(&self, x: (Pixels, Pixels), cx: &App) -> Vec<LinkShape> {
         let Some([first, second]) = &self.editors else {
             return Vec::new();
         };
@@ -1311,24 +1411,155 @@ impl ConnectorView {
         self.spec
             .links
             .iter()
-            .filter_map(|link| {
-                let corners = band(
-                    span(first, &link.first),
-                    span(second, &link.second),
-                    x,
-                    visible,
-                )?;
-                Some((link.color.as_str(), corners))
+            .enumerate()
+            .filter_map(|(index, link)| {
+                let spans = (span(first, &link.first), span(second, &link.second));
+                let corners = band(spans.0, spans.1, x, visible)?;
+                let buttons = link
+                    .actions
+                    .iter()
+                    .enumerate()
+                    .map(|(action, spec)| {
+                        let span = match spec.edge {
+                            ConnectorEdge::First => spans.0,
+                            ConnectorEdge::Second => spans.1,
+                        };
+                        (action, action_bounds(span, spec.edge, x))
+                    })
+                    .filter(|(_, bounds)| bounds.top() >= visible.0 && bounds.bottom() <= visible.1)
+                    .collect();
+                Some(LinkShape {
+                    link: index,
+                    corners,
+                    buttons,
+                })
             })
             .collect()
+    }
+
+    /// The link whose buttons show with the pointer at `at`.
+    fn link_at(&self, at: Point<Pixels>, cx: &App) -> Option<usize> {
+        let bounds = self.bounds.get();
+        if !bounds.contains(&at) {
+            return None;
+        }
+        hovered_link(&self.shapes((bounds.left(), bounds.right()), cx), at)
+    }
+
+    fn mouse_move(&mut self, event: &MouseMoveEvent, cx: &mut Context<Self>) {
+        // A drag that starts on a button does not click it.
+        if let Some((_, _, at)) = self.pressed
+            && {
+                let moved = event.position - at;
+                f32::from(moved.x).hypot(f32::from(moved.y)) > design_system::connector::CLICK_SLOP
+            }
+        {
+            self.pressed = None;
+        }
+        if self.link_at(event.position, cx) != self.hovered {
+            cx.notify();
+        }
+    }
+
+    /// Run the action pressed, when the release is on that same button.
+    fn release(&mut self, link: usize, action: usize, window: &Window, cx: &mut Context<Self>) {
+        if self
+            .pressed
+            .take()
+            .is_none_or(|(pressed, index, _)| (pressed, index) != (link, action))
+        {
+            return;
+        }
+        let Some(spec) = self
+            .spec
+            .links
+            .get(link)
+            .and_then(|link| link.actions.get(action))
+        else {
+            return;
+        };
+        let command = Command {
+            name: spec.command.as_str().into(),
+            arguments: spec.arguments.clone(),
+        };
+        let (run, handle) = (self.run.clone(), window.window_handle());
+        cx.defer(move |cx| {
+            run.run(handle, command, cx);
+        });
+    }
+
+    fn button(
+        &self,
+        link: usize,
+        action: usize,
+        bounds: Bounds<Pixels>,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
+        use design_system::connector::{BUTTON_SIZE, ICON_SIZE};
+        let spec = self.spec.links.get(link)?.actions.get(action)?;
+        let theme = theme(cx);
+        let origin = self.bounds.get().origin;
+        Some(
+            div()
+                .id(("connector-action", action))
+                .debug_selector(move || format!("connector-action-{link}-{action}"))
+                .absolute()
+                .left(bounds.left() - origin.x)
+                .top(bounds.top() - origin.y)
+                .size(px(BUTTON_SIZE))
+                .flex()
+                .items_center()
+                .justify_center()
+                .rounded(px(design_system::radius::SM))
+                .text_size(px(ICON_SIZE))
+                .text_color(theme.paint_color(color::TEXT))
+                .bg(theme.paint_color(color::BUTTON_BACKGROUND))
+                .cursor_pointer()
+                .hover(|style| style.bg(theme.paint_color(color::BUTTON_HOVER_BACKGROUND)))
+                .child(AppIcon::new(ref_definition(&spec.icon, false, cx)))
+                .tooltip(tooltip(spec.label.clone()))
+                .on_mouse_down(
+                    MouseButton::Left,
+                    cx.listener(move |this, event: &MouseDownEvent, _, cx| {
+                        this.pressed = Some((link, action, event.position));
+                        cx.stop_propagation();
+                    }),
+                )
+                .on_mouse_up(
+                    MouseButton::Left,
+                    cx.listener(move |this, _: &MouseUpEvent, window, cx| {
+                        this.release(link, action, window, cx);
+                    }),
+                )
+                .into_any_element(),
+        )
     }
 }
 
 impl Render for ConnectorView {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let bounds = self.bounds.get();
+        let shapes = self.shapes((bounds.left(), bounds.right()), cx);
+        let mouse = window.mouse_position();
+        self.hovered = bounds
+            .contains(&mouse)
+            .then(|| hovered_link(&shapes, mouse))
+            .flatten();
+        let buttons: Vec<AnyElement> = shapes
+            .iter()
+            .filter(|shape| Some(shape.link) == self.hovered)
+            .flat_map(|shape| {
+                shape
+                    .buttons
+                    .iter()
+                    .filter_map(|(action, bounds)| self.button(shape.link, *action, *bounds, cx))
+                    .collect::<Vec<_>>()
+            })
+            .collect();
         let view = cx.entity();
-        canvas(
-            |_, _, _| (),
+        let painted = self.bounds.clone();
+        let bands = canvas(
+            move |bounds, _, _| painted.set(bounds),
             move |bounds, (), window, cx| {
                 let view = view.read(cx);
                 let Some([first, _]) = &view.editors else {
@@ -1339,24 +1570,49 @@ impl Render for ConnectorView {
                     origin: point(bounds.origin.x, text.origin.y),
                     size: size(bounds.size.width, text.size.height),
                 };
-                let bands = view.bands((bounds.left(), bounds.right()), cx);
+                let shapes = view.shapes((bounds.left(), bounds.right()), cx);
                 let theme = theme(cx);
                 window.with_content_mask(Some(ContentMask { bounds: mask }), |window| {
-                    for (key, corners) in bands {
+                    for shape in shapes {
+                        let Some(link) = view.spec.links.get(shape.link) else {
+                            continue;
+                        };
                         let mut path = PathBuilder::fill();
-                        path.move_to(corners[0]);
-                        for corner in &corners[1..] {
+                        path.move_to(shape.corners[0]);
+                        for corner in &shape.corners[1..] {
                             path.line_to(*corner);
                         }
                         path.close();
                         if let Ok(path) = path.build() {
-                            window.paint_path(path, theme.paint_color(key));
+                            window.paint_path(path, theme.paint_color(link.color.as_str()));
                         }
                     }
                 });
             },
         )
-        .size_full()
+        .size_full();
+        div()
+            .id("connector")
+            .relative()
+            .size_full()
+            .on_mouse_move(cx.listener(|this, event: &MouseMoveEvent, _, cx| {
+                this.mouse_move(event, cx);
+            }))
+            .on_hover(cx.listener(|_, _: &bool, _, cx| cx.notify()))
+            // A scroll that starts on a button does not click it.
+            .on_scroll(cx.listener(|this, _: &ScrollEvent, _, _| {
+                this.pressed = None;
+            }))
+            .on_mouse_up(
+                MouseButton::Left,
+                cx.listener(|this, _: &MouseUpEvent, _, _| this.pressed = None),
+            )
+            .on_mouse_up_out(
+                MouseButton::Left,
+                cx.listener(|this, _: &MouseUpEvent, _, _| this.pressed = None),
+            )
+            .child(bands)
+            .children(buttons)
     }
 }
 
@@ -1772,6 +2028,18 @@ impl Layout {
                     .map(|editors| editors.each_ref().map(Entity::entity_id))
             })
             .collect()
+    }
+
+    /// The links of the first connector as it last laid them out.
+    #[cfg(test)]
+    pub(crate) fn connector_shapes(&self, cx: &App) -> Vec<LinkShape> {
+        let connectors = self.root.connectors(cx);
+        let Some(connector) = connectors.first() else {
+            return Vec::new();
+        };
+        let connector = connector.read(cx);
+        let bounds = connector.bounds.get();
+        connector.shapes((bounds.left(), bounds.right()), cx)
     }
 
     /// Show the `index`th tab of the tabs group `group` and return the handle

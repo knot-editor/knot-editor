@@ -3942,7 +3942,8 @@ declare module "knot" {
    * a band between the lines of each, following both editors' scrolling. It
    * is not a view: it has no key, focus, or place in the view tree, and is
    * not a member of `tabs`. Place it between the editors in a `row`. Its
-   * `size` defaults to `{ pixels: 32 }`. It joins editors by `key`, so both
+   * `size` defaults to `{ pixels: 46 }`, room for a link action at each
+   * edge. It joins editors by `key`, so both
    * keys must name editor members of the layout, and different ones; a
    * connector that does not is a TypeError. Send the links again with an
    * `update` of the layout when the texts change.
@@ -3964,6 +3965,24 @@ declare module "knot" {
     /** The theme color key the band is filled with, such as
      * `diff.added.background`. */
     readonly color: string;
+    /** Buttons that show while the pointer is over the band, at most one at
+     * each edge. */
+    readonly actions?: readonly CompositeConnectorAction[];
+  }
+  /**
+   * An icon button at the top of a link's band, at one edge of the strip.
+   * A click, a press and release on the same button without dragging or
+   * scrolling, runs `command` with `arguments` and the composite's tab as
+   * the target.
+   */
+  export interface CompositeConnectorAction {
+    /** The edge the button sits at: the first editor's or the second's. */
+    readonly edge: "first" | "second";
+    readonly icon: IconRef;
+    /** The tooltip. */
+    readonly label: string;
+    readonly command: string;
+    readonly arguments?: JsonValue;
   }
   /** Text in a controls member, which runs nothing: muted unless its style
    * gives a color. A member of only labels with no style, and icon buttons or

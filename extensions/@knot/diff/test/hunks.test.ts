@@ -34,6 +34,25 @@ test("the strip colors each link by what its hunk does", () => {
   assert.deepEqual(connectorLinks(hunks)[1]!.first, { start: 4, end: 5 });
 });
 
+test("the strip's arrows apply each hunk only to an editable side", () => {
+  assert.deepEqual(connectorLinks(hunks)[0]!.actions, []);
+  const [removal] = connectorLinks([hunks[1]!], [], { toRight: "right", toLeft: null });
+  assert.deepEqual(removal!.actions, [
+    {
+      edge: "first",
+      icon: "diff.applyToRight",
+      label: "Apply Hunk to Right",
+      command: "right",
+      arguments: { side: "original", line: 4 },
+    },
+  ]);
+  const [insertion] = connectorLinks([hunks[2]!], [], { toRight: null, toLeft: "left" });
+  assert.deepEqual(
+    insertion!.actions?.map((action) => [action.edge, action.command, action.arguments]),
+    [["second", "left", { side: "modified", line: 6 }]],
+  );
+});
+
 test("the scroll link maps the original's lines to the modified's", () => {
   assert.deepEqual(scrollLink(hunks), {
     first: "original",

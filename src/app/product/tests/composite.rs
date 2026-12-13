@@ -467,6 +467,26 @@ await commands.register("composite.open-connected", async () => {
   keyed = { left, right };
   instance = await kind.open({ title: "Connected", layout: connected([modified]) });
 });
+// A connector whose band has an arrow at each edge, whose clicks record their arguments.
+let strip = [];
+await commands.register("composite.strip-run", async (context) => { strip.push(context.arguments); });
+await commands.register("composite.open-connected-actions", async () => {
+  const kind = await keyedKind();
+  const [left, right] = await Promise.all([buffers.create({ text: "a\nb\n" }), buffers.create({ text: "a\nx\ny\nz\n" })]);
+  keyed = { left, right };
+  strip = [];
+  const actions = [
+    { edge: "first", icon: "file", label: "Right", command: "composite.strip-run", arguments: { to: "right" } },
+    { edge: "second", icon: "file", label: "Left", command: "composite.strip-run", arguments: { to: "left" } },
+  ];
+  instance = await kind.open({ title: "Connected", layout: connected([{ ...modified, actions }]) });
+});
+await commands.register("composite.strip-expect-none", async () => {
+  check(strip.length === 0, `strip: ${JSON.stringify(strip)}`);
+});
+await commands.register("composite.strip-expect-right-left", async () => {
+  check(JSON.stringify(strip) === '[{"to":"right"},{"to":"left"}]', `strip: ${JSON.stringify(strip)}`);
+});
 await commands.register("composite.reconnect", async () => {
   await instance.update({ layout: connected([modified, { ...modified, color: "diff.added.background" }]) });
 });
@@ -490,6 +510,9 @@ await commands.register("composite.invalid-connectors", async () => {
   ] }]);
   await bad([...editors, { ...connector("left", "right"), links: [{ first: { start: 2, end: 1 }, second: { start: 0, end: 1 }, color: "x" }] }]);
   await bad([...editors, { ...connector("left", "right"), links: [{ first: { start: 0, end: 1 }, second: { start: 0, end: 1 } }] }]);
+  const action = { edge: "first", icon: "file", label: "Go", command: "x" };
+  await bad([...editors, { ...connector("left", "right"), links: [{ ...modified, actions: [action, action] }] }]);
+  await bad([...editors, { ...connector("left", "right"), links: [{ ...modified, actions: [{ ...action, edge: "middle" }] }] }]);
 });
 // Preview composites: each opens as the pane's preview, and the instances
 // stay in `previews` to see which the next one replaced.
@@ -2140,6 +2163,161 @@ fn a_band_spans_both_editors_and_is_skipped_when_both_ends_are_off_screen() {
     assert!(band(above, above, x, visible).is_none());
     assert!(band(below, below, x, visible).is_none());
     assert!(band(above, below, x, visible).is_some());
+}
+
+#[test]
+fn a_link_button_is_a_full_size_target_at_its_edge_even_for_an_empty_span() {
+    use super::super::super::view_layout::{ConnectorEdge, action_bounds};
+    let x = (px(100.), px(146.));
+    let first = action_bounds((px(40.), px(80.)), ConnectorEdge::First, x);
+    assert_eq!(first.origin, gpui::point(px(102.), px(40.)));
+    assert_eq!(first.size, gpui::size(px(20.), px(20.)));
+    let second = action_bounds((px(40.), px(80.)), ConnectorEdge::Second, x);
+    assert_eq!(second.right(), px(144.));
+    // A pure insertion's empty side centers its button on the boundary.
+    let empty = action_bounds((px(60.), px(60.)), ConnectorEdge::First, x);
+    assert_eq!((empty.top(), empty.bottom()), (px(50.), px(70.)));
+}
+
+#[test]
+fn only_the_link_under_the_pointer_shows_its_buttons() {
+    use super::super::super::view_layout::{LinkShape, hovered_link};
+    let corners = |top: f32, bottom: f32| {
+        [
+            gpui::point(px(100.), px(top)),
+            gpui::point(px(146.), px(top)),
+            gpui::point(px(146.), px(bottom)),
+            gpui::point(px(100.), px(bottom)),
+        ]
+    };
+    let button =
+        |top: f32| gpui::Bounds::new(gpui::point(px(102.), px(top)), gpui::size(px(20.), px(20.)));
+    let shapes = [
+        LinkShape {
+            link: 0,
+            corners: corners(10., 50.),
+            buttons: vec![(0, button(10.))],
+        },
+        // A removal: no lines on either side here, so only its button hovers.
+        LinkShape {
+            link: 1,
+            corners: corners(100., 100.),
+            buttons: vec![(0, button(90.))],
+        },
+    ];
+    assert_eq!(
+        hovered_link(&shapes, gpui::point(px(130.), px(30.))),
+        Some(0)
+    );
+    assert_eq!(
+        hovered_link(&shapes, gpui::point(px(110.), px(95.))),
+        Some(1)
+    );
+    assert_eq!(hovered_link(&shapes, gpui::point(px(130.), px(95.))), None);
+    assert_eq!(hovered_link(&shapes, gpui::point(px(130.), px(70.))), None);
+}
+
+#[test]
+fn a_connector_link_reads_its_actions() {
+    use super::super::super::view_layout::{ConnectorEdge, ConnectorLink};
+    let link: ConnectorLink = serde_json::from_str(
+        r#"{ "first": { "start": 0, "end": 1 }, "second": { "start": 0, "end": 0 }, "color": "c",
+             "actions": [{ "edge": "second", "icon": "file", "label": "Go", "command": "x", "arguments": { "a": 1 } }] }"#,
+    )
+    .unwrap();
+    assert_eq!(link.actions[0].edge, ConnectorEdge::Second);
+    assert_eq!(link.actions[0].command, "x");
+    assert_eq!(
+        link.actions[0].arguments,
+        serde_json::from_str(r#"{ "a": 1 }"#).unwrap()
+    );
+    let bare: ConnectorLink = serde_json::from_str(
+        r#"{ "first": { "start": 0, "end": 1 }, "second": { "start": 0, "end": 0 }, "color": "c" }"#,
+    )
+    .unwrap();
+    assert!(bare.actions.is_empty());
+}
+
+/// The first connector's links as it last laid them out.
+fn connector_shapes(
+    window: &Entity<KnotWindow>,
+    cx: &TestAppContext,
+) -> Vec<crate::app::view_layout::LinkShape> {
+    cx.read(|cx| {
+        let workbench = window.read(cx).workbench.read(cx);
+        let tab = workbench.focused_pane().unwrap().active_tab();
+        workbench
+            .composite_view(tab)
+            .unwrap()
+            .read(cx)
+            .connector_shapes(cx)
+    })
+}
+
+#[gpui::test]
+fn a_link_button_shows_on_hover_and_runs_its_command_on_a_click_in_place(cx: &mut TestAppContext) {
+    use gpui::{Modifiers, MouseButton};
+    let (window, native_window, _, _) = window_with_extension(cx);
+    run(
+        &window,
+        native_window,
+        "composite.open-connected-actions",
+        cx,
+    );
+    cx.refresh().unwrap();
+    let shapes = connector_shapes(&window, cx);
+    let corners = shapes[0].corners;
+    let inside = gpui::point(
+        (corners[0].x + corners[1].x) / 2.,
+        (corners[0].y + corners[3].y) / 2.,
+    );
+    let mut visual = gpui::VisualTestContext::from_window(native_window, cx);
+    // Nothing shows until the pointer is over the band.
+    assert!(visual.debug_bounds("connector-action-0-0").is_none());
+    visual.simulate_mouse_move(inside, None, Modifiers::default());
+    let right = visual
+        .debug_bounds("connector-action-0-0")
+        .unwrap()
+        .center();
+    let left = visual
+        .debug_bounds("connector-action-0-1")
+        .unwrap()
+        .center();
+
+    // A drag that starts on a button, and a press released after a scroll,
+    // do nothing.
+    visual.simulate_mouse_down(right, MouseButton::Left, Modifiers::default());
+    visual.simulate_mouse_move(
+        right + gpui::point(px(0.), px(8.)),
+        Some(MouseButton::Left),
+        Modifiers::default(),
+    );
+    visual.simulate_mouse_move(right, Some(MouseButton::Left), Modifiers::default());
+    visual.simulate_mouse_up(right, MouseButton::Left, Modifiers::default());
+    visual.simulate_mouse_down(right, MouseButton::Left, Modifiers::default());
+    visual.simulate_event(gpui::ScrollEvent {
+        position: right,
+        delta: gpui::ScrollDelta::Pixels(gpui::point(px(0.), px(1.))),
+        ..Default::default()
+    });
+    visual.simulate_mouse_up(right, MouseButton::Left, Modifiers::default());
+    // A press on one button released on the other does nothing either.
+    visual.simulate_mouse_down(right, MouseButton::Left, Modifiers::default());
+    visual.simulate_mouse_up(left, MouseButton::Left, Modifiers::default());
+    settle(cx);
+    run(&window, native_window, "composite.strip-expect-none", cx);
+
+    let mut visual = gpui::VisualTestContext::from_window(native_window, cx);
+    visual.simulate_mouse_move(inside, None, Modifiers::default());
+    visual.simulate_click(right, Modifiers::default());
+    visual.simulate_click(left, Modifiers::default());
+    settle(cx);
+    run(
+        &window,
+        native_window,
+        "composite.strip-expect-right-left",
+        cx,
+    );
 }
 
 #[gpui::test]
