@@ -328,10 +328,22 @@ hold the analyses that support some items.
     needs a browser engine (rendered Markdown with Mermaid diagrams and raw
     HTML, D271) has no surface. Plan: [d021-web-view](plans/d021-web-view.md).
 
+- **D283 — Web views on Linux X11**
+  - Depends on: D021
+  - Description: D021's web views are wry child views, which should work on
+    X11, but gpui 0.3.0's `x11` feature needs `zed-xim =0.3.0`, which
+    crates.io lacks, so Knot builds with Wayland only and the member shows an
+    error on Linux. Get an X11 backend (patch `zed-xim`, or `gpui-pre`),
+    enable it in `knot-app`, and smoke-check the page under X11, including the
+    X11 problems `gpui-webview`'s `linux.rs` handles: the `BadWindow` abort on
+    drop, the keyboard following the pointer, and hover and clicks after a
+    view is removed. The GTK pump, the Xcb-to-Xlib handle, and the Wayland
+    error are in place.
+
 - **D273 — Web views on Wayland**
   - Depends on: D021
-  - Description: D021's web views are wry child views, which work on macOS,
-    Windows, and X11 but not on Wayland, where the member shows an error.
+  - Description: D021's web views are wry child views, which cannot be placed
+    on Wayland, where the member shows an error.
     gpui is not GTK, so WebKitGTK cannot be embedded in its windows. Do it
     right after D021: run WebKitGTK offscreen in a helper process and paint
     its frames in gpui from shared memory, as Zeron's fallback path does,

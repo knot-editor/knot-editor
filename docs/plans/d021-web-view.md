@@ -209,23 +209,8 @@ exercised.
 On Wayland a web view's member shows an error; the Xcb-to-Xlib parent handle,
 GTK initialization, the event pump, and the CI libraries are in place; see
 [workbench and lifecycle](../architecture/workbench-and-lifecycle.md). X11
-rendering is untested and moved to checkpoint 6b. The review gate covered the
+rendering is untested and deferred to roadmap D283. The review gate covered the
 Wayland error manually.
-
-### 6b. Linux X11 rendering
-
-gpui 0.3.0's `x11` feature needs `zed-xim =0.3.0`, which crates.io lacks, so
-Knot builds with Wayland only. Get an X11 backend (patch `zed-xim`, go back to
-`gpui-pre`, or another route), enable it in `knot-app`, and smoke-check the
-Try: composite under X11 (run with `WAYLAND_DISPLAY` unset). Fix what the GTK
-child view needs: bounds, visibility, messages, and the X11 problems listed
-in `gpui-webview`'s `linux.rs` (`BadWindow` abort on drop, keyboard following
-the pointer, hover and clicks after removal).
-
-**Validation:** `just check`; manual under X11.
-**Review gate:** the Try: composite shows the page and echoes messages under
-X11.
-**Model:** Opus.
 
 ### 7. Windows smoke check ✅
 
