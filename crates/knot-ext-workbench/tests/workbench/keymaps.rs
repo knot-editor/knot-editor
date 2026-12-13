@@ -2,7 +2,7 @@
 use gpui::TestAppContext;
 
 use super::bundled::only;
-use knot::test_support::TestProduct;
+use knot::test_support::{TestProduct, wait_until};
 
 #[gpui::test]
 fn selecting_the_vscode_preset_changes_the_keys_and_keeps_the_completion_keys(
@@ -31,4 +31,20 @@ fn selecting_the_vscode_preset_changes_the_keys_and_keeps_the_completion_keys(
             .as_deref(),
         Some("editor.insert-newline")
     );
+}
+
+#[gpui::test]
+fn a_stored_preset_choice_is_applied_when_the_package_starts(cx: &mut TestAppContext) {
+    let product = TestProduct::launch_windowed(only(&["@knot/keymaps"]), cx);
+    product.set_setting("keymap.preset", "knot".into(), cx);
+    product.write_record(
+        "@knot/keymaps",
+        "selection",
+        serde_json::json!({ "preset": "vscode" }),
+    );
+    product.stop_package("@knot/keymaps", cx);
+    product.reload_packages(cx);
+    wait_until(cx, |cx| {
+        product.setting("keymap.preset", None, cx) == Some("vscode".into())
+    });
 }

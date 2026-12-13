@@ -79,7 +79,7 @@ Done. `@knot/keymaps` registers `vscode` ("VS Code"), derived from
 carry a binding's key `context` through registration. Every preset binding of
 the product names a registered command (`crates/knot-app/tests`).
 
-### 4. Select Keymap Preset
+### 4. Select Keymap Preset 🚧
 
 A `keymaps.select-preset` command ("Select Keymap Preset") shows a picker of
 `listPresets`, marking the current one, writes `keymap.preset`, and stores the

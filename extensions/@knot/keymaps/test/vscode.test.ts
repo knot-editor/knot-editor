@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
-import { keymaps } from "knot";
+import { keymaps, settings } from "knot";
 import * as host from "knot/testing";
 import { start } from "../src/extension.js";
+import { RECORD_KEY } from "../src/selection.js";
 import type { Bindings } from "../src/preset.js";
 import { vscodePreset } from "../src/vscode.js";
 
@@ -71,6 +72,7 @@ test("Windows and Linux bind Quick Open to ctrl-e", () => {
 
 beforeEach(() => {
   host.reset();
+  host.openWindow();
 });
 
 test("starting registers the vscode preset derived from the Knot preset", async () => {
@@ -86,4 +88,48 @@ test("starting registers the vscode preset derived from the Knot preset", async 
   const preset = await keymaps.getPreset("vscode");
   assert.equal(commandOf(preset?.bindings ?? [], "cmd-d", "editor"), null);
   assert.equal(commandOf(preset?.bindings ?? [], "cmd-s"), "file.save");
+});
+
+const PRESET = "keymap.preset";
+
+async function restart() {
+  const records = host.records();
+  host.reset();
+  host.openWindow();
+  host.setKnotKeymapPreset([]);
+  for (const [key, value] of Object.entries(records)) host.setRecord(key, value);
+  await start();
+}
+
+test("selecting a preset sets the setting, marks the current one, and survives a restart", async () => {
+  host.setKnotKeymapPreset([]);
+  await start();
+  host.answer("showPicker", { kind: "selected", id: "vscode" });
+  await host.run("keymaps.select-preset");
+
+  assert.equal(await settings.get(PRESET), "vscode");
+  const [prompt] = host.prompts();
+  const items = (prompt?.options as { items: { id: string; selected: boolean }[] }).items;
+  assert.deepEqual(items.map((item) => [item.id, item.selected]), [["knot", true], ["vscode", false]]);
+  assert.deepEqual(host.record(RECORD_KEY), { preset: "vscode" });
+
+  await restart();
+  assert.equal(await settings.get(PRESET), "vscode");
+});
+
+test("dismissing the picker changes nothing", async () => {
+  host.setKnotKeymapPreset([]);
+  await start();
+  host.answer("showPicker", { kind: "dismissed" });
+  await host.run("keymaps.select-preset");
+
+  assert.equal(await settings.get(PRESET), "knot");
+  assert.equal(host.record(RECORD_KEY), undefined);
+});
+
+test("an unreadable record keeps the default", async () => {
+  host.setKnotKeymapPreset([]);
+  host.setRecord(RECORD_KEY, { preset: 4 });
+  await start();
+  assert.equal(await settings.get(PRESET), "knot");
 });
