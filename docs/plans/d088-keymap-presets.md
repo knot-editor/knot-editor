@@ -79,20 +79,11 @@ Done. `@knot/keymaps` registers `vscode` ("VS Code"), derived from
 carry a binding's key `context` through registration. Every preset binding of
 the product names a registered command (`crates/knot-app/tests`).
 
-### 4. Select Keymap Preset 🚧
+### 4. Select Keymap Preset ✅
 
-A `keymaps.select-preset` command ("Select Keymap Preset") shows a picker of
-`listPresets`, marking the current one, writes `keymap.preset`, and stores the
-choice; activation writes the stored choice again.
-
-**Implementation context:** mirror `extensions/@knot/themes/src/selection.ts`
-(storage record, `restore`, `select`) and its tests.
-
-**Validation:** package tests for restore, select, and dismiss; a workbench
-test that a stored choice is applied at startup.
-**Review gate:** run Select Keymap Preset, pick VS Code, restart, and check
-the choice was kept.
-**Model:** Sonnet.
+Done. `keymaps.select-preset` in `@knot/keymaps` picks from `listPresets`,
+writes `keymap.preset`, and stores the choice in the package's storage; start
+writes it again. The picker does not preview.
 
 ### 5. Modifier-tap bindings
 
