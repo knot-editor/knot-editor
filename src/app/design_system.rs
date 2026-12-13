@@ -122,7 +122,7 @@ pub(crate) mod connector {
     pub(crate) const BUTTON_SIZE: f32 = 20.;
     /// The space between the strip's edges and its buttons, and between the
     /// two buttons.
-    pub(crate) const INSET: f32 = space::XXS;
+    pub(crate) const INSET: f32 = space::MD;
     /// Wide enough for a button at each edge.
     pub(crate) const WIDTH: f32 = 2. * BUTTON_SIZE + 3. * INSET;
     pub(crate) const ICON_SIZE: f32 = 14.;
