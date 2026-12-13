@@ -3909,6 +3909,8 @@ dependencies = [
 name = "knot-webview"
 version = "0.1.0"
 dependencies = [
+ "gdk",
+ "gtk",
  "objc2-app-kit 0.3.2",
  "objc2-quartz-core 0.3.2",
  "raw-window-handle",

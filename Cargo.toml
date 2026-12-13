@@ -75,6 +75,8 @@ v8 = "158"
 windows-sys = "0.101"
 winreg = "0.56"
 wry = "0.58"
+gtk = "0.19"
+gdk = "0.19"
 
 [package]
 name = "knot"

@@ -1,5 +1,5 @@
 //! Pages as wry child views of the window: WKWebView on macOS, WebView2 on
-//! Windows.
+//! Windows, WebKitGTK on X11.
 
 use std::cell::Cell;
 
@@ -11,6 +11,88 @@ use wry::WebViewExtMacOS as _;
 use wry::dpi::{LogicalPosition, LogicalSize};
 
 use crate::{BRIDGE, Error, Frame, PageEvent, page_event};
+
+#[cfg(target_os = "linux")]
+pub(crate) use linux::pump;
+
+#[cfg(target_os = "linux")]
+mod linux {
+    use std::ffi::c_ulong;
+    use std::num::NonZeroU64;
+
+    use raw_window_handle::{
+        HandleError, HasWindowHandle, RawWindowHandle, WindowHandle, XlibWindowHandle,
+    };
+
+    use crate::Error;
+
+    /// An X11 window as the Xlib handle wry asks for; gpui hands out the same
+    /// window as an XCB handle.
+    pub(super) struct Xlib(NonZeroU64);
+
+    impl HasWindowHandle for Xlib {
+        fn window_handle(&self) -> Result<WindowHandle<'_>, HandleError> {
+            let handle = XlibWindowHandle::new(self.0.get() as c_ulong);
+            Ok(unsafe { WindowHandle::borrow_raw(RawWindowHandle::Xlib(handle)) })
+        }
+    }
+
+    /// The X11 window behind `raw`; Wayland and other windows are refused.
+    pub(super) fn x11_window(raw: RawWindowHandle) -> Result<Xlib, Error> {
+        match raw {
+            RawWindowHandle::Xcb(handle) => Ok(Xlib(NonZeroU64::from(handle.window))),
+            RawWindowHandle::Xlib(handle) => NonZeroU64::new(handle.window)
+                .map(Xlib)
+                .ok_or(Error::NoWindow),
+            RawWindowHandle::Wayland(_) => Err(Error::Wayland),
+            _ => Err(Error::Unsupported),
+        }
+    }
+
+    /// Initialize GTK on X11 for the foreground thread, and take the X11
+    /// parent of the window.
+    pub(super) fn parent(parent: &impl HasWindowHandle) -> Result<Xlib, Error> {
+        let window = x11_window(
+            parent
+                .window_handle()
+                .map_err(|_| Error::NoWindow)?
+                .as_raw(),
+        )?;
+        if !gtk::is_initialized() {
+            // gpui may run on XWayland, where GTK would pick Wayland.
+            gdk::set_allowed_backends("x11");
+            gtk::init().map_err(|error| Error::Engine(error.to_string()))?;
+        }
+        Ok(window)
+    }
+
+    /// Run the pending GTK events.
+    pub(crate) fn pump() {
+        if gtk::is_initialized() {
+            while gtk::events_pending() {
+                gtk::main_iteration_do(false);
+            }
+        }
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use std::num::{NonZeroU32, NonZeroU64};
+
+        use raw_window_handle::{RawWindowHandle, WaylandWindowHandle, XcbWindowHandle};
+
+        use super::*;
+
+        #[test]
+        fn x11_windows_are_taken_and_wayland_is_refused() {
+            let xcb = RawWindowHandle::Xcb(XcbWindowHandle::new(NonZeroU32::new(7).unwrap()));
+            assert_eq!(x11_window(xcb).unwrap().0, NonZeroU64::new(7).unwrap());
+            let wayland =
+                RawWindowHandle::Wayland(WaylandWindowHandle::new(std::ptr::NonNull::dangling()));
+            assert!(matches!(x11_window(wayland), Err(Error::Wayland)));
+        }
+    }
+}
 
 pub(crate) struct Page {
     view: wry::WebView,
@@ -24,6 +106,8 @@ impl Page {
         html: &str,
         on_event: impl Fn(PageEvent) + 'static,
     ) -> Result<Self, Error> {
+        #[cfg(target_os = "linux")]
+        let parent = linux::parent(parent)?;
         let view = wry::WebViewBuilder::new()
             .with_html(html)
             .with_initialization_script(BRIDGE)
@@ -34,7 +118,7 @@ impl Page {
             })
             .with_visible(false)
             .with_bounds(wry::Rect::default())
-            .build_as_child(parent)
+            .build_as_child(&parent)
             .map_err(|error| Error::Engine(error.to_string()))?;
         Ok(Self {
             view,
@@ -84,8 +168,8 @@ impl Page {
         }
     }
 
-    /// Windows child views have no layer to round; they stay square.
-    #[cfg(target_os = "windows")]
+    /// Windows and X11 child views have no layer to round; they stay square.
+    #[cfg(any(target_os = "windows", target_os = "linux"))]
     fn round(&self, _: Frame) {}
 
     #[cfg(target_os = "macos")]

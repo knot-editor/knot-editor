@@ -46,9 +46,9 @@ pub(crate) struct WebView {
     placement: Weak<()>,
     focus: FocusHandle,
     native: Option<Native>,
-    /// Whether the platform gave no native page; the view keeps its
-    /// placeholder.
-    unavailable: bool,
+    /// Why the platform gave no native page; the view paints it instead of
+    /// the page.
+    unavailable: Option<String>,
 }
 
 /// A native page in one window.
@@ -86,7 +86,7 @@ impl WebView {
             placement: Weak::new(),
             focus: cx.focus_handle(),
             native: None,
-            unavailable: false,
+            unavailable: None,
         }
     }
 
@@ -171,7 +171,7 @@ impl WebView {
     /// Create the native page in `window`, replacing one in another window.
     fn attach(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let handle = window.window_handle();
-        if self.unavailable
+        if self.unavailable.is_some()
             || self.is_closed()
             || self.native.as_ref().is_some_and(|n| n.window == handle)
         {
@@ -197,14 +197,17 @@ impl WebView {
                 });
                 let this = cx.weak_entity();
                 cx.default_global::<NativeWebViews>().0.push(this);
+                start_pump(cx);
                 cx.notify();
             }
             Err(error) => {
-                if !matches!(error, knot_webview::Error::NoWindow) {
+                if matches!(error, knot_webview::Error::NoWindow) {
+                    self.unavailable = Some(String::new());
+                } else {
                     tracing::warn!(%error, "web view has no native page");
+                    self.unavailable = Some(error.to_string());
                 }
                 self.native = None;
-                self.unavailable = true;
                 cx.notify();
             }
         }
@@ -282,6 +285,25 @@ impl WebView {
     }
 }
 
+/// Drive the engine's event loop beside gpui's, once per application.
+fn start_pump(cx: &mut App) {
+    struct Pumping;
+    impl Global for Pumping {}
+    if cx.has_global::<Pumping>() {
+        return;
+    }
+    cx.set_global(Pumping);
+    cx.spawn(async move |cx| {
+        loop {
+            cx.background_executor()
+                .timer(std::time::Duration::from_millis(8))
+                .await;
+            knot_webview::pump();
+        }
+    })
+    .detach();
+}
+
 fn rect(bounds: Bounds<Pixels>) -> knot_webview::Rect {
     knot_webview::Rect {
         x: f64::from(bounds.origin.x),
@@ -312,10 +334,10 @@ impl Render for WebView {
         // The native page covers the view; nothing paints behind it, so its
         // rounded corners show the card.
         let placeholder = self.native.is_none().then(|| {
-            let label = if self.is_closed() {
-                "Web view closed"
-            } else {
-                "Web view"
+            let label = match &self.unavailable {
+                _ if self.is_closed() => "Web view closed".to_owned(),
+                Some(error) if !error.is_empty() => error.clone(),
+                _ => "Web view".to_owned(),
             };
             div()
                 .size_full()
@@ -327,8 +349,8 @@ impl Render for WebView {
                 .text_color(theme.paint_color(color::TEXT_MUTED))
                 .child(label)
         });
-        let page =
-            (!self.unavailable && !self.is_closed()).then(|| PageElement { view: cx.entity() });
+        let page = (self.unavailable.is_none() && !self.is_closed())
+            .then(|| PageElement { view: cx.entity() });
         root.children(placeholder).children(page)
     }
 }
