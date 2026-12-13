@@ -72,29 +72,12 @@ Done. `PresetRegistry::select` adds the pass-through for the platform to
 whichever preset it installs; `getPreset("knot")` stays without it
 ([commands](../architecture/commands.md#keymaps)).
 
-### 3. `@knot/keymaps` with the VS Code preset 🚧
+### 3. `@knot/keymaps` with the VS Code preset ✅
 
-Add the package and register `vscode` ("VS Code"): Knot's bindings,
-overridden and unbound where VS Code's defaults differ for each platform.
-Add a test that every binding of every registered preset names a registered
-command, under product startup with all bundled packages.
-
-**Implementation context:** mirror `extensions/@knot/themes` (manifest,
-`src/main.ts`, `test/`) and add it to `crates/knot-ext-workbench/build.rs`,
-`crates/knot-app/tests/bundled_packages.rs`'s list, and a test module in
-`crates/knot-ext-workbench/tests/workbench/`. The registered-command test goes
-in `crates/knot-app/tests/` (it needs every group's commands), iterating
-`listPresets`/`getPreset` through the product's preset registry; it covers the
-current platform, and CI runs it on each. It can replace
-`BUNDLED_PACKAGE_COMMANDS` in `src/app/commands/keymaps/tests.rs`. Package
-unit tests use `scripts/extensions/testing/host.ts`.
-
-**Validation:** package unit tests of the overrides per platform; the
-registered-command test; a workbench test that selecting `vscode` through
-the setting changes a key's command.
-**Review gate:** in post-init.js, `settings.set("keymap.preset", "vscode")`,
-then try the overridden keys (write the Try: lines into post-init.js).
-**Model:** Sonnet.
+Done. `@knot/keymaps` registers `vscode` ("VS Code"), derived from
+`getPreset("knot")` and unbinding the keys VS Code uses differently; presets
+carry a binding's key `context` through registration. Every preset binding of
+the product names a registered command (`crates/knot-app/tests`).
 
 ### 4. Select Keymap Preset
 
