@@ -1514,6 +1514,13 @@ export async function registerCommand(name: unknown, handler: unknown, options: 
   return disposableHandle(owned);
 }
 
+export async function openExternal(url: unknown) {
+  if (typeof url !== "string" || !/^(https?|mailto):/i.test(url)) {
+    throw new TypeError("url must be an http, https, or mailto URL");
+  }
+  await request("openExternal", url);
+}
+
 export async function setKeyContext(name: unknown, active: unknown, window?: unknown) {
   if (typeof name !== "string" || name === "") {
     throw new TypeError("key context must be a non-empty string");

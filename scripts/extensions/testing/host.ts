@@ -189,6 +189,7 @@ function emptyState() {
     nextNotice: 1,
     messages: [] as { text: string; target: Knot.WindowTarget | null }[],
     clipboard: null as string | null,
+    openedExternal: [] as string[],
     revealed: [] as string[],
     files: new Map<string, string>(),
     directories: new Set<string>(),
@@ -3788,6 +3789,12 @@ export const api: KnotApi = {
       state.clipboard = text;
     },
     setKeyContext: async () => {},
+    openExternal: async (url) => {
+      if (typeof url !== "string" || !/^(https?|mailto):/i.test(url)) {
+        throw new TypeError("url must be an http, https, or mailto URL");
+      }
+      state.openedExternal.push(url);
+    },
   },
   commands: {
     register: async (name, handler, options) => {

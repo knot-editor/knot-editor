@@ -68,7 +68,7 @@ in `scripts/extensions/testing/host.ts` supports both, with `scrollEditor` for
 user scrolls. The event follows layouts only, so an edit above the top row
 that keeps the first row's number reports nothing.
 
-### 2. `workbench.openExternal`
+### 2. `workbench.openExternal` 🚧
 
 Deliverables: `workbench.openExternal(url)` for `http:`, `https:`, and
 `mailto:` (others are a TypeError), through a replaceable `LinkOpener` so

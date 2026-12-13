@@ -199,6 +199,35 @@ async fn write_clipboard(
         .foreground(|_, cx| cx.write_to_clipboard(gpui::ClipboardItem::new_string(arguments.text)))
 }
 
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct ExternalUrlArguments {
+    url: String,
+}
+
+impl HostArguments for ExternalUrlArguments {
+    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
+        let url = reader.text(2, "url must be text")?;
+        let allowed = url::Url::parse(&url)
+            .is_ok_and(|parsed| matches!(parsed.scheme(), "http" | "https" | "mailto"));
+        if !allowed {
+            return Err(DecodeError::Type(
+                "url must be an http, https, or mailto URL",
+            ));
+        }
+        Ok(Self { url })
+    }
+}
+
+/// Open an `http:`, `https:`, or `mailto:` URL in the system browser or mail
+/// client.
+#[host_operation("openExternal")]
+async fn open_external(
+    context: HostContext,
+    arguments: ExternalUrlArguments,
+) -> Result<(), AccessError> {
+    context.foreground(|_, cx| crate::app::link_open::open_external(&arguments.url, cx))
+}
+
 /// The application clipboard's text, or `None` when it holds none.
 #[host_operation("readClipboardText")]
 async fn read_clipboard(context: HostContext, _: ()) -> Result<Option<String>, AccessError> {

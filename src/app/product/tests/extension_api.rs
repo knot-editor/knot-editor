@@ -1844,3 +1844,51 @@ await commands.register("gate.expect-both", expectListed(true, true));
         assert!(!window.read(cx).key_contexts().contains("gate.win"));
     });
 }
+
+#[gpui::test]
+fn open_external_passes_web_and_mail_urls_to_the_opener_and_rejects_others(
+    cx: &mut TestAppContext,
+) {
+    use knot_protocol::ExtensionKey;
+    const SOURCE: &str = r#"
+import { workbench } from "knot";
+const rejected = [];
+for (const url of ["file:///etc/passwd", "javascript:alert(1)", "not a url", 7]) {
+  try { await workbench.openExternal(url); } catch (error) { if (error instanceof TypeError) rejected.push(1); }
+}
+await workbench.openExternal("https://example.com/a");
+await workbench.openExternal("mailto:me@example.com");
+await workbench.writeClipboardText(`rejected ${rejected.length}`);
+"#;
+    let _documents = install_globals(cx);
+    let opened = std::rc::Rc::new(std::cell::RefCell::new(Vec::<String>::new()));
+    cx.update(|cx| {
+        let opened = opened.clone();
+        cx.set_global(crate::app::link_open::ExternalOpener(std::rc::Rc::new(
+            move |url, _| opened.borrow_mut().push(url.to_owned()),
+        )));
+    });
+    let host = cx.update(super::super::super::extensions::host::install);
+    host.update(cx, |host, cx| {
+        let execution = host
+            .load_test_source(
+                ExtensionKey::new(ExtensionId::new(704), ExtensionLifecycleId::new(1)),
+                SOURCE,
+            )
+            .unwrap();
+        cx.spawn(async move |_, _| {
+            execution.await.unwrap();
+        })
+        .detach();
+    });
+    wait_for_api_condition(cx, |cx| {
+        cx.read_from_clipboard()
+            .and_then(|item| item.text())
+            .as_deref()
+            == Some("rejected 4")
+    });
+    assert_eq!(
+        *opened.borrow(),
+        ["https://example.com/a", "mailto:me@example.com"]
+    );
+}

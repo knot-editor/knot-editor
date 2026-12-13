@@ -4548,6 +4548,12 @@ declare module "knot" {
      */
     setKeyContext(name: string, active: boolean, window?: WindowTarget): Promise<void>;
     /**
+     * Open an `http:`, `https:`, or `mailto:` URL in the system browser or
+     * mail client.
+     * @throws TypeError for any other URL or a nontext value.
+     */
+    openExternal(url: string): Promise<void>;
+    /**
      * Read the application clipboard's text, or null when it holds none.
      * Like the write, it needs no window or selection and is valid during
      * activation and callbacks.
