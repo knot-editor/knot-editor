@@ -342,10 +342,14 @@ impl Page {
             Edit::Redo => sel!(redo:),
         };
         let page = self.view.webview();
-        // SAFETY: the page implements every action sent.
-        unsafe {
+        // SAFETY: the action is sent to a view, which ignores what it lacks.
+        let done = unsafe {
             NSApplication::sharedApplication(mtm).sendAction_to_from(action, Some(&page), None)
         };
+        // The page does not take every action natively, undo among them.
+        if !done {
+            self.evaluate(edit.script());
+        }
     }
 
     #[cfg(not(target_os = "macos"))]

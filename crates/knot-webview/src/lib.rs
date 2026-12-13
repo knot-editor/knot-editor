@@ -132,7 +132,6 @@ pub enum Edit {
 impl Edit {
     /// The script that does it in a page, for engines without a native
     /// command.
-    #[cfg_attr(target_os = "macos", allow(dead_code))]
     fn script(self) -> &'static str {
         match self {
             Self::Cut => r#"document.execCommand("cut")"#,
