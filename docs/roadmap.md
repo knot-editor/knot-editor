@@ -186,7 +186,7 @@ hold the analyses that support some items.
     so last-write-wins reproduces EditorConfig's rule that the nearest file
     takes precedence.
 
-- **D184 — Document-scoped settings survive hot exit**
+- **D184 — Document-scoped settings survive hot exit** 🚧
   - Depends on: none
   - Description: Values scoped to a document end with it, and a window layout
     records only a document's explicit language. After quit and relaunch a
@@ -194,7 +194,8 @@ hold the analyses that support some items.
     `editor.softWrap`. Do it when daily use resets a document's tab size or
     wrapping on relaunch: record a document tab's document-scoped setting
     values in the window layout and write them back on restore, as the explicit
-    language is, so nothing is kept for documents that are not open.
+    language is, so nothing is kept for documents that are not open. Plan:
+    [d184-document-settings-hot-exit](plans/d184-document-settings-hot-exit.md).
 
 - **D166 — Guided personal configuration**
   - Depends on: none
