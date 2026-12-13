@@ -9,8 +9,8 @@ A package shows HTML in a layout member of a composite view or a layout tool
 window. The web view knows nothing of its content. It has an asynchronous
 message channel with its package, a sandbox, and access to the package's assets
 and to resource URIs under roots the package grants. Keys reach Knot's keymap
-first, and gpui overlays stay visible over it. It works on macOS, Windows, and
-Linux X11. On Wayland the member shows an error until D273 lands.
+first, and gpui overlays stay visible over it. It works on macOS and Windows. On Linux the member shows an error: Wayland
+until D273 lands, X11 until D283.
 
 ## Design
 
@@ -209,24 +209,12 @@ exercised.
 On Wayland a web view's member shows an error; the Xcb-to-Xlib parent handle,
 GTK initialization, the event pump, and the CI libraries are in place; see
 [workbench and lifecycle](../architecture/workbench-and-lifecycle.md). X11
-rendering is untested and moved to checkpoint 6b. The review gate covered the
+rendering is untested and deferred to D283 (6b). The review gate covered the
 Wayland error manually.
 
-### 6b. Linux X11 rendering 🚧
+### 6b. Linux X11 rendering
 
-gpui 0.3.0's `x11` feature needs `zed-xim =0.3.0`, which crates.io lacks, so
-Knot builds with Wayland only. Try `[patch.crates-io]` pointing `zed-xim` at
-Zed's git repository and enable `x11` in `knot-app`. If it does not resolve or
-build, stop and report; the alternatives are `gpui-pre` or waiting for gpui.
-Then smoke-check the Try: composite under X11 (`WAYLAND_DISPLAY` unset) and
-fix what the GTK child view needs: bounds, visibility, messages, and the X11
-problems in `gpui-webview`'s `linux.rs` (`BadWindow` abort on drop, keyboard
-following the pointer, hover and clicks after removal).
-
-**Validation:** `just check`; manual under X11.
-**Review gate:** the Try: composite shows the page and echoes messages under
-X11.
-**Model:** Opus.
+Deferred to roadmap D283: no X11 machine is available.
 
 ### 7. Windows smoke check ✅
 
@@ -257,7 +245,7 @@ WebView2's accelerator-key event through `WebViewExtWindows`, and a
 focused (claimed keys, unclaimed keys, a broken sequence).
 **Review gate:** in the Try: composite, the palette key opens the palette from
 inside the page, typing in a page `<input>` works, and arrow keys scroll the
-page, on macOS and smoke-checked on Windows and X11.
+page, on macOS and smoke-checked on Windows.
 **Model:** Opus — key routing invariants.
 
 ### 9. Overlays over the web view
@@ -277,7 +265,7 @@ snapshot API lives in `knot-webview`: WKWebView `takeSnapshot`, WebView2
 intersection switches the leaf to its snapshot.
 **Review gate:** open the palette, a context menu, and a notice over the
 page; drag a tab across it,
-on macOS and smoke-checked on Windows and X11.
+on macOS and smoke-checked on Windows.
 **Model:** Sonnet.
 
 ### 10. `knot://` scheme and sandbox

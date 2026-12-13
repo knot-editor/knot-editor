@@ -13,7 +13,7 @@ Every item has the same shape:
 - **Description** says what is missing today and when it becomes worth doing,
   then what to build.
 
-The next unused ID is **D283**, and for bugs **B005**; take it for a new item and bump this line.
+The next unused ID is **D284**, and for bugs **B005**; take it for a new item and bump this line.
 
 Each section is ordered so that an item comes after the items it depends on,
 wherever the sections allow it. Items with no dependencies are ordered by
@@ -329,8 +329,8 @@ hold the analyses that support some items.
 
 - **D273 — Web views on Wayland**
   - Depends on: D021
-  - Description: D021's web views are wry child views, which work on macOS,
-    Windows, and X11 but not on Wayland, where the member shows an error.
+  - Description: D021's web views are wry child views, which work on macOS
+    and Windows but not on Wayland, where the member shows an error.
     gpui is not GTK, so WebKitGTK cannot be embedded in its windows. Do it
     right after D021: run WebKitGTK offscreen in a helper process and paint
     its frames in gpui from shared memory, as Zeron's fallback path does,
@@ -630,6 +630,19 @@ and may move into a section above when daily use asks for them.
     its own view. Do it when a package first needs a web view in a tool
     window: the package registers a function once, and Knot calls it for each
     window's tool window to get that window's web view.
+
+- **D283 — Web views on Linux X11**
+  - Depends on: D021
+  - Description: D021's web views render on macOS and Windows; on Linux every
+    session shows the error, because gpui 0.3.0's `x11` feature needs
+    `zed-xim =0.3.0`, which crates.io lacks. The Xcb-to-Xlib parent handle,
+    GTK initialization, and event pump are in place but untested. Do it when
+    an X11 machine is available: try `[patch.crates-io]` pointing `zed-xim` at
+    Zed's git repository and enabling `x11` in `knot-app` (else `gpui-pre` or
+    waiting for gpui), then fix what the GTK child view needs: bounds,
+    visibility, messages, and the X11 problems in `gpui-webview`'s `linux.rs`
+    (`BadWindow` abort on drop, keyboard following the pointer, hover and
+    clicks after removal). Smoke-check key routing and overlay snapshots too.
 
 - **D275 — No redraw for changes that change nothing visible**
   - Depends on: none
