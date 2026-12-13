@@ -72,9 +72,13 @@ pub struct Origin {
     pub is_page: fn(&str) -> bool,
 }
 
-/// Finds the asset a request path names: its bytes and content type, or none.
-/// The path is the URL's path, still percent-encoded.
-pub type Assets = std::sync::Arc<dyn Fn(&str) -> Option<(Vec<u8>, &'static str)> + Send + Sync>;
+/// What a lookup finds: bytes and a content type, or none.
+pub type Found = Option<(Vec<u8>, &'static str)>;
+
+/// Finds the file a request path names and passes it to the reply, possibly
+/// later and from another thread. The path is the URL's path, still
+/// percent-encoded.
+pub type Assets = std::sync::Arc<dyn Fn(&str, Box<dyn FnOnce(Found) + Send>) + Send + Sync>;
 
 /// The bridge report an IPC body carries; none for a body the bridge did not
 /// write.

@@ -24,12 +24,19 @@ impl From<AccessError> for WebViewError {
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct WebViewHtmlArguments {
     html: String,
+    roots: Vec<knot_model::resource::ResourceUri>,
 }
 
 impl HostArguments for WebViewHtmlArguments {
     fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
         Ok(Self {
             html: reader.text(2, "web view html must be text")?,
+            roots: reader
+                .text_list(3)?
+                .iter()
+                .map(|root| knot_model::resource::ResourceUri::parse(root))
+                .collect::<Result<_, _>>()
+                .map_err(|_| DecodeError::Type("web view roots must be resource URIs"))?,
         })
     }
 }
@@ -73,7 +80,7 @@ async fn create_web_view(
     arguments: WebViewHtmlArguments,
 ) -> Result<u64, AccessError> {
     let key = caller(&context);
-    context.foreground(|host, cx| host.create_web_view(key, arguments.html, cx))
+    context.foreground(|host, cx| host.create_web_view(key, arguments.html, arguments.roots, cx))
 }
 
 /// Replace the HTML of a web view the caller owns.

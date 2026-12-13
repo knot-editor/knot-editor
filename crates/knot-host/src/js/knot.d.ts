@@ -2202,6 +2202,11 @@ declare module "knot" {
   export interface CreateWebViewOptions {
     /** The page the view shows. */
     readonly html: string;
+    /** Resource URIs the page may read. A request for one at or under a root
+     * is answered through its resource provider: the page asks for
+     * `/resource/` followed by `encodeURIComponent(uri)`. Anything outside
+     * the roots is refused. */
+    readonly roots?: readonly string[];
   }
   /**
    * A web view this package owns, which a composite or layout tool window

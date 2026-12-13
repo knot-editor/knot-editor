@@ -27,6 +27,7 @@ use std::sync::Arc;
 use futures::channel::mpsc::UnboundedSender;
 use gpui::{prelude::*, *};
 use knot_model::extensions::package::PackageAssets;
+use knot_model::resource::ResourceUri;
 use knot_model::web;
 use knot_protocol::{Command, CommandOutcome};
 use knot_webview::{Assets, Cover, Edit, Frame, Key, Origin, Page, PageEvent, Paint};
@@ -34,7 +35,7 @@ use knot_webview::{Assets, Cover, Edit, Frame, Key, Origin, Page, PageEvent, Pai
 use super::commands::declarations::{CommandContext, command};
 use super::commands::dispatch::ProductCommandTarget;
 use super::convert::ThemePaint as _;
-use super::product::KnotWindow;
+use super::product::{ApplicationFileSystems, KnotWindow};
 use super::theme::{chrome, color, theme};
 use super::workbench::CommandView;
 use super::zoom;
@@ -64,6 +65,7 @@ pub(crate) struct WebView {
     html: String,
     /// The files of the creating package that the page can load.
     assets: PackageAssets,
+    roots: Vec<ResourceUri>,
     /// Messages for the page, as JSON text, in order, waiting until its
     /// bridge is ready.
     posted: Vec<String>,
@@ -126,12 +128,14 @@ impl WebView {
     pub(crate) fn new(
         html: String,
         assets: PackageAssets,
+        roots: Vec<ResourceUri>,
         events: UnboundedSender<WebEvent>,
         cx: &mut App,
     ) -> Self {
         Self {
             html,
             assets,
+            roots,
             posted: Vec::new(),
             events: Some(events),
             placement: Weak::new(),
@@ -284,7 +288,26 @@ impl WebView {
                 .unwrap_or(false)
         };
         let files = self.assets.clone();
-        let assets: Assets = Arc::new(move |path| files.serve(path));
+        let roots = self.roots.clone();
+        let providers = cx
+            .try_global::<ApplicationFileSystems>()
+            .map(|filesystems| filesystems.0.clone());
+        let background = cx.background_executor().clone();
+        let assets: Assets = Arc::new(move |path, reply| {
+            if path.starts_with(web::RESOURCE_PREFIX) {
+                let (Some(providers), path) = (providers.clone(), path.to_owned()) else {
+                    return reply(None);
+                };
+                let roots = roots.clone();
+                background
+                    .spawn(
+                        async move { reply(web::read_resource(&providers, &roots, &path).await) },
+                    )
+                    .detach();
+            } else {
+                reply(files.serve(path));
+            }
+        });
         match Page::new(&*window, ORIGIN, &self.html, assets, on_event, on_key) {
             Ok(page) => {
                 let (focus_in_view, focus_out_view) = (cx.weak_entity(), cx.weak_entity());
@@ -749,7 +772,8 @@ mod tests {
     #[gpui::test]
     fn page_messages_reach_the_package_until_the_view_ends(cx: &mut TestAppContext) {
         let (sender, mut receiver) = futures::channel::mpsc::unbounded();
-        let view = cx.new(|cx| WebView::new("<p>".into(), PackageAssets::None, sender, cx));
+        let view =
+            cx.new(|cx| WebView::new("<p>".into(), PackageAssets::None, Vec::new(), sender, cx));
         view.update(cx, |view, cx| {
             view.report(PageEvent::Message("{\"a\":1}".into()), cx);
         });
@@ -767,7 +791,8 @@ mod tests {
     #[gpui::test]
     fn page_links_reach_the_package(cx: &mut TestAppContext) {
         let (sender, mut receiver) = futures::channel::mpsc::unbounded();
-        let view = cx.new(|cx| WebView::new("<p>".into(), PackageAssets::None, sender, cx));
+        let view =
+            cx.new(|cx| WebView::new("<p>".into(), PackageAssets::None, Vec::new(), sender, cx));
         view.update(cx, |view, cx| {
             view.report(PageEvent::Link("https://example.com/".into()), cx);
         });
@@ -780,7 +805,8 @@ mod tests {
     #[gpui::test]
     fn messages_wait_for_a_native_page(cx: &mut TestAppContext) {
         let (sender, _receiver) = futures::channel::mpsc::unbounded();
-        let view = cx.new(|cx| WebView::new("<p>".into(), PackageAssets::None, sender, cx));
+        let view =
+            cx.new(|cx| WebView::new("<p>".into(), PackageAssets::None, Vec::new(), sender, cx));
         view.update(cx, |view, cx| {
             view.post("1".into());
             // A bridge without a page to hand them to keeps them waiting.

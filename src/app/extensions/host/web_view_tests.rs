@@ -62,16 +62,17 @@ fn a_web_view_takes_html_and_messages_and_hears_the_page(cx: &mut TestAppContext
         view.onMessage((message) => view.post({ echo: message }));
         view.onLink((url) => view.post({ link: url }));
         let rejected = 0;
-        for (const options of [undefined, {}, { html: 1 }, { html: "", other: true }]) {
+        for (const options of [undefined, {}, { html: 1 }, { html: "", other: true }, { html: "", roots: "file:///a" }, { html: "", roots: ["not a uri"] }]) {
           try { await web.create(options); } catch (error) { if (error instanceof TypeError) rejected++; }
         }
-        check(rejected === 4, "invalid options");
+        check(rejected === 6, "invalid options");
+        await web.create({ html: "", roots: ["file:///a", "mem://f/b"] });
         try { await view.post(() => {}); throw new Error("posted a function"); }
         catch (error) { check(error instanceof TypeError, "a message is JSON"); }
         "#,
         cx,
     );
-    let [view] = views(&host, cx).try_into().unwrap();
+    let [view, _roots] = views(&host, cx).try_into().unwrap();
     cx.read(|cx| {
         assert_eq!(view.read(cx).html(), "<p>two</p>");
         assert_eq!(view.read(cx).posted(), [r#"{"n":1}"#]);

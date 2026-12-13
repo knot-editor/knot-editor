@@ -300,29 +300,43 @@ mod monitor {
     }
 }
 
-/// The response to a request over the page's scheme: the document with its
-/// policy, or an asset of the package.
+type Response = wry::http::Response<Cow<'static, [u8]>>;
+
+/// Answer a request over the page's scheme: the document with its policy, or
+/// a file the application finds, which may answer later.
 fn respond(
     origin: Origin,
     html: &Mutex<String>,
     assets: &Assets,
     path: &str,
-) -> wry::http::Response<Cow<'static, [u8]>> {
+    reply: impl FnOnce(Response) + Send + 'static,
+) {
     let builder = wry::http::Response::builder();
-    let response = if path == "/" || path.is_empty() {
+    if path == "/" || path.is_empty() {
         let html = html.lock().unwrap_or_else(|e| e.into_inner()).clone();
-        builder
-            .header("Content-Type", "text/html; charset=utf-8")
-            .header("Content-Security-Policy", origin.content_security_policy)
-            .body(Cow::Owned(html.into_bytes()))
-    } else if let Some((bytes, content_type)) = assets(path) {
-        builder
-            .header("Content-Type", content_type)
-            .body(Cow::Owned(bytes))
+        reply(
+            builder
+                .header("Content-Type", "text/html; charset=utf-8")
+                .header("Content-Security-Policy", origin.content_security_policy)
+                .body(Cow::Owned(html.into_bytes()))
+                .unwrap_or_default(),
+        );
     } else {
-        builder.status(404).body(Cow::Borrowed(&b""[..]))
-    };
-    response.unwrap_or_default()
+        assets(
+            path,
+            Box::new(move |found| {
+                reply(
+                    match found {
+                        Some((bytes, content_type)) => builder
+                            .header("Content-Type", content_type)
+                            .body(Cow::Owned(bytes)),
+                        None => builder.status(404).body(Cow::Borrowed(&b""[..])),
+                    }
+                    .unwrap_or_default(),
+                )
+            }),
+        );
+    }
 }
 
 pub(crate) struct Page {
@@ -358,9 +372,18 @@ impl Page {
         let html = Arc::new(Mutex::new(html.to_owned()));
         let served = html.clone();
         let view = wry::WebViewBuilder::new()
-            .with_custom_protocol(origin.scheme.to_owned(), move |_, request| {
-                respond(origin, &served, &assets, request.uri().path())
-            })
+            .with_asynchronous_custom_protocol(
+                origin.scheme.to_owned(),
+                move |_, request, responder| {
+                    respond(
+                        origin,
+                        &served,
+                        &assets,
+                        request.uri().path(),
+                        move |response| responder.respond(response),
+                    )
+                },
+            )
             .with_url(origin.url)
             .with_navigation_handler(move |url| {
                 let own = (origin.is_page)(&url);
@@ -588,17 +611,25 @@ mod tests {
     #[test]
     fn the_document_carries_its_policy_and_other_paths_are_missing() {
         let html = Mutex::new("<p>hi".to_owned());
-        let assets: Assets =
-            Arc::new(|path| (path == "/assets/a.js").then(|| (b"1".to_vec(), "text/javascript")));
-        let page = respond(ORIGIN, &html, &assets, "/");
+        let assets: Assets = Arc::new(|path, reply| {
+            reply((path == "/assets/a.js").then(|| (b"1".to_vec(), "text/javascript")))
+        });
+        let get = |path: &str| {
+            let (sender, receiver) = std::sync::mpsc::channel();
+            respond(ORIGIN, &html, &assets, path, move |response| {
+                sender.send(response).unwrap()
+            });
+            receiver.recv().unwrap()
+        };
+        let page = get("/");
         assert_eq!(page.status(), 200);
         assert_eq!(
             page.headers()["content-security-policy"],
             "default-src knot:"
         );
         assert_eq!(page.body().as_ref(), b"<p>hi");
-        assert_eq!(respond(ORIGIN, &html, &assets, "/other").status(), 404);
-        let asset = respond(ORIGIN, &html, &assets, "/assets/a.js");
+        assert_eq!(get("/other").status(), 404);
+        let asset = get("/assets/a.js");
         assert_eq!(asset.status(), 200);
         assert_eq!(asset.headers()["content-type"], "text/javascript");
         assert_eq!(asset.body().as_ref(), b"1");

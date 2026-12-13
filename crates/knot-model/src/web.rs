@@ -1,6 +1,9 @@
 //! Policy for the pages of extension web views: the address a page is served
 //! at, the content security policy it runs under, and what a navigation is.
 
+use crate::filesystem::FileSystemProviderRegistry;
+use crate::resource::ResourceUri;
+
 /// The custom scheme a page and its resources are served over.
 pub const SCHEME: &str = "knot";
 
@@ -61,6 +64,50 @@ pub fn content_type(path: &str) -> &'static str {
         "wasm" => "application/wasm",
         _ => "application/octet-stream",
     }
+}
+
+/// The path prefix under which a page's granted resources are served. The rest
+/// of the path is one resource URI, percent-encoded.
+pub const RESOURCE_PREFIX: &str = "/resource/";
+
+/// The resource URI a request for the URL path `url_path` names; none when the
+/// path is not a resource path or holds no resource URI.
+pub fn resource_uri(url_path: &str) -> Option<ResourceUri> {
+    let encoded = url_path.strip_prefix(RESOURCE_PREFIX)?;
+    let decoded = percent_encoding::percent_decode_str(encoded)
+        .decode_utf8()
+        .ok()?;
+    ResourceUri::parse(&decoded).ok()
+}
+
+/// Read the resource a request for `url_path` names, when it lies within one
+/// of `roots`: its bytes and content type. Anything else is refused with
+/// none, as is a resource that cannot be read.
+pub async fn read_resource(
+    providers: &FileSystemProviderRegistry,
+    roots: &[ResourceUri],
+    url_path: &str,
+) -> Option<(Vec<u8>, &'static str)> {
+    let uri = providers.normalize(resource_uri(url_path)?).await.ok()?;
+    let mut granted = false;
+    for root in roots {
+        if let Ok(root) = providers.normalize(root.clone()).await
+            && uri.is_within(&root)
+        {
+            granted = true;
+            break;
+        }
+    }
+    if !granted {
+        return None;
+    }
+    let file = providers
+        .provider(&uri)
+        .ok()?
+        .read(uri.clone())
+        .await
+        .ok()?;
+    Some((file.bytes, content_type(uri.as_url().path())))
 }
 
 /// What a navigation of a page asks for.
@@ -135,6 +182,73 @@ mod tests {
             "/assets/%ff",
         ] {
             assert_eq!(asset_path(path), None, "{path}");
+        }
+    }
+
+    fn resources() -> FileSystemProviderRegistry {
+        use crate::filesystem::MemoryFileSystemProvider;
+        let provider = std::sync::Arc::new(
+            MemoryFileSystemProvider::new(ResourceUri::parse("mem://f/").unwrap()).unwrap(),
+        );
+        for directory in ["mem://f/in", "mem://f/out"] {
+            provider
+                .seed_directory(ResourceUri::parse(directory).unwrap())
+                .unwrap();
+        }
+        for file in ["mem://f/in/a.png", "mem://f/out/b.png", "mem://f/in2.png"] {
+            provider
+                .seed_file(ResourceUri::parse(file).unwrap(), b"x")
+                .unwrap();
+        }
+        let mut providers = FileSystemProviderRegistry::default();
+        providers.register("mem", provider).unwrap();
+        providers
+    }
+
+    fn resource_path(uri: &str) -> String {
+        let encoded =
+            percent_encoding::utf8_percent_encode(uri, percent_encoding::NON_ALPHANUMERIC);
+        format!("{RESOURCE_PREFIX}{encoded}")
+    }
+
+    #[test]
+    fn resources_are_read_within_the_roots_only() {
+        let providers = resources();
+        let roots = [ResourceUri::parse("mem://f/in").unwrap()];
+        let read =
+            |uri: &str| pollster::block_on(read_resource(&providers, &roots, &resource_path(uri)));
+        assert_eq!(read("mem://f/in/a.png"), Some((b"x".to_vec(), "image/png")));
+        for uri in [
+            "mem://f/out/b.png",
+            "mem://f/in2.png",
+            "mem://f/in/../out/b.png",
+            "mem://f/in/missing.png",
+            "mem://f/in",
+            "other://f/in/a.png",
+        ] {
+            assert_eq!(read(uri), None, "{uri}");
+        }
+        assert_eq!(
+            pollster::block_on(read_resource(
+                &providers,
+                &[],
+                &resource_path("mem://f/in/a.png")
+            )),
+            None
+        );
+    }
+
+    #[test]
+    fn resource_paths_hold_one_resource_uri() {
+        assert!(resource_uri(&resource_path("mem://f/in/a.png")).is_some());
+        for path in [
+            "/",
+            "/resource/",
+            "/resource/not%20a%20uri",
+            "/resource/%ff",
+            "/assets/x",
+        ] {
+            assert_eq!(resource_uri(path), None, "{path}");
         }
     }
 

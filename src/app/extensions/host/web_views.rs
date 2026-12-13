@@ -9,6 +9,7 @@ use std::sync::Arc;
 use futures::channel::mpsc::{self, UnboundedReceiver};
 use futures::lock::Mutex;
 use gpui::{App, AppContext as _, Entity};
+use knot_model::resource::ResourceUri;
 use knot_protocol::ExtensionKey;
 
 use super::ProductExtensionHost;
@@ -28,11 +29,12 @@ impl ProductExtensionHost {
         &mut self,
         owner: ExtensionKey,
         html: String,
+        roots: Vec<ResourceUri>,
         cx: &mut App,
     ) -> u64 {
         let (sender, receiver) = mpsc::unbounded();
         let assets = self.package_assets.get(&owner).cloned().unwrap_or_default();
-        let view = cx.new(|cx| WebView::new(html, assets, sender, cx));
+        let view = cx.new(|cx| WebView::new(html, assets, roots, sender, cx));
         self.next_web_view += 1;
         let id = self.next_web_view;
         self.web_views.insert(

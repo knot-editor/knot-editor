@@ -267,10 +267,11 @@ embedded by the `knot-bundled` build helper for bundled ones. Files resolving
 outside the folder are refused. The review gate loaded a script and an image
 from the personal config's `assets/` manually.
 
-### 12. Resource roots
+### 12. Resource roots 🚧
 
-- `roots` in `create`; `knot://` URLs under a root read through resource
-  providers; anything outside the roots is refused.
+- `roots` in `create`; `knot://page/resource/<encodeURIComponent(uri)>` reads
+  through resource providers when the URI is within a root; anything else is
+  refused.
 
 **Implementation context:** root checks go in `knot-model::web`; reads go
 through the existing resource providers (see
