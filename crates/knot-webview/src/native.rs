@@ -115,6 +115,7 @@ mod linux {
 /// Key-down and click monitors for one page, active while it lives.
 #[cfg(target_os = "macos")]
 mod monitor {
+    use std::cell::RefCell;
     use std::ptr::NonNull;
     use std::rc::Rc;
 
@@ -122,9 +123,20 @@ mod monitor {
     use objc2::Message as _;
     use objc2::rc::Retained;
     use objc2::runtime::AnyObject;
-    use objc2_app_kit::{NSEvent, NSEventMask, NSEventModifierFlags, NSEventType, NSView};
+    use objc2_app_kit::{
+        NSEvent, NSEventMask, NSEventModifierFlags, NSEventType, NSResponder, NSView,
+    };
 
     use crate::{Key, Modifiers, PageEvent};
+
+    /// The last key handed to a page, which the page may send back unused.
+    pub(super) type Delivered = Rc<RefCell<Option<Retained<NSEvent>>>>;
+
+    /// Hand `event` to `responder`, the page's view with the keyboard.
+    pub(super) fn deliver(delivered: &Delivered, responder: &NSResponder, event: &NSEvent) {
+        delivered.replace(Some(event.retain()));
+        responder.keyDown(event);
+    }
 
     /// Removes the monitor when dropped.
     pub(super) struct Monitor(Retained<AnyObject>);
@@ -138,10 +150,17 @@ mod monitor {
     /// Watch the events of `page`'s window: a key-down while the page holds
     /// the keyboard goes to `on_key`, which claims it or leaves it for the
     /// page, and a click inside the page is reported.
+    ///
+    /// A key left for the page is handed to it directly. Passed on through
+    /// the window, the window's own view would take a key without `⌘` as
+    /// text input first and type its legacy character code into the page. A
+    /// `⌘` key still passes through the window, so the menu can take it. A
+    /// key the page sends back unused is dropped: the keymap already left it.
     pub(super) fn install(
         page: Retained<NSView>,
         on_event: Rc<dyn Fn(PageEvent)>,
         on_key: impl Fn(&Key) -> bool + 'static,
+        delivered: Delivered,
     ) -> Option<Monitor> {
         let block = RcBlock::new(move |event: NonNull<NSEvent>| -> *mut NSEvent {
             let ns_event = unsafe { event.as_ref() };
@@ -150,9 +169,23 @@ mod monitor {
             }
             match ns_event.r#type() {
                 NSEventType::KeyDown if page_has_keyboard(&page) => {
-                    if key_of(ns_event).is_some_and(|key| on_key(&key))
-                        || forward_delete(ns_event, &page)
+                    if delivered
+                        .borrow()
+                        .as_ref()
+                        .is_some_and(|sent| std::ptr::eq(&**sent, ns_event))
                     {
+                        return std::ptr::null_mut();
+                    }
+                    if key_of(ns_event).is_some_and(|key| on_key(&key)) {
+                        return std::ptr::null_mut();
+                    }
+                    if !ns_event
+                        .modifierFlags()
+                        .contains(NSEventModifierFlags::Command)
+                        && let Some(responder) =
+                            page.window().and_then(|window| window.firstResponder())
+                    {
+                        deliver(&delivered, &responder, ns_event);
                         return std::ptr::null_mut();
                     }
                 }
@@ -167,32 +200,6 @@ mod monitor {
         let monitor =
             unsafe { NSEvent::addLocalMonitorForEventsMatchingMask_handler(mask, &block) }?;
         Some(Monitor(monitor))
-    }
-
-    /// The page types the forward-delete key as its private-use character
-    /// instead of deleting, so the command is sent to it directly. False when
-    /// `event` is another key or the page does not take the command.
-    fn forward_delete(event: &NSEvent, page: &NSView) -> bool {
-        use objc2::sel;
-        use objc2_app_kit::NSApplication;
-        let plain = !event.modifierFlags().intersects(
-            NSEventModifierFlags::Command
-                | NSEventModifierFlags::Control
-                | NSEventModifierFlags::Option,
-        );
-        let Some(mtm) = objc2::MainThreadMarker::new() else {
-            return false;
-        };
-        // SAFETY: the action is sent to a view, which ignores what it lacks.
-        plain
-            && event.keyCode() == 0x75
-            && unsafe {
-                NSApplication::sharedApplication(mtm).sendAction_to_from(
-                    sel!(deleteForward:),
-                    Some(page),
-                    None,
-                )
-            }
     }
 
     fn in_window_of(event: &NSEvent, page: &NSView) -> bool {
@@ -295,6 +302,8 @@ pub(crate) struct Page {
     view: wry::WebView,
     #[cfg(target_os = "macos")]
     _monitor: Option<monitor::Monitor>,
+    #[cfg(target_os = "macos")]
+    delivered: monitor::Delivered,
     /// The frame the page shows in, or none while hidden.
     shown: Cell<Option<Frame>>,
 }
@@ -330,11 +339,14 @@ impl Page {
             .build_as_child(&parent)
             .map_err(|error| Error::Engine(error.to_string()))?;
         #[cfg(target_os = "macos")]
+        let delivered = monitor::Delivered::default();
+        #[cfg(target_os = "macos")]
         let _monitor = monitor::install(
             // SAFETY: the page is an `NSView`.
             unsafe { Retained::cast_unchecked(view.webview()) },
             on_event,
             on_key,
+            delivered.clone(),
         );
         #[cfg(not(target_os = "macos"))]
         let _ = on_event;
@@ -342,6 +354,8 @@ impl Page {
             view,
             #[cfg(target_os = "macos")]
             _monitor,
+            #[cfg(target_os = "macos")]
+            delivered,
             shown: Cell::new(None),
         })
     }
@@ -388,7 +402,7 @@ impl Page {
     #[cfg(target_os = "macos")]
     pub(crate) fn replay(&self, key: &Key) {
         if let Some(event) = &key.event {
-            self.view.webview().keyDown(event);
+            monitor::deliver(&self.delivered, &self.view.webview(), event);
         }
     }
 
