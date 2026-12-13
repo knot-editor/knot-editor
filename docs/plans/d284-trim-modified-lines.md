@@ -1,6 +1,6 @@
 # D284 — Trim trailing whitespace on modified lines only
 
-Status: 🚧 approved, not started. Plans [roadmap](../roadmap.md) item D284.
+Status: 🚧 approved, in progress. Plans [roadmap](../roadmap.md) item D284.
 
 ## Outcome
 
@@ -45,7 +45,7 @@ buffer contributions and read by `BufferModel::changed_lines`; save cleanup in
 `crates/knot-model/src/editor/save_hygiene.rs` trims only those lines when
 `files.trimTrailingWhitespace` is `modified`. The default is still `all`.
 
-### 2. `@knot/vcs` marks its hunks, and `modified` becomes the default
+### 2. `@knot/vcs` marks its hunks, and `modified` becomes the default 🚧
 
 Deliverables: `contributionsOf` in `extensions/@knot/vcs/src/gutter.ts` sets
 `change` from the hunk's kind; the default flips to `modified`; docs updated

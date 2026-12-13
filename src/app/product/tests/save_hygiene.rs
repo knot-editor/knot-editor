@@ -21,6 +21,12 @@ struct Saved {
 fn saved_document(cx: &mut TestAppContext, model: BufferModel) -> Saved {
     let documents = install_globals(cx);
     cx.set_global(ApplicationSettings::default());
+    set(
+        FILES_TRIM_TRAILING_WHITESPACE,
+        "all".into(),
+        SettingsScope::default(),
+        cx,
+    );
     let (filesystems, provider) = memory_filesystems_with_provider();
     cx.set_global(ApplicationFileSystems(filesystems));
     let uri = ResourceUri::parse("mem://product/created.txt").unwrap();

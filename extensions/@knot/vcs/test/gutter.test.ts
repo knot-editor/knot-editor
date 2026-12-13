@@ -127,6 +127,14 @@ test("added, modified, and removed lines are marked against the baseline", async
   ]);
 });
 
+test("each mark carries the change its hunk made", async () => {
+  const id = open("a\nB\nc\ne\nf\n");
+  await backend("one", { repositories: () => [ROOT], baseline: () => "a\nb\nc\nd\ne\n" });
+  await running();
+  await settle();
+  assert.deepEqual(host.contributions(id).map((item) => item.change), ["modified", "removed", "added"]);
+});
+
 test("each mark says what its hunk did", async () => {
   const id = open("a\nB\nc\ne\nf\ng\nh\n");
   await backend("one", { repositories: () => [ROOT], baseline: () => "a\nb\nc\nd\ne\nf\nh\n" });

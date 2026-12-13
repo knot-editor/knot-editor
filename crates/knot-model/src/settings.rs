@@ -445,7 +445,7 @@ fn native_definitions() -> Vec<SettingDefinition> {
         ),
         text(
             FILES_TRIM_TRAILING_WHITESPACE,
-            "all",
+            "modified",
             "Trim trailing spaces and tabs when saving, never on the cursor's line: \"modified\" for the lines changed from the version-control baseline, \"all\" for every line, or \"off\"",
         ),
         SettingDefinition {

@@ -257,7 +257,8 @@ and document. Edits racing I/O therefore remain dirty.
 
 Before capturing, Save and Save As clean up the text through the target's
 editor view when the model is editable: `files.trimTrailingWhitespace` trims
-every line but the cursor's, and `files.insertFinalNewline` ends non-empty text
+the lines the change gutter marks as added or changed (`modified`, the default)
+or every line (`all`), never the cursor's, and `files.insertFinalNewline` ends non-empty text
 with the buffer's line terminator, both resolved for the document. The cleanup
 is one ordinary undo step, so the written text is what the editor shows, Undo
 restores it, and the document is dirty again until the next save. Recovery

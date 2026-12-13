@@ -2,7 +2,7 @@
 //! backend, whose baseline of `file.txt` is `a`, `b`, `c`, `d` on lines of
 //! their own.
 use gpui::TestAppContext;
-use knot::test_support::{TestWindow, advance, wait_until, wait_until_eq};
+use knot::test_support::{CommandOutcome, TestWindow, advance, wait_until, wait_until_eq};
 
 use super::fake::Repository;
 
@@ -243,5 +243,46 @@ fn stage_file_and_unstage_file_send_the_editors_text_and_follow_the_answer(
             serde_json::json!({ "call": "stage", "repository": root, "path": file, "text": "a\nB\nc\nd\ne\n" }),
             serde_json::json!({ "call": "unstage", "repository": root, "path": file }),
         ]
+    );
+}
+
+/// Opens `file.txt` holding `text` against `baseline` (none: no baseline),
+/// types `x` at its start, moves the caret off that line, and saves.
+fn save_after_typing(baseline: Option<&str>, text: &str, cx: &mut TestAppContext) -> String {
+    let repository = Repository::launch(&[("file.txt", text)], false, &[], cx);
+    if let Some(baseline) = baseline {
+        repository.set_baselines(&[("file.txt", baseline, None)], cx);
+    }
+    let window = &repository.window;
+    window.open_path(&repository.root().join("file.txt"), cx);
+    window.type_input("x", cx);
+    window.press("down", cx);
+    if baseline.is_some() {
+        wait_until(cx, |cx| !bars(window, cx).is_empty());
+    }
+    let save = window.start_command("file.save", cx);
+    assert_eq!(save.finish(cx), CommandOutcome::Completed);
+    std::fs::read_to_string(repository.root().join("file.txt")).unwrap()
+}
+
+#[gpui::test]
+fn saving_trims_only_the_lines_changed_from_the_baseline(cx: &mut TestAppContext) {
+    let text = "a  \nb\nc  \nd  \n";
+    assert_eq!(save_after_typing(Some(text), text, cx), "xa\nb\nc  \nd  \n");
+}
+
+#[gpui::test]
+fn saving_an_untracked_file_trims_every_line_but_the_cursors(cx: &mut TestAppContext) {
+    assert_eq!(
+        save_after_typing(Some(""), "a  \nb  \nc  \n", cx),
+        "xa\nb  \nc\n"
+    );
+}
+
+#[gpui::test]
+fn saving_a_file_outside_any_repository_trims_nothing(cx: &mut TestAppContext) {
+    assert_eq!(
+        save_after_typing(None, "a  \nb  \nc  \n", cx),
+        "xa  \nb  \nc  \n"
     );
 }

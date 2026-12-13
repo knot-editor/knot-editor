@@ -70,6 +70,7 @@ export async function contributionsOf(
         range: { startByteOffset, endByteOffset: startByteOffset },
         gutter: { color, style: "deletion", hover },
         command: SHOW_HUNK,
+        change: "removed",
       });
       continue;
     }
@@ -79,6 +80,7 @@ export async function contributionsOf(
       range: { startByteOffset: first.startByteOffset, endByteOffset: final.endByteOffset },
       gutter: { color, style: "bar", hover },
       command: SHOW_HUNK,
+      change: old.end === old.start ? "added" : "modified",
     });
   }
   return items;

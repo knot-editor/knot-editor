@@ -38,7 +38,9 @@ Edits rediff the buffer against the cached baseline after a fixed 150 ms
 debounce, using the extension API's `diff`. Each hunk becomes one contribution:
 a `diff.added` bar for an insertion, a `diff.modified` bar for a replacement,
 and a `diff.removed` wedge for a removal. The contributions are replaced at the
-revision that was diffed, and a diff an edit raced is repeated. A click on a
+revision that was diffed, and a diff an edit raced is repeated. Each
+carries a typed `change` (`added`, `modified`, `removed`) that native save
+cleanup reads to trim only changed lines. A click on a
 mark runs `vcs.showHunk`, and hovering it shows a summary such as "2 lines
 added", "3 lines changed", or "1 line removed", with ", staged" for a staged
 hunk.

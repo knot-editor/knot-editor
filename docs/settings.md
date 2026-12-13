@@ -45,7 +45,7 @@ values take effect.
 
 | Key | Type | Default | Scope | Owner | Description |
 | --- | --- | --- | --- | --- | --- |
-| `files.trimTrailingWhitespace` | string: `off`, `all` | `"all"` | Any; other text means `all` | native | Trim trailing spaces and tabs from every line except the cursor's when saving. |
+| `files.trimTrailingWhitespace` | string: `off`, `modified`, `all` | `"modified"` | Any; other text means `modified` | native | Trim trailing spaces and tabs when saving, never on the cursor's line: `modified` trims the lines that differ from the version-control baseline (none without one), `all` every line. |
 | `files.insertFinalNewline` | boolean | `true` | Any | native | End a non-empty file with a line terminator when saving. |
 | `files.hidden` | strings | `[".git", ".hg", ".svn", ".jj", "CVS", ".DS_Store", "Thumbs.db"]` | Global | native | Gitignore-style patterns of entries `files.list` and `files.search` never return; a bare name matches at any depth. |
 | `files.ignored` | strings | `[]` | Global | native | Gitignore-style patterns of entries `files.list` marks `ignored` and `files.search` skips, in addition to the repository ignore files. |
