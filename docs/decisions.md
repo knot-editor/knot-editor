@@ -306,3 +306,5 @@ touches.
 - [Autosave](decisions/documents-and-persistence.md#autosave):
   independent triggers, no cleanup or notices on automatic saves, and Git
   actions that always save first.
+- [Trimming modified lines](decisions/documents-and-persistence.md#trimming-modified-lines):
+  the gutter's hunks decide which lines a save trims.

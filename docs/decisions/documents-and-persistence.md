@@ -309,3 +309,17 @@ runs the cleanup.
 
 Reference: [automatic saves](../architecture/documents-and-persistence.md#automatic-saves),
 [version control](../architecture/version-control.md).
+
+## Trimming modified lines
+
+`files.trimTrailingWhitespace` defaults to `modified`, as in IntelliJ, so a save
+does not add noise to files that already had trailing whitespace. The lines
+come from the change gutter's hunks, which carry a typed `change`, rather than
+from a second diff or from tracking this session's edits: one mechanism, and
+the anchored ranges follow later edits. A file with no baseline is not trimmed,
+and an untracked file is one added hunk. Edits from the last 150 ms before a
+save are not diffed yet; they are almost always on the cursor line, which is
+never trimmed. Awaiting a diff before saving was rejected.
+
+Reference: [saving](../architecture/documents-and-persistence.md#saving),
+[gutter](../architecture/version-control.md#gutter).

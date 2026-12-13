@@ -530,17 +530,6 @@ These build on [version control](architecture/version-control.md).
     `ctrl-v` in Vim's normal mode stays native paste or starts visual-block
     mode.
 
-- **D284 — Trim trailing whitespace on modified lines only** 🚧
-  - Depends on: none
-  - Description: [Plan](plans/d284-trim-modified-lines.md).
-    `files.trimTrailingWhitespace` trims every line when saving,
-    so saving a file that already had trailing whitespace changes lines the
-    author never touched. Add a `modified` value that trims only the lines
-    changed since the version-control baseline, the way IntelliJ's "Modified
-    Lines" does. Decide how it behaves without a baseline (untracked or
-    non-repository files) and whether lines edited since the last save also
-    count.
-
 ### Vim mode
 
 The bundled Vim mode is built on generic editor primitives, so a Helix or
@@ -831,15 +820,6 @@ and may move into a section above when daily use asks for them.
     sub-context, gets in the way in daily use: add a per-language query that
     names syntax scopes and per-scope overrides of the editing configuration,
     as Zed's `overrides.scm` does.
-
-- **D159 — Trim trailing whitespace on modified lines only**
-  - Depends on: none
-  - Description: Save trims every line. Trimming only the lines a change
-    touched keeps saves from adding noise to the diff of a file that already
-    had trailing whitespace, and needs a notion of modified lines that Knot
-    lacks. Do it when a VCS or diff layer exists, such as a change gutter or
-    diff view: add `"modified"` to the values of `files.trimTrailingWhitespace`
-    (`"off"`, `"all"`) and trim only the lines that differ from the baseline.
 
 - **D091 — Settings UI**
   - Depends on: none
