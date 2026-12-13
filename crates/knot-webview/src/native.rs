@@ -150,7 +150,9 @@ mod monitor {
             }
             match ns_event.r#type() {
                 NSEventType::KeyDown if page_has_keyboard(&page) => {
-                    if key_of(ns_event).is_some_and(|key| on_key(&key)) {
+                    if key_of(ns_event).is_some_and(|key| on_key(&key))
+                        || forward_delete(ns_event, &page)
+                    {
                         return std::ptr::null_mut();
                     }
                 }
@@ -165,6 +167,32 @@ mod monitor {
         let monitor =
             unsafe { NSEvent::addLocalMonitorForEventsMatchingMask_handler(mask, &block) }?;
         Some(Monitor(monitor))
+    }
+
+    /// The page types the forward-delete key as its private-use character
+    /// instead of deleting, so the command is sent to it directly. False when
+    /// `event` is another key or the page does not take the command.
+    fn forward_delete(event: &NSEvent, page: &NSView) -> bool {
+        use objc2::sel;
+        use objc2_app_kit::NSApplication;
+        let plain = !event.modifierFlags().intersects(
+            NSEventModifierFlags::Command
+                | NSEventModifierFlags::Control
+                | NSEventModifierFlags::Option,
+        );
+        let Some(mtm) = objc2::MainThreadMarker::new() else {
+            return false;
+        };
+        // SAFETY: the action is sent to a view, which ignores what it lacks.
+        plain
+            && event.keyCode() == 0x75
+            && unsafe {
+                NSApplication::sharedApplication(mtm).sendAction_to_from(
+                    sel!(deleteForward:),
+                    Some(page),
+                    None,
+                )
+            }
     }
 
     fn in_window_of(event: &NSEvent, page: &NSView) -> bool {
