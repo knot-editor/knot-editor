@@ -47,7 +47,6 @@ Website: <https://knot-editor.com>
 Not there yet: Find, line numbers, a status bar, and language servers. Work
 toward a daily-driver editor is under way; the [roadmap](docs/roadmap.md) has
 the details.
-
 ## Nightly builds
 
 On an Apple Silicon Mac, the latest nightly installs through Homebrew:
