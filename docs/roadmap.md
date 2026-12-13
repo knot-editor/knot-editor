@@ -31,7 +31,6 @@ point.
 - D021 — Web view surface for packages.
 - D271 — Markdown preview.
 - D243 — Git languages and Knot as the git editor.
-- D088 — VS Code keymap preset; the other presets are not needed for launch.
 - D166 — Guided personal configuration.
 - D246 — Render whitespace.
 - D042 — Terminal links to files, such as compiler errors.
@@ -446,14 +445,8 @@ These build on [version control](architecture/version-control.md).
 
 ### Editing and languages
 
-- **D088 — VS Code and IntelliJ keymap presets** 🚧
-  - Depends on: none
-  - Description: Map each editor's default bindings onto Knot's commands, per
-    platform, with a Select Keymap Preset picker; the
-    [plan](plans/d088-keymap-presets.md) holds the design and checkpoints.
-
 - **D282 — Zed and Sublime keymap presets**
-  - Depends on: D088
+  - Depends on: none
   - Description: Add Zed and Sublime Text presets to `@knot/keymaps` once
     someone asks for them, derived from the Knot preset like the VS Code and
     IntelliJ ones.
