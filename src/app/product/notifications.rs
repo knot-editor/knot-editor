@@ -6,6 +6,7 @@
 //! animation ends. Timers are revalidated by notice ID: one that fires for a
 //! notice no longer shown does nothing.
 
+use crate::app::prepaint::PrepaintExt as _;
 use std::{
     collections::HashMap,
     time::{Duration, Instant},
@@ -338,6 +339,7 @@ impl KnotWindow {
                 this.notices.hovered = *hovered;
                 this.sync_notices(window, cx);
             }))
+            .on_prepaint(crate::app::web_view::overlay)
             .children(cards);
         let edge = zoom::rems(EDGE_GAP);
         let row = div()

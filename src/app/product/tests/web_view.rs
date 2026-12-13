@@ -296,3 +296,12 @@ fn edit_commands_go_to_the_focused_page(cx: &mut TestAppContext) {
         );
     }
 }
+
+#[gpui::test]
+fn the_palette_reports_itself_over_the_pages_under_it(cx: &mut TestAppContext) {
+    let (window, native_window) = window_with_extension(cx);
+    run(&window, native_window, "web.open", cx);
+    window.update(cx, |window, cx| window.open_command_palette(cx));
+    settle(cx);
+    crate::app::web_view::assert_overlay(native_window, "picker-panel", cx);
+}

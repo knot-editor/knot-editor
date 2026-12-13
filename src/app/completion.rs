@@ -1,6 +1,7 @@
 //! The native completion list, painted with picker rows. Sessions and
 //! aggregation live in [`knot_model::completion`].
 
+use crate::app::prepaint::PrepaintExt as _;
 use gpui::{prelude::*, *};
 
 use crate::app::convert::ThemePaint as _;
@@ -57,11 +58,8 @@ pub(crate) fn render_completion(
             )
         });
     let pending = snapshot.pending_provider_count;
-    div()
+    let list = div()
         .debug_selector(|| "completion-list".into())
-        .absolute()
-        .left(anchor.x)
-        .top(anchor.y)
         .w(zoom::rems(design_system::popup::COMPLETION_WIDTH))
         .py(zoom::rems(design_system::space::XS))
         .overflow_hidden()
@@ -89,6 +87,13 @@ pub(crate) fn render_completion(
                     .text_color(theme.paint_color(color::TEXT_MUTED))
                     .child("Waiting for completions…"),
             )
-        })
+        });
+    // The list reports itself, border included, over web pages.
+    div()
+        .absolute()
+        .left(anchor.x)
+        .top(anchor.y)
+        .on_prepaint(crate::app::web_view::overlay)
+        .child(list)
         .into_any_element()
 }

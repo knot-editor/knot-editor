@@ -218,6 +218,78 @@ pub fn frame(bounds: Rect, clip: Rect, card: Option<Rect>, radius: f64) -> Optio
     })
 }
 
+/// Whether a page shown in `page` is covered by any of `overlays`, elements
+/// the application draws above it, which a native page would hide.
+pub fn covered(page: Rect, overlays: impl IntoIterator<Item = Rect>) -> bool {
+    overlays
+        .into_iter()
+        .any(|overlay| page.intersect(overlay).is_some())
+}
+
+/// What a page shows while overlays may cover it: the live page, or the
+/// snapshot `I` of it taken as an overlay arrived. The live page shows until
+/// the snapshot arrives, so the snapshot shows the page as it was.
+#[derive(Debug)]
+pub struct Cover<I> {
+    state: CoverState<I>,
+}
+
+impl<I> Default for Cover<I> {
+    fn default() -> Self {
+        Self {
+            state: CoverState::Live,
+        }
+    }
+}
+
+#[derive(Debug)]
+enum CoverState<I> {
+    Live,
+    Waiting,
+    /// None when the engine could not take one: nothing shows.
+    Snapshot(Option<I>),
+}
+
+/// What a frame paints in a page's place.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Paint<I> {
+    /// The live page.
+    Live,
+    /// The live page, and a snapshot of it is to be taken now.
+    Snapshot,
+    /// The snapshot instead of the live page; none paints nothing there.
+    Covered(Option<I>),
+}
+
+impl<I: Clone> Cover<I> {
+    /// What the frame paints, given whether an overlay covers the page.
+    /// Uncovered, the page forgets its snapshot, so the next overlay takes a
+    /// fresh one.
+    pub fn paint(&mut self, covered: bool) -> Paint<I> {
+        if !covered {
+            self.state = CoverState::Live;
+            return Paint::Live;
+        }
+        match &self.state {
+            CoverState::Live => {
+                self.state = CoverState::Waiting;
+                Paint::Snapshot
+            }
+            CoverState::Waiting => Paint::Live,
+            CoverState::Snapshot(image) => Paint::Covered(image.clone()),
+        }
+    }
+
+    /// A snapshot arrived; false when the page no longer waits for one.
+    pub fn arrived(&mut self, image: Option<I>) -> bool {
+        if !matches!(self.state, CoverState::Waiting) {
+            return false;
+        }
+        self.state = CoverState::Snapshot(image);
+        true
+    }
+}
+
 /// Why a page could not be created.
 #[derive(Debug)]
 pub enum Error {
@@ -349,6 +421,19 @@ impl Page {
         }
     }
 
+    /// Take a picture of the visible page; `done` receives it as TIFF data on
+    /// the main thread, from inside the engine's callback, or none when the
+    /// engine cannot take one.
+    pub fn snapshot(&self, done: impl FnOnce(Option<Vec<u8>>) + 'static) {
+        #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
+        self.inner.snapshot(done);
+        #[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
+        {
+            let _ = done;
+            match self.never {}
+        }
+    }
+
     /// Show the page in `frame`, or hide it. `scale` is the parent window's
     /// scale factor, which X11 children need to place themselves in pixels.
     pub fn show(&self, frame: Option<Frame>, scale: f64) {
@@ -414,6 +499,47 @@ mod tests {
             r#"document.execCommand("selectAll")"#
         );
         assert_eq!(Edit::Redo.script(), r#"document.execCommand("redo")"#);
+    }
+
+    #[test]
+    fn overlays_cover_the_pages_they_intersect() {
+        let page = rect(100., 100., 200., 200.);
+        assert!(covered(
+            page,
+            [rect(0., 0., 10., 10.), rect(250., 250., 100., 100.)]
+        ));
+        // Touching an edge is not covering.
+        assert!(!covered(
+            page,
+            [rect(0., 0., 100., 100.), rect(300., 100., 50., 50.)]
+        ));
+        assert!(!covered(page, []));
+    }
+
+    #[test]
+    fn a_covered_page_shows_its_snapshot_once_it_arrives() {
+        let mut cover = Cover::default();
+        assert_eq!(cover.paint(false), Paint::Live);
+        assert_eq!(cover.paint(true), Paint::Snapshot);
+        // The live page shows while the snapshot is taken.
+        assert_eq!(cover.paint(true), Paint::Live);
+        assert!(cover.arrived(Some(1)));
+        assert_eq!(cover.paint(true), Paint::Covered(Some(1)));
+        assert_eq!(cover.paint(true), Paint::Covered(Some(1)));
+        // Uncovered, it goes live and the next overlay takes a fresh one.
+        assert_eq!(cover.paint(false), Paint::Live);
+        assert_eq!(cover.paint(true), Paint::Snapshot);
+        assert!(cover.arrived(None));
+        assert_eq!(cover.paint(true), Paint::Covered(None));
+    }
+
+    #[test]
+    fn a_snapshot_arriving_after_the_overlay_left_is_dropped() {
+        let mut cover = Cover::default();
+        assert_eq!(cover.paint(true), Paint::Snapshot);
+        assert_eq!(cover.paint(false), Paint::Live);
+        assert!(!cover.arrived(Some(1)));
+        assert_eq!(cover.paint(true), Paint::Snapshot);
     }
 
     #[test]

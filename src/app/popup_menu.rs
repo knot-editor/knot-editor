@@ -9,6 +9,7 @@
 //! the enabled rows, Enter runs the selected row, and Escape, a click
 //! outside, or a loss of focus closes the menu.
 
+use crate::app::prepaint::PrepaintExt as _;
 use std::rc::Rc;
 
 use gpui::{
@@ -319,7 +320,11 @@ impl PopupMenu {
             anchored()
                 .position(self.position)
                 .snap_to_window_with_margin(px(design_system::popup::WINDOW_MARGIN))
-                .child(self.menu.clone()),
+                .child(
+                    div()
+                        .child(self.menu.clone())
+                        .on_prepaint(crate::app::web_view::overlay),
+                ),
         )
         .with_priority(1)
     }

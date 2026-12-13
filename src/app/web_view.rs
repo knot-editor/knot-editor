@@ -7,19 +7,27 @@
 //!
 //! The first time it is painted in a window with a native window, it creates
 //! its native page there, a child view placed over the gpui content in each
-//! prepaint. The window root paints [`frame_end`] last, which hides every page
+//! frame. The window root paints [`frame_end`] last, which hides every page
 //! of the window that was not painted that frame, so pages follow tab
 //! switches, hidden tool windows, and layout changes. Each card paints
 //! [`card_inside`] first, so a page rounds the corners it shares with its card.
 //! Without a native page (tests, unsupported platforms) the view paints a
 //! placeholder.
+//!
+//! A native page covers whatever gpui paints over it, so each element drawn
+//! over the workbench (menus, pickers, notices, tooltips, drags) reports its
+//! bounds to [`overlay`] as it prepaints. Pages are shown as they paint,
+//! after every element has prepainted: a page an overlay covers takes a
+//! snapshot, hides once it arrives, and paints the snapshot in its place
+//! until the overlay leaves.
 
 use std::rc::{Rc, Weak};
+use std::sync::Arc;
 
 use futures::channel::mpsc::UnboundedSender;
 use gpui::{prelude::*, *};
 use knot_protocol::{Command, CommandOutcome};
-use knot_webview::{Edit, Key, Page, PageEvent};
+use knot_webview::{Cover, Edit, Frame, Key, Page, PageEvent, Paint};
 
 use super::commands::declarations::{CommandContext, command};
 use super::commands::dispatch::ProductCommandTarget;
@@ -67,6 +75,11 @@ struct Native {
     ready: bool,
     /// Whether the page was painted in the current frame.
     painted: bool,
+    /// Where the page shows this frame, if anywhere.
+    frame: Option<Frame>,
+    cover: Cover<Arc<RenderImage>>,
+    /// Whether the page was hidden under an overlay last frame.
+    covered: bool,
     zoom: f32,
     /// Whether the page holds the keyboard.
     focused: bool,
@@ -78,6 +91,16 @@ struct Native {
 struct NativeWebViews(Vec<WeakEntity<WebView>>);
 
 impl Global for NativeWebViews {}
+
+/// The bounds of the elements drawn over web pages in the window being
+/// drawn.
+#[derive(Default)]
+struct Overlays {
+    window: Option<AnyWindowHandle>,
+    bounds: Vec<Bounds<Pixels>>,
+}
+
+impl Global for Overlays {}
 
 /// The inside of the card painted most recently, and the radius of its
 /// corners there.
@@ -256,6 +279,9 @@ impl WebView {
                     window: handle,
                     ready: false,
                     painted: false,
+                    frame: None,
+                    cover: Cover::default(),
+                    covered: false,
                     zoom: 1.,
                     focused: false,
                     _subscriptions: [focus_in, focus_out],
@@ -291,14 +317,14 @@ impl WebView {
         }
     }
 
-    /// Place the native page at `bounds` for this frame.
+    /// Lay the native page out at `bounds` for this frame.
     fn prepaint(&mut self, bounds: Bounds<Pixels>, window: &mut Window, cx: &mut Context<Self>) {
         self.attach(window, cx);
         let Some(native) = &mut self.native else {
             return;
         };
         let card = cx.try_global::<CardInside>();
-        let frame = knot_webview::frame(
+        native.frame = knot_webview::frame(
             rect(bounds),
             rect(window.content_mask().bounds),
             card.map(|card| rect(card.bounds)),
@@ -309,13 +335,70 @@ impl WebView {
             native.zoom = zoom;
             native.page.set_zoom(f64::from(zoom));
         }
-        native.painted = frame.is_some();
-        native.page.show(frame, f64::from(window.scale_factor()));
-        // A leaf that had focus before its page existed gives it the keyboard
-        // once the page shows.
-        if native.painted && !native.focused && self.focus.is_focused(window) {
+        native.painted = native.frame.is_some();
+    }
+
+    /// Show the live page in its frame, or its snapshot while an overlay
+    /// covers it.
+    fn paint(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(native) = &mut self.native else {
+            return;
+        };
+        let frame = native.frame;
+        let covered = frame.is_some_and(|frame| {
+            knot_webview::covered(frame.rect, overlays(window.window_handle(), cx).map(rect))
+        });
+        let scale = f64::from(window.scale_factor());
+        match native.cover.paint(covered) {
+            Paint::Live => native.page.show(frame, scale),
+            Paint::Snapshot => {
+                native.page.show(frame, scale);
+                let this = cx.weak_entity();
+                let app = cx.to_async();
+                native.page.snapshot(move |tiff| {
+                    app.spawn(async move |cx| {
+                        this.update(cx, |view, cx| view.snapshot_arrived(tiff, cx))
+                    })
+                    .detach();
+                });
+            }
+            Paint::Covered(image) => {
+                native.page.show(None, scale);
+                native.covered = true;
+                if let (Some(image), Some(frame)) = (image, frame) {
+                    let bounds = bounds(frame.rect);
+                    let radius = px(frame.radius as f32);
+                    let corner = |rounded: bool| if rounded { radius } else { px(0.) };
+                    let corners = Corners {
+                        top_left: corner(frame.corners.top_left),
+                        top_right: corner(frame.corners.top_right),
+                        bottom_right: corner(frame.corners.bottom_right),
+                        bottom_left: corner(frame.corners.bottom_left),
+                    };
+                    let _ = window.paint_image(bounds, bounds, corners, image, 0, false);
+                }
+                return;
+            }
+        }
+        // A focused leaf gives its page the keyboard once the page shows,
+        // including again after an overlay hid it.
+        let uncovered = std::mem::take(&mut native.covered);
+        if native.painted && (!native.focused || uncovered) && self.focus.is_focused(window) {
             native.focused = true;
             native.page.focus();
+        }
+    }
+
+    fn snapshot_arrived(&mut self, tiff: Option<Vec<u8>>, cx: &mut Context<Self>) {
+        let image = tiff.and_then(|tiff| {
+            Image::from_bytes(ImageFormat::Tiff, tiff)
+                .to_image_data(cx.svg_renderer())
+                .ok()
+        });
+        if let Some(native) = &mut self.native
+            && native.cover.arrived(image)
+        {
+            cx.notify();
         }
     }
 
@@ -386,6 +469,13 @@ fn start_pump(cx: &mut App) {
         }
     })
     .detach();
+}
+
+fn bounds(rect: knot_webview::Rect) -> Bounds<Pixels> {
+    Bounds::new(
+        point(px(rect.x as f32), px(rect.y as f32)),
+        size(px(rect.width as f32), px(rect.height as f32)),
+    )
 }
 
 fn rect(bounds: Bounds<Pixels>) -> knot_webview::Rect {
@@ -494,9 +584,10 @@ impl Element for PageElement {
         _: Bounds<Pixels>,
         _: &mut (),
         _: &mut (),
-        _: &mut Window,
-        _: &mut App,
+        window: &mut Window,
+        cx: &mut App,
     ) {
+        self.view.update(cx, |view, cx| view.paint(window, cx));
     }
 }
 
@@ -519,6 +610,61 @@ pub(crate) fn card_inside() -> impl IntoElement {
     .top_0()
     .left_0()
     .size_full()
+}
+
+/// Start a frame of `window`, before any overlay reports itself.
+pub(crate) fn begin_frame(window: &Window, cx: &mut App) {
+    cx.set_global(Overlays {
+        window: Some(window.window_handle()),
+        bounds: Vec::new(),
+    });
+}
+
+/// Record `bounds` as drawn over the web pages of `window` this frame. An
+/// element drawn over the workbench calls it as it prepaints.
+pub(crate) fn overlay(bounds: Bounds<Pixels>, window: &mut Window, cx: &mut App) {
+    let overlays = cx.default_global::<Overlays>();
+    if overlays.window == Some(window.window_handle()) {
+        overlays.bounds.push(bounds);
+    }
+}
+
+/// The bounds of the overlays drawn over `window` in its last frame.
+pub(crate) fn overlays(
+    window: AnyWindowHandle,
+    cx: &App,
+) -> impl Iterator<Item = Bounds<Pixels>> + '_ {
+    cx.try_global::<Overlays>()
+        .filter(|overlays| overlays.window == Some(window))
+        .into_iter()
+        .flat_map(|overlays| overlays.bounds.iter().copied())
+}
+
+/// Assert that an overlay was reported over the element `selector` names in
+/// `window`'s last frame.
+#[cfg(test)]
+pub(crate) fn assert_overlay(
+    window: AnyWindowHandle,
+    selector: &'static str,
+    cx: &mut gpui::TestAppContext,
+) {
+    let bounds = gpui::VisualTestContext::from_window(window, cx)
+        .debug_bounds(selector)
+        .unwrap_or_else(|| panic!("{selector} is not painted"));
+    assert_overlay_over(window, bounds, cx);
+}
+
+/// Assert that an overlay was reported over all of `bounds` in `window`'s
+/// last frame.
+#[cfg(test)]
+pub(crate) fn assert_overlay_over(
+    window: AnyWindowHandle,
+    bounds: Bounds<Pixels>,
+    cx: &gpui::TestAppContext,
+) {
+    let reported =
+        cx.read(|cx| overlays(window, cx).any(|overlay| overlay.intersect(&bounds) == bounds));
+    assert!(reported, "no overlay was reported over {bounds:?}");
 }
 
 /// An element the window root paints last, which hides the pages of the

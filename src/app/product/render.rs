@@ -4,6 +4,7 @@ use super::*;
 use crate::app::convert::ThemePaint as _;
 use crate::app::design_system;
 use crate::app::documents::{DocumentDirty, ExternalChange};
+use crate::app::prepaint::PrepaintExt as _;
 use crate::app::status_bar::{BarItem, StatusItem};
 use crate::app::theme::{Chrome, chrome, color, theme};
 use crate::app::tree_view::TreeDrag;
@@ -1229,6 +1230,7 @@ impl Render for KnotWindow {
         window.set_rem_size(px(zoom::BASE_REM * zoom::factor(cx)));
         tab_drag::coordinator(cx);
         self.tab_drag.borrow_mut().begin_frame();
+        crate::app::web_view::begin_frame(window, cx);
         let workbench = self.render_workbench(cx);
         let (left_stripe, right_stripe) = self.render_stripes(cx);
         let stripe_menu = self.stripe_menu.as_ref().map(|open| open.element());
@@ -1334,6 +1336,7 @@ impl Render for KnotWindow {
                         .pt(zoom::rems(design_system::list::PANEL_TOP))
                         .bg(scrim)
                         .on_mouse_down(MouseButton::Left, dismiss_transient)
+                        .on_prepaint(crate::app::web_view::overlay)
                         .child(transient),
                 )
             })
@@ -1347,6 +1350,7 @@ impl Render for KnotWindow {
                         .justify_center()
                         .pt(zoom::rems(design_system::list::PANEL_TOP))
                         .bg(scrim)
+                        .on_prepaint(crate::app::web_view::overlay)
                         .child(palette),
                 )
             })

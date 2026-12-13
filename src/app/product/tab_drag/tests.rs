@@ -64,6 +64,9 @@ fn tab_bar_reorder_and_release_position_drive_product_transition(cx: &mut TestAp
     let hover = tab.origin + point(px(1.), px(5.));
     visual.simulate_mouse_move(hover, MouseButton::Left, Modifiers::default());
     settle(&mut visual);
+    crate::app::web_view::assert_overlay(native_window, "tab-drag-label", &mut visual);
+    let preview = window.read_with(&visual, |window, _| window.tab_drag.borrow().preview);
+    crate::app::web_view::assert_overlay_over(native_window, preview.unwrap().bounds, &visual);
     window.read_with(&visual, |window, _| {
         let state = window.tab_drag.borrow();
         assert!(matches!(

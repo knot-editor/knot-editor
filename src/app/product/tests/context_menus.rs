@@ -147,6 +147,7 @@ fn a_menu_item_acts_on_the_clicked_tab_and_leaves_focus_and_the_active_tab(
         cx.read(|cx| window.read(cx).focus == Focus::Popup),
         "an open menu has the popup focus layer"
     );
+    crate::app::web_view::assert_overlay(native_window, "popup-menu", cx);
     press(&window, native_window, "down enter", cx);
 
     // The clicked tab is pinned, which moves it first; the active tab and

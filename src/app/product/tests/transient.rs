@@ -153,6 +153,7 @@ fn picker_filters_accepts_keyboard_selection_and_restores_focus(cx: &mut TestApp
     assert!(visual.debug_bounds("picker-icon-1").is_none());
     assert!(visual.debug_bounds("picker-search-icon").is_some());
     let panel = visual.debug_bounds("picker-panel").unwrap();
+    crate::app::web_view::assert_overlay(native_window, "picker-panel", &mut visual);
     let row = visual.debug_bounds("picker-row-0").unwrap();
     assert!(row.left() > panel.left() && row.right() < panel.right());
     cx.simulate_input(native_window, "beta");

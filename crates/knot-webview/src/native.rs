@@ -413,6 +413,38 @@ impl Page {
     #[cfg(not(target_os = "macos"))]
     pub(crate) fn replay(&self, _: &Key) {}
 
+    #[cfg(target_os = "macos")]
+    pub(crate) fn snapshot(&self, done: impl FnOnce(Option<Vec<u8>>) + 'static) {
+        use std::cell::RefCell;
+
+        use block2::RcBlock;
+        use objc2_app_kit::NSImage;
+        use objc2_foundation::NSError;
+
+        let done = RefCell::new(Some(done));
+        let block = RcBlock::new(move |image: *mut NSImage, _: *mut NSError| {
+            // SAFETY: WebKit hands a valid image or null.
+            let tiff = unsafe { image.as_ref() }
+                .and_then(|image| image.TIFFRepresentation())
+                .map(|data| data.to_vec());
+            if let Some(done) = done.borrow_mut().take() {
+                done(tiff);
+            }
+        });
+        // SAFETY: the page is the WKWebView wry created, on the main thread.
+        unsafe {
+            self.view
+                .webview()
+                .takeSnapshotWithConfiguration_completionHandler(None, &block);
+        }
+    }
+
+    /// Windows and X11 pages take no snapshots yet.
+    #[cfg(not(target_os = "macos"))]
+    pub(crate) fn snapshot(&self, done: impl FnOnce(Option<Vec<u8>>) + 'static) {
+        done(None);
+    }
+
     pub(crate) fn load_html(&self, html: &str) {
         if let Err(error) = self.view.load_html(html) {
             tracing::warn!(%error, "web view could not load its page");

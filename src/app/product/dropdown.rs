@@ -831,7 +831,11 @@ impl KnotWindow {
                 .position(position)
                 .anchor(anchor)
                 .snap_to_window_with_margin(px(design_system::popup::WINDOW_MARGIN))
-                .child(content),
+                .child(
+                    div()
+                        .child(content)
+                        .on_prepaint(crate::app::web_view::overlay),
+                ),
         )
         .with_priority(1 + level)
         .into_any_element()

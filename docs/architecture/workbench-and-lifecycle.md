@@ -472,10 +472,16 @@ closes its page's event channel, and a layout still holding it shows it closed.
 
 The view's page is a native child view (`knot-webview`) over the gpui content,
 created the first time the view is painted in a native window and placed in
-each prepaint, inset to its clip and rounding only the corners it shares with
-its card. The window root paints a frame end last, which hides every page of
-the window not painted that frame, so tab switches, hidden tool windows, and
-layout changes hide pages without tracking them. Messages to the page wait
+each frame, inset to its clip and rounding only the corners it shares with its
+card. The window root paints a frame end last, which hides every page of the
+window not painted that frame, so tab switches, hidden tool windows, and
+layout changes hide pages without tracking them. A page covers what gpui draws
+over it, so each element drawn over the workbench (pickers, menus, dropdowns,
+completion, notices, tooltips, and tab drags with their drop previews) reports
+its bounds as it prepaints. A page decides as it paints, after every element
+has prepainted: one an overlay covers takes a snapshot while it still shows,
+then hides and paints the snapshot until no overlay covers it. Only macOS takes
+snapshots; elsewhere a covered page hides. Messages to the page wait
 until its bridge reports ready after each load. Focus on the leaf gives the
 page the keyboard, focus leaving it gives the keyboard back, and a click in the
 page focuses the leaf; [keymaps](commands.md#keymaps) covers its keys. Without

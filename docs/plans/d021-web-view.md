@@ -242,12 +242,14 @@ until checkpoint 9.
 Deferred to roadmap D284 (Windows) and D283 (X11): no Windows or Linux machine
 is available.
 
-### 9. Overlays over the web view
+### 9. Overlays over the web view 🚧
 
 - Track gpui overlay rectangles per window. When one starts to intersect a
   web view, request a snapshot while the live view still shows. Once it
   arrives, hide the live view and paint the snapshot. Restore the live view
   when the overlay closes.
+- Editor popovers stay inside their editor, so they never cover a page and
+  report nothing. Tooltips and drop previews count as overlays.
 
 **Implementation context:** the overlay sources are `src/app/picker.rs`,
 `src/app/transient.rs`, `src/app/completion.rs`, `src/app/popup_menu.rs`,

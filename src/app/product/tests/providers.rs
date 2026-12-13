@@ -170,6 +170,7 @@ fn the_completion_list_follows_typing_and_accepts_with_its_keys(cx: &mut TestApp
         show_completions_by_key(&fixture, cx),
         ["foobar", "football"]
     );
+    crate::app::web_view::assert_overlay(fixture.native_window(), "completion-list", cx);
     type_text(&window, "ot", cx);
     let listed = cx.read(|cx| {
         editor

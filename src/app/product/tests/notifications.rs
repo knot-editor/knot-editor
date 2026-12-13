@@ -139,6 +139,7 @@ fn pointing_at_the_stack_pauses_its_timers(cx: &mut TestAppContext) {
     set_setting(NOTIFICATIONS_TIMEOUT, serde_json::json!(5), cx);
     let id = raise(spec("info", Severity::Info), cx);
     let card = bounds(native_window, "notice-stack", cx).expect("the stack is painted");
+    crate::app::web_view::assert_overlay(native_window, "notice-stack", cx);
 
     VisualTestContext::from_window(native_window, cx).simulate_mouse_move(
         card.center(),

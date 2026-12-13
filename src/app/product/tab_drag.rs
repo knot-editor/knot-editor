@@ -4,6 +4,7 @@ use super::relocate::{TabRelocationDestination, TabRelocationSource};
 use super::*;
 use crate::app::convert::ThemePaint as _;
 use crate::app::design_system;
+use crate::app::prepaint::PrepaintExt as _;
 use crate::app::theme::{color, theme};
 use crate::app::tree_view::TreeDrag;
 use crate::app::workbench::{
@@ -493,7 +494,8 @@ impl Render for TabDragLabel {
                     .bg(theme(cx).paint_color(color::LIST_SELECTED_BACKGROUND))
                     .text_color(theme(cx).paint_color(color::LIST_SELECTED_FOREGROUND))
                     .children(self.icon.clone().map(crate::app::icons::AppIcon::new))
-                    .child(self.title.clone()),
+                    .child(self.title.clone())
+                    .on_prepaint(crate::app::web_view::overlay),
             )
         })
     }
@@ -795,8 +797,16 @@ impl KnotWindow {
         let workbench = self.workbench.downgrade();
         let accepts_drop = self.command_palette.is_none();
         let drop_target = theme(cx).paint_color(color::DROP_TARGET_BACKGROUND);
+        let previews = state.clone();
         canvas(
-            |_, _, _| (),
+            // The drop previews paint over the web pages under them.
+            move |_, window, cx| {
+                let state = previews.borrow();
+                let resource = state.resource_preview.filter(|_| cx.has_active_drag());
+                for preview in state.preview.iter().chain(&resource) {
+                    crate::app::web_view::overlay(preview.bounds, window, cx);
+                }
+            },
             move |_, _, native_window, cx| {
                 let handle = native_window.window_handle();
                 let mut shared = coordinator.borrow_mut();

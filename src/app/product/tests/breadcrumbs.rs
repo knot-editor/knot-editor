@@ -258,6 +258,7 @@ fn a_folder_segment_lists_its_entries_and_the_file_segment_selects_the_file(
     );
     assert!(bounds(native_window, "breadcrumb-dropdown-0", cx).is_some());
     assert!(bounds(native_window, "picker-row-1", cx).is_some());
+    crate::app::web_view::assert_overlay(native_window, "breadcrumb-dropdown-0", cx);
 
     // Escape closes the list and returns focus to the text.
     press(&window, native_window, "escape", cx);
