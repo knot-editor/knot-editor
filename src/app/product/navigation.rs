@@ -122,6 +122,7 @@ impl KnotWindow {
         if !event.modifiers.control {
             self.commit_recent_walk(cx);
         }
+        self.modifiers_changed_for_taps(crate::app::convert::modifiers_from_gpui(event.modifiers));
     }
 }
 

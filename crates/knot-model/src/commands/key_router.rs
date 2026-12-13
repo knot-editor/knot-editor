@@ -5,7 +5,11 @@
 //! text or to the focused view's own key handling. A sequence that stops
 //! matching runs its longest bound prefix, or delivers its first key
 //! natively, then routes the rest again. Whoever owns the router flushes a
-//! pending sequence after `SEQUENCE_TIMEOUT`.
+//! pending sequence after [`KeyRouter::timeout`].
+//!
+//! A modifier tap is never delivered natively: one that no binding continues
+//! from the pending keys is ignored, and one a failed sequence leaves is
+//! dropped.
 
 use std::time::Duration;
 
@@ -15,6 +19,10 @@ use knot_protocol::Command;
 
 /// How long a pending sequence waits for its next key.
 pub const SEQUENCE_TIMEOUT: Duration = Duration::from_secs(1);
+
+/// How long a pending sequence waits for its next key after a modifier tap,
+/// so that two unrelated taps do not make a `shift shift`.
+pub const TAP_SEQUENCE_TIMEOUT: Duration = Duration::from_millis(400);
 
 /// How typed keystrokes match the bindings that resolve to a command where
 /// they were typed.
@@ -44,6 +52,14 @@ impl KeyRouter {
         !self.pending.is_empty()
     }
 
+    /// How long the pending sequence waits for its next key.
+    pub fn timeout(&self) -> Duration {
+        match self.pending.last() {
+            Some(last) if last.is_modifier_tap() => TAP_SEQUENCE_TIMEOUT,
+            _ => SEQUENCE_TIMEOUT,
+        }
+    }
+
     /// Drop a pending sequence, as when focus moves elsewhere.
     pub fn clear(&mut self) {
         self.pending.clear();
@@ -56,7 +72,15 @@ impl KeyRouter {
         keystroke: Keystroke,
         matches: impl Fn(&[Keystroke]) -> TypedMatch,
     ) -> Vec<KeyAction> {
+        let tap = keystroke.is_modifier_tap();
         self.pending.push(keystroke);
+        if tap {
+            let typed = matches(&self.pending);
+            if typed.exact.is_none() && !typed.longer {
+                self.pending.pop();
+                return Vec::new();
+            }
+        }
         self.settle(&matches, false)
     }
 
@@ -91,7 +115,12 @@ impl KeyRouter {
                     actions.push(KeyAction::Run(command));
                     self.pending.drain(..length);
                 }
-                None => actions.push(KeyAction::Native(self.pending.remove(0))),
+                None => {
+                    let first = self.pending.remove(0);
+                    if !first.is_modifier_tap() {
+                        actions.push(KeyAction::Native(first));
+                    }
+                }
             }
         }
         actions

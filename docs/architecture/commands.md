@@ -123,7 +123,13 @@ over the enabled rows, Enter runs one, and Escape closes it. A menu takes
 focus and reports dismissal, a click outside, or blur; the window ends the
 layer then and refocuses the active surface. A sequence that stops matching runs its longest bound prefix, or
 delivers its first key natively, and routes the rest again, and a pending
-sequence flushes the same way after one second or ends when focus moves. Keys
+sequence flushes the same way after one second or ends when focus moves.
+A keystroke may be a modifier tap (`shift`, `ctrl`, `alt`, `cmd`): gpui
+reports a modifier released with no key pressed since it went down as one,
+and the window cancels it when a mouse button went down meanwhile, so
+`shift shift` is a two-tap sequence. A sequence waits only 400 ms after a
+tap; a tap that continues no binding is ignored, and no surface receives one.
+Display shows taps as `⇧⇧` on macOS and `Shift Shift` elsewhere. Keys
 typed in the palette or a transient interaction skip the router and go to
 them, except in a [picker](#picker-keys). Menus and palette commands bypass keymaps. gpui holds bindings only for
 menu key equivalents and the config-error and entitlement-consent windows' Quit.

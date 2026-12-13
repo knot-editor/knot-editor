@@ -13,8 +13,8 @@ fn key(source: &str) -> Keystroke {
     Keystroke::parse(source).unwrap().with_simulated_text()
 }
 
-/// A registry binding `cmd-k right`, `cmd-k`, `g g`, and, in the editor's
-/// `modal` context, `z b`.
+/// A registry binding `cmd-k right`, `cmd-k`, `g g`, `shift shift`, and, in
+/// the editor's `modal` context, `z b`.
 fn registry() -> BindingRegistry {
     let mut registry = BindingRegistry::new();
     let owner = BindingOwner::Extension(ExtensionId::new(1), ExtensionLifecycleId::new(1));
@@ -29,6 +29,9 @@ fn registry() -> BindingRegistry {
         .unwrap();
     registry
         .set(owner, "g", Some("editor"), Some(command("go")))
+        .unwrap();
+    registry
+        .set(owner, "shift shift", None, Some(command("search")))
         .unwrap();
     registry
         .set_in_context(
@@ -136,4 +139,52 @@ fn a_sequence_bound_in_a_context_is_pending_only_while_the_context_is_on() {
     let mut on = Typing::new(&registry, &["modal"]);
     assert_eq!(on.key("z"), []);
     assert_eq!(on.key("b"), [run("bottom")]);
+}
+
+#[test]
+fn a_tap_pair_runs_its_binding_and_waits_the_short_timeout() {
+    let registry = registry();
+    let mut typing = Typing::new(&registry, &[]);
+    assert_eq!(typing.key("shift"), []);
+    assert_eq!(typing.router.timeout(), TAP_SEQUENCE_TIMEOUT);
+    assert_eq!(typing.key("shift"), [run("search")]);
+}
+
+#[test]
+fn a_tap_past_the_timeout_starts_a_new_sequence() {
+    let registry = registry();
+    let mut typing = Typing::new(&registry, &[]);
+    typing.key("shift");
+    assert_eq!(typing.flush(), []);
+    assert_eq!(typing.key("shift"), []);
+    assert!(typing.router.is_pending());
+}
+
+#[test]
+fn a_tap_is_never_delivered_natively() {
+    let registry = registry();
+    let mut typing = Typing::new(&registry, &[]);
+    typing.key("shift");
+    assert_eq!(typing.key("x"), [native("x")]);
+    assert_eq!(typing.key("ctrl"), []);
+    assert!(!typing.router.is_pending());
+}
+
+#[test]
+fn an_unbound_tap_leaves_a_pending_sequence_alone() {
+    let registry = registry();
+    let mut typing = Typing::new(&registry, &[]);
+    typing.key("cmd-k");
+    assert_eq!(typing.key("shift"), []);
+    assert_eq!(typing.router.timeout(), SEQUENCE_TIMEOUT);
+    assert_eq!(typing.key("right"), [run("split")]);
+}
+
+#[test]
+fn a_shifted_letter_is_not_a_tap() {
+    let registry = registry();
+    let mut typing = Typing::new(&registry, &[]);
+    assert_eq!(typing.key("A"), [native("A")]);
+    assert_eq!(typing.key("shift"), []);
+    assert_eq!(typing.key("shift-b"), [native("shift-b")]);
 }

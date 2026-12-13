@@ -8,11 +8,15 @@
 //! and any other popup through gpui's dispatch; a key the surface
 //! ignores becomes typed text, as if no binding existed; the keys of a sequence that
 //! stops matching are delivered that way after the fact.
+//!
+//! gpui reports a modifier released with no key pressed since it went down as
+//! a modifier tap keystroke. A mouse button pressed meanwhile cancels the tap.
+//! A tap only ever matches the keymap; no surface receives it.
 
 use std::collections::VecDeque;
 
 use super::*;
-use crate::app::commands::key_router::{KeyAction, KeyRouter, SEQUENCE_TIMEOUT};
+use crate::app::commands::key_router::{KeyAction, KeyRouter};
 use crate::app::convert::{keystroke_from_gpui, keystroke_to_gpui};
 use crate::app::editor::EditorView;
 use crate::app::keys::Keystroke;
@@ -31,6 +35,9 @@ pub(super) struct KeyRouting {
     /// The next key reaching the interceptor is one a failed sequence
     /// delivers natively.
     native: bool,
+    /// A mouse button went down while a modifier was held, so releasing it
+    /// is no tap.
+    tap_cancelled: bool,
 }
 
 /// The native view kind of keys typed in a picker. Only bindings scoped to
@@ -127,6 +134,12 @@ impl KnotWindow {
         native_window: Option<&mut Window>,
         cx: &mut Context<Self>,
     ) -> bool {
+        if keystroke.is_modifier_tap() {
+            if !std::mem::take(&mut self.keys.tap_cancelled) && self.key_hold.is_none() {
+                self.route_key(keystroke, native_window, cx);
+            }
+            return false;
+        }
         if self.hold_key(&keystroke, cx) {
             return true;
         }
@@ -691,10 +704,26 @@ impl KnotWindow {
         }
     }
 
+    /// Note a mouse button going down while `modifiers` are held.
+    pub(super) fn mouse_down_for_taps(&mut self, modifiers: knot_model::keys::Modifiers) {
+        if modifiers.modified() {
+            self.keys.tap_cancelled = true;
+        }
+    }
+
+    /// Note the modifiers held changing; releasing them all ends a cancelled
+    /// tap.
+    pub(super) fn modifiers_changed_for_taps(&mut self, modifiers: knot_model::keys::Modifiers) {
+        if !modifiers.modified() {
+            self.keys.tap_cancelled = false;
+        }
+    }
+
     fn flush_keys_after_timeout(&mut self, cx: &mut Context<Self>) {
         let generation = self.keys.generation;
+        let timeout = self.keys.router.timeout();
         cx.spawn(async move |this, cx| {
-            cx.background_executor().timer(SEQUENCE_TIMEOUT).await;
+            cx.background_executor().timer(timeout).await;
             cx.update(|cx| {
                 let Some(this) = this.upgrade() else {
                     return;

@@ -1,7 +1,9 @@
 //! Key notation: the keystrokes and modifiers Knot parses, matches, and shows.
 //! The notation is `[ctrl-][alt-][shift-][cmd-][fn-]key[->key_char]`, with
-//! `secondary` meaning `cmd` on macOS and `ctrl` elsewhere. The application
-//! shell converts them to and from the toolkit's types at the view edge.
+//! `secondary` meaning `cmd` on macOS and `ctrl` elsewhere. A modifier alone,
+//! such as `shift`, is a modifier tap: the modifier pressed and released with
+//! no other key. The application shell converts them to and from the
+//! toolkit's types at the view edge.
 
 use std::fmt;
 
@@ -66,7 +68,15 @@ impl fmt::Display for InvalidKeystroke {
 
 impl std::error::Error for InvalidKeystroke {}
 
+/// The keys of modifier taps, as the toolkit reports them.
+const MODIFIER_TAPS: [&str; 5] = ["shift", "control", "alt", "platform", "function"];
+
 impl Keystroke {
+    /// Whether this is a modifier tap rather than a key press.
+    pub fn is_modifier_tap(&self) -> bool {
+        !self.modifiers.modified() && MODIFIER_TAPS.contains(&self.key.as_str())
+    }
+
     /// Parses `ctrl-shift-a`, `cmd-,`, `secondary-q`, or `a->å` (a key with
     /// the character it typed). A lone uppercase letter means shift plus the
     /// lowercase letter, and a modifier alone names that modifier's key.
@@ -186,6 +196,7 @@ impl Keystroke {
     pub fn with_simulated_text(mut self) -> Self {
         let modifiers = &self.modifiers;
         if self.key_char.is_none()
+            && !self.is_modifier_tap()
             && !modifiers.platform
             && !modifiers.control
             && !modifiers.function
@@ -293,6 +304,8 @@ mod tests {
         assert_eq!(stroke.key, "shift");
         assert_eq!(stroke.modifiers, Modifiers::none());
         assert_eq!(parse("ctrl").key, "control");
+        assert!(parse("cmd").is_modifier_tap());
+        assert!(!parse("shift-a").is_modifier_tap());
     }
 
     #[test]
@@ -362,6 +375,7 @@ mod tests {
         assert_eq!(parse("left").with_simulated_text().key_char, None);
         assert_eq!(parse("f5").with_simulated_text().key_char, None);
         assert_eq!(parse("ctrl-a").with_simulated_text().key_char, None);
+        assert_eq!(parse("shift").with_simulated_text().key_char, None);
     }
 
     #[test]

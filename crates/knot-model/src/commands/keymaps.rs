@@ -796,51 +796,64 @@ impl BindingRegistry {
 }
 
 /// Render a canonical key sequence for display: `⌘K ⌘S` on macOS and
-/// `Ctrl+K Ctrl+S` elsewhere.
+/// `Ctrl+K Ctrl+S` elsewhere. Consecutive modifier taps join on macOS, as in
+/// `⇧⇧`.
 pub fn display_key(key: &str) -> String {
     display_key_for(key, cfg!(target_os = "macos"))
 }
 
 fn display_key_for(key: &str, mac: bool) -> String {
-    key.split_whitespace()
-        .map(|stroke| {
-            let Ok(stroke) = Keystroke::parse(stroke) else {
-                return stroke.to_owned();
-            };
-            let modifiers = stroke.modifiers;
-            let name = display_key_name(&stroke.key, mac);
-            if mac {
-                let mut text = String::new();
-                for (held, symbol) in [
-                    (modifiers.control, "⌃"),
-                    (modifiers.alt, "⌥"),
-                    (modifiers.shift, "⇧"),
-                    (modifiers.platform, "⌘"),
-                    (modifiers.function, "fn "),
-                ] {
-                    if held {
-                        text.push_str(symbol);
-                    }
-                }
-                text + &name
-            } else {
-                let platform = if cfg!(windows) { "Win" } else { "Super" };
-                [
-                    (modifiers.control, "Ctrl"),
-                    (modifiers.alt, "Alt"),
-                    (modifiers.shift, "Shift"),
-                    (modifiers.platform, platform),
-                    (modifiers.function, "Fn"),
-                ]
-                .into_iter()
-                .filter_map(|(held, label)| held.then_some(label))
-                .chain([name.as_str()])
-                .collect::<Vec<_>>()
-                .join("+")
+    let strokes = key
+        .split_whitespace()
+        .map(|source| (source, Keystroke::parse(source).ok()))
+        .collect::<Vec<_>>();
+    let mut text = String::new();
+    for (index, (source, stroke)) in strokes.iter().enumerate() {
+        let tap =
+            |stroke: &Option<Keystroke>| stroke.as_ref().is_some_and(Keystroke::is_modifier_tap);
+        if index > 0 && !(mac && tap(stroke) && tap(&strokes[index - 1].1)) {
+            text.push(' ');
+        }
+        match stroke {
+            Some(stroke) => text.push_str(&display_stroke(stroke, mac)),
+            None => text.push_str(source),
+        }
+    }
+    text
+}
+
+fn display_stroke(stroke: &Keystroke, mac: bool) -> String {
+    let modifiers = stroke.modifiers;
+    let name = display_key_name(&stroke.key, mac);
+    if mac {
+        let mut text = String::new();
+        for (held, symbol) in [
+            (modifiers.control, "⌃"),
+            (modifiers.alt, "⌥"),
+            (modifiers.shift, "⇧"),
+            (modifiers.platform, "⌘"),
+            (modifiers.function, "fn "),
+        ] {
+            if held {
+                text.push_str(symbol);
             }
-        })
+        }
+        text + &name
+    } else {
+        let platform = if cfg!(windows) { "Win" } else { "Super" };
+        [
+            (modifiers.control, "Ctrl"),
+            (modifiers.alt, "Alt"),
+            (modifiers.shift, "Shift"),
+            (modifiers.platform, platform),
+            (modifiers.function, "Fn"),
+        ]
+        .into_iter()
+        .filter_map(|(held, label)| held.then_some(label))
+        .chain([name.as_str()])
         .collect::<Vec<_>>()
-        .join(" ")
+        .join("+")
+    }
 }
 
 fn display_key_name(key: &str, mac: bool) -> String {
@@ -863,6 +876,16 @@ fn display_key_name(key: &str, mac: bool) -> String {
         ("tab", false) => "Tab",
         ("backspace", false) => "Backspace",
         ("delete", false) => "Delete",
+        ("shift", true) => "⇧",
+        ("control", true) => "⌃",
+        ("alt", true) => "⌥",
+        ("platform", true) => "⌘",
+        ("shift", false) => "Shift",
+        ("control", false) => "Ctrl",
+        ("alt", false) => "Alt",
+        ("platform", false) if cfg!(windows) => "Win",
+        ("platform", false) => "Super",
+        ("function", _) => "Fn",
         ("space", _) => "Space",
         ("pageup", _) => "PgUp",
         ("pagedown", _) => "PgDn",

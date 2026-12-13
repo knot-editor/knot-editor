@@ -677,6 +677,101 @@ fn sequence_prefix_dispatches_the_product_command(cx: &mut TestAppContext) {
     cx.read(|cx| assert_eq!(window.read(cx).workbench.read(cx).panes().len(), 2));
 }
 
+/// Send a platform input event to a native window.
+fn send_input(
+    native_window: gpui::AnyWindowHandle,
+    event: impl gpui::InputEvent,
+    cx: &mut TestAppContext,
+) {
+    cx.update_window(native_window, |_, window, cx| {
+        window.dispatch_event(event.to_platform_input(), cx);
+    })
+    .unwrap();
+    settle(cx);
+}
+
+/// Press and release shift, clicking while it is held when `click`.
+fn tap_shift(native_window: gpui::AnyWindowHandle, click: bool, cx: &mut TestAppContext) {
+    let modifiers = |shift| gpui::ModifiersChangedEvent {
+        modifiers: gpui::Modifiers {
+            shift,
+            ..Default::default()
+        },
+        capslock: Default::default(),
+    };
+    send_input(native_window, modifiers(true), cx);
+    if click {
+        send_input(
+            native_window,
+            gpui::MouseDownEvent {
+                button: gpui::MouseButton::Left,
+                position: gpui::point(gpui::px(400.), gpui::px(300.)),
+                modifiers: gpui::Modifiers::shift(),
+                click_count: 1,
+                first_mouse: false,
+            },
+            cx,
+        );
+    }
+    send_input(native_window, modifiers(false), cx);
+}
+
+#[gpui::test]
+fn shift_shift_runs_its_command_unless_a_tap_is_late_or_clicked(cx: &mut TestAppContext) {
+    let documents = install_globals(cx);
+    cx.update(super::super::bind_product_keys);
+    let document = cx.update(|cx| create_untitled_document(&documents, cx));
+    let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
+    let (window, native_window) = product_window(document, model, cx);
+    cx.update_window(native_window, |_, _, cx| {
+        window.update(cx, |window, cx| window.focus_active_editor(cx))
+    })
+    .unwrap();
+    cx.update(|cx| {
+        cx.global_mut::<ApplicationKeymaps>()
+            .0
+            .set(
+                BindingOwner::Extension(ExtensionId::new(0), ExtensionLifecycleId::new(1)),
+                "shift shift",
+                None,
+                Some(Command {
+                    name: NEW_COMMAND.into(),
+                    arguments: CommandArgumentValue::Null,
+                }),
+            )
+            .unwrap();
+        super::super::super::commands::keymaps::rebuild(cx);
+    });
+    cx.refresh().unwrap();
+    let tabs = |cx: &mut TestAppContext| {
+        cx.read(|cx| window.read(cx).workbench.read(cx).panes()[0].tabs().len())
+    };
+
+    tap_shift(native_window, false, cx);
+    tap_shift(native_window, false, cx);
+    assert_eq!(tabs(cx), 2);
+
+    tap_shift(native_window, false, cx);
+    cx.executor()
+        .advance_clock(crate::app::commands::key_router::TAP_SEQUENCE_TIMEOUT);
+    tap_shift(native_window, false, cx);
+    cx.executor()
+        .advance_clock(crate::app::commands::key_router::TAP_SEQUENCE_TIMEOUT);
+    assert_eq!(tabs(cx), 2);
+
+    tap_shift(native_window, true, cx);
+    tap_shift(native_window, false, cx);
+    cx.executor()
+        .advance_clock(crate::app::commands::key_router::TAP_SEQUENCE_TIMEOUT);
+    assert_eq!(tabs(cx), 2);
+
+    cx.simulate_keystrokes(native_window, "shift-a");
+    tap_shift(native_window, false, cx);
+    assert_eq!(tabs(cx), 2);
+    tap_shift(native_window, false, cx);
+    assert_eq!(tabs(cx), 3);
+}
+
 #[gpui::test]
 fn unavailable_high_priority_binding_does_not_invoke_native_default(cx: &mut TestAppContext) {
     let documents = install_globals(cx);

@@ -1259,6 +1259,9 @@ impl Render for KnotWindow {
             .key_context("product")
             .capture_key_down(cx.listener(Self::cancel_tab_drag))
             .on_modifiers_changed(cx.listener(Self::modifiers_changed))
+            .capture_any_mouse_down(cx.listener(|this, event: &MouseDownEvent, _, _| {
+                this.mouse_down_for_taps(crate::app::convert::modifiers_from_gpui(event.modifiers))
+            }))
             .on_action(cx.listener(|this, source: &ProductCommandSource, _, cx| {
                 this.dispatch_source(source.command(), cx)
             }))

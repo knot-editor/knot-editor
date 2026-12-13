@@ -85,7 +85,7 @@ Done. `keymaps.select-preset` in `@knot/keymaps` picks from `listPresets`,
 writes `keymap.preset`, and stores the choice in the package's storage; start
 writes it again. The picker does not preview.
 
-### 5. Modifier-tap bindings
+### 5. Modifier-tap bindings 🚧
 
 Let a keystroke be a lone modifier tap, and let `shift shift` sequences
 match, with their short timeout. Show them in the palette, Show

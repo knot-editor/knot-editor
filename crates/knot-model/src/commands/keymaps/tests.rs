@@ -528,6 +528,9 @@ fn keys_display_in_platform_style() {
         ("ctrl-k ctrl-s", "⌃K ⌃S", "Ctrl+K Ctrl+S"),
         ("f5", "F5", "F5"),
         ("ctrl-space", "⌃Space", "Ctrl+Space"),
+        ("shift shift", "⇧⇧", "Shift Shift"),
+        ("ctrl ctrl-k", "⌃ ⌃K", "Ctrl Ctrl+K"),
+        ("alt", "⌥", "Alt"),
     ] {
         let canonical = canonical_key(key).unwrap();
         assert_eq!(display_key_for(&canonical, true), mac, "{key}");
