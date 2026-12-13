@@ -837,6 +837,8 @@ declare module "knot" {
     readonly "editor.selectionHighlight"?: string;
     /** The dots and arrows that mark spaces and tabs. */
     readonly "editor.whitespace"?: string;
+    /** The markers of trailing spaces and tabs, and, faintly, their background. */
+    readonly "editor.whitespace.trailing"?: string;
     /** Background of the occurrences of the word at the cursor. */
     readonly "editor.wordHighlight"?: string;
     /** Errors and failures. */

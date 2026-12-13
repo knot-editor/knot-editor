@@ -224,11 +224,9 @@ impl EditorView {
             whitespace,
         )
         .into_iter()
-        .map(|(range, kind)| {
-            (
-                range.start - row.range.start..range.end - row.range.start,
-                kind,
-            )
+        .map(|mut mark| {
+            mark.range = mark.range.start - row.range.start..mark.range.end - row.range.start;
+            mark
         })
         .collect();
         BlockPaint {

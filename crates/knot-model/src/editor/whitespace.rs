@@ -4,7 +4,7 @@ use std::ops::Range;
 
 /// How much whitespace an editor marks; each mode shows what the previous one
 /// shows.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub enum RenderWhitespace {
     #[default]
     None,
@@ -44,6 +44,17 @@ pub fn trailing_whitespace_start(line: &str) -> usize {
         .len()
 }
 
+/// One character to mark.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct WhitespaceMark {
+    /// Its bytes in the line.
+    pub range: Range<usize>,
+    pub kind: WhitespaceKind,
+    /// Whether it is part of the line's trailing whitespace, which the view
+    /// highlights.
+    pub trailing: bool,
+}
+
 /// The characters of a row to mark, as byte ranges of its line. `text` is the
 /// row's text, which starts at byte `range.start` of the line;
 /// `trailing_start` is where the line's trailing whitespace starts and
@@ -54,7 +65,7 @@ pub fn whitespace_marks(
     trailing_start: usize,
     selection: Option<Range<usize>>,
     mode: RenderWhitespace,
-) -> Vec<(Range<usize>, WhitespaceKind)> {
+) -> Vec<WhitespaceMark> {
     if mode == RenderWhitespace::None {
         return Vec::new();
     }
@@ -68,13 +79,16 @@ pub fn whitespace_marks(
             };
             let at = range.start + offset;
             let selected = selection.as_ref().is_some_and(|s| s.contains(&at));
-            let shown = match mode {
-                RenderWhitespace::None => false,
-                RenderWhitespace::Selection => selected,
-                RenderWhitespace::Trailing => selected || at >= trailing_start,
-                RenderWhitespace::All => true,
-            };
-            shown.then_some((at..at + 1, kind))
+            // Each mode shows what the previous one shows.
+            let trailing = mode >= RenderWhitespace::Trailing && at >= trailing_start;
+            let shown = (mode >= RenderWhitespace::Selection && selected)
+                || trailing
+                || mode == RenderWhitespace::All;
+            shown.then_some(WhitespaceMark {
+                range: at..at + 1,
+                kind,
+                trailing,
+            })
         })
         .collect()
 }
@@ -94,8 +108,23 @@ mod tests {
         let line_trailing = trailing_whitespace_start(text);
         whitespace_marks(text, &range, line_trailing, selection, mode)
             .into_iter()
-            .map(|(range, kind)| (range.start, kind))
+            .map(|mark| (mark.range.start, mark.kind))
             .collect()
+    }
+
+    fn starts(marks: Vec<WhitespaceMark>) -> Vec<(usize, WhitespaceKind)> {
+        marks.into_iter().map(|m| (m.range.start, m.kind)).collect()
+    }
+
+    #[test]
+    fn only_trailing_marks_are_flagged() {
+        let marks = whitespace_marks(" a ", &(0..3), 2, None, All);
+        assert_eq!(
+            marks.iter().map(|m| m.trailing).collect::<Vec<_>>(),
+            [false, true]
+        );
+        let marks = whitespace_marks(" a ", &(0..3), 2, Some(0..3), Selection);
+        assert!(marks.iter().all(|m| !m.trailing));
     }
 
     #[test]
@@ -146,13 +175,13 @@ mod tests {
     fn wrapped_row_inside_trailing_whitespace_is_all_trailing() {
         // The line is "ab    ": the second row "  " starts inside the trailing run.
         assert_eq!(
-            whitespace_marks("  ", &(4..6), 2, None, Trailing),
-            [(4..5, Space), (5..6, Space)]
+            starts(whitespace_marks("  ", &(4..6), 2, None, Trailing)),
+            [(4, Space), (5, Space)]
         );
         // A first row ending inside it marks only its trailing part.
         assert_eq!(
-            whitespace_marks("ab  ", &(0..4), 2, None, Trailing),
-            [(2..3, Space), (3..4, Space)]
+            starts(whitespace_marks("ab  ", &(0..4), 2, None, Trailing)),
+            [(2, Space), (3, Space)]
         );
     }
 

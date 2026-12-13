@@ -630,6 +630,7 @@ impl Element for EditorElement {
                     line_highlight: theme.paint_color(color::EDITOR_LINE_HIGHLIGHT),
                     ruler: theme.paint_color(color::EDITOR_RULER),
                     whitespace: theme.paint_color(color::EDITOR_WHITESPACE),
+                    trailing: theme.paint_color(color::EDITOR_WHITESPACE_TRAILING),
                     fold_placeholder: theme.paint_color(color::EDITOR_FOLD_PLACEHOLDER),
                     scrollbar: theme.paint_color(color::SCROLLBAR_THUMB),
                 },
@@ -855,11 +856,11 @@ impl Element for EditorElement {
             if blocks.iter().any(|b| !b.whitespace.is_empty())
                 || shaped.iter().any(|(row, ..)| !row.marks.is_empty())
             {
-                let glyph = |window: &mut Window, text: &'static str| {
+                let glyph = |window: &mut Window, text: &'static str, color: Hsla| {
                     let run = TextRun {
                         len: text.len(),
                         font: base_font.clone(),
-                        color: colors.whitespace,
+                        color,
                         background_color: None,
                         underline: None,
                         strikethrough: None,
@@ -868,33 +869,41 @@ impl Element for EditorElement {
                         .text_system()
                         .shape_line(text.into(), font_size, &[run], None)
                 };
-                let dot = glyph(window, "·");
-                let arrow = glyph(window, "→");
+                let glyphs = [colors.whitespace, colors.trailing]
+                    .map(|color| [glyph(window, "·", color), glyph(window, "→", color)]);
+                // Trailing characters also get a faint background.
                 let mut mark = |window: &mut Window,
-                                kind: WhitespaceKind,
+                                mark: &WhitespaceMark,
                                 x0: Pixels,
                                 x1: Pixels,
                                 row: usize| {
-                    let glyph = match kind {
-                        WhitespaceKind::Space => &dot,
-                        WhitespaceKind::Tab => &arrow,
-                    };
+                    let glyph = &glyphs[usize::from(mark.trailing)][match mark.kind {
+                        WhitespaceKind::Space => 0,
+                        WhitespaceKind::Tab => 1,
+                    }];
+                    if mark.trailing {
+                        let rect = Bounds {
+                            origin: point(bounds.origin.x + x0, top(row)),
+                            size: size(x1 - x0, line_height),
+                        };
+                        window.paint_quad(fill(rect, colors.trailing.opacity(0.2)));
+                    }
                     let origin = point(bounds.origin.x + (x0 + x1 - glyph.width) / 2., top(row));
                     let _ = glyph.paint(origin, line_height, TextAlign::Left, None, window, cx);
                 };
                 for (row, s, x_off) in &shaped {
-                    for (range, kind) in &row.marks {
-                        let x0 = *x_off + x_at(row, s, range.start);
-                        let x1 = *x_off + x_at(row, s, range.end);
-                        mark(window, *kind, x0, x1, row.row.index);
+                    for m in &row.marks {
+                        let x0 = *x_off + x_at(row, s, m.range.start);
+                        let x1 = *x_off + x_at(row, s, m.range.end);
+                        mark(window, m, x0, x1, row.row.index);
                     }
                 }
                 for (block, (_, s, x_off)) in blocks.iter().zip(&block_text) {
                     let Some(s) = s else { continue };
-                    for (range, kind) in &block.whitespace {
-                        let x0 = *x_off + x_for_index_dir(s, range.start, &block.text, tab_size);
-                        let x1 = *x_off + x_for_index_dir(s, range.end, &block.text, tab_size);
-                        mark(window, *kind, x0, x1, block.index);
+                    for m in &block.whitespace {
+                        let x0 = *x_off + x_for_index_dir(s, m.range.start, &block.text, tab_size);
+                        let x1 = *x_off + x_for_index_dir(s, m.range.end, &block.text, tab_size);
+                        mark(window, m, x0, x1, block.index);
                     }
                 }
             }
@@ -1296,7 +1305,7 @@ pub(super) type EditorPaintState = (
 pub(super) struct PaintRow {
     row: Row,
     /// The whitespace characters to mark, as byte ranges of the line.
-    marks: Vec<(Range<usize>, WhitespaceKind)>,
+    marks: Vec<WhitespaceMark>,
     text: String,
     runs: Vec<TextRun>,
     /// Whether the row ends the first line of a collapsed fold.
@@ -1315,7 +1324,7 @@ pub(super) struct BlockPaint {
     /// The colored backgrounds behind parts of the text, as byte ranges of it.
     pub(super) marks: Vec<(Range<usize>, Hsla)>,
     /// The whitespace characters to mark, as byte ranges of the text.
-    pub(super) whitespace: Vec<(Range<usize>, WhitespaceKind)>,
+    pub(super) whitespace: Vec<WhitespaceMark>,
 }
 
 /// Pointer regions inserted before paint: the text area and each visible
@@ -1354,6 +1363,7 @@ pub(super) struct PaintColors {
     line_highlight: Hsla,
     ruler: Hsla,
     whitespace: Hsla,
+    trailing: Hsla,
     fold_placeholder: Hsla,
     scrollbar: Hsla,
 }
