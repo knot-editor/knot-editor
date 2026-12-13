@@ -100,6 +100,7 @@ impl EditorState {
                     decoration: decoration.clone(),
                     gutter: gutter.clone(),
                     command: None,
+                    change: None,
                 })
             }));
         }

@@ -332,6 +332,19 @@ pub struct EditorContribution {
     pub decoration: Option<Decoration>,
     pub gutter: Option<GutterMark>,
     pub command: Option<ContributionCommand>,
+    /// How the range differs from the version-control baseline, when the
+    /// contribution marks a change.
+    #[serde(default)]
+    pub change: Option<ContributionChange>,
+}
+
+/// How a contribution's range differs from the version-control baseline.
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, serde::Deserialize, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ContributionChange {
+    Added,
+    Modified,
+    Removed,
 }
 
 /// The command a click on a contribution runs; `arguments` is an object, to

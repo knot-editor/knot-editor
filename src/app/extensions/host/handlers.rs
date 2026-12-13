@@ -4571,6 +4571,7 @@ impl HostArguments for SetDecorationsArguments {
                     decoration,
                     gutter,
                     command: None,
+                    change: None,
                 } if decoration.is_some() || gutter.is_some() => {
                     Ok(knot_model::editor::ViewDecoration {
                         range,

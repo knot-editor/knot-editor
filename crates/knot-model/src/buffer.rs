@@ -15,8 +15,8 @@ use knot_core::{
 };
 use knot_protocol::{BufferHandle, BufferSubscriptionId, ExtensionKey};
 use knot_protocol::{
-    ByteRange, ContributionCommand, Decoration, EditorContribution, ExtensionId,
-    ExtensionLifecycleId, GutterMark, SnapshotText,
+    ByteRange, ContributionChange, ContributionCommand, Decoration, EditorContribution,
+    ExtensionId, ExtensionLifecycleId, GutterMark, SnapshotText,
 };
 
 use crate::{
@@ -67,6 +67,7 @@ pub struct ResolvedEditorContribution {
     pub decoration: Option<Decoration>,
     pub gutter: Option<GutterMark>,
     pub command: Option<ContributionCommand>,
+    pub change: Option<ContributionChange>,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -101,6 +102,7 @@ struct ContributionMetadata {
     decoration: Option<Decoration>,
     gutter: Option<GutterMark>,
     command: Option<ContributionCommand>,
+    change: Option<ContributionChange>,
 }
 
 struct ContributionRegistry {
@@ -575,6 +577,7 @@ impl BufferModel {
                     contribution.decoration.clone(),
                     contribution.gutter.clone(),
                     contribution.command.clone(),
+                    contribution.change,
                 )
             });
 
@@ -586,7 +589,7 @@ impl BufferModel {
         }
 
         let mut anchored_range_ids = Vec::with_capacity(contributions.len());
-        for (range, decoration, gutter, command) in validated {
+        for (range, decoration, gutter, command, change) in validated {
             let id = self
                 .anchored_ranges
                 .add(&self.buffer, range.start, range.end);
@@ -597,6 +600,7 @@ impl BufferModel {
                     decoration,
                     gutter,
                     command,
+                    change,
                 },
             );
             anchored_range_ids.push(id);
@@ -817,8 +821,41 @@ impl BufferModel {
                 decoration: metadata.decoration.clone(),
                 gutter: metadata.gutter.clone(),
                 command: metadata.command.clone(),
+                change: metadata.change,
             })
             .collect()
+    }
+
+    /// The lines covered by `added` or `modified` change contributions,
+    /// merged into ascending, non-overlapping ranges. A range ending at a line
+    /// start does not cover that line.
+    pub fn changed_lines(&self) -> Vec<Range<usize>> {
+        let mut lines = self
+            .contributions
+            .metadata
+            .iter()
+            .filter(|(_, metadata)| {
+                matches!(
+                    metadata.change,
+                    Some(ContributionChange::Added | ContributionChange::Modified)
+                )
+            })
+            .filter_map(|(&id, _)| self.anchored_ranges.resolve(&self.buffer, id))
+            .map(|range| {
+                let first = self.line_of_offset(range.start);
+                let last = self.line_of_offset(range.end.max(range.start + 1) - 1);
+                first..last.max(first) + 1
+            })
+            .collect::<Vec<_>>();
+        lines.sort_unstable_by_key(|range| range.start);
+        let mut merged: Vec<Range<usize>> = Vec::new();
+        for range in lines {
+            match merged.last_mut() {
+                Some(last) if range.start <= last.end => last.end = last.end.max(range.end),
+                _ => merged.push(range),
+            }
+        }
+        merged
     }
 
     pub fn language(&self) -> Option<&str> {

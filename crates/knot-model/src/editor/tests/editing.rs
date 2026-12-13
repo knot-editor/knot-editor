@@ -669,6 +669,7 @@ fn contribution_projection_indexes_multiline_ranges() {
             decoration: Some(Decoration::new("warning", DecorationStyle::Wavy)),
             gutter: None,
             command: Some("fixture.action".into()),
+            change: None,
         }],
     );
     assert!(gutters.is_empty());
@@ -710,6 +711,7 @@ fn a_gutter_contribution_command_is_not_a_text_click_action() {
             decoration: None,
             gutter: Some(GutterMark::new("warning", GutterStyle::Dot)),
             command: Some("fixture.action".into()),
+            change: None,
         }],
     );
     assert_eq!(gutters[0].command, Some("fixture.action".into()));
@@ -728,6 +730,7 @@ fn each_line_keeps_its_most_severe_marker() {
         decoration: None,
         gutter: Some(GutterMark::new(key, GutterStyle::Dot)),
         command: Some(command.into()),
+        change: None,
     };
     let (_, gutters, _, _) = project_contributions(
         &model,

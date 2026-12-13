@@ -467,6 +467,7 @@ function contribution(value: unknown) {
     decoration: decoration(value.decoration),
     gutter: gutterMark(value.gutter),
     command: contributionCommand(value.command),
+    change: token(value.change, ["added", "modified", "removed"]),
   };
 }
 function viewDecoration(value: unknown) {

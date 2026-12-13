@@ -37,6 +37,7 @@ fn fills(
             decoration: Some(Decoration::new(key, *style)),
             gutter: None,
             command: None,
+            change: None,
         })
         .collect();
     let (decorations, ..) = project_contributions(&model, contributions);
@@ -202,6 +203,7 @@ mod view {
             decoration: Some(Decoration::new(key, Background)),
             gutter: None,
             command: None,
+            change: None,
         };
         f.buffer
             .replace_contributions(
@@ -314,6 +316,7 @@ fn lanes(text: &str, marks: &[(Range<usize>, &str, GutterStyle)]) -> (Lanes, Lan
             decoration: None,
             gutter: Some(GutterMark::new(key, *style)),
             command: None,
+            change: None,
         })
         .collect();
     let (_, markers, bars, _) = project_contributions(&model, contributions);
@@ -419,6 +422,7 @@ fn a_gutter_mark_carries_its_hover_message_to_every_row_it_marks() {
         decoration: None,
         gutter: Some(gutter),
         command: None,
+        change: None,
     };
     let (_, markers, bars, _) = project_contributions(
         &model,

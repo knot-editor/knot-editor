@@ -497,6 +497,7 @@ fn action_click_pointer_jitter_does_not_start_text_selection(cx: &mut TestAppCon
                     decoration: None,
                     gutter: None,
                     command: Some("fixture.action".into()),
+                    change: None,
                 }],
                 0,
             )
@@ -624,6 +625,7 @@ fn views_share_model_state_and_keep_presentation_state_independent(cx: &mut Test
                     decoration: Some(Decoration::new("warning", DecorationStyle::Wavy)),
                     gutter: Some(GutterMark::new("warning", GutterStyle::Dot)),
                     command: None,
+                    change: None,
                 }],
                 revision,
             )
@@ -850,6 +852,7 @@ fn overlapping_decorations_underline_with_the_most_severe(cx: &mut TestAppContex
         decoration: Some(Decoration::new(token, DecorationStyle::Wavy)),
         gutter: None,
         command: None,
+        change: None,
     };
     model.update(cx, |model, cx| {
         let revision = model.revision();
@@ -895,6 +898,7 @@ fn underline_styles_paint_as_separate_layers(cx: &mut TestAppContext) {
         decoration: Some(Decoration::new(key, style)),
         gutter: None,
         command: None,
+        change: None,
     };
     model.update(cx, |model, cx| {
         let revision = model.revision();
@@ -950,6 +954,7 @@ fn text_decorations_color_the_characters_in_their_font_face(cx: &mut TestAppCont
         }),
         gutter: None,
         command: None,
+        change: None,
     };
     let bold = FontFace {
         weight: Some(700),
@@ -1068,6 +1073,7 @@ fn syntax_highlights_paint_beneath_decorations(cx: &mut TestAppContext) {
             decoration: Some(Decoration::new("warning", DecorationStyle::Wavy)),
             gutter: None,
             command: None,
+            change: None,
         };
         let revision = model.revision();
         model

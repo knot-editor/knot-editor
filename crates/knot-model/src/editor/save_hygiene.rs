@@ -19,10 +19,12 @@ impl EditorState {
 
     fn clean_up(&mut self, skip: Option<usize>, buffer: &mut BufferModel) {
         let model = &*buffer;
-        let mut edits = if self.settings.trim_trailing_whitespace {
-            trailing_whitespace_edits(model, skip)
-        } else {
-            Vec::new()
+        let mut edits = match self.settings.trim_trailing_whitespace {
+            TrimTrailingWhitespace::Off => Vec::new(),
+            TrimTrailingWhitespace::All => trailing_whitespace_edits(model, skip, None),
+            TrimTrailingWhitespace::Modified => {
+                trailing_whitespace_edits(model, skip, Some(&model.changed_lines()))
+            }
         };
         if self.settings.insert_final_newline {
             add_final_newline(model, &mut edits);
@@ -32,7 +34,7 @@ impl EditorState {
 
     /// Remove the spaces and tabs that end every line, the cursor's included.
     pub(crate) fn trim_trailing_whitespace(&mut self, buffer: &mut BufferModel) {
-        let edits = trailing_whitespace_edits(&*buffer, None);
+        let edits = trailing_whitespace_edits(&*buffer, None, None);
         self.commit_cleanup(edits, buffer);
     }
 
@@ -49,13 +51,16 @@ impl EditorState {
     }
 }
 
-/// Deletions of the spaces and tabs ending each line except `skip`.
+/// Deletions of the spaces and tabs ending each line except `skip`, limited to
+/// the lines in `only` when given.
 fn trailing_whitespace_edits(
     model: &BufferModel,
     skip: Option<usize>,
+    only: Option<&[Range<usize>]>,
 ) -> Vec<(Range<usize>, String)> {
     (0..model.line_count())
         .filter(|line| Some(*line) != skip)
+        .filter(|line| only.is_none_or(|only| only.iter().any(|range| range.contains(line))))
         .filter_map(|line| {
             let content = content_range(model, line);
             let text = model.read(content.clone());

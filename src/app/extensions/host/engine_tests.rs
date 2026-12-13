@@ -148,9 +148,9 @@ use knot_host::{
 use knot_protocol::{
     ApplicationChange, ApplicationEvent, BufferChange, BufferHandle, BufferSubscriptionId,
     ByteRange, CommandArgumentValue, CommandInvocation, CommandInvocationId, CommandInvokeDispatch,
-    CommandOutcome, CommandRegistrationId, Decoration, DecorationStyle, EditorContribution,
-    ExtensionId, GutterMark, GutterStyle, HostResponse, KeybindingMutation, ProviderRegistrationId,
-    RequestId, SnapshotText, TextEdit, TextSnapshot, TreeChildrenRequest,
+    CommandOutcome, CommandRegistrationId, ContributionChange, Decoration, DecorationStyle,
+    EditorContribution, ExtensionId, GutterMark, GutterStyle, HostResponse, KeybindingMutation,
+    ProviderRegistrationId, RequestId, SnapshotText, TextEdit, TextSnapshot, TreeChildrenRequest,
     TreeProviderRegistrationId, WorkbenchSubscriptionId, declarations::HostFailure,
 };
 use knot_protocol::{ExtensionKey, ExtensionLifecycleId};
@@ -2076,7 +2076,7 @@ fn buffer_requests_and_typed_responses_round_trip() {
                 }], { ifRevision: 7 });
                 await buffer.contributions.replace([{
                   range: { startByteOffset: 0, endByteOffset: 2 },
-                  decoration: { color: "warning", style: "wavy", fontWeight: 300, fontStyle: "italic" }, gutter: { color: "error", style: "dot", hover: "Broken\nline" }, command: "fixture.command",
+                  decoration: { color: "warning", style: "wavy", fontWeight: 300, fontStyle: "italic" }, gutter: { color: "error", style: "dot", hover: "Broken\nline" }, command: "fixture.command", change: "modified",
                 }], { ifRevision: 8 });
                 const disposable = await buffer.onDidChange(() => {});
                 await disposable[Symbol.asyncDispose]();
@@ -2166,6 +2166,7 @@ fn buffer_requests_and_typed_responses_round_trip() {
                     ..GutterMark::new("error", GutterStyle::Dot)
                 }),
                 command: Some("fixture.command".into()),
+                change: Some(ContributionChange::Modified),
             }],
             if_revision: 8,
         })

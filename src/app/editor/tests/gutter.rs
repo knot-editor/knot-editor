@@ -283,6 +283,7 @@ fn the_marker_lane_runs_the_top_marker_command_and_selects_nothing(cx: &mut Test
             decoration: None,
             gutter: Some(GutterMark::new(key, GutterStyle::Dot)),
             command: command.map(Into::into),
+            change: None,
         };
         model
             .replace_contributions(
@@ -468,6 +469,7 @@ fn bar(start: usize, end: usize, style: GutterStyle, command: Option<&str>) -> E
         decoration: None,
         gutter: Some(GutterMark::new("diff.added", style)),
         command: command.map(Into::into),
+        change: None,
     }
 }
 

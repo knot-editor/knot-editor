@@ -728,6 +728,7 @@ mod tests {
                                 decoration: Some(Decoration::new("info", DecorationStyle::Wavy)),
                                 gutter: None,
                                 command: None,
+                                change: None,
                             }],
                             if_revision: 0,
                         },
@@ -804,6 +805,7 @@ mod tests {
                         decoration: Some(Decoration::new("warning", DecorationStyle::Wavy)),
                         gutter: Some(GutterMark::new("info", GutterStyle::Dot)),
                         command: Some("fixture.action".into()),
+                        change: None,
                     }],
                     if_revision: 0,
                 },
@@ -854,6 +856,7 @@ mod tests {
                 decoration: Some(Decoration::new("error", DecorationStyle::Wavy)),
                 gutter: None,
                 command: None,
+                change: None,
             };
             let replaced = bridge.replace_editor_contributions(
                 &request(extension, lifecycle, 5),

@@ -771,11 +771,25 @@ pub(super) fn editor_contributions(
                 arguments,
             })
         };
+        let change_value = property(scope, object, "change", error)?;
+        let change = if change_value.is_null_or_undefined() {
+            None
+        } else {
+            Some(
+                match required_string(scope, change_value, error)?.as_str() {
+                    "added" => ContributionChange::Added,
+                    "modified" => ContributionChange::Modified,
+                    "removed" => ContributionChange::Removed,
+                    _ => return Err(error.into()),
+                },
+            )
+        };
         contributions.push(EditorContribution {
             range,
             decoration,
             gutter,
             command,
+            change,
         });
     }
     Ok(contributions)

@@ -88,8 +88,8 @@ pub struct EditorSettings {
     pub render_whitespace: RenderWhitespace,
     /// Whether scrolling may continue until the last row is the first visible one.
     pub scroll_beyond_last_line: bool,
-    /// Whether a save trims trailing whitespace.
-    pub trim_trailing_whitespace: bool,
+    /// Which lines a save trims trailing whitespace from.
+    pub trim_trailing_whitespace: TrimTrailingWhitespace,
     /// Whether a save ends a text with a line terminator.
     pub insert_final_newline: bool,
     /// How completion items match the typed prefix.
@@ -98,6 +98,15 @@ pub struct EditorSettings {
     pub completion_auto: bool,
     /// Milliseconds of no typing before typing a word opens a completion.
     pub completion_delay_ms: u64,
+}
+
+/// Which lines a save trims trailing whitespace from.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum TrimTrailingWhitespace {
+    Off,
+    /// Only the lines that differ from the version-control baseline.
+    Modified,
+    All,
 }
 
 impl Default for EditorSettings {
@@ -110,7 +119,7 @@ impl Default for EditorSettings {
             soft_wrap: false,
             render_whitespace: RenderWhitespace::None,
             scroll_beyond_last_line: true,
-            trim_trailing_whitespace: true,
+            trim_trailing_whitespace: TrimTrailingWhitespace::Modified,
             insert_final_newline: true,
             completion_styles: crate::matching::DEFAULT_STYLES.to_vec(),
             completion_auto: true,

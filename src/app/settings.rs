@@ -5,6 +5,7 @@
 use gpui::{App, Global};
 use serde_json::Value;
 
+use knot_model::editor::TrimTrailingWhitespace;
 use knot_protocol::{ExtensionId, ExtensionLifecycleId};
 
 pub(crate) use knot_model::settings::*;
@@ -240,12 +241,19 @@ pub(crate) fn editor_line_numbers(context: &SettingsScope, cx: &App) -> LineNumb
 }
 
 /// Whether saving a document in `context` trims trailing whitespace.
-pub(crate) fn files_trim_trailing_whitespace(context: &SettingsScope, cx: &App) -> bool {
-    resolve(FILES_TRIM_TRAILING_WHITESPACE, context, cx, |value| {
+pub(crate) fn files_trim_trailing_whitespace(
+    context: &SettingsScope,
+    cx: &App,
+) -> TrimTrailingWhitespace {
+    match resolve(FILES_TRIM_TRAILING_WHITESPACE, context, cx, |value| {
         value.as_str().map(str::to_owned)
     })
     .as_deref()
-        != Some("off")
+    {
+        Some("off") => TrimTrailingWhitespace::Off,
+        Some("all") => TrimTrailingWhitespace::All,
+        _ => TrimTrailingWhitespace::Modified,
+    }
 }
 
 /// Whether saving a document in `context` ends it with a line terminator.
@@ -434,4 +442,34 @@ pub(crate) fn strings(key: &str, cx: &App) -> Vec<String> {
         })
     })
     .expect("a native text-list setting")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[gpui::test]
+    fn trim_trailing_whitespace_reads_its_three_values(cx: &mut gpui::TestAppContext) {
+        cx.update(|cx| cx.set_global(ApplicationSettings::default()));
+        for (value, expected) in [
+            ("off", TrimTrailingWhitespace::Off),
+            ("modified", TrimTrailingWhitespace::Modified),
+            ("all", TrimTrailingWhitespace::All),
+        ] {
+            cx.update(|cx| {
+                cx.global_mut::<ApplicationSettings>()
+                    .0
+                    .set(
+                        FILES_TRIM_TRAILING_WHITESPACE,
+                        value.into(),
+                        SettingsScope::default(),
+                    )
+                    .unwrap();
+                assert_eq!(
+                    files_trim_trailing_whitespace(&SettingsScope::default(), cx),
+                    expected
+                );
+            });
+        }
+    }
 }

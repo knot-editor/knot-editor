@@ -60,7 +60,7 @@ pub const EDITOR_FOLDING: &str = "editor.folding";
 pub const EDITOR_FOLD_REVEAL_LINES: &str = "editor.foldRevealLines";
 /// When the fold lane shows chevrons on foldable lines: `mouseover` or `always`.
 pub const EDITOR_SHOW_FOLDING_CONTROLS: &str = "editor.showFoldingControls";
-/// Whether saving trims trailing whitespace: `off` or `all`.
+/// Whether saving trims trailing whitespace: `off`, `modified`, or `all`.
 pub const FILES_TRIM_TRAILING_WHITESPACE: &str = "files.trimTrailingWhitespace";
 /// Whether saving ends a non-empty file with a line terminator.
 pub const FILES_INSERT_FINAL_NEWLINE: &str = "files.insertFinalNewline";
@@ -446,7 +446,7 @@ fn native_definitions() -> Vec<SettingDefinition> {
         text(
             FILES_TRIM_TRAILING_WHITESPACE,
             "all",
-            "Trim trailing spaces and tabs from every line except the cursor's when saving: \"all\" or \"off\"",
+            "Trim trailing spaces and tabs when saving, never on the cursor's line: \"modified\" for the lines changed from the version-control baseline, \"all\" for every line, or \"off\"",
         ),
         SettingDefinition {
             key: FILES_INSERT_FINAL_NEWLINE.into(),

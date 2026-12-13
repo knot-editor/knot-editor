@@ -276,6 +276,7 @@ fn read_only_models_keep_non_text_operations_available() {
                 decoration: Some(Decoration::new("info", DecorationStyle::Wavy)),
                 gutter: None,
                 command: None,
+                change: None,
             }],
             0,
         )
@@ -309,6 +310,7 @@ fn contribution_sets_stabilize_and_replace_atomically() {
                 decoration: Some(Decoration::new("warning", DecorationStyle::Wavy)),
                 gutter: None,
                 command: None,
+                change: None,
             }],
             0,
         )
@@ -326,6 +328,7 @@ fn contribution_sets_stabilize_and_replace_atomically() {
             decoration: Some(Decoration::new("warning", DecorationStyle::Wavy)),
             gutter: None,
             command: None,
+            change: None,
         }]
     );
 
@@ -345,6 +348,7 @@ fn contribution_sets_stabilize_and_replace_atomically() {
                 decoration: Some(Decoration::new("error", DecorationStyle::Wavy)),
                 gutter: None,
                 command: None,
+                change: None,
             }],
             model.revision(),
         ),
@@ -380,6 +384,7 @@ fn replacing_one_contribution_source_preserves_other_sources() {
                     decoration: Some(Decoration::new(decoration, DecorationStyle::Wavy)),
                     gutter: None,
                     command: None,
+                    change: None,
                 }],
                 model.revision(),
             )
@@ -397,6 +402,7 @@ fn replacing_one_contribution_source_preserves_other_sources() {
                 decoration: Some(Decoration::new("error", DecorationStyle::Wavy)),
                 gutter: None,
                 command: None,
+                change: None,
             }],
             model.revision(),
         )
@@ -417,6 +423,7 @@ fn replacing_one_contribution_source_preserves_other_sources() {
                 decoration: Some(Decoration::new("info", DecorationStyle::Wavy)),
                 gutter: None,
                 command: None,
+                change: None,
             },
             ResolvedEditorContribution {
                 range: ByteRange {
@@ -427,6 +434,7 @@ fn replacing_one_contribution_source_preserves_other_sources() {
                 decoration: Some(Decoration::new("error", DecorationStyle::Wavy)),
                 gutter: None,
                 command: None,
+                change: None,
             },
         ]
     );
@@ -448,6 +456,7 @@ fn empty_buffer_contributions_are_rejected_recoverably() {
                 decoration: Some(Decoration::new("info", DecorationStyle::Wavy)),
                 gutter: None,
                 command: None,
+                change: None,
             }],
             0,
         ),
@@ -481,6 +490,7 @@ fn contribution_ownership_rejects_stale_lifecycles_and_cleans_up() {
                 decoration: Some(Decoration::new("error", DecorationStyle::Wavy)),
                 gutter: None,
                 command: None,
+                change: None,
             }],
             0,
         )
@@ -511,6 +521,7 @@ fn stabilization_prunes_consumed_contribution_metadata() {
                 decoration: Some(Decoration::new("warning", DecorationStyle::Wavy)),
                 gutter: None,
                 command: None,
+                change: None,
             }],
             0,
         )
@@ -555,6 +566,7 @@ fn decoration_precedence_is_application_owned_and_deterministic() {
                     decoration: Some(Decoration::new(decoration, DecorationStyle::Wavy)),
                     gutter: None,
                     command: None,
+                    change: None,
                 }],
                 0,
             )

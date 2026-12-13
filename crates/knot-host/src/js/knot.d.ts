@@ -537,7 +537,7 @@ declare module "knot" {
     "editor.showFoldingControls": "mouseover" | "always";
     /** Whether saving trims trailing spaces and tabs from every line except
      * the cursor's: "all" or "off". Native default "all". */
-    "files.trimTrailingWhitespace": "all" | "off";
+    "files.trimTrailingWhitespace": "modified" | "all" | "off";
     /** Whether saving ends a non-empty file with a line terminator. Native
      * default true. */
     "files.insertFinalNewline": boolean;
@@ -1916,6 +1916,12 @@ declare module "knot" {
     readonly gutter?: GutterMark | null;
     /** Runs when a gutter mark or the range's text is clicked. */
     readonly command?: ContributionCommand | null;
+    /**
+     * How the range differs from the version-control baseline. Saving with
+     * `files.trimTrailingWhitespace` set to `modified` trims the lines of
+     * `added` and `modified` ranges.
+     */
+    readonly change?: "added" | "modified" | "removed" | null;
   }
   /** A decoration or gutter mark one view paints; see `Editor.setDecorations`.
    * Needs a `decoration`, a `gutter`, or both. */
