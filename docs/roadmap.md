@@ -516,9 +516,10 @@ These build on [version control](architecture/version-control.md).
     `ctrl-v` in Vim's normal mode stays native paste or starts visual-block
     mode.
 
-- **D284 — Trim trailing whitespace on modified lines only**
+- **D284 — Trim trailing whitespace on modified lines only** 🚧
   - Depends on: none
-  - Description: `files.trimTrailingWhitespace` trims every line when saving,
+  - Description: [Plan](plans/d284-trim-modified-lines.md).
+    `files.trimTrailingWhitespace` trims every line when saving,
     so saving a file that already had trailing whitespace changes lines the
     author never touched. Add a `modified` value that trims only the lines
     changed since the version-control baseline, the way IntelliJ's "Modified
