@@ -45,12 +45,14 @@ use knot_model::editor::commands::{
 };
 
 /// How pages are served: over the `knot` scheme, under the model's policy.
-const ORIGIN: Origin = Origin {
-    scheme: web::SCHEME,
-    url: web::page_url(),
-    content_security_policy: web::content_security_policy(),
-    is_page: |url| web::navigation(url) == web::Navigation::Page,
-};
+const fn origin(remote: bool) -> Origin {
+    Origin {
+        scheme: web::SCHEME,
+        url: web::page_url(),
+        content_security_policy: web::content_security_policy(remote),
+        is_page: |url| web::navigation(url) == web::Navigation::Page,
+    }
+}
 
 /// What the page sends its package.
 #[derive(Clone, Debug, PartialEq)]
@@ -66,6 +68,8 @@ pub(crate) struct WebView {
     /// The files of the creating package that the page can load.
     assets: PackageAssets,
     roots: Vec<ResourceUri>,
+    /// Whether the page may load `https:` resources.
+    remote: bool,
     /// Messages for the page, as JSON text, in order, waiting until its
     /// bridge is ready.
     posted: Vec<String>,
@@ -129,6 +133,7 @@ impl WebView {
         html: String,
         assets: PackageAssets,
         roots: Vec<ResourceUri>,
+        remote: bool,
         events: UnboundedSender<WebEvent>,
         cx: &mut App,
     ) -> Self {
@@ -136,6 +141,7 @@ impl WebView {
             html,
             assets,
             roots,
+            remote,
             posted: Vec::new(),
             events: Some(events),
             placement: Weak::new(),
@@ -308,7 +314,14 @@ impl WebView {
                 reply(files.serve(path));
             }
         });
-        match Page::new(&*window, ORIGIN, &self.html, assets, on_event, on_key) {
+        match Page::new(
+            &*window,
+            origin(self.remote),
+            &self.html,
+            assets,
+            on_event,
+            on_key,
+        ) {
             Ok(page) => {
                 let (focus_in_view, focus_out_view) = (cx.weak_entity(), cx.weak_entity());
                 let focus_in = window.on_focus_in(&self.focus, cx, move |_, cx| {
@@ -772,8 +785,16 @@ mod tests {
     #[gpui::test]
     fn page_messages_reach_the_package_until_the_view_ends(cx: &mut TestAppContext) {
         let (sender, mut receiver) = futures::channel::mpsc::unbounded();
-        let view =
-            cx.new(|cx| WebView::new("<p>".into(), PackageAssets::None, Vec::new(), sender, cx));
+        let view = cx.new(|cx| {
+            WebView::new(
+                "<p>".into(),
+                PackageAssets::None,
+                Vec::new(),
+                false,
+                sender,
+                cx,
+            )
+        });
         view.update(cx, |view, cx| {
             view.report(PageEvent::Message("{\"a\":1}".into()), cx);
         });
@@ -791,8 +812,16 @@ mod tests {
     #[gpui::test]
     fn page_links_reach_the_package(cx: &mut TestAppContext) {
         let (sender, mut receiver) = futures::channel::mpsc::unbounded();
-        let view =
-            cx.new(|cx| WebView::new("<p>".into(), PackageAssets::None, Vec::new(), sender, cx));
+        let view = cx.new(|cx| {
+            WebView::new(
+                "<p>".into(),
+                PackageAssets::None,
+                Vec::new(),
+                false,
+                sender,
+                cx,
+            )
+        });
         view.update(cx, |view, cx| {
             view.report(PageEvent::Link("https://example.com/".into()), cx);
         });
@@ -805,8 +834,16 @@ mod tests {
     #[gpui::test]
     fn messages_wait_for_a_native_page(cx: &mut TestAppContext) {
         let (sender, _receiver) = futures::channel::mpsc::unbounded();
-        let view =
-            cx.new(|cx| WebView::new("<p>".into(), PackageAssets::None, Vec::new(), sender, cx));
+        let view = cx.new(|cx| {
+            WebView::new(
+                "<p>".into(),
+                PackageAssets::None,
+                Vec::new(),
+                false,
+                sender,
+                cx,
+            )
+        });
         view.update(cx, |view, cx| {
             view.post("1".into());
             // A bridge without a page to hand them to keeps them waiting.

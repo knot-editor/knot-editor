@@ -3696,10 +3696,11 @@ const webViewHandles = new WeakMap<object, Native>();
 export async function createWebView(options: unknown) {
   const given = record(options, "web view options must be an object");
   for (const name of Object.keys(given)) {
-    if (name !== "html" && name !== "roots") throw new TypeError(`web view options have no ${name}`);
+    if (name !== "html" && name !== "roots" && name !== "remote") throw new TypeError(`web view options have no ${name}`);
   }
   const roots = given.roots === undefined ? [] : textList(given.roots, "web view roots must be resource URIs");
-  const id = await request("createWebView", string(given.html, "web view html must be text"), roots);
+  if (given.remote !== undefined && typeof given.remote !== "boolean") throw new TypeError("web view remote must be a boolean");
+  const id = await request("createWebView", string(given.html, "web view html must be text"), roots, given.remote === true);
   const owned = ownership(() => {}, () => request("disposeWebView", id));
   const listeners = { message: new Set<Fn>(), link: new Set<Fn>() };
   let running = false;

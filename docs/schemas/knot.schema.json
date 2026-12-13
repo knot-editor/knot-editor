@@ -56,7 +56,7 @@
       "uniqueItems": true,
       "description": "Capabilities the package needs. Knot asks the user before loading a package whose entitlements are undecided, and does not load one whose entitlement was denied.",
       "items": {
-        "enum": ["process"]
+        "enum": ["process", "network"]
       }
     },
     "displayName": {

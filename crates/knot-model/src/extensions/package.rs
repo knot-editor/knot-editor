@@ -17,6 +17,8 @@ pub const SUPPORTED_API_VERSION: u32 = 1;
 pub enum Entitlement {
     /// Spawn processes on the user's machine.
     Process,
+    /// Reach the network.
+    Network,
 }
 
 impl Entitlement {
@@ -24,6 +26,7 @@ impl Entitlement {
     pub fn name(self) -> &'static str {
         match self {
             Self::Process => "process",
+            Self::Network => "network",
         }
     }
 
@@ -32,6 +35,7 @@ impl Entitlement {
     pub fn summary(self) -> &'static str {
         match self {
             Self::Process => "run programs on your computer",
+            Self::Network => "reach the network",
         }
     }
 }

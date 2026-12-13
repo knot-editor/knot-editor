@@ -130,8 +130,8 @@ hold the analyses that support some items.
 - **D222 — HTTP client for extensions**
   - Depends on: none
   - Description: Extensions have no network access. Do it when a package needs
-    one: a `fetch`-shaped HTTP client gated by a `network` entitlement through
-    the existing entitlement declarations and startup consent.
+    one: a `fetch`-shaped HTTP client gated by the `network` entitlement, which
+    exists since D021 for remote web view content.
 
 - **D089 — Project-local settings**
   - Depends on: none

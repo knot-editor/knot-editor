@@ -489,6 +489,12 @@ fn entitlements_default_to_empty_and_unknown_or_duplicate_names_are_manifest_err
         report.packages[0].manifest.entitlements,
         [Entitlement::Process]
     );
+    let report = declared(r#"["process", "network"]"#);
+    assert_eq!(
+        report.packages[0].manifest.entitlements,
+        [Entitlement::Process, Entitlement::Network]
+    );
+    assert_eq!(Entitlement::Network.summary(), "reach the network");
     let report = declared(r#"["teleport"]"#);
     assert!(report.packages.is_empty());
     assert!(report.diagnostics[0].cause.contains("teleport"));

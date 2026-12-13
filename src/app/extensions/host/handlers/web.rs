@@ -2,6 +2,7 @@
 //! the events the page sends back.
 
 use futures::StreamExt as _;
+use knot_model::extensions::package::Entitlement;
 
 use super::*;
 use crate::app::web_view::WebEvent;
@@ -13,6 +14,8 @@ pub(crate) enum WebViewError {
     Access(AccessError),
     #[error(code = "WebViewClosed", message = "WebViewClosed")]
     WebViewClosed,
+    #[error(code = "EntitlementNotDeclared", message = "EntitlementNotDeclared")]
+    EntitlementNotDeclared,
 }
 
 impl From<AccessError> for WebViewError {
@@ -25,6 +28,7 @@ impl From<AccessError> for WebViewError {
 pub(crate) struct WebViewHtmlArguments {
     html: String,
     roots: Vec<knot_model::resource::ResourceUri>,
+    remote: bool,
 }
 
 impl HostArguments for WebViewHtmlArguments {
@@ -37,6 +41,9 @@ impl HostArguments for WebViewHtmlArguments {
                 .map(|root| knot_model::resource::ResourceUri::parse(root))
                 .collect::<Result<_, _>>()
                 .map_err(|_| DecodeError::Type("web view roots must be resource URIs"))?,
+            remote: reader
+                .optional_boolean(4, "web view remote must be a boolean")?
+                .unwrap_or(false),
         })
     }
 }
@@ -78,9 +85,14 @@ fn caller(context: &HostContext) -> ExtensionKey {
 async fn create_web_view(
     context: HostContext,
     arguments: WebViewHtmlArguments,
-) -> Result<u64, AccessError> {
+) -> Result<u64, WebViewError> {
     let key = caller(&context);
-    context.foreground(|host, cx| host.create_web_view(key, arguments.html, arguments.roots, cx))
+    context.foreground(|host, cx| {
+        if arguments.remote && !host.holds_entitlement(key, Entitlement::Network) {
+            return Err(WebViewError::EntitlementNotDeclared);
+        }
+        Ok(host.create_web_view(key, arguments.html, arguments.roots, arguments.remote, cx))
+    })?
 }
 
 /// Replace the HTML of a web view the caller owns.

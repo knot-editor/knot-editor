@@ -95,6 +95,37 @@ fn a_web_view_takes_html_and_messages_and_hears_the_page(cx: &mut TestAppContext
 }
 
 #[gpui::test]
+fn a_remote_web_view_needs_the_network_entitlement(cx: &mut TestAppContext) {
+    let root = tempfile::tempdir().unwrap();
+    let host = host(root.path(), cx);
+    run(
+        &host,
+        1,
+        r#"
+        await expectCode(() => web.create({ html: "", remote: true }), "EntitlementNotDeclared");
+        await web.create({ html: "", remote: false });
+        try { await web.create({ html: "", remote: 1 }); throw new Error("accepted"); }
+        catch (error) { check(error instanceof TypeError, "remote is a boolean"); }
+        "#,
+        cx,
+    );
+    assert_eq!(views(&host, cx).len(), 1);
+    host.update(cx, |host, _| {
+        host.declared_entitlements.insert(
+            key(10),
+            vec![knot_model::extensions::package::Entitlement::Network],
+        );
+    });
+    run(
+        &host,
+        10,
+        r#"await web.create({ html: "", remote: true });"#,
+        cx,
+    );
+    assert_eq!(views(&host, cx).len(), 2);
+}
+
+#[gpui::test]
 fn disposal_and_unload_end_the_web_views_of_a_lifecycle(cx: &mut TestAppContext) {
     let root = tempfile::tempdir().unwrap();
     let host = host(root.path(), cx);

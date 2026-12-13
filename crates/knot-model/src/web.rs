@@ -19,10 +19,14 @@ pub const fn page_url() -> &'static str {
 
 /// The content security policy header of a page. A page's own `<meta>` policy
 /// can only tighten it. A page loads `knot:`, `data:`, and `blob:` resources
-/// and runs inline script and style; it cannot submit forms or change its
-/// base address.
-pub const fn content_security_policy() -> &'static str {
-    "default-src knot: data: blob: 'unsafe-inline'; form-action 'none'; base-uri 'none'"
+/// and runs inline script and style, and `https:` resources when `remote`; it
+/// cannot submit forms or change its base address.
+pub const fn content_security_policy(remote: bool) -> &'static str {
+    if remote {
+        "default-src knot: data: blob: https: 'unsafe-inline'; form-action 'none'; base-uri 'none'"
+    } else {
+        "default-src knot: data: blob: 'unsafe-inline'; form-action 'none'; base-uri 'none'"
+    }
 }
 
 /// The path prefix under which a page's package assets are served.
@@ -261,9 +265,17 @@ mod tests {
 
     #[test]
     fn the_policy_allows_local_content_only() {
-        let policy = content_security_policy();
+        let policy = content_security_policy(false);
         assert!(policy.contains("default-src knot: data: blob: 'unsafe-inline'"));
         assert!(!policy.contains("http"));
+        assert!(policy.contains("form-action 'none'"));
+    }
+
+    #[test]
+    fn a_remote_page_also_loads_https() {
+        let policy = content_security_policy(true);
+        assert!(policy.contains("blob: https: 'unsafe-inline'"));
+        assert!(!policy.contains("http:"));
         assert!(policy.contains("form-action 'none'"));
     }
 }

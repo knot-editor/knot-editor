@@ -30,11 +30,12 @@ impl ProductExtensionHost {
         owner: ExtensionKey,
         html: String,
         roots: Vec<ResourceUri>,
+        remote: bool,
         cx: &mut App,
     ) -> u64 {
         let (sender, receiver) = mpsc::unbounded();
         let assets = self.package_assets.get(&owner).cloned().unwrap_or_default();
-        let view = cx.new(|cx| WebView::new(html, assets, roots, sender, cx));
+        let view = cx.new(|cx| WebView::new(html, assets, roots, remote, sender, cx));
         self.next_web_view += 1;
         let id = self.next_web_view;
         self.web_views.insert(

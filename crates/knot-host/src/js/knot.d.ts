@@ -2207,6 +2207,10 @@ declare module "knot" {
      * `/resource/` followed by `encodeURIComponent(uri)`. Anything outside
      * the roots is refused. */
     readonly roots?: readonly string[];
+    /** Lets the page load `https:` resources. Needs the `network`
+     * entitlement.
+     * @throws HostError with EntitlementNotDeclared. */
+    readonly remote?: boolean;
   }
   /**
    * A web view this package owns, which a composite or layout tool window
