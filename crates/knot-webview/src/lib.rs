@@ -243,13 +243,14 @@ impl Page {
         }
     }
 
-    /// Show the page in `frame`, or hide it.
-    pub fn show(&self, frame: Option<Frame>) {
+    /// Show the page in `frame`, or hide it. `scale` is the parent window's
+    /// scale factor, which X11 children need to place themselves in pixels.
+    pub fn show(&self, frame: Option<Frame>, scale: f64) {
         #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
-        self.inner.show(frame);
+        self.inner.show(frame, scale);
         #[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
         {
-            let _ = frame;
+            let _ = (frame, scale);
             match self.never {}
         }
     }

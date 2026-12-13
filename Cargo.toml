@@ -182,3 +182,6 @@ opt-level = 3
 # Nightly and release app builds keep file and line tables so backtraces are readable.
 [profile.release]
 debug = "line-tables-only"
+
+[patch.crates-io]
+zed-xim = { git = "https://github.com/zed-industries/xim-rs.git", tag = "gpui-v0.3.0" }

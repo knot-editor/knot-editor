@@ -61,9 +61,24 @@ mod linux {
         if !gtk::is_initialized() {
             // gpui may run on XWayland, where GTK would pick Wayland.
             gdk::set_allowed_backends("x11");
+            // WebKit's DMA-BUF renderer cannot allocate buffers for a child
+            // window under XWayland and leaves it unpainted.
+            if std::env::var_os("WEBKIT_DISABLE_DMABUF_RENDERER").is_none() {
+                // SAFETY: this runs on the foreground thread before GTK and
+                // WebKit start, which are the only readers.
+                unsafe { std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1") };
+            }
             gtk::init().map_err(|error| Error::Engine(error.to_string()))?;
         }
         Ok(window)
+    }
+
+    /// GTK multiplies the bounds it is given by its own scale (`GDK_SCALE`).
+    pub(crate) fn gtk_scale() -> f64 {
+        use gdk::prelude::MonitorExt;
+        gdk::Display::default()
+            .and_then(|display| display.primary_monitor())
+            .map_or(1.0, |monitor| f64::from(monitor.scale_factor()))
     }
 
     /// Run the pending GTK events.
@@ -116,8 +131,12 @@ impl Page {
                     on_event(event);
                 }
             })
-            .with_visible(false)
-            .with_bounds(wry::Rect::default())
+            // WebKitGTK paints nothing into a child it created hidden.
+            .with_visible(cfg!(target_os = "linux"))
+            .with_bounds(wry::Rect {
+                position: LogicalPosition::new(0.0, 0.0).into(),
+                size: LogicalSize::new(1.0, 1.0).into(),
+            })
             .build_as_child(&parent)
             .map_err(|error| Error::Engine(error.to_string()))?;
         Ok(Self {
@@ -144,7 +163,7 @@ impl Page {
         }
     }
 
-    pub(crate) fn show(&self, frame: Option<Frame>) {
+    pub(crate) fn show(&self, frame: Option<Frame>, scale: f64) {
         let previous = self.shown.replace(frame);
         if previous == frame {
             return;
@@ -154,9 +173,16 @@ impl Page {
             return;
         };
         let rect = frame.rect;
+        #[cfg(target_os = "linux")]
+        let scale = scale / linux::gtk_scale();
+        #[cfg(not(target_os = "linux"))]
+        let scale = {
+            let _ = scale;
+            1.0
+        };
         let _ = self.view.set_bounds(wry::Rect {
-            position: LogicalPosition::new(rect.x, rect.y).into(),
-            size: LogicalSize::new(rect.width, rect.height).into(),
+            position: LogicalPosition::new(rect.x * scale, rect.y * scale).into(),
+            size: LogicalSize::new(rect.width * scale, rect.height * scale).into(),
         });
         if previous.is_none_or(|previous| {
             (previous.corners, previous.radius) != (frame.corners, frame.radius)

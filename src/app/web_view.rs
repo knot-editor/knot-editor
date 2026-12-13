@@ -232,7 +232,7 @@ impl WebView {
             native.page.set_zoom(f64::from(zoom));
         }
         native.painted = frame.is_some();
-        native.page.show(frame);
+        native.page.show(frame, f64::from(window.scale_factor()));
     }
 
     /// Hide the pages of `window` that were not painted this frame.
@@ -246,7 +246,7 @@ impl WebView {
                 if let Some(native) = view.native.as_mut().filter(|n| n.window == window)
                     && !std::mem::take(&mut native.painted)
                 {
-                    native.page.show(None);
+                    native.page.show(None, 1.);
                 }
             });
         }

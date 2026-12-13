@@ -212,7 +212,7 @@ GTK initialization, the event pump, and the CI libraries are in place; see
 rendering is untested and moved to checkpoint 6b. The review gate covered the
 Wayland error manually.
 
-### 6b. Linux X11 rendering
+### 6b. Linux X11 rendering 🚧
 
 gpui 0.3.0's `x11` feature needs `zed-xim =0.3.0`, which crates.io lacks, so
 Knot builds with Wayland only. Try `[patch.crates-io]` pointing `zed-xim` at
