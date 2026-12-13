@@ -31,7 +31,6 @@ point.
 - D021 — Web view surface for packages.
 - D271 — Markdown preview.
 - D166 — Guided personal configuration.
-- D246 — Render whitespace.
 - D042 — Terminal links to files, such as compiler errors.
 - D131 — Richer language editing data.
 
@@ -516,12 +515,6 @@ These build on [version control](architecture/version-control.md).
     create it, and apply edits across the set as one batch. Decide then whether
     `ctrl-v` in Vim's normal mode stays native paste or starts visual-block
     mode.
-
-- **D246 — Render whitespace** 🚧
-  - Depends on: none
-  - Description: Editors draw spaces and tabs as blank space, so trailing
-    whitespace, mixed indentation, and whitespace-only diff changes are
-    invisible. Plan: [d246-render-whitespace](plans/d246-render-whitespace.md).
 
 - **D284 — Trim trailing whitespace on modified lines only**
   - Depends on: none
