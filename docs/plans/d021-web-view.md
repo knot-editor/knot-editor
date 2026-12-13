@@ -235,12 +235,16 @@ manually; creating a page during paint caused no problem.
   sending them to the page.
 - A key that arrives while the app is already borrowed goes to the page.
 
-macOS is implemented, but under review: some unclaimed keys misbehave in the
-page. The forward-delete key typed its private-use character until the monitor
-sent `deleteForward:` to the page directly; alt-left and alt-right and probably
-other keys with function-key characters still break. The cause is not found
-(the page may not be getting its keys through the text input system when they
-come from the monitor); investigate before approving. The Windows and X11 key hooks need those
+macOS is implemented and ready for review. A key the keymap leaves goes to
+the page's first responder directly, except ⌘ keys, which still pass
+through the window for the menu. Passed through the window, gpui's text
+input took keys without ⌘ first and typed their legacy character codes
+into the page. A key the page sends back unused is dropped. Undo and redo
+run as page scripts, because sending `undo:` to WKWebView raises an
+Objective-C exception. Checked with scripted input: End, Home, forward
+delete, ⌥-arrows, arrow scrolling, the edit commands, and a broken ⌘K x
+sequence. The palette opens from the page, but the page covers most of it
+until checkpoint 9. The Windows and X11 key hooks need those
 platforms to compile and test, so they are checkpoint 8b; until then pages
 there get every key, and edit commands run `document.execCommand` scripts.
 
