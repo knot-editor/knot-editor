@@ -46,6 +46,7 @@ pub(crate) use knot_handler_macros::command;
 pub(crate) enum Participant {
     Editor,
     Terminal,
+    Web,
     Workbench,
     Application,
 }

@@ -18,12 +18,20 @@ use std::rc::{Rc, Weak};
 
 use futures::channel::mpsc::UnboundedSender;
 use gpui::{prelude::*, *};
-use knot_webview::{Page, PageEvent};
+use knot_protocol::{Command, CommandOutcome};
+use knot_webview::{Edit, Key, Page, PageEvent};
 
+use super::commands::declarations::{CommandContext, command};
+use super::commands::dispatch::ProductCommandTarget;
 use super::convert::ThemePaint as _;
+use super::product::KnotWindow;
 use super::theme::{chrome, color, theme};
+use super::workbench::CommandView;
 use super::zoom;
 use crate::app::design_system;
+use knot_model::editor::commands::{
+    COPY_COMMAND, CUT_COMMAND, PASTE_COMMAND, REDO_COMMAND, SELECT_ALL_COMMAND, UNDO_COMMAND,
+};
 
 /// What the page sends its package.
 #[derive(Clone, Debug, PartialEq)]
@@ -60,6 +68,9 @@ struct Native {
     /// Whether the page was painted in the current frame.
     painted: bool,
     zoom: f32,
+    /// Whether the page holds the keyboard.
+    focused: bool,
+    _subscriptions: [Subscription; 2],
 }
 
 /// The web views with a native page, which the frame end visits.
@@ -152,7 +163,7 @@ impl WebView {
     }
 
     /// What the page's bridge reported.
-    fn page_event(&mut self, event: PageEvent) {
+    fn page_event(&mut self, event: PageEvent, cx: &mut Context<Self>) {
         match event {
             PageEvent::Ready => {
                 if let Some(native) = &mut self.native {
@@ -165,6 +176,32 @@ impl WebView {
                     let _ = events.unbounded_send(WebEvent::Message(message));
                 }
             }
+            // The page already holds the keyboard; the leaf follows.
+            PageEvent::Clicked => {
+                let Some(native) = &mut self.native else {
+                    return;
+                };
+                native.focused = true;
+                let (window, focus) = (native.window, self.focus.clone());
+                cx.defer(move |cx| {
+                    let _ = window.update(cx, |_, window, cx| window.focus(&focus, cx));
+                });
+            }
+        }
+    }
+
+    /// Carry out an editing command on the page.
+    pub(crate) fn edit(&self, edit: Edit) -> bool {
+        self.native
+            .as_ref()
+            .map(|native| native.page.edit(edit))
+            .is_some()
+    }
+
+    /// Hand a key the keymap claimed, or a sequence gave up on, to the page.
+    pub(crate) fn replay(&self, key: &Key) {
+        if let Some(native) = &self.native {
+            native.page.replay(key);
         }
     }
 
@@ -183,17 +220,45 @@ impl WebView {
         // be in use; the report reaches the view on a later foreground turn.
         let on_event = move |event| {
             let this = this.clone();
-            app.spawn(async move |cx| this.update(cx, |view, _| view.page_event(event)))
+            app.spawn(async move |cx| this.update(cx, |view, cx| view.page_event(event, cx)))
                 .detach();
         };
-        match Page::new(&*window, &self.html, on_event) {
+        // The key arrives synchronously from the platform, and the window's
+        // key routing decides it. When the app is in use, as in a nested run
+        // loop, the page takes the key.
+        let key_app = cx.to_async();
+        let on_key = move |key: &Key| {
+            key_app
+                .clone()
+                .update_window(handle, |_, window, cx| {
+                    let Some(Some(root)) = window.root::<KnotWindow>() else {
+                        return false;
+                    };
+                    root.update(cx, |root, cx| root.web_key_down(key, window, cx))
+                })
+                .unwrap_or(false)
+        };
+        match Page::new(&*window, &self.html, on_event, on_key) {
             Ok(page) => {
+                let (focus_in_view, focus_out_view) = (cx.weak_entity(), cx.weak_entity());
+                let focus_in = window.on_focus_in(&self.focus, cx, move |_, cx| {
+                    focus_in_view
+                        .update(cx, |view, _| view.set_keyboard(true))
+                        .ok();
+                });
+                let focus_out = window.on_focus_out(&self.focus, cx, move |_, _, cx| {
+                    focus_out_view
+                        .update(cx, |view, _| view.set_keyboard(false))
+                        .ok();
+                });
                 self.native = Some(Native {
                     page,
                     window: handle,
                     ready: false,
                     painted: false,
                     zoom: 1.,
+                    focused: false,
+                    _subscriptions: [focus_in, focus_out],
                 });
                 let this = cx.weak_entity();
                 cx.default_global::<NativeWebViews>().0.push(this);
@@ -209,6 +274,19 @@ impl WebView {
                 }
                 self.native = None;
                 cx.notify();
+            }
+        }
+    }
+
+    /// Move the keyboard to the page, or back to the window.
+    fn set_keyboard(&mut self, page: bool) {
+        if let Some(native) = &mut self.native
+            && std::mem::replace(&mut native.focused, page) != page
+        {
+            if page {
+                native.page.focus();
+            } else {
+                native.page.blur();
             }
         }
     }
@@ -233,6 +311,12 @@ impl WebView {
         }
         native.painted = frame.is_some();
         native.page.show(frame, f64::from(window.scale_factor()));
+        // A leaf that had focus before its page existed gives it the keyboard
+        // once the page shows.
+        if native.painted && !native.focused && self.focus.is_focused(window) {
+            native.focused = true;
+            native.page.focus();
+        }
     }
 
     /// Hide the pages of `window` that were not painted this frame.
@@ -280,8 +364,8 @@ impl WebView {
 
     /// Report from the page's bridge as the native page would.
     #[cfg(test)]
-    pub(crate) fn report(&mut self, event: PageEvent) {
-        self.page_event(event);
+    pub(crate) fn report(&mut self, event: PageEvent, cx: &mut Context<Self>) {
+        self.page_event(event, cx);
     }
 }
 
@@ -447,6 +531,42 @@ pub(crate) fn frame_end() -> impl IntoElement {
     .absolute()
 }
 
+fn claim_web(_: &Command, target: &ProductCommandTarget, cx: &App) -> bool {
+    matches!(target.command_view(cx), Some(CommandView::Web(_)))
+}
+
+/// The clipboard, select-all, and undo commands act on the page's own
+/// content.
+#[command(knot_model::editor::commands::SELECT_ALL_COMMAND, title = "Select All", description = "Select the whole document.", participant = Web, claim = claim_web)]
+#[command(knot_model::editor::commands::UNDO_COMMAND, title = "Undo", keywords = ["revert"], description = "Undo the last edit.", participant = Web, claim = claim_web)]
+#[command(knot_model::editor::commands::REDO_COMMAND, title = "Redo", description = "Redo the last undone edit.", participant = Web, claim = claim_web)]
+#[command(knot_model::editor::commands::CUT_COMMAND, title = "Cut", icon = "edit.cut", description = "Cut the selection to the clipboard.", participant = Web, claim = claim_web)]
+#[command(knot_model::editor::commands::COPY_COMMAND, title = "Copy", icon = "edit.copy", description = "Copy the selection to the clipboard.", participant = Web, claim = claim_web)]
+#[command(knot_model::editor::commands::PASTE_COMMAND, title = "Paste", icon = "edit.paste", description = "Paste from the clipboard.", participant = Web, claim = claim_web)]
+async fn web_edit(context: CommandContext, (): ()) -> Result<(), CommandOutcome> {
+    let edit = match context.name {
+        COPY_COMMAND => Edit::Copy,
+        CUT_COMMAND => Edit::Cut,
+        PASTE_COMMAND => Edit::Paste,
+        SELECT_ALL_COMMAND => Edit::SelectAll,
+        UNDO_COMMAND => Edit::Undo,
+        REDO_COMMAND => Edit::Redo,
+        _ => return Err(CommandOutcome::Unavailable),
+    };
+    context
+        .foreground(move |target, cx| {
+            let Some(CommandView::Web(view)) = target.command_view(cx) else {
+                return Err(CommandOutcome::InvalidTarget);
+            };
+            if view.read(cx).edit(edit) {
+                Ok(())
+            } else {
+                Err(CommandOutcome::Unavailable)
+            }
+        })
+        .await
+}
+
 #[cfg(test)]
 mod tests {
     use gpui::{AppContext as _, TestAppContext};
@@ -458,8 +578,8 @@ mod tests {
     fn page_messages_reach_the_package_until_the_view_ends(cx: &mut TestAppContext) {
         let (sender, mut receiver) = futures::channel::mpsc::unbounded();
         let view = cx.new(|cx| WebView::new("<p>".into(), sender, cx));
-        view.update(cx, |view, _| {
-            view.report(PageEvent::Message("{\"a\":1}".into()));
+        view.update(cx, |view, cx| {
+            view.report(PageEvent::Message("{\"a\":1}".into()), cx);
         });
         assert_eq!(
             receiver.try_recv().ok(),
@@ -467,7 +587,7 @@ mod tests {
         );
         view.update(cx, |view, cx| {
             view.close(cx);
-            view.report(PageEvent::Message("2".into()));
+            view.report(PageEvent::Message("2".into()), cx);
         });
         assert_eq!(receiver.try_recv().ok(), None);
     }
@@ -476,10 +596,10 @@ mod tests {
     fn messages_wait_for_a_native_page(cx: &mut TestAppContext) {
         let (sender, _receiver) = futures::channel::mpsc::unbounded();
         let view = cx.new(|cx| WebView::new("<p>".into(), sender, cx));
-        view.update(cx, |view, _| {
+        view.update(cx, |view, cx| {
             view.post("1".into());
             // A bridge without a page to hand them to keeps them waiting.
-            view.report(PageEvent::Ready);
+            view.report(PageEvent::Ready, cx);
             view.post("2".into());
             assert_eq!(view.posted(), ["1", "2"]);
         });

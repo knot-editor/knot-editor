@@ -51,6 +51,8 @@ pub enum PageEvent {
     Ready,
     /// A message the page posted, as JSON text.
     Message(String),
+    /// The user clicked in the page, which now holds the keyboard.
+    Clicked,
 }
 
 /// The bridge report an IPC body carries; none for a body the bridge did not
@@ -77,6 +79,70 @@ pub fn deliver_script(message: &str) -> Option<String> {
 pub fn pump() {
     #[cfg(target_os = "linux")]
     native::pump();
+}
+
+/// The modifier keys held with a key.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Modifiers {
+    pub control: bool,
+    pub alt: bool,
+    pub shift: bool,
+    /// The command key on macOS, the windows key on Windows, super on Linux.
+    pub platform: bool,
+}
+
+/// A key press that reaches a page, and the native event it came from, which
+/// [`Page::replay`] can hand to the page again.
+#[derive(Clone, Debug)]
+pub struct Key {
+    /// The printed key, such as `s`; named keys are lowercase, like `tab` and
+    /// `enter`.
+    pub key: String,
+    /// The text the press types, when it types any.
+    pub key_char: Option<String>,
+    pub modifiers: Modifiers,
+    #[cfg(target_os = "macos")]
+    event: Option<objc2::rc::Retained<objc2_app_kit::NSEvent>>,
+}
+
+impl Key {
+    /// A key without a native event, which cannot be replayed.
+    pub fn new(key: impl Into<String>, key_char: Option<String>, modifiers: Modifiers) -> Self {
+        Self {
+            key: key.into(),
+            key_char,
+            modifiers,
+            #[cfg(target_os = "macos")]
+            event: None,
+        }
+    }
+}
+
+/// An editing command a page carries out on its own content.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Edit {
+    Cut,
+    Copy,
+    Paste,
+    SelectAll,
+    Undo,
+    Redo,
+}
+
+impl Edit {
+    /// The script that does it in a page, for engines without a native
+    /// command.
+    #[cfg_attr(target_os = "macos", allow(dead_code))]
+    fn script(self) -> &'static str {
+        match self {
+            Self::Cut => r#"document.execCommand("cut")"#,
+            Self::Copy => r#"document.execCommand("copy")"#,
+            Self::Paste => r#"document.execCommand("paste")"#,
+            Self::SelectAll => r#"document.execCommand("selectAll")"#,
+            Self::Undo => r#"document.execCommand("undo")"#,
+            Self::Redo => r#"document.execCommand("redo")"#,
+        }
+    }
 }
 
 /// A rectangle in window coordinates, in logical pixels from the top left.
@@ -189,23 +255,26 @@ pub struct Page {
 
 impl Page {
     /// Create a page showing `html` as a child of `parent`; `on_event`
-    /// receives the bridge's reports on the main thread, from inside the
-    /// engine's callback.
+    /// receives the page's reports on the main thread, from inside the
+    /// engine's callback. While the page holds the keyboard, `on_key` sees
+    /// each key before the page does, and a key it claims never reaches the
+    /// page.
     pub fn new(
         parent: &impl HasWindowHandle,
         html: &str,
         on_event: impl Fn(PageEvent) + 'static,
+        on_key: impl Fn(&Key) -> bool + 'static,
     ) -> Result<Self, Error> {
         parent.window_handle().map_err(|_| Error::NoWindow)?;
         #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
         {
             Ok(Self {
-                inner: native::Page::new(parent, html, on_event)?,
+                inner: native::Page::new(parent, html, on_event, on_key)?,
             })
         }
         #[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
         {
-            let _ = (html, on_event);
+            let _ = (html, on_event, on_key);
             Err(Error::Unsupported)
         }
     }
@@ -239,6 +308,44 @@ impl Page {
         #[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
         {
             let _ = factor;
+            match self.never {}
+        }
+    }
+
+    /// Give the page the keyboard.
+    pub fn focus(&self) {
+        #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
+        self.inner.focus();
+        #[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
+        match self.never {}
+    }
+
+    /// Give the keyboard back to the window the page is in.
+    pub fn blur(&self) {
+        #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
+        self.inner.blur();
+        #[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
+        match self.never {}
+    }
+
+    /// Carry out an editing command on the page's content.
+    pub fn edit(&self, edit: Edit) {
+        #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
+        self.inner.edit(edit);
+        #[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
+        {
+            let _ = edit;
+            match self.never {}
+        }
+    }
+
+    /// Hand a key the page's `on_key` claimed to the page after all.
+    pub fn replay(&self, key: &Key) {
+        #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
+        self.inner.replay(key);
+        #[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
+        {
+            let _ = key;
             match self.never {}
         }
     }
@@ -299,6 +406,15 @@ mod tests {
         assert!(BRIDGE.contains("ipc.postMessage(JSON.stringify({ ready: true }))"));
         assert!(BRIDGE.contains("JSON.stringify({ message })"));
         assert!(BRIDGE.contains("\"__knotDeliver\""));
+    }
+
+    #[test]
+    fn edits_have_scripts_for_engines_without_native_commands() {
+        assert_eq!(
+            Edit::SelectAll.script(),
+            r#"document.execCommand("selectAll")"#
+        );
+        assert_eq!(Edit::Redo.script(), r#"document.execCommand("redo")"#);
     }
 
     #[test]

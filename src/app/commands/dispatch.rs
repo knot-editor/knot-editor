@@ -617,7 +617,13 @@ pub(crate) fn dispatch_to_captured_target(
                 completion.clone(),
                 cx,
             ),
-            CommandView::Web(_) => CommandClaim::Declined,
+            CommandView::Web(_) => crate::app::commands::declarations::registry().dispatch(
+                crate::app::commands::declarations::Participant::Web,
+                command,
+                target,
+                completion.clone(),
+                cx,
+            ),
         };
         if !matches!(result, CommandClaim::Declined) {
             return result;

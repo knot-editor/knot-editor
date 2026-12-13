@@ -38,6 +38,10 @@ pub(super) struct KeyRouting {
     /// A mouse button went down while a modifier was held, so releasing it
     /// is no tap.
     tap_cancelled: bool,
+    /// The keys a web page's native key hook handed over while a sequence is
+    /// pending, with their keystrokes, so the keys of a sequence that stops
+    /// matching can be replayed into the page.
+    web_keys: Vec<(Keystroke, knot_webview::Key)>,
 }
 
 /// The native view kind of keys typed in a picker. Only bindings scoped to
@@ -88,6 +92,21 @@ pub(in crate::app) fn with_capslock(mut keystroke: Keystroke, capslock: bool) ->
         keystroke.key_char = Some(text.to_uppercase());
     }
     keystroke
+}
+
+/// The keystroke of a key a web page received.
+fn web_keystroke(key: &knot_webview::Key) -> Keystroke {
+    Keystroke {
+        modifiers: knot_model::keys::Modifiers {
+            control: key.modifiers.control,
+            alt: key.modifiers.alt,
+            shift: key.modifiers.shift,
+            platform: key.modifiers.platform,
+            function: false,
+        },
+        key: key.key.clone(),
+        key_char: key.key_char.clone(),
+    }
 }
 
 /// Marks the interceptor installed, so installing it again changes nothing.
@@ -170,9 +189,10 @@ impl KnotWindow {
         }
         let escape = keystroke.key == "escape" && !keystroke.modifiers.modified();
         let in_tool = escape && self.focus == Focus::Workbench && self.focused_tool_view(cx);
+        // A terminal and a web page use Escape themselves.
         let terminal = matches!(
             self.focused_command_view(cx),
-            Some(CommandView::Terminal(_))
+            Some(CommandView::Terminal(_) | CommandView::Web(_))
         );
         let delivered = self.deliver_key(&keystroke, cx);
         if in_tool && !terminal && !delivered {
@@ -235,6 +255,41 @@ impl KnotWindow {
         self.focus_active_surface(cx);
         cx.notify();
         true
+    }
+
+    /// Take a key that reached a web page's native view first: routed like
+    /// any key, and false when nothing took it, so the page does. A key the
+    /// keymap holds for a sequence waits, to be replayed into the page if the
+    /// sequence stops matching.
+    pub(crate) fn web_key_down(
+        &mut self,
+        key: &knot_webview::Key,
+        native_window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let keystroke = web_keystroke(key);
+        self.keys.web_keys.push((keystroke.clone(), key.clone()));
+        let handled = self.key_down(keystroke, Some(native_window), cx);
+        if !self.keys.router.is_pending() {
+            self.keys.web_keys.clear();
+        }
+        handled
+    }
+
+    /// Give the focused web page the native key behind `keystroke`.
+    fn replay_web_key(&mut self, keystroke: &Keystroke, cx: &mut Context<Self>) {
+        let Some(index) = self
+            .keys
+            .web_keys
+            .iter()
+            .position(|(typed, _)| typed == keystroke)
+        else {
+            return;
+        };
+        let (_, key) = self.keys.web_keys.drain(..=index).next_back().unwrap();
+        if let Some(CommandView::Web(view)) = self.focused_command_view(cx) {
+            view.read(cx).replay(&key);
+        }
     }
 
     /// Press a key in a window without a native window, as `key_down` takes it,
@@ -690,6 +745,12 @@ impl KnotWindow {
                     self.run_key_command(command, cx);
                 }
                 KeyAction::Native(keystroke) => {
+                    if self.focus == Focus::Workbench
+                        && matches!(self.focused_command_view(cx), Some(CommandView::Web(_)))
+                    {
+                        self.replay_web_key(&keystroke, cx);
+                        continue;
+                    }
                     let Some(native_window) = native_window.as_deref_mut() else {
                         self.deliver_unclaimed(&keystroke, cx);
                         continue;
@@ -758,6 +819,11 @@ impl KnotWindow {
             });
         })
         .detach();
+    }
+
+    #[cfg(test)]
+    pub(super) fn waiting_web_keys(&self) -> usize {
+        self.keys.web_keys.len()
     }
 
     #[cfg(test)]

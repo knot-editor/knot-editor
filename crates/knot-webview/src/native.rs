@@ -2,7 +2,10 @@
 //! Windows, WebKitGTK on X11.
 
 use std::cell::Cell;
+use std::rc::Rc;
 
+#[cfg(target_os = "macos")]
+use objc2::rc::Retained;
 #[cfg(target_os = "macos")]
 use objc2_quartz_core::CACornerMask;
 use raw_window_handle::HasWindowHandle;
@@ -10,7 +13,7 @@ use raw_window_handle::HasWindowHandle;
 use wry::WebViewExtMacOS as _;
 use wry::dpi::{LogicalPosition, LogicalSize};
 
-use crate::{BRIDGE, Error, Frame, PageEvent, page_event};
+use crate::{BRIDGE, Edit, Error, Frame, Key, PageEvent, page_event};
 
 #[cfg(target_os = "linux")]
 pub(crate) use linux::pump;
@@ -109,8 +112,161 @@ mod linux {
     }
 }
 
+/// Key-down and click monitors for one page, active while it lives.
+#[cfg(target_os = "macos")]
+mod monitor {
+    use std::ptr::NonNull;
+    use std::rc::Rc;
+
+    use block2::RcBlock;
+    use objc2::Message as _;
+    use objc2::rc::Retained;
+    use objc2::runtime::AnyObject;
+    use objc2_app_kit::{NSEvent, NSEventMask, NSEventModifierFlags, NSEventType, NSView};
+
+    use crate::{Key, Modifiers, PageEvent};
+
+    /// Removes the monitor when dropped.
+    pub(super) struct Monitor(Retained<AnyObject>);
+
+    impl Drop for Monitor {
+        fn drop(&mut self) {
+            unsafe { NSEvent::removeMonitor(&self.0) };
+        }
+    }
+
+    /// Watch the events of `page`'s window: a key-down while the page holds
+    /// the keyboard goes to `on_key`, which claims it or leaves it for the
+    /// page, and a click inside the page is reported.
+    pub(super) fn install(
+        page: Retained<NSView>,
+        on_event: Rc<dyn Fn(PageEvent)>,
+        on_key: impl Fn(&Key) -> bool + 'static,
+    ) -> Option<Monitor> {
+        let block = RcBlock::new(move |event: NonNull<NSEvent>| -> *mut NSEvent {
+            let ns_event = unsafe { event.as_ref() };
+            if !in_window_of(ns_event, &page) {
+                return event.as_ptr();
+            }
+            match ns_event.r#type() {
+                NSEventType::KeyDown if page_has_keyboard(&page) => {
+                    if key_of(ns_event).is_some_and(|key| on_key(&key)) {
+                        return std::ptr::null_mut();
+                    }
+                }
+                NSEventType::LeftMouseDown if click_inside(ns_event, &page) => {
+                    on_event(PageEvent::Clicked);
+                }
+                _ => {}
+            }
+            event.as_ptr()
+        });
+        let mask = NSEventMask::KeyDown | NSEventMask::LeftMouseDown;
+        let monitor =
+            unsafe { NSEvent::addLocalMonitorForEventsMatchingMask_handler(mask, &block) }?;
+        Some(Monitor(monitor))
+    }
+
+    fn in_window_of(event: &NSEvent, page: &NSView) -> bool {
+        // Monitors run on the main thread.
+        let Some(mtm) = objc2::MainThreadMarker::new() else {
+            return false;
+        };
+        match (event.window(mtm), page.window()) {
+            (Some(of_event), Some(of_page)) => std::ptr::eq(&*of_event, &*of_page),
+            _ => false,
+        }
+    }
+
+    fn page_has_keyboard(page: &NSView) -> bool {
+        page.window()
+            .and_then(|window| window.firstResponder())
+            .is_some_and(|responder| {
+                responder
+                    .downcast_ref::<NSView>()
+                    .is_some_and(|view| view.isDescendantOf(page))
+            })
+    }
+
+    fn click_inside(event: &NSEvent, page: &NSView) -> bool {
+        if page.isHidden() {
+            return false;
+        }
+        let point = page.convertPoint_fromView(event.locationInWindow(), None);
+        let bounds = page.bounds();
+        point.x >= bounds.origin.x
+            && point.y >= bounds.origin.y
+            && point.x < bounds.origin.x + bounds.size.width
+            && point.y < bounds.origin.y + bounds.size.height
+    }
+
+    /// The key a key-down event types.
+    fn key_of(event: &NSEvent) -> Option<Key> {
+        let flags = event.modifierFlags();
+        let modifiers = Modifiers {
+            control: flags.contains(NSEventModifierFlags::Control),
+            alt: flags.contains(NSEventModifierFlags::Option),
+            shift: flags.contains(NSEventModifierFlags::Shift),
+            platform: flags.contains(NSEventModifierFlags::Command),
+        };
+        let key = match event.keyCode() {
+            0x24 | 0x4C => "enter".to_owned(),
+            0x30 => "tab".to_owned(),
+            0x31 => "space".to_owned(),
+            0x33 => "backspace".to_owned(),
+            0x35 => "escape".to_owned(),
+            0x75 => "delete".to_owned(),
+            0x7B => "left".to_owned(),
+            0x7C => "right".to_owned(),
+            0x7D => "down".to_owned(),
+            0x7E => "up".to_owned(),
+            0x73 => "home".to_owned(),
+            0x77 => "end".to_owned(),
+            0x74 => "pageup".to_owned(),
+            0x79 => "pagedown".to_owned(),
+            0x7A => "f1".to_owned(),
+            0x78 => "f2".to_owned(),
+            0x63 => "f3".to_owned(),
+            0x76 => "f4".to_owned(),
+            0x60 => "f5".to_owned(),
+            0x61 => "f6".to_owned(),
+            0x62 => "f7".to_owned(),
+            0x64 => "f8".to_owned(),
+            0x65 => "f9".to_owned(),
+            0x6D => "f10".to_owned(),
+            0x67 => "f11".to_owned(),
+            0x6F => "f12".to_owned(),
+            _ => event
+                .charactersIgnoringModifiers()?
+                .to_string()
+                .to_lowercase(),
+        };
+        if key.is_empty() {
+            return None;
+        }
+        // Named keys report private-use characters, which type nothing.
+        let key_char = (!modifiers.platform && !modifiers.control)
+            .then(|| event.characters().map(|text| text.to_string()))
+            .flatten()
+            .filter(|text| {
+                !text.is_empty()
+                    && !text
+                        .chars()
+                        .any(|c| c.is_control() || ('\u{F700}'..='\u{F8FF}').contains(&c))
+            });
+        Some(Key {
+            key,
+            key_char,
+            modifiers,
+            event: Some(event.retain()),
+        })
+    }
+}
+
 pub(crate) struct Page {
     view: wry::WebView,
+    #[cfg(target_os = "macos")]
+    _monitor: Option<monitor::Monitor>,
     /// The frame the page shows in, or none while hidden.
     shown: Cell<Option<Frame>>,
 }
@@ -120,15 +276,21 @@ impl Page {
         parent: &impl HasWindowHandle,
         html: &str,
         on_event: impl Fn(PageEvent) + 'static,
+        on_key: impl Fn(&Key) -> bool + 'static,
     ) -> Result<Self, Error> {
         #[cfg(target_os = "linux")]
         let parent = linux::parent(parent)?;
+        // Key routing exists on macOS only so far.
+        #[cfg(not(target_os = "macos"))]
+        let _ = on_key;
+        let on_event: Rc<dyn Fn(PageEvent)> = Rc::new(on_event);
+        let reports = on_event.clone();
         let view = wry::WebViewBuilder::new()
             .with_html(html)
             .with_initialization_script(BRIDGE)
             .with_ipc_handler(move |request| {
                 if let Some(event) = page_event(request.body()) {
-                    on_event(event);
+                    reports(event);
                 }
             })
             // WebKitGTK paints nothing into a child it created hidden.
@@ -139,11 +301,67 @@ impl Page {
             })
             .build_as_child(&parent)
             .map_err(|error| Error::Engine(error.to_string()))?;
+        #[cfg(target_os = "macos")]
+        let _monitor = monitor::install(
+            // SAFETY: the page is an `NSView`.
+            unsafe { Retained::cast_unchecked(view.webview()) },
+            on_event,
+            on_key,
+        );
+        #[cfg(not(target_os = "macos"))]
+        let _ = on_event;
         Ok(Self {
             view,
+            #[cfg(target_os = "macos")]
+            _monitor,
             shown: Cell::new(None),
         })
     }
+
+    pub(crate) fn focus(&self) {
+        let _ = self.view.focus();
+    }
+
+    pub(crate) fn blur(&self) {
+        let _ = self.view.focus_parent();
+    }
+
+    #[cfg(target_os = "macos")]
+    pub(crate) fn edit(&self, edit: Edit) {
+        use objc2::sel;
+        use objc2_app_kit::NSApplication;
+        let Some(mtm) = objc2::MainThreadMarker::new() else {
+            return;
+        };
+        let action = match edit {
+            Edit::Cut => sel!(cut:),
+            Edit::Copy => sel!(copy:),
+            Edit::Paste => sel!(paste:),
+            Edit::SelectAll => sel!(selectAll:),
+            Edit::Undo => sel!(undo:),
+            Edit::Redo => sel!(redo:),
+        };
+        let page = self.view.webview();
+        // SAFETY: the page implements every action sent.
+        unsafe {
+            NSApplication::sharedApplication(mtm).sendAction_to_from(action, Some(&page), None)
+        };
+    }
+
+    #[cfg(not(target_os = "macos"))]
+    pub(crate) fn edit(&self, edit: Edit) {
+        self.evaluate(edit.script());
+    }
+
+    #[cfg(target_os = "macos")]
+    pub(crate) fn replay(&self, key: &Key) {
+        if let Some(event) = &key.event {
+            self.view.webview().keyDown(event);
+        }
+    }
+
+    #[cfg(not(target_os = "macos"))]
+    pub(crate) fn replay(&self, _: &Key) {}
 
     pub(crate) fn load_html(&self, html: &str) {
         if let Err(error) = self.view.load_html(html) {

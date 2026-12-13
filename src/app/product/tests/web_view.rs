@@ -208,3 +208,91 @@ fn a_disposed_web_view_shows_closed_and_cannot_be_placed(cx: &mut TestAppContext
     cx.read(|cx| assert!(page.read(cx).is_closed()));
     run(&window, native_window, "web.expect-closed", cx);
 }
+
+/// Press `key` as a page's native view hands it over; whether the window
+/// took it.
+fn web_key(
+    window: &Entity<KnotWindow>,
+    native_window: gpui::AnyWindowHandle,
+    key: &str,
+    modifiers: knot_webview::Modifiers,
+    cx: &mut TestAppContext,
+) -> bool {
+    let text = (key.chars().count() == 1 && !modifiers.platform && !modifiers.control)
+        .then(|| key.to_owned());
+    let key = knot_webview::Key::new(key, text, modifiers);
+    native_window
+        .update(cx, |_, native_window, cx| {
+            window.update(cx, |window, cx| {
+                window.web_key_down(&key, native_window, cx)
+            })
+        })
+        .unwrap()
+}
+
+fn secondary() -> knot_webview::Modifiers {
+    knot_webview::Modifiers {
+        platform: cfg!(target_os = "macos"),
+        control: !cfg!(target_os = "macos"),
+        ..Default::default()
+    }
+}
+
+#[gpui::test]
+fn a_page_gets_the_keys_the_keymap_leaves(cx: &mut TestAppContext) {
+    let (window, native_window) = window_with_extension(cx);
+    cx.update(super::super::bind_product_keys);
+    run(&window, native_window, "web.open", cx);
+    let none = knot_webview::Modifiers::default();
+
+    for (key, modifiers) in [("a", none), ("down", none), ("tab", none)] {
+        assert!(
+            !web_key(&window, native_window, key, modifiers, cx),
+            "{key}"
+        );
+    }
+    cx.read(|cx| assert!(window.read(cx).command_palette.is_none()));
+
+    let palette = knot_webview::Modifiers {
+        shift: true,
+        ..secondary()
+    };
+    assert!(web_key(&window, native_window, "p", palette, cx));
+    settle(cx);
+    cx.read(|cx| assert!(window.read(cx).command_palette.is_some()));
+}
+
+#[gpui::test]
+fn the_keys_of_a_broken_sequence_wait_to_be_replayed_into_the_page(cx: &mut TestAppContext) {
+    let (window, native_window) = window_with_extension(cx);
+    cx.update(super::super::bind_product_keys);
+    run(&window, native_window, "web.open", cx);
+
+    assert!(web_key(&window, native_window, "k", secondary(), cx));
+    cx.read(|cx| {
+        assert!(window.read(cx).has_pending_keys());
+        assert_eq!(window.read(cx).waiting_web_keys(), 1);
+    });
+    // The key that breaks the sequence is taken too; both are replayed.
+    assert!(web_key(&window, native_window, "x", Default::default(), cx));
+    settle(cx);
+    cx.read(|cx| {
+        assert!(!window.read(cx).has_pending_keys());
+        assert_eq!(window.read(cx).waiting_web_keys(), 0);
+    });
+}
+
+#[gpui::test]
+fn edit_commands_go_to_the_focused_page(cx: &mut TestAppContext) {
+    let (window, native_window) = window_with_extension(cx);
+    run(&window, native_window, "web.open", cx);
+    // Without a native page there is nothing to carry them out.
+    for name in ["copy", "editor.select-all", "editor.undo"] {
+        let execution = dispatch_product_command(&window, native_window, name, cx);
+        assert_eq!(
+            wait_for_command(execution, cx),
+            CommandOutcome::Unavailable,
+            "{name}"
+        );
+    }
+}

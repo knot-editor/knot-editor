@@ -224,7 +224,7 @@ Package web views show a WebView2 page on Windows through the shared wry code in
 stay square-cornered there. The review gate covered the Try: composite
 manually; creating a page during paint caused no problem.
 
-### 8. Focus and key routing
+### 8. Focus and key routing 🚧
 
 - Knot focus moves native first responder to and from the web view; a click
   in the page focuses its leaf.
@@ -234,6 +234,10 @@ manually; creating a page during paint caused no problem.
 - A focused web leaf handles the clipboard, select-all, and undo commands by
   sending them to the page.
 - A key that arrives while the app is already borrowed goes to the page.
+
+macOS is done in this checkpoint. The Windows and X11 key hooks need those
+platforms to compile and test, so they are checkpoint 8b; until then pages
+there get every key, and edit commands run `document.execCommand` scripts.
 
 **Implementation context:** `src/app/product/key_routing.rs` (the
 interceptor and `KeyRouter`); `knot-webview` exposes focus and a per-platform
@@ -247,6 +251,14 @@ focused (claimed keys, unclaimed keys, a broken sequence).
 inside the page, typing in a page `<input>` works, and arrow keys scroll the
 page, on macOS and smoke-checked on Windows.
 **Model:** Opus — key routing invariants.
+
+### 8b. Windows and X11 key hooks
+
+The Windows accelerator-key hook and the X11 `key-press-event` handler from
+checkpoint 8, with click-to-focus, and native paste from the edit commands.
+
+**Validation:** manual on Windows; X11 stays with D283.
+**Model:** Sonnet.
 
 ### 9. Overlays over the web view
 
