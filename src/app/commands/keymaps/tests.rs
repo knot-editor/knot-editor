@@ -28,12 +28,7 @@ fn preset_registry(platform: Platform) -> BindingRegistry {
 }
 
 #[test]
-fn every_preset_binding_is_unique_and_names_a_native_or_bundled_command() {
-    let native = inventory::iter::<crate::app::commands::declarations::CommandDescriptor>
-        .into_iter()
-        .map(|descriptor| descriptor.name)
-        .chain(presets::BUNDLED_PACKAGE_COMMANDS.iter().copied())
-        .collect::<HashSet<_>>();
+fn every_knot_preset_binding_is_unique() {
     for platform in PLATFORMS {
         let mut seen = HashSet::new();
         for binding in knot_preset(platform) {
@@ -44,13 +39,6 @@ fn every_preset_binding_is_unique_and_names_a_native_or_bundled_command() {
                 seen.insert((key.clone(), view.clone(), context.clone())),
                 "{platform:?}: {key} bound twice in {view:?} {context:?}"
             );
-            if let Some(command) = binding.command {
-                assert!(
-                    native.contains(command.name.as_ref()),
-                    "{platform:?}: {key} names unknown command {}",
-                    command.name
-                );
-            }
         }
     }
 }

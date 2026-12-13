@@ -252,6 +252,7 @@ function emptyState() {
     iconPacks: [] as Knot.IconPack[],
     iconAssociations: [] as Knot.IconAssociations[],
     keymapPresets: [] as Knot.KeymapPresetDefinition[],
+    knotKeymapPreset: null as Knot.KeymapPresetDefinition | null,
     bindings: [] as FakeBinding[],
     colors: new Map<string, Knot.ColorDefinition>(),
     statusItems: [] as FakeStatusItem[],
@@ -2550,6 +2551,11 @@ function checkedIcon(definition: Knot.IconDefinition): Knot.IconDefinition {
   return definition;
 }
 
+/** Sets the bindings `keymaps.getPreset("knot")` returns; the fake has no native preset. */
+export function setKnotKeymapPreset(bindings: Knot.KeymapPresetDefinition["bindings"]) {
+  state.knotKeymapPreset = { name: "knot", title: "Knot", bindings };
+}
+
 /** Every live keymap preset registration, in registration order. */
 export function keymapPresetDefinitions(): readonly Knot.KeymapPresetDefinition[] {
   return state.keymapPresets;
@@ -3829,9 +3835,11 @@ export const api: KnotApi = {
     },
     // Later registrations win, as in the native registry.
     getPreset: async (name) => {
-      if (name === "knot") return notFaked("keymaps.getPreset(\"knot\")")();
-      const definition = [...state.keymapPresets].reverse().find((candidate) => candidate.name === name);
-      return definition === undefined
+      if (name === "knot" && state.knotKeymapPreset === null) return notFaked("keymaps.getPreset(\"knot\")")();
+      const definition = name === "knot"
+        ? state.knotKeymapPreset
+        : [...state.keymapPresets].reverse().find((candidate) => candidate.name === name);
+      return definition === undefined || definition === null
         ? null
         : {
           name: definition.name,

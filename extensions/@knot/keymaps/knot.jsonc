@@ -1,0 +1,11 @@
+{
+  // Keymap presets derived from Knot's, for other editors' default keys.
+  "name": "@knot/keymaps",
+  "apiVersion": 1,
+  "version": "0.1.0",
+  "main": "dist/main.js",
+  "displayName": "Keymaps",
+  "description": "Keymap presets that bind other editors' default keys to Knot's commands.",
+  "author": "Knot",
+  "license": "GPL-3.0-or-later",
+}

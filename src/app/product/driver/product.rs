@@ -171,6 +171,68 @@ impl TestProduct {
         })
     }
 
+    /// Every command a binding can name: the native ones and those the
+    /// started packages registered.
+    pub fn command_names(&self, cx: &mut TestAppContext) -> std::collections::HashSet<String> {
+        cx.read(|cx| {
+            let registered = cx
+                .global::<crate::app::product::ApplicationProductCommands>()
+                .0
+                .read(cx)
+                .definitions()
+                .map(|definition| definition.name.to_string());
+            registered
+                .chain(
+                    inventory::iter::<crate::app::commands::declarations::CommandDescriptor>
+                        .into_iter()
+                        .map(|descriptor| descriptor.name.to_string()),
+                )
+                .collect()
+        })
+    }
+
+    /// Knot and every registered keymap preset, as the preset registry
+    /// returns them.
+    pub fn keymap_presets(
+        &self,
+        cx: &mut TestAppContext,
+    ) -> Vec<crate::app::commands::keymaps::KeymapPreset> {
+        cx.read(|cx| {
+            let registry = &cx
+                .global::<crate::app::commands::keymaps::ApplicationKeymapPresets>()
+                .0;
+            registry
+                .list()
+                .into_iter()
+                .filter_map(|info| registry.get(&info.name))
+                .collect()
+        })
+    }
+
+    /// The command the effective keymap runs for `key` in `view`, or
+    /// `"<unbound>"` where a binding unbinds it.
+    pub fn key_command(
+        &self,
+        key: &str,
+        view: Option<&str>,
+        cx: &mut TestAppContext,
+    ) -> Option<String> {
+        use crate::app::commands::keymaps::BindingResolution;
+        cx.read(|cx| {
+            match cx
+                .global::<crate::app::commands::keymaps::ApplicationKeymaps>()
+                .0
+                .resolve(
+                    &crate::app::keys::Keystroke::parse(key).unwrap().unparse(),
+                    view,
+                ) {
+                Some(BindingResolution::Command(command)) => Some(command.name.to_string()),
+                Some(BindingResolution::Unbound) => Some("<unbound>".into()),
+                None => None,
+            }
+        })
+    }
+
     /// Every registered language.
     pub fn languages(&self, cx: &mut TestAppContext) -> Vec<Language> {
         cx.read(|cx| {

@@ -13,5 +13,6 @@ fn main() {
         "bookmarks",
         "themes",
         "notifications",
+        "keymaps",
     ]);
 }

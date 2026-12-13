@@ -72,7 +72,7 @@ Done. `PresetRegistry::select` adds the pass-through for the platform to
 whichever preset it installs; `getPreset("knot")` stays without it
 ([commands](../architecture/commands.md#keymaps)).
 
-### 3. `@knot/keymaps` with the VS Code preset
+### 3. `@knot/keymaps` with the VS Code preset 🚧
 
 Add the package and register `vscode` ("VS Code"): Knot's bindings,
 overridden and unbound where VS Code's defaults differ for each platform.

@@ -32,26 +32,6 @@ pub(crate) const FIND_COMMAND: &str = "editor.find";
 pub(crate) const REPLACE_COMMAND: &str = "editor.replace";
 pub(crate) const FIND_NEXT_COMMAND: &str = "editor.find-next";
 pub(crate) const FIND_PREVIOUS_COMMAND: &str = "editor.find-previous";
-#[cfg(test)]
-pub(crate) const BUNDLED_PACKAGE_COMMANDS: &[&str] = &[
-    TOGGLE_EXPLORER_COMMAND,
-    TOGGLE_OUTLINE_COMMAND,
-    TOGGLE_CHANGES_COMMAND,
-    TOGGLE_BOOKMARKS_COMMAND,
-    GO_TO_LINE_COMMAND,
-    GO_TO_SYMBOL_COMMAND,
-    GO_TO_FILE_COMMAND,
-    SHOW_DIFF_COMMAND,
-    COMPARE_WITH_SAVED_COMMAND,
-    GO_TO_BUFFER_COMMAND,
-    OPEN_RECENT_COMMAND,
-    OPEN_RECENT_ALL_COMMAND,
-    SEARCH_EVERYWHERE_COMMAND,
-    FIND_COMMAND,
-    REPLACE_COMMAND,
-    FIND_NEXT_COMMAND,
-    FIND_PREVIOUS_COMMAND,
-];
 
 pub(crate) struct ApplicationKeymapPresets(pub(crate) PresetRegistry);
 

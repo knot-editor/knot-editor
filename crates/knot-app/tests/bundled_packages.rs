@@ -17,6 +17,7 @@ fn bundled_packages_load_with_product_discovery(cx: &mut TestAppContext) {
         "@knot/search",
         "@knot/welcome",
         "@knot/outline",
+        "@knot/keymaps",
         "@knot/language-c",
         "@knot/language-cpp",
         "@knot/language-css",
@@ -101,6 +102,41 @@ fn command_keywords_add_words_the_title_lacks(cx: &mut TestAppContext) {
                 !keywords[..index].contains(keyword),
                 "{title}: {keyword:?} is repeated"
             );
+        }
+    }
+}
+
+/// Every binding of every preset names a command the started product knows,
+/// and no preset binds a key twice.
+#[gpui::test]
+fn every_preset_binding_names_a_registered_command(cx: &mut TestAppContext) {
+    let product = TestProduct::start(packages(), cx);
+    let commands = product.command_names(cx);
+    let presets = product.keymap_presets(cx);
+    assert!(presets.iter().any(|preset| preset.name == "vscode"));
+    for preset in presets {
+        let mut seen = std::collections::HashSet::new();
+        for binding in preset.bindings {
+            let slot = (
+                binding.key.clone(),
+                binding.view.clone(),
+                binding.context.clone(),
+            );
+            assert!(
+                seen.insert(slot),
+                "{}: {} is bound twice",
+                preset.name,
+                binding.key
+            );
+            if let Some(command) = binding.command {
+                assert!(
+                    commands.contains(command.name.as_ref()),
+                    "{}: {} names unknown command {}",
+                    preset.name,
+                    binding.key,
+                    command.name
+                );
+            }
         }
     }
 }
