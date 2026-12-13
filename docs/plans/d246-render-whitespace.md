@@ -45,38 +45,13 @@ since their sides are ordinary editor views.
 
 ## Checkpoints
 
-### 1. Setting, color, and painting 🚧
+### 1. Setting, color, and painting ✅
 
-Deliverables: `editor.renderWhitespace` registered; `editor.whitespace` theme
-color; the marker function; painting in editor rows and block rows, with soft
-wrap and the 10,000-byte shown-row cap respected.
-
-**Implementation context:**
-- Setting: `crates/knot-model/src/settings.rs`, a `text(...)` definition next
-  to `EDITOR_LINE_NUMBERS`; a resolver in `src/app/settings.rs` beside
-  `editor_soft_wrap`.
-- Color: `crates/knot-model/src/theme.rs`, next to `EDITOR_RULER`, with dark
-  and light defaults dimmer than `editor.lineNumber`.
-- Marker function: new `crates/knot-model/src/editor/whitespace.rs`, exported
-  from `editor.rs`.
-- Painting: `src/app/editor/paint.rs`. Resolve the mode with the rulers
-  (around line 411); paint markers after the selection highlight and brackets
-  and before the text loops (around line 829), using `x_at` for rows and
-  `x_for_index_dir` for block rows, so tab expansion
-  (`src/app/editor/layout.rs`, `expand_tabs_mapped`) and wrapping need no
-  special handling.
-
-**Validation:** unit tests of the marker function: each mode, tabs vs spaces,
-whitespace-only lines, a wrapped row that starts or ends inside trailing
-whitespace, a selection that covers part of a row. An editor test in
-`src/app/editor/tests.rs` only if the paint path can be checked without a
-window; otherwise manual.
-
-**Review gate:** set `editor.renderWhitespace` to each value in settings and
-look at a file with trailing spaces and tab indentation, with soft wrap on and
-off, and in a diff tab (side by side and inline).
-
-**Model:** Sonnet.
+`editor.renderWhitespace` (`none`, `selection`, `trailing`, `all`, each
+including the previous) and the `editor.whitespace` color paint dots and
+arrows in editor and block rows. Trailing whitespace is also marked red
+(`editor.whitespace.trailing`, with a faint background). Paint is checked
+manually only.
 
 ### 2. Toggle command
 
