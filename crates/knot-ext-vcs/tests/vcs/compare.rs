@@ -705,13 +705,19 @@ fn apply_to_right_restores_the_saved_lines_in_one_undo_step_and_the_diff_refresh
         |cx| window.composite_editors(cx)[1].text.clone(),
         "one\ntwo\n".to_owned(),
     );
-    advance(cx, super::DEBOUNCE);
-    wait_until(cx, |cx| window.composite_links(cx).is_empty());
+    // The edit reaches the package at some point while waiting, so each
+    // poll moves past the debounce it may have started.
+    wait_until(cx, |cx| {
+        cx.executor().advance_clock(super::DEBOUNCE);
+        window.composite_links(cx).is_empty()
+    });
 
     run(&window, "editor.undo", cx);
     assert_eq!(window.composite_editors(cx)[1].text, edited);
-    advance(cx, super::DEBOUNCE);
-    wait_until(cx, |cx| !window.composite_links(cx).is_empty());
+    wait_until(cx, |cx| {
+        cx.executor().advance_clock(super::DEBOUNCE);
+        !window.composite_links(cx).is_empty()
+    });
 }
 
 #[gpui::test]
