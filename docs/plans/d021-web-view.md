@@ -251,22 +251,13 @@ popovers stay inside their editor and are not overlays. Elsewhere a covered
 page hides; Windows and X11 snapshots wait for D284 and D283. The review gate
 covered the palette, a context menu, a notice, and a tab drag manually.
 
-### 10. `knot://` scheme and sandbox 🚧
+### 10. `knot://` scheme and sandbox ✅
 
-- Page HTML served over `knot://` with the CSP header; `setHtml` reloads
-  through the scheme.
-- Navigation away from the page is blocked and link clicks become `onLink`
-  events; new windows are blocked.
-
-**Implementation context:** CSP construction and URL mapping go in
-`knot-model::web`; the custom protocol and navigation handlers are wired in
-`knot-webview`.
-
-**Validation:** model tests for the CSP and URL mapping; host tests for
-`onLink`.
-**Review gate:** the Try: page has a remote image (blocked), a link (reaches
-`onLink`), and a `window.open` (blocked).
-**Model:** Sonnet.
+Pages are served over `knot://` with a CSP header from `knot-model::web`;
+`setHtml` reloads through the scheme. Navigation away from the page becomes an
+`onLink` event, and new windows (including `window.open`) are denied without an
+event. The review gate covered the remote image, link, and `window.open`
+manually.
 
 ### 11. Package assets
 
