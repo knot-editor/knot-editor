@@ -274,21 +274,13 @@ through the resource providers when the URI is within a root, and anything else
 is refused. The review gate showed an image from the personal config's folder
 and blocked one outside it and one escaping with `..` manually.
 
-### 13. `network` entitlement and remote content 🚧
+### 13. `network` entitlement and remote content ✅
 
-- `Entitlement::Network` with its consent summary; `remote: true` widens the
-  CSP and requires the entitlement.
-
-**Implementation context:** `crates/knot-model/src/extensions/package.rs`
-(`Entitlement`), the consent and management surfaces that list entitlements,
-and the CSP builder from checkpoint 10. Update D222 in the roadmap to say the
-entitlement exists.
-
-**Validation:** entitlement parsing and consent tests; host test for the
-`EntitlementNotDeclared` rejection; CSP test.
-**Review gate:** the Try: page with `remote: true` shows a remote image once
-granted.
-**Model:** Sonnet.
+`remote: true` adds `https:` to a page's CSP and needs the new `network`
+entitlement, else `create` rejects with `EntitlementNotDeclared`; see
+[extension host](../architecture/extension-host.md#extension-web-views). D222
+reuses the entitlement for `fetch`. The review gate showed a remote image with
+and without `remote` manually.
 
 ### 14. Documentation
 
