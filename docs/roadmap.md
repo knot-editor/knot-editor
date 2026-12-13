@@ -13,7 +13,7 @@ Every item has the same shape:
 - **Description** says what is missing today and when it becomes worth doing,
   then what to build.
 
-The next unused ID is **D284**, and for bugs **B005**; take it for a new item and bump this line.
+The next unused ID is **D285**, and for bugs **B005**; take it for a new item and bump this line.
 
 Each section is ordered so that an item comes after the items it depends on,
 wherever the sections allow it. Items with no dependencies are ordered by
@@ -642,7 +642,19 @@ and may move into a section above when daily use asks for them.
     waiting for gpui), then fix what the GTK child view needs: bounds,
     visibility, messages, and the X11 problems in `gpui-webview`'s `linux.rs`
     (`BadWindow` abort on drop, keyboard following the pointer, hover and
-    clicks after removal). Smoke-check key routing and overlay snapshots too.
+    clicks after removal). Then route keys as macOS does, through a
+    `key-press-event` handler on the WebKitGTK widget, with click-to-focus,
+    and paint overlay snapshots from WebKitGTK's `get_snapshot`.
+
+- **D284 — Web view keys and overlays on Windows**
+  - Depends on: D021
+  - Description: On Windows a package's web page shows, but it gets every
+    key, so Knot's shortcuts do not work inside it, and gpui overlays such as
+    the palette paint under it. Do it when a Windows machine is available:
+    route keys through `KeyRouting` from WebView2's accelerator-key event as
+    the macOS monitor does, focus the leaf on a click in the page, paste
+    natively from the edit commands, and paint overlay snapshots from
+    `CapturePreview`. Smoke-check the D021 Try: composite.
 
 - **D275 — No redraw for changes that change nothing visible**
   - Depends on: none

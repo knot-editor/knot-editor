@@ -9,8 +9,9 @@ A package shows HTML in a layout member of a composite view or a layout tool
 window. The web view knows nothing of its content. It has an asynchronous
 message channel with its package, a sandbox, and access to the package's assets
 and to resource URIs under roots the package grants. Keys reach Knot's keymap
-first, and gpui overlays stay visible over it. It works on macOS and Windows. On Linux the member shows an error: Wayland
-until D273 lands, X11 until D283.
+first, and gpui overlays stay visible over it. It works on macOS. Windows
+shows pages, and its key routing and overlays wait for D284. On Linux the
+member shows an error: Wayland until D273 lands, X11 until D283.
 
 ## Design
 
@@ -244,30 +245,25 @@ run as page scripts, because sending `undo:` to WKWebView raises an
 Objective-C exception. Checked with scripted input: End, Home, forward
 delete, ⌥-arrows, arrow scrolling, the edit commands, and a broken ⌘K x
 sequence. The palette opens from the page, but the page covers most of it
-until checkpoint 9. The Windows and X11 key hooks need those
-platforms to compile and test, so they are checkpoint 8b; until then pages
-there get every key, and edit commands run `document.execCommand` scripts.
+until checkpoint 9. The Windows and X11 key hooks are deferred to roadmap
+D284 and D283; until then pages there get every key, and edit commands run
+`document.execCommand` scripts.
 
 **Implementation context:** `src/app/product/key_routing.rs` (the
 interceptor and `KeyRouter`); `knot-webview` exposes focus and a per-platform
-key hook: an `NSEvent` local monitor through wry's `WebViewExtMacOS`,
-WebView2's accelerator-key event through `WebViewExtWindows`, and a
-`key-press-event` handler on the WebKitGTK widget on X11.
+key hook: an `NSEvent` local monitor through wry's `WebViewExtMacOS`.
 
 **Validation:** routing tests at the `KeyRouting` boundary with a web leaf
 focused (claimed keys, unclaimed keys, a broken sequence).
 **Review gate:** in the Try: composite, the palette key opens the palette from
 inside the page, typing in a page `<input>` works, and arrow keys scroll the
-page, on macOS and smoke-checked on Windows.
+page, on macOS.
 **Model:** Opus — key routing invariants.
 
 ### 8b. Windows and X11 key hooks
 
-The Windows accelerator-key hook and the X11 `key-press-event` handler from
-checkpoint 8, with click-to-focus, and native paste from the edit commands.
-
-**Validation:** manual on Windows; X11 stays with D283.
-**Model:** Sonnet.
+Deferred to roadmap D284 (Windows) and D283 (X11): no Windows or Linux machine
+is available.
 
 ### 9. Overlays over the web view
 
@@ -279,14 +275,13 @@ checkpoint 8, with click-to-focus, and native paste from the edit commands.
 **Implementation context:** the overlay sources are `src/app/picker.rs`,
 `src/app/transient.rs`, `src/app/completion.rs`, `src/app/popup_menu.rs`,
 `src/app/notifications.rs`, `src/app/product/tab_drag.rs`, and popovers. The
-snapshot API lives in `knot-webview`: WKWebView `takeSnapshot`, WebView2
-`CapturePreview`, and WebKitGTK `get_snapshot`.
+snapshot API lives in `knot-webview`: WKWebView `takeSnapshot`. Windows and
+X11 snapshots are deferred to D284 and D283.
 
 **Validation:** tests that each overlay kind reports its rectangle and that
 intersection switches the leaf to its snapshot.
 **Review gate:** open the palette, a context menu, and a notice over the
-page; drag a tab across it,
-on macOS and smoke-checked on Windows.
+page; drag a tab across it, on macOS.
 **Model:** Sonnet.
 
 ### 10. `knot://` scheme and sandbox
