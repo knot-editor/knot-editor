@@ -6,7 +6,7 @@
 // document is saved. File status is pulled for every known repository and
 // painted on resources (status.ts), and each window shows the current ref
 // (ref.ts).
-import { buffers, commands, diff, documents, icons, keymaps, windows, workbench } from "knot";
+import { buffers, commands, diff, documents, icons, keymaps, platform, windows, workbench } from "knot";
 import type {
   Buffer,
   CommandContext,
@@ -23,6 +23,7 @@ import { backendContract, vcs } from "./contract.js";
 import { colorOf, contributionsOf, SHOW_HUNK, stagedFlags } from "./gutter.js";
 import { baselineText, discardEdit, hunkAt, wordHighlights } from "./hunk.js";
 import { targetLine, type Direction } from "./navigation.js";
+import { TREE_ID } from "./rows.js";
 import { createDiscovery, isGone, type Repository } from "./repositories.js";
 import { createRefs } from "./ref.js";
 import { registerChanges, TOGGLE_LAYOUT } from "./changes.js";
@@ -45,6 +46,8 @@ export const STAGE_FILE = "vcs.stageFile";
 export const UNSTAGE_FILE = "vcs.unstageFile";
 export const SHOW_CHANGES = "vcs.showChanges";
 export const DISCARD_HUNK = "vcs.discardHunk";
+export const STAGE_HUNK = "vcs.stageHunk";
+export const UNSTAGE_HUNK = "vcs.unstageHunk";
 export const COPY_HUNK = "vcs.copyHunk";
 export const CLOSE_HUNK = "vcs.closeHunk";
 
@@ -747,6 +750,21 @@ export async function start(): Promise<Disposable> {
     await buffer.applyEdits([await discardEdit(baseline, hunk, buffer)], { ifRevision: revision });
   };
 
+  /**
+   * Runs the backend's stage or unstage action on the hunk at the caret, then
+   * moves the caret to the next hunk.
+   */
+  const stageHunk = (staging: boolean) => async (context: CommandContext) => {
+    const { follow, buffer, hunk } = await hunkOf(context);
+    const [staged = false] = await stagedOf(follow, [hunk]);
+    if (staged === staging) commands.unavailable();
+    const line = Math.min(hunk.new.start, (await buffer.lineCount()) - 1);
+    const action = (await hunkActionsOf(follow, staged, line))[0];
+    if (action === undefined) commands.unavailable();
+    await commands.invoke(action.command, action.arguments);
+    await go("next")(context).catch(() => {});
+  };
+
   /** Copies the baseline's lines that the hunk replaced. */
   const copyHunk = async (context: CommandContext) => {
     const { hunk, baseline } = await hunkOf(context);
@@ -865,6 +883,16 @@ export async function start(): Promise<Disposable> {
       keywords: ["revert"],
       description: "Replace the hunk at the cursor with its version control baseline.",
     }),
+    await commands.register(STAGE_HUNK, stageHunk(true), {
+      title: "Stage Hunk",
+      when: ["!git.busy"],
+      description: "Stage the hunk at the cursor and move to the next one.",
+    }),
+    await commands.register(UNSTAGE_HUNK, stageHunk(false), {
+      title: "Unstage Hunk",
+      when: ["!git.busy"],
+      description: "Unstage the hunk at the cursor and move to the next one.",
+    }),
     await commands.register(CLOSE_HUNK, closeHunk, {
       title: "Close Hunk",
       description: "Close the hunk popup.",
@@ -894,6 +922,8 @@ export async function start(): Promise<Disposable> {
       when: ["!git.busy"],
       description: "Reset the file's staged changes to its version control baseline.",
     }),
+    await commands.registerForView(TREE_ID, STAGE_FILE, changes.stageSelected("stage")),
+    await commands.registerForView(TREE_ID, UNSTAGE_FILE, changes.stageSelected("unstage")),
     await commands.register(NEXT_HUNK, go("next"), {
       title: "Go to Next Hunk",
       description: "Move the cursor to the next hunk from the version control baseline.",
@@ -907,6 +937,15 @@ export async function start(): Promise<Disposable> {
   keymaps.bind("escape", CLOSE_HUNK, { view: "editor", context: `zone:${POPUP}` });
   keymaps.bind("alt-f5", NEXT_HUNK, { view: "editor" });
   keymaps.bind("alt-shift-f5", PREVIOUS_HUNK, { view: "editor" });
+  const mod = platform === "macos" ? "cmd" : "ctrl";
+  const editor = { view: "editor" } as const;
+  keymaps.bind(`${mod}-alt-a`, STAGE_FILE, editor);
+  keymaps.bind(`${mod}-alt-shift-a`, UNSTAGE_FILE, editor);
+  keymaps.bind(`${mod}-alt-a`, STAGE_FILE, { view: TREE_ID });
+  keymaps.bind(`${mod}-alt-shift-a`, UNSTAGE_FILE, { view: TREE_ID });
+  keymaps.bind(`${mod}-alt-z`, DISCARD_HUNK, editor);
+  keymaps.bind(platform === "macos" ? "cmd-y" : "ctrl-alt-y", STAGE_HUNK, editor);
+  keymaps.bind(platform === "macos" ? "cmd-shift-y" : "ctrl-alt-shift-y", UNSTAGE_HUNK, editor);
 
   const observation = await workbench.observe((event) => {
     if (event.type === "workspaceChanged" || event.type === "windowOpened") {

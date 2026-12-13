@@ -3,7 +3,7 @@
 // in the Changes tool window (commit.ts). A file
 // opens its diff (filediff.ts), the one tab per file whichever group lists it.
 import { commands, documents, settings, workbench, workspaces } from "knot";
-import type { CommandContext, Disposable, JsonValue, TreeItem, ViewRegistration, WindowTarget } from "knot";
+import type { CommandContext, CommandHandler, Disposable, JsonValue, TreeItem, ViewRegistration, WindowTarget } from "knot";
 import { DIFF_BASE, TOGGLE_DIFF_BASE, type Base, type FileDiffs } from "./filediff.js";
 import type { Repository } from "./repositories.js";
 import {
@@ -54,6 +54,8 @@ export type ChangesDeps = {
 export type Changes = Disposable & {
   /** The embedded tree, which the tool window lays out. */
   readonly tree: ViewRegistration;
+  /** The handler of the staging command on the Changes tree: it acts on the selected file row. */
+  readonly stageSelected: (role: "stage" | "unstage") => CommandHandler;
   /** A repository's snapshot was replaced, or the shown repositories changed (null). */
   refresh(repository: Repository | null): Promise<void>;
   /** The repositories being pulled or running an operation changed. */
@@ -162,6 +164,17 @@ export async function registerChanges(deps: ChangesDeps): Promise<Changes> {
     }
   }
 
+  /** Runs the backend's stage or unstage action on the file row selected in the tree. */
+  const stageSelected = (role: "stage" | "unstage") => async ({ target }: CommandContext) => {
+    const selected = await workbench.selectedTreeItem(target);
+    const id = selected === null ? null : parseId(selected);
+    if (id === null || id[0] !== "file") commands.unavailable();
+    const [, backend, root, group, uri] = id;
+    const action = find({ backend, root, group })?.actions.find((candidate) => candidate.role === role && candidate.on.includes("file"));
+    if (action === undefined) commands.unavailable();
+    await commands.invoke(action.command, { repository: root, group, path: uri });
+  };
+
   /** Switches the open diff the toolbar button belongs to, without writing the setting. */
   async function toggleDiffBase({ arguments: args }: CommandContext) {
     const request = requestOf(args);
@@ -195,6 +208,7 @@ export async function registerChanges(deps: ChangesDeps): Promise<Changes> {
     content: { kind: "tree", provider: { getChildren: (parentId, { window }) => children(parentId, window) } },
   });
   registrations.push(view);
+
   registrations.push(await settings.observe(LAYOUT, invalidate), await settings.observe(COMPACT_FOLDERS, invalidate));
   registrations.push(
     await commands.register(SHOW_FILE_CHANGES, showFileChanges, {
@@ -224,6 +238,7 @@ export async function registerChanges(deps: ChangesDeps): Promise<Changes> {
 
   return {
     tree: view,
+    stageSelected,
     refreshStates: invalidate,
     async refreshRefs() {
       let changed = false;

@@ -19,6 +19,7 @@ export type GroupAction = {
   readonly group?: string;
   readonly order?: number;
   readonly showOnHover?: boolean;
+  readonly role?: "stage" | "unstage";
 };
 
 /** A list of changed files the backend shows together, as file URIs. */

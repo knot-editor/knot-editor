@@ -63,6 +63,8 @@ const action = s.object({
   group: s.optional(s.string()),
   order: s.optional(s.number()),
   showOnHover: s.optional(s.boolean()),
+  /** Marks the action that stages or unstages, which the Changes tree runs from its keys. */
+  role: s.optional(s.enum(["stage", "unstage"])),
 });
 
 /**

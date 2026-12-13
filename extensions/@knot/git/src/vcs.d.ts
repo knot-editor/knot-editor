@@ -40,6 +40,7 @@ declare module "@knot/vcs" {
             group?: string;
             order?: number;
             showOnHover?: boolean;
+            role?: "stage" | "unstage";
           }[];
         }[];
       }

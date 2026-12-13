@@ -258,6 +258,14 @@ A removal's line is the one that followed the removed lines. While the
 [hunk popup](#hunk-popup) is open on the focused editor, it moves to the new
 hunk. A document without a baseline or changes leaves the caret where it is.
 
+Staging has keys in editors: `vcs.stageFile` and `vcs.unstageFile` (Mod+Alt+A
+and Mod+Alt+Shift+A, also on the file selected in the Changes tree, where the
+backend's action marked with the `stage` or `unstage` role runs),
+`vcs.discardHunk` (Mod+Alt+Z), and `vcs.stageHunk` and `vcs.unstageHunk`
+(Cmd+Y and Cmd+Shift+Y on macOS, Ctrl+Alt+Y and Ctrl+Alt+Shift+Y elsewhere).
+The hunk commands run the backend's hunk action for the hunk at the caret, then
+move the caret to the next hunk.
+
 ## Showing changes
 
 `vcs.showChanges`, titled Show Diff and bound to Cmd+D

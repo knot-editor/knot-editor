@@ -128,14 +128,15 @@ type Action = {
   readonly group?: string;
   readonly order?: number;
   readonly showOnHover?: boolean;
+  readonly role?: "stage" | "unstage";
 };
 
 const STAGE = [
-  action("Stage", "git.stage", "git.stage", ["folder", "file"], { showOnHover: true }),
+  action("Stage", "git.stage", "git.stage", ["folder", "file"], { showOnHover: true, role: "stage" }),
   action("Stage All", "git.stage", "git.stage", ["group"], { showOnHover: true }),
 ];
 const UNSTAGE = [
-  action("Unstage", "git.unstage", "git.unstage", ["folder", "file"], { showOnHover: true }),
+  action("Unstage", "git.unstage", "git.unstage", ["folder", "file"], { showOnHover: true, role: "unstage" }),
   action("Unstage All", "git.unstage", "git.unstage", ["group"], { showOnHover: true }),
 ];
 const DISCARD = [action("Discard All Changes", "git.discard", "git.discard", ["group", "folder", "file"], { showOnHover: true })];

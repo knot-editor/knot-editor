@@ -137,11 +137,17 @@ Done: see [composite views](../architecture/workbench-and-lifecycle.md#composite
 Settled in review: 24 px buttons with a 32 px hit area, 8 px from the edges
 (strip 72 px); a link's only button sits in the middle of the strip.
 
-### 4. Staging keys
+### 4. Staging keys 🚧
 
 Deliverables: the staging and discard bindings above, including the Changes
 tree binding on the selected file and Stage/Unstage Hunk moving to the next
 hunk when run from the key.
+
+Scope decision: the hunk keys run new backend-neutral `vcs.stageHunk` /
+`vcs.unstageHunk` (vcs knows the file and repository, git does not), which
+invoke the backend's hunk action and then move on; `git.stageHunk` is
+unchanged. A group action's `role` (`stage`/`unstage`) lets the tree key find
+the backend's action.
 
 Validation: integration tests in `crates/knot-ext-vcs/tests/vcs/staging.rs`
 and `changes.rs` (key stages the focused file; the tree key stages the

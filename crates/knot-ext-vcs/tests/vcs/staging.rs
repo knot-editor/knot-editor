@@ -504,3 +504,54 @@ fn stage_file_stages_an_unsaved_edit_and_an_untracked_file(cx: &mut TestAppConte
     );
     assert!(!git(directory.path(), &["ls-files", "--stage", "--", "new.txt"]).is_empty());
 }
+
+#[gpui::test]
+fn the_stage_file_keys_stage_and_unstage_the_focused_file(cx: &mut TestAppContext) {
+    let (_product, window, directory) =
+        open(&[("file.txt", BASE.as_bytes())], Some("a\nB\nc\nD\n"), cx);
+    wait_until_eq(cx, |cx| bars(&window, cx).len(), 2);
+    window.focus_document(cx);
+
+    window.press("secondary-alt-a", cx);
+    wait_until(cx, |_| {
+        cached_changes(directory.path(), "file.txt") == ["-b", "+B", "-d", "+D"]
+    });
+    window.press("secondary-alt-shift-a", cx);
+    wait_until(cx, |_| {
+        cached_changes(directory.path(), "file.txt").is_empty()
+    });
+}
+
+#[gpui::test]
+fn the_stage_file_keys_act_on_the_selected_changes_row(cx: &mut TestAppContext) {
+    let (_product, window, tree, directory) = show(|_| {}, &TREE, cx);
+    let root = directory.path();
+
+    tree.gesture("a.txt", "click", cx);
+    window.press("secondary-alt-a", cx);
+    wait_until_eq(
+        cx,
+        |_| porcelain(root),
+        "M  a.txt\nM  s.txt\n M src/b.txt\n?? new.txt\n".to_owned(),
+    );
+}
+
+#[gpui::test]
+fn the_stage_hunk_key_stages_the_hunk_and_moves_to_the_next(cx: &mut TestAppContext) {
+    let (_product, window, directory) =
+        open(&[("file.txt", BASE.as_bytes())], Some("a\nB\nc\nD\n"), cx);
+    wait_until_eq(cx, |cx| bars(&window, cx).len(), 2);
+    window.focus_document(cx);
+    window.set_view(2, 2, 0, cx);
+
+    window.press(
+        if cfg!(target_os = "macos") {
+            "secondary-y"
+        } else {
+            "ctrl-alt-y"
+        },
+        cx,
+    );
+    wait_until_eq(cx, |cx| window.editors(cx)[0].caret, 6);
+    assert_eq!(cached_changes(directory.path(), "file.txt"), ["-b", "+B"]);
+}
