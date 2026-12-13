@@ -3844,6 +3844,7 @@ export const api: KnotApi = {
               ? { name: binding.command, arguments: null }
               : { name: binding.command.name, arguments: binding.command.arguments ?? null },
             view: binding.view ?? null,
+            context: binding.context ?? null,
           })),
         };
     },

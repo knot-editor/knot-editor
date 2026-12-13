@@ -3464,10 +3464,13 @@ export async function registerKeymapPreset(definition: unknown) {
     if (entry.command === undefined) throw new TypeError("keymap preset binding requires a command or null");
     const view = entry.view ?? null;
     if (view !== null) string(view, "keymap preset binding view must be text");
+    const context = entry.context ?? null;
+    if (context !== null) string(context, "keymap preset binding context must be text");
     return {
       key: string(entry.key, "keymap preset binding key must be text"),
       command: presetCommand(entry.command),
       view,
+      context,
     };
   });
   const registration = await request("registerKeymapPreset", { name, title, bindings });

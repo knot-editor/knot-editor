@@ -4509,11 +4509,14 @@ declare module "knot" {
   /** Command name and JSON arguments, defaulting to null when omitted. */
   export interface KeybindingCommand { readonly name: string; readonly arguments?: JsonValue; }
   /** One preset binding; a null command unbinds the key. A view scope names
-   * a view kind; a binding for a kind that is not declared is skipped. */
+   * a view kind; a binding for a kind that is not declared is skipped. A
+   * context applies the binding only where the focused view has that key
+   * context. */
   export interface KeymapPresetBinding {
     readonly key: string;
     readonly command: string | KeybindingCommand | null;
     readonly view?: string | null;
+    readonly context?: string | null;
   }
   /** A named set of default bindings. Title defaults to the name. */
   export interface KeymapPresetDefinition {
@@ -4529,6 +4532,7 @@ declare module "knot" {
       readonly key: string;
       readonly command: { readonly name: string; readonly arguments: JsonValue } | null;
       readonly view: string | null;
+      readonly context: string | null;
     }[];
   }
   export interface KeymapPresetInfo { readonly name: string; readonly title: string; }
