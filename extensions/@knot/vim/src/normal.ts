@@ -364,6 +364,10 @@ export async function run(state: State, command: Command, repeating = false) {
         if (outcome.kind !== "completed") break;
       }
       break;
+    case "diff-hunk":
+      // `dp` puts the focused side's hunk into the other side; `do` obtains the other's into the focused one.
+      await commands.invoke("diff.applyToRight", { toward: command.obtain ? "focused" : "other" });
+      break;
     case "replace":
       await replaceCharacters(state, command.char, command.count);
       break;

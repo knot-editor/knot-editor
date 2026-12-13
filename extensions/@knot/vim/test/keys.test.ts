@@ -132,6 +132,11 @@ test("]c and [c move between changes, repeated by the count", () => {
   assert.deepEqual(parse("2", "[", "c").command, { kind: "change", forward: false, count: 2 });
 });
 
+test("dp and do are diff commands, and d still takes motions", () => {
+  assert.deepEqual(parse("d", "p").command, { kind: "diff-hunk", obtain: false });
+  assert.deepEqual(parse("d", "o").command, { kind: "diff-hunk", obtain: true });
+});
+
 test("gJ, gi, ga, gp, gP, and the bracket puts are commands", () => {
   assert.deepEqual(parse("3", "g", "J").command, { kind: "join", count: 3, spaces: false });
   assert.deepEqual(visual("g", "J"), { kind: "join", count: 1, spaces: false });

@@ -86,7 +86,7 @@ for the edit and revision check. Icons through `icons.define`.
 
 **Model:** Sonnet.
 
-### 2. Keys and Vim
+### 2. Keys and Vim 🚧
 
 Deliverables: Ctrl+Alt+Shift+Right / Left in the `diff` context; Vim `dp` and
 `do` running the apply commands with the direction resolved from the focused
@@ -102,8 +102,9 @@ Review gate: both keys and `dp`/`do` in a Compare with Saved tab.
 **Implementation context:** bindings next to `alt-f5` in
 `extensions/@knot/diff/src/extension.ts`. Vim: add a command kind in
 `extensions/@knot/vim/src/keys.ts` beside `change` (`]c`/`[c`), and dispatch it
-where `change` runs the diff command; the commands may take a
-`{ toward: "focused" | "other" }` argument so Vim needs no side logic.
+where `change` runs the diff command; the apply commands take a
+`{ toward: "focused" | "other" }` argument that overrides their fixed direction,
+so Vim needs no side logic (it runs `diff.applyToRight` with it).
 
 **Model:** Sonnet.
 

@@ -727,6 +727,18 @@ fn apply_to_right_takes_the_hunk_at_the_caret_of_either_side(cx: &mut TestAppCon
 }
 
 #[gpui::test]
+fn the_apply_keys_edit_the_document_side(cx: &mut TestAppContext) {
+    let (_product, window, _directory) = compare_dirty(cx);
+    window.focus_composite_editor(1, cx);
+    window.press("ctrl-alt-shift-right", cx);
+    wait_until_eq(
+        cx,
+        |cx| window.composite_editors(cx)[1].text.clone(),
+        "one\ntwo\n".to_owned(),
+    );
+}
+
+#[gpui::test]
 fn apply_to_right_takes_the_hunk_a_side_and_line_name(cx: &mut TestAppContext) {
     let (_product, window, _directory) = compare_dirty(cx);
     window.focus_composite_editor(1, cx);

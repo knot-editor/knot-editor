@@ -709,17 +709,22 @@ export async function start(): Promise<Disposable> {
   const apply = (toward: Side) => async ({ target, editor, buffer, arguments: given }: CommandContext) => {
     const diffView = [...open.values()].find((candidate) => candidate.composite.target === target.viewTarget);
     if (diffView === undefined) commands.unavailable();
+    const asked = given as { side?: unknown; line?: unknown; toward?: unknown } | null | undefined;
+    const focusedIndex = diffView.parts.findIndex((part) => part.view !== null && part.view === target.focusedView);
+    // `toward` makes the direction relative to the focused side, as in Vim's `dp` and `do`.
+    if (asked?.toward === "focused" || asked?.toward === "other") {
+      const focused = focusedIndex < 0 ? 1 : focusedIndex;
+      toward = SIDES[asked.toward === "focused" ? focused : 1 - focused]!;
+    }
     const [from, into] = toward === "modified" ? [0, 1] : [1, 0];
     if (diffView.parts[into]!.owned !== null) commands.unavailable();
     let side: Side;
     let line: number;
-    const asked = given as { side?: unknown; line?: unknown } | null | undefined;
     if (asked !== null && asked !== undefined && (asked.side === "original" || asked.side === "modified") && typeof asked.line === "number") {
       ({ side, line } = { side: asked.side, line: asked.line });
     } else {
       if (editor === null || buffer === null) commands.unavailable();
-      const index = diffView.parts.findIndex((part) => part.view !== null && part.view === target.focusedView);
-      side = SIDES[index < 0 ? 1 : index]!;
+      side = SIDES[focusedIndex < 0 ? 1 : focusedIndex]!;
       line = await buffer.lineAt((await editor.selection()).caret);
     }
     const hunk = hunkAtLine(diffView.hunks, side, line);
@@ -845,6 +850,8 @@ export async function start(): Promise<Disposable> {
   ];
   keymaps.bind("alt-f5", NEXT_HUNK, { view: "editor", context: DIFF_CONTEXT });
   keymaps.bind("alt-shift-f5", PREVIOUS_HUNK, { view: "editor", context: DIFF_CONTEXT });
+  keymaps.bind("ctrl-alt-shift-right", APPLY_TO_RIGHT, { view: "editor", context: DIFF_CONTEXT });
+  keymaps.bind("ctrl-alt-shift-left", APPLY_TO_LEFT, { view: "editor", context: DIFF_CONTEXT });
 
   // A tab closes without a notice, so each change of the tabs looks for diffs that went.
   const observation = await workbench.observe((event) => {

@@ -88,6 +88,8 @@ export type Command =
   | { readonly kind: "show-character" }
   /** `]c` and `[c`: the commands that move to the next or previous change of a diff, or of a file against version control. */
   | { readonly kind: "change"; readonly forward: boolean; readonly count: number }
+  /** `dp` (`obtain` false) and `do`: put the diff hunk at the caret into the other side, or obtain it from there. */
+  | { readonly kind: "diff-hunk"; readonly obtain: boolean }
   /** An insert command; the typed text repeats `count` times. */
   | { readonly kind: "insert"; readonly at: InsertAt; readonly count: number }
   /** `.`: repeats the last change, with `count` in place of its own. */
@@ -383,6 +385,9 @@ export function feed(pending: Pending, key: string, visual = false): Fed {
   if (key === "z") return next({ prefix: "z" });
   if (key === "f" || key === "F" || key === "t" || key === "T" || key === "'" || key === "`") {
     return next({ prefix: key });
+  }
+  if (operator === "d" && !visual && pending.operatorCount === "" && (key === "p" || key === "o")) {
+    return done({ kind: "diff-hunk", obtain: key === "o" });
   }
   if (OPERATORS.has(key)) {
     if (visual) return selection(key as Operator, false);

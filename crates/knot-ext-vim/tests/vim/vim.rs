@@ -1112,6 +1112,26 @@ fn vim_follows_both_sides_of_a_diff_and_keeps_each_sides_marks(cx: &mut TestAppC
     diff_keys(&window, 0, "` a", "one\nt‸wo\nthree\n", cx);
 }
 
+/// `do` obtains the hunk from the other side; `dp` puts it there.
+#[gpui::test]
+fn vim_dp_and_do_move_a_hunk_between_the_sides_of_a_diff(cx: &mut TestAppContext) {
+    let (_product, window, _directory) = show_diff(ENABLE, cx);
+    let modified = |cx: &mut TestAppContext| window.composite_editors(cx)[1].text.clone();
+    // `do` on the document side obtains the snapshot's lines.
+    window.focus_composite_editor(1, cx);
+    window.press_each("j d o", cx);
+    wait_until_eq(cx, |cx| modified(cx), "one\ntwo\nthree\n".to_owned());
+}
+
+#[gpui::test]
+fn vim_dp_puts_the_snapshot_hunk_into_the_document(cx: &mut TestAppContext) {
+    let (_product, window, _directory) = show_diff(ENABLE, cx);
+    let modified = |cx: &mut TestAppContext| window.composite_editors(cx)[1].text.clone();
+    window.focus_composite_editor(0, cx);
+    window.press_each("j d p", cx);
+    wait_until_eq(cx, |cx| modified(cx), "one\ntwo\nthree\n".to_owned());
+}
+
 /// Vim refuses every change in a snapshot side with `'modifiable'`'s error
 /// and never enters insert mode there, while the document side takes them.
 #[gpui::test]
