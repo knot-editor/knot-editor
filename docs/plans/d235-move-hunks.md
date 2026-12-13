@@ -108,7 +108,7 @@ so Vim needs no side logic (it runs `diff.applyToRight` with it).
 
 **Model:** Sonnet.
 
-### 3. Strip buttons 🚧
+### 3. Strip buttons ✅
 
 Deliverables: `actions` on `CompositeConnectorLink` (protocol, `knot.d.ts`,
 `ConnectorSpec`), painted and hit-tested by `ConnectorView` with the
@@ -132,6 +132,10 @@ toolbar controls dispatch a command with arguments.
 
 **Model:** Opus — new native interaction on a shared surface, with hover and
 click-safety state.
+
+Done: see [composite views](../architecture/workbench-and-lifecycle.md#composite-views).
+Settled in review: 24 px buttons with a 32 px hit area, 8 px from the edges
+(strip 72 px); a link's only button sits in the middle of the strip.
 
 ### 4. Staging keys
 
