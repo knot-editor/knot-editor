@@ -38,7 +38,7 @@ trimmed. The cursor line keeps its whitespace, as it does now.
 
 ## Checkpoints
 
-### 1. Change contributions and the `modified` value
+### 1. Change contributions and the `modified` value 🚧
 
 Deliverables: the `change` field on contributions through protocol, host, and
 buffer storage; `files.trimTrailingWhitespace` parsed into
