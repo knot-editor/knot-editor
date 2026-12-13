@@ -204,24 +204,28 @@ shares with its card. The review gate covered echo, splits, tab switches, and
 the tool window manually. Moving displays with different scale factors was not
 exercised.
 
-### 6. Linux X11 and the Wayland error
+### 6. Linux Wayland error and engine setup ✅
 
-- GTK initialized and pumped beside gpui's event loop; child views on X11, with
-  bounds, visibility, and messages as on macOS; the Wayland error painted in the member.
-- `libwebkit2gtk-4.1-dev` added to the CI and development setup.
+On Wayland a web view's member shows an error; the Xcb-to-Xlib parent handle,
+GTK initialization, the event pump, and the CI libraries are in place; see
+[workbench and lifecycle](../architecture/workbench-and-lifecycle.md). X11
+rendering is untested and moved to checkpoint 6b. The review gate covered the
+Wayland error manually.
 
-**Implementation context:** `knot-webview`'s Linux module, where the GTK pump
-is driven from a gpui foreground timer or the GLib file descriptors;
-`.github/workflows/ci.yml`; `docs/development.md`. `gpui-webview`'s
-`linux.rs` handles X11 problems it has hit: an X11 `BadWindow` abort when a
-view is dropped, the keyboard following the pointer instead of the click,
-and hover and clicks stopping after a view is removed.
+### 6b. Linux X11 rendering
 
-**Validation:** `just check` on Linux CI; a unit test for backend selection
-on Wayland.
-**Review gate:** smoke-check the Try: composite under X11 and confirm the
-error under Wayland.
-**Model:** Opus — integrating a second event loop.
+gpui 0.3.0's `x11` feature needs `zed-xim =0.3.0`, which crates.io lacks, so
+Knot builds with Wayland only. Get an X11 backend (patch `zed-xim`, go back to
+`gpui-pre`, or another route), enable it in `knot-app`, and smoke-check the
+Try: composite under X11 (run with `WAYLAND_DISPLAY` unset). Fix what the GTK
+child view needs: bounds, visibility, messages, and the X11 problems listed
+in `gpui-webview`'s `linux.rs` (`BadWindow` abort on drop, keyboard following
+the pointer, hover and clicks after removal).
+
+**Validation:** `just check`; manual under X11.
+**Review gate:** the Try: composite shows the page and echoes messages under
+X11.
+**Model:** Opus.
 
 ### 7. Windows smoke check ✅
 
