@@ -53,6 +53,23 @@ pub enum PageEvent {
     Message(String),
     /// The user clicked in the page, which now holds the keyboard.
     Clicked,
+    /// The page tried to navigate to this address; it stayed where it is.
+    Link(String),
+}
+
+/// Where and how a page is served: its document comes over a custom scheme
+/// with a content security policy, and it may not navigate anywhere else.
+#[derive(Clone, Copy, Debug)]
+pub struct Origin {
+    /// The custom scheme the engine routes to the application.
+    pub scheme: &'static str,
+    /// The address of the page's own document.
+    pub url: &'static str,
+    /// The content security policy header the document carries.
+    pub content_security_policy: &'static str,
+    /// Whether a navigation to an address is the page's own document, which
+    /// is allowed; any other becomes a [`PageEvent::Link`].
+    pub is_page: fn(&str) -> bool,
 }
 
 /// The bridge report an IPC body carries; none for a body the bridge did not
@@ -332,6 +349,7 @@ impl Page {
     /// page.
     pub fn new(
         parent: &impl HasWindowHandle,
+        origin: Origin,
         html: &str,
         on_event: impl Fn(PageEvent) + 'static,
         on_key: impl Fn(&Key) -> bool + 'static,
@@ -340,12 +358,12 @@ impl Page {
         #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
         {
             Ok(Self {
-                inner: native::Page::new(parent, html, on_event, on_key)?,
+                inner: native::Page::new(parent, origin, html, on_event, on_key)?,
             })
         }
         #[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
         {
-            let _ = (html, on_event, on_key);
+            let _ = (origin, html, on_event, on_key);
             Err(Error::Unsupported)
         }
     }

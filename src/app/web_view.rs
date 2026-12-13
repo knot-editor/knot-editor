@@ -26,8 +26,9 @@ use std::sync::Arc;
 
 use futures::channel::mpsc::UnboundedSender;
 use gpui::{prelude::*, *};
+use knot_model::web;
 use knot_protocol::{Command, CommandOutcome};
-use knot_webview::{Cover, Edit, Frame, Key, Page, PageEvent, Paint};
+use knot_webview::{Cover, Edit, Frame, Key, Origin, Page, PageEvent, Paint};
 
 use super::commands::declarations::{CommandContext, command};
 use super::commands::dispatch::ProductCommandTarget;
@@ -41,13 +42,20 @@ use knot_model::editor::commands::{
     COPY_COMMAND, CUT_COMMAND, PASTE_COMMAND, REDO_COMMAND, SELECT_ALL_COMMAND, UNDO_COMMAND,
 };
 
+/// How pages are served: over the `knot` scheme, under the model's policy.
+const ORIGIN: Origin = Origin {
+    scheme: web::SCHEME,
+    url: web::page_url(),
+    content_security_policy: web::content_security_policy(),
+    is_page: |url| web::navigation(url) == web::Navigation::Page,
+};
+
 /// What the page sends its package.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum WebEvent {
     /// A message the page posted, as JSON text.
     Message(String),
     /// A link the user followed in the page.
-    #[allow(dead_code)]
     Link(String),
 }
 
@@ -199,6 +207,11 @@ impl WebView {
                     let _ = events.unbounded_send(WebEvent::Message(message));
                 }
             }
+            PageEvent::Link(url) => {
+                if let Some(events) = &self.events {
+                    let _ = events.unbounded_send(WebEvent::Link(url));
+                }
+            }
             // The page already holds the keyboard; the leaf follows.
             PageEvent::Clicked => {
                 let Some(native) = &mut self.native else {
@@ -261,7 +274,7 @@ impl WebView {
                 })
                 .unwrap_or(false)
         };
-        match Page::new(&*window, &self.html, on_event, on_key) {
+        match Page::new(&*window, ORIGIN, &self.html, on_event, on_key) {
             Ok(page) => {
                 let (focus_in_view, focus_out_view) = (cx.weak_entity(), cx.weak_entity());
                 let focus_in = window.on_focus_in(&self.focus, cx, move |_, cx| {
@@ -736,6 +749,19 @@ mod tests {
             view.report(PageEvent::Message("2".into()), cx);
         });
         assert_eq!(receiver.try_recv().ok(), None);
+    }
+
+    #[gpui::test]
+    fn page_links_reach_the_package(cx: &mut TestAppContext) {
+        let (sender, mut receiver) = futures::channel::mpsc::unbounded();
+        let view = cx.new(|cx| WebView::new("<p>".into(), sender, cx));
+        view.update(cx, |view, cx| {
+            view.report(PageEvent::Link("https://example.com/".into()), cx);
+        });
+        assert_eq!(
+            receiver.try_recv().ok(),
+            Some(WebEvent::Link("https://example.com/".into()))
+        );
     }
 
     #[gpui::test]

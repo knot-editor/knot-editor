@@ -1,8 +1,10 @@
 //! Pages as wry child views of the window: WKWebView on macOS, WebView2 on
 //! Windows, WebKitGTK on X11.
 
+use std::borrow::Cow;
 use std::cell::Cell;
 use std::rc::Rc;
+use std::sync::{Arc, Mutex};
 
 #[cfg(target_os = "macos")]
 use objc2::rc::Retained;
@@ -13,7 +15,7 @@ use raw_window_handle::HasWindowHandle;
 use wry::WebViewExtMacOS as _;
 use wry::dpi::{LogicalPosition, LogicalSize};
 
-use crate::{BRIDGE, Edit, Error, Frame, Key, PageEvent, page_event};
+use crate::{BRIDGE, Edit, Error, Frame, Key, Origin, PageEvent, page_event};
 
 #[cfg(target_os = "linux")]
 pub(crate) use linux::pump;
@@ -298,12 +300,35 @@ mod monitor {
     }
 }
 
+/// The response to a request over the page's scheme: the document with its
+/// policy, and nothing else.
+fn respond(
+    origin: Origin,
+    html: &Mutex<String>,
+    path: &str,
+) -> wry::http::Response<Cow<'static, [u8]>> {
+    let builder = wry::http::Response::builder();
+    let response = if path == "/" || path.is_empty() {
+        let html = html.lock().unwrap_or_else(|e| e.into_inner()).clone();
+        builder
+            .header("Content-Type", "text/html; charset=utf-8")
+            .header("Content-Security-Policy", origin.content_security_policy)
+            .body(Cow::Owned(html.into_bytes()))
+    } else {
+        builder.status(404).body(Cow::Borrowed(&b""[..]))
+    };
+    response.unwrap_or_default()
+}
+
 pub(crate) struct Page {
     view: wry::WebView,
     #[cfg(target_os = "macos")]
     _monitor: Option<monitor::Monitor>,
     #[cfg(target_os = "macos")]
     delivered: monitor::Delivered,
+    origin: Origin,
+    /// The document the scheme serves.
+    html: Arc<Mutex<String>>,
     /// The frame the page shows in, or none while hidden.
     shown: Cell<Option<Frame>>,
 }
@@ -311,6 +336,7 @@ pub(crate) struct Page {
 impl Page {
     pub(crate) fn new(
         parent: &impl HasWindowHandle,
+        origin: Origin,
         html: &str,
         on_event: impl Fn(PageEvent) + 'static,
         on_key: impl Fn(&Key) -> bool + 'static,
@@ -322,8 +348,22 @@ impl Page {
         let _ = on_key;
         let on_event: Rc<dyn Fn(PageEvent)> = Rc::new(on_event);
         let reports = on_event.clone();
+        let links = on_event.clone();
+        let html = Arc::new(Mutex::new(html.to_owned()));
+        let served = html.clone();
         let view = wry::WebViewBuilder::new()
-            .with_html(html)
+            .with_custom_protocol(origin.scheme.to_owned(), move |_, request| {
+                respond(origin, &served, request.uri().path())
+            })
+            .with_url(origin.url)
+            .with_navigation_handler(move |url| {
+                let own = (origin.is_page)(&url);
+                if !own {
+                    links(PageEvent::Link(url));
+                }
+                own
+            })
+            .with_new_window_req_handler(|_, _| wry::NewWindowResponse::Deny)
             .with_initialization_script(BRIDGE)
             .with_ipc_handler(move |request| {
                 if let Some(event) = page_event(request.body()) {
@@ -352,6 +392,8 @@ impl Page {
         let _ = on_event;
         Ok(Self {
             view,
+            origin,
+            html,
             #[cfg(target_os = "macos")]
             _monitor,
             #[cfg(target_os = "macos")]
@@ -446,7 +488,8 @@ impl Page {
     }
 
     pub(crate) fn load_html(&self, html: &str) {
-        if let Err(error) = self.view.load_html(html) {
+        *self.html.lock().unwrap_or_else(|e| e.into_inner()) = html.to_owned();
+        if let Err(error) = self.view.load_url(self.origin.url) {
             tracing::warn!(%error, "web view could not load its page");
         }
     }
@@ -522,5 +565,30 @@ impl Page {
         layer.setCornerRadius(radius);
         layer.setMaskedCorners(mask);
         layer.setMasksToBounds(radius > 0.);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const ORIGIN: Origin = Origin {
+        scheme: "knot",
+        url: "knot://page/",
+        content_security_policy: "default-src knot:",
+        is_page: |url| url == "knot://page/",
+    };
+
+    #[test]
+    fn the_document_carries_its_policy_and_other_paths_are_missing() {
+        let html = Mutex::new("<p>hi".to_owned());
+        let page = respond(ORIGIN, &html, "/");
+        assert_eq!(page.status(), 200);
+        assert_eq!(
+            page.headers()["content-security-policy"],
+            "default-src knot:"
+        );
+        assert_eq!(page.body().as_ref(), b"<p>hi");
+        assert_eq!(respond(ORIGIN, &html, "/other").status(), 404);
     }
 }

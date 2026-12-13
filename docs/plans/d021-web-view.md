@@ -251,7 +251,7 @@ popovers stay inside their editor and are not overlays. Elsewhere a covered
 page hides; Windows and X11 snapshots wait for D284 and D283. The review gate
 covered the palette, a context menu, a notice, and a tab drag manually.
 
-### 10. `knot://` scheme and sandbox
+### 10. `knot://` scheme and sandbox 🚧
 
 - Page HTML served over `knot://` with the CSP header; `setHtml` reloads
   through the scheme.
