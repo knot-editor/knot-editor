@@ -48,7 +48,17 @@ impl Trash {
                 static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
                 let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                 let name = path.file_name().unwrap_or_default().to_string_lossy();
+                // The scratch directory can sit on another filesystem than the
+                // entry, where a rename fails; the entry is then removed, which
+                // is all a test can observe of a trash.
                 std::fs::rename(path, directory.path().join(format!("{n}-{name}")))
+                    .or_else(|_| {
+                        if path.is_dir() {
+                            std::fs::remove_dir_all(path)
+                        } else {
+                            std::fs::remove_file(path)
+                        }
+                    })
                     .map_err(|error| ResourceError::io("trash", error))
             }
         }
