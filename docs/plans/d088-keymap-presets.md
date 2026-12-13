@@ -92,7 +92,7 @@ Done. gpui reports a lone modifier release as a `shift`/`control`/`alt`/
 waits 400 ms after a tap and never delivers one natively
 ([commands](../architecture/commands.md#keymaps)). Tried on macOS only.
 
-### 6. IntelliJ preset
+### 6. IntelliJ preset 🚧
 
 Register `intellij` ("IntelliJ IDEA") in `@knot/keymaps`: Knot's bindings,
 overridden and unbound where IntelliJ's default keymap (macOS keymap on

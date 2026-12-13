@@ -82,6 +82,7 @@ test("starting registers the vscode preset derived from the Knot preset", async 
   ]);
   await start();
   assert.deepEqual(await keymaps.listPresets(), [
+    { name: "intellij", title: "IntelliJ IDEA" },
     { name: "knot", title: "Knot" },
     { name: "vscode", title: "VS Code" },
   ]);
@@ -110,7 +111,7 @@ test("selecting a preset sets the setting, marks the current one, and survives a
   assert.equal(await settings.get(PRESET), "vscode");
   const [prompt] = host.prompts();
   const items = (prompt?.options as { items: { id: string; selected: boolean }[] }).items;
-  assert.deepEqual(items.map((item) => [item.id, item.selected]), [["knot", true], ["vscode", false]]);
+  assert.deepEqual(items.map((item) => [item.id, item.selected]), [["intellij", false], ["knot", true], ["vscode", false]]);
   assert.deepEqual(host.record(RECORD_KEY), { preset: "vscode" });
 
   await restart();

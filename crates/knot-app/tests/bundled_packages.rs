@@ -114,6 +114,7 @@ fn every_preset_binding_names_a_registered_command(cx: &mut TestAppContext) {
     let commands = product.command_names(cx);
     let presets = product.keymap_presets(cx);
     assert!(presets.iter().any(|preset| preset.name == "vscode"));
+    assert!(presets.iter().any(|preset| preset.name == "intellij"));
     for preset in presets {
         let mut seen = std::collections::HashSet::new();
         for binding in preset.bindings {
