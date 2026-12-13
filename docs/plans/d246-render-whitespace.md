@@ -45,7 +45,7 @@ since their sides are ordinary editor views.
 
 ## Checkpoints
 
-### 1. Setting, color, and painting
+### 1. Setting, color, and painting 🚧
 
 Deliverables: `editor.renderWhitespace` registered; `editor.whitespace` theme
 color; the marker function; painting in editor rows and block rows, with soft

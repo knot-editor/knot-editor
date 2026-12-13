@@ -241,6 +241,12 @@ impl EditorView {
         })
     }
 
+    /// Which whitespace the view marks.
+    pub(crate) fn render_whitespace(&self, cx: &App) -> knot_model::editor::RenderWhitespace {
+        let scope = self.editor.read(cx).settings_scope(self.model.read(cx), cx);
+        settings::editor_render_whitespace(&scope, cx)
+    }
+
     /// Where the guide of `column` is, from the text area's left edge, with
     /// the text scrolled `scroll_x` pixels.
     pub(super) fn ruler_x(&self, column: usize, scroll_x: f32) -> Pixels {

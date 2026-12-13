@@ -27,6 +27,7 @@ mod recording;
 mod rows;
 mod save_hygiene;
 mod text;
+mod whitespace;
 mod wrap;
 pub mod zones;
 
@@ -38,6 +39,9 @@ pub use paste::PasteRequest;
 pub use recording::RecordedCommand;
 pub use rows::{DecorationFill, Row, SHOWN_LINE_LEN, decoration_fills};
 pub use text::*;
+pub use whitespace::{
+    RenderWhitespace, WhitespaceKind, trailing_whitespace_start, whitespace_marks,
+};
 pub use wrap::{
     Block, BlockLine, BlockRow, WrapWidth, cells_before, index_at_cells, index_at_or_before_cells,
 };

@@ -522,6 +522,10 @@ declare module "knot" {
      * numbers other lines by their distance from the cursor's line. Native
      * default "on"; other text means "on". */
     "editor.lineNumbers": "on" | "off" | "relative";
+    /** Which spaces and tabs editors mark with dots and arrows: "none",
+     * "selection", "trailing" (plus the selection), or "all". Native default
+     * "none"; other text means "none". */
+    "editor.renderWhitespace": "none" | "selection" | "trailing" | "all";
     /** Whether the gutter has a fold lane. Native default true. */
     "editor.folding": boolean;
     /** How many lines revealing above or below a hidden fold shows, at least
@@ -831,6 +835,8 @@ declare module "knot" {
     readonly "editor.selection"?: string;
     /** Background of the other occurrences of the selected text. */
     readonly "editor.selectionHighlight"?: string;
+    /** The dots and arrows that mark spaces and tabs. */
+    readonly "editor.whitespace"?: string;
     /** Background of the occurrences of the word at the cursor. */
     readonly "editor.wordHighlight"?: string;
     /** Errors and failures. */

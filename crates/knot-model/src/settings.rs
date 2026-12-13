@@ -52,6 +52,8 @@ pub const EDITOR_RULERS: &str = "editor.rulers";
 pub const EDITOR_SCROLL_BEYOND_LAST_LINE: &str = "editor.scrollBeyondLastLine";
 /// Line numbers in the editor gutter: `on`, `off`, or `relative`.
 pub const EDITOR_LINE_NUMBERS: &str = "editor.lineNumbers";
+/// Which spaces and tabs editors mark: `none`, `selection`, `trailing`, or `all`.
+pub const EDITOR_RENDER_WHITESPACE: &str = "editor.renderWhitespace";
 /// Whether the editor gutter has a fold lane.
 pub const EDITOR_FOLDING: &str = "editor.folding";
 /// How many lines revealing above or below a hidden fold shows.
@@ -418,6 +420,11 @@ fn native_definitions() -> Vec<SettingDefinition> {
             EDITOR_LINE_NUMBERS,
             "on",
             "Line numbers in the editor gutter: \"on\", \"off\", or \"relative\" to number lines by their distance from the cursor",
+        ),
+        text(
+            EDITOR_RENDER_WHITESPACE,
+            "none",
+            "Which spaces and tabs editors mark with dots and arrows: \"none\", \"selection\", \"trailing\" (plus the selection), or \"all\"",
         ),
         SettingDefinition {
             key: EDITOR_FOLDING.into(),

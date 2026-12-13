@@ -36,6 +36,7 @@ values take effect.
 | `editor.rulers` | integers | `[]` | Any | native | Columns where editors draw a vertical guide behind the text; a layout editor member's `rulers` replace it. |
 | `editor.scrollBeyondLastLine` | boolean | `true` | Any | native | Scroll until the last line is the first one visible; off stops with the last line at the bottom edge. |
 | `editor.lineNumbers` | string: `on`, `off`, `relative` | `"on"` | Any; other text means `on` | native | Line numbers in the editor gutter; `relative` numbers lines by distance from the cursor. |
+| `editor.renderWhitespace` | string: `none`, `selection`, `trailing`, `all` | `"none"` | Any; other text means `none` | native | Marks spaces as dots and tabs as arrows: `selection` inside the selection, `trailing` also at line ends, `all` everywhere. |
 | `editor.folding` | boolean | `true` | Any | native | Show the fold lane in the editor gutter. |
 | `editor.foldRevealLines` | integer | `20` | Any; at least 1 | native | Lines that revealing above or below a hidden fold shows. |
 | `editor.showFoldingControls` | string: `mouseover`, `always` | `"mouseover"` | Any; other text means `mouseover` | native | When the fold lane shows chevrons on foldable lines; collapsed folds always show one. |

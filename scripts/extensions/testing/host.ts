@@ -2501,7 +2501,7 @@ export const NATIVE_COLOR_KEYS: readonly string[] = [
   "diff.added.inline", "diff.modified", "diff.modified.background", "diff.removed", "diff.removed.background",
   "diff.removed.inline", "dropTarget.background", "editor.background", "editor.bar.background", "editor.bar.border", "editor.bracketMatch", "editor.cursor", "editor.findMatch", "editor.findMatchCurrent", "editor.findScope", "editor.foldPlaceholder", "editor.foreground", "editor.generated.detail", "editor.generated.heading",
   "editor.gutter.background", "editor.lineHighlight", "editor.lineNumber", "editor.lineNumber.active",
-  "editor.markedText", "editor.ruler", "editor.selection", "editor.selectionHighlight", "editor.wordHighlight", "error", "icon", "info", "input.background", "input.border", "input.focused.border", "keycap.background", "keycap.border", "keycap.foreground", "list.count.background", "list.group.foreground",
+  "editor.markedText", "editor.ruler", "editor.selection", "editor.selectionHighlight", "editor.whitespace", "editor.wordHighlight", "error", "icon", "info", "input.background", "input.border", "input.focused.border", "keycap.background", "keycap.border", "keycap.foreground", "list.count.background", "list.group.foreground",
   "list.header.background", "list.hover.background", "list.match.foreground", "list.selected.background", "list.selected.foreground", "list.selected.inactive.background",
   "notification.background", "notification.border", "notification.description.foreground", "notification.error", "notification.foreground", "notification.info", "notification.warning",
   "popover.background", "popover.border",

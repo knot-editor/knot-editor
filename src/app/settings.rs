@@ -173,6 +173,19 @@ pub(crate) fn editor_soft_wrap(context: &SettingsScope, cx: &App) -> bool {
         .expect("editor.softWrap is a native boolean setting")
 }
 
+/// Which whitespace an editor in `context` marks.
+pub(crate) fn editor_render_whitespace(
+    context: &SettingsScope,
+    cx: &App,
+) -> knot_model::editor::RenderWhitespace {
+    resolve(EDITOR_RENDER_WHITESPACE, context, cx, |value| {
+        value
+            .as_str()
+            .map(knot_model::editor::RenderWhitespace::parse)
+    })
+    .unwrap_or_default()
+}
+
 /// The columns an editor in `context` draws a vertical guide at.
 pub(crate) fn editor_rulers(context: &SettingsScope, cx: &App) -> Vec<usize> {
     resolve(EDITOR_RULERS, context, cx, |value| {

@@ -185,7 +185,13 @@ impl EditorView {
     }
 
     /// The text, runs, and band of block row `index`.
-    pub(super) fn block_paint(&self, index: usize, row: &BlockRow, theme: &Theme) -> BlockPaint {
+    pub(super) fn block_paint(
+        &self,
+        index: usize,
+        row: &BlockRow,
+        theme: &Theme,
+        whitespace: RenderWhitespace,
+    ) -> BlockPaint {
         let line = row.block_line;
         let text = line.text[row.range.clone()].to_owned();
         let spans: Vec<HighlightSpan> = line
@@ -210,9 +216,25 @@ impl EditorView {
                 )
             })
             .collect();
+        let whitespace = whitespace_marks(
+            &text,
+            &row.range,
+            trailing_whitespace_start(&line.text),
+            None,
+            whitespace,
+        )
+        .into_iter()
+        .map(|(range, kind)| {
+            (
+                range.start - row.range.start..range.end - row.range.start,
+                kind,
+            )
+        })
+        .collect();
         BlockPaint {
             index,
             marks,
+            whitespace,
             runs: runs_for(&text, &[spans.as_slice()], theme, &self.font),
             text,
             indent: row.indent,

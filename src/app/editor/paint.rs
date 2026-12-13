@@ -463,6 +463,10 @@ impl Element for EditorElement {
             let mut vis: Vec<PaintRow> = Vec::new();
             let mut blocks: Vec<BlockPaint> = Vec::new();
             let mut gaps: Vec<GapPaint> = Vec::new();
+            let whitespace = view.render_whitespace(cx);
+            let selected = editor.selection_range();
+            // The trailing whitespace start of the last line measured.
+            let mut trailing: Option<(usize, usize)> = None;
             for index in rows.clone() {
                 if let Some(lines) = editor.wrap().gap_row(index) {
                     gaps.push(GapPaint {
@@ -474,7 +478,7 @@ impl Element for EditorElement {
                 }
                 // Block rows belong to no line: they paint apart from the text.
                 if let Some(block) = editor.wrap().block_row(index) {
-                    blocks.push(view.block_paint(index, &block, theme));
+                    blocks.push(view.block_paint(index, &block, theme, whitespace));
                     continue;
                 }
                 if editor.wrap().zone_row(index).is_some() {
@@ -482,7 +486,26 @@ impl Element for EditorElement {
                 }
                 let row = editor.shown_row(model, index);
                 let text = row_text(model, &row);
+                let marks = if whitespace == RenderWhitespace::None {
+                    Vec::new()
+                } else {
+                    let trailing_start = match trailing {
+                        Some((line, start)) if line == row.line => start,
+                        _ => {
+                            let range = model.line_range(row.line);
+                            let start = trailing_whitespace_start(&model.read(range));
+                            trailing = Some((row.line, start));
+                            start
+                        }
+                    };
+                    let selection = selected.and_then(|(start, end)| {
+                        let (begins, ends) = row.span(start, end)?;
+                        Some(begins.unwrap_or(row.range.start)..ends.unwrap_or(row.range.end))
+                    });
+                    whitespace_marks(&text, &row.range, trailing_start, selection, whitespace)
+                };
                 vis.push(PaintRow {
+                    marks,
                     runs: view.row_runs(editor, row.line, row.range.clone(), &text, cx),
                     text,
                     folded: row.last && editor.is_fold_start(row.line),
@@ -606,6 +629,7 @@ impl Element for EditorElement {
                     bracket_match: theme.paint_color(color::EDITOR_BRACKET_MATCH),
                     line_highlight: theme.paint_color(color::EDITOR_LINE_HIGHLIGHT),
                     ruler: theme.paint_color(color::EDITOR_RULER),
+                    whitespace: theme.paint_color(color::EDITOR_WHITESPACE),
                     fold_placeholder: theme.paint_color(color::EDITOR_FOLD_PLACEHOLDER),
                     scrollbar: theme.paint_color(color::SCROLLBAR_THUMB),
                 },
@@ -824,6 +848,55 @@ impl Element for EditorElement {
                     size: size(hi - lo, line_height),
                 };
                 window.paint_quad(fill(rect, colors.bracket_match));
+            }
+
+            // Whitespace markers, behind the text: a dot centered in each
+            // space's cell and an arrow centered in each tab's width.
+            if blocks.iter().any(|b| !b.whitespace.is_empty())
+                || shaped.iter().any(|(row, ..)| !row.marks.is_empty())
+            {
+                let glyph = |window: &mut Window, text: &'static str| {
+                    let run = TextRun {
+                        len: text.len(),
+                        font: base_font.clone(),
+                        color: colors.whitespace,
+                        background_color: None,
+                        underline: None,
+                        strikethrough: None,
+                    };
+                    window
+                        .text_system()
+                        .shape_line(text.into(), font_size, &[run], None)
+                };
+                let dot = glyph(window, "·");
+                let arrow = glyph(window, "→");
+                let mut mark = |window: &mut Window,
+                                kind: WhitespaceKind,
+                                x0: Pixels,
+                                x1: Pixels,
+                                row: usize| {
+                    let glyph = match kind {
+                        WhitespaceKind::Space => &dot,
+                        WhitespaceKind::Tab => &arrow,
+                    };
+                    let origin = point(bounds.origin.x + (x0 + x1 - glyph.width) / 2., top(row));
+                    let _ = glyph.paint(origin, line_height, TextAlign::Left, None, window, cx);
+                };
+                for (row, s, x_off) in &shaped {
+                    for (range, kind) in &row.marks {
+                        let x0 = *x_off + x_at(row, s, range.start);
+                        let x1 = *x_off + x_at(row, s, range.end);
+                        mark(window, *kind, x0, x1, row.row.index);
+                    }
+                }
+                for (block, (_, s, x_off)) in blocks.iter().zip(&block_text) {
+                    let Some(s) = s else { continue };
+                    for (range, kind) in &block.whitespace {
+                        let x0 = *x_off + x_for_index_dir(s, range.start, &block.text, tab_size);
+                        let x1 = *x_off + x_for_index_dir(s, range.end, &block.text, tab_size);
+                        mark(window, *kind, x0, x1, block.index);
+                    }
+                }
             }
 
             for (index, s, x_off) in &block_text {
@@ -1222,6 +1295,8 @@ pub(super) type EditorPaintState = (
 /// One visible row's text and runs, copied out for one paint.
 pub(super) struct PaintRow {
     row: Row,
+    /// The whitespace characters to mark, as byte ranges of the line.
+    marks: Vec<(Range<usize>, WhitespaceKind)>,
     text: String,
     runs: Vec<TextRun>,
     /// Whether the row ends the first line of a collapsed fold.
@@ -1239,6 +1314,8 @@ pub(super) struct BlockPaint {
     pub(super) band: Option<Hsla>,
     /// The colored backgrounds behind parts of the text, as byte ranges of it.
     pub(super) marks: Vec<(Range<usize>, Hsla)>,
+    /// The whitespace characters to mark, as byte ranges of the text.
+    pub(super) whitespace: Vec<(Range<usize>, WhitespaceKind)>,
 }
 
 /// Pointer regions inserted before paint: the text area and each visible
@@ -1276,6 +1353,7 @@ pub(super) struct PaintColors {
     bracket_match: Hsla,
     line_highlight: Hsla,
     ruler: Hsla,
+    whitespace: Hsla,
     fold_placeholder: Hsla,
     scrollbar: Hsla,
 }
