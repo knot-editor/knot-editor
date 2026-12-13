@@ -17,6 +17,16 @@ pub enum RenderWhitespace {
 }
 
 impl RenderWhitespace {
+    /// The setting value that names this mode.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::None => "none",
+            Self::Selection => "selection",
+            Self::Trailing => "trailing",
+            Self::All => "all",
+        }
+    }
+
     /// The mode a setting value names; unknown values mark nothing.
     pub fn parse(value: &str) -> Self {
         match value {

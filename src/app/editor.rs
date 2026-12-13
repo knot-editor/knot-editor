@@ -345,6 +345,9 @@ impl Editor {
                 EditorEffect::SetDocumentSoftWrap { document, wrap } => {
                     settings::set_document_soft_wrap(document, wrap, cx);
                 }
+                EditorEffect::SetDocumentRenderWhitespace { document, mode } => {
+                    settings::set_document_render_whitespace(document, mode, cx);
+                }
                 EditorEffect::SetDocumentInsertSpaces { document, spaces } => {
                     settings::set_document_insert_spaces(document, spaces, cx);
                     crate::app::application_observation::changed(cx);
@@ -1074,6 +1077,7 @@ fn editor_settings(kind: &str, model: &BufferModel, cx: &App) -> EditorSettings 
         auto_closing_brackets: settings::editor_auto_closing_brackets(&scope, cx),
         auto_surround: settings::editor_auto_surround(&scope, cx),
         soft_wrap: settings::editor_soft_wrap(&scope, cx),
+        render_whitespace: settings::editor_render_whitespace(&scope, cx),
         scroll_beyond_last_line: settings::editor_scroll_beyond_last_line(&scope, cx),
         trim_trailing_whitespace: settings::files_trim_trailing_whitespace(&scope, cx),
         insert_final_newline: settings::files_insert_final_newline(&scope, cx),

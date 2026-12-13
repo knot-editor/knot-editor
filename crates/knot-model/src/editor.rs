@@ -84,6 +84,8 @@ pub struct EditorSettings {
     pub auto_surround: bool,
     /// Whether long lines wrap.
     pub soft_wrap: bool,
+    /// Which whitespace the editor marks.
+    pub render_whitespace: RenderWhitespace,
     /// Whether scrolling may continue until the last row is the first visible one.
     pub scroll_beyond_last_line: bool,
     /// Whether a save trims trailing whitespace.
@@ -106,6 +108,7 @@ impl Default for EditorSettings {
             auto_closing_brackets: true,
             auto_surround: true,
             soft_wrap: false,
+            render_whitespace: RenderWhitespace::None,
             scroll_beyond_last_line: true,
             trim_trailing_whitespace: true,
             insert_final_newline: true,
@@ -123,6 +126,11 @@ pub enum EditorEffect {
     WriteClipboard(String),
     /// Give `document` its own `editor.softWrap` value.
     SetDocumentSoftWrap { document: uuid::Uuid, wrap: bool },
+    /// Give `document` its own `editor.renderWhitespace` value.
+    SetDocumentRenderWhitespace {
+        document: uuid::Uuid,
+        mode: RenderWhitespace,
+    },
     /// Give `document` its own `editor.insertSpaces` value.
     SetDocumentInsertSpaces { document: uuid::Uuid, spaces: bool },
     /// Drop `document`'s own indentation values and detect them again from

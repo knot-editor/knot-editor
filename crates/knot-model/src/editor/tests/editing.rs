@@ -632,6 +632,30 @@ fn soft_wrap_and_indentation_commands_leave_their_settings_to_the_owner() {
 }
 
 #[test]
+fn toggle_render_whitespace_writes_the_opposite_for_the_document() {
+    let document = uuid::Uuid::new_v4();
+    let run = |mode| {
+        let mut buffer = BufferModel::from_text("a");
+        buffer.set_document(document);
+        let mut f = Fixture::over(
+            buffer,
+            EditorSettings {
+                render_whitespace: mode,
+                ..EditorSettings::default()
+            },
+        );
+        assert!(f.run("editor.toggle-render-whitespace"));
+        f.editor.take_effects()
+    };
+    let set = |mode| [EditorEffect::SetDocumentRenderWhitespace { document, mode }];
+    assert_eq!(run(RenderWhitespace::None), set(RenderWhitespace::All));
+    assert_eq!(run(RenderWhitespace::Trailing), set(RenderWhitespace::None));
+    assert_eq!(run(RenderWhitespace::All), set(RenderWhitespace::None));
+    let mut f = Fixture::new("a");
+    assert!(!f.run("editor.toggle-render-whitespace"));
+}
+
+#[test]
 fn contribution_projection_indexes_multiline_ranges() {
     let model = BufferModel::from_text("aa\nbbbb\ncc");
     let (decorations, gutters, _, actions) = project_contributions(

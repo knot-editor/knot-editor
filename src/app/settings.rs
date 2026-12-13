@@ -84,6 +84,26 @@ pub(crate) fn set_document_soft_wrap(document: uuid::Uuid, wrap: bool, cx: &mut 
         .expect("editor.softWrap is a native boolean setting");
 }
 
+/// Write a document's own `editor.renderWhitespace` value, which beats
+/// language and global values.
+pub(crate) fn set_document_render_whitespace(
+    document: uuid::Uuid,
+    mode: knot_model::editor::RenderWhitespace,
+    cx: &mut App,
+) {
+    cx.default_global::<ApplicationSettings>()
+        .0
+        .set(
+            EDITOR_RENDER_WHITESPACE,
+            Value::from(mode.name()),
+            SettingsScope {
+                document: Some(document.to_string()),
+                ..Default::default()
+            },
+        )
+        .expect("editor.renderWhitespace is a native text setting");
+}
+
 /// Drop a document's own indentation values, so its style and size follow the
 /// language and global settings again.
 pub(crate) fn reset_document_indentation(document: uuid::Uuid, cx: &mut App) {

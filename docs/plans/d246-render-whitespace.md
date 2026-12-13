@@ -53,7 +53,7 @@ arrows in editor and block rows. Trailing whitespace is also marked red
 (`editor.whitespace.trailing`, with a faint background). Paint is checked
 manually only.
 
-### 2. Toggle command
+### 2. Toggle command 🚧
 
 Deliverables: `editor.toggle-render-whitespace` with its effect and a
 document-scoped setting write.

@@ -70,6 +70,7 @@ pub const JUMP_TO_MATCHING_BRACKET_COMMAND: &str = "editor.jump-to-matching-brac
 pub const TOGGLE_LINE_COMMENT_COMMAND: &str = "editor.toggle-line-comment";
 pub const TOGGLE_BLOCK_COMMENT_COMMAND: &str = "editor.toggle-block-comment";
 pub const TOGGLE_SOFT_WRAP_COMMAND: &str = "editor.toggle-soft-wrap";
+pub const TOGGLE_RENDER_WHITESPACE_COMMAND: &str = "editor.toggle-render-whitespace";
 pub const FOLD_COMMAND: &str = "editor.fold";
 pub const UNFOLD_COMMAND: &str = "editor.unfold";
 pub const TOGGLE_FOLD_COMMAND: &str = "editor.toggle-fold";

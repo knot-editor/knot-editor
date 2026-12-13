@@ -125,6 +125,9 @@ impl EditorState {
                 return true;
             }
             commands::TOGGLE_SOFT_WRAP_COMMAND => return self.toggle_soft_wrap(buffer),
+            commands::TOGGLE_RENDER_WHITESPACE_COMMAND => {
+                return self.toggle_render_whitespace(buffer);
+            }
             commands::FOLD_COMMAND => {
                 self.fold_at_caret(buffer);
                 return true;
@@ -359,6 +362,22 @@ impl EditorState {
             document,
             wrap: !self.settings.soft_wrap,
         });
+        true
+    }
+
+    /// Write `all` for this view's document when it renders no whitespace,
+    /// and `none` otherwise. Unavailable without a document.
+    fn toggle_render_whitespace(&mut self, buffer: &BufferModel) -> bool {
+        let Some(document) = buffer.document() else {
+            return false;
+        };
+        let mode = if self.settings.render_whitespace == RenderWhitespace::None {
+            RenderWhitespace::All
+        } else {
+            RenderWhitespace::None
+        };
+        self.effects
+            .push(EditorEffect::SetDocumentRenderWhitespace { document, mode });
         true
     }
 

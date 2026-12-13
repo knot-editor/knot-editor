@@ -72,6 +72,7 @@ fn claim_editor(command: &Command, target: &ProductCommandTarget, cx: &App) -> b
 #[command(knot_model::editor::commands::TOGGLE_LINE_COMMENT_COMMAND, title = "Toggle Line Comment", keywords = ["comment out", "uncomment"], description = "Comment or uncomment the selected lines.", participant = Editor)]
 #[command(knot_model::editor::commands::TOGGLE_BLOCK_COMMENT_COMMAND, title = "Toggle Block Comment", keywords = ["comment out", "uncomment"], description = "Wrap the selection in a block comment, or unwrap it.", participant = Editor)]
 #[command(knot_model::editor::commands::TOGGLE_SOFT_WRAP_COMMAND, title = "Toggle Soft Wrap", keywords = ["word wrap"], description = "Wrap the document's long lines at the window's width, or stop wrapping them.", participant = Editor)]
+#[command(knot_model::editor::commands::TOGGLE_RENDER_WHITESPACE_COMMAND, title = "Toggle Render Whitespace", keywords = ["invisibles", "show whitespace"], description = "Show the document's spaces and tabs as marks, or hide them.", participant = Editor)]
 #[command(knot_model::editor::commands::FOLD_COMMAND, title = "Fold", description = "Collapse the region at the cursor's line.", participant = Editor)]
 #[command(knot_model::editor::commands::UNFOLD_COMMAND, title = "Unfold", description = "Expand the fold on the cursor's line.", participant = Editor)]
 #[command(knot_model::editor::commands::TOGGLE_FOLD_COMMAND, title = "Toggle Fold", description = "Collapse the region at the cursor's line, or expand its fold.", participant = Editor)]

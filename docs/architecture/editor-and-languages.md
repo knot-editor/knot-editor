@@ -95,6 +95,13 @@ resolved value scoped to the view's document, so every view of the document
 follows and the value ends with it; a view without a document reports the
 command unavailable.
 
+With `editor.renderWhitespace` (`none`, `selection`, `trailing`, `all`, each
+showing what the previous one shows) a view paints dimmed marks over the spaces
+and tabs of its rows, trailing ones in red, in the `editor.whitespace` colors;
+the model picks the marked characters per row and the text's shaping does not
+change. Toggle Render Whitespace writes `all` when the resolved value is `none`
+and `none` otherwise, scoped to the view's document like Toggle Soft Wrap.
+
 Without wrapping, a line longer than 10,000 bytes (`SHOWN_LINE_LEN`) shows only
 its first 10,000, as VS Code stops rendering a line; soft wrap shows the rest.
 The cap applies to the row a view shows (`EditorState::shown_row`), so
