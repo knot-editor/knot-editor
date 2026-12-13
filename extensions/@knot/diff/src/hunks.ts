@@ -2,6 +2,7 @@
 // wedges on each side, the strip between them, and the scroll map.
 import type {
   Buffer,
+  ByteRange,
   CompositeConnectorLink,
   CompositeScrollLink,
   DiffHunk,
@@ -186,4 +187,49 @@ export function foldOverlapsHunk(hunks: readonly DiffHunk[], side: Side, fold: F
     const lines = linesOf(hunk, side);
     return fold.start < lines.end && lines.start <= fold.end;
   });
+}
+
+/** The lines of `text`, each with its terminator; hunks index these lines. */
+const splitLines = (text: string): string[] => text.match(/[^\n]*\n|[^\n]+$/g) ?? [];
+
+/** The UTF-8 length of `text`. */
+const byteLength = (text: string) =>
+  [...text].reduce((bytes, char) => {
+    const code = char.codePointAt(0)!;
+    return bytes + (code < 0x80 ? 1 : code < 0x800 ? 2 : code < 0x10000 ? 3 : 4);
+  }, 0);
+
+/**
+ * The hunk containing `line` of `side`, else the empty range at that line (a
+ * pure insertion or removal), else null.
+ */
+export function hunkAtLine(hunks: readonly DiffHunk[], side: Side, line: number): DiffHunk | null {
+  const inside = hunks.find((hunk) => linesOf(hunk, side).start <= line && line < linesOf(hunk, side).end);
+  if (inside !== undefined) return inside;
+  return hunks.find((hunk) => linesOf(hunk, side).start === linesOf(hunk, side).end && linesOf(hunk, side).start === line) ?? null;
+}
+
+/**
+ * The edit of `target` that gives the hunk's lines there the text of the
+ * `from` side's lines: the byte range of the target's lines, terminators
+ * included, and the source lines to put in it. The source's missing final
+ * newline comes along, and an insertion after a final line that lacks one
+ * starts with the newline it needs.
+ */
+export function hunkEdit(
+  hunk: DiffHunk,
+  from: Side,
+  source: string,
+  target: string,
+): { range: ByteRange; text: string } {
+  const into = linesOf(hunk, from === "original" ? "modified" : "original");
+  const own = linesOf(hunk, from);
+  const targetLines = splitLines(target);
+  const before = byteLength(targetLines.slice(0, into.start).join(""));
+  const replaced = byteLength(targetLines.slice(into.start, into.end).join(""));
+  let text = splitLines(source).slice(own.start, own.end).join("");
+  if (replaced === 0 && text !== "" && target !== "" && !target.endsWith("\n") && into.start >= targetLines.length) {
+    text = `\n${text}`;
+  }
+  return { range: { startByteOffset: before, endByteOffset: before + replaced }, text };
 }

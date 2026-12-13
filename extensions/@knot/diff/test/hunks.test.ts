@@ -9,6 +9,8 @@ import {
   connectorLinks,
   decorationsOf,
   foldOverlapsHunk,
+  hunkAtLine,
+  hunkEdit,
   mirroredFolds,
   scrollLink,
   stagedFlags,
@@ -194,4 +196,50 @@ test("a fold overlaps a hunk when a changed line or a boundary lies within it", 
   // The insertion boundary at line 10 of the original is inside a fold over lines 5 through 12, and not at a fold's edge.
   assert.equal(foldOverlapsHunk(long, "original", { start: 5, end: 12 }), true);
   assert.equal(foldOverlapsHunk(long, "original", { start: 10, end: 20 }), false);
+});
+
+test("an edit gives the target's lines the source's, with terminators", () => {
+  const source = "a\nb\nc\nd\n";
+  // A replacement, a removal from the target, and an insertion into it.
+  assert.deepEqual(hunkEdit(hunk([1, 2], [1, 3]), "original", source, "a\nX\nY\nc\nd\n"), {
+    range: { startByteOffset: 2, endByteOffset: 6 },
+    text: "b\n",
+  });
+  assert.deepEqual(hunkEdit(hunk([1, 1], [1, 2]), "original", source, "a\nX\nb\n"), {
+    range: { startByteOffset: 2, endByteOffset: 4 },
+    text: "",
+  });
+  assert.deepEqual(hunkEdit(hunk([2, 3], [2, 2]), "original", source, "a\nb\nd\n"), {
+    range: { startByteOffset: 4, endByteOffset: 4 },
+    text: "c\n",
+  });
+  // Multi-byte text counts bytes.
+  assert.deepEqual(hunkEdit(hunk([1, 2], [1, 2]), "modified", "x\nb\n", "é\né\n"), {
+    range: { startByteOffset: 3, endByteOffset: 6 },
+    text: "b\n",
+  });
+});
+
+test("a missing final newline moves with the lines, and an insertion after one adds the newline", () => {
+  // The source's last line has none: the target loses its own.
+  assert.deepEqual(hunkEdit(hunk([1, 2], [1, 2]), "original", "a\nb", "a\nB\n"), {
+    range: { startByteOffset: 2, endByteOffset: 4 },
+    text: "b",
+  });
+  // The target's last line has none: it gains the source's.
+  assert.deepEqual(hunkEdit(hunk([1, 2], [1, 2]), "original", "a\nb\n", "a\nB"), {
+    range: { startByteOffset: 2, endByteOffset: 3 },
+    text: "b\n",
+  });
+  assert.deepEqual(hunkEdit(hunk([2, 3], [2, 2]), "original", "a\nb\nc\n", "a\nb"), {
+    range: { startByteOffset: 3, endByteOffset: 3 },
+    text: "\nc\n",
+  });
+});
+
+test("a hunk is found by a line it holds, else the empty range at the line", () => {
+  assert.equal(hunkAtLine(hunks, "modified", 1), hunks[0]);
+  assert.equal(hunkAtLine(hunks, "modified", 4), hunks[1]);
+  assert.equal(hunkAtLine(hunks, "original", 7), hunks[2]);
+  assert.equal(hunkAtLine(hunks, "modified", 3), null);
 });

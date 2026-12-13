@@ -147,6 +147,8 @@ fn a_diff_of_snapshots_shows_bands_wedges_and_a_strip_in_a_composite_tab(cx: &mu
             "",
             "diff.previousHunk",
             "diff.nextHunk",
+            "diff.applyToLeft",
+            "diff.applyToRight",
             "diff.toggleCollapseUnchanged",
             "",
             "diff.toggleIgnoreWhitespace",
@@ -227,6 +229,8 @@ fn the_diff_layout_setting_opens_a_diff_inline_and_hunk_commands_follow_the_modi
             "",
             "diff.previousHunk",
             "diff.nextHunk",
+            "diff.applyToLeft",
+            "diff.applyToRight",
             "diff.toggleCollapseUnchanged",
             "",
             "diff.toggleIgnoreWhitespace",
@@ -514,7 +518,7 @@ fn a_diff_opens_with_its_long_unchanged_runs_hidden_on_both_sides(cx: &mut TestA
         [vec![0..7, 13..101], vec![0..7, 23..111]]
     );
     assert_eq!(
-        window.composite_toolbar(cx)[3],
+        window.composite_toolbar(cx)[5],
         "diff.toggleCollapseUnchanged"
     );
 }
@@ -679,4 +683,94 @@ fn the_requested_line_stays_visible_without_opening_its_whole_run(cx: &mut TestA
         hidden(&window, cx),
         [vec![0..7, 13..47, 54..101], vec![0..7, 23..57, 64..111]]
     );
+}
+
+fn compare_dirty(cx: &mut TestAppContext) -> (TestProduct, TestWindow, tempfile::TempDir) {
+    let shown = dirty_file(cx);
+    run(&shown.1, "diff.compareWithSaved", cx);
+    wait_until(cx, |cx| !shown.1.composite_links(cx).is_empty());
+    shown
+}
+
+#[gpui::test]
+fn apply_to_right_restores_the_saved_lines_in_one_undo_step_and_the_diff_refreshes(
+    cx: &mut TestAppContext,
+) {
+    let (_product, window, _directory) = compare_dirty(cx);
+    let edited = window.document_texts(cx).pop().unwrap();
+    window.focus_composite_editor(1, cx);
+    run(&window, "diff.applyToRight", cx);
+    wait_until_eq(
+        cx,
+        |cx| window.composite_editors(cx)[1].text.clone(),
+        "one\ntwo\n".to_owned(),
+    );
+    advance(cx, super::DEBOUNCE);
+    wait_until(cx, |cx| window.composite_links(cx).is_empty());
+
+    run(&window, "editor.undo", cx);
+    assert_eq!(window.composite_editors(cx)[1].text, edited);
+    advance(cx, super::DEBOUNCE);
+    wait_until(cx, |cx| !window.composite_links(cx).is_empty());
+}
+
+#[gpui::test]
+fn apply_to_right_takes_the_hunk_at_the_caret_of_either_side(cx: &mut TestAppContext) {
+    let (_product, window, _directory) = compare_dirty(cx);
+    window.focus_composite_editor(0, cx);
+    run(&window, "diff.applyToRight", cx);
+    wait_until_eq(
+        cx,
+        |cx| window.composite_editors(cx)[1].text.clone(),
+        "one\ntwo\n".to_owned(),
+    );
+}
+
+#[gpui::test]
+fn apply_to_right_takes_the_hunk_a_side_and_line_name(cx: &mut TestAppContext) {
+    let (_product, window, _directory) = compare_dirty(cx);
+    window.focus_composite_editor(1, cx);
+    assert_eq!(
+        window.run_command_json(
+            "diff.applyToRight",
+            serde_json::json!({ "side": "original", "line": 0 }),
+            cx
+        ),
+        CommandOutcome::Completed
+    );
+    wait_until_eq(
+        cx,
+        |cx| window.composite_editors(cx)[1].text.clone(),
+        "one\ntwo\n".to_owned(),
+    );
+}
+
+#[gpui::test]
+fn apply_to_left_is_unavailable_on_a_snapshot(cx: &mut TestAppContext) {
+    let (_product, window, _directory) = compare_dirty(cx);
+    window.focus_composite_editor(1, cx);
+    assert_eq!(
+        window.run_command("diff.applyToLeft", cx),
+        CommandOutcome::Unavailable
+    );
+    assert_eq!(window.composite_editors(cx)[0].text, "one\ntwo\n");
+}
+
+#[gpui::test]
+fn apply_to_right_is_unavailable_off_a_hunk_and_rejects_a_stale_diff(cx: &mut TestAppContext) {
+    let (_product, window, _directory) = compare_dirty(cx);
+    window.focus_composite_editor(1, cx);
+    // The second line is unchanged.
+    window.set_composite_caret(1, 6, cx);
+    assert_eq!(
+        window.run_command("diff.applyToRight", cx),
+        CommandOutcome::Unavailable
+    );
+
+    window.set_composite_caret(1, 0, cx);
+    window.type_input("Y", cx);
+    assert!(matches!(
+        window.run_command("diff.applyToRight", cx),
+        CommandOutcome::HandlerFailure { .. }
+    ));
 }

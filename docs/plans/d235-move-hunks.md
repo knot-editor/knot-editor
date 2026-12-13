@@ -62,7 +62,7 @@ staging gets keybindings along the way.
 
 ## Checkpoints
 
-### 1. Apply commands and toolbar
+### 1. Apply commands and toolbar 🚧
 
 Deliverables: the hunk-edit function, `diff.applyToRight` /
 `diff.applyToLeft` with caret and `{ side, line }` targets, the two toolbar

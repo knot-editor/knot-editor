@@ -35,11 +35,27 @@ const buttonOf = ({ label, icon, command, arguments: given, toggled }: OpenerAct
 
 /** The toolbar's items; the layout button shows the layout it switches to, and the fold button what it does next. */
 export function toolbarOf(
-  state: { hunks: readonly DiffHunk[]; position: number; layout: "sideBySide" | "inline"; collapsed: boolean; ignoreWhitespace: boolean },
+  state: {
+    hunks: readonly DiffHunk[];
+    position: number;
+    layout: "sideBySide" | "inline";
+    collapsed: boolean;
+    ignoreWhitespace: boolean;
+    /** Whether each side is an editable document, so a hunk can be applied to it. */
+    editable: { original: boolean; modified: boolean };
+  },
   actions: readonly OpenerAction[],
-  commands: { previous: string; next: string; layout: string; collapse: string; ignoreWhitespace: string },
+  commands: {
+    previous: string;
+    next: string;
+    applyToLeft: string;
+    applyToRight: string;
+    layout: string;
+    collapse: string;
+    ignoreWhitespace: string;
+  },
 ): CompositeToolbarItem[] {
-  const { hunks, position, layout, collapsed, ignoreWhitespace } = state;
+  const { hunks, position, layout, collapsed, ignoreWhitespace, editable } = state;
   return [
     {
       badge: {
@@ -49,6 +65,8 @@ export function toolbarOf(
     },
     { label: "Previous Difference", icon: "diff.previous", command: commands.previous },
     { label: "Next Difference", icon: "diff.next", command: commands.next },
+    { label: "Apply Hunk to Left", icon: "diff.applyToLeft", command: commands.applyToLeft, disabled: !editable.original },
+    { label: "Apply Hunk to Right", icon: "diff.applyToRight", command: commands.applyToRight, disabled: !editable.modified },
     {
       label: collapsed ? "Expand Unchanged" : "Collapse Unchanged",
       icon: collapsed ? "diff.expand" : "diff.collapse",

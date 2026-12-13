@@ -31,6 +31,8 @@ import {
   decorationsOf,
   foldOverlapsHunk,
   mirroredFolds,
+  hunkAtLine,
+  hunkEdit,
   scrollLink,
   stagedFlags,
   targetLine,
@@ -62,6 +64,8 @@ export const PREVIOUS_HUNK = "diff.previousHunk";
 export const TOGGLE_LAYOUT = "diff.toggleLayout";
 export const TOGGLE_COLLAPSE = "diff.toggleCollapseUnchanged";
 export const TOGGLE_IGNORE_WHITESPACE = "diff.toggleIgnoreWhitespace";
+export const APPLY_TO_RIGHT = "diff.applyToRight";
+export const APPLY_TO_LEFT = "diff.applyToLeft";
 export const COMPARE_WITH_SAVED = "diff.compareWithSaved";
 
 type Layout = "sideBySide" | "inline";
@@ -96,6 +100,8 @@ type Open = {
   /** Whether whitespace-only differences are left out of the comparison. */
   ignoreWhitespace: boolean;
   hunks: readonly DiffHunk[];
+  /** The revisions of the original and modified buffers that `hunks` were compared at. */
+  revisions: [number, number];
   /** The text between the sides whose changes are drawn dimmer, null when there is none. */
   staged: string | null;
   /** Whether each hunk is staged. */
@@ -202,6 +208,8 @@ export async function start(): Promise<Disposable> {
   await icons.define("diff.tab", { lucide: "git-compare" });
   await icons.define("diff.previous", { lucide: "arrow-up" });
   await icons.define("diff.next", { lucide: "arrow-down" });
+  await icons.define("diff.applyToLeft", { lucide: "chevron-left" });
+  await icons.define("diff.applyToRight", { lucide: "chevron-right" });
   await icons.define("diff.collapse", { lucide: "fold-vertical" });
   await icons.define("diff.expand", { lucide: "unfold-vertical" });
   await icons.define("diff.ignoreWhitespace", { lucide: "space" });
@@ -239,7 +247,7 @@ export async function start(): Promise<Disposable> {
     layout === "inline" ? null : scrollLink(hunks);
 
   /** The tab's toolbar for the diff's current hunks, caret, layout, and actions. */
-  const toolbar = (diffView: Pick<Open, "hunks" | "caret" | "layout" | "actions" | "collapsed" | "ignoreWhitespace">, style = diffView.layout) =>
+  const toolbar = (diffView: Pick<Open, "hunks" | "caret" | "layout" | "actions" | "collapsed" | "ignoreWhitespace"> & { parts: [Part, Part] }, style = diffView.layout) =>
     toolbarOf(
       {
         hunks: diffView.hunks,
@@ -247,11 +255,14 @@ export async function start(): Promise<Disposable> {
         layout: style,
         collapsed: diffView.collapsed,
         ignoreWhitespace: diffView.ignoreWhitespace,
+        editable: { original: diffView.parts[0].owned === null, modified: diffView.parts[1].owned === null },
       },
       diffView.actions,
       {
         previous: PREVIOUS_HUNK,
         next: NEXT_HUNK,
+        applyToLeft: APPLY_TO_LEFT,
+        applyToRight: APPLY_TO_RIGHT,
         layout: TOGGLE_LAYOUT,
         collapse: TOGGLE_COLLAPSE,
         ignoreWhitespace: TOGGLE_IGNORE_WHITESPACE,
@@ -482,6 +493,7 @@ export async function start(): Promise<Disposable> {
     const flags = await flagsOf(result.hunks, diffView.staged, modified.buffer);
     const changed = !same(result.hunks, diffView.hunks) || !same(flags, diffView.flags);
     diffView.hunks = result.hunks;
+    diffView.revisions = [result.oldRevision!, result.newRevision!];
     diffView.flags = flags;
     if (changed) await expandTouched(diffView);
     if (changed) {
@@ -567,12 +579,12 @@ export async function start(): Promise<Disposable> {
     const parts: [Part, Part] = [await makePart(options.original), await makePart(options.modified)];
     try {
       const ignoreWhitespace = (await settings.get("diff.ignoreWhitespace")) === true;
-      const { hunks } = await diff(parts[0].buffer, parts[1].buffer, { ignoreWhitespace, inline: true });
+      const { hunks, oldRevision, newRevision } = await diff(parts[0].buffer, parts[1].buffer, { ignoreWhitespace, inline: true });
       const style: Layout = (await settings.get("diff.layout")) === "inline" ? "inline" : "sideBySide";
       const staged = options.staged ?? null;
       const flags = await flagsOf(hunks, staged, parts[1].buffer);
       const shape = { parts, hunks, flags, layout: style };
-      const state = { hunks, layout: style, collapsed: false, ignoreWhitespace, actions: options.actions ?? [], caret: { side: "modified" as Side, line: options.line ?? 0 } };
+      const state = { parts, hunks, layout: style, collapsed: false, ignoreWhitespace, actions: options.actions ?? [], caret: { side: "modified" as Side, line: options.line ?? 0 } };
       const scroll = link(shape);
       const composite = await registration.open({
         title: options.title ?? titleOf(parts),
@@ -592,6 +604,7 @@ export async function start(): Promise<Disposable> {
         layout: style,
         ignoreWhitespace,
         hunks,
+        revisions: [oldRevision!, newRevision!],
         staged,
         flags,
         actions: state.actions,
@@ -686,6 +699,39 @@ export async function start(): Promise<Disposable> {
     if (line === null) commands.unavailable();
     const { startByteOffset } = await buffer.lineRange(Math.min(line, (await buffer.lineCount()) - 1));
     await editor.setSelection({ anchor: startByteOffset, caret: startByteOffset }, { reveal: "center" });
+  };
+
+  /**
+   * Copies one hunk's lines from the side the command's name gives to the
+   * other, as one edit at the revisions the hunks were compared at. The hunk is
+   * the one at the focused caret, or the one at `{ side, line }`.
+   */
+  const apply = (toward: Side) => async ({ target, editor, buffer, arguments: given }: CommandContext) => {
+    const diffView = [...open.values()].find((candidate) => candidate.composite.target === target.viewTarget);
+    if (diffView === undefined) commands.unavailable();
+    const [from, into] = toward === "modified" ? [0, 1] : [1, 0];
+    if (diffView.parts[into]!.owned !== null) commands.unavailable();
+    let side: Side;
+    let line: number;
+    const asked = given as { side?: unknown; line?: unknown } | null | undefined;
+    if (asked !== null && asked !== undefined && (asked.side === "original" || asked.side === "modified") && typeof asked.line === "number") {
+      ({ side, line } = { side: asked.side, line: asked.line });
+    } else {
+      if (editor === null || buffer === null) commands.unavailable();
+      const index = diffView.parts.findIndex((part) => part.view !== null && part.view === target.focusedView);
+      side = SIDES[index < 0 ? 1 : index]!;
+      line = await buffer.lineAt((await editor.selection()).caret);
+    }
+    const hunk = hunkAtLine(diffView.hunks, side, line);
+    if (hunk === null) commands.unavailable();
+    const [source, destination] = [diffView.parts[from]!.buffer, diffView.parts[into]!.buffer];
+    const [sourceText, destinationText] = await Promise.all([source.snapshot(), destination.snapshot()]);
+    if (sourceText.revision !== diffView.revisions[from] || destinationText.revision !== diffView.revisions[into]) {
+      throw new Error("the diff is out of date; try again once it has refreshed");
+    }
+    await destination.applyEdits([hunkEdit(hunk, SIDES[from]!, sourceText.text, destinationText.text)], {
+      ifRevision: destinationText.revision,
+    });
   };
 
   /** Switches the focused diff between side by side and inline. */
@@ -785,6 +831,16 @@ export async function start(): Promise<Disposable> {
       title: "Go to Previous Difference",
       when: [DIFF_CONTEXT],
       description: "Move the cursor to the previous changed region of the diff, wrapping at the start.",
+    }),
+    await commands.register(APPLY_TO_RIGHT, apply("modified"), {
+      title: "Apply Hunk to Right",
+      when: [DIFF_CONTEXT],
+      description: "Replace the modified side's lines of the hunk at the cursor with the original's.",
+    }),
+    await commands.register(APPLY_TO_LEFT, apply("original"), {
+      title: "Apply Hunk to Left",
+      when: [DIFF_CONTEXT],
+      description: "Replace the original side's lines of the hunk at the cursor with the modified's.",
     }),
   ];
   keymaps.bind("alt-f5", NEXT_HUNK, { view: "editor", context: DIFF_CONTEXT });
