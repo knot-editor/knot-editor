@@ -1089,6 +1089,10 @@ function editorFor(authority: Native) {
       if (!Number.isSafeInteger(rows)) throw new TypeError("rows must be a safe integer");
       await request("editorScrollBy", authority, rows);
     },
+    async scrollTo(row: unknown) {
+      if (!isNonNegativeInteger(row)) throw new TypeError("row must be a non-negative safe integer");
+      await request("editorScrollTo", authority, row);
+    },
     async setKeyContext(name: unknown, active: unknown) {
       if (typeof name !== "string" || name === "") {
         throw new TypeError("key context must be a non-empty string");
@@ -1223,11 +1227,14 @@ type EditorEntry = {
   watchingZones: Promise<unknown> | null;
   foldListeners: Set<Fn>;
   watchingFolds: Promise<unknown> | null;
+  viewportListeners: Set<Fn>;
+  watchingViewport: Promise<unknown> | null;
   selectionTurn?: Promise<unknown>;
   barsTurn?: Promise<unknown>;
   popoversTurn?: Promise<unknown>;
   zonesTurn?: Promise<unknown>;
   foldsTurn?: Promise<unknown>;
+  viewportTurn?: Promise<unknown>;
 };
 const editorHandles = new Map<Native, EditorEntry>();
 
@@ -1241,6 +1248,7 @@ export async function openEditor(target: unknown) {
     popoverListeners: new Set(), watchingPopovers: null,
     zoneListeners: new Set(), watchingZones: null,
     foldListeners: new Set(), watchingFolds: null,
+    viewportListeners: new Set(), watchingViewport: null,
   };
   editorHandles.set(authority, entry);
   const owned = ownership(() => {
@@ -1251,6 +1259,7 @@ export async function openEditor(target: unknown) {
     entry.popoverListeners.clear();
     entry.zoneListeners.clear();
     entry.foldListeners.clear();
+    entry.viewportListeners.clear();
   }, () => request("releaseEditor", authority));
   return Object.freeze({
     ...editorFor(authority),
@@ -1309,6 +1318,15 @@ export async function openEditor(target: unknown) {
       });
       return disposableHandle({ dispose: async () => { entry.foldListeners.delete(listener); } });
     },
+    async onDidChangeViewport(listener: unknown) {
+      expectFunction(listener, "onDidChangeViewport requires a listener");
+      owned.assertActive();
+      await registerCallable(() => entry.viewportListeners.add(listener), async () => {
+        entry.watchingViewport ??= request("watchEditorViewport", authority);
+        try { await entry.watchingViewport; } catch (error) { entry.watchingViewport = null; throw error; }
+      });
+      return disposableHandle({ dispose: async () => { entry.viewportListeners.delete(listener); } });
+    },
     [Symbol.asyncDispose]: () => owned.dispose(),
   });
 }
@@ -1338,6 +1356,12 @@ globalThis.__knotDispatchEditorEvent = async (authority, kind) => {
     return inTurn(entry, "foldsTurn", async () => {
       await whenRegistered(() => entry.foldListeners.size > 0);
       return dispatchFolds(authority, entry);
+    });
+  }
+  if (kind === "viewport") {
+    return inTurn(entry, "viewportTurn", async () => {
+      await whenRegistered(() => entry.viewportListeners.size > 0);
+      return dispatchViewport(authority, entry);
     });
   }
   if (kind === "zones") {
@@ -1403,6 +1427,16 @@ async function dispatchFolds(authority: Native, entry: EditorEntry) {
   if (folds === null) return;
   const event = Object.freeze(folds.map(({ start, end, hidden }: Native) => Object.freeze({ start, end, hidden })));
   const results = await Promise.allSettled([...entry.foldListeners].map((listener) => listener(event)));
+  const failure = results.find((result) => result.status === "rejected");
+  if (failure) throw failure.reason;
+}
+
+async function dispatchViewport(authority: Native, entry: EditorEntry) {
+  // Acknowledge first, so changes during the listeners queue one more turn.
+  const viewport = await request("acknowledgeEditorViewport", authority);
+  if (viewport === null) return;
+  const event = Object.freeze({ first: viewport.first, rows: viewport.rows });
+  const results = await Promise.allSettled([...entry.viewportListeners].map((listener) => listener(event)));
   const failure = results.find((result) => result.status === "rejected");
   if (failure) throw failure.reason;
 }

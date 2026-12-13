@@ -44,6 +44,7 @@ type FakeTab = {
   folds: Knot.Fold[];
   /** Fold listeners of the long-lived handles bound to this tab. */
   foldListeners: Set<(folds: readonly Knot.Fold[]) => void | Promise<void>>;
+  viewportListeners: Set<(viewport: Knot.Viewport) => void | Promise<void>>;
   /** Lines the viewport shows; the view's `top` is its first line. */
   viewportLines: number;
   /** The caret style the extension chose, or null for the default bar. */
@@ -1079,6 +1080,7 @@ export function present(target: Knot.WindowTarget, id: Knot.DocumentId) {
     keyContexts: new Set(),
     folds: [],
     foldListeners: new Set(),
+    viewportListeners: new Set(),
     cursorStyle: null,
     decorations: [],
     blocks: [],
@@ -1789,6 +1791,27 @@ async function notifyFolds(tab: FakeTab) {
   for (const listener of [...tab.foldListeners]) await listener(folds);
 }
 
+/** The viewport of `tab`; the fake does not wrap, so rows are lines. */
+function tabViewport(tab: FakeTab): Knot.Viewport {
+  const count = lineRanges(document(tab.document).text).length;
+  const first = Math.min(tab.view.top, count - 1);
+  return { first, rows: Math.max(1, Math.min(first + tab.viewportLines, count) - first) };
+}
+
+/** Moves `tab`'s top line and runs its viewport listeners when it changed. */
+async function scrollTab(tab: FakeTab, top: number) {
+  const before = tab.view.top;
+  tab.view = { ...tab.view, top: clampTop(tab, top) };
+  if (tab.view.top === before) return;
+  const viewport = tabViewport(tab);
+  for (const listener of [...tab.viewportListeners]) await listener(viewport);
+}
+
+/** Scrolls the window's selected editor so `line` is at the top, as the user does. */
+export async function scrollEditor(line: number, window: Knot.WindowTarget = state.windows[0]!.target) {
+  await scrollTab(selectedTab(window), line);
+}
+
 /** Closes the caller's zone `id` on the window's selected editor as the user's
  * Escape would and runs the close listeners; a zone that is not open does
  * nothing. */
@@ -1961,13 +1984,7 @@ function editor(tab: FakeTab): Knot.Editor {
       }
       await notifySelection(tab);
     },
-    // The fake does not wrap, so rows are lines.
-    viewport: async () => {
-      const tab = live();
-      const count = lineRanges(document(tab.document).text).length;
-      const first = Math.min(tab.view.top, count - 1);
-      return { first, rows: Math.max(1, Math.min(first + tab.viewportLines, count) - first) };
-    },
+    viewport: async () => tabViewport(live()),
     rowAt: async (row) => {
       if (!Number.isSafeInteger(row) || row < 0) throw new TypeError("row must be a non-negative safe integer");
       return { line: Math.min(row, lineRanges(document(live().document).text).length - 1), column: 0 };
@@ -2005,7 +2022,11 @@ function editor(tab: FakeTab): Knot.Editor {
     scrollBy: async (rows) => {
       if (!Number.isSafeInteger(rows)) throw new TypeError("rows must be a safe integer");
       const tab = live();
-      tab.view = { ...tab.view, top: clampTop(tab, tab.view.top + rows) };
+      await scrollTab(tab, tab.view.top + rows);
+    },
+    scrollTo: async (row) => {
+      if (!Number.isSafeInteger(row) || row < 0) throw new TypeError("row must be a non-negative safe integer");
+      await scrollTab(live(), row);
     },
     // Display cells come from the native editor's measure, which the fake does
     // not reimplement; a test that needs them is a product test.
@@ -2187,6 +2208,7 @@ function editorHandle(target: Knot.ViewNodeTarget): Knot.EditorHandle {
   const popoverListeners = new Set<(close: Knot.EditorPopoverClose) => void | Promise<void>>();
   const zoneListeners = new Set<(close: Knot.EditorZoneClose) => void | Promise<void>>();
   const foldListeners = new Set<(folds: readonly Knot.Fold[]) => void | Promise<void>>();
+  const viewportListeners = new Set<(viewport: Knot.Viewport) => void | Promise<void>>();
   let disposed = false;
   const live = editor(tab);
   const guard =
@@ -2208,6 +2230,7 @@ function editorHandle(target: Knot.ViewNodeTarget): Knot.EditorHandle {
     folds: guard(live.folds),
     foldRegions: guard(live.foldRegions),
     scrollBy: guard(live.scrollBy),
+    scrollTo: guard(live.scrollTo),
     cellsBefore: guard(live.cellsBefore),
     columnAtCells: guard(live.columnAtCells),
     setCursorStyle: guard(live.setCursorStyle),
@@ -2283,6 +2306,17 @@ function editorHandle(target: Knot.ViewNodeTarget): Knot.EditorHandle {
         }),
       };
     },
+    async onDidChangeViewport(listener) {
+      if (disposed) throw hostError("InvalidTarget");
+      tab.viewportListeners.add(listener);
+      viewportListeners.add(listener);
+      return {
+        ...disposers(async () => {
+          tab.viewportListeners.delete(listener);
+          viewportListeners.delete(listener);
+        }),
+      };
+    },
     async onDidCloseZone(listener) {
       if (disposed) throw hostError("InvalidTarget");
       tab.zoneListeners.add(listener);
@@ -2305,6 +2339,8 @@ function editorHandle(target: Knot.ViewNodeTarget): Knot.EditorHandle {
       zoneListeners.clear();
       for (const listener of foldListeners) tab.foldListeners.delete(listener);
       foldListeners.clear();
+      for (const listener of viewportListeners) tab.viewportListeners.delete(listener);
+      viewportListeners.clear();
       listeners.clear();
       selectionListeners.clear();
       barListeners.clear();

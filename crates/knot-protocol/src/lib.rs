@@ -1353,6 +1353,9 @@ pub enum EditorEvent {
     ZonesClosed,
     /// The editor's folds changed since the last acknowledged notification.
     FoldsChanged,
+    /// A layout changed the editor's viewport since the last acknowledged
+    /// notification.
+    ViewportChanged,
 }
 impl EditorEvent {
     pub fn name(self) -> &'static str {
@@ -1363,6 +1366,7 @@ impl EditorEvent {
             Self::PopoversClosed => "popovers",
             Self::ZonesClosed => "zones",
             Self::FoldsChanged => "folds",
+            Self::ViewportChanged => "viewport",
         }
     }
 }

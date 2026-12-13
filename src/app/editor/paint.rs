@@ -370,6 +370,9 @@ impl Element for EditorElement {
                 if editor.scroll_top() != top {
                     cx.emit(Scrolled);
                 }
+                if editor.state.note_laid_out_viewport() {
+                    cx.emit(ViewportChanged);
+                }
                 editor.model.update(cx, |buffer, cx| {
                     if editor.state.report_visible_range(buffer) {
                         cx.notify();

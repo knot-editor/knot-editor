@@ -60,7 +60,7 @@ None.
 
 ## Checkpoints
 
-### 1. Editor viewport event and `scrollTo`
+### 1. Editor viewport event and `scrollTo` 🚧
 
 Deliverables: `Editor.onDidChangeViewport(listener)` reports `Viewport` after
 the view's layout changes the first row or row count; `Editor.scrollTo(row)`

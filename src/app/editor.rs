@@ -122,6 +122,11 @@ pub(crate) struct Scrolled;
 
 impl EventEmitter<Scrolled> for Editor {}
 
+/// A layout changed the first row or row count of the editor's viewport.
+pub(crate) struct ViewportChanged;
+
+impl EventEmitter<ViewportChanged> for Editor {}
+
 /// The entity of one editor: its [`EditorState`], which it derefs to, over a
 /// shared buffer entity. Operations that read the buffer or change the editor
 /// take the gpui context; the state's own queries are reached through deref.
@@ -575,6 +580,13 @@ impl Editor {
     /// revealing it; the scroll stays within the text.
     pub(crate) fn scroll_by_rows(&mut self, rows: i64, cx: &mut Context<Self>) {
         self.state.scroll_by_rows(rows);
+        cx.notify();
+    }
+
+    /// Put document row `row` at the top without moving the caret; the
+    /// scroll stays within the text.
+    pub(crate) fn scroll_to_row(&mut self, row: usize, cx: &mut Context<Self>) {
+        self.state.scroll_to_row(row);
         cx.notify();
     }
 

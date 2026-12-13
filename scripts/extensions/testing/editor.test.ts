@@ -262,6 +262,26 @@ test("an editor handle reports the viewport, maps rows, and scrolls without movi
   await assert.rejects(editor.rowAt(-1), TypeError);
 });
 
+test("an editor handle scrolls to a row and reports viewport changes", async () => {
+  const text = Array.from({ length: 30 }, (_, line) => `line ${line}\n`).join("");
+  const document = host.addDocument({ text });
+  const window = host.openWindow({ documents: [document] });
+  host.setViewportLines(10, window);
+  const editor = await workbench.editor(host.viewTarget(window, 0));
+  const seen: number[] = [];
+  const listener = await editor.onDidChangeViewport(({ first }) => { seen.push(first); });
+  await editor.scrollTo(12);
+  await editor.scrollTo(12);
+  await host.scrollEditor(3, window);
+  await editor.scrollTo(1000);
+  assert.deepEqual(seen, [12, 3, 21]);
+  assert.deepEqual(await editor.selection(), { anchor: 0, caret: 0 });
+  await assert.rejects(editor.scrollTo(-1), TypeError);
+  await listener[Symbol.asyncDispose]();
+  await editor.scrollTo(0);
+  assert.deepEqual(seen, [12, 3, 21]);
+});
+
 test("an editor handle folds and unfolds line ranges", async () => {
   const document = host.addDocument({ text: Array.from({ length: 10 }, (_, line) => `line ${line}\n`).join("") });
   const window = host.openWindow({ documents: [document] });

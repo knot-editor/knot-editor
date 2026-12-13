@@ -5390,6 +5390,67 @@ pub(crate) async fn editor_scroll_by(
 }
 
 #[derive(Clone, Debug, PartialEq)]
+pub(crate) struct ScrollToArguments {
+    pub authority: EditorAuthority,
+    pub row: u64,
+}
+impl HostArguments for ScrollToArguments {
+    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
+        Ok(Self {
+            authority: EditorAuthority::decode(reader, 2)?,
+            row: reader.integer(3)?,
+        })
+    }
+}
+
+/// Put a row of the captured editor at the top without moving its caret.
+#[host_operation("editorScrollTo")]
+pub(crate) async fn editor_scroll_to(
+    context: HostContext,
+    arguments: ScrollToArguments,
+) -> Result<(), AccessError> {
+    let request = context.request;
+    context.foreground(|host, cx| {
+        let editor = host.contextual_editor(&request, arguments.authority, cx)?;
+        let row = usize::try_from(arguments.row).unwrap_or(usize::MAX);
+        editor.update(cx, |editor, cx| editor.scroll_to_row(row, cx));
+        Ok(())
+    })?
+}
+
+/// Start notifications for layouts that change a handle's viewport.
+#[host_operation("watchEditorViewport")]
+pub(crate) async fn watch_editor_viewport(
+    context: HostContext,
+    arguments: EditorArguments,
+) -> Result<(), AccessError> {
+    let request = context.request;
+    context.foreground(|host, cx| host.watch_editor_viewport(&request, arguments.authority, cx))?
+}
+
+/// The viewport a notification carries; `None` once the handle is gone.
+#[derive(Clone, Debug, PartialEq, serde::Serialize)]
+pub(crate) struct AcknowledgedViewport(pub Option<Viewport>);
+impl HostSuccess for AcknowledgedViewport {
+    fn encode(self) -> Result<EncodedValue, DecodeError> {
+        encode_json(self)
+    }
+}
+
+/// A viewport notification's listener turn began: returns the viewport as of
+/// now; see `ViewportWatch`.
+#[host_operation("acknowledgeEditorViewport")]
+pub(crate) async fn acknowledge_editor_viewport(
+    context: HostContext,
+    arguments: EditorArguments,
+) -> Result<AcknowledgedViewport, AccessError> {
+    let owner = ExtensionKey::new(context.request.extension, context.request.lifecycle);
+    context.foreground(|host, cx| {
+        AcknowledgedViewport(host.acknowledge_editor_viewport(owner, arguments.authority, cx))
+    })
+}
+
+#[derive(Clone, Debug, PartialEq)]
 pub(crate) struct RowAtArguments {
     pub authority: EditorAuthority,
     pub row: u64,

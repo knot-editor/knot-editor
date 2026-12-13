@@ -320,6 +320,9 @@ pub struct EditorState {
     /// The viewport's height in rows, fractional for a partly shown last
     /// row; set by the view each layout, 0 until then.
     viewport_rows: f32,
+    /// `viewport()` as the view's last layout left it; `None` before the
+    /// first.
+    laid_out_viewport: Option<(usize, usize)>,
     /// Caret position: (line index, byte offset within that line).
     cursor_line: usize,
     cursor_col: usize,
@@ -400,6 +403,7 @@ impl EditorState {
             scroll_top: 0.,
             scroll_x: 0.,
             viewport_rows: 0.,
+            laid_out_viewport: None,
             cursor_line: 0,
             cursor_col: 0,
             preferred_column: None,
@@ -949,6 +953,21 @@ impl EditorState {
         self.scroll_top += rows as f32;
         self.reveal_caret = false;
         self.clamp_scroll();
+    }
+
+    /// Put document row `row` at the top without moving the caret or
+    /// revealing it; the scroll stays within the text.
+    pub fn scroll_to_row(&mut self, row: usize) {
+        self.scroll_top = row as f32;
+        self.reveal_caret = false;
+        self.clamp_scroll();
+    }
+
+    /// Record `viewport()` after the view laid out; returns whether its first
+    /// row or row count differs from the previous layout's.
+    pub fn note_laid_out_viewport(&mut self) -> bool {
+        let viewport = self.viewport();
+        self.laid_out_viewport.replace(viewport) != Some(viewport)
     }
 
     /// Scroll by `rows`, which may be fractional, and `x` pixels sideways

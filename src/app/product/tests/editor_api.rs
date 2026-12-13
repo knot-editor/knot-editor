@@ -1086,6 +1086,115 @@ fn hidden_folds_follow_the_api_and_every_fold_change_notifies(cx: &mut TestAppCo
     wait_for_api_condition(cx, |cx| clipboard_text(cx).as_deref() == Some("TypeError"));
 }
 
+const VIEWPORT_SOURCE: &str = r#"
+import { commands, workbench } from "knot";
+let handle;
+let listener;
+let turns = 0;
+await commands.register("viewport.attach", async () => {
+  const { snapshot } = await workbench.observe(() => {});
+  handle = await workbench.editor(snapshot.windows[0].panes[0].tabs.find((tab) => tab.target === snapshot.windows[0].panes[0].selected).root.target);
+  let code = "accepted";
+  try { await handle.scrollTo(-1); } catch (error) { code = error.name; }
+  await workbench.writeClipboardText(code);
+  listener = await handle.onDidChangeViewport(async ({ first, rows }) => {
+    turns += 1;
+    await workbench.writeClipboardText(`${turns}:${first}:${rows}`);
+  });
+});
+await commands.register("viewport.scroll-by", async () => { await handle.scrollBy(5); });
+await commands.register("viewport.scroll-to", async () => { await handle.scrollTo(40); });
+await commands.register("viewport.fold", async () => { await handle.fold({ start: 41, end: 99 }); });
+await commands.register("viewport.dispose", async () => { await listener[Symbol.asyncDispose](); });
+"#;
+
+#[gpui::test]
+fn viewport_notifications_follow_layouts_until_disposed(cx: &mut TestAppContext) {
+    use knot_protocol::ExtensionKey;
+    let documents = install_globals(cx);
+    let host = cx.update(super::super::super::extensions::host::install);
+    let key = ExtensionKey::new(ExtensionId::new(725), ExtensionLifecycleId::new(1));
+    host.update(cx, |host, cx| {
+        let execution = host.load_test_source(key, VIEWPORT_SOURCE).unwrap();
+        cx.spawn(async move |_, _| execution.await.unwrap())
+            .detach();
+    });
+    wait_for_api_condition(cx, |cx| {
+        cx.global::<ApplicationProductCommands>()
+            .0
+            .read(cx)
+            .catalog()
+            .borrow()
+            .resolve("viewport.attach")
+            .is_ok()
+    });
+    let document = cx.update(|cx| create_untitled_document(&documents, cx));
+    let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
+    model.update(cx, |model, _| {
+        model.replace(0..0, &"line\n".repeat(100)).unwrap()
+    });
+    let (window, native_window) = product_window(document, model, cx);
+    settle(cx);
+    let editor = active_editor(&window, cx);
+    let run = |name: &'static str, cx: &mut TestAppContext| {
+        let execution = dispatch_product_command(&window, native_window, name, cx);
+        assert_eq!(wait_for_command(execution, cx), CommandOutcome::Completed);
+    };
+    let viewport = |cx: &mut TestAppContext| cx.read(|cx| editor.read(cx).viewport());
+    // A negative row is a TypeError.
+    run("viewport.attach", cx);
+    assert_eq!(cx.read(clipboard_text).as_deref(), Some("TypeError"));
+
+    run("viewport.scroll-by", cx);
+    let (first, rows) = viewport(cx);
+    assert_eq!(first, 5);
+    wait_for_api_condition(cx, |cx| {
+        clipboard_text(cx).is_some_and(|text| text.ends_with(&format!(":5:{rows}")))
+    });
+
+    // A resize changes the row count.
+    let mut window_cx = gpui::VisualTestContext::from_window(native_window, cx);
+    window_cx.simulate_resize(gpui::size(gpui::px(800.), gpui::px(200.)));
+    window_cx.refresh().unwrap();
+    settle(cx);
+    let (_, resized) = viewport(cx);
+    assert_ne!(resized, rows);
+    wait_for_api_condition(cx, |cx| {
+        clipboard_text(cx).is_some_and(|text| text.ends_with(&format!(":5:{resized}")))
+    });
+
+    // `scrollTo` puts the row at the top without moving the caret.
+    run("viewport.scroll-to", cx);
+    assert_eq!(viewport(cx).0, 40);
+    wait_for_api_condition(cx, |cx| {
+        clipboard_text(cx).is_some_and(|text| text.ends_with(&format!(":40:{resized}")))
+    });
+    cx.read(|cx| assert_eq!(editor.read(cx).view_state(cx).caret, 0));
+
+    // A fold below the top leaves fewer rows than the viewport holds.
+    run("viewport.fold", cx);
+    settle(cx);
+    let folded = viewport(cx);
+    assert!(folded.1 < resized, "{folded:?}");
+    wait_for_api_condition(cx, |cx| {
+        clipboard_text(cx)
+            .is_some_and(|text| text.ends_with(&format!(":{}:{}", folded.0, folded.1)))
+    });
+
+    // A disposed listener hears nothing more.
+    run("viewport.dispose", cx);
+    cx.update(|cx| cx.write_to_clipboard(gpui::ClipboardItem::new_string("quiet".into())));
+    run("viewport.scroll-by", cx);
+    settle(cx);
+    assert_eq!(cx.read(clipboard_text).as_deref(), Some("quiet"));
+
+    // Unloading the lifecycle drops the watch; layouts after it are harmless.
+    host.update(cx, |host, cx| host.unload(key, cx).unwrap());
+    editor.update(cx, |editor, cx| editor.scroll_to_row(0, cx));
+    settle(cx);
+    assert_eq!(viewport(cx).0, 0);
+}
+
 const SELECTION_SOURCE: &str = r#"
 import { commands, workbench } from "knot";
 const log = [];

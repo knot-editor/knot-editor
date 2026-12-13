@@ -2526,6 +2526,14 @@ declare module "knot" {
      */
     scrollBy(rows: number): Promise<void>;
     /**
+     * Put the document row `row` at the top of the viewport, as far as the
+     * text allows, without moving or revealing the caret. Rows count as
+     * `viewport` does.
+     * @throws HostError with InvalidTarget or Cancelled; TypeError for a row
+     * that is not a non-negative safe integer.
+     */
+    scrollTo(row: number): Promise<void>;
+    /**
      * Set or clear a named key context on this editor, which bindings with a
      * matching `context` option require. The context belongs to the caller's
      * lifecycle: other lifecycles' contexts of the same name are independent,
@@ -4352,6 +4360,15 @@ declare module "knot" {
      * @throws HostError with InvalidTarget or Cancelled.
      */
     onDidChangeFolds(listener: (folds: readonly Fold[]) => void | Promise<void>): Promise<Disposable>;
+    /**
+     * Runs after a layout of the view changes the viewport's first row or
+     * row count, by a scroll, a resize, a fold, or an edit, with the viewport
+     * as `viewport` reports it when the listener turn starts. Notifications
+     * coalesce as `onDidChangeSelection`'s do. Resolves once the editor is
+     * being followed; changes before then are not reported.
+     * @throws HostError with InvalidTarget or Cancelled.
+     */
+    onDidChangeViewport(listener: (viewport: Viewport) => void | Promise<void>): Promise<Disposable>;
     /**
      * Runs after the user edits a field of one of the caller's bars on this
      * editor, by typing, deleting, or pasting, with the bar's field texts at

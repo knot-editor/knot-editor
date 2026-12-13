@@ -964,6 +964,7 @@ struct EditorHandle {
     popovers: Option<PopoverWatch>,
     zones: Option<ZoneWatch>,
     folds: Option<FoldWatch>,
+    viewport: Option<ViewportWatch>,
 }
 
 /// An undo group a lifecycle holds open on one buffer. `handle` is the
@@ -1027,6 +1028,14 @@ struct FoldWatch {
     last: Vec<handlers::FoldRange>,
     pending: bool,
     _observation: Subscription,
+}
+
+/// Follows an editor's viewport for one handle: the view reports a layout
+/// that changed it, and at most one notification is outstanding, as for
+/// `SelectionWatch`.
+struct ViewportWatch {
+    pending: bool,
+    _subscription: Subscription,
 }
 
 /// Follows one document's symbols for one subscription, as `FoldWatch` follows
@@ -2496,6 +2505,7 @@ impl ProductExtensionHost {
                 popovers: None,
                 zones: None,
                 folds: None,
+                viewport: None,
             },
         );
         Ok(handlers::EditorAuthority::handle_wire(id))
@@ -2891,6 +2901,72 @@ impl ProductExtensionHost {
         handle.folds.as_mut()?.pending = false;
         let editor = handle.view.editor(cx)?;
         Some(handlers::fold_ranges(editor.read(cx)))
+    }
+
+    /// Start notifying the handle's owner when a layout changes its editor's
+    /// viewport. Idempotent.
+    pub(super) fn watch_editor_viewport(
+        &mut self,
+        request: &knot_protocol::RequestContext,
+        authority: handlers::EditorAuthority,
+        cx: &mut Context<Self>,
+    ) -> Result<(), handlers::AccessError> {
+        let editor = self.contextual_editor(request, authority, cx)?;
+        let handlers::EditorAuthority::Handle(id) = authority else {
+            return Err(handlers::AccessError::InvalidTarget);
+        };
+        let handle = self.editor_handles.get_mut(&id).expect("resolved handle");
+        if handle.viewport.is_none() {
+            let subscription = cx.subscribe(
+                &editor,
+                move |host, _, _: &crate::app::editor::ViewportChanged, _| {
+                    host.editor_viewport_changed(id)
+                },
+            );
+            handle.viewport = Some(ViewportWatch {
+                pending: false,
+                _subscription: subscription,
+            });
+        }
+        Ok(())
+    }
+
+    fn editor_viewport_changed(&mut self, id: u64) {
+        let Some(handle) = self.editor_handles.get_mut(&id) else {
+            return;
+        };
+        let Some(watch) = handle.viewport.as_mut() else {
+            return;
+        };
+        if !watch.pending {
+            watch.pending = true;
+            let _ = self.pool.dispatch_editor_event(
+                handle.owner,
+                handlers::EditorAuthority::handle_wire(id),
+                knot_protocol::EditorEvent::ViewportChanged,
+            );
+        }
+    }
+
+    /// A viewport notification's listener turn has started: returns the
+    /// viewport as of now, `None` when the handle is gone, and later changes
+    /// queue the next notification.
+    pub(super) fn acknowledge_editor_viewport(
+        &mut self,
+        owner: ExtensionKey,
+        authority: handlers::EditorAuthority,
+        cx: &App,
+    ) -> Option<handlers::Viewport> {
+        let handlers::EditorAuthority::Handle(id) = authority else {
+            return None;
+        };
+        let handle = self
+            .editor_handles
+            .get_mut(&id)
+            .filter(|handle| handle.owner == owner)?;
+        handle.viewport.as_mut()?.pending = false;
+        let (first, rows) = handle.view.editor(cx)?.read(cx).viewport();
+        Some(handlers::Viewport { first, rows })
     }
 
     /// Notify `owner` when `buffer`'s symbols may have changed: when its text
