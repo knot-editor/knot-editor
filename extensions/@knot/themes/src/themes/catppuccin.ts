@@ -79,6 +79,8 @@ function catppuccin(name: string, appearance: "dark" | "light", p: Flavor): Them
       "editor.selection": `${p.overlay2}40`,
       "editor.selectionHighlight": `${p.overlay2}22`,
       "editor.wordHighlight": `${p.overlay2}33`,
+      "editor.whitespace": `${p.overlay2}44`,
+      "editor.whitespace.trailing": p.red,
       "error": p.red,
       "icon": dark ? p.subtext1 : p.text,
       "info": p.blue,

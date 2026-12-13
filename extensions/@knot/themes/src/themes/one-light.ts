@@ -68,6 +68,8 @@ export const ONE_LIGHT: ThemeDefinition = {
     "editor.selection": "#383a421a",
     "editor.selectionHighlight": "#383a4214",
     "editor.wordHighlight": "#383a4222",
+    "editor.whitespace": "#00000030",
+    "editor.whitespace.trailing": "#db5c5c",
     "error": red,
     "icon": fg,
     "info": blue,

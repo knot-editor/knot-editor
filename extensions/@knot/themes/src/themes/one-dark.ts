@@ -68,6 +68,8 @@ export const ONE_DARK: ThemeDefinition = {
     "editor.selection": "#abb2bf33",
     "editor.selectionHighlight": "#abb2bf1a",
     "editor.wordHighlight": "#abb2bf29",
+    "editor.whitespace": "#ffffff30",
+    "editor.whitespace.trailing": "#f75464",
     "error": red,
     "icon": "#9da5b4",
     "info": blue,
