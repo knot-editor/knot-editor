@@ -60,24 +60,13 @@ None.
 
 ## Checkpoints
 
-### 1. Editor viewport event and `scrollTo` 🚧
+### 1. Editor viewport event and `scrollTo` ✅
 
-Deliverables: `Editor.onDidChangeViewport(listener)` reports `Viewport` after
-the view's layout changes the first row or row count; `Editor.scrollTo(row)`
-puts `row` at the top, within the text, without moving the caret.
-Validation: model tests for clamping; host tests for the event after
-`scrollBy`, resize, and folds, for `scrollTo`, and for disposal and teardown.
-Review gate: `just check`; a `post-init.js` Try: command that logs viewport
-changes of the focused editor and scrolls it to row 100.
-
-**Implementation context:** viewport state is in
-`crates/knot-model/src/editor.rs` (`scroll_top`, `viewport_rows`); `scrollBy`
-and `viewport` handlers in `src/app/extensions/host/handlers.rs` are the
-pattern for `scrollTo`. Mirror an existing editor-scoped listener
-(`Buffer.onDidChange` in `crates/knot-host/src/js/bootstrap.ts`) for
-admission and disposal. Declare both in `crates/knot-host/src/js/knot.d.ts`.
-
-**Model:** Opus — a new event with lifecycle and coalescing invariants.
+Done: `Editor.onDidChangeViewport` and `Editor.scrollTo`
+([commands and keys](../extension-api/commands-and-keys.md)); the fake host
+in `scripts/extensions/testing/host.ts` supports both, with `scrollEditor` for
+user scrolls. The event follows layouts only, so an edit above the top row
+that keeps the first row's number reports nothing.
 
 ### 2. `workbench.openExternal`
 
