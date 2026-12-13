@@ -25,19 +25,19 @@ fn script_keybindings_follow_config_phases_and_runtime_replacement(cx: &mut Test
             r#"
                 import * as knot from 'knot';
                 knot.keymaps.bind('cmd-n', 'file.save');
-                knot.keymaps.bind('cmd-r', 'file.open');
+                knot.keymaps.bind('cmd-u', 'file.open');
                 await knot.commands.register('test.remap', () => {
-                    knot.keymaps.bind('cmd-r', 'file.new');
+                    knot.keymaps.bind('cmd-u', 'file.new');
                     knot.keymaps.unbind('cmd-n');
                 });
-                await knot.commands.register('test.unbind', () => knot.keymaps.bind('cmd-r', null, { view: 'editor' }));
-                await knot.commands.register('test.restore', () => knot.keymaps.unbind('cmd-r', { view: 'editor' }));
-                await knot.commands.register('test.remove', () => knot.keymaps.unbind('cmd-r'));
+                await knot.commands.register('test.unbind', () => knot.keymaps.bind('cmd-u', null, { view: 'editor' }));
+                await knot.commands.register('test.restore', () => knot.keymaps.unbind('cmd-u', { view: 'editor' }));
+                await knot.commands.register('test.remove', () => knot.keymaps.unbind('cmd-u'));
                 await knot.commands.register('test.args', ({ arguments: args }) => {
                     if (args.marker !== 42) throw new Error('wrong binding arguments');
                 });
                 await knot.commands.register('test.invalid', () => {
-                    knot.keymaps.bind('cmd-r', 'file.save');
+                    knot.keymaps.bind('cmd-u', 'file.save');
                     knot.keymaps.bind('bad-modifier-key', 'file.new');
                 });
             "#,
@@ -49,7 +49,7 @@ fn script_keybindings_follow_config_phases_and_runtime_replacement(cx: &mut Test
         &[],
         &[(
             "main.js",
-            "import * as knot from 'knot'; knot.keymaps.bind('cmd-l', 'file.new'); await knot.workbench.writeClipboardText('startup'); throw new Error('failed after binding');",
+            "import * as knot from 'knot'; knot.keymaps.bind('cmd-i', 'file.new'); await knot.workbench.writeClipboardText('startup'); throw new Error('failed after binding');",
         )],
     );
     install_globals(cx);
@@ -66,9 +66,9 @@ fn script_keybindings_follow_config_phases_and_runtime_replacement(cx: &mut Test
     assert!(wait_for_product_startup(cx));
     cx.read(|cx| {
         assert_eq!(keymap_command(cx, "cmd-n", Some("editor")).as_deref(), Some("file.save-as"));
-        assert_eq!(keymap_command(cx, "cmd-r", Some("editor")).as_deref(), Some("file.open"));
+        assert_eq!(keymap_command(cx, "cmd-u", Some("editor")).as_deref(), Some("file.open"));
         assert_eq!(keymap_command(cx, "cmd-x", Some("editor")).as_deref(), Some("<unbound>"));
-        assert_eq!(keymap_command(cx, "cmd-l", Some("editor")), None);
+        assert_eq!(keymap_command(cx, "cmd-i", Some("editor")), None);
         assert!(matches!(
             cx.global::<ApplicationKeymaps>().0.resolve(&crate::app::keys::Keystroke::parse("cmd-j").unwrap().unparse(), Some("editor")),
             Some(BindingResolution::Command(Command { arguments: CommandArgumentValue::Object(arguments), .. }))
@@ -124,7 +124,7 @@ fn script_keybindings_follow_config_phases_and_runtime_replacement(cx: &mut Test
     assert_eq!(wait_for_command(execution, cx), CommandOutcome::Completed);
     cx.read(|cx| {
         assert_eq!(
-            keymap_command(cx, "cmd-r", Some("editor")).as_deref(),
+            keymap_command(cx, "cmd-u", Some("editor")).as_deref(),
             Some("file.new")
         );
         assert_eq!(
@@ -141,7 +141,7 @@ fn script_keybindings_follow_config_phases_and_runtime_replacement(cx: &mut Test
     );
     cx.read(|cx| {
         assert_eq!(
-            keymap_command(cx, "cmd-r", Some("editor")).as_deref(),
+            keymap_command(cx, "cmd-u", Some("editor")).as_deref(),
             Some("file.new")
         )
     });
@@ -154,11 +154,11 @@ fn script_keybindings_follow_config_phases_and_runtime_replacement(cx: &mut Test
     );
     cx.read(|cx| {
         assert_eq!(
-            keymap_command(cx, "cmd-r", Some("editor")).as_deref(),
+            keymap_command(cx, "cmd-u", Some("editor")).as_deref(),
             Some("<unbound>")
         );
         assert_eq!(
-            keymap_command(cx, "cmd-r", Some("terminal")).as_deref(),
+            keymap_command(cx, "cmd-u", Some("terminal")).as_deref(),
             Some("file.new")
         );
     });
@@ -171,7 +171,7 @@ fn script_keybindings_follow_config_phases_and_runtime_replacement(cx: &mut Test
     );
     cx.read(|cx| {
         assert_eq!(
-            keymap_command(cx, "cmd-r", Some("editor")).as_deref(),
+            keymap_command(cx, "cmd-u", Some("editor")).as_deref(),
             Some("file.new")
         )
     });
@@ -182,7 +182,7 @@ fn script_keybindings_follow_config_phases_and_runtime_replacement(cx: &mut Test
         ),
         CommandOutcome::Completed
     );
-    cx.read(|cx| assert_eq!(keymap_command(cx, "cmd-r", Some("editor")), None));
+    cx.read(|cx| assert_eq!(keymap_command(cx, "cmd-u", Some("editor")), None));
 }
 
 #[gpui::test]
@@ -196,7 +196,7 @@ fn config_remaps_product_keys_without_changing_menu_or_palette_dispatch(cx: &mut
     .unwrap();
     std::fs::write(
         config.path().join("post-init.js"),
-        "import * as knot from 'knot'; knot.keymaps.bind('cmd-r', 'test.mark');",
+        "import * as knot from 'knot'; knot.keymaps.bind('cmd-u', 'test.mark');",
     )
     .unwrap();
     install_extension(
@@ -240,7 +240,7 @@ fn config_remaps_product_keys_without_changing_menu_or_palette_dispatch(cx: &mut
     settle(cx);
     cx.read(|cx| assert_eq!(window.read(cx).workbench.read(cx).tab_snapshots().len(), 1));
 
-    cx.simulate_keystrokes(native_window, "cmd-r");
+    cx.simulate_keystrokes(native_window, "cmd-u");
     crate::test_support::wait_until(cx, |cx| {
         cx.read(|cx| keymap_command(cx, "cmd-y", Some("editor")).as_deref() == Some("file.new"))
     });
@@ -385,7 +385,7 @@ fn invalid_config_keybinding_batch_rolls_back_before_product_readiness(cx: &mut 
     let extensions = tempfile::tempdir().unwrap();
     std::fs::write(
         config.path().join("pre-init.js"),
-        "import * as knot from 'knot'; knot.keymaps.bind('cmd-r', 'file.open'); knot.keymaps.bind('bad-modifier-key', 'file.new');",
+        "import * as knot from 'knot'; knot.keymaps.bind('cmd-u', 'file.open'); knot.keymaps.bind('bad-modifier-key', 'file.new');",
     )
     .unwrap();
     install_globals(cx);
@@ -401,7 +401,7 @@ fn invalid_config_keybinding_batch_rolls_back_before_product_readiness(cx: &mut 
     });
     assert!(!wait_for_product_startup(cx));
     cx.read(|cx| {
-        assert_eq!(keymap_command(cx, "cmd-r", Some("editor")), None);
+        assert_eq!(keymap_command(cx, "cmd-u", Some("editor")), None);
         assert_eq!(host.read(cx).lifecycle_count(), 0);
         assert!(cx.global::<ApplicationWindows>().0.borrow().is_empty());
     });
@@ -418,7 +418,7 @@ fn invalid_extension_keybinding_batch_does_not_block_other_extensions(cx: &mut T
         &[],
         &[(
             "main.js",
-            "import * as knot from 'knot'; knot.keymaps.bind('cmd-r', 'file.new');",
+            "import * as knot from 'knot'; knot.keymaps.bind('cmd-u', 'file.new');",
         )],
     );
     install_extension(
@@ -427,7 +427,7 @@ fn invalid_extension_keybinding_batch_does_not_block_other_extensions(cx: &mut T
         &[],
         &[(
             "main.js",
-            "import * as knot from 'knot'; knot.keymaps.bind('cmd-l', 'file.new'); knot.keymaps.bind('bad-modifier-key', 'file.open');",
+            "import * as knot from 'knot'; knot.keymaps.bind('cmd-i', 'file.new'); knot.keymaps.bind('bad-modifier-key', 'file.open');",
         )],
     );
     install_globals(cx);
@@ -455,10 +455,10 @@ fn invalid_extension_keybinding_batch_does_not_block_other_extensions(cx: &mut T
     }));
     cx.read(|cx| {
         assert_eq!(
-            keymap_command(cx, "cmd-r", Some("editor")).as_deref(),
+            keymap_command(cx, "cmd-u", Some("editor")).as_deref(),
             Some("file.new")
         );
-        assert_eq!(keymap_command(cx, "cmd-l", Some("editor")), None);
+        assert_eq!(keymap_command(cx, "cmd-i", Some("editor")), None);
     });
 }
 
@@ -476,7 +476,7 @@ fn unloading_a_script_lifecycle_removes_its_keybindings(cx: &mut TestAppContext)
         let execution = host
             .load_test_source(
                 key,
-                "import * as knot from 'knot'; knot.keymaps.bind('cmd-r', 'file.open');",
+                "import * as knot from 'knot'; knot.keymaps.bind('cmd-u', 'file.open');",
             )
             .unwrap();
         cx.spawn(async move |_, _| {
@@ -488,12 +488,12 @@ fn unloading_a_script_lifecycle_removes_its_keybindings(cx: &mut TestAppContext)
     crate::test_support::wait_until(cx, |_| *loaded.lock().unwrap());
     cx.read(|cx| {
         assert_eq!(
-            keymap_command(cx, "cmd-r", None).as_deref(),
+            keymap_command(cx, "cmd-u", None).as_deref(),
             Some("file.open")
         )
     });
     host.update(cx, |host, cx| host.unload(key, cx).unwrap());
-    cx.read(|cx| assert_eq!(keymap_command(cx, "cmd-r", None), None));
+    cx.read(|cx| assert_eq!(keymap_command(cx, "cmd-u", None), None));
 }
 
 #[gpui::test]
@@ -943,7 +943,7 @@ fn selected_contributed_preset_replaces_knot_beneath_extension_bindings(cx: &mut
         config.path().join("post-init.js"),
         r#"import * as knot from 'knot';
         await knot.keymaps.registerPreset({ name: 'test', title: 'Test', bindings: [
-            { key: 'cmd-r', command: 'file.new' },
+            { key: 'cmd-u', command: 'file.new' },
             { key: 'cmd-j', command: 'file.open' },
         ] });
         knot.keymaps.bind('cmd-j', 'file.save-as');
@@ -965,7 +965,7 @@ fn selected_contributed_preset_replaces_knot_beneath_extension_bindings(cx: &mut
     assert!(wait_for_product_startup(cx));
     cx.read(|cx| {
         assert_eq!(
-            keymap_command(cx, "cmd-r", None).as_deref(),
+            keymap_command(cx, "cmd-u", None).as_deref(),
             Some("file.new")
         );
         assert_eq!(keymap_command(cx, "cmd-s", None), None);
@@ -990,7 +990,7 @@ fn selected_contributed_preset_replaces_knot_beneath_extension_bindings(cx: &mut
     };
     let before = tabs(cx);
     cx.refresh().unwrap();
-    cx.simulate_keystrokes(native_window, "cmd-r");
+    cx.simulate_keystrokes(native_window, "cmd-u");
     settle(cx);
     assert_eq!(tabs(cx), before + 1);
 
@@ -1004,7 +1004,7 @@ fn selected_contributed_preset_replaces_knot_beneath_extension_bindings(cx: &mut
         cx.read(|cx| keymap_command(cx, "cmd-s", None).is_some())
     });
     cx.read(|cx| {
-        assert_eq!(keymap_command(cx, "cmd-r", None), None);
+        assert_eq!(keymap_command(cx, "cmd-u", None), None);
         assert_eq!(
             keymap_command(cx, "cmd-s", None).as_deref(),
             Some("file.save")
