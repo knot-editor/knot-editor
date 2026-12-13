@@ -523,6 +523,16 @@ These build on [version control](architecture/version-control.md).
     whitespace, mixed indentation, and whitespace-only diff changes are
     invisible. Plan: [d246-render-whitespace](plans/d246-render-whitespace.md).
 
+- **D284 — Trim trailing whitespace on modified lines only**
+  - Depends on: none
+  - Description: `files.trimTrailingWhitespace` trims every line when saving,
+    so saving a file that already had trailing whitespace changes lines the
+    author never touched. Add a `modified` value that trims only the lines
+    changed since the version-control baseline, the way IntelliJ's "Modified
+    Lines" does. Decide how it behaves without a baseline (untracked or
+    non-repository files) and whether lines edited since the last save also
+    count.
+
 ### Vim mode
 
 The bundled Vim mode is built on generic editor primitives, so a Helix or
