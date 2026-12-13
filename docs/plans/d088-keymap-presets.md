@@ -1,6 +1,6 @@
 # D088 — Keymap presets
 
-Status: 🚧 approved, not started. Source: [roadmap D088](../roadmap.md).
+Status: ✅ done. Source: [roadmap D088](../roadmap.md).
 Launch needs checkpoints 1–4; 5 and 6 add IntelliJ.
 
 ## Outcome
@@ -92,17 +92,10 @@ Done. gpui reports a lone modifier release as a `shift`/`control`/`alt`/
 waits 400 ms after a tap and never delivers one natively
 ([commands](../architecture/commands.md#keymaps)). Tried on macOS only.
 
-### 6. IntelliJ preset 🚧
+### 6. IntelliJ preset ✅
 
-Register `intellij` ("IntelliJ IDEA") in `@knot/keymaps`: Knot's bindings,
-overridden and unbound where IntelliJ's default keymap (macOS keymap on
-macOS) differs, including `shift shift` for Search Everywhere.
-
-**Implementation context:** as checkpoint 3, in a sibling module of the VS Code
-preset.
-
-**Validation:** package unit tests per platform; the registered-command test
-covers it.
-**Review gate:** select IntelliJ IDEA with Select Keymap Preset and try the
-overridden keys.
-**Model:** Sonnet.
+Done. `intellij` ("IntelliJ IDEA") derives from the Knot preset and overrides
+IntelliJ's default keys per platform (macOS keymap on macOS), including
+`shift shift` for Search Everywhere and Show Diff on `mod-shift-d`. `cmd-l`
+(Go to Line) and `cmd-r` (Replace) joined the macOS Knot preset. Windows and
+Linux keys were not tried on those platforms.
