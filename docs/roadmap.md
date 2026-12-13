@@ -171,7 +171,8 @@ hold the analyses that support some items.
     an opened repository, and before D125 runs repository-defined commands:
     decide, as VS Code's workspace trust and Neovim's `exrc` trust database do,
     how a folder becomes trusted, what an untrusted folder disables, and where
-    grants are stored, reusing the entitlement grant storage if it fits.
+    grants are stored, reusing the entitlement grant storage if it fits. Decide
+    whether the Markdown preview loads remote images in an untrusted folder.
 
 - **D090 — EditorConfig support**
   - Depends on: D089
@@ -470,13 +471,13 @@ These build on [version control](architecture/version-control.md).
     full. The bundled queries omit `@spell` today, so adding it is part of
     the item.
 
-- **D271 — Markdown preview**
+- **D271 — Markdown preview** 🚧
   - Depends on: none
   - Description: Markdown files have no rendered preview. Add one to
-    `@knot/language-markdown` on the web view: a composite with the
-    source editor beside the preview, updated as the buffer changes, with
-    Mermaid diagrams, raw HTML, local images, links that open files or the
-    system browser, and scrolling kept in step with the source.
+    `@knot/language-markdown` on the web view, updated as the buffer changes,
+    with Mermaid diagrams, raw HTML, local and remote images, links that open
+    files or the system browser, and scrolling kept in step with the source.
+    The [plan](plans/d271-markdown-preview.md) holds the design.
 
 - **D135 — Reindent pasted text**
   - Depends on: none
