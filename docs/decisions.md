@@ -21,6 +21,8 @@ touches.
 - [Views and extension UI](decisions/platform.md#views-and-extension-ui):
   extensions supply semantic data, never rendering callbacks; movement uses
   display cells, so views run headless.
+- [Web views](decisions/platform.md#web-views): wry child views on the system
+  engine, snapshots under overlays, pages over a CSP-guarded custom scheme.
 - [Product window chrome and failure notices](decisions/platform.md#product-window-chrome-and-failure-notices):
   only product surfaces, with a toolbar of package-contributed widgets rather than
   fixed commands; the Islands look is theme values, not a layout mode; silent

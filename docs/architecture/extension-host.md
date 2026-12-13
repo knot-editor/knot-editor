@@ -521,3 +521,15 @@ it. Page events go into a channel the package drains with `nextWebViewEvent`,
 one pending read at a time while a listener is attached, so events wait in the
 application and need no new isolate callback. Ending a view closes the channel,
 which finishes the pending read.
+
+A page is served over `knot://page/` with a content security policy header
+built by `knot_model::web`; the page's own `<meta>` can only tighten it. It
+loads `knot:`, `data:`, and `blob:` URLs and inline script and style.
+`knot://page/assets/<path>` serves the package's `assets/` folder from disk, or
+from the copy `knot-bundled` embeds for a bundled package, and refuses a path
+that leaves the folder. `knot://page/resource/<encodeURIComponent(uri)>` reads
+a resource URI through the resource providers when it lies within one of the
+`roots` passed to `create`, and refuses any other. A navigation away from the
+page becomes an `onLink` event, and new windows are denied without one.
+`remote: true` adds `https:` to the policy and needs the `network`
+entitlement; without it `create` rejects with `EntitlementNotDeclared`.

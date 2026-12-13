@@ -105,7 +105,7 @@ Share text and contributions through buffer models; keep interaction per view.
 Surface-specific semantic data lets extensions customize behavior without
 blocking native painting. Knot plans no general widget tree for packages:
 content that needs a browser engine, such as rendered Markdown, gets a web
-view surface (D021) that knows nothing of the content it shows.
+view surface that knows nothing of the content it shows.
 
 Vertical movement measures display cells rather than a shaped x, so movement
 needs no window, editor state and its commands run headless, and tests check
@@ -115,6 +115,32 @@ lines, which Knot's monospace text rarely shows.
 
 References: [semantic UI](../architecture/semantic-ui.md) and
 [editor views](../architecture/editor-and-languages.md#editor-views).
+
+## Web views
+
+A web view is a wry child view on the gpui window's raw handle, using the system
+engine: WKWebView, WebView2, and WebKitGTK on X11. Chromium (CEF) was rejected
+for its size. WebKitGTK cannot embed in a Wayland gpui window, so Wayland needs
+a second backend that paints an offscreen page (D273). `gpui-webview`, the
+maintained successor of gpui-component's web view, was rejected: it links gpui's
+platform crate into the `knot` library, and Knot still needed its own frame-end
+hiding, keyboard hand-off, key monitor, and edit commands around it. Its
+platform code is the reference for the Windows and X11 work. `knot-webview` owns
+wry without gpui; the policy that needs no window lives in `knot-model::web`.
+
+A native view paints above gpui, so overlays over a page show a snapshot of it.
+On macOS `takeSnapshot` returns in 9–18 ms and encoding adds 1–2 ms, which hides
+the live view for about one frame, fast enough for completion. A local key
+monitor decides each key through the window's routing in under 2 ms, so the
+keymap sees keys before the page.
+
+Pages are served over a custom scheme with a content security policy instead of
+loading `file:` or inline HTML, so a page cannot reach the disk except through
+the package's assets and the roots it was granted. Remote content needs the
+`network` entitlement, which `fetch` (D222) reuses.
+
+References: [workbench and lifecycle](../architecture/workbench-and-lifecycle.md#composite-views)
+and [extension host](../architecture/extension-host.md#extension-web-views).
 
 ## Product window chrome and failure notices
 

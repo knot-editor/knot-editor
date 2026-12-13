@@ -28,7 +28,6 @@ point.
 
 ## Next up
 
-- D021 — Web view surface for packages.
 - D271 — Markdown preview.
 - D042 — Terminal links to files, such as compiler errors.
 - D166 — Guided personal configuration.
@@ -131,7 +130,7 @@ hold the analyses that support some items.
   - Depends on: none
   - Description: Extensions have no network access. Do it when a package needs
     one: a `fetch`-shaped HTTP client gated by the `network` entitlement, which
-    exists since D021 for remote web view content.
+    exists for remote web view content.
 
 - **D089 — Project-local settings**
   - Depends on: none
@@ -321,18 +320,12 @@ hold the analyses that support some items.
     (a changelog or a "what's new" panel), or the picker About proves
     confusing: add the modal surface, adjust abort, and move About onto it.
 
-- **D021 — Web view surface for packages** 🚧
-  - Depends on: none
-  - Description: Packages can show only editors and trees, so content that
-    needs a browser engine (rendered Markdown with Mermaid diagrams and raw
-    HTML, D271) has no surface. Plan: [d021-web-view](plans/d021-web-view.md).
-
 - **D273 — Web views on Wayland**
-  - Depends on: D021
-  - Description: D021's web views are wry child views, which work on macOS
+  - Depends on: none
+  - Description: Web views are wry child views, which work on macOS
     and Windows but not on Wayland, where the member shows an error.
     gpui is not GTK, so WebKitGTK cannot be embedded in its windows. Do it
-    right after D021: run WebKitGTK offscreen in a helper process and paint
+    when Wayland matters: run WebKitGTK offscreen in a helper process and paint
     its frames in gpui from shared memory, as Zeron's fallback path does,
     behind the same web view interface. WPE WebKit with dma-buf frames is the
     faster upgrade once distributions ship WPE 2.50 or later.
@@ -478,9 +471,9 @@ These build on [version control](architecture/version-control.md).
     the item.
 
 - **D271 — Markdown preview**
-  - Depends on: D021
+  - Depends on: none
   - Description: Markdown files have no rendered preview. Add one to
-    `@knot/language-markdown` on the D021 web view: a composite with the
+    `@knot/language-markdown` on the web view: a composite with the
     source editor beside the preview, updated as the buffer changes, with
     Mermaid diagrams, raw HTML, local images, links that open files or the
     system browser, and scrolling kept in step with the source.
@@ -624,7 +617,7 @@ Items worth having that no current workflow needs. They follow the same shape
 and may move into a section above when daily use asks for them.
 
 - **D276 — Web views in tool windows without per-window wiring**
-  - Depends on: D021
+  - Depends on: none
   - Description: A web view shows in one window, so a package that puts one
     in a layout tool window watches for opened windows and updates each with
     its own view. Do it when a package first needs a web view in a tool
@@ -632,8 +625,8 @@ and may move into a section above when daily use asks for them.
     window's tool window to get that window's web view.
 
 - **D283 — Web views on Linux X11**
-  - Depends on: D021
-  - Description: D021's web views render on macOS and Windows; on Linux every
+  - Depends on: none
+  - Description: Web views render on macOS and Windows; on Linux every
     session shows the error, because gpui 0.3.0's `x11` feature needs
     `zed-xim =0.3.0`, which crates.io lacks. The Xcb-to-Xlib parent handle,
     GTK initialization, and event pump are in place but untested. Do it when
@@ -647,14 +640,14 @@ and may move into a section above when daily use asks for them.
     and paint overlay snapshots from WebKitGTK's `get_snapshot`.
 
 - **D284 — Web view keys and overlays on Windows**
-  - Depends on: D021
+  - Depends on: none
   - Description: On Windows a package's web page shows, but it gets every
     key, so Knot's shortcuts do not work inside it, and gpui overlays such as
     the palette paint under it. Do it when a Windows machine is available:
     route keys through `KeyRouting` from WebView2's accelerator-key event as
     the macOS monitor does, focus the leaf on a click in the page, paste
     natively from the edit commands, and paint overlay snapshots from
-    `CapturePreview`. Smoke-check the D021 Try: composite.
+    `CapturePreview`. Smoke-check the Try: composite.
 
 - **D275 — No redraw for changes that change nothing visible**
   - Depends on: none
