@@ -85,26 +85,12 @@ Done. `keymaps.select-preset` in `@knot/keymaps` picks from `listPresets`,
 writes `keymap.preset`, and stores the choice in the package's storage; start
 writes it again. The picker does not preview.
 
-### 5. Modifier-tap bindings 🚧
+### 5. Modifier-tap bindings ✅
 
-Let a keystroke be a lone modifier tap, and let `shift shift` sequences
-match, with their short timeout. Show them in the palette, Show
-Keybindings, and the API's key parsing.
-
-**Implementation context:** keystroke parsing and formatting in
-`crates/knot-model/src/keys.rs`; the router's sequence and timeout in
-`crates/knot-model/src/commands/key_router.rs`; tap detection from
-`ModifiersChangedEvent` (see `src/app/product/navigation.rs` and
-`render.rs`'s `on_modifiers_changed`) feeding `src/app/product/key_routing.rs`.
-A tap is cancelled by any key-down or mouse-down while the modifier is held.
-Update [commands](../architecture/commands.md#keymaps).
-
-**Validation:** router tests (tap, tap pairs within and past the timeout, a
-tap followed by a typed key, shift held for a capital letter); a window test
-that a `shift shift` binding runs its command.
-**Review gate:** bind `shift shift` to the palette in post-init.js and try
-it in an editor, a terminal, and a tree.
-**Model:** Opus — new input state machine across platform events and the router.
+Done. gpui reports a lone modifier release as a `shift`/`control`/`alt`/
+`platform` keystroke; the window cancels it after a mouse-down, and the router
+waits 400 ms after a tap and never delivers one natively
+([commands](../architecture/commands.md#keymaps)). Tried on macOS only.
 
 ### 6. IntelliJ preset
 
