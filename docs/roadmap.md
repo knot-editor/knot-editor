@@ -397,7 +397,7 @@ These build on [version control](architecture/version-control.md).
     the diffs of all changed files, each collapsible, with navigation between
     files and hunks, as Zed's project diff and VS Code's multi-diff editor do.
 
-- **D235 — Move hunks between diff sides**
+- **D235 — Move hunks between diff sides** 🚧
   - Depends on: none
   - Description: A diff shows the differences but cannot act on them: with
     Compare with Saved or a file changed on disk (D174), taking one hunk from
@@ -405,7 +405,7 @@ These build on [version control](architecture/version-control.md).
     caret from one side to the other, into whichever side is an editable
     document, as an ordinary undoable edit that refreshes the diff; then
     controls on the hunks themselves, as IntelliJ's gutter arrows do. Shares
-    the hunk model with D219.
+    the hunk model with D219. Plan: [d235-move-hunks](plans/d235-move-hunks.md).
 
 - **D248 — Stage selected lines**
   - Depends on: none
