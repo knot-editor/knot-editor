@@ -42,6 +42,7 @@ await commands.register("{id}.withdraw", async () => {{ await (await vcs.client(
     );
     knot_bundled::BundledSource {
         manifest: Box::leak(manifest.into_boxed_str()),
+        assets: &[],
         sources: Box::leak(Box::new([(
             "dist/main.js",
             &*Box::leak(main.into_boxed_str()),
@@ -89,6 +90,7 @@ fn product() -> &'static [knot_bundled::BundledSource] {
         backend("beta"),
         knot_bundled::BundledSource {
             manifest: PROBE_MANIFEST,
+            assets: &[],
             sources: &[("dist/main.js", PROBE)],
         },
     ];
@@ -161,6 +163,7 @@ fn the_git_backend_registers_with_vcs(cx: &mut TestAppContext) {
     let mut packages = knot_ext_vcs::PACKAGES.to_vec();
     packages.push(knot_bundled::BundledSource {
         manifest: PROBE_MANIFEST,
+        assets: &[],
         sources: &[("dist/main.js", PROBE)],
     });
     let product = TestProduct::launch(Box::leak(packages.into_boxed_slice()), cx);

@@ -259,10 +259,14 @@ Pages are served over `knot://` with a CSP header from `knot-model::web`;
 event. The review gate covered the remote image, link, and `window.open`
 manually.
 
-### 11. Package assets
+### 11. Package assets 🚧
 
 - A package's `assets/` folder served under its origin: from disk for
   installed packages, embedded for bundled ones.
+
+Assets are served at `knot://page/assets/<path>`, the page's own origin, so
+scripts and `fetch` need no CORS. The personal config's `assets/` folder is
+served the same way. A file that resolves outside the folder is not served.
 
 **Implementation context:** `crates/knot-bundled` (`BundledSource` gains
 assets, and its build helper embeds `assets/`); installed package discovery

@@ -28,6 +28,7 @@ fn launch(cx: &mut TestAppContext) -> (TestProduct, TestWindow) {
     let mut packages = knot_ext_vcs::PACKAGES.to_vec();
     packages.push(knot_bundled::BundledSource {
         manifest: PROBE_MANIFEST,
+        assets: &[],
         sources: &[("dist/main.js", PROBE)],
     });
     let product = TestProduct::launch(Box::leak(packages.into_boxed_slice()), cx);

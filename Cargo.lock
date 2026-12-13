@@ -3784,6 +3784,9 @@ dependencies = [
 [[package]]
 name = "knot-bundled"
 version = "0.1.0"
+dependencies = [
+ "tempfile",
+]
 
 [[package]]
 name = "knot-cli"

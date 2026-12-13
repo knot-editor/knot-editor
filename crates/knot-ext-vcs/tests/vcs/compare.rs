@@ -67,6 +67,7 @@ fn packages() -> &'static [knot_bundled::BundledSource] {
     let mut packages = knot_ext_vcs::PACKAGES.to_vec();
     packages.push(knot_bundled::BundledSource {
         manifest: PROBE_MANIFEST,
+        assets: &[],
         sources: &[("dist/main.js", PROBE)],
     });
     Box::leak(packages.into_boxed_slice())

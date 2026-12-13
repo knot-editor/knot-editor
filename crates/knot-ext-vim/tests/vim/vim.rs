@@ -186,6 +186,7 @@ const INERT_BOOKMARKS: knot_bundled::BundledSource = knot_bundled::BundledSource
   "main": "dist/main.js",
   "contract": "dist/contract.js",
 }"#,
+    assets: &[],
     sources: &[
         ("dist/main.js", "export {};"),
         (

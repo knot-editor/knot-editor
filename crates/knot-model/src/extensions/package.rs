@@ -71,6 +71,18 @@ pub enum PackageOrigin {
     Bundled,
 }
 
+/// The files of a package's `assets/` folder.
+#[derive(Clone, Debug, Default)]
+pub enum PackageAssets {
+    /// The package has none.
+    #[default]
+    None,
+    /// Read from this folder, which may not exist.
+    Directory(PathBuf),
+    /// Compiled into the binary, keyed by path inside the folder.
+    Embedded(&'static [(&'static str, &'static [u8])]),
+}
+
 #[derive(Clone, Debug)]
 pub struct InstalledPackage {
     /// Installed directory, or a display-only placeholder for bundled packages.
@@ -79,6 +91,35 @@ pub struct InstalledPackage {
     pub manifest: Manifest,
     /// Slash-separated paths relative to the module root, captured during discovery.
     pub sources: BTreeMap<String, Arc<str>>,
+    pub assets: PackageAssets,
+}
+
+impl PackageAssets {
+    /// The asset a request for the URL path `url_path` names: its bytes and
+    /// content type. None when the path is not an asset path, leaves the
+    /// folder, or names no file.
+    pub fn serve(&self, url_path: &str) -> Option<(Vec<u8>, &'static str)> {
+        let relative = crate::web::asset_path(url_path)?;
+        Some((self.read(&relative)?, crate::web::content_type(&relative)))
+    }
+
+    /// The bytes of the file at `relative`, a path [`crate::web::asset_path`]
+    /// accepted. A file that resolves outside the folder, as through a
+    /// symlink, does not exist.
+    pub fn read(&self, relative: &str) -> Option<Vec<u8>> {
+        match self {
+            Self::None => None,
+            Self::Directory(directory) => {
+                let root = fs::canonicalize(directory).ok()?;
+                let file = fs::canonicalize(directory.join(relative)).ok()?;
+                file.starts_with(root).then(|| fs::read(file).ok())?
+            }
+            Self::Embedded(files) => files
+                .iter()
+                .find(|(path, _)| *path == relative)
+                .map(|(_, bytes)| bytes.to_vec()),
+        }
+    }
 }
 
 impl InstalledPackage {
@@ -299,6 +340,7 @@ fn read_package(directory: &Path) -> Result<InstalledPackage, (Option<String>, S
         origin: PackageOrigin::Installed,
         manifest,
         sources,
+        assets: PackageAssets::Directory(directory.join("assets")),
     })
 }
 
@@ -362,6 +404,7 @@ pub fn bundled_package(
         origin: PackageOrigin::Bundled,
         manifest,
         sources,
+        assets: PackageAssets::None,
     })
 }
 

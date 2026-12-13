@@ -17,6 +17,7 @@ const INERT_GO_TO_FILE: knot_bundled::BundledSource = knot_bundled::BundledSourc
   "main": "dist/main.js",
   "contract": "dist/contract.js",
 }"#,
+    assets: &[],
     sources: &[
         ("dist/main.js", "export {};"),
         (

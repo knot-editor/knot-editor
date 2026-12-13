@@ -26,9 +26,10 @@ use std::sync::Arc;
 
 use futures::channel::mpsc::UnboundedSender;
 use gpui::{prelude::*, *};
+use knot_model::extensions::package::PackageAssets;
 use knot_model::web;
 use knot_protocol::{Command, CommandOutcome};
-use knot_webview::{Cover, Edit, Frame, Key, Origin, Page, PageEvent, Paint};
+use knot_webview::{Assets, Cover, Edit, Frame, Key, Origin, Page, PageEvent, Paint};
 
 use super::commands::declarations::{CommandContext, command};
 use super::commands::dispatch::ProductCommandTarget;
@@ -61,6 +62,8 @@ pub(crate) enum WebEvent {
 
 pub(crate) struct WebView {
     html: String,
+    /// The files of the creating package that the page can load.
+    assets: PackageAssets,
     /// Messages for the page, as JSON text, in order, waiting until its
     /// bridge is ready.
     posted: Vec<String>,
@@ -120,9 +123,15 @@ struct CardInside {
 impl Global for CardInside {}
 
 impl WebView {
-    pub(crate) fn new(html: String, events: UnboundedSender<WebEvent>, cx: &mut App) -> Self {
+    pub(crate) fn new(
+        html: String,
+        assets: PackageAssets,
+        events: UnboundedSender<WebEvent>,
+        cx: &mut App,
+    ) -> Self {
         Self {
             html,
+            assets,
             posted: Vec::new(),
             events: Some(events),
             placement: Weak::new(),
@@ -274,7 +283,9 @@ impl WebView {
                 })
                 .unwrap_or(false)
         };
-        match Page::new(&*window, ORIGIN, &self.html, on_event, on_key) {
+        let files = self.assets.clone();
+        let assets: Assets = Arc::new(move |path| files.serve(path));
+        match Page::new(&*window, ORIGIN, &self.html, assets, on_event, on_key) {
             Ok(page) => {
                 let (focus_in_view, focus_out_view) = (cx.weak_entity(), cx.weak_entity());
                 let focus_in = window.on_focus_in(&self.focus, cx, move |_, cx| {
@@ -731,12 +742,14 @@ mod tests {
     use gpui::{AppContext as _, TestAppContext};
     use knot_webview::PageEvent;
 
+    use knot_model::extensions::package::PackageAssets;
+
     use super::{WebEvent, WebView};
 
     #[gpui::test]
     fn page_messages_reach_the_package_until_the_view_ends(cx: &mut TestAppContext) {
         let (sender, mut receiver) = futures::channel::mpsc::unbounded();
-        let view = cx.new(|cx| WebView::new("<p>".into(), sender, cx));
+        let view = cx.new(|cx| WebView::new("<p>".into(), PackageAssets::None, sender, cx));
         view.update(cx, |view, cx| {
             view.report(PageEvent::Message("{\"a\":1}".into()), cx);
         });
@@ -754,7 +767,7 @@ mod tests {
     #[gpui::test]
     fn page_links_reach_the_package(cx: &mut TestAppContext) {
         let (sender, mut receiver) = futures::channel::mpsc::unbounded();
-        let view = cx.new(|cx| WebView::new("<p>".into(), sender, cx));
+        let view = cx.new(|cx| WebView::new("<p>".into(), PackageAssets::None, sender, cx));
         view.update(cx, |view, cx| {
             view.report(PageEvent::Link("https://example.com/".into()), cx);
         });
@@ -767,7 +780,7 @@ mod tests {
     #[gpui::test]
     fn messages_wait_for_a_native_page(cx: &mut TestAppContext) {
         let (sender, _receiver) = futures::channel::mpsc::unbounded();
-        let view = cx.new(|cx| WebView::new("<p>".into(), sender, cx));
+        let view = cx.new(|cx| WebView::new("<p>".into(), PackageAssets::None, sender, cx));
         view.update(cx, |view, cx| {
             view.post("1".into());
             // A bridge without a page to hand them to keeps them waiting.

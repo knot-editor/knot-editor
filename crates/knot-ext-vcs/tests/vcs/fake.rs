@@ -34,6 +34,7 @@ pub(crate) fn packages(
         package("@knot/vcs"),
         knot_bundled::BundledSource {
             manifest: MANIFEST,
+            assets: &[],
             sources: &[("dist/main.js", include_str!("fake.js"))],
         },
     ];

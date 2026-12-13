@@ -22,6 +22,47 @@ pub const fn content_security_policy() -> &'static str {
     "default-src knot: data: blob: 'unsafe-inline'; form-action 'none'; base-uri 'none'"
 }
 
+/// The path prefix under which a page's package assets are served.
+pub const ASSETS_PREFIX: &str = "/assets/";
+
+/// The path inside a package's `assets/` folder that a request for the URL
+/// path `url_path` names; none when the path is not an asset path or could
+/// leave the folder.
+pub fn asset_path(url_path: &str) -> Option<String> {
+    let encoded = url_path.strip_prefix(ASSETS_PREFIX)?;
+    let decoded = percent_encoding::percent_decode_str(encoded)
+        .decode_utf8()
+        .ok()?;
+    let sound = decoded
+        .split('/')
+        .all(|segment| !matches!(segment, "" | "." | "..") && !segment.contains(['\\', ':', '\0']));
+    sound.then(|| decoded.into_owned())
+}
+
+/// The content type an asset is served with, from its file name.
+pub fn content_type(path: &str) -> &'static str {
+    let extension = path.rsplit_once('.').map_or("", |(_, extension)| extension);
+    match extension.to_ascii_lowercase().as_str() {
+        "html" | "htm" => "text/html; charset=utf-8",
+        "js" | "mjs" => "text/javascript; charset=utf-8",
+        "css" => "text/css; charset=utf-8",
+        "json" | "map" => "application/json",
+        "txt" | "md" => "text/plain; charset=utf-8",
+        "svg" => "image/svg+xml",
+        "png" => "image/png",
+        "jpg" | "jpeg" => "image/jpeg",
+        "gif" => "image/gif",
+        "webp" => "image/webp",
+        "ico" => "image/x-icon",
+        "woff" => "font/woff",
+        "woff2" => "font/woff2",
+        "ttf" => "font/ttf",
+        "otf" => "font/otf",
+        "wasm" => "application/wasm",
+        _ => "application/octet-stream",
+    }
+}
+
 /// What a navigation of a page asks for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Navigation {
@@ -70,6 +111,38 @@ mod tests {
         ] {
             assert_eq!(navigation(url), Navigation::Link, "{url}");
         }
+    }
+
+    #[test]
+    fn asset_paths_stay_inside_the_folder() {
+        assert_eq!(asset_path("/assets/app.js").as_deref(), Some("app.js"));
+        assert_eq!(
+            asset_path("/assets/img/a%20b.png").as_deref(),
+            Some("img/a b.png")
+        );
+        for path in [
+            "/",
+            "/assets/",
+            "/other.js",
+            "/assets/../knot.jsonc",
+            "/assets/a/../../x",
+            "/assets/%2e%2e/x",
+            "/assets/a//b",
+            "/assets/./a",
+            "/assets/a\\b",
+            "/assets/C:/x",
+            "/assets/%00",
+            "/assets/%ff",
+        ] {
+            assert_eq!(asset_path(path), None, "{path}");
+        }
+    }
+
+    #[test]
+    fn assets_are_typed_by_extension() {
+        assert_eq!(content_type("a/b.PNG"), "image/png");
+        assert_eq!(content_type("m.mjs"), "text/javascript; charset=utf-8");
+        assert_eq!(content_type("noext"), "application/octet-stream");
     }
 
     #[test]

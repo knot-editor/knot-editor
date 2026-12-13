@@ -1096,6 +1096,7 @@ fn installed_packages_run_through_the_product_command_bridge(cx: &mut TestAppCon
 
 static DISABLED_BUNDLED: &[knot_bundled::BundledSource] = &[knot_bundled::BundledSource {
     manifest: r#"{ "name": "@knot/disabled", "apiVersion": 1, "version": "1.0.0", "main": "dist/main.js" }"#,
+    assets: &[],
     sources: &[(
         "dist/main.js",
         r#"import { commands } from "knot";

@@ -10,20 +10,25 @@ use std::sync::Arc;
 
 use knot_bundled::BundledSource;
 
-use crate::app::extensions::package::{DiscoveryReport, PackageDiagnostic, bundled_package};
+use crate::app::extensions::package::{
+    DiscoveryReport, PackageAssets, PackageDiagnostic, bundled_package,
+};
 
 /// Admits every compiled-in package as a discovery result. A malformed bundled
 /// manifest is an authoring defect and is reported like an installed one.
 pub(crate) fn report(packages: &[BundledSource]) -> DiscoveryReport {
     let mut report = DiscoveryReport::default();
-    for package in packages {
-        let sources = package
+    for source in packages {
+        let sources = source
             .sources
             .iter()
-            .map(|(path, source)| ((*path).to_owned(), Arc::from(*source)))
+            .map(|(path, text)| ((*path).to_owned(), Arc::from(*text)))
             .collect::<BTreeMap<_, _>>();
-        match bundled_package(package.manifest, sources) {
-            Ok(package) => report.packages.push(package),
+        match bundled_package(source.manifest, sources) {
+            Ok(mut package) => {
+                package.assets = PackageAssets::Embedded(source.assets);
+                report.packages.push(package);
+            }
             Err(cause) => report.diagnostics.push(PackageDiagnostic {
                 directory: PathBuf::from("<bundled>"),
                 name: None,

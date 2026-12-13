@@ -33,6 +33,7 @@ fn begin(packages: &[(&str, &[&str], &[&str])], cx: &mut TestAppContext) -> Setu
 
 static CANDIDATE_BUNDLED: &[knot_bundled::BundledSource] = &[knot_bundled::BundledSource {
     manifest: r#"{ "name": "@knot/runner", "apiVersion": 1, "version": "1.0.0", "main": "dist/main.js", "entitlements": ["process"] }"#,
+    assets: &[],
     sources: &[(
         "dist/main.js",
         r#"import { commands } from "knot";

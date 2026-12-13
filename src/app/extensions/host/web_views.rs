@@ -31,7 +31,8 @@ impl ProductExtensionHost {
         cx: &mut App,
     ) -> u64 {
         let (sender, receiver) = mpsc::unbounded();
-        let view = cx.new(|cx| WebView::new(html, sender, cx));
+        let assets = self.package_assets.get(&owner).cloned().unwrap_or_default();
+        let view = cx.new(|cx| WebView::new(html, assets, sender, cx));
         self.next_web_view += 1;
         let id = self.next_web_view;
         self.web_views.insert(

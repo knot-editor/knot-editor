@@ -1119,6 +1119,8 @@ pub(crate) struct ProductExtensionHost {
     /// The entitlements each live package declared. Every loaded package
     /// holds them all: one the user denied or has not decided on never loads.
     declared_entitlements: HashMap<ExtensionKey, Vec<knot_model::extensions::package::Entitlement>>,
+    /// The assets folder of each live package and of the personal configuration.
+    package_assets: HashMap<ExtensionKey, knot_model::extensions::package::PackageAssets>,
     /// The processes extensions spawned, killed with their lifecycle.
     processes: crate::app::extensions::process::Processes,
     next_extension_id: Arc<AtomicU64>,
@@ -1211,6 +1213,7 @@ impl ProductExtensionHost {
             personal_config_root: String::new(),
             package_keys: HashMap::new(),
             declared_entitlements: HashMap::new(),
+            package_assets: HashMap::new(),
             processes: Default::default(),
             next_extension_id: Arc::new(AtomicU64::new(1)),
         }
@@ -2092,6 +2095,15 @@ impl ProductExtensionHost {
         graph: ModuleGraph,
     ) -> Result<(), String> {
         self.personal_config_root = graph.root().to_owned();
+        if let Some(directory) = url::Url::parse(graph.root())
+            .ok()
+            .and_then(|root| root.to_file_path().ok())
+        {
+            self.package_assets.insert(
+                key,
+                knot_model::extensions::package::PackageAssets::Directory(directory.join("assets")),
+            );
+        }
         self.pool
             .load_personal_config(key, ExtensionConfig::named("personal-config"), graph)
             .map_err(|error| error.to_string())?;
@@ -2140,6 +2152,7 @@ impl ProductExtensionHost {
         self.package_keys.insert(package.manifest.name.clone(), key);
         self.declared_entitlements
             .insert(key, package.manifest.entitlements.clone());
+        self.package_assets.insert(key, package.assets.clone());
     }
 
     /// Whether the lifecycle may use `entitlement`: the personal config holds
@@ -4611,6 +4624,7 @@ impl ProductExtensionHost {
         self.release_web_views_of(key, cx);
         self.package_keys.retain(|_, live| *live != key);
         self.declared_entitlements.remove(&key);
+        self.package_assets.remove(&key);
         self.processes.kill_owned_by(key);
         self.cancel_transients(key.extension, key.lifecycle, None, cx);
         self.refresh_storage_callers();
@@ -4759,6 +4773,7 @@ mod tests {
                 origin: crate::app::extensions::package::PackageOrigin::Installed,
                 manifest: manifest.clone(),
                 sources: BTreeMap::new(),
+                assets: Default::default(),
             };
             let cause = graph_for_package(&package, &BTreeMap::new()).unwrap_err();
             assert!(
@@ -4947,6 +4962,7 @@ mod tests {
                     license: None,
                 },
                 sources: BTreeMap::new(),
+                assets: Default::default(),
             }],
             diagnostics: Vec::new(),
         });

@@ -540,3 +540,55 @@ fn a_contract_module_is_a_captured_relative_path_other_than_main() {
         .contains("contract dist/contract.js: not captured")
     );
 }
+
+#[test]
+fn an_installed_package_serves_its_assets_folder_only() {
+    let root = tempfile::tempdir().unwrap();
+    let path = package(root.path(), "@example/tools", VALID);
+    fs::create_dir_all(path.join("assets/img")).unwrap();
+    fs::write(path.join("assets/app.js"), "1").unwrap();
+    fs::write(path.join("assets/img/a b.png"), "png").unwrap();
+    let report = discover(root.path());
+    let assets = &report.packages[0].assets;
+
+    let (bytes, content_type) = assets.serve("/assets/app.js").unwrap();
+    assert_eq!(
+        (bytes.as_slice(), content_type),
+        (&b"1"[..], "text/javascript; charset=utf-8")
+    );
+    assert_eq!(
+        assets.serve("/assets/img/a%20b.png").unwrap().1,
+        "image/png"
+    );
+    for refused in [
+        "/assets/missing.js",
+        "/assets/../knot.jsonc",
+        "/assets/%2e%2e/knot.jsonc",
+        "/knot.jsonc",
+        "/assets/img",
+    ] {
+        assert!(assets.serve(refused).is_none(), "{refused}");
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn a_symlink_out_of_the_assets_folder_is_not_served() {
+    let root = tempfile::tempdir().unwrap();
+    let path = package(root.path(), "@example/tools", VALID);
+    fs::create_dir_all(path.join("assets")).unwrap();
+    std::os::unix::fs::symlink(path.join("knot.jsonc"), path.join("assets/leak")).unwrap();
+    let report = discover(root.path());
+    assert!(report.packages[0].assets.serve("/assets/leak").is_none());
+}
+
+#[test]
+fn a_bundled_package_serves_its_embedded_assets() {
+    let assets = PackageAssets::Embedded(&[("img/a.svg", b"<svg/>"), ("b.css", b"x")]);
+    assert_eq!(
+        assets.serve("/assets/img/a.svg"),
+        Some((b"<svg/>".to_vec(), "image/svg+xml"))
+    );
+    assert!(assets.serve("/assets/img").is_none());
+    assert!(PackageAssets::None.serve("/assets/b.css").is_none());
+}

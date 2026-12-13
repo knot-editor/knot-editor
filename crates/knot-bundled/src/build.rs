@@ -74,6 +74,21 @@ pub fn compile_packages(packages: &[&str]) {
             )
             .unwrap();
         }
+        table.push_str("        ],\n        assets: &[\n");
+        let mut assets = Vec::new();
+        collect_assets(
+            &package.join("assets"),
+            &package.join("assets"),
+            &mut assets,
+        );
+        for (relative, path) in assets {
+            writeln!(
+                table,
+                "            ({relative:?}, include_bytes!({:?})),",
+                path.to_str().unwrap()
+            )
+            .unwrap();
+        }
         table.push_str("        ],\n    },\n");
     }
     table.push_str("];\n");
@@ -256,6 +271,28 @@ fn collect_modules(root: &Path, directory: &Path, modules: &mut Vec<(String, Pat
     }
 }
 
+/// Every file below `directory`, with its path relative to `root`; nothing
+/// when the package has no such folder.
+fn collect_assets(root: &Path, directory: &Path, assets: &mut Vec<(String, PathBuf)>) {
+    if !directory.is_dir() {
+        return;
+    }
+    for path in sorted_entries(directory) {
+        if path.is_dir() {
+            collect_assets(root, &path, assets);
+        } else {
+            let relative = path
+                .strip_prefix(root)
+                .unwrap()
+                .components()
+                .map(|part| part.as_os_str().to_str().unwrap())
+                .collect::<Vec<_>>()
+                .join("/");
+            assets.push((relative, path));
+        }
+    }
+}
+
 fn sorted_entries(directory: &Path) -> Vec<PathBuf> {
     let mut entries = fs::read_dir(directory)
         .unwrap()
@@ -263,4 +300,30 @@ fn sorted_entries(directory: &Path) -> Vec<PathBuf> {
         .collect::<Vec<_>>();
     entries.sort();
     entries
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn assets_are_collected_with_slash_paths_and_a_missing_folder_has_none() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path().join("assets");
+        fs::create_dir_all(root.join("img")).unwrap();
+        fs::write(root.join("app.js"), "1").unwrap();
+        fs::write(root.join("img/a.png"), "2").unwrap();
+
+        let mut found = Vec::new();
+        collect_assets(&root, &root, &mut found);
+        let names = found
+            .iter()
+            .map(|(name, _)| name.as_str())
+            .collect::<Vec<_>>();
+        assert_eq!(names, ["app.js", "img/a.png"]);
+
+        let mut none = Vec::new();
+        collect_assets(&root.join("nope"), &root.join("nope"), &mut none);
+        assert!(none.is_empty());
+    }
 }

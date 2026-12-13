@@ -410,6 +410,7 @@ async fn a_followed_rename_moves_the_documents_watch_with_it(cx: &mut TestAppCon
 
 const PROBE: &[knot_bundled::BundledSource] = &[knot_bundled::BundledSource {
     manifest: r#"{ "name": "@knot/probe", "apiVersion": 1, "version": "1.0.0", "main": "dist/main.js" }"#,
+    assets: &[],
     sources: &[(
         "dist/main.js",
         r#"import { commands, workbench } from "knot";

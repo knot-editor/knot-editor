@@ -271,6 +271,7 @@ await commands.register("lists.keyword", async () => {
         only(&["@knot/search-everywhere", "@knot/welcome", "@knot/projects"]).to_vec();
     packages.push(knot_bundled::BundledSource {
         manifest: MANIFEST,
+        assets: &[],
         sources: &[("dist/main.js", MAIN)],
     });
     Box::leak(packages.into_boxed_slice())

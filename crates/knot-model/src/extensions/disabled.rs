@@ -54,6 +54,7 @@ mod tests {
                 license: None,
             },
             sources: BTreeMap::new(),
+            assets: Default::default(),
         }
     }
 

@@ -558,6 +558,7 @@ await workbench.writeClipboardText(result.stdout);"#
     let bundled: &'static [knot_bundled::BundledSource] = Box::leak(Box::new([
         knot_bundled::BundledSource {
             manifest: r#"{ "name": "@knot/runner", "apiVersion": 1, "version": "1.0.0", "main": "dist/main.js", "entitlements": ["process"] }"#,
+            assets: &[],
             sources,
         },
     ]));

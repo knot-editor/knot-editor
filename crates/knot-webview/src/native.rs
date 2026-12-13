@@ -15,7 +15,7 @@ use raw_window_handle::HasWindowHandle;
 use wry::WebViewExtMacOS as _;
 use wry::dpi::{LogicalPosition, LogicalSize};
 
-use crate::{BRIDGE, Edit, Error, Frame, Key, Origin, PageEvent, page_event};
+use crate::{Assets, BRIDGE, Edit, Error, Frame, Key, Origin, PageEvent, page_event};
 
 #[cfg(target_os = "linux")]
 pub(crate) use linux::pump;
@@ -301,10 +301,11 @@ mod monitor {
 }
 
 /// The response to a request over the page's scheme: the document with its
-/// policy, and nothing else.
+/// policy, or an asset of the package.
 fn respond(
     origin: Origin,
     html: &Mutex<String>,
+    assets: &Assets,
     path: &str,
 ) -> wry::http::Response<Cow<'static, [u8]>> {
     let builder = wry::http::Response::builder();
@@ -314,6 +315,10 @@ fn respond(
             .header("Content-Type", "text/html; charset=utf-8")
             .header("Content-Security-Policy", origin.content_security_policy)
             .body(Cow::Owned(html.into_bytes()))
+    } else if let Some((bytes, content_type)) = assets(path) {
+        builder
+            .header("Content-Type", content_type)
+            .body(Cow::Owned(bytes))
     } else {
         builder.status(404).body(Cow::Borrowed(&b""[..]))
     };
@@ -338,6 +343,7 @@ impl Page {
         parent: &impl HasWindowHandle,
         origin: Origin,
         html: &str,
+        assets: Assets,
         on_event: impl Fn(PageEvent) + 'static,
         on_key: impl Fn(&Key) -> bool + 'static,
     ) -> Result<Self, Error> {
@@ -353,7 +359,7 @@ impl Page {
         let served = html.clone();
         let view = wry::WebViewBuilder::new()
             .with_custom_protocol(origin.scheme.to_owned(), move |_, request| {
-                respond(origin, &served, request.uri().path())
+                respond(origin, &served, &assets, request.uri().path())
             })
             .with_url(origin.url)
             .with_navigation_handler(move |url| {
@@ -582,13 +588,19 @@ mod tests {
     #[test]
     fn the_document_carries_its_policy_and_other_paths_are_missing() {
         let html = Mutex::new("<p>hi".to_owned());
-        let page = respond(ORIGIN, &html, "/");
+        let assets: Assets =
+            Arc::new(|path| (path == "/assets/a.js").then(|| (b"1".to_vec(), "text/javascript")));
+        let page = respond(ORIGIN, &html, &assets, "/");
         assert_eq!(page.status(), 200);
         assert_eq!(
             page.headers()["content-security-policy"],
             "default-src knot:"
         );
         assert_eq!(page.body().as_ref(), b"<p>hi");
-        assert_eq!(respond(ORIGIN, &html, "/other").status(), 404);
+        assert_eq!(respond(ORIGIN, &html, &assets, "/other").status(), 404);
+        let asset = respond(ORIGIN, &html, &assets, "/assets/a.js");
+        assert_eq!(asset.status(), 200);
+        assert_eq!(asset.headers()["content-type"], "text/javascript");
+        assert_eq!(asset.body().as_ref(), b"1");
     }
 }
