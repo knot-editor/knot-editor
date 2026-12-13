@@ -38,42 +38,12 @@ trimmed. The cursor line keeps its whitespace, as it does now.
 
 ## Checkpoints
 
-### 1. Change contributions and the `modified` value 🚧
+### 1. Change contributions and the `modified` value ✅
 
-Deliverables: the `change` field on contributions through protocol, host, and
-buffer storage; `files.trimTrailingWhitespace` parsed into
-`off | modified | all`, still defaulting to `all`; save cleanup trimming only
-the lines covered by `added`/`modified` change contributions when the value is
-`modified`.
-
-Validation: model tests in `crates/knot-model/src/editor/tests/save_hygiene.rs`
-for `modified`. They cover lines inside and outside change ranges, a
-`removed` change not counting, the cursor-line exception, the all-lines path,
-and ranges following an edit made after publication. Add a marshal or
-extension-API test that `change` round-trips, and a settings test for the
-three values.
-
-Review gate: `just check`, plus reading the new tests.
-
-**Implementation context:**
-- Protocol: `EditorContribution` in `crates/knot-protocol/src/lib.rs` (beside
-  `gutter`); the TS type in `crates/knot-host/src/js/knot.d.ts`
-  (`EditorContribution`, and the setting's type at `files.trimTrailingWhitespace`);
-  marshalling in `crates/knot-host/src/engine/marshal.rs` if fields are listed
-  there.
-- Storage: contribution metadata in `crates/knot-model/src/buffer.rs` (the
-  struct holding `gutter: Option<GutterMark>`, validation around the
-  `replace` path), plus a query returning the line ranges of
-  `added`/`modified` changes.
-- Cleanup: `crates/knot-model/src/editor/save_hygiene.rs`
-  (`trailing_whitespace_edits` gains a line filter); `EditorSettings` in
-  `crates/knot-model/src/editor.rs` turns `trim_trailing_whitespace: bool`
-  into an enum.
-- Setting: the definition in `crates/knot-model/src/settings.rs`, the resolver
-  `files_trim_trailing_whitespace` in `src/app/settings.rs`, and its use at
-  `src/app/editor.rs` where `EditorSettings` is built.
-
-**Model:** Sonnet.
+`EditorContribution.change` (`added | modified | removed`) is stored with
+buffer contributions and read by `BufferModel::changed_lines`; save cleanup in
+`crates/knot-model/src/editor/save_hygiene.rs` trims only those lines when
+`files.trimTrailingWhitespace` is `modified`. The default is still `all`.
 
 ### 2. `@knot/vcs` marks its hunks, and `modified` becomes the default
 
