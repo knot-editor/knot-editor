@@ -2169,14 +2169,17 @@ fn a_band_spans_both_editors_and_is_skipped_when_both_ends_are_off_screen() {
 fn a_link_button_is_a_full_size_target_at_its_edge_even_for_an_empty_span() {
     use super::super::super::view_layout::{ConnectorEdge, action_bounds};
     let x = (px(100.), px(164.));
-    let first = action_bounds((px(40.), px(80.)), ConnectorEdge::First, x);
+    let spans = ((px(40.), px(80.)), (px(60.), px(60.)));
+    let first = action_bounds(spans, Some(ConnectorEdge::First), x);
     assert_eq!(first.origin, gpui::point(px(108.), px(40.)));
     assert_eq!(first.size, gpui::size(px(20.), px(20.)));
-    let second = action_bounds((px(40.), px(80.)), ConnectorEdge::Second, x);
+    // A pure removal's empty side centers its button on the boundary.
+    let second = action_bounds(spans, Some(ConnectorEdge::Second), x);
     assert_eq!(second.right(), px(156.));
-    // A pure insertion's empty side centers its button on the boundary.
-    let empty = action_bounds((px(60.), px(60.)), ConnectorEdge::First, x);
-    assert_eq!((empty.top(), empty.bottom()), (px(50.), px(70.)));
+    assert_eq!((second.top(), second.bottom()), (px(50.), px(70.)));
+    // A link's only button sits in the middle, at the band's middle top.
+    let alone = action_bounds(spans, None, x);
+    assert_eq!(alone.origin, gpui::point(px(122.), px(50.)));
 }
 
 #[test]

@@ -1323,19 +1323,24 @@ pub(crate) fn band(
     ])
 }
 
-/// The bounds of a link's button at `edge` of the strip between `x0` and
-/// `x1`, for the link's span on that edge: at the span's top, or centered on
-/// it when the span has no lines, so a pure insertion or removal keeps a
-/// full-size target at its boundary.
+/// The bounds of a link's button in the strip between `x0` and `x1`: at
+/// `edge`, for the link's span on that edge, or in the middle of the strip
+/// for the middle of both spans when the button is the link's only one. It
+/// sits at the span's top, or centered on it when the span has no lines, so a
+/// pure insertion or removal keeps a full-size target at its boundary.
 pub(crate) fn action_bounds(
-    span: (Pixels, Pixels),
-    edge: ConnectorEdge,
+    spans: ((Pixels, Pixels), (Pixels, Pixels)),
+    edge: Option<ConnectorEdge>,
     (x0, x1): (Pixels, Pixels),
 ) -> Bounds<Pixels> {
     use design_system::connector::{BUTTON_SIZE, INSET};
-    let left = match edge {
-        ConnectorEdge::First => x0 + px(INSET),
-        ConnectorEdge::Second => x1 - px(INSET + BUTTON_SIZE),
+    let (left, span) = match edge {
+        Some(ConnectorEdge::First) => (x0 + px(INSET), spans.0),
+        Some(ConnectorEdge::Second) => (x1 - px(INSET + BUTTON_SIZE), spans.1),
+        None => (
+            (x0 + x1 - px(BUTTON_SIZE)) / 2.,
+            ((spans.0.0 + spans.1.0) / 2., (spans.0.1 + spans.1.1) / 2.),
+        ),
     };
     let top = if span.0 == span.1 {
         span.0 - px(BUTTON_SIZE / 2.)
@@ -1420,11 +1425,8 @@ impl ConnectorView {
                     .iter()
                     .enumerate()
                     .map(|(action, spec)| {
-                        let span = match spec.edge {
-                            ConnectorEdge::First => spans.0,
-                            ConnectorEdge::Second => spans.1,
-                        };
-                        (action, action_bounds(span, spec.edge, x))
+                        let edge = (link.actions.len() > 1).then_some(spec.edge);
+                        (action, action_bounds(spans, edge, x))
                     })
                     .filter(|(_, bounds)| bounds.top() >= visible.0 && bounds.bottom() <= visible.1)
                     .collect();

@@ -3976,7 +3976,8 @@ declare module "knot" {
    * the target.
    */
   export interface CompositeConnectorAction {
-    /** The edge the button sits at: the first editor's or the second's. */
+    /** The edge the button sits at: the first editor's or the second's. A
+     * link's only button sits in the middle of the strip. */
     readonly edge: "first" | "second";
     readonly icon: IconRef;
     /** The tooltip. */

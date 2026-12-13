@@ -451,8 +451,8 @@ package nothing, but a change of text needs the package to send the links again
 with the layout.
 
 A link may carry actions, icon buttons at the top of its band on the first or
-second edge, at most one at each, which run a command with arguments and the
-composite as target. Only the link under the pointer shows its buttons, and only
+second edge, at most one at each and a lone one in the middle, which run a
+command with arguments and the composite as target. Only the link under the pointer shows its buttons, and only
 those inside the editors' text. A button is a 20 px target, centered on the
 boundary where its side has no lines, and the pointer over a hidden button
 counts as over its band. A click needs press and release on the same button;
