@@ -235,7 +235,12 @@ manually; creating a page during paint caused no problem.
   sending them to the page.
 - A key that arrives while the app is already borrowed goes to the page.
 
-macOS is done in this checkpoint. The Windows and X11 key hooks need those
+macOS is implemented, but under review: some unclaimed keys misbehave in the
+page. The forward-delete key typed its private-use character until the monitor
+sent `deleteForward:` to the page directly; alt-left and alt-right and probably
+other keys with function-key characters still break. The cause is not found
+(the page may not be getting its keys through the text input system when they
+come from the monitor); investigate before approving. The Windows and X11 key hooks need those
 platforms to compile and test, so they are checkpoint 8b; until then pages
 there get every key, and edit commands run `document.execCommand` scripts.
 
