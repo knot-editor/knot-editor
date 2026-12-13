@@ -3,7 +3,7 @@ import { derive, type Bindings, type Entry, type Platform } from "./preset.js";
 const SEARCH_EVERYWHERE = "workspace.search-everywhere";
 const GO_TO_FILE = "workspace.go-to-file";
 const GO_TO_SYMBOL = "editor.go-to-symbol";
-const GO_TO_LINE = "editor.go-to-line";
+const SHOW_DIFF = "vcs.showChanges";
 const PALETTE = "workbench.show-command-palette";
 const REPLACE = "editor.replace";
 const DUPLICATE_LINE = "editor.copy-lines-down";
@@ -37,15 +37,13 @@ function entries(platform: Platform): Entry[] {
         ["cmd-shift-o", GO_TO_FILE],
         ["cmd-alt-o", GO_TO_SYMBOL, "editor"],
         ["ctrl-g", null, "editor"],
-        ["cmd-l", GO_TO_LINE, "editor"],
         ["cmd-shift-p", null],
         ["f1", null],
         ["cmd-shift-a", PALETTE],
-        ["cmd-r", REPLACE, "editor"],
-        ["cmd-r", REPLACE, "bar"],
         ["alt-cmd-f", null, "editor"],
         ["alt-cmd-f", null, "bar"],
         ["cmd-d", DUPLICATE_LINE, "editor"],
+        ["cmd-shift-d", SHOW_DIFF, "editor"],
         ["cmd-backspace", DELETE_LINE, "editor"],
         ["cmd-shift-k", null, "editor"],
         ["ctrl-j", null, "editor"],
@@ -79,6 +77,7 @@ function entries(platform: Platform): Entry[] {
         ["ctrl-h", null, "editor"],
         ["ctrl-h", null, "bar"],
         ["ctrl-d", DUPLICATE_LINE, "editor"],
+        ["ctrl-shift-d", SHOW_DIFF, "editor"],
         ["ctrl-y", null],
         ["ctrl-y", DELETE_LINE, "editor"],
         ["ctrl-shift-k", null, "editor"],

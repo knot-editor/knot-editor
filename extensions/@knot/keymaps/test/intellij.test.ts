@@ -42,6 +42,7 @@ test("macOS follows IntelliJ's macOS keymap", () => {
   assert.equal(commandOf(bindings, "cmd-shift-o"), "workspace.go-to-file");
   assert.equal(commandOf(bindings, "cmd-shift-o", "editor"), null);
   assert.equal(commandOf(bindings, "cmd-alt-o", "editor"), "editor.go-to-symbol");
+  assert.equal(commandOf(bindings, "cmd-shift-d", "editor"), "vcs.showChanges");
   assert.equal(commandOf(bindings, "cmd-p"), null);
   assert.equal(commandOf(bindings, "cmd-="), null);
   assert.equal(commandOf(bindings, "cmd-=", "editor"), "editor.unfold");
