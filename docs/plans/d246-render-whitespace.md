@@ -53,25 +53,6 @@ arrows in editor and block rows. Trailing whitespace is also marked red
 (`editor.whitespace.trailing`, with a faint background). Paint is checked
 manually only.
 
-### 2. Toggle command 🚧
+### 2. Toggle command ✅
 
-Deliverables: `editor.toggle-render-whitespace` with its effect and a
-document-scoped setting write.
-
-**Implementation context:** mirror Toggle Soft Wrap end to end:
-`TOGGLE_SOFT_WRAP_COMMAND` in `crates/knot-model/src/editor/commands.rs`,
-`toggle_soft_wrap` in `crates/knot-model/src/editor/editing.rs`,
-`EditorEffect::SetDocumentSoftWrap` in `crates/knot-model/src/editor.rs`, its
-handling in `src/app/editor.rs` (around line 345),
-`set_document_soft_wrap` in `src/app/settings.rs`, and the `#[command]` in
-`src/app/editor/native_commands.rs`. The editor already receives the resolved
-settings it toggles from; add the mode there.
-
-**Validation:** model tests for the toggle (`none` → `all`, `trailing` →
-`none`, unavailable without a document) beside the soft-wrap toggle tests;
-`editor-and-languages.md` gains a paragraph on rendering whitespace.
-
-**Review gate:** run Toggle Render Whitespace from the palette in two
-documents and confirm only the active one changes.
-
-**Model:** Sonnet.
+`editor.toggle-render-whitespace` writes a document-scoped value, as Toggle Soft Wrap does. See [editor and languages](../architecture/editor-and-languages.md).
