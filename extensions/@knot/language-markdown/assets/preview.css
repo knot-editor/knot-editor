@@ -28,6 +28,7 @@ body {
 
 a {
   color: var(--accent);
+  cursor: pointer;
 }
 
 h1,
