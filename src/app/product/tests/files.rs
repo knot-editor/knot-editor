@@ -894,3 +894,41 @@ await commands.register("docs.write", async () => {{
     run_command(&window, Headless, "docs.write", cx);
     host.update(cx, |host, cx| host.unload(key, cx).unwrap());
 }
+
+#[gpui::test]
+fn opening_a_file_at_a_position_places_the_caret_clamped_to_the_text(cx: &mut TestAppContext) {
+    let documents = install_globals(cx);
+    let (filesystems, _) = memory_filesystems_with_provider();
+    cx.set_global(ApplicationFileSystems(filesystems));
+    let placeholder = cx.update(|cx| create_untitled_document(&documents, cx));
+    let model = cx.read(|cx| documents.read(cx).get(placeholder).unwrap().model().clone());
+    let (window, _) = product_window(placeholder, model, cx);
+
+    let caret_after_opening = |position, cx: &mut TestAppContext| {
+        let target = cx.read(|cx| current_open_target(&window, cx));
+        window.update(cx, |window, cx| {
+            window.start_resource_operation(
+                OpenRequest::from_uri_for_product(
+                    ResourceUri::parse("mem://product/notes.txt").unwrap(),
+                ),
+                target,
+                super::super::operations::OpenOptions {
+                    kind: Some(crate::app::filesystem::ResourceKind::File),
+                    position: Some(position),
+                    ..Default::default()
+                },
+                |_, _| {},
+                cx,
+            )
+        });
+        settle(cx);
+        cx.read(|cx| {
+            let editor = window.read(cx).active_center_editor(cx).unwrap();
+            editor.upgrade().unwrap().read(cx).editor().read(cx).caret()
+        })
+    };
+
+    assert_eq!(caret_after_opening((1, Some(8)), cx), (0, 7));
+    assert_eq!(caret_after_opening((1, None), cx), (0, 0));
+    assert_eq!(caret_after_opening((9, Some(99)), cx), (0, 11));
+}

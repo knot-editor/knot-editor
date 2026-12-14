@@ -344,15 +344,26 @@ impl KnotWindow {
                             })
                             .map_err(OpenFailure::Resource)
                     } else {
-                        this.apply_open_result(
-                            loaded,
-                            &target,
-                            options.replace_target,
-                            options.preview,
-                            !options.keep_focus,
-                            cx,
-                        )
-                        .map_err(OpenFailure::Resource)
+                        let committed = this
+                            .apply_open_result(
+                                loaded,
+                                &target,
+                                options.replace_target,
+                                options.preview,
+                                !options.keep_focus,
+                                cx,
+                            )
+                            .map_err(OpenFailure::Resource);
+                        if let (Ok(OpenCommit::Document { .. }), Some((line, column))) =
+                            (&committed, options.position)
+                            && let Some(editor) =
+                                this.active_center_editor(cx).and_then(|e| e.upgrade())
+                        {
+                            editor.read(cx).editor().clone().update(cx, |editor, cx| {
+                                editor.go_to_line_column(line, column, cx)
+                            });
+                        }
+                        committed
                     };
                     completion.take().unwrap()(outcome, cx);
                 })

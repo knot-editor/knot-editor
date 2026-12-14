@@ -840,6 +840,26 @@ impl EditorState {
         true
     }
 
+    /// Place the caret at a 1-based line and optional 1-based character
+    /// column, clamped to the text, and reveal it per `reveal`.
+    pub fn set_caret_at_line_column(
+        &mut self,
+        line: usize,
+        column: Option<usize>,
+        reveal: Reveal,
+        buffer: &mut BufferModel,
+    ) {
+        let line = line.saturating_sub(1).min(buffer.line_count() - 1);
+        let text = line_text(buffer, line);
+        let byte = column.map_or(0, |column| {
+            text.char_indices()
+                .nth(column.saturating_sub(1))
+                .map_or(text.len(), |(index, _)| index)
+        });
+        let offset = to_flat_byte(buffer, line, byte);
+        self.set_selection(offset, offset, reveal, buffer);
+    }
+
     /// Move the selection to byte offsets on character boundaries within the
     /// text. Like other caret moves, this ends the current typing undo group.
     pub fn set_selection(

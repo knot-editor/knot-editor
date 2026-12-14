@@ -528,6 +528,19 @@ impl Editor {
         });
     }
 
+    /// Place the caret at a 1-based line and optional column, revealed
+    /// centered; see [`EditorState::set_caret_at_line_column`].
+    pub(crate) fn go_to_line_column(
+        &mut self,
+        line: usize,
+        column: Option<usize>,
+        cx: &mut Context<Self>,
+    ) {
+        self.update_state(cx, |editor, buffer| {
+            editor.set_caret_at_line_column(line, column, Reveal::Center, buffer)
+        });
+    }
+
     /// Move the selection to extension-named offsets; see
     /// [`EditorState::set_selection_checked`].
     pub(crate) fn set_selection_checked(

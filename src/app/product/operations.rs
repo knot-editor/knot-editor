@@ -39,6 +39,9 @@ pub(super) struct OpenOptions {
     /// Open the document without presenting it in any tab.
     pub(super) load_only: bool,
     pub(super) kind: Option<ResourceKind>,
+    /// Place the caret of the opened document at this 1-based line and
+    /// optional column.
+    pub(super) position: Option<(usize, Option<usize>)>,
     pub(super) caller: Option<OperationCaller>,
 }
 
@@ -702,6 +705,31 @@ pub(crate) fn open_document(
     completion: impl FnOnce(Result<(DocumentId, PresentationTarget), OpenError>, &mut App) + 'static,
     cx: &mut App,
 ) -> Result<(), OpenError> {
+    open_document_at(
+        uri,
+        destination,
+        None,
+        preview,
+        focus,
+        caller,
+        completion,
+        cx,
+    )
+}
+
+/// [`open_document`] that also places the caret at a 1-based line and
+/// optional column, clamped to the text.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn open_document_at(
+    uri: String,
+    destination: DocumentDestination,
+    position: Option<(usize, Option<usize>)>,
+    preview: bool,
+    focus: bool,
+    caller: OperationCaller,
+    completion: impl FnOnce(Result<(DocumentId, PresentationTarget), OpenError>, &mut App) + 'static,
+    cx: &mut App,
+) -> Result<(), OpenError> {
     let uri =
         super::super::resource::ResourceUri::parse(&uri).map_err(|_| OpenError::InvalidUri)?;
     let (window, target) = capture_destination(&destination, cx)?;
@@ -711,6 +739,7 @@ pub(crate) fn open_document(
             target,
             OpenOptions {
                 kind: Some(ResourceKind::File),
+                position,
                 preview,
                 keep_focus: !focus,
                 caller: Some(caller),

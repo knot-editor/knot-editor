@@ -104,7 +104,10 @@ a suffix query to `FileIndex` next to `search`. Stats run off the foreground.
 
 **Model:** Sonnet.
 
-### 3. Open a document at a position
+### 3. Open a document at a position 🚧
+
+Ready for review: `open_document_at` in `operations.rs`,
+`EditorState::set_caret_at_line_column`.
 
 Deliverable: a native operation that opens a file URI in a window's center
 and places the caret at a 1-based line and optional column, revealed centered,
