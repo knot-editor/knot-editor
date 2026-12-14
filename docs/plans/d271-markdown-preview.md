@@ -98,29 +98,12 @@ their versions. The package test runner has no DOM, so rendering and
 sanitizing were checked in the app only; package tests cover the registry and
 the message shape.
 
-### 6. Commands on the active editor while focus is elsewhere 🚧
+### 6. Commands on the active editor while focus is elsewhere ✅
 
-A file opened as a preview tab from the file tree leaves focus in the tree, so
-the preview commands are missing from the palette. As VS Code's
-`editorLangId` does, a `language:<id>` term falls back to the editor of the
-window's active center tab when the focused view is not an editor; `view:`
-terms stay focus-only.
-
-Deliverables: `CommandTarget.activeEditor`, the active center tab's editor
-captured with the command (null when it shows none); the `language:` fallback;
-the preview commands acting on `activeEditor` when `editor` is null.
-Validation: condition tests of the fallback; a gpui test of availability and
-`activeEditor` with focus in a tool window; a package test of opening a
-preview from `activeEditor`.
-Review gate: `just check`; single-click a `.md` file in the file tree, then
-open its preview from the palette.
-
-**Implementation context:** `ContextScope` in
-`crates/knot-model/src/commands/condition.rs`; `context_scope` and
-`target_language` in `src/app/product/key_routing.rs`; `CommandTarget` in
-`knot.d.ts` and its native capture.
-
-**Model:** Sonnet.
+Done: `CommandTarget.activeEditor` is the center's active editor, and a
+`language:<id>` term falls back to it while focus is on no editor, for
+dispatch, keys, and `commands.list` alike
+([commands](../architecture/commands.md)); the preview commands use it.
 
 ### 7. Images and links
 
