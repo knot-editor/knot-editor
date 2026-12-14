@@ -86,22 +86,13 @@ the [workbench reference](../architecture/workbench-and-lifecycle.md)). Open
 Link and Go to Line record through opens and `setSelection` (checkpoints 5
 and 6), not natively.
 
-### 4. Preset bindings 🚧
+### 4. Preset bindings ✅
 
-Deliverables: the bindings of the Design section in the three presets.
-
-Validation: keymap tests for each preset on macOS and other platforms.
-
-Review gate: `cmd-[` and `cmd-]` step Back and Forward; switching to the VS
-Code preset makes them Outdent and Indent and `ctrl--` Back.
-
-**Implementation context:** the Knot preset is
-[presets.rs](../../src/app/commands/keymaps/presets.rs) with tests in
-[keymaps/tests.rs](../../src/app/commands/keymaps/tests.rs); the derived
-presets are [vscode.ts](../../extensions/@knot/keymaps/src/vscode.ts) and
-[intellij.ts](../../extensions/@knot/keymaps/src/intellij.ts).
-
-**Model:** Sonnet.
+Done: the Knot, VS Code, and IntelliJ presets bind Back and Forward as in the
+Design section ([presets.rs](../../src/app/commands/keymaps/presets.rs),
+[vscode.ts](../../extensions/@knot/keymaps/src/vscode.ts),
+[intellij.ts](../../extensions/@knot/keymaps/src/intellij.ts)). Back and
+Forward are bound in every view.
 
 ### 5. Jump API
 
