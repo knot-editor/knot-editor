@@ -51,26 +51,12 @@ URIs) written in any editor can be followed:
 
 ## Checkpoints
 
-### 1. Bare paths and a document folder in `file_links` 🚧
+### 1. Bare paths and a document folder in `file_links` ✅
 
-Deliverables: `find_file_links` takes an option to accept relative paths
-without a line number; `FileLinkSearch`'s `cwd` becomes a neutral base folder
-that the terminal fills with its current directory and editors with the
-document's folder.
-
-Validation: unit tests for bare relative paths (accepted with the option,
-refused without; times, ratios, and version numbers still refused), and for
-resolution against a base folder.
-
-Review gate: `just check`; read the API change.
-
-**Implementation context:** [file_links.rs](../../crates/knot-model/src/file_links.rs)
-(`find_file_links`, the `path:line[:column]` matcher, `FileLinkSearch`,
-`resolve_file_link`) and its tests; callers in
-[terminal/links.rs](../../src/app/terminal/links.rs) (`FileSearch::resolve`,
-`detect`).
-
-**Model:** Sonnet.
+Done: `find_file_links(text, clipped, bare_paths)` accepts relative paths
+without a line number when `bare_paths` is set (a letter is required);
+`FileLinkSearch.cwd` is now `base`, which the terminal fills with its current
+directory. See [file_links.rs](../../crates/knot-model/src/file_links.rs).
 
 ### 2. Shared opening of file locations
 
