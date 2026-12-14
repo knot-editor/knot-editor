@@ -773,8 +773,8 @@ fn detected_link_activation_and_cancelled_lifecycle_gestures(cx: &mut TestAppCon
     cx.simulate_mouse_move(start, None, link_modifiers());
     cx.read(|cx| {
         assert_eq!(
-            view.read(cx).hovered_link.as_ref().unwrap().uri,
-            "https://example.test/path"
+            view.read(cx).hovered_link.as_ref().unwrap().url(),
+            Some("https://example.test/path")
         )
     });
     cx.simulate_mouse_down(start, MouseButton::Left, link_modifiers());
@@ -984,4 +984,142 @@ fn repeated_clicks_belong_to_application_reporting_until_shift_forces_local(
     cx.simulate_mouse_up(inside, MouseButton::Left, shift());
     cx.read(|cx| assert_eq!(selection(&fixture, cx).as_deref(), Some("beta")));
     finish(&fixture, expected, cx);
+}
+
+type OpenedFiles = std::rc::Rc<std::cell::RefCell<Vec<(String, Option<u32>, Option<u32>)>>>;
+
+/// A view whose file links resolve through the local file system, recording
+/// the files it opens.
+fn file_link_view<'a>(
+    fixture: &Fixture,
+    cx: &'a mut TestAppContext,
+) -> (
+    Entity<TerminalView>,
+    &'a mut gpui::VisualTestContext,
+    OpenedFiles,
+) {
+    cx.update(|cx| {
+        let mut filesystems = knot_model::filesystem::FileSystemProviderRegistry::default();
+        filesystems
+            .register(
+                "file",
+                std::sync::Arc::new(
+                    knot_model::filesystem::LocalFileSystemProvider::unrestricted(),
+                ),
+            )
+            .unwrap();
+        cx.set_global(crate::app::product::ApplicationFileSystems(
+            std::sync::Arc::new(filesystems),
+        ));
+    });
+    let (view, cx) = cx.add_window_view(|_, cx| TerminalView::new(fixture.session.clone(), cx));
+    cx.refresh().unwrap();
+    let opened = OpenedFiles::default();
+    view.update(cx, |view, _| {
+        let opened = opened.clone();
+        view.open_file = std::rc::Rc::new(move |location, _| {
+            opened
+                .borrow_mut()
+                .push((location.uri.to_string(), location.line, location.column))
+        });
+    });
+    (view, cx, opened)
+}
+
+/// Changes the held modifiers and repaints, as the focused view does.
+fn hold(view: &Entity<TerminalView>, modifiers: Modifiers, cx: &mut gpui::VisualTestContext) {
+    cx.simulate_modifiers_change(modifiers);
+    view.update(cx, |_, cx| cx.notify());
+    settle(cx);
+}
+
+fn resolved(view: &Entity<TerminalView>, cx: &App) -> bool {
+    view.read(cx).file_links.resolved.is_some()
+}
+
+#[gpui::test]
+fn held_modifier_resolves_file_locations_and_click_opens_them(cx: &mut TestAppContext) {
+    let fixture = fixture(cx, "", 0);
+    let directory = tempfile::tempdir().unwrap();
+    let file = directory.path().join("main.rs");
+    fs::write(&file, "fn main() {}\n").unwrap();
+    let missing = directory.path().join("missing.rs");
+    let (view, cx, opened) = file_link_view(&fixture, cx);
+    let output = format!(
+        "\x1b[H--> {}:3:5\r\n--> {}:7:1",
+        file.display(),
+        missing.display()
+    );
+    show(&fixture, output.as_bytes(), cx);
+    let found = cx.read(|cx| cell(&view, cx, 6, 0));
+    let unresolved = cx.read(|cx| cell(&view, cx, 6, 1));
+
+    // Without the modifier held, nothing resolves or arms.
+    cx.read(|cx| assert!(view.read(cx).links.as_ref().unwrap().at(6, 0).is_none()));
+    hold(&view, link_modifiers(), cx);
+    wait(cx, |cx| resolved(&view, cx));
+    cx.simulate_mouse_move(found, None, link_modifiers());
+    cx.read(|cx| assert!(view.read(cx).hovered_link.is_some()));
+    cx.simulate_mouse_down(found, MouseButton::Left, link_modifiers());
+    cx.simulate_mouse_up(found, MouseButton::Left, link_modifiers());
+    let uri = url::Url::from_file_path(&file).unwrap().to_string();
+    assert_eq!(&*opened.borrow(), &[(uri, Some(3), Some(5))]);
+
+    // A location naming no file stays plain text.
+    cx.simulate_mouse_down(unresolved, MouseButton::Left, link_modifiers());
+    cx.simulate_mouse_up(unresolved, MouseButton::Left, link_modifiers());
+    assert_eq!(opened.borrow().len(), 1);
+    cx.read(|cx| assert!(view.read(cx).links.as_ref().unwrap().at(6, 1).is_none()));
+
+    // Releasing the modifier drops the resolution.
+    hold(&view, Modifiers::default(), cx);
+    cx.read(|cx| {
+        assert!(!resolved(&view, cx));
+        assert!(view.read(cx).links.as_ref().unwrap().at(6, 0).is_none());
+    });
+    finish(&fixture, b"", cx);
+}
+
+#[gpui::test]
+fn stale_file_resolutions_are_ignored(cx: &mut TestAppContext) {
+    let fixture = fixture(cx, "", 0);
+    let (view, cx, _) = file_link_view(&fixture, cx);
+    show(&fixture, b"\x1b[H--> /tmp/main.rs:3", cx);
+    let uri = knot_model::resource::ResourceUri::parse("file:///tmp/main.rs").unwrap();
+    let pending = |view: &mut TerminalView, cx: &App| {
+        let generation = view.session.read(cx).generation();
+        let candidates = view.links.as_ref().unwrap().file_candidates().to_vec();
+        view.file_links.pending = Some((generation, candidates.clone(), gpui::Task::ready(())));
+        let resolved = crate::app::terminal::links::ResolvedFiles {
+            candidates,
+            matches: vec![vec![uri.clone()]],
+        };
+        (generation, resolved)
+    };
+    view.update(cx, |view, cx| {
+        let (generation, resolved) = pending(view, cx);
+        // Output changed: the job resolved other candidates.
+        let mut changed = resolved.clone();
+        changed.candidates[0].line = Some(4);
+        view.finish_file_links(generation, changed, cx);
+        assert!(view.file_links.resolved.is_none());
+        // The session restarted under the job.
+        view.finish_file_links(generation + 1, resolved.clone(), cx);
+        assert!(view.file_links.resolved.is_none());
+        view.finish_file_links(generation, resolved, cx);
+        assert!(view.file_links.resolved.is_some());
+        assert!(view.links.as_ref().unwrap().at(5, 0).is_some());
+    });
+
+    // The modifier was released before the job finished.
+    let (generation, resolved) = view.update(cx, |view, cx| {
+        view.file_links = Default::default();
+        pending(view, cx)
+    });
+    hold(&view, Modifiers::default(), cx);
+    view.update(cx, |view, cx| {
+        view.finish_file_links(generation, resolved, cx);
+        assert!(view.file_links.resolved.is_none());
+    });
+    finish(&fixture, b"", cx);
 }

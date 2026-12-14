@@ -143,11 +143,15 @@ Review gate: `just check`.
 
 **Model:** Sonnet.
 
-### 5. Resolve while the modifier is held, and open
+### 5. Resolve while the modifier is held, and open 🚧
 
 Deliverable: modifier press resolves the viewport's candidates in the
 background; resolved ones underline and arm like HTTP links; a click opens a
 single match at its position in the terminal window's center.
+
+Scope: a location matching several files stays plain text until checkpoint 6.
+Modifier changes reach only the focused terminal, so pointer motion with the
+modifier held starts resolution over an unfocused one.
 
 Validation: `mouse_tests.rs`: modifier press then click opens the resolved
 file with position; a stale resolution (output changed, generation bumped,

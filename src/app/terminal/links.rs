@@ -1,24 +1,50 @@
 //! HTTP(S) destinations and file-location candidates in the displayed
 //! terminal frame.
 
-use std::sync::Mutex;
+use std::{path::PathBuf, sync::Arc, sync::Mutex};
 
-use knot_model::file_links::{FileTarget, find_file_links};
+use knot_model::file_links::{FileLinkSearch, FileTarget, find_file_links, resolve_file_link};
+use knot_model::files::{FileIndex, IgnorePolicy};
+use knot_model::filesystem::FileSystemProvider;
 use knot_model::links::{find_links, http_destination};
+use knot_model::resource::ResourceUri;
 use knot_terminal::{Cell, CellWidth, Point, RenderState, Terminal, local_directory};
 
 use super::session::lock;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct LinkTarget {
-    pub(crate) uri: String,
+    pub(crate) destination: LinkDestination,
     explicit: bool,
     pub(crate) cells: Vec<(usize, usize)>,
+}
+
+/// What activating a link opens.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum LinkDestination {
+    Url(String),
+    File(FileLocation),
+}
+
+/// An existing file and the 1-based position a printed location names in it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct FileLocation {
+    pub(crate) uri: ResourceUri,
+    pub(crate) line: Option<u32>,
+    pub(crate) column: Option<u32>,
 }
 
 impl LinkTarget {
     pub(crate) fn contains(&self, column: usize, row: usize) -> bool {
         self.cells.contains(&(column, row))
+    }
+
+    #[cfg(test)]
+    pub(crate) fn url(&self) -> Option<&str> {
+        match &self.destination {
+            LinkDestination::Url(url) => Some(url),
+            LinkDestination::File(_) => None,
+        }
     }
 }
 
@@ -29,6 +55,44 @@ pub(crate) struct FileCandidate {
     pub(crate) line: Option<u32>,
     pub(crate) column: Option<u32>,
     pub(crate) cells: Vec<(usize, usize)>,
+}
+
+/// The files each of a grid's candidates names, in candidate order.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct ResolvedFiles {
+    pub(crate) candidates: Vec<FileCandidate>,
+    pub(crate) matches: Vec<Vec<ResourceUri>>,
+}
+
+/// Where a terminal's printed file locations are looked up.
+pub(crate) struct FileSearch {
+    pub(crate) cwd: Option<PathBuf>,
+    pub(crate) folders: Vec<(ResourceUri, Arc<FileIndex>)>,
+    pub(crate) policy: IgnorePolicy,
+    pub(crate) provider: Arc<dyn FileSystemProvider>,
+}
+
+impl FileSearch {
+    pub(crate) async fn resolve(&self, candidates: Vec<FileCandidate>) -> ResolvedFiles {
+        let folders: Vec<(ResourceUri, &FileIndex)> = self
+            .folders
+            .iter()
+            .map(|(root, index)| (root.clone(), &**index))
+            .collect();
+        let search = FileLinkSearch {
+            cwd: self.cwd.as_deref(),
+            folders: &folders,
+            policy: &self.policy,
+        };
+        let mut matches = Vec::with_capacity(candidates.len());
+        for candidate in &candidates {
+            matches.push(resolve_file_link(&candidate.target, &search, &*self.provider).await);
+        }
+        ResolvedFiles {
+            candidates,
+            matches,
+        }
+    }
 }
 
 /// What link detection reads from one displayed cell.
@@ -123,6 +187,31 @@ impl LinkGrid {
         self.links.iter().find(|link| link.contains(column, row))
     }
 
+    pub(crate) fn file_candidates(&self) -> &[FileCandidate] {
+        &self.files
+    }
+
+    /// Makes links of the candidates `resolved` found as one file each, when
+    /// it resolved this grid's candidates.
+    pub(crate) fn add_files(&mut self, resolved: &ResolvedFiles) {
+        if resolved.candidates != self.files {
+            return;
+        }
+        for (candidate, matches) in self.files.iter().zip(&resolved.matches) {
+            if let [uri] = matches.as_slice() {
+                self.links.push(LinkTarget {
+                    destination: LinkDestination::File(FileLocation {
+                        uri: uri.clone(),
+                        line: candidate.line,
+                        column: candidate.column,
+                    }),
+                    explicit: false,
+                    cells: candidate.cells.clone(),
+                });
+            }
+        }
+    }
+
     fn find_links(&mut self) {
         for (index, cell) in self.cells.iter().enumerate() {
             let Some(Some(uri)) = &cell.hyperlink else {
@@ -147,15 +236,14 @@ impl LinkGrid {
             let Some(uri) = http_destination(uri) else {
                 continue;
             };
-            if let Some(target) = self
-                .links
-                .iter_mut()
-                .find(|target| target.explicit && target.uri == uri)
-            {
+            if let Some(target) = self.links.iter_mut().find(|target| {
+                target.explicit
+                    && matches!(&target.destination, LinkDestination::Url(url) if *url == uri)
+            }) {
                 target.cells.push(coordinate);
             } else {
                 self.links.push(LinkTarget {
-                    uri,
+                    destination: LinkDestination::Url(uri),
                     explicit: true,
                     cells: vec![coordinate],
                 });
@@ -206,7 +294,7 @@ impl LinkGrid {
         let http = find_links(text, clipped);
         for link in &http {
             self.links.push(LinkTarget {
-                uri: link.uri.clone(),
+                destination: LinkDestination::Url(link.uri.clone()),
                 explicit: false,
                 cells: cells_of(&link.range),
             });
@@ -261,7 +349,7 @@ mod tests {
             b"\x1b]8;id=one;https://destination.test/path\x1b\\https://label.test\x1b]8;;\x1b\\",
         );
         let link = grid.at(0, 0).unwrap();
-        assert_eq!(link.uri, "https://destination.test/path");
+        assert_eq!(link.url(), Some("https://destination.test/path"));
         assert!(link.contains(17, 0));
         assert_eq!(grid.links.len(), 1);
     }
@@ -322,9 +410,12 @@ mod tests {
     #[test]
     fn detects_soft_wraps_but_keeps_hard_lines_separate() {
         let wrapped = grid(12, 4, b"https://example.test/path");
-        assert_eq!(wrapped.at(0, 1).unwrap().uri, "https://example.test/path");
+        assert_eq!(
+            wrapped.at(0, 1).unwrap().url(),
+            Some("https://example.test/path")
+        );
         let hard = grid(40, 3, b"https://example.test/\r\nother");
-        assert_eq!(hard.at(0, 0).unwrap().uri, "https://example.test/");
+        assert_eq!(hard.at(0, 0).unwrap().url(), Some("https://example.test/"));
         assert!(hard.at(0, 1).is_none());
     }
 
@@ -332,7 +423,7 @@ mod tests {
     fn maps_wide_and_combining_unicode_cells() {
         let grid = grid(16, 4, "界 https://test/界e\u{301}".as_bytes());
         let link = grid.at(3, 0).unwrap();
-        assert_eq!(link.uri, "https://test/%E7%95%8Ce%CC%81");
+        assert_eq!(link.url(), Some("https://test/%E7%95%8Ce%CC%81"));
         assert!(link.contains(0, 1));
         assert!(link.contains(1, 1));
         assert!(grid.at(0, 0).is_none());
@@ -357,8 +448,8 @@ mod tests {
         );
         lock(&explicit).scroll_viewport(Scroll::Top);
         assert_eq!(
-            capture(&explicit).at(0, 0).unwrap().uri,
-            "https://example.test/full"
+            capture(&explicit).at(0, 0).unwrap().url(),
+            Some("https://example.test/full")
         );
     }
 
@@ -368,8 +459,8 @@ mod tests {
         assert!(capture(&terminal).links.is_empty());
         lock(&terminal).scroll_viewport(Scroll::Top);
         assert_eq!(
-            capture(&terminal).at(0, 0).unwrap().uri,
-            "https://history.test/"
+            capture(&terminal).at(0, 0).unwrap().url(),
+            Some("https://history.test/")
         );
     }
 

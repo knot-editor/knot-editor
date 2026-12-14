@@ -46,6 +46,7 @@ mod show_keybindings;
 mod stripes;
 pub(crate) mod surface_menu;
 mod tab_drag;
+mod terminal_files;
 mod tool_commands;
 mod tool_picker;
 mod tools;

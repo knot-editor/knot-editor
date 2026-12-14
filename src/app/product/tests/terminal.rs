@@ -2180,3 +2180,51 @@ async fn a_terminal_tab_presents_one_terminal_view(cx: &mut TestAppContext) {
     assert!(root.children.is_empty());
     assert!(root.document.is_none() && root.buffer.is_none());
 }
+
+#[cfg(unix)]
+#[gpui::test]
+fn a_terminal_file_link_opens_in_the_center_of_its_window(cx: &mut TestAppContext) {
+    use crate::app::terminal::{links::FileLocation, session::TerminalSession, view::TerminalView};
+    let documents = install_globals(cx);
+    let (filesystems, _) = memory_filesystems_with_provider();
+    cx.set_global(ApplicationFileSystems(filesystems));
+    let document = cx.update(|cx| create_untitled_document(&documents, cx));
+    let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
+    let (window, _) = product_window(document, model, cx);
+    let session = cx.new(|cx| {
+        TerminalSession::new_with_options(
+            knot_terminal::PtyOptions {
+                shell: Some(knot_terminal::Shell::new(
+                    "/bin/sh",
+                    vec!["-c".into(), "read line".into()],
+                )),
+                ..Default::default()
+            },
+            cx,
+        )
+    });
+    window.update(cx, |window, cx| {
+        let sessions = &cx.global::<ApplicationTerminalSessions>().0;
+        let id = sessions.borrow_mut().allocate_id();
+        sessions.borrow_mut().sessions.insert(id, session.clone());
+        let view = cx.new(|cx| TerminalView::new(session.clone(), cx));
+        let pane = window.workbench.read(cx).focused_pane_id().unwrap();
+        let tab = window.workbench.update(cx, |workbench, _| {
+            workbench.open_terminal_tab(pane, id, view).unwrap()
+        });
+        window.activate_tab(pane, tab, cx);
+    });
+    let location = FileLocation {
+        uri: ResourceUri::parse("mem://product/notes.txt").unwrap(),
+        line: Some(1),
+        column: Some(8),
+    };
+    cx.update(|cx| KnotWindow::open_terminal_file(&session, &location, cx));
+    settle(cx);
+    cx.read(|cx| {
+        let editor = window.read(cx).active_center_editor(cx).unwrap();
+        let editor = editor.upgrade().unwrap();
+        assert_eq!(editor.read(cx).editor().read(cx).caret(), (0, 7));
+    });
+    session.update(cx, |session, cx| session.close(cx));
+}

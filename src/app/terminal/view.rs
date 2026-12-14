@@ -6,18 +6,22 @@ use knot_terminal::{
     MouseButton as ReportButton, MouseEvent as ReportEvent, Point as TerminalPoint,
     Pointer as TerminalPointer, RenderState, Rgb, Scroll, TerminalSize, Underline,
 };
-use std::ops::Range;
+use std::{ops::Range, rc::Rc};
 
 use crate::app::keys::Keystroke;
 
 use crate::app::{
     TERMINAL_KEY_CONTEXT,
     link_open::{LinkOpener, browser_opener, link_modifier},
+    product::KnotWindow,
     settings::{self, ApplicationSettings, SettingsScope},
     terminal::colors::{TerminalPalette, dim},
     terminal::input::{InputModes, MouseTracking, terminal_key_bytes},
     terminal::layout::TerminalLayout,
-    terminal::links::{LinkGrid, LinkGridBuilder, LinkTarget},
+    terminal::links::{
+        FileCandidate, FileLocation, LinkDestination, LinkGrid, LinkGridBuilder, LinkTarget,
+        ResolvedFiles,
+    },
     terminal::mouse::{
         PointerOwner, PointerState, WheelRoute, report_button, report_modifiers, wheel_route,
     },
@@ -70,12 +74,24 @@ pub(crate) struct TerminalView {
     layout: Option<TerminalLayout>,
     focus_subscriptions: Vec<Subscription>,
     render_state: RenderState,
-    /// Where a local left press began, while it is held.
     /// The links of the last painted frame.
     links: Option<LinkGrid>,
     hovered_link: Option<LinkTarget>,
     armed_link: Option<ArmedLink>,
+    /// The file candidates resolved while the link modifier is held.
+    file_links: FileResolution,
     open_link: LinkOpener,
+    open_file: FileOpener,
+}
+
+/// Opens a file link's location; tests replace it.
+pub(crate) type FileOpener = Rc<dyn Fn(&FileLocation, &mut App)>;
+
+/// Resolving the displayed file candidates, under one session generation.
+#[derive(Default)]
+struct FileResolution {
+    pending: Option<(u64, Vec<FileCandidate>, Task<()>)>,
+    resolved: Option<(u64, ResolvedFiles)>,
 }
 
 /// A link pressed with the link modifier, opened if the release finds it
@@ -175,6 +191,12 @@ impl TerminalView {
             view.release_focus(cx);
         })
         .detach();
+        let weak = session.downgrade();
+        let open_file: FileOpener = Rc::new(move |location, cx| {
+            if let Some(session) = weak.upgrade() {
+                KnotWindow::open_terminal_file(&session, location, cx);
+            }
+        });
         Self {
             session,
             attachment: Some(attachment),
@@ -196,7 +218,9 @@ impl TerminalView {
             links: None,
             hovered_link: None,
             armed_link: None,
+            file_links: FileResolution::default(),
             open_link: browser_opener(),
+            open_file,
         }
     }
 
@@ -339,7 +363,94 @@ impl TerminalView {
     fn current_links(&mut self, cx: &App) -> Option<LinkGrid> {
         self.attachment.as_ref()?;
         let terminal = self.session.read(cx).terminal()?;
-        Some(LinkGrid::capture(&mut self.render_state, terminal))
+        let mut grid = LinkGrid::capture(&mut self.render_state, terminal);
+        self.add_resolved_files(&mut grid, cx);
+        Some(grid)
+    }
+
+    /// Adds the files resolved for `grid`'s candidates in this process.
+    fn add_resolved_files(&self, grid: &mut LinkGrid, cx: &App) {
+        if let Some((generation, resolved)) = &self.file_links.resolved
+            && *generation == self.session.read(cx).generation()
+        {
+            grid.add_files(resolved);
+        }
+    }
+
+    /// While the link modifier is held, resolves the painted grid's file
+    /// candidates in the background, unless they are resolved or resolving.
+    /// Releasing it drops both.
+    fn sync_file_links(&mut self, held: bool, cx: &mut Context<Self>) {
+        if !held || self.attachment.is_none() {
+            self.file_links = FileResolution::default();
+            return;
+        }
+        let generation = self.session.read(cx).generation();
+        let Some(grid) = &mut self.links else {
+            return;
+        };
+        let candidates = grid.file_candidates();
+        let current = |(resolved_generation, resolved): &(u64, ResolvedFiles)| {
+            *resolved_generation == generation && resolved.candidates == candidates
+        };
+        if let Some(resolved) = &self.file_links.resolved
+            && current(resolved)
+        {
+            grid.add_files(&resolved.1);
+            return;
+        }
+        if candidates.is_empty()
+            || self
+                .file_links
+                .pending
+                .as_ref()
+                .is_some_and(|(pending, resolving, _)| {
+                    *pending == generation && resolving == candidates
+                })
+        {
+            return;
+        }
+        let Some(search) = KnotWindow::terminal_file_search(&self.session, cx) else {
+            return;
+        };
+        let candidates = candidates.to_vec();
+        let job = candidates.clone();
+        let task = cx.spawn(async move |this, cx| {
+            let resolved = search.resolve(job).await;
+            this.update(cx, |view, cx| {
+                view.finish_file_links(generation, resolved, cx)
+            })
+            .ok();
+        });
+        self.file_links.pending = Some((generation, candidates, task));
+    }
+
+    /// Keeps a resolution that is still the pending one, and arms its links
+    /// in the painted grid.
+    fn finish_file_links(
+        &mut self,
+        generation: u64,
+        resolved: ResolvedFiles,
+        cx: &mut Context<Self>,
+    ) {
+        let Some((pending, candidates, _)) = &self.file_links.pending else {
+            return;
+        };
+        if *pending != generation
+            || *candidates != resolved.candidates
+            || generation != self.session.read(cx).generation()
+        {
+            return;
+        }
+        self.file_links.pending = None;
+        if let Some(grid) = &mut self.links {
+            grid.add_files(&resolved);
+        }
+        self.file_links.resolved = Some((generation, resolved));
+        if let Some(position) = self.pointer_position {
+            self.hover_link(position, true, cx);
+        }
+        cx.notify();
     }
 
     /// Opens the armed link if the release finds it where it was pressed,
@@ -361,7 +472,10 @@ impl TerminalView {
                 current.as_ref().and_then(|grid| grid.at(column, row)) == Some(&armed.target)
             })
         {
-            (self.open_link)(&armed.target.uri, cx);
+            match &armed.target.destination {
+                LinkDestination::Url(url) => (self.open_link)(url, cx),
+                LinkDestination::File(location) => (self.open_file)(location, cx),
+            }
         }
     }
 
@@ -663,6 +777,19 @@ impl TerminalView {
         self.pointer_position = Some(event.position);
         self.pointer_modifiers = event.modifiers;
         self.hover_link(event.position, hovered, cx);
+        // Modifier changes reach only the focused terminal, so the pointer
+        // starts resolving file links over another one.
+        if hovered
+            && link_modifier(event.modifiers)
+            && self.file_links.pending.is_none()
+            && self.file_links.resolved.is_none()
+            && self
+                .links
+                .as_ref()
+                .is_some_and(|grid| !grid.file_candidates().is_empty())
+        {
+            cx.notify();
+        }
         if let Some(button) = event.pressed_button {
             match self.pointer.owner(button) {
                 Some(PointerOwner::Link) => {
@@ -1189,6 +1316,7 @@ impl Element for TerminalElement {
                 terminal.pointer_modifiers = event.modifiers;
                 if !link_modifier(event.modifiers) {
                     terminal.armed_link = None;
+                    terminal.file_links = FileResolution::default();
                 }
                 cx.notify();
             });
@@ -1196,6 +1324,7 @@ impl Element for TerminalElement {
         let (snapshot, hovered) = self.entity.update(cx, |view, cx| {
             let mut snapshot = TerminalSnapshot::capture(view, cx);
             view.links = snapshot.links.take();
+            view.sync_file_links(link_modifier(window.modifiers()), cx);
             let hovered = view.hovered_link.clone().filter(|target| {
                 view.links
                     .as_ref()
