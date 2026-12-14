@@ -29,6 +29,7 @@ point.
 ## Next up
 
 - D286 — Back and forward across files. 🚧
+- D287 — Git polish and performance. 🚧
 
 - D234 — Next hunk across files.
 - D232 — Multi-file diff view.
@@ -380,6 +381,14 @@ These build on [version control](architecture/version-control.md).
   - Description: Conflicted files show only their markers. List conflicted files, accept ours,
     theirs, or both per conflict from the editor, and a three-way merge view
     built on composite views.
+
+- **D287 — Git polish and performance** 🚧
+  - Depends on: none
+  - Description: Push does not show what it sends; the repository name in the
+    commit panel does not choose the repository; the Version Control output
+    marks trailing whitespace and its button cannot hide it; and Knot is far
+    slower than IntelliJ on a huge repository, probably from the number of
+    `git` processes it forks. Plan: [d287](plans/d287-git-polish-and-performance.md).
 
 - **D234 — Next hunk across files**
   - Depends on: none
