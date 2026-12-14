@@ -80,7 +80,7 @@ Done: every web page gets the active theme as `--knot-<color-key>` variables
 and `color-scheme`, kept current across theme changes
 ([extension web views](../architecture/extension-host.md#extension-web-views)).
 
-### 4. Open a composite beside
+### 4. Open a composite beside 🚧
 
 Deliverables: `beside: true` on `OpenCompositeOptions`; the stale “editor or
 tree” wording fixed.

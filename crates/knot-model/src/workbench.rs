@@ -173,6 +173,26 @@ impl WorkbenchLayout {
         }
     }
 
+    /// The pane right of `target`: the first pane of the second side of the
+    /// nearest enclosing horizontal split that holds `target` on its first.
+    fn pane_right_of(&self, target: PaneId) -> Option<PaneId> {
+        let Self::Split {
+            direction,
+            first,
+            second,
+            ..
+        } = self
+        else {
+            return None;
+        };
+        if first.contains_pane(target) {
+            return first.pane_right_of(target).or_else(|| {
+                (*direction == SplitDirection::Horizontal).then(|| second.first_pane())
+            });
+        }
+        second.pane_right_of(target)
+    }
+
     fn contains_pane(&self, target: PaneId) -> bool {
         match self {
             Self::Pane(pane_id) => *pane_id == target,
@@ -905,6 +925,40 @@ impl Workbench {
             .map(|tab| (pane, tab))
     }
 
+    /// Open a composite view in the pane right of `pane`, splitting `pane`
+    /// when it has none. A pane outside the center is replaced by the center
+    /// pane.
+    pub fn open_composite_beside(
+        &mut self,
+        composite: CompositeViewId,
+        pane: PaneId,
+    ) -> Option<(PaneId, TabId)> {
+        if self.has_composite(composite) {
+            return None;
+        }
+        let pane = match self.pane_area(pane) {
+            Some(Area::Center) => pane,
+            _ => self.ensure_center_pane(),
+        };
+        let right = self
+            .center
+            .layout
+            .as_ref()
+            .and_then(|layout| layout.pane_right_of(pane));
+        if let Some(right) = right {
+            return self
+                .insert_tab(right, TabSurfaceId::Composite(composite))
+                .map(|tab| (right, tab));
+        }
+        let new_pane = self.split_with(
+            pane,
+            SplitDirection::Horizontal,
+            SplitPlacement::After,
+            TabSurfaceId::Composite(composite),
+        )?;
+        Some((new_pane, self.pane(new_pane)?.active_tab_id()))
+    }
+
     /// Append a fresh tab to a pane whose area allows its kind, and activate
     /// it.
     fn insert_tab(&mut self, pane_id: PaneId, surface: TabSurfaceId) -> Option<TabId> {
@@ -1468,6 +1522,33 @@ mod tests {
         assert!(!workbench.tool_visible(tool) && !workbench.tool_visible(terminal));
         assert!(workbench.tool_is_empty(terminal));
         assert_eq!(workbench.tool_tab(tool).unwrap().0, right);
+    }
+
+    #[test]
+    fn a_composite_opens_beside_in_the_right_pane_or_a_new_split() {
+        let workbench = &mut Workbench::new_for_document(DocumentId::new(1));
+        let left = workbench.focused_pane_id().unwrap();
+        let (first, _) = workbench
+            .open_composite_beside(CompositeViewId(1), left)
+            .unwrap();
+        assert_ne!(first, left);
+        assert_eq!(workbench.area_panes(Area::Center), [left, first]);
+        // The right pane now exists and is reused.
+        let (second, _) = workbench
+            .open_composite_beside(CompositeViewId(2), left)
+            .unwrap();
+        assert_eq!(second, first);
+        assert_eq!(workbench.area_panes(Area::Center).len(), 2);
+        // The rightmost pane gets a new split.
+        let (third, _) = workbench
+            .open_composite_beside(CompositeViewId(3), first)
+            .unwrap();
+        assert_eq!(workbench.area_panes(Area::Center), [left, first, third]);
+        assert!(
+            workbench
+                .open_composite_beside(CompositeViewId(3), left)
+                .is_none()
+        );
     }
 
     #[test]

@@ -643,18 +643,24 @@ impl Workbench {
         Some(pane)
     }
 
-    /// Open a composite view in the center and return its tab and the
-    /// surface it replaced when it is a preview.
+    /// Open a composite view in the center, in the pane right of `beside`
+    /// when given, and return its tab and the surface it replaced when it
+    /// is a preview.
     pub(crate) fn open_composite_in_center(
         &mut self,
         tab: CompositeTab,
         layout: GroupSpec,
         preview: bool,
+        beside: Option<PaneId>,
         window: &str,
         cx: &mut Context<Self>,
     ) -> (PaneId, TabId, Option<TabSurfaceId>) {
         let id = super::composite_view::allocate_composite_id();
-        let (pane, tab_id, replaced) = if preview {
+        let (pane, tab_id, replaced) = if let Some(pane) = beside {
+            self.layout
+                .open_composite_beside(id, pane)
+                .map(|(pane, tab)| (pane, tab, None))
+        } else if preview {
             self.layout.open_preview_composite_in_center(id)
         } else {
             self.layout

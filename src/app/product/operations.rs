@@ -298,6 +298,7 @@ pub(crate) fn open_composite(
     tab: crate::app::composite_view::CompositeTab,
     layout: crate::app::view_layout::GroupSpec,
     preview: bool,
+    beside: bool,
     focus: bool,
     cx: &mut App,
 ) -> Result<
@@ -313,10 +314,15 @@ pub(crate) fn open_composite(
     {
         return Err(AccessError::InvalidTarget.into());
     }
-    let (window, _) = capture_destination(&destination, cx)?;
+    let (window, open) = capture_destination(&destination, cx)?;
+    let beside = if beside {
+        open.tab.map(|location| location.pane)
+    } else {
+        None
+    };
     let id = super::window_id(window.entity_id());
     let (target, hosted) = window.update(cx, |window, cx| {
-        window.open_composite(tab, layout, preview, focus, cx)
+        window.open_composite(tab, layout, preview, beside, focus, cx)
     });
     Ok((target.public_target(), id, hosted))
 }

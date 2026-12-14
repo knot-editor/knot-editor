@@ -226,6 +226,9 @@ moved, or edited through any document it shows, and `instance.keep()` makes it
 regular. `instance.activate()` shows the tab and focuses it. The
 `workbench.previewTabs` setting turns previews off.
 
+Open with `beside: true` to put the tab in the pane right of the destination's
+pane, splitting that pane when there is none; it overrides `preview`.
+
 `instance.update({ title, icon, resource, layout, toolbar })` changes what the
 tab shows; a field left out keeps its value. A member with a `key` that the new
 layout also has, with the same buffer, document, or view, keeps its view and so
@@ -312,7 +315,7 @@ A click runs the item's `command` with `arguments`, with the tab as the
 command's target and the view focused in it as its focus, as a toolbar button
 does; it holds no state, so send the layout again to change `checked` or
 `disabled`. Controls have no `key`, `size`, or `focus`, are not members of
-`tabs`, and do not count as a view, so a layout still needs an editor or tree.
+`tabs`, and do not count as a view, so a layout still needs an editor, tree, or web view.
 A `{ type: "label", text }` item is muted text; a row of only such labels, with
 icon buttons or dropdowns or not, draws as a compact header. A label may take a `size` (0.5 to 4 times interface text)
 and a text style, `color`, `fontWeight`, `fontStyle`, and `underline`, so

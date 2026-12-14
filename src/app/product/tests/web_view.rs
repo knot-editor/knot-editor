@@ -31,6 +31,10 @@ await commands.register("web.open", async () => {
     layout: row([{ type: "web", key: "page", view: page }, { type: "editor", key: "text", buffer }]),
   });
 });
+await commands.register("web.open-beside", async () => {
+  page = await web.create({ html: "<p>beside</p>" });
+  instance = await kind.open({ title: "Beside", beside: true, layout: row([{ type: "web", view: page }]) });
+});
 await commands.register("web.place-again", async () => {
   await expectCode(() => kind.open({ title: "Again", layout: row([{ type: "web", view: page }]) }), "WebViewInUse");
   await expectCode(() => instance.update({
@@ -304,4 +308,45 @@ fn the_palette_reports_itself_over_the_pages_under_it(cx: &mut TestAppContext) {
     window.update(cx, |window, cx| window.open_command_palette(cx));
     settle(cx);
     crate::app::web_view::assert_overlay(native_window, "picker-panel", cx);
+}
+
+/// The center's panes with the number of composite tabs each holds.
+fn center_composites(window: &Entity<KnotWindow>, cx: &TestAppContext) -> Vec<usize> {
+    cx.read(|cx| {
+        let workbench = window.read(cx).workbench.read(cx);
+        workbench
+            .area_panes(knot_model::workbench::Area::Center)
+            .iter()
+            .map(|pane| {
+                workbench
+                    .pane(*pane)
+                    .unwrap()
+                    .tabs()
+                    .iter()
+                    .filter(|tab| matches!(tab.surface_id(), TabSurfaceId::Composite(_)))
+                    .count()
+            })
+            .collect()
+    })
+}
+
+#[gpui::test]
+fn a_web_only_composite_opens_beside_in_a_new_split_then_in_the_right_pane(
+    cx: &mut TestAppContext,
+) {
+    let (window, native_window) = window_with_extension(cx);
+    run(&window, native_window, "web.open-beside", cx);
+    assert_eq!(center_composites(&window, cx), [0, 1]);
+    assert_eq!(kinds(&composite_leaves(&window, cx)), ["web"]);
+
+    // Back in the left pane, the next one joins the existing right pane.
+    window.update(cx, |window, cx| {
+        window.workbench.update(cx, |workbench, _| {
+            let left = workbench.area_panes(knot_model::workbench::Area::Center)[0];
+            workbench.focus_pane(left);
+        });
+        window.focus_active_surface(cx);
+    });
+    run(&window, native_window, "web.open-beside", cx);
+    assert_eq!(center_composites(&window, cx), [0, 2]);
 }

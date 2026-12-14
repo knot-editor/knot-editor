@@ -4109,7 +4109,7 @@ declare module "knot" {
      * is an InvalidTarget. */
     readonly scrollLink?: CompositeScrollLink;
     /** The layout, which the user cannot rearrange: a row or column holding at
-     * least one editor or tree at any depth. */
+     * least one editor, tree, or web view at any depth. */
     readonly layout: CompositeGroup;
     /** The buttons of a bar above the layout, in order; none shows no bar. */
     readonly toolbar?: readonly CompositeToolbarItem[];
@@ -4124,6 +4124,9 @@ declare module "knot" {
     /** Move focus to the opened tab. Defaults to true; false opens the tab
      * and leaves the focus where it was. */
     readonly focus?: boolean;
+    /** Open the tab in the pane right of the destination's pane, splitting
+     * that pane when there is none. Overrides `preview`. */
+    readonly beside?: boolean;
   }
   /** An open composite view. Disposing it closes the tab, as `close` does. */
   export interface CompositeInstance extends AsyncDisposable {

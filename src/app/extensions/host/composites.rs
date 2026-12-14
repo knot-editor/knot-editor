@@ -33,6 +33,7 @@ pub(crate) struct CompositeOpening {
     pub tab: CompositeTabSpec,
     pub layout: LayoutWire,
     pub preview: bool,
+    pub beside: bool,
     /// Move focus to the opened tab.
     pub focus: bool,
 }
@@ -543,6 +544,7 @@ impl ProductExtensionHost {
             tab,
             layout,
             preview,
+            beside,
             focus,
         } = opening;
         if self.composite_kinds.get(&kind) != Some(&owner) {
@@ -553,8 +555,15 @@ impl ProductExtensionHost {
             return Err(OpenError::WebViewInUse);
         }
         let tab = tab.tab()?;
-        let (target, window, hosted) =
-            product::operations::open_composite(destination, tab, layout, preview, focus, cx)?;
+        let (target, window, hosted) = product::operations::open_composite(
+            destination,
+            tab,
+            layout,
+            preview,
+            beside,
+            focus,
+            cx,
+        )?;
         for view in hosted {
             let kind = view.kind(cx);
             self.attach_view(kind, window.clone(), view, cx);

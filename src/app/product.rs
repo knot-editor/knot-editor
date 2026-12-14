@@ -3192,6 +3192,7 @@ impl KnotWindow {
         tab: crate::app::composite_view::CompositeTab,
         layout: crate::app::view_layout::GroupSpec,
         preview: bool,
+        beside: Option<PaneId>,
         focus: bool,
         cx: &mut Context<Self>,
     ) -> (OpenTarget, Vec<super::workbench::ExtensionView>) {
@@ -3200,7 +3201,7 @@ impl KnotWindow {
         let preview = preview
             && crate::app::settings::boolean(crate::app::settings::WORKBENCH_PREVIEW_TABS, cx);
         let (pane, tab, replaced) = self.workbench.update(cx, |workbench, cx| {
-            workbench.open_composite_in_center(tab, layout, preview, &window, cx)
+            workbench.open_composite_in_center(tab, layout, preview, beside, &window, cx)
         });
         self.release_replaced_preview(replaced, None, cx);
         let hosted = {

@@ -840,6 +840,9 @@ impl HostArguments for OpenCompositeArguments {
                 focus: reader
                     .optional_boolean(12, "focus must be a boolean")?
                     .unwrap_or(true),
+                beside: reader
+                    .optional_boolean(13, "beside must be a boolean")?
+                    .unwrap_or(false),
             },
         })
     }
