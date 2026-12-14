@@ -405,6 +405,7 @@ impl KnotWindow {
         {
             self.workbench
                 .update(cx, |workbench, _| workbench.focus_pane(pane));
+            self.adopt_center_editor(cx);
         }
         if focus && matches!(committed, OpenCommit::Document { .. }) {
             self.focus_active_surface(cx);

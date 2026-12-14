@@ -388,6 +388,19 @@ with their pane and position. Reopen Closed Tab recreates the latest through
 the [layout](#window-layouts) per-kind step, in its pane when that still exists
 and otherwise in the center; untitled documents and tools are not kept.
 
+Each window keeps a jump history (`workbench::jumps`) across documents, held
+apart from the window so a closing document can reach every window's. When
+focus moves from one center editor to another, the window records the caret
+the previous one was left at; an open that keeps focus where it was records
+nothing. An entry anchors its caret in the document's text, and when the
+document closes it becomes the file's line and column, or is dropped without
+a file. Back and Forward (`workbench.back`, `workbench.forward`, with an
+optional count) step through the entries, presenting the document or
+reopening the file; arriving there records nothing. The rules of recording
+and stepping follow Vim's jump list: stepping back from the end first records
+the current position, a new jump appends at the end, an earlier entry on the
+same line goes, and at most 100 entries are kept.
+
 Native commands and extension APIs adapt the coordinator's semantic result.
 Extension closure additionally revalidates caller lifecycle/cancellation before
 save and close admission. Completion follows the foreground transition without

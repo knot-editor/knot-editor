@@ -121,6 +121,7 @@ impl DocumentCollection {
         let Some(document) = self.0.take(id) else {
             return false;
         };
+        super::product::jumps::close_document(id, document.resource_uri(), document.model(), cx);
         document.model().update(cx, |model, cx| {
             model.close();
             cx.notify();

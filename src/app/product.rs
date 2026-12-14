@@ -26,6 +26,7 @@ mod dropdown;
 mod extension_entitlements;
 mod extension_restart;
 mod file_locations;
+pub(crate) mod jumps;
 mod key_hold;
 mod key_routing;
 mod language_mode;
@@ -811,6 +812,8 @@ pub(crate) struct KnotWindow {
     /// The document of the editor that last had Knot-side focus, which saves
     /// when focus moves elsewhere.
     focus_document: Option<uuid::Uuid>,
+    /// The positions jumps left from, which Back and Forward step through.
+    jumps: Entity<jumps::WindowJumps>,
     workbench_observer: Option<Subscription>,
     application_activation: Option<Subscription>,
     _appearance_observer: Option<Subscription>,
@@ -1022,6 +1025,7 @@ impl KnotWindow {
             last_focused_document: None,
             last_focused_editor_tab: None,
             focus_document: None,
+            jumps: jumps::window_jumps(cx),
             workbench_observer: None,
             application_observer: None,
             application_activation: None,
@@ -1227,12 +1231,12 @@ impl KnotWindow {
             super::extensions::host::application_changed(cx);
             this.schedule_view_state(cx);
             this.prompt_external_change(cx);
-            this.save_unfocused_document(cx);
+            this.focus_moved(cx);
         }));
         self.workbench_observer = Some(cx.observe(&self.workbench, |this, _, cx| {
-            this.save_unfocused_document(cx);
+            this.focus_moved(cx);
         }));
-        self.save_unfocused_document(cx);
+        self.focus_moved(cx);
         super::extensions::host::application_changed(cx);
         if let Some(host) = super::extensions::host::entity(cx) {
             self.extension_host_subscription = Some(cx.observe(&host, |this, _, cx| {
@@ -1379,7 +1383,7 @@ impl KnotWindow {
         if leaf_is_editor {
             self.last_focused_editor_tab = Some(tab);
         }
-        self.save_unfocused_document(cx);
+        self.focus_moved(cx);
         self.follow_focus(cx);
     }
 
@@ -1391,7 +1395,7 @@ impl KnotWindow {
         }
         self.workbench
             .update(cx, |workbench, _| workbench.focus_center());
-        self.save_unfocused_document(cx);
+        self.focus_moved(cx);
         self.follow_focus(cx);
     }
 
@@ -1822,7 +1826,7 @@ impl KnotWindow {
     /// Give Knot-side focus to `focus` and have the window follow.
     fn set_focus(&mut self, focus: Focus, cx: &mut Context<Self>) {
         self.focus = focus;
-        self.save_unfocused_document(cx);
+        self.focus_moved(cx);
         self.follow_focus(cx);
         // After the window follows, so released keys reach what took focus.
         self.release_keys_for_focus(cx);
@@ -1839,6 +1843,12 @@ impl KnotWindow {
     /// Focus the focused pane's active surface.
     pub(super) fn focus_active_surface(&mut self, cx: &mut Context<Self>) {
         self.set_focus(Focus::Workbench, cx);
+    }
+
+    /// Follow a change of Knot-side focus.
+    fn focus_moved(&mut self, cx: &mut Context<Self>) {
+        self.save_unfocused_document(cx);
+        self.follow_center_editor(cx);
     }
 
     /// Save the document of the editor that had Knot-side focus when focus has

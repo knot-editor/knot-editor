@@ -1,6 +1,6 @@
 # D286 — Back and forward across files
 
-Status: 🚧 approved, not started. Source: [roadmap D286](../roadmap.md).
+Status: 🚧 in progress. Source: [roadmap D286](../roadmap.md).
 
 ## Outcome
 
@@ -68,7 +68,7 @@ Done: `JumpHistory` and `JumpEntry` in
 a caller-given key rather than a line, so the window keys entries by
 document and line; an entry is an `Open` anchor or a `Closed` file position.
 
-### 2. Tab switches and native Back and Forward
+### 2. Tab switches and native Back and Forward 🚧
 
 Deliverables: the window owns a history and records focus-moving tab
 switches; `workbench.back` and `workbench.forward` with a count, reopening

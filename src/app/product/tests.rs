@@ -26,6 +26,7 @@ mod files;
 mod headless;
 mod icons;
 mod interleaving;
+mod jumps;
 mod key_hold;
 mod keybindings;
 mod languages;

@@ -74,14 +74,13 @@ impl<T: Clone> JumpHistory<T> {
     }
 
     /// Steps `count` entries back (negative) or forward and returns the entry
-    /// to go to. Stepping back from the end first records `current`, at
-    /// `key`, so Forward comes back to it; otherwise `current` is returned
-    /// among the removed entries.
+    /// to go to. Stepping back from the end first records `current`, an entry
+    /// and its key, so Forward comes back to it; otherwise `current` is
+    /// returned among the removed entries.
     pub fn step<K: Eq>(
         &mut self,
         count: isize,
-        current: T,
-        key: K,
+        current: Option<(T, K)>,
         mut key_of: impl FnMut(&T) -> Option<K>,
     ) -> Step<T> {
         let mut removed = self.remove(|entry| key_of(entry).is_none());
@@ -90,23 +89,24 @@ impl<T: Clone> JumpHistory<T> {
             to < 0 || to >= history.entries.len() as isize
         };
         if count == 0 || outside(self) {
-            removed.push(current);
+            removed.extend(current.map(|(entry, _)| entry));
             return Step {
                 target: None,
                 removed,
             };
         }
-        if self.index == self.entries.len() {
-            removed.extend(self.record(current, key, key_of));
-            self.index -= 1;
-            if (self.index as isize + count) < 0 {
-                return Step {
-                    target: None,
-                    removed,
-                };
+        match current {
+            Some((entry, key)) if self.index == self.entries.len() => {
+                removed.extend(self.record(entry, key, key_of));
+                self.index -= 1;
+                if (self.index as isize + count) < 0 {
+                    return Step {
+                        target: None,
+                        removed,
+                    };
+                }
             }
-        } else {
-            removed.push(current);
+            current => removed.extend(current.map(|(entry, _)| entry)),
         }
         self.index = (self.index as isize + count) as usize;
         Step {
@@ -250,12 +250,12 @@ mod tests {
     fn stepping_back_from_the_end_records_the_current_position() {
         let lines = [("a", 1), ("b", 2), ("here", 9)];
         let mut history = history(&lines[..2]);
-        let step = history.step(-1, "here", 9, line_of(&lines));
+        let step = history.step(-1, Some(("here", 9)), line_of(&lines));
         assert_eq!(step.target, Some("b"));
         assert!(step.removed.is_empty());
         assert_eq!(history.entries(), ["a", "b", "here"]);
 
-        let step = history.step(1, "b2", 2, line_of(&lines));
+        let step = history.step(1, Some(("b2", 2)), line_of(&lines));
         assert_eq!(step.target, Some("here"));
         assert_eq!(step.removed, vec!["b2"]);
     }
@@ -264,10 +264,20 @@ mod tests {
     fn stepping_back_from_the_end_on_the_last_entry_line_replaces_it() {
         let lines = [("a", 1), ("b", 2), ("here", 2)];
         let mut history = history(&lines[..2]);
-        let step = history.step(-1, "here", 2, line_of(&lines));
+        let step = history.step(-1, Some(("here", 2)), line_of(&lines));
         assert_eq!(step.target, Some("a"));
         assert_eq!(step.removed, vec!["b"]);
         assert_eq!(history.entries(), ["a", "here"]);
+    }
+
+    #[test]
+    fn stepping_back_without_a_current_position_records_nothing() {
+        let lines = [("a", 1), ("b", 2)];
+        let mut history = history(&lines);
+        let step = history.step(-1, None, line_of(&lines));
+        assert_eq!(step.target, Some("b"));
+        assert_eq!(history.entries(), ["a", "b"]);
+        assert_eq!(history.index(), 1);
     }
 
     #[test]
@@ -275,20 +285,23 @@ mod tests {
         let lines = [("a", 1), ("b", 2), ("c", 3), ("here", 9)];
         let mut history = history(&lines[..3]);
         assert_eq!(
-            history.step(-3, "here", 9, line_of(&lines)).target,
+            history.step(-3, Some(("here", 9)), line_of(&lines)).target,
             Some("a")
         );
-        assert_eq!(history.step(2, "a", 1, line_of(&lines)).target, Some("c"));
+        assert_eq!(
+            history.step(2, Some(("a", 1)), line_of(&lines)).target,
+            Some("c")
+        );
     }
 
     #[test]
     fn a_step_past_either_end_goes_nowhere() {
         let lines = [("a", 1), ("here", 9)];
         let mut history = history(&lines[..1]);
-        let step = history.step(1, "here", 9, line_of(&lines));
+        let step = history.step(1, Some(("here", 9)), line_of(&lines));
         assert_eq!(step.target, None);
         assert_eq!(step.removed, vec!["here"]);
-        let step = history.step(-2, "here", 9, line_of(&lines));
+        let step = history.step(-2, Some(("here", 9)), line_of(&lines));
         assert_eq!(step.target, None);
         assert_eq!(history.entries(), ["a"]);
         assert_eq!(history.index(), 1);
@@ -298,7 +311,7 @@ mod tests {
     fn recording_after_stepping_back_appends_at_the_end() {
         let lines = [("a", 1), ("b", 2), ("here", 9), ("new", 4)];
         let mut history = history(&lines[..2]);
-        history.step(-2, "here", 9, line_of(&lines));
+        history.step(-2, Some(("here", 9)), line_of(&lines));
         assert_eq!(history.index(), 0);
         history.record("new", 4, line_of(&lines));
         assert_eq!(history.entries(), ["a", "b", "here", "new"]);
@@ -308,7 +321,7 @@ mod tests {
     #[test]
     fn a_step_skips_entries_whose_text_is_gone() {
         let mut history = history(&[("a", 1), ("b", 2)]);
-        let step = history.step(-1, "here", 9, line_of(&[("a", 1), ("here", 9)]));
+        let step = history.step(-1, Some(("here", 9)), line_of(&[("a", 1), ("here", 9)]));
         assert_eq!(step.target, Some("a"));
         assert_eq!(step.removed, vec!["b"]);
     }
@@ -317,7 +330,7 @@ mod tests {
     fn retain_map_keeps_the_index_on_the_same_entry() {
         let lines = [("a", 1), ("b", 2), ("c", 3), ("here", 9)];
         let mut history = history(&lines[..3]);
-        history.step(-1, "here", 9, line_of(&lines));
+        history.step(-1, Some(("here", 9)), line_of(&lines));
         assert_eq!(history.index(), 2);
         history.retain_map(|entry| (entry != "a").then_some(entry));
         assert_eq!(history.entries(), ["b", "c", "here"]);

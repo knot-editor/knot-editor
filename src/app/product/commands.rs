@@ -344,6 +344,51 @@ pub(crate) async fn previous_recent_tab(
         .await
 }
 
+/// How many entries Back and Forward step: `{ "count": n }`, or one.
+#[derive(Clone, Copy)]
+pub(crate) struct JumpCount(u32);
+
+impl crate::app::commands::declarations::CommandArguments for JumpCount {
+    fn decode(value: &CommandArgumentValue) -> Result<Self, CommandOutcome> {
+        match value {
+            CommandArgumentValue::Null => Ok(Self(1)),
+            CommandArgumentValue::Object(fields) => match fields.get("count") {
+                Some(CommandArgumentValue::Number(count))
+                    if fields.len() == 1
+                        && count.fract() == 0.0
+                        && (1.0..=f64::from(u32::MAX)).contains(count) =>
+                {
+                    Ok(Self(*count as u32))
+                }
+                None if fields.is_empty() => Ok(Self(1)),
+                _ => Err(CommandOutcome::InvalidArgument {
+                    message: "expected null or { count?: positive integer }".into(),
+                }),
+            },
+            _ => Err(CommandOutcome::InvalidArgument {
+                message: "expected null or { count?: positive integer }".into(),
+            }),
+        }
+    }
+}
+
+#[command("workbench.back", title = "Back", description = "Go back to where you were before the last jump.", id = BACK_COMMAND, participant = Workbench)]
+pub(crate) async fn back(context: CommandContext, count: JumpCount) -> Result<(), CommandOutcome> {
+    context
+        .window(move |window, target, cx| window.step_jumps(-(count.0 as isize), target, cx))
+        .await
+}
+
+#[command("workbench.forward", title = "Forward", description = "Return to where you were before going back.", id = FORWARD_COMMAND, participant = Workbench)]
+pub(crate) async fn forward(
+    context: CommandContext,
+    count: JumpCount,
+) -> Result<(), CommandOutcome> {
+    context
+        .window(move |window, target, cx| window.step_jumps(count.0 as isize, target, cx))
+        .await
+}
+
 macro_rules! go_to_tab {
     ($($name:literal, $title:literal, $id:ident, $function:ident, $index:expr;)*) => {$(
         #[command($name, title = $title, palette = false, id = $id, participant = Workbench)]
