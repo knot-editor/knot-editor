@@ -82,7 +82,7 @@ impl FileSearch {
             .map(|(root, index)| (root.clone(), &**index))
             .collect();
         let search = FileLinkSearch {
-            cwd: self.cwd.as_deref(),
+            base: self.cwd.as_deref(),
             folders: &folders,
             policy: &self.policy,
         };
@@ -308,7 +308,7 @@ impl LinkGrid {
                 cells: cells_of(&link.range),
             });
         }
-        for link in find_file_links(text, clipped) {
+        for link in find_file_links(text, clipped, false) {
             if http
                 .iter()
                 .any(|h| h.range.start < link.range.end && h.range.end > link.range.start)

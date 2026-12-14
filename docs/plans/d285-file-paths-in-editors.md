@@ -51,7 +51,7 @@ URIs) written in any editor can be followed:
 
 ## Checkpoints
 
-### 1. Bare paths and a document folder in `file_links`
+### 1. Bare paths and a document folder in `file_links` 🚧
 
 Deliverables: `find_file_links` takes an option to accept relative paths
 without a line number; `FileLinkSearch`'s `cwd` becomes a neutral base folder

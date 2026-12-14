@@ -40,14 +40,16 @@ pub struct FileLink {
 /// shown.
 ///
 /// A path is recognized when it has a slash or a file extension, and a
-/// relative one only with a line number, so times and ratios stay text.
-pub fn find_file_links(text: &str, clipped: bool) -> Vec<FileLink> {
+/// relative one only with a line number, so times and ratios stay text. With
+/// `bare_paths`, a relative path needs no line number but must contain a
+/// letter.
+pub fn find_file_links(text: &str, clipped: bool, bare_paths: bool) -> Vec<FileLink> {
     let mut links = python_links(text);
     links.extend(java_links(text));
     links.extend(parenthesized_links(text));
     let special: Vec<Range<usize>> = links.iter().map(|link| link.range.clone()).collect();
     links.extend(
-        generic_links(text, clipped)
+        generic_links(text, clipped, bare_paths)
             .into_iter()
             .filter(|link| !special.iter().any(|r| overlaps(r, &link.range))),
     );
@@ -58,9 +60,10 @@ pub fn find_file_links(text: &str, clipped: bool) -> Vec<FileLink> {
 
 /// Where a printed location may be found.
 pub struct FileLinkSearch<'a> {
-    /// The terminal's current directory, tried first for a relative path.
-    pub cwd: Option<&'a Path>,
-    /// The workspace folders, tried in order after the current directory, and
+    /// The folder a relative path is tried in first: the terminal's current
+    /// directory, or the folder of the document the text belongs to.
+    pub base: Option<&'a Path>,
+    /// The workspace folders, tried in order after the base folder, and
     /// the indexes that answer class-suffix lookups.
     pub folders: &'a [(ResourceUri, &'a FileIndex)],
     pub policy: &'a IgnorePolicy,
@@ -68,7 +71,7 @@ pub struct FileLinkSearch<'a> {
 
 /// The existing files `target` names: none when it is missing or a directory,
 /// several when a class suffix matches more than one file. A relative path
-/// found in the current directory wins alone; otherwise every workspace
+/// found in the base folder wins alone; otherwise every workspace
 /// folder holding it counts.
 pub async fn resolve_file_link(
     target: &FileTarget,
@@ -83,8 +86,8 @@ pub async fn resolve_file_link(
             if path.is_absolute() {
                 return existing(&[path], provider).await;
             }
-            if let Some(cwd) = search.cwd {
-                let found = existing(&[cwd.join(&path)], provider).await;
+            if let Some(base) = search.base {
+                let found = existing(&[base.join(&path)], provider).await;
                 if !found.is_empty() {
                     return found;
                 }
@@ -292,7 +295,7 @@ fn parenthesized_links(text: &str) -> Vec<FileLink> {
 }
 
 /// `path:line[:column]` and `file:` URIs, as printed by cargo and Node.
-fn generic_links(text: &str, clipped: bool) -> Vec<FileLink> {
+fn generic_links(text: &str, clipped: bool, bare_paths: bool) -> Vec<FileLink> {
     let is_delimiter = |c: char| c.is_whitespace() || c.is_control() || "\"'`<>()[]{}".contains(c);
     let mut links = Vec::new();
     let mut offset = 0;
@@ -326,7 +329,12 @@ fn generic_links(text: &str, clipped: bool) -> Vec<FileLink> {
         numbers.reverse();
         let (line, column) = (numbers.first().copied(), numbers.get(1).copied());
         let absolute = path.starts_with('/') || path.starts_with("file://");
-        if !path.contains(|c: char| c.is_alphanumeric()) || (line.is_none() && !absolute) {
+        if !path.contains(|c: char| c.is_alphanumeric())
+            || (line.is_none() && !absolute) && !bare_paths
+        {
+            continue;
+        }
+        if line.is_none() && !absolute && !path.contains(char::is_alphabetic) {
             continue;
         }
         if !path.contains('/') && !has_extension(path) {
@@ -358,7 +366,7 @@ mod tests {
     use super::*;
 
     fn found(text: &str) -> Vec<(String, Option<u32>, Option<u32>)> {
-        find_file_links(text, false)
+        find_file_links(text, false, false)
             .into_iter()
             .map(|link| {
                 let target = match link.target {
@@ -377,7 +385,7 @@ mod tests {
     fn cargo_error_location() {
         let text = "  --> src/main.rs:3:5";
         assert_eq!(found(text), [at("src/main.rs", 3, Some(5))]);
-        let link = &find_file_links(text, false)[0];
+        let link = &find_file_links(text, false, false)[0];
         assert_eq!(&text[link.range.clone()], "src/main.rs:3:5");
     }
 
@@ -402,7 +410,7 @@ mod tests {
         let text = "src/a.ts(10,5): error TS2322";
         assert_eq!(found(text), [at("src/a.ts", 10, Some(5))]);
         assert_eq!(
-            &text[find_file_links(text, false)[0].range.clone()],
+            &text[find_file_links(text, false, false)[0].range.clone()],
             "src/a.ts(10,5)"
         );
         assert_eq!(found("Program.cs(7)"), [at("Program.cs", 7, None)]);
@@ -413,14 +421,14 @@ mod tests {
     fn python_traceback_frame() {
         let text = "  File \"/abs/x.py\", line 12, in f";
         assert_eq!(found(text), [at("/abs/x.py", 12, None)]);
-        let link = &find_file_links(text, false)[0];
+        let link = &find_file_links(text, false, false)[0];
         assert_eq!(&text[link.range.clone()], "/abs/x.py");
     }
 
     #[test]
     fn java_stack_frames_become_class_suffixes() {
         let text = "\tat com.acme.Foo.bar(Foo.java:42)";
-        let links = find_file_links(text, false);
+        let links = find_file_links(text, false, false);
         assert_eq!(links.len(), 1);
         assert_eq!(
             links[0].target,
@@ -429,11 +437,16 @@ mod tests {
         assert_eq!(links[0].line, Some(42));
         assert_eq!(&text[links[0].range.clone()], "Foo.java:42");
         assert_eq!(
-            find_file_links("at java.base/java.util.Map$Entry.get(Map.java:9)", false)[0].target,
+            find_file_links(
+                "at java.base/java.util.Map$Entry.get(Map.java:9)",
+                false,
+                false
+            )[0]
+            .target,
             FileTarget::ClassSuffix("java/util/Map.java".into())
         );
         assert_eq!(
-            find_file_links("at Main.main(Main.java:3)", false)[0].target,
+            find_file_links("at Main.main(Main.java:3)", false, false)[0].target,
             FileTarget::ClassSuffix("Main.java".into())
         );
     }
@@ -449,6 +462,22 @@ mod tests {
             found("opened /tmp/a.txt, then"),
             [("/tmp/a.txt".into(), None, None)]
         );
+    }
+
+    #[test]
+    fn bare_relative_paths_need_the_option() {
+        let bare = |text: &str| -> Vec<String> {
+            find_file_links(text, false, true)
+                .into_iter()
+                .map(|link| text[link.range].to_string())
+                .collect()
+        };
+        assert_eq!(bare("see docs/roadmap.md now"), ["docs/roadmap.md"]);
+        assert_eq!(bare("open Cargo.toml."), ["Cargo.toml"]);
+        assert!(find_file_links("see docs/roadmap.md now", false, false).is_empty());
+        for text in ["at 10:30", "ratio 3/4", "version 1.2.3", "7:45:10"] {
+            assert!(bare(text).is_empty(), "{text}");
+        }
     }
 
     #[test]
@@ -470,14 +499,14 @@ mod tests {
 
     #[test]
     fn clipped_text_skips_a_location_running_to_its_end() {
-        assert!(find_file_links("at src/main.rs:3", true).is_empty());
-        assert_eq!(find_file_links("src/main.rs:3 x", true).len(), 1);
+        assert!(find_file_links("at src/main.rs:3", true, false).is_empty());
+        assert_eq!(find_file_links("src/main.rs:3 x", true, false).len(), 1);
     }
 
     #[test]
     fn ranges_are_byte_offsets_into_the_text() {
         let text = "界 src/界.rs:4 x";
-        let links = find_file_links(text, false);
+        let links = find_file_links(text, false, false);
         assert_eq!(links.len(), 1);
         assert_eq!(&text[links[0].range.clone()], "src/界.rs:4");
     }
@@ -516,7 +545,7 @@ mod tests {
             fn resolve(
                 &self,
                 target: FileTarget,
-                cwd: Option<&str>,
+                base: Option<&str>,
                 folders: &[&str],
             ) -> Vec<ResourceUri> {
                 pollster::block_on(async {
@@ -535,9 +564,9 @@ mod tests {
                         .iter()
                         .map(|(root, index)| (root.clone(), index))
                         .collect();
-                    let cwd = cwd.map(|cwd| self.path(cwd));
+                    let base = base.map(|base| self.path(base));
                     let search = FileLinkSearch {
-                        cwd: cwd.as_deref(),
+                        base: base.as_deref(),
                         folders: &folders,
                         policy: &policy,
                     };
@@ -553,7 +582,7 @@ mod tests {
         }
 
         #[test]
-        fn current_directory_wins_over_workspace_folders() {
+        fn base_folder_wins_over_workspace_folders() {
             let f = Fixture::new(&["a/src/main.rs", "b/src/main.rs"]);
             assert_eq!(
                 f.resolve(path("src/main.rs"), Some("a"), &["a", "b"]),
