@@ -346,7 +346,11 @@ export async function start(): Promise<Disposable> {
   }
 
   /** Runs in the background: a failure is a mark not painted, never a failed callback. */
-  const kick = (follow: Follow) => run(follow).catch(() => {});
+  const kick = (follow: Follow) =>
+    run(follow).catch((error) => {
+      const { repository } = follow;
+      if (repository !== null) void output.trace(repository.backend, repository.root, `gutter failed: ${String(error)}`).catch(() => {});
+    });
 
   function invalidate(follow: Follow, what: { resolve?: boolean; fetch?: boolean }) {
     if (what.resolve) follow.resolve = true;

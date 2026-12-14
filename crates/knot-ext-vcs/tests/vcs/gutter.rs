@@ -248,7 +248,12 @@ fn stage_file_and_unstage_file_send_the_editors_text_and_follow_the_answer(
 
 /// Opens `file.txt` holding `text` against `baseline` (none: no baseline),
 /// types `x` at its start, moves the caret off that line, and saves.
-fn save_after_typing(baseline: Option<&str>, text: &str, cx: &mut TestAppContext) -> String {
+fn save_after_typing(
+    baseline: Option<&str>,
+    text: &str,
+    marked: &[(usize, &'static str, String)],
+    cx: &mut TestAppContext,
+) -> String {
     let repository = Repository::launch(&[("file.txt", text)], false, &[], cx);
     if let Some(baseline) = baseline {
         repository.set_baselines(&[("file.txt", baseline, None)], cx);
@@ -258,7 +263,7 @@ fn save_after_typing(baseline: Option<&str>, text: &str, cx: &mut TestAppContext
     window.type_input("x", cx);
     window.press("down", cx);
     if baseline.is_some() {
-        wait_until(cx, |cx| !bars(window, cx).is_empty());
+        wait_until_eq(cx, |cx| bars(window, cx), marked.to_vec());
     }
     let save = window.start_command("file.save", cx);
     assert_eq!(save.finish(cx), CommandOutcome::Completed);
@@ -268,13 +273,30 @@ fn save_after_typing(baseline: Option<&str>, text: &str, cx: &mut TestAppContext
 #[gpui::test]
 fn saving_trims_only_the_lines_changed_from_the_baseline(cx: &mut TestAppContext) {
     let text = "a  \nb\nc  \nd  \n";
-    assert_eq!(save_after_typing(Some(text), text, cx), "xa\nb\nc  \nd  \n");
+    assert_eq!(
+        save_after_typing(
+            Some(text),
+            text,
+            &[(0, "bar", "diff.modified".to_owned())],
+            cx
+        ),
+        "xa\nb\nc  \nd  \n"
+    );
 }
 
 #[gpui::test]
 fn saving_an_untracked_file_trims_every_line_but_the_cursors(cx: &mut TestAppContext) {
     assert_eq!(
-        save_after_typing(Some(""), "a  \nb  \nc  \n", cx),
+        save_after_typing(
+            Some(""),
+            "a  \nb  \nc  \n",
+            &[
+                (0, "bar", "diff.added".to_owned()),
+                (1, "bar", "diff.added".to_owned()),
+                (2, "bar", "diff.added".to_owned())
+            ],
+            cx
+        ),
         "xa\nb  \nc\n"
     );
 }
@@ -282,7 +304,7 @@ fn saving_an_untracked_file_trims_every_line_but_the_cursors(cx: &mut TestAppCon
 #[gpui::test]
 fn saving_a_file_outside_any_repository_trims_nothing(cx: &mut TestAppContext) {
     assert_eq!(
-        save_after_typing(None, "a  \nb  \nc  \n", cx),
+        save_after_typing(None, "a  \nb  \nc  \n", &[], cx),
         "xa  \nb  \nc  \n"
     );
 }
