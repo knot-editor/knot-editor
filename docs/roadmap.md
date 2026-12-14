@@ -28,7 +28,7 @@ point.
 
 ## Next up
 
-- D286 — Back and forward across files.
+- D286 — Back and forward across files. 🚧
 
 - D234 — Next hunk across files.
 - D232 — Multi-file diff view.
@@ -434,7 +434,7 @@ These build on [version control](architecture/version-control.md).
 
 ### Editing and languages
 
-- **D286 — Back and forward across files**
+- **D286 — Back and forward across files** 🚧
   - Depends on: none
   - Description: Nothing records where a jump left from, so after following a
     link, a definition, a search result, or a picker there is no way back:
@@ -444,7 +444,8 @@ These build on [version control](architecture/version-control.md).
     position, large caret moves, tab switches), with Back and Forward
     commands bound by the presets (`cmd-[` and `cmd-]`, `ctrl--` and
     `ctrl-shift--` in the VS Code preset), and make vim's jumplist step
-    through it so `ctrl-o` crosses files.
+    through it so `ctrl-o` crosses files. The
+    [plan](plans/d286-back-and-forward.md) holds the design and checkpoints.
 
 - **D282 — Zed and Sublime keymap presets**
   - Depends on: none
