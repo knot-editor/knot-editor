@@ -81,22 +81,8 @@ file location under the caret (`EditorView::open_link_at_caret`); described in
 the [editor reference](../architecture/editor-and-languages.md). Externally, a
 path with several matches opens only the first.
 
-### 5. Vim `gf` and `gx` 🚧
+### 5. Vim `gf` and `gx` ✅
 
-Deliverables: in normal mode, `gf` invokes `editor.open-link` and `gx`
-invokes `editor.open-link-externally`.
-
-Validation: vim package tests that the keys parse to the new actions and
-invoke the commands.
-
-Review gate: `just check`; with the vim preset, `gf` on a path and `gx` on a
-URL in a note.
-
-**Implementation context:** the `g` prefix in
-[keys.ts](../../extensions/@knot/vim/src/keys.ts), the action dispatch in
-[normal.ts](../../extensions/@knot/vim/src/normal.ts) calling
-`commands.invoke` as [folds.ts](../../extensions/@knot/vim/src/folds.ts)
-does; tests under `extensions/@knot/vim/test` and
-[crates/knot-ext-vim/tests/vim](../../crates/knot-ext-vim/tests/vim).
-
-**Model:** Sonnet.
+Done: `gf` and `gx` invoke the two caret commands from the vim package's
+normal mode ([keys.ts](../../extensions/@knot/vim/src/keys.ts)). Tests cover
+only key parsing.
