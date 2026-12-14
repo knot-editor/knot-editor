@@ -28,7 +28,7 @@ point.
 
 ## Next up
 
-- D285 — File paths in editors as links.
+- D285 — File paths in editors as links. 🚧
 
 - D234 — Next hunk across files.
 - D232 — Multi-file diff view.
@@ -434,14 +434,14 @@ These build on [version control](architecture/version-control.md).
 
 ### Editing and languages
 
-- **D285 — File paths in editors as links**
+- **D285 — File paths in editors as links** 🚧
   - Depends on: none
   - Description: Editors link only HTTP(S) URLs, so a file path or
     `path:line:col` in a log, a note, or a pasted stack trace cannot be
     followed. Reuse the terminal's file-location detection and resolution (`knot-model` `file_links`) so a
     modifier-click on a path in an editor opens that file at its position,
     resolving relative paths against the document's folder and the workspace
-    folders.
+    folders. The [plan](plans/d285-file-paths-in-editors.md) holds the design.
 
 - **D282 — Zed and Sublime keymap presets**
   - Depends on: none
