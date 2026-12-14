@@ -13,7 +13,7 @@ Every item has the same shape:
 - **Description** says what is missing today and when it becomes worth doing,
   then what to build.
 
-The next unused ID is **D285**, and for bugs **B005**; take it for a new item and bump this line.
+The next unused ID is **D286**, and for bugs **B005**; take it for a new item and bump this line.
 
 Each section is ordered so that an item comes after the items it depends on,
 wherever the sections allow it. Items with no dependencies are ordered by
@@ -28,6 +28,7 @@ point.
 
 ## Next up
 
+- D285 — File paths in editors as links.
 - D042 — Terminal links to files, such as compiler errors.
 - D166 — Guided personal configuration.
 - D131 — Richer language editing data.
@@ -428,6 +429,15 @@ These build on [version control](architecture/version-control.md).
 
 ### Editing and languages
 
+- **D285 — File paths in editors as links**
+  - Depends on: D042
+  - Description: Editors link only HTTP(S) URLs, so a file path or
+    `path:line:col` in a log, a note, or a pasted stack trace cannot be
+    followed. Reuse D042's file-location detection and resolution so a
+    modifier-click on a path in an editor opens that file at its position,
+    resolving relative paths against the document's folder and the workspace
+    folders.
+
 - **D282 — Zed and Sublime keymap presets**
   - Depends on: none
   - Description: Add Zed and Sublime Text presets to `@knot/keymaps` once
@@ -531,11 +541,12 @@ Kakoune mode could use them too. The
     and arguments to the terminal options, run instead of the shell, and
     define how restart and exit treat such a terminal.
 
-- **D042 — Additional terminal link destinations**
+- **D042 — Additional terminal link destinations** 🚧
   - Depends on: none
   - Description: Only explicit and detected HTTP(S) destinations are supported.
     Arbitrary URI handlers and filesystem-path links require an opening policy.
     Do it when a concrete workflow needs file navigation or another URI scheme.
+    Plan: [d042-terminal-file-links.md](plans/d042-terminal-file-links.md).
 
 - **D039 — Shell integration**
   - Depends on: none
