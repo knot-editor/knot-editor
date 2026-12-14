@@ -1017,10 +1017,14 @@ fn file_link_view<'a>(
     let opened = OpenedFiles::default();
     view.update(cx, |view, _| {
         let opened = opened.clone();
-        view.open_file = std::rc::Rc::new(move |location, _| {
-            opened
-                .borrow_mut()
-                .push((location.uri.to_string(), location.line, location.column))
+        view.open_file = std::rc::Rc::new(move |locations, _, _| {
+            for location in locations {
+                opened.borrow_mut().push((
+                    location.uri.to_string(),
+                    location.line,
+                    location.column,
+                ));
+            }
         });
     });
     (view, cx, opened)
@@ -1121,5 +1125,36 @@ fn stale_file_resolutions_are_ignored(cx: &mut TestAppContext) {
         view.finish_file_links(generation, resolved, cx);
         assert!(view.file_links.resolved.is_none());
     });
+    finish(&fixture, b"", cx);
+}
+
+#[gpui::test]
+fn click_on_ambiguous_file_location_offers_every_match(cx: &mut TestAppContext) {
+    let fixture = fixture(cx, "", 0);
+    let (view, cx, opened) = file_link_view(&fixture, cx);
+    show(&fixture, b"\x1b[H--> Foo.java:42", cx);
+    let at = cx.read(|cx| cell(&view, cx, 6, 0));
+    hold(&view, link_modifiers(), cx);
+    view.update(cx, |view, cx| {
+        let generation = view.session.read(cx).generation();
+        let candidates = view.links.as_ref().unwrap().file_candidates().to_vec();
+        view.file_links.pending = Some((generation, candidates.clone(), gpui::Task::ready(())));
+        let uri = |path: &str| knot_model::resource::ResourceUri::parse(path).unwrap();
+        let resolved = crate::app::terminal::links::ResolvedFiles {
+            candidates,
+            matches: vec![vec![uri("file:///a/Foo.java"), uri("file:///b/Foo.java")]],
+        };
+        view.finish_file_links(generation, resolved, cx);
+    });
+    cx.simulate_mouse_move(at, None, link_modifiers());
+    cx.simulate_mouse_down(at, MouseButton::Left, link_modifiers());
+    cx.simulate_mouse_up(at, MouseButton::Left, link_modifiers());
+    assert_eq!(
+        &*opened.borrow(),
+        &[
+            ("file:///a/Foo.java".to_owned(), Some(42), None),
+            ("file:///b/Foo.java".to_owned(), Some(42), None),
+        ]
+    );
     finish(&fixture, b"", cx);
 }

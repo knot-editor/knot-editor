@@ -3,8 +3,10 @@
 
 use super::*;
 use crate::app::file_index::ApplicationFileIndex;
+use crate::app::product::dropdown::open_choice_dropdown;
 use crate::app::resource::ResourceUri;
 use crate::app::terminal::links::{FileLocation, FileSearch};
+use knot_model::popup_list::Choice;
 
 impl KnotWindow {
     /// The window whose workbench holds a tab of `session`.
@@ -60,6 +62,67 @@ impl KnotWindow {
             policy: crate::app::settings::files_ignore_policy(cx),
             provider,
         })
+    }
+
+    /// Opens the only one of `locations`, or lists them under `anchor` to
+    /// choose from.
+    pub(crate) fn open_terminal_files(
+        session: &Entity<TerminalSession>,
+        locations: &[FileLocation],
+        anchor: Bounds<Pixels>,
+        cx: &mut App,
+    ) {
+        if let [location] = locations {
+            Self::open_terminal_file(session, location, cx);
+            return;
+        }
+        let Some(window) = Self::holding_terminal(session, cx) else {
+            return;
+        };
+        let Some(handle) = cx
+            .try_global::<ApplicationWindows>()
+            .and_then(|windows| windows.native_window(window.entity_id()))
+        else {
+            return;
+        };
+        let roots: Vec<ResourceUri> = window
+            .read(cx)
+            .workspace
+            .snapshot()
+            .roots()
+            .iter()
+            .map(|root| root.uri.clone())
+            .collect();
+        let choices = locations
+            .iter()
+            .enumerate()
+            .map(|(index, location)| Choice {
+                id: index.to_string(),
+                label: location.uri.relative_path(&roots),
+                ..Default::default()
+            })
+            .collect();
+        let session = session.downgrade();
+        let locations = locations.to_vec();
+        // The click's window update is still running; open it once it ends.
+        cx.defer(move |cx| {
+            open_choice_dropdown(
+                handle,
+                anchor,
+                choices,
+                move |id, cx| {
+                    if let (Some(session), Some(location)) = (
+                        session.upgrade(),
+                        id.parse::<usize>()
+                            .ok()
+                            .and_then(|index| locations.get(index)),
+                    ) {
+                        Self::open_terminal_file(&session, location, cx);
+                    }
+                },
+                cx,
+            )
+        });
     }
 
     /// Opens `location` in the center of the window holding `session`, with

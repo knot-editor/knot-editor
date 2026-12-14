@@ -24,6 +24,8 @@ pub(crate) struct LinkTarget {
 pub(crate) enum LinkDestination {
     Url(String),
     File(FileLocation),
+    /// A location several files match, to choose from.
+    Files(Vec<FileLocation>),
 }
 
 /// An existing file and the 1-based position a printed location names in it.
@@ -43,7 +45,7 @@ impl LinkTarget {
     pub(crate) fn url(&self) -> Option<&str> {
         match &self.destination {
             LinkDestination::Url(url) => Some(url),
-            LinkDestination::File(_) => None,
+            LinkDestination::File(_) | LinkDestination::Files(_) => None,
         }
     }
 }
@@ -198,17 +200,24 @@ impl LinkGrid {
             return;
         }
         for (candidate, matches) in self.files.iter().zip(&resolved.matches) {
-            if let [uri] = matches.as_slice() {
-                self.links.push(LinkTarget {
-                    destination: LinkDestination::File(FileLocation {
-                        uri: uri.clone(),
-                        line: candidate.line,
-                        column: candidate.column,
-                    }),
-                    explicit: false,
-                    cells: candidate.cells.clone(),
-                });
-            }
+            let locations: Vec<FileLocation> = matches
+                .iter()
+                .map(|uri| FileLocation {
+                    uri: uri.clone(),
+                    line: candidate.line,
+                    column: candidate.column,
+                })
+                .collect();
+            let destination = match locations.len() {
+                0 => continue,
+                1 => LinkDestination::File(locations.into_iter().next().unwrap()),
+                _ => LinkDestination::Files(locations),
+            };
+            self.links.push(LinkTarget {
+                destination,
+                explicit: false,
+                cells: candidate.cells.clone(),
+            });
         }
     }
 

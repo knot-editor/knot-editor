@@ -84,8 +84,9 @@ pub(crate) struct TerminalView {
     open_file: FileOpener,
 }
 
-/// Opens a file link's location; tests replace it.
-pub(crate) type FileOpener = Rc<dyn Fn(&FileLocation, &mut App)>;
+/// Opens a file link's location, or lists several under `anchor` to choose
+/// from; tests replace it.
+pub(crate) type FileOpener = Rc<dyn Fn(&[FileLocation], Bounds<Pixels>, &mut App)>;
 
 /// Resolving the displayed file candidates, under one session generation.
 #[derive(Default)]
@@ -192,9 +193,9 @@ impl TerminalView {
         })
         .detach();
         let weak = session.downgrade();
-        let open_file: FileOpener = Rc::new(move |location, cx| {
+        let open_file: FileOpener = Rc::new(move |locations, anchor, cx| {
             if let Some(session) = weak.upgrade() {
-                KnotWindow::open_terminal_file(&session, location, cx);
+                KnotWindow::open_terminal_files(&session, locations, anchor, cx);
             }
         });
         Self {
@@ -474,7 +475,18 @@ impl TerminalView {
         {
             match &armed.target.destination {
                 LinkDestination::Url(url) => (self.open_link)(url, cx),
-                LinkDestination::File(location) => (self.open_file)(location, cx),
+                LinkDestination::File(location) => {
+                    (self.open_file)(std::slice::from_ref(location), Bounds::default(), cx)
+                }
+                LinkDestination::Files(locations) => {
+                    if let (Some(layout), Some((column, row))) = (self.layout, cell) {
+                        let anchor = Bounds::new(
+                            layout.origin(self.interaction_bounds, column, row),
+                            size(layout.cell_width, layout.cell_height),
+                        );
+                        (self.open_file)(locations, anchor, cx)
+                    }
+                }
             }
         }
     }

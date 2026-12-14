@@ -152,7 +152,7 @@ plain text until checkpoint 6. Modifier changes reach only the focused
 terminal, so pointer motion with the modifier held starts resolution over an
 unfocused one.
 
-### 6. Ambiguity popup
+### 6. Ambiguity popup 🚧
 
 Deliverable: clicking an ambiguous link opens the popup list anchored at the
 clicked cell, listing workspace-relative paths; choosing one opens it at the
