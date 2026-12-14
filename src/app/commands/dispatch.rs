@@ -140,6 +140,10 @@ pub(crate) struct ProductCommandTarget {
     /// with no tab. It holds the target's views as a tab does, while the
     /// center stays empty.
     pub(crate) center: Option<WeakEntity<crate::app::layout_view::LayoutView>>,
+    /// The editor of the center's active tab when captured, at the view
+    /// that has or last had focus in it: the editor a command acts on while
+    /// focus is outside the center, such as in the file tree.
+    pub(crate) active_editor: Option<WeakEntity<crate::app::editor::EditorView>>,
 }
 
 impl ProductCommandTarget {

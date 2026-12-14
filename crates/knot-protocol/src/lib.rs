@@ -1502,6 +1502,9 @@ pub struct CommandCapture {
     /// The views above the focused leaf, its parent first and the tab's root
     /// view last.
     pub view_chain: Vec<ViewNodeTarget>,
+    /// The editor view of the center's active tab, the editor a command acts
+    /// on while focus is outside the center.
+    pub active_editor: Option<Box<ViewNodeTarget>>,
 }
 
 /// A foreground-authorized command invocation routed to its extension owner.

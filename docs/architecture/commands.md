@@ -32,7 +32,9 @@ and `commands.list` leave such commands out. Handlers still report
 `commands.unavailable()` for state that changes quickly, such as the caret. A
 term looks its name up in the application's key contexts, the target's window,
 and the target's focused view; `view:<kind>` holds for the focused view's kind,
-and `language:<id>` for the language of the editor the command targets.
+and `language:<id>` for the language of the editor the command targets, else,
+while focus is on no editor (as in the file tree), of the center's active
+editor.
 Window and application contexts, like the view's, belong to the lifecycle that
 set them, and Knot sets its own, such as `workspace.multiRoot` while a window
 has several roots. Native `#[command]` declarations take `when = ["…"]`;
@@ -388,7 +390,8 @@ unrelated callbacks cannot borrow command focus. A valid
 nontext target has a null buffer; contributed-view selection support is
 limited to admitted contributed-view handlers. The capture also holds the
 [view](workbench-and-lifecycle.md#view-tree) focused in the tab at admission, as
-`target.focusedView`, and the views above it as `target.viewChain`. An editor
+`target.focusedView`, the views above it as `target.viewChain`, and the center's
+active editor as `target.activeEditor`. An editor
 target receives an editor handle on that exact editor, whose selection and
 view-state operations resolve the captured view on every call, so they reject
 once the view leaves its tab, the tab closes, or the invocation tree ends. A

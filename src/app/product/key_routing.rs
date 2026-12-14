@@ -576,11 +576,14 @@ impl KnotWindow {
         (view, contexts, Self::target_language(&target, cx))
     }
 
-    /// The language of the editor a target captured, when it captured one.
+    /// The language of the editor a target captured, else, while focus is on
+    /// no editor, of the center's active editor.
     fn target_language(target: &ProductCommandTarget, cx: &App) -> Option<String> {
-        Self::target_editor(target, cx).map(|editor| {
-            crate::app::languages::effective_language(editor.read(cx).model().read(cx), cx)
-        })
+        Self::target_editor(target, cx)
+            .or_else(|| target.active_editor.as_ref()?.upgrade())
+            .map(|editor| {
+                crate::app::languages::effective_language(editor.read(cx).model().read(cx), cx)
+            })
     }
 
     /// The keymap view kind and live key contexts of the view a target

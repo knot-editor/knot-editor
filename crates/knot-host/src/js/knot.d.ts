@@ -1610,6 +1610,11 @@ declare module "knot" {
      * last; empty when the focused view is the root. A composite view's
      * package finds its instance here. */
     readonly viewChain: readonly ViewNodeTarget[];
+    /** The editor view of the window's active center tab when the command
+     * was captured, the one that has or last had focus there; null when that
+     * tab shows no editor. A command that acts on a document can use it
+     * while focus is outside the center, as in the file tree. */
+    readonly activeEditor: ViewNodeTarget | null;
     /** Captured extension-addressable view, or null when none is available. */
     readonly view: ViewId | null;
     /** Stable contributed view ID, or null for non-contributed surfaces. */
@@ -2782,7 +2787,7 @@ declare module "knot" {
      * (`workbench.setKeyContext`), the target's window, or its focused view
      * (`Editor.setKeyContext`); `view:<kind>` holds for the focused view's
      * kind, and `language:<id>` while the focused editor's language ID is
-     * `<id>`. While one is false the
+     * `<id>`, or, with focus on no editor, `activeEditor`'s. While one is false the
      * command is unavailable and the palette and `commands.list` omit it.
      * @throws TypeError for a term that is not a name, in `register`.
      */

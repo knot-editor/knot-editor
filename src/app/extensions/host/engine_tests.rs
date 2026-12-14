@@ -548,6 +548,7 @@ fn execute_captured_fixture(
                 editor: false,
                 focused_view: None,
                 view_chain: Vec::new(),
+                active_editor: None,
             }),
         },
         Some(BufferHandle::new(3)),

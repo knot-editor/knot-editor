@@ -28,6 +28,13 @@ test("a preview opens a tab whose layout holds the page", async () => {
   assert.equal(composite?.options.beside, undefined);
 });
 
+test("with focus in a tool window the preview is of the active editor's document", async () => {
+  await startPreviews();
+  await markdownWindow();
+  assert.equal(await host.run(OPEN_PREVIEW, { view: "files" }), "completed");
+  assert.equal(host.composites()[0]?.tab.title, "Preview README.md");
+});
+
 test("to the side opens the tab beside the editor", async () => {
   await startPreviews();
   await markdownWindow();

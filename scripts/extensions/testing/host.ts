@@ -2362,13 +2362,15 @@ function neverAborts(): Knot.CancellationSignal {
 
 function context(window: Knot.WindowTarget, args: Knot.JsonValue, tool: string | null): Knot.CommandContext {
   const signal = neverAborts();
-  const tab = tool === null ? fakeWindow(window).tabs[fakeWindow(window).selected] : undefined;
+  const selected = fakeWindow(window).tabs[fakeWindow(window).selected];
+  const tab = tool === null ? selected : undefined;
   const target = {
     window: "window",
     windowTarget: window,
     focusedView: tab === undefined ? null : rootTarget(fakeWindow(window), tab),
     viewTarget: tab?.target ?? null,
     viewChain: [],
+    activeEditor: selected === undefined ? null : rootTarget(fakeWindow(window), selected),
     view: null,
     tool,
   } as unknown as Knot.CommandTarget;

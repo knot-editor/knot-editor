@@ -98,7 +98,7 @@ their versions. The package test runner has no DOM, so rendering and
 sanitizing were checked in the app only; package tests cover the registry and
 the message shape.
 
-### 6. Commands on the active editor while focus is elsewhere
+### 6. Commands on the active editor while focus is elsewhere 🚧
 
 A file opened as a preview tab from the file tree leaves focus in the tree, so
 the preview commands are missing from the palette. As VS Code's

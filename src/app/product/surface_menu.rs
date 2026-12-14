@@ -61,6 +61,7 @@ impl KnotWindow {
                 .then(|| workbench.focused_leaf(clicked, cx))
                 .flatten(),
             center: None,
+            active_editor: None,
         })
     }
 

@@ -63,7 +63,10 @@ view that had focus in the tab, and `target.viewChain` lists the views above
 it, its parent first and the tab's root view last, so a package finds its
 composite view there. In a view with several editors, `context.editor` is the
 editor that had focus at admission, and it stays that editor if focus moves
-while the command runs.
+while the command runs. `target.activeEditor` is the editor of the window's
+active center tab, which a command reaches while focus is outside the center,
+as after a single click in the file tree; a `language:<id>` condition follows
+it there.
 
 A click on an editor contribution's gutter mark or text runs the
 contribution's `command` in the clicked editor, so `context.editor` and

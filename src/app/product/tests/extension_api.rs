@@ -1895,6 +1895,81 @@ await commands.register("lang.set", async ({ buffer }) => {
     host.update(cx, |host, cx| host.unload(key, cx).unwrap());
 }
 
+/// With focus in a tool window, a `language:` term and a command's
+/// `activeEditor` follow the editor of the center's active tab.
+#[gpui::test]
+fn commands_see_the_active_center_editor_while_a_tool_has_focus(cx: &mut TestAppContext) {
+    use knot_protocol::ExtensionKey;
+
+    const SOURCE: &str = r#"
+import { commands, documents, languages, windows } from "knot";
+await languages.register({ id: "rust", name: "Rust", grammar: "rust", queries: { highlights: "" } });
+await commands.register("lang.set", async ({ buffer }) => {
+  const document = (await documents.list()).find((candidate) => candidate.buffer === buffer);
+  await documents.setLanguage(document.id, "rust");
+});
+await commands.register("lang.rust", async () => {}, { when: ["language:rust"] });
+await commands.register("lang.active", async ({ buffer, target }) => {
+  if (buffer !== null || target.activeEditor === null) commands.unavailable();
+  const window = await windows.get(target.windowTarget);
+  const found = windows.findView(window, target.activeEditor);
+  const document = (await documents.list()).find((candidate) => candidate.buffer === found?.view.buffer);
+  if (document === undefined) commands.unavailable();
+});
+"#;
+
+    let documents = install_globals(cx);
+    let host = cx.update(super::super::super::extensions::host::install);
+    let document = cx.update(|cx| create_untitled_document(&documents, cx));
+    let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
+    let (window, native_window) = product_window(document, model, cx);
+    let key = ExtensionKey::new(ExtensionId::new(94), ExtensionLifecycleId::new(1));
+    host.update(cx, |host, cx| {
+        let execution = host.load_test_source(key, SOURCE).unwrap();
+        cx.spawn(async move |_, _| execution.await.unwrap())
+            .detach();
+    });
+    wait_for_api_condition(cx, |cx| {
+        cx.global::<ApplicationProductCommands>()
+            .0
+            .read(cx)
+            .catalog()
+            .borrow()
+            .resolve("lang.active")
+            .is_ok()
+    });
+    let run = |name: &'static str, cx: &mut TestAppContext| {
+        let execution = dispatch_product_command(&window, native_window, name, cx);
+        wait_for_command(execution, cx)
+    };
+    assert_eq!(run("lang.set", cx), CommandOutcome::Completed);
+    // With the editor focused, the command has its buffer.
+    assert_eq!(run("lang.active", cx), CommandOutcome::Unavailable);
+
+    cx.update_window(native_window, |_, _, cx| {
+        window.update(cx, |window, cx| {
+            window.ensure_test_tool(true, cx);
+            window.workbench.update(cx, |workbench, _| {
+                let center = workbench.center_pane().unwrap();
+                let tool = workbench
+                    .panes()
+                    .iter()
+                    .map(|pane| pane.id())
+                    .find(|pane| *pane != center)
+                    .unwrap();
+                workbench.focus_pane(tool);
+            });
+            window.focus_active_surface(cx);
+        })
+    })
+    .unwrap();
+    settle(cx);
+
+    assert_eq!(run("lang.rust", cx), CommandOutcome::Completed);
+    assert_eq!(run("lang.active", cx), CommandOutcome::Completed);
+    host.update(cx, |host, cx| host.unload(key, cx).unwrap());
+}
+
 #[gpui::test]
 fn open_external_passes_web_and_mail_urls_to_the_opener_and_rejects_others(
     cx: &mut TestAppContext,

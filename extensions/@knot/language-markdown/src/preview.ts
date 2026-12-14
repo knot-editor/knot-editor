@@ -3,7 +3,7 @@
 // opening it again shows the existing tab, and closing the document closes
 // its preview.
 import { commands, documents, icons, web, windows, workbench } from "knot";
-import type { CommandContext, CompositeInstance, Disposable, DocumentId, DocumentInfo, ExtensionWebView, JsonValue } from "knot";
+import type { Buffer, CommandContext, CompositeInstance, Disposable, DocumentId, DocumentInfo, ExtensionWebView, JsonValue } from "knot";
 
 export const OPEN_PREVIEW = "markdown.openPreview";
 export const OPEN_PREVIEW_TO_SIDE = "markdown.openPreviewToSide";
@@ -45,6 +45,15 @@ type Preview = {
   timer: ReturnType<typeof setTimeout> | null;
   closed: boolean;
 };
+
+/** The buffer of the editor a command targets, else, while focus is on no
+ * editor, of the window's active center editor. */
+async function targetBuffer({ buffer, target }: CommandContext): Promise<Buffer | null> {
+  if (buffer !== null || target.activeEditor === null) return buffer;
+  const window = await windows.get(target.windowTarget);
+  if (window === null) return null;
+  return windows.findView(window, target.activeEditor)?.view.buffer ?? null;
+}
 
 async function quietly(work: PromiseLike<unknown> | undefined) {
   try {
@@ -88,7 +97,8 @@ export async function startPreviews(): Promise<AsyncDisposable> {
     await release(preview);
   }
 
-  const open = (beside: boolean) => async ({ buffer }: CommandContext) => {
+  const open = (beside: boolean) => async (context: CommandContext) => {
+    const buffer = await targetBuffer(context);
     if (buffer === null) commands.unavailable();
     const document = (await documents.list()).find((candidate) => candidate.buffer === buffer);
     if (document === undefined) commands.unavailable();

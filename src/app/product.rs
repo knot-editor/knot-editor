@@ -2010,7 +2010,17 @@ impl KnotWindow {
             view,
             leaf: pane.and_then(|pane| workbench.focused_leaf(pane.active_tab(), cx)),
             center: None,
+            active_editor: self.active_center_editor(cx),
         }
+    }
+
+    /// The editor of the center's active tab, at the view that has or last
+    /// had focus in it; none when that tab shows no editor there.
+    fn active_center_editor(&self, cx: &App) -> Option<WeakEntity<super::editor::EditorView>> {
+        let workbench = self.workbench.read(cx);
+        let pane = workbench.pane(workbench.center_pane()?)?;
+        let root = workbench.view_node(pane.active_tab(), cx)?;
+        root.focused_leaf().editor.as_ref().map(Entity::downgrade)
     }
 
     /// The empty center's layout view while the center is empty and a
@@ -2077,6 +2087,7 @@ impl KnotWindow {
             },
             leaf: Some(layout.view_node(cx).focused_leaf().id),
             center: Some(layout.downgrade()),
+            active_editor: None,
         })
     }
 
@@ -2158,6 +2169,7 @@ impl KnotWindow {
             },
             leaf: workbench.focused_leaf(tab, cx),
             center: None,
+            active_editor: None,
         })
     }
 
@@ -2322,6 +2334,7 @@ impl KnotWindow {
             },
             leaf,
             center: None,
+            active_editor: None,
         }
     }
 

@@ -2128,6 +2128,7 @@ async function invokeRegisteredCommand(
     viewTarget: capture.viewTarget === null ? null : presentationTarget(capture.viewTarget),
     focusedView: capture.focusedView === null ? null : viewNodeTarget(capture.focusedView),
     viewChain: Object.freeze(capture.viewChain.map(viewNodeTarget)),
+    activeEditor: capture.activeEditor === null ? null : viewNodeTarget(capture.activeEditor),
     view: capture.view,
     tool: capture.tool,
   });

@@ -3486,6 +3486,16 @@ impl ProductExtensionHost {
                                     .skip(1)
                                     .map(|view| node_target(target.window.entity_id(), view))
                                     .collect(),
+                                active_editor: target
+                                    .active_editor
+                                    .as_ref()
+                                    .and_then(gpui::WeakEntity::upgrade)
+                                    .map(|editor| {
+                                        Box::new(node_target(
+                                            target.window.entity_id(),
+                                            editor.entity_id(),
+                                        ))
+                                    }),
                             }
                         });
                         let id = invocation.id;
