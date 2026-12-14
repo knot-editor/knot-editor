@@ -1825,7 +1825,7 @@ function tabViewport(tab: FakeTab): Knot.Viewport {
   const top = tab.view.top;
   const first = Math.min(Math.ceil(top), count - 1);
   const end = Math.min(Math.floor(top + tab.viewportLines), count);
-  return { first, rows: Math.max(1, end - first), top };
+  return { first, rows: Math.max(1, end - first), top, line: top };
 }
 
 /** Moves `tab`'s top line, which may be fractional, and runs its viewport
@@ -2064,6 +2064,12 @@ function editor(tab: FakeTab): Knot.Editor {
       }
       await scrollTab(live(), row);
     },
+    scrollToLine: async (line) => {
+      if (typeof line !== "number" || !Number.isFinite(line) || line < 0) {
+        throw new TypeError("line must be a non-negative finite number");
+      }
+      await scrollTab(live(), line);
+    },
     // Display cells come from the native editor's measure, which the fake does
     // not reimplement; a test that needs them is a product test.
     cellsBefore: async () => {
@@ -2267,6 +2273,7 @@ function editorHandle(target: Knot.ViewNodeTarget): Knot.EditorHandle {
     foldRegions: guard(live.foldRegions),
     scrollBy: guard(live.scrollBy),
     scrollTo: guard(live.scrollTo),
+    scrollToLine: guard(live.scrollToLine),
     cellsBefore: guard(live.cellsBefore),
     columnAtCells: guard(live.columnAtCells),
     setCursorStyle: guard(live.setCursorStyle),

@@ -2263,11 +2263,12 @@ declare module "knot" {
   /**
    * The 0-based first row wholly inside an editor's viewport, how many rows
    * are, and `top`, the fractional row at the viewport's top edge (12.25 when
-   * a quarter of row 12 is scrolled out). A row is one screen line of a
-   * possibly wrapped line, so without soft wrap rows and buffer lines
-   * coincide.
+   * a quarter of row 12 is scrolled out). `line` is the top edge as a
+   * fractional buffer line: the line, plus how far down its rows the edge is.
+   * A row is one screen line of a possibly wrapped line, so without soft wrap
+   * rows and buffer lines coincide.
    */
-  export type Viewport = Readonly<{ first: number; rows: number; top: number }>;
+  export type Viewport = Readonly<{ first: number; rows: number; top: number; line: number }>;
   /** Where a document row starts: its 0-based buffer line and UTF-8 byte column. */
   export type RowStart = Readonly<{ line: number; column: number }>;
   /**
@@ -2541,6 +2542,14 @@ declare module "knot" {
      * that is not a non-negative finite number.
      */
     scrollTo(row: number): Promise<void>;
+    /**
+     * Put the fractional buffer line `line`, as `viewport().line` reports it,
+     * at the top of the viewport, as far as the text allows, without moving
+     * or revealing the caret.
+     * @throws HostError with InvalidTarget or Cancelled; TypeError for a line
+     * that is not a non-negative finite number.
+     */
+    scrollToLine(line: number): Promise<void>;
     /**
      * Set or clear a named key context on this editor, which bindings with a
      * matching `context` option require. The context belongs to the caller's

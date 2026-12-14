@@ -131,7 +131,18 @@ any change of it, and `scrollTo` takes a fractional row
 fractional lines both ways. Echoes are matched within 0.001 rows. In the app
 the sync is continuous but still slightly uneven at times.
 
-### 10. Show source from the preview
+### 10. Scroll by fractional line 🚧
+
+Deliverables: `Viewport` gains `line`, the fractional buffer line at the top,
+and `EditorHandle.scrollToLine(line)` puts one there, over the model's
+`scroll_line` and `scroll_to_line`; the preview sync uses them, one round trip
+a frame instead of four.
+Validation: product test for `line` and `scrollToLine`; the fake host supports
+both; package tests unchanged in behavior.
+Review gate: `just check`; scroll each side of a long README side by side: no
+jank left.
+
+### 11. Show source from the preview
 
 Deliverables: `Markdown: Show Source`, available only while a preview tab
 has focus, reveals the document's editor, or opens the document again when its

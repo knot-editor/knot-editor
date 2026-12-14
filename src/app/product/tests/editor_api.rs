@@ -1097,14 +1097,15 @@ await commands.register("viewport.attach", async () => {
   let code = "accepted";
   try { await handle.scrollTo(-1); } catch (error) { code = error.name; }
   await workbench.writeClipboardText(code);
-  listener = await handle.onDidChangeViewport(async ({ first, rows, top }) => {
+  listener = await handle.onDidChangeViewport(async ({ first, rows, top, line }) => {
     turns += 1;
-    await workbench.writeClipboardText(`${turns}:${first}:${rows}:${top}`);
+    await workbench.writeClipboardText(`${turns}:${first}:${rows}:${top}:${line}`);
   });
 });
 await commands.register("viewport.scroll-by", async () => { await handle.scrollBy(5); });
 await commands.register("viewport.scroll-to", async () => { await handle.scrollTo(40); });
 await commands.register("viewport.scroll-to-fraction", async () => { await handle.scrollTo(40.5); });
+await commands.register("viewport.scroll-to-line", async () => { await handle.scrollToLine(30.25); });
 await commands.register("viewport.fold", async () => { await handle.fold({ start: 41, end: 99 }); });
 await commands.register("viewport.dispose", async () => { await listener[Symbol.asyncDispose](); });
 "#;
@@ -1150,7 +1151,7 @@ fn viewport_notifications_follow_layouts_until_disposed(cx: &mut TestAppContext)
     let (first, rows) = viewport(cx);
     assert_eq!(first, 5);
     wait_for_api_condition(cx, |cx| {
-        clipboard_text(cx).is_some_and(|text| text.ends_with(&format!(":5:{rows}:5")))
+        clipboard_text(cx).is_some_and(|text| text.ends_with(&format!(":5:{rows}:5:5")))
     });
 
     // A resize changes the row count.
@@ -1161,14 +1162,14 @@ fn viewport_notifications_follow_layouts_until_disposed(cx: &mut TestAppContext)
     let (_, resized) = viewport(cx);
     assert_ne!(resized, rows);
     wait_for_api_condition(cx, |cx| {
-        clipboard_text(cx).is_some_and(|text| text.ends_with(&format!(":5:{resized}:5")))
+        clipboard_text(cx).is_some_and(|text| text.ends_with(&format!(":5:{resized}:5:5")))
     });
 
     // `scrollTo` puts the row at the top without moving the caret.
     run("viewport.scroll-to", cx);
     assert_eq!(viewport(cx).0, 40);
     wait_for_api_condition(cx, |cx| {
-        clipboard_text(cx).is_some_and(|text| text.ends_with(&format!(":40:{resized}:40")))
+        clipboard_text(cx).is_some_and(|text| text.ends_with(&format!(":40:{resized}:40:40")))
     });
     cx.read(|cx| assert_eq!(editor.read(cx).view_state(cx).caret, 0));
 
@@ -1178,18 +1179,28 @@ fn viewport_notifications_follow_layouts_until_disposed(cx: &mut TestAppContext)
     assert_eq!(first, 41);
     cx.read(|cx| assert_eq!(editor.read(cx).scroll_top(), 40.5));
     wait_for_api_condition(cx, |cx| {
-        clipboard_text(cx).is_some_and(|text| text.ends_with(&format!(":41:{rows}:40.5")))
+        clipboard_text(cx).is_some_and(|text| text.ends_with(&format!(":41:{rows}:40.5:40.5")))
     });
+
+    // `scrollToLine` puts a fractional buffer line at the top.
+    run("viewport.scroll-to-line", cx);
+    let (first, rows) = viewport(cx);
+    assert_eq!(first, 31);
+    wait_for_api_condition(cx, |cx| {
+        clipboard_text(cx).is_some_and(|text| text.ends_with(&format!(":31:{rows}:30.25:30.25")))
+    });
+    run("viewport.scroll-to-fraction", cx);
+    settle(cx);
 
     // A fold below the top leaves fewer rows than the viewport holds.
     run("viewport.fold", cx);
     settle(cx);
     let folded = viewport(cx);
     assert!(folded.1 < resized, "{folded:?}");
-    let top = cx.read(|cx| editor.read(cx).scroll_top());
+    let (top, line) = cx.read(|cx| (editor.read(cx).scroll_top(), editor.read(cx).scroll_line()));
     wait_for_api_condition(cx, |cx| {
         clipboard_text(cx)
-            .is_some_and(|text| text.ends_with(&format!(":{}:{}:{top}", folded.0, folded.1)))
+            .is_some_and(|text| text.ends_with(&format!(":{}:{}:{top}:{line}", folded.0, folded.1)))
     });
 
     // A disposed listener hears nothing more.

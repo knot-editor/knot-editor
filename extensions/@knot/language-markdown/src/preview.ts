@@ -52,17 +52,9 @@ export function scrolledLine(message: JsonValue): number | null {
   return Math.max(0, line);
 }
 
-/** How far apart two rows may be and still count as the same scroll: the
+/** How far apart two lines may be and still count as the same scroll: the
  * editor keeps its scroll in single precision. */
-const SAME_ROW = 1e-3;
-
-/** The rows buffer line `line` spans in `editor`: from its first row to the
- * next line's, at least one past the last line and none for a folded line. */
-async function lineRows(editor: EditorHandle, line: number, lines: number): Promise<{ start: number; end: number }> {
-  const start = await editor.rowOf(line, 0);
-  const end = line + 1 < lines ? await editor.rowOf(line + 1, 0) : start + 1;
-  return { start, end: Math.max(start, end) };
-}
+const SAME_LINE = 1e-3;
 
 /** What a link the page reports leads to: `http:`, `https:`, and `mailto:`
  * open outside Knot, a `file:` link opens in Knot; null for the rest. */
@@ -90,7 +82,7 @@ type Source = {
   target: ViewNodeTarget;
   editor: EditorHandle;
   viewport: Disposable | null;
-  /** The fractional row the preview scrolled the editor to, whose viewport
+  /** The fractional line the preview scrolled the editor to, whose viewport
    * change is not sent back to the page. */
   expected: number | null;
 };
@@ -171,25 +163,17 @@ export async function startPreviews(): Promise<AsyncDisposable> {
   async function toPage(preview: Preview, source: Source, viewport: Viewport) {
     const expected = source.expected;
     source.expected = null;
-    if (expected !== null && Math.abs(viewport.top - expected) < SAME_ROW) return;
-    const { line } = await source.editor.rowAt(Math.floor(viewport.top));
-    const { start, end } = await lineRows(source.editor, line, await preview.document.buffer.lineCount());
     if (preview.source !== source) return;
-    const fraction = end > start ? Math.min(1, Math.max(0, (viewport.top - start) / (end - start))) : 0;
-    await preview.view.post(scrollMessage(line + fraction));
+    if (expected !== null && Math.abs(viewport.line - expected) < SAME_LINE) return;
+    await preview.view.post(scrollMessage(viewport.line));
   }
 
   /** Scrolls the source editor to the fractional line the page has at its top. */
   async function fromPage(preview: Preview, line: number) {
     const source = preview.source;
     if (source === null) return;
-    const lines = await preview.document.buffer.lineCount();
-    const whole = Math.min(Math.floor(line), lines - 1);
-    const { start, end } = await lineRows(source.editor, whole, lines);
-    const row = start + Math.min(1, line - whole) * (end - start);
-    if (Math.abs((await source.editor.viewport()).top - row) < SAME_ROW) return;
-    source.expected = row;
-    await source.editor.scrollTo(row);
+    source.expected = line;
+    await source.editor.scrollToLine(line);
   }
 
   /** Makes the editor view `target` the one the preview's scrolling follows,

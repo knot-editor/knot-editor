@@ -5364,12 +5364,13 @@ pub(crate) async fn acknowledge_editor_zones(
 }
 
 /// The first row wholly inside an editor's viewport, the rows that are, and
-/// the fractional row at its top edge.
+/// the fractional row and buffer line at its top edge.
 #[derive(Clone, Copy, Debug, PartialEq, serde::Serialize)]
 pub(crate) struct Viewport {
     pub first: usize,
     pub rows: usize,
     pub top: f32,
+    pub line: f32,
 }
 
 impl Viewport {
@@ -5379,6 +5380,7 @@ impl Viewport {
             first,
             rows,
             top: editor.scroll_top(),
+            line: editor.scroll_line(),
         }
     }
 }
@@ -5460,6 +5462,37 @@ pub(crate) async fn editor_scroll_to(
         let editor = host.contextual_editor(&request, arguments.authority, cx)?;
         let row = arguments.row as f32;
         editor.update(cx, |editor, cx| editor.scroll_to_row(row, cx));
+        Ok(())
+    })?
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct ScrollToLineArguments {
+    pub authority: EditorAuthority,
+    pub line: f64,
+}
+impl HostArguments for ScrollToLineArguments {
+    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
+        let authority = EditorAuthority::decode(reader, 2)?;
+        let knot_protocol::CommandArgumentValue::Number(line) = reader.command_arguments(3)? else {
+            return Err(DecodeError::Type("scroll line must be a number"));
+        };
+        Ok(Self { authority, line })
+    }
+}
+
+/// Put a fractional buffer line of the captured editor at the top without
+/// moving its caret.
+#[host_operation("editorScrollToLine")]
+pub(crate) async fn editor_scroll_to_line(
+    context: HostContext,
+    arguments: ScrollToLineArguments,
+) -> Result<(), AccessError> {
+    let request = context.request;
+    context.foreground(|host, cx| {
+        let editor = host.contextual_editor(&request, arguments.authority, cx)?;
+        let line = arguments.line as f32;
+        editor.update(cx, |editor, cx| editor.scroll_to_line(line, cx));
         Ok(())
     })?
 }
