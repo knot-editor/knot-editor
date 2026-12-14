@@ -1,9 +1,11 @@
-//! HTTP(S) destinations in the displayed terminal frame.
+//! HTTP(S) destinations and file-location candidates in the displayed
+//! terminal frame.
 
 use std::sync::Mutex;
 
+use knot_model::file_links::{FileTarget, find_file_links};
 use knot_model::links::{find_links, http_destination};
-use knot_terminal::{Cell, CellWidth, Point, RenderState, Terminal};
+use knot_terminal::{Cell, CellWidth, Point, RenderState, Terminal, local_directory};
 
 use super::session::lock;
 
@@ -18,6 +20,15 @@ impl LinkTarget {
     pub(crate) fn contains(&self, column: usize, row: usize) -> bool {
         self.cells.contains(&(column, row))
     }
+}
+
+/// A printed or OSC 8 file location whose existence is not yet known.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct FileCandidate {
+    pub(crate) target: FileTarget,
+    pub(crate) line: Option<u32>,
+    pub(crate) column: Option<u32>,
+    pub(crate) cells: Vec<(usize, usize)>,
 }
 
 /// What link detection reads from one displayed cell.
@@ -70,6 +81,7 @@ impl LinkGridBuilder {
             cells: self.cells,
             wrapped: self.wrapped,
             links: Vec::new(),
+            files: Vec::new(),
         };
         grid.find_links();
         grid
@@ -83,6 +95,7 @@ pub(crate) struct LinkGrid {
     cells: Vec<LinkCell>,
     wrapped: Vec<bool>,
     links: Vec<LinkTarget>,
+    files: Vec<FileCandidate>,
 }
 
 impl LinkGrid {
@@ -115,10 +128,25 @@ impl LinkGrid {
             let Some(Some(uri)) = &cell.hyperlink else {
                 continue;
             };
+            let coordinate = (index % self.columns, index / self.columns);
+            if let Some(path) = local_directory(uri).filter(|_| uri.starts_with("file:")) {
+                let target = FileTarget::Path(path.to_string_lossy().into_owned());
+                match self.files.last_mut() {
+                    Some(last) if last.target == target && last.line.is_none() => {
+                        last.cells.push(coordinate);
+                    }
+                    _ => self.files.push(FileCandidate {
+                        target,
+                        line: None,
+                        column: None,
+                        cells: vec![coordinate],
+                    }),
+                }
+                continue;
+            }
             let Some(uri) = http_destination(uri) else {
                 continue;
             };
-            let coordinate = (index % self.columns, index / self.columns);
             if let Some(target) = self
                 .links
                 .iter_mut()
@@ -168,16 +196,33 @@ impl LinkGrid {
         coordinates: &[(std::ops::Range<usize>, (usize, usize))],
         clipped: bool,
     ) {
-        for link in find_links(text, clipped) {
-            let cells = coordinates
+        let cells_of = |range: &std::ops::Range<usize>| -> Vec<(usize, usize)> {
+            coordinates
                 .iter()
-                .filter(|(range, _)| range.start < link.range.end && range.end > link.range.start)
+                .filter(|(cell, _)| cell.start < range.end && cell.end > range.start)
                 .map(|(_, point)| *point)
-                .collect();
+                .collect()
+        };
+        let http = find_links(text, clipped);
+        for link in &http {
             self.links.push(LinkTarget {
-                uri: link.uri,
+                uri: link.uri.clone(),
                 explicit: false,
-                cells,
+                cells: cells_of(&link.range),
+            });
+        }
+        for link in find_file_links(text, clipped) {
+            if http
+                .iter()
+                .any(|h| h.range.start < link.range.end && h.range.end > link.range.start)
+            {
+                continue;
+            }
+            self.files.push(FileCandidate {
+                target: link.target,
+                line: link.line,
+                column: link.column,
+                cells: cells_of(&link.range),
             });
         }
     }
@@ -226,9 +271,52 @@ mod tests {
         let grid = grid(
             80,
             3,
-            b"\x1b]8;;file:///tmp/a\x1b\\https://label.test\x1b]8;;\x1b\\",
+            b"\x1b]8;;ftp://host/a\x1b\\https://label.test\x1b]8;;\x1b\\",
         );
         assert!(grid.links.is_empty());
+        assert!(grid.files.is_empty());
+    }
+
+    #[test]
+    fn explicit_local_file_destination_is_a_candidate() {
+        let grid = grid(
+            80,
+            3,
+            b"\x1b]8;;file:///tmp/a%20b.rs\x1b\\src/main.rs:3\x1b]8;;\x1b\\",
+        );
+        assert!(grid.links.is_empty());
+        assert_eq!(grid.files.len(), 1);
+        assert_eq!(grid.files[0].target, FileTarget::Path("/tmp/a b.rs".into()));
+        assert_eq!(grid.files[0].cells.len(), 13);
+    }
+
+    #[test]
+    fn remote_file_host_blocks_detection() {
+        let grid = grid(
+            80,
+            3,
+            b"\x1b]8;;file://other.invalid/tmp/a\x1b\\src/main.rs:3\x1b]8;;\x1b\\",
+        );
+        assert!(grid.files.is_empty());
+        assert!(grid.links.is_empty());
+    }
+
+    #[test]
+    fn cargo_error_across_a_soft_wrap_is_one_candidate() {
+        let grid = grid(12, 4, b"--> src/main.rs:3:5");
+        assert_eq!(grid.files.len(), 1);
+        let file = &grid.files[0];
+        assert_eq!(file.target, FileTarget::Path("src/main.rs".into()));
+        assert_eq!((file.line, file.column), (Some(3), Some(5)));
+        assert!(file.cells.contains(&(4, 0)) && file.cells.contains(&(0, 1)));
+        assert!(!file.cells.contains(&(0, 0)));
+    }
+
+    #[test]
+    fn http_urls_are_not_file_candidates() {
+        let grid = grid(60, 2, b"see https://example.test/a/b.rs:3 now");
+        assert_eq!(grid.links.len(), 1);
+        assert!(grid.files.is_empty());
     }
 
     #[test]
