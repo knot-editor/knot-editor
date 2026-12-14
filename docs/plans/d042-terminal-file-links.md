@@ -60,7 +60,7 @@ When a location matches several files, an anchored popup lists them.
 
 ## Checkpoints
 
-### 1. File-location detection
+### 1. File-location detection 🚧
 
 Deliverable: `knot-model` finds file-location candidates in a line of text,
 with byte ranges like `TextLink`.

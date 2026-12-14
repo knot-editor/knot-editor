@@ -1,0 +1,324 @@
+//! File locations printed in a line of text (compiler errors, stack traces),
+//! found by shape alone: whether a file exists is decided later.
+
+use std::ops::Range;
+
+/// What a printed location names.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum FileTarget {
+    /// An absolute path, a relative path, or a `file:` URI, as written.
+    Path(String),
+    /// A package-qualified file whose root is unknown, such as
+    /// `com/acme/Foo.java`.
+    ClassSuffix(String),
+}
+
+/// A file location found in text: the bytes that spell it and what it names.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FileLink {
+    pub range: Range<usize>,
+    pub target: FileTarget,
+    /// 1-based.
+    pub line: Option<u32>,
+    /// 1-based.
+    pub column: Option<u32>,
+}
+
+/// The file locations written in `text`, in order. With `clipped`, a location
+/// that runs to the end of `text` is skipped, since the rest of it is not
+/// shown.
+///
+/// A path is recognized when it has a slash or a file extension, and a
+/// relative one only with a line number, so times and ratios stay text.
+pub fn find_file_links(text: &str, clipped: bool) -> Vec<FileLink> {
+    let mut links = python_links(text);
+    links.extend(java_links(text));
+    let special: Vec<Range<usize>> = links.iter().map(|link| link.range.clone()).collect();
+    links.extend(
+        generic_links(text, clipped)
+            .into_iter()
+            .filter(|link| !special.iter().any(|r| overlaps(r, &link.range))),
+    );
+    links.retain(|link| !(clipped && link.range.end == text.len()));
+    links.sort_by_key(|link| link.range.start);
+    links
+}
+
+fn overlaps(a: &Range<usize>, b: &Range<usize>) -> bool {
+    a.start < b.end && b.start < a.end
+}
+
+fn digits_at(text: &str) -> Option<(u32, usize)> {
+    let length = text
+        .find(|c: char| !c.is_ascii_digit())
+        .unwrap_or(text.len());
+    if length == 0 {
+        return None;
+    }
+    Some((text[..length].parse().ok()?, length))
+}
+
+/// `File "/abs/x.py", line 12, in f`
+fn python_links(text: &str) -> Vec<FileLink> {
+    const OPEN: &str = "File \"";
+    let mut links = Vec::new();
+    for (at, _) in text.match_indices(OPEN) {
+        let start = at + OPEN.len();
+        let Some(length) = text[start..].find('"') else {
+            continue;
+        };
+        let end = start + length;
+        let Some(line) = text[end..]
+            .strip_prefix("\", line ")
+            .and_then(digits_at)
+            .map(|(line, _)| line)
+        else {
+            continue;
+        };
+        if start < end {
+            links.push(FileLink {
+                range: start..end,
+                target: FileTarget::Path(text[start..end].to_string()),
+                line: Some(line),
+                column: None,
+            });
+        }
+    }
+    links
+}
+
+/// `at com.acme.Foo.bar(Foo.java:42)`
+fn java_links(text: &str) -> Vec<FileLink> {
+    let mut links = Vec::new();
+    for (open, _) in text.match_indices('(') {
+        let name_start = text[..open]
+            .char_indices()
+            .rev()
+            .find(|&(_, c)| {
+                !(c.is_alphanumeric() || matches!(c, '_' | '$' | '.' | '<' | '>' | '/'))
+            })
+            .map_or(0, |(i, c)| i + c.len_utf8());
+        let name = &text[name_start..open];
+        let name = name.rsplit('/').next().unwrap_or(name);
+        let location = open + 1;
+        let Some(colon) = text[location..].find(':') else {
+            continue;
+        };
+        let file = &text[location..location + colon];
+        let Some(stem) = file
+            .strip_suffix(".java")
+            .or_else(|| file.strip_suffix(".kt"))
+            .filter(|stem| {
+                !stem.is_empty() && !stem.contains(|c: char| !c.is_alphanumeric() && c != '_')
+            })
+        else {
+            continue;
+        };
+        let digits = location + colon + 1;
+        let Some((line, length)) = digits_at(&text[digits..]) else {
+            continue;
+        };
+        if !text[digits + length..].starts_with(')') {
+            continue;
+        }
+        let segments: Vec<&str> = name.split('.').collect();
+        let [package @ .., class, _method] = segments.as_slice() else {
+            continue;
+        };
+        if class.split('$').next() != Some(stem) || package.iter().any(|s| s.is_empty()) {
+            continue;
+        }
+        let mut suffix = package.join("/");
+        if !suffix.is_empty() {
+            suffix.push('/');
+        }
+        suffix.push_str(file);
+        links.push(FileLink {
+            range: location..digits + length,
+            target: FileTarget::ClassSuffix(suffix),
+            line: Some(line),
+            column: None,
+        });
+    }
+    links
+}
+
+/// `path:line[:column]` and `file:` URIs, as printed by cargo and Node.
+fn generic_links(text: &str, clipped: bool) -> Vec<FileLink> {
+    let is_delimiter = |c: char| c.is_whitespace() || c.is_control() || "\"'`<>()[]{}".contains(c);
+    let mut links = Vec::new();
+    let mut offset = 0;
+    for token in text.split(is_delimiter) {
+        let start = offset;
+        offset += token.len();
+        // Skip the delimiter that ended this token.
+        offset += text[offset..].chars().next().map_or(0, char::len_utf8);
+        let token = token.trim_end_matches(|c| ".,;:!?".contains(c));
+        if token.is_empty() || (clipped && start + token.len() == text.len()) {
+            continue;
+        }
+        if token.contains("://") && !token.starts_with("file://") {
+            continue;
+        }
+        let mut path = token;
+        let mut numbers = Vec::new();
+        while numbers.len() < 2 {
+            let Some((rest, tail)) = path.rsplit_once(':') else {
+                break;
+            };
+            let Some((number, _)) = digits_at(tail).filter(|&(_, l)| l == tail.len()) else {
+                break;
+            };
+            if rest.is_empty() {
+                break;
+            }
+            numbers.push(number);
+            path = rest;
+        }
+        numbers.reverse();
+        let (line, column) = (numbers.first().copied(), numbers.get(1).copied());
+        let absolute = path.starts_with('/') || path.starts_with("file://");
+        if !path.contains(|c: char| c.is_alphanumeric()) || (line.is_none() && !absolute) {
+            continue;
+        }
+        if !path.contains('/') && !has_extension(path) {
+            continue;
+        }
+        links.push(FileLink {
+            range: start..start + token.len(),
+            target: FileTarget::Path(path.to_string()),
+            line,
+            column,
+        });
+    }
+    links
+}
+
+/// Whether the last path segment ends in `.ext` with a letter in the extension,
+/// which leaves out version numbers.
+fn has_extension(path: &str) -> bool {
+    let name = path.rsplit('/').next().unwrap_or(path);
+    name.rsplit_once('.').is_some_and(|(stem, ext)| {
+        !stem.is_empty()
+            && ext.chars().all(|c| c.is_ascii_alphanumeric())
+            && ext.chars().any(|c| c.is_ascii_alphabetic())
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn found(text: &str) -> Vec<(String, Option<u32>, Option<u32>)> {
+        find_file_links(text, false)
+            .into_iter()
+            .map(|link| {
+                let target = match link.target {
+                    FileTarget::Path(p) | FileTarget::ClassSuffix(p) => p,
+                };
+                (target, link.line, link.column)
+            })
+            .collect()
+    }
+
+    fn at(path: &str, line: u32, column: Option<u32>) -> (String, Option<u32>, Option<u32>) {
+        (path.to_string(), Some(line), column)
+    }
+
+    #[test]
+    fn cargo_error_location() {
+        let text = "  --> src/main.rs:3:5";
+        assert_eq!(found(text), [at("src/main.rs", 3, Some(5))]);
+        let link = &find_file_links(text, false)[0];
+        assert_eq!(&text[link.range.clone()], "src/main.rs:3:5");
+    }
+
+    #[test]
+    fn node_frames_with_paths_and_file_urls() {
+        assert_eq!(
+            found("    at Object.<anonymous> (/abs/x.js:10:5)"),
+            [at("/abs/x.js", 10, Some(5))]
+        );
+        assert_eq!(
+            found("    at file:///abs/x.mjs:10:5"),
+            [at("file:///abs/x.mjs", 10, Some(5))]
+        );
+        assert_eq!(
+            found("    at async fn (file:///abs/x.mjs:7:11)"),
+            [at("file:///abs/x.mjs", 7, Some(11))]
+        );
+    }
+
+    #[test]
+    fn python_traceback_frame() {
+        let text = "  File \"/abs/x.py\", line 12, in f";
+        assert_eq!(found(text), [at("/abs/x.py", 12, None)]);
+        let link = &find_file_links(text, false)[0];
+        assert_eq!(&text[link.range.clone()], "/abs/x.py");
+    }
+
+    #[test]
+    fn java_stack_frames_become_class_suffixes() {
+        let text = "\tat com.acme.Foo.bar(Foo.java:42)";
+        let links = find_file_links(text, false);
+        assert_eq!(links.len(), 1);
+        assert_eq!(
+            links[0].target,
+            FileTarget::ClassSuffix("com/acme/Foo.java".into())
+        );
+        assert_eq!(links[0].line, Some(42));
+        assert_eq!(&text[links[0].range.clone()], "Foo.java:42");
+        assert_eq!(
+            find_file_links("at java.base/java.util.Map$Entry.get(Map.java:9)", false)[0].target,
+            FileTarget::ClassSuffix("java/util/Map.java".into())
+        );
+        assert_eq!(
+            find_file_links("at Main.main(Main.java:3)", false)[0].target,
+            FileTarget::ClassSuffix("Main.java".into())
+        );
+    }
+
+    #[test]
+    fn trailing_punctuation_is_left_out() {
+        assert_eq!(found("see src/lib.rs:10."), [at("src/lib.rs", 10, None)]);
+        assert_eq!(
+            found("src/lib.rs:10:2: error"),
+            [at("src/lib.rs", 10, Some(2))]
+        );
+        assert_eq!(
+            found("opened /tmp/a.txt, then"),
+            [("/tmp/a.txt".into(), None, None)]
+        );
+    }
+
+    #[test]
+    fn plain_text_is_not_a_location() {
+        for text in [
+            "12:30:15 started",
+            "ratio 1:2",
+            "version 1.2.3:4",
+            "listening on localhost:8080",
+            "see https://example.test/a/b.html:80",
+            "README.md",
+            "and/or",
+            "e.g. this",
+            "// comment",
+        ] {
+            assert!(found(text).is_empty(), "{text:?}: {:?}", found(text));
+        }
+    }
+
+    #[test]
+    fn clipped_text_skips_a_location_running_to_its_end() {
+        assert!(find_file_links("at src/main.rs:3", true).is_empty());
+        assert_eq!(find_file_links("src/main.rs:3 x", true).len(), 1);
+    }
+
+    #[test]
+    fn ranges_are_byte_offsets_into_the_text() {
+        let text = "界 src/界.rs:4 x";
+        let links = find_file_links(text, false);
+        assert_eq!(links.len(), 1);
+        assert_eq!(&text[links[0].range.clone()], "src/界.rs:4");
+    }
+}

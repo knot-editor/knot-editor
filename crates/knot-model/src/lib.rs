@@ -22,6 +22,7 @@ pub mod editing;
 pub mod editor;
 pub mod entry;
 pub mod extensions;
+pub mod file_links;
 pub mod files;
 pub mod filesystem;
 pub mod history;
