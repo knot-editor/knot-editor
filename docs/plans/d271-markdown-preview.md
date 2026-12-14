@@ -17,7 +17,7 @@ preview, and scrolling the preview scrolls the editor.
   column holding one `web` member. A web view already counts as a view of a
   layout; only the `knot.d.ts` wording (“at least one editor or tree”) is
   stale. A document has at most one preview: opening it again reveals the
-  existing tab, and closing the document closes its preview. Previews are not
+  existing tab, and closing the document leaves its preview showing the last text until the file reopens. Previews are not
   restored after a restart, since composites are not recorded in layouts.
 - **Rendering in the page.** The package sends `{ text, documentUri }` to the
   page on each buffer change; the page renders with markdown-it (with source
@@ -92,7 +92,7 @@ of the destination's pane, splitting it when there is none, and overrides
 
 Done: `Markdown: Open Preview` and `Markdown: Open Preview to the Side` in
 `@knot/language-markdown` (`src/preview.ts`, page in `assets/`), one preview
-per document, closed with it. markdown-it, DOMPurify, and Mermaid are vendored
+per document, kept when it closes. markdown-it, DOMPurify, and Mermaid are vendored
 under `assets/vendor` by `scripts/update-markdown-preview-assets.sh`, which pins
 their versions. The package test runner has no DOM, so rendering and
 sanitizing were checked in the app only; package tests cover the registry and

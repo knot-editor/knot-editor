@@ -1,7 +1,8 @@
 // The Markdown preview: a composite tab whose web page renders a document's
 // text, sent again after each edit. A document has at most one preview:
-// opening it again shows the existing tab, and closing the document closes
-// its preview. The page and the last focused editor on the document follow
+// opening it again shows the existing tab. Closing the document leaves its
+// preview showing the last text until the document's file is opened again,
+// which the preview follows anew. The page and the last focused editor on the document follow
 // each other's scrolling.
 import { commands, documents, icons, web, windows, workbench, workspaces } from "knot";
 import type {
@@ -128,6 +129,9 @@ export async function startPreviews(): Promise<AsyncDisposable> {
   await icons.define("markdown.preview", { lucide: "scan-text" });
   const registration = await workbench.registerComposite({ id: "markdown.preview" });
   const previews = new Map<DocumentId, Preview>();
+  /** Previews whose document closed, waiting for its file to open again. */
+  const orphans = new Set<Preview>();
+  const every = () => [...previews.values(), ...orphans];
 
   async function send(preview: Preview) {
     const { text } = await preview.document.buffer.snapshot();
@@ -147,6 +151,7 @@ export async function startPreviews(): Promise<AsyncDisposable> {
     if (preview.closed) return;
     preview.closed = true;
     if (previews.get(preview.document.id) === preview) previews.delete(preview.document.id);
+    orphans.delete(preview);
     if (preview.timer !== null) clearTimeout(preview.timer);
     await quietly(preview.changes?.[Symbol.asyncDispose]());
     await quietly(preview.messages?.[Symbol.asyncDispose]());
@@ -202,6 +207,28 @@ export async function startPreviews(): Promise<AsyncDisposable> {
     await toPage(preview, source, await editor.viewport());
   }
 
+  /** Has the preview follow `document`, which it renders at once. */
+  async function attach(preview: Preview, document: DocumentInfo) {
+    preview.document = document;
+    previews.set(document.id, preview);
+    orphans.delete(preview);
+    preview.changes = await document.buffer.onDidChange(() => schedule(preview));
+    await send(preview);
+  }
+
+  /** Stops following a closed document, leaving the page as it is. */
+  async function orphan(preview: Preview) {
+    if (preview.closed) return;
+    if (previews.get(preview.document.id) === preview) previews.delete(preview.document.id);
+    if (preview.timer !== null) clearTimeout(preview.timer);
+    preview.timer = null;
+    await quietly(preview.changes?.[Symbol.asyncDispose]());
+    preview.changes = null;
+    if (preview.source !== null) await detach(preview.source);
+    preview.source = null;
+    orphans.add(preview);
+  }
+
   async function close(preview: Preview) {
     await quietly(preview.composite.close());
     await release(preview);
@@ -236,8 +263,6 @@ export async function startPreviews(): Promise<AsyncDisposable> {
     const preview: Preview = {
       document, composite, view, changes: null, messages: null, timer: null, following: null, source: null, closed: false,
     };
-    previews.set(document.id, preview);
-    preview.changes = await document.buffer.onDidChange(() => schedule(preview));
     preview.messages = view.onMessage((message) => {
       const line = scrolledLine(message);
       if (line !== null) return quietly(fromPage(preview, line));
@@ -245,14 +270,14 @@ export async function startPreviews(): Promise<AsyncDisposable> {
       if (action === null) return;
       return quietly(action.type === "external" ? workbench.openExternal(action.url) : documents.open(action.url));
     });
-    await send(preview);
+    await attach(preview, document);
     await quietly(follow(preview, targetEditor(context)));
   };
 
   /** Shows the editor of the document whose preview tab the command ran in,
    * opening the document again when its editor tab was closed. */
   async function showSource({ target }: CommandContext) {
-    for (const preview of [...previews.values()]) {
+    for (const preview of every()) {
       if ((await preview.composite.currentTarget()) !== target.viewTarget) continue;
       const { id, resourceUri } = preview.document;
       try {
@@ -286,7 +311,10 @@ export async function startPreviews(): Promise<AsyncDisposable> {
 
   // A saved-as document changes its title and resource, which the tab and
   // the page follow.
-  const tracking = await documents.track(({ id }, tracked) => {
+  const tracking = await documents.track(async (info, tracked) => {
+    const { id } = info;
+    const waiting = info.resourceUri === null ? undefined : every().find((p) => !p.closed && p.changes === null && p.document.resourceUri === info.resourceUri);
+    if (waiting !== undefined) await quietly(attach(waiting, info));
     tracked.onDidChange(async (now) => {
       const preview = previews.get(id);
       if (preview === undefined) return;
@@ -297,7 +325,7 @@ export async function startPreviews(): Promise<AsyncDisposable> {
     });
     tracked.onDidClose(async () => {
       const preview = previews.get(id);
-      if (preview !== undefined) await close(preview);
+      if (preview !== undefined) await orphan(preview);
     });
   });
 
@@ -306,7 +334,7 @@ export async function startPreviews(): Promise<AsyncDisposable> {
   // document makes it the one the preview follows.
   const observation = await workbench.observe(async (event) => {
     if (event.type !== "presentationsChanged" && event.type !== "windowClosed") return;
-    for (const preview of [...previews.values()]) {
+    for (const preview of every()) {
       void preview.composite.currentTarget().then((now) => (now !== null ? undefined : release(preview))).catch(() => {});
     }
     if (event.type !== "presentationsChanged" || event.window.focusedView === null) return;
@@ -320,7 +348,7 @@ export async function startPreviews(): Promise<AsyncDisposable> {
       await observation[Symbol.asyncDispose]();
       await tracking[Symbol.asyncDispose]();
       for (const command of registered) await command[Symbol.asyncDispose]();
-      for (const preview of [...previews.values()]) await close(preview);
+      for (const preview of every()) await close(preview);
       await registration[Symbol.asyncDispose]();
     },
   };

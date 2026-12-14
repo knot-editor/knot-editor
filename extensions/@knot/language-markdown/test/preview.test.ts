@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
-import { windows } from "knot";
+import { documents, windows } from "knot";
 import * as host from "knot/testing";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -55,13 +55,19 @@ test("opening a document's preview again shows the one it has", async () => {
   assert.equal(host.composites().length, 1);
 });
 
-test("closing the document closes its preview", async () => {
+test("closing the document leaves its preview, which follows the file again once reopened", async () => {
   const id = await markdownWindow();
   await startPreviews();
   await host.run(OPEN_PREVIEW);
   host.closeDocument(id);
   await host.emit({ type: "documentClosed", document: id });
-  assert.equal(host.composites()[0]?.closed, true);
+  assert.equal(host.composites()[0]?.closed, false);
+  assert.equal(await host.run(SHOW_SOURCE, { composite: host.composites()[0]! }), "completed");
+  assert.deepEqual(host.opens().map((open) => open.uri), ["file:///w/README.md"]);
+  const [reopened] = await documents.list();
+  await host.emit({ type: "documentOpened", document: reopened! });
+  assert.equal(await host.run(OPEN_PREVIEW), "completed");
+  assert.equal(host.composites().length, 1);
 });
 
 test("a closed preview tab opens anew", async () => {
