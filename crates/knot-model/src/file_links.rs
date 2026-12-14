@@ -33,6 +33,7 @@ pub struct FileLink {
 pub fn find_file_links(text: &str, clipped: bool) -> Vec<FileLink> {
     let mut links = python_links(text);
     links.extend(java_links(text));
+    links.extend(parenthesized_links(text));
     let special: Vec<Range<usize>> = links.iter().map(|link| link.range.clone()).collect();
     links.extend(
         generic_links(text, clipped)
@@ -143,6 +144,47 @@ fn java_links(text: &str) -> Vec<FileLink> {
     links
 }
 
+/// `src/a.ts(10,5)`, as printed by tsc and MSBuild.
+fn parenthesized_links(text: &str) -> Vec<FileLink> {
+    let mut links = Vec::new();
+    for (open, _) in text.match_indices('(') {
+        let start = text[..open]
+            .char_indices()
+            .rev()
+            .find(|&(_, c)| c.is_whitespace() || c.is_control() || "\"'`<>()[]{}".contains(c))
+            .map_or(0, |(i, c)| i + c.len_utf8());
+        let path = &text[start..open];
+        if path.is_empty()
+            || path.contains("://") && !path.starts_with("file://")
+            || !has_extension(path)
+        {
+            continue;
+        }
+        let numbers = &text[open + 1..];
+        let Some((line, line_length)) = digits_at(numbers) else {
+            continue;
+        };
+        let mut length = line_length;
+        let mut column = None;
+        if let Some((value, column_length)) =
+            numbers[length..].strip_prefix(',').and_then(digits_at)
+        {
+            column = Some(value);
+            length += 1 + column_length;
+        }
+        if !numbers[length..].starts_with(')') {
+            continue;
+        }
+        links.push(FileLink {
+            range: start..open + 1 + length + 1,
+            target: FileTarget::Path(path.to_string()),
+            line: Some(line),
+            column,
+        });
+    }
+    links
+}
+
 /// `path:line[:column]` and `file:` URIs, as printed by cargo and Node.
 fn generic_links(text: &str, clipped: bool) -> Vec<FileLink> {
     let is_delimiter = |c: char| c.is_whitespace() || c.is_control() || "\"'`<>()[]{}".contains(c);
@@ -247,6 +289,18 @@ mod tests {
             found("    at async fn (file:///abs/x.mjs:7:11)"),
             [at("file:///abs/x.mjs", 7, Some(11))]
         );
+    }
+
+    #[test]
+    fn parenthesized_line_and_column() {
+        let text = "src/a.ts(10,5): error TS2322";
+        assert_eq!(found(text), [at("src/a.ts", 10, Some(5))]);
+        assert_eq!(
+            &text[find_file_links(text, false)[0].range.clone()],
+            "src/a.ts(10,5)"
+        );
+        assert_eq!(found("Program.cs(7)"), [at("Program.cs", 7, None)]);
+        assert!(found("call foo(10, 5)").is_empty());
     }
 
     #[test]
