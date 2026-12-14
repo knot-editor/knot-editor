@@ -3,9 +3,30 @@
 
 use crate::filesystem::FileSystemProviderRegistry;
 use crate::resource::ResourceUri;
+use crate::theme::{Appearance, Theme};
 
 /// The custom scheme a page and its resources are served over.
 pub const SCHEME: &str = "knot";
+
+/// The script that gives a page the theme: each color key as the CSS
+/// variable `--knot-<key>` (dots become dashes) on the root element, and the
+/// page's `color-scheme`, as inline style of the root element.
+pub fn theme_script(theme: &Theme) -> String {
+    let mut script = String::from("(() => {\n  const style = document.documentElement.style;\n");
+    for (key, color) in theme.colors() {
+        let name = key.replace('.', "-");
+        script.push_str(&format!(
+            "  style.setProperty(\"--knot-{name}\", \"#{:02x}{:02x}{:02x}{:02x}\");\n",
+            color.red, color.green, color.blue, color.alpha
+        ));
+    }
+    let scheme = match theme.appearance {
+        Appearance::Dark => "dark",
+        Appearance::Light => "light",
+    };
+    script.push_str(&format!("  style.colorScheme = \"{scheme}\";\n}})();"));
+    script
+}
 
 /// The address of a page's own document. Windows engines serve custom
 /// schemes as `http://<scheme>.<host>`.
@@ -140,6 +161,20 @@ pub fn navigation(url: &str) -> Navigation {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_theme_script_sets_every_color_and_the_scheme() {
+        let dark = theme_script(&Theme::default());
+        assert!(dark.contains("style.setProperty(\"--knot-editor-background\", \"#"));
+        assert!(dark.contains("style.colorScheme = \"dark\";"));
+        assert!(!dark.contains("--knot-editor.background"));
+        let light = theme_script(&Theme::defaults(
+            Appearance::Light,
+            &crate::theme::native_color_definitions(),
+        ));
+        assert!(light.contains("style.colorScheme = \"light\";"));
+        assert_ne!(dark, light);
+    }
 
     #[test]
     fn the_pages_own_document_is_not_a_link() {

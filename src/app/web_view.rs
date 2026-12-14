@@ -36,7 +36,7 @@ use super::commands::declarations::{CommandContext, command};
 use super::commands::dispatch::ProductCommandTarget;
 use super::convert::ThemePaint as _;
 use super::product::{ApplicationFileSystems, KnotWindow};
-use super::theme::{chrome, color, theme};
+use super::theme::{self, chrome, color};
 use super::workbench::CommandView;
 use super::zoom;
 use crate::app::design_system;
@@ -78,6 +78,9 @@ pub(crate) struct WebView {
     /// The layout that shows the view, while one does.
     placement: Weak<()>,
     focus: FocusHandle,
+    /// The script that gives the page the application theme.
+    theme: String,
+    _theme_subscription: Subscription,
     native: Option<Native>,
     /// Why the platform gave no native page; the view paints it instead of
     /// the page.
@@ -135,7 +138,7 @@ impl WebView {
         roots: Vec<ResourceUri>,
         remote: bool,
         events: UnboundedSender<WebEvent>,
-        cx: &mut App,
+        cx: &mut Context<Self>,
     ) -> Self {
         Self {
             html,
@@ -146,6 +149,13 @@ impl WebView {
             events: Some(events),
             placement: Weak::new(),
             focus: cx.focus_handle(),
+            theme: theme::web_script(cx),
+            _theme_subscription: cx.observe_global::<theme::ApplicationTheme>(|view, cx| {
+                view.theme = theme::web_script(cx);
+                if let Some(native) = &view.native {
+                    native.page.evaluate(&view.theme);
+                }
+            }),
             native: None,
             unavailable: None,
         }
@@ -317,6 +327,7 @@ impl WebView {
         match Page::new(
             &*window,
             origin(self.remote),
+            &self.theme,
             &self.html,
             assets,
             on_event,
@@ -488,6 +499,11 @@ impl WebView {
     }
 
     #[cfg(test)]
+    pub(crate) fn theme_script(&self) -> &str {
+        &self.theme
+    }
+
+    #[cfg(test)]
     pub(crate) fn html(&self) -> &str {
         &self.html
     }
@@ -555,7 +571,7 @@ impl Focusable for WebView {
 
 impl Render for WebView {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = theme(cx);
+        let theme = theme::theme(cx);
         let root = div()
             .id("web-view")
             .track_focus(&self.focus)
@@ -781,6 +797,34 @@ mod tests {
     use knot_model::extensions::package::PackageAssets;
 
     use super::{WebEvent, WebView};
+
+    #[gpui::test]
+    fn a_theme_change_reaches_the_view(cx: &mut TestAppContext) {
+        let (sender, _receiver) = futures::channel::mpsc::unbounded();
+        let view = cx.new(|cx| {
+            WebView::new(
+                "<p>".into(),
+                PackageAssets::None,
+                Vec::new(),
+                false,
+                sender,
+                cx,
+            )
+        });
+        let dark = view.read_with(cx, |view, _| view.theme_script().to_owned());
+        assert!(dark.contains("colorScheme = \"dark\""));
+        cx.update(|cx| {
+            crate::app::theme::set_theme(
+                crate::app::theme::Theme::defaults(
+                    crate::app::theme::Appearance::Light,
+                    &crate::app::theme::native_color_definitions(),
+                ),
+                cx,
+            );
+        });
+        let light = view.read_with(cx, |view, _| view.theme_script().to_owned());
+        assert!(light.contains("colorScheme = \"light\""));
+    }
 
     #[gpui::test]
     fn page_messages_reach_the_package_until_the_view_ends(cx: &mut TestAppContext) {

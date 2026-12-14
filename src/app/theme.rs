@@ -5,7 +5,7 @@ use gpui::{App, Global};
 
 pub(crate) use knot_model::theme::*;
 
-struct ApplicationTheme(Theme);
+pub(super) struct ApplicationTheme(Theme);
 
 impl Global for ApplicationTheme {}
 
@@ -28,6 +28,11 @@ pub(crate) fn chrome(cx: &App) -> Chrome {
         }
     }
     chrome
+}
+
+/// The script that gives a web page the application theme.
+pub(crate) fn web_script(cx: &App) -> String {
+    knot_model::web::theme_script(theme(cx))
 }
 
 /// Replace the application theme and repaint every window.

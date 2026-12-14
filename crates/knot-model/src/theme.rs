@@ -563,6 +563,17 @@ impl Theme {
             .unwrap_or_default()
     }
 
+    /// Every resolved color with its key, in key order.
+    pub fn colors(&self) -> impl Iterator<Item = (&str, Color)> {
+        let mut colors: Vec<_> = self
+            .colors
+            .iter()
+            .map(|(key, color)| (key.as_str(), *color))
+            .collect();
+        colors.sort_by_key(|(key, _)| *key);
+        colors.into_iter()
+    }
+
     pub fn style(&self, highlight: Highlight) -> HighlightStyle {
         self.highlights[highlight.0 as usize]
     }

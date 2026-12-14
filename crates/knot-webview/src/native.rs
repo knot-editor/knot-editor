@@ -356,6 +356,7 @@ impl Page {
     pub(crate) fn new(
         parent: &impl HasWindowHandle,
         origin: Origin,
+        script: &str,
         html: &str,
         assets: Assets,
         on_event: impl Fn(PageEvent) + 'static,
@@ -393,7 +394,7 @@ impl Page {
                 own
             })
             .with_new_window_req_handler(|_, _| wry::NewWindowResponse::Deny)
-            .with_initialization_script(BRIDGE)
+            .with_initialization_script(format!("{BRIDGE}\n{script}"))
             .with_ipc_handler(move |request| {
                 if let Some(event) = page_event(request.body()) {
                     reports(event);

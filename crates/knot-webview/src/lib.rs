@@ -355,9 +355,11 @@ impl Page {
     /// engine's callback. While the page holds the keyboard, `on_key` sees
     /// each key before the page does, and a key it claims never reaches the
     /// page. Other paths of the page's address are answered from `assets`.
+    /// `script` runs in every document after the bridge.
     pub fn new(
         parent: &impl HasWindowHandle,
         origin: Origin,
+        script: &str,
         html: &str,
         assets: Assets,
         on_event: impl Fn(PageEvent) + 'static,
@@ -367,12 +369,12 @@ impl Page {
         #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
         {
             Ok(Self {
-                inner: native::Page::new(parent, origin, html, assets, on_event, on_key)?,
+                inner: native::Page::new(parent, origin, script, html, assets, on_event, on_key)?,
             })
         }
         #[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
         {
-            let _ = (origin, html, assets, on_event, on_key);
+            let _ = (origin, script, html, assets, on_event, on_key);
             Err(Error::Unsupported)
         }
     }

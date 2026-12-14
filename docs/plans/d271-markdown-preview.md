@@ -74,7 +74,7 @@ Done: `workbench.openExternal(url)` for `http:`, `https:`, and `mailto:`
 (others are a TypeError), through a replaceable `ExternalOpener` global in
 `src/app/link_open.rs`.
 
-### 3. Theme variables in web pages
+### 3. Theme variables in web pages 🚧
 
 Deliverables: every web page gets the theme as CSS variables and
 `color-scheme` on load and on theme change.
