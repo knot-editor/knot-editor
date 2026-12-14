@@ -1916,6 +1916,11 @@ await commands.register("lang.active", async ({ buffer, target }) => {
   const document = (await documents.list()).find((candidate) => candidate.buffer === found?.view.buffer);
   if (document === undefined) commands.unavailable();
 });
+await commands.register("lang.listed", async ({ target }) => {
+  const window = await windows.get(target.windowTarget);
+  const listed = await commands.list(window.currentTarget ?? undefined);
+  if (!listed.some((info) => info.name === "lang.rust")) commands.unavailable();
+});
 "#;
 
     let documents = install_globals(cx);
@@ -1967,6 +1972,7 @@ await commands.register("lang.active", async ({ buffer, target }) => {
 
     assert_eq!(run("lang.rust", cx), CommandOutcome::Completed);
     assert_eq!(run("lang.active", cx), CommandOutcome::Completed);
+    assert_eq!(run("lang.listed", cx), CommandOutcome::Completed);
     host.update(cx, |host, cx| host.unload(key, cx).unwrap());
 }
 

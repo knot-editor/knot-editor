@@ -2016,7 +2016,10 @@ impl KnotWindow {
 
     /// The editor of the center's active tab, at the view that has or last
     /// had focus in it; none when that tab shows no editor there.
-    fn active_center_editor(&self, cx: &App) -> Option<WeakEntity<super::editor::EditorView>> {
+    pub(crate) fn active_center_editor(
+        &self,
+        cx: &App,
+    ) -> Option<WeakEntity<super::editor::EditorView>> {
         let workbench = self.workbench.read(cx);
         let pane = workbench.pane(workbench.center_pane()?)?;
         let root = workbench.view_node(pane.active_tab(), cx)?;

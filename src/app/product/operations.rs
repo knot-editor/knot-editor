@@ -633,7 +633,7 @@ pub(crate) fn command_scope(
         view: None,
         leaf: None,
         center: None,
-        active_editor: None,
+        active_editor: window.read(cx).active_center_editor(cx),
     };
     let keys = window.read(cx).key_contexts().clone();
     Ok(KnotWindow::context_scope(&origin, keys, cx))
