@@ -82,7 +82,7 @@ Reuse the clipped-at-end rule.
 
 **Model:** Sonnet.
 
-### 2. Candidate resolution 🚧
+### 2. Candidate resolution ✅
 
 Done: `resolve_file_link` in [file_links.rs](../../crates/knot-model/src/file_links.rs)
 and `FileIndex::find_suffix`.
