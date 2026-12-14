@@ -183,7 +183,7 @@ silent no-op. Ship it then as a clamped global for new sessions and restarts:
 the key, the reader, the `Terminal::new` argument, the settings-table row, and
 a session test bounding a small history.
 
-Reference: [terminal sessions](../architecture/workbench-and-lifecycle.md#terminal-sessions-and-views).
+Reference: [terminal sessions](../architecture/terminal.md).
 
 ## Composite views and the diff package
 

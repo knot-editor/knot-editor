@@ -199,7 +199,7 @@ showed `->`, `=>`, `!==`, and `|>` forming aligned to the grid.
 
 References: [settings](../settings.md),
 [editor views](../architecture/editor-and-languages.md#editor-views), and
-[terminal sessions](../architecture/workbench-and-lifecycle.md#terminal-sessions-and-views).
+[terminal sessions](../architecture/terminal.md).
 
 ## Folding
 

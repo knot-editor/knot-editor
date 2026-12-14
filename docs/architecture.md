@@ -159,7 +159,8 @@ surfaces; extensions supply asynchronous content, never rendering callbacks.
 - [Documents and persistence](architecture/documents-and-persistence.md):
   identity, dirty state, resource providers, workspaces, Open, and Save.
 - [Workbench and lifecycle](architecture/workbench-and-lifecycle.md): startup,
-  windows, panes, tabs, protected closure, relocation, and terminal ownership.
+  windows, panes, tabs, protected closure, and relocation.
+- [Terminal](architecture/terminal.md): sessions, views, input, mouse, and links.
 - [Editor and languages](architecture/editor-and-languages.md): editor state
   and views, native editing behavior, editor bars, syntax highlighting,
   language registration, and language-driven editing.
