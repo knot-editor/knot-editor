@@ -125,7 +125,9 @@ completion once the editor exists; mirror what the bookmarks package does
 
 **Model:** Sonnet.
 
-### 4. Terminal file candidates in the link grid 🚧
+### 4. Terminal file candidates in the link grid ✅
+
+Done: `FileCandidate` in [terminal/links.rs](../../src/app/terminal/links.rs).
 
 Deliverable: `LinkGrid` records file candidates (detected and OSC 8 `file://`)
 with their cells, not yet actionable.
