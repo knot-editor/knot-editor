@@ -82,7 +82,10 @@ Reuse the clipped-at-end rule.
 
 **Model:** Sonnet.
 
-### 2. Candidate resolution
+### 2. Candidate resolution 🚧
+
+Done: `resolve_file_link` in [file_links.rs](../../crates/knot-model/src/file_links.rs)
+and `FileIndex::find_suffix`.
 
 Deliverable: an async model function resolving a candidate to zero, one, or
 several file URIs from the current directory, the workspace folders, and the

@@ -136,6 +136,32 @@ impl Dir {
         }
     }
 
+    /// Collects the visible files below this directory whose path, relative to
+    /// the searched directory, is `suffix` or ends with `/suffix`. `path`
+    /// holds the directory's path, ending with `/`.
+    fn collect_suffix(&self, path: &mut String, suffix: &str, found: &mut Vec<String>) {
+        for entry in self.children.iter().filter(|entry| !entry.ignored) {
+            let length = path.len();
+            path.push_str(&entry.name);
+            match (&entry.dir, entry.kind) {
+                (Some(dir), _) => {
+                    path.push('/');
+                    dir.collect_suffix(path, suffix, found);
+                }
+                (None, ResourceKind::File) => {
+                    if path
+                        .strip_suffix(suffix)
+                        .is_some_and(|rest| rest.is_empty() || rest.ends_with('/'))
+                    {
+                        found.push(path.clone());
+                    }
+                }
+                (None, ResourceKind::Directory) => {}
+            }
+            path.truncate(length);
+        }
+    }
+
     /// The visible files below this directory, whose URI is `uri`, in one
     /// batch per directory that has any.
     fn collect_batches(&self, uri: ResourceUri, batches: &mut Vec<FileBatch>) {
@@ -448,6 +474,35 @@ impl FileIndex {
         self.offer(uri, policy, &mut search)
             .await
             .then(|| search.finish())
+    }
+
+    /// The visible files below the directory whose path ends with the
+    /// `/`-separated `suffix` on a segment boundary, or `None` when the
+    /// directory is not indexed.
+    pub async fn find_suffix(
+        &self,
+        uri: &ResourceUri,
+        suffix: &str,
+        policy: &IgnorePolicy,
+    ) -> Option<Vec<ResourceUri>> {
+        let path = self.relative(uri)?;
+        let base = self.uri_at(&path);
+        self.query(policy, |_, root| {
+            let mut found = Vec::new();
+            root.at(&path)?
+                .collect_suffix(&mut String::new(), suffix, &mut found);
+            Some(
+                found
+                    .iter()
+                    .map(|relative| {
+                        relative
+                            .split('/')
+                            .fold(base.clone(), |uri, name| child_uri(&uri, name))
+                    })
+                    .collect(),
+            )
+        })
+        .await
     }
 
     /// Begins `uri` in `search` and offers the visible files below it, as

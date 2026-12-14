@@ -1,7 +1,18 @@
 //! File locations printed in a line of text (compiler errors, stack traces),
 //! found by shape alone: whether a file exists is decided later.
 
-use std::ops::Range;
+use std::{
+    ops::Range,
+    path::{Component, Path, PathBuf},
+};
+
+use url::Url;
+
+use crate::{
+    files::{FileIndex, IgnorePolicy},
+    filesystem::{FileSystemProvider, ResourceStat},
+    resource::ResourceUri,
+};
 
 /// What a printed location names.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -43,6 +54,101 @@ pub fn find_file_links(text: &str, clipped: bool) -> Vec<FileLink> {
     links.retain(|link| !(clipped && link.range.end == text.len()));
     links.sort_by_key(|link| link.range.start);
     links
+}
+
+/// Where a printed location may be found.
+pub struct FileLinkSearch<'a> {
+    /// The terminal's current directory, tried first for a relative path.
+    pub cwd: Option<&'a Path>,
+    /// The workspace folders, tried in order after the current directory, and
+    /// the indexes that answer class-suffix lookups.
+    pub folders: &'a [(ResourceUri, &'a FileIndex)],
+    pub policy: &'a IgnorePolicy,
+}
+
+/// The existing files `target` names: none when it is missing or a directory,
+/// several when a class suffix matches more than one file. A relative path
+/// found in the current directory wins alone; otherwise every workspace
+/// folder holding it counts.
+pub async fn resolve_file_link(
+    target: &FileTarget,
+    search: &FileLinkSearch<'_>,
+    provider: &dyn FileSystemProvider,
+) -> Vec<ResourceUri> {
+    match target {
+        FileTarget::Path(text) => {
+            let Some(path) = path_of(text) else {
+                return Vec::new();
+            };
+            if path.is_absolute() {
+                return existing(&[path], provider).await;
+            }
+            if let Some(cwd) = search.cwd {
+                let found = existing(&[cwd.join(&path)], provider).await;
+                if !found.is_empty() {
+                    return found;
+                }
+            }
+            let candidates: Vec<PathBuf> = search
+                .folders
+                .iter()
+                .filter_map(|(root, _)| Some(root.as_url().to_file_path().ok()?.join(&path)))
+                .collect();
+            existing(&candidates, provider).await
+        }
+        FileTarget::ClassSuffix(suffix) => {
+            let mut found = Vec::new();
+            for (root, index) in search.folders {
+                found.extend(
+                    index
+                        .find_suffix(root, suffix, search.policy)
+                        .await
+                        .unwrap_or_default(),
+                );
+            }
+            found
+        }
+    }
+}
+
+/// The path a printed target spells: a `file:` URI's path or the text itself.
+fn path_of(text: &str) -> Option<PathBuf> {
+    if text.starts_with("file:") {
+        return Url::parse(text).ok()?.to_file_path().ok();
+    }
+    Some(PathBuf::from(text))
+}
+
+/// The files among `paths`, in order, as normalized URIs.
+async fn existing(paths: &[PathBuf], provider: &dyn FileSystemProvider) -> Vec<ResourceUri> {
+    let mut found = Vec::new();
+    for path in paths {
+        let Ok(url) = Url::from_file_path(clean(path)) else {
+            continue;
+        };
+        let uri = ResourceUri::from_url(url);
+        if matches!(provider.stat(uri.clone()).await, Ok(ResourceStat::File(_)))
+            && !found.contains(&uri)
+        {
+            found.push(uri);
+        }
+    }
+    found
+}
+
+/// `path` without `.` and resolved `..` components.
+fn clean(path: &Path) -> PathBuf {
+    let mut cleaned = PathBuf::new();
+    for component in path.components() {
+        match component {
+            Component::CurDir => {}
+            Component::ParentDir => {
+                cleaned.pop();
+            }
+            other => cleaned.push(other),
+        }
+    }
+    cleaned
 }
 
 fn overlaps(a: &Range<usize>, b: &Range<usize>) -> bool {
@@ -374,5 +480,151 @@ mod tests {
         let links = find_file_links(text, false);
         assert_eq!(links.len(), 1);
         assert_eq!(&text[links[0].range.clone()], "src/界.rs:4");
+    }
+
+    mod resolve {
+        use super::super::*;
+        use crate::filesystem::LocalFileSystemProvider;
+
+        struct Fixture {
+            dir: tempfile::TempDir,
+            provider: LocalFileSystemProvider,
+        }
+
+        impl Fixture {
+            fn new(files: &[&str]) -> Self {
+                let dir = tempfile::tempdir().unwrap();
+                for file in files {
+                    let path = dir.path().join(file);
+                    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+                    std::fs::write(path, "x").unwrap();
+                }
+                Self {
+                    dir,
+                    provider: LocalFileSystemProvider::unrestricted(),
+                }
+            }
+
+            fn path(&self, relative: &str) -> PathBuf {
+                self.dir.path().canonicalize().unwrap().join(relative)
+            }
+
+            fn uri(&self, relative: &str) -> ResourceUri {
+                ResourceUri::from_url(Url::from_file_path(self.path(relative)).unwrap())
+            }
+
+            fn resolve(
+                &self,
+                target: FileTarget,
+                cwd: Option<&str>,
+                folders: &[&str],
+            ) -> Vec<ResourceUri> {
+                pollster::block_on(async {
+                    let policy = IgnorePolicy::default();
+                    let mut indexes = Vec::new();
+                    for folder in folders {
+                        let root = self.uri(folder);
+                        let index = FileIndex::new(
+                            Arc::new(LocalFileSystemProvider::unrestricted()),
+                            root.clone(),
+                        );
+                        index.scan(policy.clone()).await;
+                        indexes.push((root, index));
+                    }
+                    let folders: Vec<_> = indexes
+                        .iter()
+                        .map(|(root, index)| (root.clone(), index))
+                        .collect();
+                    let cwd = cwd.map(|cwd| self.path(cwd));
+                    let search = FileLinkSearch {
+                        cwd: cwd.as_deref(),
+                        folders: &folders,
+                        policy: &policy,
+                    };
+                    resolve_file_link(&target, &search, &self.provider).await
+                })
+            }
+        }
+
+        use std::sync::Arc;
+
+        fn path(text: &str) -> FileTarget {
+            FileTarget::Path(text.to_owned())
+        }
+
+        #[test]
+        fn current_directory_wins_over_workspace_folders() {
+            let f = Fixture::new(&["a/src/main.rs", "b/src/main.rs"]);
+            assert_eq!(
+                f.resolve(path("src/main.rs"), Some("a"), &["a", "b"]),
+                [f.uri("a/src/main.rs")]
+            );
+        }
+
+        #[test]
+        fn workspace_folders_are_the_fallback() {
+            let f = Fixture::new(&["a/x.rs", "b/src/main.rs"]);
+            assert_eq!(
+                f.resolve(path("src/main.rs"), Some("a"), &["a", "b"]),
+                [f.uri("b/src/main.rs")]
+            );
+            assert_eq!(
+                f.resolve(path("./src/../src/main.rs"), None, &["b"]),
+                [f.uri("b/src/main.rs")]
+            );
+        }
+
+        #[test]
+        fn a_path_in_several_folders_is_ambiguous() {
+            let f = Fixture::new(&["a/src/main.rs", "b/src/main.rs"]);
+            assert_eq!(f.resolve(path("src/main.rs"), None, &["a", "b"]).len(), 2);
+        }
+
+        #[test]
+        fn absolute_paths_and_file_uris_resolve_as_written() {
+            let f = Fixture::new(&["a/x.py"]);
+            let absolute = f.path("a/x.py");
+            assert_eq!(
+                f.resolve(path(absolute.to_str().unwrap()), None, &[]),
+                [f.uri("a/x.py")]
+            );
+            let uri = f.uri("a/x.py").as_url().to_string();
+            assert_eq!(f.resolve(path(&uri), None, &[]), [f.uri("a/x.py")]);
+        }
+
+        #[test]
+        fn missing_files_and_directories_resolve_to_nothing() {
+            let f = Fixture::new(&["a/src/main.rs"]);
+            assert!(
+                f.resolve(path("src/other.rs"), Some("a"), &["a"])
+                    .is_empty()
+            );
+            assert!(f.resolve(path("src"), Some("a"), &["a"]).is_empty());
+            assert!(
+                f.resolve(path("file:///nowhere/x.rs"), None, &[])
+                    .is_empty()
+            );
+        }
+
+        #[test]
+        fn class_suffixes_resolve_through_the_index() {
+            let f = Fixture::new(&[
+                "m1/src/com/acme/Foo.java",
+                "m2/src/com/acme/Foo.java",
+                "m1/src/com/acme/Bar.java",
+                "m1/src/com/acme/NotFoo.java",
+            ]);
+            let suffix = |text: &str| FileTarget::ClassSuffix(text.to_owned());
+            assert_eq!(
+                f.resolve(suffix("com/acme/Bar.java"), None, &["m1", "m2"]),
+                [f.uri("m1/src/com/acme/Bar.java")]
+            );
+            assert_eq!(
+                f.resolve(suffix("com/acme/Foo.java"), None, &["m1", "m2"])
+                    .len(),
+                2
+            );
+            assert!(f.resolve(suffix("com/acme/Foo.java"), None, &[]).is_empty());
+        }
     }
 }
