@@ -832,8 +832,8 @@ rejects old events, carrying the prior grid's lines into the new session
 above a `--- terminal restarted ---` divider with new output continuing
 below. Shutdown and child reaping run off the foreground.
 
-A new session's working directory is chosen when it is created and kept across
-restart. The opener chooses it: `@knot/chrome`'s New Terminal passes the focused
+A new session's working directory is chosen when it is created, and Restart
+starts the new shell in the session's current directory. The opener chooses it: `@knot/chrome`'s New Terminal passes the focused
 terminal's directory, else the root containing the last focused document, else
 the first root. Splitting a terminal pane uses the split terminal's current
 directory, and a session opened without one starts in the first local root, else the home directory. A
@@ -846,7 +846,8 @@ directory the shell reported through OSC 7, 9, or 1337 since it started
 ([`local_directory`](../../crates/knot-terminal/src/directory.rs)), otherwise
 what querying the terminal's foreground process returns on macOS and Linux
 ([terminal/process.rs](../../src/app/terminal/process.rs)), otherwise the
-directory it started in. A directory on another host counts as unreported. A
+last directory found, so an ended shell keeps it, otherwise the directory it
+started in. A directory on another host counts as unreported. A
 captured layout records it. Once output has been quiet for half a second the
 session checks it again, since a shell redraws its prompt after each command,
 and a change re-captures the layout of the window holding the terminal, so

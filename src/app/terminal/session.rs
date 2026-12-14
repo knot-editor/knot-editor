@@ -451,8 +451,9 @@ impl TerminalSession {
 
     /// The directory the shell last reported, otherwise the one the
     /// terminal's foreground process is in now where the platform can report
-    /// it, otherwise the directory the session started in. A remote directory
-    /// counts as unreported.
+    /// it, otherwise the last one found, so an ended shell keeps its
+    /// directory, otherwise the directory the session started in. A remote
+    /// directory counts as unreported.
     pub(crate) fn current_directory(&self) -> Option<PathBuf> {
         if let Some(reported) = &self.reported_directory {
             return Some(reported.clone());
@@ -463,10 +464,13 @@ impl TerminalSession {
                 .and_then(super::process::working_directory),
             _ => None,
         }
+        .or_else(|| self.directory.clone())
         .or_else(|| self.options.working_directory.clone())
     }
 
+    /// Start a new process in the current directory, below the old output.
     pub(crate) fn restart(&mut self, cx: &mut Context<Self>) {
+        self.options.working_directory = self.current_directory();
         let carried = self.with_terminal(|terminal| terminal.text());
         self.close(cx);
         self.start(carried, cx);

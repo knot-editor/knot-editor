@@ -326,7 +326,7 @@ fn current_directory_prefers_the_directory_the_shell_reports(cx: &mut TestAppCon
     );
     assert_eq!(canonical(&current(cx)), canonical(temp.path()));
 
-    // A restarted shell has reported nothing yet.
+    // A restarted shell starts in the reported directory.
     report(uri, 3, &reported, cx);
     assert_eq!(canonical(&current(cx)), canonical(&reported));
     session.update(cx, |session, cx| session.restart(cx));
@@ -336,7 +336,7 @@ fn current_directory_prefers_the_directory_the_shell_reports(cx: &mut TestAppCon
     wait_for(cx, &session, |session| {
         output(session).matches("started").count() >= 2
     });
-    assert_eq!(canonical(&current(cx)), canonical(temp.path()));
+    assert_eq!(canonical(&current(cx)), canonical(&reported));
     session.update(cx, |session, cx| session.close(cx));
 }
 
@@ -358,8 +358,10 @@ fn stopped_and_failed_sessions_report_their_start_directory(cx: &mut TestAppCont
         matches!(session.status(), TerminalStatus::Exited(_))
     });
     assert_eq!(
-        exited.read_with(cx, |session, _| session.current_directory()),
-        Some(temp.path().to_owned())
+        exited
+            .read_with(cx, |session, _| session.current_directory())
+            .map(|path| fs::canonicalize(path).unwrap()),
+        Some(fs::canonicalize(temp.path()).unwrap())
     );
 
     let failed = cx.new(|cx| {
@@ -434,6 +436,49 @@ fn repeated_close_reaps_child_without_blocking_foreground(cx: &mut TestAppContex
         !process_exists(pid),
         "closed terminal child {pid} remains alive"
     );
+}
+
+#[gpui::test]
+fn an_ended_shell_keeps_its_directory_and_restarts_there(cx: &mut TestAppContext) {
+    let temp = tempfile::tempdir().unwrap();
+    let nested = temp.path().join("nested");
+    fs::create_dir(&nested).unwrap();
+    let session = cx.new(|cx| {
+        TerminalSession::new_with_options(
+            PtyOptions {
+                working_directory: Some(temp.path().to_owned()),
+                ..shell(
+                    "while IFS= read -r line; do cd \"$line\"; printf 'at:%s\\n' \"$line\"; done",
+                )
+            },
+            cx,
+        )
+    });
+    session.update(cx, |session, _| session.send(b"nested\r".to_vec()));
+    wait_for(cx, &session, |session| {
+        output(session).contains("at:nested")
+    });
+    cx.executor().advance_clock(Duration::from_secs(1));
+    settle(cx);
+    // End of input ends the loop and the shell.
+    session.update(cx, |session, _| session.send(vec![4]));
+    wait_for(cx, &session, |session| {
+        matches!(session.status(), TerminalStatus::Exited(_))
+    });
+    let canonical = |path: &Path| fs::canonicalize(path).unwrap();
+    assert_eq!(
+        session
+            .read_with(cx, |session, _| session.current_directory())
+            .map(|path| canonical(&path)),
+        Some(canonical(&nested))
+    );
+
+    session.update(cx, |session, cx| session.restart(cx));
+    assert_eq!(
+        session.read_with(cx, |session, _| session.working_directory().map(canonical)),
+        Some(canonical(&nested))
+    );
+    session.update(cx, |session, cx| session.close(cx));
 }
 
 #[gpui::test]
