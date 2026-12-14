@@ -81,7 +81,9 @@ pub(crate) struct TerminalSession {
     reported_directory: Option<PathBuf>,
     /// The current directory as of the last check.
     directory: Option<PathBuf>,
-    /// The pending check, restarted by each output.
+    /// When output last arrived, while a directory check is pending.
+    last_output: Option<std::time::Instant>,
+    /// Waits for output to go quiet, then checks the directory.
     _directory_check: Option<Task<()>>,
     _wakeup_task: Option<Task<()>>,
     attachment: Arc<AtomicU64>,
@@ -178,6 +180,7 @@ impl TerminalSession {
             generation: 0,
             reported_directory: None,
             directory: None,
+            last_output: None,
             _directory_check: None,
             _wakeup_task: None,
             attachment: Arc::new(AtomicU64::new(0)),
@@ -244,16 +247,38 @@ impl TerminalSession {
     }
 
     /// Check the current directory once output has been quiet for a while.
+    /// Output during the wait only moves its end: one task serves it.
     fn schedule_directory_check(&mut self, cx: &mut Context<Self>) {
+        let pending = self
+            .last_output
+            .replace(cx.background_executor().now())
+            .is_some();
+        if pending {
+            return;
+        }
         self._directory_check = Some(cx.spawn(async move |this, cx| {
-            cx.background_executor().timer(DIRECTORY_CHECK_DELAY).await;
-            let _ = this.update(cx, |session, cx| {
-                let directory = session.current_directory();
-                if directory != session.directory {
-                    session.directory = directory;
-                    cx.emit(TerminalSessionEvent::DirectoryChanged);
-                }
-            });
+            let mut wait = DIRECTORY_CHECK_DELAY;
+            loop {
+                cx.background_executor().timer(wait).await;
+                let Ok(Some(remaining)) = this.update(cx, |session, cx| {
+                    let quiet = session
+                        .last_output
+                        .map(|last| cx.background_executor().now().duration_since(last))?;
+                    if quiet < DIRECTORY_CHECK_DELAY {
+                        return Some(DIRECTORY_CHECK_DELAY - quiet);
+                    }
+                    session.last_output = None;
+                    let directory = session.current_directory();
+                    if directory != session.directory {
+                        session.directory = directory;
+                        cx.emit(TerminalSessionEvent::DirectoryChanged);
+                    }
+                    None
+                }) else {
+                    return;
+                };
+                wait = remaining;
+            }
         }));
     }
 
@@ -440,6 +465,7 @@ impl TerminalSession {
         self.generation += 1;
         self._wakeup_task = None;
         self._directory_check = None;
+        self.last_output = None;
         self.state = TerminalState::Closed;
         cx.notify();
     }
