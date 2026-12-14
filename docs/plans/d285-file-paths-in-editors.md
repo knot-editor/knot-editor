@@ -58,27 +58,12 @@ without a line number when `bare_paths` is set (a letter is required);
 `FileLinkSearch.cwd` is now `base`, which the terminal fills with its current
 directory. See [file_links.rs](../../crates/knot-model/src/file_links.rs).
 
-### 2. Shared opening of file locations 🚧
+### 2. Shared opening of file locations ✅
 
-Deliverables: the window code that builds a search and opens one location or
-a dropdown of several is no longer terminal-specific: it takes the window, the
-base folder, and an anchor, and the terminal calls it. No behavior change.
-
-Validation: existing terminal file-link product tests pass unchanged.
-
-Review gate: `just check`; Cmd-click a `path:line` printed in a terminal
-(for example `cargo check` output) still opens it.
-
-**Implementation context:** rename/move
-[terminal_files.rs](../../src/app/product/terminal_files.rs) to a
-window-level module (e.g. `src/app/product/file_locations.rs`);
-`holding_terminal` stays terminal-specific and resolves the window before
-calling the shared helpers; callers in
-[terminal/view.rs](../../src/app/terminal/view.rs); `FileSearch` and
-`FileLocation` move out of `terminal/links.rs` if they are no longer
-terminal-specific.
-
-**Model:** Sonnet.
+Done: [file_locations.rs](../../src/app/product/file_locations.rs) builds the
+search and opens one location or a dropdown of several for any window; the
+terminal calls it through [terminal_files.rs](../../src/app/product/terminal_files.rs).
+`FileLocation` and `FileSearch` still live in `terminal/links.rs`.
 
 ### 3. Modifier hover and click on file locations in editors
 
