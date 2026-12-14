@@ -88,29 +88,15 @@ Done: `beside: true` on `OpenCompositeOptions` opens the tab in the pane right
 of the destination's pane, splitting it when there is none, and overrides
 `preview` ([composites](../extension-api/ui.md)).
 
-### 5. Preview tab with live rendering 🚧
+### 5. Preview tab with live rendering ✅
 
-The package test runner has no DOM, so rendering and sanitizing are checked
-only in the app; package tests cover the registry and the message shape.
-`scripts/update-markdown-preview-assets.sh` pins the library versions.
-
-Deliverables: vendored markdown-it, DOMPurify, and Mermaid in
-`extensions/@knot/language-markdown/assets/` with a script that updates them;
-the page script; the two commands on Markdown editors; one preview per
-document, revealed again, closed with its document; live updates; theme
-styling.
-Validation: package tests for the preview registry (reveal, close with the
-document); a page test of rendering and sanitizing in the package test runner
-if it has a DOM, otherwise model-level tests of the message shape only.
-Review gate: `just check`; open a README with tables, code, raw HTML with a
-`<script>`, and a Mermaid block; edit it and switch themes.
-
-**Implementation context:** `extensions/@knot/language-markdown/src/extension.ts`
-(registration), `knot.jsonc` (commands); asset serving in
-`crates/knot-bundled/src/build.rs` (`collect_assets`); composite usage in
-`extensions/@knot/diff/src/extension.ts`; licenses in the manifest.
-
-**Model:** Sonnet.
+Done: `Markdown: Open Preview` and `Markdown: Open Preview to the Side` in
+`@knot/language-markdown` (`src/preview.ts`, page in `assets/`), one preview
+per document, closed with it. markdown-it, DOMPurify, and Mermaid are vendored
+under `assets/vendor` by `scripts/update-markdown-preview-assets.sh`, which pins
+their versions. The package test runner has no DOM, so rendering and
+sanitizing were checked in the app only; package tests cover the registry and
+the message shape.
 
 ### 6. Commands on the active editor while focus is elsewhere
 
