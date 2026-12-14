@@ -105,7 +105,7 @@ Done: `CommandTarget.activeEditor` is the center's active editor, and a
 dispatch, keys, and `commands.list` alike
 ([commands](../architecture/commands.md)); the preview commands use it.
 
-### 7. Images and links
+### 7. Images and links 🚧
 
 Deliverables: relative and absolute local images through `/resource/` with the
 document folder and workspace roots as `roots`; remote images with the

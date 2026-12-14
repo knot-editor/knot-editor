@@ -2,7 +2,7 @@
 // text, sent again after each edit. A document has at most one preview:
 // opening it again shows the existing tab, and closing the document closes
 // its preview.
-import { commands, documents, icons, web, windows, workbench } from "knot";
+import { commands, documents, icons, web, windows, workbench, workspaces } from "knot";
 import type { Buffer, CommandContext, CompositeInstance, Disposable, DocumentId, DocumentInfo, ExtensionWebView, JsonValue } from "knot";
 
 export const OPEN_PREVIEW = "markdown.openPreview";
@@ -22,6 +22,7 @@ export const PAGE = `<!DOCTYPE html>
 </head>
 <body>
 <main id="content"></main>
+<script src="assets/links.js"></script>
 <script src="assets/preview.js"></script>
 </body>
 </html>
@@ -30,6 +31,22 @@ export const PAGE = `<!DOCTYPE html>
 /** The message that has the page render a document's text. */
 export function renderMessage(text: string, documentUri: string | null): JsonValue {
   return { type: "render", text, documentUri };
+}
+
+/** What a link the page reports leads to: `http:`, `https:`, and `mailto:`
+ * open outside Knot, a `file:` link opens in Knot; null for the rest. */
+export function linkAction(message: JsonValue): { type: "external" | "file"; url: string } | null {
+  if (typeof message !== "object" || message === null || Array.isArray(message)) return null;
+  const { type, url } = message as { readonly [key: string]: JsonValue };
+  if (type !== "link" || typeof url !== "string") return null;
+  if (/^(https?|mailto):/i.test(url)) return { type: "external", url };
+  return /^file:/i.test(url) ? { type: "file", url } : null;
+}
+
+/** The resources a page may read: the document's folder, then the workspace roots. */
+export function pageRoots(documentUri: string | null, workspaceRoots: readonly string[]): string[] {
+  const folder = documentUri?.startsWith("file:") ? documentUri.slice(0, documentUri.lastIndexOf("/")) : null;
+  return [...new Set([...(folder === null || folder === "" ? [] : [folder]), ...workspaceRoots])];
 }
 
 /** The title of a document's preview tab. */
@@ -42,6 +59,7 @@ type Preview = {
   composite: CompositeInstance;
   view: ExtensionWebView;
   changes: Disposable | null;
+  links: Disposable | null;
   timer: ReturnType<typeof setTimeout> | null;
   closed: boolean;
 };
@@ -89,6 +107,7 @@ export async function startPreviews(): Promise<AsyncDisposable> {
     if (previews.get(preview.document.id) === preview) previews.delete(preview.document.id);
     if (preview.timer !== null) clearTimeout(preview.timer);
     await quietly(preview.changes?.[Symbol.asyncDispose]());
+    await quietly(preview.links?.[Symbol.asyncDispose]());
     await quietly(preview.view[Symbol.asyncDispose]());
   }
 
@@ -107,7 +126,9 @@ export async function startPreviews(): Promise<AsyncDisposable> {
       await existing.composite.activate();
       return;
     }
-    const view = await web.create({ html: PAGE });
+    const workspace = await workspaces.get(context.target.windowTarget);
+    const roots = pageRoots(document.resourceUri, workspace?.roots.map((root) => root.uri) ?? []);
+    const view = await web.create({ html: PAGE, roots, remote: true });
     let composite: CompositeInstance;
     try {
       composite = await registration.open({
@@ -120,9 +141,14 @@ export async function startPreviews(): Promise<AsyncDisposable> {
       await quietly(view[Symbol.asyncDispose]());
       throw error;
     }
-    const preview: Preview = { document, composite, view, changes: null, timer: null, closed: false };
+    const preview: Preview = { document, composite, view, changes: null, links: null, timer: null, closed: false };
     previews.set(document.id, preview);
     preview.changes = await document.buffer.onDidChange(() => schedule(preview));
+    preview.links = view.onMessage((message) => {
+      const action = linkAction(message);
+      if (action === null) return;
+      return quietly(action.type === "external" ? workbench.openExternal(action.url) : documents.open(action.url));
+    });
     await send(preview);
   };
 

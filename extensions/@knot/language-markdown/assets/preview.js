@@ -23,6 +23,7 @@ md.renderer.rules.fence = (tokens, index, options, env, self) => {
 
 const content = document.getElementById("content");
 let last = null;
+let documentUri = null;
 let mermaidLoad = null;
 
 function loadMermaid() {
@@ -42,8 +43,21 @@ function scheme() {
 
 let rendering = Promise.resolve();
 
+function place() {
+  for (const image of content.querySelectorAll("img[src]")) {
+    const src = knotLinks.imageSource(image.getAttribute("src"), documentUri);
+    if (src === null) image.removeAttribute("src");
+    else image.setAttribute("src", src);
+  }
+  const seen = new Map();
+  for (const heading of content.querySelectorAll("h1, h2, h3, h4, h5, h6")) {
+    heading.id = knotLinks.slug(heading.textContent, seen);
+  }
+}
+
 async function render(text) {
   content.innerHTML = DOMPurify.sanitize(md.render(text));
+  place();
   const diagrams = [...content.querySelectorAll("pre.mermaid")];
   if (diagrams.length === 0) return;
   const mermaid = await loadMermaid();
@@ -58,7 +72,20 @@ function show(text) {
 }
 
 knot.onMessage((message) => {
-  if (message?.type === "render" && typeof message.text === "string") show(message.text);
+  if (message?.type !== "render" || typeof message.text !== "string") return;
+  documentUri = message.documentUri ?? null;
+  show(message.text);
+});
+
+// Following a link scrolls to an anchor here, or asks the package to open the rest.
+document.addEventListener("click", (event) => {
+  const link = event.target.closest?.("a[href]");
+  if (link === null || link === undefined) return;
+  event.preventDefault();
+  const target = knotLinks.linkTarget(link.getAttribute("href"), documentUri);
+  if (target === null) return;
+  if (target.anchor === undefined) knot.post({ type: "link", url: target.url });
+  else document.getElementById(target.anchor)?.scrollIntoView();
 });
 
 // A theme change sets the root's style, so diagrams follow a new color scheme.
