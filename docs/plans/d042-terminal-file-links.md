@@ -60,7 +60,10 @@ When a location matches several files, an anchored popup lists them.
 
 ## Checkpoints
 
-### 1. File-location detection 🚧
+### 1. File-location detection ✅
+
+Done: [file_links.rs](../../crates/knot-model/src/file_links.rs). A relative
+path matches only with a line number; absolute paths and `file:` URIs need none.
 
 Deliverable: `knot-model` finds file-location candidates in a line of text,
 with byte ranges like `TextLink`.
