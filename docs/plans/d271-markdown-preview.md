@@ -115,22 +115,33 @@ scroll to GitHub-style heading ids, and `http(s):` and `mailto:` open outside
 Knot. The page script was checked in the app only; package tests cover the URL
 logic.
 
-### 8. Scroll sync 🚧
+### 8. Scroll sync ✅
 
-Deliverables: bidirectional sync as in the design, following the last-focused
-editor on the document, with echo suppression.
-Validation: package tests for line ↔ element mapping and echo suppression
-with a fake editor and page.
-Review gate: `just check`; scroll each side of a long README side by side,
-then edit near the top and scroll again.
+Done: the page and the last focused editor on the document follow each
+other's scrolling through the blocks' `data-line` (`assets/scroll.js`), each
+side ignoring the scroll it caused. The fake host records page posts and posts
+from the page. Whole rows make the sync step visibly; checkpoint 9 makes it
+continuous.
 
-**Implementation context:** focus observation as in
-`extensions/@knot/bookmarks/src/extension.ts` (`focusedView`);
-`workbench.editor(target)`; checkpoint 1's API.
+### 9. Fractional editor scroll
 
-**Model:** Opus — two-way sync with echo suppression across async boundaries.
+Deliverables: `Viewport` gains a fractional `top` row, `onDidChangeViewport`
+fires on any change of it (coalesced per frame), and `scrollTo` accepts a
+fractional row; the preview sync sends fractional lines both ways.
+Validation: product tests for the fractional viewport and `scrollTo`; package
+tests for the fractional sync; the fake host supports both.
+Review gate: `just check`; scroll each side of a long README side by side with
+a trackpad: the other side moves continuously, without row steps.
 
-### 9. Show source from the preview
+**Implementation context:** viewport reporting and `scrollTo` in
+`src/app/editor.rs` and `src/app/extensions/host/handlers.rs`, tests in
+`src/app/product/tests/editor_api.rs`; `Viewport` in
+`crates/knot-host/src/js/knot.d.ts`; `scrolledLine` and `fromPage` in
+`src/preview.ts`, which floor the line today.
+
+**Model:** Opus — native scroll precision and the sync's echo suppression.
+
+### 10. Show source from the preview
 
 Deliverables: `Markdown: Show Source`, available only while a preview tab
 has focus, reveals the document's editor, or opens the document again when its
