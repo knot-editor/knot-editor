@@ -359,9 +359,32 @@ function checkConnectors(layout: Knot.CompositeLayout) {
   }
 }
 
-/** The fake's web views, live until disposed. The fake has no page, so
- * messages and links never arrive. */
+/** The fake's web views, live until disposed. The fake has no page: tests
+ * read what the package posts with `pagePosts` and stand in for the page
+ * with `postFromPage`; links never arrive. */
 const webViews = new WeakMap<Knot.ExtensionWebView, boolean>();
+type FakePage = {
+  posts: Knot.JsonValue[];
+  listeners: Set<(message: Knot.JsonValue) => void | Promise<void>>;
+};
+const webPages = new WeakMap<Knot.ExtensionWebView, FakePage>();
+
+function page(view: Knot.ExtensionWebView): FakePage {
+  const found = webPages.get(view);
+  if (found === undefined) throw new Error("not a web view of web.create");
+  return found;
+}
+
+/** The messages the package posted to `view`'s page, oldest first. */
+export function pagePosts(view: Knot.ExtensionWebView): readonly Knot.JsonValue[] {
+  return page(view).posts;
+}
+
+/** Posts `message` from `view`'s page to the package, as the page's script
+ * would, and runs its listeners. */
+export async function postFromPage(view: Knot.ExtensionWebView, message: Knot.JsonValue) {
+  for (const listener of [...page(view).listeners]) await listener(message);
+}
 
 /** Throws a TypeError for a tree member whose view was not registered with `embedded`. */
 function checkEmbedded(layout: Knot.CompositeLayout, views: Map<string, FakeView>) {
@@ -1654,6 +1677,10 @@ function editorBuffers(layout: Knot.CompositeLayout): FakeDocument[] {
 
 /** The tab a composite whose layout holds an extension buffer's editor shows as. */
 const compositeTabs = new WeakMap<FakeComposite, Knot.ViewTarget>();
+
+/** The other composites, by target: no window lists them as tabs, but
+ * `windows.findView` finds them until they close. */
+const unlistedComposites = new WeakMap<object, FakeComposite>();
 
 async function closeCompositeTab(composite: FakeComposite) {
   composite.closed = true;
@@ -2963,7 +2990,11 @@ export const api: KnotApi = {
           }
         }
       }
-      return null;
+      const unlisted = unlistedComposites.get(target);
+      if (unlisted === undefined || unlisted.closed) return null;
+      const view = { target, kind: "composite", children: [], document: null, buffer: null, language: null } as unknown as Knot.ViewNodeInfo;
+      const tab = { target, kind: "composite", root: view, document: null, buffer: null, tool: null, directory: null } as unknown as Knot.PresentationInfo;
+      return { view, parents: [], tab, pane: window.panes[0]! };
     },
     get: async (target) => {
       const window = state.windows.find((candidate) => candidate.target === target);
@@ -3336,20 +3367,28 @@ export const api: KnotApi = {
         throw new TypeError("web view html must be text");
       }
       const live = () => { if (!webViews.get(view)) throw hostError("WebViewClosed"); };
+      const fake: FakePage = { posts: [], listeners: new Set() };
       const view: Knot.ExtensionWebView = Object.freeze({
         setHtml: async (html: string) => {
           if (typeof html !== "string") throw new TypeError("web view html must be text");
           live();
         },
         post: async (message: Knot.JsonValue) => {
-          JSON.stringify(message);
           live();
+          fake.posts.push(JSON.parse(JSON.stringify(message)));
         },
-        onMessage: () => disposers(async () => {}),
+        onMessage: (listener: (message: Knot.JsonValue) => void | Promise<void>) => {
+          fake.listeners.add(listener);
+          return disposers(async () => { fake.listeners.delete(listener); });
+        },
         onLink: () => disposers(async () => {}),
-        [Symbol.asyncDispose]: async () => { webViews.set(view, false); },
+        [Symbol.asyncDispose]: async () => {
+          webViews.set(view, false);
+          fake.listeners.clear();
+        },
       });
       webViews.set(view, true);
+      webPages.set(view, fake);
       return view;
     },
   },
@@ -3551,6 +3590,8 @@ export const api: KnotApi = {
             tab.target = target;
             tab.composite = { window: window.target } as unknown as Knot.ViewNodeTarget;
             compositeTabs.set(composite, target);
+          } else {
+            unlistedComposites.set(target, composite);
           }
           const close = async () => {
             await closeCompositeTab(composite);

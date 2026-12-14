@@ -115,7 +115,7 @@ scroll to GitHub-style heading ids, and `http(s):` and `mailto:` open outside
 Knot. The page script was checked in the app only; package tests cover the URL
 logic.
 
-### 8. Scroll sync
+### 8. Scroll sync 🚧
 
 Deliverables: bidirectional sync as in the design, following the last-focused
 editor on the document, with echo suppression.

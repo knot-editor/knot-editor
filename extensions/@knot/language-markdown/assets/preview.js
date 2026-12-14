@@ -2,7 +2,9 @@
 // document's text, which is rendered with markdown-it, sanitized with
 // DOMPurify, and shown; fenced `mermaid` blocks become diagrams, loading
 // Mermaid the first time one is present. Block elements carry their first
-// source line as `data-line`.
+// source line as `data-line`, through which the page and the package's editor
+// keep each other's scroll position: `scroll` messages carry the source line
+// at the top, both ways.
 "use strict";
 
 const md = markdownit({ html: true, linkify: true });
@@ -25,6 +27,8 @@ const content = document.getElementById("content");
 let last = null;
 let documentUri = null;
 let mermaidLoad = null;
+/** The source line last scrolled to, from either side; a render returns to it. */
+let syncedLine = null;
 
 function loadMermaid() {
   mermaidLoad ??= new Promise((resolve, reject) => {
@@ -66,15 +70,56 @@ async function render(text) {
   await mermaid.run({ nodes: diagrams, suppressErrors: true });
 }
 
+function blocks() {
+  const entries = [];
+  for (const element of content.querySelectorAll("[data-line]")) {
+    entries.push({ line: Number(element.dataset.line), top: element.getBoundingClientRect().top + window.scrollY });
+  }
+  const end = content.getBoundingClientRect().bottom + window.scrollY;
+  return knotScroll.blocksOf(entries, (last ?? "").split("\n").length, end);
+}
+
+/** The offset the page scrolled itself to, whose scroll event is not reported. */
+let ownScroll = null;
+
+function scrollToLine(line) {
+  syncedLine = line;
+  const before = window.scrollY;
+  window.scrollTo(0, knotScroll.offsetOf(blocks(), line));
+  if (window.scrollY !== before) ownScroll = window.scrollY;
+}
+
 function show(text) {
   last = text;
-  rendering = rendering.then(() => render(text)).catch((error) => console.error(error));
+  rendering = rendering
+    .then(() => render(text))
+    .then(() => (syncedLine === null ? undefined : scrollToLine(syncedLine)))
+    .catch((error) => console.error(error));
 }
 
 knot.onMessage((message) => {
-  if (message?.type !== "render" || typeof message.text !== "string") return;
-  documentUri = message.documentUri ?? null;
-  show(message.text);
+  if (message?.type === "render" && typeof message.text === "string") {
+    documentUri = message.documentUri ?? null;
+    show(message.text);
+  } else if (message?.type === "scroll" && typeof message.line === "number") {
+    // After the render before it, so the line maps through the current blocks.
+    const line = message.line;
+    rendering = rendering.then(() => scrollToLine(line));
+  }
+});
+
+// The user's scrolling reports the line at the top, once a frame.
+let reportQueued = false;
+window.addEventListener("scroll", () => {
+  const own = ownScroll !== null && Math.abs(window.scrollY - ownScroll) < 1;
+  ownScroll = null;
+  if (own || reportQueued) return;
+  reportQueued = true;
+  requestAnimationFrame(() => {
+    reportQueued = false;
+    syncedLine = knotScroll.lineAt(blocks(), window.scrollY);
+    knot.post({ type: "scroll", line: syncedLine });
+  });
 });
 
 // Following a link scrolls to an anchor here, or asks the package to open the rest.

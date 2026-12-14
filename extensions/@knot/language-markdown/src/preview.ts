@@ -1,9 +1,13 @@
 // The Markdown preview: a composite tab whose web page renders a document's
 // text, sent again after each edit. A document has at most one preview:
 // opening it again shows the existing tab, and closing the document closes
-// its preview.
+// its preview. The page and the last focused editor on the document follow
+// each other's scrolling.
 import { commands, documents, icons, web, windows, workbench, workspaces } from "knot";
-import type { Buffer, CommandContext, CompositeInstance, Disposable, DocumentId, DocumentInfo, ExtensionWebView, JsonValue } from "knot";
+import type {
+  Buffer, CommandContext, CompositeInstance, Disposable, DocumentId, DocumentInfo, EditorHandle, ExtensionWebView, JsonValue,
+  ViewNodeTarget, Viewport,
+} from "knot";
 
 export const OPEN_PREVIEW = "markdown.openPreview";
 export const OPEN_PREVIEW_TO_SIDE = "markdown.openPreviewToSide";
@@ -23,6 +27,7 @@ export const PAGE = `<!DOCTYPE html>
 <body>
 <main id="content"></main>
 <script src="assets/links.js"></script>
+<script src="assets/scroll.js"></script>
 <script src="assets/preview.js"></script>
 </body>
 </html>
@@ -31,6 +36,20 @@ export const PAGE = `<!DOCTYPE html>
 /** The message that has the page render a document's text. */
 export function renderMessage(text: string, documentUri: string | null): JsonValue {
   return { type: "render", text, documentUri };
+}
+
+/** The message that has the page put source line `line` at its top. */
+export function scrollMessage(line: number): JsonValue {
+  return { type: "scroll", line };
+}
+
+/** The source line a `scroll` message from the page puts at the top, as a
+ * whole line; null for any other message. */
+export function scrolledLine(message: JsonValue): number | null {
+  if (typeof message !== "object" || message === null || Array.isArray(message)) return null;
+  const { type, line } = message as { readonly [key: string]: JsonValue };
+  if (type !== "scroll" || typeof line !== "number" || !Number.isFinite(line)) return null;
+  return Math.max(0, Math.floor(line));
 }
 
 /** What a link the page reports leads to: `http:`, `https:`, and `mailto:`
@@ -54,13 +73,26 @@ export function previewTitle(document: Pick<DocumentInfo, "title">): string {
   return `Preview ${document.title}`;
 }
 
+/** The editor a preview's scrolling follows. */
+type Source = {
+  target: ViewNodeTarget;
+  editor: EditorHandle;
+  viewport: Disposable | null;
+  /** The row the preview scrolled the editor to, whose viewport change is
+   * not sent back to the page. */
+  expected: number | null;
+};
+
 type Preview = {
   document: DocumentInfo;
   composite: CompositeInstance;
   view: ExtensionWebView;
   changes: Disposable | null;
-  links: Disposable | null;
+  messages: Disposable | null;
   timer: ReturnType<typeof setTimeout> | null;
+  /** The editor being attached as the source, while it is. */
+  following: ViewNodeTarget | null;
+  source: Source | null;
   closed: boolean;
 };
 
@@ -71,6 +103,11 @@ async function targetBuffer({ buffer, target }: CommandContext): Promise<Buffer 
   const window = await windows.get(target.windowTarget);
   if (window === null) return null;
   return windows.findView(window, target.activeEditor)?.view.buffer ?? null;
+}
+
+/** The editor view a command ran on: the focused editor, else the window's active center editor. */
+function targetEditor({ editor, target }: CommandContext): ViewNodeTarget | null {
+  return editor !== null ? target.focusedView : target.activeEditor;
 }
 
 async function quietly(work: PromiseLike<unknown> | undefined) {
@@ -107,8 +144,61 @@ export async function startPreviews(): Promise<AsyncDisposable> {
     if (previews.get(preview.document.id) === preview) previews.delete(preview.document.id);
     if (preview.timer !== null) clearTimeout(preview.timer);
     await quietly(preview.changes?.[Symbol.asyncDispose]());
-    await quietly(preview.links?.[Symbol.asyncDispose]());
+    await quietly(preview.messages?.[Symbol.asyncDispose]());
+    if (preview.source !== null) await detach(preview.source);
+    preview.source = null;
     await quietly(preview.view[Symbol.asyncDispose]());
+  }
+
+  async function detach(source: Source) {
+    await quietly(source.viewport?.[Symbol.asyncDispose]());
+    await quietly(source.editor[Symbol.asyncDispose]());
+  }
+
+  /** Sends the line at the top of the source editor to the page. */
+  async function toPage(preview: Preview, source: Source, viewport: Viewport) {
+    const expected = source.expected;
+    source.expected = null;
+    if (viewport.first === expected) return;
+    const { line } = await source.editor.rowAt(viewport.first);
+    if (preview.source !== source) return;
+    await preview.view.post(scrollMessage(line));
+  }
+
+  /** Scrolls the source editor to the line the page has at its top. */
+  async function fromPage(preview: Preview, line: number) {
+    const source = preview.source;
+    if (source === null) return;
+    const lines = await preview.document.buffer.lineCount();
+    const row = await source.editor.rowOf(Math.min(line, lines - 1), 0);
+    if ((await source.editor.viewport()).first === row) return;
+    source.expected = row;
+    await source.editor.scrollTo(row);
+  }
+
+  /** Makes the editor view `target` the one the preview's scrolling follows,
+   * and brings the page to it. */
+  async function follow(preview: Preview, target: ViewNodeTarget | null) {
+    if (target === null || preview.closed || preview.following === target || preview.source?.target === target) return;
+    preview.following = target;
+    const editor = await workbench.editor(target).catch(() => null);
+    const current = preview.following === target && !preview.closed;
+    if (preview.following === target) preview.following = null;
+    if (editor === null) return;
+    const source: Source = { target, editor, viewport: null, expected: null };
+    if (!current) {
+      await detach(source);
+      return;
+    }
+    const previous = preview.source;
+    preview.source = source;
+    if (previous !== null) await detach(previous);
+    source.viewport = await editor.onDidChangeViewport((viewport) => quietly(toPage(preview, source, viewport)));
+    if (preview.source !== source) {
+      await detach(source);
+      return;
+    }
+    await toPage(preview, source, await editor.viewport());
   }
 
   async function close(preview: Preview) {
@@ -124,6 +214,7 @@ export async function startPreviews(): Promise<AsyncDisposable> {
     const existing = previews.get(document.id);
     if (existing !== undefined) {
       await existing.composite.activate();
+      await quietly(follow(existing, targetEditor(context)));
       return;
     }
     const workspace = await workspaces.get(context.target.windowTarget);
@@ -141,15 +232,20 @@ export async function startPreviews(): Promise<AsyncDisposable> {
       await quietly(view[Symbol.asyncDispose]());
       throw error;
     }
-    const preview: Preview = { document, composite, view, changes: null, links: null, timer: null, closed: false };
+    const preview: Preview = {
+      document, composite, view, changes: null, messages: null, timer: null, following: null, source: null, closed: false,
+    };
     previews.set(document.id, preview);
     preview.changes = await document.buffer.onDidChange(() => schedule(preview));
-    preview.links = view.onMessage((message) => {
+    preview.messages = view.onMessage((message) => {
+      const line = scrolledLine(message);
+      if (line !== null) return quietly(fromPage(preview, line));
       const action = linkAction(message);
       if (action === null) return;
       return quietly(action.type === "external" ? workbench.openExternal(action.url) : documents.open(action.url));
     });
     await send(preview);
+    await quietly(follow(preview, targetEditor(context)));
   };
 
   const registered = [
@@ -190,12 +286,18 @@ export async function startPreviews(): Promise<AsyncDisposable> {
     return false;
   }
 
-  // A tab closes without a notice, so each change of the tabs looks for previews that went.
-  const observation = await workbench.observe((event) => {
+  // A tab closes without a notice, so each change of the tabs looks for
+  // previews that went. A change of focus to an editor on a previewed
+  // document makes it the one the preview follows.
+  const observation = await workbench.observe(async (event) => {
     if (event.type !== "presentationsChanged" && event.type !== "windowClosed") return;
     for (const preview of [...previews.values()]) {
       void shown(preview).then((visible) => (visible ? undefined : release(preview))).catch(() => {});
     }
+    if (event.type !== "presentationsChanged" || event.window.focusedView === null) return;
+    const view = windows.findView(event.window, event.window.focusedView)?.view;
+    const preview = view?.kind === "editor" && view.document !== null ? previews.get(view.document) : undefined;
+    if (preview !== undefined) await quietly(follow(preview, event.window.focusedView));
   });
 
   return {

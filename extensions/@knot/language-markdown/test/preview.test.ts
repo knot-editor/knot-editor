@@ -5,7 +5,9 @@ import * as host from "knot/testing";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { runInThisContext } from "node:vm";
-import { OPEN_PREVIEW, OPEN_PREVIEW_TO_SIDE, PAGE, linkAction, pageRoots, previewTitle, renderMessage, startPreviews } from "../src/preview.js";
+import {
+  OPEN_PREVIEW, OPEN_PREVIEW_TO_SIDE, PAGE, linkAction, pageRoots, previewTitle, renderMessage, scrollMessage, scrolledLine, startPreviews,
+} from "../src/preview.js";
 
 beforeEach(() => host.reset());
 
@@ -79,7 +81,10 @@ test("a render message carries the text and the document's resource", () => {
 });
 
 test("the page loads its libraries and script from the package's assets", () => {
-  for (const asset of ["assets/vendor/markdown-it.min.js", "assets/vendor/purify.min.js", "assets/links.js", "assets/preview.js", "assets/preview.css"]) {
+  for (const asset of [
+    "assets/vendor/markdown-it.min.js", "assets/vendor/purify.min.js", "assets/links.js", "assets/scroll.js", "assets/preview.js",
+    "assets/preview.css",
+  ]) {
     assert.ok(PAGE.includes(`"${asset}"`), asset);
   }
   assert.equal(previewTitle({ title: "notes.md" }), "Preview notes.md");
@@ -93,6 +98,7 @@ type Links = {
 // The page script is a plain script, run here from the package's source tree.
 const source = fileURLToPath(import.meta.url).replace("scripts/extensions/.test-build/", "");
 runInThisContext(readFileSync(new URL("../assets/links.js", `file://${source}`), "utf8"));
+runInThisContext(readFileSync(new URL("../assets/scroll.js", `file://${source}`), "utf8"));
 const links = (globalThis as unknown as { knotLinks: Links }).knotLinks;
 const doc = "file:///w/docs/README.md";
 
@@ -133,4 +139,80 @@ test("the package opens what the page reports", () => {
 test("a page may read the document's folder and the workspace roots", () => {
   assert.deepEqual(pageRoots(doc, ["file:///w", "file:///w/docs"]), ["file:///w/docs", "file:///w"]);
   assert.deepEqual(pageRoots(null, ["file:///w"]), ["file:///w"]);
+});
+
+type Block = { line: number; top: number };
+type Scroll = {
+  blocksOf(entries: Block[], lineCount: number, end: number): Block[];
+  offsetOf(blocks: Block[], line: number): number;
+  lineAt(blocks: Block[], offset: number): number;
+};
+const scroll = (globalThis as unknown as { knotScroll: Scroll }).knotScroll;
+
+test("blocks run from the page's start to its end, skipping nested blocks on their parent's line", () => {
+  const entries = [{ line: 2, top: 10 }, { line: 2, top: 10 }, { line: 4, top: 50 }, { line: 6, top: 40 }, { line: 9, top: 300 }];
+  assert.deepEqual(scroll.blocksOf(entries, 20, 500), [
+    { line: 0, top: 0 }, { line: 2, top: 10 }, { line: 4, top: 50 }, { line: 9, top: 300 }, { line: 20, top: 500 },
+  ]);
+});
+
+test("lines and offsets map through the blocks around them", () => {
+  const blocks = scroll.blocksOf([{ line: 2, top: 100 }, { line: 12, top: 300 }], 20, 700);
+  assert.equal(scroll.offsetOf(blocks, 2), 100);
+  assert.equal(scroll.offsetOf(blocks, 7), 200);
+  assert.equal(scroll.offsetOf(blocks, 1), 50);
+  assert.equal(scroll.offsetOf(blocks, 30), 700);
+  assert.equal(scroll.lineAt(blocks, 200), 7);
+  assert.equal(scroll.lineAt(blocks, 900), 20);
+  for (const line of [0, 3, 12, 15]) assert.equal(scroll.lineAt(blocks, scroll.offsetOf(blocks, line)), line);
+});
+
+test("a scroll message from the page carries a whole source line", () => {
+  assert.equal(scrolledLine({ type: "scroll", line: 7.8 }), 7);
+  assert.equal(scrolledLine({ type: "scroll", line: -1 }), 0);
+  assert.equal(scrolledLine({ type: "scroll", line: "7" }), null);
+  assert.equal(scrolledLine({ type: "link", url: "x" }), null);
+  assert.deepEqual(scrollMessage(3), { type: "scroll", line: 3 });
+});
+
+const LONG = Array.from({ length: 60 }, (_, index) => `line ${index}`).join("\n");
+
+async function longPreview() {
+  const id = host.addDocument({ uri: "file:///w/long.md", text: LONG, language: "markdown" });
+  const window = host.openWindow({ documents: [id] });
+  await startPreviews();
+  await host.run(OPEN_PREVIEW);
+  const layout = host.composites()[0]!.layout.children[0]!;
+  assert.equal(layout.type, "web");
+  const view = (layout as { view: import("knot").ExtensionWebView }).view;
+  const scrolls = () => host.pagePosts(view).filter((message) => scrolledLine(message) !== null);
+  return { id, window, view, scrolls };
+}
+
+test("the page starts at the editor's top line and follows its scrolling", async () => {
+  const { scrolls } = await longPreview();
+  assert.deepEqual(scrolls(), [scrollMessage(0)]);
+  await host.scrollEditor(20);
+  assert.deepEqual(scrolls().at(-1), scrollMessage(20));
+});
+
+test("scrolling the page scrolls the editor without echoing back", async () => {
+  const { window, view, scrolls } = await longPreview();
+  await host.postFromPage(view, scrollMessage(30.4));
+  assert.equal(host.editorView(window).top, 30);
+  assert.equal(scrolls().length, 1);
+  await host.scrollEditor(10);
+  assert.deepEqual(scrolls().at(-1), scrollMessage(10));
+});
+
+test("the preview follows the last focused editor on its document", async () => {
+  const { id, view, scrolls } = await longPreview();
+  const other = host.openWindow({ documents: [id] });
+  await host.emit({ type: "presentationsChanged", window: (await windows.get(other))! });
+  await host.scrollEditor(25, other);
+  assert.deepEqual(scrolls().at(-1), scrollMessage(25));
+  await host.scrollEditor(5);
+  assert.deepEqual(scrolls().at(-1), scrollMessage(25));
+  await host.postFromPage(view, scrollMessage(40));
+  assert.equal(host.editorView(other).top, 40);
 });
