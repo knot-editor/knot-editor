@@ -80,19 +80,11 @@ Done: every web page gets the active theme as `--knot-<color-key>` variables
 and `color-scheme`, kept current across theme changes
 ([extension web views](../architecture/extension-host.md#extension-web-views)).
 
-### 4. Open a composite beside 🚧
+### 4. Open a composite beside ✅
 
-Deliverables: `beside: true` on `OpenCompositeOptions`; the stale “editor or
-tree” wording fixed.
-Validation: product tests in `src/app/product/tests/composite.rs` for an
-existing right pane, a new split, and a web-only layout.
-Review gate: `just check`; a Try: command opening a web-only composite beside.
-
-**Implementation context:** `src/app/extensions/host/composites.rs` (open,
-destination resolution); pane split logic behind `split.right` in
-`src/app/product/commands.rs` (`split`).
-
-**Model:** Sonnet.
+Done: `beside: true` on `OpenCompositeOptions` opens the tab in the pane right
+of the destination's pane, splitting it when there is none, and overrides
+`preview` ([composites](../extension-api/ui.md)).
 
 ### 5. Preview tab with live rendering
 
