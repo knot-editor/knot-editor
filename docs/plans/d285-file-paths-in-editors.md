@@ -81,7 +81,7 @@ file location under the caret (`EditorView::open_link_at_caret`); described in
 the [editor reference](../architecture/editor-and-languages.md). Externally, a
 path with several matches opens only the first.
 
-### 5. Vim `gf` and `gx`
+### 5. Vim `gf` and `gx` 🚧
 
 Deliverables: in normal mode, `gf` invokes `editor.open-link` and `gx`
 invokes `editor.open-link-externally`.

@@ -84,6 +84,8 @@ export type Command =
   | { readonly kind: "toggle-case"; readonly count: number }
   /** `J`, or with `spaces` false `gJ`, which keeps white space as it is. */
   | { readonly kind: "join"; readonly count: number; readonly spaces?: false }
+  /** `gf` (`external` false) and `gx`: open the file or URL under the caret in Knot or in the system's way. */
+  | { readonly kind: "open-link"; readonly external: boolean }
   /** `ga`: shows the character under the caret's code. */
   | { readonly kind: "show-character" }
   /** `]c` and `[c`: the commands that move to the next or previous change of a diff, or of a file against version control. */
@@ -358,6 +360,7 @@ export function feed(pending: Pending, key: string, visual = false): Fed {
       if (operator === null && !visual) {
         if (key === "i") return done({ kind: "insert", at: "gi", count: count ?? 1 });
         if (key === "a") return done({ kind: "show-character" });
+        if (key === "f" || key === "x") return done({ kind: "open-link", external: key === "x" });
         if (key === "p" || key === "P") {
           return done({ kind: "put", before: key === "P", register, count: count ?? 1, variant: "caret-after" });
         }

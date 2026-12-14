@@ -353,6 +353,9 @@ export async function run(state: State, command: Command, repeating = false) {
     case "show-character":
       await showCharacter(state);
       break;
+    case "open-link":
+      await commands.invoke(command.external ? "editor.open-link-externally" : "editor.open-link");
+      break;
     case "change":
       // A diff has its own hunks, from @knot/diff; elsewhere the changes are
       // @knot/vcs's. Without either the command is unavailable and nothing moves.

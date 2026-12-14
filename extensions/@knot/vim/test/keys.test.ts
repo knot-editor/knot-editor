@@ -230,6 +230,11 @@ test("z repositions the caret's line, or a counted line", () => {
   assert.equal(parse("d", "z", "z").command, null, "only fold motions follow an operator");
 });
 
+test("gf and gx open the link under the caret", () => {
+  assert.deepEqual(parse("g", "f").command, { kind: "open-link", external: false });
+  assert.deepEqual(parse("g", "x").command, { kind: "open-link", external: true });
+});
+
 test("z keys open, close, and create folds", () => {
   assert.deepEqual(parse("3", "z", "o").command, { kind: "fold", action: "open", count: 3 });
   assert.deepEqual(parse("z", "C").command, { kind: "fold", action: "close-all", count: null });
