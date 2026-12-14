@@ -270,17 +270,19 @@ export function createFileDiffs(deps: FileDiffDeps): FileDiffs {
     views() {
       return [...open.values()].flatMap(({ view, base }) => (view === null ? [] : [{ ...view, base }]));
     },
-    async toggleBase(repository, file) {
-      const key = keyOf(repository, file);
-      const shown = open.get(key);
-      if (shown === undefined) return;
-      try {
-        await switchTo(key, shown, shown.base === "index" ? "head" : "index");
-      } catch {
-        // The tab was closed.
-        open.delete(key);
-      }
-    },
+    // Queued, so it sees a diff whose opening is still in flight.
+    toggleBase: (repository, file) =>
+      queue(async () => {
+        const key = keyOf(repository, file);
+        const shown = open.get(key);
+        if (shown === undefined) return;
+        try {
+          await switchTo(key, shown, shown.base === "index" ? "head" : "index");
+        } catch {
+          // The tab was closed.
+          open.delete(key);
+        }
+      }),
     // A change that arrives while a diff opens reaches it.
     refresh: (repository) => queue(() => refreshNow(repository)),
     async [Symbol.asyncDispose]() {
