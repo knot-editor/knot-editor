@@ -61,31 +61,12 @@ the same history.
 
 ## Checkpoints
 
-### 1. History model 🚧
+### 1. History model ✅
 
-Scope decision: dedupe compares a caller-given key rather than a line, so
-the window can key entries by document and line; `JumpEntry` holds an
-`Open` anchor or a `Closed` file position.
-
-Deliverables: the per-window position history in `knot-model`: record, step
-with a count, same-line dedupe, the limit, the large-move rule as a function
-of old and new caret lines, and converting a closed document's entries to URI
-positions (dropping fileless ones).
-
-Validation: unit tests for each rule, including stepping back then recording,
-and entries whose text was deleted.
-
-Review gate: read the API and tests.
-
-**Implementation context:** add `crates/knot-model/src/workbench/jumps.rs`
-next to [recent.rs](../../crates/knot-model/src/workbench/recent.rs), which
-holds the recent-tab walk. Port the rules of Vim's
-[jumps.ts](../../extensions/@knot/vim/src/jumps.ts). Entries hold anchors
-from the buffer's `AnchoredRangeStore` (see
-[core and buffers](../architecture/core-and-buffers.md)); keep the type
-generic over the entry, or take a line-of callback, so tests need no buffer.
-
-**Model:** Opus — anchor lifetime across close and reopen.
+Done: `JumpHistory` and `JumpEntry` in
+[jumps.rs](../../crates/knot-model/src/workbench/jumps.rs). Dedupe compares
+a caller-given key rather than a line, so the window keys entries by
+document and line; an entry is an `Open` anchor or a `Closed` file position.
 
 ### 2. Tab switches and native Back and Forward
 
