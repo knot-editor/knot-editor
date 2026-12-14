@@ -13,7 +13,7 @@ Every item has the same shape:
 - **Description** says what is missing today and when it becomes worth doing,
   then what to build.
 
-The next unused ID is **D286**, and for bugs **B005**; take it for a new item and bump this line.
+The next unused ID is **D287**, and for bugs **B005**; take it for a new item and bump this line.
 
 Each section is ordered so that an item comes after the items it depends on,
 wherever the sections allow it. Items with no dependencies are ordered by
@@ -29,6 +29,7 @@ point.
 ## Next up
 
 - D285 — File paths in editors as links. 🚧
+- D286 — Back and forward across files.
 
 - D234 — Next hunk across files.
 - D232 — Multi-file diff view.
@@ -442,6 +443,18 @@ These build on [version control](architecture/version-control.md).
     modifier-click on a path in an editor opens that file at its position,
     resolving relative paths against the document's folder and the workspace
     folders. The [plan](plans/d285-file-paths-in-editors.md) holds the design.
+
+- **D286 — Back and forward across files**
+  - Depends on: none
+  - Description: Nothing records where a jump left from, so after following a
+    link, a definition, a search result, or a picker there is no way back:
+    Knot has no Back and Forward commands, and vim's `ctrl-o` and `ctrl-i`
+    step only through a jumplist the vim package keeps per editor. Record a
+    position history per window across documents, fed by jumps (opens at a
+    position, large caret moves, tab switches), with Back and Forward
+    commands bound by the presets (`cmd-[` and `cmd-]`, `ctrl--` and
+    `ctrl-shift--` in the VS Code preset), and make vim's jumplist step
+    through it so `ctrl-o` crosses files.
 
 - **D282 — Zed and Sublime keymap presets**
   - Depends on: none
