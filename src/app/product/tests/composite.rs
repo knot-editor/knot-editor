@@ -424,6 +424,24 @@ await commands.register("composite.open-leading-insertion", async () => {
     scrollLink: { first: "first", second: "second", map: [{ first: { start: 0, end: 0 }, second: { start: 0, end: 10 } }] },
   });
 });
+await commands.register("composite.open-growing", async () => {
+  const kind = await keyedKind();
+  const first = await buffers.create({ text: "" });
+  const second = await buffers.create({ text: hundred(0, 100) });
+  keyed = { first, second };
+  instance = await kind.open({
+    title: "Growing",
+    layout: { type: "row", children: [
+      { type: "editor", key: "first", buffer: first },
+      { type: "editor", key: "second", buffer: second },
+    ] },
+    scrollLink: { first: "first", second: "second", map: [{ first: { start: 0, end: 0 }, second: { start: 0, end: 100 } }] },
+  });
+});
+await commands.register("composite.grow-first", async () => {
+  await keyed.first.setText(hundred(0, 100));
+  await instance.update({ scrollLink: { first: "first", second: "second", map: [] } });
+});
 await commands.register("composite.link-map", async () => {
   await instance.update({ scrollLink: { first: "first", second: "second", map: [] } });
 });
@@ -2121,6 +2139,17 @@ fn a_new_map_brings_the_second_editor_in_line_with_the_first(cx: &mut TestAppCon
     );
     scroll_linked(&window, 1, 30., cx);
     assert_eq!(linked_scrolls(&window, cx), [30., 30.]);
+}
+
+#[gpui::test]
+fn a_side_that_grows_scrolls_with_the_new_map(cx: &mut TestAppContext) {
+    let (window, native_window, _, _) = window_with_extension(cx);
+    run(&window, native_window, "composite.open-growing", cx);
+    run(&window, native_window, "composite.grow-first", cx);
+    scroll_linked(&window, 1, 50., cx);
+    assert_eq!(linked_scrolls(&window, cx), [50., 50.]);
+    scroll_linked(&window, 0, 20., cx);
+    assert_eq!(linked_scrolls(&window, cx), [20., 20.]);
 }
 
 #[gpui::test]

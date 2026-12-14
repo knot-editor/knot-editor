@@ -58,6 +58,16 @@ await commands.register("probe.word", async () => {
     modified: { label: "Now", text: "a\nfoo baz\nc\n" },
   });
 });
+await commands.register("probe.new-file", async () => {
+  open = await (await diffs.client()).open({
+    original: { label: "Empty", text: "" },
+    modified: { label: "Working Copy", text: numbered(0, 100) + "edit\n" },
+  });
+});
+await commands.register("probe.staged-version", async () => {
+  await (await diffs.client()).setText({ id: open, side: "original", label: "Staged", text: numbered(0, 100), refold: true });
+  await (await diffs.client()).setText({ id: open, side: "staged", text: numbered(0, 100) });
+});
 await commands.register("probe.close", async () => {
   await (await diffs.client()).close(open);
 });
@@ -792,4 +802,19 @@ fn apply_to_right_is_unavailable_off_a_hunk_and_rejects_a_stale_diff(cx: &mut Te
         window.run_command("diff.applyToRight", cx),
         CommandOutcome::HandlerFailure { .. }
     ));
+}
+
+#[gpui::test]
+fn scrolling_follows_the_hunks_after_the_original_is_replaced(cx: &mut TestAppContext) {
+    let product = TestProduct::launch(packages(), cx);
+    let window = product.active_window(cx);
+    run(&window, "probe.new-file", cx);
+    wait_until(cx, |cx| !window.composite_links(cx).is_empty());
+    run(&window, "probe.staged-version", cx);
+    advance(cx, super::DEBOUNCE);
+    wait_until_eq(cx, |cx| window.composite_links(cx).len(), 1);
+    window.scroll_composite_editor(1, 50., cx);
+    assert_eq!(window.composite_editors(cx)[0].scroll_line, 50.);
+    window.scroll_composite_editor(0, 20., cx);
+    assert_eq!(window.composite_editors(cx)[1].scroll_line, 20.);
 }
