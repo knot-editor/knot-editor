@@ -28,7 +28,6 @@ point.
 
 ## Next up
 
-- D271 — Markdown preview.
 - D042 — Terminal links to files, such as compiler errors.
 - D166 — Guided personal configuration.
 - D131 — Richer language editing data.
@@ -470,14 +469,6 @@ These build on [version control](architecture/version-control.md).
     ignored, and whether Markdown text and plain text files are checked in
     full. The bundled queries omit `@spell` today, so adding it is part of
     the item.
-
-- **D271 — Markdown preview** 🚧
-  - Depends on: none
-  - Description: Markdown files have no rendered preview. Add one to
-    `@knot/language-markdown` on the web view, updated as the buffer changes,
-    with Mermaid diagrams, raw HTML, local and remote images, links that open
-    files or the system browser, and scrolling kept in step with the source.
-    The [plan](plans/d271-markdown-preview.md) holds the design.
 
 - **D135 — Reindent pasted text**
   - Depends on: none

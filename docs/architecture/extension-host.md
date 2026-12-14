@@ -536,3 +536,12 @@ color key as `--knot-<key>` (dots as dashes) and `color-scheme` on the root
 element, and runs after the bridge in each document and again on a theme change.
 `remote: true` adds `https:` to the policy and needs the `network`
 entitlement; without it `create` rejects with `EntitlementNotDeclared`.
+
+The bundled Markdown package's preview (`@knot/language-markdown`,
+`src/preview.ts`) is a composite holding one web view, with at most one per
+document. The package posts the buffer text on each change and the page renders
+it in the web view (markdown-it, DOMPurify, and Mermaid vendored under
+`assets/vendor`). The page and the last focused editor on the document follow
+each other's scroll by fractional source line. When the document closes the
+preview keeps its last text and follows the file again once it reopens.
+Previews are not restored after a restart.
