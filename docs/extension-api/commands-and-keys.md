@@ -42,8 +42,9 @@ for motions: rows and the viewport, display cells, and folds.
 `fold(range, { hidden: true })` hides every line of the range behind one row
 with buttons that reveal lines (`editor.foldRevealLines` at a time), and a
 handle's `onDidChangeFolds` reports the folds, collapsed and hidden, after any
-change. `scrollTo(row)` puts a row at the top, and `onDidChangeViewport`
-reports the viewport after a layout changes it.
+change. `scrollTo(row)` puts a row, which may be fractional, at the top, and
+`onDidChangeViewport` reports the viewport, with the fractional `top` row,
+after a layout changes it.
 
 ```js
 await commands.register("example.go-to-start", async ({ editor, buffer }) => {

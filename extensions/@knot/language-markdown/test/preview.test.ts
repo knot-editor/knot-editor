@@ -167,8 +167,8 @@ test("lines and offsets map through the blocks around them", () => {
   for (const line of [0, 3, 12, 15]) assert.equal(scroll.lineAt(blocks, scroll.offsetOf(blocks, line)), line);
 });
 
-test("a scroll message from the page carries a whole source line", () => {
-  assert.equal(scrolledLine({ type: "scroll", line: 7.8 }), 7);
+test("a scroll message from the page carries a fractional source line", () => {
+  assert.equal(scrolledLine({ type: "scroll", line: 7.8 }), 7.8);
   assert.equal(scrolledLine({ type: "scroll", line: -1 }), 0);
   assert.equal(scrolledLine({ type: "scroll", line: "7" }), null);
   assert.equal(scrolledLine({ type: "link", url: "x" }), null);
@@ -194,12 +194,17 @@ test("the page starts at the editor's top line and follows its scrolling", async
   assert.deepEqual(scrolls(), [scrollMessage(0)]);
   await host.scrollEditor(20);
   assert.deepEqual(scrolls().at(-1), scrollMessage(20));
+  await host.scrollEditor(20.25);
+  assert.deepEqual(scrolls().at(-1), scrollMessage(20.25));
 });
 
 test("scrolling the page scrolls the editor without echoing back", async () => {
   const { window, view, scrolls } = await longPreview();
   await host.postFromPage(view, scrollMessage(30.4));
-  assert.equal(host.editorView(window).top, 30);
+  assert.equal(host.editorView(window).top, 30.4);
+  assert.equal(scrolls().length, 1);
+  await host.postFromPage(view, scrollMessage(30.5));
+  assert.equal(host.editorView(window).top, 30.5);
   assert.equal(scrolls().length, 1);
   await host.scrollEditor(10);
   assert.deepEqual(scrolls().at(-1), scrollMessage(10));

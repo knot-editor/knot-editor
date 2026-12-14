@@ -583,9 +583,9 @@ impl Editor {
         cx.notify();
     }
 
-    /// Put document row `row` at the top without moving the caret; the
-    /// scroll stays within the text.
-    pub(crate) fn scroll_to_row(&mut self, row: usize, cx: &mut Context<Self>) {
+    /// Put document row `row`, which may be fractional, at the top without
+    /// moving the caret; the scroll stays within the text.
+    pub(crate) fn scroll_to_row(&mut self, row: f32, cx: &mut Context<Self>) {
         self.state.scroll_to_row(row);
         cx.notify();
     }

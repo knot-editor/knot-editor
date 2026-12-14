@@ -1046,7 +1046,7 @@ function editorFor(authority: Native) {
     },
     async viewport() {
       const value = await request("editorViewport", authority);
-      return Object.freeze({ first: value.first, rows: value.rows });
+      return Object.freeze({ first: value.first, rows: value.rows, top: value.top });
     },
     async rowAt(row: unknown) {
       if (!isNonNegativeInteger(row)) throw new TypeError("row must be a non-negative safe integer");
@@ -1090,7 +1090,9 @@ function editorFor(authority: Native) {
       await request("editorScrollBy", authority, rows);
     },
     async scrollTo(row: unknown) {
-      if (!isNonNegativeInteger(row)) throw new TypeError("row must be a non-negative safe integer");
+      if (typeof row !== "number" || !Number.isFinite(row) || row < 0) {
+        throw new TypeError("row must be a non-negative finite number");
+      }
       await request("editorScrollTo", authority, row);
     },
     async setKeyContext(name: unknown, active: unknown) {
@@ -1435,7 +1437,7 @@ async function dispatchViewport(authority: Native, entry: EditorEntry) {
   // Acknowledge first, so changes during the listeners queue one more turn.
   const viewport = await request("acknowledgeEditorViewport", authority);
   if (viewport === null) return;
-  const event = Object.freeze({ first: viewport.first, rows: viewport.rows });
+  const event = Object.freeze({ first: viewport.first, rows: viewport.rows, top: viewport.top });
   const results = await Promise.allSettled([...entry.viewportListeners].map((listener) => listener(event)));
   const failure = results.find((result) => result.status === "rejected");
   if (failure) throw failure.reason;

@@ -123,7 +123,7 @@ side ignoring the scroll it caused. The fake host records page posts and posts
 from the page. Whole rows make the sync step visibly; checkpoint 9 makes it
 continuous.
 
-### 9. Fractional editor scroll
+### 9. Fractional editor scroll 🚧
 
 Deliverables: `Viewport` gains a fractional `top` row, `onDidChangeViewport`
 fires on any change of it (coalesced per frame), and `scrollTo` accepts a

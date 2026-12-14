@@ -405,9 +405,9 @@ fn top_and_bottom_reveals_scroll_and_scrolling_leaves_the_caret() {
     assert_eq!(editor.scroll_top, 91.);
 
     // Scrolling to a row puts it at the top within the text, caret unmoved.
-    editor.scroll_to_row(20);
+    editor.scroll_to_row(20.);
     assert_eq!(editor.scroll_top, 20.);
-    editor.scroll_to_row(1000);
+    editor.scroll_to_row(1000.);
     assert_eq!(editor.scroll_top, 91.);
     assert_eq!(editor.selection(buffer), (line_100, line_100));
     assert!(!editor.reveal_caret);
@@ -424,6 +424,11 @@ fn laid_out_viewport_changes_report_once_per_change() {
     assert!(editor.note_laid_out_viewport());
     editor.lay_out(20., true);
     assert!(editor.note_laid_out_viewport(), "a resize changes the rows");
+    editor.scroll_by(0.25, 0., 0.);
+    assert!(
+        editor.note_laid_out_viewport(),
+        "a fraction of a row reports"
+    );
     editor.scroll_by(0.25, 0., 0.);
     editor.scroll_by(-0.25, 0., 0.);
     assert!(

@@ -2261,11 +2261,13 @@ declare module "knot" {
     create(options?: CreateBufferOptions): Promise<ExtensionBuffer>;
   }>;
   /**
-   * The 0-based first row wholly inside an editor's viewport and how many rows
-   * are. A row is one screen line of a possibly wrapped line, so without soft
-   * wrap rows and buffer lines coincide.
+   * The 0-based first row wholly inside an editor's viewport, how many rows
+   * are, and `top`, the fractional row at the viewport's top edge (12.25 when
+   * a quarter of row 12 is scrolled out). A row is one screen line of a
+   * possibly wrapped line, so without soft wrap rows and buffer lines
+   * coincide.
    */
-  export type Viewport = Readonly<{ first: number; rows: number }>;
+  export type Viewport = Readonly<{ first: number; rows: number; top: number }>;
   /** Where a document row starts: its 0-based buffer line and UTF-8 byte column. */
   export type RowStart = Readonly<{ line: number; column: number }>;
   /**
@@ -2533,9 +2535,10 @@ declare module "knot" {
     /**
      * Put the document row `row` at the top of the viewport, as far as the
      * text allows, without moving or revealing the caret. Rows count as
-     * `viewport` does.
+     * `viewport` does, and a fractional row scrolls as `viewport().top`
+     * reports.
      * @throws HostError with InvalidTarget or Cancelled; TypeError for a row
-     * that is not a non-negative safe integer.
+     * that is not a non-negative finite number.
      */
     scrollTo(row: number): Promise<void>;
     /**
@@ -4371,8 +4374,8 @@ declare module "knot" {
      */
     onDidChangeFolds(listener: (folds: readonly Fold[]) => void | Promise<void>): Promise<Disposable>;
     /**
-     * Runs after a layout of the view changes the viewport's first row or
-     * row count, by a scroll, a resize, a fold, or an edit, with the viewport
+     * Runs after a layout of the view changes the viewport, its `top`
+     * included, by a scroll, a resize, a fold, or an edit, with the viewport
      * as `viewport` reports it when the listener turn starts. Notifications
      * coalesce as `onDidChangeSelection`'s do. Resolves once the editor is
      * being followed; changes before then are not reported.

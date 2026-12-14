@@ -1822,11 +1822,14 @@ async function notifyFolds(tab: FakeTab) {
 /** The viewport of `tab`; the fake does not wrap, so rows are lines. */
 function tabViewport(tab: FakeTab): Knot.Viewport {
   const count = lineRanges(document(tab.document).text).length;
-  const first = Math.min(tab.view.top, count - 1);
-  return { first, rows: Math.max(1, Math.min(first + tab.viewportLines, count) - first) };
+  const top = tab.view.top;
+  const first = Math.min(Math.ceil(top), count - 1);
+  const end = Math.min(Math.floor(top + tab.viewportLines), count);
+  return { first, rows: Math.max(1, end - first), top };
 }
 
-/** Moves `tab`'s top line and runs its viewport listeners when it changed. */
+/** Moves `tab`'s top line, which may be fractional, and runs its viewport
+ * listeners when it changed. */
 async function scrollTab(tab: FakeTab, top: number) {
   const before = tab.view.top;
   tab.view = { ...tab.view, top: clampTop(tab, top) };
@@ -1835,7 +1838,8 @@ async function scrollTab(tab: FakeTab, top: number) {
   for (const listener of [...tab.viewportListeners]) await listener(viewport);
 }
 
-/** Scrolls the window's selected editor so `line` is at the top, as the user does. */
+/** Scrolls the window's selected editor so `line`, which may be fractional,
+ * is at the top, as the user does. */
 export async function scrollEditor(line: number, window: Knot.WindowTarget = state.windows[0]!.target) {
   await scrollTab(selectedTab(window), line);
 }
@@ -2014,7 +2018,9 @@ function editor(tab: FakeTab): Knot.Editor {
     },
     viewport: async () => tabViewport(live()),
     rowAt: async (row) => {
-      if (!Number.isSafeInteger(row) || row < 0) throw new TypeError("row must be a non-negative safe integer");
+      if (typeof row !== "number" || !Number.isFinite(row) || row < 0) {
+        throw new TypeError("row must be a non-negative finite number");
+      }
       return { line: Math.min(row, lineRanges(document(live().document).text).length - 1), column: 0 };
     },
     rowOf: async (line, column) => {
@@ -2053,7 +2059,9 @@ function editor(tab: FakeTab): Knot.Editor {
       await scrollTab(tab, tab.view.top + rows);
     },
     scrollTo: async (row) => {
-      if (!Number.isSafeInteger(row) || row < 0) throw new TypeError("row must be a non-negative safe integer");
+      if (typeof row !== "number" || !Number.isFinite(row) || row < 0) {
+        throw new TypeError("row must be a non-negative finite number");
+      }
       await scrollTab(live(), row);
     },
     // Display cells come from the native editor's measure, which the fake does

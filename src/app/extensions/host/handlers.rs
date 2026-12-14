@@ -5363,11 +5363,24 @@ pub(crate) async fn acknowledge_editor_zones(
     })
 }
 
-/// The first row wholly inside an editor's viewport and the rows that are.
+/// The first row wholly inside an editor's viewport, the rows that are, and
+/// the fractional row at its top edge.
 #[derive(Clone, Copy, Debug, PartialEq, serde::Serialize)]
 pub(crate) struct Viewport {
     pub first: usize,
     pub rows: usize,
+    pub top: f32,
+}
+
+impl Viewport {
+    pub(crate) fn of(editor: &crate::app::editor::Editor) -> Self {
+        let (first, rows) = editor.viewport();
+        Self {
+            first,
+            rows,
+            top: editor.scroll_top(),
+        }
+    }
 }
 impl HostSuccess for Viewport {
     fn encode(self) -> Result<EncodedValue, DecodeError> {
@@ -5384,8 +5397,7 @@ pub(crate) async fn editor_viewport(
     let request = context.request;
     context.foreground(|host, cx| {
         let editor = host.contextual_editor(&request, arguments.authority, cx)?;
-        let (first, rows) = editor.read(cx).viewport();
-        Ok(Viewport { first, rows })
+        Ok(Viewport::of(editor.read(cx)))
     })?
 }
 
@@ -5424,18 +5436,20 @@ pub(crate) async fn editor_scroll_by(
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct ScrollToArguments {
     pub authority: EditorAuthority,
-    pub row: u64,
+    pub row: f64,
 }
 impl HostArguments for ScrollToArguments {
     fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        Ok(Self {
-            authority: EditorAuthority::decode(reader, 2)?,
-            row: reader.integer(3)?,
-        })
+        let authority = EditorAuthority::decode(reader, 2)?;
+        let knot_protocol::CommandArgumentValue::Number(row) = reader.command_arguments(3)? else {
+            return Err(DecodeError::Type("scroll row must be a number"));
+        };
+        Ok(Self { authority, row })
     }
 }
 
-/// Put a row of the captured editor at the top without moving its caret.
+/// Put a fractional row of the captured editor at the top without moving its
+/// caret.
 #[host_operation("editorScrollTo")]
 pub(crate) async fn editor_scroll_to(
     context: HostContext,
@@ -5444,7 +5458,7 @@ pub(crate) async fn editor_scroll_to(
     let request = context.request;
     context.foreground(|host, cx| {
         let editor = host.contextual_editor(&request, arguments.authority, cx)?;
-        let row = usize::try_from(arguments.row).unwrap_or(usize::MAX);
+        let row = arguments.row as f32;
         editor.update(cx, |editor, cx| editor.scroll_to_row(row, cx));
         Ok(())
     })?

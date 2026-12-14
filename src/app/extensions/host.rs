@@ -2904,7 +2904,7 @@ impl ProductExtensionHost {
     }
 
     /// Start notifying the handle's owner when a layout changes its editor's
-    /// viewport. Idempotent.
+    /// viewport or scroll. Idempotent.
     pub(super) fn watch_editor_viewport(
         &mut self,
         request: &knot_protocol::RequestContext,
@@ -2965,8 +2965,7 @@ impl ProductExtensionHost {
             .get_mut(&id)
             .filter(|handle| handle.owner == owner)?;
         handle.viewport.as_mut()?.pending = false;
-        let (first, rows) = handle.view.editor(cx)?.read(cx).viewport();
-        Some(handlers::Viewport { first, rows })
+        Some(handlers::Viewport::of(handle.view.editor(cx)?.read(cx)))
     }
 
     /// Notify `owner` when `buffer`'s symbols may have changed: when its text

@@ -245,14 +245,14 @@ test("an editor handle reports the viewport, maps rows, and scrolls without movi
   const window = host.openWindow({ documents: [document] });
   host.setViewportLines(10, window);
   const editor = await workbench.editor(host.viewTarget(window, 0));
-  assert.deepEqual(await editor.viewport(), { first: 0, rows: 10 });
+  assert.deepEqual(await editor.viewport(), { first: 0, rows: 10, top: 0 });
   await editor.scrollBy(4);
-  assert.deepEqual(await editor.viewport(), { first: 4, rows: 10 });
+  assert.deepEqual(await editor.viewport(), { first: 4, rows: 10, top: 4 });
   assert.deepEqual(await editor.selection(), { anchor: 0, caret: 0 });
   await editor.scrollBy(-100);
-  assert.deepEqual(await editor.viewport(), { first: 0, rows: 10 });
+  assert.deepEqual(await editor.viewport(), { first: 0, rows: 10, top: 0 });
   await editor.scrollBy(100);
-  assert.deepEqual(await editor.viewport(), { first: 21, rows: 10 });
+  assert.deepEqual(await editor.viewport(), { first: 21, rows: 10, top: 21 });
   await assert.rejects(editor.scrollBy(1.5), TypeError);
   // The fake does not wrap, so a row is a line.
   assert.deepEqual(await editor.rowAt(4), { line: 4, column: 0 });
@@ -277,9 +277,13 @@ test("an editor handle scrolls to a row and reports viewport changes", async () 
   assert.deepEqual(seen, [12, 3, 21]);
   assert.deepEqual(await editor.selection(), { anchor: 0, caret: 0 });
   await assert.rejects(editor.scrollTo(-1), TypeError);
+  // A fractional row leaves part of the row above the top.
+  await editor.scrollTo(4.5);
+  assert.deepEqual(seen, [12, 3, 21, 5]);
+  assert.deepEqual(await editor.viewport(), { first: 5, rows: 9, top: 4.5 });
   await listener[Symbol.asyncDispose]();
   await editor.scrollTo(0);
-  assert.deepEqual(seen, [12, 3, 21]);
+  assert.deepEqual(seen, [12, 3, 21, 5]);
 });
 
 test("an editor handle folds and unfolds line ranges", async () => {
@@ -320,17 +324,17 @@ test("reveal top and bottom put the caret's line at that edge of the viewport", 
   const lineStart = (line: number) => text.split("\n").slice(0, line).join("\n").length + (line > 0 ? 1 : 0);
   const caret = lineStart(7);
   await editor.setSelection({ anchor: caret, caret }, { reveal: "bottom" });
-  assert.deepEqual(await editor.viewport(), { first: 0, rows: 10 });
+  assert.deepEqual(await editor.viewport(), { first: 0, rows: 10, top: 0 });
   const far = lineStart(15);
   await editor.setSelection({ anchor: far, caret: far }, { reveal: "bottom" });
-  assert.deepEqual(await editor.viewport(), { first: 6, rows: 10 });
+  assert.deepEqual(await editor.viewport(), { first: 6, rows: 10, top: 6 });
   await editor.setSelection({ anchor: far, caret: far }, { reveal: "top" });
-  assert.deepEqual(await editor.viewport(), { first: 15, rows: 10 });
+  assert.deepEqual(await editor.viewport(), { first: 15, rows: 10, top: 15 });
   await editor.setSelection({ anchor: far, caret: far }, { reveal: "always-center" });
-  assert.deepEqual(await editor.viewport(), { first: 10, rows: 10 });
+  assert.deepEqual(await editor.viewport(), { first: 10, rows: 10, top: 10 });
   const end = text.length;
   await editor.setSelection({ anchor: end, caret: end }, { reveal: "top" });
-  assert.deepEqual(await editor.viewport(), { first: 21, rows: 10 });
+  assert.deepEqual(await editor.viewport(), { first: 21, rows: 10, top: 21 });
 });
 
 test("marks follow edits and end when their text is deleted or they are disposed", async () => {

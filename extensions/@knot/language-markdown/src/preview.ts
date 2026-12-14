@@ -43,13 +43,25 @@ export function scrollMessage(line: number): JsonValue {
   return { type: "scroll", line };
 }
 
-/** The source line a `scroll` message from the page puts at the top, as a
- * whole line; null for any other message. */
+/** The fractional source line a `scroll` message from the page puts at the
+ * top; null for any other message. */
 export function scrolledLine(message: JsonValue): number | null {
   if (typeof message !== "object" || message === null || Array.isArray(message)) return null;
   const { type, line } = message as { readonly [key: string]: JsonValue };
   if (type !== "scroll" || typeof line !== "number" || !Number.isFinite(line)) return null;
-  return Math.max(0, Math.floor(line));
+  return Math.max(0, line);
+}
+
+/** How far apart two rows may be and still count as the same scroll: the
+ * editor keeps its scroll in single precision. */
+const SAME_ROW = 1e-3;
+
+/** The rows buffer line `line` spans in `editor`: from its first row to the
+ * next line's, at least one past the last line and none for a folded line. */
+async function lineRows(editor: EditorHandle, line: number, lines: number): Promise<{ start: number; end: number }> {
+  const start = await editor.rowOf(line, 0);
+  const end = line + 1 < lines ? await editor.rowOf(line + 1, 0) : start + 1;
+  return { start, end: Math.max(start, end) };
 }
 
 /** What a link the page reports leads to: `http:`, `https:`, and `mailto:`
@@ -78,8 +90,8 @@ type Source = {
   target: ViewNodeTarget;
   editor: EditorHandle;
   viewport: Disposable | null;
-  /** The row the preview scrolled the editor to, whose viewport change is
-   * not sent back to the page. */
+  /** The fractional row the preview scrolled the editor to, whose viewport
+   * change is not sent back to the page. */
   expected: number | null;
 };
 
@@ -155,23 +167,27 @@ export async function startPreviews(): Promise<AsyncDisposable> {
     await quietly(source.editor[Symbol.asyncDispose]());
   }
 
-  /** Sends the line at the top of the source editor to the page. */
+  /** Sends the fractional line at the top of the source editor to the page. */
   async function toPage(preview: Preview, source: Source, viewport: Viewport) {
     const expected = source.expected;
     source.expected = null;
-    if (viewport.first === expected) return;
-    const { line } = await source.editor.rowAt(viewport.first);
+    if (expected !== null && Math.abs(viewport.top - expected) < SAME_ROW) return;
+    const { line } = await source.editor.rowAt(Math.floor(viewport.top));
+    const { start, end } = await lineRows(source.editor, line, await preview.document.buffer.lineCount());
     if (preview.source !== source) return;
-    await preview.view.post(scrollMessage(line));
+    const fraction = end > start ? Math.min(1, Math.max(0, (viewport.top - start) / (end - start))) : 0;
+    await preview.view.post(scrollMessage(line + fraction));
   }
 
-  /** Scrolls the source editor to the line the page has at its top. */
+  /** Scrolls the source editor to the fractional line the page has at its top. */
   async function fromPage(preview: Preview, line: number) {
     const source = preview.source;
     if (source === null) return;
     const lines = await preview.document.buffer.lineCount();
-    const row = await source.editor.rowOf(Math.min(line, lines - 1), 0);
-    if ((await source.editor.viewport()).first === row) return;
+    const whole = Math.min(Math.floor(line), lines - 1);
+    const { start, end } = await lineRows(source.editor, whole, lines);
+    const row = start + Math.min(1, line - whole) * (end - start);
+    if (Math.abs((await source.editor.viewport()).top - row) < SAME_ROW) return;
     source.expected = row;
     await source.editor.scrollTo(row);
   }
