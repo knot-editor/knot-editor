@@ -162,7 +162,7 @@ fn back_and_forward_step_through_tab_switches(cx: &mut TestAppContext) {
     open(&window, "a.txt", false, cx);
     go_to(&window, 5, cx);
     open(&window, "b.txt", false, cx);
-    go_to(&window, 12, cx);
+    go_to(&window, 8, cx);
     activate(&window, "a.txt", cx);
     assert_eq!(position(&window, cx), at("a.txt", 5));
 
@@ -170,13 +170,13 @@ fn back_and_forward_step_through_tab_switches(cx: &mut TestAppContext) {
         step(&window, native_window, -1, cx),
         CommandOutcome::Completed
     );
-    assert_eq!(position(&window, cx), at("b.txt", 12));
+    assert_eq!(position(&window, cx), at("b.txt", 8));
     // Nothing is older: the untitled document was empty.
     assert_eq!(
         step(&window, native_window, -1, cx),
         CommandOutcome::Unavailable
     );
-    assert_eq!(position(&window, cx), at("b.txt", 12));
+    assert_eq!(position(&window, cx), at("b.txt", 8));
 
     assert_eq!(
         step(&window, native_window, 1, cx),
@@ -208,9 +208,9 @@ fn back_reopens_a_closed_file_at_its_position(cx: &mut TestAppContext) {
     open(&window, "a.txt", false, cx);
     go_to(&window, 5, cx);
     open(&window, "b.txt", false, cx);
-    go_to(&window, 12, cx);
+    go_to(&window, 8, cx);
     close(&window, native_window, "a.txt", cx);
-    assert_eq!(position(&window, cx), at("b.txt", 12));
+    assert_eq!(position(&window, cx), at("b.txt", 8));
 
     assert_eq!(
         step(&window, native_window, -1, cx),
@@ -233,7 +233,7 @@ fn back_reopens_a_closed_file_at_its_position(cx: &mut TestAppContext) {
         step(&window, native_window, 1, cx),
         CommandOutcome::Completed
     );
-    assert_eq!(position(&window, cx), at("b.txt", 12));
+    assert_eq!(position(&window, cx), at("b.txt", 8));
 }
 
 #[gpui::test]
@@ -253,4 +253,54 @@ fn a_count_steps_several_entries(cx: &mut TestAppContext) {
         CommandOutcome::Completed
     );
     assert_eq!(position(&window, cx), at("c.txt", 9));
+}
+
+/// Whether Back has an entry; when it does, it is taken.
+fn back_returns(
+    window: &Entity<KnotWindow>,
+    native_window: gpui::AnyWindowHandle,
+    cx: &mut TestAppContext,
+) -> bool {
+    step(window, native_window, -1, cx) == CommandOutcome::Completed
+}
+
+#[gpui::test]
+fn a_large_caret_move_records_and_a_small_one_does_not(cx: &mut TestAppContext) {
+    let (window, native_window) = jump_window(cx);
+    open(&window, "a.txt", false, cx);
+    go_to(&window, 10, cx);
+    assert!(!back_returns(&window, native_window, cx));
+
+    go_to(&window, 25, cx);
+    assert_eq!(position(&window, cx), at("a.txt", 25));
+    assert!(back_returns(&window, native_window, cx));
+    assert_eq!(position(&window, cx), at("a.txt", 10));
+}
+
+#[gpui::test]
+fn an_edit_moving_the_caret_far_records_nothing(cx: &mut TestAppContext) {
+    let (window, native_window) = jump_window(cx);
+    open(&window, "a.txt", false, cx);
+    let editor = focused_editor(&window, cx);
+    editor.update(cx, |editor, cx| {
+        editor.type_text(None, &"x\n".repeat(15), cx);
+    });
+    settle(cx);
+    assert!(position(&window, cx).1 >= 15);
+    assert!(!back_returns(&window, native_window, cx));
+}
+
+#[gpui::test]
+fn jump_commands_record_whatever_the_distance(cx: &mut TestAppContext) {
+    let (window, native_window) = jump_window(cx);
+    open(&window, "a.txt", false, cx);
+    go_to(&window, 28, cx);
+    let editor = focused_editor(&window, cx);
+    editor.update(cx, |editor, cx| {
+        editor.execute_editing_command("editor.move-document-end", cx)
+    });
+    settle(cx);
+    assert_ne!(position(&window, cx), at("a.txt", 28));
+    assert!(back_returns(&window, native_window, cx));
+    assert_eq!(position(&window, cx), at("a.txt", 28));
 }

@@ -77,7 +77,7 @@ new editor without recording, and a tab replaced in place (a preview) loses
 its position until checkpoint 5 records opens at a position. Empty documents
 record nothing.
 
-### 3. Large caret moves and native jump commands
+### 3. Large caret moves and native jump commands 🚧
 
 Deliverables: the editor records caret moves over 10 lines that no edit
 caused, and the native jump commands record; the editor architecture
@@ -94,6 +94,9 @@ down, then Back after each.
 [editor/editing.rs](../../crates/knot-model/src/editor/editing.rs); jump
 commands are named in
 [editor/commands.rs](../../crates/knot-model/src/editor/commands.rs).
+
+Scope notes: Open Link and Go to Line record through opens and
+`setSelection` (checkpoints 5 and 6), not natively.
 
 **Model:** Sonnet.
 

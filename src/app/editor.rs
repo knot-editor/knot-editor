@@ -122,6 +122,18 @@ pub(crate) struct Scrolled;
 
 impl EventEmitter<Scrolled> for Editor {}
 
+/// A caret move that history should be able to undo: a move without an edit
+/// of more than [`LARGE_MOVE_LINES`] lines, or an explicit jump. `from` is the
+/// byte offset the caret left.
+pub(crate) struct CaretJumped {
+    pub from: usize,
+}
+
+impl EventEmitter<CaretJumped> for Editor {}
+
+/// Lines a caret move must exceed to count as a jump.
+const LARGE_MOVE_LINES: usize = 10;
+
 /// A layout changed the first row or row count of the editor's viewport.
 pub(crate) struct ViewportChanged;
 
@@ -141,6 +153,10 @@ pub struct Editor {
     /// Counts the text typed into this editor, so a completion scheduled
     /// after typing can tell that more typing followed.
     typing_generation: u64,
+    /// Set while a caret move is a jump whatever its distance.
+    explicit_jump: bool,
+    /// Set while caret moves are not announced as jumps.
+    quiet: bool,
     /// The text field behind each field of the open bars.
     bar_inputs: Vec<bars::BarInput>,
     /// The view behind each open popover.
@@ -257,6 +273,8 @@ impl Editor {
             completion_tasks: Vec::new(),
             completion_origin: None,
             typing_generation: 0,
+            explicit_jump: false,
+            quiet: false,
             bar_inputs: Vec::new(),
             popover_views: Vec::new(),
             content_focus: None,
@@ -293,6 +311,36 @@ impl Editor {
 
     pub(crate) fn model(&self) -> &Entity<Buffer> {
         &self.model
+    }
+
+    /// Run a caret-moving `operation`, announcing [`CaretJumped`] when it
+    /// moved the caret without editing, far or as an explicit jump.
+    fn update_caret<R>(
+        &mut self,
+        cx: &mut Context<Self>,
+        operation: impl FnOnce(&mut EditorState, &mut BufferModel) -> R,
+    ) -> R {
+        let (revision, from) = (self.model.read(cx).revision(), self.selection(cx).1);
+        let result = self.update_state(cx, operation);
+        let buffer = self.model.read(cx);
+        let to = self.state.selection(buffer).1;
+        if !self.quiet && buffer.revision() == revision && to != from {
+            let lines = buffer
+                .line_of_offset(from)
+                .abs_diff(buffer.line_of_offset(to));
+            if self.explicit_jump || lines > LARGE_MOVE_LINES {
+                cx.emit(CaretJumped { from });
+            }
+        }
+        result
+    }
+
+    /// Place the caret at `offset` without announcing a jump, as arriving
+    /// through history does.
+    pub(crate) fn arrive_at(&mut self, offset: u64, cx: &mut Context<Self>) {
+        self.quiet = true;
+        self.set_selection_checked(offset, offset, Reveal::Center, cx);
+        self.quiet = false;
     }
 
     /// Run `operation` on the state against the buffer with freshly resolved
@@ -523,7 +571,7 @@ impl Editor {
         reveal: Reveal,
         cx: &mut Context<Self>,
     ) {
-        self.update_state(cx, |editor, buffer| {
+        self.update_caret(cx, |editor, buffer| {
             editor.set_selection(anchor, caret, reveal, buffer)
         });
     }
@@ -536,7 +584,7 @@ impl Editor {
         column: Option<usize>,
         cx: &mut Context<Self>,
     ) {
-        self.update_state(cx, |editor, buffer| {
+        self.update_caret(cx, |editor, buffer| {
             editor.set_caret_at_line_column(line, column, Reveal::Center, buffer)
         });
     }
@@ -550,7 +598,7 @@ impl Editor {
         reveal: Reveal,
         cx: &mut Context<Self>,
     ) -> bool {
-        self.update_state(cx, |editor, buffer| {
+        self.update_caret(cx, |editor, buffer| {
             editor.set_selection_checked(anchor, caret, reveal, buffer)
         })
     }
@@ -563,7 +611,7 @@ impl Editor {
         caret: (usize, usize),
         cx: &mut Context<Self>,
     ) {
-        self.update_state(cx, |editor, buffer| {
+        self.update_caret(cx, |editor, buffer| {
             editor.select_from(anchor, caret, buffer)
         });
     }
@@ -634,9 +682,19 @@ impl Editor {
             self.update_state(cx, |editor, buffer| editor.paste(text.as_deref(), buffer));
             return true;
         }
-        self.update_state(cx, |editor, buffer| {
+        self.explicit_jump = matches!(
+            command,
+            commands::MOVE_DOCUMENT_START_COMMAND
+                | commands::MOVE_DOCUMENT_END_COMMAND
+                | commands::SELECT_DOCUMENT_START_COMMAND
+                | commands::SELECT_DOCUMENT_END_COMMAND
+                | commands::JUMP_TO_MATCHING_BRACKET_COMMAND
+        );
+        let executed = self.update_caret(cx, |editor, buffer| {
             editor.execute_editing_command(command, buffer)
-        })
+        });
+        self.explicit_jump = false;
+        executed
     }
 
     /// The request for pasting `text` over `range`, default the selection;

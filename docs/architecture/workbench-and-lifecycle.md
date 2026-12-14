@@ -392,7 +392,10 @@ Each window keeps a jump history (`workbench::jumps`) across documents, held
 apart from the window so a closing document can reach every window's. When
 focus moves from one center editor to another, the window records the caret
 the previous one was left at; an open that keeps focus where it was records
-nothing. An entry anchors its caret in the document's text, and when the
+nothing. The followed editor also announces caret moves (`CaretJumped`): a
+move of more than 10 lines without an edit, and the document start and end
+and matching-bracket commands whatever the distance; the window records the
+position the caret left. An entry anchors its caret in the document's text, and when the
 document closes it becomes the file's line and column, or is dropped without
 a file. Back and Forward (`workbench.back`, `workbench.forward`, with an
 optional count) step through the entries, presenting the document or

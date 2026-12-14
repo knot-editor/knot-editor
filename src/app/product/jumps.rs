@@ -7,12 +7,11 @@
 //! the document closes, so Back reopens the file there.
 
 use super::*;
-use crate::app::editor::Editor;
+use crate::app::editor::{CaretJumped, Editor};
 use crate::app::model::Buffer;
 use crate::app::resource::ResourceUri;
 use knot_core::anchored_range::AnchoredRangeId;
 use knot_model::buffer::BufferModel;
-use knot_model::editor::Reveal;
 use knot_model::workbench::jumps::{JumpEntry, JumpHistory};
 use knot_protocol::CommandOutcome;
 
@@ -36,6 +35,8 @@ pub(crate) struct WindowJumps {
     current: Option<WeakEntity<Editor>>,
     /// Where a step back or forward is going, whose arrival records nothing.
     arriving: Option<Place>,
+    /// Records the jumps `current` announces.
+    watch: Option<Subscription>,
 }
 
 /// Every window's history, which closing documents convert.
@@ -117,15 +118,19 @@ fn release(entries: Vec<Entry>, cx: &mut App) {
     }
 }
 
-/// An entry at `editor`'s caret, anchored in its document's text; none
-/// outside a document or in an empty text.
-fn entry_at(editor: &Entity<Editor>, cx: &mut App) -> Option<(Entry, Key)> {
+/// An entry at `offset` of `editor`'s text, anchored there; none outside a
+/// document or in an empty text.
+fn entry_at(editor: &Entity<Editor>, offset: usize, cx: &mut App) -> Option<(Entry, Key)> {
     let model = editor.read(cx).model().clone();
     let document = documents(cx).document_for_model(&model)?;
     let place = place(document, cx)?;
-    let caret = editor.read(cx).selection(cx).1;
-    let anchor = model.update(cx, |buffer, _| buffer.add_view_position(caret..caret))?;
-    let line = model.read(cx).line_of_offset(caret);
+    // The text may have changed since the caret left `offset`.
+    let buffer = model.read(cx);
+    if offset > buffer.len() || !buffer.is_char_boundary(offset) {
+        return None;
+    }
+    let anchor = model.update(cx, |buffer, _| buffer.add_view_position(offset..offset))?;
+    let line = model.read(cx).line_of_offset(offset);
     Some((JumpEntry::Open { document, anchor }, (place, line)))
 }
 
@@ -172,7 +177,8 @@ impl KnotWindow {
         };
         self.adopt_center_editor(cx);
         if let Some(previous) = previous.filter(|_| !arriving) {
-            self.record_jump(&previous, cx);
+            let caret = previous.read(cx).selection(cx).1;
+            self.record_jump(&previous, caret, cx);
         }
     }
 
@@ -180,17 +186,23 @@ impl KnotWindow {
     /// that leaves focus where it was.
     pub(super) fn adopt_center_editor(&mut self, cx: &mut Context<Self>) {
         let editor = self.focused_center_editor(cx);
+        let watch = editor.as_ref().map(|editor| {
+            cx.subscribe(editor, |this, editor, jump: &CaretJumped, cx| {
+                this.record_jump(&editor, jump.from, cx)
+            })
+        });
         self.jumps.update(cx, |jumps, _| {
             if let Some(editor) = editor {
                 jumps.current = Some(editor.downgrade());
+                jumps.watch = watch;
             }
             jumps.arriving = None;
         });
     }
 
-    /// Record a jump from `editor`'s caret.
-    fn record_jump(&mut self, editor: &Entity<Editor>, cx: &mut Context<Self>) {
-        let Some((entry, key)) = entry_at(editor, cx) else {
+    /// Record a jump from `offset` of `editor`'s text.
+    fn record_jump(&mut self, editor: &Entity<Editor>, offset: usize, cx: &mut Context<Self>) {
+        let Some((entry, key)) = entry_at(editor, offset, cx) else {
             return;
         };
         let removed = self.jumps.update(cx, |jumps, cx| {
@@ -213,7 +225,10 @@ impl KnotWindow {
             .current
             .as_ref()
             .and_then(WeakEntity::upgrade)
-            .and_then(|editor| entry_at(&editor, cx));
+            .and_then(|editor| {
+                let caret = editor.read(cx).selection(cx).1;
+                entry_at(&editor, caret, cx)
+            });
         let step = self.jumps.update(cx, |jumps, cx| {
             jumps
                 .history
@@ -242,9 +257,7 @@ impl KnotWindow {
                 let editor = self
                     .focused_center_editor(cx)
                     .ok_or(CommandOutcome::Unavailable)?;
-                editor.update(cx, |editor, cx| {
-                    editor.set_selection_checked(offset, offset, Reveal::Center, cx)
-                });
+                editor.update(cx, |editor, cx| editor.arrive_at(offset, cx));
                 cx.notify();
             }
             JumpEntry::Closed { uri, line, column } => {
