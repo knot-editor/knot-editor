@@ -68,19 +68,11 @@ in `scripts/extensions/testing/host.ts` supports both, with `scrollEditor` for
 user scrolls. The event follows layouts only, so an edit above the top row
 that keeps the first row's number reports nothing.
 
-### 2. `workbench.openExternal` 🚧
+### 2. `workbench.openExternal` ✅
 
-Deliverables: `workbench.openExternal(url)` for `http:`, `https:`, and
-`mailto:` (others are a TypeError), through a replaceable `LinkOpener` so
-tests substitute it.
-Validation: host tests with a test opener.
-Review gate: `just check`; a Try: command opening a URL.
-
-**Implementation context:** `src/app/link_open.rs` (`browser_opener`);
-handlers in `src/app/extensions/host/handlers.rs`; declaration in
-`crates/knot-host/src/js/knot.d.ts`.
-
-**Model:** Sonnet.
+Done: `workbench.openExternal(url)` for `http:`, `https:`, and `mailto:`
+(others are a TypeError), through a replaceable `ExternalOpener` global in
+`src/app/link_open.rs`.
 
 ### 3. Theme variables in web pages
 
