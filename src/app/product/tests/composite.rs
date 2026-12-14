@@ -541,6 +541,19 @@ await commands.register("composite.preview-keep", async () => {
   await previews[previews.length - 1].keep();
   await previews[previews.length - 1].keep();
 });
+await commands.register("composite.expect-open-after-move", async () => {
+  const instance = previews[0];
+  if (!(await instance.isOpen())) throw new Error("closed by the move");
+  await instance.update({ title: "Moved" });
+  await instance.keep();
+});
+await commands.register("composite.expect-closed", async () => {
+  const instance = previews[0];
+  const outcome = await instance.close();
+  if (outcome.kind !== "closed") throw new Error("outcome " + outcome.kind);
+  await expectCode(() => instance.keep(), "InvalidTarget");
+  if (await instance.isOpen()) throw new Error("still open");
+});
 await commands.register("composite.preview-activate", async () => {
   await previews[0].activate();
 });
@@ -1001,6 +1014,42 @@ fn activate_shows_a_composite_tab_behind_the_active_one(cx: &mut TestAppContext)
     assert!(!active_tab_is_composite(&window, cx));
     run(&window, native_window, "composite.preview-activate", cx);
     assert!(active_tab_is_composite(&window, cx));
+}
+
+#[gpui::test]
+fn a_composite_instance_follows_its_tab_to_another_pane(cx: &mut TestAppContext) {
+    let (window, native_window, _, _) = window_with_extension(cx);
+    run_elsewhere(&window, native_window, "composite.preview-open", cx);
+    focus_document_tab(&window, cx);
+    run(&window, native_window, "composite.preview-activate", cx);
+    run(&window, native_window, "workbench.move-tab-left", cx);
+    assert_eq!(tab_state(&window, cx).title, "Preview 0");
+    run(
+        &window,
+        native_window,
+        "composite.expect-open-after-move",
+        cx,
+    );
+    assert_eq!(tab_state(&window, cx).title, "Moved");
+    window.update(cx, |window, cx| {
+        window.workbench.update(cx, |workbench, _| {
+            let pane = workbench
+                .panes()
+                .iter()
+                .find(|pane| {
+                    pane.tabs()
+                        .iter()
+                        .any(|tab| matches!(tab.surface_id(), TabSurfaceId::Document(_)))
+                })
+                .unwrap()
+                .id();
+            workbench.focus_pane(pane);
+        });
+        window.focus_active_surface(cx);
+    });
+    settle(cx);
+    run(&window, native_window, "composite.expect-closed", cx);
+    assert_eq!(composite_tabs(&window, cx), 0);
 }
 
 #[gpui::test]

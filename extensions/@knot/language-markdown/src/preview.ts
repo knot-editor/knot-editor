@@ -278,21 +278,13 @@ export async function startPreviews(): Promise<AsyncDisposable> {
     });
   });
 
-  /** Whether the preview's tab is still shown. */
-  async function shown(preview: Preview) {
-    for (const window of await windows.list()) {
-      if (windows.findView(window, preview.composite.target) !== null) return true;
-    }
-    return false;
-  }
-
   // A tab closes without a notice, so each change of the tabs looks for
   // previews that went. A change of focus to an editor on a previewed
   // document makes it the one the preview follows.
   const observation = await workbench.observe(async (event) => {
     if (event.type !== "presentationsChanged" && event.type !== "windowClosed") return;
     for (const preview of [...previews.values()]) {
-      void shown(preview).then((visible) => (visible ? undefined : release(preview))).catch(() => {});
+      void preview.composite.isOpen().then((open) => (open ? undefined : release(preview))).catch(() => {});
     }
     if (event.type !== "presentationsChanged" || event.window.focusedView === null) return;
     const view = windows.findView(event.window, event.window.focusedView)?.view;

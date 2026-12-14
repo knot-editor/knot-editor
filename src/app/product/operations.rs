@@ -327,6 +327,53 @@ pub(crate) fn open_composite(
     Ok((target.public_target(), id, hosted))
 }
 
+/// The identity of the composite view `target` names, which survives moves
+/// between panes.
+pub(crate) fn composite_id(
+    target: &PresentationTarget,
+    cx: &mut App,
+) -> Option<knot_model::workbench::CompositeViewId> {
+    let (_, open) = capture_destination(&DocumentDestination::View(target.clone()), cx).ok()?;
+    let location = open.tab?;
+    let workbench = open.workbench.upgrade()?;
+    match workbench
+        .read(cx)
+        .tab(location.pane, location.tab)?
+        .surface_id()
+    {
+        TabSurfaceId::Composite(id) => Some(id),
+        _ => None,
+    }
+}
+
+/// Where the composite view `composite` of the window `opened` names is now,
+/// or `None` once its tab is gone.
+pub(crate) fn composite_target(
+    opened: &PresentationTarget,
+    composite: knot_model::workbench::CompositeViewId,
+    cx: &App,
+) -> Option<PresentationTarget> {
+    let window = capture_window(&opened.pane.window, cx).ok()?;
+    let workbench = window.read(cx).workbench.clone();
+    let workbench_id = workbench.entity_id().as_u64().to_string();
+    let workbench = workbench.read(cx);
+    workbench.panes().iter().find_map(|pane| {
+        let tab = pane
+            .tabs()
+            .iter()
+            .find(|tab| tab.surface_id() == TabSurfaceId::Composite(composite))?;
+        Some(PresentationTarget {
+            pane: PaneTarget {
+                window: opened.pane.window.clone(),
+                workbench: workbench_id.clone(),
+                pane: pane.id().value().to_string(),
+            },
+            tab: tab.id().value().to_string(),
+            presentation: tab.presentation().value().to_string(),
+        })
+    })
+}
+
 /// Make the preview tab of the composite view `target` names regular.
 pub(crate) fn keep_composite(target: &PresentationTarget, cx: &mut App) -> Result<(), OpenError> {
     let (window, open) = capture_destination(&DocumentDestination::View(target.clone()), cx)?;

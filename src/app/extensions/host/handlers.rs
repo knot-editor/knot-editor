@@ -728,9 +728,14 @@ pub(crate) async fn close_presentation(
         key: ExtensionKey::new(context.request.extension, context.request.lifecycle),
         invocation: context.request.invocation,
     };
-    context.foreground(|_, cx| {
+    context.foreground(|host, cx| {
+        // A composite instance's target stays its owner's name for it after
+        // its tab moves.
+        let target = host
+            .current_composite_target(caller.key, &arguments.target, cx)
+            .unwrap_or(arguments.target);
         product::operations::close_presentation(
-            arguments.target,
+            target,
             arguments.discard,
             caller,
             move |result| {
@@ -863,6 +868,19 @@ pub(crate) async fn open_composite(
         host.presentation_info(&target, cx)
             .ok_or(OpenError::from(AccessError::InvalidTarget))
     })?
+}
+
+/// Whether the composite view the caller opened still has its tab.
+#[host_operation("compositeOpen")]
+pub(crate) async fn composite_open(
+    context: HostContext,
+    arguments: ViewTargetArguments,
+) -> Result<bool, OpenError> {
+    let owner = ExtensionKey::new(context.request.extension, context.request.lifecycle);
+    Ok(context.foreground(|host, cx| {
+        host.current_composite_target(owner, &arguments.target, cx)
+            .is_ok()
+    })?)
 }
 
 /// Make the preview tab of a composite view the caller opened regular.
