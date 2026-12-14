@@ -105,21 +105,15 @@ Done: `CommandTarget.activeEditor` is the center's active editor, and a
 dispatch, keys, and `commands.list` alike
 ([commands](../architecture/commands.md)); the preview commands use it.
 
-### 7. Images and links 🚧
+### 7. Images and links ✅
 
-Deliverables: relative and absolute local images through `/resource/` with the
-document folder and workspace roots as `roots`; remote images with the
-`network` entitlement; link handling as in the design.
-Validation: package tests for URL classification and resolution against the
-document URI.
-Review gate: `just check`; a README with a local image, a badge, a relative
-`.md` link, an anchor, and a web link.
-
-**Implementation context:** `onLink` and `roots` in `web.create`
-(`docs/architecture/extension-host.md#extension-web-views`); `workbench.open`
-for files; `openExternal` from checkpoint 2.
-
-**Model:** Sonnet.
+Done: the page resolves image and link URLs against the document's URI
+(`assets/links.js`); local images load through `/resource/` with the document
+folder and workspace roots (fixed at creation) as `roots`, remote images under
+the package's `network` entitlement. Relative links open in the editor, anchors
+scroll to GitHub-style heading ids, and `http(s):` and `mailto:` open outside
+Knot. The page script was checked in the app only; package tests cover the URL
+logic.
 
 ### 8. Scroll sync
 
