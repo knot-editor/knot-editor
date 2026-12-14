@@ -6,11 +6,11 @@ use std::ops::Range;
 /// shows.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub enum RenderWhitespace {
-    #[default]
     None,
     /// Whitespace inside the selection.
     Selection,
     /// Trailing whitespace, plus whitespace inside the selection.
+    #[default]
     Trailing,
     /// Every space and tab.
     All,

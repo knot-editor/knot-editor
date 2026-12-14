@@ -423,7 +423,7 @@ fn native_definitions() -> Vec<SettingDefinition> {
         ),
         text(
             EDITOR_RENDER_WHITESPACE,
-            "none",
+            "trailing",
             "Which spaces and tabs editors mark with dots and arrows: \"none\", \"selection\", \"trailing\" (plus the selection), or \"all\"",
         ),
         SettingDefinition {

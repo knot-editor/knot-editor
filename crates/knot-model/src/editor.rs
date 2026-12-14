@@ -117,7 +117,7 @@ impl Default for EditorSettings {
             auto_closing_brackets: true,
             auto_surround: true,
             soft_wrap: false,
-            render_whitespace: RenderWhitespace::None,
+            render_whitespace: RenderWhitespace::Trailing,
             scroll_beyond_last_line: true,
             trim_trailing_whitespace: TrimTrailingWhitespace::Modified,
             insert_final_newline: true,
