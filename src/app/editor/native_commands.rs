@@ -150,6 +150,31 @@ pub(crate) async fn editing(context: CommandContext, (): ()) -> Result<(), Comma
         .await
 }
 
+/// Follow the URL or file location under the caret: in Knot and the browser,
+/// or handed to the system.
+#[command(knot_model::editor::commands::OPEN_LINK_COMMAND, title = "Open Link", description = "Open the URL or file location under the caret: files in Knot, URLs in the browser.", participant = Editor)]
+#[command(knot_model::editor::commands::OPEN_LINK_EXTERNALLY_COMMAND, title = "Open Link Externally", description = "Open the URL or file under the caret with the system's default application.", participant = Editor)]
+pub(crate) async fn open_link(context: CommandContext, (): ()) -> Result<(), CommandOutcome> {
+    let external = context.name == OPEN_LINK_EXTERNALLY_COMMAND;
+    context
+        .foreground(move |target, cx| {
+            let Some(crate::app::workbench::CommandView::Editor(view)) = target.command_view(cx)
+            else {
+                return Err(CommandOutcome::InvalidTarget);
+            };
+            let window = target
+                .native_window(cx)
+                .ok_or(CommandOutcome::Unavailable)?;
+            let found = window
+                .update(cx, |_, window, cx| {
+                    view.update(cx, |view, cx| view.open_link_at_caret(external, window, cx))
+                })
+                .map_err(|_| CommandOutcome::InvalidTarget)?;
+            found.then_some(()).ok_or(CommandOutcome::Unavailable)
+        })
+        .await
+}
+
 /// The arguments of [`TYPE_COMMAND`].
 pub(crate) struct TypeArguments {
     text: String,

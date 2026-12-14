@@ -74,7 +74,7 @@ Done: the editor resolves the location under the pointer through
 edit drops it. The pointer shows a hand over a hovered link. Cross-file
 Back/Forward was found missing and is now [D286](../roadmap.md).
 
-### 4. Caret commands
+### 4. Caret commands 🚧
 
 Deliverables: `editor.open-link` and `editor.open-link-externally` act on the
 URL or file location under the caret (resolution as in checkpoint 3;

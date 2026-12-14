@@ -1676,6 +1676,92 @@ fn an_edit_drops_the_file_link_resolved_for_the_old_text(cx: &mut TestAppContext
     });
 }
 
+/// Puts the caret at column `col` of the first line and follows the link
+/// there; false when there is none.
+fn follow_at_caret(
+    editor: &gpui::Entity<EditorView>,
+    col: usize,
+    external: bool,
+    cx: &mut gpui::VisualTestContext,
+) -> bool {
+    let at = first_line_point(editor, col, cx);
+    cx.update(|window, cx| {
+        editor.update(cx, |view, cx| {
+            view.on_mouse_down(
+                &MouseDownEvent {
+                    position: at,
+                    modifiers: Modifiers::default(),
+                    button: MouseButton::Left,
+                    click_count: 1,
+                    first_mouse: false,
+                },
+                window,
+                cx,
+            );
+            view.open_link_at_caret(external, window, cx)
+        })
+    })
+}
+
+#[gpui::test]
+fn caret_commands_follow_the_url_or_file_under_the_caret(cx: &mut TestAppContext) {
+    let directory = tempfile::tempdir().unwrap();
+    let file = directory.path().join("main.rs");
+    std::fs::write(&file, "").unwrap();
+    let missing = directory.path().join("missing.rs");
+    let found = format!("{}:3:5", file.display());
+    let text = format!("https://example.test/a {found} {}:7", missing.display());
+    let (editor, cx, opened) = file_link_editor(&text, cx);
+    let urls = std::rc::Rc::new(std::cell::RefCell::new(Vec::<String>::new()));
+    let external = std::rc::Rc::new(std::cell::RefCell::new(Vec::<String>::new()));
+    cx.update(|_, cx| {
+        let sink = external.clone();
+        cx.set_global(crate::app::link_open::ExternalOpener(std::rc::Rc::new(
+            move |url, _| sink.borrow_mut().push(url.to_owned()),
+        )));
+    });
+    editor.update(cx, |view, _| {
+        let sink = urls.clone();
+        view.open_link = std::rc::Rc::new(move |uri, _| sink.borrow_mut().push(uri.to_owned()));
+    });
+    let file_col = 24 + 3;
+    let missing_col = 24 + found.len() + 4;
+
+    assert!(follow_at_caret(&editor, 3, false, cx));
+    assert!(follow_at_caret(&editor, 3, true, cx));
+    assert_eq!(*urls.borrow(), ["https://example.test/a"]);
+    assert_eq!(*external.borrow(), ["https://example.test/a"]);
+
+    assert!(follow_at_caret(&editor, file_col, false, cx));
+    let uri = url::Url::from_file_path(&file).unwrap().to_string();
+    for _ in 0..200 {
+        settle(cx);
+        if !opened.borrow().is_empty() {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    assert_eq!(*opened.borrow(), [(uri.clone(), Some(3), Some(5))]);
+
+    assert!(follow_at_caret(&editor, file_col, true, cx));
+    for _ in 0..200 {
+        settle(cx);
+        if external.borrow().len() == 2 {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    assert_eq!(external.borrow()[1], uri);
+
+    // A location naming no file, and plain text, do nothing.
+    assert!(follow_at_caret(&editor, missing_col, false, cx));
+    settle(cx);
+    std::thread::sleep(std::time::Duration::from_millis(100));
+    settle(cx);
+    assert_eq!(opened.borrow().len(), 1);
+    assert_eq!(external.borrow().len(), 2);
+}
+
 #[gpui::test]
 fn dragging_a_scrollbar_thumb_scrolls_its_axis(cx: &mut TestAppContext) {
     let text = (0..300)

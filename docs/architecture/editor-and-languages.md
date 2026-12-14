@@ -42,6 +42,17 @@ finds URLs in one line of text, computed for the hovered line only, and the
 terminal uses the same scan over its frame; the view's opener is replaceable so
 tests observe it.
 
+File paths and locations (`path:line:col`, stack frames, `file:` URIs) are links
+too, through `knot-model`'s `file_links` as in the terminal, but bare relative
+paths also count. A candidate becomes a link only once it resolves, in the
+background and only under the pointer, to an existing file: against the
+document's folder, then the window's workspace folders, then the file index
+(`KnotWindow::editor_file_search`). The result is kept for its line and buffer
+revision. A click opens the file at its position in the window's center, or
+lists several matches under the pointer. `editor.open-link` does the same for
+the URL or location under the caret, and `editor.open-link-externally` hands the
+URL, or the file's `file:` URI, to the system; neither has a default binding.
+
 A view keeps no copy of the text. It reads the lines it paints, measures, or
 edits from the model, and converts positions, including the platform's
 document-wide UTF-16 offsets, through the buffer's line lookups, so editing cost

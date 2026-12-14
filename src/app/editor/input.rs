@@ -441,6 +441,69 @@ impl EditorView {
         true
     }
 
+    /// Follows the URL or file location under the caret, in Knot and the
+    /// browser or, when `external`, handed to the system. A file location
+    /// resolves in the background. False when none is written there.
+    pub(crate) fn open_link_at_caret(
+        &mut self,
+        external: bool,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let (line, col) = self.editor.read(cx).caret();
+        if let Some(LinkHover {
+            target: HoverTarget::Url(uri),
+            ..
+        }) = self.url_at(line, col, cx)
+        {
+            if external {
+                crate::app::link_open::open_external(&uri, cx);
+            } else {
+                (self.open_link)(&uri, cx);
+            }
+            return true;
+        }
+        let Some((_, link)) = self.file_link_at(line, col, cx) else {
+            return false;
+        };
+        let document = self.document_uri(cx);
+        let handle = window.window_handle();
+        let Some(search) = KnotWindow::editor_file_search(handle, document.as_ref(), cx) else {
+            return false;
+        };
+        let below = self.caret_menu_position(window, cx);
+        let anchor = Bounds::new(
+            point(below.x, below.y - px(self.metrics.line_height)),
+            size(px(self.cell_width), px(self.metrics.line_height)),
+        );
+        let revision = self.model.read(cx).revision();
+        cx.spawn(async move |this, cx| {
+            let locations: Vec<FileLocation> = search
+                .find(&link.target)
+                .await
+                .into_iter()
+                .map(|uri| FileLocation {
+                    uri,
+                    line: link.line,
+                    column: link.column,
+                })
+                .collect();
+            this.update(cx, |view, cx| {
+                if locations.is_empty() || view.model.read(cx).revision() != revision {
+                    return;
+                }
+                if external {
+                    crate::app::link_open::open_external(&locations[0].uri.to_string(), cx);
+                } else {
+                    (view.open_files)(handle, &locations, anchor, cx);
+                }
+            })
+            .ok();
+        })
+        .detach();
+        true
+    }
+
     /// A right-click prepares the editor's context menu, which the window
     /// opens: the caret moves to the click unless it is inside the
     /// selection. The gutter has no menu.
