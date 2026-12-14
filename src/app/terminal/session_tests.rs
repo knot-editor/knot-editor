@@ -15,7 +15,7 @@ use knot_terminal::{Point, PtyOptions, Scroll, Shell, TerminalSize};
 
 use crate::app::{
     keys::Keystroke,
-    terminal::session::{TerminalSession, TerminalStatus, lock},
+    terminal::session::{TerminalSession, TerminalSessionEvent, TerminalStatus, lock},
     terminal::view::TerminalView,
 };
 
@@ -202,6 +202,47 @@ fn current_directory_follows_the_shell(cx: &mut TestAppContext) {
             .map(|path| canonical(&path)),
         Some(canonical(&nested))
     );
+    session.update(cx, |session, cx| session.close(cx));
+}
+
+#[gpui::test]
+fn a_new_directory_is_announced_once_output_is_quiet(cx: &mut TestAppContext) {
+    let temp = tempfile::tempdir().unwrap();
+    fs::create_dir(temp.path().join("nested")).unwrap();
+    let session = cx.new(|cx| {
+        TerminalSession::new_with_options(
+            PtyOptions {
+                working_directory: Some(temp.path().to_owned()),
+                ..shell(
+                    "while IFS= read -r line; do cd \"$line\"; printf 'at:%s\\n' \"$line\"; done",
+                )
+            },
+            cx,
+        )
+    });
+    let changes = std::rc::Rc::new(std::cell::Cell::new(0));
+    let _subscription = cx.update(|cx| {
+        let changes = changes.clone();
+        cx.subscribe(&session, move |_, event, _| {
+            if matches!(event, TerminalSessionEvent::DirectoryChanged) {
+                changes.set(changes.get() + 1);
+            }
+        })
+    });
+
+    session.update(cx, |session, _| session.send(b".\r".to_vec()));
+    wait_for(cx, &session, |session| output(session).contains("at:."));
+    cx.executor().advance_clock(Duration::from_secs(1));
+    settle(cx);
+    assert_eq!(changes.get(), 0, "output alone announces nothing");
+
+    session.update(cx, |session, _| session.send(b"nested\r".to_vec()));
+    wait_for(cx, &session, |session| {
+        output(session).contains("at:nested")
+    });
+    cx.executor().advance_clock(Duration::from_secs(1));
+    settle(cx);
+    assert_eq!(changes.get(), 1);
     session.update(cx, |session, cx| session.close(cx));
 }
 

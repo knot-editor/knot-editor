@@ -17,6 +17,9 @@ use crate::app::theme::theme;
 
 /// Rows of history the primary screen keeps.
 const SCROLLBACK_LINES: usize = 10_000;
+/// How long output stays quiet before the session looks for a new current
+/// directory: a shell redraws its prompt after every command.
+const DIRECTORY_CHECK_DELAY: std::time::Duration = std::time::Duration::from_millis(500);
 
 /// The grid before a view first lays the terminal out.
 fn initial_size() -> TerminalSize {
@@ -61,6 +64,8 @@ pub(crate) enum TerminalSessionEvent {
     Bell,
     /// The program asked for a desktop notification.
     Notification { title: String, body: String },
+    /// The current directory changed.
+    DirectoryChanged,
 }
 
 impl EventEmitter<TerminalSessionEvent> for TerminalSession {}
@@ -74,6 +79,10 @@ pub(crate) struct TerminalSession {
     generation: u64,
     /// The directory the current process last reported, if local.
     reported_directory: Option<PathBuf>,
+    /// The current directory as of the last check.
+    directory: Option<PathBuf>,
+    /// The pending check, restarted by each output.
+    _directory_check: Option<Task<()>>,
     _wakeup_task: Option<Task<()>>,
     attachment: Arc<AtomicU64>,
     next_attachment: u64,
@@ -168,6 +177,8 @@ impl TerminalSession {
             palette: TerminalPalette::new(theme(cx)),
             generation: 0,
             reported_directory: None,
+            directory: None,
+            _directory_check: None,
             _wakeup_task: None,
             attachment: Arc::new(AtomicU64::new(0)),
             next_attachment: 0,
@@ -219,6 +230,7 @@ impl TerminalSession {
                 if this
                     .update(cx, |session, cx| {
                         session.apply_events(generation, pending, cx);
+                        session.schedule_directory_check(cx);
                         cx.notify();
                     })
                     .is_err()
@@ -227,7 +239,22 @@ impl TerminalSession {
                 }
             }
         }));
+        self.directory = self.current_directory();
         cx.notify();
+    }
+
+    /// Check the current directory once output has been quiet for a while.
+    fn schedule_directory_check(&mut self, cx: &mut Context<Self>) {
+        self._directory_check = Some(cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(DIRECTORY_CHECK_DELAY).await;
+            let _ = this.update(cx, |session, cx| {
+                let directory = session.current_directory();
+                if directory != session.directory {
+                    session.directory = directory;
+                    cx.emit(TerminalSessionEvent::DirectoryChanged);
+                }
+            });
+        }));
     }
 
     fn apply_events(&mut self, generation: u64, events: Vec<PtyEvent>, cx: &mut Context<Self>) {
@@ -412,6 +439,7 @@ impl TerminalSession {
     pub(crate) fn close(&mut self, cx: &mut Context<Self>) {
         self.generation += 1;
         self._wakeup_task = None;
+        self._directory_check = None;
         self.state = TerminalState::Closed;
         cx.notify();
     }

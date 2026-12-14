@@ -844,11 +844,13 @@ before its layout.
 A session reports its shell's current working directory: the last local
 directory the shell reported through OSC 7, 9, or 1337 since it started
 ([`local_directory`](../../crates/knot-terminal/src/directory.rs)), otherwise
-what querying the shell process returns on macOS and Linux
+what querying the terminal's foreground process returns on macOS and Linux
 ([terminal/process.rs](../../src/app/terminal/process.rs)), otherwise the
 directory it started in. A directory on another host counts as unreported. A
-captured layout records it, so quit and project switches see the latest `cd`,
-while a crash restores the directory of the last debounced capture.
+captured layout records it. Once output has been quiet for half a second the
+session checks it again, since a shell redraws its prompt after each command,
+and a change re-captures the layout of the window holding the terminal, so
+even a crash restores the latest `cd`.
 
 `TerminalView` owns focus, layout, scroll interaction, drawing, and input. An
 attachment lease gives one view input/resize authority. Releasing it does not stop

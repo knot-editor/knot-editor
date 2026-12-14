@@ -18,7 +18,7 @@ pub(super) const VIEW_STATE_DEBOUNCE: Duration = Duration::from_secs(1);
 #[derive(Default)]
 pub(super) struct ViewStateTracking {
     pending: Option<Task<()>>,
-    published: Option<(Vec<String>, WindowLayout)>,
+    pub(super) published: Option<(Vec<String>, WindowLayout)>,
     editors: Vec<(EntityId, Subscription)>,
     bounds: Option<Subscription>,
 }

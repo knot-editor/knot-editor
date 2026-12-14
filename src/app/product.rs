@@ -1711,6 +1711,7 @@ impl KnotWindow {
             TerminalSessionEvent::Notification { title, body } => {
                 Self::raise_terminal_notice(id, title.clone(), body.clone(), cx)
             }
+            TerminalSessionEvent::DirectoryChanged => Self::terminal_directory_changed(id, cx),
         })
         .detach();
         cx.global::<ApplicationTerminalSessions>()
@@ -1728,6 +1729,21 @@ impl KnotWindow {
             if workbench.update(cx, |workbench, _| workbench.mark_bell(id)) {
                 window.update(cx, |_, cx| cx.notify());
             }
+        }
+    }
+
+    /// Record the layout of the window that holds terminal `id`, which
+    /// includes the terminal's directory.
+    fn terminal_directory_changed(id: TerminalSessionId, cx: &mut App) {
+        if let Some(window) = windows_by_activation(cx).into_iter().find(|window| {
+            window
+                .read(cx)
+                .workbench
+                .read(cx)
+                .terminal_tab(id)
+                .is_some()
+        }) {
+            window.update(cx, |window, cx| window.schedule_view_state(cx));
         }
     }
 

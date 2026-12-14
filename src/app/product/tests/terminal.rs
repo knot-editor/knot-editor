@@ -1259,6 +1259,69 @@ async fn new_terminals_from_a_focused_terminal_start_in_its_directory(cx: &mut T
 }
 
 #[gpui::test]
+fn a_terminal_changing_directory_records_the_window_layout(cx: &mut TestAppContext) {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp_directory(&temp);
+    let nested = root.join("nested");
+    std::fs::create_dir_all(&nested).unwrap();
+    let documents = install_globals(cx);
+    let document = cx.update(|cx| create_untitled_document(&documents, cx));
+    let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
+    let (window, native_window) = product_window(document, model, cx);
+    cx.update_window(native_window, |_, _, cx| {
+        window.update(cx, |window, cx| {
+            let pane = window.workbench.read(cx).focused_pane_id().unwrap();
+            window
+                .new_terminal_in_pane(
+                    Some(pane),
+                    &crate::app::product::operations::TerminalLocation::Center,
+                    Some(root.clone()),
+                    cx,
+                )
+                .unwrap();
+        });
+    })
+    .unwrap();
+    let published = |cx: &mut TestAppContext| {
+        cx.executor()
+            .advance_clock(super::super::view_state::VIEW_STATE_DEBOUNCE * 2);
+        settle(cx);
+        cx.read(|cx| {
+            let (_, layout) = window.read(cx).view_state.published.clone().unwrap();
+            serde_json::to_string(&layout).unwrap()
+        })
+    };
+    assert!(!published(cx).contains("nested"));
+
+    let session = cx.read(|cx| {
+        let surface = window
+            .read(cx)
+            .workbench
+            .read(cx)
+            .focused_pane()
+            .unwrap()
+            .active_tab()
+            .surface_id();
+        let TabSurfaceId::Terminal(id) = surface else {
+            panic!("no terminal is focused")
+        };
+        cx.global::<ApplicationTerminalSessions>()
+            .0
+            .borrow()
+            .sessions[&id]
+            .clone()
+    });
+    session.update(cx, |session, _| session.send(b"cd nested\r".to_vec()));
+    wait_until(cx, |cx| {
+        session
+            .read_with(cx, |session, _| session.current_directory())
+            .is_some_and(|directory| directory.ends_with("nested"))
+    });
+    // Nothing but the shell's output tells the window about the change.
+    wait_until(cx, |cx| published(cx).contains("nested"));
+}
+
+#[gpui::test]
 async fn terminals_without_a_requested_directory_start_in_the_first_root(cx: &mut TestAppContext) {
     let temp = tempfile::tempdir().unwrap();
     let root = temp_directory(&temp);
