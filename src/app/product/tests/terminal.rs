@@ -2219,7 +2219,7 @@ fn a_terminal_file_link_opens_in_the_center_of_its_window(cx: &mut TestAppContex
         line: Some(1),
         column: Some(8),
     };
-    cx.update(|cx| KnotWindow::open_terminal_file(&session, &location, cx));
+    cx.update(|cx| KnotWindow::open_file_location(&window, &location, cx));
     settle(cx);
     cx.read(|cx| {
         let editor = window.read(cx).active_center_editor(cx).unwrap();

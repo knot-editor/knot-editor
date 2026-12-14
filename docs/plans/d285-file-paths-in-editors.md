@@ -58,7 +58,7 @@ without a line number when `bare_paths` is set (a letter is required);
 `FileLinkSearch.cwd` is now `base`, which the terminal fills with its current
 directory. See [file_links.rs](../../crates/knot-model/src/file_links.rs).
 
-### 2. Shared opening of file locations
+### 2. Shared opening of file locations 🚧
 
 Deliverables: the window code that builds a search and opens one location or
 a dropdown of several is no longer terminal-specific: it takes the window, the

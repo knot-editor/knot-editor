@@ -25,6 +25,7 @@ mod document_watch;
 mod dropdown;
 mod extension_entitlements;
 mod extension_restart;
+mod file_locations;
 mod key_hold;
 mod key_routing;
 mod language_mode;
