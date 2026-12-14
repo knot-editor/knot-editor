@@ -870,16 +870,17 @@ pub(crate) async fn open_composite(
     })?
 }
 
-/// Whether the composite view the caller opened still has its tab.
-#[host_operation("compositeOpen")]
-pub(crate) async fn composite_open(
+/// The tab of a composite view the caller opened as it is now, or nothing
+/// once it is closed.
+#[host_operation("compositeTarget")]
+pub(crate) async fn composite_target(
     context: HostContext,
     arguments: ViewTargetArguments,
-) -> Result<bool, OpenError> {
+) -> Result<Option<knot_protocol::PresentationTarget>, OpenError> {
     let owner = ExtensionKey::new(context.request.extension, context.request.lifecycle);
     Ok(context.foreground(|host, cx| {
         host.current_composite_target(owner, &arguments.target, cx)
-            .is_ok()
+            .ok()
     })?)
 }
 

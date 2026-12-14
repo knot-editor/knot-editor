@@ -3630,7 +3630,7 @@ export const api: KnotApi = {
               };
               if (changes.scrollLink !== undefined) composite.scrollLink = changes.scrollLink;
             },
-            isOpen: async () => !composite.closed,
+            currentTarget: async () => (composite.closed ? null : target),
             keep: async () => {
               if (composite.closed) throw hostError("InvalidTarget");
               composite.kept = true;

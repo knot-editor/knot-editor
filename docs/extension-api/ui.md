@@ -225,7 +225,7 @@ closing its tab does. It becomes a regular tab when pinned, double-clicked,
 moved, or edited through any document it shows, and `instance.keep()` makes it
 regular. `instance.activate()` shows the tab and focuses it. The instance
 follows its tab when it moves to another pane, where `instance.target` no
-longer names it, and `instance.isOpen()` tells whether the tab still exists. The
+longer names it, and `instance.currentTarget()` gives its target now, or `null` once it is closed. The
 `workbench.previewTabs` setting turns previews off.
 
 Open with `beside: true` to put the tab in the pane right of the destination's

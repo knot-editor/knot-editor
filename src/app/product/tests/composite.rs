@@ -543,7 +543,7 @@ await commands.register("composite.preview-keep", async () => {
 });
 await commands.register("composite.expect-open-after-move", async () => {
   const instance = previews[0];
-  if (!(await instance.isOpen())) throw new Error("closed by the move");
+  if ((await instance.currentTarget()) === null) throw new Error("closed by the move");
   await instance.update({ title: "Moved" });
   await instance.keep();
 });
@@ -552,7 +552,7 @@ await commands.register("composite.expect-closed", async () => {
   const outcome = await instance.close();
   if (outcome.kind !== "closed") throw new Error("outcome " + outcome.kind);
   await expectCode(() => instance.keep(), "InvalidTarget");
-  if (await instance.isOpen()) throw new Error("still open");
+  if ((await instance.currentTarget()) !== null) throw new Error("still open");
 });
 await commands.register("composite.preview-activate", async () => {
   await previews[0].activate();

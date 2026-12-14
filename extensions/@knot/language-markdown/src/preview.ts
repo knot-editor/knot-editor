@@ -284,7 +284,7 @@ export async function startPreviews(): Promise<AsyncDisposable> {
   const observation = await workbench.observe(async (event) => {
     if (event.type !== "presentationsChanged" && event.type !== "windowClosed") return;
     for (const preview of [...previews.values()]) {
-      void preview.composite.isOpen().then((open) => (open ? undefined : release(preview))).catch(() => {});
+      void preview.composite.currentTarget().then((now) => (now !== null ? undefined : release(preview))).catch(() => {});
     }
     if (event.type !== "presentationsChanged" || event.window.focusedView === null) return;
     const view = windows.findView(event.window, event.window.focusedView)?.view;

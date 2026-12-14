@@ -3128,9 +3128,10 @@ export async function registerComposite(contribution: unknown) {
             merged.toolbar, merged.scrollLink, merged.tooltip, layout));
           current = merged;
         },
-        async isOpen() {
+        async currentTarget() {
           owned.assertActive();
-          return owned.track(request("compositeOpen", destinationAuthority({ target })));
+          const now = await owned.track(request("compositeTarget", destinationAuthority({ target })));
+          return now === null ? null : presentationTarget(now);
         },
         async keep() {
           owned.assertActive();
