@@ -4,14 +4,41 @@
 use super::breadcrumbs::BreadcrumbSymbols;
 use super::*;
 use crate::app::scrollbar::{self, Axis, Scroll};
+use crate::app::terminal::links::FileLocation;
+use knot_model::file_links::FileLink;
+use std::rc::Rc;
 
-/// A URL in a document line, as the byte range of the line that spells it.
+/// A link in a document line, as the byte range of the line that spells it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct LinkHover {
     pub(super) line: usize,
     pub(super) range: Range<usize>,
-    pub(super) uri: String,
+    pub(super) target: HoverTarget,
 }
+
+/// What following a hovered link opens.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) enum HoverTarget {
+    Url(String),
+    /// The existing files a written location names, at its position.
+    Files(Vec<FileLocation>),
+}
+
+/// The file location under the pointer and the files it names, once
+/// resolved, for the text it was found in.
+pub(super) struct FileHover {
+    pub(super) line: usize,
+    pub(super) revision: u64,
+    pub(super) link: FileLink,
+    /// None while resolving in the background.
+    pub(super) locations: Option<Vec<FileLocation>>,
+    pub(super) _task: Task<()>,
+}
+
+/// Opens a file link's locations from the window shown in the native
+/// window, or lists several under the anchor to choose from.
+pub(crate) type EditorFileOpener =
+    Rc<dyn Fn(AnyWindowHandle, &[FileLocation], Bounds<Pixels>, &mut App)>;
 
 pub struct EditorView {
     pub(super) element_id: usize,
@@ -61,8 +88,10 @@ pub struct EditorView {
     /// The line whose line action a plain click pressed, which mouse-up runs
     /// unless the press became a selection.
     pub(super) pressed_line_action: Option<usize>,
-    /// The URL under the pointer while the link modifier is held.
+    /// The link under the pointer while the link modifier is held.
     pub(super) link_hover: Option<LinkHover>,
+    /// The file location under the pointer while the link modifier is held.
+    pub(super) file_hover: Option<FileHover>,
     /// Muted text shown while the buffer is empty.
     pub(super) placeholder: Option<SharedString>,
     /// The columns of the vertical guides this view sets for itself, which
@@ -72,6 +101,8 @@ pub struct EditorView {
     pub(super) follow: bool,
     /// What opens a URL; tests replace it.
     pub(super) open_link: crate::app::link_open::LinkOpener,
+    /// What opens file locations; tests replace it.
+    pub(super) open_files: EditorFileOpener,
     pub(super) caret_blink: CaretBlink,
     pub(super) focus: FocusHandle,
     /// The bar field this view had the window focus as of the last render.
@@ -128,6 +159,9 @@ impl EditorView {
             if this.measured_revision != revision {
                 this.measured_revision = revision;
                 this.max_line_width = 0.;
+                // The links found in the old text no longer describe it.
+                this.link_hover = None;
+                this.file_hover = None;
                 if this.follow {
                     this.show_end(cx);
                 }
@@ -174,10 +208,12 @@ impl EditorView {
             suppress_drag_selection: false,
             pressed_line_action: None,
             link_hover: None,
+            file_hover: None,
             placeholder: None,
             rulers: None,
             follow: false,
             open_link: crate::app::link_open::browser_opener(),
+            open_files: Rc::new(crate::app::product::KnotWindow::open_editor_files),
             caret_blink: CaretBlink::default(),
             focus: cx.focus_handle(),
             focused_field: None,

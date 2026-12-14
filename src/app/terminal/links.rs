@@ -66,29 +66,35 @@ pub(crate) struct ResolvedFiles {
     pub(crate) matches: Vec<Vec<ResourceUri>>,
 }
 
-/// Where a terminal's printed file locations are looked up.
+/// Where written file locations are looked up.
 pub(crate) struct FileSearch {
-    pub(crate) cwd: Option<PathBuf>,
+    /// The folder a relative path is tried in first.
+    pub(crate) base: Option<PathBuf>,
     pub(crate) folders: Vec<(ResourceUri, Arc<FileIndex>)>,
     pub(crate) policy: IgnorePolicy,
     pub(crate) provider: Arc<dyn FileSystemProvider>,
 }
 
 impl FileSearch {
-    pub(crate) async fn resolve(&self, candidates: Vec<FileCandidate>) -> ResolvedFiles {
+    /// The existing files `target` names.
+    pub(crate) async fn find(&self, target: &FileTarget) -> Vec<ResourceUri> {
         let folders: Vec<(ResourceUri, &FileIndex)> = self
             .folders
             .iter()
             .map(|(root, index)| (root.clone(), &**index))
             .collect();
         let search = FileLinkSearch {
-            base: self.cwd.as_deref(),
+            base: self.base.as_deref(),
             folders: &folders,
             policy: &self.policy,
         };
+        resolve_file_link(target, &search, &*self.provider).await
+    }
+
+    pub(crate) async fn resolve(&self, candidates: Vec<FileCandidate>) -> ResolvedFiles {
         let mut matches = Vec::with_capacity(candidates.len());
         for candidate in &candidates {
-            matches.push(resolve_file_link(&candidate.target, &search, &*self.provider).await);
+            matches.push(self.find(&candidate.target).await);
         }
         ResolvedFiles {
             candidates,

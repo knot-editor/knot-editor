@@ -21,6 +21,7 @@ mod empty_center;
 mod entitlements;
 mod extension_api;
 mod extension_restart;
+mod file_links;
 mod files;
 mod headless;
 mod icons;

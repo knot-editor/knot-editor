@@ -321,7 +321,7 @@ impl EditorView {
     }
 
     /// The resource of the document this editor shows, if it has one.
-    fn document_uri(&self, cx: &App) -> Option<ResourceUri> {
+    pub(super) fn document_uri(&self, cx: &App) -> Option<ResourceUri> {
         let identity = self.model.read(cx).document()?;
         cx.global::<crate::app::documents::ApplicationDocuments>()
             .0

@@ -1,10 +1,13 @@
 //! Pointer gestures and platform text input, including IME composition.
 
 use super::gutter::GutterLane;
-use super::view::LinkHover;
+use super::view::{FileHover, HoverTarget, LinkHover};
 use super::*;
 use crate::app::link_open::link_modifier;
+use crate::app::product::KnotWindow;
 use crate::app::scrollbar::{self, Axis};
+use crate::app::terminal::links::FileLocation;
+use knot_model::file_links::{FileLink, find_file_links};
 
 impl EditorView {
     /// Mouse-down hit-tests the click onto a (line, byte_col) caret and moves
@@ -29,12 +32,9 @@ impl EditorView {
             cx.stop_propagation();
             return;
         }
-        if link_modifier(ev.modifiers)
-            && let Some(link) = self.link_at(ev.position, window, cx)
-        {
+        if link_modifier(ev.modifiers) && self.follow_link_at(ev.position, window, cx) {
             self.drag_anchor = None;
             self.suppress_drag_selection = true;
-            (self.open_link)(&link.uri, cx);
             cx.stop_propagation();
             return;
         }
@@ -238,8 +238,13 @@ impl EditorView {
         cells
     }
 
-    /// The URL written under `position`, if it is over the text.
-    fn link_at(&self, position: Point<Pixels>, window: &Window, cx: &App) -> Option<LinkHover> {
+    /// The line and column under `position`, if it is over a line's text.
+    fn text_position_at(
+        &self,
+        position: Point<Pixels>,
+        window: &Window,
+        cx: &App,
+    ) -> Option<(usize, usize)> {
         if !self.text_bounds().contains(&position) {
             return None;
         }
@@ -254,16 +259,21 @@ impl EditorView {
         {
             return None;
         }
-        let (line, col) = self.hit_test(editor, position, window, cx);
+        Some(self.hit_test(editor, position, window, cx))
+    }
+
+    /// The URL written at `line` and `col`.
+    fn url_at(&self, line: usize, col: usize, cx: &App) -> Option<LinkHover> {
         let link = knot_model::links::link_at(&line_text(self.model.read(cx), line), col)?;
         Some(LinkHover {
             line,
             range: link.range,
-            uri: link.uri,
+            target: HoverTarget::Url(link.uri),
         })
     }
 
-    /// Underlines the URL under the pointer while the link modifier is held.
+    /// Underlines the link under the pointer while the link modifier is
+    /// held: a URL at once, a file location once it resolves to files.
     pub(super) fn update_link_hover(
         &mut self,
         position: Point<Pixels>,
@@ -271,15 +281,164 @@ impl EditorView {
         window: &Window,
         cx: &mut Context<Self>,
     ) {
-        let hover = if link_modifier(modifiers) {
-            self.link_at(position, window, cx)
-        } else {
-            None
+        let at = link_modifier(modifiers)
+            .then(|| self.text_position_at(position, window, cx))
+            .flatten();
+        let mut hover = at.and_then(|(line, col)| self.url_at(line, col, cx));
+        let file = match (at, &hover) {
+            (Some((line, col)), None) => self.file_link_at(line, col, cx),
+            _ => None,
         };
+        match file {
+            None => self.file_hover = None,
+            Some((line, link)) => {
+                let revision = self.model.read(cx).revision();
+                let current = self.file_hover.as_ref().filter(|hover| {
+                    hover.line == line && hover.revision == revision && hover.link == link
+                });
+                match current {
+                    Some(current) => {
+                        hover = current
+                            .locations
+                            .clone()
+                            .filter(|locations| !locations.is_empty())
+                            .map(|locations| LinkHover {
+                                line,
+                                range: link.range.clone(),
+                                target: HoverTarget::Files(locations),
+                            });
+                    }
+                    None => self.resolve_file_hover(line, revision, link, window, cx),
+                }
+            }
+        }
         if hover != self.link_hover {
             self.link_hover = hover;
             cx.notify();
         }
+    }
+
+    /// The file location written at `line` and `col`, which may name no file.
+    fn file_link_at(&self, line: usize, col: usize, cx: &App) -> Option<(usize, FileLink)> {
+        let text = line_text(self.model.read(cx), line);
+        find_file_links(&text, false, true)
+            .into_iter()
+            .find(|link| link.range.contains(&col))
+            .map(|link| (line, link))
+    }
+
+    /// Starts looking up the files `link` names in the background, against
+    /// the document's folder and the window's workspace.
+    fn resolve_file_hover(
+        &mut self,
+        line: usize,
+        revision: u64,
+        link: FileLink,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) {
+        let document = self.document_uri(cx);
+        let Some(search) =
+            KnotWindow::editor_file_search(window.window_handle(), document.as_ref(), cx)
+        else {
+            self.file_hover = None;
+            return;
+        };
+        let job = link.clone();
+        let task = cx.spawn(async move |this, cx| {
+            let found = search.find(&job.target).await;
+            let locations = found
+                .into_iter()
+                .map(|uri| FileLocation {
+                    uri,
+                    line: job.line,
+                    column: job.column,
+                })
+                .collect();
+            this.update(cx, |view, cx| {
+                view.finish_file_hover(line, revision, &job, locations, cx)
+            })
+            .ok();
+        });
+        self.file_hover = Some(FileHover {
+            line,
+            revision,
+            link,
+            locations: None,
+            _task: task,
+        });
+    }
+
+    /// Keeps the files found for the location still under the pointer in
+    /// the text it was found in, and underlines it when there are any.
+    pub(super) fn finish_file_hover(
+        &mut self,
+        line: usize,
+        revision: u64,
+        link: &FileLink,
+        locations: Vec<FileLocation>,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(hover) = self.file_hover.as_mut() else {
+            return;
+        };
+        if hover.line != line
+            || hover.revision != revision
+            || hover.link != *link
+            || revision != self.model.read(cx).revision()
+        {
+            return;
+        }
+        if !locations.is_empty() {
+            self.link_hover = Some(LinkHover {
+                line,
+                range: link.range.clone(),
+                target: HoverTarget::Files(locations.clone()),
+            });
+            cx.notify();
+        }
+        hover.locations = Some(locations);
+    }
+
+    /// Follows the link at `position`: a URL opens in the browser, the
+    /// files of a resolved location open in the window. False when there
+    /// is none.
+    fn follow_link_at(
+        &mut self,
+        position: Point<Pixels>,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let Some((line, col)) = self.text_position_at(position, window, cx) else {
+            return false;
+        };
+        if let Some(url) = self.url_at(line, col, cx) {
+            if let HoverTarget::Url(uri) = &url.target {
+                (self.open_link)(uri, cx);
+            }
+            return true;
+        }
+        let Some(LinkHover {
+            target: HoverTarget::Files(locations),
+            ..
+        }) = self
+            .link_hover
+            .clone()
+            .filter(|hover| hover.line == line && hover.range.contains(&col))
+        else {
+            return false;
+        };
+        let row_top = self.text_bounds().origin.y
+            + px(((f32::from(position.y - self.text_bounds().origin.y)
+                / self.metrics.line_height)
+                .floor())
+                * self.metrics.line_height);
+        let anchor = Bounds::new(
+            point(position.x, row_top),
+            size(px(self.cell_width), px(self.metrics.line_height)),
+        );
+        (self.open_files)(window.window_handle(), &locations, anchor, cx);
+        true
     }
 
     /// A right-click prepares the editor's context menu, which the window

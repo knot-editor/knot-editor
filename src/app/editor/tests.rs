@@ -1478,6 +1478,204 @@ fn link_modifier_click_opens_a_url_and_a_plain_click_places_the_caret(cx: &mut T
     });
 }
 
+type OpenedFiles = std::rc::Rc<std::cell::RefCell<Vec<(String, Option<u32>, Option<u32>)>>>;
+
+/// A view of `text` whose file links resolve through the local file system,
+/// recording the files it opens.
+fn file_link_editor<'a>(
+    text: &str,
+    cx: &'a mut TestAppContext,
+) -> (
+    gpui::Entity<EditorView>,
+    &'a mut gpui::VisualTestContext,
+    OpenedFiles,
+) {
+    cx.update(|cx| {
+        crate::app::allow_thread_wakeups(cx);
+        let mut filesystems = knot_model::filesystem::FileSystemProviderRegistry::default();
+        filesystems
+            .register(
+                "file",
+                Arc::new(knot_model::filesystem::LocalFileSystemProvider::unrestricted()),
+            )
+            .unwrap();
+        cx.set_global(crate::app::product::ApplicationFileSystems(Arc::new(
+            filesystems,
+        )));
+    });
+    let model = cx.new(|_| Buffer::new(BufferModel::from_text(text)));
+    let (editor, cx) = cx.add_window_view(|_, cx| EditorView::new(model, cx));
+    cx.refresh().unwrap();
+    let opened = OpenedFiles::default();
+    editor.update(cx, |view, _| {
+        let sink = opened.clone();
+        view.open_files = std::rc::Rc::new(move |_, locations, _, _| {
+            for location in locations {
+                sink.borrow_mut()
+                    .push((location.uri.to_string(), location.line, location.column));
+            }
+        });
+    });
+    (editor, cx, opened)
+}
+
+/// Where the pointer is over column `col` of the first line.
+fn first_line_point(
+    editor: &gpui::Entity<EditorView>,
+    col: usize,
+    cx: &mut gpui::VisualTestContext,
+) -> gpui::Point<gpui::Pixels> {
+    cx.update(|window, cx| {
+        editor.update(cx, |view, cx| {
+            point(
+                view.text_bounds().origin.x + view.caret_x_at(col, window, cx),
+                view.bounds.origin.y + px(5.),
+            )
+        })
+    })
+}
+
+fn hover(
+    editor: &gpui::Entity<EditorView>,
+    position: gpui::Point<gpui::Pixels>,
+    cx: &mut gpui::VisualTestContext,
+) {
+    cx.update(|window, cx| {
+        editor.update(cx, |view, cx| {
+            view.on_mouse_move(
+                &MouseMoveEvent {
+                    position,
+                    modifiers: link_modifiers(),
+                    pressed_button: None,
+                },
+                window,
+                cx,
+            )
+        })
+    });
+}
+
+/// Waits for the hovered file location to resolve.
+fn wait_resolved(editor: &gpui::Entity<EditorView>, cx: &mut gpui::VisualTestContext) {
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    while std::time::Instant::now() < deadline {
+        settle(cx);
+        if cx.read(|cx| {
+            editor
+                .read(cx)
+                .file_hover
+                .as_ref()
+                .is_some_and(|hover| hover.locations.is_some())
+        }) {
+            return;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    panic!("the file location did not resolve");
+}
+
+#[gpui::test]
+fn link_modifier_hover_underlines_existing_files_and_click_opens_them(cx: &mut TestAppContext) {
+    let directory = tempfile::tempdir().unwrap();
+    let file = directory.path().join("main.rs");
+    std::fs::write(&file, "fn main() {}\n").unwrap();
+    let missing = directory.path().join("missing.rs");
+    let found = format!("{}:3:5", file.display());
+    let text = format!("{found} and {}:7", missing.display());
+    let (editor, cx, opened) = file_link_editor(&text, cx);
+    let on_file = first_line_point(&editor, 2, cx);
+    let on_missing = first_line_point(&editor, found.len() + 7, cx);
+
+    hover(&editor, on_file, cx);
+    cx.read(|cx| assert!(editor.read(cx).link_hover.is_none(), "not resolved yet"));
+    wait_resolved(&editor, cx);
+    cx.read(|cx| {
+        assert_eq!(
+            editor
+                .read(cx)
+                .link_hover
+                .as_ref()
+                .map(|hover| hover.range.clone()),
+            Some(0..found.len())
+        )
+    });
+    cx.update(|window, cx| {
+        editor.update(cx, |view, cx| {
+            let caret = view.editor.read(cx).caret();
+            view.on_mouse_down(
+                &MouseDownEvent {
+                    position: on_file,
+                    modifiers: link_modifiers(),
+                    button: MouseButton::Left,
+                    click_count: 1,
+                    first_mouse: false,
+                },
+                window,
+                cx,
+            );
+            assert_eq!(view.editor.read(cx).caret(), caret, "the caret stays");
+        })
+    });
+    let uri = url::Url::from_file_path(&file).unwrap().to_string();
+    assert_eq!(*opened.borrow(), [(uri, Some(3), Some(5))]);
+
+    // A location naming no file stays plain text.
+    hover(&editor, on_missing, cx);
+    wait_resolved(&editor, cx);
+    cx.read(|cx| assert!(editor.read(cx).link_hover.is_none()));
+}
+
+#[gpui::test]
+fn an_edit_drops_the_file_link_resolved_for_the_old_text(cx: &mut TestAppContext) {
+    let directory = tempfile::tempdir().unwrap();
+    let file = directory.path().join("main.rs");
+    std::fs::write(&file, "").unwrap();
+    let text = format!("{}:3", file.display());
+    let (editor, cx, _) = file_link_editor(&text, cx);
+    let model = cx.read(|cx| editor.read(cx).model.clone());
+    let on_file = first_line_point(&editor, 2, cx);
+    hover(&editor, on_file, cx);
+    let (line, revision, link) = cx.read(|cx| {
+        let hover = editor.read(cx).file_hover.as_ref().unwrap();
+        (hover.line, hover.revision, hover.link.clone())
+    });
+
+    model.update(cx, |model, cx| {
+        let end = model.len();
+        model.replace(end..end, " ").unwrap();
+        cx.notify();
+    });
+    settle(cx);
+    cx.read(|cx| assert!(editor.read(cx).file_hover.is_none()));
+
+    // A resolution finished for the old text changes nothing.
+    let location = crate::app::terminal::links::FileLocation {
+        uri: knot_model::resource::ResourceUri::parse("file:///tmp/main.rs").unwrap(),
+        line: Some(3),
+        column: None,
+    };
+    editor.update(cx, |view, cx| {
+        view.file_hover = Some(super::view::FileHover {
+            line,
+            revision,
+            link: link.clone(),
+            locations: None,
+            _task: gpui::Task::ready(()),
+        });
+        view.finish_file_hover(line, revision, &link, vec![location], cx);
+        assert!(view.link_hover.is_none());
+    });
+
+    // Hovering again resolves against the new text.
+    hover(&editor, on_file, cx);
+    wait_resolved(&editor, cx);
+    cx.read(|cx| {
+        let view = editor.read(cx);
+        assert_ne!(view.file_hover.as_ref().unwrap().revision, revision);
+        assert!(view.link_hover.is_some());
+    });
+}
+
 #[gpui::test]
 fn dragging_a_scrollbar_thumb_scrolls_its_axis(cx: &mut TestAppContext) {
     let text = (0..300)

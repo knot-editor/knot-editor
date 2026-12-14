@@ -39,11 +39,40 @@ impl KnotWindow {
             })
             .unwrap_or_default();
         Some(FileSearch {
-            cwd: base,
+            base,
             folders,
             policy: crate::app::settings::files_ignore_policy(cx),
             provider,
         })
+    }
+
+    /// Where an editor in `native_window` looks up written file locations:
+    /// the folder of `document` when it is a local file, then the workspace
+    /// folders of the window. None without a local file provider.
+    pub(crate) fn editor_file_search(
+        native_window: AnyWindowHandle,
+        document: Option<&ResourceUri>,
+        cx: &App,
+    ) -> Option<FileSearch> {
+        let window = window_in(native_window, cx);
+        let base = document
+            .filter(|uri| uri.scheme() == "file")
+            .and_then(|uri| uri.as_url().to_file_path().ok())
+            .and_then(|path| Some(path.parent()?.to_path_buf()));
+        Self::file_search(window.as_ref(), base, cx)
+    }
+
+    /// Opens the only one of `locations`, or lists them under `anchor` to
+    /// choose from, in the window shown in `native_window`.
+    pub(crate) fn open_editor_files(
+        native_window: AnyWindowHandle,
+        locations: &[FileLocation],
+        anchor: Bounds<Pixels>,
+        cx: &mut App,
+    ) {
+        if let Some(window) = window_in(native_window, cx) {
+            Self::open_file_locations(&window, locations, anchor, cx);
+        }
     }
 
     /// Opens the only one of `locations`, or lists them under `anchor` to

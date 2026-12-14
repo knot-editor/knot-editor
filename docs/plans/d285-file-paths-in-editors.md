@@ -65,7 +65,7 @@ search and opens one location or a dropdown of several for any window; the
 terminal calls it through [terminal_files.rs](../../src/app/product/terminal_files.rs).
 `FileLocation` and `FileSearch` still live in `terminal/links.rs`.
 
-### 3. Modifier hover and click on file locations in editors
+### 3. Modifier hover and click on file locations in editors 🚧
 
 Deliverables: with the link modifier held, the editor finds the file
 candidate under the pointer, resolves it in the background against the
