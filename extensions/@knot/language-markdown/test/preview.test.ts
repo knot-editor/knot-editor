@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { runInThisContext } from "node:vm";
 import {
-  OPEN_PREVIEW, OPEN_PREVIEW_TO_SIDE, PAGE, linkAction, pageRoots, previewTitle, renderMessage, scrollMessage, scrolledLine, startPreviews,
+  OPEN_PREVIEW, OPEN_PREVIEW_TO_SIDE, PAGE, SHOW_SOURCE, linkAction, pageRoots, previewTitle, renderMessage, scrollMessage, scrolledLine, startPreviews,
 } from "../src/preview.js";
 
 beforeEach(() => host.reset());
@@ -73,6 +73,36 @@ test("a closed preview tab opens anew", async () => {
   await host.run(OPEN_PREVIEW);
   assert.equal(host.composites().length, 2);
   assert.equal(host.composites()[1]?.closed, false);
+});
+
+test("show source exists only on web views and reveals the document's editor", async () => {
+  await startPreviews();
+  assert.deepEqual(host.commandWhen(SHOW_SOURCE), ["view:web"]);
+  await markdownWindow();
+  await host.run(OPEN_PREVIEW);
+  const composite = host.composites()[0]!;
+  assert.equal(await host.run(SHOW_SOURCE), "unavailable");
+  assert.equal(await host.run(SHOW_SOURCE, { composite }), "completed");
+  assert.deepEqual(host.opens(), []);
+});
+
+test("show source presents the document again when its editor tab was closed", async () => {
+  await startPreviews();
+  const id = await markdownWindow();
+  await host.run(OPEN_PREVIEW);
+  const window = host.windowTargets()[0]!;
+  await host.closeTab((await windows.get(window))!.panes[0]!.tabs[0]!.target);
+  assert.equal(await host.run(SHOW_SOURCE, { composite: host.composites()[0]! }), "completed");
+  assert.equal((await windows.get(window))!.panes[0]!.tabs.some((tab) => tab.document === id), true);
+});
+
+test("show source opens the file when the document itself is gone", async () => {
+  await startPreviews();
+  const id = await markdownWindow();
+  await host.run(OPEN_PREVIEW);
+  host.closeDocument(id);
+  assert.equal(await host.run(SHOW_SOURCE, { composite: host.composites()[0]! }), "completed");
+  assert.deepEqual(host.opens().map((open) => open.uri), ["file:///w/README.md"]);
 });
 
 test("a render message carries the text and the document's resource", () => {

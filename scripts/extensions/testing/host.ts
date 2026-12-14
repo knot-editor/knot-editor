@@ -1682,6 +1682,9 @@ const compositeTabs = new WeakMap<FakeComposite, Knot.ViewTarget>();
  * `windows.findView` finds them until they close. */
 const unlistedComposites = new WeakMap<object, FakeComposite>();
 
+/** The target of each composite's tab, listed or not. */
+const compositeTargets = new WeakMap<FakeComposite, Knot.ViewTarget>();
+
 async function closeCompositeTab(composite: FakeComposite) {
   composite.closed = true;
   const target = compositeTabs.get(composite);
@@ -2402,7 +2405,12 @@ function neverAborts(): Knot.CancellationSignal {
   };
 }
 
-function context(window: Knot.WindowTarget, args: Knot.JsonValue, tool: string | null): Knot.CommandContext {
+function context(
+  window: Knot.WindowTarget,
+  args: Knot.JsonValue,
+  tool: string | null,
+  composite?: FakeComposite,
+): Knot.CommandContext {
   const signal = neverAborts();
   const selected = fakeWindow(window).tabs[fakeWindow(window).selected];
   const tab = tool === null ? selected : undefined;
@@ -2410,7 +2418,7 @@ function context(window: Knot.WindowTarget, args: Knot.JsonValue, tool: string |
     window: "window",
     windowTarget: window,
     focusedView: tab === undefined ? null : rootTarget(fakeWindow(window), tab),
-    viewTarget: tab?.target ?? null,
+    viewTarget: composite === undefined ? (tab?.target ?? null) : (compositeTargets.get(composite) ?? null),
     viewChain: [],
     activeEditor: selected === undefined ? null : rootTarget(fakeWindow(window), selected),
     view: null,
@@ -2430,12 +2438,13 @@ function context(window: Knot.WindowTarget, args: Knot.JsonValue, tool: string |
 /**
  * Runs a command as if invoked in `window`, through the view-claimed handler
  * when `view` names one, and otherwise in the window's selected document
- * editor, if any. Resolves with "unavailable" when the handler reports it;
+ * editor, if any; `composite` runs it with that composite's tab as the
+ * command's tab. Resolves with "unavailable" when the handler reports it;
  * other handler errors propagate to the test.
  */
 export async function run(
   name: string,
-  options: { window?: Knot.WindowTarget; arguments?: Knot.JsonValue; view?: string } = {},
+  options: { window?: Knot.WindowTarget; arguments?: Knot.JsonValue; view?: string; composite?: FakeComposite } = {},
 ): Promise<"completed" | "unavailable"> {
   const window = options.window ?? state.windows[0]?.target;
   if (window === undefined) throw new Error("run needs a window");
@@ -2444,7 +2453,7 @@ export async function run(
   const handler = viewHandler ?? state.commands.get(name);
   if (handler === undefined) throw new Error(`no command ${name}`);
   try {
-    await bounded(`command ${name}`, Promise.resolve(handler(context(window, options.arguments ?? null, options.view ?? null))));
+    await bounded(`command ${name}`, Promise.resolve(handler(context(window, options.arguments ?? null, options.view ?? null, options.composite))));
   } catch (error) {
     if (error instanceof Unavailable) return "unavailable";
     throw error;
@@ -3596,6 +3605,7 @@ export const api: KnotApi = {
           state.composites.push(composite);
           instances.push(composite);
           const target = { window: window.target, pane: window.pane } as unknown as Knot.ViewTarget;
+          compositeTargets.set(composite, target);
           // A layout with an editor on an extension buffer shows as a tab of
           // the window, its editor the first such member.
           const shown = editorBuffers(options.layout)[0];

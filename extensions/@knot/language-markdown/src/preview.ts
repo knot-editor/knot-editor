@@ -11,6 +11,7 @@ import type {
 
 export const OPEN_PREVIEW = "markdown.openPreview";
 export const OPEN_PREVIEW_TO_SIDE = "markdown.openPreviewToSide";
+export const SHOW_SOURCE = "markdown.showSource";
 
 /** Milliseconds after the last edit before the page renders the text again. */
 const DELAY = 100;
@@ -248,7 +249,29 @@ export async function startPreviews(): Promise<AsyncDisposable> {
     await quietly(follow(preview, targetEditor(context)));
   };
 
+  /** Shows the editor of the document whose preview tab the command ran in,
+   * opening the document again when its editor tab was closed. */
+  async function showSource({ target }: CommandContext) {
+    for (const preview of [...previews.values()]) {
+      if ((await preview.composite.currentTarget()) !== target.viewTarget) continue;
+      const { id, resourceUri } = preview.document;
+      try {
+        await documents.present(id, { target: target.windowTarget });
+      } catch (error) {
+        if (resourceUri === null) throw error;
+        await documents.open(resourceUri, { target: target.windowTarget });
+      }
+      return;
+    }
+    commands.unavailable();
+  }
+
   const registered = [
+    await commands.register(SHOW_SOURCE, showSource, {
+      title: "Markdown: Show Source",
+      when: ["view:web"],
+      description: "Show the editor of the document a preview tab renders.",
+    }),
     await commands.register(OPEN_PREVIEW, open(false), {
       title: "Markdown: Open Preview",
       when: ["language:markdown"],
