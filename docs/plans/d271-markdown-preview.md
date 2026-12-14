@@ -138,16 +138,9 @@ Done: `Viewport.line` is the fractional buffer line at the top and
 ([commands and keys](../extension-api/commands-and-keys.md)); the preview
 syncs through them, one round trip a frame.
 
-### 11. Show source from the preview 🚧
+### 11. Show source from the preview ✅
 
-Deliverables: `Markdown: Show Source`, available only while a preview tab
-has focus, reveals the document's editor, or opens the document again when its
-editor tab was closed.
-Validation: package tests for both cases with the fake host.
-Review gate: `just check`; close a README's editor tab and run the command
-from its preview.
-
-**Implementation context:** `src/preview.ts` (the `previews` registry);
-`documents.open`.
-
-**Model:** Sonnet.
+Done: `Markdown: Show Source`, on web views, reveals the document's editor of
+the preview it runs in, or opens the file again when the document closed. A
+preview outlives its document, showing its last text and following the file
+again once reopened.
