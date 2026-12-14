@@ -27,6 +27,10 @@ const base: Bindings = [
   binding("ctrl-k o", "workbench.close-other-tabs"),
   binding("cmd-k o", "workbench.close-other-tabs"),
   binding("cmd-s", "file.save"),
+  binding("cmd-[", "workbench.back"),
+  binding("cmd-]", "workbench.forward"),
+  binding("ctrl-[", "workbench.back"),
+  binding("ctrl-]", "workbench.forward"),
   binding("enter", "editor.insert-newline", "editor"),
   binding("enter", "completion.accept", "editor", "completion"),
 ];
@@ -68,6 +72,24 @@ test("Windows and Linux bind Quick Open to ctrl-e", () => {
   }
   assert.equal(commandOf(vscodePreset(base, "windows").bindings, "ctrl-q"), null);
   assert.equal(commandOf(vscodePreset(base, "linux").bindings, "ctrl-q"), "application.quit");
+});
+
+test("Outdent and Indent return to the bracket keys and Back and Forward move", () => {
+  for (const [platform, mod] of [["macos", "cmd"], ["windows", "ctrl"], ["linux", "ctrl"]] as const) {
+    const { bindings } = vscodePreset(base, platform);
+    assert.equal(commandOf(bindings, `${mod}-[`), null);
+    assert.equal(commandOf(bindings, `${mod}-]`), null);
+    assert.equal(commandOf(bindings, `${mod}-[`, "editor"), "editor.outdent-lines");
+    assert.equal(commandOf(bindings, `${mod}-]`, "editor"), "editor.indent-lines");
+  }
+  const mac = vscodePreset(base, "macos").bindings;
+  assert.equal(commandOf(mac, "ctrl--"), "workbench.back");
+  assert.equal(commandOf(mac, "ctrl-shift--"), "workbench.forward");
+  for (const platform of ["windows", "linux"] as const) {
+    const { bindings } = vscodePreset(base, platform);
+    assert.equal(commandOf(bindings, "alt-left"), "workbench.back");
+    assert.equal(commandOf(bindings, "alt-right"), "workbench.forward");
+  }
 });
 
 beforeEach(() => {

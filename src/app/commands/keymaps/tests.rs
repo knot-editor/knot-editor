@@ -376,8 +376,6 @@ fn every_platform_binds_the_editing_commands_in_the_editor_only() {
             ("enter".to_owned(), INSERT_NEWLINE_COMMAND),
             ("tab".to_owned(), INSERT_TAB_COMMAND),
             ("shift-tab".to_owned(), OUTDENT_LINES_COMMAND),
-            (format!("{secondary}-]"), INDENT_LINES_COMMAND),
-            (format!("{secondary}-["), OUTDENT_LINES_COMMAND),
             (format!("{secondary}-/"), TOGGLE_LINE_COMMENT_COMMAND),
             ("home".to_owned(), MOVE_SMART_HOME_COMMAND),
             ("shift-home".to_owned(), SELECT_SMART_HOME_COMMAND),
@@ -452,6 +450,28 @@ fn every_platform_binds_the_editing_commands_in_the_editor_only() {
                 resolved(&registry, &key, Some("terminal")),
                 None,
                 "{platform:?}: {key} in a terminal"
+            );
+        }
+    }
+}
+
+#[test]
+fn every_platform_binds_back_and_forward_to_the_bracket_keys() {
+    for platform in PLATFORMS {
+        let registry = preset_registry(platform);
+        let secondary = if platform == Platform::MacOs {
+            "cmd"
+        } else {
+            "ctrl"
+        };
+        for (key, command) in [
+            (format!("{secondary}-["), BACK_COMMAND),
+            (format!("{secondary}-]"), FORWARD_COMMAND),
+        ] {
+            assert_eq!(
+                resolved(&registry, &key, Some("editor")).as_deref(),
+                Some(command),
+                "{platform:?}: {key}"
             );
         }
     }

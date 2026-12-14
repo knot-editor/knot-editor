@@ -160,8 +160,8 @@ const SHARED_BINDINGS: &[PresetEntry] = &[
     ("enter", INSERT_NEWLINE_COMMAND, Some("editor")),
     ("tab", INSERT_TAB_COMMAND, Some("editor")),
     ("shift-tab", OUTDENT_LINES_COMMAND, Some("editor")),
-    ("secondary-]", INDENT_LINES_COMMAND, Some("editor")),
-    ("secondary-[", OUTDENT_LINES_COMMAND, Some("editor")),
+    ("secondary-[", BACK_COMMAND, None),
+    ("secondary-]", FORWARD_COMMAND, None),
     ("secondary-/", TOGGLE_LINE_COMMENT_COMMAND, Some("editor")),
     // Every platform reports the shifted backslash as `|` without shift.
     (

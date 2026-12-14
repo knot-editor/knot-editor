@@ -12,6 +12,8 @@ const JOIN_LINES = "editor.join-lines";
 const MOVE_LINES_UP = "editor.move-lines-up";
 const MOVE_LINES_DOWN = "editor.move-lines-down";
 const BLOCK_COMMENT = "editor.toggle-block-comment";
+const BACK = "workbench.back";
+const FORWARD = "workbench.forward";
 const TERMINAL = "builtin.terminal.toggle";
 
 /** Knot's keys that IntelliJ's default keymap uses differently or not at all.
@@ -51,6 +53,8 @@ function entries(platform: Platform): Entry[] {
         ["shift-alt-a", null, "editor"],
         ["cmd-alt-/", BLOCK_COMMENT, "editor"],
         // Collapse and Expand take over the zoom keys.
+        ["cmd-alt-left", BACK],
+        ["cmd-alt-right", FORWARD],
         ["cmd--", null],
         ["cmd-=", null],
         ["cmd-+", null],
@@ -82,6 +86,8 @@ function entries(platform: Platform): Entry[] {
         ["ctrl-y", DELETE_LINE, "editor"],
         ["ctrl-shift-k", null, "editor"],
         ["ctrl-shift-/", BLOCK_COMMENT, "editor"],
+        ["ctrl-alt-left", BACK],
+        ["ctrl-alt-right", FORWARD],
         ["ctrl-shift-alt-up", null, "editor"],
         ["ctrl-shift-alt-down", null, "editor"],
         // Tool windows are numbered with alt, tabs move with alt-arrows.

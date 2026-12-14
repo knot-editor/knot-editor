@@ -86,7 +86,7 @@ the [workbench reference](../architecture/workbench-and-lifecycle.md)). Open
 Link and Go to Line record through opens and `setSelection` (checkpoints 5
 and 6), not natively.
 
-### 4. Preset bindings
+### 4. Preset bindings 🚧
 
 Deliverables: the bindings of the Design section in the three presets.
 

@@ -20,6 +20,8 @@ const base: Bindings = [
   binding("ctrl-1", "builtin.explorer.toggle"),
   binding("alt-1", "workbench.go-to-tab-1"),
   binding("cmd-s", "file.save"),
+  binding("cmd-[", "workbench.back"),
+  binding("ctrl-[", "workbench.back"),
 ];
 
 function commandOf(bindings: readonly { key: string; command: unknown; view?: string | null }[], key: string, view: string | null = null) {
@@ -47,6 +49,19 @@ test("macOS follows IntelliJ's macOS keymap", () => {
   assert.equal(commandOf(bindings, "cmd-="), null);
   assert.equal(commandOf(bindings, "cmd-=", "editor"), "editor.unfold");
   assert.equal(commandOf(bindings, "cmd-s"), "file.save");
+});
+
+test("IntelliJ keeps the Knot Back keys and adds its own arrows", () => {
+  const mac = intellijPreset(base, "macos").bindings;
+  assert.equal(commandOf(mac, "cmd-["), "workbench.back");
+  assert.equal(commandOf(mac, "cmd-alt-left"), "workbench.back");
+  assert.equal(commandOf(mac, "cmd-alt-right"), "workbench.forward");
+  for (const platform of ["windows", "linux"] as const) {
+    const { bindings } = intellijPreset(base, platform);
+    assert.equal(commandOf(bindings, "ctrl-["), "workbench.back");
+    assert.equal(commandOf(bindings, "ctrl-alt-left"), "workbench.back");
+    assert.equal(commandOf(bindings, "ctrl-alt-right"), "workbench.forward");
+  }
 });
 
 test("Windows and Linux follow IntelliJ's default keymap", () => {

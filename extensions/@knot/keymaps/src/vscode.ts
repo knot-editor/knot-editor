@@ -3,6 +3,8 @@ import { derive, type Bindings, type Entry, type Platform } from "./preset.js";
 const GO_TO_FILE = "workspace.go-to-file";
 const NEXT_TAB = "workbench.next-tab";
 const PREVIOUS_TAB = "workbench.previous-tab";
+const BACK = "workbench.back";
+const FORWARD = "workbench.forward";
 
 /** Knot's keys that VS Code uses differently or not at all. Where VS Code has
  * a different key for a Knot command, the entry binds it. */
@@ -31,6 +33,15 @@ function entries(platform: Platform): Entry[] {
     [`${mod}-k shift-up`, null],
     [`${mod}-k shift-down`, null],
     [`${mod}-shift-e`, null],
+    // Outdent and Indent return to VS Code's keys.
+    [`${mod}-[`, "editor.outdent-lines", "editor"],
+    [`${mod}-]`, "editor.indent-lines", "editor"],
+    [`${mod}-[`, null],
+    [`${mod}-]`, null],
+  ];
+  const history: Entry[] = [
+    ["alt-left", BACK],
+    ["alt-right", FORWARD],
   ];
   switch (platform) {
     case "macos":
@@ -41,11 +52,13 @@ function entries(platform: Platform): Entry[] {
         ["cmd-t", null],
         ["cmd-alt-right", NEXT_TAB],
         ["cmd-alt-left", PREVIOUS_TAB],
+        ["ctrl--", BACK],
+        ["ctrl-shift--", FORWARD],
       ];
     case "windows":
-      return [...shared, ["ctrl-e", GO_TO_FILE], ["ctrl-q", null]];
+      return [...shared, ["ctrl-e", GO_TO_FILE], ["ctrl-q", null], ...history];
     case "linux":
-      return [...shared, ["ctrl-e", GO_TO_FILE]];
+      return [...shared, ["ctrl-e", GO_TO_FILE], ...history];
   }
 }
 
