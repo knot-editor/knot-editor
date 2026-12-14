@@ -123,23 +123,13 @@ side ignoring the scroll it caused. The fake host records page posts and posts
 from the page. Whole rows make the sync step visibly; checkpoint 9 makes it
 continuous.
 
-### 9. Fractional editor scroll 🚧
+### 9. Fractional editor scroll ✅
 
-Deliverables: `Viewport` gains a fractional `top` row, `onDidChangeViewport`
-fires on any change of it (coalesced per frame), and `scrollTo` accepts a
-fractional row; the preview sync sends fractional lines both ways.
-Validation: product tests for the fractional viewport and `scrollTo`; package
-tests for the fractional sync; the fake host supports both.
-Review gate: `just check`; scroll each side of a long README side by side with
-a trackpad: the other side moves continuously, without row steps.
-
-**Implementation context:** viewport reporting and `scrollTo` in
-`src/app/editor.rs` and `src/app/extensions/host/handlers.rs`, tests in
-`src/app/product/tests/editor_api.rs`; `Viewport` in
-`crates/knot-host/src/js/knot.d.ts`; `scrolledLine` and `fromPage` in
-`src/preview.ts`, which floor the line today.
-
-**Model:** Opus — native scroll precision and the sync's echo suppression.
+Done: `Viewport.top` is the fractional top row, `onDidChangeViewport` fires on
+any change of it, and `scrollTo` takes a fractional row
+([commands and keys](../extension-api/commands-and-keys.md)); the preview syncs
+fractional lines both ways. Echoes are matched within 0.001 rows. In the app
+the sync is continuous but still slightly uneven at times.
 
 ### 10. Show source from the preview
 
