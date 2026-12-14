@@ -3,9 +3,11 @@
 // packages start, so restored documents highlight from their first frame.
 // Prose reads better wrapped, so Markdown documents wrap their long lines.
 // Pasting a URL over selected text makes a link, in prose and in the inline
-// language a paragraph's text parses as.
+// language a paragraph's text parses as. A document's preview renders it in a
+// tab of its own.
 import { icons, languages, pasteContract, settings, themes } from "knot";
 import { FILE_ICONS, LANGUAGES } from "./languages.js";
+import { startPreviews } from "./preview.js";
 import { pasteProvider } from "./paste.js";
 
 export async function start() {
@@ -22,4 +24,5 @@ export async function start() {
     }),
   ]);
   await settings.set("editor.softWrap", true, { language: "markdown" });
+  await startPreviews();
 }

@@ -88,7 +88,11 @@ Done: `beside: true` on `OpenCompositeOptions` opens the tab in the pane right
 of the destination's pane, splitting it when there is none, and overrides
 `preview` ([composites](../extension-api/ui.md)).
 
-### 5. Preview tab with live rendering
+### 5. Preview tab with live rendering 🚧
+
+The package test runner has no DOM, so rendering and sanitizing are checked
+only in the app; package tests cover the registry and the message shape.
+`scripts/update-markdown-preview-assets.sh` pins the library versions.
 
 Deliverables: vendored markdown-it, DOMPurify, and Mermaid in
 `extensions/@knot/language-markdown/assets/` with a script that updates them;

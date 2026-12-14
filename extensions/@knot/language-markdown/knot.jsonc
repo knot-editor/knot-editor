@@ -1,11 +1,13 @@
 {
-  // Bundled Markdown syntax highlighting and link pasting.
+  // Bundled Markdown syntax highlighting, link pasting, and preview. The
+  // preview page vendors markdown-it and Mermaid (MIT) and DOMPurify
+  // (Apache-2.0) under assets/vendor, with their licenses.
   "name": "@knot/language-markdown",
   "apiVersion": 1,
   "version": "0.1.0",
   "main": "dist/main.js",
   "displayName": "Markdown",
-  "description": "Syntax highlighting for Markdown and its inline syntax, with long lines wrapped and URLs pasted over selected text made links.",
+  "description": "Syntax highlighting for Markdown and its inline syntax, with long lines wrapped, URLs pasted over selected text made links, and a rendered preview that follows edits.",
   "author": "Knot",
-  "license": "GPL-3.0-or-later AND Apache-2.0",
+  "license": "GPL-3.0-or-later AND Apache-2.0 AND MIT",
 }

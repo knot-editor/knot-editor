@@ -1,0 +1,110 @@
+/* The Markdown preview page, in the colors of the active theme. */
+:root {
+  --background: var(--knot-editor-background, Canvas);
+  --foreground: var(--knot-editor-foreground, CanvasText);
+  --muted: var(--knot-text-muted, GrayText);
+  --accent: var(--knot-text-accent, LinkText);
+  --border: var(--knot-input-border, GrayText);
+  --code-background: var(--knot-editor-bar-background, transparent);
+  --header-background: var(--knot-list-header-background, transparent);
+}
+
+html {
+  background: var(--background);
+  color: var(--foreground);
+}
+
+body {
+  margin: 0;
+  padding: 16px 28px 40vh;
+  font: 15px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif;
+  overflow-wrap: break-word;
+}
+
+#content {
+  max-width: 880px;
+  margin: 0 auto;
+}
+
+a {
+  color: var(--accent);
+}
+
+h1,
+h2 {
+  padding-bottom: 0.3em;
+  border-bottom: 1px solid var(--border);
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  margin: 1.4em 0 0.6em;
+  line-height: 1.25;
+}
+
+hr {
+  border: 0;
+  border-top: 1px solid var(--border);
+}
+
+blockquote {
+  margin: 0 0 1em;
+  padding: 0 1em;
+  color: var(--muted);
+  border-left: 3px solid var(--border);
+}
+
+code,
+pre {
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 0.9em;
+}
+
+code {
+  padding: 0.15em 0.35em;
+  border-radius: 4px;
+  background: var(--code-background);
+}
+
+pre {
+  padding: 12px 16px;
+  overflow-x: auto;
+  border-radius: 6px;
+  background: var(--code-background);
+}
+
+pre code {
+  padding: 0;
+  background: none;
+}
+
+pre.mermaid {
+  font-family: inherit;
+  text-align: center;
+  background: none;
+}
+
+table {
+  border-collapse: collapse;
+  margin: 0 0 1em;
+  display: block;
+  overflow-x: auto;
+}
+
+th,
+td {
+  padding: 6px 12px;
+  border: 1px solid var(--border);
+}
+
+th {
+  background: var(--header-background);
+}
+
+img {
+  max-width: 100%;
+}
