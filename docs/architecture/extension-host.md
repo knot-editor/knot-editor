@@ -531,5 +531,8 @@ that leaves the folder. `knot://page/resource/<encodeURIComponent(uri)>` reads
 a resource URI through the resource providers when it lies within one of the
 `roots` passed to `create`, and refuses any other. A navigation away from the
 page becomes an `onLink` event, and new windows are denied without one.
+Every page also gets the active theme: `knot_model::web::theme_script` sets each
+color key as `--knot-<key>` (dots as dashes) and `color-scheme` on the root
+element, and runs after the bridge in each document and again on a theme change.
 `remote: true` adds `https:` to the policy and needs the `network`
 entitlement; without it `create` rejects with `EntitlementNotDeclared`.

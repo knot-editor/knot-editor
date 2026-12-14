@@ -74,21 +74,11 @@ Done: `workbench.openExternal(url)` for `http:`, `https:`, and `mailto:`
 (others are a TypeError), through a replaceable `ExternalOpener` global in
 `src/app/link_open.rs`.
 
-### 3. Theme variables in web pages 🚧
+### 3. Theme variables in web pages ✅
 
-Deliverables: every web page gets the theme as CSS variables and
-`color-scheme` on load and on theme change.
-Validation: model tests for the variable stylesheet in `knot_model::web`; an
-app test that a theme change reaches a live page's message queue.
-Review gate: `just check`; a Try: command opening a web composite that paints
-with `var(--knot-editor-background)`, checked across a theme switch.
-
-**Implementation context:** `src/app/web_view.rs` and
-`crates/knot-model/src/web.rs` for page serving and messages; theme global in
-`src/app/theme.rs`. Variables reach the page through the bridge script, not
-the page's HTML, so `setHtml` keeps them.
-
-**Model:** Sonnet.
+Done: every web page gets the active theme as `--knot-<color-key>` variables
+and `color-scheme`, kept current across theme changes
+([extension web views](../architecture/extension-host.md#extension-web-views)).
 
 ### 4. Open a composite beside
 
