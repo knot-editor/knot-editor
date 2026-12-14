@@ -354,9 +354,12 @@ impl Element for EditorElement {
         window: &mut Window,
         cx: &mut App,
     ) {
-        // The gutter keeps the default arrow; markers that run a command show
-        // a hand.
+        // The gutter keeps the default arrow; markers that run a command and
+        // the link under the pointer show a hand.
         window.set_cursor_style(CursorStyle::IBeam, &hitboxes.text);
+        if self.entity.read(cx).link_hover.is_some() {
+            window.set_cursor_style(CursorStyle::PointingHand, &hitboxes.text);
+        }
         for marker in &hitboxes.markers {
             window.set_cursor_style(CursorStyle::PointingHand, marker);
         }
