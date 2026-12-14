@@ -94,7 +94,11 @@ Design section ([presets.rs](../../src/app/commands/keymaps/presets.rs),
 [intellij.ts](../../extensions/@knot/keymaps/src/intellij.ts)). Back and
 Forward are bound in every view.
 
-### 5. Jump API
+### 5. Jump API 🚧
+
+Built: `selection` and `reveal` on `documents.open` (one jump, the caret
+placed quietly after the open) and `jump` on `setSelection`; native opens at
+a line and column (`OpenOptions.jump`) record too.
 
 Deliverables: `jump` on `SetSelectionOptions` and `selection` and `reveal` on
 `OpenDocumentOptions`, documented in `knot.d.ts`.

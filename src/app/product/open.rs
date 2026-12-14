@@ -344,6 +344,9 @@ impl KnotWindow {
                             })
                             .map_err(OpenFailure::Resource)
                     } else {
+                        if options.jump && !options.keep_focus {
+                            this.record_jump_from_current(cx);
+                        }
                         let committed = this
                             .apply_open_result(
                                 loaded,
@@ -354,14 +357,8 @@ impl KnotWindow {
                                 cx,
                             )
                             .map_err(OpenFailure::Resource);
-                        if let (Ok(OpenCommit::Document { .. }), Some((line, column))) =
-                            (&committed, options.position)
-                            && let Some(editor) =
-                                this.active_center_editor(cx).and_then(|e| e.upgrade())
-                        {
-                            editor.read(cx).editor().clone().update(cx, |editor, cx| {
-                                editor.go_to_line_column(line, column, cx)
-                            });
+                        if let Ok(OpenCommit::Document { target, .. }) = &committed {
+                            this.place_opened(target, &options, cx);
                         }
                         committed
                     };

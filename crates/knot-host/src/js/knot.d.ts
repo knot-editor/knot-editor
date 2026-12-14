@@ -200,6 +200,14 @@ declare module "knot" {
     /** Move focus to the opened tab. Defaults to true; false opens the tab
      * and leaves the focus where it was. */
     readonly focus?: boolean;
+    /** Place the selection, as UTF-8 byte offsets, once the document is
+     * loaded. The open is one jump: the position left is recorded for Back,
+     * and nothing is recorded at the file's start. Offsets outside the text
+     * leave the selection where it was. */
+    readonly selection?: EditorSelection;
+    /** How the view scrolls to show `selection`, as for `setSelection`.
+     * Defaults to "center". */
+    readonly reveal?: "nearest" | "center" | "always-center" | "top" | "bottom";
   }
   export interface DocumentPresentation {
     readonly document: DocumentInfo;
@@ -2299,6 +2307,10 @@ declare module "knot" {
      * viewport, as far as the text allows (Vim's `zt` and `zb`).
      */
     readonly reveal?: "nearest" | "center" | "always-center" | "top" | "bottom";
+    /** Record the caret before the move in the window's jump history, so Back
+     * returns to it, however short the move. Moves of more than 10 lines
+     * record without it. */
+    readonly jump?: boolean;
   }
   /** A single-line text field of an editor bar. */
   export interface EditorBarField {

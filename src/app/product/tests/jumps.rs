@@ -304,3 +304,61 @@ fn jump_commands_record_whatever_the_distance(cx: &mut TestAppContext) {
     assert!(back_returns(&window, native_window, cx));
     assert_eq!(position(&window, cx), at("a.txt", 28));
 }
+
+/// Open `name` as a jump to `selection`, giving it focus.
+fn open_jumping(
+    window: &Entity<KnotWindow>,
+    name: &str,
+    selection: (u64, u64),
+    preview: bool,
+    cx: &mut TestAppContext,
+) {
+    let target = cx.read(|cx| current_open_target(window, cx));
+    let mut opened = window.update(cx, |window, cx| {
+        window.start_open_operation_with(
+            OpenRequest::from_uri_for_product(uri(name)),
+            target,
+            super::super::operations::OpenOptions {
+                selection: Some((selection.0, selection.1, crate::app::editor::Reveal::Center)),
+                jump: true,
+                preview,
+                ..Default::default()
+            },
+            cx,
+        )
+    });
+    let mut result = None;
+    wait_until(cx, |_| {
+        result = opened.try_recv().ok();
+        result.is_some()
+    });
+    assert!(result.unwrap().is_ok(), "{name} did not open");
+    settle(cx);
+}
+
+#[gpui::test]
+fn an_open_at_a_position_is_one_jump(cx: &mut TestAppContext) {
+    let (window, native_window) = jump_window(cx);
+    open(&window, "a.txt", false, cx);
+    go_to(&window, 5, cx);
+    // Lines 0 to 9 take 7 bytes each and later ones 8: line 20 starts at 150.
+    open_jumping(&window, "b.txt", (150, 150), false, cx);
+    assert_eq!(position(&window, cx), at("b.txt", 20));
+
+    assert!(back_returns(&window, native_window, cx));
+    assert_eq!(position(&window, cx), at("a.txt", 5));
+    // The file's start was not recorded on the way.
+    assert!(!back_returns(&window, native_window, cx));
+}
+
+#[gpui::test]
+fn a_preview_replaced_by_an_open_at_a_position_keeps_its_place(cx: &mut TestAppContext) {
+    let (window, native_window) = jump_window(cx);
+    open_jumping(&window, "a.txt", (35, 35), true, cx);
+    assert_eq!(position(&window, cx), at("a.txt", 5));
+    open_jumping(&window, "b.txt", (150, 150), true, cx);
+    assert_eq!(position(&window, cx), at("b.txt", 20));
+
+    assert!(back_returns(&window, native_window, cx));
+    assert_eq!(position(&window, cx), at("a.txt", 5));
+}

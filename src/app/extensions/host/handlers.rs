@@ -240,6 +240,7 @@ pub(crate) struct OpenArguments {
     target: Option<knot_protocol::DocumentDestination>,
     preview: bool,
     focus: bool,
+    selection: Option<(u64, u64, crate::app::editor::Reveal)>,
 }
 
 impl HostArguments for OpenArguments {
@@ -253,6 +254,14 @@ impl HostArguments for OpenArguments {
             focus: reader
                 .optional_boolean(5, "focus must be a boolean")?
                 .unwrap_or(true),
+            selection: match reader.optional_integer(6)? {
+                None => None,
+                Some(anchor) => Some((
+                    anchor,
+                    reader.integer(7)?,
+                    decode_reveal(&reader.text(8, "reveal must be text")?)?,
+                )),
+            },
         })
     }
 }
@@ -270,6 +279,7 @@ async fn open_document(
         product::operations::open_document(
             arguments.uri,
             destination,
+            arguments.selection,
             arguments.preview,
             arguments.focus,
             product::operations::OperationCaller {
@@ -4523,6 +4533,8 @@ pub(crate) struct SetSelectionArguments {
     pub anchor: u64,
     pub caret: u64,
     pub reveal: crate::app::editor::Reveal,
+    /// Announce the move as a jump, however short.
+    pub jump: bool,
 }
 impl HostArguments for SetSelectionArguments {
     fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
@@ -4530,19 +4542,25 @@ impl HostArguments for SetSelectionArguments {
             authority: EditorAuthority::decode(reader, 2)?,
             anchor: reader.integer(3)?,
             caret: reader.integer(4)?,
-            reveal: match reader.text(5, "reveal must be text")?.as_str() {
-                "nearest" => crate::app::editor::Reveal::Nearest,
-                "center" => crate::app::editor::Reveal::Center,
-                "always-center" => crate::app::editor::Reveal::AlwaysCenter,
-                "top" => crate::app::editor::Reveal::Top,
-                "bottom" => crate::app::editor::Reveal::Bottom,
-                _ => {
-                    return Err(DecodeError::Range(
-                        "reveal must be nearest, center, always-center, top, or bottom",
-                    ));
-                }
-            },
+            reveal: decode_reveal(&reader.text(5, "reveal must be text")?)?,
+            jump: reader
+                .optional_boolean(6, "jump must be a boolean")?
+                .unwrap_or(false),
         })
+    }
+}
+
+fn decode_reveal(text: &str) -> Result<crate::app::editor::Reveal, DecodeError> {
+    use crate::app::editor::Reveal;
+    match text {
+        "nearest" => Ok(Reveal::Nearest),
+        "center" => Ok(Reveal::Center),
+        "always-center" => Ok(Reveal::AlwaysCenter),
+        "top" => Ok(Reveal::Top),
+        "bottom" => Ok(Reveal::Bottom),
+        _ => Err(DecodeError::Range(
+            "reveal must be nearest, center, always-center, top, or bottom",
+        )),
     }
 }
 
@@ -4557,7 +4575,14 @@ pub(crate) async fn editor_set_selection(
     context.foreground(|host, cx| {
         let editor = host.contextual_editor(&request, arguments.authority, cx)?;
         let moved = editor.update(cx, |editor, cx| {
-            editor.set_selection_checked(arguments.anchor, arguments.caret, arguments.reveal, cx)
+            let anchor = (arguments.anchor, arguments.caret, arguments.reveal);
+            if arguments.jump {
+                editor.jumping(cx, |editor, cx| {
+                    editor.set_selection_checked(anchor.0, anchor.1, anchor.2, cx)
+                })
+            } else {
+                editor.set_selection_checked(anchor.0, anchor.1, anchor.2, cx)
+            }
         });
         moved.then_some(()).ok_or(EditorError::InvalidRange)
     })?

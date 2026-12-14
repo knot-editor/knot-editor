@@ -200,6 +200,57 @@ impl KnotWindow {
         });
     }
 
+    /// Record the caret of the followed editor, before an open that jumps
+    /// replaces or leaves it.
+    pub(super) fn record_jump_from_current(&mut self, cx: &mut Context<Self>) {
+        let current = self
+            .jumps
+            .read(cx)
+            .current
+            .as_ref()
+            .and_then(WeakEntity::upgrade);
+        if let Some(editor) = current {
+            let caret = editor.read(cx).selection(cx).1;
+            self.record_jump(&editor, caret, cx);
+        }
+    }
+
+    /// Place the caret of the editor an open presented, as `options` ask,
+    /// without announcing a jump: the open recorded it.
+    pub(super) fn place_opened(
+        &mut self,
+        target: &OpenTarget,
+        options: &operations::OpenOptions,
+        cx: &mut Context<Self>,
+    ) {
+        if options.position.is_none() && options.selection.is_none() {
+            return;
+        }
+        let Some(captured) = target.tab else {
+            return;
+        };
+        let workbench = self.workbench.read(cx);
+        let Some(view) = workbench
+            .pane(captured.pane)
+            .and_then(|pane| pane.tabs().iter().find(|tab| tab.id() == captured.tab))
+            .and_then(|tab| workbench.view_node(tab, cx))
+            .and_then(|node| node.focused_leaf().editor.clone())
+        else {
+            return;
+        };
+        let editor = view.read(cx).editor().clone();
+        let (position, selection) = (options.position, options.selection);
+        editor.update(cx, |editor, cx| {
+            editor.quietly(cx, |editor, cx| match (selection, position) {
+                (Some((anchor, caret, reveal)), _) => {
+                    editor.set_selection_checked(anchor, caret, reveal, cx);
+                }
+                (None, Some((line, column))) => editor.go_to_line_column(line, column, cx),
+                (None, None) => {}
+            })
+        });
+    }
+
     /// Record a jump from `offset` of `editor`'s text.
     fn record_jump(&mut self, editor: &Entity<Editor>, offset: usize, cx: &mut Context<Self>) {
         let Some((entry, key)) = entry_at(editor, offset, cx) else {

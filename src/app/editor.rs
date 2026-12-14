@@ -338,9 +338,33 @@ impl Editor {
     /// Place the caret at `offset` without announcing a jump, as arriving
     /// through history does.
     pub(crate) fn arrive_at(&mut self, offset: u64, cx: &mut Context<Self>) {
+        self.quietly(cx, |editor, cx| {
+            editor.set_selection_checked(offset, offset, Reveal::Center, cx);
+        });
+    }
+
+    /// Run `operation` without announcing the caret moves it makes.
+    pub(crate) fn quietly(
+        &mut self,
+        cx: &mut Context<Self>,
+        operation: impl FnOnce(&mut Self, &mut Context<Self>),
+    ) {
         self.quiet = true;
-        self.set_selection_checked(offset, offset, Reveal::Center, cx);
+        operation(self, cx);
         self.quiet = false;
+    }
+
+    /// Run `operation` with its caret moves announced as jumps, however
+    /// short.
+    pub(crate) fn jumping<R>(
+        &mut self,
+        cx: &mut Context<Self>,
+        operation: impl FnOnce(&mut Self, &mut Context<Self>) -> R,
+    ) -> R {
+        self.explicit_jump = true;
+        let result = operation(self, cx);
+        self.explicit_jump = false;
+        result
     }
 
     /// Run `operation` on the state against the buffer with freshly resolved

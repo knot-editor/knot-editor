@@ -1042,7 +1042,9 @@ function editorFor(authority: Native) {
       if (reveal !== "nearest" && reveal !== "center" && reveal !== "always-center" && reveal !== "top" && reveal !== "bottom") {
         throw new TypeError('reveal must be "nearest", "center", "always-center", "top" or "bottom"');
       }
-      await request("editorSetSelection", authority, anchor, caret, reveal);
+      const jump = options?.jump;
+      if (jump !== undefined && typeof jump !== "boolean") throw new TypeError("jump must be a boolean");
+      await request("editorSetSelection", authority, anchor, caret, reveal, jump ?? null);
     },
     async viewport() {
       const value = await request("editorViewport", authority);
@@ -3168,8 +3170,19 @@ export async function openDocument(uri: unknown, options?: Opts) {
   if (preview !== undefined && typeof preview !== "boolean") throw new TypeError("preview must be a boolean");
   const focus = options === undefined ? undefined : options.focus;
   if (focus !== undefined && typeof focus !== "boolean") throw new TypeError("focus must be a boolean");
+  const selection = options?.selection;
+  let anchor = null, caret = null, reveal = null;
+  if (selection !== undefined) {
+    expectRecord(selection, "selection must be an object");
+    anchor = safeInteger(selection.anchor);
+    caret = safeInteger(selection.caret);
+    reveal = options?.reveal ?? "center";
+    if (reveal !== "nearest" && reveal !== "center" && reveal !== "always-center" && reveal !== "top" && reveal !== "bottom") {
+      throw new TypeError('reveal must be "nearest", "center", "always-center", "top" or "bottom"');
+    }
+  }
   const value = await request("openDocument", string(uri, "resource URI must be text"), destinationAuthority(options),
-    preview ?? null, focus ?? null);
+    preview ?? null, focus ?? null, anchor, caret, reveal);
   return documentPresentationFromNative(value);
 }
 

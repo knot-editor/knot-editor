@@ -42,6 +42,11 @@ pub(super) struct OpenOptions {
     /// Place the caret of the opened document at this 1-based line and
     /// optional column.
     pub(super) position: Option<(usize, Option<usize>)>,
+    /// Place the caret of the opened document at this byte offset range,
+    /// revealed as given; a `position` is ignored when this is set.
+    pub(super) selection: Option<(u64, u64, crate::app::editor::Reveal)>,
+    /// Record the position left, as a jump to the placed caret.
+    pub(super) jump: bool,
     pub(super) caller: Option<OperationCaller>,
 }
 
@@ -696,9 +701,11 @@ pub(crate) fn validate_presentation(
     capture_destination(&DocumentDestination::View(target.clone()), cx).map(|_| ())
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn open_document(
     uri: String,
     destination: DocumentDestination,
+    selection: Option<(u64, u64, crate::app::editor::Reveal)>,
     preview: bool,
     focus: bool,
     caller: OperationCaller,
@@ -709,6 +716,7 @@ pub(crate) fn open_document(
         uri,
         destination,
         None,
+        selection,
         preview,
         focus,
         caller,
@@ -724,6 +732,7 @@ pub(crate) fn open_document_at(
     uri: String,
     destination: DocumentDestination,
     position: Option<(usize, Option<usize>)>,
+    selection: Option<(u64, u64, crate::app::editor::Reveal)>,
     preview: bool,
     focus: bool,
     caller: OperationCaller,
@@ -740,6 +749,8 @@ pub(crate) fn open_document_at(
             OpenOptions {
                 kind: Some(ResourceKind::File),
                 position,
+                selection,
+                jump: position.is_some() || selection.is_some(),
                 preview,
                 keep_focus: !focus,
                 caller: Some(caller),

@@ -153,6 +153,7 @@ impl KnotWindow {
                 operations::OpenOptions {
                     kind: Some(ResourceKind::File),
                     position,
+                    jump: true,
                     ..Default::default()
                 },
                 cx,

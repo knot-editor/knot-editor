@@ -177,6 +177,14 @@ await commands.register("api.editor", async ({ editor, buffer }) => {
   check(moved.anchor === target && moved.caret === target, "moved selection");
   await expectCode(() => editor.setSelection({ anchor: 0, caret: 1_000_000 }), "InvalidRange");
 });
+await commands.register("api.step", async ({ editor, buffer }) => {
+  const target = (await buffer.lineRange(3)).startByteOffset;
+  await editor.setSelection({ anchor: target, caret: target });
+});
+await commands.register("api.hop", async ({ editor, buffer }) => {
+  const target = (await buffer.lineRange(3)).startByteOffset;
+  await editor.setSelection({ anchor: target, caret: target }, { jump: true });
+});
 await commands.register("api.restore", async ({ editor }) => {
   await editor.restoreViewState(saved);
 });
@@ -382,6 +390,44 @@ fn editor_handle_reads_moves_and_restores_the_captured_view(cx: &mut TestAppCont
     let execution = dispatch_product_command(&window, native_window, "api.restore", cx);
     assert_eq!(wait_for_command(execution, cx), CommandOutcome::Completed);
     cx.read(|cx| assert_eq!(editor.read(cx).view_state(cx), original));
+}
+
+#[gpui::test]
+fn a_jump_selection_records_and_a_short_plain_one_does_not(cx: &mut TestAppContext) {
+    let documents = install_globals(cx);
+    load(cx);
+    let text = (0..30)
+        .map(|line| format!("line {line}\n"))
+        .collect::<String>();
+    let model = cx.new(|_| Buffer::new(BufferModel::from_text(text)));
+    let document = documents.update(cx, |documents, cx| {
+        documents.create_untitled("Long", model.clone(), cx)
+    });
+    let (window, native_window) = product_window(document, model.clone(), cx);
+    settle(cx);
+    let editor = active_editor(&window, cx);
+    let line = |cx: &TestAppContext| {
+        cx.read(|cx| {
+            let caret = editor.read(cx).selection(cx).1;
+            model.read(cx).line_of_offset(caret)
+        })
+    };
+    let back = |cx: &mut TestAppContext| {
+        let execution = dispatch_product_command(&window, native_window, "workbench.back", cx);
+        wait_for_command(execution, cx)
+    };
+
+    let execution = dispatch_product_command(&window, native_window, "api.step", cx);
+    assert_eq!(wait_for_command(execution, cx), CommandOutcome::Completed);
+    assert_eq!(line(cx), 3);
+    assert_eq!(back(cx), CommandOutcome::Unavailable);
+
+    editor.update(cx, |editor, cx| editor.go_to_line_column(1, None, cx));
+    let execution = dispatch_product_command(&window, native_window, "api.hop", cx);
+    assert_eq!(wait_for_command(execution, cx), CommandOutcome::Completed);
+    assert_eq!(line(cx), 3);
+    assert_eq!(back(cx), CommandOutcome::Completed);
+    assert_eq!(line(cx), 0);
 }
 
 #[gpui::test]
