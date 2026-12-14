@@ -1379,6 +1379,7 @@ pub use tools::{
 mod arrange;
 mod close;
 pub mod closure;
+pub mod jumps;
 mod recent;
 pub use recent::{RecentWalk, RecentlyClosed};
 mod relocate;

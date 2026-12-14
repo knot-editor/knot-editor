@@ -61,7 +61,11 @@ the same history.
 
 ## Checkpoints
 
-### 1. History model
+### 1. History model 🚧
+
+Scope decision: dedupe compares a caller-given key rather than a line, so
+the window can key entries by document and line; `JumpEntry` holds an
+`Open` anchor or a `Closed` file position.
 
 Deliverables: the per-window position history in `knot-model`: record, step
 with a count, same-line dedupe, the limit, the large-move rule as a function
