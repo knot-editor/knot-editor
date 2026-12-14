@@ -243,6 +243,17 @@ impl Pty {
         self.pid
     }
 
+    /// The process group leading the terminal's foreground, such as the
+    /// shell at its prompt or the program it runs, where the platform can
+    /// tell; otherwise the child.
+    pub fn foreground_pid(&self) -> Option<u32> {
+        #[cfg(unix)]
+        if let Some(leader) = self.master.process_group_leader() {
+            return u32::try_from(leader).ok();
+        }
+        self.pid
+    }
+
     /// Sends `bytes` to the program's input.
     pub fn write(&self, bytes: impl Into<Vec<u8>>) {
         let bytes = bytes.into();

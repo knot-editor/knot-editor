@@ -205,6 +205,33 @@ fn current_directory_follows_the_shell(cx: &mut TestAppContext) {
     session.update(cx, |session, cx| session.close(cx));
 }
 
+/// A shell under a parent that stays, as `login` does on macOS.
+#[gpui::test]
+fn current_directory_follows_a_shell_under_a_parent(cx: &mut TestAppContext) {
+    let temp = tempfile::tempdir().unwrap();
+    let nested = temp.path().join("nested");
+    fs::create_dir(&nested).unwrap();
+    let inner = "cd nested && printf 'moved\\n' && IFS= read -r line";
+    let session = cx.new(|cx| {
+        TerminalSession::new_with_options(
+            PtyOptions {
+                working_directory: Some(temp.path().to_owned()),
+                // Job control runs the inner shell as the foreground group.
+                ..shell(&format!("set -m; /bin/sh -c '{inner}'; :"))
+            },
+            cx,
+        )
+    });
+    wait_for(cx, &session, |session| output(session).contains("moved"));
+    assert_eq!(
+        session
+            .read_with(cx, |session, _| session.current_directory())
+            .map(|path| fs::canonicalize(path).unwrap()),
+        Some(fs::canonicalize(&nested).unwrap())
+    );
+    session.update(cx, |session, cx| session.close(cx));
+}
+
 #[gpui::test]
 fn current_directory_prefers_the_directory_the_shell_reports(cx: &mut TestAppContext) {
     let temp = tempfile::tempdir().unwrap();

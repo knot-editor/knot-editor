@@ -421,15 +421,18 @@ impl TerminalSession {
         self.options.working_directory.as_deref()
     }
 
-    /// The directory the shell last reported, otherwise the one it is in
-    /// now where the platform can report it, otherwise the directory the
-    /// session started in. A remote directory counts as unreported.
+    /// The directory the shell last reported, otherwise the one the
+    /// terminal's foreground process is in now where the platform can report
+    /// it, otherwise the directory the session started in. A remote directory
+    /// counts as unreported.
     pub(crate) fn current_directory(&self) -> Option<PathBuf> {
         if let Some(reported) = &self.reported_directory {
             return Some(reported.clone());
         }
         match &self.state {
-            TerminalState::Running(pty) => pty.pid().and_then(super::process::working_directory),
+            TerminalState::Running(pty) => pty
+                .foreground_pid()
+                .and_then(super::process::working_directory),
             _ => None,
         }
         .or_else(|| self.options.working_directory.clone())
