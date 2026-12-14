@@ -135,3 +135,17 @@ then edit near the top and scroll again.
 `workbench.editor(target)`; checkpoint 1's API.
 
 **Model:** Opus — two-way sync with echo suppression across async boundaries.
+
+### 9. Show source from the preview
+
+Deliverables: `Markdown: Show Source`, available only while a preview tab
+has focus, reveals the document's editor, or opens the document again when its
+editor tab was closed.
+Validation: package tests for both cases with the fake host.
+Review gate: `just check`; close a README's editor tab and run the command
+from its preview.
+
+**Implementation context:** `src/preview.ts` (the `previews` registry);
+`documents.open`.
+
+**Model:** Sonnet.
