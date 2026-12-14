@@ -51,7 +51,7 @@ document's folder, then the window's workspace folders, then the file index
 revision. A click opens the file at its position in the window's center, or
 lists several matches under the pointer. `editor.open-link` does the same for
 the URL or location under the caret, and `editor.open-link-externally` hands the
-URL, or the file's `file:` URI, to the system; neither has a default binding.
+URL, or the file's `file:` URI, to the system; neither has a default binding, and vim's `gf` and `gx` run them.
 
 A view keeps no copy of the text. It reads the lines it paints, measures, or
 edits from the model, and converts positions, including the platform's
