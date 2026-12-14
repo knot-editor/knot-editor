@@ -1,5 +1,5 @@
-//! Command availability: a condition of key-context and view-kind terms, and
-//! the scope it is evaluated against.
+//! Command availability: a condition of key-context, view-kind, and language
+//! terms, and the scope it is evaluated against.
 
 use std::sync::Arc;
 
@@ -42,11 +42,13 @@ impl KeyContexts {
 }
 
 /// What a condition is evaluated against: the focused view's kind and live
-/// contexts, and the keys of its window and the application.
+/// contexts, the language of the editor it targets, and the keys of its
+/// window and the application.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct ContextScope {
     pub view: Option<String>,
     pub view_contexts: Vec<String>,
+    pub language: Option<String>,
     pub window: KeyContexts,
     pub application: KeyContexts,
 }
@@ -55,6 +57,7 @@ pub struct ContextScope {
 enum Subject {
     Key(String),
     View(String),
+    Language(String),
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -64,7 +67,8 @@ struct Term {
 }
 
 /// Terms that must all hold. A term is a key context name, `!name`,
-/// `view:<kind>`, or `!view:<kind>`. The empty condition always holds.
+/// `view:<kind>`, `!view:<kind>`, `language:<id>`, or `!language:<id>`. The
+/// empty condition always holds.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct Condition {
     terms: Vec<Term>,
@@ -96,12 +100,17 @@ impl Condition {
             Some(rest) => (true, rest),
             None => (false, text),
         };
-        let subject = match name.strip_prefix("view:") {
-            Some(kind) if is_name(kind) => Subject::View(kind.to_owned()),
-            Some(_) => return Err(error()),
-            None if is_name(name) => Subject::Key(name.to_owned()),
-            None => return Err(error()),
+        let subject = if let Some(kind) = name.strip_prefix("view:") {
+            Subject::View(kind.to_owned())
+        } else if let Some(id) = name.strip_prefix("language:") {
+            Subject::Language(id.to_owned())
+        } else {
+            Subject::Key(name.to_owned())
         };
+        let (Subject::View(text) | Subject::Language(text) | Subject::Key(text)) = &subject;
+        if !is_name(text) {
+            return Err(error());
+        }
         Ok(Term { subject, negated })
     }
 
@@ -113,6 +122,7 @@ impl Condition {
         self.terms.iter().all(|term| {
             let present = match &term.subject {
                 Subject::View(kind) => scope.view.as_deref() == Some(kind),
+                Subject::Language(id) => scope.language.as_deref() == Some(id),
                 Subject::Key(name) => {
                     scope.application.contains(name)
                         || scope.window.contains(name)
@@ -146,7 +156,19 @@ mod tests {
     fn terms_are_names_negations_and_view_kinds() {
         assert!(Condition::parse::<&str>(&[]).unwrap().is_empty());
         assert!(!condition(&["a", "!b", "view:editor", "!view:terminal"]).is_empty());
-        for bad in ["", "!", "view:", "!view:", "a b", "a||b", "a=1", "!!a"] {
+        assert!(!condition(&["language:markdown", "!language:rust"]).is_empty());
+        for bad in [
+            "",
+            "!",
+            "view:",
+            "!view:",
+            "language:",
+            "!language:",
+            "a b",
+            "a||b",
+            "a=1",
+            "!!a",
+        ] {
             assert_eq!(
                 Condition::parse(&[bad]),
                 Err(ConditionError(bad.to_owned()))
@@ -198,6 +220,19 @@ mod tests {
         assert!(!condition(&["view:terminal"]).holds(&scope));
         // A key named like a view kind is not the view.
         assert!(!condition(&["editor"]).holds(&scope));
+    }
+
+    #[test]
+    fn language_terms_match_the_targeted_editor_language() {
+        let mut scope = ContextScope::default();
+        assert!(!condition(&["language:markdown"]).holds(&scope));
+        assert!(condition(&["!language:markdown"]).holds(&scope));
+        scope.language = Some("markdown".into());
+        assert!(condition(&["language:markdown"]).holds(&scope));
+        assert!(!condition(&["!language:markdown"]).holds(&scope));
+        assert!(!condition(&["language:rust"]).holds(&scope));
+        // A key named like the language is not the language.
+        assert!(!condition(&["markdown"]).holds(&scope));
     }
 
     #[test]

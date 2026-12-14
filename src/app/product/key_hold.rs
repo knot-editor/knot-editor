@@ -214,7 +214,9 @@ impl KnotWindow {
             return true;
         }
         let (view, contexts) = editor.read(cx).key_scope(cx);
-        let availability = self.availability_in(Some(view), contexts, cx);
+        let language =
+            crate::app::languages::effective_language(editor.read(cx).model().read(cx), cx);
+        let availability = self.availability_in(Some(view), contexts, Some(language), cx);
         let Some(command) = editor
             .read(cx)
             .text_command(&|name| availability.holds(name.as_ref()), cx)

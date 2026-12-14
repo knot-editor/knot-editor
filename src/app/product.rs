@@ -2277,6 +2277,7 @@ impl KnotWindow {
         let scope = knot_model::commands::condition::ContextScope {
             view: Some(kind.to_owned()),
             view_contexts: Vec::new(),
+            language: None,
             window: self.key_contexts.clone(),
             application: cx
                 .try_global::<crate::app::commands::ApplicationKeyContexts>()

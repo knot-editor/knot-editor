@@ -45,6 +45,8 @@ preview, and scrolling the preview scrolls the editor.
   updates them when the theme changes.
 - `beside: true` on `OpenCompositeOptions`: opens the tab in the pane right of
   the target's pane, splitting it when there is none.
+- A `language:<id>` command condition term, so the preview commands exist
+  only on Markdown editors ✅.
 
 ## Exclusions
 

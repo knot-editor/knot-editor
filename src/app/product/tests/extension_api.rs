@@ -1845,6 +1845,56 @@ await commands.register("gate.expect-both", expectListed(true, true));
     });
 }
 
+/// A `language:` term holds while the targeted editor's document is in that
+/// language, and follows a change of it.
+#[gpui::test]
+fn extension_command_language_terms_follow_the_editor_language(cx: &mut TestAppContext) {
+    use knot_protocol::ExtensionKey;
+
+    const SOURCE: &str = r#"
+import { commands, documents, languages } from "knot";
+await languages.register({ id: "rust", name: "Rust", grammar: "rust", queries: { highlights: "" } });
+await commands.register("lang.rust", async () => {}, { when: ["language:rust"] });
+await commands.register("lang.other", async () => {}, { when: ["!language:rust"] });
+await commands.register("lang.set", async ({ buffer }) => {
+  const document = (await documents.list()).find((candidate) => candidate.buffer === buffer);
+  await documents.setLanguage(document.id, "rust");
+});
+"#;
+
+    let documents = install_globals(cx);
+    let host = cx.update(super::super::super::extensions::host::install);
+    let document = cx.update(|cx| create_untitled_document(&documents, cx));
+    let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
+    let (window, native_window) = product_window(document, model, cx);
+    let key = ExtensionKey::new(ExtensionId::new(93), ExtensionLifecycleId::new(1));
+    host.update(cx, |host, cx| {
+        let execution = host.load_test_source(key, SOURCE).unwrap();
+        cx.spawn(async move |_, _| execution.await.unwrap())
+            .detach();
+    });
+    wait_for_api_condition(cx, |cx| {
+        cx.global::<ApplicationProductCommands>()
+            .0
+            .read(cx)
+            .catalog()
+            .borrow()
+            .resolve("lang.set")
+            .is_ok()
+    });
+    let run = |name: &'static str, cx: &mut TestAppContext| {
+        let execution = dispatch_product_command(&window, native_window, name, cx);
+        wait_for_command(execution, cx)
+    };
+
+    assert_eq!(run("lang.rust", cx), CommandOutcome::Unavailable);
+    assert_eq!(run("lang.other", cx), CommandOutcome::Completed);
+    assert_eq!(run("lang.set", cx), CommandOutcome::Completed);
+    assert_eq!(run("lang.rust", cx), CommandOutcome::Completed);
+    assert_eq!(run("lang.other", cx), CommandOutcome::Unavailable);
+    host.update(cx, |host, cx| host.unload(key, cx).unwrap());
+}
+
 #[gpui::test]
 fn open_external_passes_web_and_mail_urls_to_the_opener_and_rejects_others(
     cx: &mut TestAppContext,

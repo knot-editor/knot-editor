@@ -24,13 +24,15 @@ load or the package is disabled, a minimal native palette lists the commands by
 title only, matched natively, so a failure remains diagnosable.
 
 A definition may carry a condition, `when`, a list of terms that must all
-hold: a key context name, `!name`, `view:<kind>`, or `!view:<kind>`. Admission
+hold: a key context name, `!name`, `view:<kind>`, `!view:<kind>`,
+`language:<id>`, or `!language:<id>`. Admission
 checks it on every path (keys, palette, menus, scripted and nested invocations)
 before routing, and a false condition is the unavailable outcome; the palette
 and `commands.list` leave such commands out. Handlers still report
 `commands.unavailable()` for state that changes quickly, such as the caret. A
 term looks its name up in the application's key contexts, the target's window,
-and the target's focused view; `view:<kind>` holds for the focused view's kind.
+and the target's focused view; `view:<kind>` holds for the focused view's kind,
+and `language:<id>` for the language of the editor the command targets.
 Window and application contexts, like the view's, belong to the lifecycle that
 set them, and Knot sets its own, such as `workspace.multiRoot` while a window
 has several roots. Native `#[command]` declarations take `when = ["…"]`;

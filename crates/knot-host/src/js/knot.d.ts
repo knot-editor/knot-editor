@@ -2777,10 +2777,12 @@ declare module "knot" {
     readonly icon?: string;
     /**
      * Terms that must all hold for the command to be available: a key
-     * context name, `!name`, `view:<kind>`, or `!view:<kind>`. A key context
-     * holds when set in the application (`workbench.setKeyContext`), the
-     * target's window, or its focused view (`Editor.setKeyContext`);
-     * `view:<kind>` holds for the focused view's kind. While one is false the
+     * context name, `!name`, `view:<kind>`, `!view:<kind>`, `language:<id>`,
+     * or `!language:<id>`. A key context holds when set in the application
+     * (`workbench.setKeyContext`), the target's window, or its focused view
+     * (`Editor.setKeyContext`); `view:<kind>` holds for the focused view's
+     * kind, and `language:<id>` while the focused editor's language ID is
+     * `<id>`. While one is false the
      * command is unavailable and the palette and `commands.list` omit it.
      * @throws TypeError for a term that is not a name, in `register`.
      */
