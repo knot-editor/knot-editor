@@ -256,6 +256,8 @@ fn macos_preset_binds_cocoa_editing_keys_in_the_editor_only() {
         ("cmd-shift-z", REDO_COMMAND),
         ("alt-left", MOVE_WORD_LEFT_COMMAND),
         ("cmd-up", MOVE_DOCUMENT_START_COMMAND),
+        ("cmd-home", MOVE_DOCUMENT_START_COMMAND),
+        ("cmd-end", MOVE_DOCUMENT_END_COMMAND),
         ("ctrl-a", MOVE_LINE_START_LOGICAL_COMMAND),
         ("ctrl-e", MOVE_LINE_END_LOGICAL_COMMAND),
         ("ctrl-f", MOVE_RIGHT_COMMAND),
