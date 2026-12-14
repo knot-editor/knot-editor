@@ -29,20 +29,26 @@ point.
 ## Next up
 
 - D285 — File paths in editors as links.
-- D166 — Guided personal configuration.
-- D131 — Richer language editing data.
+
 - D234 — Next hunk across files.
 - D232 — Multi-file diff view.
 - D145 — Virtual text and inlay hints.
 - D217 — Blame.
 - D218 — Log, graph, and file history.
 - D192 — Terminals that run a command.
+
+- D089 — Project-local settings
+- D124 — Workspace trust
+- D125 — Tasks and run configurations
+
+- D090 — EditorConfig support
 - D039 — Shell integration.
 - D157 — Indent width separate from tab width.
 - D224 — Improve entitlement management window.
 - D208 — Vim pane swap and rotate.
-- D272 — Per-language word characters and a second block comment style.
 - D144 — Syntax-tree queries and text objects.
+
+- D166 — Guided personal configuration.
 
 Remove an item from this list when it is done or dropped.
 
