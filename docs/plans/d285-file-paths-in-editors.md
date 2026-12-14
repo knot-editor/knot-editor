@@ -74,30 +74,12 @@ Done: the editor resolves the location under the pointer through
 edit drops it. The pointer shows a hand over a hovered link. Cross-file
 Back/Forward was found missing and is now [D286](../roadmap.md).
 
-### 4. Caret commands 🚧
+### 4. Caret commands ✅
 
-Deliverables: `editor.open-link` and `editor.open-link-externally` act on the
-URL or file location under the caret (resolution as in checkpoint 3;
-several matches list under the caret). Externally, a file opens through
-`open_external` with its `file:` URI. Neither has a default binding. The
-[editor reference](../architecture/editor-and-languages.md) describes
-editor file links and both commands.
-
-Validation: product tests for each command on a URL, a file location, a
-multi-match, and nothing under the caret (no effect); the external opener is
-replaced as `workbench.openExternal`'s tests do.
-
-Review gate: `just check`; run both commands from the palette on a URL and a
-path in a note.
-
-**Implementation context:** command ids in
-[knot-model editor/commands.rs](../../crates/knot-model/src/editor/commands.rs),
-declarations in
-[editor/native_commands.rs](../../src/app/editor/native_commands.rs);
-`open_external` in [link_open.rs](../../src/app/link_open.rs); caret-to-anchor
-geometry as the completion popover uses it.
-
-**Model:** Sonnet.
+Done: `editor.open-link` and `editor.open-link-externally` follow the URL or
+file location under the caret (`EditorView::open_link_at_caret`); described in
+the [editor reference](../architecture/editor-and-languages.md). Externally, a
+path with several matches opens only the first.
 
 ### 5. Vim `gf` and `gx`
 
