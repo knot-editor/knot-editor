@@ -29,7 +29,6 @@ point.
 ## Next up
 
 - D285 — File paths in editors as links.
-- D042 — Terminal links to files, such as compiler errors.
 - D166 — Guided personal configuration.
 - D131 — Richer language editing data.
 - D234 — Next hunk across files.
@@ -430,10 +429,10 @@ These build on [version control](architecture/version-control.md).
 ### Editing and languages
 
 - **D285 — File paths in editors as links**
-  - Depends on: D042
+  - Depends on: none
   - Description: Editors link only HTTP(S) URLs, so a file path or
     `path:line:col` in a log, a note, or a pasted stack trace cannot be
-    followed. Reuse D042's file-location detection and resolution so a
+    followed. Reuse the terminal's file-location detection and resolution (`knot-model` `file_links`) so a
     modifier-click on a path in an editor opens that file at its position,
     resolving relative paths against the document's folder and the workspace
     folders.
@@ -540,13 +539,6 @@ Kakoune mode could use them too. The
     when review commands should start their fixtures directly: add a command
     and arguments to the terminal options, run instead of the shell, and
     define how restart and exit treat such a terminal.
-
-- **D042 — Additional terminal link destinations** 🚧
-  - Depends on: none
-  - Description: Only explicit and detected HTTP(S) destinations are supported.
-    Arbitrary URI handlers and filesystem-path links require an opening policy.
-    Do it when a concrete workflow needs file navigation or another URI scheme.
-    Plan: [d042-terminal-file-links.md](plans/d042-terminal-file-links.md).
 
 - **D039 — Shell integration**
   - Depends on: none

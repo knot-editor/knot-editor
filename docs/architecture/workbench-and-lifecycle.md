@@ -933,6 +933,18 @@ the gesture ahead of mouse reporting; release revalidates the displayed
 cells, process, destination, and geometry. Output or lifecycle changes invalidate armed
 links. Link recognition lives in [terminal/links.rs](../../src/app/terminal/links.rs).
 
+File locations (`path:line:col`, Python and Java frames, `file:` URIs, and OSC 8
+`file://` links with a local host) are detected natively by
+[file_links.rs](../../crates/knot-model/src/file_links.rs) on every paint, but
+only become links while the link modifier is held: a background job resolves
+the viewport's candidates, against the terminal's current directory, then the
+window's workspace folders, then the file index for Java class suffixes, and
+the displayed frame's generation drops stale results. A location naming one
+file opens it at its line and column in the window's center
+(`open_document_at`); one naming several lists them in an anchored popup list
+under the clicked cell. The window side lives in
+[terminal_files.rs](../../src/app/product/terminal_files.rs).
+
 ## Observing product state
 
 Snapshots derive associations and focus from live windows/workbenches rather than

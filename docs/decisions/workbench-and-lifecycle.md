@@ -135,6 +135,11 @@ changing output from opening a stale destination. Physical application-keypad
 support stays deferred rather than vendoring gpui to recover its missing key
 identity.
 
+File locations are recognized by native rules and checked for existence only
+while the link modifier is held: detection is free on every paint, while
+stat calls on each frame's output would not be. A package link-provider API
+waits for a language whose output native rules cannot express.
+
 A name set with Rename Session wins over a program's title, because the name
 is a deliberate choice while shells and programs rewrite their title at every
 prompt; a title that replaced it would undo the rename on the next command.
