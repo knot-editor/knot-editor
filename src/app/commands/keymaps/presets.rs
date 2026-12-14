@@ -327,11 +327,7 @@ const MACOS_BINDINGS: &[PresetEntry] = &[
         Some("editor"),
     ),
     ("cmd-end", MOVE_DOCUMENT_END_COMMAND, Some("editor")),
-    (
-        "shift-cmd-end",
-        SELECT_DOCUMENT_END_COMMAND,
-        Some("editor"),
-    ),
+    ("shift-cmd-end", SELECT_DOCUMENT_END_COMMAND, Some("editor")),
     // Cocoa's ctrl-a and ctrl-e reach the paragraph's edges, past wrapping.
     ("ctrl-a", MOVE_LINE_START_LOGICAL_COMMAND, Some("editor")),
     ("ctrl-e", MOVE_LINE_END_LOGICAL_COMMAND, Some("editor")),
