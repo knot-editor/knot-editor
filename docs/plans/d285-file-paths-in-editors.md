@@ -65,34 +65,14 @@ search and opens one location or a dropdown of several for any window; the
 terminal calls it through [terminal_files.rs](../../src/app/product/terminal_files.rs).
 `FileLocation` and `FileSearch` still live in `terminal/links.rs`.
 
-### 3. Modifier hover and click on file locations in editors 🚧
+### 3. Modifier hover and click on file locations in editors ✅
 
-Deliverables: with the link modifier held, the editor finds the file
-candidate under the pointer, resolves it in the background against the
-document's folder and the workspace, and underlines it once found; a click
-opens it through checkpoint 2's helper, anchored under the clicked text. URLs
-keep precedence when both match. Results are dropped when the line, the
-buffer revision, or the hovered candidate changes.
-
-Validation: editor tests for hover over a resolvable path, a missing path,
-a stale result after an edit, and the click opening the file at its position
-(opener replaced as for URLs); a product test for the multi-match dropdown
-and for an untitled document resolving through the workspace only.
-
-Review gate: `just check`; in a note, Cmd-hover and click `docs/roadmap.md`,
-`src/main.rs:10:5`, and a missing path; edit the line while hovering.
-
-**Implementation context:** [editor/input.rs](../../src/app/editor/input.rs)
-(`link_at`, `update_link_hover`, the modifier-click in mouse down),
-`LinkHover` and `open_link` in [editor/view.rs](../../src/app/editor/view.rs),
-the underline in [editor/paint.rs](../../src/app/editor/paint.rs); the
-document's URI comes from the view's document; mirror the terminal's
-generation check in [terminal/view.rs](../../src/app/terminal/view.rs). Tests
-next to the URL ones in [editor/tests.rs](../../src/app/editor/tests.rs) and
-in `src/app/product/tests/`.
-
-**Model:** Opus — background resolution with revalidation against the
-buffer revision and hover state.
+Done: the editor resolves the location under the pointer through
+`KnotWindow::editor_file_search` and opens it with `open_editor_files` (see
+[file_locations.rs](../../src/app/product/file_locations.rs)); hover state is
+`FileHover` in [editor/view.rs](../../src/app/editor/view.rs), and any buffer
+edit drops it. The pointer shows a hand over a hovered link. Cross-file
+Back/Forward was found missing and is now [D286](../roadmap.md).
 
 ### 4. Caret commands
 
