@@ -163,6 +163,7 @@ fn a_diff_of_snapshots_shows_bands_wedges_and_a_strip_in_a_composite_tab(cx: &mu
             "diff.toggleCollapseUnchanged",
             "",
             "diff.toggleIgnoreWhitespace",
+            "diff.toggleScrollLink",
             "diff.toggleLayout"
         ]
     );
@@ -245,6 +246,7 @@ fn the_diff_layout_setting_opens_a_diff_inline_and_hunk_commands_follow_the_modi
             "diff.toggleCollapseUnchanged",
             "",
             "diff.toggleIgnoreWhitespace",
+            "diff.toggleScrollLink",
             "diff.toggleLayout"
         ]
     );
