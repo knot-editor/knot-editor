@@ -143,33 +143,14 @@ Review gate: `just check`.
 
 **Model:** Sonnet.
 
-### 5. Resolve while the modifier is held, and open 🚧
+### 5. Resolve while the modifier is held, and open ✅
 
-Deliverable: modifier press resolves the viewport's candidates in the
-background; resolved ones underline and arm like HTTP links; a click opens a
-single match at its position in the terminal window's center.
-
-Scope: a location matching several files stays plain text until checkpoint 6.
-Modifier changes reach only the focused terminal, so pointer motion with the
-modifier held starts resolution over an unfocused one.
-
-Validation: `mouse_tests.rs`: modifier press then click opens the resolved
-file with position; a stale resolution (output changed, generation bumped,
-modifier released) is ignored; an unresolved candidate is plain text.
-
-Review gate: run `cargo build` on a crate with an error, a failing Node test,
-a Python traceback, and a Java stack trace in a terminal (Try: commands
-written to `post-init.js`); Cmd-click each location. `just check`.
-
-**Implementation context:** `src/app/terminal/view.rs`
-`on_modifiers_changed`, `hover_link`, `activate_link`, and the `open_link`
-`LinkOpener` seam (`src/app/link_open.rs`) for a file opener tests replace;
-current directory from `TerminalSession::current_directory`
-(`session.rs`); workspace folders from the window. Revalidate on the
-session generation as `ArmedLink` does.
-
-**Model:** Opus — asynchronous results racing output, lifecycle, and
-modifier state.
+Done: `sync_file_links` in [terminal/view.rs](../../src/app/terminal/view.rs),
+`FileSearch` in [terminal/links.rs](../../src/app/terminal/links.rs), and
+`src/app/product/terminal_files.rs`. A location matching several files stays
+plain text until checkpoint 6. Modifier changes reach only the focused
+terminal, so pointer motion with the modifier held starts resolution over an
+unfocused one.
 
 ### 6. Ambiguity popup
 
