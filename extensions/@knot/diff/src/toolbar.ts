@@ -41,6 +41,7 @@ export function toolbarOf(
     layout: "sideBySide" | "inline";
     collapsed: boolean;
     ignoreWhitespace: boolean;
+    scrollLinked: boolean;
     /** Whether each side is an editable document, so a hunk can be applied to it. */
     editable: { original: boolean; modified: boolean };
   },
@@ -53,9 +54,10 @@ export function toolbarOf(
     layout: string;
     collapse: string;
     ignoreWhitespace: string;
+    scrollLink: string;
   },
 ): CompositeToolbarItem[] {
-  const { hunks, position, layout, collapsed, ignoreWhitespace, editable } = state;
+  const { hunks, position, layout, collapsed, ignoreWhitespace, scrollLinked, editable } = state;
   return [
     {
       badge: {
@@ -81,6 +83,13 @@ export function toolbarOf(
       icon: "diff.ignoreWhitespace",
       command: commands.ignoreWhitespace,
       toggled: ignoreWhitespace,
+    },
+    {
+      label: "Link Scrolling",
+      icon: "diff.scrollLink",
+      command: commands.scrollLink,
+      toggled: scrollLinked,
+      disabled: layout === "inline",
     },
     {
       label: layout === "inline" ? "Show Side by Side" : "Show Inline",

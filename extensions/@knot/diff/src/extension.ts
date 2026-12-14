@@ -65,6 +65,7 @@ export const PREVIOUS_HUNK = "diff.previousHunk";
 export const TOGGLE_LAYOUT = "diff.toggleLayout";
 export const TOGGLE_COLLAPSE = "diff.toggleCollapseUnchanged";
 export const TOGGLE_IGNORE_WHITESPACE = "diff.toggleIgnoreWhitespace";
+export const TOGGLE_SCROLL_LINK = "diff.toggleScrollLink";
 export const APPLY_TO_RIGHT = "diff.applyToRight";
 export const APPLY_TO_LEFT = "diff.applyToLeft";
 export const COMPARE_WITH_SAVED = "diff.compareWithSaved";
@@ -100,6 +101,8 @@ type Open = {
   layout: Layout;
   /** Whether whitespace-only differences are left out of the comparison. */
   ignoreWhitespace: boolean;
+  /** Whether scrolling one side scrolls the other. */
+  scrollLinked: boolean;
   hunks: readonly DiffHunk[];
   /** The revisions of the original and modified buffers that `hunks` were compared at. */
   revisions: [number, number];
@@ -214,6 +217,7 @@ export async function start(): Promise<Disposable> {
   await icons.define("diff.collapse", { lucide: "fold-vertical" });
   await icons.define("diff.expand", { lucide: "unfold-vertical" });
   await icons.define("diff.ignoreWhitespace", { lucide: "space" });
+  await icons.define("diff.scrollLink", { lucide: "link" });
   await icons.define("diff.layout.sideBySide", { lucide: "rows-2" });
   await icons.define("diff.layout.inline", { lucide: "columns-2" });
   const registration: CompositeRegistration = await workbench.registerComposite({ id: "diff.view" });
@@ -252,11 +256,11 @@ export async function start(): Promise<Disposable> {
   };
 
   /** The scroll link of a layout: the inline one has a single editor to link. */
-  const link = ({ hunks, layout }: Pick<Open, "hunks" | "layout">) =>
-    layout === "inline" ? null : scrollLink(hunks);
+  const link = ({ hunks, layout, scrollLinked = true }: Pick<Open, "hunks" | "layout"> & { scrollLinked?: boolean }) =>
+    layout === "inline" || !scrollLinked ? null : scrollLink(hunks);
 
   /** The tab's toolbar for the diff's current hunks, caret, layout, and actions. */
-  const toolbar = (diffView: Pick<Open, "hunks" | "caret" | "layout" | "actions" | "collapsed" | "ignoreWhitespace"> & { parts: [Part, Part] }, style = diffView.layout) =>
+  const toolbar = (diffView: Pick<Open, "hunks" | "caret" | "layout" | "actions" | "collapsed" | "ignoreWhitespace" | "scrollLinked"> & { parts: [Part, Part] }, style = diffView.layout) =>
     toolbarOf(
       {
         hunks: diffView.hunks,
@@ -264,6 +268,7 @@ export async function start(): Promise<Disposable> {
         layout: style,
         collapsed: diffView.collapsed,
         ignoreWhitespace: diffView.ignoreWhitespace,
+        scrollLinked: diffView.scrollLinked,
         editable: { original: diffView.parts[0].owned === null, modified: diffView.parts[1].owned === null },
       },
       diffView.actions,
@@ -275,6 +280,7 @@ export async function start(): Promise<Disposable> {
         layout: TOGGLE_LAYOUT,
         collapse: TOGGLE_COLLAPSE,
         ignoreWhitespace: TOGGLE_IGNORE_WHITESPACE,
+        scrollLink: TOGGLE_SCROLL_LINK,
       },
     );
 
@@ -600,7 +606,7 @@ export async function start(): Promise<Disposable> {
       const staged = options.staged ?? null;
       const flags = await flagsOf(hunks, staged, parts[1].buffer);
       const shape = { parts, hunks, flags, layout: style };
-      const state = { parts, hunks, layout: style, collapsed: false, ignoreWhitespace, actions: options.actions ?? [], caret: { side: "modified" as Side, line: options.line ?? 0 } };
+      const state = { parts, hunks, layout: style, collapsed: false, ignoreWhitespace, scrollLinked: true, actions: options.actions ?? [], caret: { side: "modified" as Side, line: options.line ?? 0 } };
       const scroll = link(shape);
       const composite = await registration.open({
         title: options.title ?? titleOf(parts),
@@ -619,6 +625,7 @@ export async function start(): Promise<Disposable> {
         parts,
         layout: style,
         ignoreWhitespace,
+        scrollLinked: true,
         hunks,
         revisions: [oldRevision!, newRevision!],
         staged,
@@ -782,6 +789,16 @@ export async function start(): Promise<Disposable> {
     await showToolbar(diffView);
   };
 
+  /** Switches the focused diff between scrolling both sides together and scrolling them apart. */
+  const toggleScrollLink = async ({ target }: CommandContext) => {
+    const diffView = await diffOf(target.viewTarget);
+    if (diffView === undefined) commands.unavailable();
+    const scrollLinked = !diffView.scrollLinked;
+    await diffView.composite.update({ scrollLink: link({ ...diffView, scrollLinked }), toolbar: toolbar({ ...diffView, scrollLinked }) });
+    diffView.scrollLinked = scrollLinked;
+    shownToolbars.set(diffView, JSON.stringify(toolbar(diffView)));
+  };
+
   /** Hides the unchanged runs of the focused diff, or shows them all when some are hidden. */
   const toggleCollapse = async ({ target }: CommandContext) => {
     const diffView = await diffOf(target.viewTarget);
@@ -838,6 +855,10 @@ export async function start(): Promise<Disposable> {
     await commands.register(TOGGLE_IGNORE_WHITESPACE, toggleIgnoreWhitespace, {
       title: "Toggle Diff Ignore Whitespace",
       description: "Switch the diff between showing and ignoring differences in whitespace.",
+    }),
+    await commands.register(TOGGLE_SCROLL_LINK, toggleScrollLink, {
+      title: "Toggle Diff Scroll Link",
+      description: "Switch the diff between scrolling both sides together and scrolling them apart.",
     }),
     await commands.register(TOGGLE_COLLAPSE, toggleCollapse, {
       title: "Toggle Collapse Unchanged",
