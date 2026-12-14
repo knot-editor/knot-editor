@@ -68,27 +68,14 @@ Done: `JumpHistory` and `JumpEntry` in
 a caller-given key rather than a line, so the window keys entries by
 document and line; an entry is an `Open` anchor or a `Closed` file position.
 
-### 2. Tab switches and native Back and Forward 🚧
+### 2. Tab switches and native Back and Forward ✅
 
-Deliverables: the window owns a history and records focus-moving tab
-switches; `workbench.back` and `workbench.forward` with a count, reopening
-closed files at their line and column; the workbench architecture reference
-describes it.
-
-Validation: product tests for switching tabs, an unfocused open, Back into a
-closed file, Forward after Back, and a count.
-
-Review gate: in the running app, switch tabs, close one, then run Back and
-Forward from the palette.
-
-**Implementation context:** tab activation goes through
-`KnotWindow::activate_tab` in [product.rs](../../src/app/product.rs); the
-native open with a position is `open_document_at` in
-[operations.rs](../../src/app/product/operations.rs). Declare the commands
-in [declarations.rs](../../src/app/commands/declarations.rs). Document close
-is the hook that converts entries.
-
-**Model:** Opus — lifecycle across close, reopen, and async opens.
+Done: [jumps.rs](../../src/app/product/jumps.rs) and the
+[workbench reference](../architecture/workbench-and-lifecycle.md). Moving
+focus between center editors records; an open that keeps focus adopts the
+new editor without recording, and a tab replaced in place (a preview) loses
+its position until checkpoint 5 records opens at a position. Empty documents
+record nothing.
 
 ### 3. Large caret moves and native jump commands
 
