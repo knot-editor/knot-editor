@@ -464,7 +464,8 @@ not register.
   frame that follows its end), which `@knot/vcs` owns. A backend reports each
   command the user started through `vcs.log` (command line, stdout and stderr,
   failure), never its background reads, and the log keeps the last 256 KiB. It
-  opens from its stripe button, the Changes toolbar, or `vcs.showOutput`. Git logs
+  shows no whitespace marks, and opens from its stripe button, the Changes
+  toolbar (`vcs.toggleOutput`, which also hides it), or `vcs.showOutput`. Git logs
   its actions through `gitLogged`. With the `vcs.debug` setting on, `vcs.trace`
   lines (timestamped watch batches, `changed` calls, and status and ref
   landings) join the log.

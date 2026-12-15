@@ -14,7 +14,7 @@ import type {
   WindowTarget,
 } from "knot";
 import { backendContract } from "./contract.js";
-import { SHOW_OUTPUT } from "./output.js";
+import { SHOW_OUTPUT, TOGGLE_OUTPUT } from "./output.js";
 import { isGone, type Repository } from "./repositories.js";
 import { VIEW_ID } from "./rows.js";
 import { repositoryName } from "./ref.js";
@@ -267,7 +267,7 @@ export async function createPanel(deps: PanelDeps): Promise<Panel> {
 
   const toolbar = [
     { label: "Toggle Tree and List", icon: "vcs.changes.layout", command: deps.toggleLayout },
-    { label: "Show Version Control Output", icon: "vcs.output", command: SHOW_OUTPUT },
+    { label: "Toggle Version Control Output", icon: "vcs.output", command: TOGGLE_OUTPUT },
   ];
 
   async function renderNow() {

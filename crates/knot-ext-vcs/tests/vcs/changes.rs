@@ -67,7 +67,7 @@ fn the_toggle_switches_between_a_flat_list_and_folders(cx: &mut TestAppContext) 
     let window = &shown.window;
     assert_eq!(
         window.tool_toolbar("vcs.changes", cx),
-        ["vcs.changes.toggleLayout", "vcs.showOutput"]
+        ["vcs.changes.toggleLayout", "vcs.toggleOutput"]
     );
     assert_eq!(
         window.run_command("vcs.changes.toggleLayout", cx),

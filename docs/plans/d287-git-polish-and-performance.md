@@ -62,7 +62,7 @@ draws as a link, runs the command on a click, and with `options` opens the
 same choice list as a dropdown. The commit header's repository name uses it.
 See [extension UI](../extension-api/ui.md).
 
-### 3. Output without whitespace marks, and a toggle
+### 3. 🚧 Output without whitespace marks, and a toggle
 
 Write `editor.renderWhitespace = none` scoped to the output view
 (`vcs/src/output.ts`), add `vcs.toggleOutput`, and use it where

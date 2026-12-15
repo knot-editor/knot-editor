@@ -6,6 +6,7 @@ import type { Disposable, ViewRegistration } from "knot";
 
 export const OUTPUT_VIEW = "vcs.output";
 export const SHOW_OUTPUT = "vcs.showOutput";
+export const TOGGLE_OUTPUT = "vcs.toggleOutput";
 
 /** The most text the log keeps. */
 export const LIMIT = 256 * 1024;
@@ -66,11 +67,17 @@ export async function createOutput(): Promise<Output> {
     placement: { location: "bottomRight", visible: false },
   });
   await settings.set("editor.gutter", false, { view: OUTPUT_VIEW });
+  await settings.set("editor.renderWhitespace", "none", { view: OUTPUT_VIEW });
   await view.update({ layout: { type: "column", children: [{ type: "editor", buffer, follow: true }] } });
   const command = await commands.register(
     SHOW_OUTPUT,
     ({ target }) => view.focus(target.windowTarget),
     { title: "Show Version Control Output", description: "Show what version control ran on your behalf." },
+  );
+  const toggle = await commands.register(
+    TOGGLE_OUTPUT,
+    ({ target }) => view.toggle(target.windowTarget),
+    { title: "Toggle Version Control Output", description: "Show or hide what version control ran on your behalf." },
   );
   await settings.define({
     key: DEBUG,
@@ -93,6 +100,7 @@ export async function createOutput(): Promise<Output> {
     },
     async [Symbol.asyncDispose]() {
       await command[Symbol.asyncDispose]().catch(() => {});
+      await toggle[Symbol.asyncDispose]().catch(() => {});
       await view[Symbol.asyncDispose]().catch(() => {});
       await Promise.resolve(buffer[Symbol.asyncDispose]()).catch(() => {});
     },
