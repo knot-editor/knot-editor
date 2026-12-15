@@ -62,15 +62,12 @@ draws as a link, runs the command on a click, and with `options` opens the
 same choice list as a dropdown. The commit header's repository name uses it.
 See [extension UI](../extension-api/ui.md).
 
-### 3. 🚧 Output without whitespace marks, and a toggle
+### 3. ✅ Output without whitespace marks, and a toggle
 
-Write `editor.renderWhitespace = none` scoped to the output view
-(`vcs/src/output.ts`), add `vcs.toggleOutput`, and use it where
-`SHOW_OUTPUT` is used for the toolbar and menu (`vcs/src/commit.ts:270`).
-Validation: vcs tests for the scoped value and for toggling open and closed.
-Review gate: the button shows, then hides, the output; a trailing space in a
-logged line shows no mark.
-**Model:** Sonnet.
+Done: the output view writes `editor.renderWhitespace = none` in its scope,
+and `vcs.toggleOutput` shows and hides it from the Changes toolbar. The button
+does not yet show pressed while the output is visible (checkpoint 6). See
+[version control](../architecture/version-control.md).
 
 ### 4. Push shows what it sends
 
@@ -92,4 +89,16 @@ re-running `status`, and the working-tree watch's `statusChanged` rate.
 Validation: test that a fork is logged with its duration.
 Review gate: **the user runs it on the work repository** and we read the
 numbers together, then add a checkpoint for the fixes.
+**Model:** Sonnet.
+
+### 6. Toolbar button pressed while its view is shown
+
+The extension API cannot read a view's visibility, so the output button never
+draws pressed. Add a native, per-window `toggled` that follows a view: a
+toolbar action takes `toggled: { view: "<view id>" }` and paints pressed while
+that view is shown in the window, with no extension round trip. The output
+button uses it.
+Validation: native test that the button follows show and hide; vcs test for the
+toolbar declaration.
+Review gate: the button is lit when the output is visible, and not when hidden.
 **Model:** Sonnet.
