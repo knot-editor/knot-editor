@@ -147,9 +147,38 @@ pub(crate) struct LabelPiece {
     underline: Option<bool>,
     #[serde(default)]
     strikethrough: Option<bool>,
+    /// Drawn as a link; a click runs it.
+    #[serde(default)]
+    command: Option<String>,
+    #[serde(default = "no_arguments")]
+    arguments: CommandArgumentValue,
 }
 
 impl LabelText {
+    /// The command of each piece that has one, with its byte range in the
+    /// whole text.
+    fn links(&self) -> Vec<(std::ops::Range<usize>, Command)> {
+        let Self::Pieces(pieces) = self else {
+            return Vec::new();
+        };
+        let mut start = 0;
+        let mut links = Vec::new();
+        for piece in pieces {
+            let range = start..start + piece.text.len();
+            start = range.end;
+            if let Some(command) = &piece.command {
+                links.push((
+                    range,
+                    Command {
+                        name: command.as_str().into(),
+                        arguments: piece.arguments.clone(),
+                    },
+                ));
+            }
+        }
+        links
+    }
+
     /// The whole text.
     fn joined(&self) -> String {
         match self {
@@ -169,15 +198,20 @@ impl LabelText {
             .map(|piece| {
                 let range = start..start + piece.text.len();
                 start = range.end;
+                let link = piece.command.is_some();
                 let style = TextStyle {
-                    color: piece.color.clone().or_else(|| base.color.clone()),
+                    color: if link {
+                        Some(color::TEXT_ACCENT.into())
+                    } else {
+                        piece.color.clone().or_else(|| base.color.clone())
+                    },
                     font: FontFace {
                         weight: piece.font_weight.or(base.font.weight),
                         italic: piece
                             .font_style
                             .map_or(base.font.italic, |style| style == FontStyle::Italic),
                     },
-                    underline: piece.underline.unwrap_or(base.underline),
+                    underline: link || piece.underline.unwrap_or(base.underline),
                     strikethrough: piece.strikethrough.unwrap_or(base.strikethrough),
                 };
                 (range, style)
@@ -296,6 +330,7 @@ impl Render for ControlsView {
         let unavailable = self.run.unavailable(window.window_handle(), cx);
         let items = self.items.iter().enumerate().map(|(index, item)| {
             let dropdown_owner = owner.clone();
+            let link_owner = owner.clone();
             let (run, command, owner) = (self.run.clone(), item.command(), owner.clone());
             let click = move |window: &mut Window, cx: &mut App| {
                 let handle = window.window_handle();
@@ -335,7 +370,36 @@ impl Render for ControlsView {
                         .styles(&base)
                         .into_iter()
                         .map(|(range, style)| (range, theme.paint_text_style(&style)));
-                    let text = StyledText::new(text.joined()).with_highlights(styles);
+                    let styled = StyledText::new(text.joined()).with_highlights(styles);
+                    let links = text.links();
+                    let text = if links.is_empty() {
+                        styled.into_any_element()
+                    } else {
+                        let (ranges, commands): (Vec<_>, Vec<_>) = links.into_iter().unzip();
+                        let (run, owner) = (self.run.clone(), link_owner);
+                        let busy = running.is_some();
+                        let unavailable = unavailable.clone();
+                        InteractiveText::new(("control-text", index), styled)
+                            .on_click(ranges, move |which, window, cx| {
+                                let command = commands[which].clone();
+                                if busy || unavailable.contains(command.name.as_ref()) {
+                                    return;
+                                }
+                                let (handle, run, owner) =
+                                    (window.window_handle(), run.clone(), owner.clone());
+                                cx.defer(move |cx| {
+                                    let completion = run.run(handle, command, cx);
+                                    track_index(
+                                        owner,
+                                        index,
+                                        completion,
+                                        |this| &mut this.running,
+                                        cx,
+                                    );
+                                });
+                            })
+                            .into_any_element()
+                    };
                     div()
                         .when_some(*size, |label, size| {
                             label.text_size(zoom::rems(size * typography::TEXT_SIZE))
@@ -642,6 +706,23 @@ mod tests {
         assert!(!is_header(&items(&format!("[{label}, {button}]"))));
         assert!(!is_header(&items(&format!("[{styled}]"))));
         assert!(!is_header(&items(&format!("[{dropdown}]"))));
+    }
+
+    #[test]
+    fn a_piece_with_a_command_is_a_link() {
+        let item: ControlItem = serde_json::from_str(
+            r#"{ "type": "label", "text": [{ "text": "to " }, { "text": "knöt", "command": "c", "arguments": { "a": 1 } }] }"#,
+        )
+        .unwrap();
+        let ControlItem::Label { text, .. } = item else {
+            panic!("a label");
+        };
+        let links = text.links();
+        assert_eq!(links.len(), 1);
+        assert_eq!(links[0].0, 3..8);
+        assert_eq!(links[0].1.name.as_ref(), "c");
+        let styles = text.styles(&TextStyle::default());
+        assert!(styles[1].1.underline && !styles[0].1.underline);
     }
 
     #[test]

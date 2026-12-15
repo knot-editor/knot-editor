@@ -177,6 +177,7 @@ export async function createPanel(deps: PanelDeps): Promise<Panel> {
     const label = await shownLabelOf(repository);
     const earlier = await history.recent(historyOf(repository));
     const strong = { color: "text", fontWeight: 700 } as const;
+    const several = repositories.length > 1;
     return {
       type: "controls",
       items: [
@@ -184,7 +185,7 @@ export async function createPanel(deps: PanelDeps): Promise<Panel> {
           type: "label" as const,
           text: [
             { text: "Commit to " },
-            { text: repositoryName(repository.root), ...strong },
+            { text: repositoryName(repository.root), ...strong, ...(several ? { command: CHOOSE_REPOSITORY } : {}) },
             ...(label === null ? [] : [{ text: " on " }, { text: label, color: "text" }]),
           ],
         },
@@ -195,7 +196,7 @@ export async function createPanel(deps: PanelDeps): Promise<Panel> {
           disabled: earlier.length === 0,
           command: MESSAGE_HISTORY,
         },
-        ...(repositories.length > 1
+        ...(several
           ? [
               {
                 type: "dropdown" as const,

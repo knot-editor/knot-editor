@@ -4039,15 +4039,22 @@ declare module "knot" {
     readonly command: string;
     readonly arguments?: JsonValue;
   }
-  /** Text in a controls member, which runs nothing: muted unless its style
+  /** A piece of a controls label. With a `command` it draws as a link, and a
+   * click runs it with the composite's tab or the tool window as the target,
+   * as a button does. */
+  export interface CompositeControlTextPiece extends TextPiece {
+    readonly command?: string;
+    readonly arguments?: JsonValue;
+  }
+  /** Text in a controls member, which runs nothing itself: muted unless its style
    * gives a color. A member of only labels with no style, and icon buttons or
    * dropdowns, draws as a compact header, such as a title above an editor; styled labels draw as text, such
    * as a large light title. */
   export interface CompositeControlLabel extends TextStyle {
     readonly type: "label";
     /** Plain text, or pieces in their own style over the label's, such as a
-     * bold name. */
-    readonly text: string | readonly TextPiece[];
+     * bold name or a link. */
+    readonly text: string | readonly CompositeControlTextPiece[];
     /** Times the size of interface text, from 0.5 to 4. */
     readonly size?: number;
   }

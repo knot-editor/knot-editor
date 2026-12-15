@@ -55,7 +55,7 @@ optional `view` for theirs (the baseline peek uses `vcs.baselinePeek`). See
 [settings](../settings.md) and
 [editor and languages](../architecture/editor-and-languages.md).
 
-### 2. Clickable text in controls labels
+### 2. 🚧 Clickable text in controls labels
 
 Deliver the `command` on text pieces (host protocol, `knot.d.ts`, native
 painting and click, docs in `semantic-ui.md`) and use it for the repository
