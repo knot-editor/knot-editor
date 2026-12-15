@@ -355,11 +355,14 @@ pub struct VirtualText {
     pub hover: Option<String>,
 }
 
-/// Where virtual text draws: after the content of the range's last line, or
-/// at the text area's right edge on that line's last row.
+/// Where virtual text draws: among the characters, before the range's start
+/// or after its end, after the content of the range's last line, or at the
+/// text area's right edge on that line's last row.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, serde::Deserialize, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum VirtualTextPlacement {
+    Before,
+    After,
     EndOfLine,
     RightAligned,
 }

@@ -1945,17 +1945,21 @@ declare module "knot" {
     readonly virtualText?: VirtualText | null;
   }
   /**
-   * Where virtual text draws on the range's last line: `endOfLine` after the
-   * line's content, or `rightAligned` at the text area's right edge on the
-   * line's last row, and after the content when the content reaches that
-   * far. Texts sharing a line draw in the order given, those of view
-   * decorations after the buffer's.
+   * Where virtual text draws. `before` and `after` draw it among the
+   * characters, at the range's start or end, pushing the text aside, as
+   * inlay hints do; the caret steps over it, and text typed at its place
+   * goes before it. `endOfLine` draws it after the content of the range's last
+   * line, and `rightAligned` at the text area's right edge on that line's
+   * last row, or after the content when the content reaches that far. Texts
+   * sharing a place draw in the order given, those of view decorations after
+   * the buffer's.
    */
-  export type VirtualTextPlacement = "endOfLine" | "rightAligned";
+  export type VirtualTextPlacement = "before" | "after" | "endOfLine" | "rightAligned";
   /**
-   * Text a contribution draws that is not in the buffer, such as a
-   * diagnostic message or blame. It is not selectable, never wraps, and is
-   * clipped at the editor's edge.
+   * Text a contribution draws that is not in the buffer, such as an inlay
+   * hint, a diagnostic message, or blame. It is not selectable. Inline text
+   * wraps with the line; the other placements never wrap and are clipped at
+   * the editor's edge.
    */
   export interface VirtualText {
     /** Nonempty and on one line. A piece without a color, and plain text,

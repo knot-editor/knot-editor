@@ -73,8 +73,12 @@ contribution's command and a hover shows the mark's plain-text `hover` message
 
 Virtual text, on a buffer contribution or a view decoration, is text that is
 not in the buffer, drawn on the range's last line (leaving out a final line
-the range only reaches at column 0). Projection lists each line's texts in
-contribution order. The view shapes them on the line's last row: end-of-line
+the range only reaches at column 0), or inline at the range's start
+(`before`) or end (`after`). Projection lists each line's texts in
+contribution order, inline ones by column, those after the character before a
+column first; inline text takes display cells in the editor's wrap map
+([editor views](editor-and-languages.md#editor-views)). The view shapes the
+others on the line's last row: end-of-line
 texts a cell after the content (or the fold placeholder), then right-aligned
 texts ending at the text area's edge, or following the others when the
 content reaches that far. They add no column, never wrap or count toward

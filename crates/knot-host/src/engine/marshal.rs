@@ -793,6 +793,8 @@ pub(super) fn editor_contributions(
             let (text, styles) = styled_text(scope, virtual_text, "text")?;
             let placement_value = property(scope, virtual_text, "placement", error)?;
             let placement = match required_string(scope, placement_value, error)?.as_str() {
+                "before" => VirtualTextPlacement::Before,
+                "after" => VirtualTextPlacement::After,
                 "endOfLine" => VirtualTextPlacement::EndOfLine,
                 "rightAligned" => VirtualTextPlacement::RightAligned,
                 _ => return Err(error.into()),

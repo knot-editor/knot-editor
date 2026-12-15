@@ -37,10 +37,10 @@ contribution's command on a click.
   row text, caret geometry, and hit testing go through it. The caret steps
   over inline text as one unit and never rests inside it. It is not
   selectable and not copied.
-- **Caret side (assumption):** virtual text hugs the outside of its range.
-  With the caret at a `before` text's offset it is drawn after the text,
-  beside the real character; at an `after` text's offset, before it.
-  Inserting there types into the buffer on the caret's side.
+- **Caret side:** the caret at inline text's offset shows before it, on
+  either placement, because anchoring puts typed text there: a range's start
+  keeps its content, so text typed at a `before` text's offset lands before
+  the range, and its end grows over text typed at an `after` text's offset.
 
 ## Exclusions
 
@@ -76,7 +76,7 @@ caret; see [semantic UI](../architecture/semantic-ui.md). Hit areas come from
 the bounds recorded at paint, clipped to the text area; a change in them
 re-renders the view once so the tooltip cells follow.
 
-### 3. Inline display layer in the model
+### 3. Inline display layer in the model 🚧
 
 Deliverables: per line, the inline texts in display order and a mapping
 between buffer and display columns; the wrap map wraps display text; row

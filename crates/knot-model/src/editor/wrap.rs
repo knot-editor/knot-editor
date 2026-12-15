@@ -7,6 +7,11 @@
 //! hang past the edge, so a continuation row never starts with the spaces that
 //! ended the row before it. Continuation rows are indented like the line's
 //! first row when that leaves at least half the row for text.
+//!
+//! Inline text, an [`Inlay`], takes cells among a line's characters and
+//! sticks to its neighbor: text before a character wraps with it, and text
+//! after one stays on its row. The caret at inline text's column shows
+//! before it, where typed text lands, and never inside it.
 
 use std::ops::Range;
 
@@ -36,6 +41,120 @@ pub struct LineWrap {
     indent: usize,
 }
 
+/// Text a view shows among a line's characters that is not in the buffer.
+/// A line's inlays are ascending by column and, at one column, those after
+/// the character before it come first, as they show.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct Inlay {
+    /// The byte column it sits at.
+    pub column: usize,
+    pub cells: usize,
+    /// Whether it follows the character before `column` rather than
+    /// preceding the one at it.
+    pub after: bool,
+}
+
+/// The cells inline `text` takes.
+pub fn inlay_cells(text: &str) -> usize {
+    text.graphemes(true)
+        .map(|grapheme| grapheme.width().min(2))
+        .sum()
+}
+
+/// The inlays of `inlays` at `column` and on the side `after`, or on both
+/// sides with `None`.
+fn inlays_at(inlays: &[Inlay], column: usize, after: Option<bool>) -> impl Iterator<Item = &Inlay> {
+    let start = inlays.partition_point(|inlay| inlay.column < column);
+    inlays[start..]
+        .iter()
+        .take_while(move |inlay| inlay.column == column)
+        .filter(move |inlay| after.is_none_or(|after| inlay.after == after))
+}
+
+/// The cells of [`inlays_at`].
+fn cells_at(inlays: &[Inlay], column: usize, after: Option<bool>) -> usize {
+    if inlays.is_empty() {
+        return 0;
+    }
+    inlays_at(inlays, column, after)
+        .map(|inlay| inlay.cells)
+        .sum()
+}
+
+/// Where the caret shows at each grapheme boundary of the bytes `range` of
+/// `text`, a row of a line with inline text `inlays`, in cells from the
+/// row's start: each boundary in order, the row's end included. `last` says
+/// the row ends its line. At a column with inline text, the caret shows
+/// before it.
+pub fn caret_cells(
+    text: &str,
+    range: Range<usize>,
+    last: bool,
+    inlays: &[Inlay],
+    tab_size: usize,
+) -> Vec<(usize, usize)> {
+    let tab_size = tab_size.max(1);
+    // Inline text at a break goes with the character it sticks to.
+    let on_row = |inlay: &&Inlay| {
+        let column = inlay.column;
+        (column > range.start || range.start == 0 || !inlay.after)
+            && (column < range.end || last || inlay.after)
+    };
+    let mut boundaries = Vec::new();
+    let mut used = 0;
+    let mut column = range.start;
+    let mut graphemes = text[range.clone()].grapheme_indices(true);
+    loop {
+        boundaries.push((column, used));
+        if !inlays.is_empty() {
+            used += inlays_at(inlays, column, None)
+                .filter(on_row)
+                .map(|inlay| inlay.cells)
+                .sum::<usize>();
+        }
+        let Some((at, grapheme)) = graphemes.next() else {
+            return boundaries;
+        };
+        used += cells(grapheme, used, tab_size);
+        column = range.start + at + grapheme.len();
+    }
+}
+
+/// The cells from the start of a row, as in [`caret_cells`], to the caret
+/// at byte `col`, clamped to the row.
+pub fn row_cells_before(
+    text: &str,
+    range: Range<usize>,
+    last: bool,
+    inlays: &[Inlay],
+    col: usize,
+    tab_size: usize,
+) -> usize {
+    let boundaries = caret_cells(text, range, last, inlays, tab_size);
+    let at = boundaries.partition_point(|(column, _)| *column <= col);
+    boundaries[at.saturating_sub(1)].1
+}
+
+/// The grapheme boundary of a row, as in [`caret_cells`], where the caret
+/// shows nearest `column` cells from its start, the earlier on a tie. The
+/// row's end counts only when it ends its line or is the row's start.
+pub fn row_index_at_cells(
+    text: &str,
+    range: Range<usize>,
+    last: bool,
+    inlays: &[Inlay],
+    column: usize,
+    tab_size: usize,
+) -> usize {
+    let start = range.start;
+    let end = range.end;
+    caret_cells(text, range, last, inlays, tab_size)
+        .into_iter()
+        .filter(|(at, _)| last || *at == start || *at < end)
+        .min_by_key(|(_, cells)| cells.abs_diff(column))
+        .map_or(start, |(at, _)| at)
+}
+
 fn cells(grapheme: &str, column: usize, tab_size: usize) -> usize {
     if grapheme == "\t" {
         tab_size - column % tab_size
@@ -51,24 +170,6 @@ pub fn cells_before(text: &str, tab_size: usize) -> usize {
     text.graphemes(true).fold(0, |column, grapheme| {
         column + cells(grapheme, column, tab_size)
     })
-}
-
-/// The grapheme boundary of `text`, a row, nearest `column` cells from its
-/// start, the earlier one on a tie. The row's end counts only with `end`.
-pub fn index_at_cells(text: &str, column: usize, tab_size: usize, end: bool) -> usize {
-    let tab_size = tab_size.max(1);
-    let mut best = (0, column);
-    let mut used: usize = 0;
-    for (index, grapheme) in text.grapheme_indices(true) {
-        if index > 0 && used.abs_diff(column) < best.1 {
-            best = (index, used.abs_diff(column));
-        }
-        used += cells(grapheme, used, tab_size);
-    }
-    if end && used.abs_diff(column) < best.1 {
-        best = (text.len(), used.abs_diff(column));
-    }
-    best.0
 }
 
 /// The grapheme of `text`, a row, that covers display cell `column` from its
@@ -88,8 +189,9 @@ pub fn index_at_or_before_cells(text: &str, column: usize, tab_size: usize) -> u
     start
 }
 
-/// Break `text`, one line without its terminator, into rows of `width`.
-pub fn wrap_line(text: &str, width: WrapWidth) -> LineWrap {
+/// Break `text`, one line without its terminator, into rows of `width`,
+/// with inline text `inlays` among its characters.
+pub fn wrap_line(text: &str, inlays: &[Inlay], width: WrapWidth) -> LineWrap {
     let columns = width.columns.max(1);
     let tab_size = width.tab_size.max(1);
     let leading = text
@@ -102,18 +204,18 @@ pub fn wrap_line(text: &str, width: WrapWidth) -> LineWrap {
         indent: if leading * 2 <= columns { leading } else { 0 },
         ..LineWrap::default()
     };
-    wrap_rows(text, width, 0, &mut wrap, |_| false);
+    wrap_rows(text, inlays, width, 0, &mut wrap, |_| false);
     if wrap.breaks.is_empty() {
         wrap.indent = 0;
     }
     wrap
 }
 
-/// Wrap `text` again after `change` replaced bytes of it, given `old`, its
-/// wrap before. Breaks decided before the change stay; wrapping resumes at
-/// the last of them and stops at the first break past the change that the
-/// old wrap also had, moved by the change, since every row after it is the
-/// same.
+/// Wrap `text`, a line without inline text, again after `change` replaced
+/// bytes of it, given `old`, its wrap before. Breaks decided before the
+/// change stay; wrapping resumes at the last of them and stops at the first
+/// break past the change that the old wrap also had, moved by the change,
+/// since every row after it is the same.
 fn rewrap_line(old: LineWrap, text: &str, width: WrapWidth, change: ColumnChange) -> LineWrap {
     let kept = old
         .decided
@@ -121,7 +223,7 @@ fn rewrap_line(old: LineWrap, text: &str, width: WrapWidth, change: ColumnChange
         .position(|at| *at >= change.start)
         .unwrap_or(old.decided.len());
     if kept == 0 {
-        return wrap_line(text, width);
+        return wrap_line(text, &[], width);
     }
     let moved = |at: &usize| at + change.new_end - change.old_end;
     let after = old.breaks.partition_point(|at| *at <= change.old_end);
@@ -131,7 +233,7 @@ fn rewrap_line(old: LineWrap, text: &str, width: WrapWidth, change: ColumnChange
         indent: old.indent,
     };
     let mut resumed = None;
-    wrap_rows(text, width, old.breaks[kept - 1], &mut wrap, |start| {
+    wrap_rows(text, &[], width, old.breaks[kept - 1], &mut wrap, |start| {
         if start <= change.new_end {
             return false;
         }
@@ -151,11 +253,13 @@ fn rewrap_line(old: LineWrap, text: &str, width: WrapWidth, change: ColumnChange
     wrap
 }
 
-/// Wrap `text` from the row starting at `row_start`, the line's first row at
-/// 0, pushing each break to `wrap`, until the text ends or `resume` is true
-/// for a break.
+/// Wrap `text`, with inline text `inlays`, from the row starting at
+/// `row_start`, the line's first row at 0, pushing each break to `wrap`,
+/// until the text ends or `resume` is true for a break. A character takes
+/// the cells of the inline text sticking to it.
 fn wrap_rows(
     text: &str,
+    inlays: &[Inlay],
     width: WrapWidth,
     mut row_start: usize,
     wrap: &mut LineWrap,
@@ -169,14 +273,23 @@ fn wrap_rows(
         columns - wrap.indent
     };
     'rows: loop {
-        let mut used = 0;
+        // Inline text after a line's start sticks to no character.
+        let mut used = if row_start == 0 {
+            cells_at(inlays, 0, (!text.is_empty()).then_some(true))
+        } else {
+            0
+        };
         // The offset after the last whitespace following text on this row.
         let mut opportunity: Option<usize> = None;
         let mut content = false;
         for (at, grapheme) in text[row_start..].grapheme_indices(true) {
             let at = row_start + at;
-            let width = cells(grapheme, used, tab_size);
-            if matches!(grapheme, " " | "\t") {
+            let end = at + grapheme.len();
+            let leading = cells_at(inlays, at, Some(false));
+            // Inline text at the line's end sticks to its last character.
+            let trailing = cells_at(inlays, end, (end < text.len()).then_some(true));
+            let width = leading + cells(grapheme, used + leading, tab_size) + trailing;
+            if leading + trailing == 0 && matches!(grapheme, " " | "\t") {
                 used += width;
                 if content {
                     opportunity = Some(at + grapheme.len());
@@ -243,7 +356,9 @@ impl BlockEntry {
             .block
             .lines
             .iter()
-            .map(|line| width.map_or_else(LineWrap::default, |width| wrap_line(&line.text, width)))
+            .map(|line| {
+                width.map_or_else(LineWrap::default, |width| wrap_line(&line.text, &[], width))
+            })
             .collect();
     }
 
@@ -309,6 +424,9 @@ pub struct WrapMap {
     blocks: Vec<BlockEntry>,
     /// The zones, ascending by line, in the order they were set on a line.
     zones: Vec<Zone>,
+    /// The inline text of the lines that have some, ascending by line: what
+    /// each line's breaks were wrapped with.
+    inlays: Vec<(usize, Vec<Inlay>)>,
 }
 
 impl WrapMap {
@@ -322,7 +440,79 @@ impl WrapMap {
             gaps: Vec::new(),
             blocks: Vec::new(),
             zones: Vec::new(),
+            inlays: Vec::new(),
         }
+    }
+
+    /// The inline text on `line`, as it shows.
+    pub fn inlays(&self, line: usize) -> &[Inlay] {
+        let at = self.inlays.partition_point(|(at, _)| *at < line);
+        match self.inlays.get(at) {
+            Some((at, inlays)) if *at == line => inlays,
+            _ => &[],
+        }
+    }
+
+    /// Show `inlays` among the lines' characters: each line that has some,
+    /// ascending, with its inline text as it shows. Rewraps the lines whose
+    /// inline text changed and returns whether any did.
+    pub fn set_inlays(
+        &mut self,
+        inlays: Vec<(usize, Vec<Inlay>)>,
+        text: impl Fn(usize) -> String,
+    ) -> bool {
+        if inlays == self.inlays {
+            return false;
+        }
+        let old = std::mem::replace(&mut self.inlays, inlays);
+        let Some(width) = self.width else {
+            return true;
+        };
+        let mut changed: Vec<usize> = old
+            .iter()
+            .chain(&self.inlays)
+            .map(|(line, _)| *line)
+            .filter(|line| {
+                let before = old
+                    .binary_search_by_key(line, |(at, _)| *at)
+                    .map_or(&[][..], |at| &old[at].1);
+                before != self.inlays(*line)
+            })
+            .collect();
+        changed.sort_unstable();
+        changed.dedup();
+        for &line in &changed {
+            if line < self.lines.len() {
+                self.lines[line] = wrap_line(&text(line), self.inlays(line), width);
+            }
+        }
+        if let Some(&first) = changed.first() {
+            self.rebuild_rows(first);
+        }
+        true
+    }
+
+    /// Drop the inline text of the lines `change` replaced, which wrap
+    /// without it until it is set again, and move the rest with their lines.
+    fn follow_inlays(&mut self, old_count: usize, change: Option<LineChange>) {
+        let line_count = self.line_count;
+        let change = change.filter(|change| {
+            change.old_end <= old_count
+                && change.new_end <= line_count
+                && old_count - change.old_end == line_count - change.new_end
+        });
+        let Some(change) = change else {
+            self.inlays.clear();
+            return;
+        };
+        self.inlays.retain_mut(|(line, _)| {
+            if *line >= change.old_end {
+                *line = *line + change.new_end - change.old_end;
+                true
+            } else {
+                *line < change.first
+            }
+        });
     }
 
     /// Whether `first_rows` is stored, because rows are not the lines.
@@ -788,8 +978,23 @@ impl WrapMap {
         for entry in &mut self.blocks {
             entry.rewrap(width);
         }
-        self.edit(line_count, None, text);
+        if line_count == self.line_count {
+            self.wrap_all(text);
+        } else {
+            self.edit(line_count, None, text);
+        }
         true
+    }
+
+    /// Wrap every line again, with its inline text.
+    fn wrap_all(&mut self, text: impl Fn(usize) -> String) {
+        self.lines = match self.width {
+            Some(width) => (0..self.line_count)
+                .map(|line| wrap_line(&text(line), self.inlays(line), width))
+                .collect(),
+            None => Vec::new(),
+        };
+        self.rebuild_rows(0);
     }
 
     /// Follow commits that left `line_count` lines, rewrapping the lines
@@ -803,14 +1008,19 @@ impl WrapMap {
         let old_count = self.line_count;
         self.line_count = line_count;
         self.follow_blocks(old_count, change);
+        // A change within one line rewraps from where it changed, unless the
+        // line had inline text.
+        let inline = change.is_some_and(|change| !self.inlays(change.first).is_empty());
+        self.follow_inlays(old_count, change);
         let Some(width) = self.width else {
             self.lines = Vec::new();
             self.rebuild_rows(0);
             return;
         };
-        let wrap = |line| wrap_line(&text(line), width);
-        // A change within one line rewraps from where it changed it.
+        // The changed lines have no inline text until it is set again.
+        let wrap = |line| wrap_line(&text(line), &[], width);
         if let Some(change) = change
+            && !inline
             && let Some(columns) = change.columns
             && self.lines.len() == old_count
             && let Some(old) = self.lines.get_mut(change.first)
@@ -831,20 +1041,15 @@ impl WrapMap {
             );
             fits
         });
-        let first = match change {
-            Some(change) => {
-                self.lines.splice(
-                    change.first..change.old_end,
-                    (change.first..change.new_end).map(wrap),
-                );
-                change.first
-            }
-            None => {
-                self.lines = (0..line_count).map(wrap).collect();
-                0
-            }
+        let Some(change) = change else {
+            self.wrap_all(text);
+            return;
         };
-        self.rebuild_rows(first);
+        self.lines.splice(
+            change.first..change.old_end,
+            (change.first..change.new_end).map(wrap),
+        );
+        self.rebuild_rows(change.first);
     }
 
     #[cfg(test)]
@@ -859,8 +1064,14 @@ mod tests {
     use crate::buffer::BufferModel;
 
     fn rows(text: &str, columns: usize) -> Vec<&str> {
+        rows_with(text, &[], columns)
+    }
+
+    /// `text` broken into rows `columns` wide with inline text `inlays`.
+    fn rows_with<'a>(text: &'a str, inlays: &[Inlay], columns: usize) -> Vec<&'a str> {
         let wrap = wrap_line(
             text,
+            inlays,
             WrapWidth {
                 columns,
                 tab_size: 4,
@@ -905,6 +1116,78 @@ mod tests {
         assert_eq!(rows("ab\tc", 4), ["ab\t", "c"]);
     }
 
+    fn before(column: usize, cells: usize) -> Inlay {
+        Inlay {
+            column,
+            cells,
+            after: false,
+        }
+    }
+
+    fn after(column: usize, cells: usize) -> Inlay {
+        Inlay {
+            column,
+            cells,
+            after: true,
+        }
+    }
+
+    #[test]
+    fn inline_text_wraps_with_the_character_it_sticks_to() {
+        // `b: ` before `y` no longer fits, so it starts the next row with it.
+        assert_eq!(rows("f(x, y)", 8), ["f(x, y)"]);
+        assert_eq!(rows_with("f(x, y)", &[before(5, 3)], 8), ["f(x, ", "y)"]);
+        // `: i32` after `x` stays on its row.
+        assert_eq!(
+            rows_with("let x = 1", &[after(5, 5)], 10),
+            ["let x ", "= 1"]
+        );
+        // Inline text at the line's ends sticks to its first and last
+        // characters.
+        assert_eq!(rows_with("ab", &[after(2, 3)], 3), ["a", "b"]);
+        assert_eq!(rows_with("ab", &[before(2, 3)], 3), ["a", "b"]);
+        assert_eq!(rows_with("ab", &[after(0, 2)], 3), ["a", "b"]);
+        // Inline text on whitespace does not hang past the edge.
+        assert_eq!(rows("ab cd", 4), ["ab ", "cd"]);
+        assert_eq!(rows_with("ab cd", &[before(2, 2)], 4), ["ab", " c", "d"]);
+        assert_eq!(rows_with("", &[before(0, 9)], 3), [""]);
+        // A tab reaches its stop past the inline text before it.
+        assert_eq!(rows_with("a\tb", &[before(1, 2)], 5), ["a\tb"]);
+    }
+
+    #[test]
+    fn the_caret_shows_beside_inline_text_never_inside_it() {
+        let cells = |inlays: &[Inlay], range: Range<usize>, last| {
+            caret_cells("f(x)", range, last, inlays, 4)
+        };
+        // At the text's column, on either side of a character, the caret
+        // shows before it.
+        for inlays in [[before(2, 3)], [after(2, 3)]] {
+            assert_eq!(
+                cells(&inlays, 0..4, true),
+                [(0, 0), (1, 1), (2, 2), (3, 6), (4, 7)]
+            );
+        }
+        assert_eq!(cells(&[after(2, 2), before(2, 3)], 0..4, true)[3], (3, 8));
+        // At a break, text before a character is on its row and text after
+        // one on the row above; the line's end holds both.
+        assert_eq!(cells(&[before(2, 3)], 2..4, true), [(2, 0), (3, 4), (4, 5)]);
+        assert_eq!(cells(&[after(2, 3)], 2..4, true), [(2, 0), (3, 1), (4, 2)]);
+        assert_eq!(cells(&[after(2, 3)], 0..2, false), [(0, 0), (1, 1), (2, 2)]);
+        assert_eq!(cells(&[before(2, 3)], 0..4, true)[3], (3, 6));
+        assert_eq!(cells(&[before(0, 3)], 0..4, true)[1], (1, 4));
+
+        let inlays = [before(2, 3)];
+        let at = |column| row_index_at_cells("f(x)", 0..4, true, &inlays, column, 4);
+        // A cell inside the text goes to its nearer edge, the earlier on a
+        // tie.
+        assert_eq!([at(2), at(3), at(4), at(5)], [2, 2, 2, 3]);
+        assert_eq!(at(6), 3);
+        assert_eq!(row_cells_before("f(x)", 0..4, true, &inlays, 3, 4), 6);
+        // A row's end belongs to the next row unless it ends the line.
+        assert_eq!(row_index_at_cells("f(x)", 0..2, false, &[], 9, 4), 1);
+    }
+
     #[test]
     fn the_character_covering_a_cell_is_found_at_or_before_it() {
         // 日 covers cells 1 and 2, 本 cells 3 and 4.
@@ -924,20 +1207,20 @@ mod tests {
             columns: 10,
             tab_size: 4,
         };
-        let wrap = wrap_line("    aaa bb ccc", width);
+        let wrap = wrap_line("    aaa bb ccc", &[], width);
         assert_eq!(wrap.breaks, [11]);
         assert_eq!(wrap.indent, 4);
         // Rows after the first have eight cells left.
-        let wrap = wrap_line("  aaa bbbbbbbbb", width);
+        let wrap = wrap_line("  aaa bbbbbbbbb", &[], width);
         assert_eq!(wrap.breaks, [6, 14]);
         assert_eq!(wrap.indent, 2);
         // An indent over half the row leaves continuations at column 0.
-        let wrap = wrap_line("      aaa bbb", width);
+        let wrap = wrap_line("      aaa bbb", &[], width);
         assert_eq!((wrap.breaks.as_slice(), wrap.indent), (&[10][..], 0));
-        let tabs = wrap_line("\taaa bb ccc", width);
+        let tabs = wrap_line("\taaa bb ccc", &[], width);
         assert_eq!((tabs.breaks.as_slice(), tabs.indent), (&[8][..], 4));
         // An unwrapped line keeps no indent.
-        assert_eq!(wrap_line("    a", width).indent, 0);
+        assert_eq!(wrap_line("    a", &[], width).indent, 0);
     }
 
     #[test]
@@ -1295,8 +1578,42 @@ mod tests {
         assert_eq!(map.row_count(), 4);
     }
 
+    /// Inline text that follows a line's text, as a language server's hints
+    /// do: two cells before each `b` and one after each `é`.
+    fn hints(text: &str) -> Vec<Inlay> {
+        let mut inlays = Vec::new();
+        for (at, character) in text.char_indices() {
+            match character {
+                'b' => inlays.push(before(at, 2)),
+                'é' => inlays.push(after(at + character.len_utf8(), 1)),
+                _ => {}
+            }
+        }
+        inlays.sort_by_key(|inlay| (inlay.column, !inlay.after));
+        inlays
+    }
+
+    /// The [`hints`] of every line that has some.
+    fn line_hints(line_count: usize, text: impl Fn(usize) -> String) -> Vec<(usize, Vec<Inlay>)> {
+        (0..line_count)
+            .map(|line| (line, hints(&text(line))))
+            .filter(|(_, inlays)| !inlays.is_empty())
+            .collect()
+    }
+
     #[test]
     fn rewrapping_changed_lines_matches_a_full_rebuild() {
+        rewrap_lines(false);
+    }
+
+    #[test]
+    fn rewrapping_lines_with_inline_text_matches_a_full_rebuild() {
+        rewrap_lines(true);
+    }
+
+    /// Edit lines, setting their [`hints`] again after each edit with
+    /// `inline`, and check the map against one built whole.
+    fn rewrap_lines(inline: bool) {
         let width = WrapWidth {
             columns: 7,
             tab_size: 4,
@@ -1309,8 +1626,16 @@ mod tests {
             BufferModel::from_text("alpha beta gamma\n\tdelta\nepsilon zeta eta\ntheta");
         let mut map = WrapMap::new(model.line_count());
         map.set_width(Some(width), model.line_count(), |at| line(&model, at));
+        let hinted = |map: &mut WrapMap, model: &BufferModel| {
+            if inline {
+                map.set_inlays(line_hints(model.line_count(), |at| line(model, at)), |at| {
+                    line(model, at)
+                });
+            }
+        };
+        hinted(&mut map, &model);
         type Edit = (fn(&BufferModel) -> Range<usize>, &'static str);
-        let edits: [Edit; 7] = [
+        let edits: [Edit; 8] = [
             (|_| 6..6, "and more words "),
             (
                 |model| model.line_range(1).start..model.line_range(2).end,
@@ -1321,6 +1646,7 @@ mod tests {
             (|_| 0..10, ""),
             (|model| 2..model.len() - 3, "x"),
             (|model| 0..model.len(), "a b c d e f g h\n日本語の文章\n"),
+            (|_| 2..2, "é bé b\nbb"),
         ];
         for (range, text) in edits {
             let revision = model.revision();
@@ -1331,10 +1657,13 @@ mod tests {
             let change = model.line_changes_since(revision);
             assert!(change.is_some());
             map.edit(model.line_count(), change, |at| line(&model, at));
+            hinted(&mut map, &model);
             let mut full = WrapMap::new(model.line_count());
+            hinted(&mut full, &model);
             full.set_width(Some(width), model.line_count(), |at| line(&model, at));
             assert_eq!(map.lines(), full.lines(), "after {text:?}");
             assert_eq!(map.first_rows, full.first_rows);
+            assert_eq!(map.inlays, full.inlays);
         }
         assert_eq!(model.line_changes_since(model.revision()), None);
         assert!(model.line_changes_since(0).is_some());
@@ -1347,7 +1676,9 @@ mod tests {
     /// A replacement of characters `at..at + removed` of a line by `text`.
     type LineEdit = (usize, usize, String);
 
-    fn rewrap_after(original: &str, edits: &[Vec<LineEdit>], columns: usize) {
+    /// Edit one line, setting its [`hints`] again after each edit with
+    /// `inline`, and check its wrap against wrapping it whole.
+    fn rewrap_after(original: &str, edits: &[Vec<LineEdit>], columns: usize, inline: bool) {
         let width = WrapWidth {
             columns,
             tab_size: 4,
@@ -1355,6 +1686,17 @@ mod tests {
         let mut model = BufferModel::from_text(original);
         let mut map = WrapMap::new(1);
         map.set_width(Some(width), 1, |_| model.text());
+        let inlays = |text: &str| if inline { hints(text) } else { Vec::new() };
+        let hinted = |map: &mut WrapMap, text: String| {
+            let inlays = inlays(&text);
+            let lines = if inlays.is_empty() {
+                Vec::new()
+            } else {
+                vec![(0, inlays)]
+            };
+            map.set_inlays(lines, |_| text.clone());
+        };
+        hinted(&mut map, model.text());
         for commits in edits {
             let revision = model.revision();
             for (at, removed, text) in commits {
@@ -1374,7 +1716,9 @@ mod tests {
                 assert!(change.is_some_and(|change| change.columns.is_some()));
             }
             map.edit(1, change, |_| model.text());
-            assert_eq!(map.lines()[0], wrap_line(&model.text(), width));
+            hinted(&mut map, model.text());
+            let text = model.text();
+            assert_eq!(map.lines()[0], wrap_line(&text, &inlays(&text), width));
         }
     }
 
@@ -1382,7 +1726,7 @@ mod tests {
         #![proptest_config(proptest::prelude::ProptestConfig::with_cases(256))]
 
         /// Rewrapping a line after edits within it, one commit or several,
-        /// matches wrapping it whole.
+        /// matches wrapping it whole, with or without inline text.
         #[test]
         fn rewrapping_one_line_matches_wrapping_it_whole(
             original in "[ab \t é漢]{0,300}",
@@ -1394,8 +1738,9 @@ mod tests {
                 1..6,
             ),
             columns in 1..24usize,
+            inline: bool,
         ) {
-            rewrap_after(&original, &edits, columns);
+            rewrap_after(&original, &edits, columns, inline);
         }
     }
 }

@@ -43,7 +43,7 @@ pub use whitespace::{
     RenderWhitespace, WhitespaceKind, WhitespaceMark, trailing_whitespace_start, whitespace_marks,
 };
 pub use wrap::{
-    Block, BlockLine, BlockRow, WrapWidth, cells_before, index_at_cells, index_at_or_before_cells,
+    Block, BlockLine, BlockRow, Inlay, WrapWidth, cells_before, index_at_or_before_cells,
 };
 
 use std::{
@@ -197,11 +197,14 @@ pub struct RenderedContributionAction {
     pub range: ByteRange,
 }
 
-/// Contributed text drawn on `line`, the last line of its contribution's
-/// range, that is not in the buffer; `styles` are byte ranges of `text`.
+/// Contributed text drawn on `line` that is not in the buffer: the line of
+/// its contribution's range's start for `before`, otherwise of its end.
+/// `styles` are byte ranges of `text`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct RenderedVirtualText {
     pub line: usize,
+    /// The byte column of `line` that inline text sits at.
+    pub column: usize,
     pub placement: VirtualTextPlacement,
     pub text: String,
     pub styles: Vec<StyledRange>,
@@ -403,7 +406,7 @@ impl EditorState {
         } = project_contributions(buffer, buffer.resolved_contributions());
         let position_range = buffer.add_view_position(0..0);
         static NEXT_KEY: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
-        Self {
+        let mut editor = Self {
             key: NEXT_KEY.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
             view_kind: kind.into(),
             settings,
@@ -451,7 +454,9 @@ impl EditorState {
             popovers: popovers::EditorPopovers::default(),
             zones: zones::EditorZones::default(),
             recordings: recording::Recordings::default(),
-        }
+        };
+        editor.sync_inlays(buffer);
+        editor
     }
 
     /// Follow a change to `buffer` that this editor did not make, or that it
@@ -647,7 +652,8 @@ impl EditorState {
         &self.contribution_actions
     }
 
-    /// The virtual texts drawn on `line`, in the order they draw.
+    /// The virtual texts drawn on `line`, in the order they draw; inline
+    /// ones match the wrap map's inlays on the line one for one.
     pub fn virtual_texts(&self, line: usize) -> &[RenderedVirtualText] {
         let start = self.virtual_texts.partition_point(|text| text.line < line);
         let end = start + self.virtual_texts[start..].partition_point(|text| text.line == line);
@@ -1537,13 +1543,18 @@ fn project_contributions(
         if let Some(virtual_text) = &contribution.virtual_text {
             // A range ending at column 0 of a later line leaves that line
             // out, as `line` decorations do.
-            let line = if last_line > first_line && end == model.line_range(last_line).start {
-                last_line - 1
+            let (line, offset) = if virtual_text.placement == VirtualTextPlacement::Before {
+                (first_line, start)
+            } else if last_line > first_line && end == model.line_range(last_line).start {
+                (last_line - 1, end)
             } else {
-                last_line
+                (last_line, end)
             };
+            let line_start = model.line_range(line).start;
+            let column = offset.saturating_sub(line_start).min(line_end(model, line));
             virtual_texts.push(RenderedVirtualText {
                 line,
+                column,
                 placement: virtual_text.placement,
                 text: virtual_text.text.clone(),
                 styles: virtual_text.styles.clone(),
@@ -1659,7 +1670,13 @@ fn project_contributions(
         });
         marks.dedup_by_key(|mark| mark.line);
     }
-    virtual_texts.sort_by_key(|text| text.line);
+    // Inline texts sharing a column draw those after the character before
+    // it first; the others keep their order.
+    virtual_texts.sort_by_key(|text| match text.placement {
+        VirtualTextPlacement::After => (text.line, text.column, 0),
+        VirtualTextPlacement::Before => (text.line, text.column, 1),
+        _ => (text.line, 0, 0),
+    });
     ContributionProjection {
         decorations,
         gutter_markers,

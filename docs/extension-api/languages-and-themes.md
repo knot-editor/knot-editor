@@ -278,13 +278,16 @@ await buffer.contributions.replace([
 A `command`, a name or `{ name, arguments }`, runs when a mark or the range's
 text is clicked; see [commands](commands-and-keys.md#register-a-command).
 
-A contribution can also draw `virtualText`, text that is not in the buffer,
-on the range's last line: `endOfLine` after the line's content, or
-`rightAligned` at the text area's right edge, pushed after the content when
+A contribution can also draw `virtualText`, text that is not in the buffer:
+`before` the range's start or `after` its end, among the characters as inlay
+hints are, or on the range's last line, `endOfLine` after the line's content
+or `rightAligned` at the text area's right edge, pushed after the content when
 the content reaches that far. Its `text` is a string or `{ text }` pieces
 with their own style, on one line; a piece without a color, and plain text,
-paint in `editor.virtualText`. It never wraps, is clipped at the editor's edge, and
-cannot be selected. Its optional `hover` string shows as a tooltip over it,
+paint in `editor.virtualText`. Inline text wraps with the line, and the caret
+steps over it; text typed at its place goes before it. The other placements
+never wrap and are clipped at the editor's edge. Virtual text cannot be
+selected. Its optional `hover` string shows as a tooltip over it,
 and a click on it runs the contribution's `command` instead of the range's
 text.
 

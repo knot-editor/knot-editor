@@ -112,5 +112,6 @@ impl EditorState {
         self.gutter_bars = projection.gutter_bars;
         self.contribution_actions = projection.actions;
         self.virtual_texts = projection.virtual_texts;
+        self.sync_inlays(model);
     }
 }

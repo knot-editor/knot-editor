@@ -1020,6 +1020,8 @@ impl Element for EditorElement {
                             end += gap + shaped.width;
                         }
                         VirtualTextPlacement::RightAligned => right_aligned.push((index, shaped)),
+                        // Inline text is not drawn after the row.
+                        VirtualTextPlacement::Before | VirtualTextPlacement::After => {}
                     }
                 }
                 if !right_aligned.is_empty() {

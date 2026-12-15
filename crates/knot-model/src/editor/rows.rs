@@ -185,12 +185,20 @@ impl EditorState {
     }
 
     /// The display cell the caret shows at: the caret's row's indentation
-    /// plus the cells of the row's text before it, with tabs expanded.
+    /// plus the cells of the row's text and inline text before it, with tabs
+    /// expanded.
     pub(crate) fn caret_column(&self, model: &BufferModel) -> usize {
         let row = self.row(model, self.caret_row());
         let text = line_text(model, row.line);
-        let col = self.cursor_col.clamp(row.range.start, row.range.end);
-        row.indent + wrap::cells_before(&text[row.range.start..col], self.settings.tab_size)
+        row.indent
+            + wrap::row_cells_before(
+                &text,
+                row.range,
+                row.last,
+                self.wrap.inlays(row.line),
+                self.cursor_col,
+                self.settings.tab_size,
+            )
     }
 
     /// The display cells from the start of buffer line `line` to byte `column`
@@ -237,12 +245,39 @@ impl EditorState {
     ) -> (usize, usize) {
         let row = self.row(model, index);
         let text = line_text(model, row.line);
-        let col = wrap::index_at_cells(
-            &text[row.range.clone()],
+        let col = wrap::row_index_at_cells(
+            &text,
+            row.range,
+            row.last,
+            self.wrap.inlays(row.line),
             column.saturating_sub(row.indent),
             self.settings.tab_size,
-            row.last,
         );
-        (row.line, row.range.start + col)
+        (row.line, col)
+    }
+
+    /// Show the inline virtual texts among their lines' characters, keeping
+    /// the top row's text at the top when the rows change.
+    pub(super) fn sync_inlays(&mut self, model: &BufferModel) {
+        let mut inlays: Vec<(usize, Vec<wrap::Inlay>)> = Vec::new();
+        for text in &self.virtual_texts {
+            let after = match text.placement {
+                VirtualTextPlacement::Before => false,
+                VirtualTextPlacement::After => true,
+                _ => continue,
+            };
+            let inlay = wrap::Inlay {
+                column: text.column,
+                cells: wrap::inlay_cells(&text.text),
+                after,
+            };
+            match inlays.last_mut() {
+                Some((line, line_inlays)) if *line == text.line => line_inlays.push(inlay),
+                _ => inlays.push((text.line, vec![inlay])),
+            }
+        }
+        self.change_rows(model, |wrap| {
+            wrap.set_inlays(inlays, |line| line_text(model, line))
+        });
     }
 }

@@ -466,8 +466,10 @@ function virtualText(value: unknown) {
   const text = styledText(value.text, "virtual text");
   const joined = typeof text === "string" ? text : text.map((piece) => piece.text).join("");
   if (joined === "" || /[\r\n]/.test(joined)) throw new TypeError("virtual text must be nonempty and on one line");
-  const placement = token(value.placement, ["endOfLine", "rightAligned"]);
-  if (placement === null) throw new TypeError('virtual text placement must be "endOfLine" or "rightAligned"');
+  const placement = token(value.placement, ["before", "after", "endOfLine", "rightAligned"]);
+  if (placement === null) {
+    throw new TypeError('virtual text placement must be "before", "after", "endOfLine", or "rightAligned"');
+  }
   if (value.hover != null && (typeof value.hover !== "string" || value.hover === "")) {
     throw new TypeError("virtual text hover must be non-empty text");
   }

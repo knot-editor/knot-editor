@@ -421,6 +421,146 @@ mod virtual_text {
         f.editor.remove_owner_state(owner, &mut f.buffer);
         assert_eq!(drawn(&f.editor, 2), []);
     }
+
+    fn inline(
+        at: Range<usize>,
+        label: &str,
+        placement: VirtualTextPlacement,
+    ) -> EditorContribution {
+        EditorContribution {
+            virtual_text: text(label, placement),
+            ..contribution(at, label)
+        }
+    }
+
+    /// `text` with inline `hints`, laid out `columns` wide, wrapping with
+    /// `wrap`.
+    fn hinted(
+        text: &str,
+        hints: &[(Range<usize>, &str, VirtualTextPlacement)],
+        wrap: bool,
+        columns: usize,
+    ) -> Fixture {
+        let mut f = Fixture::over(
+            BufferModel::from_text(text),
+            EditorSettings {
+                soft_wrap: wrap,
+                ..EditorSettings::default()
+            },
+        );
+        f.editor.lay_out_for_test(10., columns, &f.buffer);
+        let items: Vec<_> = hints
+            .iter()
+            .map(|(at, label, placement)| inline(at.clone(), label, *placement))
+            .collect();
+        contribute(&mut f, &items);
+        f
+    }
+
+    #[test]
+    fn inline_text_sits_at_the_range_s_start_or_end_in_display_order() {
+        use VirtualTextPlacement::{After, Before};
+        let f = hinted(
+            "one\ntwo",
+            &[
+                (1..5, "x", Before),
+                (1..5, "y", After),
+                (2..2, "b", Before),
+                (2..2, "a", After),
+                (2..2, "c", After),
+            ],
+            false,
+            40,
+        );
+        let placed = |line| {
+            f.editor
+                .virtual_texts(line)
+                .iter()
+                .map(|text| (text.column, text.text.clone()))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            placed(0),
+            [
+                (1, "x".into()),
+                (2, "a".into()),
+                (2, "c".into()),
+                (2, "b".into())
+            ]
+        );
+        assert_eq!(placed(1), [(1, "y".into())]);
+        let inlays: Vec<_> = f
+            .editor
+            .wrap()
+            .inlays(0)
+            .iter()
+            .map(|inlay| (inlay.column, inlay.after))
+            .collect();
+        assert_eq!(inlays, [(1, false), (2, true), (2, true), (2, false)]);
+    }
+
+    #[test]
+    fn the_caret_steps_over_inline_text_and_never_rests_inside_it() {
+        let mut f = hinted(
+            "abcdefgh\nabcd",
+            &[(10..10, "xyz: ", VirtualTextPlacement::Before)],
+            false,
+            40,
+        );
+        // At the text's column the caret shows before it, and one step on
+        // past the character after it.
+        f.place((1, 0), (1, 0));
+        assert!(f.run("editor.move-right"));
+        assert_eq!(f.editor.caret(), (1, 1));
+        assert_eq!(f.editor.caret_column(&f.buffer), 1);
+        assert!(f.run("editor.move-right"));
+        assert_eq!(f.editor.caret_column(&f.buffer), 7);
+        assert!(f.run("editor.move-up"));
+        assert_eq!(f.editor.caret(), (0, 7));
+        // Down to a cell inside the text lands on its nearer edge.
+        for (from, to) in [(4, 1), (5, 2)] {
+            f.place((0, from), (0, from));
+            f.editor.preferred_column = None;
+            assert!(f.run("editor.move-down"));
+            assert_eq!(f.editor.caret(), (1, to), "down from {from}");
+        }
+    }
+
+    #[test]
+    fn inline_text_wraps_and_moves_the_caret_with_its_row() {
+        let mut f = hinted(
+            "f(x, y)\nz",
+            &[(5..5, "b: ", VirtualTextPlacement::Before)],
+            true,
+            8,
+        );
+        assert_eq!(f.editor.row(&f.buffer, 1).range, 5..7);
+        f.place((0, 5), (0, 5));
+        assert_eq!(f.editor.caret_row(), 1);
+        assert_eq!(f.editor.caret_column(&f.buffer), 0);
+        f.place((0, 6), (0, 6));
+        assert!(f.run("editor.move-up"));
+        assert_eq!(f.editor.caret(), (0, 4));
+
+        // Without the text, the line fits on one row again.
+        contribute(&mut f, &[]);
+        assert_eq!(f.editor.row(&f.buffer, 0).range, 0..7);
+    }
+
+    #[test]
+    fn typing_at_inline_text_goes_before_it_where_the_caret_shows() {
+        for placement in [VirtualTextPlacement::Before, VirtualTextPlacement::After] {
+            let mut f = hinted("f(x)", &[(2..2, "a: ", placement)], false, 40);
+            f.place((0, 2), (0, 2));
+            assert_eq!(f.editor.caret_column(&f.buffer), 2);
+            f.type_text("y");
+            f.editor.buffer_changed(&mut f.buffer);
+            assert_eq!(f.text(), "f(yx)");
+            assert_eq!(f.editor.virtual_texts(0)[0].column, 3, "{placement:?}");
+            assert_eq!(f.editor.caret(), (0, 3));
+            assert_eq!(f.editor.caret_column(&f.buffer), 3, "{placement:?}");
+        }
+    }
 }
 
 /// The gutter marks `marks` project on `text`, as each lane's

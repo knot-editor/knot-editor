@@ -113,6 +113,17 @@ the model picks the marked characters per row and the text's shaping does not
 change. Toggle Render Whitespace writes `all` when the resolved value is `none`
 and `none` otherwise, scoped to the view's document like Toggle Soft Wrap.
 
+Inline virtual text takes display cells among a line's characters. The
+editor hands each line's texts to the wrap map as inlays (byte column, cells,
+and the side they stick to), and the wrap map keeps them beside the breaks
+they were wrapped with: a line without inlays costs nothing, an edit drops the
+inlays of the lines it changed until projection sets them again, and a change
+to a line's inlays rewraps that line whole. An inlay before a character wraps
+with it and one after a character stays on its row. Row geometry (the caret's
+display cell, and the caret position nearest a cell for vertical moves) counts
+the inlays on the row, and the caret at an inlay's column shows before it,
+where anchoring puts typed text, so it never rests inside one.
+
 Without wrapping, a line longer than 10,000 bytes (`SHOWN_LINE_LEN`) shows only
 its first 10,000, as VS Code stops rendering a line; soft wrap shows the rest.
 The cap applies to the row a view shows (`EditorState::shown_row`), so
