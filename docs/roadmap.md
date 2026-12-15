@@ -32,7 +32,7 @@ point.
 
 - D234 — Next hunk across files.
 - D232 — Multi-file diff view.
-- D145 — Virtual text and inlay hints.
+- D145 — Virtual text and inlay hints. 🚧
 - D217 — Blame.
 - D218 — Log, graph, and file history.
 - D192 — Terminals that run a command.
@@ -247,12 +247,13 @@ hold the analyses that support some items.
     notifications, with the file index scan as its first consumer.
     Deliver cancellation through the handle to the task that holds it.
 
-- **D145 — Virtual text and inlay hints**
+- **D145 — Virtual text and inlay hints** 🚧
   - Depends on: none
   - Description: Decoration styles exist, but extensions still cannot draw
     virtual text or inlay hints. Do it before D067 needs inlay hints or
     diagnostic text, or blame (D217) needs annotations: design them against a
     real language server, as inline virtual text.
+    [Plan](plans/d145-virtual-text.md).
 
 - **D115 — Lifecycle hooks and native command overrides**
   - Depends on: none
@@ -531,7 +532,9 @@ Kakoune mode could use them too. The
     `buffer.find` matches and the translated replacement, show it as
     decorations or a generated text surface without touching the buffer, and
     decide whether the preview needs a native expansion primitive so that it
-    matches what `replace` would write.
+    matches what `replace` would write. A candidate is a `replace` placement
+    of virtual text (D145) that hides a range's text and shows the virtual
+    text in its place, reflowing the line.
 
 ### Terminal
 
