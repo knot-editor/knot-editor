@@ -510,6 +510,23 @@ await commands.register("handle.blocks", async () => {
   try { await handle.setBlocks([{ line: 0, source, lines: { start: 0, end: 1 } }]); } catch (error) { code = error.code; }
   await workbench.writeClipboardText(`${range}:${code}`);
 });
+await commands.register("handle.annotate", async () => {
+  const outcome = async (items) => {
+    try { await handle.setAnnotations(items); return "accepted"; } catch (error) { return error.name; }
+  };
+  const report = [
+    await outcome([{ lines: { start: 1, end: 1 }, text: "x" }]),
+    await outcome([{ lines: { start: 0, end: 2 }, text: "x" }, { lines: { start: 1, end: 3 }, text: "y" }]),
+    await outcome([{ lines: { start: 0, end: 1 }, text: "two\nlines" }]),
+    await outcome([{ lines: { start: 0, end: 1 }, text: "x", hover: "" }]),
+    await outcome([
+      { lines: { start: 1, end: 3 }, text: "b", background: "vcs.blame.age1" },
+      { lines: { start: 0, end: 1 }, text: "a", color: "comment", hover: "Commit a", command: { name: "show", arguments: { id: "a" } } },
+    ]),
+  ];
+  await workbench.writeClipboardText(report.join(","));
+});
+await commands.register("handle.unannotate", async () => { await handle.setAnnotations([]); });
 await commands.register("handle.block", async () => { await handle.setCursorStyle("block"); });
 await commands.register("handle.underline", async () => { await handle.setCursorStyle("underline"); });
 await commands.register("handle.plain", async () => { await handle.setCursorStyle(null); });
@@ -908,6 +925,68 @@ fn block_rows_show_a_source_buffer_above_a_line_until_the_lifecycle_ends(cx: &mu
 
     host.update(cx, |host, cx| host.unload(key, cx).unwrap());
     assert!(shown(cx).is_empty());
+}
+
+#[gpui::test]
+fn annotations_fill_the_lane_until_cleared_or_the_lifecycle_ends(cx: &mut TestAppContext) {
+    use knot_model::editor::Annotation;
+    let documents = install_globals(cx);
+    let (host, key) = load_handle_extension(cx);
+    let document = cx.update(|cx| create_untitled_document(&documents, cx));
+    let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
+    let window = headless_window(document, model.clone(), cx);
+    let native_window = Headless;
+    settle(cx);
+    cx.update(|cx| {
+        model.update(cx, |model, cx| {
+            model.replace(0..0, "a\nb\nc").unwrap();
+            cx.notify();
+        });
+    });
+    let run = |name: &'static str, cx: &mut TestAppContext| {
+        let execution = dispatch_product_command(&window, native_window, name, cx);
+        assert_eq!(wait_for_command(execution, cx), CommandOutcome::Completed);
+    };
+    let editor = active_editor(&window, cx);
+    let lane = |cx: &mut TestAppContext| cx.read(|cx| editor.read(cx).annotations().to_vec());
+    run("handle.attach", cx);
+    run("handle.annotate", cx);
+    let reported = cx.read(|cx| cx.read_from_clipboard().unwrap().text().unwrap());
+    assert_eq!(
+        reported,
+        "RangeError,RangeError,TypeError,TypeError,accepted"
+    );
+    let first = Annotation {
+        lines: 0..1,
+        text: "a".into(),
+        color: Some("comment".into()),
+        background: None,
+        hover: Some("Commit a".into()),
+        command: Some(knot_protocol::ContributionCommand {
+            name: "show".into(),
+            arguments: [(
+                "id".to_owned(),
+                knot_protocol::CommandArgumentValue::String("a".into()),
+            )]
+            .into(),
+        }),
+    };
+    let second = Annotation {
+        lines: 1..3,
+        text: "b".into(),
+        color: None,
+        background: Some("vcs.blame.age1".into()),
+        hover: None,
+        command: None,
+    };
+    assert_eq!(lane(cx), [first.clone(), second]);
+
+    run("handle.unannotate", cx);
+    assert!(lane(cx).is_empty());
+    run("handle.annotate", cx);
+    assert_eq!(lane(cx)[0], first);
+    host.update(cx, |host, cx| host.unload(key, cx).unwrap());
+    assert!(lane(cx).is_empty());
 }
 
 #[gpui::test]

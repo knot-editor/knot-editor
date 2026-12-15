@@ -9,6 +9,7 @@
 //! queues what it cannot do itself, such as clipboard and settings writes, as
 //! [`EditorEffect`]s for its owner to run.
 
+mod annotations;
 pub mod bars;
 mod brackets;
 pub mod commands;
@@ -31,6 +32,7 @@ mod whitespace;
 mod wrap;
 pub mod zones;
 
+pub use annotations::Annotation;
 pub use completion::TypedCompletion;
 pub use decorations::ViewDecoration;
 pub use folding::FoldReveal;
@@ -322,6 +324,10 @@ pub struct EditorState {
     restored_top: Option<usize>,
     /// Decoration sets lifecycles have set on this view, in the order set.
     view_decorations: Vec<decorations::ViewDecorationSet>,
+    /// Annotation sets lifecycles have set on this view, in the order set.
+    annotation_sets: Vec<annotations::AnnotationSet>,
+    /// The latest set's runs, resolved to lines.
+    annotations: Vec<Annotation>,
     /// Projection of shared, anchored buffer contributions and this view's
     /// decorations.
     decorations: Vec<RenderedDecoration>,
@@ -421,6 +427,8 @@ impl EditorState {
             folds: Vec::new(),
             restored_top: None,
             view_decorations: Vec::new(),
+            annotation_sets: Vec::new(),
+            annotations: Vec::new(),
             decorations,
             gutter_markers,
             gutter_bars,
@@ -498,6 +506,7 @@ impl EditorState {
         self.release_auto_closed(pairs, buffer);
         self.release_folds(buffer);
         self.release_decorations(buffer);
+        self.release_annotations(buffer);
         buffer.remove_visible_range(self.key)
     }
 
@@ -826,7 +835,8 @@ impl EditorState {
         self.caret_shapes = std::mem::take(&mut previous.caret_shapes);
     }
 
-    /// Clear every key context, caret shape, bar, and decoration `owner` set.
+    /// Clear every key context, caret shape, bar, decoration, and annotation
+    /// `owner` set.
     pub fn remove_owner_state(
         &mut self,
         owner: knot_protocol::ExtensionKey,
@@ -838,6 +848,7 @@ impl EditorState {
         self.popovers.remove_owner(owner, buffer);
         self.remove_zones(owner, buffer);
         self.remove_decorations(owner, buffer);
+        self.remove_annotations(owner, buffer);
         self.project_contributions(buffer);
     }
 
@@ -1081,6 +1092,7 @@ impl EditorState {
         self.sync_wrap(model);
         self.sync_folds(model);
         self.project_contributions(model);
+        self.project_annotations(model);
         if let Some(position) = position {
             self.restore_view_position(model, position);
         }

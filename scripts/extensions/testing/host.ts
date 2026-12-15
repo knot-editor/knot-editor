@@ -54,6 +54,9 @@ type FakeTab = {
   decorations: readonly Knot.ViewDecoration[];
   /** The block rows the package set. */
   blocks: readonly Knot.EditorBlockRows[];
+  /** The annotations the package set, as given; the fake does not move them
+   * with edits. */
+  annotations: readonly Knot.EditorAnnotation[];
   /** Close listeners of the long-lived handles bound to this tab. */
   closeListeners: Set<() => void | Promise<void>>;
   /** Selection listeners of the long-lived handles bound to this tab. The
@@ -1120,6 +1123,7 @@ export function present(target: Knot.WindowTarget, id: Knot.DocumentId) {
     cursorStyle: null,
     decorations: [],
     blocks: [],
+    annotations: [],
     viewportLines: 10,
     jumped: false,
     closeListeners: new Set(),
@@ -1938,6 +1942,13 @@ export function blockRows(
   });
 }
 
+/** The annotations the package set on the window's selected editor. */
+export function annotations(
+  window: Knot.WindowTarget = state.windows[0]!.target,
+): readonly Knot.EditorAnnotation[] {
+  return selectedTab(window).annotations;
+}
+
 export function cursorStyle(window: Knot.WindowTarget = state.windows[0]!.target): Knot.CursorStyle {
   return selectedTab(window).cursorStyle ?? "bar";
 }
@@ -2121,6 +2132,17 @@ function editor(tab: FakeTab): Knot.Editor {
       }
       tab.blocks = [...blocks];
     },
+    setAnnotations: async (items) => {
+      const tab = live();
+      const sorted = [...items].sort((a, b) => a.lines.start - b.lines.start);
+      sorted.forEach(({ lines }, index) => {
+        if (lines.start >= lines.end) throw new RangeError("annotation lines must not be empty");
+        if (index > 0 && lines.start < sorted[index - 1]!.lines.end) {
+          throw new RangeError("annotations must not overlap");
+        }
+      });
+      tab.annotations = structuredClone(items);
+    },
     setCursorStyle: async (style) => {
       if (style !== null && style !== "bar" && style !== "block" && style !== "underline") {
         throw new TypeError("cursor style must be bar, block, underline or null");
@@ -2301,6 +2323,7 @@ function editorHandle(target: Knot.ViewNodeTarget): Knot.EditorHandle {
     setCursorStyle: guard(live.setCursorStyle),
     setDecorations: guard(live.setDecorations),
     setBlocks: guard(live.setBlocks),
+    setAnnotations: guard(live.setAnnotations),
     beginUndoGroup: guard(live.beginUndoGroup),
     record: guard(live.record),
     openBar: guard(live.openBar),

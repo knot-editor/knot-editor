@@ -604,6 +604,20 @@ impl Editor {
         Ok(())
     }
 
+    /// Replace `owner`'s annotations on this view.
+    pub(crate) fn set_annotations(
+        &mut self,
+        owner: knot_protocol::ExtensionKey,
+        items: Vec<knot_model::editor::Annotation>,
+        cx: &mut Context<Self>,
+    ) {
+        let model = self.model.clone();
+        model.update(cx, |buffer, _| {
+            self.state.set_annotations(owner, items, buffer)
+        });
+        cx.notify();
+    }
+
     /// Move the selection to byte offsets on character boundaries within the
     /// text. Like other caret moves, this ends the current typing undo group.
     #[cfg(any(test, feature = "test-support"))]

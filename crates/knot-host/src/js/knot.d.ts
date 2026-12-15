@@ -1983,6 +1983,24 @@ declare module "knot" {
     /** Draws text as a contribution's does, in this view only. */
     readonly virtualText?: VirtualText | null;
   }
+  /** A run of lines the annotation lane labels; see `Editor.setAnnotations`. */
+  export interface EditorAnnotation {
+    /** The 0-based lines of the run, `end` exclusive and after `start`. Lines
+     * past the editor's last are left out. */
+    readonly lines: LineRange;
+    /** Painted on the run's first line, clipped past the lane's width. On one
+     * line; it may be empty. */
+    readonly text: string;
+    /** The theme key of the text; the lane's own color without one. */
+    readonly color?: string | null;
+    /** A theme key that fills the run's rows in the lane. */
+    readonly background?: string | null;
+    /** Plain text a tooltip shows while the pointer is over the run. It must
+     * be nonempty when given. */
+    readonly hover?: string | null;
+    /** Runs when the run is clicked, with only the arguments given. */
+    readonly command?: ContributionCommand | null;
+  }
   /**
    * Lines of a source buffer that an editor shows above one of its own lines;
    * see `Editor.setBlocks`.
@@ -2646,6 +2664,21 @@ declare module "knot" {
      * RangeError for lines that end before they start.
      */
     setBlocks(blocks: readonly EditorBlockRows[]): Promise<void>;
+    /**
+     * Atomically replace the caller's annotations on this editor; an empty
+     * list clears them. They fill the annotation lane, a gutter column left of
+     * the line numbers that shows while the editor has any, such as blame:
+     * each run's text on its first line, its background over all its rows,
+     * and its hover and command over all its lines. Runs follow their lines
+     * through edits: lines typed inside a run join it, and a run whose lines
+     * are all deleted goes away. With several lifecycles' sets, the latest
+     * shows. The set belongs to the caller's lifecycle, as decorations do:
+     * teardown clears it. It is presentation state, never recorded, and lasts
+     * until replaced or the view closes.
+     * @throws HostError with InvalidTarget or Cancelled; TypeError for a
+     * malformed annotation; RangeError for empty or overlapping lines.
+     */
+    setAnnotations(items: readonly EditorAnnotation[]): Promise<void>;
     /**
      * Draw this editor's caret as a thin "bar" (the default), a "block" over
      * the character under it, or an "underline" beneath it; `null` clears the

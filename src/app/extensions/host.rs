@@ -3359,6 +3359,19 @@ impl ProductExtensionHost {
         Ok(())
     }
 
+    /// Replace the calling lifecycle's annotations on an editor, remembering
+    /// the editor so teardown clears them.
+    pub(super) fn set_editor_annotations(
+        &mut self,
+        owner: ExtensionKey,
+        editor: Entity<crate::app::editor::Editor>,
+        items: Vec<knot_model::editor::Annotation>,
+        cx: &mut App,
+    ) {
+        editor.update(cx, |editor, cx| editor.set_annotations(owner, items, cx));
+        self.track_owned_editor(owner, &editor);
+    }
+
     /// Replace the calling lifecycle's block rows on an editor, remembering
     /// the editor so teardown clears them.
     pub(super) fn set_editor_block_rows(

@@ -514,6 +514,29 @@ function blockRows(value: unknown) {
   });
   return { line: value.line, source, start, end, color, highlights };
 }
+function annotation(value: unknown) {
+  expectRecord(value, "annotation must be an object");
+  expectRecord(value.lines, "annotation lines must be an object");
+  const { start, end } = value.lines;
+  if (!isNonNegativeInteger(start) || !isNonNegativeInteger(end)) {
+    throw new TypeError("annotation lines must be non-negative safe integers");
+  }
+  if (start >= end) throw new RangeError("annotation lines must not be empty");
+  const text = string(value.text, "annotation text must be text");
+  if (/[\r\n]/.test(text)) throw new TypeError("annotation text must be on one line");
+  if (value.hover != null && (typeof value.hover !== "string" || value.hover === "")) {
+    throw new TypeError("annotation hover must be non-empty text");
+  }
+  return {
+    start,
+    end,
+    text,
+    color: value.color == null ? null : string(value.color, "annotation color must be text"),
+    background: value.background == null ? null : string(value.background, "annotation background must be text"),
+    hover: value.hover ?? null,
+    command: contributionCommand(value.command),
+  };
+}
 function iterableItems<T>(value: unknown, convert: (item: unknown) => T): T[] {
   if (value == null || typeof value === "string" ||
       typeof (value as Partial<Iterable<unknown>>)[Symbol.iterator] !== "function") {
@@ -1136,6 +1159,10 @@ function editorFor(authority: Native) {
     async setBlocks(blocks: unknown) {
       const converted = arrayItems(blocks, blockRows);
       await request("editorSetBlocks", authority, JSON.stringify(converted));
+    },
+    async setAnnotations(items: unknown) {
+      const converted = arrayItems(items, annotation);
+      await request("editorSetAnnotations", authority, JSON.stringify(converted));
     },
     async setCursorStyle(style: unknown) {
       if (style !== null && style !== "bar" && style !== "block" && style !== "underline") {

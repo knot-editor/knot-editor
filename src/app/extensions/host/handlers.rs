@@ -4801,6 +4801,74 @@ pub(crate) async fn editor_set_blocks(
     })?
 }
 
+/// One run of the annotation lane, as the package sends it.
+#[derive(Clone, Debug, PartialEq, serde::Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct AnnotationWire {
+    start: usize,
+    end: usize,
+    text: String,
+    color: Option<String>,
+    background: Option<String>,
+    hover: Option<String>,
+    command: Option<knot_protocol::ContributionCommand>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct SetAnnotationsArguments {
+    pub authority: EditorAuthority,
+    items: Vec<knot_model::editor::Annotation>,
+}
+impl HostArguments for SetAnnotationsArguments {
+    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
+        let authority = EditorAuthority::decode(reader, 2)?;
+        let json = reader.text(3, "annotations must be text")?;
+        let wire: Vec<AnnotationWire> = serde_json::from_str(&json)
+            .map_err(|_| DecodeError::Type("annotations are invalid"))?;
+        let mut items: Vec<_> = wire
+            .into_iter()
+            .map(|item| knot_model::editor::Annotation {
+                lines: item.start..item.end,
+                text: item.text,
+                color: item.color,
+                background: item.background,
+                hover: item.hover,
+                command: item.command,
+            })
+            .collect();
+        if items.iter().any(|item| item.lines.is_empty()) {
+            return Err(DecodeError::Range(
+                "an annotation's lines must not be empty",
+            ));
+        }
+        items.sort_by_key(|item| item.lines.start);
+        if items
+            .windows(2)
+            .any(|pair| pair[1].lines.start < pair[0].lines.end)
+        {
+            return Err(DecodeError::Range("annotations must not overlap"));
+        }
+        Ok(Self { authority, items })
+    }
+}
+
+/// Replace the caller's annotations on the captured editor: runs of lines
+/// its annotation lane labels. They last until replaced, the view closes, or
+/// the caller's lifecycle ends.
+#[host_operation("editorSetAnnotations")]
+pub(crate) async fn editor_set_annotations(
+    context: HostContext,
+    arguments: SetAnnotationsArguments,
+) -> Result<(), AccessError> {
+    let request = context.request;
+    context.foreground(|host, cx| {
+        let editor = host.contextual_editor(&request, arguments.authority, cx)?;
+        let owner = ExtensionKey::new(request.extension, request.lifecycle);
+        host.set_editor_annotations(owner, editor, arguments.items, cx);
+        Ok(())
+    })?
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct SetCursorStyleArguments {
     pub authority: EditorAuthority,

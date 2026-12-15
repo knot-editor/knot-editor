@@ -56,7 +56,7 @@ whitespace options.
 
 ## Checkpoints
 
-### 1. Annotation lane model and API
+### 1. Annotation lane model and API 🚧
 
 The model and protocol for `editor.setAnnotations`, without painting.
 Validation: model tests (replace, clear, anchoring through edits that insert,
