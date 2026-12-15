@@ -192,7 +192,7 @@ touches.
   APIs only, a JavaScript state machine over typed text; `.` and macros replay
   editor recordings; search and `:s` on the native regex find and replace,
   Vim patterns translated to its syntax; Ex commands over generic document and
-  file primitives.
+  file primitives; `ctrl-o` and `ctrl-i` run the native Back and Forward.
 - [Bookmarks](decisions/bundled-packages.md#bookmarks): line bookmarks as marks
   and gutter contributions in a package; categories by current file and roots,
   Other bookmarks badged by project; a tool window beside the picker; Vim letter marks as named
@@ -245,7 +245,8 @@ touches.
   a package's layout view in the empty center, with sections from other
   packages through a contract; no web view, Welcome tab, or native list.
 - [Workbench navigation](decisions/workbench-and-lifecycle.md#workbench-navigation):
-  a command for every operation; momentary state is never recorded.
+  a command for every operation; momentary state is never recorded; one native
+  jump history per window, shared by every package.
 - [Terminal](decisions/workbench-and-lifecycle.md#terminal): libghostty-vt from
   prebuilt static archives; sessions outlive their single attachment; an explicit name beats a program's
   title; file locations are detected natively and resolved only while the link

@@ -11,7 +11,6 @@ import type {
 } from "knot";
 import { commandLine } from "./command-line.js";
 import { Highlights } from "./highlight.js";
-import { JumpList } from "./jumps.js";
 import { EMPTY, feed, type Pending, pendingText, type WindowAction } from "./keys.js";
 import { BufferLines } from "./lines.js";
 import { startMarksTab, onJumpToMark } from "./marks.js";
@@ -302,7 +301,7 @@ class Vim {
       want: null, caret: null, replaced: null, group: null, recording: null, change: null, replaying: null,
       macro: null, player: null, failed: false,
       repeat: { count: 1, open: false }, opened: false, visual: null, selected: null, previous: null,
-      jumps: new JumpList(), context: null, scroll: null, foldsOff: null,
+      context: null, scroll: null, foldsOff: null,
     };
     this.states.set(target, state);
     await this.shared.highlights.follow(state);
@@ -364,15 +363,15 @@ class Vim {
   /** Shows the file in the command's window, as a global mark in another
    * file jumps, with the caret at `offset` or its line's first non-blank. */
   async jumpToFile(uri: string, offset: number, exact: boolean) {
-    await this.jumpTo(await documents.open(uri), offset, exact);
+    await this.jumpTo(await documents.open(uri, { selection: { anchor: offset, caret: offset } }), offset, exact, false);
   }
 
   /** Shows the document `id`, which has no file, with the caret at `offset`. */
   async jumpToDocument(id: DocumentId, offset: number) {
-    await this.jumpTo(await documents.present(id), offset, true);
+    await this.jumpTo(await documents.present(id), offset, true, true);
   }
 
-  private async jumpTo({ presentation }: DocumentPresentation, offset: number, exact: boolean) {
+  private async jumpTo({ presentation }: DocumentPresentation, offset: number, exact: boolean, jump: boolean) {
     const active: Active = { tab: presentation.target, view: presentation.root.target, document: null, language: null };
     this.active.set(presentation.target.window, active);
     const state = await this.attach(active);
@@ -380,7 +379,7 @@ class Vim {
       const lines = new BufferLines(state.buffer);
       const position = await lines.position(offset);
       state.want = null;
-      await moveOnto(state, lines, exact ? position : await lineStart(lines, position.line));
+      await moveOnto(state, lines, exact ? position : await lineStart(lines, position.line), jump);
     }
     await this.showStatus(presentation.target.window);
   }
@@ -587,7 +586,7 @@ class Vim {
 /** Disposes the marks an editor's state holds for itself, which a closed
  * buffer already dropped. */
 function disposeMarks(state: State) {
-  const marks = [state.previous?.anchor, state.previous?.caret, state.context, ...state.jumps.entries];
+  const marks = [state.previous?.anchor, state.previous?.caret, state.context];
   for (const mark of marks) mark?.[Symbol.asyncDispose]().catch(() => {});
 }
 

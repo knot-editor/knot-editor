@@ -7,7 +7,6 @@ import { commands, documents, languages, settings, windows, workbench } from "kn
 import type {
   Buffer, Disposable, DocumentId, EditorHandle, EditorSelection, FoldRange, Mark, RecordedCommand, Recording, ViewNodeTarget, ViewTarget,
 } from "knot";
-import { JumpList, type LineOf } from "./jumps.js";
 import { closedAt, createFold, foldMotion, intoShownLine, lastLine, linesDown, linesUp, runFold, shownLine } from "./folds.js";
 import type { Command, FindKind, InsertAt, MarkMotion, Motion, Operator, Pending, Scroll, Target } from "./keys.js";
 import { BufferLines } from "./lines.js";
@@ -149,8 +148,6 @@ export type State = {
   selected: EditorSelection | null;
   /** The previous visual area, which `gv` selects again. */
   previous: { readonly anchor: Mark; readonly caret: Mark; readonly linewise: boolean } | null;
-  /** The positions jumps left, which `ctrl-o` and `ctrl-i` step through. */
-  readonly jumps: JumpList<Mark>;
   /** The position before the latest jump, which `''` returns to. */
   context: Mark | null;
   /** How many lines `ctrl-d` and `ctrl-u` scroll, once a count set it, as
@@ -208,16 +205,17 @@ export async function moveTo(
   lines: BufferLines,
   position: Position,
   reveal: "nearest" | "center" = "nearest",
+  jump = false,
 ) {
   const offset = await lines.offset(position);
   state.caret = offset;
-  await state.handle.setSelection({ anchor: offset, caret: offset }, { reveal });
+  await state.handle.setSelection({ anchor: offset, caret: offset }, { reveal, jump });
 }
 
 /** Moves to `position`, or the line's last character when it is past it. */
-export async function moveOnto(state: State, lines: BufferLines, position: Position) {
+export async function moveOnto(state: State, lines: BufferLines, position: Position, jump = false) {
   const text = await lines.text(position.line);
-  await moveTo(state, lines, { line: position.line, col: Math.min(position.col, lastColumn(text)) });
+  await moveTo(state, lines, { line: position.line, col: Math.min(position.col, lastColumn(text)) }, "nearest", jump);
 }
 
 /** The command `.` repeats for `command`, or null when it is no change. A
@@ -792,7 +790,7 @@ async function markAt(state: State, offset: number): Promise<Mark | null> {
  * records the caret as a jump, which `''` then returns to. */
 async function setMark(state: State, name: string) {
   const { caret } = await state.handle.selection();
-  if (name === "'" || name === "`") return recordJump(state, caret);
+  if (name === "'" || name === "`") return setContext(state, caret);
   await setMarkAt(state, name, caret);
 }
 
@@ -835,41 +833,19 @@ export async function deleteMarks(state: State, names: readonly string[] | null)
   }
 }
 
-/** Records a jump from `offset` in the jumplist, and as the position `''`
- * returns to. */
-export async function recordJump(state: State, offset: number) {
-  const entry = await markAt(state, offset);
-  if (entry === null) return;
+/** Sets the position `''` returns to: where the latest jump left. */
+export async function setContext(state: State, offset: number) {
+  const mark = await markAt(state, offset);
+  if (mark === null) return;
   state.context?.[Symbol.asyncDispose]();
-  state.context = await markAt(state, offset);
-  const line = await state.buffer.lineAt(offset);
-  for (const removed of state.jumps.push(entry, line, await linesOf(state))) removed[Symbol.asyncDispose]();
+  state.context = mark;
 }
 
-/** `ctrl-o` and `ctrl-i`: goes to the jumplist's entry `count` away. */
+/** `ctrl-o` and `ctrl-i`: steps `count` entries back (negative) or forward
+ * through the window's jump history. */
 async function stepJumps(state: State, count: number) {
-  const { caret } = await state.handle.selection();
-  const current = await markAt(state, caret);
-  if (current === null) return;
-  const line = await state.buffer.lineAt(caret);
-  const { target, removed } = state.jumps.step(count, current, line, await linesOf(state));
-  for (const mark of removed) mark[Symbol.asyncDispose]();
-  const offset = target === null ? null : await target.position();
-  if (offset === null) return;
-  const lines = new BufferLines(state.buffer);
   state.want = null;
-  await moveOnto(state, lines, await lines.position(offset));
-}
-
-/** The line of each jumplist entry now, or null once its text is gone. */
-async function linesOf(state: State): Promise<LineOf<Mark>> {
-  const entries = state.jumps.entries;
-  const lines = await Promise.all(entries.map(async (mark) => {
-    const offset = await mark.position();
-    return offset === null ? null : state.buffer.lineAt(offset);
-  }));
-  const byMark = new Map(entries.map((mark, index) => [mark, lines[index]!]));
-  return (mark) => byMark.get(mark) ?? null;
+  await commands.invoke(count < 0 ? "workbench.back" : "workbench.forward", { count: Math.abs(count) });
 }
 
 /** `%`: the partner of the first bracket at or after the caret on its line.
@@ -888,6 +864,9 @@ async function matchingBracket(state: State, lines: BufferLines, from: Position)
   await state.handle.setSelection({ anchor: after, caret: after });
   await commands.invoke("editor.jump-to-matching-bracket");
   const jumped = await lines.position((await state.handle.selection()).caret);
+  // The motion records the jump from where it began, not from here.
+  const origin = await lines.offset(from);
+  await state.handle.setSelection({ anchor: origin, caret: origin });
   if ((await lines.text(jumped.line))[jumped.col] === partner) return jumped;
   // An adjacent pair, where the native jump goes back to the opener, or no
   // syntax.
@@ -903,7 +882,7 @@ async function motion(state: State, name: Motion, count: number | null) {
   if (typeof name !== "string" && "mark" in name && isGlobal(name.mark)) {
     const found = await getBookmark(state, name.mark);
     if (found !== null && found.uri !== (await fileUri(state))) {
-      await recordJump(state, caret);
+      await setContext(state, caret);
       await state.shared.jumpToFile(found.uri, found.offset, name.exact);
       return;
     }
@@ -917,8 +896,8 @@ async function motion(state: State, name: Motion, count: number | null) {
   }
   const stuck = name === "left" || name === "right" ? same(moved.to, from) : moved.to.line === from.line;
   if (typeof name === "string" && STEPS.has(name) && stuck) state.failed = true;
-  if (moved.jump === true) await recordJump(state, caret);
-  await land(state, lines, moved.to.line === from.line ? moved : await intoShownLine(state, lines, moved));
+  if (moved.jump === true) await setContext(state, caret);
+  await land(state, lines, moved.to.line === from.line ? moved : await intoShownLine(state, lines, moved), moved.jump === true);
 }
 
 /** The motions that fail when they cannot move, as `j` on the last line. */
@@ -953,10 +932,10 @@ export async function prompted(state: State, ask: () => Promise<string | null>):
 
 /** Moves the caret where a motion went, onto its line's last character at
  * most, and sets the column `j` and `k` aim for. */
-async function land(state: State, lines: BufferLines, moved: Moved) {
+async function land(state: State, lines: BufferLines, moved: Moved, jump = false) {
   const text = await lines.text(moved.to.line);
   const to = { line: moved.to.line, col: Math.min(moved.to.col, lastColumn(text)) };
-  await moveTo(state, lines, to, moved.reveal);
+  await moveTo(state, lines, to, moved.reveal, jump);
   state.want = moved.want ?? await cellsAt(state, to.line, text, to.col);
 }
 

@@ -97,6 +97,19 @@ than an arrangement worth restoring, so none is recorded. Reopen Closed Tab
 recreates tabs through the layout's per-kind step rather than its own, so a
 reopened tab matches one restored after a restart.
 
+Back and Forward step through one history per window, owned by the workbench
+rather than by each package or editor, as in VS Code, Zed, and IntelliJ: a
+jump across files has no per-editor home, and a native history lets every
+package and Vim's `ctrl-o` share it. Entries anchor in the text and survive
+their document's closing as a file position, so Back reopens what a jump left.
+Recording follows Vim's jump list (one entry per line, a jump after stepping
+back appends) because it keeps the history short without a heuristic of our
+own. Large caret moves record as in VS Code and Zed, so a package need not
+announce every move; a package that moves the caret on purpose says so with
+`jump`. Only focus-moving changes record, so previews, which are momentary
+state, never do. Reference:
+[jump history](../architecture/workbench-and-lifecycle.md#workbench-and-protected-closure).
+
 Toggle Terminal is on ctrl-` because Reopen Closed Tab takes ⌘⇧T, as in browsers
 and VS Code, and ctrl-` is the key they use to show the terminal; it toggles the
 dock terminals rather than opening a new one, which New Terminal does. Named keys

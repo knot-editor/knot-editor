@@ -114,6 +114,12 @@ Marks in buffers without a file stay in Vim's per-buffer map, since a bookmark
 needs a URI, and special marks stay inside Vim. `:marks` renders a read-only
 tab like the search results, and Enter on a row jumps to the mark.
 
+`ctrl-o` and `ctrl-i` run the native Back and Forward rather than a jump list
+of Vim's own, so they cross files and share entries with links, search
+results, and other packages' jumps; a list per editor could not. Jump motions
+mark their jump through the API. `''` stays inside Vim, since it returns within
+the editor to the position before the latest jump and needs no history.
+
 ## Bookmarks
 
 Bookmarks are a bundled package on public APIs, with no native primitive: each

@@ -8,7 +8,7 @@ import type { Command, TextObject } from "./keys.js";
 import { BufferLines } from "./lines.js";
 import { lineStart, type Position } from "./motions.js";
 import {
-  applyOperator, aroundFolds, clampCaret, grouped, isTyping, isVisual, join, type Moved, moveOnto, moveTo, readRegister, record, recordJump,
+  applyOperator, aroundFolds, clampCaret, grouped, isTyping, isVisual, join, type Moved, moveOnto, moveTo, readRegister, record, setContext,
   regionText, rememberChange, rememberSelection, replace, reposition, resolve, scroll, setMode, type State, cellsAt, towardWant,
 } from "./normal.js";
 import { type Region, textObject } from "./objects.js";
@@ -43,8 +43,8 @@ export async function runVisual(state: State, command: Command) {
         await show(state, lines);
         return;
       }
-      if (moved.jump === true) await recordJump(state, visual.caret);
-      await land(state, lines, moved.to.line === from.line ? moved : await intoShownLine(state, lines, moved));
+      if (moved.jump === true) await setContext(state, visual.caret);
+      await land(state, lines, moved.to.line === from.line ? moved : await intoShownLine(state, lines, moved), moved.jump === true);
       return;
     }
     case "scroll": {
@@ -104,7 +104,7 @@ export async function runVisual(state: State, command: Command) {
 }
 
 /** Moves the visual caret where a motion went and shows the selection. */
-async function land(state: State, lines: BufferLines, moved: Moved) {
+async function land(state: State, lines: BufferLines, moved: Moved, jump = false) {
   const visual = state.visual!;
   const text = await lines.text(moved.to.line);
   // After `$` the caret sits on the line break, which the selection then
@@ -114,7 +114,7 @@ async function land(state: State, lines: BufferLines, moved: Moved) {
   visual.caret = await lines.offset(to);
   state.caret = visual.caret;
   state.want = moved.want ?? await cellsAt(state, moved.to.line, text, col);
-  await show(state, lines, moved.reveal);
+  await show(state, lines, moved.reveal, jump);
 }
 
 /** Follows the editor's selection after it changed: a selection made
@@ -212,7 +212,7 @@ async function remember(state: State) {
 /** Shows the visual area as the editor's selection: from the first
  * character through the last, or through whole lines with their line
  * breaks, with the editor's caret at the end that Vim's caret is on. */
-async function show(state: State, lines: BufferLines, reveal: "nearest" | "center" = "nearest") {
+async function show(state: State, lines: BufferLines, reveal: "nearest" | "center" = "nearest", jump = false) {
   const { anchor, caret } = state.visual!;
   let selection: EditorSelection;
   if (state.mode === "visual-line") {
@@ -229,7 +229,7 @@ async function show(state: State, lines: BufferLines, reveal: "nearest" | "cente
     selection = caret >= anchor ? { anchor: start, caret: end } : { anchor: end, caret: start };
   }
   state.selected = selection;
-  await state.handle.setSelection(selection, { reveal });
+  await state.handle.setSelection(selection, { reveal, jump });
 }
 
 /** The offset after the line break that ends `line`, or the text's end. */

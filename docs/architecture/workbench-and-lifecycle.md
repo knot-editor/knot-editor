@@ -399,7 +399,9 @@ position the caret left. An entry anchors its caret in the document's text, and 
 document closes it becomes the file's line and column, or is dropped without
 a file. Back and Forward (`workbench.back`, `workbench.forward`, with an
 optional count) step through the entries, presenting the document or
-reopening the file; arriving there records nothing. The rules of recording
+reopening the file; arriving there records nothing. Opening at a position
+(`documents.open` with `selection`) and `setSelection` with `jump` record the
+caret left; Vim's `ctrl-o` and `ctrl-i` run the same commands. The rules of recording
 and stepping follow Vim's jump list: stepping back from the end first records
 the current position, a new jump appends at the end, an earlier entry on the
 same line goes, and at most 100 entries are kept.

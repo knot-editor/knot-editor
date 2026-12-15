@@ -876,6 +876,13 @@ fn a_global_mark_jumps_to_another_file_open_or_closed_and_moves_elsewhere(cx: &m
     assert_eq!(test_editor.active_title(cx), "a.txt", "an open file");
     assert_eq!(test_editor.active_marked(cx), "one\n‸two");
 
+    // ctrl-o crosses back to the file the jump left, and ctrl-i forward.
+    test_editor.press("<c-o>", cx);
+    assert_eq!(test_editor.active_title(cx), "b.txt");
+    test_editor.press("<c-i>", cx);
+    assert_eq!(test_editor.active_title(cx), "a.txt");
+    assert_eq!(test_editor.active_marked(cx), "one\n‸two");
+
     // A closed file opens at its line.
     test_editor.press("gg:bd<cr>:e b.txt<cr>`A", cx);
     assert_eq!(test_editor.active_title(cx), "a.txt", "a closed file");

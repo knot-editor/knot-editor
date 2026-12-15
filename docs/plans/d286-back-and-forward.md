@@ -109,7 +109,7 @@ search everywhere, vcs, and diff open at a position through `selection` or
 pass `jump: true`; previews opened without focus stay unrecorded. Opening an
 open document by id has no `selection`, so it jumps through `setSelection`.
 
-### 7. Vim on the native history
+### 7. Vim on the native history 🚧
 
 Deliverables: `ctrl-o` and `ctrl-i` invoke the native commands with their
 count; jump motions and `jumpToFile` record through the API; `JumpList` and
@@ -124,7 +124,6 @@ crosses back and `ctrl-i` forward.
 
 **Implementation context:** [normal.ts](../../extensions/@knot/vim/src/normal.ts)
 (`recordJump`, the `jump` case, `linesOf`),
-[jumps.ts](../../extensions/@knot/vim/src/jumps.ts),
 [extension.ts](../../extensions/@knot/vim/src/extension.ts) (`jumpToFile`),
 [keys.ts](../../extensions/@knot/vim/src/keys.ts).
 
