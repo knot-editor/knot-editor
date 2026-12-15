@@ -4041,10 +4041,13 @@ declare module "knot" {
   }
   /** A piece of a controls label. With a `command` it draws as a link, and a
    * click runs it with the composite's tab or the tool window as the target,
-   * as a button does. */
+   * as a button does. With `options`, a click lists them under the text as a
+   * dropdown does, and `command` runs with the chosen option's ID as the
+   * `choice` argument. */
   export interface CompositeControlTextPiece extends TextPiece {
     readonly command?: string;
     readonly arguments?: JsonValue;
+    readonly options?: readonly CompositeDropdownOption[];
   }
   /** Text in a controls member, which runs nothing itself: muted unless its style
    * gives a color. A member of only labels with no style, and icon buttons or

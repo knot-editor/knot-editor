@@ -152,12 +152,27 @@ pub(crate) struct LabelPiece {
     command: Option<String>,
     #[serde(default = "no_arguments")]
     arguments: CommandArgumentValue,
+    /// With options, a click lists them as a dropdown does, and the command
+    /// runs with the chosen ID.
+    #[serde(default)]
+    options: Option<Vec<DropdownOption>>,
+}
+
+/// What clicking a link piece does.
+#[derive(Clone)]
+enum Link {
+    Run(Command),
+    Choose {
+        command: String,
+        arguments: CommandArgumentValue,
+        choices: Vec<Choice>,
+    },
 }
 
 impl LabelText {
-    /// The command of each piece that has one, with its byte range in the
+    /// What each piece that has a command does, with its byte range in the
     /// whole text.
-    fn links(&self) -> Vec<(std::ops::Range<usize>, Command)> {
+    fn links(&self) -> Vec<(std::ops::Range<usize>, Link)> {
         let Self::Pieces(pieces) = self else {
             return Vec::new();
         };
@@ -167,13 +182,18 @@ impl LabelText {
             let range = start..start + piece.text.len();
             start = range.end;
             if let Some(command) = &piece.command {
-                links.push((
-                    range,
-                    Command {
+                let link = match &piece.options {
+                    Some(options) => Link::Choose {
+                        command: command.clone(),
+                        arguments: piece.arguments.clone(),
+                        choices: options.iter().map(DropdownOption::choice).collect(),
+                    },
+                    None => Link::Run(Command {
                         name: command.as_str().into(),
                         arguments: piece.arguments.clone(),
-                    },
-                ));
+                    }),
+                };
+                links.push((range, link));
             }
         }
         links
@@ -218,6 +238,40 @@ impl LabelText {
             })
             .collect()
     }
+}
+
+/// Lists `choices` under `bounds`; choosing one runs `command` with its ID as
+/// the `choice` argument, the control at `index` showing it running. A
+/// dropdown and a link piece with options open it the same way.
+fn open_choices(
+    bounds: Bounds<Pixels>,
+    run: RunCommand,
+    owner: WeakEntity<ControlsView>,
+    index: usize,
+    command: String,
+    arguments: CommandArgumentValue,
+    choices: Vec<Choice>,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    let handle = window.window_handle();
+    let choose = move |choice: String, cx: &mut App| {
+        let command = Command {
+            name: command.as_str().into(),
+            arguments: with_choice(&arguments, choice),
+        };
+        let completion = run.run(handle, command, cx);
+        track_index(
+            owner.clone(),
+            index,
+            completion,
+            |this| &mut this.running,
+            cx,
+        );
+    };
+    cx.defer(move |cx| {
+        crate::app::product::open_choice_dropdown(handle, bounds, choices, choose, cx)
+    });
 }
 
 fn no_arguments() -> CommandArgumentValue {
@@ -372,31 +426,56 @@ impl Render for ControlsView {
                         .map(|(range, style)| (range, theme.paint_text_style(&style)));
                     let styled = StyledText::new(text.joined()).with_highlights(styles);
                     let links = text.links();
+                    let anchor = Rc::new(Cell::new(Bounds::default()));
                     let text = if links.is_empty() {
                         styled.into_any_element()
                     } else {
-                        let (ranges, commands): (Vec<_>, Vec<_>) = links.into_iter().unzip();
+                        let (ranges, links): (Vec<_>, Vec<_>) = links.into_iter().unzip();
                         let (run, owner) = (self.run.clone(), link_owner);
                         let busy = running.is_some();
                         let unavailable = unavailable.clone();
+                        let anchor = anchor.clone();
                         InteractiveText::new(("control-text", index), styled)
                             .on_click(ranges, move |which, window, cx| {
-                                let command = commands[which].clone();
-                                if busy || unavailable.contains(command.name.as_ref()) {
-                                    return;
+                                let (run, owner) = (run.clone(), owner.clone());
+                                match links[which].clone() {
+                                    Link::Run(command) => {
+                                        if busy || unavailable.contains(command.name.as_ref()) {
+                                            return;
+                                        }
+                                        let handle = window.window_handle();
+                                        cx.defer(move |cx| {
+                                            let completion = run.run(handle, command, cx);
+                                            track_index(
+                                                owner,
+                                                index,
+                                                completion,
+                                                |this| &mut this.running,
+                                                cx,
+                                            );
+                                        });
+                                    }
+                                    Link::Choose {
+                                        command,
+                                        arguments,
+                                        choices,
+                                    } => {
+                                        if busy || unavailable.contains(command.as_str()) {
+                                            return;
+                                        }
+                                        open_choices(
+                                            anchor.get(),
+                                            run,
+                                            owner,
+                                            index,
+                                            command,
+                                            arguments,
+                                            choices,
+                                            window,
+                                            cx,
+                                        );
+                                    }
                                 }
-                                let (handle, run, owner) =
-                                    (window.window_handle(), run.clone(), owner.clone());
-                                cx.defer(move |cx| {
-                                    let completion = run.run(handle, command, cx);
-                                    track_index(
-                                        owner,
-                                        index,
-                                        completion,
-                                        |this| &mut this.running,
-                                        cx,
-                                    );
-                                });
                             })
                             .into_any_element()
                     };
@@ -404,6 +483,7 @@ impl Render for ControlsView {
                         .when_some(*size, |label, size| {
                             label.text_size(zoom::rems(size * typography::TEXT_SIZE))
                         })
+                        .on_prepaint(move |painted, _, _| anchor.set(painted))
                         .child(text)
                         .into_any_element()
                 }
@@ -458,34 +538,17 @@ impl Render for ControlsView {
                         let choices: Vec<Choice> =
                             options.iter().map(DropdownOption::choice).collect();
                         move |window: &mut Window, cx: &mut App| {
-                            let handle = window.window_handle();
-                            let bounds = bounds.get();
-                            let (run, owner, command, arguments, choices) = (
+                            open_choices(
+                                bounds.get(),
                                 run.clone(),
                                 owner.clone(),
+                                index,
                                 command.clone(),
                                 arguments.clone(),
                                 choices.clone(),
-                            );
-                            let choose = move |choice: String, cx: &mut App| {
-                                let command = Command {
-                                    name: command.as_str().into(),
-                                    arguments: with_choice(&arguments, choice),
-                                };
-                                let completion = run.run(handle, command, cx);
-                                track_index(
-                                    owner.clone(),
-                                    index,
-                                    completion,
-                                    |this| &mut this.running,
-                                    cx,
-                                );
-                            };
-                            cx.defer(move |cx| {
-                                crate::app::product::open_choice_dropdown(
-                                    handle, bounds, choices, choose, cx,
-                                )
-                            });
+                                window,
+                                cx,
+                            )
                         }
                     };
                     icon_button(index, label, icon, disabled, started, cx)
@@ -688,7 +751,7 @@ fn icon_button(
 
 #[cfg(test)]
 mod tests {
-    use super::{ControlItem, TextStyle, is_header};
+    use super::{ControlItem, Link, TextStyle, is_header};
 
     fn items(json: &str) -> Vec<ControlItem> {
         serde_json::from_str(json).unwrap()
@@ -720,7 +783,7 @@ mod tests {
         let links = text.links();
         assert_eq!(links.len(), 1);
         assert_eq!(links[0].0, 3..8);
-        assert_eq!(links[0].1.name.as_ref(), "c");
+        assert!(matches!(&links[0].1, Link::Run(command) if command.name.as_ref() == "c"));
         let styles = text.styles(&TextStyle::default());
         assert!(styles[1].1.underline && !styles[0].1.underline);
     }

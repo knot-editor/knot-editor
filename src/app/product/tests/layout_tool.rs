@@ -145,6 +145,21 @@ await commands.register("layout.show-link", async () => {
     ] },
   });
 });
+await commands.register("layout.show-choice-link", async () => {
+  await tool.update({
+    layout: { type: "column", children: [
+      { type: "tree", key: "files", view: files },
+      { type: "controls", items: [
+        { type: "label", text: [{ text: "repository-name", command: "layout.choose", arguments: { from: "test" },
+          options: [{ id: "knot", label: "knot" }, { id: "docs", label: "docs" }] }] },
+      ] },
+    ] },
+  });
+});
+await commands.register("layout.expect-first", async () => {
+  const [chosen] = clicks;
+  check(clicks.length === 1 && chosen.choice === "knot" && chosen.from === "test", `clicks: ${JSON.stringify(clicks)}`);
+});
 await commands.register("layout.expect-link", async () => {
   check(JSON.stringify(clicks) === '["link"]', `clicks: ${JSON.stringify(clicks)}`);
 });
@@ -454,6 +469,28 @@ fn clicking_a_label_piece_with_a_command_runs_it(cx: &mut TestAppContext) {
     visual.simulate_mouse_up(link, gpui::MouseButton::Left, gpui::Modifiers::default());
     settle(cx);
     run(&window, native_window, "layout.expect-link", cx);
+}
+
+#[gpui::test]
+fn a_label_piece_with_options_lists_them_like_a_dropdown(cx: &mut TestAppContext) {
+    let (window, native_window) = window_with_layout_tool(cx);
+    run(&window, native_window, "layout.show-choice-link", cx);
+    cx.refresh().unwrap();
+    let mut visual = gpui::VisualTestContext::from_window(native_window, cx);
+    let link = visual.debug_bounds("control-0").unwrap().center();
+    visual.simulate_mouse_move(link, None, gpui::Modifiers::default());
+    visual.simulate_mouse_down(link, gpui::MouseButton::Left, gpui::Modifiers::default());
+    cx.refresh().unwrap();
+    let mut visual = gpui::VisualTestContext::from_window(native_window, cx);
+    visual.simulate_mouse_up(link, gpui::MouseButton::Left, gpui::Modifiers::default());
+    settle(cx);
+    assert_eq!(
+        dropdown_rows(&window, cx).map(|(rows, _)| rows),
+        Some(vec!["knot".into(), "docs".into()])
+    );
+    press(&window, native_window, "enter", cx);
+    settle(cx);
+    run(&window, native_window, "layout.expect-first", cx);
 }
 
 #[gpui::test]

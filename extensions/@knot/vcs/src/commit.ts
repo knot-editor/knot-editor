@@ -178,6 +178,7 @@ export async function createPanel(deps: PanelDeps): Promise<Panel> {
     const earlier = await history.recent(historyOf(repository));
     const strong = { color: "text", fontWeight: 700 } as const;
     const several = repositories.length > 1;
+    const options = several ? await Promise.all(repositories.map((one) => choiceOf(one, repository))) : [];
     return {
       type: "controls",
       items: [
@@ -185,7 +186,7 @@ export async function createPanel(deps: PanelDeps): Promise<Panel> {
           type: "label" as const,
           text: [
             { text: "Commit to " },
-            { text: repositoryName(repository.root), ...strong, ...(several ? { command: CHOOSE_REPOSITORY } : {}) },
+            { text: repositoryName(repository.root), ...strong, ...(several ? { command: CHOOSE_REPOSITORY, options } : {}) },
             ...(label === null ? [] : [{ text: " on " }, { text: label, color: "text" }]),
           ],
         },
@@ -203,7 +204,7 @@ export async function createPanel(deps: PanelDeps): Promise<Panel> {
                 label: "Choose Repository",
                 icon: "vcs.commit.repository",
                 command: CHOOSE_REPOSITORY,
-                options: await Promise.all(repositories.map((one) => choiceOf(one, repository))),
+                options,
               },
             ]
           : []),

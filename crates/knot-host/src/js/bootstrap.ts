@@ -2830,10 +2830,11 @@ function compositeLabelText(value: unknown) {
   if (typeof text === "string") return text;
   const given = value as Rec[];
   return text.map((piece, index) => {
-    const { command, arguments: args } = given[index]!;
+    const { command, arguments: args, options } = given[index]!;
     if (command == null) return piece;
     return {
       ...piece,
+      ...(options == null ? {} : { options: compositeDropdownOptions(options) }),
       command: string(command, "composite label piece command must be text"),
       arguments: args === undefined ? null : validateJsonValue(args),
     };
@@ -2887,16 +2888,10 @@ function compositeControls(value: unknown): Rec[] {
     };
   });
 }
-function compositeDropdown(given: Rec): Rec {
-  const known = ["type", "label", "icon", "command", "arguments", "options"];
-  for (const name of Object.keys(given)) {
-    if (!known.includes(name)) throw new TypeError(`composite dropdown has no ${name}`);
-  }
-  if (given.arguments != null && !isObject(given.arguments)) {
-    throw new TypeError("composite dropdown arguments must be an object");
-  }
-  if (!Array.isArray(given.options)) throw new TypeError("composite dropdown options must be an array");
-  const options = given.options.map((option) => {
+/** The options of a dropdown, or of a label piece that lists them. */
+function compositeDropdownOptions(value: unknown) {
+  if (!Array.isArray(value)) throw new TypeError("composite dropdown options must be an array");
+  return value.map((option) => {
     const one = record(option, "composite dropdown option must be an object");
     for (const name of Object.keys(one)) {
       if (!["id", "label", "description", "detail", "selected"].includes(name)) {
@@ -2914,6 +2909,16 @@ function compositeDropdown(given: Rec): Rec {
       ...(one.selected === true ? { selected: true } : {}),
     };
   });
+}
+function compositeDropdown(given: Rec): Rec {
+  const known = ["type", "label", "icon", "command", "arguments", "options"];
+  for (const name of Object.keys(given)) {
+    if (!known.includes(name)) throw new TypeError(`composite dropdown has no ${name}`);
+  }
+  if (given.arguments != null && !isObject(given.arguments)) {
+    throw new TypeError("composite dropdown arguments must be an object");
+  }
+  const options = compositeDropdownOptions(given.options);
   return {
     type: "dropdown",
     label: string(given.label, "composite dropdown label must be text"),
