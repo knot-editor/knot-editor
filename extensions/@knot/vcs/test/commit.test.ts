@@ -70,7 +70,7 @@ async function backend(id: string, roots: string[], fake: Fake) {
       if (fake.answer instanceof Error) throw fake.answer;
       return fake.answer;
     },
-    hunkActions: () => [],
+    blame: () => null, hunkActions: () => [],
     ref: (repository) => (fake.refs?.[repository] === undefined ? null : { label: fake.refs[repository]! }),
   });
   await (await vcs.client()).register(id);

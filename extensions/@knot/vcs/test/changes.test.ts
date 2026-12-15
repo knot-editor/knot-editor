@@ -92,7 +92,7 @@ async function backend(id: string, answers: Answers, root = ROOT) {
     commitOptions: () => [],
     commitMessage: () => null,
     commit: () => null,
-    hunkActions: () => [],
+    blame: () => null, hunkActions: () => [],
     ref: () => ({ label: answers.ref ?? "main" }),
   });
   await (await vcs.client()).register(id);

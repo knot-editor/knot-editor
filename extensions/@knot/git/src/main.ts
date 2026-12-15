@@ -1,6 +1,7 @@
 import { icons, processes, workbench } from "knot";
 import { backendContract, vcs } from "@knot/vcs";
 import { registerActions, discard, unstageFile } from "./actions.js";
+import { blame } from "./blame.js";
 import { baseline } from "./baseline.js";
 import { commit, commitMessage, commitOptions } from "./commit.js";
 import { isMissingProgram } from "./git.js";
@@ -49,6 +50,7 @@ if (await available()) {
       return found;
     },
     baseline: ({ repository, file }) => baseline(repository, file).catch(() => null),
+    blame: ({ repository, file }) => blame(repository, file).catch(() => null),
     status: (repository) => status(repository).catch(() => ({ files: [], groups: [] })),
     discard: ({ repository, path }) => discard(repository, path),
     stage: ({ repository, path, text }) => stageFile(repository, path, text),

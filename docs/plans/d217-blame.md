@@ -74,7 +74,7 @@ command through the line-action path, without a `range` argument. The native
 `gutter.annotation` key colors the text by default and every bundled theme sets
 it. Click dispatch has no automated test; it was checked in the app.
 
-### 3. Blame contract and Git backend
+### 3. Blame contract and Git backend 🚧
 
 `blame` in the vcs contract and `@knot/git`.
 Validation: git tests over temporary repositories: runs and commits, a file

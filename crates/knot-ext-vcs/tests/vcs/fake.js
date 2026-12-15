@@ -7,7 +7,7 @@ import { commands, icons, workbench } from "knot";
 
 const ID = "fake";
 
-/** Per repository root URI: `files`, a file URI's `{ text, staged? }`, and `status`, the answer of `status`. */
+/** Per repository root URI: `files`, a file URI's `{ text, staged? }`, `blame`, a file URI's answer of `blame`, and `status`, the answer of `status`. */
 const repositories = new Map();
 const calls = [];
 
@@ -23,6 +23,7 @@ await backendContract(ID).serve({
   repositoryOf: (file) =>
     [...repositories.keys()].filter((repository) => inside(file, repository)).sort((a, b) => b.length - a.length)[0] ?? null,
   baseline: ({ repository, file }) => stateOf(repository)?.files[file] ?? null,
+  blame: ({ repository, file }) => stateOf(repository)?.blame[file] ?? null,
   status: (repository) => stateOf(repository)?.status ?? { files: [], groups: [] },
   discard: ({ repository, path }) => {
     calls.push({ call: "discard", repository, path });
@@ -58,10 +59,11 @@ const hidden = { palette: false };
 /** `{ repository, files?, status? }`: declares the repository, replacing what it is given, and reports the change. */
 await commands.register(
   "test.vcs.set",
-  async ({ arguments: { repository, files, status } }) => {
-    const state = stateOf(repository) ?? { files: {}, status: { files: [], groups: [] } };
+  async ({ arguments: { repository, files, blame, status } }) => {
+    const state = stateOf(repository) ?? { files: {}, blame: {}, status: { files: [], groups: [] } };
     // Command arguments are frozen; stage and unstage replace entries.
     if (files !== undefined) state.files = { ...files };
+    if (blame !== undefined) state.blame = { ...blame };
     if (status !== undefined) state.status = status;
     repositories.set(trimmed(repository), state);
     await changed(trimmed(repository));

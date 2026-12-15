@@ -99,6 +99,31 @@ function defineBackend(id: string) {
       s.nullable(s.object({ text: s.string(), staged: s.optional(s.string()) })),
     ),
     /**
+     * Who last changed each line of a file URI's text in the baseline, or null
+     * when it has no baseline or the backend cannot tell. `runs` cover the
+     * lines that have a commit, in order, as 0-based lines with `end`
+     * exclusive; `commit` is the `id` of one of `commits`, whose `date` is in
+     * milliseconds since the epoch.
+     */
+    blame: s.fn(
+      s.object({ repository: s.string(), file: s.string() }),
+      s.nullable(
+        s.object({
+          runs: s.array(s.object({ start: s.number(), end: s.number(), commit: s.string() })),
+          commits: s.array(
+            s.object({
+              id: s.string(),
+              author: s.string(),
+              email: s.string(),
+              date: s.number(),
+              summary: s.string(),
+              message: s.string(),
+            }),
+          ),
+        }),
+      ),
+    ),
+    /**
      * A snapshot of the repository: `files` are those that differ from its
      * baseline, as file URIs (one it does not list is unchanged, ignored files
      * are never listed, and `renamed` is the new path); `groups` are the lists

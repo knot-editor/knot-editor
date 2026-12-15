@@ -55,7 +55,7 @@ async function serve(answer: { text: string; staged?: string }) {
     commitOptions: () => [],
     commitMessage: () => null,
     commit: () => null,
-    hunkActions: () => [],
+    blame: () => null, hunkActions: () => [],
     ref: () => null,
   });
   await start();

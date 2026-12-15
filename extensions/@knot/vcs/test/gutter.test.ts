@@ -84,7 +84,7 @@ async function backend(id: string, answers: Answers) {
       return staged === undefined ? { text } : { text, staged };
     },
     status: () => ({ files: [], groups: [] }), discard: () => {}, stage: () => {}, unstage: () => {}, commitOptions: () => [], commitMessage: () => null, commit: () => null,
-    hunkActions: () => [],
+    blame: () => null, hunkActions: () => [],
     ref: (repository) => (answers.ref ?? (() => null))(repository),
   });
   await (await vcs.client()).register(id);

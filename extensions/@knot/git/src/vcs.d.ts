@@ -20,6 +20,20 @@ declare module "@knot/vcs" {
     repositories: FnSchema<string, readonly string[]>;
     repositoryOf: FnSchema<string, string | null>;
     baseline: FnSchema<{ repository: string; file: string }, { text: string; staged?: string } | null>;
+    blame: FnSchema<
+      { repository: string; file: string },
+      {
+        runs: readonly { start: number; end: number; commit: string }[];
+        commits: readonly {
+          id: string;
+          author: string;
+          email: string;
+          date: number;
+          summary: string;
+          message: string;
+        }[];
+      } | null
+    >;
     status: FnSchema<
       string,
       {

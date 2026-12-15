@@ -9,7 +9,7 @@ use knot::test_support::{TestProduct, TestWindow, wait_until};
 
 const BASE: &str = "a\nb\nc\nd\n";
 
-fn uri(path: &Path) -> String {
+pub(crate) fn uri(path: &Path) -> String {
     url::Url::from_file_path(path).unwrap().to_string()
 }
 
