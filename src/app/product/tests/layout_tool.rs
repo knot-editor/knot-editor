@@ -135,6 +135,19 @@ await commands.register("layout.show-icons", async () => {
     ],
   });
 });
+await commands.register("layout.show-link", async () => {
+  await tool.update({
+    layout: { type: "column", children: [
+      { type: "tree", key: "files", view: files },
+      { type: "controls", items: [
+        { type: "label", text: [{ text: "repository-name", command: "layout.click", arguments: "link" }] },
+      ] },
+    ] },
+  });
+});
+await commands.register("layout.expect-link", async () => {
+  check(JSON.stringify(clicks) === '["link"]', `clicks: ${JSON.stringify(clicks)}`);
+});
 await commands.register("layout.expect-switch", async () => {
   check(JSON.stringify(clicks) === '["switch"]', `clicks: ${JSON.stringify(clicks)}`);
 });
@@ -425,6 +438,22 @@ fn a_label_joins_its_pieces_and_an_icon_button_runs_its_command(cx: &mut TestApp
     });
     click_toolbar_button(native_window, "control-1", cx);
     run(&window, native_window, "layout.expect-switch", cx);
+}
+
+#[gpui::test]
+fn clicking_a_label_piece_with_a_command_runs_it(cx: &mut TestAppContext) {
+    let (window, native_window) = window_with_layout_tool(cx);
+    run(&window, native_window, "layout.show-link", cx);
+    cx.refresh().unwrap();
+    let mut visual = gpui::VisualTestContext::from_window(native_window, cx);
+    let link = visual.debug_bounds("control-0").unwrap().center();
+    visual.simulate_mouse_move(link, None, gpui::Modifiers::default());
+    visual.simulate_mouse_down(link, gpui::MouseButton::Left, gpui::Modifiers::default());
+    cx.refresh().unwrap();
+    let mut visual = gpui::VisualTestContext::from_window(native_window, cx);
+    visual.simulate_mouse_up(link, gpui::MouseButton::Left, gpui::Modifiers::default());
+    settle(cx);
+    run(&window, native_window, "layout.expect-link", cx);
 }
 
 #[gpui::test]

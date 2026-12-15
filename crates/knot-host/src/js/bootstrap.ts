@@ -2824,6 +2824,21 @@ function compositeLayoutJson(node: unknown, popover = false): string {
   return JSON.stringify(wire);
 }
 type CompositeSeen = { keys: Set<string>; editors: Set<string>; connectors: [string, string][]; popover: boolean };
+/** A controls label's text; a piece may carry the command a click runs. */
+function compositeLabelText(value: unknown) {
+  const text = styledText(value, "composite label text");
+  if (typeof text === "string") return text;
+  const given = value as Rec[];
+  return text.map((piece, index) => {
+    const { command, arguments: args } = given[index]!;
+    if (command == null) return piece;
+    return {
+      ...piece,
+      command: string(command, "composite label piece command must be text"),
+      arguments: args === undefined ? null : validateJsonValue(args),
+    };
+  });
+}
 /** The items of a controls member: labels, and checkboxes and buttons that run a command. */
 function compositeControls(value: unknown): Rec[] {
   if (!Array.isArray(value)) throw new TypeError("composite controls items must be an array");
@@ -2835,7 +2850,7 @@ function compositeControls(value: unknown): Rec[] {
       for (const name of Object.keys(given)) {
         if (!known.includes(name)) throw new TypeError(`composite label has no ${name}`);
       }
-      const label: Rec = { type, text: styledText(given.text, "composite label text") };
+      const label: Rec = { type, text: compositeLabelText(given.text) };
       if (given.size != null) {
         const size = given.size;
         if (typeof size !== "number" || !(size >= 0.5 && size <= 4)) {
