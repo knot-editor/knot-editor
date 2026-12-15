@@ -102,28 +102,12 @@ at a position records the position left and places the caret quietly, so a
 replaced preview keeps its place; native opens at a line and column record
 too ([jumps.rs](../../src/app/product/jumps.rs)).
 
-### 6. Bundled packages jump 🚧
+### 6. Bundled packages jump ✅
 
-Deliverables: bookmarks, outline, find, search, search everywhere, vcs, and
-diff open at a position and pass `jump: true` where they move the caret to a
-target; previews opened without focus stay unrecorded.
-
-Validation: the packages' existing tests pass; add one where a package has
-tests around its open helper.
-
-Review gate: follow a search result, a bookmark, and an outline entry, then
-Back after each.
-
-**Implementation context:** the `documents.open` then `setSelection` pairs in
-[bookmarks](../../extensions/@knot/bookmarks/src/extension.ts),
-[outline](../../extensions/@knot/outline/src/extension.ts),
-[find](../../extensions/@knot/find/src/extension.ts),
-[resultsTab.ts](../../extensions/@knot/search/src/resultsTab.ts),
-[searchEverywhere.ts](../../extensions/@knot/search-everywhere/src/searchEverywhere.ts),
-[vcs](../../extensions/@knot/vcs/src/extension.ts), and
-[diff](../../extensions/@knot/diff/src/extension.ts).
-
-**Model:** Sonnet.
+Done: bookmarks, outline, find (Next and Previous only), search results,
+search everywhere, vcs, and diff open at a position through `selection` or
+pass `jump: true`; previews opened without focus stay unrecorded. Opening an
+open document by id has no `selection`, so it jumps through `setSelection`.
 
 ### 7. Vim on the native history
 
