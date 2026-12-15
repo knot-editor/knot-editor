@@ -468,6 +468,7 @@ impl TestEditor {
             language: None,
             view: Some("editor".into()),
             document: Some(identity.to_string()),
+            path: None,
         }
     }
 

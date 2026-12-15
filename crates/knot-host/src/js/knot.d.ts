@@ -1757,7 +1757,7 @@ declare module "knot" {
     | "InvalidUri" | "DocumentNotFound" | "DocumentUnsaved" | "OperationInProgress" | "PersistenceFailed" | "ResourceNotFound" | "ResourceWrongKind" | "ResourceAlreadyExists" | "InvalidUtf8" | "ProviderFailure" | "StorageUnavailable"
     | "CaptureNotFound" | "RecoveryUnavailable" | "SessionConflict"
     | "UnknownGrammar" | "InvalidQuery" | "InvalidGlob" | "LanguageRegistrationNotFound"
-    | "DuplicateSetting" | "SettingTypeMismatch" | "UndefinedSetting"
+    | "DuplicateSetting" | "SettingTypeMismatch" | "UndefinedSetting" | "InvalidSettingPath"
     | "UnknownCapture" | "DuplicateColor" | "ThemeRegistrationNotFound"
     | "DuplicateIcon" | "IconRegistrationNotFound"
     | "StatusItemRegistrationNotFound" | "DecorationSourceNotFound" | "MenuItemRegistrationNotFound"

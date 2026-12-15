@@ -289,6 +289,7 @@ fn detect_indentation_on_load(model: &Entity<Buffer>, cx: &mut App) {
             language: Some(super::languages::effective_language(buffer, cx)),
             view: None,
             document: Some(document.to_string()),
+            path: None,
         }
     };
     if super::settings::editor_detect_indentation(&scope, cx) {
@@ -345,6 +346,7 @@ mod tests {
                 language: Some(super::super::languages::effective_language(buffer, cx)),
                 view: None,
                 document: buffer.document().map(|id| id.to_string()),
+                path: None,
             };
             crate::app::settings::editor_tab_size(&scope, cx)
         })

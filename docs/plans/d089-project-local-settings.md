@@ -39,7 +39,7 @@ adding, or deleting the file updates open documents.
 
 ## Checkpoints
 
-### 1. `path` fact in the store
+### 1. 🚧 `path` fact in the store
 
 Add `path: Option<String>` to `SettingsScope`, counting in `fact_count`,
 `describe`, and `matches`; keep the compiled glob with the entry so reads

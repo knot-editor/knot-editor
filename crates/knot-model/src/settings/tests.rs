@@ -9,6 +9,7 @@ fn scope(language: Option<&str>, view: Option<&str>) -> SettingsScope {
         language: language.map(Into::into),
         view: view.map(Into::into),
         document: None,
+        path: None,
     }
 }
 
@@ -387,6 +388,7 @@ fn document_values_list_only_entries_scoped_exactly_to_the_document() {
                 document: Some("a".into()),
                 language: Some("rust".into()),
                 view: None,
+                path: None,
             },
         )
         .unwrap();
@@ -562,6 +564,7 @@ fn a_language_default_ranks_between_user_language_and_global_values() {
         language: Some("make".into()),
         view: Some("editor".into()),
         document: Some("doc".into()),
+        path: None,
     };
     add_default(&mut store, 2, 1, 20);
     assert_eq!(store.get(KEY, &make()), Some(&json!(20)));
@@ -652,4 +655,106 @@ fn language_defaults_reject_undefined_keys_and_mismatched_values() {
         ))
     );
     assert_eq!(store.get(KEY, &language_scope("make")), Some(&json!(10)));
+}
+
+fn path_scope(glob: &str) -> SettingsScope {
+    SettingsScope {
+        path: Some(glob.into()),
+        ..SettingsScope::default()
+    }
+}
+
+fn at(path: &str) -> SettingsScope {
+    SettingsScope {
+        path: Some(path.into()),
+        ..rust_editor()
+    }
+}
+
+#[test]
+fn a_path_value_applies_to_documents_under_its_folder_only() {
+    let mut store = store_with_integer();
+    store.set(KEY, json!(2), path_scope("/repo/**")).unwrap();
+    assert_eq!(store.get(KEY, &at("/repo/src/a.rs")), Some(&json!(2)));
+    assert_eq!(store.get(KEY, &at("/other/a.rs")), Some(&json!(10)));
+    assert_eq!(store.get(KEY, &rust_editor()), Some(&json!(10)));
+}
+
+#[test]
+fn a_single_star_stays_within_one_folder() {
+    let mut store = store_with_integer();
+    store.set(KEY, json!(2), path_scope("/repo/*.rs")).unwrap();
+    assert_eq!(store.get(KEY, &at("/repo/a.rs")), Some(&json!(2)));
+    assert_eq!(store.get(KEY, &at("/repo/src/a.rs")), Some(&json!(10)));
+}
+
+#[test]
+fn a_path_and_language_value_beats_a_path_value_which_beats_an_unscoped_one() {
+    let mut store = store_with_integer();
+    let both = SettingsScope {
+        language: Some("rust".into()),
+        ..path_scope("/repo/**")
+    };
+    store.set(KEY, json!(8), both).unwrap();
+    store.set(KEY, json!(4), path_scope("/repo/**")).unwrap();
+    store.set(KEY, json!(6), SettingsScope::default()).unwrap();
+    assert_eq!(store.get(KEY, &at("/repo/a.rs")), Some(&json!(8)));
+    let text = SettingsScope {
+        language: Some("text".into()),
+        ..at("/repo/a.txt")
+    };
+    assert_eq!(store.get(KEY, &text), Some(&json!(4)));
+    assert_eq!(store.get(KEY, &at("/elsewhere/a.rs")), Some(&json!(6)));
+}
+
+#[test]
+fn path_ties_go_to_the_latest_write_including_a_document_value() {
+    let mut store = store_with_integer();
+    store.set(KEY, json!(2), path_scope("/repo/**")).unwrap();
+    store
+        .set(KEY, json!(4), path_scope("/repo/src/**"))
+        .unwrap();
+    assert_eq!(store.get(KEY, &at("/repo/src/a.rs")), Some(&json!(4)));
+    store.set(KEY, json!(2), path_scope("/repo/**")).unwrap();
+    assert_eq!(store.get(KEY, &at("/repo/src/a.rs")), Some(&json!(2)));
+
+    let doc = SettingsScope {
+        document: Some("d".into()),
+        ..at("/repo/src/a.rs")
+    };
+    let only_document = SettingsScope {
+        document: Some("d".into()),
+        ..SettingsScope::default()
+    };
+    store.set(KEY, json!(7), only_document).unwrap();
+    assert_eq!(store.get(KEY, &doc), Some(&json!(7)));
+    store.set(KEY, json!(3), path_scope("/repo/**")).unwrap();
+    assert_eq!(store.get(KEY, &doc), Some(&json!(3)));
+}
+
+#[test]
+fn resetting_a_path_scope_removes_only_that_glob() {
+    let mut store = store_with_integer();
+    store.set(KEY, json!(2), path_scope("/repo/**")).unwrap();
+    store
+        .set(KEY, json!(4), path_scope("/repo/src/**"))
+        .unwrap();
+    assert!(!store.reset(KEY, &path_scope("/repo/lib/**")));
+    assert!(store.reset(KEY, &path_scope("/repo/src/**")));
+    assert_eq!(store.get(KEY, &at("/repo/src/a.rs")), Some(&json!(2)));
+}
+
+#[test]
+fn an_invalid_path_glob_is_rejected() {
+    let mut store = store_with_integer();
+    assert!(matches!(
+        store.set(KEY, json!(2), path_scope("/repo/[")),
+        Err(SettingsError::InvalidPath(_))
+    ));
+    assert!(
+        store
+            .set_all(vec![(KEY.into(), json!(2))], &path_scope("/repo/["))
+            .is_err()
+    );
+    assert_eq!(path_scope("/repo/**").describe(), "path /repo/**");
 }

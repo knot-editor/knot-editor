@@ -6766,6 +6766,7 @@ impl LanguageError {
             SettingsError::UndefinedSetting | SettingsError::DuplicateSetting => {
                 Self::UndefinedSetting { key }
             }
+            SettingsError::InvalidPath(_) => unreachable!("language defaults carry no path"),
         }
     }
 
@@ -7211,6 +7212,8 @@ pub(crate) enum SettingError {
     TypeMismatch { key: String, expected: String },
     #[error(code = "UndefinedSetting", message = "{key} is not a defined setting")]
     Undefined { key: String },
+    #[error(code = "InvalidSettingPath", message = "invalid path glob: {message}")]
+    InvalidPath { message: String },
 }
 
 impl From<AccessError> for SettingError {
@@ -7228,6 +7231,7 @@ impl SettingError {
                 key: key.into(),
                 expected: expected.name().into(),
             },
+            SettingsError::InvalidPath(message) => Self::InvalidPath { message },
         }
     }
 }
@@ -7245,6 +7249,7 @@ fn settings_scope(
         language: reader.optional_text(index, "scope language must be text")?,
         view: reader.optional_text(index + 1, "scope view must be text")?,
         document: reader.optional_text(index + 2, "scope document must be text")?,
+        path: None,
     })
 }
 

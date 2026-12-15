@@ -227,6 +227,9 @@ pub struct SettingsScope {
     /// A document's UUID, as text. Entries carrying it belong to the document
     /// and are dropped when it is released.
     pub document: Option<String>,
+    /// In a write's scope, a glob over normalized document paths; in a read's
+    /// context, the document's normalized path.
+    pub path: Option<String>,
 }
 
 impl SettingsScope {
@@ -234,6 +237,7 @@ impl SettingsScope {
         usize::from(self.language.is_some())
             + usize::from(self.view.is_some())
             + usize::from(self.document.is_some())
+            + usize::from(self.path.is_some())
     }
 
     /// The scope's facts for a message, `every context` when it has none.
@@ -242,6 +246,7 @@ impl SettingsScope {
             ("language", &self.language),
             ("view", &self.view),
             ("document", &self.document),
+            ("path", &self.path),
         ]
         .into_iter()
         .filter_map(|(name, value)| value.as_ref().map(|value| format!("{name} {value}")))
@@ -253,7 +258,8 @@ impl SettingsScope {
         }
     }
 
-    fn matches(&self, context: &SettingsScope) -> bool {
+    /// Whether every fact but `path` matches; `path` needs its compiled glob.
+    fn matches_facts(&self, context: &SettingsScope) -> bool {
         fn fact(scope: &Option<String>, context: &Option<String>) -> bool {
             scope.is_none() || scope == context
         }
@@ -261,6 +267,16 @@ impl SettingsScope {
             && fact(&self.view, &context.view)
             && fact(&self.document, &context.document)
     }
+}
+
+/// A path glob compiled for matching normalized document paths, where `*`
+/// stays within one folder and `**` crosses folders.
+fn compile_path_glob(pattern: &str) -> Result<globset::GlobMatcher, SettingsError> {
+    globset::GlobBuilder::new(pattern)
+        .literal_separator(true)
+        .build()
+        .map(|glob| glob.compile_matcher())
+        .map_err(|error| SettingsError::InvalidPath(error.to_string()))
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -271,6 +287,8 @@ pub enum SettingsError {
     TypeMismatch { expected: SettingType },
     /// A language default names a key nothing defines.
     UndefinedSetting,
+    /// A scope's `path` is not a valid glob.
+    InvalidPath(String),
 }
 
 struct Definition {
@@ -280,8 +298,21 @@ struct Definition {
 
 struct Entry {
     scope: SettingsScope,
+    /// The scope's `path` glob, compiled once.
+    path: Option<globset::GlobMatcher>,
     value: Value,
     sequence: u64,
+}
+
+impl Entry {
+    fn matches(&self, context: &SettingsScope) -> bool {
+        self.scope.matches_facts(context)
+            && match (&self.path, &context.path) {
+                (None, _) => true,
+                (Some(glob), Some(path)) => glob.is_match(path),
+                (Some(_), None) => false,
+            }
+    }
 }
 
 /// A value a language registration supplies for its language.
@@ -840,11 +871,13 @@ impl SettingsStore {
         scope: SettingsScope,
     ) -> Result<(), SettingsError> {
         self.check(key, &value)?;
+        let path = scope.path.as_deref().map(compile_path_glob).transpose()?;
         self.next_sequence += 1;
         let entries = self.entries.entry(key.to_owned()).or_default();
         entries.retain(|entry| entry.scope != scope);
         entries.push(Entry {
             scope,
+            path,
             value,
             sequence: self.next_sequence,
         });
@@ -859,6 +892,12 @@ impl SettingsStore {
         values: Vec<(String, Value)>,
         scope: &SettingsScope,
     ) -> Result<Vec<String>, (String, SettingsError)> {
+        if let Some(pattern) = &scope.path
+            && let Err(error) = compile_path_glob(pattern)
+        {
+            let key = values.first().map(|(key, _)| key.clone());
+            return Err((key.unwrap_or_default(), error));
+        }
         for (key, value) in &values {
             self.check(key, value)
                 .map_err(|error| (key.clone(), error))?;
@@ -931,7 +970,7 @@ impl SettingsStore {
             .get(key)
             .into_iter()
             .flatten()
-            .filter(|entry| entry.scope.matches(context))
+            .filter(|entry| entry.matches(context))
             .max_by_key(|entry| (entry.scope.fact_count(), entry.sequence));
         if entry.is_some_and(|entry| entry.scope.fact_count() >= 1) {
             return entry.map(|entry| &entry.value);

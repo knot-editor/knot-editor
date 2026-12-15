@@ -80,6 +80,7 @@ fn document_scope(identity: uuid::Uuid, cx: &App) -> Option<SettingsScope> {
         )),
         view: None,
         document: Some(identity.to_string()),
+        path: None,
     })
 }
 
