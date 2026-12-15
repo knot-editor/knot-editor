@@ -89,19 +89,14 @@ the baseline is fetched again), the hunk mapping, and the end-of-line text of
 the caret line after a 250 ms rest (assumption: a fixed delay; the empty line
 after a final newline shows nothing).
 
-### 5. Toggle Blame column 🚧
+### 5. Toggle Blame column ✅
 
-`vcs.toggleBlame` fills the annotation lane for the focused editor and keeps it
-in step with edits and baseline refetches; toggled per editor. Entries carry
-the age backgrounds.
-Validation: unit tests of the age bucketing (one commit, equal dates, spread);
-product test over `fake.js`: runs, hover, backgrounds, refresh after an edit
-and after `changed`, toggle off, unavailable without a baseline.
-Review gate: toggle in the app, check the shading in dark and light themes,
-edit, commit, toggle off.
-**Implementation context:** `extensions/@knot/vcs/src/blame.ts` and
-`extension.ts`; command in the palette and the editor context menu.
-**Model:** Sonnet.
+`vcs.toggleBlame` (palette and editor context menu) fills the annotation lane
+per editor, refilled 100 ms after an edit and when the baseline is fetched
+again. Entries read `<short hash> Author, date` over the age backgrounds. The
+lane paints a run's text held at the top of the view while it scrolls, and its
+hover areas are per row. Not tested: refill after a baseline refetch, and the
+command being unavailable without a baseline.
 
 ### 6. Docs
 
