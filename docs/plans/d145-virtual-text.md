@@ -88,7 +88,7 @@ only an empty lookup; a line whose inlays change, or that an edit changes
 while it has some, rewraps whole. Not painted until checkpoint 4, so rows
 already leave room for unpainted text.
 
-### 4. Inline painting and hit testing
+### 4. Inline painting and hit testing 🚧
 
 Deliverables: rows paint inline text in its style among the syntax and
 decoration runs; caret, selection, decoration quads, and bracket matches use

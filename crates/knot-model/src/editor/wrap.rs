@@ -81,6 +81,16 @@ fn cells_at(inlays: &[Inlay], column: usize, after: Option<bool>) -> usize {
         .sum()
 }
 
+/// Whether inline text at byte `column`, `after` its range or before it,
+/// shows on the row of the bytes `range` of its line; `last` says the row
+/// ends the line. Inline text at a break goes with the character it sticks
+/// to.
+pub fn shows_on_row(column: usize, after: bool, range: &Range<usize>, last: bool) -> bool {
+    (range.start..=range.end).contains(&column)
+        && (column > range.start || range.start == 0 || !after)
+        && (column < range.end || last || after)
+}
+
 /// Where the caret shows at each grapheme boundary of the bytes `range` of
 /// `text`, a row of a line with inline text `inlays`, in cells from the
 /// row's start: each boundary in order, the row's end included. `last` says
@@ -94,12 +104,7 @@ pub fn caret_cells(
     tab_size: usize,
 ) -> Vec<(usize, usize)> {
     let tab_size = tab_size.max(1);
-    // Inline text at a break goes with the character it sticks to.
-    let on_row = |inlay: &&Inlay| {
-        let column = inlay.column;
-        (column > range.start || range.start == 0 || !inlay.after)
-            && (column < range.end || last || inlay.after)
-    };
+    let on_row = |inlay: &&Inlay| shows_on_row(inlay.column, inlay.after, &range, last);
     let mut boundaries = Vec::new();
     let mut used = 0;
     let mut column = range.start;

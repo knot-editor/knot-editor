@@ -1383,6 +1383,7 @@ mod blocks;
 mod gaps;
 mod gutter;
 mod indentation;
+mod inline_text;
 mod popovers;
 mod rulers;
 mod wrap;

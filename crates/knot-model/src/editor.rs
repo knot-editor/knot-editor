@@ -44,6 +44,7 @@ pub use whitespace::{
 };
 pub use wrap::{
     Block, BlockLine, BlockRow, Inlay, WrapWidth, cells_before, index_at_or_before_cells,
+    shows_on_row,
 };
 
 use std::{

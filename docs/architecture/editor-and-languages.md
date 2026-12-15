@@ -122,7 +122,13 @@ to a line's inlays rewraps that line whole. An inlay before a character wraps
 with it and one after a character stays on its row. Row geometry (the caret's
 display cell, and the caret position nearest a cell for vertical moves) counts
 the inlays on the row, and the caret at an inlay's column shows before it,
-where anchoring puts typed text, so it never rests inside one.
+where anchoring puts typed text, so it never rests inside one. The view
+shapes each row with its inline texts spliced among its bytes, in their own
+runs (`ShownRow`), and maps a byte column to the shown text on one side of
+the inline text there: before it for the caret and a span's end, past it for
+a span's start, so selections, decoration fills, and bracket matches leave
+it uncovered at their edges. A click on inline text places the caret at its
+column.
 
 Without wrapping, a line longer than 10,000 bytes (`SHOWN_LINE_LEN`) shows only
 its first 10,000, as VS Code stops rendering a line; soft wrap shows the rest.

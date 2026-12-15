@@ -97,27 +97,82 @@ impl EditorView {
         px(row.indent as f32 * self.cell_width)
     }
 
-    /// Shape `row`, which shows `text`, with its highlight runs.
+    /// `row`'s text and what it shows, with the inline virtual text on the
+    /// row among its bytes.
+    pub(super) fn shown_row(&self, editor: &Editor, row: &Row, cx: &App) -> ShownRow {
+        let text = row_text(self.model.read(cx), row);
+        let mut runs: std::collections::VecDeque<TextRun> = self
+            .row_runs(editor, row.line, row.range.clone(), &text, cx)
+            .into();
+        let mut shown = ShownRow {
+            shown: String::with_capacity(text.len()),
+            runs: Vec::with_capacity(runs.len()),
+            inlays: Vec::new(),
+            text,
+        };
+        let mut at = 0;
+        // Moves the row's bytes up to `end` into the shown text.
+        let mut take = |shown: &mut ShownRow, end: usize| {
+            shown.shown.push_str(&shown.text[at..end]);
+            let mut len = end - at;
+            while len > 0
+                && let Some(mut run) = runs.pop_front()
+            {
+                if run.len > len {
+                    let mut rest = run.clone();
+                    rest.len = run.len - len;
+                    runs.push_front(rest);
+                    run.len = len;
+                }
+                len -= run.len;
+                shown.runs.push(run);
+            }
+            at = end;
+        };
+        for (index, virtual_text) in editor.virtual_texts(row.line).iter().enumerate() {
+            let after = match virtual_text.placement {
+                VirtualTextPlacement::Before => false,
+                VirtualTextPlacement::After => true,
+                VirtualTextPlacement::EndOfLine | VirtualTextPlacement::RightAligned => continue,
+            };
+            if !shows_on_row(virtual_text.column, after, &row.range, row.last) {
+                continue;
+            }
+            let column = virtual_text.column - row.range.start;
+            take(&mut shown, column);
+            let start = shown.shown.len();
+            shown.shown.push_str(&virtual_text.text);
+            shown.runs.extend(self.virtual_text_runs(virtual_text, cx));
+            shown.inlays.push(ShownInlay {
+                column,
+                range: start..shown.shown.len(),
+                index,
+            });
+        }
+        let end = shown.text.len();
+        take(&mut shown, end);
+        shown
+    }
+
+    /// Shape what `row` shows, as [`Self::shown_row`] gives it.
     pub(super) fn shape_row(
         &self,
         editor: &Editor,
-        row: &Row,
-        text: &str,
+        shown: &ShownRow,
         window: &Window,
         cx: &App,
     ) -> ShapedLine {
-        let runs = self.row_runs(editor, row.line, row.range.clone(), text, cx);
         shape_editor_line(
             window,
-            text.to_owned().into(),
+            shown.shown.clone().into(),
             px(self.metrics.font_size),
-            &runs,
+            &shown.runs,
             editor.tab_size(self.model.read(cx), cx),
         )
     }
 
     /// Where `row`'s text starts in the text area, after horizontal scroll,
-    /// for row text `text` shaped `shaped_w` wide.
+    /// for shown text `text` shaped `shaped_w` wide.
     pub(super) fn row_x(&self, editor: &Editor, row: &Row, text: &str, shaped_w: Pixels) -> Pixels {
         self.row_indent(row)
             + self.line_x_offset(editor, text, shaped_w, self.text_bounds().size.width)
@@ -133,12 +188,16 @@ impl EditorView {
         window: &Window,
         cx: &App,
     ) -> Pixels {
-        let model = self.model.read(cx);
-        let text = row_text(model, row);
-        let shaped = self.shape_row(editor, row, &text, window, cx);
+        let shown = self.shown_row(editor, row, cx);
+        let shaped = self.shape_row(editor, &shown, window, cx);
         let col = col.clamp(row.range.start, row.range.end) - row.range.start;
-        GlyphXs::new(&shaped, &text, editor.tab_size(model, cx)).x(col)
-            + self.row_x(editor, row, &text, shaped.width)
+        GlyphXs::new(
+            &shaped,
+            &shown.shown,
+            editor.tab_size(self.model.read(cx), cx),
+        )
+        .x(shown.index(col, false))
+            + self.row_x(editor, row, &shown.shown, shaped.width)
     }
 
     /// The virtual texts drawn after `line`, in order, with their runs: a
@@ -149,33 +208,37 @@ impl EditorView {
         line: usize,
         cx: &App,
     ) -> Vec<VirtualTextPaint> {
-        let theme = theme(cx);
         editor
             .virtual_texts(line)
             .iter()
-            .map(|virtual_text| {
-                let base = [HighlightSpan {
-                    range: 0..virtual_text.text.len(),
-                    style: HighlightStyle {
-                        color: Some(theme.paint_color(color::EDITOR_VIRTUAL_TEXT)),
-                        ..HighlightStyle::default()
-                    },
-                }];
-                let pieces: Vec<_> = virtual_text
-                    .styles
-                    .iter()
-                    .map(|piece| HighlightSpan {
-                        range: piece.range.clone(),
-                        style: theme.paint_text_style(&piece.style),
-                    })
-                    .collect();
-                VirtualTextPaint {
-                    placement: virtual_text.placement,
-                    runs: runs_for(&virtual_text.text, &[&base, &pieces], theme, &self.font),
-                    text: virtual_text.text.clone().into(),
-                }
+            .map(|virtual_text| VirtualTextPaint {
+                placement: virtual_text.placement,
+                runs: self.virtual_text_runs(virtual_text, cx),
+                text: virtual_text.text.clone().into(),
             })
             .collect()
+    }
+
+    /// The runs of `virtual_text`: a piece without a color paints in
+    /// `editor.virtualText`.
+    fn virtual_text_runs(&self, virtual_text: &RenderedVirtualText, cx: &App) -> Vec<TextRun> {
+        let theme = theme(cx);
+        let base = [HighlightSpan {
+            range: 0..virtual_text.text.len(),
+            style: HighlightStyle {
+                color: Some(theme.paint_color(color::EDITOR_VIRTUAL_TEXT)),
+                ..HighlightStyle::default()
+            },
+        }];
+        let pieces: Vec<_> = virtual_text
+            .styles
+            .iter()
+            .map(|piece| HighlightSpan {
+                range: piece.range.clone(),
+                style: theme.paint_text_style(&piece.style),
+            })
+            .collect();
+        runs_for(&virtual_text.text, &[&base, &pieces], theme, &self.font)
     }
 
     /// Text runs for the bytes `cols` of `line`, which hold `text`, from the
@@ -387,7 +450,8 @@ impl EditorView {
 
     /// The caret position on row `index` nearest `x`, measured within the
     /// text area before horizontal scroll. A row that does not end its line
-    /// leaves its end to the next row.
+    /// leaves its end to the next row. Inline text's either edge is its
+    /// column.
     pub(super) fn column_for_x(
         &self,
         editor: &Editor,
@@ -401,18 +465,22 @@ impl EditorView {
         if row.range.is_empty() {
             return (row.line, row.range.start);
         }
-        let text = row_text(model, &row);
-        let shaped = self.shape_row(editor, &row, &text, window, cx);
-        let xs = GlyphXs::new(&shaped, &text, editor.tab_size(model, cx));
-        let offset = self.row_x(editor, &row, &text, shaped.width) + px(editor.scroll_x());
-        let col = text
+        let shown = self.shown_row(editor, &row, cx);
+        let shaped = self.shape_row(editor, &shown, window, cx);
+        let xs = GlyphXs::new(&shaped, &shown.shown, editor.tab_size(model, cx));
+        let offset = self.row_x(editor, &row, &shown.shown, shaped.width) + px(editor.scroll_x());
+        let distance = |col| {
+            [false, true]
+                .map(|past| f32::from((xs.x(shown.index(col, past)) + offset - x).abs()))
+                .into_iter()
+                .fold(f32::INFINITY, f32::min)
+        };
+        let col = shown
+            .text
             .grapheme_indices(true)
             .map(|(i, _)| i)
-            .chain(row.last.then_some(text.len()))
-            .min_by(|a, b| {
-                let distance = |index| f32::from((xs.x(index) + offset - x).abs());
-                distance(*a).total_cmp(&distance(*b))
-            })
+            .chain(row.last.then_some(shown.text.len()))
+            .min_by(|a, b| distance(*a).total_cmp(&distance(*b)))
             .unwrap_or(0);
         (row.line, row.range.start + col)
     }
@@ -559,6 +627,41 @@ pub(super) fn shape_editor_line(
         &projected_runs,
         None,
     )
+}
+
+/// A row's text and what it shows: its bytes with the inline virtual text
+/// on the row among them, in display order.
+pub(super) struct ShownRow {
+    /// The row's bytes.
+    pub(super) text: String,
+    pub(super) shown: String,
+    /// The runs of `shown`.
+    pub(super) runs: Vec<TextRun>,
+    pub(super) inlays: Vec<ShownInlay>,
+}
+
+/// One inline virtual text of a [`ShownRow`].
+pub(super) struct ShownInlay {
+    /// The byte of the row's text it sits at.
+    column: usize,
+    /// Its bytes in the shown text.
+    pub(super) range: Range<usize>,
+    /// Its index among its line's virtual texts.
+    pub(super) index: usize,
+}
+
+impl ShownRow {
+    /// The index in the shown text of byte `col` of the row's text: before
+    /// the inline text there, where the caret shows, or `past` it, where
+    /// the text at `col` starts.
+    pub(super) fn index(&self, col: usize, past: bool) -> usize {
+        col + self
+            .inlays
+            .iter()
+            .take_while(|inlay| inlay.column < col || past && inlay.column == col)
+            .map(|inlay| inlay.range.len())
+            .sum::<usize>()
+    }
 }
 
 /// One virtual text of a row, styled for one paint.

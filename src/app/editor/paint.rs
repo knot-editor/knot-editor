@@ -506,7 +506,7 @@ impl Element for EditorElement {
                     continue;
                 }
                 let row = editor.shown_row(model, index);
-                let text = row_text(model, &row);
+                let shown = view.shown_row(editor, &row, cx);
                 let marks = if whitespace == RenderWhitespace::None {
                     Vec::new()
                 } else {
@@ -523,12 +523,17 @@ impl Element for EditorElement {
                         let (begins, ends) = row.span(start, end)?;
                         Some(begins.unwrap_or(row.range.start)..ends.unwrap_or(row.range.end))
                     });
-                    whitespace_marks(&text, &row.range, trailing_start, selection, whitespace)
+                    whitespace_marks(
+                        &shown.text,
+                        &row.range,
+                        trailing_start,
+                        selection,
+                        whitespace,
+                    )
                 };
                 vis.push(PaintRow {
                     marks,
-                    runs: view.row_runs(editor, row.line, row.range.clone(), &text, cx),
-                    text,
+                    shown,
                     folded: row.last && editor.is_fold_start(row.line),
                     virtual_texts: if row.last {
                         view.virtual_text_paint(editor, row.line, cx)
@@ -717,17 +722,17 @@ impl Element for EditorElement {
             let shaped: Vec<(&PaintRow, Option<ShapedLine>, Pixels)> = vis
                 .iter()
                 .map(|row| {
-                    let shaped = (!row.text.is_empty()).then(|| {
+                    let shaped = (!row.shown.shown.is_empty()).then(|| {
                         shape_editor_line(
                             window,
-                            SharedString::from(row.text.clone()),
+                            SharedString::from(row.shown.shown.clone()),
                             font_size,
-                            &row.runs,
+                            &row.shown.runs,
                             tab_size,
                         )
                     });
                     let width = shaped.as_ref().map_or(px(0.), |shaped| shaped.width);
-                    let rtl = if is_rtl_line(&row.text) {
+                    let rtl = if is_rtl_line(&row.shown.shown) {
                         (pane_w - width).max(px(0.))
                     } else {
                         px(0.)
@@ -739,14 +744,16 @@ impl Element for EditorElement {
                     )
                 })
                 .collect();
-            // The x of byte `col` of a row's line, from the row's text start.
-            let x_at = |row: &PaintRow, shaped: &Option<ShapedLine>, col: usize| {
+            // The x of byte `col` of a row's line, from the row's text start:
+            // before the inline text there, or `past` it.
+            let x_at = |row: &PaintRow, shaped: &Option<ShapedLine>, col: usize, past: bool| {
                 let range = &row.row.range;
                 shaped.as_ref().map_or(px(0.), |shaped| {
                     x_for_index_dir(
                         shaped,
-                        col.clamp(range.start, range.end) - range.start,
-                        &row.text,
+                        row.shown
+                            .index(col.clamp(range.start, range.end) - range.start, past),
+                        &row.shown.shown,
                         tab_size,
                     )
                 })
@@ -759,11 +766,17 @@ impl Element for EditorElement {
                         start: (usize, usize),
                         end: (usize, usize)| {
                 let (begins, ends) = row.row.span(start, end)?;
-                let at = |col| *x_off + x_at(row, shaped, col);
-                let (lo, hi) = if is_rtl_line(&row.text) {
-                    (ends.map_or(px(0.), at), begins.map_or(pane_w, at))
+                let at = |past| move |col| *x_off + x_at(row, shaped, col, past);
+                let (lo, hi) = if is_rtl_line(&row.shown.shown) {
+                    (
+                        ends.map_or(px(0.), at(false)),
+                        begins.map_or(pane_w, at(true)),
+                    )
                 } else {
-                    (begins.map_or(px(0.), at), ends.map_or(pane_w, at))
+                    (
+                        begins.map_or(px(0.), at(true)),
+                        ends.map_or(pane_w, at(false)),
+                    )
                 };
                 Some((lo.min(hi), lo.max(hi)))
             };
@@ -795,8 +808,8 @@ impl Element for EditorElement {
                 let (lo, hi) = match columns {
                     None => (px(0.), pane_w),
                     Some(columns) => {
-                        let x0 = x_at(row, s, columns.start);
-                        let x1 = x_at(row, s, columns.end);
+                        let x0 = x_at(row, s, columns.start, true);
+                        let x1 = x_at(row, s, columns.end, false);
                         (*x_off + x0.min(x1), *x_off + x0.max(x1))
                     }
                 };
@@ -868,8 +881,8 @@ impl Element for EditorElement {
                 else {
                     continue;
                 };
-                let x0 = x_at(row, s, *start);
-                let x1 = x_at(row, s, *end);
+                let x0 = x_at(row, s, *start, true);
+                let x1 = x_at(row, s, *end, false);
                 let (lo, hi) = (x0.min(x1), x0.max(x1));
                 let rect = Bounds {
                     origin: point(bounds.origin.x + *x_off + lo, top(row.row.index)),
@@ -920,8 +933,8 @@ impl Element for EditorElement {
                 };
                 for (row, s, x_off) in &shaped {
                     for m in &row.marks {
-                        let x0 = *x_off + x_at(row, s, m.range.start);
-                        let x1 = *x_off + x_at(row, s, m.range.end);
+                        let x0 = *x_off + x_at(row, s, m.range.start, true);
+                        let x1 = *x_off + x_at(row, s, m.range.end, false);
                         mark(window, m, x0, x1, row.row.index);
                     }
                 }
@@ -951,11 +964,29 @@ impl Element for EditorElement {
             }
 
             // The placeholder after a collapsed fold's first line, then the
-            // row's virtual texts.
+            // row's virtual texts. Inline text paints with the row's text;
+            // only its bounds are recorded here.
             let mut placeholders = Vec::new();
             let mut virtual_texts = Vec::new();
             let gap = px(cell_width);
             for (row, s, x_off) in &shaped {
+                if let Some(s) = s {
+                    for inlay in &row.shown.inlays {
+                        let x0 = x_for_index_dir(s, inlay.range.start, &row.shown.shown, tab_size);
+                        let x1 = x_for_index_dir(s, inlay.range.end, &row.shown.shown, tab_size);
+                        virtual_texts.push((
+                            Bounds {
+                                origin: point(
+                                    bounds.origin.x + *x_off + x0.min(x1),
+                                    top(row.row.index),
+                                ),
+                                size: size((x1 - x0).abs(), line_height),
+                            },
+                            row.row.line,
+                            inlay.index,
+                        ));
+                    }
+                }
                 let mut end = bounds.origin.x + *x_off + s.as_ref().map_or(px(0.), |s| s.width);
                 if row.folded {
                     let label = SharedString::from("…");
@@ -1020,7 +1051,7 @@ impl Element for EditorElement {
                             end += gap + shaped.width;
                         }
                         VirtualTextPlacement::RightAligned => right_aligned.push((index, shaped)),
-                        // Inline text is not drawn after the row.
+                        // Inline text paints among the row's text.
                         VirtualTextPlacement::Before | VirtualTextPlacement::After => {}
                     }
                 }
@@ -1173,25 +1204,28 @@ impl Element for EditorElement {
                     .iter()
                     .find(|(row, ..)| row.row.holds((line_ix, col)))
             {
-                let caret_x = x_at(row, s, col);
-                // The character under the caret spans to the next grapheme
-                // boundary; past the line's end there is none, so use half
-                // the line height.
+                // A bar shows before inline text at the caret; a block or
+                // an underline covers the character under the caret, past
+                // it, and spans to the next grapheme boundary. Past the
+                // line's end there is none, so it is half the line height.
+                let bar_x = x_at(row, s, col, false);
+                let cell_x = x_at(row, s, col, true);
                 let cell_w = row
+                    .shown
                     .text
                     .get(col - row.row.range.start..)
                     .and_then(|rest| rest.graphemes(true).next())
-                    .map(|grapheme| (x_at(row, s, col + grapheme.len()) - caret_x).abs())
+                    .map(|grapheme| (x_at(row, s, col + grapheme.len(), false) - cell_x).abs())
                     .filter(|width| *width > px(0.))
                     .unwrap_or(line_height / 2.);
                 let top = top(row.row.index);
-                let left = bounds.origin.x + *x_off + caret_x;
+                let left = bounds.origin.x + *x_off;
                 let (origin, extent) = match shape {
-                    CaretShape::Bar => (point(left, top), size(px(2.), line_height)),
+                    CaretShape::Bar => (point(left + bar_x, top), size(px(2.), line_height)),
                     // Translucent, so the character stays legible beneath.
-                    CaretShape::Block => (point(left, top), size(cell_w, line_height)),
+                    CaretShape::Block => (point(left + cell_x, top), size(cell_w, line_height)),
                     CaretShape::Underline => (
-                        point(left, top + line_height - px(2.)),
+                        point(left + cell_x, top + line_height - px(2.)),
                         size(cell_w, px(2.)),
                     ),
                 };
@@ -1391,8 +1425,7 @@ pub(super) struct PaintRow {
     row: Row,
     /// The whitespace characters to mark, as byte ranges of the line.
     marks: Vec<WhitespaceMark>,
-    text: String,
-    runs: Vec<TextRun>,
+    shown: ShownRow,
     /// Whether the row ends the first line of a collapsed fold.
     folded: bool,
     /// The virtual texts after the row, on a line's last row.
