@@ -287,18 +287,21 @@ impl EditorView {
                     hover.clone().into(),
                 ))
             });
+        // One area per row, as the marker lane has, not one per run.
         let annotations = annotation_runs(editor, &rows)
             .into_iter()
-            .filter_map(|(span, run)| {
-                let hover = run.hover.as_ref()?;
-                Some((
-                    cell(
-                        span,
-                        self.gutter.markers_width,
-                        self.gutter.annotations_end - self.gutter.markers_width,
-                    ),
-                    hover.clone().into(),
-                ))
+            .filter_map(|(span, run)| Some((span, run.hover.clone()?)))
+            .flat_map(|(span, hover)| {
+                span.map(move |row| {
+                    (
+                        cell(
+                            row..row + 1,
+                            self.gutter.markers_width,
+                            self.gutter.annotations_end - self.gutter.markers_width,
+                        ),
+                        hover.clone().into(),
+                    )
+                })
             });
         markers.chain(bars).chain(annotations).collect()
     }

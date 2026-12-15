@@ -777,6 +777,8 @@ fn annotation_hovers_cover_every_row_of_a_run(cx: &mut TestAppContext) {
         hover_cells(cx, &editor),
         [
             (Some(GutterLane::Annotations), "two lines".to_string()),
+            (Some(GutterLane::Annotations), "two lines".to_string()),
+            (Some(GutterLane::Annotations), "last".to_string()),
             (Some(GutterLane::Annotations), "last".to_string()),
         ]
     );
@@ -790,7 +792,12 @@ fn annotation_hovers_cover_every_row_of_a_run(cx: &mut TestAppContext) {
             .collect::<Vec<_>>();
         assert_eq!(
             heights,
-            [(0., 2. * line_height), (3. * line_height, 2. * line_height)]
+            [
+                (0., line_height),
+                (line_height, line_height),
+                (3. * line_height, line_height),
+                (4. * line_height, line_height)
+            ]
         );
     });
 }
@@ -825,11 +832,7 @@ fn annotation_runs_fill_every_row_of_wrapped_lines_and_skip_folded_ones(cx: &mut
     assert_eq!(folded.len(), 1);
     assert!(folded[0].len() < lines);
     let cells = cx.read(|cx| editor.read(cx).gutter_hover_cells(cx));
-    assert_eq!(cells.len(), 1);
-    assert_eq!(
-        cells[0].0.size.height,
-        px(folded[0].len() as f32 * cx.read(|cx| editor.read(cx).metrics.line_height))
-    );
+    assert_eq!(cells.len(), folded[0].len());
 }
 
 #[gpui::test]
