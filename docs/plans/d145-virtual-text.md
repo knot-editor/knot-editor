@@ -76,28 +76,17 @@ caret; see [semantic UI](../architecture/semantic-ui.md). Hit areas come from
 the bounds recorded at paint, clipped to the text area; a change in them
 re-renders the view once so the tooltip cells follow.
 
-### 3. Inline display layer in the model 🚧
+### 3. Inline display layer in the model ✅
 
-Deliverables: per line, the inline texts in display order and a mapping
-between buffer and display columns; the wrap map wraps display text; row
-queries, `position`, `row_of`, and horizontal and vertical caret movement go
-through it, stepping over inline text; `before` and `after` placements
-accepted by the API (painted in checkpoint 4).
-
-Validation: wrap tests that inline cells wrap and rewrap like text (extend
-the incremental rewrap property tests); movement tests that the caret never
-lands inside inline text; edit tests at an inlay's offset for the caret side.
-
-Review gate: tests only; review the mapping's shape and its cost on large
-files (lines without inline text pay nothing).
-
-Implementation context: `crates/knot-model/src/editor/wrap.rs` (`wrap_line`
-takes display text; `rewrap`, `edit`), `rows.rs`, `text.rs`, and the
-movement code in `editing.rs`; folds and block rows as the existing examples
-of view-only geometry in the wrap map.
-
-**Model:** Opus: a new core mapping under wrapping, rows, and caret
-movement, with incremental rewrap invariants.
+Done: `before` and `after` placements are accepted, and inline text takes
+display cells in the wrap map as inlays that wrap with the character they
+stick to; the caret's display cell and vertical moves count them, and the
+caret at an inlay's column shows before it. See
+[editor views](../architecture/editor-and-languages.md#editor-views) and
+[semantic UI](../architecture/semantic-ui.md). Lines without inline text pay
+only an empty lookup; a line whose inlays change, or that an edit changes
+while it has some, rewraps whole. Not painted until checkpoint 4, so rows
+already leave room for unpainted text.
 
 ### 4. Inline painting and hit testing
 
