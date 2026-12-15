@@ -102,6 +102,8 @@ export type BlameDeps = {
 export type CurrentLine = Disposable & {
   /** The baseline of a document changed: its line is shown again. */
   refresh(document: DocumentId): void;
+  /** Shows the caret line of a document's editor now, even with the setting off. */
+  show(document: DocumentId): Promise<void>;
 };
 
 /** The editor one window's status view is, and what it shows. */
@@ -116,6 +118,8 @@ type Follow = {
   pending: boolean;
   /** Something is painted. */
   shown: boolean;
+  /** The line is shown whatever the setting says, until the caret moves or an edit. */
+  forced: boolean;
 };
 
 function isGone(error: unknown) {
@@ -146,7 +150,7 @@ export async function createCurrentLine({ source }: BlameDeps): Promise<CurrentL
       if (follow.shown) await clear(follow);
     };
     const known = source(document);
-    if (!(await settings.get(CURRENT_LINE)) || known === undefined || known.baseline === null) return none();
+    if (!(follow.forced || (await settings.get(CURRENT_LINE))) || known === undefined || known.baseline === null) return none();
     const blame = await known.blame();
     if (blame === null) return none();
     const { caret } = await handle.selection();
@@ -197,6 +201,12 @@ export async function createCurrentLine({ source }: BlameDeps): Promise<CurrentL
     }, DELAY);
   }
 
+  /** The caret moved or the text changed: a forced line is no longer wanted. */
+  function moved(follow: Follow) {
+    follow.forced = false;
+    changed(follow);
+  }
+
   async function release(follow: Follow) {
     if (follow.timer !== null) clearTimeout(follow.timer);
     follow.timer = null;
@@ -212,7 +222,7 @@ export async function createCurrentLine({ source }: BlameDeps): Promise<CurrentL
 
   const follow = async (info: WindowInfo) => {
     const current: Follow = follows.get(info.target) ?? {
-      target: null, document: null, buffer: null, handle: null, disposables: [], timer: null, running: false, pending: false, shown: false,
+      target: null, document: null, buffer: null, handle: null, disposables: [], timer: null, running: false, pending: false, shown: false, forced: false,
     };
     follows.set(info.target, current);
     if (current.target === info.statusView) return;
@@ -226,8 +236,8 @@ export async function createCurrentLine({ source }: BlameDeps): Promise<CurrentL
         const handle = await workbench.editor(info.statusView);
         current.handle = handle;
         current.disposables.push(
-          await handle.onDidChangeSelection(() => changed(current)),
-          await view.buffer.onDidChange(() => changed(current)),
+          await handle.onDidChangeSelection(() => moved(current)),
+          await view.buffer.onDidChange(() => moved(current)),
         );
         changed(current);
       }
@@ -258,6 +268,15 @@ export async function createCurrentLine({ source }: BlameDeps): Promise<CurrentL
   return {
     refresh(document) {
       for (const current of follows.values()) if (current.document === document) changed(current);
+    },
+    async show(document) {
+      for (const current of follows.values()) {
+        if (current.document !== document) continue;
+        if (current.timer !== null) clearTimeout(current.timer);
+        current.timer = null;
+        current.forced = true;
+        await run(current);
+      }
     },
     async [Symbol.asyncDispose]() {
       await setting[Symbol.asyncDispose]();

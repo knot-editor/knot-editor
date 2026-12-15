@@ -2,7 +2,7 @@
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use gpui::TestAppContext;
-use knot::test_support::{advance, wait_until_eq};
+use knot::test_support::{CommandOutcome, advance, wait_until_eq};
 use serde_json::json;
 
 use super::fake::Repository;
@@ -107,6 +107,31 @@ fn the_setting_turns_it_off(cx: &mut TestAppContext) {
     advance(cx, REST);
     wait_until_eq(cx, |cx| shown(&repository, 0, cx).len(), 0);
     repository.window.press("down", cx);
+    advance(cx, REST);
+    assert!(shown(&repository, 1, cx).is_empty());
+}
+
+#[gpui::test]
+fn show_inline_blame_shows_the_line_with_the_setting_off_until_the_caret_moves(
+    cx: &mut TestAppContext,
+) {
+    let repository = show(cx);
+    repository
+        .product
+        .set_setting("vcs.blame.currentLine", false.into(), cx);
+    advance(cx, REST);
+    assert!(shown(&repository, 0, cx).is_empty());
+    assert_eq!(
+        repository.window.run_command("vcs.showBlame", cx),
+        CommandOutcome::Completed
+    );
+    wait_until_eq(
+        cx,
+        |cx| shown(&repository, 0, cx),
+        ["Alice, 3 months ago \u{2022} Start"],
+    );
+    repository.window.press("down", cx);
+    wait_until_eq(cx, |cx| shown(&repository, 0, cx).len(), 0);
     advance(cx, REST);
     assert!(shown(&repository, 1, cx).is_empty());
 }

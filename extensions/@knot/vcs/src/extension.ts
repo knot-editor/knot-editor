@@ -128,6 +128,7 @@ function same(left: Repository | null, right: Repository | null) {
   return left?.backend === right?.backend && left?.root === right?.root;
 }
 
+export const SHOW_BLAME = "vcs.showBlame";
 export const NEXT_HUNK = "vcs.nextHunk";
 export const PREVIOUS_HUNK = "vcs.previousHunk";
 
@@ -834,6 +835,13 @@ export async function start(): Promise<Disposable> {
     if (hunk !== null) await openPopup(follow, viewOf(context), hunk);
   };
 
+  /** Shows the blame of the caret line even when `vcs.blame.currentLine` is off. */
+  const showBlame = async ({ buffer }: CommandContext) => {
+    const follow = [...follows.values()].find((candidate) => candidate.buffer === buffer);
+    if (follow === undefined || follow.baseline === null) commands.unavailable();
+    await currentLine.show(follow.id);
+  };
+
   /** Opens the diff of the focused file's baseline against it, at the clicked mark or the caret. */
   const showChanges = async (context: CommandContext) => {
     const { editor, buffer, arguments: given } = context;
@@ -968,6 +976,11 @@ export async function start(): Promise<Disposable> {
     }),
     await commands.registerForView(TREE_ID, STAGE_FILE, changes.stageSelected("stage")),
     await commands.registerForView(TREE_ID, UNSTAGE_FILE, changes.stageSelected("unstage")),
+    await commands.register(SHOW_BLAME, showBlame, {
+      title: "Show Inline Blame",
+      keywords: ["annotate", "author"],
+      description: "Show who last changed the line at the cursor, after the line, until the cursor moves.",
+    }),
     await commands.register(NEXT_HUNK, go("next"), {
       title: "Go to Next Hunk",
       description: "Move the cursor to the next hunk from the version control baseline.",
