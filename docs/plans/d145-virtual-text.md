@@ -57,36 +57,16 @@ contribution's command on a click.
 
 ## Checkpoints
 
-### 1. End-of-line and right-aligned virtual text 🚧
+### 1. End-of-line and right-aligned virtual text ✅
 
-Deliverables: the `virtualText` field on both contribution kinds (protocol,
-`knot.d.ts`, handlers, validation), projected per line by the editor beside
-`RenderedDecoration`; painting after the row and at the right edge, clipped;
-the `editor.virtualText` color key; docs in
-[semantic UI](../architecture/semantic-ui.md) and the extension guide. Inline
-placements are rejected until checkpoint 3: the placement enum has only
-`endOfLine` and `rightAligned` for now. Virtual text, like a gutter mark,
-owns its contribution's command, so the range's text is not clickable.
-
-Validation: model tests for projection (edits move it, deletion of the range
-removes it, view sets only in their view, teardown clears it); a product test
-that a contribution's text reaches the rendered editor.
-
-Review gate: Try: commands in `post-init.js` that set end-of-line and
-right-aligned text on the current line of the focused editor; check a long
-line, wrapping on, and a split.
-
-Implementation context: `EditorContribution` in
-`crates/knot-protocol/src/lib.rs`; `ViewDecoration` and its set in
-`crates/knot-model/src/editor/decorations.rs`; projection in
-`project_contributions` (`crates/knot-model/src/editor.rs`); handlers near
-`editor_set_decorations` in `src/app/extensions/host/handlers.rs` and the
-contributions `replace` handler; painting in `src/app/editor/paint.rs`
-after the row text, mirroring the fold placeholder's `…`; color keys in
-`crates/knot-model/src/theme.rs`; types in
-`crates/knot-host/src/js/knot.d.ts`.
-
-**Model:** Sonnet.
+Done: `virtualText` on contributions and view decorations, painted after the
+content or at the right edge in `editor.virtualText`; see
+[semantic UI](../architecture/semantic-ui.md) and the
+[extension guide](../extension-api/languages-and-themes.md). The placement
+enum has only `endOfLine` and `rightAligned` until checkpoint 3. Virtual text
+owns its contribution's command, as a gutter mark does, so the range's text
+is not clickable; painted bounds are recorded in `virtual_text_bounds` for
+checkpoint 2.
 
 ### 2. Hover and click on end-of-line text
 
