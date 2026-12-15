@@ -109,22 +109,9 @@ search everywhere, vcs, and diff open at a position through `selection` or
 pass `jump: true`; previews opened without focus stay unrecorded. Opening an
 open document by id has no `selection`, so it jumps through `setSelection`.
 
-### 7. Vim on the native history 🚧
+### 7. Vim on the native history ✅
 
-Deliverables: `ctrl-o` and `ctrl-i` invoke the native commands with their
-count; jump motions and `jumpToFile` record through the API; `JumpList` and
-its tests are removed; the validated choices move into
-[workbench decisions](../decisions/workbench-and-lifecycle.md) and the
-[bundled Vim decision](../decisions/bundled-packages.md#bundled-vim-mode).
-
-Validation: Vim key tests; a product test that `G` then `ctrl-o` returns.
-
-Review gate: `G`, `/foo`, `gf` into another file, then `ctrl-o` repeatedly
-crosses back and `ctrl-i` forward.
-
-**Implementation context:** [normal.ts](../../extensions/@knot/vim/src/normal.ts)
-(`recordJump`, the `jump` case, `linesOf`),
-[extension.ts](../../extensions/@knot/vim/src/extension.ts) (`jumpToFile`),
-[keys.ts](../../extensions/@knot/vim/src/keys.ts).
-
-**Model:** Sonnet.
+Done: `ctrl-o` and `ctrl-i` run the native commands with their count, jump
+motions pass `jump: true`, and `JumpList` is gone. Decisions are in
+[workbench](../decisions/workbench-and-lifecycle.md#workbench-navigation) and
+[bundled Vim](../decisions/bundled-packages.md#bundled-vim-mode).
