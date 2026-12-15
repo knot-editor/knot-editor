@@ -74,17 +74,13 @@ command through the line-action path, without a `range` argument. The native
 `gutter.annotation` key colors the text by default and every bundled theme sets
 it. Click dispatch has no automated test; it was checked in the app.
 
-### 3. Blame contract and Git backend 🚧
+### 3. Blame contract and Git backend ✅
 
-`blame` in the vcs contract and `@knot/git`.
-Validation: git tests over temporary repositories: runs and commits, a file
-with no HEAD, a renamed file, CRLF and a missing final newline.
-Review gate: tests only.
-**Implementation context:** `extensions/@knot/vcs/src/contract.ts` and
-`extensions/@knot/git/src/vcs.d.ts`; new `extensions/@knot/git/src/blame.ts`
-beside `baseline.ts` (porcelain parse as a pure function), registered in
-`main.ts`; `fake.js` gains scripted blame; tests in `crates/knot-ext-vcs/tests`.
-**Model:** Sonnet.
+`blame` in the vcs contract (`runs` as 0-based lines with `end` exclusive,
+commit `date` in epoch milliseconds) and `@knot/git`, which runs
+`git blame --porcelain HEAD`, takes messages from one `git log`, and blames a
+staged rename under its old path. `fake.js` scripts blame through
+`test.vcs.set`.
 
 ### 4. Current-line blame
 
