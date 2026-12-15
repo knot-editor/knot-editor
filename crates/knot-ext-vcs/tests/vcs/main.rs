@@ -6,6 +6,7 @@ mod changes;
 mod commit;
 mod compare;
 mod contracts;
+mod current_line;
 mod decorations;
 mod diffhunks;
 mod fake;

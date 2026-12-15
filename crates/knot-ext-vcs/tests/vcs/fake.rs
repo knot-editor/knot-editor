@@ -124,6 +124,11 @@ impl Repository {
         self.set(json!({ "files": files }), cx);
     }
 
+    /// Sets the blame of the file `name`, as `blame` answers it.
+    pub(crate) fn set_blame(&self, name: &str, blame: Value, cx: &mut TestAppContext) {
+        self.set(json!({ "blame": { self.file(name): blame } }), cx);
+    }
+
     /// Sets the status to the groups `(label, files)`, each file with its
     /// status; a group's ID is its label in lower case, and each offers the
     /// action "Act" on every row.

@@ -31,6 +31,7 @@ import { configuredBase, createFileDiffs, type Base } from "./filediff.js";
 import { createPanel } from "./commit.js";
 import { createOutput } from "./output.js";
 import { createStatuses, defineColors, keyOf } from "./status.js";
+import { createCurrentLine, defineSettings as defineBlameSettings, type Blame } from "./blame.js";
 
 /** Milliseconds after the last edit before the marks are diffed again. */
 const DELAY = 150;
@@ -94,6 +95,8 @@ type Follow = {
   baseline: string | null;
   /** The text between the baseline and the file, null when there is none. */
   staged: string | null;
+  /** The blame of the baseline, asked for when first needed and dropped when the baseline is fetched again. */
+  blame: Promise<Blame | null> | undefined;
   /** The repository must be found again. */
   resolve: boolean;
   /** The baseline must be fetched again. */
@@ -165,6 +168,36 @@ export async function start(): Promise<Disposable> {
     },
   });
   await defineColors();
+  await defineBlameSettings();
+  const currentLine = await createCurrentLine({
+    source(document) {
+      const follow = follows.get(document);
+      if (follow === undefined || follow.closed) return undefined;
+      return {
+        buffer: follow.buffer,
+        baseline: follow.baseline,
+        blame() {
+          const { repository, uri } = follow;
+          if (repository === null || uri === null) return Promise.resolve(null);
+          follow.blame ??= (async () => {
+            try {
+              return await (await backendContract(repository.backend).client()).blame({ repository: repository.root, file: uri });
+            } catch (error) {
+              if (!isGone(error)) throw error;
+              drop(repository.backend);
+              return null;
+            }
+          })();
+          const mine = follow.blame;
+          // A failed answer is asked for again next time.
+          mine.catch(() => {
+            if (follow.blame === mine) follow.blame = undefined;
+          });
+          return mine;
+        },
+      };
+    },
+  });
   const refs = await createRefs({
     async fileOf(window) {
       const view = window.statusView === null ? null : windows.findView(window, window.statusView)?.view;
@@ -281,6 +314,8 @@ export async function start(): Promise<Disposable> {
       }
       follow.baseline = baseline;
       follow.staged = staged;
+      follow.blame = undefined;
+      currentLine.refresh(follow.id);
     }
     await paint(follow);
     if (reopen !== null && follow.popup !== null) {
@@ -455,6 +490,7 @@ export async function start(): Promise<Disposable> {
       repository: null,
       baseline: null,
       staged: null,
+      blame: undefined,
       resolve: true,
       fetch: false,
       painted: false,
@@ -967,6 +1003,7 @@ export async function start(): Promise<Disposable> {
   return {
     async [Symbol.asyncDispose]() {
       await observation[Symbol.asyncDispose]();
+      await currentLine[Symbol.asyncDispose]();
       await syncing;
       for (const view of [...toolbars.keys()]) await dropToolbar(view);
       for (const command of navigation) await command[Symbol.asyncDispose]();

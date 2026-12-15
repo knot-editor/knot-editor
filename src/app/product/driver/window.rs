@@ -1092,6 +1092,31 @@ impl TestWindow {
         })
     }
 
+    /// The virtual texts drawn on `line` of the editor tab at `index`, as
+    /// text and hover.
+    pub fn virtual_texts(
+        &self,
+        index: usize,
+        line: usize,
+        cx: &mut TestAppContext,
+    ) -> Vec<(String, Option<String>)> {
+        cx.read(|cx| {
+            let workbench = self.window.read(cx).workbench.read(cx);
+            let view = workbench
+                .tabs()
+                .filter_map(|tab| workbench.editor(tab))
+                .nth(index)
+                .expect("an editor tab");
+            view.read(cx)
+                .editor()
+                .read(cx)
+                .virtual_texts(line)
+                .iter()
+                .map(|text| (text.text.clone(), text.hover.clone()))
+                .collect()
+        })
+    }
+
     /// The gutter's marker lane of the editor tab at `index`, in layout
     /// order, as line and color key.
     pub fn gutter_markers(&self, index: usize, cx: &mut TestAppContext) -> Vec<(usize, String)> {

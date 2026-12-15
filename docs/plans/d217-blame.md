@@ -82,7 +82,7 @@ commit `date` in epoch milliseconds) and `@knot/git`, which runs
 staged rename under its old path. `fake.js` scripts blame through
 `test.vcs.set`.
 
-### 4. Current-line blame
+### 4. Current-line blame 🚧
 
 The blame cache, the hunk mapping, and the end-of-line annotation.
 Validation: `extensions/@knot/vcs/test` unit tests of the mapping (added,
