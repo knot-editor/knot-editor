@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { DiffHunk } from "knot";
-import { commitAt, describe, relativeDate, UNCOMMITTED, type Blame } from "../src/blame.js";
+import { ageBuckets, columnEntries, commitAt, describe, relativeDate, UNCOMMITTED, type Blame } from "../src/blame.js";
 
 const hunk = (old: [number, number], now: [number, number]): DiffHunk =>
   ({ old: { start: old[0], end: old[1] }, new: { start: now[0], end: now[1] } }) as DiffHunk;
@@ -62,4 +62,26 @@ test("a commit describes itself and an uncommitted line says so", () => {
   assert.ok(hover!.startsWith("abc123\nBob <bob@example.com>\n"));
   assert.ok(hover!.endsWith("\n\nFix it\n\nBecause."));
   assert.deepEqual(describe(null, 0), { text: UNCOMMITTED, hover: null });
+});
+
+const commit = (id: string, date: number) => ({ id, author: id, email: "", date, summary: "", message: id });
+
+test("a single commit, or commits of one date, are the newest", () => {
+  assert.deepEqual([...ageBuckets([commit("a", 5)])], [["a", 1]]);
+  assert.deepEqual([...ageBuckets([commit("a", 5), commit("b", 5)])].map(([, bucket]) => bucket), [1, 1]);
+});
+
+test("commits spread over the whole range, the newest first and the oldest last", () => {
+  const buckets = ageBuckets([0, 25, 50, 75, 100].map((date) => commit(`c${date}`, date)));
+  assert.deepEqual([...buckets.values()], [5, 4, 3, 2, 1]);
+});
+
+test("the column has one entry per run of lines, uncommitted lines apart", () => {
+  const known: Blame = { runs: blame.runs, commits: [commit("a", 0), commit("b", 100), commit("c", 50)] };
+  const entries = columnEntries(known, [hunk([2, 3], [2, 3])], 6, 200);
+  assert.deepEqual(
+    entries.map(({ lines, background }) => [lines.start, lines.end, background]),
+    [[0, 2, "vcs.blame.age5"], [2, 3, "vcs.blame.uncommitted"], [3, 5, "vcs.blame.age1"], [5, 6, "vcs.blame.age3"]],
+  );
+  assert.equal(entries[2]?.hover?.startsWith("b\n"), true);
 });

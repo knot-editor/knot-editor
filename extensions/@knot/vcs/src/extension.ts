@@ -6,7 +6,7 @@
 // document is saved. File status is pulled for every known repository and
 // painted on resources (status.ts), and each window shows the current ref
 // (ref.ts).
-import { buffers, commands, diff, documents, icons, keymaps, platform, settings, windows, workbench } from "knot";
+import { buffers, commands, diff, documents, icons, keymaps, menus, platform, settings, windows, workbench } from "knot";
 import type {
   Buffer,
   CommandContext,
@@ -31,7 +31,7 @@ import { configuredBase, createFileDiffs, type Base } from "./filediff.js";
 import { createPanel } from "./commit.js";
 import { createOutput } from "./output.js";
 import { createStatuses, defineColors, keyOf } from "./status.js";
-import { createCurrentLine, defineSettings as defineBlameSettings, type Blame } from "./blame.js";
+import { type BlameDeps, createColumn, createCurrentLine, defineColors as defineBlameColors, defineSettings as defineBlameSettings, type Blame } from "./blame.js";
 
 /** Milliseconds after the last edit before the marks are diffed again. */
 const DELAY = 150;
@@ -129,6 +129,7 @@ function same(left: Repository | null, right: Repository | null) {
 }
 
 export const SHOW_BLAME = "vcs.showBlame";
+export const TOGGLE_BLAME = "vcs.toggleBlame";
 export const NEXT_HUNK = "vcs.nextHunk";
 export const PREVIOUS_HUNK = "vcs.previousHunk";
 
@@ -170,8 +171,8 @@ export async function start(): Promise<Disposable> {
   });
   await defineColors();
   await defineBlameSettings();
-  const currentLine = await createCurrentLine({
-    source(document) {
+  await defineBlameColors();
+  const blameSource: BlameDeps["source"] = (document) => {
       const follow = follows.get(document);
       if (follow === undefined || follow.closed) return undefined;
       return {
@@ -197,8 +198,9 @@ export async function start(): Promise<Disposable> {
           return mine;
         },
       };
-    },
-  });
+  };
+  const currentLine = await createCurrentLine({ source: blameSource });
+  const column = createColumn({ source: blameSource });
   const refs = await createRefs({
     async fileOf(window) {
       const view = window.statusView === null ? null : windows.findView(window, window.statusView)?.view;
@@ -317,6 +319,7 @@ export async function start(): Promise<Disposable> {
       follow.staged = staged;
       follow.blame = undefined;
       currentLine.refresh(follow.id);
+      column.refresh(follow.id);
     }
     await paint(follow);
     if (reopen !== null && follow.popup !== null) {
@@ -842,6 +845,13 @@ export async function start(): Promise<Disposable> {
     await currentLine.show(follow.id);
   };
 
+  /** Shows the blame of every line in a column of the editor, or hides it. */
+  const toggleBlame = async ({ buffer, target }: CommandContext) => {
+    const follow = [...follows.values()].find((candidate) => candidate.buffer === buffer);
+    if (follow === undefined || target.focusedView === null) commands.unavailable();
+    await column.toggle(target.focusedView, follow.id);
+  };
+
   /** Opens the diff of the focused file's baseline against it, at the clicked mark or the caret. */
   const showChanges = async (context: CommandContext) => {
     const { editor, buffer, arguments: given } = context;
@@ -981,6 +991,12 @@ export async function start(): Promise<Disposable> {
       keywords: ["annotate", "author"],
       description: "Show who last changed the line at the cursor, after the line, until the cursor moves.",
     }),
+    await commands.register(TOGGLE_BLAME, toggleBlame, {
+      title: "Toggle Blame",
+      keywords: ["annotate", "author", "gutter"],
+      description: "Show who last changed each line in a column beside the line numbers, or hide it.",
+    }),
+    await menus.add("content", { command: TOGGLE_BLAME, view: "editor", group: "5_vcs", order: 0 }),
     await commands.register(NEXT_HUNK, go("next"), {
       title: "Go to Next Hunk",
       description: "Move the cursor to the next hunk from the version control baseline.",
@@ -1017,6 +1033,7 @@ export async function start(): Promise<Disposable> {
     async [Symbol.asyncDispose]() {
       await observation[Symbol.asyncDispose]();
       await currentLine[Symbol.asyncDispose]();
+      await column[Symbol.asyncDispose]();
       await syncing;
       for (const view of [...toolbars.keys()]) await dropToolbar(view);
       for (const command of navigation) await command[Symbol.asyncDispose]();

@@ -89,7 +89,7 @@ the baseline is fetched again), the hunk mapping, and the end-of-line text of
 the caret line after a 250 ms rest (assumption: a fixed delay; the empty line
 after a final newline shows nothing).
 
-### 5. Toggle Blame column
+### 5. Toggle Blame column 🚧
 
 `vcs.toggleBlame` fills the annotation lane for the focused editor and keeps it
 in step with edits and baseline refetches; toggled per editor. Entries carry

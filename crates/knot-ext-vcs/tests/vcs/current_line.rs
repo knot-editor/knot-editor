@@ -135,3 +135,50 @@ fn show_inline_blame_shows_the_line_with_the_setting_off_until_the_caret_moves(
     advance(cx, REST);
     assert!(shown(&repository, 1, cx).is_empty());
 }
+
+fn lane(repository: &Repository, cx: &mut TestAppContext) -> Vec<(usize, usize, String)> {
+    repository
+        .window
+        .annotations(0, cx)
+        .into_iter()
+        .map(|run| (run.lines.start, run.lines.end, run.background.unwrap()))
+        .collect()
+}
+
+#[gpui::test]
+fn toggle_blame_fills_the_lane_follows_edits_and_toggles_off(cx: &mut TestAppContext) {
+    let repository = show(cx);
+    assert_eq!(
+        repository.window.run_command("vcs.toggleBlame", cx),
+        CommandOutcome::Completed
+    );
+    wait_until_eq(
+        cx,
+        |cx| lane(&repository, cx),
+        [
+            (0, 2, "vcs.blame.age5".to_owned()),
+            (2, 4, "vcs.blame.age1".to_owned()),
+        ],
+    );
+    let runs = repository.window.annotations(0, cx);
+    assert_eq!(runs[0].text, "Alice, 3 months ago");
+    assert!(runs[0].hover.as_ref().unwrap().starts_with("aaaa\nAlice"));
+
+    repository.window.type_input("x", cx);
+    advance(cx, REST);
+    wait_until_eq(
+        cx,
+        |cx| lane(&repository, cx),
+        [
+            (0, 1, "vcs.blame.uncommitted".to_owned()),
+            (1, 2, "vcs.blame.age5".to_owned()),
+            (2, 4, "vcs.blame.age1".to_owned()),
+        ],
+    );
+
+    assert_eq!(
+        repository.window.run_command("vcs.toggleBlame", cx),
+        CommandOutcome::Completed
+    );
+    wait_until_eq(cx, |cx| lane(&repository, cx).len(), 0);
+}

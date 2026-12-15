@@ -1117,6 +1117,23 @@ impl TestWindow {
         })
     }
 
+    /// The annotation lane's runs of the editor tab at `index`.
+    pub fn annotations(
+        &self,
+        index: usize,
+        cx: &mut TestAppContext,
+    ) -> Vec<knot_model::editor::Annotation> {
+        cx.read(|cx| {
+            let workbench = self.window.read(cx).workbench.read(cx);
+            let view = workbench
+                .tabs()
+                .filter_map(|tab| workbench.editor(tab))
+                .nth(index)
+                .expect("an editor tab");
+            view.read(cx).editor().read(cx).annotations().to_vec()
+        })
+    }
+
     /// The gutter's marker lane of the editor tab at `index`, in layout
     /// order, as line and color key.
     pub fn gutter_markers(&self, index: usize, cx: &mut TestAppContext) -> Vec<(usize, String)> {

@@ -2,8 +2,8 @@
 // editor, shown after the line once the caret rests. The backend blames the
 // baseline's lines; the diff hunks the gutter uses map them to the buffer's, so
 // no backend call follows an edit.
-import { diff, settings, windows, workbench } from "knot";
-import type { Buffer, Disposable, DiffHunk, DocumentId, EditorHandle, ViewNodeTarget, WindowInfo, WindowTarget } from "knot";
+import { diff, settings, themes, windows, workbench } from "knot";
+import type { Buffer, Disposable, DiffHunk, DocumentId, EditorAnnotation, EditorHandle, ViewNodeTarget, WindowInfo, WindowTarget } from "knot";
 
 export type Commit = {
   id: string;
@@ -34,6 +34,73 @@ export const CURRENT_LINE = "vcs.blame.currentLine";
 const DELAY = 250;
 
 export const UNCOMMITTED = "Not committed yet";
+
+export const AGES = 5;
+export const ageKey = (bucket: number) => `vcs.blame.age${bucket}`;
+const UNCOMMITTED_KEY = "vcs.blame.uncommitted";
+
+export async function defineColors() {
+  // Translucent shades of one accent, the newest the strongest.
+  const alphas = ["66", "50", "3c", "2a", "1a"];
+  for (let bucket = 1; bucket <= AGES; bucket += 1) {
+    const alpha = alphas[bucket - 1];
+    await themes.defineColor({
+      key: ageKey(bucket),
+      description: bucket === 1 ? "Blame column background of the newest commits of a file." : `Blame column background of commits of age ${bucket} of ${AGES}, the oldest being ${AGES}.`,
+      defaults: { dark: `#5b9df5${alpha}`, light: `#2f6fd6${alpha}` },
+    });
+  }
+  await themes.defineColor({
+    key: UNCOMMITTED_KEY,
+    description: "Blame column background of lines not committed yet.",
+    defaults: { dark: "#d6b25e30", light: "#8a6a0030" },
+  });
+}
+
+/**
+ * The age bucket of each commit, 1 (newest) to `AGES` (oldest), by where its
+ * date falls between the newest and the oldest commit of the file.
+ */
+export function ageBuckets(commits: readonly Commit[]): Map<string, number> {
+  const dates = commits.map((commit) => commit.date);
+  const newest = Math.max(...dates);
+  const span = newest - Math.min(...dates);
+  return new Map(
+    commits.map((commit) => [commit.id, span === 0 ? 1 : 1 + Math.min(AGES - 1, Math.floor(((newest - commit.date) / span) * AGES))]),
+  );
+}
+
+/** The column's entries for a buffer of `count` lines, one per run of lines of one commit. */
+export function columnEntries(blame: Blame, hunks: readonly DiffHunk[], count: number, now: number): EditorAnnotation[] {
+  const buckets = ageBuckets(blame.commits);
+  const entries: EditorAnnotation[] = [];
+  let start = 0;
+  let current: string | null | undefined;
+  const flush = (end: number) => {
+    if (current === undefined || end <= start) return;
+    if (current === null) {
+      entries.push({ lines: { start, end }, text: UNCOMMITTED, background: UNCOMMITTED_KEY });
+      return;
+    }
+    const commit = blame.commits.find((candidate) => candidate.id === current);
+    if (commit === undefined) return;
+    entries.push({
+      lines: { start, end },
+      text: `${commit.author}, ${relativeDate(commit.date, now)}`,
+      background: ageKey(buckets.get(commit.id) ?? 1),
+      hover: describe(commit, now).hover,
+    });
+  };
+  for (let line = 0; line < count; line += 1) {
+    const commit = commitAt(blame, hunks, line);
+    if (commit === current) continue;
+    flush(line);
+    start = line;
+    current = commit;
+  }
+  flush(count);
+  return entries;
+}
 
 export async function defineSettings() {
   await settings.define({
@@ -97,6 +164,13 @@ export type Source = {
 export type BlameDeps = {
   /** The followed document, undefined when it is not. */
   source(document: DocumentId): Source | undefined;
+};
+
+export type Column = Disposable & {
+  /** Shows the column in the editor, or hides it when it shows. */
+  toggle(view: ViewNodeTarget, document: DocumentId): Promise<void>;
+  /** The baseline of a document changed: its columns are filled again. */
+  refresh(document: DocumentId): void;
 };
 
 export type CurrentLine = Disposable & {
@@ -283,6 +357,95 @@ export async function createCurrentLine({ source }: BlameDeps): Promise<CurrentL
       await observation[Symbol.asyncDispose]();
       for (const current of follows.values()) await release(current);
       follows.clear();
+    },
+  };
+}
+
+type Shown = {
+  document: DocumentId;
+  buffer: Buffer;
+  handle: EditorHandle;
+  disposables: Disposable[];
+  timer: ReturnType<typeof setTimeout> | null;
+  running: boolean;
+  pending: boolean;
+};
+
+/** Milliseconds an edit rests before the column is filled again. */
+const COLUMN_DELAY = 100;
+
+/** The blame column of the editors that toggled it, kept in step with edits and baseline changes. */
+export function createColumn({ source }: BlameDeps): Column {
+  const shown = new Map<ViewNodeTarget, Shown>();
+
+  async function fill(column: Shown) {
+    const known = source(column.document);
+    const blame = known === undefined || known.baseline === null ? null : await known.blame();
+    if (known === undefined || known.baseline === null || blame === null) return column.handle.setAnnotations([]);
+    const { hunks } = await diff(known.baseline, column.buffer);
+    await column.handle.setAnnotations(columnEntries(blame, hunks, await column.buffer.lineCount(), Date.now()));
+  }
+
+  async function run(column: Shown) {
+    if (column.running) {
+      column.pending = true;
+      return;
+    }
+    column.running = true;
+    try {
+      do {
+        column.pending = false;
+        try {
+          await fill(column);
+        } catch (error) {
+          // An edit raced the diff: its own notification fills again.
+          if ((error as { code?: string }).code !== "RevisionConflict") throw error;
+        }
+      } while (column.pending);
+    } catch (error) {
+      if (!isGone(error)) throw error;
+    } finally {
+      column.running = false;
+    }
+  }
+
+  function later(column: Shown, delay: number) {
+    if (column.timer !== null) clearTimeout(column.timer);
+    column.timer = setTimeout(() => {
+      column.timer = null;
+      void run(column).catch(() => {});
+    }, delay);
+  }
+
+  async function hide(view: ViewNodeTarget) {
+    const column = shown.get(view);
+    if (column === undefined) return;
+    shown.delete(view);
+    if (column.timer !== null) clearTimeout(column.timer);
+    for (const disposable of column.disposables) await disposable[Symbol.asyncDispose]().catch(() => {});
+    await column.handle.setAnnotations([]).catch(() => {});
+    await Promise.resolve(column.handle[Symbol.asyncDispose]()).catch(() => {});
+  }
+
+  return {
+    async toggle(view, document) {
+      if (shown.has(view)) return hide(view);
+      const known = source(document);
+      if (known === undefined) return;
+      const handle = await workbench.editor(view);
+      const column: Shown = { document, buffer: known.buffer, handle, disposables: [], timer: null, running: false, pending: false };
+      shown.set(view, column);
+      column.disposables.push(
+        await known.buffer.onDidChange(() => later(column, COLUMN_DELAY)),
+        handle.onDidClose(() => hide(view)),
+      );
+      await run(column);
+    },
+    refresh(document) {
+      for (const column of shown.values()) if (column.document === document) later(column, 0);
+    },
+    async [Symbol.asyncDispose]() {
+      for (const view of [...shown.keys()]) await hide(view);
     },
   };
 }
