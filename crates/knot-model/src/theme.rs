@@ -266,6 +266,7 @@ native_colors! {
     EDITOR_WHITESPACE_TRAILING = "editor.whitespace.trailing", "The markers of trailing spaces and tabs, and, faintly, their background.", Rgb(0xf75464), Rgb(0xdb5c5c);
     EDITOR_WORD_HIGHLIGHT = "editor.wordHighlight", "Background of the occurrences of the word at the cursor.", Rgba(0x3574f026), Rgba(0x3574f01f);
     ERROR = "error", "Errors and failures.", Rgb(0xf75464), Rgb(0xdb5c5c);
+    GUTTER_ANNOTATION = "gutter.annotation", "The text of the gutter's annotation lane, such as blame.", Key(TEXT_MUTED), Key(TEXT_MUTED);
     ICON = "icon", "Icons that choose no color.", Key(TEXT), Key(TEXT);
     INFO = "info", "Informational markers.", Rgb(0x548af7), Rgb(0x3574f0);
     INPUT_BACKGROUND = "input.background", "Text fields in editor bars.", Key(EDITOR_BACKGROUND), Key(EDITOR_BACKGROUND);

@@ -138,6 +138,7 @@ export const TOKYO_NIGHT: ThemeDefinition = {
     "text": "#a9b1d6",
     "text.accent": "#7aa2f7",
     "text.muted": "#787c99",
+    "gutter.annotation": "#787c99",
     "warning": "#e0af68",
   },
   syntax: syntax({
@@ -288,6 +289,7 @@ export const TOKYO_NIGHT_LIGHT: ThemeDefinition = {
     "text": "#343b58",
     "text.accent": "#34548a",
     "text.muted": "#6c6e75",
+    "gutter.annotation": "#6c6e75",
     "warning": "#8f5e15",
   },
   syntax: syntax({

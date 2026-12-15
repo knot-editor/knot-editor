@@ -14,7 +14,9 @@ use crate::app::settings::{
     ApplicationSettings, EDITOR_FOLDING, EDITOR_LINE_NUMBERS, EDITOR_SHOW_FOLDING_CONTROLS,
     Folding, LineNumbers, SettingsScope,
 };
+use knot_model::editor::Annotation;
 use knot_protocol::{ByteRange, EditorContribution, GutterMark, GutterStyle};
+use knot_protocol::{ExtensionId, ExtensionKey, ExtensionLifecycleId};
 
 fn set_line_numbers(cx: &mut VisualTestContext, value: &str, view: Option<&str>) {
     cx.update(|_, cx| {
@@ -169,7 +171,8 @@ fn lane_point(
         let bounds = view.interaction_bounds();
         let x = match lane {
             GutterLane::Markers => 4.,
-            GutterLane::Numbers => view.gutter.markers_width + 2.,
+            GutterLane::Annotations => view.gutter.markers_width + 2.,
+            GutterLane::Numbers => view.gutter.annotations_end + 2.,
             GutterLane::Bars => view.gutter.bars_start + 2.,
             GutterLane::Folds => view.gutter.folds_start + 2.,
         };
@@ -709,4 +712,136 @@ fn hover_areas_skip_folded_lines_and_a_click_still_reaches_the_gutter(cx: &mut T
     press_with(cx, &editor, at, Modifiers::default());
     cx.refresh().unwrap();
     assert_eq!(hover_cells(cx, &editor).len(), 2);
+}
+
+fn annotation(lines: std::ops::Range<usize>, text: &str, hover: Option<&str>) -> Annotation {
+    Annotation {
+        lines,
+        text: text.into(),
+        color: None,
+        background: Some("vcs.blame.age1".into()),
+        hover: hover.map(Into::into),
+        command: None,
+    }
+}
+
+fn set_annotations(
+    cx: &mut VisualTestContext,
+    editor: &Entity<EditorView>,
+    items: Vec<Annotation>,
+) {
+    cx.update(|_, cx| {
+        editor.update(cx, |view, cx| {
+            let owner = ExtensionKey::new(ExtensionId::new(1), ExtensionLifecycleId::new(1));
+            view.editor
+                .update(cx, |editor, cx| editor.set_annotations(owner, items, cx));
+        })
+    });
+    cx.refresh().unwrap();
+}
+
+#[gpui::test]
+fn the_annotation_lane_exists_only_while_there_are_annotations(cx: &mut TestAppContext) {
+    cx.update(|cx| cx.set_global(ApplicationSettings::default()));
+    let model = cx.new(|_| Buffer::new(BufferModel::from_text("one\ntwo\nthree")));
+    let (editor, cx) = cx.add_window_view(|_, cx| EditorView::new(model, cx));
+    cx.refresh().unwrap();
+    let before = gutter(cx, &editor);
+    assert_eq!(before.annotations_end, before.markers_width);
+
+    set_annotations(cx, &editor, vec![annotation(0..2, "Ann, 3 days ago", None)]);
+    let with = gutter(cx, &editor);
+    assert!(with.annotations_end > with.markers_width);
+    assert!(with.width > before.width);
+
+    set_annotations(cx, &editor, Vec::new());
+    assert_eq!(gutter(cx, &editor), before);
+}
+
+#[gpui::test]
+fn annotation_hovers_cover_every_row_of_a_run(cx: &mut TestAppContext) {
+    cx.update(|cx| cx.set_global(ApplicationSettings::default()));
+    let model = cx.new(|_| Buffer::new(BufferModel::from_text("one\ntwo\nthree\nfour\nfive")));
+    let (editor, cx) = cx.add_window_view(|_, cx| EditorView::new(model, cx));
+    cx.refresh().unwrap();
+    set_annotations(
+        cx,
+        &editor,
+        vec![
+            annotation(0..2, "first", Some("two lines")),
+            annotation(2..3, "second", None),
+            annotation(3..5, "third", Some("last")),
+        ],
+    );
+    assert_eq!(
+        hover_cells(cx, &editor),
+        [
+            (Some(GutterLane::Annotations), "two lines".to_string()),
+            (Some(GutterLane::Annotations), "last".to_string()),
+        ]
+    );
+    cx.read(|cx| {
+        let view = editor.read(cx);
+        let line_height = view.metrics.line_height;
+        let heights = view
+            .gutter_hover_cells(cx)
+            .iter()
+            .map(|(bounds, _)| (f32::from(bounds.origin.y), f32::from(bounds.size.height)))
+            .collect::<Vec<_>>();
+        assert_eq!(
+            heights,
+            [(0., 2. * line_height), (3. * line_height, 2. * line_height)]
+        );
+    });
+}
+
+#[gpui::test]
+fn annotation_runs_fill_every_row_of_wrapped_lines_and_skip_folded_ones(cx: &mut TestAppContext) {
+    cx.update(|cx| cx.set_global(ApplicationSettings::default()));
+    let model = cx.new(|_| Buffer::new(BufferModel::from_text(NESTED)));
+    let (editor, cx) = cx.add_window_view(|_, cx| EditorView::new(model, cx));
+    cx.refresh().unwrap();
+    let lines = NESTED.lines().count();
+    set_annotations(
+        cx,
+        &editor,
+        vec![annotation(0..lines, "all", Some("everything"))],
+    );
+    let rows = |cx: &mut VisualTestContext| {
+        cx.read(|cx| {
+            let editor = editor.read(cx).editor.read(cx);
+            super::super::gutter::annotation_runs(editor, &editor.visible_rows())
+                .into_iter()
+                .map(|(span, _)| span)
+                .collect::<Vec<_>>()
+        })
+    };
+    assert_eq!(rows(cx), vec![0..lines]);
+
+    let at = lane_point(cx, &editor, GutterLane::Folds, 0);
+    press_with(cx, &editor, at, Modifiers::default());
+    cx.refresh().unwrap();
+    let folded = rows(cx);
+    assert_eq!(folded.len(), 1);
+    assert!(folded[0].len() < lines);
+    let cells = cx.read(|cx| editor.read(cx).gutter_hover_cells(cx));
+    assert_eq!(cells.len(), 1);
+    assert_eq!(
+        cells[0].0.size.height,
+        px(folded[0].len() as f32 * cx.read(|cx| editor.read(cx).metrics.line_height))
+    );
+}
+
+#[gpui::test]
+fn a_click_in_the_annotation_lane_selects_nothing(cx: &mut TestAppContext) {
+    cx.update(|cx| cx.set_global(ApplicationSettings::default()));
+    let model = cx.new(|_| Buffer::new(BufferModel::from_text("one\ntwo\nthree")));
+    let (editor, cx) = cx.add_window_view(|_, cx| EditorView::new(model, cx));
+    cx.refresh().unwrap();
+    set_annotations(cx, &editor, vec![annotation(0..3, "run", Some("hover"))]);
+    let at = lane_point(cx, &editor, GutterLane::Annotations, 1);
+    assert_eq!(press(cx, &editor, at, false), None);
+    settle(cx);
+    let caret = cx.read(|cx| editor.read(cx).editor.read(cx).caret());
+    assert_eq!(caret, (0, 0));
 }

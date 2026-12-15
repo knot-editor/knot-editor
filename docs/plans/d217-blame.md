@@ -66,7 +66,7 @@ typed inside it or at its start join it. With several lifecycles' sets the
 latest shows. A command runs with only its given arguments. Not checked in the
 app: nothing paints until checkpoint 2.
 
-### 2. Paint the annotation lane
+### 2. Paint the annotation lane 🚧
 
 Lay out and paint the lane, its hover tooltips, and clicks.
 Validation: `GutterLayout` tests (lane absent without annotations, width from
@@ -74,6 +74,9 @@ the longest text, cap, zoom); view tests for hover cells, click dispatch, and
 backgrounds spanning a run's rows, wrapped ones included.
 Review gate: a Try: command in post-init.js annotates the open file; check the
 lane, tooltip, click, and that text does not shift when it clears.
+Assumption: the lane sits between the marker lane and the line numbers; a
+click runs the command through the line-action path, without a `range`
+argument. Click dispatch is checked only in the review gate.
 **Implementation context:** `src/app/editor/gutter.rs` (`GutterLane`,
 `GutterLayout`, `gutter_hover_cells`), click handling in
 `src/app/editor/input.rs`, painting in `paint.rs`; a native `gutter.annotation`

@@ -180,6 +180,7 @@ export const SOLARIZED_DARK: ThemeDefinition = {
     "icon": base1,
     "text": base1,
     "text.muted": base01,
+    "gutter.annotation": base01,
   },
   syntax: solarizedSyntax(base01),
 };
@@ -288,6 +289,7 @@ export const SOLARIZED_LIGHT: ThemeDefinition = {
     "icon": base01,
     "text": base01,
     "text.muted": base1,
+    "gutter.annotation": base1,
   },
   syntax: solarizedSyntax(base1),
 };

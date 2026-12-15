@@ -1,6 +1,6 @@
 //! Pointer gestures and platform text input, including IME composition.
 
-use super::gutter::GutterLane;
+use super::gutter::{GutterLane, annotation_runs};
 use super::view::{FileHover, HoverTarget, LinkHover};
 use super::*;
 use crate::app::link_open::link_modifier;
@@ -77,6 +77,22 @@ impl EditorView {
             Some(GutterLane::Markers) => editor
                 .gutter_marker(line)
                 .and_then(|marker| Some((marker.command.clone()?, marker.source, marker.range))),
+            Some(GutterLane::Annotations) => {
+                self.suppress_drag_selection = true;
+                let row = self.row_at(editor, ev.position);
+                if let Some(command) = annotation_runs(editor, &(row..row + 1))
+                    .into_iter()
+                    .find_map(|(_, run)| run.command.clone())
+                {
+                    let native_window = window.window_handle();
+                    let focus = self.focus.downgrade();
+                    cx.defer(move |cx| {
+                        crate::app::product::run_line_action(native_window, focus, command, cx)
+                    });
+                    cx.stop_propagation();
+                }
+                return;
+            }
             Some(GutterLane::Bars) => self
                 .deletion_at(editor, ev.position)
                 .or_else(|| editor.gutter_bar(line))
@@ -671,6 +687,13 @@ impl EditorView {
                 editor.scroll_by(0., dx, max_x, cx);
             }
         });
+    }
+
+    /// The display row under the vertical position of `p`.
+    fn row_at(&self, editor: &Editor, p: Point<Pixels>) -> usize {
+        (f32::from(p.y - self.bounds.origin.y) / self.metrics.line_height + editor.scroll_top())
+            .floor()
+            .max(0.) as usize
     }
 
     /// Map a window-space point to a (line, byte_col) caret position using the

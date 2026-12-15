@@ -150,6 +150,7 @@ export const ONE_LIGHT: ThemeDefinition = {
     "text": fg,
     "text.accent": blue,
     "text.muted": "#696c77",
+    "gutter.annotation": "#696c77",
     "warning": yellow,
   },
   syntax: syntax({

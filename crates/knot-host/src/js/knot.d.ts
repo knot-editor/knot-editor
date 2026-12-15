@@ -859,6 +859,8 @@ declare module "knot" {
     readonly "editor.wordHighlight"?: string;
     /** Errors and failures. */
     readonly "error"?: string;
+    /** The text of the gutter's annotation lane, such as blame. */
+    readonly "gutter.annotation"?: string;
     /** Icons that choose no color. */
     readonly "icon"?: string;
     /** Informational markers. */

@@ -161,6 +161,7 @@ function catppuccin(name: string, appearance: "dark" | "light", p: Flavor): Them
       "text": dark ? p.subtext1 : p.text,
       "text.accent": p.blue,
       "text.muted": p.overlay1,
+      "gutter.annotation": p.overlay1,
       "warning": p.yellow,
     },
     syntax: syntax({

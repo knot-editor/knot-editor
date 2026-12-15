@@ -280,6 +280,18 @@ impl Element for EditorElement {
                 .map(|row| row_bounds(row..row + 1, 0., view.gutter.markers_width))
                 .collect::<Vec<_>>();
             markers.extend(
+                gutter::annotation_runs(editor, &rows)
+                    .into_iter()
+                    .filter(|(_, run)| run.command.is_some())
+                    .map(|(span, _)| {
+                        row_bounds(
+                            span,
+                            view.gutter.markers_width,
+                            view.gutter.annotations_end - view.gutter.markers_width,
+                        )
+                    }),
+            );
+            markers.extend(
                 gutter::bar_marks(editor, &rows)
                     .into_iter()
                     .filter(|(_, bar)| bar.command.is_some())
@@ -607,6 +619,24 @@ impl Element for EditorElement {
                         .iter()
                         .filter_map(|marker| {
                             Some((first_row(marker.line)?, theme.paint_color(&marker.key)))
+                        })
+                        .collect()
+                } else {
+                    Vec::new()
+                },
+                annotations: if show_gutter {
+                    gutter::annotation_runs(editor, &rows)
+                        .into_iter()
+                        .map(|(span, run)| AnnotationPaint {
+                            text_row: (!editor.wrap().is_hidden(run.lines.start))
+                                .then(|| editor.wrap().first_row(run.lines.start))
+                                .filter(|row| span.contains(row)),
+                            span,
+                            text: run.text.clone().into(),
+                            color: theme.paint_color(
+                                run.color.as_deref().unwrap_or(color::GUTTER_ANNOTATION),
+                            ),
+                            background: run.background.as_deref().map(|key| theme.paint_color(key)),
                         })
                         .collect()
                 } else {
@@ -1283,6 +1313,62 @@ impl Element for EditorElement {
                         };
                         window.paint_quad(fill(marker_bounds, *color));
                     }
+                    let lane = Bounds {
+                        origin: point(
+                            gutter_bounds.origin.x + px(gutter.layout.markers_width),
+                            gutter_bounds.origin.y,
+                        ),
+                        size: size(
+                            px(gutter.layout.annotations_end - gutter.layout.markers_width),
+                            gutter_bounds.size.height,
+                        ),
+                    };
+                    for run in &gutter.annotations {
+                        if let Some(background) = run.background {
+                            window.paint_quad(fill(
+                                Bounds {
+                                    origin: point(lane.origin.x, top(run.span.start)),
+                                    size: size(
+                                        lane.size.width,
+                                        line_height * run.span.len() as f32,
+                                    ),
+                                },
+                                background,
+                            ));
+                        }
+                    }
+                    window.with_content_mask(Some(ContentMask { bounds: lane }), |window| {
+                        for run in &gutter.annotations {
+                            let Some(row) = run.text_row else { continue };
+                            let text_run = TextRun {
+                                len: run.text.len(),
+                                font: base_font.clone(),
+                                color: run.color,
+                                background_color: None,
+                                underline: None,
+                                strikethrough: None,
+                            };
+                            let shaped = window.text_system().shape_line(
+                                run.text.clone(),
+                                font_size,
+                                &[text_run],
+                                None,
+                            );
+                            let origin = point(
+                                lane.origin.x
+                                    + px(gutter::ANNOTATION_PADDING / 2. * metrics.scale()),
+                                top(row),
+                            );
+                            let _ = shaped.paint(
+                                origin,
+                                line_height,
+                                TextAlign::Left,
+                                None,
+                                window,
+                                cx,
+                            );
+                        }
+                    });
                     let bar_x = gutter_bounds.origin.x
                         + px((gutter.layout.bars_start + 3. * metrics.scale()).max(0.));
                     for (span, color) in &gutter.bars {
@@ -1473,6 +1559,8 @@ pub(super) struct GutterPaint {
     folds: Vec<(usize, bool)>,
     /// The row and color of each visible marker.
     markers: Vec<(usize, Hsla)>,
+    /// The visible runs of the annotation lane.
+    annotations: Vec<AnnotationPaint>,
     /// The visible rows and color of each change bar.
     bars: Vec<(Range<usize>, Hsla)>,
     /// The row, whether it points below the row, and color of each visible
@@ -1481,6 +1569,17 @@ pub(super) struct GutterPaint {
     background: Hsla,
     number: Hsla,
     active_number: Hsla,
+}
+
+/// One visible annotation run of the gutter.
+pub(super) struct AnnotationPaint {
+    /// The visible rows the run fills.
+    span: Range<usize>,
+    /// The row that shows the text, if the run's first line is visible.
+    text_row: Option<usize>,
+    text: SharedString,
+    color: Hsla,
+    background: Option<Hsla>,
 }
 
 /// Theme colors copied out for one paint.

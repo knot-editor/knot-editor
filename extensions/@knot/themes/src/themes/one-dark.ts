@@ -150,6 +150,7 @@ export const ONE_DARK: ThemeDefinition = {
     "text": "#9da5b4",
     "text.accent": blue,
     "text.muted": "#6b717d",
+    "gutter.annotation": "#6b717d",
     "warning": yellow,
   },
   syntax: syntax({
