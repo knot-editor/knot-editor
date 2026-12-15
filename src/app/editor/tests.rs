@@ -5,8 +5,7 @@ use gpui::{
 };
 
 use super::{
-    Buffer, BufferModel, ContributionSource, Editor, EditorRenderingOptions, EditorView,
-    EditorViewState, Reveal,
+    Buffer, BufferModel, ContributionSource, Editor, EditorView, EditorViewState, Reveal,
     layout::{HighlightSpan, runs_for, shape_editor_line, x_for_index_dir},
 };
 use crate::app::convert::ThemePaint as _;
@@ -583,20 +582,34 @@ fn read_only_text_keeps_normal_selection_copy_and_scroll_behavior(cx: &mut TestA
     });
 }
 
+/// Set `editor.gutter` to false in the scope of the view `view`.
+fn hide_gutter_in(view: &str, cx: &mut TestAppContext) {
+    cx.update(|cx| {
+        let mut settings = crate::app::settings::ApplicationSettings::default();
+        settings
+            .0
+            .set(
+                crate::app::settings::EDITOR_GUTTER,
+                false.into(),
+                crate::app::settings::SettingsScope {
+                    view: Some(view.to_owned()),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        cx.set_global(settings);
+    });
+}
+
 #[gpui::test]
 fn views_share_model_state_and_keep_presentation_state_independent(cx: &mut TestAppContext) {
     let model = cx.new(|_| Buffer::new(BufferModel::from_text("one\ntwo\nthree")));
+    hide_gutter_in("embedded", cx);
     let first = cx.new(|cx| EditorView::new(model.clone(), cx));
     let second = cx.new(|cx| {
-        EditorView::new_with_options(
-            model.clone(),
-            1,
-            EditorRenderingOptions {
-                show_gutter: false,
-                framed: false,
-            },
-            cx,
-        )
+        let mut view = EditorView::new(model.clone(), cx);
+        view.set_settings_view(Some("embedded".into()), cx);
+        view
     });
 
     let views = (first.clone(), second.clone());
@@ -651,8 +664,8 @@ fn views_share_model_state_and_keep_presentation_state_independent(cx: &mut Test
         assert_eq!(first.scroll_top(), 1.);
         assert_eq!(second.scroll_top(), 2.);
         let (first, second) = (views.0.read(cx), views.1.read(cx));
-        assert!(first.rendering.show_gutter);
-        assert!(!second.rendering.show_gutter);
+        assert!(first.shows_gutter(cx));
+        assert!(!second.shows_gutter(cx));
         assert_ne!(first.focus, second.focus);
     });
 }
@@ -1014,18 +1027,15 @@ fn text_decorations_color_the_characters_in_their_font_face(cx: &mut TestAppCont
 
 #[gpui::test]
 fn the_gutter_reserves_its_lanes_beside_the_text(cx: &mut TestAppContext) {
+    hide_gutter_in("embedded", cx);
     for show_gutter in [true, false] {
         let model = cx.new(|_| Buffer::new(BufferModel::from_text("abc")));
         let (editor, cx) = cx.add_window_view(|_, cx| {
-            EditorView::new_with_options(
-                model,
-                0,
-                EditorRenderingOptions {
-                    show_gutter,
-                    framed: false,
-                },
-                cx,
-            )
+            let mut view = EditorView::new(model, cx);
+            if !show_gutter {
+                view.set_settings_view(Some("embedded".into()), cx);
+            }
+            view
         });
         cx.refresh().unwrap();
         cx.update(|window, cx| {

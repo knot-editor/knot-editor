@@ -30,7 +30,7 @@ await commands.register("lines.open", async () => {
   await view.open({
     title: "Results",
     preview: true,
-    layout: { type: "column", children: [{ type: "editor", buffer, gutter: false }] },
+    layout: { type: "column", children: [{ type: "editor", buffer }] },
   });
 });
 await commands.register("lines.clear", async () => {

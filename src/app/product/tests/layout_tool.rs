@@ -8,7 +8,7 @@ use crate::app::layout_view::LayoutView;
 use knot_protocol::ExtensionKey;
 
 const SOURCE: &str = r#"
-import { buffers, commands, windows, workbench } from "knot";
+import { buffers, commands, settings, windows, workbench } from "knot";
 const check = (condition, message) => { if (!condition) throw new Error(message); };
 const rejected = async (operation, message) => {
   try { await operation(); } catch (error) {
@@ -29,6 +29,8 @@ const tool = await workbench.registerView({
   id: "layout.tool", title: "Layout", content: { kind: "layout" },
   placement: { location: "rightTop" },
 });
+await settings.set("editor.gutter", false, { view: "layout.tool" });
+await settings.set("editor.rulers", [72], { view: "layout.tool" });
 const plain = await workbench.registerView({
   id: "layout.plain", title: "Plain",
   content: { kind: "tree", provider: { getChildren: () => [] } },
@@ -38,9 +40,8 @@ let message;
 let clicks = [];
 const layoutOf = (checked, placeholder) => ({ type: "column", children: [
   { type: "tree", key: "files", view: files },
-  { type: "editor", key: "message", buffer: message, placeholder, gutter: placeholder === "Message",
+  { type: "editor", key: "message", buffer: message, placeholder,
     frame: placeholder !== "Message",
-    rulers: placeholder === "Message" ? [72] : undefined,
     size: { pixels: 96 }, resize: "layout-message" },
   { type: "controls", items: [
     { type: "checkbox", label: "Amend", checked, command: "layout.click", arguments: "amend" },
@@ -293,7 +294,7 @@ fn shows_gutter(window: &Entity<KnotWindow>, cx: &TestAppContext) -> bool {
             .editor()
             .unwrap()
             .read(cx)
-            .shows_gutter()
+            .shows_gutter(cx)
     })
 }
 
@@ -338,7 +339,7 @@ fn a_layout_tool_window_is_empty_until_updated_and_then_hosts_its_views(cx: &mut
     run(&window, native_window, "layout.show", cx);
     assert_eq!(leaf_ids(&window, cx).len(), 2);
     assert_eq!(placeholder(&window, cx).as_deref(), Some("Message"));
-    assert!(shows_gutter(&window, cx));
+    assert!(!shows_gutter(&window, cx));
     assert!(!framed(&window, cx));
     assert_eq!(ruler_columns(&window, cx), [72]);
     let view = tool(&window, cx);
@@ -362,7 +363,7 @@ fn an_update_keeps_the_views_of_keyed_members_and_changes_the_rest(cx: &mut Test
     assert_eq!(placeholder(&window, cx).as_deref(), Some("Changed"));
     assert!(!shows_gutter(&window, cx));
     assert!(framed(&window, cx));
-    assert!(ruler_columns(&window, cx).is_empty());
+    assert_eq!(ruler_columns(&window, cx), [72]);
     // A toolbar left out of an update stays; `[]` removes it.
     let view = tool(&window, cx);
     cx.read(|cx| assert_eq!(view.read(cx).toolbar().len(), 1));

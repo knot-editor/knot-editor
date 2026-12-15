@@ -51,14 +51,14 @@ await commands.register("center.lines", async () => {
     lineActions: [null, { name: "center.hit", arguments: { id: 1 } }, "center.hit"],
   });
   await start.update({
-    layout: { type: "column", children: [{ type: "editor", key: "lines", buffer, gutter: false }] },
+    layout: { type: "column", children: [{ type: "editor", key: "lines", buffer }] },
   });
 });
 const fitColumn = async (dividers) => {
   const editor = async (key, text) => {
     const buffer = await buffers.create({ readOnly: true });
     await buffer.setText(text);
-    return { type: "editor", key, buffer, gutter: false, size: "fit" };
+    return { type: "editor", key, buffer, size: "fit" };
   };
   await start.update({
     layout: {

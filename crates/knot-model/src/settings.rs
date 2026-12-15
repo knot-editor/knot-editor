@@ -54,6 +54,8 @@ pub const EDITOR_SCROLL_BEYOND_LAST_LINE: &str = "editor.scrollBeyondLastLine";
 pub const EDITOR_LINE_NUMBERS: &str = "editor.lineNumbers";
 /// Which spaces and tabs editors mark: `none`, `selection`, `trailing`, or `all`.
 pub const EDITOR_RENDER_WHITESPACE: &str = "editor.renderWhitespace";
+/// Whether an editor a package embeds in its view shows a gutter.
+pub const EDITOR_GUTTER: &str = "editor.gutter";
 /// Whether the editor gutter has a fold lane.
 pub const EDITOR_FOLDING: &str = "editor.folding";
 /// How many lines revealing above or below a hidden fold shows.
@@ -426,6 +428,12 @@ fn native_definitions() -> Vec<SettingDefinition> {
             "trailing",
             "Which spaces and tabs editors mark with dots and arrows: \"none\", \"selection\", \"trailing\" (plus the selection), or \"all\"",
         ),
+        SettingDefinition {
+            key: EDITOR_GUTTER.into(),
+            value_type: SettingType::Boolean,
+            default: true.into(),
+            description: "Show the gutter in editors that packages embed in their views; documents always show theirs".into(),
+        },
         SettingDefinition {
             key: EDITOR_FOLDING.into(),
             value_type: SettingType::Boolean,

@@ -1824,9 +1824,8 @@ mod documents {
                 buffer: buffer.clone(),
                 document: Some(document),
                 placeholder: None,
-                gutter: true,
+                view: None,
                 frame: false,
-                rulers: None,
                 follow: false,
             },
         };
@@ -2015,9 +2014,8 @@ mod documents {
                             buffer,
                             document: Some(document),
                             placeholder: None,
-                            gutter: true,
+                            view: None,
                             frame: false,
-                            rulers: None,
                             follow: false,
                         },
                     }

@@ -248,6 +248,12 @@ pub(crate) fn editor_rulers(context: &SettingsScope, cx: &App) -> Vec<usize> {
     .expect("editor.rulers is a native integer-list setting")
 }
 
+/// Whether an editor a package embeds in the view of `context` shows its gutter.
+pub(crate) fn editor_gutter(context: &SettingsScope, cx: &App) -> bool {
+    resolve(EDITOR_GUTTER, context, cx, Value::as_bool)
+        .expect("editor.gutter is a native boolean setting")
+}
+
 /// Whether an editor in `context` scrolls past its last line.
 pub(crate) fn editor_scroll_beyond_last_line(context: &SettingsScope, cx: &App) -> bool {
     resolve(EDITOR_SCROLL_BEYOND_LAST_LINE, context, cx, Value::as_bool)

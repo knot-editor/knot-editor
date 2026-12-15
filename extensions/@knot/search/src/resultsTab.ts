@@ -3,7 +3,7 @@
 // again, as Refresh does. A click on a line, or Enter on it, opens its match,
 // found again when the file changed since; Next and Previous Result step
 // through the matches of the tab used last, from anywhere.
-import { buffers, commands, documents, files, windows, workbench } from "knot";
+import { buffers, commands, documents, files, settings, windows, workbench } from "knot";
 import type {
   CommandContext,
   CompositeInstance,
@@ -219,7 +219,7 @@ export async function openResults(
       target: window,
       title: titleOf(search),
       icon: "search.tab",
-      layout: { type: "column", children: [{ type: "editor", buffer, gutter: false }] },
+      layout: { type: "column", children: [{ type: "editor", buffer }] },
     });
   } catch (error) {
     await buffer[Symbol.asyncDispose]();
@@ -299,6 +299,7 @@ export async function startResults() {
   tabs.clear();
   last = null;
   registration = await workbench.registerComposite({ id: "search.results" });
+  await settings.set("editor.gutter", false, { view: "search.results" });
   await commands.register(
     "search.open-result",
     async (context) => {

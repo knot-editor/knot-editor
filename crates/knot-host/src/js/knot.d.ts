@@ -522,6 +522,10 @@ declare module "knot" {
     "editor.softWrap": boolean;
     /** Columns where editors draw a vertical guide behind the text. */
     "editor.rulers": readonly number[];
+    /** Whether an editor member of a package's view shows its gutter of line
+     * numbers and markers, resolved in the scope of the view that holds it.
+     * Documents always show theirs. Native default true. */
+    "editor.gutter": boolean;
     /** Whether editor views scroll until the last row is the first visible
      * one, rather than stopping with it at the bottom edge. Native default
      * true. */
@@ -2378,6 +2382,9 @@ declare module "knot" {
      * member, a column the sum of its members, plus the toolbar. A member's
      * `size.pixels` in the popover are logical pixels as well. */
     readonly width?: "editor" | { readonly pixels: number };
+    /** The view ID whose settings scope the popover's editors resolve in;
+     * see `CompositeEditor`. */
+    readonly view?: string;
     /** Whether the popover's focused member (the first, or the one marked
      * `focused`) takes focus when the popover opens, instead of the editor
      * keeping it. Default false. While the popover is open the editor holds
@@ -2408,6 +2415,9 @@ declare module "knot" {
      * it below the last line. The zone follows edits as block rows do: a zone
      * whose line is deleted moves to the start of the edit. */
     readonly line: number;
+    /** The view ID whose settings scope the zone's editors resolve in; see
+     * `CompositeEditor`. */
+    readonly view?: string;
     /** Whether the zone's focused member (the first, or the one marked
      * `focused`) takes focus when the zone opens, instead of the editor
      * keeping it. Default false. */
@@ -3931,13 +3941,9 @@ declare module "knot" {
     readonly type: "editor";
     /** Muted text shown while the buffer is empty. */
     readonly placeholder?: string;
-    /** Columns where the editor draws a vertical guide behind the text, in
-     * place of the `editor.rulers` setting. */
-    readonly rulers?: readonly number[];
-    /** Whether the editor shows its gutter of line numbers and markers, and
-     * highlights the current line. Defaults to true; false suits a small
-     * input such as a message. */
-    readonly gutter?: boolean;
+    /** The editor resolves its settings (`editor.rulers`, `editor.gutter`,
+     * `editor.renderWhitespace`) in the scope of the view that holds it: a
+     * package writes them with `settings.set(key, value, { view })`. */
     /** Draws the editor as a text field: inset from the edges of its place,
      * in a rounded border that shows focus. Defaults to false. */
     readonly frame?: boolean;

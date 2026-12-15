@@ -94,9 +94,6 @@ pub struct EditorView {
     pub(super) file_hover: Option<FileHover>,
     /// Muted text shown while the buffer is empty.
     pub(super) placeholder: Option<SharedString>,
-    /// The columns of the vertical guides this view sets for itself, which
-    /// replace `editor.rulers`.
-    pub(super) rulers: Option<Vec<usize>>,
     /// Whether the view shows the end of the text after each change of it.
     pub(super) follow: bool,
     /// What opens a URL; tests replace it.
@@ -134,16 +131,6 @@ impl EditorView {
             EDITOR_KEY_CONTEXT,
             cx,
         )
-    }
-
-    #[cfg(test)]
-    pub(crate) fn new_with_options(
-        model: Entity<Buffer>,
-        element_id: usize,
-        rendering: EditorRenderingOptions,
-        cx: &mut Context<Self>,
-    ) -> Self {
-        Self::with_rendering(model, element_id, rendering, EDITOR_KEY_CONTEXT, cx)
     }
 
     fn with_rendering(
@@ -210,7 +197,6 @@ impl EditorView {
             link_hover: None,
             file_hover: None,
             placeholder: None,
-            rulers: None,
             follow: false,
             open_link: crate::app::link_open::browser_opener(),
             open_files: Rc::new(crate::app::product::KnotWindow::open_editor_files),
@@ -249,12 +235,12 @@ impl EditorView {
         }
     }
 
-    /// Draw vertical guides at `rulers` instead of the `editor.rulers` setting.
-    pub(crate) fn set_rulers(&mut self, rulers: Option<Vec<usize>>, cx: &mut Context<Self>) {
-        if self.rulers != rulers {
-            self.rulers = rulers;
-            cx.notify();
-        }
+    /// Resolve the settings of the editor in the scope of the contributed
+    /// view `view` that holds it.
+    pub(crate) fn set_settings_view(&mut self, view: Option<String>, cx: &mut Context<Self>) {
+        self.editor
+            .update(cx, |editor, cx| editor.set_settings_view(view, cx));
+        cx.notify();
     }
 
     /// Show the end of the text after each change of it.
@@ -271,10 +257,8 @@ impl EditorView {
 
     /// The columns of the guides the view draws.
     pub(crate) fn ruler_columns(&self, cx: &App) -> Vec<usize> {
-        self.rulers.clone().unwrap_or_else(|| {
-            let scope = self.editor.read(cx).settings_scope(self.model.read(cx), cx);
-            settings::editor_rulers(&scope, cx)
-        })
+        let scope = self.editor.read(cx).settings_scope(self.model.read(cx), cx);
+        settings::editor_rulers(&scope, cx)
     }
 
     /// Which whitespace the view marks.
@@ -294,12 +278,11 @@ impl EditorView {
         self.placeholder.as_deref()
     }
 
-    #[cfg(test)]
-    pub(crate) fn shows_gutter(&self) -> bool {
-        self.rendering.show_gutter
+    /// Whether the view shows its gutter of markers and line numbers.
+    pub(crate) fn shows_gutter(&self, cx: &App) -> bool {
+        self.editor.read(cx).shows_gutter(cx)
     }
 
-    /// Show or hide the gutter of markers and line numbers.
     /// Whether the view is as tall as its text, which stops scrolling at the
     /// last line.
     pub(crate) fn set_fits_text(&mut self, fits: bool, cx: &mut Context<Self>) {
@@ -307,13 +290,6 @@ impl EditorView {
             editor.set_fits_text(fits);
             cx.notify();
         });
-    }
-
-    pub(crate) fn set_show_gutter(&mut self, show: bool, cx: &mut Context<Self>) {
-        if self.rendering.show_gutter != show {
-            self.rendering.show_gutter = show;
-            cx.notify();
-        }
     }
 
     pub(crate) fn set_framed(&mut self, framed: bool, cx: &mut Context<Self>) {

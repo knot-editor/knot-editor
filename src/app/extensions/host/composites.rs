@@ -125,15 +125,9 @@ enum ContentWire {
         /// Muted text shown while the buffer is empty.
         #[serde(default)]
         placeholder: Option<String>,
-        /// Whether the editor shows its gutter; true when absent.
-        #[serde(default)]
-        gutter: Option<bool>,
         /// Whether the editor draws as a text field.
         #[serde(default)]
         frame: bool,
-        /// Columns of vertical guides; the setting's when absent.
-        #[serde(default)]
-        rulers: Option<Vec<usize>>,
         /// Whether the editor shows the end of its text after each change.
         #[serde(default)]
         follow: bool,
@@ -400,6 +394,9 @@ impl LayoutWire {
 #[derive(Clone, Debug, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(crate) struct PopoverOptions {
+    /// The view ID whose settings the layout's editors resolve in.
+    #[serde(default)]
+    pub view: Option<String>,
     #[serde(default)]
     pub width: PopoverWidth,
     #[serde(default)]
@@ -411,6 +408,9 @@ pub(crate) struct PopoverOptions {
 #[derive(Clone, Debug, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(crate) struct ZoneOptions {
+    /// The view ID whose settings the layout's editors resolve in.
+    #[serde(default)]
+    pub view: Option<String>,
     #[serde(default)]
     pub focus: bool,
     #[serde(default)]
@@ -477,6 +477,7 @@ impl ProductExtensionHost {
     pub(super) fn composite_spec(
         &self,
         owner: ExtensionKey,
+        scope: Option<&str>,
         layout: LayoutWire,
         cx: &App,
     ) -> Result<GroupSpec, OpenError> {
@@ -484,9 +485,7 @@ impl ProductExtensionHost {
             ContentWire::Editor {
                 buffer: Some(buffer),
                 placeholder,
-                gutter,
                 frame,
-                rulers,
                 follow,
                 ..
             } => self
@@ -497,18 +496,15 @@ impl ProductExtensionHost {
                     buffer: state.model.clone(),
                     document: None,
                     placeholder: placeholder.clone(),
-                    gutter: gutter.unwrap_or(true),
+                    view: scope.map(str::to_owned),
                     frame: *frame,
-                    rulers: rulers.clone(),
                     follow: *follow,
                 })
                 .ok_or(OpenError::BufferClosed),
             ContentWire::Editor {
                 document: Some(identity),
                 placeholder,
-                gutter,
                 frame,
-                rulers,
                 follow,
                 ..
             } => product::operations::document_model(identity, cx).map(|(document, buffer)| {
@@ -516,9 +512,8 @@ impl ProductExtensionHost {
                     buffer,
                     document: Some(document),
                     placeholder: placeholder.clone(),
-                    gutter: gutter.unwrap_or(true),
+                    view: scope.map(str::to_owned),
                     frame: *frame,
-                    rulers: rulers.clone(),
                     follow: *follow,
                 }
             }),
@@ -562,7 +557,7 @@ impl ProductExtensionHost {
         if self.composite_kinds.get(&kind) != Some(&owner) {
             return Err(AccessError::InvalidTarget.into());
         }
-        let layout = self.composite_spec(owner, layout, &*cx)?;
+        let layout = self.composite_spec(owner, Some(&kind), layout, &*cx)?;
         if !layout.places_web_views(None, cx) {
             return Err(OpenError::WebViewInUse);
         }
@@ -613,7 +608,7 @@ impl ProductExtensionHost {
         Ok(PopoverContentSpec {
             spec,
             toolbar: options.toolbar,
-            layout: self.composite_spec(owner, layout, cx)?,
+            layout: self.composite_spec(owner, options.view.as_deref(), layout, cx)?,
         })
     }
 
@@ -634,7 +629,7 @@ impl ProductExtensionHost {
                 gutter: options.gutter,
             },
             toolbar: options.toolbar,
-            layout: self.composite_spec(owner, layout, cx)?,
+            layout: self.composite_spec(owner, options.view.as_deref(), layout, cx)?,
         })
     }
 
@@ -699,9 +694,15 @@ impl ProductExtensionHost {
         layout: Option<LayoutWire>,
         cx: &mut Context<Self>,
     ) -> Result<(), OpenError> {
+        let kind = self
+            .owned_composites
+            .get(&owner)
+            .and_then(|owned| owned.iter().find(|instance| &instance.target == target))
+            .map(|instance| instance.kind.clone())
+            .ok_or(AccessError::InvalidTarget)?;
         let target = self.current_composite_target(owner, target, cx)?;
         let layout = layout
-            .map(|layout| self.composite_spec(owner, layout, &*cx))
+            .map(|layout| self.composite_spec(owner, Some(&kind), layout, &*cx))
             .transpose()?;
         let (window, hosted) =
             product::operations::update_composite(&target, tab.tab()?, layout, cx)?;

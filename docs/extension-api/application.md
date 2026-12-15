@@ -166,7 +166,7 @@ await results.setText("src/main.rs\n  3: let x = 1;\n", {
   lineActions: [null, { name: "example.open", arguments: { file: "src/main.rs", line: 3 } }],
 });
 await kind.open({ title: "Results", preview: true,
-  layout: { type: "column", children: [{ type: "editor", buffer: results, gutter: false }] } });
+  layout: { type: "column", children: [{ type: "editor", buffer: results }] } });
 ```
 
 ## Compare texts

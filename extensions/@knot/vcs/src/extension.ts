@@ -6,7 +6,7 @@
 // document is saved. File status is pulled for every known repository and
 // painted on resources (status.ts), and each window shows the current ref
 // (ref.ts).
-import { buffers, commands, diff, documents, icons, keymaps, platform, windows, workbench } from "knot";
+import { buffers, commands, diff, documents, icons, keymaps, platform, settings, windows, workbench } from "knot";
 import type {
   Buffer,
   CommandContext,
@@ -40,6 +40,8 @@ const ATTEMPTS = 5;
 
 /** The zone ID of the hunk popup. */
 const POPUP = "vcs.hunk";
+/** The view scope of the baseline peek's editor. */
+const PEEK_VIEW = "vcs.baselinePeek";
 
 export const DISCARD_FILE = "vcs.discardFile";
 export const STAGE_FILE = "vcs.stageFile";
@@ -180,6 +182,7 @@ export async function start(): Promise<Disposable> {
     },
   });
 
+  await settings.set("editor.gutter", false, { view: PEEK_VIEW });
   const output = await createOutput();
   const fileDiffs = createFileDiffs({
     snapshot: (repository) => statuses.snapshot(repository),
@@ -590,13 +593,14 @@ export async function start(): Promise<Disposable> {
       follow.popup = popup;
       // Above the hunk's first current line, which a removal leaves as the line that followed it, or below the last.
       await editor.openZone(POPUP, {
+        view: PEEK_VIEW,
         line: Math.min(hunk.new.start, count),
         // An insertion has its own bar beside the lines.
         ...(text === "" ? {} : { gutter: colorOf(hunk, staged) }),
         toolbar: await toolbarOf(follow, hunk, staged, { copy: text !== "", compare: true }),
         layout: {
           type: "column",
-          children: text === "" ? [] : [{ type: "editor", buffer: baseline, key: "baseline", gutter: false }],
+          children: text === "" ? [] : [{ type: "editor", buffer: baseline, key: "baseline" }],
         },
       });
       if (previous !== null) await disposePopup(previous, previous.editor === editor);

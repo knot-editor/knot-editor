@@ -65,7 +65,8 @@ export async function createOutput(): Promise<Output> {
     content: { kind: "layout" },
     placement: { location: "bottomRight", visible: false },
   });
-  await view.update({ layout: { type: "column", children: [{ type: "editor", buffer, gutter: false, follow: true }] } });
+  await settings.set("editor.gutter", false, { view: OUTPUT_VIEW });
+  await view.update({ layout: { type: "column", children: [{ type: "editor", buffer, follow: true }] } });
   const command = await commands.register(
     SHOW_OUTPUT,
     ({ target }) => view.focus(target.windowTarget),

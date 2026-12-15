@@ -3,7 +3,7 @@
 // options as checkboxes, and a Commit button, for the repository the window's
 // last chosen file or the header's dropdown picked (or its first). Each
 // repository has one draft, a persisted buffer cleared by a commit.
-import { buffers, commands, history, homeUri, icons, keymaps, platform, windows, workbench } from "knot";
+import { buffers, commands, history, homeUri, icons, keymaps, platform, settings, windows, workbench } from "knot";
 import type {
   CommandContext,
   CompositeGroup,
@@ -235,9 +235,7 @@ export async function createPanel(deps: PanelDeps): Promise<Panel> {
               size: { pixels: 96 },
               resize: "commit-message",
               focused: true,
-              gutter: false,
               frame: true,
-              rulers: [72],
             },
             {
               type: "controls",
@@ -449,6 +447,8 @@ export async function createPanel(deps: PanelDeps): Promise<Panel> {
     content: { kind: "layout" },
     placement: { location: "leftTop", order: 1 },
   });
+  await settings.set("editor.gutter", false, { view: VIEW_ID });
+  await settings.set("editor.rulers", [72], { view: VIEW_ID });
   const registrations: Disposable[] = [
     view,
     await commands.register(COMMIT, commit, {

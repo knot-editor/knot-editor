@@ -677,14 +677,22 @@ impl ProductExtensionHost {
         // window.
         if let Some(layout) = &layout
             && self
-                .composite_spec(owner, layout.clone(), &*cx)?
+                .composite_spec(owner, Some(&kind), layout.clone(), &*cx)?
                 .has_web_views()
             && window.is_none()
         {
             return Err(handlers::AccessError::InvalidTarget.into());
         }
         for (window, view) in views {
-            self.push_layout(owner, &window, &view, layout.as_ref(), toolbar.clone(), cx)?;
+            self.push_layout(
+                owner,
+                &kind,
+                &window,
+                &view,
+                layout.as_ref(),
+                toolbar.clone(),
+                cx,
+            )?;
         }
         if window.is_none() {
             self.semantics.retain_layout(registration, layout, toolbar);
@@ -704,6 +712,7 @@ impl ProductExtensionHost {
         for (window, view) in self.semantics.live_layout_views(kind, Some(window)) {
             let _ = self.push_layout(
                 owner,
+                kind,
                 &window,
                 &view,
                 retained.layout.as_ref(),
@@ -715,9 +724,11 @@ impl ProductExtensionHost {
 
     /// Replace what one layout view shows, and bind the contributed views its
     /// new layout added.
+    #[allow(clippy::too_many_arguments)]
     fn push_layout(
         &mut self,
         owner: ExtensionKey,
+        kind: &str,
         window: &str,
         view: &Entity<crate::app::layout_view::LayoutView>,
         layout: Option<&composites::LayoutWire>,
@@ -725,7 +736,7 @@ impl ProductExtensionHost {
         cx: &mut Context<Self>,
     ) -> Result<(), handlers::LayoutViewError> {
         let spec = layout
-            .map(|layout| self.composite_spec(owner, layout.clone(), &*cx))
+            .map(|layout| self.composite_spec(owner, Some(kind), layout.clone(), &*cx))
             .transpose()?;
         if spec
             .as_ref()

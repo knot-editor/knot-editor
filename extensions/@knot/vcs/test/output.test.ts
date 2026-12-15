@@ -58,6 +58,7 @@ test("the output is a hidden tool window of a following editor on a read-only bu
   assert.equal(layout.children.length, 1);
   assert.equal(layout.children[0].type, "editor");
   assert.equal(layout.children[0].follow, true);
+  assert.equal(host.writtenSetting("editor.gutter", { view: "vcs.output" }), false);
   assert.equal(await shown(), "");
 });
 

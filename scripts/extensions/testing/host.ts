@@ -2754,6 +2754,12 @@ async function notifySetting(key: string) {
   }
 }
 
+/** The value a package wrote for exactly `key` in `scope`, defined or not; undefined when none. */
+export function writtenSetting(key: string, scope: Knot.SettingsScope = {}): Knot.JsonValue | undefined {
+  const facts = settingScope(scope);
+  return state.settingValues.find((entry) => entry.key === key && sameScope(entry, facts))?.value;
+}
+
 /** The definitions packages made, keyed by setting key. */
 export function settingDefinitions(): ReadonlyMap<string, Knot.SettingDefinition> {
   return state.settingDefinitions;

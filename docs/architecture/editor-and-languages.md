@@ -219,8 +219,7 @@ numbers count from the caret's line, which shows its absolute number, and the
 caret line's number paints in `editor.lineNumber.active`. As VS Code's default
 does, the caret's line paints `editor.lineHighlight` across the text area
 while nothing is selected, focused or not. A view draws a one-pixel
-`editor.ruler` guide behind the text at each column of its own rulers or, when
-it sets none, of `editor.rulers`; a column is measured in monospace cells from
+`editor.ruler` guide behind the text at each column of `editor.rulers`; a column is measured in monospace cells from
 the text area's left edge, so it follows zoom and horizontal scroll and ignores
 wrapping. Each lane handles its own pointer:
 a number click selects its line with the line break, shift-click extends from
@@ -238,8 +237,8 @@ the pointer is over the gutter, or always when `editor.showFoldingControls` is
 for the view's scope, turns the lane off. The lane asks only for the lines in
 view, which query just the layers reaching them, so painting costs the same
 in any file size. Documents always
-have the gutter, while an extension editor member shows it unless its layout
-says `gutter: false`.
+have the gutter, while an extension editor member shows it unless `editor.gutter` is false
+in the scope of the view that holds it.
 A view without a gutter and a terminal leave a small inset before the text.
 Editors and terminals draw a thin overlay scrollbar at the right edge that
 shows while the content moves and fades out shortly after.

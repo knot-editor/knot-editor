@@ -1133,7 +1133,10 @@ function editorFor(authority: Native) {
     async openPopover(id: unknown, popover: unknown) {
       expectRecord(popover, "popover must be an object");
       const [start, end] = popoverAnchor(popover.anchor);
-      const { width, toolbar, focus } = popover;
+      const { width, toolbar, focus, view } = popover;
+      if (view !== undefined && (typeof view !== "string" || view === "")) {
+        throw new TypeError("popover view must be a view ID");
+      }
       if (focus !== undefined && typeof focus !== "boolean") throw new TypeError("popover focus must be a boolean");
       if (width !== undefined && width !== "editor") {
         const given = isObject(width) ? width : {};
@@ -1143,6 +1146,7 @@ function editorFor(authority: Native) {
         }
       }
       const options = JSON.stringify({
+        ...(view === undefined ? {} : { view }),
         ...(width === undefined ? {} : { width }),
         ...(focus === undefined ? {} : { focus }),
         toolbar: JSON.parse(toolbar === undefined ? "[]" : compositeToolbar(toolbar)),
@@ -1154,7 +1158,10 @@ function editorFor(authority: Native) {
     },
     async openZone(id: unknown, zone: unknown) {
       expectRecord(zone, "zone must be an object");
-      const { line, toolbar, focus, gutter } = zone;
+      const { line, toolbar, focus, gutter, view } = zone;
+      if (view !== undefined && (typeof view !== "string" || view === "")) {
+        throw new TypeError("zone view must be a view ID");
+      }
       if (typeof line !== "number" || !Number.isSafeInteger(line) || line < 0) {
         throw new TypeError("a zone line must be a non-negative safe integer");
       }
@@ -1163,6 +1170,7 @@ function editorFor(authority: Native) {
         throw new TypeError("zone gutter must be a color key");
       }
       const options = JSON.stringify({
+        ...(view === undefined ? {} : { view }),
         ...(focus === undefined ? {} : { focus }),
         ...(gutter === undefined ? {} : { gutter }),
         toolbar: JSON.parse(toolbar === undefined ? "[]" : compositeToolbar(toolbar)),
@@ -3023,11 +3031,6 @@ function compositeLayout(node: unknown, root: boolean, inTabs: boolean, seen: Co
     if (type !== "editor") throw new TypeError("only a composite editor has a placeholder");
     wire.placeholder = string(given.placeholder, "composite placeholder must be text");
   }
-  if (given.gutter !== undefined) {
-    if (type !== "editor") throw new TypeError("only a composite editor has a gutter");
-    if (typeof given.gutter !== "boolean") throw new TypeError("composite gutter must be a boolean");
-    wire.gutter = given.gutter;
-  }
   if (given.frame !== undefined) {
     if (type !== "editor") throw new TypeError("only a composite editor has a frame");
     if (typeof given.frame !== "boolean") throw new TypeError("composite frame must be a boolean");
@@ -3037,13 +3040,6 @@ function compositeLayout(node: unknown, root: boolean, inTabs: boolean, seen: Co
     if (type !== "editor") throw new TypeError("only a composite editor follows");
     if (typeof given.follow !== "boolean") throw new TypeError("composite follow must be a boolean");
     wire.follow = given.follow;
-  }
-  if (given.rulers !== undefined) {
-    if (type !== "editor") throw new TypeError("only a composite editor has rulers");
-    if (!Array.isArray(given.rulers) || !given.rulers.every((column) => Number.isInteger(column) && column > 0)) {
-      throw new TypeError("composite rulers are positive column numbers");
-    }
-    wire.rulers = given.rulers;
   }
   if (type === "connector") {
     Object.assign(wire, compositeConnector(given, seen));

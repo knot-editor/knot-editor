@@ -33,8 +33,9 @@ values take effect.
 | `editor.autoClosingBrackets` | boolean | `true` | Any | native | Insert the closer of a typed bracket or quote where the language allows, and step over or delete it with the opener. |
 | `editor.autoSurround` | boolean | `true` | Any | native | Wrap the selection when typing an opening bracket or quote over it. |
 | `editor.softWrap` | boolean | `false` | Any; Toggle Soft Wrap writes document scope; `language-markdown` sets `{ language: "markdown" }` | native | Wrap long lines at the viewport width. |
-| `editor.rulers` | integers | `[]` | Any | native | Columns where editors draw a vertical guide behind the text; a layout editor member's `rulers` replace it. |
+| `editor.rulers` | integers | `[]` | Any | native | Columns where editors draw a vertical guide behind the text. |
 | `editor.scrollBeyondLastLine` | boolean | `true` | Any | native | Scroll until the last line is the first one visible; off stops with the last line at the bottom edge. |
+| `editor.gutter` | boolean | `true` | Any | native | Show the gutter in editors that packages embed in their views; scope it to the view. Documents always show theirs. |
 | `editor.lineNumbers` | string: `on`, `off`, `relative` | `"on"` | Any; other text means `on` | native | Line numbers in the editor gutter; `relative` numbers lines by distance from the cursor. |
 | `editor.renderWhitespace` | string: `none`, `selection`, `trailing`, `all` | `"trailing"` | Any; other text means `none` | native | Marks spaces as dots and tabs as arrows: `selection` inside the selection, `trailing` also at line ends, `all` everywhere. |
 | `editor.folding` | boolean | `true` | Any | native | Show the fold lane in the editor gutter. |

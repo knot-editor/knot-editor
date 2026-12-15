@@ -1,6 +1,6 @@
 // The `:marks` listing: Vim's table of marks as the text of a read-only tab,
 // where each row jumps to its mark.
-import { buffers, commands, icons, windows, workbench } from "knot";
+import { buffers, commands, icons, settings, windows, workbench } from "knot";
 import { utf8Length } from "./text.js";
 import type { CompositeInstance, CompositeRegistration, ContributionCommand, DocumentId, EditorContribution, ViewNodeInfo, WindowTarget } from "knot";
 
@@ -72,6 +72,7 @@ export async function startMarksTab() {
   shown = null;
   await icons.define("vim.marks", { lucide: "bookmark" });
   registration = await workbench.registerComposite({ id: "vim.marks" });
+  await settings.set("editor.gutter", false, { view: "vim.marks" });
 }
 
 /** Opens the listing in a tab of `window`, replacing the one `:marks` opened
@@ -90,7 +91,7 @@ export async function showMarks(window: WindowTarget, { text, actions, contribut
       target: window,
       title: "Marks",
       icon: "vim.marks",
-      layout: { type: "column", children: [{ type: "editor", buffer, gutter: false }] },
+      layout: { type: "column", children: [{ type: "editor", buffer }] },
     });
     shown = { composite, buffer };
     const editor = await editorOf(composite);

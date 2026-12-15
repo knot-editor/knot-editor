@@ -46,13 +46,17 @@ checkpoint 5), and changing the settings scope model.
 
 ## Checkpoints
 
-### 1. Editor member options as settings
+### 1. 🚧 Editor member options as settings
 
 Deliver `editor.gutter`, drop `gutter` and `rulers` from `CompositeEditor`,
 resolve extension editor members in their view's scope, and migrate every use
 (vim marks, search results, the Version Control output, the commit message,
 the baseline peek). Docs: `editor-and-languages.md` gutter and rulers
 paragraphs, `knot.d.ts`.
+
+**Decision:** the baseline peek (a zone) has no view ID, so `openZone` and
+`openPopover` take an optional `view` that scopes their editors; vcs uses
+`vcs.baselinePeek`.
 
 **Implementation context:** `src/app/view_layout.rs:790-816` calls
 `set_show_gutter` and `set_rulers`; replace with scope resolution in

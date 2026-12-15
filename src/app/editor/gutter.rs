@@ -145,7 +145,7 @@ pub(super) fn bar_marks<'a>(
 impl EditorView {
     /// Lay the gutter out for the current settings, line count, and font.
     pub(super) fn update_gutter_layout(&mut self, window: &Window, cx: &App) {
-        if !self.rendering.show_gutter {
+        if !self.shows_gutter(cx) {
             self.gutter = GutterLayout {
                 width: if self.rendering.framed {
                     crate::app::design_system::chrome::FRAMED_TEXT_INSET
@@ -200,7 +200,7 @@ impl EditorView {
     /// of the marker lane cover their line's first row; bars and wedges
     /// cover the rows they paint on.
     pub(super) fn gutter_hover_cells(&self, cx: &App) -> Vec<(Bounds<Pixels>, SharedString)> {
-        if !self.rendering.show_gutter {
+        if !self.shows_gutter(cx) {
             return Vec::new();
         }
         let editor = self.editor.read(cx);

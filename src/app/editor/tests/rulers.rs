@@ -16,16 +16,38 @@ fn set_setting(key: &str, value: serde_json::Value, cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn a_view_draws_the_rulers_setting_unless_it_sets_its_own(cx: &mut TestAppContext) {
-    set_setting(EDITOR_RULERS, serde_json::json!([50, 80]), cx);
+fn a_view_draws_the_rulers_of_its_own_view_scope(cx: &mut TestAppContext) {
+    cx.update(|cx| {
+        let mut settings = ApplicationSettings::default();
+        settings
+            .0
+            .set(
+                EDITOR_RULERS,
+                serde_json::json!([50, 80]),
+                SettingsScope::default(),
+            )
+            .unwrap();
+        settings
+            .0
+            .set(
+                EDITOR_RULERS,
+                serde_json::json!([72]),
+                SettingsScope {
+                    view: Some("embedded".into()),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        cx.set_global(settings);
+    });
     let model = cx.new(|_| Buffer::new(BufferModel::from_text("text".to_owned())));
     let (view, cx) = cx.add_window_view(|_, cx| EditorView::new(model, cx));
     cx.read(|cx| assert_eq!(view.read(cx).ruler_columns(cx), [50, 80]));
-    view.update(cx, |view, cx| view.set_rulers(Some(vec![72]), cx));
+    view.update(cx, |view, cx| {
+        view.set_settings_view(Some("embedded".into()), cx)
+    });
     cx.read(|cx| assert_eq!(view.read(cx).ruler_columns(cx), [72]));
-    view.update(cx, |view, cx| view.set_rulers(Some(Vec::new()), cx));
-    cx.read(|cx| assert!(view.read(cx).ruler_columns(cx).is_empty()));
-    view.update(cx, |view, cx| view.set_rulers(None, cx));
+    view.update(cx, |view, cx| view.set_settings_view(None, cx));
     cx.read(|cx| assert_eq!(view.read(cx).ruler_columns(cx), [50, 80]));
 }
 

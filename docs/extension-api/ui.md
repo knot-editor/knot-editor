@@ -164,15 +164,17 @@ const log = await workbench.registerView({
   placement: { location: "bottomRight" },
 });
 await log.update({
-  layout: { type: "column", children: [{ type: "editor", buffer, gutter: false, follow: true }] },
+  layout: { type: "column", children: [{ type: "editor", buffer, follow: true }] },
 });
 
 await buffer.setText("first line\n");
 await buffer.setText("replacement text\n");
 ```
 
-The editor resolves its settings like any other, so `editor.lineNumbers` and
-`editor.folding` apply unless the member passes `gutter: false`.
+The editor resolves its settings in the scope of the view that holds it
+(`{ view: "example.log" }`), so a package writes `editor.gutter`,
+`editor.rulers`, and `editor.renderWhitespace` for it with `settings.set`;
+`editor.lineNumbers` and `editor.folding` apply as well.
 
 In any editor, holding Command (Control off macOS)
 underlines the http(s) URL under the pointer and clicking opens it in the
@@ -330,10 +332,11 @@ the same way, and its click lists `options`, each `{ id, label, description?,
 detail?, selected? }`, under it, as the breadcrumbs' dropdown does: typing
 filters them, and choosing one runs `command` with `{ ...arguments, choice: id
 }`. Its `arguments` must be an object. An `editor` member takes a `placeholder`, shown muted while its
-buffer is empty, `gutter: false` to drop its line numbers, markers, and
-current line highlight, `frame: true` to draw it as a text field (inset, in a
-rounded border that shows focus), and `rulers: [72]` to draw vertical guides
-at those columns in place of the `editor.rulers` setting.
+buffer is empty, and `frame: true` to draw it as a text field (inset, in a
+rounded border that shows focus). A layout view or composite kind resolves
+its editor members' settings in its own scope; `openPopover` and `openZone`
+take a `view` ID for theirs. `editor.gutter: false` drops the member's line
+numbers, markers, and current line highlight.
 
 ## Layout tool windows
 

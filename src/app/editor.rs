@@ -94,22 +94,11 @@ pub(crate) struct EditorContributionAction {
     pub focus: WeakFocusHandle,
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Default)]
 pub(crate) struct EditorRenderingOptions {
-    /// Whether the view shows a gutter of markers and line numbers.
-    pub show_gutter: bool,
     /// Whether the view draws as a text field: inset, in a rounded border
     /// that shows focus.
     pub framed: bool,
-}
-
-impl Default for EditorRenderingOptions {
-    fn default() -> Self {
-        Self {
-            show_gutter: true,
-            framed: false,
-        }
-    }
 }
 
 /// Lines a syntax highlight query covers beyond the requested ones on each
@@ -163,6 +152,9 @@ pub struct Editor {
     popover_views: Vec<popovers::PopoverView>,
     /// Where the window should move focus the next time the editor renders.
     content_focus: Option<popovers::ContentFocus>,
+    /// The contributed view whose settings scope an editor embedded in a
+    /// package's view resolves in; absent for a document's editor.
+    settings_view: Option<Arc<str>>,
     /// The view behind each open zone.
     zone_views: Vec<zones::ZoneView>,
     /// The block rows each extension lifecycle set.
@@ -278,6 +270,7 @@ impl Editor {
             bar_inputs: Vec::new(),
             popover_views: Vec::new(),
             content_focus: None,
+            settings_view: None,
             zone_views: Vec::new(),
             owned_blocks: Vec::new(),
             _model_subscription: model_subscription,
@@ -375,7 +368,7 @@ impl Editor {
         cx: &mut Context<Self>,
         operation: impl FnOnce(&mut EditorState, &mut BufferModel) -> R,
     ) -> R {
-        let settings = editor_settings(self.state.view_kind(), self.model.read(cx), cx);
+        let settings = editor_settings(self.settings_kind(), self.model.read(cx), cx);
         self.state.set_settings(settings);
         let model = self.model.clone();
         let result = model.update(cx, |buffer, cx| {
@@ -460,7 +453,32 @@ impl Editor {
     /// The settings scope of this editor's view kind and its buffer's
     /// language and document.
     pub(super) fn settings_scope(&self, model: &BufferModel, cx: &App) -> SettingsScope {
-        settings_scope(self.state.view_kind(), model, cx)
+        settings_scope(self.settings_kind(), model, cx)
+    }
+
+    /// The view whose settings this editor follows: the contributed view
+    /// that holds it, else its own kind.
+    fn settings_kind(&self) -> &str {
+        self.settings_view
+            .as_deref()
+            .unwrap_or_else(|| self.state.view_kind())
+    }
+
+    /// Resolve settings in the scope of the contributed view `view` that
+    /// holds this editor.
+    pub(crate) fn set_settings_view(&mut self, view: Option<String>, cx: &mut Context<Self>) {
+        let view = view.map(Arc::<str>::from);
+        if self.settings_view != view {
+            self.settings_view = view;
+            cx.notify();
+        }
+    }
+
+    /// Whether the editor shows a gutter: always for a document's, and as
+    /// `editor.gutter` says for one a package embeds in its view.
+    pub(crate) fn shows_gutter(&self, cx: &App) -> bool {
+        self.settings_view.is_none()
+            || settings::editor_gutter(&self.settings_scope(self.model.read(cx), cx), cx)
     }
 
     /// Columns per tab stop for this editor's view kind and its buffer's
@@ -1119,7 +1137,7 @@ impl Editor {
     /// wrapping when `editor.softWrap` is on, for a test without a window.
     #[cfg(any(test, feature = "test-support"))]
     pub(crate) fn lay_out_for_test(&mut self, rows: f32, columns: usize, cx: &App) {
-        let settings = editor_settings(self.state.view_kind(), self.model.read(cx), cx);
+        let settings = editor_settings(self.settings_kind(), self.model.read(cx), cx);
         self.state.set_settings(settings);
         self.state
             .lay_out_for_test(rows, columns, self.model.read(cx));
