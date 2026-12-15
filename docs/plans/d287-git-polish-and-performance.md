@@ -46,31 +46,14 @@ checkpoint 5), and changing the settings scope model.
 
 ## Checkpoints
 
-### 1. 🚧 Editor member options as settings
+### 1. ✅ Editor member options as settings
 
-Deliver `editor.gutter`, drop `gutter` and `rulers` from `CompositeEditor`,
-resolve extension editor members in their view's scope, and migrate every use
-(vim marks, search results, the Version Control output, the commit message,
-the baseline peek). Docs: `editor-and-languages.md` gutter and rulers
-paragraphs, `knot.d.ts`.
-
-**Decision:** the baseline peek (a zone) has no view ID, so `openZone` and
-`openPopover` take an optional `view` that scopes their editors; vcs uses
-`vcs.baselinePeek`.
-
-**Implementation context:** `src/app/view_layout.rs:790-816` calls
-`set_show_gutter` and `set_rulers`; replace with scope resolution in
-`src/app/editor/view.rs` (`rulers` field, `shows_gutter`, `src/app/settings.rs`
-`editor_rulers` as the pattern); define the setting beside
-`editor.lineNumbers` in `crates/knot-model/src/settings.rs`; packages:
-`extensions/@knot/{vim/src/marks.ts,search/src/resultsTab.ts,vcs/src/output.ts,vcs/src/commit.ts,vcs/src/extension.ts:599}` write scoped values with
-`settings.set(..., { view })`. Check which view ID the inline baseline peek
-resolves with; if it has none, ask before inventing one.
-Validation: unit tests for resolution in a view scope; the existing
-`editor/tests/rulers.rs` moves to settings.
-Review gate: Search results, Vim marks, the commit message, and the output
-look as before.
-**Model:** Sonnet.
+Done: `gutter` and `rulers` are gone from `CompositeEditor`. Extension editor
+members resolve `editor.gutter`, `editor.rulers`, and `editor.renderWhitespace`
+in the scope of the view that holds them; `openZone` and `openPopover` take an
+optional `view` for theirs (the baseline peek uses `vcs.baselinePeek`). See
+[settings](../settings.md) and
+[editor and languages](../architecture/editor-and-languages.md).
 
 ### 2. Clickable text in controls labels
 
