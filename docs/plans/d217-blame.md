@@ -82,19 +82,12 @@ commit `date` in epoch milliseconds) and `@knot/git`, which runs
 staged rename under its old path. `fake.js` scripts blame through
 `test.vcs.set`.
 
-### 4. Current-line blame 🚧
+### 4. Current-line blame ✅
 
-The blame cache, the hunk mapping, and the end-of-line annotation.
-Validation: `extensions/@knot/vcs/test` unit tests of the mapping (added,
-modified, removed hunks, edits at the ends) and the relative date; product test
-over `fake.js` that the caret line shows the text and the hover, follows the
-caret, reads "Not committed yet" after an edit, and clears with the setting off.
-Review gate: move through a file in the app; edit a line; turn the setting off.
-**Implementation context:** new `extensions/@knot/vcs/src/blame.ts`; cache and
-invalidation beside the baseline cache in `extension.ts`; caret following
-copied from `extensions/@knot/word-highlight/src/extension.ts`; setting
-registered with the other `vcs.*` settings.
-**Model:** Sonnet.
+`extensions/@knot/vcs/src/blame.ts`: the per-document blame cache (dropped when
+the baseline is fetched again), the hunk mapping, and the end-of-line text of
+the caret line after a 250 ms rest (assumption: a fixed delay; the empty line
+after a final newline shows nothing).
 
 ### 5. Toggle Blame column
 
