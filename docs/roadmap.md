@@ -32,7 +32,7 @@ point.
 
 - D234 — Next hunk across files.
 - D232 — Multi-file diff view.
-- D217 — Blame.
+- D217 — Blame. 🚧
 - D218 — Log, graph, and file history.
 - D192 — Terminals that run a command.
 
@@ -354,12 +354,18 @@ hold the analyses that support some items.
 
 These build on [version control](architecture/version-control.md).
 
-- **D217 — Blame**
+- **D217 — Blame** 🚧
   - Depends on: none
-  - Description: Nothing shows who last changed a line and in which commit.
+  - Description: [Plan](plans/d217-blame.md). Nothing shows who last changed a line and in which commit.
     Show blame through
     the provider, as end-of-line annotations on the current line or as a
     gutter column for the whole file, with the commit's details on hover.
+
+- **D288 — Blame an older revision**
+  - Depends on: D217
+  - Description: Blame shows only HEAD. Blame a file at another commit, and
+    step to the blame before the commit that last changed a line, as
+    IntelliJ's "Annotate Previous Revision" and GitLens do.
 
 - **D218 — Log, graph, and file history**
   - Depends on: none
