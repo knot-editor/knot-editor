@@ -456,19 +456,19 @@ impl TestEditor {
     }
 
     fn scope(&self, cx: &mut TestAppContext) -> SettingsScope {
-        let identity = cx.read(|cx| {
-            cx.global::<ApplicationDocuments>()
-                .0
-                .read(cx)
-                .get(self.document)
-                .unwrap()
-                .identity()
+        let (identity, path) = cx.read(|cx| {
+            let documents = cx.global::<ApplicationDocuments>().0.read(cx);
+            let document = documents.get(self.document).unwrap();
+            (
+                document.identity(),
+                document.resource_uri().map(|uri| uri.decoded_path()),
+            )
         });
         SettingsScope {
             language: None,
             view: Some("editor".into()),
             document: Some(identity.to_string()),
-            path: None,
+            path,
         }
     }
 

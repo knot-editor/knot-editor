@@ -7249,7 +7249,7 @@ fn settings_scope(
         language: reader.optional_text(index, "scope language must be text")?,
         view: reader.optional_text(index + 1, "scope view must be text")?,
         document: reader.optional_text(index + 2, "scope document must be text")?,
-        path: None,
+        path: reader.optional_text(index + 3, "scope path must be text")?,
     })
 }
 

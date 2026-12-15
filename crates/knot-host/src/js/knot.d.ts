@@ -699,12 +699,15 @@ declare module "knot" {
    * context of a read. `language` is a document's effective language ID;
    * `view` is a native surface kind ("editor", "terminal", "bar") or a contributed
    * view ID, as for keybindings; `document` is a document's ID, whose values
-   * the application drops when the document closes.
+   * the application drops when the document closes; `path` is a glob over
+   * document paths, `/` separated (`*` stays within a folder, `**` crosses
+   * folders), and a read passes the document's path.
    */
   export interface SettingsScope {
     readonly language?: string | null;
     readonly view?: string | null;
     readonly document?: DocumentId | null;
+    readonly path?: string | null;
   }
   /**
    * One application-wide store of settings shared by personal config and every

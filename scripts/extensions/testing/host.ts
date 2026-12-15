@@ -439,6 +439,7 @@ type FakeSettingValue = {
   language: string | null;
   view: string | null;
   document: string | null;
+  path: string | null;
   value: Knot.JsonValue;
 };
 
@@ -989,7 +990,7 @@ function createBuffer(document: FakeDocument): Knot.Buffer {
 
 function documentInfo(document: FakeDocument): Knot.DocumentInfo {
   const { text: _text, ...info } = document;
-  const context = { language: document.language, view: "editor", document: document.id };
+  const context = settingScope({ language: document.language, view: "editor", document: document.id });
   return {
     ...info,
     buffer: buffer(document),
@@ -2744,11 +2745,20 @@ const settingTypes: Record<Knot.SettingType, (value: unknown) => boolean> = {
 };
 
 function settingScope(scope: Knot.SettingsScope | undefined) {
-  return { language: scope?.language ?? null, view: scope?.view ?? null, document: scope?.document ?? null };
+  return { language: scope?.language ?? null, view: scope?.view ?? null, document: scope?.document ?? null, path: scope?.path ?? null };
 }
 
 function sameScope(entry: FakeSettingValue, scope: ReturnType<typeof settingScope>) {
-  return entry.language === scope.language && entry.view === scope.view && entry.document === scope.document;
+  return entry.language === scope.language && entry.view === scope.view && entry.document === scope.document && entry.path === scope.path;
+}
+
+// `*` stays within a folder and `**` crosses folders; a trailing `/**` also matches nothing below.
+function pathGlobMatches(glob: string, path: string): boolean {
+  const pattern = glob
+    .split("**")
+    .map((part) => part.split("*").map((piece) => piece.replace(/[.+^${}()|[\]\\?]/g, "\\$&")).join("[^/]*"))
+    .join(".*");
+  return new RegExp(`^${pattern}$`).test(path);
 }
 
 // The matching entry with the most facts wins, and the latest write wins a tie.
@@ -2762,7 +2772,9 @@ function resolveSetting(key: string, context: ReturnType<typeof settingScope>): 
     if (entry.language !== null && entry.language !== context.language) continue;
     if (entry.view !== null && entry.view !== context.view) continue;
     if (entry.document !== null && entry.document !== context.document) continue;
-    const count = Number(entry.language !== null) + Number(entry.view !== null) + Number(entry.document !== null);
+    if (entry.path !== null && (context.path === null || !pathGlobMatches(entry.path, context.path))) continue;
+    const count =
+      Number(entry.language !== null) + Number(entry.view !== null) + Number(entry.document !== null) + Number(entry.path !== null);
     if (count >= bestFacts) {
       best = entry;
       bestFacts = count;

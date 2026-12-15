@@ -75,7 +75,7 @@ fn file_key(model: &Entity<Buffer>, cx: &App) -> Option<String> {
         language: Some(super::languages::effective_language(buffer, cx)),
         view: None,
         document: Some(identity.to_string()),
-        path: None,
+        path: Some(uri.decoded_path()),
     };
     settings::workbench_restore_view_state(&scope, cx).then(|| uri.to_string())
 }

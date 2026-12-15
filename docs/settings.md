@@ -13,13 +13,16 @@ API, and `settings.rs` for the store.
 Settings are one in-memory store shared by personal config and every package.
 A value applies everywhere, or only where every fact of its scope matches:
 `language` (a document's effective language ID), `view` (`editor`, `terminal`,
-or a contributed view ID), and `document` (a document's ID; such values end
-when it closes). A read picks the matching value with the most facts, ties go
+or a contributed view ID), `document` (a document's ID; such values end
+when it closes), and `path` (a glob over normalized document paths, matched with
+`globset`: the decoded path of the document's file, `/` separated, `*` within a
+folder and `**` across folders; an untitled document has none, so path values
+never apply to it). A read picks the matching value with the most facts, ties go
 to the latest write, and with no match the default applies. Types are
 `boolean`, `integer`, `number`, `string`, and `strings` (a list of strings).
 
 The Scope column below says which facts the reader supplies. "Any" means the
-reading view passes its language, view kind, and document, so any scope
+reading view passes its language, view kind, document, and path, so any scope
 applies. "Global" means the key is read without context, so only unscoped
 values take effect.
 

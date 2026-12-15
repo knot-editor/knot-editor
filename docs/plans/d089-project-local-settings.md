@@ -46,7 +46,7 @@ path in a read's context, matched as described in
 [settings](../settings.md); an invalid glob is rejected with
 `InvalidSettingPath`. Existing callers pass `path: None` until checkpoint 2.
 
-### 2. Document reads carry their path, and the API takes it
+### 2. 🚧 Document reads carry their path, and the API takes it
 
 Every read made for a document passes its path: editors, save cleanup,
 autosave, indentation detection, view-state memory. `settings.set`, `get`,

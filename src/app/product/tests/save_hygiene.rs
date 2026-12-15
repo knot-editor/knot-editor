@@ -131,6 +131,36 @@ fn a_language_or_document_setting_can_opt_out(cx: &mut TestAppContext) {
     assert_eq!(written(&saved), b"x\na  \nb\t\nc\n");
 }
 
+fn save_with_cleanup_off_at(glob: &str, cx: &mut TestAppContext) -> Vec<u8> {
+    let saved = saved_document(cx, BufferModel::from_text(DIRTY));
+    let scope = SettingsScope {
+        path: Some(glob.into()),
+        ..Default::default()
+    };
+    set(
+        FILES_TRIM_TRAILING_WHITESPACE,
+        "off".into(),
+        scope.clone(),
+        cx,
+    );
+    set(FILES_INSERT_FINAL_NEWLINE, false.into(), scope, cx);
+    save(&saved, cx);
+    written(&saved)
+}
+
+#[gpui::test]
+fn save_cleanup_follows_a_path_scoped_setting_over_the_document(cx: &mut TestAppContext) {
+    assert_eq!(save_with_cleanup_off_at("/**", cx), DIRTY.as_bytes());
+}
+
+#[gpui::test]
+fn save_cleanup_ignores_a_path_scoped_setting_elsewhere(cx: &mut TestAppContext) {
+    assert_eq!(
+        save_with_cleanup_off_at("/elsewhere/**", cx),
+        CLEAN.as_bytes()
+    );
+}
+
 #[gpui::test]
 fn save_as_cleans_the_text_too(cx: &mut TestAppContext) {
     let saved = saved_document(cx, BufferModel::from_text(DIRTY));

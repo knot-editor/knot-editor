@@ -3404,9 +3404,9 @@ function settingKey(value: unknown) {
   return value;
 }
 function settingsScope(value: unknown) {
-  if (value == null) return [null, null, null];
+  if (value == null) return [null, null, null, null];
   expectRecord(value, "settings scope must be an object");
-  return [optionalText(value.language), optionalText(value.view), optionalText(value.document)];
+  return [optionalText(value.language), optionalText(value.view), optionalText(value.document), optionalText(value.path)];
 }
 export async function defineSetting(definition: unknown) {
   const value = record(definition, "settings.define requires a definition object");

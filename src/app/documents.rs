@@ -265,8 +265,8 @@ impl DocumentCollection {
         }
         super::languages::detect_document(model, document.resource_uri(), cx);
         model.update(cx, |model, _| model.set_document(identity));
-        if document.resource_uri().is_some() {
-            detect_indentation_on_load(model, cx);
+        if let Some(uri) = document.resource_uri() {
+            detect_indentation_on_load(model, uri.decoded_path(), cx);
         }
         let subscription = cx.observe(model, move |_model, cx| {
             super::recovery::document_committed(identity, cx);
@@ -279,7 +279,7 @@ impl DocumentCollection {
 
 /// Detect indentation for a document that just loaded, unless
 /// `editor.detectIndentation` is off in its scope.
-fn detect_indentation_on_load(model: &Entity<Buffer>, cx: &mut App) {
+fn detect_indentation_on_load(model: &Entity<Buffer>, path: String, cx: &mut App) {
     let scope = {
         let buffer = model.read(cx);
         let Some(document) = buffer.document() else {
@@ -289,7 +289,7 @@ fn detect_indentation_on_load(model: &Entity<Buffer>, cx: &mut App) {
             language: Some(super::languages::effective_language(buffer, cx)),
             view: None,
             document: Some(document.to_string()),
-            path: None,
+            path: Some(path),
         }
     };
     if super::settings::editor_detect_indentation(&scope, cx) {
@@ -368,7 +368,7 @@ mod tests {
     #[gpui::test]
     fn load_detects_indentation_by_default(cx: &mut TestAppContext) {
         let model = loaded_two_space_document(cx);
-        cx.update(|cx| detect_indentation_on_load(&model, cx));
+        cx.update(|cx| detect_indentation_on_load(&model, "/test.txt".into(), cx));
         assert_eq!(resolved_tab_size(&model, cx), 2);
     }
 
@@ -376,7 +376,7 @@ mod tests {
     fn global_off_skips_detection_on_load_but_not_the_command(cx: &mut TestAppContext) {
         let model = loaded_two_space_document(cx);
         turn_detection_off(SettingsScope::default(), cx);
-        cx.update(|cx| detect_indentation_on_load(&model, cx));
+        cx.update(|cx| detect_indentation_on_load(&model, "/test.txt".into(), cx));
         assert_eq!(resolved_tab_size(&model, cx), 4);
         cx.update(|cx| detect_indentation(&model, cx));
         assert_eq!(resolved_tab_size(&model, cx), 2);
@@ -394,7 +394,7 @@ mod tests {
             },
             cx,
         );
-        cx.update(|cx| detect_indentation_on_load(&model, cx));
+        cx.update(|cx| detect_indentation_on_load(&model, "/test.txt".into(), cx));
         assert_eq!(resolved_tab_size(&model, cx), 4);
     }
 

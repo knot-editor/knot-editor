@@ -53,6 +53,15 @@ pub(crate) fn set_document_insert_spaces(document: uuid::Uuid, spaces: bool, cx:
         .expect("editor.insertSpaces is a native boolean setting");
 }
 
+/// The normalized path of a document's file, `None` for an untitled document:
+/// the one path-scoped settings values match.
+pub(crate) fn document_path(document: uuid::Uuid, cx: &App) -> Option<String> {
+    let documents = cx.try_global::<super::documents::ApplicationDocuments>()?;
+    let documents = documents.0.read(cx);
+    let uri = documents.document_by_identity(document)?.resource_uri()?;
+    Some(uri.decoded_path())
+}
+
 /// The values scoped to exactly this document.
 pub(crate) fn document_values(document: uuid::Uuid, cx: &App) -> Vec<(String, Value)> {
     cx.try_global::<ApplicationSettings>()

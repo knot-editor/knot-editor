@@ -1,6 +1,7 @@
 //! Settings shared by personal config and packages through the public API.
 use super::*;
 use crate::app::editor::EditorView;
+use crate::test_support::TestProduct;
 
 const PRE_INIT: &str = r#"
 import { languages, settings } from "knot";
@@ -286,4 +287,23 @@ fn personal_config_associates_an_extension_and_open_documents_redetect(cx: &mut 
         assert_eq!(wait_for_command(execution, cx), CommandOutcome::Completed);
         assert_eq!(language(cx), expected);
     }
+}
+
+#[gpui::test]
+fn a_path_scoped_setting_reaches_the_documents_under_its_folder_only(cx: &mut TestAppContext) {
+    let product = TestProduct::start_with_post_init(
+        &[],
+        Some(
+            r#"import { settings } from "knot";
+await settings.set("editor.tabSize", 2, { path: "/inside/**" });"#,
+        ),
+        cx,
+    );
+    let inside = product.serve_files("mem://product/inside", &[("a.txt", "a")], cx);
+    let outside = product.serve_files("mem://product/outside", &[("b.txt", "b")], cx);
+    let inside = product.open_file(&inside, "mem://product/inside/a.txt", cx);
+    let outside = product.open_file(&outside, "mem://product/outside/b.txt", cx);
+    let key = crate::app::settings::EDITOR_TAB_SIZE;
+    assert_eq!(inside.setting(key, cx), Some(2.into()));
+    assert_eq!(outside.setting(key, cx), Some(4.into()));
 }

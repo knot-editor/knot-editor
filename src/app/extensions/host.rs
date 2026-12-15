@@ -4810,7 +4810,7 @@ fn application_document_info(
         language: Some(language.clone()),
         view: Some("editor".into()),
         document: Some(document.identity().to_string()),
-        path: None,
+        path: document.resource_uri().map(|uri| uri.decoded_path()),
     };
     DocumentInfo {
         id: document.identity().to_string(),

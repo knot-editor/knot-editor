@@ -95,6 +95,12 @@ impl ResourceUri {
         decode(self.0.path())
     }
 
+    /// The decoded URI path, `/` separated on every platform: the path
+    /// settings scopes match.
+    pub fn decoded_path(&self) -> String {
+        decode(self.0.path())
+    }
+
     /// The decoded name of the last path segment, empty at a root.
     pub fn file_name(&self) -> String {
         decode(

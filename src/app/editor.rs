@@ -1205,7 +1205,9 @@ fn settings_scope(kind: &str, model: &BufferModel, cx: &App) -> SettingsScope {
         language: Some(crate::app::languages::effective_language(model, cx)),
         view: Some(kind.to_string()),
         document: model.document().map(|document| document.to_string()),
-        path: None,
+        path: model
+            .document()
+            .and_then(|document| settings::document_path(document, cx)),
     }
 }
 
