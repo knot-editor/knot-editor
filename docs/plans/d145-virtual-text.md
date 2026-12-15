@@ -68,7 +68,7 @@ owns its contribution's command, as a gutter mark does, so the range's text
 is not clickable; painted bounds are recorded in `virtual_text_bounds` for
 checkpoint 2.
 
-### 2. Hover and click on end-of-line text
+### 2. Hover and click on end-of-line text 🚧
 
 Deliverables: a tooltip with `hover` over the painted text, and a click that
 runs the contribution's command (view decorations have none) without moving

@@ -284,7 +284,9 @@ on the range's last line: `endOfLine` after the line's content, or
 the content reaches that far. Its `text` is a string or `{ text }` pieces
 with their own style, on one line; a piece without a color, and plain text,
 paint in `editor.virtualText`. It never wraps, is clipped at the editor's edge, and
-cannot be selected.
+cannot be selected. Its optional `hover` string shows as a tooltip over it,
+and a click on it runs the contribution's `command` instead of the range's
+text.
 
 ```js
 await buffer.contributions.replace([

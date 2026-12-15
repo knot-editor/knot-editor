@@ -74,6 +74,20 @@ impl Render for EditorView {
                         })
                         .tooltip(crate::app::tooltip::tooltip(message))
                 });
+        let virtual_text_cells = self
+            .virtual_text_hover_cells(cx)
+            .into_iter()
+            .enumerate()
+            .map(|(index, (bounds, message))| {
+                div()
+                    .id(("virtual-text-hover", index))
+                    .absolute()
+                    .left(bounds.origin.x)
+                    .top(bounds.origin.y)
+                    .w(bounds.size.width)
+                    .h(bounds.size.height)
+                    .tooltip(crate::app::tooltip::tooltip(message))
+            });
         let framed = self.rendering.framed;
         let body = div()
             .flex()
@@ -90,6 +104,7 @@ impl Render for EditorView {
                     .child(EditorElement { entity })
                     .children(hover_cells)
                     .children(gap_cells)
+                    .children(virtual_text_cells)
                     .child(
                         div()
                             .absolute()
@@ -1021,9 +1036,13 @@ impl Element for EditorElement {
                 }
             }
 
-            self.entity.update(cx, |view, _| {
+            self.entity.update(cx, |view, cx| {
                 view.fold_placeholders = placeholders;
-                view.virtual_text_bounds = virtual_texts;
+                if view.virtual_text_bounds != virtual_texts {
+                    view.virtual_text_bounds = virtual_texts;
+                    // Their hover cells are built at render.
+                    cx.notify();
+                }
             });
 
             // The rows of hidden folds: a band, the reveal buttons, and the

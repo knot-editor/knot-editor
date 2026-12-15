@@ -80,7 +80,9 @@ texts ending at the text area's edge, or following the others when the
 content reaches that far. They add no column, never wrap or count toward
 horizontal scrolling, and clip at the view's edge; text without a color
 paints in `editor.virtualText`. A contribution with virtual text, like one
-with a gutter mark, leaves its range's text unclickable.
+with a gutter mark, leaves its range's text unclickable: a click on the
+painted text runs its command, and the bounds the view recorded at paint give
+its hover tooltip.
 
 ## Themes and color keys
 

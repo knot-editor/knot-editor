@@ -58,6 +58,14 @@ impl EditorView {
             }
             return;
         }
+        if let Some(text) = self.virtual_text_at(editor, ev.position)
+            && let Some(command) = text.command.clone()
+        {
+            let (source, range) = (text.source, text.range);
+            self.suppress_drag_selection = true;
+            self.emit_contribution_action(command, source, range, window, cx);
+            return;
+        }
         if let Some((lines, reveal)) = self.gap_button_at(editor, ev.position) {
             self.suppress_drag_selection = true;
             self.editor
@@ -100,18 +108,7 @@ impl EditorView {
         };
         if let Some((command, source, range)) = action {
             self.suppress_drag_selection = true;
-            let action = EditorContributionAction {
-                command,
-                source,
-                range,
-                model: self.model.clone(),
-                window: window.window_handle(),
-                focus: self.focus.downgrade(),
-            };
-            cx.emit(action.clone());
-            // Run it once this event has been handled.
-            cx.defer(move |cx| crate::app::product::run_contribution_action(action, cx));
-            cx.stop_propagation();
+            self.emit_contribution_action(command, source, range, window, cx);
             return;
         }
         if matches!(
@@ -155,6 +152,69 @@ impl EditorView {
         });
         self.editor
             .update(cx, |editor, cx| editor.select_from(anchor, (line, col), cx));
+    }
+
+    /// Announces a contribution's command and runs it once the current event
+    /// has been handled.
+    fn emit_contribution_action(
+        &mut self,
+        command: ContributionCommand,
+        source: ContributionSource,
+        range: ByteRange,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let action = EditorContributionAction {
+            command,
+            source,
+            range,
+            model: self.model.clone(),
+            window: window.window_handle(),
+            focus: self.focus.downgrade(),
+        };
+        cx.emit(action.clone());
+        cx.defer(move |cx| crate::app::product::run_contribution_action(action, cx));
+        cx.stop_propagation();
+    }
+
+    /// The painted virtual text under `position`.
+    pub(super) fn virtual_text_at<'a>(
+        &self,
+        editor: &'a Editor,
+        position: Point<Pixels>,
+    ) -> Option<&'a RenderedVirtualText> {
+        if !self.text_bounds().contains(&position) {
+            return None;
+        }
+        let &(_, line, index) = self
+            .virtual_text_bounds
+            .iter()
+            .find(|(bounds, ..)| bounds.contains(&position))?;
+        editor.virtual_texts(line).get(index)
+    }
+
+    /// The tooltip hit areas over the painted virtual texts that carry a
+    /// hover: each a box in the view's coordinates and its message.
+    pub(super) fn virtual_text_hover_cells(&self, cx: &App) -> Vec<(Bounds<Pixels>, SharedString)> {
+        let editor = self.editor.read(cx);
+        let text = self.text_bounds();
+        self.virtual_text_bounds
+            .iter()
+            .filter_map(|&(bounds, line, index)| {
+                let hover = editor.virtual_texts(line).get(index)?.hover.as_ref()?;
+                // Only the part inside the text area shows.
+                let shown = bounds.intersect(&text);
+                (shown.size.width > px(0.)).then(|| {
+                    (
+                        Bounds {
+                            origin: shown.origin - self.bounds.origin,
+                            size: shown.size,
+                        },
+                        hover.clone().into(),
+                    )
+                })
+            })
+            .collect()
     }
 
     /// Mouse-up ends a press: a plain click on a line with a line action that

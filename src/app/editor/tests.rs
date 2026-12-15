@@ -544,6 +544,91 @@ fn virtual_text_paints_after_the_content_and_at_the_right_edge(cx: &mut TestAppC
 }
 
 #[gpui::test]
+fn virtual_text_shows_its_hover_and_a_click_runs_its_command(cx: &mut TestAppContext) {
+    use knot_protocol::{VirtualText, VirtualTextPlacement};
+    let model = cx.new(|_| {
+        let mut model = BufferModel::from_text("short\nab");
+        let contributions =
+            [(0, Some("fixture.blame")), (6, None)].map(|(start, command)| EditorContribution {
+                range: ByteRange {
+                    start_byte_offset: start,
+                    end_byte_offset: start + 1,
+                },
+                decoration: None,
+                gutter: None,
+                command: command.map(Into::into),
+                change: None,
+                virtual_text: Some(VirtualText {
+                    text: "note".into(),
+                    styles: Vec::new(),
+                    placement: VirtualTextPlacement::EndOfLine,
+                    hover: command.map(|_| "who wrote this".into()),
+                }),
+            });
+        model
+            .replace_contributions(ContributionSource::fixture(), &contributions, 0)
+            .unwrap();
+        Buffer::new(model)
+    });
+    let (editor, cx) = cx.add_window_view(|_, cx| EditorView::new(model, cx));
+    cx.refresh().unwrap();
+    let commands = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+    let seen = commands.clone();
+    cx.update(|_, cx| {
+        cx.subscribe(
+            &editor,
+            move |_, action: &super::EditorContributionAction, _| {
+                seen.borrow_mut().push(action.command.name.clone());
+            },
+        )
+        .detach();
+    });
+    let (first, second) = cx.read(|cx| {
+        let view = editor.read(cx);
+        let bounds = |line| {
+            view.virtual_text_bounds
+                .iter()
+                .find(|(_, l, _)| *l == line)
+                .unwrap()
+                .0
+        };
+        // Only the text with a hover gets a cell, in the view's coordinates.
+        let cells = view.virtual_text_hover_cells(cx);
+        assert_eq!(cells.len(), 1);
+        assert_eq!(cells[0].0.origin, bounds(0).origin - view.bounds.origin);
+        assert_eq!(cells[0].1.as_ref(), "who wrote this");
+        (bounds(0).center(), bounds(1).center())
+    });
+    let click = |cx: &mut gpui::VisualTestContext, position| {
+        cx.update(|window, cx| {
+            editor.update(cx, |editor, cx| {
+                editor.on_mouse_down(
+                    &MouseDownEvent {
+                        position,
+                        modifiers: Modifiers::default(),
+                        button: MouseButton::Left,
+                        click_count: 1,
+                        first_mouse: false,
+                    },
+                    window,
+                    cx,
+                );
+                editor.on_mouse_up(window, cx);
+            });
+        });
+        settle(cx);
+        cx.read(|cx| editor.read(cx).editor.read(cx).caret())
+    };
+
+    // A click on the text runs its command and leaves the caret alone.
+    assert_eq!(click(cx, first), (0, 0));
+    assert_eq!(*commands.borrow(), ["fixture.blame"]);
+    // Without a command, it is a click past the line's end.
+    assert_eq!(click(cx, second), (1, 2));
+    assert_eq!(commands.borrow().len(), 1);
+}
+
+#[gpui::test]
 fn action_click_pointer_jitter_does_not_start_text_selection(cx: &mut TestAppContext) {
     let model = cx.new(|_| {
         let mut model = BufferModel::from_read_only_text("result");
