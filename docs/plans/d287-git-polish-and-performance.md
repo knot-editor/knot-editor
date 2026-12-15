@@ -55,20 +55,12 @@ optional `view` for theirs (the baseline peek uses `vcs.baselinePeek`). See
 [settings](../settings.md) and
 [editor and languages](../architecture/editor-and-languages.md).
 
-### 2. 🚧 Clickable text in controls labels
+### 2. ✅ Clickable text in controls labels
 
-Deliver the `command` on text pieces (host protocol, `knot.d.ts`, native
-painting and click, docs in `semantic-ui.md`) and use it for the repository
-name in `vcs/src/commit.ts` `headerOf`.
-
-**Implementation context:** `CompositeControlLabel` and `TextPiece` in
-`crates/knot-host/src/js/knot.d.ts`; mirror the button's command dispatch in
-the composite controls view under `src/app/`; `headerOf` at
-`extensions/@knot/vcs/src/commit.ts:176`, `chooseRepository` at `:381`.
-Validation: protocol round trip, click runs the command with the composite
-target, vcs test that the name's command is `CHOOSE_REPOSITORY`.
-Review gate: click the name in a multi-repository window.
-**Model:** Sonnet.
+Done: a controls label piece takes `command`, `arguments`, and `options`; it
+draws as a link, runs the command on a click, and with `options` opens the
+same choice list as a dropdown. The commit header's repository name uses it.
+See [extension UI](../extension-api/ui.md).
 
 ### 3. Output without whitespace marks, and a toggle
 
