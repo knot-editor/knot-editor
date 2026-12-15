@@ -56,21 +56,15 @@ whitespace options.
 
 ## Checkpoints
 
-### 1. Annotation lane model and API 🚧
+### 1. Annotation lane model and API ✅
 
-The model and protocol for `editor.setAnnotations`, without painting.
-Validation: model tests (replace, clear, anchoring through edits that insert,
-delete, or consume a run, lifecycle teardown, view close); product API test of
-the call and its validation errors.
-Review gate: tests only; read the API in `knot.d.ts`.
-**Implementation context:** new `crates/knot-model/src/editor/annotations.rs`
-beside `decorations.rs` and the blocks in `editor.rs` (`set_blocks`), tests in
-`crates/knot-model/src/editor/tests/`; handler `editorSetAnnotations` in
-`src/app/extensions/host/handlers.rs` mirroring `editor_set_blocks`, view
-entry in `src/app/editor.rs`; `crates/knot-host/src/js/bootstrap.ts` and
-`knot.d.ts`; teardown where view decorations are dropped per lifecycle;
-`src/app/product/tests/editor_api.rs`.
-**Model:** Opus — new anchored per-view state with lifecycle invariants.
+`editor.setAnnotations` in `knot.d.ts`, the model in
+`crates/knot-model/src/editor/annotations.rs`. No `ifRevision`: runs past the
+last line are cut or dropped; empty or overlapping runs are a RangeError. A
+run is anchored from its first line's start to its last line's end, so lines
+typed inside it or at its start join it. With several lifecycles' sets the
+latest shows. A command runs with only its given arguments. Not checked in the
+app: nothing paints until checkpoint 2.
 
 ### 2. Paint the annotation lane
 
