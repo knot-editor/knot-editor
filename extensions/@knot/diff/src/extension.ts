@@ -721,7 +721,7 @@ export async function start(): Promise<Disposable> {
     const line = targetLine(diffView.hunks, SIDES[index < 0 ? 1 : index]!, await buffer.lineAt(caret), direction);
     if (line === null) commands.unavailable();
     const { startByteOffset } = await buffer.lineRange(Math.min(line, (await buffer.lineCount()) - 1));
-    await editor.setSelection({ anchor: startByteOffset, caret: startByteOffset }, { reveal: "center" });
+    await editor.setSelection({ anchor: startByteOffset, caret: startByteOffset }, { reveal: "center", jump: true });
   };
 
   /**

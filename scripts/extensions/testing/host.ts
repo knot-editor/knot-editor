@@ -39,6 +39,8 @@ type FakeTab = {
   view: Knot.EditorViewState;
   /** How the last `setSelection` revealed the caret, if any did. */
   reveal: "nearest" | "center" | "always-center" | "top" | "bottom" | null;
+  /** Whether the last `setSelection` asked to record a jump. */
+  jumped: boolean;
   keyContexts: Set<string>;
   /** The folds. The fake keeps them but still counts rows as lines. */
   folds: Knot.Fold[];
@@ -1080,13 +1082,23 @@ function destinationWindow(target: Knot.WindowTarget | Knot.PaneTarget | Knot.Vi
 }
 
 /** Selects the document's tab in the window, adding one when it has none. */
-function presentIn(window: FakeWindow, document: FakeDocument): Knot.DocumentPresentation {
+function presentIn(
+  window: FakeWindow,
+  document: FakeDocument,
+  options: Pick<Knot.OpenDocumentOptions, "selection" | "reveal"> = {},
+): Knot.DocumentPresentation {
   let tab = window.tabs.find((candidate) => candidate.document === document.id);
   if (tab === undefined) {
     present(window.target, document.id);
     tab = window.tabs.at(-1)!;
   }
   window.selected = window.tabs.indexOf(tab);
+  const { selection } = options;
+  const length = byteLength(document.text);
+  if (selection !== undefined && selection.anchor <= length && selection.caret <= length) {
+    tab.view = { ...tab.view, anchor: selection.anchor, caret: selection.caret };
+    tab.reveal = options.reveal ?? "center";
+  }
   return {
     document: documentInfo(document),
     presentation: windowInfo(window).panes[0]!.tabs[window.selected]!,
@@ -1109,6 +1121,7 @@ export function present(target: Knot.WindowTarget, id: Knot.DocumentId) {
     decorations: [],
     blocks: [],
     viewportLines: 10,
+    jumped: false,
     closeListeners: new Set(),
     selectionListeners: new Map(),
     bars: [],
@@ -1765,6 +1778,11 @@ export function editorReveal(window: Knot.WindowTarget = state.windows[0]!.targe
   return selectedTab(window).reveal;
 }
 
+/** Whether the last `setSelection` in the window's selected editor asked to record a jump. */
+export function editorJumped(window: Knot.WindowTarget = state.windows[0]!.target) {
+  return selectedTab(window).jumped;
+}
+
 /** How many times an extension focused the window's selected document editor. */
 export function editorFocusCount(window: Knot.WindowTarget = state.windows[0]!.target) {
   return selectedTab(window).focusCount;
@@ -2009,6 +2027,7 @@ function editor(tab: FakeTab): Knot.Editor {
       if (anchor > length || caret > length) throw hostError("InvalidRange");
       tab.view = { ...tab.view, anchor, caret };
       tab.reveal = options?.reveal ?? "nearest";
+      tab.jumped = options?.jump === true;
       const reveal = tab.reveal;
       if (reveal === "top" || reveal === "bottom") {
         const line = lineOf(document(tab.document).text, caret);
@@ -2810,7 +2829,7 @@ export const api: KnotApi = {
       state.opens.push({ uri, options });
       let document = [...state.documents.values()].find((candidate) => candidate.resourceUri === uri);
       document ??= state.documents.get(addDocument({ uri, text: state.files.get(uri) ?? "" }))!;
-      return presentIn(destinationWindow(options.target), document);
+      return presentIn(destinationWindow(options.target), document, options);
     },
     load: async (uri) => {
       maybeFail("documents.load");

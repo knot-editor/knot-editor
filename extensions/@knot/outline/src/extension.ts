@@ -57,7 +57,7 @@ async function goToSymbol({ target, arguments: argument }: CommandContext) {
   const info = await windows.get(window);
   if (offset === null || info?.statusView == null) return;
   const editor = await workbench.editor(info.statusView);
-  await editor.setSelection({ anchor: offset, caret: offset }, { reveal: "center" });
+  await editor.setSelection({ anchor: offset, caret: offset }, { reveal: "center", jump: true });
   const gesture = (argument as { gesture?: unknown } | null)?.gesture;
   if (gesture === "enter" || gesture === "doubleClick") await editor.focus();
 }

@@ -399,7 +399,7 @@ function step(direction: "next" | "previous") {
       const target = neighbor(inFile(bookmarks, document.uri), line, direction);
       const mark = target === null ? undefined : document.marks.get(target.id);
       const offset = mark === undefined ? null : await mark.position();
-      if (offset !== null) await editor.setSelection({ anchor: offset, caret: offset }, { reveal: "center" });
+      if (offset !== null) await editor.setSelection({ anchor: offset, caret: offset }, { reveal: "center", jump: true });
     });
   };
 }
@@ -408,12 +408,10 @@ async function open(context: CommandContext) {
   const bookmark = bookmarks.find((candidate) => candidate.id === argumentId(context));
   if (bookmark === undefined) return;
   const gesture = (context.arguments as { gesture?: unknown } | null)?.gesture;
-  const opened = await documents.open(bookmark.uri);
-  const { buffer } = opened.presentation;
-  if (buffer === null) return;
+  const { buffer } = await documents.load(bookmark.uri);
   const offset = await offsetAt(buffer, bookmark.line, bookmark.column);
+  const opened = await documents.open(bookmark.uri, { selection: { anchor: offset, caret: offset }, reveal: "center" });
   const editor = await workbench.editor(opened.presentation.root.target);
-  await editor.setSelection({ anchor: offset, caret: offset }, { reveal: "center" });
   if (gesture === "enter" || gesture === "doubleClick") await editor.focus();
 }
 

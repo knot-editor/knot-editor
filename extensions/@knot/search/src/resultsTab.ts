@@ -9,6 +9,7 @@ import type {
   CompositeInstance,
   CompositeRegistration,
   DocumentId,
+  DocumentInfo,
   DocumentPresentation,
   EditorHandle,
   ExtensionBuffer,
@@ -87,25 +88,31 @@ export async function openLocated(
   source: Source,
   locate: (lines: readonly string[]) => { line: number; start: number; end: number },
 ) {
-  let opened: DocumentPresentation;
-  if (source.uri !== null) opened = await documents.open(source.uri);
-  else {
-    try {
-      opened = await documents.present(source.document as DocumentId);
-    } catch (error) {
-      if ((error as { code?: unknown }).code === "DocumentNotFound") return;
-      throw error;
+  let buffer: DocumentInfo["buffer"];
+  let present: DocumentPresentation | null = null;
+  try {
+    if (source.uri !== null) buffer = (await documents.load(source.uri)).buffer;
+    else {
+      present = await documents.present(source.document as DocumentId);
+      if (present.presentation.buffer === null) return;
+      buffer = present.presentation.buffer;
     }
+  } catch (error) {
+    if ((error as { code?: unknown }).code === "DocumentNotFound") return;
+    throw error;
   }
-  const buffer = opened.presentation.buffer;
-  if (buffer === null) return;
   const lines = (await buffer.snapshot()).text.split("\n").map((line) => line.replace(/\r$/, ""));
   const found = locate(lines);
   const range = await buffer.lineRange(found.line);
   const text = await buffer.snapshot(range);
   const at = (unit: number) => range.startByteOffset + text.byteOffsetAtUtf16(Math.min(unit, text.text.length));
-  const editor = await workbench.editor(opened.presentation.root.target);
-  await editor.setSelection({ anchor: at(found.start), caret: at(found.end) }, { reveal: "center" });
+  const selection = { anchor: at(found.start), caret: at(found.end) };
+  if (present === null) {
+    await documents.open(source.uri!, { selection, reveal: "center" });
+    return;
+  }
+  const editor = await workbench.editor(present.presentation.root.target);
+  await editor.setSelection(selection, { reveal: "center", jump: true });
 }
 
 async function openResult(match: ResultMatch) {

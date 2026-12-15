@@ -788,7 +788,7 @@ export async function start(): Promise<Disposable> {
     const line = targetLine(hunks, await buffer.lineAt(caret), direction);
     if (line === null) commands.unavailable();
     const { startByteOffset } = await buffer.lineRange(Math.min(line, (await buffer.lineCount()) - 1));
-    await editor.setSelection({ anchor: startByteOffset, caret: startByteOffset }, { reveal: "center" });
+    await editor.setSelection({ anchor: startByteOffset, caret: startByteOffset }, { reveal: "center", jump: true });
     if (follow.popup === null || toolbars.has(viewOf(context))) return;
     const hunk = hunkAt(hunks, line, (await buffer.lineCount()) - 1);
     if (hunk !== null) await openPopup(follow, viewOf(context), hunk);

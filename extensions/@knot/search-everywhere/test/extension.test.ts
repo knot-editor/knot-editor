@@ -314,6 +314,7 @@ test("the Line tab previews each location, centered, and Enter keeps the last", 
   const caret = LINE_2 + offset("\tsecond é");
   assert.deepEqual(host.editorView(), { ...ORIGINAL, anchor: caret, caret });
   assert.equal(host.editorReveal(), "center");
+  assert.equal(host.editorJumped(), true);
 });
 
 test("lines and columns past the end clamp", async () => {

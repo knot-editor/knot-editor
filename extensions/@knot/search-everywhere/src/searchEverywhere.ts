@@ -54,13 +54,18 @@ export function parseQuery(query: string): { text: string; line: number | null; 
   return { text: found[1]!, line: found[2] === "" ? null : Number(found[2]), jump, location: jump ? query.slice(1) : "" };
 }
 
-/** Puts the caret at the start of the 1-based `line`, clamped to the text. */
+/** The start of the 1-based `line`, clamped to the text. */
+async function lineStart(buffer: Buffer, line: number) {
+  const index = Math.min(Math.max(line, 1), await buffer.lineCount()) - 1;
+  return (await buffer.lineRange(index)).startByteOffset;
+}
+
+/** Puts the caret at the start of the 1-based `line`, as a jump. */
 async function goToLine(target: ViewNodeTarget, buffer: Buffer | null, line: number) {
   if (buffer === null) return;
-  const index = Math.min(Math.max(line, 1), await buffer.lineCount()) - 1;
-  const { startByteOffset } = await buffer.lineRange(index);
+  const offset = await lineStart(buffer, line);
   const editor = await workbench.editor(target);
-  await editor.setSelection({ anchor: startByteOffset, caret: startByteOffset }, { reveal: "center" });
+  await editor.setSelection({ anchor: offset, caret: offset }, { reveal: "center", jump: true });
 }
 
 /** A resolved target: its byte offset and the 1-based line and column it
@@ -137,7 +142,16 @@ async function openLineMode(editor: Editor, buffer: Buffer) {
     queue = run.catch(() => {});
     return run;
   };
-  return { placeholder: `${current.line}:${current.column}`, show, previewAt };
+  // Accepts a location: the view returns to where the picker opened, so the
+  // jump records that caret rather than a preview's.
+  const commit = async (offset: number): Promise<void> => {
+    ++latest;
+    await queue;
+    if (previewing) await editor.restoreViewState(original);
+    previewing = false;
+    await editor.setSelection({ anchor: offset, caret: offset }, { reveal: "center", jump: true });
+  };
+  return { placeholder: `${current.line}:${current.column}`, show, previewAt, commit, resolveOffset: async (location: Location) => (await resolve(buffer, location, lineCount)).offset };
 }
 
 /** The tab ID `argument` names, if it names one of `tabs`. */
@@ -234,15 +248,23 @@ export async function searchEverywhere({ target, arguments: argument }: CommandC
   const { kind, line, target: chosen } = parseRowId(result.id);
   if (kind === "line") {
     // The accepted text may be newer than the last preview.
-    await lineMode?.show(chosen);
+    const location = parseLocation(chosen);
+    if (lineMode !== null && location !== null) await lineMode.commit(await lineMode.resolveOffset(location));
+    else await lineMode?.show(chosen);
   } else if (kind === "symbol") {
-    await lineMode?.previewAt(Number(chosen));
+    await lineMode?.commit(Number(chosen));
   } else if (kind === "command") {
     await history.record(ACTION_HISTORY, chosen);
     await commands.invoke(chosen);
   } else {
-    const opened =
-      kind === "buffer" ? await documents.present(chosen as DocumentInfo["id"]) : await documents.open(chosen);
-    if (line !== null) await goToLine(opened.presentation.root.target, opened.presentation.buffer, line);
+    if (kind === "buffer") {
+      const opened = await documents.present(chosen as DocumentInfo["id"]);
+      if (line !== null) await goToLine(opened.presentation.root.target, opened.presentation.buffer, line);
+    } else if (line === null) {
+      await documents.open(chosen);
+    } else {
+      const offset = await lineStart((await documents.load(chosen)).buffer, line);
+      await documents.open(chosen, { selection: { anchor: offset, caret: offset }, reveal: "center" });
+    }
   }
 }

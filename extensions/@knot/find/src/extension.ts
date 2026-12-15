@@ -359,7 +359,7 @@ async function step(context: CommandContext, forward: boolean) {
     if (session !== undefined) await showBars(session, session.message);
     return;
   }
-  await editor.setSelection({ anchor: match.startByteOffset, caret: match.endByteOffset }, { reveal: "center" });
+  await editor.setSelection({ anchor: match.startByteOffset, caret: match.endByteOffset }, { reveal: "center", jump: true });
   const session = await openSession(context);
   if (session !== undefined) await refresh(session, { anchor: match.startByteOffset, caret: match.endByteOffset });
 }

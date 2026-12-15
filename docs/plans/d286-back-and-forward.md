@@ -102,7 +102,7 @@ at a position records the position left and places the caret quietly, so a
 replaced preview keeps its place; native opens at a line and column record
 too ([jumps.rs](../../src/app/product/jumps.rs)).
 
-### 6. Bundled packages jump
+### 6. Bundled packages jump 🚧
 
 Deliverables: bookmarks, outline, find, search, search everywhere, vcs, and
 diff open at a position and pass `jump: true` where they move the caret to a

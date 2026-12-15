@@ -87,6 +87,7 @@ test("a line opens its match, found again when the file changed", async () => {
   assert.deepEqual(opened, [MAIN]);
   const start = Buffer.byteLength("fn main() {\n    let é = Main;\n\n  ");
   assert.deepEqual([host.editorView().anchor, host.editorView().caret], [start, start + 4]);
+  assert.equal(host.editorJumped(), false);
 });
 
 test("the bar searches again as its query, files, and toggles change", async () => {
