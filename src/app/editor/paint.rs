@@ -628,15 +628,12 @@ impl Element for EditorElement {
                     gutter::annotation_runs(editor, &rows)
                         .into_iter()
                         .map(|(span, run)| AnnotationPaint {
-                            text_row: {
-                                // A row scrolled partly out of view would clip the text.
-                                let whole = editor.scroll_top().ceil() as usize;
-                                if span.contains(&whole) {
-                                    span.start.max(whole)
-                                } else {
-                                    span.start
-                                }
-                            },
+                            // Held at the top of the view while the run scrolls past, and
+                            // pushed up by the run's end.
+                            text_row: editor
+                                .scroll_top()
+                                .max(span.start as f32)
+                                .min(span.end as f32 - 1.),
                             span,
                             text: run.text.clone().into(),
                             color: theme.paint_color(
@@ -1345,7 +1342,8 @@ impl Element for EditorElement {
                     }
                     window.with_content_mask(Some(ContentMask { bounds: lane }), |window| {
                         for run in &gutter.annotations {
-                            let row = run.text_row;
+                            let text_top = bounds.origin.y + px(run.text_row * metrics.line_height)
+                                - px(scroll);
                             let text_run = TextRun {
                                 len: run.text.len(),
                                 font: base_font.clone(),
@@ -1363,7 +1361,7 @@ impl Element for EditorElement {
                             let origin = point(
                                 lane.origin.x
                                     + px(gutter::ANNOTATION_PADDING / 2. * metrics.scale()),
-                                top(row),
+                                text_top,
                             );
                             let _ = shaped.paint(
                                 origin,
@@ -1581,8 +1579,8 @@ pub(super) struct GutterPaint {
 pub(super) struct AnnotationPaint {
     /// The visible rows the run fills.
     span: Range<usize>,
-    /// The row that shows the text: the first fully visible row of the run.
-    text_row: usize,
+    /// The row, fractional while scrolling, the text is painted at.
+    text_row: f32,
     text: SharedString,
     color: Hsla,
     background: Option<Hsla>,

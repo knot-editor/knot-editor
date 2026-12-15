@@ -1990,7 +1990,7 @@ declare module "knot" {
     /** The 0-based lines of the run, `end` exclusive and after `start`. Lines
      * past the editor's last are left out. */
     readonly lines: LineRange;
-    /** Painted on the run's first visible line, clipped past the lane's width. On one
+    /** Painted on the run's first line, held at the top of the view while the run scrolls, clipped past the lane's width. On one
      * line; it may be empty. */
     readonly text: string;
     /** The theme key of the text; the lane's own color without one. */
@@ -2670,7 +2670,7 @@ declare module "knot" {
      * Atomically replace the caller's annotations on this editor; an empty
      * list clears them. They fill the annotation lane, a gutter column left of
      * the line numbers that shows while the editor has any, such as blame:
-     * each run's text on its first visible line, its background over all its rows,
+     * each run's text on its first line (held at the top of the view while the run scrolls), its background over all its rows,
      * and its hover and command over all its lines. Runs follow their lines
      * through edits: lines typed inside a run join it, and a run whose lines
      * are all deleted goes away. With several lifecycles' sets, the latest
