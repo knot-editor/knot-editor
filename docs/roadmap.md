@@ -35,7 +35,7 @@ point.
 - D218 — Log, graph, and file history.
 - D192 — Terminals that run a command.
 
-- D089 — Project-local settings
+- D089 — Project-local settings. 🚧
 - D124 — Workspace trust
 - D125 — Tasks and run configurations
 
@@ -135,15 +135,11 @@ hold the analyses that support some items.
     one: a `fetch`-shaped HTTP client gated by the `network` entitlement, which
     exists for remote web view content.
 
-- **D089 — Project-local settings**
+- **D089 — Project-local settings** 🚧
   - Depends on: none
   - Description: Settings read from a file in the repository, attached to
     folders rather than to projects, because a folder may belong to several
-    projects. Add the settings store's `path` scope fact with its glob syntax
-    and path normalization. Decide the file's location and format (declarative
-    data or code), and whether settings for one particular root set live in
-    the `@knot/projects` record. Workspace trust (D124) stays deferred, so
-    project settings must not run code until it exists.
+    projects. Plan: [d089](plans/d089-project-local-settings.md).
 
 - **D254 — Replace across files**
   - Depends on: none
@@ -176,12 +172,15 @@ hold the analyses that support some items.
     how a folder becomes trusted, what an untrusted folder disables, and where
     grants are stored, reusing the entitlement grant storage if it fits. Decide
     whether the Markdown preview loads remote images in an untrusted folder.
+    Add a per-project JavaScript settings file beside D089's declarative one,
+    run only in trusted folders.
 
 - **D090 — EditorConfig support**
   - Depends on: D089
   - Description: `.editorconfig` files need the `path` scope fact; file
     watching exists (`files.watch`). Do it once D089 is complete, or when daily
-    use hits a project that relies on `.editorconfig`: a bundled package finds
+    use hits a project that relies on `.editorconfig`: `@knot/project-settings`
+    (D089), not a separate package, finds
     the files above each opened document, turns each section into a
     `path`-glob scope, and writes them from the root down to the nearest file,
     so last-write-wins reproduces EditorConfig's rule that the nearest file
