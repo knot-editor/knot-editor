@@ -664,6 +664,8 @@ impl Element for EditorElement {
                     whitespace: theme.paint_color(color::EDITOR_WHITESPACE),
                     trailing: theme.paint_color(color::EDITOR_WHITESPACE_TRAILING),
                     fold_placeholder: theme.paint_color(color::EDITOR_FOLD_PLACEHOLDER),
+                    virtual_text_background: theme
+                        .paint_color(color::EDITOR_VIRTUAL_TEXT_BACKGROUND),
                     scrollbar: theme.paint_color(color::SCROLLBAR_THUMB),
                 },
                 view.focus.clone(),
@@ -798,6 +800,32 @@ impl Element for EditorElement {
                         size: size(px(1.), bounds.size.height),
                     };
                     window.paint_quad(fill(rect, colors.ruler));
+                }
+            }
+
+            // Inline text's background, behind everything the text has. Its
+            // text paints with the row's.
+            let mut virtual_texts = Vec::new();
+            for (row, s, x_off) in &shaped {
+                let Some(s) = s else { continue };
+                for inlay in &row.shown.inlays {
+                    let x0 = x_for_index_dir(s, inlay.range.start, &row.shown.shown, tab_size);
+                    let x1 = x_for_index_dir(s, inlay.range.end, &row.shown.shown, tab_size);
+                    let shown = Bounds {
+                        origin: point(bounds.origin.x + *x_off + x0.min(x1), top(row.row.index)),
+                        size: size((x1 - x0).abs(), line_height),
+                    };
+                    // A chip a little shorter than the row, like the fold
+                    // placeholder's.
+                    let chip = Bounds {
+                        origin: shown.origin + point(px(0.), px(2.)),
+                        size: shown.size - size(px(0.), px(4.)),
+                    };
+                    window.paint_quad(
+                        fill(chip, colors.virtual_text_background)
+                            .corner_radii(px(3. * metrics.scale())),
+                    );
+                    virtual_texts.push((shown, row.row.line, inlay.index));
                 }
             }
 
@@ -964,29 +992,10 @@ impl Element for EditorElement {
             }
 
             // The placeholder after a collapsed fold's first line, then the
-            // row's virtual texts. Inline text paints with the row's text;
-            // only its bounds are recorded here.
+            // row's virtual texts.
             let mut placeholders = Vec::new();
-            let mut virtual_texts = Vec::new();
             let gap = px(cell_width);
             for (row, s, x_off) in &shaped {
-                if let Some(s) = s {
-                    for inlay in &row.shown.inlays {
-                        let x0 = x_for_index_dir(s, inlay.range.start, &row.shown.shown, tab_size);
-                        let x1 = x_for_index_dir(s, inlay.range.end, &row.shown.shown, tab_size);
-                        virtual_texts.push((
-                            Bounds {
-                                origin: point(
-                                    bounds.origin.x + *x_off + x0.min(x1),
-                                    top(row.row.index),
-                                ),
-                                size: size((x1 - x0).abs(), line_height),
-                            },
-                            row.row.line,
-                            inlay.index,
-                        ));
-                    }
-                }
                 let mut end = bounds.origin.x + *x_off + s.as_ref().map_or(px(0.), |s| s.width);
                 if row.folded {
                     let label = SharedString::from("…");
@@ -1485,5 +1494,6 @@ pub(super) struct PaintColors {
     whitespace: Hsla,
     trailing: Hsla,
     fold_placeholder: Hsla,
+    virtual_text_background: Hsla,
     scrollbar: Hsla,
 }

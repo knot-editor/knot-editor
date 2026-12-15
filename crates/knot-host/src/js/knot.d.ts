@@ -849,6 +849,8 @@ declare module "knot" {
     readonly "editor.selectionHighlight"?: string;
     /** Text extensions draw in an editor that is not in the buffer, such as diagnostic messages. */
     readonly "editor.virtualText"?: string;
+    /** Behind inline text extensions draw among a line's characters, such as inlay hints. */
+    readonly "editor.virtualText.background"?: string;
     /** The dots and arrows that mark spaces and tabs. */
     readonly "editor.whitespace"?: string;
     /** The markers of trailing spaces and tabs, and, faintly, their background. */

@@ -284,7 +284,8 @@ hints are, or on the range's last line, `endOfLine` after the line's content
 or `rightAligned` at the text area's right edge, pushed after the content when
 the content reaches that far. Its `text` is a string or `{ text }` pieces
 with their own style, on one line; a piece without a color, and plain text,
-paint in `editor.virtualText`. Inline text wraps with the line, and the caret
+paint in `editor.virtualText`. Inline text sits on a faint
+`editor.virtualText.background` chip, wraps with the line, and the caret
 steps over it; text typed at its place goes before it. The other placements
 never wrap and are clipped at the editor's edge. Virtual text cannot be
 selected. Its optional `hover` string shows as a tooltip over it,

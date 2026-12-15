@@ -57,6 +57,7 @@ export const ONE_LIGHT: ThemeDefinition = {
     "editor.findScope": "#383a421a",
     "editor.foldPlaceholder": "#7f848e",
     "editor.virtualText": "#7f848e",
+    "editor.virtualText.background": "#0000000a",
     "editor.foreground": fg,
     "editor.generated.detail": orange,
     "editor.generated.heading": blue,

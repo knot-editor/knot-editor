@@ -27,7 +27,8 @@ contribution's command on a click.
   (at the right edge on the last line's last row; after the content when the
   content reaches that far, as Neovim does).
 - **Style:** pieces use `TextPiece`; a piece without a color paints with a
-  new native `editor.virtualText` key.
+  new native `editor.virtualText` key. Inline text sits on a faint chip in
+  `editor.virtualText.background`, as VS Code's inlay hints do.
 - **Hover and click** are per contribution: `hover` on the virtual text, and
   the contribution's existing `command`. No per-piece commands.
 - **End-of-line and right-aligned text** need no column mapping: it paints
@@ -49,11 +50,6 @@ contribution's command on a click.
 - Multi-line virtual lines; block rows cover whole lines, D239 extends them.
 - A pull-based inlay-hint provider, per-piece commands, wrapping end-of-line
   text, selecting or copying virtual text.
-
-## Deferred decisions
-
-- Whether inline text gets a background key, as VS Code's inlay hints do:
-  decide at checkpoint 4's review.
 
 ## Checkpoints
 

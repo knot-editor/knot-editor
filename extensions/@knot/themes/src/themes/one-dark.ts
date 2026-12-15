@@ -57,6 +57,7 @@ export const ONE_DARK: ThemeDefinition = {
     "editor.findScope": "#abb2bf33",
     "editor.foldPlaceholder": "#7f848e",
     "editor.virtualText": "#7f848e",
+    "editor.virtualText.background": "#ffffff0d",
     "editor.foreground": fg,
     "editor.generated.detail": orange,
     "editor.generated.heading": blue,
