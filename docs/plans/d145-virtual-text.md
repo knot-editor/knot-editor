@@ -84,22 +84,12 @@ only an empty lookup; a line whose inlays change, or that an edit changes
 while it has some, rewraps whole. Not painted until checkpoint 4, so rows
 already leave room for unpainted text.
 
-### 4. Inline painting and hit testing 🚧
+### 4. Inline painting and hit testing ✅
 
-Deliverables: rows paint inline text in its style among the syntax and
-decoration runs; caret, selection, decoration quads, and bracket matches use
-display columns; `column_for_x` maps a click on inline text to its outside
-edge; hover and click on inline text as in checkpoint 2.
-
-Validation: editor view tests for caret x, selection geometry, and clicks
-around an inlay, with wrapping on and off.
-
-Review gate: Try: commands that add parameter-name and type hints to the
-current line; type, select, and click around them, wrapped and unwrapped,
-with right-to-left text left out.
-
-Implementation context: `src/app/editor/layout.rs` (`row_text`,
-`row_runs`, `runs_for`, `caret_x`, `column_for_x`, `expand_tabs_mapped`),
-`paint.rs` quads, and `input.rs`.
-
-**Model:** Opus: geometry shared by every paint and hit-test path.
+Done: rows shape with their inline text spliced among their bytes, on a faint
+`editor.virtualText.background` chip; a byte column maps before inline text
+for the caret and a span's end, past it for a span's start, and a click on
+either half of it lands at its column. See
+[editor views](../architecture/editor-and-languages.md#editor-views). A bar
+caret shows before the text; a block or underline covers the character past
+it. Right-to-left rows were not checked with inline text.
