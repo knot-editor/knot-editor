@@ -92,6 +92,9 @@ touches.
 - [View-owned editor decorations](decisions/semantic-ui.md#view-owned-editor-decorations):
   sets per editor view and lifecycle; buffer-wide sets keyed by view ID
   rejected.
+- [Virtual text](decisions/semantic-ui.md#virtual-text): a field of
+  contributions and view decorations; inline text as wrap-map cells, the
+  caret before it; a pull provider rejected.
 - [Icons](decisions/semantic-ui.md#icons): named icons in override, pack,
   default, fallback layers; associations apart from packs; native Lucide
   defaults; live application; file and folder references resolved natively.

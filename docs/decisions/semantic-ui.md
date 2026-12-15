@@ -163,6 +163,28 @@ click actions stay buffer-only because breakpoints, diagnostics, and
 version-control changes describe the document; a view scope can be added later
 as a field if a consumer needs one.
 
+## Virtual text
+
+Virtual text is an optional field of buffer contributions and view
+decorations rather than a contribution kind or provider of its own, so
+revision checks, anchoring, replacement, and lifecycle teardown are the ones
+those sets already have. A language client pulls hints for the viewport and
+pushes them, as it does diagnostics.
+
+Inline text takes display cells in the wrap map, the one place that already
+maps a line's bytes to rows and cells, so wrapping, caret geometry, and hit
+testing count it without a second column layer. The caret at its column shows
+before it on either side of a range, because anchoring puts typed text there:
+showing it after `before` text, as first planned, would put the caret on the
+other side of the text from where typing lands.
+
+Rejected: a pull-based inlay-hint provider (push covers the language client);
+per-piece commands (the contribution's command and hover suffice); an overlay
+placement, with no consumer.
+
+Reference: [semantic UI](../architecture/semantic-ui.md#semantic-extension-ui)
+and [editor views](../architecture/editor-and-languages.md#editor-views).
+
 ## Extension tree content and actions
 
 One registration declares a frame's content kind, provider or pushed text, and

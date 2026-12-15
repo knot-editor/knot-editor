@@ -32,7 +32,6 @@ point.
 
 - D234 — Next hunk across files.
 - D232 — Multi-file diff view.
-- D145 — Virtual text and inlay hints. 🚧
 - D217 — Blame.
 - D218 — Log, graph, and file history.
 - D192 — Terminals that run a command.
@@ -247,14 +246,6 @@ hold the analyses that support some items.
     notifications, with the file index scan as its first consumer.
     Deliver cancellation through the handle to the task that holds it.
 
-- **D145 — Virtual text and inlay hints** 🚧
-  - Depends on: none
-  - Description: Decoration styles exist, but extensions still cannot draw
-    virtual text or inlay hints. Do it before D067 needs inlay hints or
-    diagnostic text, or blame (D217) needs annotations: design them against a
-    real language server, as inline virtual text.
-    [Plan](plans/d145-virtual-text.md).
-
 - **D115 — Lifecycle hooks and native command overrides**
   - Depends on: none
   - Description: Extensions observe document and window changes after they
@@ -267,7 +258,7 @@ hold the analyses that support some items.
     pipeline it hooks into exists.
 
 - **D067 — Language servers and semantic tokens**
-  - Depends on: D145, D200, D115
+  - Depends on: D200, D115
   - Description: No language client exists. The syntax highlighting work
     prepared for one: LSP language IDs, `Send` text snapshots, a highlight
     vocabulary that semantic token types and modifiers map onto, and a
@@ -277,9 +268,9 @@ hold the analyses that support some items.
     it needs the `process` entitlement), define a whole-range semantic-token contribution that
     scales to file-sized token counts unlike per-item anchored contributions,
     and connect diagnostics to decorations. Completion arrives over the existing
-    `completion` contract. It needs
-    D145 for inlay hints and diagnostic text, hover uses editor popovers, and
-    format on save builds on D115. Decide whether word candidates become a
+    `completion` contract. Inlay hints and
+    diagnostic text use virtual text, hover uses editor popovers, and format
+    on save builds on D115. Decide whether word candidates become a
     fallback group used only when language providers return nothing, as in VS
     Code and Zed; map LSP's `InsertReplaceEdit` onto the Enter and Tab ranges;
     and add commit characters, documentation panels, snippets, and richer
@@ -287,11 +278,11 @@ hold the analyses that support some items.
     (D239).
 
 - **D239 — Inline suggestions (AI)**
-  - Depends on: D145
+  - Depends on: none
   - Description: The `completion` contract answers once per request, so slow
     or streamed suggestions need a separate Knot-defined contract. A provider
     would stream multi-line results, cancel as the user types, and show them
-    as virtual text (D145), accepted with their own keys rather than the
+    as virtual text, accepted with their own keys rather than the
     list's. Do it when an AI provider is wanted: decide the streaming shape,
     how an accepted suggestion records for undo, and how it coexists with the
     completion list.
@@ -364,7 +355,7 @@ hold the analyses that support some items.
 These build on [version control](architecture/version-control.md).
 
 - **D217 — Blame**
-  - Depends on: D145
+  - Depends on: none
   - Description: Nothing shows who last changed a line and in which commit.
     Show blame through
     the provider, as end-of-line annotations on the current line or as a
@@ -533,7 +524,7 @@ Kakoune mode could use them too. The
     decorations or a generated text surface without touching the buffer, and
     decide whether the preview needs a native expansion primitive so that it
     matches what `replace` would write. A candidate is a `replace` placement
-    of virtual text (D145) that hides a range's text and shows the virtual
+    of virtual text that hides a range's text and shows the virtual
     text in its place, reflowing the line.
 
 ### Terminal
