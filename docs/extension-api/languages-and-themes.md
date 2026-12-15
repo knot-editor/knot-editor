@@ -327,6 +327,28 @@ The call replaces the caller's blocks on that editor and `[]` clears them.
 `color` bands the rows in a theme key's color. A source that ends leaves its
 rows as they last were.
 
+### Label lines in the gutter
+
+`editor.setAnnotations(items)` fills a gutter lane left of the line numbers
+with one label per run of lines, as blame does.
+
+```js
+await editor.setAnnotations([
+  { lines: { start: 0, end: 12 }, text: "a1b2c3d4 Ada, 3 months ago",
+    background: "vcs.blame.age3", hover: "Fix the parser",
+    command: "mine.open" },
+]);
+```
+
+`lines` is 0-based with `end` exclusive; runs may not be empty or overlap, and
+runs past the last line are cut. The lane exists only while the editor has
+annotations and is as wide as the longest `text`, up to 40 cells. The text
+shows once per run, kept at the top of the view while the run scrolls.
+`background` fills the run's rows in a theme key's color, `color` overrides the
+text color, `hover` shows on any row of the run, and `command` runs on a click
+with only the arguments you gave. The call replaces the caller's annotations on
+that editor and `[]` clears them; they follow edits and go away with the view.
+
 ## Define icons, packs, and associations
 
 Icons are named, such as `file.rust` or `action.refresh`, and trees, tabs,

@@ -51,6 +51,32 @@ that is the buffer equals the staged text there; a partly staged hunk counts
 as unstaged. Staged hunks paint with the dimmer `diff.added.staged`,
 `diff.modified.staged`, and `diff.removed.staged`, which [`@knot/diff`](#the-diff-package) defines.
 
+## Blame
+
+A backend's `blame({ repository, file })` answers the baseline file's
+lines as runs `{ start, end, commit }` (0-based, `end` exclusive) and the
+commits `{ id, author, email, date, summary, message }`, with `date` in epoch
+milliseconds, or null with no baseline. `@knot/vcs` caches it per document and
+drops it when the baseline is fetched again. A pure mapping carries each
+baseline line to its buffer line through the hunks the gutter already holds:
+lines outside hunks keep their commit and lines inside are uncommitted, so
+edits run no `git`. Blame shows HEAD only.
+
+The line with the caret shows `Author, 3 months ago • summary` as end-of-line
+virtual text after a fixed 250 ms rest, or "Not committed yet", with the full
+hash, author, date, and message on hover. The `vcs.blame.currentLine` setting
+turns it off, and Show Inline Blame shows it once regardless.
+
+`vcs.toggleBlame` (Toggle Blame, also in the editor context menu) fills the
+[annotation lane](semantic-ui.md#editor-annotations) of the focused editor with
+one entry per run of lines from one commit, `<short hash> Author, date`, and
+the same hover, until it is toggled off. It refills 100 ms after an edit and
+when the baseline is fetched again. Commits are bucketed into
+`vcs.blame.age1` (newest) to `vcs.blame.age5` by their date's position between
+the file's newest and oldest commit, so a young and an old file both use the
+whole range; uncommitted runs take `vcs.blame.uncommitted`. The keys are
+translucent shades of one accent that `@knot/vcs` defines per theme kind.
+
 ## Hunk popup
 
 `vcs.showHunk` (Show Hunk) opens an [editor zone](editor-and-languages.md#editor-zones)
@@ -415,6 +441,8 @@ not register.
   not wait for the watches: after `git` exits they call `changed` and await it,
   so a control's [running state](semantic-ui.md#running-controls) lasts until
   the change shows.
+- **Blame** is `git blame --porcelain HEAD -- <file>`, with the messages read
+  from one `git log`; a staged rename is blamed under its old path.
 - **Status** is `git status --porcelain=v2` against HEAD: a staged file edited
   again is `modified`, and a staged rename is `renamed` at the new path. Git's
   two columns collapse into one HEAD-relative status, so a file added to the

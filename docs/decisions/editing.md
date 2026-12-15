@@ -97,6 +97,15 @@ message of the same mark. The message is a plain-text `hover` on the mark
 rather than on the contribution, so view decorations carry it too; rich or
 interactive hover content belongs to the provider-driven editor popovers.
 
+A third lane, left of the line numbers, holds annotations such as blame. It
+exists only while an editor has annotations, because its width depends on the
+text. It is native and fixed in order like the others: extensions fill it per
+editor and do not define lanes. Blame uses it rather than a decoration column
+so the text can stay put at the top of the view while a run scrolls, and one
+hover and click cover every row of the run. Blame ages are bucketed by the
+date's position between the file's newest and oldest commit, as IntelliJ does,
+so a young and an old file both use the whole color range.
+
 The change colors are native `diff.added`, `diff.modified`, and `diff.removed`
 keys rather than keys of the version control package, because comparing texts
 is an editor feature shared by the change gutter and the diff package.

@@ -71,6 +71,22 @@ severe mark of a line, the latest among equals, and a click runs that
 contribution's command and a hover shows the mark's plain-text `hover` message
 ([editor views](editor-and-languages.md#editor-views)).
 
+### Editor annotations
+
+The annotation lane is a third native gutter lane, left of the line numbers,
+that exists only while its editor has annotations and is as wide as the longest
+text, capped at 40 cells. An extension fills it per editor with
+`editor.setAnnotations`: runs of whole lines, each with text, a text color, a
+`background` color key that fills the run's rows, a plain-text `hover`, and a
+click command. Sets are kept per extension lifecycle like view decorations,
+anchored from a run's first line start to its last line end so they follow
+edits, and go away with the view or the lifecycle; the latest set shows. Empty
+or overlapping runs are a RangeError, and runs past the last line are cut. The
+text paints once per run, held at the top of the view while the run scrolls
+and pushed up by the run's end; hover and click cover every row of the run, and
+a click runs the command through the line-action path without a `range`
+argument. The native `gutter.annotation` key colors the text by default.
+
 Virtual text, on a buffer contribution or a view decoration, is text that is
 not in the buffer, drawn on the range's last line (leaving out a final line
 the range only reaches at column 0), or inline at the range's start
