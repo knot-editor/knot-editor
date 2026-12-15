@@ -277,6 +277,7 @@ fn read_only_models_keep_non_text_operations_available() {
                 gutter: None,
                 command: None,
                 change: None,
+                virtual_text: None,
             }],
             0,
         )
@@ -311,6 +312,7 @@ fn contribution_sets_stabilize_and_replace_atomically() {
                 gutter: None,
                 command: None,
                 change: None,
+                virtual_text: None,
             }],
             0,
         )
@@ -329,6 +331,7 @@ fn contribution_sets_stabilize_and_replace_atomically() {
             gutter: None,
             command: None,
             change: None,
+            virtual_text: None,
         }]
     );
 
@@ -349,6 +352,7 @@ fn contribution_sets_stabilize_and_replace_atomically() {
                 gutter: None,
                 command: None,
                 change: None,
+                virtual_text: None,
             }],
             model.revision(),
         ),
@@ -385,6 +389,7 @@ fn replacing_one_contribution_source_preserves_other_sources() {
                     gutter: None,
                     command: None,
                     change: None,
+                    virtual_text: None,
                 }],
                 model.revision(),
             )
@@ -403,6 +408,7 @@ fn replacing_one_contribution_source_preserves_other_sources() {
                 gutter: None,
                 command: None,
                 change: None,
+                virtual_text: None,
             }],
             model.revision(),
         )
@@ -424,6 +430,7 @@ fn replacing_one_contribution_source_preserves_other_sources() {
                 gutter: None,
                 command: None,
                 change: None,
+                virtual_text: None,
             },
             ResolvedEditorContribution {
                 range: ByteRange {
@@ -435,6 +442,7 @@ fn replacing_one_contribution_source_preserves_other_sources() {
                 gutter: None,
                 command: None,
                 change: None,
+                virtual_text: None,
             },
         ]
     );
@@ -457,6 +465,7 @@ fn empty_buffer_contributions_are_rejected_recoverably() {
                 gutter: None,
                 command: None,
                 change: None,
+                virtual_text: None,
             }],
             0,
         ),
@@ -491,6 +500,7 @@ fn contribution_ownership_rejects_stale_lifecycles_and_cleans_up() {
                 gutter: None,
                 command: None,
                 change: None,
+                virtual_text: None,
             }],
             0,
         )
@@ -522,6 +532,7 @@ fn stabilization_prunes_consumed_contribution_metadata() {
                 gutter: None,
                 command: None,
                 change: None,
+                virtual_text: None,
             }],
             0,
         )
@@ -567,6 +578,7 @@ fn decoration_precedence_is_application_owned_and_deterministic() {
                     gutter: None,
                     command: None,
                     change: None,
+                    virtual_text: None,
                 }],
                 0,
             )

@@ -729,6 +729,7 @@ mod tests {
                                 gutter: None,
                                 command: None,
                                 change: None,
+                                virtual_text: None,
                             }],
                             if_revision: 0,
                         },
@@ -806,6 +807,7 @@ mod tests {
                         gutter: Some(GutterMark::new("info", GutterStyle::Dot)),
                         command: Some("fixture.action".into()),
                         change: None,
+                        virtual_text: None,
                     }],
                     if_revision: 0,
                 },
@@ -857,6 +859,7 @@ mod tests {
                 gutter: None,
                 command: None,
                 change: None,
+                virtual_text: None,
             };
             let replaced = bridge.replace_editor_contributions(
                 &request(extension, lifecycle, 5),

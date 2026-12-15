@@ -57,14 +57,16 @@ contribution's command on a click.
 
 ## Checkpoints
 
-### 1. End-of-line and right-aligned virtual text
+### 1. End-of-line and right-aligned virtual text 🚧
 
 Deliverables: the `virtualText` field on both contribution kinds (protocol,
 `knot.d.ts`, handlers, validation), projected per line by the editor beside
 `RenderedDecoration`; painting after the row and at the right edge, clipped;
 the `editor.virtualText` color key; docs in
 [semantic UI](../architecture/semantic-ui.md) and the extension guide. Inline
-placements are rejected until checkpoint 3.
+placements are rejected until checkpoint 3: the placement enum has only
+`endOfLine` and `rightAligned` for now. Virtual text, like a gutter mark,
+owns its contribution's command, so the range's text is not clickable.
 
 Validation: model tests for projection (edits move it, deletion of the range
 removes it, view sets only in their view, teardown clears it); a product test

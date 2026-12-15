@@ -1,8 +1,8 @@
 use std::ops::Range;
 
 use super::super::{
-    BufferModel, ContributionSource, ResolvedEditorContribution, Row, decoration_fills,
-    project_contributions,
+    BufferModel, ContributionProjection, ContributionSource, ResolvedEditorContribution, Row,
+    decoration_fills, project_contributions,
 };
 use knot_protocol::{ByteRange, Decoration, DecorationStyle, GutterMark, GutterStyle};
 
@@ -38,9 +38,10 @@ fn fills(
             gutter: None,
             command: None,
             change: None,
+            virtual_text: None,
         })
         .collect();
-    let (decorations, ..) = project_contributions(&model, contributions);
+    let ContributionProjection { decorations, .. } = project_contributions(&model, contributions);
     decoration_fills(&decorations, rows)
         .into_iter()
         .map(|fill| (fill.row, fill.columns, fill.key.to_owned()))
@@ -160,6 +161,7 @@ mod view {
             },
             decoration: Some(Decoration::new(key, Background)),
             gutter: None,
+            virtual_text: None,
         }
     }
 
@@ -204,6 +206,7 @@ mod view {
             gutter: None,
             command: None,
             change: None,
+            virtual_text: None,
         };
         f.buffer
             .replace_contributions(
@@ -299,6 +302,127 @@ mod view {
     }
 }
 
+mod virtual_text {
+    use knot_protocol::{
+        EditorContribution, ExtensionId, ExtensionKey, ExtensionLifecycleId, VirtualText,
+        VirtualTextPlacement,
+    };
+
+    use super::super::Fixture;
+    use super::*;
+    use crate::editor::{EditorSettings, EditorState, ViewDecoration};
+
+    fn range(range: Range<usize>) -> ByteRange {
+        ByteRange {
+            start_byte_offset: range.start,
+            end_byte_offset: range.end,
+        }
+    }
+
+    fn text(text: &str, placement: VirtualTextPlacement) -> Option<VirtualText> {
+        Some(VirtualText {
+            text: text.into(),
+            styles: Vec::new(),
+            placement,
+            hover: None,
+        })
+    }
+
+    fn contribution(at: Range<usize>, label: &str) -> EditorContribution {
+        EditorContribution {
+            range: range(at),
+            decoration: None,
+            gutter: None,
+            command: None,
+            change: None,
+            virtual_text: text(label, VirtualTextPlacement::EndOfLine),
+        }
+    }
+
+    /// Every line's virtual texts as (line, text).
+    fn drawn(editor: &EditorState, lines: usize) -> Vec<(usize, String)> {
+        (0..lines)
+            .flat_map(|line| editor.virtual_texts(line))
+            .map(|text| (text.line, text.text.clone()))
+            .collect()
+    }
+
+    fn contribute(f: &mut Fixture, items: &[EditorContribution]) {
+        let revision = f.buffer.revision();
+        f.buffer
+            .replace_contributions(ContributionSource::fixture(), items, revision)
+            .unwrap();
+        f.editor.buffer_changed(&mut f.buffer);
+    }
+
+    #[test]
+    fn virtual_text_draws_on_the_range_s_last_line_in_contribution_order() {
+        let mut f = Fixture::new("one\ntwo\nthree");
+        contribute(
+            &mut f,
+            &[
+                contribution(0..6, "a"),
+                contribution(4..5, "b"),
+                // Ending at column 0 of a later line leaves that line out.
+                contribution(4..8, "c"),
+            ],
+        );
+        assert_eq!(
+            drawn(&f.editor, 3),
+            [(1, "a".into()), (1, "b".into()), (1, "c".into())]
+        );
+        assert_eq!(
+            f.editor.virtual_texts(1)[0].placement,
+            VirtualTextPlacement::EndOfLine
+        );
+    }
+
+    #[test]
+    fn virtual_text_follows_edits_and_goes_with_its_range_or_lifecycle() {
+        let mut f = Fixture::new("one\ntwo");
+        contribute(&mut f, &[contribution(4..7, "x")]);
+        f.buffer.replace(0..0, "zero\n").unwrap();
+        f.editor.buffer_changed(&mut f.buffer);
+        assert_eq!(drawn(&f.editor, 3), [(2, "x".into())]);
+
+        let source = ContributionSource::fixture();
+        assert!(
+            f.buffer
+                .remove_lifecycle_state(source.extension, source.lifecycle)
+        );
+        f.editor.buffer_changed(&mut f.buffer);
+        assert_eq!(drawn(&f.editor, 3), []);
+
+        contribute(&mut f, &[contribution(9..12, "y")]);
+        f.buffer.replace(8..12, "").unwrap();
+        f.editor.buffer_changed(&mut f.buffer);
+        assert_eq!(drawn(&f.editor, 3), []);
+    }
+
+    #[test]
+    fn view_virtual_text_draws_only_in_its_view_until_teardown() {
+        let mut f = Fixture::new("one\ntwo");
+        let mut other = EditorState::new("editor", EditorSettings::default(), &mut f.buffer);
+        let owner = ExtensionKey::new(ExtensionId::new(1), ExtensionLifecycleId::new(1));
+        let revision = f.buffer.revision();
+        let item = ViewDecoration {
+            range: range(4..7),
+            decoration: None,
+            gutter: None,
+            virtual_text: text("blame", VirtualTextPlacement::RightAligned),
+        };
+        f.editor
+            .set_decorations(owner, &[item], revision, &mut f.buffer)
+            .unwrap();
+        other.buffer_changed(&mut f.buffer);
+        assert_eq!(drawn(&f.editor, 2), [(1, "blame".into())]);
+        assert_eq!(drawn(&other, 2), []);
+
+        f.editor.remove_owner_state(owner, &mut f.buffer);
+        assert_eq!(drawn(&f.editor, 2), []);
+    }
+}
+
 /// The gutter marks `marks` project on `text`, as each lane's
 /// `(line, style, key, below)` entries: the marker lane, then the bar lane.
 type Lanes = Vec<(usize, GutterStyle, String, bool)>;
@@ -317,9 +441,14 @@ fn lanes(text: &str, marks: &[(Range<usize>, &str, GutterStyle)]) -> (Lanes, Lan
             gutter: Some(GutterMark::new(key, *style)),
             command: None,
             change: None,
+            virtual_text: None,
         })
         .collect();
-    let (_, markers, bars, _) = project_contributions(&model, contributions);
+    let ContributionProjection {
+        gutter_markers: markers,
+        gutter_bars: bars,
+        ..
+    } = project_contributions(&model, contributions);
     let flatten = |marks: Vec<super::super::RenderedGutterMarker>| {
         marks
             .into_iter()
@@ -423,8 +552,13 @@ fn a_gutter_mark_carries_its_hover_message_to_every_row_it_marks() {
         gutter: Some(gutter),
         command: None,
         change: None,
+        virtual_text: None,
     };
-    let (_, markers, bars, _) = project_contributions(
+    let ContributionProjection {
+        gutter_markers: markers,
+        gutter_bars: bars,
+        ..
+    } = project_contributions(
         &model,
         vec![
             contribution(0..4, mark(Some("two lines"), GutterStyle::Bar)),

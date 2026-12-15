@@ -690,7 +690,12 @@ fn toggle_render_whitespace_writes_the_opposite_for_the_document() {
 #[test]
 fn contribution_projection_indexes_multiline_ranges() {
     let model = BufferModel::from_text("aa\nbbbb\ncc");
-    let (decorations, gutters, _, actions) = project_contributions(
+    let ContributionProjection {
+        decorations,
+        gutter_markers: gutters,
+        actions,
+        ..
+    } = project_contributions(
         &model,
         vec![ResolvedEditorContribution {
             range: ByteRange {
@@ -702,6 +707,7 @@ fn contribution_projection_indexes_multiline_ranges() {
             gutter: None,
             command: Some("fixture.action".into()),
             change: None,
+            virtual_text: None,
         }],
     );
     assert!(gutters.is_empty());
@@ -732,7 +738,11 @@ fn contribution_projection_indexes_multiline_ranges() {
 #[test]
 fn a_gutter_contribution_command_is_not_a_text_click_action() {
     let model = BufferModel::from_text("aa\nbbbb");
-    let (_, gutters, _, actions) = project_contributions(
+    let ContributionProjection {
+        gutter_markers: gutters,
+        actions,
+        ..
+    } = project_contributions(
         &model,
         vec![ResolvedEditorContribution {
             range: ByteRange {
@@ -744,6 +754,7 @@ fn a_gutter_contribution_command_is_not_a_text_click_action() {
             gutter: Some(GutterMark::new("warning", GutterStyle::Dot)),
             command: Some("fixture.action".into()),
             change: None,
+            virtual_text: None,
         }],
     );
     assert_eq!(gutters[0].command, Some("fixture.action".into()));
@@ -763,8 +774,12 @@ fn each_line_keeps_its_most_severe_marker() {
         gutter: Some(GutterMark::new(key, GutterStyle::Dot)),
         command: Some(command.into()),
         change: None,
+        virtual_text: None,
     };
-    let (_, gutters, _, _) = project_contributions(
+    let ContributionProjection {
+        gutter_markers: gutters,
+        ..
+    } = project_contributions(
         &model,
         vec![
             marker(0, "error", "first.error"),

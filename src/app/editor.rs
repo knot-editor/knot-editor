@@ -39,6 +39,7 @@ use unicode_segmentation::UnicodeSegmentation;
 
 use knot_protocol::{
     ByteRange, ContributionCommand, DecorationStyle, FontFace, GutterStyle, ProviderRegistrationId,
+    VirtualTextPlacement,
 };
 
 pub(crate) use knot_model::editor::*;

@@ -460,6 +460,19 @@ function contributionCommand(value: unknown) {
   }
   return { name: string(value.name, "contribution command name must be text"), arguments: arguments_ };
 }
+function virtualText(value: unknown) {
+  if (value == null) return null;
+  expectRecord(value, "virtual text must be an object");
+  const text = styledText(value.text, "virtual text");
+  const joined = typeof text === "string" ? text : text.map((piece) => piece.text).join("");
+  if (joined === "" || /[\r\n]/.test(joined)) throw new TypeError("virtual text must be nonempty and on one line");
+  const placement = token(value.placement, ["endOfLine", "rightAligned"]);
+  if (placement === null) throw new TypeError('virtual text placement must be "endOfLine" or "rightAligned"');
+  if (value.hover != null && (typeof value.hover !== "string" || value.hover === "")) {
+    throw new TypeError("virtual text hover must be non-empty text");
+  }
+  return { text, placement, hover: value.hover ?? null };
+}
 function contribution(value: unknown) {
   expectRecord(value, "contribution must be an object");
   return {
@@ -468,14 +481,18 @@ function contribution(value: unknown) {
     gutter: gutterMark(value.gutter),
     command: contributionCommand(value.command),
     change: token(value.change, ["added", "modified", "removed"]),
+    virtualText: virtualText(value.virtualText),
   };
 }
 function viewDecoration(value: unknown) {
   expectRecord(value, "view decoration must be an object");
   const painted = decoration(value.decoration);
   const mark = gutterMark(value.gutter);
-  if (painted === null && mark === null) throw new TypeError("view decoration needs a decoration or a gutter mark");
-  return { range: byteRange(value.range), decoration: painted, gutter: mark, command: null };
+  const text = virtualText(value.virtualText);
+  if (painted === null && mark === null && text === null) {
+    throw new TypeError("view decoration needs a decoration, a gutter mark, or virtual text");
+  }
+  return { range: byteRange(value.range), decoration: painted, gutter: mark, command: null, virtualText: text };
 }
 function blockRows(value: unknown) {
   expectRecord(value, "block rows must be an object");

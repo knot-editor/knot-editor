@@ -260,6 +260,7 @@ native_colors! {
     EDITOR_RULER = "editor.ruler", "Vertical guides at the columns of an editor's rulers.", Rgba(0xffffff1f), Rgba(0x0000001a);
     EDITOR_SELECTION = "editor.selection", "Selected text.", Rgba(0x21428399), Rgb(0xa6d2ff);
     EDITOR_SELECTION_HIGHLIGHT = "editor.selectionHighlight", "Background of the other occurrences of the selected text.", Rgba(0x3574f033), Rgba(0x3574f026);
+    EDITOR_VIRTUAL_TEXT = "editor.virtualText", "Text extensions draw in an editor that is not in the buffer, such as diagnostic messages.", Key(EDITOR_FOLD_PLACEHOLDER), Key(EDITOR_FOLD_PLACEHOLDER);
     EDITOR_WHITESPACE = "editor.whitespace", "The dots and arrows that mark spaces and tabs.", Rgb(0x3f434b), Rgb(0xc4c8d4);
     EDITOR_WHITESPACE_TRAILING = "editor.whitespace.trailing", "The markers of trailing spaces and tabs, and, faintly, their background.", Rgb(0xf75464), Rgb(0xdb5c5c);
     EDITOR_WORD_HIGHLIGHT = "editor.wordHighlight", "Background of the occurrences of the word at the cursor.", Rgba(0x3574f026), Rgba(0x3574f01f);

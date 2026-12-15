@@ -482,6 +482,68 @@ fn horizontal_scroll_is_bounded_by_the_widest_shaped_line(cx: &mut TestAppContex
 }
 
 #[gpui::test]
+fn virtual_text_paints_after_the_content_and_at_the_right_edge(cx: &mut TestAppContext) {
+    use knot_protocol::{VirtualText, VirtualTextPlacement};
+    let long = "w".repeat(400);
+    let texts = [
+        (0, "eol", VirtualTextPlacement::EndOfLine),
+        (0, "right", VirtualTextPlacement::RightAligned),
+        (1, long.as_str(), VirtualTextPlacement::EndOfLine),
+        (1, "pushed", VirtualTextPlacement::RightAligned),
+    ];
+    let model = cx.new(|_| {
+        let mut model = BufferModel::from_text("short\nab");
+        let contributions = texts.map(|(line, text, placement)| EditorContribution {
+            range: ByteRange {
+                start_byte_offset: line * 6,
+                end_byte_offset: line * 6 + 1,
+            },
+            decoration: None,
+            gutter: None,
+            command: None,
+            change: None,
+            virtual_text: Some(VirtualText {
+                text: text.into(),
+                styles: Vec::new(),
+                placement,
+                hover: None,
+            }),
+        });
+        model
+            .replace_contributions(ContributionSource::fixture(), &contributions, 0)
+            .unwrap();
+        Buffer::new(model)
+    });
+    let (editor, cx) = cx.add_window_view(|_, cx| EditorView::new(model, cx));
+    cx.refresh().unwrap();
+    cx.read(|cx| {
+        let view = editor.read(cx);
+        let text = view.text_bounds();
+        let cell = px(view.cell_width);
+        let painted = &view.virtual_text_bounds;
+        let at = |line, index| {
+            painted
+                .iter()
+                .find(|(_, l, i)| (*l, *i) == (line, index))
+                .unwrap()
+                .0
+        };
+        assert_eq!(painted.len(), 4);
+        // "short" is five cells, then a cell apart.
+        let eol = at(0, 0);
+        assert!((eol.origin.x - (text.origin.x + cell * 6.)).abs() < px(1.));
+        assert_eq!(
+            at(0, 1).right(),
+            text.right() - px(super::layout::WRAP_MARGIN)
+        );
+        // Right-aligned text follows content that reaches the edge.
+        let long = at(1, 0);
+        assert!(long.right() > text.right());
+        assert!((at(1, 1).origin.x - (long.right() + cell)).abs() < px(1.));
+    });
+}
+
+#[gpui::test]
 fn action_click_pointer_jitter_does_not_start_text_selection(cx: &mut TestAppContext) {
     let model = cx.new(|_| {
         let mut model = BufferModel::from_read_only_text("result");
@@ -497,6 +559,7 @@ fn action_click_pointer_jitter_does_not_start_text_selection(cx: &mut TestAppCon
                     gutter: None,
                     command: Some("fixture.action".into()),
                     change: None,
+                    virtual_text: None,
                 }],
                 0,
             )
@@ -639,6 +702,7 @@ fn views_share_model_state_and_keep_presentation_state_independent(cx: &mut Test
                     gutter: Some(GutterMark::new("warning", GutterStyle::Dot)),
                     command: None,
                     change: None,
+                    virtual_text: None,
                 }],
                 revision,
             )
@@ -866,6 +930,7 @@ fn overlapping_decorations_underline_with_the_most_severe(cx: &mut TestAppContex
         gutter: None,
         command: None,
         change: None,
+        virtual_text: None,
     };
     model.update(cx, |model, cx| {
         let revision = model.revision();
@@ -912,6 +977,7 @@ fn underline_styles_paint_as_separate_layers(cx: &mut TestAppContext) {
         gutter: None,
         command: None,
         change: None,
+        virtual_text: None,
     };
     model.update(cx, |model, cx| {
         let revision = model.revision();
@@ -968,6 +1034,7 @@ fn text_decorations_color_the_characters_in_their_font_face(cx: &mut TestAppCont
         gutter: None,
         command: None,
         change: None,
+        virtual_text: None,
     };
     let bold = FontFace {
         weight: Some(700),
@@ -1084,6 +1151,7 @@ fn syntax_highlights_paint_beneath_decorations(cx: &mut TestAppContext) {
             gutter: None,
             command: None,
             change: None,
+            virtual_text: None,
         };
         let revision = model.revision();
         model

@@ -44,7 +44,8 @@ use knot_protocol::{
     RequestId, SettingsSubscriptionId, SnapshotText, StyledRange, SurfaceCallbackRequest,
     SymbolsSubscriptionId, TextEdit, TextSnapshot, TextStyle, TreeAction, TreeChildrenRequest,
     TreeChildrenResponse, TreeCollapsibleState, TreeDecorationColor, TreeGroupStyle, TreeItem,
-    TreeItemKind, TreeProviderError, WatchSubscriptionId, WorkbenchSubscriptionId,
+    TreeItemKind, TreeProviderError, VirtualText, VirtualTextPlacement, WatchSubscriptionId,
+    WorkbenchSubscriptionId,
 };
 
 static V8_INITIALIZATION: Once = Once::new();

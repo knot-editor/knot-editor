@@ -336,6 +336,32 @@ pub struct EditorContribution {
     /// contribution marks a change.
     #[serde(default)]
     pub change: Option<ContributionChange>,
+    /// Text drawn beside the range that is not in the buffer.
+    #[serde(default)]
+    pub virtual_text: Option<VirtualText>,
+}
+
+/// Text a contribution draws that is not in the buffer: `text` on one line,
+/// with the byte range and style of each styled piece.
+#[derive(Clone, Debug, Eq, PartialEq, serde::Deserialize, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct VirtualText {
+    pub text: String,
+    #[serde(default)]
+    pub styles: Vec<StyledRange>,
+    pub placement: VirtualTextPlacement,
+    /// Plain text a tooltip shows while the pointer is over the text.
+    #[serde(default)]
+    pub hover: Option<String>,
+}
+
+/// Where virtual text draws: after the content of the range's last line, or
+/// at the text area's right edge on that line's last row.
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, serde::Deserialize, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum VirtualTextPlacement {
+    EndOfLine,
+    RightAligned,
 }
 
 /// How a contribution's range differs from the version-control baseline.

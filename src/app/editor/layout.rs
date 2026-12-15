@@ -7,7 +7,7 @@ use crate::app::convert::ThemePaint as _;
 
 /// Pixels a wrapped row leaves free at the right edge, for the caret and the
 /// scrollbar.
-const WRAP_MARGIN: f32 = 8.;
+pub(super) const WRAP_MARGIN: f32 = 8.;
 
 /// The text size and line height one view lays out with, from the `font.*`
 /// settings in its scope and the application zoom.
@@ -139,6 +139,43 @@ impl EditorView {
         let col = col.clamp(row.range.start, row.range.end) - row.range.start;
         GlyphXs::new(&shaped, &text, editor.tab_size(model, cx)).x(col)
             + self.row_x(editor, row, &text, shaped.width)
+    }
+
+    /// The virtual texts drawn after `line`, in order, with their runs: a
+    /// piece without a color paints in `editor.virtualText`.
+    pub(super) fn virtual_text_paint(
+        &self,
+        editor: &Editor,
+        line: usize,
+        cx: &App,
+    ) -> Vec<VirtualTextPaint> {
+        let theme = theme(cx);
+        editor
+            .virtual_texts(line)
+            .iter()
+            .map(|virtual_text| {
+                let base = [HighlightSpan {
+                    range: 0..virtual_text.text.len(),
+                    style: HighlightStyle {
+                        color: Some(theme.paint_color(color::EDITOR_VIRTUAL_TEXT)),
+                        ..HighlightStyle::default()
+                    },
+                }];
+                let pieces: Vec<_> = virtual_text
+                    .styles
+                    .iter()
+                    .map(|piece| HighlightSpan {
+                        range: piece.range.clone(),
+                        style: theme.paint_text_style(&piece.style),
+                    })
+                    .collect();
+                VirtualTextPaint {
+                    placement: virtual_text.placement,
+                    runs: runs_for(&virtual_text.text, &[&base, &pieces], theme, &self.font),
+                    text: virtual_text.text.clone().into(),
+                }
+            })
+            .collect()
     }
 
     /// Text runs for the bytes `cols` of `line`, which hold `text`, from the
@@ -522,6 +559,13 @@ pub(super) fn shape_editor_line(
         &projected_runs,
         None,
     )
+}
+
+/// One virtual text of a row, styled for one paint.
+pub(super) struct VirtualTextPaint {
+    pub(super) placement: VirtualTextPlacement,
+    pub(super) text: SharedString,
+    pub(super) runs: Vec<TextRun>,
 }
 
 /// A resolved style over a line-relative byte range.

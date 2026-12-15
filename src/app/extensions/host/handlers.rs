@@ -4648,15 +4648,17 @@ impl HostArguments for SetDecorationsArguments {
                     gutter,
                     command: None,
                     change: None,
-                } if decoration.is_some() || gutter.is_some() => {
+                    virtual_text,
+                } if decoration.is_some() || gutter.is_some() || virtual_text.is_some() => {
                     Ok(knot_model::editor::ViewDecoration {
                         range,
                         decoration,
                         gutter,
+                        virtual_text,
                     })
                 }
                 _ => Err(DecodeError::Type(
-                    "view decorations need a decoration or a gutter mark, and no command",
+                    "view decorations need a decoration, a gutter mark, or virtual text, and no command",
                 )),
             })
             .collect::<Result<_, _>>()?;

@@ -125,6 +125,7 @@ fn modified_fixture(text: &str, changes: &[(Range<usize>, ContributionChange)]) 
             gutter: None,
             command: None,
             change: Some(*change),
+            virtual_text: None,
         })
         .collect::<Vec<_>>();
     let revision = fixture.buffer.revision();

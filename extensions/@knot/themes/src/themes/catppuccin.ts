@@ -67,6 +67,7 @@ function catppuccin(name: string, appearance: "dark" | "light", p: Flavor): Them
       "editor.findMatchCurrent": `${p.peach}${dark ? "66" : "59"}`,
       "editor.findScope": `${p.overlay2}40`,
       "editor.foldPlaceholder": p.overlay1,
+      "editor.virtualText": p.overlay1,
       "editor.foreground": p.text,
       "editor.generated.detail": p.peach,
       "editor.generated.heading": p.blue,

@@ -515,6 +515,11 @@ impl Element for EditorElement {
                     runs: view.row_runs(editor, row.line, row.range.clone(), &text, cx),
                     text,
                     folded: row.last && editor.is_fold_start(row.line),
+                    virtual_texts: if row.last {
+                        view.virtual_text_paint(editor, row.line, cx)
+                    } else {
+                        Vec::new()
+                    },
                     row,
                 });
             }
@@ -930,44 +935,96 @@ impl Element for EditorElement {
                 }
             }
 
-            // The placeholder after a collapsed fold's first line.
+            // The placeholder after a collapsed fold's first line, then the
+            // row's virtual texts.
             let mut placeholders = Vec::new();
+            let mut virtual_texts = Vec::new();
+            let gap = px(cell_width);
             for (row, s, x_off) in &shaped {
-                if !row.folded {
-                    continue;
+                let mut end = bounds.origin.x + *x_off + s.as_ref().map_or(px(0.), |s| s.width);
+                if row.folded {
+                    let label = SharedString::from("…");
+                    let run = TextRun {
+                        len: label.len(),
+                        font: base_font.clone(),
+                        color: colors.fold_placeholder,
+                        background_color: None,
+                        underline: None,
+                        strikethrough: None,
+                    };
+                    let glyph = window
+                        .text_system()
+                        .shape_line(label, font_size, &[run], None);
+                    let pad = px(4.);
+                    let left = end + pad;
+                    let rect = Bounds {
+                        origin: point(left, top(row.row.index) + px(2.)),
+                        size: size(glyph.width + pad * 2., line_height - px(4.)),
+                    };
+                    placeholders.push((rect, row.row.line));
+                    window.paint_quad(fill(rect, colors.fold_placeholder.opacity(0.2)));
+                    let _ = glyph.paint(
+                        point(left + pad, top(row.row.index)),
+                        line_height,
+                        TextAlign::Left,
+                        None,
+                        window,
+                        cx,
+                    );
+                    end = rect.right();
                 }
-                let label = SharedString::from("…");
-                let run = TextRun {
-                    len: label.len(),
-                    font: base_font.clone(),
-                    color: colors.fold_placeholder,
-                    background_color: None,
-                    underline: None,
-                    strikethrough: None,
-                };
-                let glyph = window
-                    .text_system()
-                    .shape_line(label, font_size, &[run], None);
-                let pad = px(4.);
-                let left = bounds.origin.x + *x_off + s.as_ref().map_or(px(0.), |s| s.width) + pad;
-                let rect = Bounds {
-                    origin: point(left, top(row.row.index) + px(2.)),
-                    size: size(glyph.width + pad * 2., line_height - px(4.)),
-                };
-                placeholders.push((rect, row.row.line));
-                window.paint_quad(fill(rect, colors.fold_placeholder.opacity(0.2)));
-                let _ = glyph.paint(
-                    point(left + pad, top(row.row.index)),
-                    line_height,
-                    TextAlign::Left,
-                    None,
-                    window,
-                    cx,
-                );
+
+                // End-of-line texts follow the content a cell apart;
+                // right-aligned ones end at the text area's edge, or follow
+                // them when the content reaches that far.
+                let mut paint_text =
+                    |window: &mut Window, index: usize, x: Pixels, text: &ShapedLine| {
+                        let origin = point(x, top(row.row.index));
+                        virtual_texts.push((
+                            Bounds {
+                                origin,
+                                size: size(text.width, line_height),
+                            },
+                            row.row.line,
+                            index,
+                        ));
+                        let _ = text.paint(origin, line_height, TextAlign::Left, None, window, cx);
+                    };
+                let mut right_aligned = Vec::new();
+                for (index, text) in row.virtual_texts.iter().enumerate() {
+                    let shaped = shape_editor_line(
+                        window,
+                        text.text.clone(),
+                        font_size,
+                        &text.runs,
+                        tab_size,
+                    );
+                    match text.placement {
+                        VirtualTextPlacement::EndOfLine => {
+                            paint_text(window, index, end + gap, &shaped);
+                            end += gap + shaped.width;
+                        }
+                        VirtualTextPlacement::RightAligned => right_aligned.push((index, shaped)),
+                    }
+                }
+                if !right_aligned.is_empty() {
+                    let width = right_aligned
+                        .iter()
+                        .map(|(_, shaped)| shaped.width + gap)
+                        .sum::<Pixels>()
+                        - gap;
+                    let mut x = (bounds.right() - px(WRAP_MARGIN) - width).max(end + gap);
+                    for (index, shaped) in &right_aligned {
+                        paint_text(window, *index, x, shaped);
+                        x += shaped.width + gap;
+                    }
+                }
             }
 
-            self.entity
-                .update(cx, |view, _| view.fold_placeholders = placeholders);
+            self.entity.update(cx, |view, _| {
+                view.fold_placeholders = placeholders;
+                view.virtual_text_bounds = virtual_texts;
+            });
 
             // The rows of hidden folds: a band, the reveal buttons, and the
             // label.
@@ -1317,6 +1374,8 @@ pub(super) struct PaintRow {
     runs: Vec<TextRun>,
     /// Whether the row ends the first line of a collapsed fold.
     folded: bool,
+    /// The virtual texts after the row, on a line's last row.
+    virtual_texts: Vec<VirtualTextPaint>,
 }
 
 /// One visible block row's text and runs, copied out for one paint.

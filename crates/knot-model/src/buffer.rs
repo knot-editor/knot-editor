@@ -16,7 +16,7 @@ use knot_core::{
 use knot_protocol::{BufferHandle, BufferSubscriptionId, ExtensionKey};
 use knot_protocol::{
     ByteRange, ContributionChange, ContributionCommand, Decoration, EditorContribution,
-    ExtensionId, ExtensionLifecycleId, GutterMark, SnapshotText,
+    ExtensionId, ExtensionLifecycleId, GutterMark, SnapshotText, VirtualText,
 };
 
 use crate::{
@@ -68,6 +68,7 @@ pub struct ResolvedEditorContribution {
     pub gutter: Option<GutterMark>,
     pub command: Option<ContributionCommand>,
     pub change: Option<ContributionChange>,
+    pub virtual_text: Option<VirtualText>,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -103,6 +104,7 @@ struct ContributionMetadata {
     gutter: Option<GutterMark>,
     command: Option<ContributionCommand>,
     change: Option<ContributionChange>,
+    virtual_text: Option<VirtualText>,
 }
 
 struct ContributionRegistry {
@@ -578,6 +580,7 @@ impl BufferModel {
                     contribution.gutter.clone(),
                     contribution.command.clone(),
                     contribution.change,
+                    contribution.virtual_text.clone(),
                 )
             });
 
@@ -589,7 +592,7 @@ impl BufferModel {
         }
 
         let mut anchored_range_ids = Vec::with_capacity(contributions.len());
-        for (range, decoration, gutter, command, change) in validated {
+        for (range, decoration, gutter, command, change, virtual_text) in validated {
             let id = self
                 .anchored_ranges
                 .add(&self.buffer, range.start, range.end);
@@ -601,6 +604,7 @@ impl BufferModel {
                     gutter,
                     command,
                     change,
+                    virtual_text,
                 },
             );
             anchored_range_ids.push(id);
@@ -822,6 +826,7 @@ impl BufferModel {
                 gutter: metadata.gutter.clone(),
                 command: metadata.command.clone(),
                 change: metadata.change,
+                virtual_text: metadata.virtual_text.clone(),
             })
             .collect()
     }

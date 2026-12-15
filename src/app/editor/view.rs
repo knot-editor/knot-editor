@@ -66,6 +66,9 @@ pub struct EditorView {
     pub(super) gutter_hovered: bool,
     /// The painted bounds of each fold placeholder, with its line.
     pub(super) fold_placeholders: Vec<(Bounds<Pixels>, usize)>,
+    /// The painted bounds of each virtual text, with its line and its index
+    /// among the line's texts.
+    pub(super) virtual_text_bounds: Vec<(Bounds<Pixels>, usize, usize)>,
     /// Syntax highlights of the visible lines and some overscan, shared by
     /// painting and the caret, hit-testing, and IME geometry on those lines.
     pub(super) syntax_cache: RefCell<Option<SyntaxCache>>,
@@ -186,6 +189,7 @@ impl EditorView {
             gutter: GutterLayout::default(),
             gutter_hovered: false,
             fold_placeholders: Vec::new(),
+            virtual_text_bounds: Vec::new(),
             syntax_cache: RefCell::default(),
             bounds: Bounds::default(),
             drag_anchor: None,

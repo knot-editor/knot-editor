@@ -71,6 +71,17 @@ severe mark of a line, the latest among equals, and a click runs that
 contribution's command and a hover shows the mark's plain-text `hover` message
 ([editor views](editor-and-languages.md#editor-views)).
 
+Virtual text, on a buffer contribution or a view decoration, is text that is
+not in the buffer, drawn on the range's last line (leaving out a final line
+the range only reaches at column 0). Projection lists each line's texts in
+contribution order. The view shapes them on the line's last row: end-of-line
+texts a cell after the content (or the fold placeholder), then right-aligned
+texts ending at the text area's edge, or following the others when the
+content reaches that far. They add no column, never wrap or count toward
+horizontal scrolling, and clip at the view's edge; text without a color
+paints in `editor.virtualText`. A contribution with virtual text, like one
+with a gutter mark, leaves its range's text unclickable.
+
 ## Themes and color keys
 
 Native surfaces and contributions paint with color keys rather than colors.

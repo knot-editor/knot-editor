@@ -278,11 +278,27 @@ await buffer.contributions.replace([
 A `command`, a name or `{ name, arguments }`, runs when a mark or the range's
 text is clicked; see [commands](commands-and-keys.md#register-a-command).
 
+A contribution can also draw `virtualText`, text that is not in the buffer,
+on the range's last line: `endOfLine` after the line's content, or
+`rightAligned` at the text area's right edge, pushed after the content when
+the content reaches that far. Its `text` is a string or `{ text }` pieces
+with their own style, on one line; a piece without a color, and plain text,
+paint in `editor.virtualText`. It never wraps, is clipped at the editor's edge, and
+cannot be selected.
+
+```js
+await buffer.contributions.replace([
+  { range: problem, decoration: { color: "error", style: "wavy" },
+    virtualText: { text: [{ text: "expected `;`", color: "error" }],
+      placement: "endOfLine" } },
+], { ifRevision: revision });
+```
+
 Those belong to the buffer, so every view of it paints them. Highlights that
 follow one view, such as matches around its caret, go through
 `editor.setDecorations(items, { ifRevision })` instead, which takes
-`{ range, decoration, gutter }` items, each with a `decoration`, a `gutter`
-mark, or both, and replaces the caller's set on that editor alone.
+`{ range, decoration, gutter, virtualText }` items, each with at least one
+of the three, and replaces the caller's set on that editor alone.
 
 ### Show lines of another buffer
 

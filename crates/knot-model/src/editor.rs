@@ -58,6 +58,7 @@ use std::{
 use knot_core::anchored_range::AnchoredRangeId;
 use knot_protocol::{
     ByteRange, ContributionCommand, DecorationStyle, FontFace, GutterStyle, ProviderRegistrationId,
+    StyledRange, VirtualTextPlacement,
 };
 
 use crate::{
@@ -196,6 +197,20 @@ pub struct RenderedContributionAction {
     pub range: ByteRange,
 }
 
+/// Contributed text drawn on `line`, the last line of its contribution's
+/// range, that is not in the buffer; `styles` are byte ranges of `text`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct RenderedVirtualText {
+    pub line: usize,
+    pub placement: VirtualTextPlacement,
+    pub text: String,
+    pub styles: Vec<StyledRange>,
+    pub hover: Option<String>,
+    pub command: Option<ContributionCommand>,
+    pub source: ContributionSource,
+    pub range: ByteRange,
+}
+
 /// The units a drag selects: characters after a click, words after a
 /// double-click, lines after a triple-click.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -309,6 +324,8 @@ pub struct EditorState {
     gutter_markers: Vec<RenderedGutterMarker>,
     gutter_bars: Vec<RenderedGutterMarker>,
     contribution_actions: Vec<RenderedContributionAction>,
+    /// Ordered by line, and within a line in contribution order.
+    virtual_texts: Vec<RenderedVirtualText>,
     /// The brackets matched at the caret.
     bracket_cache: RefCell<Option<brackets::BracketCache>>,
     /// Vertical scroll offset in rows, fractional while a wheel scroll
@@ -377,8 +394,13 @@ impl EditorState {
     ) -> Self {
         let line_count = buffer.line_count();
         let seen_revision = buffer.revision();
-        let (decorations, gutter_markers, gutter_bars, contribution_actions) =
-            project_contributions(buffer, buffer.resolved_contributions());
+        let ContributionProjection {
+            decorations,
+            gutter_markers,
+            gutter_bars,
+            actions: contribution_actions,
+            virtual_texts,
+        } = project_contributions(buffer, buffer.resolved_contributions());
         let position_range = buffer.add_view_position(0..0);
         static NEXT_KEY: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
         Self {
@@ -399,6 +421,7 @@ impl EditorState {
             gutter_markers,
             gutter_bars,
             contribution_actions,
+            virtual_texts,
             bracket_cache: RefCell::default(),
             scroll_top: 0.,
             scroll_x: 0.,
@@ -622,6 +645,13 @@ impl EditorState {
     /// The contributed commands a click on their text runs.
     pub fn contribution_actions(&self) -> &[RenderedContributionAction] {
         &self.contribution_actions
+    }
+
+    /// The virtual texts drawn on `line`, in the order they draw.
+    pub fn virtual_texts(&self, line: usize) -> &[RenderedVirtualText] {
+        let start = self.virtual_texts.partition_point(|text| text.line < line);
+        let end = start + self.virtual_texts[start..].partition_point(|text| text.line == line);
+        &self.virtual_texts[start..end]
     }
 
     /// The completion list, while a completion is open.
@@ -1480,24 +1510,49 @@ fn map_offset(edits: &[(Range<usize>, String)], offset: usize, before_insertions
     mapped
 }
 
+/// What an editor paints and runs for a list of resolved contributions.
+struct ContributionProjection {
+    decorations: Vec<RenderedDecoration>,
+    gutter_markers: Vec<RenderedGutterMarker>,
+    gutter_bars: Vec<RenderedGutterMarker>,
+    actions: Vec<RenderedContributionAction>,
+    virtual_texts: Vec<RenderedVirtualText>,
+}
+
 fn project_contributions(
     model: &BufferModel,
     contributions: Vec<ResolvedEditorContribution>,
-) -> (
-    Vec<RenderedDecoration>,
-    Vec<RenderedGutterMarker>,
-    Vec<RenderedGutterMarker>,
-    Vec<RenderedContributionAction>,
-) {
+) -> ContributionProjection {
     let mut decorations = Vec::new();
     let mut gutter_markers = Vec::new();
     let mut gutter_bars = Vec::new();
     let mut actions = Vec::new();
+    let mut virtual_texts = Vec::new();
     for contribution in contributions {
         let start = contribution.range.start_byte_offset;
         let end = contribution.range.end_byte_offset;
         let first_line = model.line_of_offset(start);
         let last_line = model.line_of_offset(end);
+
+        if let Some(virtual_text) = &contribution.virtual_text {
+            // A range ending at column 0 of a later line leaves that line
+            // out, as `line` decorations do.
+            let line = if last_line > first_line && end == model.line_range(last_line).start {
+                last_line - 1
+            } else {
+                last_line
+            };
+            virtual_texts.push(RenderedVirtualText {
+                line,
+                placement: virtual_text.placement,
+                text: virtual_text.text.clone(),
+                styles: virtual_text.styles.clone(),
+                hover: virtual_text.hover.clone(),
+                command: contribution.command.clone(),
+                source: contribution.source,
+                range: contribution.range,
+            });
+        }
 
         if let Some(mark) = &contribution.gutter {
             let push = |marks: &mut Vec<RenderedGutterMarker>, line, below| {
@@ -1573,10 +1628,11 @@ fn project_contributions(
                 });
             }
 
-            // A gutter mark owns its contribution's command: only the mark
-            // is clickable, not the text the range covers.
+            // A gutter mark or virtual text owns its contribution's
+            // command: only it is clickable, not the text the range covers.
             if let Some(command) = &contribution.command
                 && contribution.gutter.is_none()
+                && contribution.virtual_text.is_none()
                 && segment_start <= segment_end
                 && start <= line_end
                 && end >= line_start
@@ -1603,7 +1659,14 @@ fn project_contributions(
         });
         marks.dedup_by_key(|mark| mark.line);
     }
-    (decorations, gutter_markers, gutter_bars, actions)
+    virtual_texts.sort_by_key(|text| text.line);
+    ContributionProjection {
+        decorations,
+        gutter_markers,
+        gutter_bars,
+        actions,
+        virtual_texts,
+    }
 }
 
 #[cfg(test)]

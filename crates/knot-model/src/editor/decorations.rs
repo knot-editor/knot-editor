@@ -3,24 +3,25 @@
 //! only this editor paints it, merged with the buffer's contributions.
 //! Presentation state, never recorded.
 
-use knot_protocol::{Decoration, ExtensionKey, GutterMark};
+use knot_protocol::{Decoration, ExtensionKey, GutterMark, VirtualText};
 
 use super::*;
 use crate::buffer::ContributionError;
 
-/// One decoration of a view's set: `decoration` painted and `gutter` marked
-/// over `range`.
+/// One decoration of a view's set: `decoration` painted, `gutter` marked,
+/// and `virtual_text` drawn over `range`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ViewDecoration {
     pub range: ByteRange,
     pub decoration: Option<Decoration>,
     pub gutter: Option<GutterMark>,
+    pub virtual_text: Option<VirtualText>,
 }
 
-/// One lifecycle's decorations on this view, as anchored ranges.
+/// One lifecycle's decorations on this view, each anchored by its range.
 pub(super) struct ViewDecorationSet {
     owner: ExtensionKey,
-    items: Vec<(AnchoredRangeId, Option<Decoration>, Option<GutterMark>)>,
+    items: Vec<(AnchoredRangeId, ViewDecoration)>,
 }
 
 impl EditorState {
@@ -41,13 +42,7 @@ impl EditorState {
             let items = ranges
                 .into_iter()
                 .zip(items)
-                .map(|(range, item)| {
-                    (
-                        buffer.add_view_range(range),
-                        item.decoration.clone(),
-                        item.gutter.clone(),
-                    )
-                })
+                .map(|(range, item)| (buffer.add_view_range(range), item.clone()))
                 .collect();
             self.view_decorations
                 .push(ViewDecorationSet { owner, items });
@@ -89,7 +84,7 @@ impl EditorState {
                 lifecycle: set.owner.lifecycle,
             };
             // A deletion that consumed a range's text removed its anchor.
-            contributions.extend(set.items.iter().filter_map(|(id, decoration, gutter)| {
+            contributions.extend(set.items.iter().filter_map(|(id, item)| {
                 let range = model.resolve_view_position(Some(*id))?;
                 Some(ResolvedEditorContribution {
                     range: ByteRange {
@@ -97,10 +92,11 @@ impl EditorState {
                         end_byte_offset: range.end,
                     },
                     source,
-                    decoration: decoration.clone(),
-                    gutter: gutter.clone(),
+                    decoration: item.decoration.clone(),
+                    gutter: item.gutter.clone(),
                     command: None,
                     change: None,
+                    virtual_text: item.virtual_text.clone(),
                 })
             }));
         }
@@ -110,11 +106,11 @@ impl EditorState {
                 .as_ref()
                 .map_or(0, |decoration| decoration_precedence(&decoration.color))
         });
-        (
-            self.decorations,
-            self.gutter_markers,
-            self.gutter_bars,
-            self.contribution_actions,
-        ) = project_contributions(model, contributions);
+        let projection = project_contributions(model, contributions);
+        self.decorations = projection.decorations;
+        self.gutter_markers = projection.gutter_markers;
+        self.gutter_bars = projection.gutter_bars;
+        self.contribution_actions = projection.actions;
+        self.virtual_texts = projection.virtual_texts;
     }
 }

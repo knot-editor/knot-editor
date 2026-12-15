@@ -2077,7 +2077,7 @@ fn buffer_requests_and_typed_responses_round_trip() {
                 }], { ifRevision: 7 });
                 await buffer.contributions.replace([{
                   range: { startByteOffset: 0, endByteOffset: 2 },
-                  decoration: { color: "warning", style: "wavy", fontWeight: 300, fontStyle: "italic" }, gutter: { color: "error", style: "dot", hover: "Broken\nline" }, command: "fixture.command", change: "modified",
+                  decoration: { color: "warning", style: "wavy", fontWeight: 300, fontStyle: "italic" }, gutter: { color: "error", style: "dot", hover: "Broken\nline" }, command: "fixture.command", change: "modified", virtualText: { text: [{ text: "a" }, { text: "b", color: "error" }], placement: "endOfLine", hover: "Why" },
                 }], { ifRevision: 8 });
                 const disposable = await buffer.onDidChange(() => {});
                 await disposable[Symbol.asyncDispose]();
@@ -2168,6 +2168,18 @@ fn buffer_requests_and_typed_responses_round_trip() {
                 }),
                 command: Some("fixture.command".into()),
                 change: Some(ContributionChange::Modified),
+                virtual_text: Some(knot_protocol::VirtualText {
+                    text: "ab".into(),
+                    styles: vec![StyledRange {
+                        range: 1..2,
+                        style: TextStyle {
+                            color: Some("error".into()),
+                            ..TextStyle::default()
+                        },
+                    }],
+                    placement: knot_protocol::VirtualTextPlacement::EndOfLine,
+                    hover: Some("Why".into()),
+                }),
             }],
             if_revision: 8,
         })

@@ -847,6 +847,8 @@ declare module "knot" {
     readonly "editor.selection"?: string;
     /** Background of the other occurrences of the selected text. */
     readonly "editor.selectionHighlight"?: string;
+    /** Text extensions draw in an editor that is not in the buffer, such as diagnostic messages. */
+    readonly "editor.virtualText"?: string;
     /** The dots and arrows that mark spaces and tabs. */
     readonly "editor.whitespace"?: string;
     /** The markers of trailing spaces and tabs, and, faintly, their background. */
@@ -1939,15 +1941,41 @@ declare module "knot" {
      * `added` and `modified` ranges.
      */
     readonly change?: "added" | "modified" | "removed" | null;
+    /** Text drawn beside the range that is not in the buffer. */
+    readonly virtualText?: VirtualText | null;
   }
-  /** A decoration or gutter mark one view paints; see `Editor.setDecorations`.
-   * Needs a `decoration`, a `gutter`, or both. */
+  /**
+   * Where virtual text draws on the range's last line: `endOfLine` after the
+   * line's content, or `rightAligned` at the text area's right edge on the
+   * line's last row, and after the content when the content reaches that
+   * far. Texts sharing a line draw in the order given, those of view
+   * decorations after the buffer's.
+   */
+  export type VirtualTextPlacement = "endOfLine" | "rightAligned";
+  /**
+   * Text a contribution draws that is not in the buffer, such as a
+   * diagnostic message or blame. It is not selectable, never wraps, and is
+   * clipped at the editor's edge.
+   */
+  export interface VirtualText {
+    /** Nonempty and on one line. A piece without a color, and plain text,
+     * paint in `editor.virtualText`. */
+    readonly text: string | readonly TextPiece[];
+    readonly placement: VirtualTextPlacement;
+    /** Plain text a tooltip shows while the pointer is over the text. It must
+     * be nonempty when given. */
+    readonly hover?: string | null;
+  }
+  /** A decoration, gutter mark, or virtual text one view paints; see
+   * `Editor.setDecorations`. Needs at least one of them. */
   export interface ViewDecoration {
     readonly range: ByteRange;
     /** Paints the range, ordered among overlaps as contributions are. */
     readonly decoration?: Decoration | null;
     /** Marks the gutter as a contribution's does, in this view only. */
     readonly gutter?: GutterMark | null;
+    /** Draws text as a contribution's does, in this view only. */
+    readonly virtualText?: VirtualText | null;
   }
   /**
    * Lines of a source buffer that an editor shows above one of its own lines;

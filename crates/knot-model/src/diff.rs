@@ -322,6 +322,7 @@ pub fn hunk_decorations(hunks: &[LineHunk], side: DiffSide, text: &str) -> Vec<V
                     range,
                     decoration: None,
                     gutter: Some(GutterMark::new(key, GutterStyle::Deletion)),
+                    virtual_text: None,
                 };
             }
             let key = match (other.is_empty(), side) {
@@ -333,6 +334,7 @@ pub fn hunk_decorations(hunks: &[LineHunk], side: DiffSide, text: &str) -> Vec<V
                 range,
                 decoration: Some(Decoration::new(key, DecorationStyle::Line)),
                 gutter: None,
+                virtual_text: None,
             }
         })
         .collect()

@@ -784,12 +784,39 @@ pub(super) fn editor_contributions(
                 },
             )
         };
+        let virtual_text_value = property(scope, object, "virtualText", error)?;
+        let virtual_text = if virtual_text_value.is_null_or_undefined() {
+            None
+        } else {
+            let virtual_text =
+                v8::Local::<v8::Object>::try_from(virtual_text_value).map_err(|_| error)?;
+            let (text, styles) = styled_text(scope, virtual_text, "text")?;
+            let placement_value = property(scope, virtual_text, "placement", error)?;
+            let placement = match required_string(scope, placement_value, error)?.as_str() {
+                "endOfLine" => VirtualTextPlacement::EndOfLine,
+                "rightAligned" => VirtualTextPlacement::RightAligned,
+                _ => return Err(error.into()),
+            };
+            let hover_value = property(scope, virtual_text, "hover", error)?;
+            let hover = if hover_value.is_null_or_undefined() {
+                None
+            } else {
+                Some(required_string(scope, hover_value, error)?)
+            };
+            Some(VirtualText {
+                text,
+                styles,
+                placement,
+                hover,
+            })
+        };
         contributions.push(EditorContribution {
             range,
             decoration,
             gutter,
             command,
             change,
+            virtual_text,
         });
     }
     Ok(contributions)
