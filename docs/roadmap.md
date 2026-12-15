@@ -28,7 +28,6 @@ point.
 
 ## Next up
 
-- D286 — Back and forward across files. 🚧
 - D287 — Git polish and performance. 🚧
 
 - D234 — Next hunk across files.
@@ -442,19 +441,6 @@ These build on [version control](architecture/version-control.md).
     sets, which also need D089 (D116).
 
 ### Editing and languages
-
-- **D286 — Back and forward across files** 🚧
-  - Depends on: none
-  - Description: Nothing records where a jump left from, so after following a
-    link, a definition, a search result, or a picker there is no way back:
-    Knot has no Back and Forward commands, and vim's `ctrl-o` and `ctrl-i`
-    step only through a jumplist the vim package keeps per editor. Record a
-    position history per window across documents, fed by jumps (opens at a
-    position, large caret moves, tab switches), with Back and Forward
-    commands bound by the presets (`cmd-[` and `cmd-]`, `ctrl--` and
-    `ctrl-shift--` in the VS Code preset), and make vim's jumplist step
-    through it so `ctrl-o` crosses files. The
-    [plan](plans/d286-back-and-forward.md) holds the design and checkpoints.
 
 - **D282 — Zed and Sublime keymap presets**
   - Depends on: none
