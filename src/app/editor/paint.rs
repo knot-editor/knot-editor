@@ -628,7 +628,15 @@ impl Element for EditorElement {
                     gutter::annotation_runs(editor, &rows)
                         .into_iter()
                         .map(|(span, run)| AnnotationPaint {
-                            text_row: span.start,
+                            text_row: {
+                                // A row scrolled partly out of view would clip the text.
+                                let whole = editor.scroll_top().ceil() as usize;
+                                if span.contains(&whole) {
+                                    span.start.max(whole)
+                                } else {
+                                    span.start
+                                }
+                            },
                             span,
                             text: run.text.clone().into(),
                             color: theme.paint_color(
@@ -1573,7 +1581,7 @@ pub(super) struct GutterPaint {
 pub(super) struct AnnotationPaint {
     /// The visible rows the run fills.
     span: Range<usize>,
-    /// The row that shows the text: the first visible row of the run.
+    /// The row that shows the text: the first fully visible row of the run.
     text_row: usize,
     text: SharedString,
     color: Hsla,
