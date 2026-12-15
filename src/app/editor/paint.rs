@@ -628,9 +628,7 @@ impl Element for EditorElement {
                     gutter::annotation_runs(editor, &rows)
                         .into_iter()
                         .map(|(span, run)| AnnotationPaint {
-                            text_row: (!editor.wrap().is_hidden(run.lines.start))
-                                .then(|| editor.wrap().first_row(run.lines.start))
-                                .filter(|row| span.contains(row)),
+                            text_row: span.start,
                             span,
                             text: run.text.clone().into(),
                             color: theme.paint_color(
@@ -1339,7 +1337,7 @@ impl Element for EditorElement {
                     }
                     window.with_content_mask(Some(ContentMask { bounds: lane }), |window| {
                         for run in &gutter.annotations {
-                            let Some(row) = run.text_row else { continue };
+                            let row = run.text_row;
                             let text_run = TextRun {
                                 len: run.text.len(),
                                 font: base_font.clone(),
@@ -1575,8 +1573,8 @@ pub(super) struct GutterPaint {
 pub(super) struct AnnotationPaint {
     /// The visible rows the run fills.
     span: Range<usize>,
-    /// The row that shows the text, if the run's first line is visible.
-    text_row: Option<usize>,
+    /// The row that shows the text: the first visible row of the run.
+    text_row: usize,
     text: SharedString,
     color: Hsla,
     background: Option<Hsla>,

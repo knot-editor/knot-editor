@@ -161,7 +161,7 @@ fn toggle_blame_fills_the_lane_follows_edits_and_toggles_off(cx: &mut TestAppCon
         ],
     );
     let runs = repository.window.annotations(0, cx);
-    assert_eq!(runs[0].text, "Alice, 3 months ago");
+    assert_eq!(runs[0].text, "aaaa Alice, 3 months ago");
     assert!(runs[0].hover.as_ref().unwrap().starts_with("aaaa\nAlice"));
 
     repository.window.type_input("x", cx);

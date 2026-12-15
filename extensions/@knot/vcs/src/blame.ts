@@ -86,7 +86,7 @@ export function columnEntries(blame: Blame, hunks: readonly DiffHunk[], count: n
     if (commit === undefined) return;
     entries.push({
       lines: { start, end },
-      text: `${commit.author}, ${relativeDate(commit.date, now)}`,
+      text: `${commit.id.slice(0, 8)} ${commit.author}, ${relativeDate(commit.date, now)}`,
       background: ageKey(buckets.get(commit.id) ?? 1),
       hover: describe(commit, now).hover,
     });

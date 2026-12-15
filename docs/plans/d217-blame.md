@@ -24,7 +24,7 @@ Status: 🚧 in progress. Source: [roadmap D217](../roadmap.md). Builds on
   `[]` clears. `background` is a color key that fills the run's rows in the
   lane. It exists only while the editor has annotations, as wide as
   the longest text (assumption: capped at 40 cells, clipped beyond). The text
-  paints on the run's first line; hover and click cover every line of the run.
+  paints on the run's first visible line; hover and click cover every line of the run.
   Sets are per caller lifecycle and per editor, anchored like
   [blocks](../extension-api/languages-and-themes.md#show-lines-of-another-buffer)
   so they follow edits, and go away with the view or the lifecycle. This
