@@ -68,24 +68,13 @@ owns its contribution's command, as a gutter mark does, so the range's text
 is not clickable; painted bounds are recorded in `virtual_text_bounds` for
 checkpoint 2.
 
-### 2. Hover and click on end-of-line text 🚧
+### 2. Hover and click on end-of-line text ✅
 
-Deliverables: a tooltip with `hover` over the painted text, and a click that
-runs the contribution's command (view decorations have none) without moving
-the caret.
-
-Validation: editor tests for hit regions and the dispatched
-`EditorContributionAction`.
-
-Review gate: the checkpoint 1 Try: commands, extended with hover and a
-command that shows a notification.
-
-Implementation context: gutter mark tooltips and `EditorContributionAction`
-in `src/app/editor/gutter.rs` and `input.rs`; the fold placeholder's
-recorded bounds (`fold_placeholders` in `view.rs`) as the pattern for
-recording painted regions; `src/app/tooltip.rs`.
-
-**Model:** Sonnet.
+Done: `hover` shows as a tooltip over painted end-of-line and right-aligned
+text, and a click on it runs the contribution's command without moving the
+caret; see [semantic UI](../architecture/semantic-ui.md). Hit areas come from
+the bounds recorded at paint, clipped to the text area; a change in them
+re-renders the view once so the tooltip cells follow.
 
 ### 3. Inline display layer in the model
 
