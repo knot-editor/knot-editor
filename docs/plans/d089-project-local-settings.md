@@ -39,19 +39,12 @@ adding, or deleting the file updates open documents.
 
 ## Checkpoints
 
-### 1. 🚧 `path` fact in the store
+### 1. ✅ `path` fact in the store
 
-Add `path: Option<String>` to `SettingsScope`, counting in `fact_count`,
-`describe`, and `matches`; keep the compiled glob with the entry so reads
-don't recompile it. A context's `path` is a document path, a scope's is a glob.
-**Implementation context:** `crates/knot-model/src/settings.rs`
-(`SettingsScope`, `Entry`, `find`); tests in `settings/tests.rs`. Normalize the
-same way documents do for their URIs (see
-[documents and persistence](../architecture/documents-and-persistence.md)).
-Validation: unit tests for glob match and miss, precedence with language and
-document facts, ties to the latest write, `reset` of an exact path scope.
-Review gate: code review of the store change.
-**Model:** Sonnet.
+`SettingsScope.path` is a glob in a write's scope and a normalized document
+path in a read's context, matched as described in
+[settings](../settings.md); an invalid glob is rejected with
+`InvalidSettingPath`. Existing callers pass `path: None` until checkpoint 2.
 
 ### 2. Document reads carry their path, and the API takes it
 
