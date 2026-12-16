@@ -46,22 +46,12 @@ path in a read's context, matched as described in
 [settings](../settings.md); an invalid glob is rejected with
 `InvalidSettingPath`. Existing callers pass `path: None` until checkpoint 2.
 
-### 2. 🚧 Document reads carry their path, and the API takes it
+### 2. ✅ Document reads carry their path, and the API takes it
 
-Every read made for a document passes its path: editors, save cleanup,
-autosave, indentation detection, view-state memory. `settings.set`, `get`,
-and `reset` take `path` in their scope.
-**Implementation context:** `settings_scope` in `src/app/editor.rs`, the
-document scopes in `src/app/settings.rs`, `autosave.rs`, `documents.rs`,
-`view_state_memory.rs`; scope decoding near `handlers.rs:7243`;
-`SettingsScope` in `crates/knot-host/src/js/knot.d.ts`. Update
+Every document-scoped read passes the document's decoded URI path, and
+`settings.set`, `get`, and `reset` take `path` in their scope; see
 [settings](../settings.md) and the
 [settings API guide](../extension-api/settings.md).
-Validation: product tests that a path-scoped `editor.tabSize` reaches an editor
-under the folder and not one outside it, and that save cleanup follows a
-path-scoped `files.trimTrailingWhitespace`.
-Review gate: in `post-init.js`, `settings.set("editor.tabSize", 2, { path: "<repo>/**" })`; open files inside and outside the repo.
-**Model:** Sonnet.
 
 ### 3. `@knot/project-settings` reads files when documents open
 
