@@ -53,7 +53,7 @@ Every document-scoped read passes the document's decoded URI path, and
 [settings](../settings.md) and the
 [settings API guide](../extension-api/settings.md).
 
-### 3. `@knot/project-settings` reads files when documents open
+### 3. 🚧 `@knot/project-settings` reads files when documents open
 
 New package in the workbench group: on each opened document, find the
 `.knot/settings.json` files from its folder up, parse them, and write them

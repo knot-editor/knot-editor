@@ -9,6 +9,7 @@ mod notifications;
 mod outline;
 mod project_inference;
 mod project_sessions;
+mod project_settings;
 mod projects;
 mod search;
 mod search_everywhere;

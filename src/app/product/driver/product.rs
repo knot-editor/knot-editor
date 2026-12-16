@@ -404,7 +404,7 @@ impl TestProduct {
         TestEditor::windowed(text, cx)
     }
 
-    /// Serve `files`, as names and texts, from the memory directory
+    /// Serve `files`, as names (with folders) and texts, from the memory directory
     /// `directory` under `mem://product/`, such as `mem://product/dir`, to
     /// every file-system user.
     pub fn serve_files(
@@ -421,6 +421,10 @@ impl TestProduct {
             .seed_directory(ResourceUri::parse(directory).unwrap())
             .unwrap();
         for (name, text) in files {
+            if let Some((parent, _)) = name.rsplit_once('/') {
+                let parent = ResourceUri::parse(&format!("{directory}/{parent}")).unwrap();
+                provider.seed_directory(parent).unwrap();
+            }
             let uri = ResourceUri::parse(&format!("{directory}/{name}")).unwrap();
             provider.seed_file(uri, text.as_bytes()).unwrap();
         }

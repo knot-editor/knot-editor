@@ -1,0 +1,11 @@
+{
+  // Bundled project-local settings.
+  "name": "@knot/project-settings",
+  "apiVersion": 1,
+  "version": "0.1.0",
+  "main": "dist/main.js",
+  "displayName": "Project settings",
+  "description": "Applies the .knot/settings.json files of a document's folders to the document.",
+  "author": "Knot",
+  "license": "GPL-3.0-or-later",
+}

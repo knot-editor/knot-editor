@@ -14,5 +14,6 @@ fn main() {
         "themes",
         "notifications",
         "keymaps",
+        "project-settings",
     ]);
 }
