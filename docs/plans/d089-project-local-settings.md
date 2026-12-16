@@ -53,21 +53,14 @@ Every document-scoped read passes the document's decoded URI path, and
 [settings](../settings.md) and the
 [settings API guide](../extension-api/settings.md).
 
-### 3. 🚧 `@knot/project-settings` reads files when documents open
+### 3. ✅ `@knot/project-settings` reads files when documents open
 
-New package in the workbench group: on each opened document, find the
-`.knot/settings.json` files from its folder up, parse them, and write them
-root-down with path (and language) scopes, once per file per session. Report
-bad JSON and rejected values as notices.
-**Implementation context:** mirror a small workbench package such as
-`extensions/@knot/words`; register it in `crates/knot-ext-workbench`. Document
-opening through the `opened` observation event in `knot.d.ts`; files through
-the `files` API.
-Validation: package tests for discovery, root-down order (nearest file wins),
-language sections, and a bad value not blocking the others.
-Review gate: a sample repository with nested `.knot/settings.json` files; open
-documents at several depths and check tab size and wrapping.
-**Model:** Sonnet.
+The bundled package reads the `.knot/settings.json` files from an opened
+document's folder up, once per file per session, and writes them root-down
+with `{ path }` (and `{ path, language }`) scopes, so the nearest file wins.
+Bad JSON and rejected values are reported as notices while the other values
+apply. It records what each file wrote, for checkpoint 4. It works for any URI
+scheme.
 
 ### 4. Watching: edits, new files, and deletions
 
