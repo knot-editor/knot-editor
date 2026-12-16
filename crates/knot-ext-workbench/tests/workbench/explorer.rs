@@ -375,6 +375,12 @@ fn the_active_file_is_revealed_automatically_and_on_command(cx: &mut TestAppCont
     );
     wait_until_eq(cx, |cx| tree.selected(cx), Some("main.rs".to_owned()));
     assert!(tree.is_focused(cx));
+
+    // Alt+F1 runs it from the editor.
+    tree.gesture("README.md", "rightClick", cx);
+    window.focus_document(cx);
+    window.press("alt-f1", cx);
+    wait_until_eq(cx, |cx| tree.selected(cx), Some("main.rs".to_owned()));
 }
 
 #[gpui::test]

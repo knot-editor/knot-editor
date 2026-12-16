@@ -1,4 +1,4 @@
-import { commands, documents, settings, windows, workspaces } from "knot";
+import { commands, documents, keymaps, settings, windows, workspaces } from "knot";
 import type { CommandContext, DocumentId, JsonValue, ViewNodeInfo, WindowTarget } from "knot";
 import { activeFile, capturedUri, revealFile } from "./reveal.js";
 import { splitIn } from "./chains.js";
@@ -138,6 +138,7 @@ export async function registerCommands(state: ExplorerState) {
     await state.view.show(ctx.target.windowTarget);
     if (await revealFile(state, ctx.target.windowTarget, uri)) await state.view.focus(ctx.target.windowTarget);
   }, { icon: "explorer.reveal-active", title: "Reveal in Explorer", description: "Select the active file in the explorer." });
+  keymaps.bind("alt-f1", REVEAL_ACTIVE);
 
   await commands.register("explorer.toggle", async ({ target }) => {
     await state.view?.toggle(target.windowTarget);
