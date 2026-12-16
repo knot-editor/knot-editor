@@ -498,6 +498,24 @@ impl KnotWindow {
         cx.notify();
     }
 
+    /// Open the options menu of the tool window that owns `pane`, below its
+    /// options button. Whether a menu opened.
+    pub(super) fn open_pane_tool_menu(
+        &mut self,
+        pane: PaneId,
+        native_window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let Some(tool) = self.workbench.read(cx).pane_tool(pane) else {
+            return false;
+        };
+        let Some(bounds) = self.tool_options_bounds.borrow().get(&tool).copied() else {
+            return false;
+        };
+        self.open_tool_menu(tool, false, bounds.bottom_left(), native_window, cx);
+        self.stripe_menu.is_some()
+    }
+
     /// Open the list of tool windows without a stripe button.
     fn open_more_menu(
         &mut self,

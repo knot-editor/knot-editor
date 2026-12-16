@@ -334,7 +334,9 @@ commands against a target captured for the clicked tab (`capture_tab_target`), n
 focus and the active tab stay. The `tab` location opens on a tab header and
 `content` inside an editor or terminal, from the pane's content area;
 `workbench.show-context-menu` (Shift+F10) opens the focused tree row's menu or
-the editor's `content` menu below the caret. Every item shows its command's key
+the editor's `content` menu below the caret, and `workbench.show-tool-options`
+(Alt+Shift+F10) opens the focused tool window's options menu (⋮) below its
+button. Every item shows its command's key
 binding as key caps, from the keymap's shown bindings for the clicked surface.
 Menus paint no icons, like other editors' text menus; a menu may opt into an
 icon gutter (`MenuRow.icons`), a native per-menu choice and not a `menus.add`

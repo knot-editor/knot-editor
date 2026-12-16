@@ -774,6 +774,8 @@ pub(crate) struct KnotWindow {
     slot_resize: Option<SlotResizeDrag>,
     /// The open menu of a tool stripe button or tool window header.
     stripe_menu: Option<crate::app::popup_menu::PopupMenu>,
+    /// Where each tool window's options button (⋮) was last painted.
+    tool_options_bounds: std::rc::Rc<RefCell<HashMap<ToolFrameId, Bounds<Pixels>>>>,
     /// The open right-click menu of a tab header.
     surface_menu: Option<crate::app::popup_menu::PopupMenu>,
     /// The tree whose context menu is open, which takes the menu's keys.
@@ -1005,6 +1007,7 @@ impl KnotWindow {
             dock_resize: None,
             slot_resize: None,
             stripe_menu: None,
+            tool_options_bounds: Default::default(),
             list_dropdown: None,
             dropdown_generation: 0,
             surface_menu: None,

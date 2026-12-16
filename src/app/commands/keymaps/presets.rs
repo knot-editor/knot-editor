@@ -8,7 +8,7 @@ use gpui::{App, Global};
 
 use super::{ApplicationKeymaps, Platform, PresetBinding, PresetOwner, PresetRegistry, rebuild};
 use crate::app::commands::dispatch::*;
-use crate::app::product::surface_menu::SHOW_CONTEXT_MENU_COMMAND;
+use crate::app::product::surface_menu::{SHOW_CONTEXT_MENU_COMMAND, SHOW_TOOL_OPTIONS_COMMAND};
 use crate::app::settings::{self, ApplicationSettings, KEYMAP_PRESET};
 use knot_protocol::{ExtensionId, ExtensionLifecycleId};
 
@@ -204,6 +204,7 @@ const SHARED_BINDINGS: &[PresetEntry] = &[
     ("secondary-k", PICKER_SHOW_ACTIONS_COMMAND, Some("picker")),
     ("right", PICKER_SHOW_ACTIONS_AT_END_COMMAND, Some("picker")),
     ("shift-f10", SHOW_CONTEXT_MENU_COMMAND, None),
+    ("alt-shift-f10", SHOW_TOOL_OPTIONS_COMMAND, None),
     ("secondary-n", NEW_COMMAND, None),
     ("ctrl-`", TOGGLE_TERMINAL_COMMAND, None),
     // Hides the focused terminal's dock, as shift-escape hides a tool window

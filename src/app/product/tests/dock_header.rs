@@ -679,3 +679,73 @@ fn menu_only_frame_actions_lead_the_options_menu(cx: &mut TestAppContext) {
     assert_eq!(*commands.borrow(), ["example.compact"]);
     window.read_with(cx, |window, _| assert!(window.stripe_menu.is_none()));
 }
+
+#[gpui::test]
+fn the_show_tool_options_command_opens_the_focused_windows_menu(cx: &mut TestAppContext) {
+    use crate::app::product::surface_menu::SHOW_TOOL_OPTIONS_COMMAND;
+    let documents = install_globals(cx);
+    cx.set_global(ApplicationFileSystems(memory_filesystems()));
+    let (window, native_window) = empty_product_window(&documents, cx);
+    // The center has focus.
+    let execution = dispatch_product_command(&window, native_window, SHOW_TOOL_OPTIONS_COMMAND, cx);
+    assert_eq!(wait_for_command(execution, cx), CommandOutcome::Unavailable);
+
+    toggle_test_tool(&window, cx);
+    let (_, _, tree) = test_tool_pane(&window, cx);
+    let pane = cx.read(|cx| {
+        let workbench = window.read(cx).workbench.read(cx);
+        let tool = workbench
+            .tool_by_stable_id(crate::app::product::tools::TEST_TOOL_ID)
+            .unwrap();
+        workbench.tool_tab(tool).unwrap().0
+    });
+    let commands = Rc::new(RefCell::new(Vec::new()));
+    let log = commands.clone();
+    let _subscription = cx.update(|cx| {
+        cx.subscribe(&tree, move |_, event: &TreeViewEvent, _| {
+            if let TreeViewEvent::InvokeCommand { command, .. } = event {
+                log.borrow_mut().push(command.clone());
+            }
+        })
+    });
+    tree.update(cx, |tree, cx| {
+        tree.register_provider(
+            crate::app::product::tools::TEST_TOOL_ID,
+            TreeProviderIdentity {
+                extension: ExtensionId::new(7),
+                lifecycle: ExtensionLifecycleId::new(1),
+                registration: TreeProviderRegistrationId::new(1),
+            },
+            vec![frame_action("Toggle", "example.toggle", true, false)],
+            cx,
+        )
+        .unwrap();
+    });
+    settle(cx);
+    window.update(cx, |window, cx| {
+        window
+            .workbench
+            .update(cx, |workbench, _| workbench.focus_pane(pane));
+    });
+    cx.refresh().unwrap();
+
+    let execution = dispatch_product_command(&window, native_window, SHOW_TOOL_OPTIONS_COMMAND, cx);
+    assert_eq!(wait_for_command(execution, cx), CommandOutcome::Completed);
+    window.read_with(cx, |window, _| assert!(window.stripe_menu.is_some()));
+
+    // The menu takes the keys, and runs the frame action.
+    press_keys(&window, "down enter", cx);
+    settle(cx);
+    assert_eq!(*commands.borrow(), ["example.toggle"]);
+    window.read_with(cx, |window, _| assert!(window.stripe_menu.is_none()));
+
+    // Dismissal returns focus to the tool window's pane.
+    let execution = dispatch_product_command(&window, native_window, SHOW_TOOL_OPTIONS_COMMAND, cx);
+    assert_eq!(wait_for_command(execution, cx), CommandOutcome::Completed);
+    press_keys(&window, "escape", cx);
+    settle(cx);
+    window.read_with(cx, |window, cx| {
+        assert!(window.stripe_menu.is_none());
+        assert_eq!(window.workbench.read(cx).focused_pane_id(), Some(pane));
+    });
+}

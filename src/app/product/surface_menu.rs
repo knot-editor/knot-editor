@@ -326,3 +326,35 @@ pub(crate) async fn show_context_menu(
         })
         .await
 }
+
+/// `workbench.show-tool-options`: open the options menu (⋮) of the focused
+/// tool window below its button.
+#[crate::app::commands::declarations::command("workbench.show-tool-options", title = "Show Tool Window Options", description = "Show the options menu of the focused tool window.", id = SHOW_TOOL_OPTIONS_COMMAND, participant = Workbench)]
+pub(crate) async fn show_tool_options(
+    context: crate::app::commands::declarations::CommandContext,
+    (): (),
+) -> Result<(), knot_protocol::CommandOutcome> {
+    use knot_protocol::CommandOutcome;
+    context
+        .foreground(|target, cx| {
+            let tab = target
+                .tab
+                .filter(|_| target.focused)
+                .ok_or(CommandOutcome::Unavailable)?;
+            let window = target
+                .native_window(cx)
+                .ok_or(CommandOutcome::Unavailable)?;
+            let product = target.window.clone();
+            let opened = window
+                .update(cx, |_, window, cx| {
+                    product
+                        .update(cx, |product, cx| {
+                            product.open_pane_tool_menu(tab.pane, window, cx)
+                        })
+                        .unwrap_or(false)
+                })
+                .map_err(|_| CommandOutcome::InvalidTarget)?;
+            opened.then_some(()).ok_or(CommandOutcome::Unavailable)
+        })
+        .await
+}

@@ -68,7 +68,7 @@ options menu hands focus to its tool window's pane. The choice is not persisted
 across restarts: settings are in-memory ([D290](../roadmap.md)). Tests:
 `explorer.test.ts`, `workbench/explorer.rs`, `product/tests/dock_header.rs`.
 
-### 4. Options menu command
+### 4. Options menu command 🚧
 
 - A `workbench.show-tool-options` command opens the focused tool window's ⋮
   menu below its button. It is unavailable unless a tool window has focus.

@@ -879,6 +879,7 @@ impl KnotWindow {
 
     /// The header's options button (⋮), which opens the window's menu.
     fn render_options_button(&self, tool: ToolFrameId, cx: &mut Context<Self>) -> Stateful<Div> {
+        let bounds = self.tool_options_bounds.clone();
         header_button(
             div()
                 .id(("tool-options", tool.value()))
@@ -886,6 +887,9 @@ impl KnotWindow {
             "ellipsis-vertical",
             cx,
         )
+        .on_prepaint(move |button, _, _| {
+            bounds.borrow_mut().insert(tool, button);
+        })
         .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
             this.open_tool_menu(tool, false, event.position(), window, cx);
         }))
