@@ -44,24 +44,11 @@ trees' actions into the menu.
 
 ## Checkpoints
 
-### 1. Checked menu rows 🚧
+### 1. Checked menu rows ✅
 
-- `MenuRow.checked` and its checkmark gutter in `popup_menu.rs`.
-- Tree row context menus check `toggled` actions.
-- Tests:
-  - A popup-menu test of the checkmark and its gutter.
-  - A tree test: a toggled row action opens checked, an untoggled one does not.
-- Review: run the tests; no visible change yet.
-
-**Implementation context:**
-- `src/app/popup_menu.rs` (`MenuRow`, `content`): mirror the `icons` gutter
-  handling, and use a native check icon. Add one to `NATIVE_ICONS` in
-  `crates/knot-model/src/icons.rs` if none exists.
-- `src/app/tree_view.rs` `open_context_menu`: fill `checked` from
-  `action.toggled`.
-- Tests go in `src/app/tree_view/tests.rs`.
-
-**Model:** Sonnet.
+`MenuRow` has `checks` (gutter) and `checked`; tree row menus check `toggled`
+actions, using the native `menu.check` icon. Tests: `popup_menu/tests.rs`,
+`product/tests/tree_context_menu.rs`.
 
 ### 2. Toolbar overflow menu
 
