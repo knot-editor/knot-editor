@@ -1258,6 +1258,8 @@ async fn new_terminals_from_a_focused_terminal_start_in_its_directory(cx: &mut T
     assert_eq!(focused_terminal_directory(&window, cx), Some(nested));
 }
 
+// cmd.exe never reports its directory, so only a Unix shell can drive this.
+#[cfg(unix)]
 #[gpui::test]
 fn a_terminal_changing_directory_records_the_window_layout(cx: &mut TestAppContext) {
     let temp = tempfile::tempdir().unwrap();

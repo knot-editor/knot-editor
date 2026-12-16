@@ -382,14 +382,19 @@ mod tests {
 
     #[test]
     fn explicit_local_file_destination_is_a_candidate() {
+        let (uri, path): (&[u8], _) = if cfg!(windows) {
+            (b"file:///C:/tmp/a%20b.rs", "C:\\tmp\\a b.rs")
+        } else {
+            (b"file:///tmp/a%20b.rs", "/tmp/a b.rs")
+        };
         let grid = grid(
             80,
             3,
-            b"\x1b]8;;file:///tmp/a%20b.rs\x1b\\src/main.rs:3\x1b]8;;\x1b\\",
+            &[b"\x1b]8;;", uri, b"\x1b\\src/main.rs:3\x1b]8;;\x1b\\"].concat(),
         );
         assert!(grid.links.is_empty());
         assert_eq!(grid.files.len(), 1);
-        assert_eq!(grid.files[0].target, FileTarget::Path("/tmp/a b.rs".into()));
+        assert_eq!(grid.files[0].target, FileTarget::Path(path.into()));
         assert_eq!(grid.files[0].cells.len(), 13);
     }
 
