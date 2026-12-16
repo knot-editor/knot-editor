@@ -24,6 +24,12 @@ async function differs(repository: string, args: readonly string[]): Promise<boo
   return output !== null && output.exitCode === 1;
 }
 
+/** Whether the working tree has untracked files that are not ignored. */
+async function hasUntracked(repository: string): Promise<boolean> {
+  const output = await git(repository, ["ls-files", "--others", "--exclude-standard"]);
+  return output !== null && output.exitCode === 0 && output.stdout.trim() !== "";
+}
+
 /** The first line of a failed command's output that says why. */
 function reason(output: string): string {
   return output.split("\n").find((line) => line.trim() !== "") ?? "git commit failed";
@@ -31,8 +37,8 @@ function reason(output: string): string {
 
 /**
  * Commits what is staged. With nothing staged, it asks to stage every tracked
- * change first; untracked files are never included. Resolves null when the
- * user declines; the prompt shows in the caller's `window`.
+ * change first, or every untracked file when nothing tracked changed. Resolves
+ * null when the user declines; the prompt shows in the caller's `window`.
  */
 export async function commit(
   repository: string,
@@ -53,15 +59,21 @@ async function commitLocked(
   const args = ["commit", "-F", "-"];
   if (amend) args.push("--amend");
   if (options.includes("signoff")) args.push("--signoff");
-  if (!amend && !(await differs(repository, ["--cached"])) && (await differs(repository, []))) {
-    const answer = await workbench.showConfirmation({
-      title: "Stage all changes and commit?",
-      message: "Nothing is staged. Every changed tracked file will be staged and committed.",
-      confirmLabel: "Commit",
-      ...(window === null ? {} : { target: window }),
-    });
-    if (answer.kind !== "confirmed") return null;
-    args.push("-a");
+  if (!amend && !(await differs(repository, ["--cached"]))) {
+    const tracked = await differs(repository, []);
+    if (tracked || (await hasUntracked(repository))) {
+      const answer = await workbench.showConfirmation({
+        title: "Commit all changed files?",
+        message: tracked
+          ? "Nothing is staged. Every changed tracked file will be staged and committed."
+          : "Nothing is staged. Every untracked file will be staged and committed.",
+        confirmLabel: "Commit",
+        ...(window === null ? {} : { target: window }),
+      });
+      if (answer.kind !== "confirmed") return null;
+      if (tracked) args.push("-a");
+      else await git(repository, ["add", "-A"]);
+    }
   }
   const output = await gitLogged(repository, args, message);
   if (output.exitCode !== 0) throw new Error(reason(output.stderr + output.stdout));

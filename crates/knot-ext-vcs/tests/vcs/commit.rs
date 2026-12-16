@@ -165,7 +165,7 @@ fn sign_off_adds_the_trailer(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn with_nothing_staged_it_asks_to_stage_every_tracked_change(cx: &mut TestAppContext) {
+fn with_nothing_staged_it_asks_to_stage_every_changed_file(cx: &mut TestAppContext) {
     let (_product, window, _tree, directory) = show(false, cx);
     let root = directory.path();
     write_message(&window, "Everything", cx);
@@ -182,8 +182,17 @@ fn with_nothing_staged_it_asks_to_stage_every_tracked_change(cx: &mut TestAppCon
     cx.simulate_prompt_answer("Commit");
     command.finish(cx);
     wait_until_eq(cx, |_| subjects(root), ["Everything", "base"]);
-    // Untracked files are never included.
+    // Tracked changes alone are included.
     assert_eq!(git(root, &["status", "--porcelain"]), "?? new.txt\n");
+
+    // With only untracked files left, it asks again and includes them.
+    write_message(&window, "Untracked", cx);
+    let command = window.start_command("vcs.commit", cx);
+    wait_until(cx, |cx| cx.has_pending_prompt());
+    cx.simulate_prompt_answer("Commit");
+    command.finish(cx);
+    wait_until_eq(cx, |_| subjects(root), ["Untracked", "Everything", "base"]);
+    assert_eq!(git(root, &["status", "--porcelain"]), "");
 }
 
 #[cfg(unix)]
