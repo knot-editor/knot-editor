@@ -74,6 +74,21 @@ hold the analyses that support some items.
 
 ## Architecture and technical debt
 
+- **D292 — Native workspace file tree**
+  - Depends on: none
+  - Description: The explorer package keeps its own copy of the workspace
+    tree: it watches each root with `files.watch`, lists folders through the
+    file index, and decides in JavaScript which rows to reload, so a large
+    project pushes every change through the extension host, and the explorer
+    can drift from the index. Give contributed trees a native "workspace
+    files" source backed by the index, which owns rows, lazy loading, refresh
+    from applied index changes, sorting, compact folders, ignored entries,
+    reveal, and expansion state. The explorer keeps only behavior: commands,
+    menus, settings, and toolbar actions over the selected rows' URIs; Git
+    status reaches rows through resource decorations. Its `watch.ts` and
+    chain bookkeeping go, and `files.watch` stays for Git, project settings,
+    and other packages.
+
 - **D265 — Faster highlighting of a minified file**
   - Depends on: none
   - Description: The 5 MB single-line fixture from `cargo run --release -p knot-model --example perf_fixtures -- <dir>`

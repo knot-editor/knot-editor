@@ -7,7 +7,10 @@ use std::{
 use super::*;
 use crate::{
     files::{SearchHit, equivalence::Random, is_ignored, list, search, walk, walk_batches},
-    filesystem::{FileSystemProviderRegistry, MemoryFileSystemProvider},
+    filesystem::{
+        FileSystemProviderRegistry, MemoryFileSystemProvider, ProviderFuture, ResourceFile,
+        ResourceStat, ResourceVersion,
+    },
     matching::{Matcher, Query},
 };
 use proptest::{collection::vec, prelude::*};
@@ -544,6 +547,86 @@ fn a_batch_naming_the_root_scans_the_tree_again() {
     assert_eq!(run(index.list(&uri(""), &policy)).unwrap().len(), 1);
     run(index.apply(&[uri("")]));
     assert_eq!(run(index.list(&uri(""), &policy)).unwrap().len(), 2);
+}
+
+/// A memory provider whose next listing of the root reads the directory at
+/// once but answers only when the test lets it.
+struct HeldListing {
+    inner: Arc<MemoryFileSystemProvider>,
+    release: Mutex<Option<futures::channel::oneshot::Receiver<()>>>,
+}
+
+impl FileSystemProvider for HeldListing {
+    fn normalize(&self, uri: ResourceUri) -> ProviderFuture<'_, ResourceUri> {
+        self.inner.normalize(uri)
+    }
+    fn enumerate(&self, uri: ResourceUri) -> ProviderFuture<'_, Vec<ResourceEntry>> {
+        let held = (uri == self::uri("")).then(|| self.release.lock().unwrap().take());
+        Box::pin(async move {
+            let entries = self.inner.enumerate(uri).await;
+            if let Some(Some(release)) = held {
+                let _ = release.await;
+            }
+            entries
+        })
+    }
+    fn read(&self, uri: ResourceUri) -> ProviderFuture<'_, ResourceFile> {
+        self.inner.read(uri)
+    }
+    fn create(&self, uri: ResourceUri, bytes: Vec<u8>) -> ProviderFuture<'_, ResourceVersion> {
+        self.inner.create(uri, bytes)
+    }
+    fn replace(
+        &self,
+        uri: ResourceUri,
+        expected: ResourceVersion,
+        bytes: Vec<u8>,
+    ) -> ProviderFuture<'_, ResourceVersion> {
+        self.inner.replace(uri, expected, bytes)
+    }
+    fn stat(&self, uri: ResourceUri) -> ProviderFuture<'_, ResourceStat> {
+        self.inner.stat(uri)
+    }
+    fn create_directory(&self, uri: ResourceUri) -> ProviderFuture<'_, ()> {
+        self.inner.create_directory(uri)
+    }
+    fn rename(&self, from: ResourceUri, to: ResourceUri) -> ProviderFuture<'_, ()> {
+        self.inner.rename(from, to)
+    }
+    fn copy(&self, from: ResourceUri, to: ResourceUri) -> ProviderFuture<'_, ()> {
+        self.inner.copy(from, to)
+    }
+    fn delete(&self, uri: ResourceUri, permanent: bool) -> ProviderFuture<'_, ()> {
+        self.inner.delete(uri, permanent)
+    }
+}
+
+#[test]
+fn a_change_during_a_full_scan_survives_it() {
+    let fixture = Fixture::new();
+    fixture.file("a.txt");
+    let provider = Arc::new(HeldListing {
+        inner: fixture.memory.clone(),
+        release: Mutex::new(None),
+    });
+    let index = FileIndex::new(provider.clone(), uri(""));
+    run(index.scan(IgnorePolicy::default()));
+    let (release, held) = futures::channel::oneshot::channel();
+    *provider.release.lock().unwrap() = Some(held);
+    let mut context = Context::from_waker(futures::task::noop_waker_ref());
+    // The full scan lists the root, then a directory appears before the scan
+    // installs what it read.
+    let (root, new) = ([uri("")], [uri("new")]);
+    let mut rescan = pin!(index.apply(&root));
+    assert!(rescan.as_mut().poll(&mut context).is_pending());
+    fixture.file("new/b.txt");
+    let mut change = pin!(index.apply(&new));
+    let _ = change.as_mut().poll(&mut context);
+    release.send(()).unwrap();
+    run(futures::future::join(rescan, change));
+    let policy = IgnorePolicy::default();
+    let files = batch_files(run(index.batches(&uri(""), &policy)).unwrap());
+    assert_eq!(files, ["mem://t/a.txt", "mem://t/new/b.txt"]);
 }
 
 #[test]

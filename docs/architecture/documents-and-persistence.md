@@ -165,8 +165,9 @@ A root whose provider cannot be watched is left unindexed.
 The index scans in the background once its watch is live, and queries wait
 for that first scan. It
 records the `IgnorePolicy` it was built with; a query with another policy
-scans again, so a settings change needs no hook. Watch batches are applied in
-order after the scan: the indexed parents of changed URIs are listed again and
+scans again, so a settings change needs no hook. Scans and batches run one
+at a time, so a change that lands during a scan is applied to its result.
+Watch batches are applied in order after the scan: the indexed parents of changed URIs are listed again and
 diffed against the stored entries, a batch that names the root scans again, and
 a changed `.gitignore`, `.ignore`, `.git`, or `.git/info/exclude` scans the
 affected subtree again. Changes to the global Git excludes file wait for the

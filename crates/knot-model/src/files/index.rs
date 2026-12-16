@@ -308,9 +308,6 @@ struct Tree {
 
 struct State {
     tree: Option<Tree>,
-    /// Incremented whenever a scan installs a tree, so a re-listing that
-    /// started before can tell its result is stale.
-    generation: u64,
     waiting: Vec<Waker>,
 }
 
@@ -320,6 +317,9 @@ pub struct FileIndex {
     root: ResourceUri,
     root_segments: Vec<String>,
     state: Mutex<State>,
+    /// Held while a scan or a batch changes the tree, so they never
+    /// interleave: each starts from the tree the previous one left.
+    updating: futures::lock::Mutex<()>,
 }
 
 impl FileIndex {
@@ -332,9 +332,9 @@ impl FileIndex {
             root,
             state: Mutex::new(State {
                 tree: None,
-                generation: 0,
                 waiting: Vec::new(),
             }),
+            updating: futures::lock::Mutex::new(()),
         }
     }
 
@@ -364,6 +364,11 @@ impl FileIndex {
     /// Scans the whole root with `policy` and installs the result, replacing
     /// the tree that queries have been using.
     pub async fn scan(&self, policy: IgnorePolicy) {
+        let _updating = self.updating.lock().await;
+        self.scan_tree(policy).await;
+    }
+
+    async fn scan_tree(&self, policy: IgnorePolicy) {
         let classifier = Arc::new(Classifier::new(self.provider.clone(), &self.root, &policy));
         let (scope, visibility) = classifier.resolve(&self.root).await;
         let root = if visibility == Visibility::Visible {
@@ -385,7 +390,6 @@ impl FileIndex {
             classifier,
             root,
         });
-        state.generation += 1;
         for waker in state.waiting.drain(..) {
             waker.wake();
         }
@@ -556,6 +560,7 @@ impl FileIndex {
     /// reclassifies entries scans a subtree again: an ignore file, a
     /// repository's `.git` or `.git/info/exclude`.
     pub async fn apply(&self, batch: &[ResourceUri]) {
+        let _updating = self.updating.lock().await;
         let mut directories = BTreeSet::new();
         let mut rescans = BTreeSet::new();
         for path in batch.iter().filter_map(|uri| self.relative(uri)) {
@@ -624,11 +629,11 @@ impl FileIndex {
         let Some((name, parents)) = path.split_last() else {
             let policy = self.state().tree.as_ref().map(|tree| tree.policy.clone());
             if let Some(policy) = policy {
-                self.scan(policy).await;
+                self.scan_tree(policy).await;
             }
             return;
         };
-        let (classifier, parent, uri, generation) = {
+        let (classifier, parent, uri) = {
             let state = self.state();
             let Some(tree) = &state.tree else { return };
             let Some(parent) = tree.root.as_ref().and_then(|root| root.at(parents)) else {
@@ -645,20 +650,18 @@ impl FileIndex {
                 tree.classifier.clone(),
                 parent.scope.clone(),
                 self.uri_at(path),
-                state.generation,
             )
         };
         let dir = scan(&self.provider, &classifier, &uri, parent, Some(name))
             .await
             .ok();
-        let mut state = self.state();
-        if state.generation == generation
-            && let Some(entry) = state
-                .tree
-                .as_mut()
-                .and_then(|tree| tree.root.as_mut())
-                .and_then(|root| root.at_mut(parents))
-                .and_then(|parent| parent.children.get_mut(name))
+        if let Some(entry) = self
+            .state()
+            .tree
+            .as_mut()
+            .and_then(|tree| tree.root.as_mut())
+            .and_then(|root| root.at_mut(parents))
+            .and_then(|parent| parent.children.get_mut(name))
         {
             entry.dir = dir;
         }
@@ -667,7 +670,7 @@ impl FileIndex {
     /// Lists the indexed directory at `path` again and merges the difference.
     /// Returns `false` when the directory could not be listed.
     async fn refresh(&self, path: &[String]) -> bool {
-        let (classifier, scope, existing, generation) = {
+        let (classifier, scope, existing) = {
             let state = self.state();
             let Some(tree) = &state.tree else { return true };
             let Some(dir) = tree.root.as_ref().and_then(|root| root.at(path)) else {
@@ -678,12 +681,7 @@ impl FileIndex {
                 .iter()
                 .map(|entry| (entry.name.clone(), Summary::of(entry)))
                 .collect::<HashMap<_, _>>();
-            (
-                tree.classifier.clone(),
-                dir.scope.clone(),
-                existing,
-                state.generation,
-            )
+            (tree.classifier.clone(), dir.scope.clone(), existing)
         };
         let uri = self.uri_at(path);
         let Ok(entries) = self.provider.enumerate(uri.clone()).await else {
@@ -713,13 +711,12 @@ impl FileIndex {
             }
             changes.push((name, Some(entry)));
         }
-        let mut state = self.state();
-        if state.generation == generation
-            && let Some(dir) = state
-                .tree
-                .as_mut()
-                .and_then(|tree| tree.root.as_mut())
-                .and_then(|root| root.at_mut(path))
+        if let Some(dir) = self
+            .state()
+            .tree
+            .as_mut()
+            .and_then(|tree| tree.root.as_mut())
+            .and_then(|root| root.at_mut(path))
         {
             for (name, entry) in changes {
                 match entry {
