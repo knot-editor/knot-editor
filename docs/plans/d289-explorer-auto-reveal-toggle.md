@@ -51,39 +51,12 @@ trees' actions into the menu.
 actions, using the native `menu.check` icon. Tests: `popup_menu/tests.rs`,
 `product/tests/tree_context_menu.rs`.
 
-### 2. Frame actions in the options menu 🚧
+### 2. Frame actions in the options menu ✅
 
-Decided during implementation: reuse the header's existing ⋮ menu rather than
-add a "⋯" button beside it.
-
-- `frame_actions_bar` renders only non-`menuOnly` frame actions, and keyboard
-  action mode reaches only those. The header's ⋮ menu lists the menu-only
-  ones first, with checked rows from `toggled`.
-- Update `TreeAction` docs in `knot.d.ts` (`menuOnly` and `toggled` on frame
-  actions), and the tree actions section of
-  `docs/architecture/semantic-ui.md`.
-- Tests:
-  - Menu-only frame actions are absent from the bar and present in the menu.
-  - An item runs its command with no row.
-  - Disabled conditions are respected.
-  - Focus returns to the tree on dismissal.
-- Review: run "Try: Frame Menu Tree" (`post-init.js`) and open its tool
-  window's ⋮ menu. Check the entries, the checkmark flipping, and that the
-  toolbar shows only Refresh.
-
-**Implementation context:**
-- `src/app/tree_view.rs`:
-  - `frame_actions_bar` (line ~1259).
-  - `open_context_menu` and `menu_groups`: factor the menu-building part so
-    frame and row menus share it.
-  - `action_focus` indexing for frame actions.
-- `src/app/product/stripes.rs` `open_tool_menu` builds the ⋮ menu.
-- Dock-header tests in `src/app/product/tests/dock_header.rs`. The driver
-  selectors for frame actions are in `src/app/product/driver/window.rs`.
-- `crates/knot-host/src/js/bootstrap.ts` already parses `menuOnly` and
-  `toggled`, so no change is needed.
-
-**Model:** Opus (focus and popup lifecycle shared with the row menu).
+`menuOnly` frame actions lead the header's existing ⋮ menu instead of a new
+"⋯" button, checked when `toggled`, with no keyboard path to the menu. See
+[semantic UI](../architecture/semantic-ui.md) and `TreeAction` in `knot.d.ts`.
+Tests: `product/tests/dock_header.rs`.
 
 ### 3. Explorer toggle
 
