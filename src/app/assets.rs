@@ -75,6 +75,7 @@ glyphs!(
     "list",
     "list-tree",
     "loader-circle",
+    "locate-fixed",
     "lock",
     "minus",
     "package",

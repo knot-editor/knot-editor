@@ -438,6 +438,13 @@ impl KnotWindow {
                 cx,
             );
         }
+        // Focus returns to this pane when the menu closes, so a frame action
+        // runs on the tree that owns it.
+        if let Some((pane, _)) = header {
+            self.workbench.update(cx, |workbench, _| {
+                workbench.focus_pane(pane);
+            });
+        }
         let checks = groups.iter().flatten().any(MenuEntry::checks);
         let window = cx.entity().downgrade();
         let mut first = Vec::new();

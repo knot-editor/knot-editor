@@ -398,6 +398,8 @@ fn the_reveal_button_shows_only_while_auto_reveal_is_off_and_selects_the_active_
     settle(cx);
     assert_ne!(tree.selected(cx).as_deref(), Some("main.rs"));
 
+    // The button focuses the tree before it runs the command.
+    tree.focus(cx);
     assert_eq!(window.run_command(REVEAL, cx), CommandOutcome::Completed);
     wait_until_eq(cx, |cx| tree.selected(cx), Some("main.rs".to_owned()));
 

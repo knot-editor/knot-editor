@@ -25,7 +25,7 @@ async function toolbar(): Promise<TreeAction[]> {
     },
     { label: "New File", icon: "explorer.new-file", command: NEW_FILE },
     { label: "New Folder", icon: "explorer.new-folder", command: NEW_FOLDER },
-    ...(autoReveal ? [] : [{ label: "Reveal in Explorer", icon: "file.reveal", command: REVEAL_ACTIVE }]),
+    ...(autoReveal ? [] : [{ label: "Reveal in Explorer", icon: "explorer.reveal-active", command: REVEAL_ACTIVE }]),
   ];
 }
 
@@ -38,6 +38,7 @@ export async function syncToolbar(state: ExplorerState) {
 export async function registerTree(state: ExplorerState) {
   await icons.define("explorer.new-file", { lucide: "file-plus" });
   await icons.define("explorer.new-folder", { lucide: "folder-plus" });
+  await icons.define("explorer.reveal-active", { lucide: "locate-fixed" });
   await icons.define("explorer.compact-folders", { lucide: "fold-vertical" });
   state.view = await workbench.registerView({
     id: VIEW_ID,

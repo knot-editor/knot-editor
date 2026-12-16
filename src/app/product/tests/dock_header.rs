@@ -630,8 +630,30 @@ fn menu_only_frame_actions_lead_the_options_menu(cx: &mut TestAppContext) {
             .unwrap()
     );
 
-    // An entry runs its command on the frame.
+    // An entry runs its command on the frame, even when another pane had
+    // focus: the menu hands focus to the tool window's pane.
+    window.update(cx, |window, cx| {
+        let center = window
+            .workbench
+            .read(cx)
+            .panes()
+            .iter()
+            .find(|pane| pane.area() == Area::Center)
+            .map(|pane| pane.id())
+            .unwrap();
+        window.workbench.update(cx, |workbench, _| {
+            workbench.focus_pane(center);
+        });
+    });
     open_menu(cx);
+    window.read_with(cx, |window, cx| {
+        let workbench = window.workbench.read(cx);
+        let pane = workbench.focused_pane().unwrap().id();
+        let id = workbench
+            .tool_by_stable_id(crate::app::product::tools::TEST_TOOL_ID)
+            .unwrap();
+        assert_eq!(workbench.pane_tool(pane), Some(id));
+    });
     click_row("Compact", cx);
     assert_eq!(*commands.borrow(), ["example.compact"]);
     window.read_with(cx, |window, _| assert!(window.stripe_menu.is_none()));
