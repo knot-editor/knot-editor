@@ -28,6 +28,8 @@ point.
 
 ## Next up
 
+- D292 — Native workspace file tree. 🚧
+
 - D287 — Git polish and performance. 🚧
 
 - D234 — Next hunk across files.
@@ -74,9 +76,9 @@ hold the analyses that support some items.
 
 ## Architecture and technical debt
 
-- **D292 — Native workspace file tree**
+- **D292 — Native workspace file tree** 🚧
   - Depends on: none
-  - Description: The explorer package keeps its own copy of the workspace
+  - Description: [Plan](plans/d292-native-workspace-file-tree.md). The explorer package keeps its own copy of the workspace
     tree: it watches each root with `files.watch`, lists folders through the
     file index, and decides in JavaScript which rows to reload, so a large
     project pushes every change through the extension host, and the explorer
