@@ -13,7 +13,7 @@ Every item has the same shape:
 - **Description** says what is missing today and when it becomes worth doing,
   then what to build.
 
-The next unused ID is **D290**, and for bugs **B005**; take it for a new item and bump this line.
+The next unused ID is **D291**, and for bugs **B005**; take it for a new item and bump this line.
 
 Each section is ordered so that an item comes after the items it depends on,
 wherever the sections allow it. Items with no dependencies are ordered by
@@ -38,6 +38,7 @@ point.
 
 - D124 — Workspace trust
 - D125 — Tasks and run configurations
+- D290 — Persisted user settings
 
 - D090 — EditorConfig support
 - D039 — Shell integration.
@@ -215,6 +216,15 @@ hold the analyses that support some items.
     first. Do it when platform interaction becomes a selected product slice.
 
 ### Extension platform and language tooling
+
+- **D290 — Persisted user settings**
+  - Depends on: none
+  - Description: Settings live in memory and are rebuilt from config code on
+    every launch, so a choice made through a menu or command, such as the
+    explorer's Auto-Reveal, Compact Folders, and Show Ignored toggles, is lost
+    at restart, and packages can only keep it by storing it themselves. Add a
+    user settings store that such writes reach and that loads before packages
+    start, with a defined precedence against values set by config code.
 
 - **D268 — Quit callback for packages**
   - Depends on: none
