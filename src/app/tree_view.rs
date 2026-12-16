@@ -1396,6 +1396,7 @@ impl TreeView {
         let tree = cx.entity().downgrade();
         let bindings =
             crate::app::product::KnotWindow::view_shown_bindings(Some(self.view_id.as_str()), cx);
+        let checks = actions.iter().any(|action| action.toggled);
         let groups = menu_groups(actions)
             .into_iter()
             .map(|group| {
@@ -1405,6 +1406,8 @@ impl TreeView {
                         let (tree, row) = (tree.clone(), row.clone());
                         let item = crate::app::popup_menu::MenuRow {
                             icons: false,
+                            checks,
+                            checked: action.toggled,
                             icon: None,
                             title: action.label.clone(),
                             keys: bindings.get(&action.command).cloned(),

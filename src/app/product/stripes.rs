@@ -499,6 +499,8 @@ fn window_row(
     let window = window.clone();
     let row = MenuRow {
         icons: false,
+        checks: false,
+        checked: false,
         icon: None,
         title,
         keys: None,

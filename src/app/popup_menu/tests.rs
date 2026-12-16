@@ -33,6 +33,8 @@ impl Host {
             MenuEntry::new(
                 MenuRow {
                     icons: false,
+                    checks: true,
+                    checked: title == "One",
                     icon: None,
                     title: title.to_owned(),
                     keys: None,
@@ -164,4 +166,14 @@ fn a_separator_spans_the_rows(cx: &mut TestAppContext) {
     let line = visual.debug_bounds("menu-separator").unwrap();
     assert!(line.size.height > px(0.));
     assert_eq!((line.left(), line.right()), (row.left(), row.right()));
+}
+
+#[gpui::test]
+fn a_checked_row_draws_a_mark_and_the_gutter_aligns_the_others(cx: &mut TestAppContext) {
+    let (_, mut visual, _) = open_host(cx);
+    let on = visual.debug_bounds("menu-check-One").unwrap();
+    let off = visual.debug_bounds("menu-unchecked-Two").unwrap();
+    assert!(visual.debug_bounds("menu-check-Two").is_none());
+    assert_eq!(on.size, off.size);
+    assert_eq!(on.left(), off.left());
 }

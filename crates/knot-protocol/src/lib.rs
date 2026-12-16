@@ -545,7 +545,8 @@ pub struct TreeAction {
     /// Show the action's button only while the row is pointed at or selected.
     #[serde(default)]
     pub show_on_hover: bool,
-    /// A frame action's button draws pressed.
+    /// A frame action's button draws pressed. In a menu, the entry draws a
+    /// checkmark.
     #[serde(default)]
     pub toggled: bool,
 }

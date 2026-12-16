@@ -127,6 +127,7 @@ pub const NATIVE_ICONS: &[(&str, &str)] = &[
     ("symbol", "box"),
     ("terminal", "square-terminal"),
     ("refresh", "refresh-cw"),
+    ("menu.check", "check"),
     ("completion.text", "file-text"),
     ("completion.word", "whole-word"),
     ("completion.keyword", "key-round"),

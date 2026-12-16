@@ -44,7 +44,7 @@ trees' actions into the menu.
 
 ## Checkpoints
 
-### 1. Checked menu rows
+### 1. Checked menu rows 🚧
 
 - `MenuRow.checked` and its checkmark gutter in `popup_menu.rs`.
 - Tree row context menus check `toggled` actions.

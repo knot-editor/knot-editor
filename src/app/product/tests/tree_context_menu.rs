@@ -17,7 +17,7 @@ await workbench.registerView({
       return parentId === null ? [
         { id: "with", label: "With actions", collapsibleState: "none", actions: [
           { label: "Copy one", command: "test.copy", arguments: ["one"], group: "g", order: 3 },
-          { label: "Copy two", command: "test.copy", arguments: ["two"] },
+          { label: "Copy two", command: "test.copy", arguments: ["two"], toggled: true },
         ] },
         { id: "without", label: "Without actions", collapsibleState: "none" },
       ] : [];
@@ -181,6 +181,16 @@ fn right_click_opens_a_row_menu_whose_actions_run_and_return_focus(cx: &mut Test
     );
     assert_eq!(wait_for_command(execution, cx), CommandOutcome::Unavailable);
     assert!(!fixture.menu_open(cx));
+}
+
+#[gpui::test]
+fn a_toggled_row_action_opens_checked(cx: &mut TestAppContext) {
+    let fixture = Fixture::start(cx);
+    fixture.right_click(0, cx);
+    let mut window_cx = VisualTestContext::from_window(fixture.native_window, cx);
+    assert!(window_cx.debug_bounds("menu-check-Copy two").is_some());
+    assert!(window_cx.debug_bounds("menu-unchecked-Copy one").is_some());
+    assert!(window_cx.debug_bounds("menu-check-Copy one").is_none());
 }
 
 #[gpui::test]

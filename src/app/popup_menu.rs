@@ -34,6 +34,11 @@ pub(crate) struct MenuRow {
     /// Whether the menu draws an icon gutter. A menu without one skips it,
     /// whatever icons its commands have.
     pub icons: bool,
+    /// Whether the menu draws a checkmark gutter, which it reserves when any
+    /// of its rows can be checked.
+    pub checks: bool,
+    /// The row is drawn with a checkmark.
+    pub checked: bool,
     pub icon: Option<String>,
     pub title: String,
     pub keys: Option<String>,
@@ -52,6 +57,14 @@ impl MenuRow {
             Some(name) => Some(AppIcon::new(icon_definition(name, cx)).into_any_element()),
             None => Some(AppIcon::blank().into_any_element()),
         };
+        let check = self.checks.then(|| {
+            if self.checked {
+                AppIcon::new(icon_definition("menu.check", cx)).into_any_element()
+            } else {
+                AppIcon::blank().into_any_element()
+            }
+        });
+        let checked = self.checked;
         let selector = self.title.clone();
         div()
             .flex()
@@ -63,6 +76,20 @@ impl MenuRow {
             .when(self.disabled, |row| {
                 row.text_color(theme(cx).paint_color(color::TEXT_MUTED))
             })
+            .children(check.map(|check| {
+                div()
+                    .debug_selector({
+                        let selector = selector.clone();
+                        move || {
+                            if checked {
+                                format!("menu-check-{selector}")
+                            } else {
+                                format!("menu-unchecked-{selector}")
+                            }
+                        }
+                    })
+                    .child(check)
+            }))
             .children(icon.map(|icon| {
                 div()
                     .debug_selector({
