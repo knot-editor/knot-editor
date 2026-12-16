@@ -35,7 +35,6 @@ point.
 - D218 — Log, graph, and file history.
 - D192 — Terminals that run a command.
 
-- D089 — Project-local settings. 🚧
 - D124 — Workspace trust
 - D125 — Tasks and run configurations
 
@@ -135,12 +134,6 @@ hold the analyses that support some items.
     one: a `fetch`-shaped HTTP client gated by the `network` entitlement, which
     exists for remote web view content.
 
-- **D089 — Project-local settings** 🚧
-  - Depends on: none
-  - Description: Settings read from a file in the repository, attached to
-    folders rather than to projects, because a folder may belong to several
-    projects. Plan: [d089](plans/d089-project-local-settings.md).
-
 - **D254 — Replace across files**
   - Depends on: none
   - Description: Cross-file search finds matches but cannot change them. Add
@@ -163,7 +156,7 @@ hold the analyses that support some items.
     decide whether it reads well in Knot's popup before building it properly.
 
 - **D124 — Workspace trust**
-  - Depends on: D089
+  - Depends on: none
   - Description: Project-local settings start as data that runs no code, and
     nothing else executes on behalf of a repository. Do it when project
     settings, tasks (D125), or language servers would run code or commands from
@@ -172,16 +165,14 @@ hold the analyses that support some items.
     how a folder becomes trusted, what an untrusted folder disables, and where
     grants are stored, reusing the entitlement grant storage if it fits. Decide
     whether the Markdown preview loads remote images in an untrusted folder.
-    Add a per-project JavaScript settings file beside D089's declarative one,
-    run only in trusted folders.
+    Add a per-project JavaScript settings file beside the declarative
+    `.knot/settings.json`, run only in trusted folders.
 
 - **D090 — EditorConfig support**
-  - Depends on: D089
-  - Description: `.editorconfig` files need the `path` scope fact; file
-    watching exists (`files.watch`). Do it once D089 is complete, or when daily
-    use hits a project that relies on `.editorconfig`: `@knot/project-settings`
-    (D089), not a separate package, finds
-    the files above each opened document, turns each section into a
+  - Depends on: none
+  - Description: Knot ignores `.editorconfig` files. Do it when daily use hits
+    a project that relies on them: `@knot/project-settings`, not a separate
+    package, finds the files above each opened document, turns each section into a
     `path`-glob scope, and writes them from the root down to the nearest file,
     so last-write-wins reproduces EditorConfig's rule that the nearest file
     takes precedence.
@@ -286,7 +277,7 @@ hold the analyses that support some items.
     completion list.
 
 - **D125 — Tasks and run configurations**
-  - Depends on: D089, D124
+  - Depends on: D124
   - Description: No investigation yet. VS Code and Zed read `tasks.json`, Emacs
     has `compile` and `project-compile`, and Neovim has `:make` and plugins. Do
     it when running builds, tests, or scripts from a terminal becomes friction
@@ -427,7 +418,7 @@ These build on [version control](architecture/version-control.md).
     later, each when installs outgrow "trust this link": signing and verified
     publishers (D107), a hosted registry with in-editor search (D108), and
     private repositories, SSH or token credentials, and per-project package
-    sets, which also need D089 (D116).
+    sets (D116).
 
 ### Editing and languages
 
@@ -665,7 +656,7 @@ and may move into a section above when daily use asks for them.
     discoverability in the editor is worth owning a server.
 
 - **D116 — Private package sources and per-project package sets**
-  - Depends on: D101, D089
+  - Depends on: D101
   - Description: Installs cover public git links only. Add private
     repositories, SSH or token credentials in a platform keychain,
     filesystem-path sources, and per-project package sets. Each is a separate

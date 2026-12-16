@@ -127,7 +127,8 @@ where one task classifying every entry took 1.14 s. Settings
 replace an extension-contributed rule registration, which waits for a real
 consumer, and no API exposes the effective rules, since the classifier reads
 repository ignore files itself. The policy is global and tied to the filesystem, not to
-workspace roots; project-local overrides wait for D089.
+workspace roots. Project settings do not reach it, because it is read without a
+path.
 
 Reference: [URI providers](../architecture/documents-and-persistence.md#uri-providers),
 [settings](../settings.md).

@@ -89,8 +89,8 @@ again at start.
 A scope is a set of facts, and the match with the most facts wins, with ties to
 the latest write, so a scoped value beats an unscoped one however late that is
 written, as an Emacs buffer-local value beats `setq-default`. Ranking by fact
-count keeps one rule that future facts, such as a path for project settings
-(D089), extend without new precedence.
+count keeps one rule that new facts, such as the path that project settings
+use, extend without new precedence.
 
 Values scoped to a document end with it, because they are state of a document
 that exists only while it does, and keeping them would leak one entry per file
@@ -113,6 +113,31 @@ entries without owners.
 References: [extension host](../architecture/extension-host.md#settings),
 [editor views](../architecture/editor-and-languages.md#editor-views), and
 [languages](../architecture/editor-and-languages.md#syntax-highlighting-and-languages).
+
+## Project settings
+
+Project settings live in a `.knot/settings.json` file attached to a folder,
+not to a project, because a folder can belong to several projects. Keeping
+values in the `@knot/projects` record was rejected because the values would
+not travel with the repository. The file is declarative JSON. A JavaScript file
+was deferred to workspace trust (D124), because running code from a cloned
+repository needs consent first. Discovery follows EditorConfig, walking from the
+document's folder up to the root, rather than reading only workspace roots: a
+file opened alone still gets its settings, and EditorConfig (D090) can reuse
+the same walk.
+
+`path` is an ordinary fact rather than a separate layer with its own
+precedence, so the fact-count rule still covers everything. The files are
+ordered by writing them root-down, which is EditorConfig's nearest-file rule.
+As a result, a path value and a document value tie and the later write wins,
+which was accepted: editing the file is a deliberate choice that should take
+effect. The reader is a bundled package on the public API instead of native
+code, so EditorConfig and other formats can extend it without native changes.
+Keys read without context ignore path values, since following the project would
+need a path at every read.
+
+Reference: [project settings](../settings.md#project-settings),
+[extension host](../architecture/extension-host.md#settings).
 
 ## Menu items
 

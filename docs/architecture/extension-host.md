@@ -475,6 +475,16 @@ reads the values it needs with `get`. Native consumers do not observe through
 the host; editor views observe the global itself (see
 [editor views](editor-and-languages.md#editor-views)).
 
+[Project settings](../settings.md#project-settings) are the bundled
+`@knot/project-settings` package, using only the public API. For each tracked
+document it scans every folder from the filesystem root down to the
+document's folder that it has not scanned yet. For each folder it watches the
+folder and its `.knot` folder, and writes that folder's file with `path`
+scopes. Because path values of different folders tie, order decides: files are
+written root-down, and when a watch reports a change, the package resets what
+that file wrote, reads it again, and rewrites every loaded file below it.
+Opens and watch batches run one at a time so these writes never interleave.
+
 ## Extension record storage
 
 `app::extensions::storage` owns separate SQLite databases selected by canonical

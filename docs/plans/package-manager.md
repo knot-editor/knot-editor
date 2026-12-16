@@ -72,7 +72,7 @@ starting point.
   directory (see D103).
 - No JavaScript API for installing or updating packages; package operations stay
   application-owned.
-- Grammar packages stay with D065. Project-local package sets stay with D089.
+- Grammar packages stay with D065. Project-local package sets stay with D116.
 
 ## Ordering rationale
 

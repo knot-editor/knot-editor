@@ -26,6 +26,19 @@ reading view passes its language, view kind, document, and path, so any scope
 applies. "Global" means the key is read without context, so only unscoped
 values take effect.
 
+## Project settings
+
+A `.knot/settings.json` file in a folder sets values for every document below
+that folder. Its top-level keys apply to the folder, and
+`"languages": { "<id>": { … } }` scopes values to a language as well. The
+bundled `@knot/project-settings` package writes each file's values with a
+`path` scope of `<folder>/**`, plus `language` inside a language section.
+Files nearer the document win. A path value and a document value have the same
+number of facts, so whichever was written later wins: editing a file overrides
+an earlier per-document toggle. Global keys never see path values. Invalid JSON
+or a value of the wrong type raises a notice, and the file's other values still
+apply. The file holds data only and runs no code.
+
 ## Editor
 
 | Key | Type | Default | Scope | Owner | Description |

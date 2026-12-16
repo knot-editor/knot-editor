@@ -144,6 +144,9 @@ touches.
   one command namespace, Knot-side key matching, latest-write-wins keymaps.
 - [Application settings](decisions/commands-and-settings.md#application-settings):
   Emacs-like variables in one store rebuilt at launch; scopes as fact sets.
+- [Project settings](decisions/commands-and-settings.md#project-settings):
+  declarative `.knot/settings.json` per folder, found upward like
+  EditorConfig, written root-down with `path` scopes by a bundled package.
 - [Menu items](decisions/commands-and-settings.md#menu-items): menus are
   registrations scoped like keybindings; they act on the clicked surface
   without focusing it; the menu bar stays native and contributions join it.
