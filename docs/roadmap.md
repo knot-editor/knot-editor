@@ -155,9 +155,9 @@ hold the analyses that support some items.
     highlighted match in its file, as JetBrains' Find in Files does, and
     decide whether it reads well in Knot's popup before building it properly.
 
-- **D124 — Workspace trust**
+- **D124 — Workspace trust** 🚧
   - Depends on: none
-  - Description: Project-local settings start as data that runs no code, and
+  - Description: [Plan](plans/d124-workspace-trust.md). Project-local settings start as data that runs no code, and
     nothing else executes on behalf of a repository. Do it when project
     settings, tasks (D125), or language servers would run code or commands from
     an opened repository, and before D125 runs repository-defined commands:
@@ -286,7 +286,9 @@ hold the analyses that support some items.
     (project-local settings or a separate file), whether output goes to a
     terminal or a generated text view with clickable locations (D027), and
     whether it ships as a bundled extension over process spawning. It comes
-    with or after workspace trust.
+    with or after workspace trust. Also decide whether project settings become
+    a JavaScript file only or JavaScript beside `.knot/settings.json`, run only
+    in trusted folders.
 
 - **D027 — Interactive generated text views**
   - Depends on: none
