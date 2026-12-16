@@ -169,6 +169,8 @@ function emptyState() {
     windowTitles: new Map<Knot.WindowTarget, string>(),
     /** The accent color key each window was given. */
     windowAccents: new Map<Knot.WindowTarget, string>(),
+    /** The folders the fake user trusts, with everything below them. */
+    trustedFolders: new Set<string>(),
     captures: new Map<Knot.CaptureId, Knot.RetainedCapture & { text: string }>(),
     views: new Map<string, FakeView>(),
     commands: new Map<string, Handler>(),
@@ -1187,6 +1189,13 @@ export function setRoots(target: Knot.WindowTarget, roots: readonly string[]): K
   window.roots = rootsFor(roots, window.roots);
   window.generation += 1;
   return workspaceInfo(window);
+}
+
+/** Trusts `folder` and everything below it, or stops trusting it. */
+export function setTrusted(folder: string, trusted: boolean) {
+  const key = folder.replace(/\/+$/, "");
+  if (trusted) state.trustedFolders.add(key);
+  else state.trustedFolders.delete(key);
 }
 
 export function windowTargets(): Knot.WindowTarget[] {
@@ -3123,6 +3132,10 @@ export const api: KnotApi = {
       return setRoots(target, roots);
     },
     pickFolder: async (options) => prompt("pickFolder", options),
+    isTrusted: async (uri) => {
+      const folder = checkedFileUri(uri);
+      return [...state.trustedFolders].some((trusted) => folder === trusted || folder.startsWith(`${trusted}/`));
+    },
   },
   completion: {
     match: async (query, candidates, options) => matchCandidates(query, candidates, options),

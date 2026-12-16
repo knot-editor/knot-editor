@@ -3134,6 +3134,18 @@ fn protocol_lines(
         .collect()
 }
 
+#[host_operation("isFolderTrusted")]
+async fn is_folder_trusted(
+    context: HostContext,
+    arguments: FileUriArguments,
+) -> Result<bool, OpenError> {
+    let providers = context.foreground(|_, cx| KnotWindow::filesystems(cx))?;
+    let folder = knot_model::files::normalize(&providers, &arguments.uri)
+        .await
+        .map_err(|error| product::operations::resource_error(error.into()))?;
+    Ok(context.foreground(|_, cx| crate::app::workspace_trust::is_trusted(&folder, cx))?)
+}
+
 #[host_operation("isFileIgnored")]
 async fn is_file_ignored(
     context: HostContext,

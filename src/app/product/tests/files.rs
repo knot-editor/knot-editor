@@ -932,3 +932,55 @@ fn opening_a_file_at_a_position_places_the_caret_clamped_to_the_text(cx: &mut Te
     assert_eq!(caret_after_opening((1, None), cx), (0, 0));
     assert_eq!(caret_after_opening((9, Some(99)), cx), (0, 11));
 }
+
+#[gpui::test]
+fn workspaces_is_trusted_follows_native_decisions_and_reports_changes(cx: &mut TestAppContext) {
+    use crate::app::workspace_trust;
+    use knot_model::workspace_trust::TrustDecision;
+
+    let documents = install_globals(cx);
+    let (filesystems, _) = memory_filesystems_with_provider();
+    cx.set_global(ApplicationFileSystems(filesystems));
+    let host = cx.update(extensions::host::install);
+    let key = install_operation_fixture(
+        &host,
+        r#"
+import { commands, workbench, workspaces } from "knot";
+const changes = [];
+await workbench.observe(event => { if (event.type === "trustChanged") changes.push(event.sequence); });
+async function expect(trusted, changed) {
+  if (await workspaces.isTrusted("mem://product/src/app") !== trusted) throw new Error(`trusted ${trusted}`);
+  for (let turn = 0; changes.length < changed && turn < 100; turn++) await Promise.resolve();
+  if (changes.length !== changed) throw new Error(`changes ${changes.length}`);
+}
+await commands.register("trust.first", () => expect(false, 0));
+await commands.register("trust.second", () => expect(true, 1));
+await commands.register("trust.third", async () => {
+  await expect(false, 2);
+  try { await workspaces.isTrusted("not a URI"); } catch (error) { if (error.code === "InvalidUri") return; throw error; }
+  throw new Error("expected InvalidUri");
+});
+"#,
+        "trust.first",
+        cx,
+    );
+    let (window, native_window) = empty_headless_window(&documents, cx);
+    let run = |command: &'static str, cx: &mut TestAppContext| {
+        assert_eq!(
+            wait_for_command(
+                dispatch_product_command(&window, native_window, command, cx),
+                cx
+            ),
+            CommandOutcome::Completed
+        );
+    };
+    let folder = ResourceUri::parse("mem://product/src").unwrap();
+    run("trust.first", cx);
+    cx.update(|cx| workspace_trust::decide(&folder, TrustDecision::Trusted, cx));
+    settle(cx);
+    run("trust.second", cx);
+    cx.update(|cx| assert!(workspace_trust::forget(&folder, cx)));
+    settle(cx);
+    run("trust.third", cx);
+    host.update(cx, |host, cx| host.unload(key, cx).unwrap());
+}

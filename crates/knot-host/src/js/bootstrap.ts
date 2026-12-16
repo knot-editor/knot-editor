@@ -3712,6 +3712,9 @@ export async function pickFolder(options?: Opts) {
     ? { kind: "selected", uri: value.uri }
     : { kind: "dismissed" });
 }
+export function isFolderTrusted(uri: unknown) {
+  return request("isFolderTrusted", string(uri, "resource URI must be text"));
+}
 export function readFileText(uri: unknown) {
   return request("readFileText", string(uri, "resource URI must be text"));
 }
@@ -4077,7 +4080,7 @@ globalThis.__knotDispatchApplicationChange = async (subscription, value) => {
     case "documentClosed": payload = { document: value.document }; break;
     case "windowOpened": case "presentationsChanged": payload = { window: windowFromNative(value.window) }; break;
     case "windowClosed": case "viewStateChanged": payload = { window: windowTarget(value.window) }; break;
-    case "launched": payload = {}; break;
+    case "launched": case "trustChanged": payload = {}; break;
     case "notificationsChanged": payload = { notifications: noticesFromNative(value.notifications) }; break;
     case "workspaceChanged": payload = { workspace: workspaceFromNative(value.workspace) }; break;
     case "activeTargetChanged": payload = {

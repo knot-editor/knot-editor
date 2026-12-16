@@ -50,11 +50,13 @@ the next consumers.
 
 ## Checkpoints
 
-### 1. Trust model, storage, and read API
+### 1. Trust model, storage, and read API 🚧
 
 Deliverables: the folder decision model with nearest-ancestor resolution;
 the persisted application record; `workspaces.isTrusted` and the trust-change
-event. No prompt yet: nothing creates decisions except tests.
+event (`trustChanged` on `workbench.observe`). No prompt yet: nothing creates
+decisions except tests; `decide` and `forget` in `src/app/workspace_trust.rs`
+carry a dead-code allowance until checkpoints 2 and 3 call them.
 
 Validation: model unit tests (inheritance, nearest wins, normalization,
 serde); host tests for `isTrusted` and the event; persistence across a state

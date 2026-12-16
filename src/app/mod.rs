@@ -73,6 +73,7 @@ mod window_titles;
 #[cfg(any(test, feature = "test-support"))]
 mod work_counts;
 mod workbench;
+mod workspace_trust;
 mod zoom;
 
 use command_palette::CommandPalette;

@@ -5,7 +5,7 @@ import {
   historyRecent, historyRecord, historyForget, historyOrder,
   recoveryList, recoveryRetain, recoveryRelease, recoveryRestore,
   observeWorkbench, trackDocuments, documentSymbols, onDidChangeDocumentSymbols, closePresentation, registerComposite, openEditor, replaceWindows, captureLayout,
-  openDocument, loadDocument, createUntitled, presentDocument, reloadDocument, saveDocument, listDocuments, getDocument, setDocumentLanguage, listWindows, getWindow, findView, openWindow, focusWindow, setWindowTitle, setWindowAccent, getWorkspace, openFolder, replaceWorkspaceRoots, pickFolder, readFileText, listFiles, searchFiles, searchText, isFileIgnored, statFile, writeFileText, createFile, createDirectory, renameFile, copyFile, revealFile, deleteFile, watchFiles, runProcess, spawnProcess, openTerminal, createWebView,
+  openDocument, loadDocument, createUntitled, presentDocument, reloadDocument, saveDocument, listDocuments, getDocument, setDocumentLanguage, listWindows, getWindow, findView, openWindow, focusWindow, setWindowTitle, setWindowAccent, getWorkspace, openFolder, replaceWorkspaceRoots, pickFolder, isFolderTrusted, readFileText, listFiles, searchFiles, searchText, isFileIgnored, statFile, writeFileText, createFile, createDirectory, renameFile, copyFile, revealFile, deleteFile, watchFiles, runProcess, spawnProcess, openTerminal, createWebView,
   invalidCommandArguments,
   unavailableCommand,
   keybinding,
@@ -116,7 +116,7 @@ export const icons = Object.freeze({ define: defineIcon, override: overrideIcon,
 export const windows = Object.freeze({ list: listWindows, get: getWindow, findView, open: openWindow, focus: focusWindow, setTitle: setWindowTitle, setAccent: setWindowAccent }) satisfies typeof Declared.windows;
 export const files = Object.freeze({ readText: readFileText, list: listFiles, search: searchFiles, searchText, isIgnored: isFileIgnored, stat: statFile, writeText: writeFileText, createFile, createDirectory, rename: renameFile, copy: copyFile, reveal: revealFile, delete: deleteFile, watch: watchFiles }) satisfies typeof Declared.files;
 export const processes = Object.freeze({ run: runProcess, spawn: spawnProcess }) satisfies typeof Declared.processes;
-export const workspaces = Object.freeze({ get: getWorkspace, openFolder, replaceRoots: replaceWorkspaceRoots, pickFolder }) satisfies typeof Declared.workspaces;
+export const workspaces = Object.freeze({ get: getWorkspace, openFolder, replaceRoots: replaceWorkspaceRoots, pickFolder, isTrusted: isFolderTrusted }) satisfies typeof Declared.workspaces;
 
 export const buffers = Object.freeze({ create: createBuffer }) satisfies typeof Declared.buffers;
 export const web = Object.freeze({ create: createWebView }) satisfies typeof Declared.web;

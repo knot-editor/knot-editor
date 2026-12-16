@@ -1569,6 +1569,12 @@ declare module "knot" {
      * interaction owns the window, InvalidTarget, ContextUnavailable, Cancelled,
      * InvalidUri, ResourceNotFound, ResourceWrongKind, or ProviderFailure. */
     pickFolder(options?: WorkspaceDestinationOptions): Promise<FolderPickerResult>;
+    /** Whether the user trusts the folder: its own decision, or the nearest
+     * decided ancestor's. Undecided and denied folders are not trusted. Trust
+     * is consent that packages honor, not a sandbox. Changes arrive as the
+     * trustChanged workbench event.
+     * @throws HostError with InvalidUri or ProviderFailure. */
+    isTrusted(uri: string): Promise<boolean>;
   }>;
 
   export interface ApplicationSnapshot {
@@ -1600,7 +1606,10 @@ declare module "knot" {
     /** A notice was added, read, dismissed, or cleared; carries the whole history. */
     | { readonly type: "notificationsChanged"; readonly notifications: readonly Notice[] }
     /** Sent once, when launched becomes true. */
-    | { readonly type: "launched" };
+    | { readonly type: "launched" }
+    /** A folder trust decision was made, changed, or forgotten; read
+     * workspaces.isTrusted again. */
+    | { readonly type: "trustChanged" };
   export type ApplicationEvent = ApplicationChange & { readonly sequence: number };
   export interface WorkbenchObservation extends Disposable {
     readonly snapshot: ApplicationSnapshot;

@@ -1457,6 +1457,8 @@ pub enum ApplicationChange {
     },
     /// Startup committed its restored and requested windows; sent once.
     Launched,
+    /// A folder trust decision was made, changed, or forgotten.
+    TrustChanged,
 }
 
 #[derive(Clone, Debug, PartialEq, serde::Serialize)]

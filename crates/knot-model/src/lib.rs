@@ -63,3 +63,4 @@ pub mod web;
 pub mod window_title;
 pub mod workbench;
 pub mod workspace;
+pub mod workspace_trust;

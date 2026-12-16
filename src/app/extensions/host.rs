@@ -226,6 +226,15 @@ pub(crate) fn view_state_changed(window: knot_protocol::WindowTarget, cx: &mut A
     }
 }
 
+/// Publish that a folder trust decision changed.
+pub(crate) fn trust_changed(cx: &mut App) {
+    if let Some(host) = entity(cx) {
+        host.update(cx, |host, cx| {
+            host.publish_application_change(knot_protocol::ApplicationChange::TrustChanged, cx)
+        });
+    }
+}
+
 struct ApplicationLaunched;
 
 impl Global for ApplicationLaunched {}
