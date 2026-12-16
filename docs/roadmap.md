@@ -13,7 +13,7 @@ Every item has the same shape:
 - **Description** says what is missing today and when it becomes worth doing,
   then what to build.
 
-The next unused ID is **D287**, and for bugs **B005**; take it for a new item and bump this line.
+The next unused ID is **D290**, and for bugs **B005**; take it for a new item and bump this line.
 
 Each section is ordered so that an item comes after the items it depends on,
 wherever the sections allow it. Items with no dependencies are ordered by
@@ -28,6 +28,7 @@ point.
 
 ## Next up
 
+- D289 — Explorer auto-reveal toggle. 🚧
 - D287 — Git polish and performance. 🚧
 
 - D234 — Next hunk across files.
@@ -127,6 +128,14 @@ hold the analyses that support some items.
 ## Features
 
 ### Workspace, projects, and files
+
+- **D289 — Explorer auto-reveal toggle** 🚧
+  - Depends on: none
+  - Description: Turning off `explorer.autoReveal` takes the settings file, and
+    with it off the explorer has no button to reveal the active file once. Add a
+    toolbar options menu to trees, with checked entries for auto-reveal and
+    compact folders, and a reveal button shown while auto-reveal is off. Plan:
+    [d289](plans/d289-explorer-auto-reveal-toggle.md).
 
 - **D222 — HTTP client for extensions**
   - Depends on: none
