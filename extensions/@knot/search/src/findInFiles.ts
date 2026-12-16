@@ -49,6 +49,7 @@ export async function findInFiles({ target }: CommandContext) {
   const key = openInTabKey();
   const result = await workbench.showPicker({
     title: "Find in Files",
+    restoreQuery: true,
     toggles: toggles(),
     acceptsQuery: true,
     onQuery: async (query, _tab, on) => {

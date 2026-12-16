@@ -227,6 +227,7 @@ export async function searchEverywhere({ target, arguments: argument }: CommandC
   const initialTab = requestedTab(argument, tabs);
   const result = await workbench.showPicker({
     title: "Search Everywhere",
+    restoreQuery: true,
     tabs,
     ...(initialTab === undefined ? {} : { initialTab }),
     onQuery: rows,

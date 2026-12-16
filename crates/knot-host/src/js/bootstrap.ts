@@ -1845,6 +1845,8 @@ export async function showPicker(options: Opts) {
   const query = options.query == null ? "" : string(options.query, "picker query must be text");
   const acceptsQuery = options.acceptsQuery == null
     ? false : flag(options.acceptsQuery, "picker acceptsQuery must be a boolean");
+  const restoreQuery = options.restoreQuery == null
+    ? false : flag(options.restoreQuery, "picker restoreQuery must be a boolean");
   const badgeSide = options.badgeSide == null ? "start" : options.badgeSide;
   if (badgeSide !== "start" && badgeSide !== "end") {
     throw new TypeError('picker badgeSide must be "start" or "end"');
@@ -1864,7 +1866,7 @@ export async function showPicker(options: Opts) {
   }
   if (onHighlight == null && top.onQuery == null && onOpen == null && tabs.length === 0
     && sections.length === 0 && actions.length === 0 && query === "" && !acceptsQuery
-    && badgeSide === "start") {
+    && !restoreQuery && badgeSide === "start") {
     return request("showPicker", title, items, target);
   }
   if (onHighlight != null) expectFunction(onHighlight, "picker onHighlight must be a function");
@@ -1883,7 +1885,7 @@ export async function showPicker(options: Opts) {
     "followPicker", title, items, target, session,
     top.onQuery == null ? 0 : 1, onHighlight == null ? 0 : 1, tabs, initialTab, sections, actions, query,
     onOpen == null ? 0 : 1, path, levels, toggles, acceptsQuery ? 1 : 0,
-    badgeSide === "end" ? 1 : 0,
+    badgeSide === "end" ? 1 : 0, restoreQuery ? 1 : 0,
   ), (event: Native) => event.kind === "query");
   return Object.freeze(result);
 }

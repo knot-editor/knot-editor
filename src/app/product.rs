@@ -979,6 +979,9 @@ pub(crate) struct PickerScope {
     pub(crate) accepts_query: bool,
     /// Whether row badges end their rows instead of leading them.
     pub(crate) badges_at_end: bool,
+    /// Whether the picker reopens with the query it last held in the
+    /// workspace.
+    pub(crate) restore_query: bool,
 }
 
 impl KnotWindow {
@@ -2738,6 +2741,7 @@ impl KnotWindow {
             levels,
             accepts_query,
             badges_at_end,
+            restore_query,
         } = scope;
         view.update(cx, |picker, _| {
             picker.set_accepts_query(accepts_query);
@@ -2807,7 +2811,7 @@ impl KnotWindow {
         // reopens with the last one it held in this workspace, selected.
         let workspace_key = knot_model::picker_queries::workspace_key(&self.workspace.snapshot());
         let picker_title = view.read(cx).title().map(str::to_owned);
-        let remembered = if query.is_empty() && path.is_empty() {
+        let remembered = if restore_query && query.is_empty() && path.is_empty() {
             workspace_key
                 .as_deref()
                 .zip(picker_title.as_deref())
@@ -2914,8 +2918,10 @@ impl KnotWindow {
                     ),
                     PickerEvent::Dismissed => TransientOutcome::Dismissed,
                 };
-                if let Some((workspace, title)) =
-                    workspace_key.as_deref().zip(picker_title.as_deref())
+                if let Some((workspace, title)) = workspace_key
+                    .as_deref()
+                    .zip(picker_title.as_deref())
+                    .filter(|_| restore_query)
                 {
                     let held = view.read(cx).rows_query(cx);
                     super::picker_queries::remember(workspace, title, &held, cx);

@@ -579,8 +579,9 @@ rows that do not answer the field waits for the rows that do, freezing the
 field meanwhile, and then confirms the highlighted row; the window holds the
 keys typed meanwhile ([ordered delivery](commands.md#ordered-delivery)).
 
-A picker that opens without a query of its own reopens with the one it held
-when it settled, selected so typing replaces it (`picker.restoreQuery`). The
+A picker opens empty unless it sets `restoreQuery`; then, without a query of
+its own, it reopens with the one it held when it settled, selected so typing
+replaces it (`picker.restoreQuery` turns this off everywhere). The
 window recalls and remembers it around the picker, keyed by the workspace's
 root URIs and the picker's title, in `knot_model::picker_queries`, and the
 application persists the map as the `picker_queries` record of the state

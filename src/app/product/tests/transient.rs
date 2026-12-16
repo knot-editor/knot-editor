@@ -538,6 +538,7 @@ await commands.register("transient.preview", async () => {
   const seen = [];
   const picked = await workbench.showPicker({
     title: "Pick",
+    restoreQuery: true,
     items: [
       { id: "a", label: "Alpha" },
       { id: "b", label: "Beta", detail: "second", hint: "B" },
@@ -549,6 +550,9 @@ await commands.register("transient.preview", async () => {
     },
   });
   await workbench.writeClipboardText(`${seen.join(",")}|${JSON.stringify(picked)}`);
+});
+await commands.register("transient.plain", async () => {
+  await workbench.showPicker({ title: "Plain", items: [{ id: "a", label: "Alpha" }], tabs: [{ id: "all", label: "All" }] });
 });
 "#;
 
@@ -763,6 +767,21 @@ fn pickers_open_empty_when_restoring_queries_is_off(cx: &mut TestAppContext) {
     let (picker, completion) = reopen_preview(&window, native_window, cx);
     picker.read_with(cx, |picker, cx| assert_eq!(picker.query(cx), ""));
     dismiss_picker(&window, native_window, completion, cx);
+}
+
+#[gpui::test]
+fn a_picker_that_does_not_opt_in_opens_empty(cx: &mut TestAppContext) {
+    let (_host, _key, window, native_window, completion) = start_preview(cx);
+    dismiss_picker(&window, native_window, completion, cx);
+    install_root(&window, "mem://one/", cx);
+    for _ in 0..2 {
+        let completion = dispatch_product_command(&window, native_window, "transient.plain", cx);
+        wait_for_api_condition(cx, |cx| window.read(cx).transient.is_some());
+        let picker = transient_picker(&window, cx);
+        picker.read_with(cx, |picker, cx| assert_eq!(picker.query(cx), ""));
+        picker.update(cx, |picker, cx| picker.set_query("al", cx));
+        dismiss_picker(&window, native_window, completion, cx);
+    }
 }
 
 fn transient_input(

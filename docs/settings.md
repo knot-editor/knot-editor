@@ -134,7 +134,7 @@ and `icons.pack` when the user runs Select Icon Pack.
 
 | Key | Type | Default | Scope | Owner | Description |
 | --- | --- | --- | --- | --- | --- |
-| `picker.restoreQuery` | boolean | `true` | Global | native | Reopen a picker with the query it last held in the same workspace, selected so typing replaces it. Each picker, named by its title, remembers its own query, and the queries persist across restarts. A picker that opens with a query of its own keeps that one. |
+| `picker.restoreQuery` | boolean | `true` | Global | native | Reopen a picker that opts in (file and search pickers) with the query it last held in the same workspace, selected so typing replaces it. Each picker, named by its title, remembers its own query, and the queries persist across restarts. A picker that opens with a query of its own keeps that one. |
 
 ## Extensions
 

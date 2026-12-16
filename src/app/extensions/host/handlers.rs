@@ -2155,6 +2155,8 @@ pub(crate) struct FollowPickerArguments {
     accepts_query: bool,
     /// Whether row badges end their rows instead of leading them.
     badges_at_end: bool,
+    /// Whether the picker reopens with its last query.
+    restore_query: bool,
 }
 impl HostArguments for FollowPickerArguments {
     fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
@@ -2189,6 +2191,7 @@ impl HostArguments for FollowPickerArguments {
                 .ok_or(DecodeError::Type("invalid picker toggles"))?,
             accepts_query: reader.integer(17)? != 0,
             badges_at_end: reader.integer(18)? != 0,
+            restore_query: reader.integer(19)? != 0,
         })
     }
 }
@@ -2223,6 +2226,7 @@ pub(crate) async fn follow_picker(
         levels,
         accepts_query,
         badges_at_end,
+        restore_query,
     } = arguments;
     let scope = PickerScope {
         tabs,
@@ -2235,6 +2239,7 @@ pub(crate) async fn follow_picker(
         levels,
         accepts_query,
         badges_at_end,
+        restore_query,
     };
     let (sender, changes) = tokio::sync::watch::channel(PickerHighlight::default());
     let (query_sender, queries) = tokio::sync::watch::channel(None);

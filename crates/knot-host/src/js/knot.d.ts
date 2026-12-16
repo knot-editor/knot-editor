@@ -3461,6 +3461,11 @@ declare module "knot" {
     /** The text the field starts with, filtering the rows from the first
      * frame. Defaults to empty. */
     readonly query?: string;
+    /** Whether the picker reopens with the query it last held in the
+     * workspace, selected so typing replaces it, unless `query` is given or
+     * the `picker.restoreQuery` setting is off. Defaults to false: the field
+     * starts empty. */
+    readonly restoreQuery?: boolean;
     /** The alternate accept key (Cmd+Enter) settles with the query, as
      * `{ kind: "query" }`, even with no row to accept, such as a search that
      * opens its results elsewhere. */
