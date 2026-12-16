@@ -80,3 +80,26 @@ Tests: `product/tests/dock_header.rs`.
   `crates/knot-ext-workbench/tests/workbench/explorer.rs`.
 
 **Model:** Sonnet.
+
+### 4. Options menu command
+
+- A `workbench.show-tool-options` command opens the focused tool window's ⋮
+  menu below its button. It is unavailable unless a tool window has focus.
+- The menu takes focus and returns it on dismissal, as the row context menu
+  does.
+- Bound to Alt+Shift+F10 in the default keymap.
+- Tests:
+  - The command opens the focused tool window's menu, and keys reach it.
+  - It is unavailable when the center has focus.
+  - Dismissal returns focus to the tool window.
+- Review: focus the explorer, press Alt+Shift+F10, choose Auto-Reveal Active
+  File with the keyboard, and check that focus returns to the explorer.
+
+**Implementation context:**
+- `src/app/product/surface_menu.rs` `show_context_menu` (the
+  `workbench.show-context-menu` pattern) and `stripes.rs` `open_tool_menu`.
+- The anchor is the `tool-options-{id}` button's bounds, tracked like the
+  tree's `selected_bounds`.
+- Default binding in `src/app/commands/keymaps/presets.rs`, beside Shift+F10.
+
+**Model:** Sonnet.
