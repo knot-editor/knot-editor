@@ -58,28 +58,15 @@ actions, using the native `menu.check` icon. Tests: `popup_menu/tests.rs`,
 [semantic UI](../architecture/semantic-ui.md) and `TreeAction` in `knot.d.ts`.
 Tests: `product/tests/dock_header.rs`.
 
-### 3. Explorer toggle 🚧
+### 3. Explorer toggle ✅
 
-- The `explorer.toggle-auto-reveal` command.
-- `toolbar()` adds the menu entry and the conditional Reveal in Explorer
-  button, and moves Compact Folders into the menu.
-- An `AUTO_REVEAL` observer calls `syncToolbar`.
-- Tests:
-  - The toolbar contents with the setting on and off.
-  - The command flips the setting.
-  - With the setting off, the button reveals the active file.
-- Review: in the app, toggle the menu entry, check the checkmark and the
-  button, and check that both icons render (no question mark).
-
-**Implementation context:**
-- `extensions/@knot/explorer/src/tree.ts` (`toolbar`, `syncToolbar`,
-  `TOGGLE_COMPACT` as the pattern).
-- `src/commands.ts` (the existing Reveal in Explorer command, line ~139).
-- `src/extension.ts` (the `settings.observe(COMPACT_FOLDERS, …)` pattern).
-- Tests go in `extensions/@knot/explorer/test/explorer.test.ts` and
-  `crates/knot-ext-workbench/tests/workbench/explorer.rs`.
-
-**Model:** Sonnet.
+`explorer.toggle-auto-reveal` flips `explorer.autoReveal`; the explorer's
+`toolbar()` offers it and Compact Folders as checked menu entries, plus a
+Reveal in Explorer button (`explorer.reveal-active` icon) while the setting is
+off. A tree toolbar click now focuses the tree before its command runs, and the
+options menu hands focus to its tool window's pane. The choice is not persisted
+across restarts: settings are in-memory ([D290](../roadmap.md)). Tests:
+`explorer.test.ts`, `workbench/explorer.rs`, `product/tests/dock_header.rs`.
 
 ### 4. Options menu command
 
