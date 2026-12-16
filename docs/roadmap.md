@@ -28,8 +28,8 @@ point.
 
 ## Next up
 
+- D124 — Workspace trust. 🚧
 - D292 — Native workspace file tree. 🚧
-
 - D287 — Git polish and performance. 🚧
 
 - D234 — Next hunk across files.
@@ -37,7 +37,6 @@ point.
 - D218 — Log, graph, and file history.
 - D192 — Terminals that run a command.
 
-- D124 — Workspace trust
 - D125 — Tasks and run configurations
 - D290 — Persisted user settings
 
