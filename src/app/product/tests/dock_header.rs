@@ -249,10 +249,17 @@ fn a_tree_frame_action_ignores_clicks_while_its_commands_condition_is_false(
 
     let commands = Rc::new(RefCell::new(Vec::new()));
     let log = commands.clone();
+    // Whether the window already treats the tree as focused when the command
+    // is requested, which the host requires.
+    let focused = Rc::new(RefCell::new(Vec::new()));
+    let focused_log = focused.clone();
+    let owner = window.clone();
     let _subscription = cx.update(|cx| {
-        cx.subscribe(&tree, move |_, event: &TreeViewEvent, _| {
-            if let TreeViewEvent::InvokeCommand { command, .. } = event {
+        cx.subscribe(&tree, move |_, event: &TreeViewEvent, cx| {
+            if let TreeViewEvent::InvokeCommand { command, view, .. } = event {
                 log.borrow_mut().push(command.clone());
+                let target = owner.update(cx, |window, cx| window.capture_command_target(cx));
+                focused_log.borrow_mut().push(target.view == Some(*view));
             }
         })
     });
@@ -299,8 +306,22 @@ fn a_tree_frame_action_ignores_clicks_while_its_commands_condition_is_false(
     window.update(cx, |window, cx| {
         window.set_window_key(None, "workspace.multiRoot", true, cx)
     });
+    window.update(cx, |window, cx| {
+        let center = window
+            .workbench
+            .read(cx)
+            .panes()
+            .iter()
+            .find(|pane| pane.area() == Area::Center)
+            .map(|pane| pane.id())
+            .unwrap();
+        window.workbench.update(cx, |workbench, _| {
+            workbench.focus_pane(center);
+        });
+    });
     click(cx);
     assert_eq!(*commands.borrow(), ["workspace.remove-folder"]);
+    assert_eq!(*focused.borrow(), [true]);
 }
 
 #[gpui::test]

@@ -720,7 +720,12 @@ impl KnotWindow {
         let frame_actions = match active_tool_view {
             Some(crate::app::workbench::ExtensionView::Tree(tree)) if in_dock => {
                 let unavailable = self.view_unavailable(tree.read(cx).kind(), cx);
-                crate::app::tree_view::TreeView::frame_actions_bar(&tree, &unavailable, cx)
+                crate::app::tree_view::TreeView::frame_actions_bar(
+                    &tree,
+                    cx.entity().downgrade(),
+                    &unavailable,
+                    cx,
+                )
             }
             Some(crate::app::workbench::ExtensionView::Layout(view, _)) if in_dock => {
                 let unavailable = self.layout_unavailable(&view, cx);

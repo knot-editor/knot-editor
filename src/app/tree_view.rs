@@ -1274,6 +1274,7 @@ impl TreeView {
     /// action mode has reached.
     pub(crate) fn frame_actions_bar(
         entity: &Entity<Self>,
+        owner: WeakEntity<crate::app::product::KnotWindow>,
         unavailable: &std::collections::BTreeSet<String>,
         cx: &App,
     ) -> Option<Stateful<Div>> {
@@ -1296,6 +1297,7 @@ impl TreeView {
         for (action_index, action) in actions.iter().enumerate() {
             let target = action.clone();
             let entity = entity.clone();
+            let owner = owner.clone();
             let disabled = unavailable.contains(&action.command);
             bar = bar.child(
                 toolbar_button_face(
@@ -1315,8 +1317,13 @@ impl TreeView {
                 })
                 .when(!disabled, |button| {
                     button.on_click(move |_, window, cx| {
+                        let handle = entity.read(cx).focus_handle(cx);
+                        handle.focus(window, cx);
+                        // The window learns of the focus only on the next
+                        // frame, so tell it now: the command runs on the tree
+                        // only while the tree has focus.
+                        let _ = owner.update(cx, |owner, cx| owner.focus_view(&handle, cx));
                         entity.update(cx, |tree, cx| {
-                            tree.focus_handle(cx).focus(window, cx);
                             tree.invoke_action(None, target.clone(), cx);
                         });
                         cx.stop_propagation();
