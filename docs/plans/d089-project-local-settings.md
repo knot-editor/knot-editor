@@ -63,19 +63,10 @@ Bad JSON and rejected values are reported as notices while the other values
 apply. It records what each file wrote, for checkpoint 4. It works for any URI
 scheme.
 
-### 4. 🚧 Watching: edits, new files, and deletions
+### 4. ✅ Watching: edits, new files, and deletions
 
-Watch each found file and its `.knot` folders; on a change, reset the file's
-previous values and rewrite the affected chains root-down. A newly created file
-above an open document applies too.
-**Implementation context:** `files.watch` in `knot.d.ts`; the package's state
-from checkpoint 3 records what each file wrote, so a reset removes exactly that.
-Validation: package tests that edit, delete, and create files, including an
-upper file edit that must not override a nearer one.
-Review gate: edit, delete, and recreate the sample files while documents are
-open.
-**Model:** Opus — ordering of rewrites across nested files and watch events is
-the subtle part.
-**Scope note:** opens and watch batches run one at a time. While nested files
-are rewritten after an upper edit, documents below them briefly read the upper
-value.
+The package watches each folder it scanned and its `.knot` folder. When a file
+changes, appears, or goes away, it resets what that file wrote, reads it again,
+and rewrites the nested files after it, so the nearest still wins. Opens and
+watch batches run one at a time. While nested files are rewritten, documents
+below them briefly read the upper value.
