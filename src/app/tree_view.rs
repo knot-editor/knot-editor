@@ -1220,13 +1220,28 @@ impl TreeView {
         actions
     }
 
+    /// The frame actions the toolbar shows as buttons.
+    fn frame_bar_actions(&self) -> Vec<TreeAction> {
+        let mut actions = self.frame_actions.clone();
+        actions.retain(|action| !action.menu_only);
+        actions
+    }
+
+    /// The frame actions the options menu of the pane showing this tree
+    /// lists.
+    pub(crate) fn frame_menu_actions(&self) -> Vec<TreeAction> {
+        let mut actions = self.frame_actions.clone();
+        actions.retain(|action| action.menu_only);
+        actions
+    }
+
     fn focused_actions(&self) -> Vec<TreeAction> {
         let Some(focus) = &self.action_focus else {
             return Vec::new();
         };
         match &focus.row {
             Some(row) => self.inline_actions_for_row(row),
-            None => self.frame_actions.clone(),
+            None => self.frame_bar_actions(),
         }
     }
 
@@ -1244,7 +1259,7 @@ impl TreeView {
             cx.notify();
             return;
         }
-        if !self.frame_actions.is_empty() {
+        if !self.frame_bar_actions().is_empty() {
             self.action_focus = Some(ActionFocus {
                 row: None,
                 index: 0,
@@ -1254,15 +1269,17 @@ impl TreeView {
     }
 
     /// The frame's action buttons for the header of the pane showing this
-    /// tree; none when the tree has no frame actions. Keyboard focus stays in
-    /// the tree, which highlights the button action mode has reached.
+    /// tree; none when the tree has no frame actions outside the options
+    /// menu. Keyboard focus stays in the tree, which highlights the button
+    /// action mode has reached.
     pub(crate) fn frame_actions_bar(
         entity: &Entity<Self>,
         unavailable: &std::collections::BTreeSet<String>,
         cx: &App,
     ) -> Option<Stateful<Div>> {
         let tree = entity.read(cx);
-        if tree.frame_actions.is_empty() {
+        let actions = tree.frame_bar_actions();
+        if actions.is_empty() {
             return None;
         }
         let focused_index = tree
@@ -1276,7 +1293,7 @@ impl TreeView {
             .flex_row()
             .items_center()
             .gap(crate::app::zoom::rems(design_system::toolbar::GAP));
-        for (action_index, action) in tree.frame_actions.iter().enumerate() {
+        for (action_index, action) in actions.iter().enumerate() {
             let target = action.clone();
             let entity = entity.clone();
             let disabled = unavailable.contains(&action.command);
@@ -1390,14 +1407,48 @@ impl TreeView {
         let running = self.running.get(id).cloned();
         let unavailable =
             crate::app::product::unavailable_for_view(&self.window, &self.view_id, cx);
-        let row = id.to_owned();
         self.selected = Some(id.to_owned());
         self.action_focus = None;
-        let tree = cx.entity().downgrade();
-        let bindings =
-            crate::app::product::KnotWindow::view_shown_bindings(Some(self.view_id.as_str()), cx);
+        let groups = Self::action_menu(
+            cx.entity().downgrade(),
+            &self.view_id,
+            Some(id.to_owned()),
+            actions,
+            &unavailable,
+            running.as_deref(),
+            cx,
+        );
+        let menu = crate::app::popup_menu::PopupMenu::open(
+            window,
+            cx,
+            position,
+            groups,
+            Some(self.focus.clone()),
+            Self::close_context_menu,
+        );
+        self.context_menu = Some(menu);
+        cx.emit(TreeViewEvent::ContextMenuOpened);
+        cx.notify();
+        true
+    }
+
+    /// Menu rows for `actions`, grouped and ordered as a context menu shows
+    /// them, each checked when `toggled`, with a checkmark gutter when any
+    /// is. Choosing one runs it on `row` of `tree`, a tree of kind
+    /// `view_id`, or on the frame when none. While `running` names a command,
+    /// every row is disabled and its row spins.
+    pub(crate) fn action_menu(
+        tree: WeakEntity<Self>,
+        view_id: &str,
+        row: Option<String>,
+        actions: Vec<TreeAction>,
+        unavailable: &std::collections::BTreeSet<String>,
+        running: Option<&str>,
+        cx: &App,
+    ) -> Vec<Vec<crate::app::popup_menu::MenuEntry>> {
         let checks = actions.iter().any(|action| action.toggled);
-        let groups = menu_groups(actions)
+        let bindings = crate::app::product::KnotWindow::view_shown_bindings(Some(view_id), cx);
+        menu_groups(actions)
             .into_iter()
             .map(|group| {
                 group
@@ -1412,29 +1463,17 @@ impl TreeView {
                             title: action.label.clone(),
                             keys: bindings.get(&action.command).cloned(),
                             disabled: running.is_some() || unavailable.contains(&action.command),
-                            busy: running.as_deref() == Some(action.command.as_str()),
+                            busy: running == Some(action.command.as_str()),
                         };
                         crate::app::popup_menu::MenuEntry::new(item, move |cx| {
                             let _ = tree.update(cx, |tree, cx| {
-                                tree.invoke_action(Some(row.clone()), action.clone(), cx)
+                                tree.invoke_action(row.clone(), action.clone(), cx)
                             });
                         })
                     })
                     .collect()
             })
-            .collect();
-        let menu = crate::app::popup_menu::PopupMenu::open(
-            window,
-            cx,
-            position,
-            groups,
-            Some(self.focus.clone()),
-            Self::close_context_menu,
-        );
-        self.context_menu = Some(menu);
-        cx.emit(TreeViewEvent::ContextMenuOpened);
-        cx.notify();
-        true
+            .collect()
     }
 
     /// Open the selected row's context menu below it; false when no row is

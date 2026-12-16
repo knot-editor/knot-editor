@@ -502,3 +502,137 @@ fn two_windows_share_a_side_and_their_divider_sets_the_share(cx: &mut TestAppCon
     settle(&mut visual);
     assert_eq!(visual.read(share), Some(0.5));
 }
+
+fn frame_action(label: &str, command: &str, menu_only: bool, toggled: bool) -> TreeAction {
+    TreeAction {
+        label: label.into(),
+        command: command.into(),
+        arguments: CommandArgumentValue::Null,
+        icon: None,
+        menu_only,
+        group: None,
+        order: 0.0,
+        show_on_hover: false,
+        toggled,
+    }
+}
+
+#[gpui::test]
+fn menu_only_frame_actions_lead_the_options_menu(cx: &mut TestAppContext) {
+    let documents = install_globals(cx);
+    cx.set_global(ApplicationFileSystems(memory_filesystems()));
+    let (window, native_window) = empty_product_window(&documents, cx);
+    toggle_test_tool(&window, cx);
+    let (_, _, tree) = test_tool_pane(&window, cx);
+    let tool = cx.read(|cx| {
+        window
+            .read(cx)
+            .workbench
+            .read(cx)
+            .tool_by_stable_id(crate::app::product::tools::TEST_TOOL_ID)
+            .unwrap()
+            .value()
+    });
+    let commands = Rc::new(RefCell::new(Vec::new()));
+    let log = commands.clone();
+    let _subscription = cx.update(|cx| {
+        cx.subscribe(&tree, move |_, event: &TreeViewEvent, _| {
+            if let TreeViewEvent::InvokeCommand { command, .. } = event {
+                log.borrow_mut().push(command.clone());
+            }
+        })
+    });
+    tree.update(cx, |tree, cx| {
+        tree.register_provider(
+            crate::app::product::tools::TEST_TOOL_ID,
+            TreeProviderIdentity {
+                extension: ExtensionId::new(7),
+                lifecycle: ExtensionLifecycleId::new(1),
+                registration: TreeProviderRegistrationId::new(1),
+            },
+            vec![
+                frame_action("Compact", "example.compact", true, true),
+                frame_action("New File", "example.new-file", false, false),
+                // Needs more than one root.
+                frame_action("Remove", "workspace.remove-folder", true, false),
+            ],
+            cx,
+        )
+        .unwrap();
+    });
+    settle(cx);
+    let focus = cx.read(|cx| tree.read(cx).focus_handle(cx));
+    cx.update_window(native_window, |_, native_window, cx| {
+        focus.focus(native_window, cx);
+        super::focus_view(&focus, native_window, cx);
+    })
+    .unwrap();
+    settle(cx);
+
+    // Only the bar action is a button.
+    let mut visual = VisualTestContext::from_window(native_window, cx);
+    assert!(
+        visual
+            .debug_bounds("extension-tree-frame-action-0")
+            .is_some()
+    );
+    assert!(
+        visual
+            .debug_bounds("extension-tree-frame-action-1")
+            .is_none()
+    );
+    drop(visual);
+
+    let open_menu = |cx: &mut TestAppContext| {
+        cx.refresh().unwrap();
+        let mut visual = VisualTestContext::from_window(native_window, cx);
+        let options = visual
+            .debug_bounds(Box::leak(format!("tool-options-{tool}").into_boxed_str()))
+            .unwrap();
+        visual.simulate_click(options.center(), Modifiers::default());
+        settle(&mut visual);
+    };
+    let click_row = |title: &str, cx: &mut TestAppContext| {
+        cx.refresh().unwrap();
+        let mut visual = VisualTestContext::from_window(native_window, cx);
+        let row = visual
+            .debug_bounds(Box::leak(format!("menu-row-{title}").into_boxed_str()))
+            .unwrap();
+        visual.simulate_click(row.center(), Modifiers::default());
+        settle(&mut visual);
+    };
+
+    // The menu lists the menu-only actions, checked when toggled, before the
+    // window's own rows, which share the checkmark gutter.
+    open_menu(cx);
+    let mut visual = VisualTestContext::from_window(native_window, cx);
+    assert!(visual.debug_bounds("menu-check-Compact").is_some());
+    assert!(visual.debug_bounds("menu-unchecked-Remove").is_some());
+    assert!(visual.debug_bounds("menu-row-New File").is_none());
+    let compact = visual.debug_bounds("menu-row-Compact").unwrap();
+    let remove_tool = visual
+        .debug_bounds("menu-unchecked-Remove from Sidebar")
+        .unwrap();
+    assert!(compact.top() < remove_tool.top());
+    drop(visual);
+
+    // A disabled entry runs nothing.
+    click_row("Remove", cx);
+    assert!(commands.borrow().is_empty());
+
+    // Dismissal returns focus to the tree.
+    cx.simulate_keystrokes(native_window, "escape");
+    settle(cx);
+    window.read_with(cx, |window, _| assert!(window.stripe_menu.is_none()));
+    assert!(
+        cx.update_window(native_window, |_, native_window, _| focus
+            .is_focused(native_window))
+            .unwrap()
+    );
+
+    // An entry runs its command on the frame.
+    open_menu(cx);
+    click_row("Compact", cx);
+    assert_eq!(*commands.borrow(), ["example.compact"]);
+    window.read_with(cx, |window, _| assert!(window.stripe_menu.is_none()));
+}

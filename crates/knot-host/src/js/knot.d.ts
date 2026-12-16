@@ -2937,8 +2937,9 @@ declare module "knot" {
     readonly icon?: IconRef;
     readonly command: string;
     readonly arguments?: JsonValue;
-    /** Offer the action only in the context menu, not as a button on the row
-     * or toolbar. */
+    /** Offer the action only in a menu, not as a button: a row's in its
+     * context menu, a frame's in the options menu (⋮) of the tool window
+     * showing the tree. */
     readonly menuOnly?: boolean;
     /** In the context menu, actions of one group sit together, groups in
      * alphabetical order and ungrouped actions last, with a separator between
@@ -2948,7 +2949,7 @@ declare module "knot" {
     readonly order?: number;
     /** Show the button on a row only while the row is pointed at or selected. */
     readonly showOnHover?: boolean;
-    /** Draw the button pressed. It applies to the buttons of the view's toolbar. */
+    /** Draw the button pressed, or the menu entry checked. */
     readonly toggled?: boolean;
   }
   /**

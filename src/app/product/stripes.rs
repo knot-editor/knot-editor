@@ -7,7 +7,8 @@ use crate::app::design_system;
 use crate::app::popup_menu::MenuRow;
 use crate::app::popup_menu::{MenuEntry, PopupMenu};
 use crate::app::theme::{chrome, color, theme};
-use crate::app::workbench::{Slot, StripeClick, Stripes, ToolBadge};
+use crate::app::tree_view::TreeView;
+use crate::app::workbench::{ExtensionView, Slot, StripeClick, Stripes, ToolBadge};
 use crate::app::zoom;
 use knot_model::icons::IconDefinition;
 use knot_model::workbench::TabKind;
@@ -382,9 +383,10 @@ impl KnotWindow {
     }
 
     /// Open the menu of a tool window at `position`: from its stripe button
-    /// (`with_hide`), Hide, and always Move to each other slot and Remove
-    /// from Sidebar. It takes focus, which returns to the active surface when
-    /// it closes.
+    /// (`with_hide`), Hide; from its header, the menu-only frame actions of
+    /// the tree it shows; and always Move to each other slot and Remove from
+    /// Sidebar. It takes focus, which returns to the active surface when it
+    /// closes.
     pub(super) fn open_tool_menu(
         &mut self,
         id: ToolFrameId,
@@ -398,27 +400,59 @@ impl KnotWindow {
             return;
         };
         let (visible, current) = (workbench.tool_visible(id), tool.slot());
-        // The terminal tab a header menu can send to the editor.
-        let terminal = (!with_hide)
+        // The pane whose header opened the menu, and the tab it shows.
+        let header = (!with_hide)
             .then(|| {
                 let pane = workbench
                     .focused_pane_id()
                     .filter(|pane| workbench.pane_tool(*pane) == Some(id))
                     .or_else(|| workbench.area_panes(Area::Tool(id)).first().copied())?;
-                let tab = workbench.pane(pane)?.active_tab();
-                (tab.surface_id().kind() == TabKind::Terminal).then(|| (pane, tab.id()))
+                Some((pane, workbench.pane(pane)?.active_tab()))
             })
             .flatten();
+        // The terminal tab a header menu can send to the editor.
+        let terminal = header
+            .filter(|(_, tab)| tab.surface_id().kind() == TabKind::Terminal)
+            .map(|(pane, tab)| (pane, tab.id()));
+        let tree = header.and_then(|(_, tab)| match tab.surface_id() {
+            TabSurfaceId::Tool(tool) => match workbench.tool_content(tool)? {
+                ToolContent::Extension(ExtensionView::Tree(tree)) => Some(tree.clone()),
+                ToolContent::Extension(ExtensionView::Layout(..)) => None,
+            },
+            _ => None,
+        });
+        let mut groups = Vec::new();
+        if let Some(tree) = tree {
+            let (kind, actions) = {
+                let tree = tree.read(cx);
+                (tree.kind().to_owned(), tree.frame_menu_actions())
+            };
+            let unavailable = self.view_unavailable(&kind, cx);
+            groups = TreeView::action_menu(
+                tree.downgrade(),
+                &kind,
+                None,
+                actions,
+                &unavailable,
+                None,
+                cx,
+            );
+        }
+        let checks = groups.iter().flatten().any(MenuEntry::checks);
         let window = cx.entity().downgrade();
         let mut first = Vec::new();
         if with_hide && visible {
-            first.push(window_row(&window, "Hide".into(), move |this, cx| {
-                this.click_stripe_button(id, cx)
-            }));
+            first.push(window_row(
+                &window,
+                checks,
+                "Hide".into(),
+                move |this, cx| this.click_stripe_button(id, cx),
+            ));
         }
         if let Some((pane, tab)) = terminal {
             first.push(window_row(
                 &window,
+                checks,
                 "Move to Editor".into(),
                 move |this, cx| {
                     let _ = this.move_tab_to_area(pane, tab, Area::Center, cx);
@@ -431,19 +465,24 @@ impl KnotWindow {
             .map(|slot| {
                 window_row(
                     &window,
+                    checks,
                     format!("Move to {}", slot_name(slot)),
                     move |this, cx| this.move_tool_to_slot(id, slot, cx),
                 )
             })
             .collect();
-        let remove = window_row(&window, "Remove from Sidebar".into(), move |this, cx| {
-            this.remove_tool_from_sidebar(id, cx)
-        });
+        let remove = window_row(
+            &window,
+            checks,
+            "Remove from Sidebar".into(),
+            move |this, cx| this.remove_tool_from_sidebar(id, cx),
+        );
+        groups.extend([first, moves, vec![remove]]);
         let menu = PopupMenu::open(
             native_window,
             cx,
             position,
-            vec![first, moves, vec![remove]],
+            groups,
             None,
             Self::close_stripe_menu,
         );
@@ -464,7 +503,7 @@ impl KnotWindow {
         let rows = tools
             .into_iter()
             .map(|(id, title)| {
-                window_row(&window, title, move |this, cx| {
+                window_row(&window, false, title, move |this, cx| {
                     this.restore_tool_to_sidebar(id, cx)
                 })
             })
@@ -490,16 +529,18 @@ impl KnotWindow {
     }
 }
 
-/// A menu row with only a title, which runs `action` on `window`.
+/// A menu row with only a title, which runs `action` on `window`; `checks`
+/// keeps it aligned with checkable rows.
 fn window_row(
     window: &WeakEntity<KnotWindow>,
+    checks: bool,
     title: String,
     action: impl Fn(&mut KnotWindow, &mut Context<KnotWindow>) + 'static,
 ) -> MenuEntry {
     let window = window.clone();
     let row = MenuRow {
         icons: false,
-        checks: false,
+        checks,
         checked: false,
         icon: None,
         title,

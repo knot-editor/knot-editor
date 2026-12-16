@@ -123,6 +123,11 @@ impl MenuEntry {
             action: Rc::new(action),
         }
     }
+
+    /// Whether the row reserves the checkmark gutter.
+    pub(crate) fn checks(&self) -> bool {
+        self.row.checks
+    }
 }
 
 enum Item {

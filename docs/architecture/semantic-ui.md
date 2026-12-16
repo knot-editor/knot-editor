@@ -431,7 +431,10 @@ focus, and focus returns to the tree on dismissal. The menu and an edit field
 render inside the tree's focus subtree, and the window follows focus entering
 a view without leaving the `Popup` layer, so an action runs when another view
 held focus before the right click.
-An action marked `menuOnly` appears in the menu and not as a row button; one
+An action marked `menuOnly` appears in the menu and not as a row button; a
+`menuOnly` frame action leads the options menu (⋮) of the tool window's
+header instead of the toolbar, runs with no row, and is reached by pointer
+only. A `toggled` action's menu entry is checked. One
 marked `showOnHover` is a row button that takes no room until the row is
 pointed at or selected. The tree records the pointed row and renders the button
 then, rather than toggling display by hover style, which could change between
