@@ -68,6 +68,63 @@ test("invalid JSON is reported once however many documents open", async () => {
   assert.match(host.notices()[0]!.message, /invalid JSON/);
 });
 
+test("editing a file replaces its values and keeps nearer files winning", async () => {
+  host.seedFile("file:///work/.knot/settings.json", '{ "editor.tabSize": 8, "editor.softWrap": true }');
+  host.seedFile("file:///work/app/.knot/settings.json", '{ "editor.tabSize": 2 }');
+  host.addDocument({ uri: "file:///work/app/main.rs" });
+  host.addDocument({ uri: "file:///work/lib.rs" });
+  await start();
+  await settle();
+  host.seedFile("file:///work/.knot/settings.json", '{ "editor.tabSize": 6 }');
+  await settle();
+  assert.equal(await read("editor.tabSize", "/work/lib.rs"), 6);
+  assert.equal(await read("editor.softWrap", "/work/lib.rs"), false);
+  assert.equal(await read("editor.tabSize", "/work/app/main.rs"), 2);
+});
+
+test("deleting a file takes its values back", async () => {
+  host.seedFile("file:///work/.knot/settings.json", '{ "editor.tabSize": 8 }');
+  host.seedFile("file:///work/app/.knot/settings.json", '{ "editor.tabSize": 2 }');
+  host.addDocument({ uri: "file:///work/app/main.rs" });
+  await start();
+  await settle();
+  host.removeFile("file:///work/app/.knot/settings.json");
+  await settle();
+  assert.equal(await read("editor.tabSize", "/work/app/main.rs"), 8);
+  host.removeFile("file:///work/.knot/settings.json");
+  await settle();
+  assert.equal(await read("editor.tabSize", "/work/app/main.rs"), 4);
+});
+
+test("a file created above an open document applies, below nearer files", async () => {
+  host.seedFile("file:///work/app/.knot/settings.json", '{ "editor.tabSize": 2 }');
+  host.addDocument({ uri: "file:///work/app/main.rs" });
+  host.addDocument({ uri: "file:///work/lib.rs" });
+  await start();
+  await settle();
+  // Creating the `.knot` folder is what the watch of `/work` reports.
+  host.seedFile("file:///work/.knot/settings.json", '{ "editor.tabSize": 8, "editor.softWrap": true }');
+  host.notifyWatchers("file:///work", ["file:///work/.knot"]);
+  await settle();
+  assert.equal(await read("editor.tabSize", "/work/lib.rs"), 8);
+  assert.equal(await read("editor.tabSize", "/work/app/main.rs"), 2);
+  assert.equal(await read("editor.softWrap", "/work/app/main.rs"), true);
+  host.seedFile("file:///work/.knot/settings.json", '{ "editor.tabSize": 3 }');
+  await settle();
+  assert.equal(await read("editor.tabSize", "/work/lib.rs"), 3);
+});
+
+test("a fixed file applies after a reported one", async () => {
+  host.seedFile("file:///work/.knot/settings.json", "{ nope");
+  host.addDocument({ uri: "file:///work/a.txt" });
+  await start();
+  await settle();
+  host.seedFile("file:///work/.knot/settings.json", '{ "editor.tabSize": 2 }');
+  await settle();
+  assert.equal(await read("editor.tabSize", "/work/a.txt"), 2);
+  assert.equal(host.notices().length, 1);
+});
+
 test("documents without a file are left alone", async () => {
   host.addDocument({});
   await start();

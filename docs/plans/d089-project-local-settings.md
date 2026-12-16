@@ -23,8 +23,9 @@ adding, or deleting the file updates open documents.
   API. For each opened document it reads the files on the way from the
   document's folder up to the filesystem root, as EditorConfig does, and writes
   each with `{ path: "<folder>/**" }`, from the root down, so the nearest file
-  wins. It watches the files it found; when one changes or goes away, it resets
-  what that file wrote and rewrites the chain root-down to keep the order.
+  wins. It watches each folder it scanned and its `.knot` folder; when a file
+  changes, appears, or goes away, it resets what that file wrote, reads it
+  again, and rewrites the files below it so the nearest still wins.
   Invalid JSON or a value of the wrong type is reported as a notice, and the
   file's other values still apply.
 - **EditorConfig** (D090) lands later in this same package, on the same
@@ -62,7 +63,7 @@ Bad JSON and rejected values are reported as notices while the other values
 apply. It records what each file wrote, for checkpoint 4. It works for any URI
 scheme.
 
-### 4. Watching: edits, new files, and deletions
+### 4. 🚧 Watching: edits, new files, and deletions
 
 Watch each found file and its `.knot` folders; on a change, reset the file's
 previous values and rewrite the affected chains root-down. A newly created file
@@ -75,3 +76,6 @@ Review gate: edit, delete, and recreate the sample files while documents are
 open.
 **Model:** Opus — ordering of rewrites across nested files and watch events is
 the subtle part.
+**Scope note:** opens and watch batches run one at a time. While nested files
+are rewritten after an upper edit, documents below them briefly read the upper
+value.

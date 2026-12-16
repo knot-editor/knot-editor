@@ -66,6 +66,13 @@ impl ServedFiles {
         let file = pollster::block_on(self.0.read(ResourceUri::parse(uri).unwrap())).unwrap();
         String::from_utf8(file.bytes).unwrap()
     }
+
+    /// Replaces the text of the file at `uri`, as an edit outside Knot.
+    pub fn write(&self, uri: &str, text: &str) {
+        self.0
+            .seed_file(ResourceUri::parse(uri).unwrap(), text.as_bytes())
+            .unwrap();
+    }
 }
 
 impl TestProduct {

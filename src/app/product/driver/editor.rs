@@ -476,7 +476,7 @@ impl TestEditor {
     pub fn setting(&self, key: &str, cx: &mut TestAppContext) -> Option<Value> {
         let scope = self.scope(cx);
         cx.read(|cx| {
-            cx.global::<ApplicationSettings>()
+            cx.try_global::<ApplicationSettings>()?
                 .0
                 .get(key, &scope)
                 .cloned()

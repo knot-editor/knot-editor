@@ -2,16 +2,22 @@
 // every document under that folder. For each opened document the package reads
 // the files on the way from the document's folder up to the filesystem root
 // and writes each one scoped by the folder's path, from the root down, so the
-// nearest file wins. Each file is read once per session.
+// nearest file wins. It watches every folder it scanned and its `.knot`
+// folder; when a file changes, appears, or goes away, it takes back what the
+// file wrote, reads it again, and rewrites the files below it so they still
+// come later and keep winning.
 import { documents, files, settings, workbench } from "knot";
-import type { DocumentInfo, JsonValue } from "knot";
+import type { Disposable, DocumentInfo, JsonValue } from "knot";
 
 const FILE = ".knot/settings.json";
 
 type Scope = { path: string; language?: string };
 
-/** What one file wrote, so its values can be taken back. */
-type Written = { key: string; scope: Scope }[];
+/** What one file wrote, so it can be taken back or written again. */
+type Written = { key: string; value: JsonValue; scope: Scope }[];
+
+/** The watches of one scanned folder: the folder itself and its `.knot` folder when it exists. */
+type Watches = { folder: Disposable | null; knot: Disposable | null };
 
 const isObject = (value: unknown): value is Record<string, JsonValue> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -29,14 +35,36 @@ function folders(resource: string): string[] {
 /** The folder's path as documents read it. */
 const pathOf = (folder: string) => decodeURIComponent(/^[^:/]+:\/\/[^/]*(.*)$/.exec(folder)![1]!);
 
+/** The folder's own URI, which for the root keeps its slash. */
+const uriOf = (folder: string) => (/^[^:/]+:\/\/[^/]*$/.test(folder) ? `${folder}/` : folder);
+
 /** The glob matching every path below a folder, its own characters escaped. */
 const below = (folder: string) => `${pathOf(folder).replace(/[*?[\]{}]/g, "[$&]")}/**`;
 
 const failure = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
+const dispose = async (watch: Disposable | null) => {
+  if (watch !== null) await watch[Symbol.asyncDispose]();
+};
+
+/** Watches `uri`, or returns null when it is missing or cannot be watched. */
+async function watch(uri: string, listener: (uris: readonly string[]) => void): Promise<Disposable | null> {
+  try {
+    return await files.watch(uri, listener, { includeHidden: true });
+  } catch {
+    return null;
+  }
+}
+
 export async function start() {
-  const scanned = new Set<string>();
+  const watched = new Map<string, Watches>();
   const loaded = new Map<string, Written>();
+
+  // Opens and watch batches run one at a time, so writes keep their root-down order.
+  let queue = Promise.resolve();
+  const enqueue = (task: () => Promise<void>) => {
+    queue = queue.then(task).catch(() => {});
+  };
 
   /** Reads and writes the file of one folder, reporting what it cannot apply. */
   async function load(folder: string) {
@@ -50,7 +78,7 @@ export async function start() {
       return;
     }
     const written: Written = [];
-    loaded.set(uri, written);
+    loaded.set(folder, written);
     const problems: string[] = [];
     let data: unknown;
     try {
@@ -68,7 +96,7 @@ export async function start() {
       for (const [key, value] of Object.entries(values)) {
         try {
           await settings.set({ [key]: value } as never, scope);
-          written.push({ key, scope });
+          written.push({ key, value, scope });
         } catch (error) {
           problems.push(`${key}: ${failure(error)}`);
         }
@@ -88,6 +116,45 @@ export async function start() {
     if (problems.length > 0) await notice(uri, problems);
   }
 
+  /** Takes back what the folder's file wrote, reads it again, and rewrites the files below it after it. */
+  async function reload(folder: string) {
+    for (const { key, scope } of loaded.get(folder) ?? []) await settings.reset(key as never, scope);
+    loaded.delete(folder);
+    await load(folder);
+    const nested = [...loaded.keys()]
+      .filter((other) => other.startsWith(`${folder}/`))
+      .sort((a, b) => a.length - b.length);
+    for (const other of nested) {
+      for (const { key, value, scope } of loaded.get(other)!) await settings.set({ [key]: value } as never, scope);
+    }
+  }
+
+  /** Watches the folder's `.knot` folder again, as it may have been created or replaced. */
+  async function watchKnot(folder: string) {
+    const watches = watched.get(folder)!;
+    await dispose(watches.knot);
+    const knot = `${folder}/.knot`;
+    watches.knot = await watch(knot, (uris) => {
+      if (uris.includes(`${folder}/${FILE}`) || uris.includes(knot)) enqueue(() => reload(folder));
+    });
+  }
+
+  /** Starts watching a newly scanned folder and loads its file. */
+  async function scan(folder: string) {
+    const knot = `${folder}/.knot`;
+    const watches: Watches = { folder: null, knot: null };
+    watched.set(folder, watches);
+    watches.folder = await watch(uriOf(folder), (uris) => {
+      if (!uris.includes(knot) && !uris.includes(uriOf(folder))) return;
+      enqueue(async () => {
+        await watchKnot(folder);
+        await reload(folder);
+      });
+    });
+    await watchKnot(folder);
+    await load(folder);
+  }
+
   async function notice(uri: string, problems: string[]) {
     await workbench.showNotice({
       title: "Project settings",
@@ -96,15 +163,11 @@ export async function start() {
     });
   }
 
-  async function open(info: DocumentInfo) {
+  await documents.track((info: DocumentInfo) => {
     const resource = info.resourceUri;
     if (resource === null) return;
-    const missing = folders(resource).filter((folder) => !scanned.has(folder));
-    for (const folder of missing) scanned.add(folder);
-    for (const folder of missing) await load(folder);
-  }
-
-  await documents.track(async (info) => {
-    await open(info);
+    enqueue(async () => {
+      for (const folder of folders(resource)) if (!watched.has(folder)) await scan(folder);
+    });
   });
 }
