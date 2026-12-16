@@ -89,10 +89,24 @@ test("the Compact Folders button follows the setting", async () => {
   assert.equal(pressed(), false);
   await knot.settings.set("explorer.compactFolders", true);
   assert.equal(pressed(), true);
-  assert.deepEqual(
-    host.view(VIEW_ID).actions.map((action) => action.label),
-    ["New File", "New Folder", "Compact Folders"],
-  );
+  assert.equal(host.view(VIEW_ID).actions.find((action) => action.label === "Compact Folders")?.menuOnly, true);
+});
+
+test("the options menu toggles auto-reveal, and the Reveal button shows only while it is off", async () => {
+  const knot = await import("knot");
+  const view = host.view(VIEW_ID);
+  const toggled = () => view.actions.find((action) => action.label === "Auto-Reveal Active File");
+  const buttons = () => view.actions.filter((action) => !action.menuOnly).map((action) => action.label);
+  assert.equal(toggled()?.toggled, true);
+  assert.equal(toggled()?.menuOnly, true);
+  assert.deepEqual(buttons(), ["New File", "New Folder"]);
+  await host.run("explorer.toggle-auto-reveal");
+  assert.equal(await knot.settings.get("explorer.autoReveal"), false);
+  assert.equal(toggled()?.toggled, false);
+  assert.deepEqual(buttons(), ["New File", "New Folder", "Reveal in Explorer"]);
+  assert.equal(view.actions.find((action) => action.label === "Reveal in Explorer")?.command, "explorer.reveal-active-file");
+  await host.run("explorer.toggle-auto-reveal");
+  assert.deepEqual(buttons(), ["New File", "New Folder"]);
 });
 
 test("each gesture opens its kind of tab", async () => {

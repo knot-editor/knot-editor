@@ -2,24 +2,30 @@ import { icons, settings, workbench, workspaces } from "knot";
 import type { TreeAction } from "knot";
 import { followChain } from "../../../lib/tree/src/compact.js";
 import { chainEntry, chainLister, listChains, recordChain, visibleEntries } from "./chains.js";
-import { DROP, NEW_FILE, NEW_FOLDER, trimmed } from "./rows.js";
-import { COMPACT_FOLDERS } from "./settings.js";
+import { DROP, NEW_FILE, NEW_FOLDER, REVEAL_ACTIVE, trimmed } from "./rows.js";
+import { AUTO_REVEAL, COMPACT_FOLDERS } from "./settings.js";
 import { entryItem, compareEntries, openFolderItem, parseRowId, rootItem, VIEW_ID } from "./rows.js";
 import { loadedIn, type ExplorerState } from "./state.js";
 
 export const TOGGLE_COMPACT = "explorer.toggle-compact-folders";
+export const TOGGLE_AUTO_REVEAL = "explorer.toggle-auto-reveal";
 
-/** The toolbar buttons; Compact Folders is pressed while the setting is on. */
+/** The toolbar buttons and the options menu entries: Auto-Reveal and Compact
+ * Folders are checked while their setting is on, and the Reveal button shows
+ * only while auto-reveal is off. */
 async function toolbar(): Promise<TreeAction[]> {
+  const autoReveal = (await settings.get(AUTO_REVEAL)) ?? true;
   return [
-    { label: "New File", icon: "explorer.new-file", command: NEW_FILE },
-    { label: "New Folder", icon: "explorer.new-folder", command: NEW_FOLDER },
+    { label: "Auto-Reveal Active File", command: TOGGLE_AUTO_REVEAL, menuOnly: true, toggled: autoReveal },
     {
       label: "Compact Folders",
-      icon: "explorer.compact-folders",
       command: TOGGLE_COMPACT,
+      menuOnly: true,
       toggled: (await settings.get(COMPACT_FOLDERS)) ?? true,
     },
+    { label: "New File", icon: "explorer.new-file", command: NEW_FILE },
+    { label: "New Folder", icon: "explorer.new-folder", command: NEW_FOLDER },
+    ...(autoReveal ? [] : [{ label: "Reveal in Explorer", icon: "file.reveal", command: REVEAL_ACTIVE }]),
   ];
 }
 

@@ -378,6 +378,39 @@ fn the_active_file_is_revealed_automatically_and_on_command(cx: &mut TestAppCont
 }
 
 #[gpui::test]
+fn the_reveal_button_shows_only_while_auto_reveal_is_off_and_selects_the_active_file(
+    cx: &mut TestAppContext,
+) {
+    let directory = fixture();
+    let explorer = Explorer::start(&[&directory.path().join("app")], cx);
+    explorer.wait_for_labels(&["app", "docs", "src", "README.md"], cx);
+    let (window, tree) = (&explorer.window, &explorer.tree);
+    const REVEAL: &str = "explorer.reveal-active-file";
+    assert!(!tree.frame_commands(cx).contains(&REVEAL.to_owned()));
+
+    explorer
+        .product
+        .set_setting("explorer.autoReveal", false.into(), cx);
+    wait_until(cx, |cx| {
+        tree.frame_commands(cx).contains(&REVEAL.to_owned())
+    });
+    window.open_path(&directory.path().join("app/src/main.rs"), cx);
+    settle(cx);
+    assert_ne!(tree.selected(cx).as_deref(), Some("main.rs"));
+
+    assert_eq!(window.run_command(REVEAL, cx), CommandOutcome::Completed);
+    wait_until_eq(cx, |cx| tree.selected(cx), Some("main.rs".to_owned()));
+
+    assert_eq!(
+        window.run_command("explorer.toggle-auto-reveal", cx),
+        CommandOutcome::Completed
+    );
+    wait_until(cx, |cx| {
+        !tree.frame_commands(cx).contains(&REVEAL.to_owned())
+    });
+}
+
+#[gpui::test]
 fn toggle_explorer_hides_a_focused_explorer_and_shows_it_again(cx: &mut TestAppContext) {
     let directory = fixture();
     let explorer = Explorer::start(&[&directory.path().join("app")], cx);

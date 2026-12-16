@@ -3,9 +3,9 @@ import type { CommandContext, DocumentId, JsonValue, ViewNodeInfo, WindowTarget 
 import { activeFile, capturedUri, revealFile } from "./reveal.js";
 import { splitIn } from "./chains.js";
 import { ACTIVATE, JOIN_CHAIN, OPEN_FOLDER, parentOf, parseRowId, REVEAL_ACTIVE, SPLIT_CHAIN, VIEW_ID } from "./rows.js";
-import { COMPACT_FOLDERS, OPEN_IN_NEW_WINDOW, SHOW_IGNORED } from "./settings.js";
+import { AUTO_REVEAL, COMPACT_FOLDERS, OPEN_IN_NEW_WINDOW, SHOW_IGNORED } from "./settings.js";
 import type { ExplorerState } from "./state.js";
-import { TOGGLE_COMPACT } from "./tree.js";
+import { TOGGLE_AUTO_REVEAL, TOGGLE_COMPACT } from "./tree.js";
 import { refreshFolder } from "./watch.js";
 
 function object(value: JsonValue): Record<string, JsonValue> | null {
@@ -146,6 +146,10 @@ export async function registerCommands(state: ExplorerState) {
   await commands.register(TOGGLE_COMPACT, async () => {
     await settings.set(COMPACT_FOLDERS, !((await settings.get(COMPACT_FOLDERS)) ?? true));
   }, { title: "Toggle Compact Folders in Explorer", description: "Show a chain of single-folder folders as one row, or as separate rows." });
+
+  await commands.register(TOGGLE_AUTO_REVEAL, async () => {
+    await settings.set(AUTO_REVEAL, !((await settings.get(AUTO_REVEAL)) ?? true));
+  }, { title: "Toggle Auto-Reveal Active File in Explorer", description: "Select the active file in the explorer whenever it changes." });
 
   await commands.register("explorer.toggle-ignored", async () => {
     await settings.set(SHOW_IGNORED, !(await settings.get(SHOW_IGNORED)));

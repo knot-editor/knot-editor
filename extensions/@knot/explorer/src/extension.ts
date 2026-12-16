@@ -7,7 +7,7 @@ import { registerClipboard } from "./clipboard.js";
 import { registerCommands } from "./commands.js";
 import { registerMenus } from "./menus.js";
 import { followActive, followMoved } from "./reveal.js";
-import { COMPACT_FOLDERS, defineSettings, SHOW_IGNORED } from "./settings.js";
+import { AUTO_REVEAL, COMPACT_FOLDERS, defineSettings, SHOW_IGNORED } from "./settings.js";
 import { createState } from "./state.js";
 import { registerTree, syncToolbar } from "./tree.js";
 import { refreshAll, syncWatches } from "./watch.js";
@@ -22,6 +22,7 @@ export async function start() {
   await registerClipboard(state);
   await registerMenus();
   await settings.observe(SHOW_IGNORED, () => refreshAll(state));
+  await settings.observe(AUTO_REVEAL, () => syncToolbar(state));
   await settings.observe(COMPACT_FOLDERS, async () => {
     state.split.clear();
     await syncToolbar(state);

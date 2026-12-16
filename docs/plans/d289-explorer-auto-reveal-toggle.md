@@ -58,7 +58,7 @@ actions, using the native `menu.check` icon. Tests: `popup_menu/tests.rs`,
 [semantic UI](../architecture/semantic-ui.md) and `TreeAction` in `knot.d.ts`.
 Tests: `product/tests/dock_header.rs`.
 
-### 3. Explorer toggle
+### 3. Explorer toggle 🚧
 
 - The `explorer.toggle-auto-reveal` command.
 - `toolbar()` adds the menu entry and the conditional Reveal in Explorer
