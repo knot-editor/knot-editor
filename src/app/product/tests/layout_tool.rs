@@ -89,6 +89,11 @@ await commands.register("layout.show-slow", async () => {
     ],
   });
 });
+await commands.register("layout.show-toggled", async () => {
+  await tool.update({ toolbar: [{ ...button, toggled: { view: "layout.plain" } }] });
+});
+await commands.register("layout.show-plain", async () => { await plain.show(); });
+await commands.register("layout.hide-plain", async () => { await plain.hide(); });
 await commands.register("layout.show", async () => {
   message = await buffers.create();
   await tool.update({ layout: layoutOf(false, "Message"), toolbar: [button] });
@@ -776,6 +781,24 @@ fn the_toolbar_of_a_layout_tool_window_sits_in_its_dock_header(cx: &mut TestAppC
             .is_some_and(|header| header.contains(&button.center()))
     });
     assert!(in_header);
+}
+
+#[gpui::test]
+fn a_toolbar_button_toggled_by_a_view_follows_whether_it_is_shown(cx: &mut TestAppContext) {
+    let (window, native_window) = window_with_layout_tool(cx);
+    run(&window, native_window, "layout.show-toggled", cx);
+    let pressed = |cx: &TestAppContext| {
+        let layout = tool(&window, cx);
+        cx.read(|cx| {
+            let toggled = layout.read(cx).toolbar()[0].toggled.clone();
+            let shown = window.read(cx).shown_tools(cx);
+            toggled.pressed(&shown)
+        })
+    };
+    run(&window, native_window, "layout.hide-plain", cx);
+    assert!(!pressed(cx));
+    run(&window, native_window, "layout.show-plain", cx);
+    assert!(pressed(cx));
 }
 
 #[gpui::test]

@@ -4,7 +4,7 @@ import { settings } from "knot";
 import * as host from "knot/testing";
 import { backendContract, vcs } from "../src/contract.js";
 import { start } from "../src/extension.js";
-import { LIMIT, SHOW_OUTPUT, TOGGLE_OUTPUT, trimmed } from "../src/output.js";
+import { LIMIT, OUTPUT_VIEW, SHOW_OUTPUT, TOGGLE_OUTPUT, trimmed } from "../src/output.js";
 
 beforeEach(() => {
   host.reset();
@@ -125,7 +125,8 @@ test("the Changes toolbar has an output button", async () => {
   await running();
   for (let turn = 0; turn < 8; turn += 1) await new Promise((resolve) => setImmediate(resolve));
   const toolbar = host.view("vcs.changes").updates.at(-1)?.toolbar ?? [];
-  assert.ok(toolbar.some((button) => "command" in button && button.command === TOGGLE_OUTPUT));
+  const output = toolbar.find((button) => "command" in button && button.command === TOGGLE_OUTPUT);
+  assert.deepEqual(output && "toggled" in output ? output.toggled : null, { view: OUTPUT_VIEW });
 });
 
 test("a trace line is timestamped and shown only when vcs.debug is on", async () => {

@@ -39,7 +39,7 @@ impl Report {
                 icon: Some("refresh".into()),
                 command: commands::REFRESH_EXTENSION_MEMORY_COMMAND.into(),
                 arguments: knot_protocol::CommandArgumentValue::Null,
-                toggled: false,
+                toggled: Default::default(),
                 disabled: false,
                 badge: None,
                 spacer: false,

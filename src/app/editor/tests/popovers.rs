@@ -204,7 +204,7 @@ fn a_toolbar_adds_its_height(cx: &mut TestAppContext) {
         icon: Some(serde_json::from_str("\"file\"").unwrap()),
         command: "x".into(),
         arguments: knot_protocol::CommandArgumentValue::Null,
-        toggled: false,
+        toggled: Default::default(),
         disabled: false,
         badge: None,
         spacer: false,

@@ -418,6 +418,17 @@ impl KnotWindow {
         }
     }
 
+    /// The stable IDs of the tool windows shown.
+    pub(crate) fn shown_tools(&self, cx: &App) -> std::collections::BTreeSet<String> {
+        self.workbench
+            .read(cx)
+            .tools()
+            .iter()
+            .filter(|tool| tool.is_shown())
+            .map(|tool| tool.stable_id.clone())
+            .collect()
+    }
+
     /// Toggle a tool by stable ID: show and focus it, focus it, or hide it
     /// and return to the center (see [`Workbench::toggle_tool`]). Toggling
     /// the explorer registers it first.

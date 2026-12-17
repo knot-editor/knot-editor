@@ -3975,8 +3975,10 @@ declare module "knot" {
     readonly icon: IconRef;
     readonly command: string;
     readonly arguments?: JsonValue;
-    /** Shows the button pressed. Defaults to false. */
-    readonly toggled?: boolean;
+    /** Shows the button pressed: always when true, or while the view with the
+     * given ID is shown in the window, in the toolbar of a layout tool window.
+     * Defaults to false. */
+    readonly toggled?: boolean | { readonly view: string };
     /** Dims the button and ignores clicks. Defaults to false. */
     readonly disabled?: boolean;
   }

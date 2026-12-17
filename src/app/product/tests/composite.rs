@@ -1,6 +1,7 @@
 //! Composite views: opening, the view tree, tab updates, and closing.
 use super::*;
 use crate::app::commands::dispatch::CLOSE_TAB_COMMAND;
+use crate::app::view_layout::Toggled;
 use crate::test_support::settle;
 use knot_model::workbench::TabSurfaceId;
 use knot_protocol::SurfaceKind;
@@ -1474,7 +1475,7 @@ fn a_toolbar_button_runs_its_command_with_the_composite_as_target(cx: &mut TestA
     run(&window, native_window, "composite.open-toolbar", cx);
     let toolbar = tab_state(&window, cx).toolbar;
     assert_eq!(toolbar.len(), 2);
-    assert!(toolbar[1].disabled && !toolbar[0].toggled);
+    assert!(toolbar[1].disabled && toolbar[0].toggled == Toggled::Fixed(false));
 
     click_toolbar_button(native_window, "composite-toolbar-1", cx);
     run(&window, native_window, "composite.toolbar-expect-none", cx);
@@ -1583,7 +1584,7 @@ fn an_update_replaces_the_toolbar_and_other_updates_keep_it(cx: &mut TestAppCont
     run(&window, native_window, "composite.toolbar-toggle", cx);
     let toolbar = tab_state(&window, cx).toolbar;
     assert_eq!(toolbar.len(), 1);
-    assert!(toolbar[0].toggled);
+    assert_eq!(toolbar[0].toggled, Toggled::Fixed(true));
     run(&window, native_window, "composite.toolbar-clear", cx);
     assert!(tab_state(&window, cx).toolbar.is_empty());
 }

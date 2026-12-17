@@ -729,7 +729,8 @@ impl KnotWindow {
             }
             Some(crate::app::workbench::ExtensionView::Layout(view, _)) if in_dock => {
                 let unavailable = self.layout_unavailable(&view, cx);
-                crate::app::layout_view::LayoutView::header_toolbar(&view, &unavailable, cx)
+                let shown = self.shown_tools(cx);
+                crate::app::layout_view::LayoutView::header_toolbar(&view, &unavailable, &shown, cx)
             }
             _ => None,
         };

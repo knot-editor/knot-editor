@@ -96,7 +96,7 @@ separate `ref` call left the contract. Opening a small repository went from 21
 forks to 5, an outside edit from 7 to 1. See
 [version control](../architecture/version-control.md).
 
-### 7. Toolbar button pressed while its view is shown
+### 7. 🚧 Toolbar button pressed while its view is shown
 
 The extension API cannot read a view's visibility, so the output button never
 draws pressed. Add a native, per-window `toggled` that follows a view: a

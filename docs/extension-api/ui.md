@@ -247,7 +247,8 @@ in a bar above the layout. A button's `label` is
 its tooltip, and it runs `command` with `arguments` when clicked, with the
 instance's tab as the command's target and the view focused in it as its focus,
 wherever focus is, so a handler finds its instance in `target.viewChain`.
-`toggled` shows the button pressed and `disabled` dims it and ignores clicks.
+`toggled` shows the button pressed (`true`, or `{ view: "<view id>" }` to follow whether
+that view is shown in the window, in a layout tool window's toolbar) and `disabled` dims it and ignores clicks.
 An item `{ badge: { text, color } }` is a label instead: its text in a pill
 tinted with the theme color key `color`, running nothing; every badge has the same fixed width.
 An update replaces the whole list, so send it again to change a button's state;

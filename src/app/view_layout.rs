@@ -46,7 +46,7 @@ pub(crate) struct ToolbarButton {
     pub arguments: CommandArgumentValue,
     /// Shown pressed.
     #[serde(default)]
-    pub toggled: bool,
+    pub toggled: Toggled,
     /// Shown dimmed, and does nothing when clicked.
     #[serde(default)]
     pub disabled: bool,
@@ -56,6 +56,37 @@ pub(crate) struct ToolbarButton {
     /// Flexible space that pushes the items after it to the right.
     #[serde(default)]
     pub spacer: bool,
+}
+
+/// When a toolbar button shows pressed: always or never, or while the view
+/// with this ID is shown in the window.
+#[derive(Clone, Debug, PartialEq, serde::Deserialize)]
+#[serde(untagged)]
+pub(crate) enum Toggled {
+    Fixed(bool),
+    View(ToggledView),
+}
+
+#[derive(Clone, Debug, PartialEq, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct ToggledView {
+    pub view: String,
+}
+
+impl Default for Toggled {
+    fn default() -> Self {
+        Self::Fixed(false)
+    }
+}
+
+impl Toggled {
+    /// Whether the button is pressed, given the IDs of the views shown.
+    pub(crate) fn pressed(&self, shown: &BTreeSet<String>) -> bool {
+        match self {
+            Self::Fixed(on) => *on,
+            Self::View(toggled) => shown.contains(&toggled.view),
+        }
+    }
 }
 
 /// Text in a pill tinted with a theme color.
@@ -2142,14 +2173,16 @@ pub(crate) fn refresh_unavailable<T: 'static>(
 
 /// The items of a toolbar: buttons, badges, and spacers. A click runs `run`
 /// with the window it was in and the button's command, once the foreground is
-/// free, and the button's index. `name` prefixes the element IDs and test
-/// selectors. The button at `running` shows a spinner and ignores clicks, and
+/// free, and the button's index. `shown` holds the IDs of the views shown in
+/// the window, for buttons toggled by a view. `name` prefixes the element IDs
+/// and test selectors. The button at `running` shows a spinner and ignores clicks, and
 /// the others are disabled, as are those whose command is in `unavailable`.
 pub(crate) fn toolbar_items(
     buttons: &[ToolbarButton],
     name: &'static str,
     running: Option<usize>,
     unavailable: &BTreeSet<String>,
+    shown: &BTreeSet<String>,
     run: impl Fn(AnyWindowHandle, usize, Command, &mut App) + Clone + 'static,
     cx: &App,
 ) -> Vec<Stateful<Div>> {
@@ -2193,7 +2226,7 @@ pub(crate) fn toolbar_items(
                 div()
                     .id((name, index))
                     .debug_selector(move || format!("{name}-{index}")),
-                button.toggled,
+                button.toggled.pressed(shown),
                 disabled,
                 false,
                 cx,
@@ -2247,7 +2280,15 @@ pub(crate) fn toolbar(
             .bg(theme.paint_color(color::EDITOR_BAR_BACKGROUND))
             .border_b_1()
             .border_color(theme.paint_color(color::BORDER))
-            .children(toolbar_items(buttons, name, running, unavailable, run, cx)),
+            .children(toolbar_items(
+                buttons,
+                name,
+                running,
+                unavailable,
+                &BTreeSet::new(),
+                run,
+                cx,
+            )),
     )
 }
 

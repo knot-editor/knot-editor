@@ -2798,17 +2798,20 @@ function compositeToolbar(value: unknown): string {
     }
     const icon = iconRef(button.icon);
     if (icon === null) throw new TypeError("composite toolbar button needs an icon");
-    for (const field of ["toggled", "disabled"]) {
-      if (button[field] !== undefined && typeof button[field] !== "boolean") {
-        throw new TypeError(`composite toolbar button ${field} must be a boolean`);
-      }
+    if (button.disabled !== undefined && typeof button.disabled !== "boolean") {
+      throw new TypeError("composite toolbar button disabled must be a boolean");
+    }
+    let toggled = button.toggled ?? false;
+    if (typeof toggled !== "boolean") {
+      const followed = record(toggled, "composite toolbar button toggled must be a boolean or a view");
+      toggled = { view: string(followed.view, "composite toolbar button toggled view must be text") };
     }
     return {
       label: string(button.label, "composite toolbar button label must be text"),
       icon,
       command: string(button.command, "composite toolbar button command must be text"),
       arguments: button.arguments === undefined ? null : validateJsonValue(button.arguments),
-      toggled: button.toggled ?? false,
+      toggled,
       disabled: button.disabled ?? false,
     };
   }));

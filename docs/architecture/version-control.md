@@ -496,7 +496,7 @@ not register.
   command the user started through `vcs.log` (command line, stdout and stderr,
   failure), never its background reads, and the log keeps the last 256 KiB. It
   shows no whitespace marks, and opens from its stripe button, the Changes
-  toolbar (`vcs.toggleOutput`, which also hides it), or `vcs.showOutput`. Git logs
+  toolbar (`vcs.toggleOutput`, which also hides it; its button draws pressed while the output is shown), or `vcs.showOutput`. Git logs
   its actions through `gitLogged`. With the `vcs.debug` setting on, `vcs.trace`
   lines (timestamped watch batches, `changed` calls, status and ref
   landings, each `git` fork with its arguments and duration, and a tally of the

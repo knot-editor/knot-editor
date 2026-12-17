@@ -260,6 +260,7 @@ impl LayoutView {
     pub(crate) fn header_toolbar(
         entity: &Entity<Self>,
         unavailable: &std::collections::BTreeSet<String>,
+        shown: &std::collections::BTreeSet<String>,
         cx: &App,
     ) -> Option<Stateful<Div>> {
         let view = entity.read(cx);
@@ -272,6 +273,7 @@ impl LayoutView {
             "layout-toolbar",
             view.running,
             unavailable,
+            shown,
             move |window, index, command, cx| {
                 let completion =
                     crate::app::product::run_layout_command(window, entity.clone(), command, cx);
