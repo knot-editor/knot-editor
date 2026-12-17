@@ -69,51 +69,16 @@ and dialogs such as settings, a diff, or a commit dialog.
 
 ## Checkpoints
 
-### 1. Focusable controls and Tab order in layouts 🚧
+### 1. Focusable controls and Tab order in layouts ✅
 
-Scope decisions:
-- A controls row is a layout member like a view: it is in the view tree as a
-  `controls` node and holds focus for one of its items, so a command run from
-  the keyboard has the row as its focus. A click runs a control without
-  moving focus, as before.
-- Without a `focused` member or control, focus opens on the first view and
-  only then on the first stop, so composites whose first member is a header
-  row keep focus on their editor.
-- A control's focus survives an update by the row's position, since rows have
-  no key.
-- Enter does nothing on a checkbox. Popovers and zones hold no controls, so
-  they are unchanged.
-- The stop order is in `knot_model::focus_stops`; the layout spec types live
-  in `src/app/view_layout.rs`.
-
-Deliverables:
-- Controls become focus stops in every layout (composites, layout tool
-  windows, popovers, zones), with a focus ring and Space and Enter activation.
-- Tab order runs across controls, trees, and framed editors.
-- Framed editors get the `field` context, and the presets bind
-  `layout.focus-next` and `layout.focus-previous`.
-- The vcs Commit tool reaches its checkboxes and its Commit button by
-  keyboard.
-
-Validation: model tests for the order of focus stops over a layout spec.
-Product tests (composite and layout tool) that cover Tab cycling, Space on a
-checkbox running its command, Enter on a button, and focus surviving a layout
-update by key and position.
-
-Review gate: in the Commit tool, Tab from the message editor through the
-checkboxes to Commit, then press Space; `just check`.
-
-**Implementation context:** `src/app/view_controls.rs` (controls painting and
-clicks), `src/app/view_layout.rs` (`Layout`, member views, focused member).
-Knot-side focus lives in `src/app/product.rs` (`Focus`) and keys in
-`src/app/product/key_routing.rs`. Mirror the editor bars' native Tab between
-fields (`docs/architecture/commands.md#editor-bars`). Put the stop order as
-plain data in `knot-model`, next to the layout spec types it reads. Add
-optional `focused` to control items in `crates/knot-host/src/js/knot.d.ts`
-and to the transport in `knot-protocol`.
-
-**Model:** Opus: focus ownership and key routing across views and non-view
-stops.
+Completed. Behavior is in
+[commands](../architecture/commands.md#layout-fields-and-controls) and the
+[UI API](../extension-api/ui.md); the stop order is
+`crates/knot-model/src/focus_stops.rs`. A controls row is a view-tree member
+(`controls`) that a keyboard-run command has as its focus. With nothing marked
+`focused`, focus opens on the first view before the first control. Control
+focus survives an update by the row's position. Tab in the Commit message
+moves on rather than inserting a tab, by choice.
 
 ### 2. Native modal surface, and About on it
 
