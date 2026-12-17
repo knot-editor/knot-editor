@@ -201,6 +201,8 @@ function emptyState() {
     files: new Map<string, string>(),
     directories: new Set<string>(),
     textSearchGroups: [] as (string | undefined)[],
+    /** Holds `files.searchText` calls whose group starts with the prefix until released. */
+    textSearchHold: null as { prefix: string; reached: () => void; released: Promise<void> } | null,
     fileWatches: [] as {
       uri: string;
       recursive: boolean;
@@ -1616,6 +1618,25 @@ export function commandWhen(command: string): readonly string[] {
 /** The `group` of each `files.searchText` call, in order. */
 export function textSearchGroups(): (string | undefined)[] {
   return [...state.textSearchGroups];
+}
+
+/**
+ * Holds every `files.searchText` call whose group starts with `prefix` until
+ * `release`. `reached` resolves once a call waits at the hold.
+ */
+export function holdTextSearch(prefix: string): { reached: Promise<void>; release: () => void } {
+  let reached!: () => void;
+  let release!: () => void;
+  const waiting = new Promise<void>((resolve) => (reached = resolve));
+  const released = new Promise<void>((resolve) => (release = resolve));
+  state.textSearchHold = { prefix, reached, released };
+  return {
+    reached: waiting,
+    release: () => {
+      state.textSearchHold = null;
+      release();
+    },
+  };
 }
 
 /** The URIs with a live `files.watch`. */
@@ -3231,6 +3252,11 @@ export const api: KnotApi = {
     searchText: async (uri, query, options) => {
       maybeFail("files.searchText");
       state.textSearchGroups.push(options?.group);
+      const hold = state.textSearchHold;
+      if (hold !== null && (options?.group ?? "").startsWith(hold.prefix)) {
+        hold.reached();
+        await hold.released;
+      }
       if (options?.limit !== undefined && (!Number.isInteger(options.limit) || options.limit < 1)) {
         throw new TypeError("search limit must be a positive integer");
       }

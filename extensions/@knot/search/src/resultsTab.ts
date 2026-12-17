@@ -13,6 +13,7 @@ import type {
   DocumentPresentation,
   EditorHandle,
   ExtensionBuffer,
+  TextSearchResult,
   ViewNodeInfo,
   WindowTarget,
 } from "knot";
@@ -157,7 +158,7 @@ async function refresh(tab: Tab) {
   await shown;
 }
 
-type Outcome = { search: Search; found: Parameters<typeof render>[0]; message: string | null };
+type Outcome = { search: Search; found: TextSearchResult; message: string | null };
 
 /** The results of the tab's search, or null when a later search cancelled it. */
 async function searchOnce(tab: Tab): Promise<Outcome | null> {
@@ -202,14 +203,20 @@ async function placeCaret(tab: Tab, index: number) {
   await tab.editor.setSelection({ anchor: at, caret: at }, { reveal: "center" });
 }
 
+/** What the bar says while a search runs. */
+export const SEARCHING = "Searching…";
+
 /** Opens a tab searching `roots` for `search`, with the caret on the line of
  * `highlighted` when it lists it, or with the bar's query field focused when
- * the query is empty. */
+ * the query is empty. The bar shows at once, and so do the `known` results of
+ * the same search when given; the tab searches only when they are capped or
+ * missing, and replaces them once that search ends. */
 export async function openResults(
   window: WindowTarget,
   roots: readonly string[],
   search: Search,
   highlighted: Match | null,
+  known: TextSearchResult | null = null,
 ) {
   if (registration === null) throw new Error("the results tab is not registered");
   const buffer = await buffers.create({ readOnly: true });
@@ -252,11 +259,35 @@ export async function openResults(
     tab.search = { ...tab.search, query: edit.fields[QUERY_FIELD] ?? "", files: edit.fields[FILES_FIELD] ?? "" };
     await refresh(tab);
   });
-  await refresh(tab);
   if (search.query === "") {
+    await showBar(tab);
+    await refresh(tab);
     await editor.focusBarField(RESULTS_BAR, QUERY_FIELD);
     return;
   }
+  if (known === null) {
+    tab.message = SEARCHING;
+    await showBar(tab);
+    await refresh(tab);
+    await placeHighlighted(tab, highlighted);
+    return;
+  }
+  const shown = show(tab, { search, found: known, message: known.more ? SEARCHING : null }, tab.generation);
+  tab.showing = shown;
+  await shown;
+  await placeHighlighted(tab, highlighted);
+  if (!known.more) return;
+  const { caret } = await editor.selection();
+  await refresh(tab);
+  // Keeps the caret on the highlighted match unless the reader moved it or
+  // changed the search meanwhile.
+  if (tab.closed || tab.search !== search || (await editor.selection()).caret !== caret) return;
+  await placeHighlighted(tab, highlighted);
+}
+
+/** Puts the caret on the line of `highlighted` when the tab lists it, else on
+ * the first match. */
+async function placeHighlighted(tab: Tab, highlighted: Match | null) {
   const index = (tab.rendered?.matches ?? []).findIndex(
     ({ match }) =>
       match.uri === highlighted?.uri && match.document === highlighted?.document && match.line === highlighted.line,

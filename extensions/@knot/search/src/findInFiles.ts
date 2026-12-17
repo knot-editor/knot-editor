@@ -2,9 +2,9 @@
 // roots, with a section per file and a row per matching line. Toggles beside
 // the field set case, whole words, and regular expressions, and stay set for
 // the next search. Enter opens the file with the match selected; Cmd+Enter
-// opens the search in a results tab.
+// opens the search in a results tab, which starts with the lines listed.
 import { files, workbench, workspaces } from "knot";
-import type { CommandContext, PickerToggle } from "knot";
+import type { CommandContext, PickerToggle, TextSearchResult } from "knot";
 import { CASE, openInTabKey, REGEX, searchFailure, searchOptions, shortcut, WORD } from "./options.js";
 import { openLocated, openResults } from "./resultsTab.js";
 import { answerFor, messageAnswer, parseRowId } from "./rows.js";
@@ -17,6 +17,14 @@ const POPUP_GROUP = "popup";
 
 /** The toggles on in the last search. */
 let toggled: readonly string[] = [];
+
+/** The results the popup lists, with the search that found them. */
+let listed: { query: string; toggled: readonly string[]; result: TextSearchResult } | null = null;
+
+/** Whether two lists of toggle IDs turn on the same toggles. */
+function sameToggles(a: readonly string[], b: readonly string[]) {
+  return a.length === b.length && a.every((id) => b.includes(id));
+}
 
 export function resetToggles() {
   toggled = [];
@@ -54,10 +62,12 @@ export async function findInFiles({ target }: CommandContext) {
     acceptsQuery: true,
     onQuery: async (query, _tab, on) => {
       toggled = on;
+      listed = null;
       if (roots.length === 0) return messageAnswer("Open a folder to search its files");
       if (query === "") return { rows: [], footer: `${key} Open a search tab` };
       try {
         const found = await files.searchText(roots, query, { ...searchOptions(on), limit: POPUP_LIMIT, group: POPUP_GROUP });
+        listed = { query, toggled: on, result: found };
         if (found.files.length === 0) return messageAnswer("No matches");
         return answerFor(found, roots.length > 1, key);
       } catch (error) {
@@ -70,6 +80,11 @@ export async function findInFiles({ target }: CommandContext) {
   if (result.kind === "selected") await openMatch(result.id);
   if (result.kind === "query") {
     const highlighted = result.highlighted === null ? null : parseRowId(result.highlighted);
-    await openResults(target.windowTarget, roots, { query: result.query, toggled: result.toggled, files: "" }, highlighted);
+    const known =
+      listed !== null && listed.query === result.query && sameToggles(listed.toggled, result.toggled)
+        ? listed.result
+        : null;
+    const search = { query: result.query, toggled: result.toggled, files: "" };
+    await openResults(target.windowTarget, roots, search, highlighted, known);
   }
 }

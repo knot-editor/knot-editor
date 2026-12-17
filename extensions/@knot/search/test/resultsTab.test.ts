@@ -3,7 +3,8 @@ import { beforeEach, test } from "node:test";
 import type { ExtensionBuffer } from "knot";
 import * as host from "knot/testing";
 import { FIND_IN_FILES_COMMAND, start } from "../src/extension.js";
-import { NEXT_RESULT, PREVIOUS_RESULT, REFRESH_RESULTS, RESULTS_BAR } from "../src/resultsTab.js";
+import { POPUP_LIMIT } from "../src/findInFiles.js";
+import { NEXT_RESULT, PREVIOUS_RESULT, REFRESH_RESULTS, RESULTS_BAR, SEARCHING } from "../src/resultsTab.js";
 import type { ResultMatch } from "../src/results.js";
 import { rowId } from "../src/rows.js";
 
@@ -67,6 +68,53 @@ test("Cmd+Enter opens a tab listing the results, the caret on the highlighted ma
   const actions = host.lineActions(buffer);
   assert.equal(actions[3] === null || typeof actions[3] === "string" ? null : actions[3]!.name, "search.open-result");
   assert.equal(actions[2], null);
+});
+
+test("the tab shows the popup's complete results without searching again", async () => {
+  host.query("main");
+  const highlighted = rowId({ uri: MAIN, document: null, line: 2, start: 4, end: 8 });
+  const { buffer } = await openTab("main", highlighted);
+  assert.deepEqual(host.textSearchGroups(), ["popup"]);
+  assert.equal(
+    await text(buffer),
+    "README.md\n  1: Run main.\n\nsrc/main.rs\n  1: fn main() {\n  2: let é = Main;\n  3: main();\n",
+  );
+  assert.equal(message(), "4 matches in 2 files");
+  const caret = Buffer.byteLength("README.md\n  1: Run main.\n\nsrc/main.rs\n  1: fn main() {\n  2: let é = Main;\n  3: ");
+  assert.equal(host.editorView().caret, caret);
+});
+
+test("the tab shows the popup's capped results at once and replaces them when its search ends", async () => {
+  const lines = POPUP_LIMIT + 5;
+  host.seedFile(MAIN, "hit\n".repeat(lines));
+  host.query("hit");
+  const held = host.holdTextSearch("results:");
+  const highlighted = rowId({ uri: MAIN, document: null, line: 3, start: 0, end: 3 });
+  const opening = openTab("hit", highlighted);
+  await held.reached;
+  const composite = host.composites().at(-1)!;
+  const buffer = (composite.layout.children[0] as { buffer: ExtensionBuffer }).buffer;
+  assert.equal((await text(buffer)).split("\n").length - 2, POPUP_LIMIT);
+  assert.equal(message(), SEARCHING);
+  assert.equal(field("query"), "hit");
+  const fourth = Buffer.byteLength(`src/main.rs\n${["1", "2", "3"].map((n) => `${n.padStart(5)}: hit\n`).join("")}`);
+  assert.equal(host.editorView().caret, fourth + 7);
+  held.release();
+  await opening;
+  assert.equal((await text(buffer)).split("\n").length - 2, lines);
+  assert.equal(message(), `${lines} matches in 1 file`);
+  assert.equal(host.editorView().caret, fourth + 7);
+});
+
+test("without the popup's results the bar shows before the search ends", async () => {
+  const held = host.holdTextSearch("results:");
+  const opening = openTab("main");
+  await held.reached;
+  assert.equal(field("query"), "main");
+  assert.equal(message(), SEARCHING);
+  held.release();
+  await opening;
+  assert.equal(message(), "4 matches in 2 files");
 });
 
 test("an empty query opens a tab with the bar's query field focused", async () => {
