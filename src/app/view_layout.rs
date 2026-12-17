@@ -550,7 +550,7 @@ impl Leaf {
         let lines = |view: &Entity<EditorView>| {
             let view = view.read(cx);
             let count = view.model().read(cx).line_count().min(limit);
-            count as f32 * view.line_height()
+            count as f32 * view.line_height() + view.frame_height(cx)
         };
         match self {
             Self::Editor(view) => lines(view),

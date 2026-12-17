@@ -308,6 +308,16 @@ impl EditorView {
         self.rendering.framed
     }
 
+    /// The height a text field adds around a framed editor's lines: its
+    /// margins, the room above its text and as much below, and its border.
+    pub(crate) fn frame_height(&self, cx: &App) -> f32 {
+        use crate::app::design_system::text_field::{MARGIN_BOTTOM, MARGIN_TOP, PADDING_TOP};
+        if !self.rendering.framed {
+            return 0.;
+        }
+        (MARGIN_TOP + MARGIN_BOTTOM + 2. * PADDING_TOP) * crate::app::zoom::factor(cx) + 2.
+    }
+
     /// The key contexts keys typed in the view resolve against: its editor's,
     /// and [`FIELD_KEY_CONTEXT`](knot_model::editor::FIELD_KEY_CONTEXT) while
     /// it draws as a text field.
