@@ -30,7 +30,6 @@ point.
 
 - D180 — Modal surface for informational views.
 - D124 — Workspace trust. 🚧
-- D292 — Explorer on the file index, and resource commands. 🚧
 
 - D234 — Next hunk across files.
 - D232 — Multi-file diff view.
@@ -75,15 +74,6 @@ hold the analyses that support some items.
     `instance.update`. Give a tab one target for its whole life in a window.
 
 ## Architecture and technical debt
-
-- **D292 — Explorer on the file index, and resource commands** 🚧
-  - Depends on: none
-  - Description: [Plan](plans/d292-file-index-feed-and-resources.md). The explorer watches
-    each root with `files.watch` but lists folders through the file index, so
-    it can reload before the index applied a change and miss files created
-    outside Knot. Feed it from the index's applied changes instead, through a
-    public `files.onIndexChanged`. Give commands a `ctx.resource` target and a
-    shared `resource` menu on tabs and tree rows.
 
 - **D265 — Faster highlighting of a minified file**
   - Depends on: none

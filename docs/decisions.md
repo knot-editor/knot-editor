@@ -149,7 +149,8 @@ touches.
   EditorConfig, written root-down with `path` scopes by a bundled package.
 - [Menu items](decisions/commands-and-settings.md#menu-items): menus are
   registrations scoped like keybindings; they act on the clicked surface
-  without focusing it; the menu bar stays native and contributions join it.
+  without focusing it; file items go once in a shared `resource` menu that a
+  tree may opt out of; the menu bar stays native and contributions join it.
 
 ## [Extension host](decisions/extension-host.md)
 
@@ -205,7 +206,8 @@ touches.
   bookmarks, local for buffers without a file.
 - [Bundled explorer](decisions/bundled-packages.md#bundled-explorer): public
   API only, every gap closed generally; the taken item stays in the extension;
-  compact folders are one row for the deepest folder, built in the package.
+  compact folders are one row for the deepest folder, built in the package;
+  it refreshes from the file index's applied batches, not its own watch.
 - [Bundled project registry](decisions/bundled-packages.md#bundled-project-registry):
   `@knot/projects` owns records; native code owns workspaces and roots; every
   opened folder set is remembered.

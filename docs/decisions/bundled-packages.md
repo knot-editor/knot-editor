@@ -154,6 +154,14 @@ per project. The package follows each chain from its listings when the parent
 loads, so the tree API stayed unchanged, at the cost of listing every visible
 subfolder.
 
+The explorer refreshes from the file index's applied batches
+(`files.onIndexChanged`) rather than a watch of its own: with its own watch, a
+batch could arrive before the index applied the same change, and the reload
+listed the old tree. Batches pass on unchanged rather than diffed into
+per-change events, because a listener only needs to know what to re-read.
+Rows, chains, and sorting stay in the package; a native file tree was
+rejected to keep the explorer on public API.
+
 References: [extension guide](../extension-api/ui.md#activation-selection-and-editing-in-trees)
 and [semantic UI](../architecture/semantic-ui.md#extension-trees).
 

@@ -171,7 +171,9 @@ Watch batches are applied in order after the scan: the indexed parents of change
 diffed against the stored entries, a batch that names the root scans again, and
 a changed `.gitignore`, `.ignore`, `.git`, or `.git/info/exclude` scans the
 affected subtree again. Changes to the global Git excludes file wait for the
-next full scan.
+next full scan. Once a batch is applied, the index passes it on unchanged to
+its subscribers (`files.onIndexChanged`), so a listing that follows it never
+reads a stale tree.
 
 `search` offers each visible file's root-relative path to the shared matcher
 (`completion.styles`) and keeps the best `limit` in a bounded heap, so only the

@@ -164,6 +164,18 @@ native groups, and the bar is set again when the registry or which commands
 are unavailable changes. Contributed items use a window-only action so they are
 disabled with no window.
 
+Commands act on a captured resource (`context.resource`: the clicked tab or
+row, else the selected row, else the focused editor's document), so a file
+command serves every surface without knowing where it ran. Items for a file
+or folder go once in the shared `resource` location, which every tab and tree
+row with a resource appends, rather than per surface as in VS Code (one menu
+per view) or JetBrains (one action group per tool window), where each package
+repeats them. `resource:<kind>` conditions are evaluated natively, so no
+JavaScript runs before a menu opens. A tree whose rows reference files rather
+than stand for them opts out of the whole location and lists what it wants as
+row actions, naming another package's command if need be; letting items
+declare which trees they suit was rejected as a vocabulary built for one case.
+
 Excluded for want of a consumer: contributions to another package's tree rows
 (row actions belong to the owning provider), submenus and checkmarks.
 
