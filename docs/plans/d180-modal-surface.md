@@ -98,40 +98,17 @@ Completed. Behavior is in
 focus survives an update by the row's position. Tab in the Commit message
 moves on rather than inserting a tab, by choice.
 
-### 2. Floating window, and About in it 🚧
+### 2. Floating window, and About in it ✅
 
-Deliverables:
-- A floating window that shows a layout, with native chrome, sized to its
-  content, following the theme and zoom, outside the session and the
-  editor-window registry.
-- Its close button and ⌘W / Ctrl+W close it; `Application` and editing
-  commands run from it.
-- `Knot: About` opens it as designed, or focuses the one already open.
-
-Validation: product tests covering open, a second About focusing the first,
-close by command and by the window, Quit from it, and no session record.
-
-Review gate: run `Knot: About`, close it with ⌘W, open it again and close it
-with its close button; `just check`.
-
-Scope decision: checkpoint 2 first shipped About on an in-window modal (a
-scrim and a panel in `KnotWindow`). About leaves that modal here; checkpoint
-3 moves the modal into a dialog window. A floating window's width is given
-(zoomed) and only its height follows the content, as for a modal. Its
+Completed. Behavior is in
+[workbench and lifecycle](../architecture/workbench-and-lifecycle.md#windows)
+and [commands](../architecture/commands.md#floating-windows); the window is
+`src/app/product/floating.rs`, and About is also the Knot menu's first item.
+Its width is given (zoomed) and only its height follows the content. Its
 `Application` commands other than closing, Minimize, and Zoom run in the
-workbench window activated last.
-
-Built for About first ✅: controls `icon` items with the native `knot`
-icon, `selectable` labels, and `align: "center"` rows (see the
-[UI API](../extension-api/ui.md)); in a modal, global bindings and the
-menus also reach the editing commands
-([commands](../architecture/commands.md)).
-
-**Implementation context:** `src/app/product/about.rs`, `src/app/layout_view.rs`
-(`Sizing::Natural`), window opening in `src/app/product/launch.rs`, and the
-registry in `src/app/product.rs` (`windows`, `active_window`).
-
-**Model:** Opus: a second kind of native window.
+workbench window activated last. Editing commands reach only a row of
+controls; an editor member gets them in checkpoint 5. Until checkpoint 4 no
+native surface opens a modal, so `modal.rs` expects dead code outside tests.
 
 ### 3. Modals in native dialog windows
 
