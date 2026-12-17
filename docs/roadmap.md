@@ -30,7 +30,7 @@ point.
 
 - D180 — Modal surface for informational views.
 - D124 — Workspace trust. 🚧
-- D292 — Native workspace file tree. 🚧
+- D292 — Explorer on the file index, and resource commands. 🚧
 
 - D234 — Next hunk across files.
 - D232 — Multi-file diff view.
@@ -76,20 +76,14 @@ hold the analyses that support some items.
 
 ## Architecture and technical debt
 
-- **D292 — Native workspace file tree** 🚧
+- **D292 — Explorer on the file index, and resource commands** 🚧
   - Depends on: none
-  - Description: [Plan](plans/d292-native-workspace-file-tree.md). The explorer package keeps its own copy of the workspace
-    tree: it watches each root with `files.watch`, lists folders through the
-    file index, and decides in JavaScript which rows to reload, so a large
-    project pushes every change through the extension host, and the explorer
-    can drift from the index. Give contributed trees a native "workspace
-    files" source backed by the index, which owns rows, lazy loading, refresh
-    from applied index changes, sorting, compact folders, ignored entries,
-    reveal, and expansion state. The explorer keeps only behavior: commands,
-    menus, settings, and toolbar actions over the selected rows' URIs; Git
-    status reaches rows through resource decorations. Its `watch.ts` and
-    chain bookkeeping go, and `files.watch` stays for Git, project settings,
-    and other packages.
+  - Description: [Plan](plans/d292-file-index-feed-and-resources.md). The explorer watches
+    each root with `files.watch` but lists folders through the file index, so
+    it can reload before the index applied a change and miss files created
+    outside Knot. Feed it from the index's applied changes instead, through a
+    public `files.onIndexChanged`. Give commands a `ctx.resource` target and a
+    shared `resource` menu on tabs and tree rows.
 
 - **D265 — Faster highlighting of a minified file**
   - Depends on: none
