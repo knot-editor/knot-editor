@@ -37,20 +37,6 @@ fn run(
     outcome
 }
 
-fn open_about(
-    window: &Entity<KnotWindow>,
-    native_window: gpui::AnyWindowHandle,
-    cx: &mut TestAppContext,
-) {
-    let outcome = run(
-        window,
-        native_window,
-        super::super::commands::ABOUT_COMMAND,
-        cx,
-    );
-    assert_eq!(outcome, CommandOutcome::Completed);
-}
-
 fn modal_open(window: &Entity<KnotWindow>, cx: &TestAppContext) -> bool {
     cx.read(|cx| window.read(cx).modal_view().is_some())
 }
@@ -131,6 +117,67 @@ fn form(buffer: &Entity<Buffer>, dismissable: bool) -> ModalSpec {
     }
 }
 
+fn button(label: &str) -> ControlItem {
+    ControlItem::Button {
+        label: label.to_owned(),
+        icon: None,
+        primary: false,
+        disabled: false,
+        command: super::super::commands::CLOSE_MODAL_COMMAND.to_owned(),
+        arguments: CommandArgumentValue::Null,
+        focused: false,
+    }
+}
+
+fn label(text: &str) -> ControlItem {
+    ControlItem::Label {
+        text: crate::app::view_controls::LabelText::Plain(text.to_owned()),
+        size: None,
+        color: None,
+        font_weight: None,
+        font_style: None,
+        underline: false,
+        selectable: false,
+    }
+}
+
+/// Three rows of labels over Cancel and OK, which both close it.
+fn open_dialog(window: &Entity<KnotWindow>, cx: &mut TestAppContext) {
+    let row = |items| {
+        member(
+            false,
+            ContentSpec::Controls {
+                items,
+                align: Default::default(),
+            },
+        )
+    };
+    let spec = ModalSpec {
+        id: "dialog".to_owned(),
+        title: "Dialog".to_owned(),
+        toolbar: Vec::new(),
+        layout: GroupSpec {
+            arrangement: Arrangement::Column,
+            max_width: None,
+            continuous: false,
+            dividers: false,
+            members: vec![
+                row(vec![label("One")]),
+                row(vec![label("Two")]),
+                row(vec![label("Three")]),
+                row(vec![button("Cancel"), button("OK")]),
+            ],
+        },
+        width: Some(360.),
+        height: None,
+        dismissable: true,
+    };
+    window
+        .update(cx, |window, cx| window.open_modal(spec, cx))
+        .unwrap();
+    settle(cx);
+}
+
 fn open_form(
     window: &Entity<KnotWindow>,
     dismissable: bool,
@@ -146,37 +193,23 @@ fn open_form(
 }
 
 #[gpui::test]
-fn about_opens_a_modal_whose_buttons_tab_and_copy_and_escape_closes_it(cx: &mut TestAppContext) {
-    let (window, native_window, _, _) = window(cx);
-    open_about(&window, native_window, cx);
+fn a_modal_s_buttons_tab_and_escape_closes_it(cx: &mut TestAppContext) {
+    let (window, _, _, _) = window(cx);
+    open_dialog(&window, cx);
     assert!(modal_open(&window, cx));
     assert_eq!(focus(&window, cx), Focus::Modal);
     cx.read(|cx| {
         let view = window.read(cx).modal_view().unwrap().read(cx);
-        assert_eq!(
-            view.control_labels(cx),
-            [
-                "Knot".to_owned(),
-                format!("Version {}", crate::app::build_info::VERSION),
-                format!("Commit {}", crate::app::build_info::COMMIT),
-            ]
-        );
+        assert_eq!(view.control_labels(cx), ["One", "Two", "Three"]);
     });
-    assert_eq!(focused(&window, cx), "Copy");
+    assert_eq!(focused(&window, cx), "Cancel");
 
     press_keys(&window, "tab", cx);
-    assert_eq!(focused(&window, cx), "Close");
+    assert_eq!(focused(&window, cx), "OK");
     press_keys(&window, "tab", cx);
-    assert_eq!(focused(&window, cx), "Copy");
+    assert_eq!(focused(&window, cx), "Cancel");
     press_keys(&window, "shift-tab", cx);
-    assert_eq!(focused(&window, cx), "Close");
-    press_keys(&window, "shift-tab enter", cx);
-    settle(cx);
-    assert_eq!(
-        cx.read(|cx| cx.read_from_clipboard().and_then(|item| item.text())),
-        Some(super::super::about::about_text())
-    );
-    assert!(modal_open(&window, cx));
+    assert_eq!(focused(&window, cx), "OK");
 
     // A window shows one modal.
     let buffer = cx.new(|_| Buffer::new(BufferModel::from_text("")));
@@ -191,7 +224,7 @@ fn about_opens_a_modal_whose_buttons_tab_and_copy_and_escape_closes_it(cx: &mut 
 #[gpui::test]
 fn a_modal_without_a_height_takes_its_rows_of_controls_height(cx: &mut TestAppContext) {
     let (window, native_window, _, _) = window(cx);
-    open_about(&window, native_window, cx);
+    open_dialog(&window, cx);
     cx.refresh().unwrap();
     let mut visual = gpui::VisualTestContext::from_window(native_window, cx);
     let panel = visual.debug_bounds("modal").unwrap();
@@ -212,7 +245,7 @@ fn the_close_button_runs_modal_close_which_needs_a_modal(cx: &mut TestAppContext
         run(&window, native_window, close, cx),
         CommandOutcome::Unavailable
     );
-    open_about(&window, native_window, cx);
+    open_dialog(&window, cx);
     press_keys(&window, "tab enter", cx);
     settle(cx);
     assert!(!modal_open(&window, cx));
@@ -221,7 +254,7 @@ fn the_close_button_runs_modal_close_which_needs_a_modal(cx: &mut TestAppContext
 
 #[gpui::test]
 fn the_workbench_behind_a_modal_takes_no_keys_or_bindings_but_quit_runs(cx: &mut TestAppContext) {
-    let (window, native_window, documents, document) = window(cx);
+    let (window, _, documents, document) = window(cx);
     install_failing_recovery(cx);
     let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
     model.update(cx, |model, _| model.replace(0..0, "dirty").unwrap());
@@ -232,7 +265,7 @@ fn the_workbench_behind_a_modal_takes_no_keys_or_bindings_but_quit_runs(cx: &mut
             Some(CLOSE_TAB_COMMAND)
         );
     });
-    open_about(&window, native_window, cx);
+    open_dialog(&window, cx);
 
     type_text(&window, "x", cx);
     press_keys(&window, "secondary-w", cx);
@@ -335,8 +368,8 @@ fn escape_leaves_a_modal_that_is_not_dismissable_open(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn a_picker_over_the_modal_returns_focus_to_it(cx: &mut TestAppContext) {
-    let (window, native_window, _, _) = window(cx);
-    open_about(&window, native_window, cx);
+    let (window, _, _, _) = window(cx);
+    open_dialog(&window, cx);
     press_keys(&window, "tab", cx);
     let item = knot_protocol::PickerItem {
         tabs: Vec::new(),
@@ -364,7 +397,7 @@ fn a_picker_over_the_modal_returns_focus_to_it(cx: &mut TestAppContext) {
     press_keys(&window, "escape", cx);
     assert_eq!(focus(&window, cx), Focus::Modal);
     assert!(modal_open(&window, cx));
-    assert_eq!(focused(&window, cx), "Close");
+    assert_eq!(focused(&window, cx), "OK");
 }
 
 #[gpui::test]

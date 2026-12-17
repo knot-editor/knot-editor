@@ -5,6 +5,10 @@
 //! takes neither pointer nor keys: the window's focus layer is
 //! [`Focus::Modal`], and the workbench's focus lands there. Pickers, inputs,
 //! the palette, and menus open above it and return focus to it.
+#![cfg_attr(
+    not(test),
+    expect(dead_code, reason = "no native surface opens a modal")
+)]
 
 use super::*;
 use crate::app::convert::ThemePaint as _;

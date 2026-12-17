@@ -728,18 +728,8 @@ pub(crate) async fn manage_entitlements(
 #[command("app.about", title = "Knot: About", description = "Show the Knot version and commit.", id = ABOUT_COMMAND, participant = Workbench)]
 pub(crate) async fn about(context: CommandContext, (): ()) -> Result<(), CommandOutcome> {
     context
-        .window(|window, _, cx| {
-            window.start_about(cx);
-            Ok(())
-        })
-        .await
-}
-
-#[command("app.copy-about", title = "Copy Knot Version", description = "Copy the Knot version and commit.", palette = false, id = COPY_ABOUT_COMMAND, participant = Workbench)]
-pub(crate) async fn copy_about(context: CommandContext, (): ()) -> Result<(), CommandOutcome> {
-    context
         .window(|_, _, cx| {
-            copy_text(super::about::about_text(), cx);
+            super::about::show(cx);
             Ok(())
         })
         .await

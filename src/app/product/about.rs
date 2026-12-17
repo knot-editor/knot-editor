@@ -1,24 +1,25 @@
-//! Native Knot: About: a modal with the build version and commit, and
-//! buttons that copy them and close it.
+//! Native Knot: About: a floating window with the application's icon, name,
+//! version, and commit, whose text the mouse selects for Copy.
 
+use super::floating::{FloatingSpec, FloatingWindow};
 use super::*;
 use crate::app::build_info;
-use crate::app::view_controls::{ControlItem, LabelText};
+use crate::app::view_controls::{ControlItem, LabelText, RowAlign};
 use crate::app::view_layout::{Arrangement, ContentSpec, GroupSpec, LayoutSize, MemberSpec};
 
-pub(super) const ABOUT_TITLE: &str = "About Knot";
+/// The window's width, in logical pixels.
+const WIDTH: f32 = 280.;
 
-/// What Copy puts on the clipboard.
-pub(super) fn about_text() -> String {
-    format!(
-        "Knot {}\nCommit {}",
-        build_info::VERSION,
-        build_info::COMMIT
-    )
-}
+/// The icon's size, in logical pixels.
+const ICON_SIZE: f32 = 64.;
 
-/// A row of controls holding `items`.
-fn row(items: Vec<ControlItem>) -> MemberSpec {
+/// The open About window.
+struct AboutWindow(WindowHandle<FloatingWindow>);
+
+impl Global for AboutWindow {}
+
+/// A centered row holding `item`.
+fn row(item: ControlItem) -> MemberSpec {
     MemberSpec {
         key: None,
         size: LayoutSize::Auto,
@@ -27,8 +28,8 @@ fn row(items: Vec<ControlItem>) -> MemberSpec {
         limit: None,
         resize: None,
         content: ContentSpec::Controls {
-            items,
-            align: Default::default(),
+            items: vec![item],
+            align: RowAlign::Center,
         },
     }
 }
@@ -41,57 +42,60 @@ fn label(text: String, size: Option<f32>, font_weight: Option<u16>) -> ControlIt
         font_weight,
         font_style: None,
         underline: false,
-        selectable: false,
+        selectable: true,
     }
 }
 
-fn button(label: &str, primary: bool, command: &str) -> ControlItem {
-    ControlItem::Button {
-        label: label.to_owned(),
-        icon: None,
-        primary,
-        disabled: false,
-        command: command.to_owned(),
-        arguments: knot_protocol::CommandArgumentValue::Null,
-        focused: false,
+fn layout() -> GroupSpec {
+    GroupSpec {
+        arrangement: Arrangement::Column,
+        max_width: None,
+        continuous: false,
+        dividers: false,
+        members: vec![
+            row(ControlItem::Icon {
+                icon: knot_model::icons::APP_ICON.into(),
+                size: ICON_SIZE,
+            }),
+            row(label("Knot".to_owned(), Some(1.5), Some(600))),
+            row(label(
+                format!("Version {}", build_info::VERSION),
+                None,
+                None,
+            )),
+            row(label(format!("Commit {}", build_info::COMMIT), None, None)),
+        ],
     }
 }
 
-impl KnotWindow {
-    pub(crate) fn start_about(&mut self, cx: &mut Context<Self>) {
-        let layout = GroupSpec {
-            arrangement: Arrangement::Column,
-            max_width: None,
-            continuous: false,
-            dividers: false,
-            members: vec![
-                row(vec![label("Knot".to_owned(), Some(1.5), Some(600))]),
-                row(vec![label(
-                    format!("Version {}", build_info::VERSION),
-                    None,
-                    None,
-                )]),
-                row(vec![label(
-                    format!("Commit {}", build_info::COMMIT),
-                    None,
-                    None,
-                )]),
-                row(vec![
-                    button("Copy", false, super::commands::COPY_ABOUT_COMMAND),
-                    button("Close", true, super::commands::CLOSE_MODAL_COMMAND),
-                ]),
-            ],
-        };
-        let spec = modal::ModalSpec {
-            id: "about".to_owned(),
-            title: ABOUT_TITLE.to_owned(),
-            toolbar: Vec::new(),
-            layout,
-            width: Some(360.),
-            height: None,
-            dismissable: true,
-        };
-        // A window shows one modal; About asked for from within one is moot.
-        let _ = self.open_modal(spec, cx);
+/// Show the About window, focusing the one already open.
+pub(super) fn show(cx: &mut App) {
+    if let Some(open) = cx.try_global::<AboutWindow>().map(|about| about.0)
+        && open
+            .update(cx, |_, window, _| window.activate_window())
+            .is_ok()
+    {
+        return;
     }
+    let opening = super::floating::open(
+        FloatingSpec {
+            id: "about",
+            layout: layout(),
+            width: WIDTH,
+        },
+        cx,
+    );
+    cx.spawn(async move |cx| {
+        let window = opening.await?;
+        cx.update(|cx| cx.set_global(AboutWindow(window)));
+        anyhow::Ok(())
+    })
+    .detach_and_log_err(cx);
+}
+
+/// The About window, while one is open.
+#[cfg(test)]
+pub(super) fn about_window(cx: &App) -> Option<WindowHandle<FloatingWindow>> {
+    let AboutWindow(window) = cx.try_global::<AboutWindow>()?;
+    cx.windows().contains(&(*window).into()).then_some(*window)
 }

@@ -735,6 +735,11 @@ pub(super) fn unavailable_menu_commands(cx: &mut App) -> std::collections::BTree
     if !cx.has_global::<ApplicationProductCommands>() {
         return Default::default();
     }
+    let floating = cx.active_window().is_some_and(|window| {
+        window
+            .downcast::<super::floating::FloatingWindow>()
+            .is_some()
+    });
     let (scope, modal) = match super::active_window(cx) {
         Some(window) => window.update(cx, |window, cx| {
             let target = window.capture_command_target(cx);
@@ -744,15 +749,23 @@ pub(super) fn unavailable_menu_commands(cx: &mut App) -> std::collections::BTree
         None => Default::default(),
     };
     let mut unavailable = KnotWindow::unavailable_commands(&scope, cx);
-    // A modal leaves the menus the application's and the editing commands.
-    if modal {
+    // A modal or a floating window leaves the menus the application's and the
+    // editing commands.
+    let runs: Option<fn(&str) -> bool> = if floating {
+        Some(super::floating::runs_in_floating)
+    } else if modal {
+        Some(super::key_routing::runs_under_modal)
+    } else {
+        None
+    };
+    if let Some(runs) = runs {
         let commands = KnotWindow::command_dispatcher(cx).read(cx).catalog();
         unavailable.extend(
             commands
                 .borrow()
                 .definitions()
                 .map(|definition| definition.name.to_string())
-                .filter(|name| !super::key_routing::runs_under_modal(name)),
+                .filter(|name| !runs(name)),
         );
     }
     unavailable
@@ -972,15 +985,8 @@ pub(super) fn product_menus(
 /// application outlives its last window, and its menu stays.
 fn run_without_window(source: &ApplicationCommandSource, cx: &mut App) {
     let name = source.name.as_ref();
-    if name == QUIT_COMMAND {
-        crate::app::extensions::host::quit_after_storage(cx);
+    if run_windowless(name, cx) {
         return;
-    }
-    match name {
-        HIDE_COMMAND => return cx.hide(),
-        HIDE_OTHERS_COMMAND => return cx.hide_other_apps(),
-        SHOW_ALL_COMMAND => return cx.unhide_other_apps(),
-        _ => {}
     }
     let ready = cx
         .global::<ApplicationLaunchGate>()
@@ -999,6 +1005,19 @@ fn run_without_window(source: &ApplicationCommandSource, cx: &mut App) {
     }
     let command = source.command();
     window.update(cx, |window, cx| window.dispatch_source(command, cx));
+}
+
+/// Run Quit, Hide, Hide Others, or Show All, which need no window; false for
+/// any other command.
+pub(super) fn run_windowless(name: &str, cx: &mut App) -> bool {
+    match name {
+        QUIT_COMMAND => crate::app::extensions::host::quit_after_storage(cx),
+        HIDE_COMMAND => cx.hide(),
+        HIDE_OTHERS_COMMAND => cx.hide_other_apps(),
+        SHOW_ALL_COMMAND => cx.unhide_other_apps(),
+        _ => return false,
+    }
+    true
 }
 
 pub(in crate::app) fn bind_product_keys(cx: &mut App) {

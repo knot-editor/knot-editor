@@ -98,7 +98,7 @@ Completed. Behavior is in
 focus survives an update by the row's position. Tab in the Commit message
 moves on rather than inserting a tab, by choice.
 
-### 2. Floating window, and About in it
+### 2. Floating window, and About in it 🚧
 
 Deliverables:
 - A floating window that shows a layout, with native chrome, sized to its
@@ -116,7 +116,10 @@ with its close button; `just check`.
 
 Scope decision: checkpoint 2 first shipped About on an in-window modal (a
 scrim and a panel in `KnotWindow`). About leaves that modal here; checkpoint
-3 moves the modal into a dialog window.
+3 moves the modal into a dialog window. A floating window's width is given
+(zoomed) and only its height follows the content, as for a modal. Its
+`Application` commands other than closing, Minimize, and Zoom run in the
+workbench window activated last.
 
 Built for About first ✅: controls `icon` items with the native `knot`
 icon, `selectable` labels, and `align: "center"` rows (see the

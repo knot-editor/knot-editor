@@ -26,6 +26,7 @@ mod dropdown;
 mod extension_entitlements;
 mod extension_restart;
 mod file_locations;
+pub(crate) mod floating;
 pub(crate) mod jumps;
 mod key_hold;
 mod key_routing;

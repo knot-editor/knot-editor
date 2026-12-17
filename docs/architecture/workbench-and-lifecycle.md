@@ -90,6 +90,13 @@ closes. Launch, restoration, tab transfer to a new window, and
 [session replacement](#session-replacement) build the window first and then open
 a native window for it. Extensions see a window's ID as `WindowTarget.window`.
 
+A floating window (`src/app/product/floating.rs`) is a native window with
+standard chrome that shows a layout and belongs to no workbench: Knot: About
+is one. It stays out of the window registry, so the session does not record
+it and commands that target a window never reach it. Its width is given,
+scaled by zoom, and it takes its content's height. Its keys are in
+[commands](commands.md#floating-windows).
+
 A window paints the center and each shown tool window as cards on the
 `window.background` color; the theme's [chrome](semantic-ui.md#themes-and-color-keys)
 sets their corner radius, gap, window margin, and border, so a theme may be

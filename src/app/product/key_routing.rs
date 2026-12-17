@@ -152,14 +152,22 @@ pub(in crate::app) fn intercept_keys(cx: &mut App) {
     super::key_hold::install_text_router(cx);
     cx.intercept_keystrokes(|event, native_window, cx| {
         knot_model::perf::trace_key("keystroke");
-        let Some(Some(window)) = native_window.root::<KnotWindow>() else {
-            return;
-        };
-        // An unhandled key propagates to the window's text input.
         let keystroke = with_capslock(
             keystroke_from_gpui(&event.keystroke),
             native_window.capslock().on,
         );
+        if let Some(Some(floating)) = native_window.root::<super::floating::FloatingWindow>() {
+            if floating.update(cx, |floating, cx| {
+                floating.key_down(&keystroke, native_window, cx)
+            }) {
+                cx.stop_propagation();
+            }
+            return;
+        }
+        let Some(Some(window)) = native_window.root::<KnotWindow>() else {
+            return;
+        };
+        // An unhandled key propagates to the window's text input.
         let handled = window.update(cx, |window, cx| {
             window.key_down(keystroke, Some(native_window), cx)
         });

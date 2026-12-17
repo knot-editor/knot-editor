@@ -195,6 +195,16 @@ disables every other command. Keys the keymap leaves reach the member as in any 
 Escape left unclaimed closes a dismissable modal. Commands run in the modal
 target its focused member, and `modal.close` closes the modal of its target.
 
+### Floating windows
+
+A [floating window](workbench-and-lifecycle.md#windows) matches a key against
+global bindings alone, for an `Application` command, an editing command, or
+Close Tab; any other key goes to its focused view, and its menu bar disables
+every other command. Close Tab, Close Window, Minimize, and Zoom act on the
+floating window, an editing command on its focused row of controls (Copy
+copies a selectable label's selection), and any other `Application` command
+on the workbench window activated last, or with none on the application.
+
 ### Editor popovers
 
 An editor with open popovers holds the key context `popover:<id>` for each, so
