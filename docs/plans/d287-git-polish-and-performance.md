@@ -11,6 +11,8 @@ Status: 🚧 in progress. Source: [roadmap D287](../roadmap.md).
 - Push says what it sends.
 - We know how many `git` processes Knot forks per action on a huge repository
   (where `git status` takes about 3s), from its own logs.
+- Showing the ref costs no fork of its own, and `status` stays one fork per
+  refresh.
 
 ## Design
 
@@ -38,11 +40,18 @@ Status: 🚧 in progress. Source: [roadmap D287](../roadmap.md).
   (arguments, duration, working directory) in the Version Control output
   under the existing debug setting, with a per-action count. Fixes come from
   the numbers, in a later checkpoint.
+- **Ref from status.** `status --porcelain=v2 --branch` already prints the
+  branch, its upstream, and ahead/behind, so the backend's `status` returns
+  the ref with the files and the separate `ref` call leaves the contract.
+  `@knot/vcs` keeps the ref in the status snapshot; the status bar, Changes
+  header, commit panel, and file diff read it there. Every `status` runs with
+  `--no-optional-locks`, so it never rewrites the index and wakes the
+  metadata watch.
 
 ## Exclusions
 
-Confirmation before push, any fix to git performance (decided after
-checkpoint 5), and changing the settings scope model.
+Confirmation before push, per-repository Git configuration (untracked
+cache, fsmonitor), and changing the settings scope model.
 
 ## Checkpoints
 
@@ -88,7 +97,20 @@ Review gate: **the user runs it on the work repository** and we read the
 numbers together, then add a checkpoint for the fixes.
 **Model:** Sonnet.
 
-### 6. Toolbar button pressed while its view is shown
+### 6. The ref from the status fork
+
+Add `--branch` and `--no-optional-locks` to `status`, parse the ref from its
+header lines (a detached HEAD shows the short ID; a branch with no commit
+keeps its name), return it from the backend's `status`, and drop the `ref`
+call from the contract. The four ref readers in `@knot/vcs` read the status
+snapshot instead. Update `docs/reports/git-forks.md` with the new counts.
+Validation: parser tests for branch, detached, unborn, and diverged headers;
+vcs tests that the ref follows the snapshot.
+Review gate: with `vcs.debug`, open the repository and edit a file from
+outside: no `symbolic-ref` or `rev-list`, one `status` per refresh.
+**Model:** Sonnet.
+
+### 7. Toolbar button pressed while its view is shown
 
 The extension API cannot read a view's visibility, so the output button never
 draws pressed. Add a native, per-window `toggled` that follows a view: a
