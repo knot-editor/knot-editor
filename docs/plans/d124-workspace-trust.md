@@ -50,32 +50,13 @@ the next consumers.
 
 ## Checkpoints
 
-### 1. Trust model, storage, and read API 🚧
+### 1. Trust model, storage, and read API ✅
 
-Deliverables: the folder decision model with nearest-ancestor resolution;
-the persisted application record; `workspaces.isTrusted` and the trust-change
-event (`trustChanged` on `workbench.observe`). No prompt yet: nothing creates
-decisions except tests; `decide` and `forget` in `src/app/workspace_trust.rs`
-carry a dead-code allowance until checkpoints 2 and 3 call them.
-
-Validation: model unit tests (inheritance, nearest wins, normalization,
-serde); host tests for `isTrusted` and the event; persistence across a state
-database reopen.
-
-Review gate: review the model and API types; `just check`.
-
-**Implementation context:** add `crates/knot-model/src/workspace_trust.rs`
-mirroring `extensions/entitlements.rs` (`Decision`, a `BTreeMap` of folder URI
-to decision, `decision_for(uri)` walking ancestors). Add the global in
-`src/app/workspace_trust.rs` mirroring `src/app/extensions/entitlements.rs`
-(`RecordStore`, record `workspace_trust`, opened where
-`ApplicationEntitlements::open` is). Declare operations in `knot-protocol`,
-handlers beside `pick_folder` in `src/app/extensions/host/handlers.rs`, and the
-JS surface in `crates/knot-host/src/js/{bootstrap.ts,knot.ts,knot.d.ts}`
-(`workspaces` object). The change event follows the existing application
-observation path.
-
-**Model:** Sonnet.
+Folder decisions with nearest-ancestor resolution live in
+`crates/knot-model/src/workspace_trust.rs`, persisted by
+`src/app/workspace_trust.rs`; `workspaces.isTrusted` and the `trustChanged`
+observation are exposed to packages. Nothing creates decisions yet: `decide`
+and `forget` carry a dead-code allowance until checkpoints 2 and 3 call them.
 
 ### 2. Prompt on open and `requestTrust`
 
