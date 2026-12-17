@@ -58,7 +58,13 @@ Folder decisions with nearest-ancestor resolution live in
 observation are exposed to packages. Nothing creates decisions yet: `decide`
 and `forget` carry a dead-code allowance until checkpoints 2 and 3 call them.
 
-### 2. Prompt on open and `requestTrust`
+### 2. Prompt on open and `requestTrust` 🚧
+
+Every root commit (`KnotWindow::replace_workspace_roots`, shared by Open
+Folder, `replaceRoots`, root edits, and session restore) asks about each
+undecided root. `requestTrust(uri, { target? })` resolves a boolean, like
+`isTrusted`; a prompt dropped with its window resolves false. Escape answers
+Don't Trust, which is stored.
 
 Deliverables: the native prompt when undecided roots are committed, with
 Trust / Trust parent / Don't Trust; `workspaces.requestTrust`; one outstanding

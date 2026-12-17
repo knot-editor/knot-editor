@@ -91,6 +91,16 @@ impl TestProduct {
         Self::launch_windows(packages, None, None, cx)
     }
 
+    /// [Launch](Self::launch_windowed) with native windows under a personal
+    /// config whose `post-init.js` is `post_init`.
+    pub fn launch_windowed_with_post_init(
+        packages: &'static [knot_bundled::BundledSource],
+        post_init: &str,
+        cx: &mut TestAppContext,
+    ) -> Self {
+        Self::launch_windows(packages, None, Some(post_init), cx)
+    }
+
     /// [Launch](Self::launch) as `knot` does with `paths` on its command
     /// line: the request waits for startup and is placed with the restored
     /// windows.
@@ -184,6 +194,13 @@ impl TestProduct {
         };
         settle(cx);
         TestWindow::of(window, cx)
+    }
+
+    /// Stop trusting every local folder, so undecided roots ask.
+    pub fn forget_local_trust(&self, cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            crate::app::workspace_trust::forget(&ResourceUri::parse("file:///").unwrap(), cx)
+        });
     }
 
     /// Make watches on local files listen to the operating system, for a test
@@ -385,6 +402,16 @@ impl TestProduct {
         )));
         let state = StateDatabase::open(self.state.path().join("state.sqlite3"), executor);
         cx.update(|cx| crate::app::window_record::install(&state, cx));
+        cx.set_global(crate::app::workspace_trust::ApplicationWorkspaceTrust::open(&state));
+        // The test user trusts every local folder unless a test forgets it
+        // with [`Self::forget_local_trust`].
+        cx.update(|cx| {
+            crate::app::workspace_trust::decide(
+                &ResourceUri::parse("file:///").unwrap(),
+                knot_model::workspace_trust::TrustDecision::Trusted,
+                cx,
+            )
+        });
     }
 
     fn storage_root(&self) -> PathBuf {

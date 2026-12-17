@@ -23,9 +23,9 @@ pub struct WorkspaceTrust {
     folders: BTreeMap<String, TrustDecision>,
 }
 
-/// The stored identity of `folder`: its URI without a trailing slash, so
+/// The identity of `folder`: its URI without a trailing slash, so
 /// `file:///a/` and `file:///a` are one folder.
-fn key(folder: &ResourceUri) -> String {
+pub fn folder_key(folder: &ResourceUri) -> String {
     let text = folder.to_string();
     if folder.as_url().path() == "/" {
         text
@@ -39,7 +39,7 @@ impl WorkspaceTrust {
     pub fn decision_for(&self, folder: &ResourceUri) -> Option<TrustDecision> {
         let mut current = Some(folder.clone());
         while let Some(uri) = current {
-            if let Some(decision) = self.folders.get(&key(&uri)) {
+            if let Some(decision) = self.folders.get(&folder_key(&uri)) {
                 return Some(*decision);
             }
             current = uri.parent();
@@ -53,12 +53,12 @@ impl WorkspaceTrust {
 
     /// Record `decision` on `folder`, replacing its earlier one.
     pub fn decide(&mut self, folder: &ResourceUri, decision: TrustDecision) {
-        self.folders.insert(key(folder), decision);
+        self.folders.insert(folder_key(folder), decision);
     }
 
     /// Drop the decision stored on `folder` itself; whether there was one.
     pub fn forget(&mut self, folder: &ResourceUri) -> bool {
-        self.folders.remove(&key(folder)).is_some()
+        self.folders.remove(&folder_key(folder)).is_some()
     }
 
     /// The stored decisions, in folder URI order.

@@ -52,6 +52,7 @@ mod terminal_files;
 mod tool_commands;
 mod tool_picker;
 mod tools;
+mod trust_prompt;
 mod typed_completion;
 mod view_state;
 

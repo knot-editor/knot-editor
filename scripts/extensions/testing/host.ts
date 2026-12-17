@@ -1191,6 +1191,11 @@ export function setRoots(target: Knot.WindowTarget, roots: readonly string[]): K
   return workspaceInfo(window);
 }
 
+function isTrusted(uri: string) {
+  const folder = checkedFileUri(uri);
+  return [...state.trustedFolders].some((trusted) => folder === trusted || folder.startsWith(`${trusted}/`));
+}
+
 /** Trusts `folder` and everything below it, or stops trusting it. */
 export function setTrusted(folder: string, trusted: boolean) {
   const key = folder.replace(/\/+$/, "");
@@ -3132,10 +3137,9 @@ export const api: KnotApi = {
       return setRoots(target, roots);
     },
     pickFolder: async (options) => prompt("pickFolder", options),
-    isTrusted: async (uri) => {
-      const folder = checkedFileUri(uri);
-      return [...state.trustedFolders].some((trusted) => folder === trusted || folder.startsWith(`${trusted}/`));
-    },
+    isTrusted: async (uri) => isTrusted(uri),
+    // The fake user answers a trust request with the decision setTrusted made.
+    requestTrust: async (uri) => isTrusted(uri),
   },
   completion: {
     match: async (query, candidates, options) => matchCandidates(query, candidates, options),

@@ -1575,6 +1575,15 @@ declare module "knot" {
      * trustChanged workbench event.
      * @throws HostError with InvalidUri or ProviderFailure. */
     isTrusted(uri: string): Promise<boolean>;
+    /** Asks whether the folder is trusted with the native prompt Knot shows
+     * for an undecided workspace root, and resolves whether it is trusted once
+     * answered. A folder with a decision, its own or an ancestor's, resolves
+     * without prompting. Concurrent requests for one folder share one prompt;
+     * closing its window resolves false without a decision. Omission captures
+     * the command's window or the active window at admission.
+     * @throws HostError with ContextUnavailable, InvalidTarget, Cancelled,
+     * InvalidUri, ResourceNotFound, or ProviderFailure. */
+    requestTrust(uri: string, options?: WorkspaceDestinationOptions): Promise<boolean>;
   }>;
 
   export interface ApplicationSnapshot {

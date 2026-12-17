@@ -3715,6 +3715,9 @@ export async function pickFolder(options?: Opts) {
 export function isFolderTrusted(uri: unknown) {
   return request("isFolderTrusted", string(uri, "resource URI must be text"));
 }
+export function requestFolderTrust(uri: unknown, options?: Opts) {
+  return request("requestFolderTrust", string(uri, "resource URI must be text"), workspaceDestination(options));
+}
 export function readFileText(uri: unknown) {
   return request("readFileText", string(uri, "resource URI must be text"));
 }

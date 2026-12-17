@@ -1,7 +1,11 @@
 //! The application's folder trust decisions: one versioned record in the
-//! application state database, so a decision survives restarts.
+//! application state database, so a decision survives restarts, and the
+//! prompts outstanding for undecided folders.
 
+use std::collections::HashMap;
 use std::time::Duration;
+
+use futures::future::{LocalBoxFuture, Shared};
 
 use gpui::{App, Global};
 use knot_model::resource::ResourceUri;
@@ -12,13 +16,17 @@ use crate::app::record_store::{RecordStore, StateDatabase};
 const VERSION: u32 = 1;
 const WRITE_DEBOUNCE: Duration = Duration::from_millis(300);
 
-/// The decisions, and the record they persist to when the application has a
-/// state database.
+/// The decision a trust prompt ends with; none when it was dismissed with
+/// its window.
+pub(crate) type PendingTrust = Shared<LocalBoxFuture<'static, Option<TrustDecision>>>;
+
+/// The decisions, the record they persist to when the application has a
+/// state database, and the outstanding prompt of each undecided folder.
 #[derive(Default)]
 pub(crate) struct ApplicationWorkspaceTrust {
     trust: WorkspaceTrust,
-    #[cfg_attr(not(test), allow(dead_code))]
     record: Option<RecordStore<WorkspaceTrust>>,
+    pending: HashMap<String, PendingTrust>,
 }
 
 impl Global for ApplicationWorkspaceTrust {}
@@ -31,8 +39,31 @@ impl ApplicationWorkspaceTrust {
         Self {
             trust: record.current().unwrap_or_default(),
             record: Some(record),
+            pending: HashMap::new(),
         }
     }
+}
+
+/// The prompt outstanding for `folder`, if one is.
+pub(crate) fn pending(folder: &ResourceUri, cx: &App) -> Option<PendingTrust> {
+    cx.try_global::<ApplicationWorkspaceTrust>()?
+        .pending
+        .get(&knot_model::workspace_trust::folder_key(folder))
+        .cloned()
+}
+
+/// Make `prompt` the outstanding prompt for `folder`.
+pub(crate) fn set_pending(folder: &ResourceUri, prompt: PendingTrust, cx: &mut App) {
+    cx.default_global::<ApplicationWorkspaceTrust>()
+        .pending
+        .insert(knot_model::workspace_trust::folder_key(folder), prompt);
+}
+
+/// End the outstanding prompt for `folder`.
+pub(crate) fn clear_pending(folder: &ResourceUri, cx: &mut App) {
+    cx.default_global::<ApplicationWorkspaceTrust>()
+        .pending
+        .remove(&knot_model::workspace_trust::folder_key(folder));
 }
 
 pub(crate) fn decision_for(folder: &ResourceUri, cx: &App) -> Option<TrustDecision> {
@@ -46,7 +77,6 @@ pub(crate) fn is_trusted(folder: &ResourceUri, cx: &App) -> bool {
 }
 
 /// Record `decision` on `folder`, schedule its write, and report the change.
-#[cfg_attr(not(test), allow(dead_code))]
 pub(crate) fn decide(folder: &ResourceUri, decision: TrustDecision, cx: &mut App) {
     update(cx, |trust| {
         trust.decide(folder, decision);
@@ -60,7 +90,6 @@ pub(crate) fn forget(folder: &ResourceUri, cx: &mut App) -> bool {
     update(cx, |trust| trust.forget(folder))
 }
 
-#[cfg_attr(not(test), allow(dead_code))]
 fn update(cx: &mut App, change: impl FnOnce(&mut WorkspaceTrust) -> bool) -> bool {
     let state = cx.default_global::<ApplicationWorkspaceTrust>();
     let changed = change(&mut state.trust);

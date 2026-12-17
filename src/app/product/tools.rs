@@ -480,6 +480,7 @@ impl KnotWindow {
         self.set_window_key(None, "workspace.multiRoot", roots.len() > 1, cx);
         self.workbench
             .update(cx, |workbench, cx| workbench.set_workspace_roots(roots, cx));
+        self.request_root_trust(cx);
         cx.notify();
         workspace
     }

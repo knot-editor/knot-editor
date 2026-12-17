@@ -1,0 +1,159 @@
+//! Asking whether a workspace folder is trusted.
+
+use std::path::{Path, PathBuf};
+
+use gpui::TestAppContext;
+use knot_model::workspace_trust::TrustDecision;
+
+use crate::app::resource::ResourceUri;
+use crate::app::workspace_trust::decision_for;
+use crate::test_support::{CommandOutcome, TestProduct, settle};
+
+const POST_INIT: &str = r#"
+import { commands, workspaces } from "knot";
+await commands.register("trust.request", async ({ arguments: { uri, expected } }) => {
+  const trusted = await workspaces.requestTrust(uri);
+  if (String(trusted) !== expected) throw new Error(`trusted ${trusted}`);
+});
+"#;
+
+/// A folder tree on disk: `parent/a/inner`, `parent/b`, `parent/c`.
+struct Folders {
+    _directory: tempfile::TempDir,
+    parent: PathBuf,
+}
+
+impl Folders {
+    fn new() -> Self {
+        let directory = tempfile::tempdir().unwrap();
+        let parent = std::fs::canonicalize(directory.path())
+            .unwrap()
+            .join("parent");
+        for folder in ["a/inner", "b", "c"] {
+            std::fs::create_dir_all(parent.join(folder)).unwrap();
+        }
+        Self {
+            _directory: directory,
+            parent,
+        }
+    }
+
+    fn uri(&self, folder: &str) -> String {
+        let path = if folder.is_empty() {
+            self.parent.clone()
+        } else {
+            self.parent.join(folder)
+        };
+        uri(&path)
+    }
+}
+
+fn uri(path: &Path) -> String {
+    url::Url::from_file_path(path).unwrap().to_string()
+}
+
+fn decision(uri: &str, cx: &mut TestAppContext) -> Option<TrustDecision> {
+    let uri = ResourceUri::parse(uri).unwrap();
+    cx.read(|cx| decision_for(&uri, cx))
+}
+
+fn answer(button: &str, cx: &mut TestAppContext) {
+    settle(cx);
+    cx.simulate_prompt_answer(button);
+    settle(cx);
+    assert!(!cx.has_pending_prompt());
+}
+
+#[gpui::test]
+fn an_undecided_root_asks_once_and_decisions_cover_the_folders_below(cx: &mut TestAppContext) {
+    let folders = Folders::new();
+    let product = TestProduct::launch_windowed(&[], cx);
+    product.forget_local_trust(cx);
+    let window = product.active_window(cx);
+
+    window.set_roots(&[&folders.uri("a")], cx);
+    let (title, detail) = cx.pending_prompt().expect("a trust prompt");
+    assert_eq!(title, "Do you trust the files in “a”?");
+    assert!(detail.starts_with(&folders.parent.join("a").display().to_string()));
+    answer("Trust", cx);
+    assert_eq!(
+        decision(&folders.uri("a"), cx),
+        Some(TrustDecision::Trusted)
+    );
+
+    window.set_roots(&[&folders.uri("a/inner")], cx);
+    window.set_roots(&[&folders.uri("a")], cx);
+    assert!(!cx.has_pending_prompt());
+
+    window.set_roots(&[&folders.uri("b")], cx);
+    answer("Don't Trust", cx);
+    assert_eq!(decision(&folders.uri("b"), cx), Some(TrustDecision::Denied));
+    window.set_roots(&[&folders.uri("b")], cx);
+    assert!(!cx.has_pending_prompt());
+}
+
+#[gpui::test]
+fn the_parent_option_trusts_the_parent_folder(cx: &mut TestAppContext) {
+    let folders = Folders::new();
+    let product = TestProduct::launch_windowed(&[], cx);
+    product.forget_local_trust(cx);
+    let window = product.active_window(cx);
+
+    window.set_roots(&[&folders.uri("c")], cx);
+    answer("Trust “parent”", cx);
+    assert_eq!(decision(&folders.uri(""), cx), Some(TrustDecision::Trusted));
+    window.set_roots(&[&folders.uri("b")], cx);
+    assert!(!cx.has_pending_prompt());
+}
+
+#[gpui::test]
+fn windows_share_one_prompt_and_a_closed_window_drops_it(cx: &mut TestAppContext) {
+    let folders = Folders::new();
+    let product = TestProduct::launch_windowed(&[], cx);
+    product.forget_local_trust(cx);
+    let first = product.active_window(cx);
+    let second = product.new_window(cx);
+
+    first.set_roots(&[&folders.uri("a")], cx);
+    second.set_roots(&[&folders.uri("a")], cx);
+    answer("Trust", cx);
+    assert_eq!(
+        decision(&folders.uri("a"), cx),
+        Some(TrustDecision::Trusted)
+    );
+
+    first.set_roots(&[&folders.uri("b")], cx);
+    first.run_command("window.close", cx);
+    answer("Trust", cx);
+    assert_eq!(decision(&folders.uri("b"), cx), None);
+    second.set_roots(&[&folders.uri("b")], cx);
+    assert!(cx.has_pending_prompt());
+}
+
+#[gpui::test]
+fn request_trust_asks_only_without_a_decision(cx: &mut TestAppContext) {
+    let folders = Folders::new();
+    let product = TestProduct::launch_windowed_with_post_init(&[], POST_INIT, cx);
+    product.forget_local_trust(cx);
+    let window = product.active_window(cx);
+    let request = |uri: &str, expected: &str, cx: &mut TestAppContext| {
+        window.start_command_with_text("trust.request", &[("uri", uri), ("expected", expected)], cx)
+    };
+
+    let asked = request(&folders.uri("a"), "true", cx);
+    answer("Trust", cx);
+    assert_eq!(asked.finish(cx), CommandOutcome::Completed);
+    assert_eq!(
+        request(&folders.uri("a/inner"), "true", cx).finish(cx),
+        CommandOutcome::Completed
+    );
+
+    let asked = request(&folders.uri("b"), "false", cx);
+    answer("Don't Trust", cx);
+    assert_eq!(asked.finish(cx), CommandOutcome::Completed);
+    assert_eq!(
+        request(&folders.uri("b"), "false", cx).finish(cx),
+        CommandOutcome::Completed
+    );
+    assert!(!cx.has_pending_prompt());
+}

@@ -65,6 +65,7 @@ mod view_state;
 mod web_view;
 mod window_restore;
 mod workbench;
+mod workspace_trust;
 mod workspaces;
 mod zoom;
 use crate::test_support::settle;

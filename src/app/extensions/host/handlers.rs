@@ -3146,6 +3146,77 @@ async fn is_folder_trusted(
     Ok(context.foreground(|_, cx| crate::app::workspace_trust::is_trusted(&folder, cx))?)
 }
 
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct TrustRequestArguments {
+    uri: String,
+    target: Option<String>,
+}
+
+impl HostArguments for TrustRequestArguments {
+    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
+        Ok(Self {
+            uri: reader.text(2, "resource URI must be text")?,
+            target: reader.optional_text(3, "window target must be text")?,
+        })
+    }
+}
+
+/// Failures of `workspaces.requestTrust`.
+#[derive(Debug, HostError)]
+pub(crate) enum TrustRequestError {
+    #[error(transparent)]
+    Transient(TransientError),
+    #[error(transparent)]
+    Open(OpenError),
+}
+
+impl From<AccessError> for TrustRequestError {
+    fn from(error: AccessError) -> Self {
+        Self::Transient(error.into())
+    }
+}
+
+impl From<TransientError> for TrustRequestError {
+    fn from(error: TransientError) -> Self {
+        Self::Transient(error)
+    }
+}
+
+impl From<OpenError> for TrustRequestError {
+    fn from(error: OpenError) -> Self {
+        Self::Open(error)
+    }
+}
+
+#[host_operation("requestFolderTrust")]
+async fn request_folder_trust(
+    context: HostContext,
+    arguments: TrustRequestArguments,
+) -> Result<bool, TrustRequestError> {
+    use futures::FutureExt as _;
+
+    let providers = context.foreground(|_, cx| KnotWindow::filesystems(cx))?;
+    let folder = knot_model::files::normalize(&providers, &arguments.uri)
+        .await
+        .map_err(|error| product::operations::resource_error(error.into()))?;
+    let request = context.request;
+    let decision =
+        context.foreground(|host, cx| {
+            match crate::app::workspace_trust::decision_for(&folder, cx) {
+                Some(decision) => Ok(futures::future::ready(Some(decision))
+                    .boxed_local()
+                    .shared()),
+                None => host.with_transient_window(
+                    &request,
+                    arguments.target.as_deref(),
+                    |window, cx| Ok(window.request_folder_trust(folder, cx)),
+                    cx,
+                ),
+            }
+        })??;
+    Ok(decision.await == Some(knot_model::workspace_trust::TrustDecision::Trusted))
+}
+
 #[host_operation("isFileIgnored")]
 async fn is_file_ignored(
     context: HostContext,
