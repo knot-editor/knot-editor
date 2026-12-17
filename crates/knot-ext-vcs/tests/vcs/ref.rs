@@ -1,4 +1,4 @@
-//! The current ref: the Git backend's `ref` through its contract, and the
+//! The current ref: the ref the Git backend's `status` reports, and the
 //! status bar item in the launched product, over temporary repositories made
 //! with the `git` program.
 use std::path::Path;
@@ -13,14 +13,14 @@ fn uri(path: &Path) -> String {
 }
 
 const PROBE_MANIFEST: &str = r#"{ "name": "@knot/test-probe", "apiVersion": 1, "version": "0.1.0", "main": "dist/main.js", "requires": ["@knot/vcs"] }"#;
-/// Calls the Git backend's `ref` for the repository URI on the clipboard.
+/// Writes the ref the Git backend's `status` reports for the repository URI on the clipboard.
 const PROBE: &str = r#"
 import { backendContract } from "@knot/vcs";
 import { commands, workbench } from "knot";
 await commands.register("probe.ref", async () => {
   const repository = await workbench.readClipboardText();
   const client = await backendContract("git").client();
-  await workbench.writeClipboardText(JSON.stringify(await client.ref(repository)));
+  await workbench.writeClipboardText(JSON.stringify((await client.status(repository)).ref));
 });
 "#;
 

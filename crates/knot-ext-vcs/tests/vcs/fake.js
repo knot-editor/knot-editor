@@ -24,7 +24,7 @@ await backendContract(ID).serve({
     [...repositories.keys()].filter((repository) => inside(file, repository)).sort((a, b) => b.length - a.length)[0] ?? null,
   baseline: ({ repository, file }) => stateOf(repository)?.files[file] ?? null,
   blame: ({ repository, file }) => stateOf(repository)?.blame[file] ?? null,
-  status: (repository) => stateOf(repository)?.status ?? { files: [], groups: [] },
+  status: (repository) => ({ ref: null, ...(stateOf(repository)?.status ?? { files: [], groups: [] }) }),
   discard: ({ repository, path }) => {
     calls.push({ call: "discard", repository, path });
   },
@@ -50,7 +50,6 @@ await backendContract(ID).serve({
     { label: "Stage Hunk", icon: "test.vcs.stageHunk", command: "test.vcs.stageHunk", on: ["unstaged"] },
     { label: "Unstage Hunk", icon: "test.vcs.unstageHunk", command: "test.vcs.unstageHunk", on: ["staged"] },
   ],
-  ref: () => null,
 });
 await icons.define("test.vcs.stageHunk", { lucide: "plus" });
 await icons.define("test.vcs.unstageHunk", { lucide: "minus" });

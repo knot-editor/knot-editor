@@ -26,7 +26,7 @@ const serving = await backendContract("{id}").serve({{
   repositoryOf: (file) => `{id}:${{file}}`,
   baseline: ({{ repository, file }}) => ({{ text: `{id}|${{repository}}|${{file}}` }}),
   blame: () => null,
-  status: () => ({{ files: [], groups: [] }}),
+  status: () => ({{ files: [], groups: [], ref: null }}),
   discard: () => {{}},
   stage: () => {{}},
   unstage: () => {{}},
@@ -34,7 +34,6 @@ const serving = await backendContract("{id}").serve({{
   commitMessage: () => null,
   hunkActions: () => [],
   commit: () => null,
-  ref: () => null,
 }});
 await (await vcs.client()).register("{id}");
 await commands.register("{id}.stop", async () => {{ await serving[Symbol.asyncDispose](); }});
