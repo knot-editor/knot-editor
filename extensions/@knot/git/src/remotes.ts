@@ -22,6 +22,20 @@ async function remote(repository: string, past: string, args: readonly string[],
   await confirm(done);
 }
 
+const commits = (count: number) => `${count} commit${count === 1 ? "" : "s"}`;
+
+/**
+ * Writes the commits `revisions` selects, with their stat, to the output and
+ * returns how many there are; nothing is written when there are none.
+ */
+export async function outgoing(repository: string, revisions: readonly string[]): Promise<number> {
+  const counted = await git(repository, ["rev-list", "--count", ...revisions]);
+  const count = Number(counted?.stdout.trim());
+  if (!(count > 0)) return 0;
+  await gitLogged(repository, ["log", "--oneline", "--stat", ...revisions]);
+  return count;
+}
+
 /** Fetches every remote, pruning branches deleted there. */
 export async function fetch(repository: string) {
   await remote(repository, "Fetched", ["fetch", "--all", "--prune"]);
@@ -38,7 +52,12 @@ export async function push(repository: string) {
   if (!(await saveAll())) return;
   const upstream = await git(repository, ["rev-parse", "--abbrev-ref", "@{u}"]);
   if (upstream?.exitCode === 0) {
-    await remote(repository, "Pushed", ["push"]);
+    const count = await outgoing(repository, ["@{u}..HEAD"]);
+    if (count === 0) {
+      await confirm("Nothing to push.");
+      return;
+    }
+    await remote(repository, "Pushed", ["push"], ` (${commits(count)})`);
     return;
   }
   const listed = await git(repository, ["remote"]);
@@ -57,5 +76,6 @@ export async function push(repository: string) {
     if (picked.kind !== "selected") return;
     name = picked.id;
   }
-  await remote(repository, "Pushed", ["push", "-u", name, "HEAD"], ` to ${name}`);
+  const count = await outgoing(repository, ["HEAD", "--not", `--remotes=${name}`]);
+  await remote(repository, "Pushed", ["push", "-u", name, "HEAD"], ` to ${name} (${commits(count)})`);
 }

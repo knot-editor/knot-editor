@@ -247,5 +247,5 @@ fn a_workspace_with_several_repositories_names_the_repository_pushed(cx: &mut Te
         window.start_command_with_text("git.push", &[("repository", &uri(directory.path()))], cx);
     assert_eq!(command.finish(cx), CommandOutcome::Completed);
     let name = directory.path().file_name().unwrap().to_str().unwrap();
-    message_containing(&window, cx, &format!("Pushed {name}."));
+    message_containing(&window, cx, &format!("Pushed {name} (1 commit)."));
 }
