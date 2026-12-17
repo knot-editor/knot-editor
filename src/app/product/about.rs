@@ -26,7 +26,10 @@ fn row(items: Vec<ControlItem>) -> MemberSpec {
         title: None,
         limit: None,
         resize: None,
-        content: ContentSpec::Controls(items),
+        content: ContentSpec::Controls {
+            items,
+            align: Default::default(),
+        },
     }
 }
 

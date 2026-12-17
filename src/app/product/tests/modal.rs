@@ -110,15 +110,18 @@ fn form(buffer: &Entity<Buffer>, dismissable: bool) -> ModalSpec {
                 ),
                 member(
                     false,
-                    ContentSpec::Controls(vec![ControlItem::Button {
-                        label: "OK".to_owned(),
-                        icon: None,
-                        primary: true,
-                        disabled: false,
-                        command: super::super::commands::CLOSE_MODAL_COMMAND.to_owned(),
-                        arguments: CommandArgumentValue::Null,
-                        focused: false,
-                    }]),
+                    ContentSpec::Controls {
+                        items: vec![ControlItem::Button {
+                            label: "OK".to_owned(),
+                            icon: None,
+                            primary: true,
+                            disabled: false,
+                            command: super::super::commands::CLOSE_MODAL_COMMAND.to_owned(),
+                            arguments: CommandArgumentValue::Null,
+                            focused: false,
+                        }],
+                        align: Default::default(),
+                    },
                 ),
             ],
         },

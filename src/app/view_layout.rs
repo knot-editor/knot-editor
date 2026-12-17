@@ -24,7 +24,7 @@ use super::model::Buffer;
 use super::theme::{color, theme};
 use super::tooltip::tooltip;
 use super::tree_view::TreeView;
-use super::view_controls::{ControlItem, ControlsView};
+use super::view_controls::{ControlItem, ControlsView, RowAlign};
 use super::view_tree::{ViewKind, ViewNode, ViewTree as _};
 use super::web_view::WebView;
 use super::workbench::{CommandView, ExtensionView};
@@ -344,7 +344,10 @@ pub(crate) enum ContentSpec {
     Web(Entity<WebView>),
     Connector(ConnectorSpec),
     /// A wrapping row of checkboxes and buttons.
-    Controls(Vec<ControlItem>),
+    Controls {
+        items: Vec<ControlItem>,
+        align: RowAlign,
+    },
     /// Space along the group's axis that draws nothing.
     Spacer,
     Group(GroupSpec),
@@ -604,7 +607,7 @@ impl Source {
             ContentSpec::Tree(kind) => Self::Tree(kind.clone()),
             ContentSpec::Web(view) => Self::Web(view.entity_id()),
             ContentSpec::Connector(_) => Self::Connector,
-            ContentSpec::Controls(_) => Self::Controls,
+            ContentSpec::Controls { .. } => Self::Controls,
             ContentSpec::Spacer => Self::Spacer,
             ContentSpec::Group(_) => Self::Group,
         }
@@ -881,15 +884,17 @@ impl Group {
                     (ContentSpec::Connector(spec), None) => {
                         Content::Connector(cx.new(|_| ConnectorView::new(spec, run.clone())))
                     }
-                    (ContentSpec::Controls(items), _) => match kept.controls.pop_front() {
-                        Some(view) => {
-                            view.update(cx, |view, cx| view.set_items(items, cx));
-                            Content::Controls(view)
+                    (ContentSpec::Controls { items, align }, _) => {
+                        match kept.controls.pop_front() {
+                            Some(view) => {
+                                view.update(cx, |view, cx| view.set_items(items, align, cx));
+                                Content::Controls(view)
+                            }
+                            None => Content::Controls(
+                                cx.new(|cx| ControlsView::new(items, align, run.clone(), cx)),
+                            ),
                         }
-                        None => Content::Controls(
-                            cx.new(|cx| ControlsView::new(items, run.clone(), cx)),
-                        ),
-                    },
+                    }
                     (ContentSpec::Spacer, _) => Content::Spacer,
                     (ContentSpec::Group(group), None) => {
                         let group = Self::build(group, window, sizing, run, kept, None, cx);

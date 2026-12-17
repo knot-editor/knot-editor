@@ -18,7 +18,7 @@ use super::handlers::{AccessError, OpenError};
 use crate::app::composite_view::{CompositeTab, ScrollLink};
 use crate::app::extensions::semantics::SemanticError;
 use crate::app::product;
-use crate::app::view_controls::ControlItem;
+use crate::app::view_controls::{ControlItem, RowAlign};
 use crate::app::view_layout::{
     Arrangement, CONNECTOR_WIDTH, ConnectorEdge, ConnectorSpec, ContentSpec, GroupSpec, LayoutSize,
     MemberSpec, ToolbarButton,
@@ -147,6 +147,8 @@ enum ContentWire {
     /// A wrapping row of checkboxes and buttons.
     Controls {
         items: Vec<ControlItem>,
+        #[serde(default)]
+        align: RowAlign,
     },
     /// Space along the group's axis that draws nothing.
     Spacer,
@@ -526,7 +528,10 @@ impl ProductExtensionHost {
                 .map(ContentSpec::Web)
                 .ok_or(OpenError::WebViewClosed),
             ContentWire::Connector(connector) => Ok(ContentSpec::Connector(connector.clone())),
-            ContentWire::Controls { items } => Ok(ContentSpec::Controls(items.clone())),
+            ContentWire::Controls { items, align } => Ok(ContentSpec::Controls {
+                items: items.clone(),
+                align: *align,
+            }),
             ContentWire::Spacer => Ok(ContentSpec::Spacer),
             ContentWire::Row { .. } | ContentWire::Column { .. } | ContentWire::Tabs { .. } => {
                 Err(AccessError::InvalidTarget.into())

@@ -321,7 +321,8 @@ command's target and the view focused in it as its focus, as a toolbar button
 does, without moving focus; it holds no state, so send the layout again to
 change `checked` or `disabled`. Controls have no `key`, `size`, or `focused`
 of their own, are not members of `tabs`, and do not count as a view, so a
-layout still needs an editor, tree, or web view.
+layout still needs an editor, tree, or web view. A row puts its items at its start and its buttons at its end;
+`align: "center"` gathers them all at its center.
 
 Every checkbox, dropdown, and enabled button is a keyboard focus stop, as are
 trees and framed editors. Tab and Shift+Tab move through the stops in layout

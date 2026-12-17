@@ -4309,6 +4309,9 @@ declare module "knot" {
    */
   export interface CompositeControls {
     readonly type: "controls";
+    /** `"start"`, the default, puts the items at the start of the row and
+     * its buttons at its end; `"center"` gathers them all at its center. */
+    readonly align?: "start" | "center";
     readonly items: readonly (CompositeControlLabel | CompositeControlIcon | CompositeCheckbox | CompositeControlButton | CompositeDropdown)[];
   }
   /** Space along its group's axis that draws nothing, such as a margin above

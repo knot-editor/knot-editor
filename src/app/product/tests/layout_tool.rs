@@ -164,6 +164,17 @@ await commands.register("layout.show-selectable", async () => {
     ] },
   });
 });
+await commands.register("layout.show-centered", async () => {
+  await tool.update({
+    layout: { type: "column", children: [
+      { type: "tree", key: "files", view: files },
+      { type: "controls", align: "center", items: [
+        { type: "label", text: "Knot" },
+        { type: "button", label: "Close", command: "layout.click", arguments: "close" },
+      ] },
+    ] },
+  });
+});
 await commands.register("layout.show-choice-link", async () => {
   await tool.update({
     layout: { type: "column", children: [
@@ -248,6 +259,9 @@ await commands.register("layout.invalid", async () => {
   await rejected(() => tool.update({ layout: { type: "column", children: [
     { type: "tree", view: files }, { type: "controls", items: [{ ...dropdown, primary: true }] },
   ] } }), "dropdown primary");
+  await rejected(() => tool.update({ layout: { type: "column", children: [
+    { type: "tree", view: files }, { type: "controls", align: "end", items: [] },
+  ] } }), "controls aligned to the end");
   for (const [item, what] of [
     [{ type: "label", text: "x", selectable: "yes" }, "selectable not a boolean"],
     [{ type: "label", text: [{ text: "x", command: "x" }], selectable: true }, "selectable with a link"],
@@ -537,6 +551,24 @@ fn mouse_up(
 
 fn clipboard(cx: &TestAppContext) -> Option<String> {
     cx.read(|cx| cx.read_from_clipboard().and_then(|item| item.text()))
+}
+
+#[gpui::test]
+fn a_centered_row_gathers_its_label_and_button_at_its_center(cx: &mut TestAppContext) {
+    let (window, native_window) = window_with_layout_tool(cx);
+    run(&window, native_window, "layout.show-centered", cx);
+    cx.refresh().unwrap();
+    let mut visual = gpui::VisualTestContext::from_window(native_window, cx);
+    let label = visual.debug_bounds("control-0").unwrap();
+    let button = visual.debug_bounds("control-1").unwrap();
+    let row = visual.debug_bounds("controls").unwrap();
+    let (left, right) = (label.left() - row.left(), row.right() - button.right());
+    assert!((left - right).abs() <= gpui::px(1.), "{left:?} {right:?}");
+    // The button stays beside the label rather than at the row's end.
+    assert!(
+        button.left() - label.right() < gpui::px(20.),
+        "{label:?} {button:?}"
+    );
 }
 
 #[gpui::test]

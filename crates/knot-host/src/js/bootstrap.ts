@@ -3155,6 +3155,10 @@ function compositeLayout(node: unknown, root: boolean, inTabs: boolean, seen: Co
     Object.assign(wire, compositeConnector(given, seen));
   } else if (type === "controls") {
     wire.items = compositeControls(given.items);
+    if (given.align !== undefined && given.align !== "start" && given.align !== "center") {
+      throw new TypeError("composite controls align must be start or center");
+    }
+    if (given.align !== undefined) wire.align = given.align;
   } else if (type === "spacer") {
     // Nothing more: a spacer has only a size.
   } else if (type === "editor" && given.document !== undefined) {

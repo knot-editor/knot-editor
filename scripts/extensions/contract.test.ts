@@ -201,6 +201,9 @@ const pieces: import("knot").TreeItem = {
 const title: import("knot").CompositeControlLabel = { type: "label", text: "Knot", size: 3, fontWeight: 300 };
 const version: import("knot").CompositeControlLabel = { type: "label", text: "Knot 1.0", selectable: true };
 const appIcon: import("knot").CompositeControlIcon = { type: "icon", icon: "knot", size: 64 };
+const centeredRow: import("knot").CompositeControls = { type: "controls", align: "center", items: [appIcon] };
+// @ts-expect-error a row aligns to its start or center
+const endRow: import("knot").CompositeControls = { type: "controls", align: "end", items: [] };
 // @ts-expect-error an icon has a size
 const sizeless: import("knot").CompositeControlIcon = { type: "icon", icon: "knot" };
 // @ts-expect-error clipboard requires text

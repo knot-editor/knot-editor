@@ -29,6 +29,16 @@ use super::view_layout::{RunCommand, toolbar_button_face};
 use super::zoom;
 use crate::app::convert::ThemePaint as _;
 
+/// Where a controls row gathers its items: at its start, with buttons at its
+/// end, or all at its center.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) enum RowAlign {
+    #[default]
+    Start,
+    Center,
+}
+
 /// One label, checkbox, button, or dropdown of a controls member.
 #[derive(Clone, Debug, PartialEq, serde::Deserialize)]
 #[serde(
@@ -387,6 +397,7 @@ impl ControlItem {
 /// time, which draws a focus ring while the view has focus.
 pub(crate) struct ControlsView {
     items: Vec<ControlItem>,
+    align: RowAlign,
     run: RunCommand,
     /// The item whose command is running; the other controls wait for it.
     running: Option<usize>,
@@ -529,9 +540,15 @@ impl ControlsView {
         self.running
     }
 
-    pub(crate) fn new(items: Vec<ControlItem>, run: RunCommand, cx: &mut Context<Self>) -> Self {
+    pub(crate) fn new(
+        items: Vec<ControlItem>,
+        align: RowAlign,
+        run: RunCommand,
+        cx: &mut Context<Self>,
+    ) -> Self {
         let mut view = Self {
             items: Vec::new(),
+            align,
             run,
             running: None,
             focus: cx.focus_handle(),
@@ -541,14 +558,20 @@ impl ControlsView {
             dragging: None,
             texts: Rc::default(),
         };
-        view.set_items(items, cx);
+        view.set_items(items, align, cx);
         view
     }
 
-    /// Show `items` in place of the current ones. Focus stays on the item of
-    /// the same position while it still takes focus, else moves to the
-    /// first item that does.
-    pub(crate) fn set_items(&mut self, items: Vec<ControlItem>, cx: &mut Context<Self>) {
+    /// Show `items`, gathered as `align` says, in place of the current ones.
+    /// Focus stays on the item of the same position while it still takes
+    /// focus, else moves to the first item that does.
+    pub(crate) fn set_items(
+        &mut self,
+        items: Vec<ControlItem>,
+        align: RowAlign,
+        cx: &mut Context<Self>,
+    ) {
+        self.align = align;
         // A selection outlives the update while its label keeps its text.
         let text = |items: &[ControlItem], item: usize| match items.get(item) {
             Some(ControlItem::Label {
@@ -1015,13 +1038,15 @@ impl Render for ControlsView {
                 .when(ringed == Some(index), |slot| slot.child(focus_ring(cx)));
             (item.is_icon_button(), slot)
         });
-        // Buttons gather at the right of the row, after the options; icon
-        // buttons side by side are spaced as in a toolbar.
+        // Buttons gather at the right of the row, after the options, unless
+        // the row is centered; icon buttons side by side are spaced as in a
+        // toolbar.
+        let center = self.align == RowAlign::Center;
         let mut children: Vec<AnyElement> = Vec::new();
         let mut icons: Option<Div> = None;
         let mut buttons_started = false;
         for ((icon, slot), item) in items.zip(&self.items) {
-            let first_button = item.is_button() && !buttons_started;
+            let first_button = item.is_button() && !buttons_started && !center;
             buttons_started |= item.is_button();
             if icon {
                 let cluster = icons.take().unwrap_or_else(|| {
@@ -1042,6 +1067,7 @@ impl Render for ControlsView {
         children.extend(icons.map(IntoElement::into_any_element));
         let header = is_header(&self.items);
         div()
+            .debug_selector(|| "controls".to_owned())
             .track_focus(&self.focus)
             // A click runs a control without moving focus to it.
             .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
@@ -1080,6 +1106,7 @@ impl Render for ControlsView {
             .flex_row()
             .flex_wrap()
             .items_center()
+            .when(center, |row| row.justify_center())
             .gap(zoom::rems(design_system::controls::GAP))
             .when(!header, |row| {
                 row.pt(zoom::rems(design_system::controls::PADDING_TOP))
