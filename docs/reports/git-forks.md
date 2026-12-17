@@ -14,7 +14,18 @@ Debug build, each fork 7–17 ms.
 | Edit a file from outside | 7 | `symbolic-ref`×3, `rev-list`×3, `status`×1 |
 | Quiet follow-up, no watch batch logged | 6 | `symbolic-ref`×3, `rev-list`×3 |
 
-## Findings
+## After checkpoint 6 (ref from the status fork)
+
+Same small repository, counted from the `knot::process` spawn lines in
+`knot.log`, with the app driven by AppleScript.
+
+| Action | Forks | Breakdown |
+| --- | --- | --- |
+| Open the repository | 5 | `rev-parse`×2, `config`×1, `ls-files`×1, `status`×1 |
+| Edit a file from outside | 1 | `status`×1 |
+| Quiet follow-up | 0 | |
+
+## Findings before checkpoint 6
 
 - `status` runs once per refresh, as expected. It is the fork that costs about
   3 s on the work repository, so its rate matters most there.
