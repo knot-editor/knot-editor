@@ -68,7 +68,7 @@ to `main`:
 - The handler-platforms job runs on macOS and Windows. It tests handler
   declarations, linked inventory discovery, the `knot-terminal` crate, and doc
   tests, then builds the product binary. It does not run the full suite on
-  those platforms; the nightly workflow does, on Windows.
+  those platforms; the Windows nightly workflow runs it on Windows.
 
 The [audit workflow](../.github/workflows/audit.yml) scans `Cargo.lock` with
 `cargo-audit` for known RustSec advisories. It runs on pull requests and pushes
@@ -125,12 +125,14 @@ input to skip the CI wait. Every build gets a distinct version,
 prereleases are kept; older ones are deleted with their tags. To cut a
 nightly by hand, dispatch the workflow from the Actions tab.
 
-The same workflow runs the full test suite on Windows in a `windows-tests` job
-that nothing depends on, so a failure there reports without blocking the release.
-A `windows-build` job then adds a Windows zip to the published prerelease,
-built by `scripts/package-windows.ps1`: a `Knot` folder with the GUI editor as
+The [Windows nightly workflow](../.github/workflows/nightly-windows.yml) is an
+independent pipeline with the same triggers and build rules. It runs the full
+test suite on Windows, and only if that passes it packages
+`scripts/package-windows.ps1` (a `Knot` folder with the GUI editor as
 `knot.exe` and the console launcher as `bin\knot.exe`, so `Knot\bin` is the
-folder to put on `PATH`. A failure there leaves the macOS release as published.
+folder to put on `PATH`) and publishes it as its own prerelease, tagged
+`windows-nightly-YYYYMMDD-HHMM`, with its own seven-release retention. A
+manual run can skip the test suite. The two platforms never gate each other.
 
 Each prerelease's notes list the `Release-note:` trailers of the commits since
 the previous nightly, collected by `scripts/release-notes.sh` (unit-checked by

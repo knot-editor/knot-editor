@@ -1,0 +1,173 @@
+name: Nightly Windows
+
+on:
+  schedule:
+    - cron: "0 21 * * *"
+  workflow_dispatch:
+    inputs:
+      skip_ci_wait:
+        description: Build without waiting for CI on the head commit
+        type: boolean
+        default: false
+      skip_tests:
+        description: Release without running the Windows test suite
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nightly-windows
+  cancel-in-progress: false
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  KEEP_NIGHTLIES: 7
+  TAG_PREFIX: windows-nightly-
+
+jobs:
+  decide:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      build: ${{ steps.decide.outputs.build }}
+      version: ${{ steps.decide.outputs.version }}
+      previous: ${{ steps.decide.outputs.previous }}
+    steps:
+      - name: Decide whether to build
+        id: decide
+        env:
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+          MANUAL: ${{ github.event_name == 'workflow_dispatch' }}
+          SKIP_CI_WAIT: ${{ inputs.skip_ci_wait }}
+        run: |
+          set -euo pipefail
+          echo "version=$(date -u +nightly.%Y%m%d.%H%M)" >> "$GITHUB_OUTPUT"
+
+          last_tag="$(gh release list --repo "$REPO" --limit 100 --json tagName,createdAt \
+            --jq "[.[] | select(.tagName | startswith(\"$TAG_PREFIX\"))] | sort_by(.createdAt) | last | .tagName // \"\"")"
+          echo "previous=$last_tag" >> "$GITHUB_OUTPUT"
+
+          if [ "$MANUAL" != true ] && [ -n "$last_tag" ]; then
+            last_sha="$(gh api "repos/$REPO/commits/$last_tag" --jq .sha)"
+            if [ "$last_sha" = "$SHA" ]; then
+              echo "No commits since $last_tag; skipping."
+              echo "build=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          fi
+
+          if [ "$SKIP_CI_WAIT" != true ]; then
+            deadline=$((SECONDS + 3300))
+            while true; do
+              run="$(gh run list --repo "$REPO" --workflow ci.yml --commit "$SHA" --limit 1 \
+                --json status,conclusion --jq '.[0] // {}')"
+              status="$(jq -r '.status // "missing"' <<<"$run")"
+              conclusion="$(jq -r '.conclusion // ""' <<<"$run")"
+              if [ "$status" = completed ]; then
+                if [ "$conclusion" = success ]; then break; fi
+                echo "CI on $SHA concluded '$conclusion'; skipping."
+                echo "build=false" >> "$GITHUB_OUTPUT"
+                exit 0
+              fi
+              if [ "$SECONDS" -ge "$deadline" ]; then
+                echo "CI on $SHA did not finish in time (status: $status); skipping."
+                echo "build=false" >> "$GITHUB_OUTPUT"
+                exit 0
+              fi
+              echo "Waiting for CI on $SHA (status: $status)..."
+              sleep 60
+            done
+          fi
+          echo "build=true" >> "$GITHUB_OUTPUT"
+
+  tests:
+    needs: decide
+    if: needs.decide.outputs.build == 'true' && !inputs.skip_tests
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Select Rust toolchain
+        run: rustc --version
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          save-if: false
+      - uses: taiki-e/install-action@ddbdb3c12fbe943b2930a6348dda5ca57d70454f # v2.90.18
+        with:
+          tool: cargo-nextest
+      - name: Test
+        run: cargo nextest run --locked --workspace --all-targets --profile ci
+      - name: Upload test report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: junit-windows
+          path: target/nextest/ci/junit.xml
+          if-no-files-found: ignore
+
+  release:
+    needs: [decide, tests]
+    if: >-
+      !cancelled() && needs.decide.outputs.build == 'true' &&
+      (needs.tests.result == 'success' || needs.tests.result == 'skipped')
+    runs-on: windows-latest
+    timeout-minutes: 90
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.decide.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          fetch-tags: true
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Select Rust toolchain
+        run: rustc --version
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          save-if: false
+      - name: Package
+        shell: pwsh
+        run: scripts/package-windows.ps1 $env:VERSION
+      - name: Publish prerelease
+        shell: bash
+        env:
+          SHA: ${{ github.sha }}
+          PREVIOUS: ${{ needs.decide.outputs.previous }}
+        run: |
+          set -euo pipefail
+          tag="${TAG_PREFIX}${VERSION#nightly.}"
+          tag="${tag/./-}"
+          notes="$RUNNER_TEMP/release-notes.md"
+          {
+            scripts/release-notes.sh "$SHA" "$PREVIOUS"
+            printf '\nNightly Windows build of %s.\n' "$SHA"
+          } > "$notes"
+          gh release create "$tag" dist/Knot-"$VERSION"-windows-*.zip dist/Knot-"$VERSION"-windows-*.zip.sha256 \
+            --repo "$GITHUB_REPOSITORY" --target "$SHA" --prerelease --latest=false \
+            --title "Knot $VERSION (Windows)" \
+            --notes-file "$notes"
+      - name: Prune old nightlies
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName,createdAt \
+            --jq "[.[] | select(.tagName | startswith(\"$TAG_PREFIX\"))] | sort_by(.createdAt) | reverse | .[$KEEP_NIGHTLIES:] | .[].tagName" |
+            while read -r tag; do
+              gh release delete "$tag" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes
+            done
