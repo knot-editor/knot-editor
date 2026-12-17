@@ -110,34 +110,16 @@ workbench window activated last. Editing commands reach only a row of
 controls; an editor member gets them in checkpoint 5. Until checkpoint 4 no
 native surface opens a modal, so `modal.rs` expects dead code outside tests.
 
-### 3. Modals in native dialog windows 🚧
+### 3. Modals in native dialog windows ✅
 
-Scope decisions: a picker or input requested over a modal rejects
-`OperationInProgress` and the palette does not open; a controls dropdown in
-a modal opens in its dialog. Without `width`, the dialog keeps the panel
-width; only its height follows the content.
-
-Deliverables:
-- The modal from the first checkpoint 2 renders in a `WindowKind::Dialog`
-  window instead of the scrim and panel, sized to its content.
-- The dialog window's keys route through the parent's modal routing; the
-  dialog's close button on Windows and Linux closes the modal.
-- Opening a modal on a window that is not the main window rejects.
-- Closing the parent closes the modal.
-
-Validation: product tests covering open, keys typed in the dialog reaching
-the modal's views, Tab, Escape (dismissable or not, and claimed by Vim),
-`modal.close`, blocking of workbench and global bindings, Quit, the
-main-window check, and the parent closing.
-
-Review gate: none of its own; checkpoint 4's Try: command shows the sheet.
-`just check`.
-
-**Implementation context:** `src/app/product/modal.rs` (the modal layer),
-`src/app/product/key_routing.rs`, and gpui's `WindowKind::Dialog` in
-`gpui_platform_macos` (`beginSheet` on `mainWindow`).
-
-**Model:** Opus: keys cross windows.
+Completed. Behavior is in [commands](../architecture/commands.md#modals); the
+dialog is `ModalWindow` in `src/app/product/modal.rs`. A picker or input
+requested over a modal rejects `OperationInProgress` and the palette does
+not open; a controls dropdown opens in the dialog. Without `width` the
+dialog keeps the panel width, and only its height follows the content.
+Closing a sheet makes the parent key again. The sheet opens in the middle
+of the window until checkpoint 6's gpui fix; the real sheet was checked by
+hand with a temporary command, otherwise only in product tests.
 
 ### 4. `workbench.openModal`
 
