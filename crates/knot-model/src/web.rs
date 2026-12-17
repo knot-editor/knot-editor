@@ -39,14 +39,24 @@ pub const fn page_url() -> &'static str {
 }
 
 /// The content security policy header of a page. A page's own `<meta>` policy
-/// can only tighten it. A page loads `knot:`, `data:`, and `blob:` resources
-/// and runs inline script and style, and `https:` resources when `remote`; it
+/// can only tighten it. A page loads its own resources (`knot:`, or the page
+/// host where the scheme is served over `http:`), `data:`, and `blob:`, and
+/// runs inline script and style, and `https:` resources when `remote`; it
 /// cannot submit forms or change its base address.
 pub const fn content_security_policy(remote: bool) -> &'static str {
-    if remote {
-        "default-src knot: data: blob: https: 'unsafe-inline'; form-action 'none'; base-uri 'none'"
-    } else {
-        "default-src knot: data: blob: 'unsafe-inline'; form-action 'none'; base-uri 'none'"
+    match (cfg!(target_os = "windows"), remote) {
+        (false, false) => {
+            "default-src knot: data: blob: 'unsafe-inline'; form-action 'none'; base-uri 'none'"
+        }
+        (false, true) => {
+            "default-src knot: data: blob: https: 'unsafe-inline'; form-action 'none'; base-uri 'none'"
+        }
+        (true, false) => {
+            "default-src http://knot.page data: blob: 'unsafe-inline'; form-action 'none'; base-uri 'none'"
+        }
+        (true, true) => {
+            "default-src http://knot.page data: blob: https: 'unsafe-inline'; form-action 'none'; base-uri 'none'"
+        }
     }
 }
 
@@ -300,9 +310,14 @@ mod tests {
 
     #[test]
     fn the_policy_allows_local_content_only() {
+        let own = if cfg!(target_os = "windows") {
+            "http://knot.page"
+        } else {
+            "knot:"
+        };
         let policy = content_security_policy(false);
-        assert!(policy.contains("default-src knot: data: blob: 'unsafe-inline'"));
-        assert!(!policy.contains("http"));
+        assert!(policy.contains(&format!("default-src {own} data: blob: 'unsafe-inline'")));
+        assert!(!policy.contains("https:"));
         assert!(policy.contains("form-action 'none'"));
     }
 
@@ -310,7 +325,7 @@ mod tests {
     fn a_remote_page_also_loads_https() {
         let policy = content_security_policy(true);
         assert!(policy.contains("blob: https: 'unsafe-inline'"));
-        assert!(!policy.contains("http:"));
+        assert!(!policy.contains(" http: "));
         assert!(policy.contains("form-action 'none'"));
     }
 }

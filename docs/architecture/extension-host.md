@@ -534,7 +534,9 @@ which finishes the pending read.
 
 A page is served over `knot://page/` with a content security policy header
 built by `knot_model::web`; the page's own `<meta>` can only tighten it. It
-loads `knot:`, `data:`, and `blob:` URLs and inline script and style.
+loads its own URLs (`knot:`, or `http://knot.page` on Windows, where WebView2
+serves custom schemes over `http:`), `data:`, and `blob:` URLs and inline
+script and style.
 `knot://page/assets/<path>` serves the package's `assets/` folder from disk, or
 from the copy `knot-bundled` embeds for a bundled package, and refuses a path
 that leaves the folder. `knot://page/resource/<encodeURIComponent(uri)>` reads
