@@ -165,12 +165,6 @@ impl LayoutView {
         cx.notify();
     }
 
-    /// The height of the layout's content in window pixels; none before the
-    /// first layout.
-    pub(crate) fn natural_height(&self, cx: &App) -> Option<f32> {
-        self.layout.as_ref().map(|layout| layout.natural_height(cx))
-    }
-
     #[cfg(any(test, feature = "test-support"))]
     pub(crate) fn toolbar(&self) -> &[ToolbarButton] {
         &self.toolbar

@@ -169,21 +169,18 @@ impl KnotWindow {
         let viewport = window.viewport_size();
         let margin = MARGIN * zoom;
         let header = design_system::toolbar::HEIGHT * zoom;
-        let natural = modal.view.read(cx).natural_height(cx).unwrap_or(0.);
         let width = (modal.width.unwrap_or(design_system::list::PANEL_WIDTH) * zoom)
             .min(f32::from(viewport.width) - 2. * margin);
-        let height = modal
-            .height
-            .map_or(header + natural, |height| height * zoom)
-            .min(f32::from(viewport.height) - 2. * margin);
+        let max_height = (f32::from(viewport.height) - 2. * margin).max(0.);
         let unavailable = self.layout_unavailable(&modal.view, cx);
         let shown = self.shown_tools(cx);
         let toolbar = LayoutView::header_toolbar(&modal.view, &unavailable, &shown, cx);
         let theme = theme(cx);
-        let panel = div()
+        let mut panel = div()
             .id("modal")
+            .debug_selector(|| "modal".to_owned())
             .w(px(width.max(0.)))
-            .h(px(height.max(0.)))
+            .max_h(px(max_height))
             .flex()
             .flex_col()
             .overflow_hidden()
@@ -208,18 +205,18 @@ impl KnotWindow {
                     .children(toolbar),
             )
             .child(
+                // Without a height the panel takes its content's, and the
+                // content scrolls once the window cannot fit it.
                 div()
                     .id("modal-content")
-                    .flex_1()
                     .min_h_0()
                     .overflow_y_scroll()
-                    .child(
-                        div()
-                            .w_full()
-                            .h(px(natural.max(height - header)))
-                            .child(modal.view.clone()),
-                    ),
+                    .when(modal.height.is_some(), |content| content.flex_1())
+                    .child(modal.view.clone()),
             );
+        if let Some(height) = modal.height {
+            panel = panel.h(px((height * zoom).min(max_height)));
+        }
         Some(
             div()
                 .absolute()

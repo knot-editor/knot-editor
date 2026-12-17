@@ -186,6 +186,22 @@ fn about_opens_a_modal_whose_buttons_tab_and_copy_and_escape_closes_it(cx: &mut 
 }
 
 #[gpui::test]
+fn a_modal_without_a_height_takes_its_rows_of_controls_height(cx: &mut TestAppContext) {
+    let (window, native_window, _, _) = window(cx);
+    open_about(&window, native_window, cx);
+    cx.refresh().unwrap();
+    let mut visual = gpui::VisualTestContext::from_window(native_window, cx);
+    let panel = visual.debug_bounds("modal").unwrap();
+    let header = crate::app::design_system::toolbar::HEIGHT;
+    // The header, three labels, and the buttons.
+    assert!(
+        f32::from(panel.size.height) > 3. * header,
+        "{:?}",
+        panel.size
+    );
+}
+
+#[gpui::test]
 fn the_close_button_runs_modal_close_which_needs_a_modal(cx: &mut TestAppContext) {
     let (window, native_window, _, _) = window(cx);
     let close = super::super::commands::CLOSE_MODAL_COMMAND;
