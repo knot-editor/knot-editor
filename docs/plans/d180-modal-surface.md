@@ -118,11 +118,11 @@ Scope decision: checkpoint 2 first shipped About on an in-window modal (a
 scrim and a panel in `KnotWindow`). About leaves that modal here; checkpoint
 3 moves the modal into a dialog window.
 
-Built for About first: a controls `icon` item (`size` in pixels) with the
-native `knot` icon in its own colors, `selectable` labels that Copy
-copies, and `align: "center"` on a controls row (🚧 review via `Try: Icon
-and Selectable Labels`). In a modal, global bindings and the menus also
-reach the editing commands.
+Built for About first ✅: controls `icon` items with the native `knot`
+icon, `selectable` labels, and `align: "center"` rows (see the
+[UI API](../extension-api/ui.md)); in a modal, global bindings and the
+menus also reach the editing commands
+([commands](../architecture/commands.md)).
 
 **Implementation context:** `src/app/product/about.rs`, `src/app/layout_view.rs`
 (`Sizing::Natural`), window opening in `src/app/product/launch.rs`, and the
