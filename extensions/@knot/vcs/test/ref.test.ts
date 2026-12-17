@@ -29,7 +29,7 @@ async function backend(refs: Record<string, Ref>) {
     repositories: (root) => Object.keys(refs).filter((repository) => root === repository || repository.startsWith(`${root}/`)),
     repositoryOf: (directory) => Object.keys(refs).find((repository) => directory === repository || directory.startsWith(`${repository}/`)) ?? null,
     baseline: () => null,
-    status: (repository) => ({ files: [], groups: [], ref: refs[repository] ?? null }), discard: () => {}, stage: () => {}, unstage: () => {}, commitOptions: () => [], commitMessage: () => null, commit: () => null,
+    status: (repository) => ({ files: [], groups: [], ref: refs[repository] ?? null }), discard: () => {}, stage: () => true, unstage: () => true, commitOptions: () => [], commitMessage: () => null, commit: () => null,
     blame: () => null, hunkActions: () => [],
   });
   await (await vcs.client()).register("one");

@@ -200,7 +200,7 @@ fn stage_file_and_unstage_file_send_the_editors_text_and_follow_the_answer(
     let file = shown.file("file.txt");
     let root = super::fake::uri(shown.root());
 
-    // Nothing is staged yet: unstaging only shows a notice.
+    // Nothing is staged yet: the backend unstages nothing, and says so.
     assert_eq!(
         window.run_command("vcs.unstageFile", cx),
         knot::test_support::CommandOutcome::Completed
@@ -240,6 +240,7 @@ fn stage_file_and_unstage_file_send_the_editors_text_and_follow_the_answer(
     assert_eq!(
         shown.calls(cx),
         [
+            serde_json::json!({ "call": "unstage", "repository": root, "path": file }),
             serde_json::json!({ "call": "stage", "repository": root, "path": file, "text": "a\nB\nc\nd\ne\n" }),
             serde_json::json!({ "call": "unstage", "repository": root, "path": file }),
         ]

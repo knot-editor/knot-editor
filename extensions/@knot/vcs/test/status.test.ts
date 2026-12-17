@@ -40,7 +40,7 @@ async function backend(id: string, answers: Answers) {
       ref: (answers.ref ?? (() => null))(repository),
     }),
    
-    discard: () => {}, stage: () => {}, unstage: () => {},
+    discard: () => {}, stage: () => true, unstage: () => true,
     commitOptions: () => [],
     commitMessage: () => null,
     commit: () => null,
@@ -243,7 +243,7 @@ test("a document outside every root decorates its own repository", async () => {
     baseline: () => null,
     status: () => ({ files: [{ file: `${OUTSIDE}/f.txt`, status: "modified" }], groups: [], ref: null }),
    
-    discard: () => {}, stage: () => {}, unstage: () => {},
+    discard: () => {}, stage: () => true, unstage: () => true,
     commitOptions: () => [],
     commitMessage: () => null,
     commit: () => null,
@@ -365,7 +365,7 @@ test("statusChanged pulls status and leaves the baselines alone", async () => {
     },
     status: () => ({ files: entries, groups: [], ref: null }),
    
-    discard: () => {}, stage: () => {}, unstage: () => {},
+    discard: () => {}, stage: () => true, unstage: () => true,
     commitOptions: () => [],
     commitMessage: () => null,
     commit: () => null,

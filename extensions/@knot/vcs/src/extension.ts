@@ -909,21 +909,19 @@ export async function start(): Promise<Disposable> {
     const follow = [...follows.values()].find((candidate) => candidate.buffer === buffer);
     if (buffer === null || follow === undefined || follow.uri === null || follow.repository === null) commands.unavailable();
     const { backend, root } = follow.repository;
-    const { text } = await buffer.snapshot();
-    // The staged text is the baseline when the backend reports none; an untracked file has neither.
-    if (staging ? text === (follow.staged ?? follow.baseline) : follow.staged === null) {
-      await workbench.showMessage(staging ? "Nothing to stage." : "Nothing to unstage.");
-      return;
-    }
+    // The backend compares with the index itself: the staged text read here may predate a write it just made.
+    let wrote: boolean;
     try {
       const client = await backendContract(backend).client();
-      if (staging) await client.stage({ repository: root, path: follow.uri, text });
-      else await client.unstage({ repository: root, path: follow.uri });
+      wrote = staging
+        ? await client.stage({ repository: root, path: follow.uri, text: (await buffer.snapshot()).text })
+        : await client.unstage({ repository: root, path: follow.uri });
     } catch (error) {
       if (!isGone(error)) throw error;
       drop(backend);
       throw new Error(`The version control backend ${backend} is gone; the file was not ${staging ? "staged" : "unstaged"}.`);
     }
+    if (!wrote) await workbench.showMessage(staging ? "Nothing to stage." : "Nothing to unstage.");
   };
 
   await icons.define("vcs.previousHunk", { lucide: "arrow-up" });

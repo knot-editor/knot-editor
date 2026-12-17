@@ -58,7 +58,7 @@ async function backend(id: string, roots: string[], fake: Fake) {
       return { files: [], groups: groups as never, ref: fake.refs?.[repository] === undefined ? null : { label: fake.refs[repository]! } };
     },
    
-    discard: () => {}, stage: () => {}, unstage: () => {},
+    discard: () => {}, stage: () => true, unstage: () => true,
     commitOptions: () => [
       { id: "amend", label: "Amend" },
       { id: "signoff", label: "Sign-off", tooltip: "Add a Signed-off-by line" },

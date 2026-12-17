@@ -88,7 +88,7 @@ async function backend(id: string, answers: Answers, root = ROOT) {
       await answers.hold;
       return { files: answers.files ?? [], groups: answers.groups as never, ref: { label: answers.ref ?? "main" } };
     },
-    discard: () => {}, stage: () => {}, unstage: () => {},
+    discard: () => {}, stage: () => true, unstage: () => true,
     commitOptions: () => [],
     commitMessage: () => null,
     commit: () => null,

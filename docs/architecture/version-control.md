@@ -290,7 +290,9 @@ backend's action marked with the `stage` or `unstage` role runs),
 `vcs.discardHunk` (Mod+Alt+Z), and `vcs.stageHunk` and `vcs.unstageHunk`
 (Cmd+Y and Cmd+Shift+Y on macOS, Ctrl+Alt+Y and Ctrl+Alt+Shift+Y elsewhere).
 The hunk commands run the backend's hunk action for the hunk at the caret, then
-move the caret to the next hunk.
+move the caret to the next hunk. Stage and Unstage File leave the comparison
+with the index to the backend, which answers whether it wrote: the staged text
+`@knot/vcs` caches lags a write until its baseline fetch lands.
 
 ## Showing changes
 

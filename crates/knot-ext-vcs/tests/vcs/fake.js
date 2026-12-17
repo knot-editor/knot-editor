@@ -31,14 +31,18 @@ await backendContract(ID).serve({
   async stage({ repository, path, text }) {
     calls.push({ call: "stage", repository, path, text });
     const files = stateOf(repository).files;
+    if ((files[path]?.staged ?? files[path]?.text) === text) return false;
     files[path] = { text: files[path]?.text ?? "", staged: text };
     await changed(repository);
+    return true;
   },
   async unstage({ repository, path }) {
     calls.push({ call: "unstage", repository, path });
     const files = stateOf(repository).files;
-    if (files[path] !== undefined) files[path] = { text: files[path].text };
+    if (files[path]?.staged === undefined) return false;
+    files[path] = { text: files[path].text };
     await changed(repository);
+    return true;
   },
   commitOptions: () => [],
   commitMessage: () => null,

@@ -516,6 +516,10 @@ fn the_stage_file_keys_stage_and_unstage_the_focused_file(cx: &mut TestAppContex
     wait_until(cx, |_| {
         cached_changes(directory.path(), "file.txt") == ["-b", "+B", "-d", "+D"]
     });
+    // The keys are skipped while Git is busy staging, which is over once the
+    // gutter shows the staged change.
+    let staged = |line| (line, "bar", "diff.modified.staged".to_owned());
+    wait_until_eq(cx, |cx| bars(&window, cx), vec![staged(1), staged(3)]);
     window.press("secondary-alt-shift-a", cx);
     wait_until(cx, |_| {
         cached_changes(directory.path(), "file.txt").is_empty()

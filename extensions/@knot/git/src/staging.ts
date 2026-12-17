@@ -28,24 +28,39 @@ async function modeOf(repository: string, path: string): Promise<string> {
   return "100644";
 }
 
-/** Replaces the index entry of `path` with `text`, as the clean filters make it. */
-async function writeIndex(repository: string, path: string, text: string) {
+/** The object of the index entry of `path`, or null when the index has none. */
+async function indexed(repository: string, path: string): Promise<string | null> {
+  const output = await git(repository, ["ls-files", "--stage", "--", path]);
+  return (output?.exitCode === 0 ? /^\d{6} ([0-9a-f]+) /.exec(output.stdout)?.[1] : undefined) ?? null;
+}
+
+/**
+ * Replaces the index entry of `path` with `text`, as the clean filters make
+ * it. Resolves false when the entry already held that text.
+ */
+async function writeIndex(repository: string, path: string, text: string): Promise<boolean> {
   const mode = await modeOf(repository, path);
   const hash = await gitLogged(repository, ["hash-object", "-w", "--stdin", "--path", path], text);
   if (hash.exitCode !== 0) throw new Error("git hash-object failed");
-  const entry = `${mode},${hash.stdout.trim()},${path}`;
-  const update = await gitLogged(repository, ["update-index", "--add", "--cacheinfo", entry]);
+  const object = hash.stdout.trim();
+  if (object === (await indexed(repository, path))) return false;
+  const update = await gitLogged(repository, ["update-index", "--add", "--cacheinfo", `${mode},${object},${path}`]);
   if (update.exitCode !== 0) throw new Error("git update-index failed");
   await changed(repository);
+  return true;
 }
 
-/** Writes `text` as the staged text of the file at `path`, as `vcs.stageFile` asks. */
-export const stageFile = (repository: string, path: string, text: string) =>
-  exclusive(repository, "Staging…", async () => {
+/**
+ * Writes `text` as the staged text of the file at `path`, as `vcs.stageFile`
+ * asks. Resolves false when it already was; true also when Git was busy, which
+ * the lock has already said.
+ */
+export const stageFile = async (repository: string, path: string, text: string) =>
+  (await exclusive(repository, "Staging…", async () => {
     const file = relative(repository, path);
     if (file === null) throw new Error(`${path} is not in the repository ${repository}`);
-    await writeIndex(repository, file, text);
-  });
+    return await writeIndex(repository, file, text);
+  })) ?? true;
 
 /** Stages or unstages the hunk at `line` of the buffer's file. */
 const act = (staging: boolean) => async ({ buffer, arguments: given }: CommandContext) => {

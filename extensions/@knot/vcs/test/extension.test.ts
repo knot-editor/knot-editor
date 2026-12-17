@@ -19,7 +19,7 @@ test("a registered backend is listed while it is served and not after it stops",
     repositories: () => [],
     repositoryOf: () => null,
     baseline: () => null,
-    status: () => ({ files: [], groups: [], ref: null }), discard: () => {}, stage: () => {}, unstage: () => {}, commitOptions: () => [], commitMessage: () => null, commit: () => null,
+    status: () => ({ files: [], groups: [], ref: null }), discard: () => {}, stage: () => true, unstage: () => true, commitOptions: () => [], commitMessage: () => null, commit: () => null,
     blame: () => null, hunkActions: () => [],
   });
   const client = await vcs.client();
@@ -32,7 +32,7 @@ test("a registered backend is listed while it is served and not after it stops",
 
 test("a backend that unregisters is not listed", async () => {
   await start();
-  await backendContract("one").serve({ repositories: () => [], repositoryOf: () => null, baseline: () => null, status: () => ({ files: [], groups: [], ref: null }), discard: () => {}, stage: () => {}, unstage: () => {}, commitOptions: () => [], commitMessage: () => null, commit: () => null, blame: () => null, hunkActions: () => [] });
+  await backendContract("one").serve({ repositories: () => [], repositoryOf: () => null, baseline: () => null, status: () => ({ files: [], groups: [], ref: null }), discard: () => {}, stage: () => true, unstage: () => true, commitOptions: () => [], commitMessage: () => null, commit: () => null, blame: () => null, hunkActions: () => [] });
   const client = await vcs.client();
   await client.register("one");
   await client.unregister("one");

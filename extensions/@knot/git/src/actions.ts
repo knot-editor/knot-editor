@@ -57,13 +57,20 @@ export const discard = (repository: string, path: string) =>
     if (paths.length > 0) await restore(repository, paths);
   });
 
-/** Resets the index entry of the file at `path` to HEAD, as `vcs.unstageFile` asks. */
-export const unstageFile = (repository: string, path: string) =>
-  exclusive(repository, "Unstaging…", async () => {
+/**
+ * Resets the index entry of the file at `path` to HEAD, as `vcs.unstageFile`
+ * asks. Resolves false when nothing was staged; true also when Git was busy,
+ * which the lock has already said.
+ */
+export const unstageFile = async (repository: string, path: string) =>
+  (await exclusive(repository, "Unstaging…", async () => {
     const file = relative(repository, path);
     if (file === null) throw new Error(`${path} is not in the repository ${repository}`);
+    const staged = await git(repository, ["diff", "--cached", "--quiet", "--", file]);
+    if (staged?.exitCode === 0) return false;
     await unstage(repository, [file]);
-  });
+    return true;
+  })) ?? true;
 
 async function confirmed(title: string, message: string, confirmLabel: string) {
   return (await workbench.showConfirmation({ title, message, confirmLabel })).kind === "confirmed";

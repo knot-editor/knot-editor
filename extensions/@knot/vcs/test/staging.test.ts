@@ -34,7 +34,7 @@ async function rest() {
 }
 
 /** A backend whose baseline answers can be held, and which records what it was asked to stage and unstage. */
-async function serve(answer: { text: string; staged?: string }) {
+async function serve(answer: { text: string; staged?: string; wrote?: boolean }) {
   const calls: string[] = [];
   let held: Promise<void> | null = null;
   const serving = await backendContract("one").serve({
@@ -48,9 +48,11 @@ async function serve(answer: { text: string; staged?: string }) {
     discard: () => {},
     stage: ({ text }) => {
       calls.push(`stage ${JSON.stringify(text)}`);
+      return answer.wrote ?? true;
     },
     unstage: () => {
       calls.push("unstage");
+      return answer.wrote ?? true;
     },
     commitOptions: () => [],
     commitMessage: () => null,
@@ -120,5 +122,19 @@ for (const [command, name] of [["vcs.stageFile", "Stage File"], ["vcs.unstageFil
 
     await assert.rejects(host.run(command!), /is gone/);
     assert.deepEqual(backend.calls, []);
+  });
+}
+
+for (const [command, name, message] of [
+  ["vcs.stageFile", "Stage File", "Nothing to stage."],
+  ["vcs.unstageFile", "Unstage File", "Nothing to unstage."],
+]) {
+  test(`${name} says so when the backend had nothing to write`, async () => {
+    open("a\nB\n");
+    await serve({ text: "a\nb\n", wrote: false });
+    await rest();
+
+    assert.equal(await host.run(command!), "completed");
+    assert.deepEqual(host.shownMessages().map((shown) => shown.text), [message]);
   });
 }
