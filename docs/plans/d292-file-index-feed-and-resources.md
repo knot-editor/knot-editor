@@ -14,12 +14,14 @@ resource wherever it was invoked: a tab, a tree row, or an editor.
 - **The index is the single source of truth.** Today the explorer watches
   each root with `files.watch` and relists through the index, so a batch can
   arrive before the index applied the same change and the reload shows the
-  old listing. The index instead reports the directories whose entries
-  changed, or a whole-root change, after it applied a batch or scan, and the
-  explorer refreshes from that report.
-- **A public feed.** `files.onIndexChanged(root, listener)` exposes the
-  report to any package, with the same batch shape as `files.watch`: the
-  changed directory URIs, or the root itself for a rescan. A root the index
+  old listing. The index instead passes on each watch batch, unchanged,
+  after it applied it, and the explorer refreshes from that.
+- **A public feed.** `files.onIndexChanged(root, listener)` delivers the
+  index's watch batches, the same URIs `files.watch` would report, including
+  those inside ignored directories, and the root itself after a rescan. No
+  diffing: a batch may name an unchanged entry, such as a file whose content
+  changed. Ignored directories, which the index never scans, list from disk,
+  so the explorer reflects the file system everywhere. A root the index
   cannot watch has no feed and is browsed without live updates, as today.
 - **The explorer's rows, chains, and per-folder compacting stay in
   TypeScript.** Only `syncWatches` moves from `files.watch` to the feed.
@@ -49,20 +51,20 @@ resource wherever it was invoked: a tab, a tree row, or an editor.
 
 ### 1. Index change feed
 
-Deliverables: `FileIndex` subscribers receive, in order, after each applied
-batch or scan, the directories whose stored entries changed, or a whole-root
-change. The application file index exposes a subscription per root lease.
+Deliverables: `FileIndex` subscribers receive each watch batch, unchanged,
+after the index applied it, in order, and the root after a rescan. The
+application file index exposes a subscription per root lease.
 
-Validation: model tests: an added, removed, or reclassified entry names its
-directory; a new directory's contents are covered by naming the directory; a
-rescan reports the whole root; an unchanged relisting reports nothing;
-subscribers see batches in apply order.
+Validation: model tests: a subscriber receives a batch only after a listing
+reflects it; a change inside an ignored directory is delivered; a rescan
+delivers the root; subscribers see batches in apply order.
 
 Review gate: review the feed API; `just check`.
 
-**Implementation context:** `crates/knot-model/src/files/index.rs`: collect
-changed directory paths in `refresh` and `scan_again`, report from `apply`
-and `scan` while the `updating` lock is held, so order follows application.
+**Implementation context:** `crates/knot-model/src/files/index.rs`: deliver
+from `apply` and `scan` while the `updating` lock is held, so order follows
+application. Check that the index's root watch reports changes inside
+ignored directories, and ask for them if not.
 Subscribers are plain callbacks kept in `State`, mirroring the watch
 registry's subscription guard in `crates/knot-model/src/watch.rs`. Expose it
 through `src/app/file_index.rs` (`ApplicationFileIndex`).
@@ -75,7 +77,7 @@ Deliverables: the public `files.onIndexChanged`, disposed with its lifecycle;
 the explorer's `syncWatches` subscribes to it instead of `files.watch`.
 
 Validation: product tests: a file created on disk is listed by `files.list`
-when its batch arrives; a closed lifecycle drops its subscription; a root the
+when its batch arrives, including inside an ignored directory; a closed lifecycle drops its subscription; a root the
 index cannot watch rejects as `files.watch` does. Explorer package tests:
 batches reload the loaded folders they name and the rows above a changed
 chain.
