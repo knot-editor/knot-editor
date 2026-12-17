@@ -13,7 +13,7 @@ Every item has the same shape:
 - **Description** says what is missing today and when it becomes worth doing,
   then what to build.
 
-The next unused ID is **D291**, and for bugs **B005**; take it for a new item and bump this line.
+The next unused ID is **D295**, and for bugs **B005**; take it for a new item and bump this line.
 
 Each section is ordered so that an item comes after the items it depends on,
 wherever the sections allow it. Items with no dependencies are ordered by
@@ -156,6 +156,14 @@ hold the analyses that support some items.
     surrounding code. Prototype a pane beside or under its rows that shows the
     highlighted match in its file, as JetBrains' Find in Files does, and
     decide whether it reads well in Knot's popup before building it properly.
+
+- **D294 — Streaming text search**
+  - Depends on: none
+  - Description: `files.searchText` answers once, after the whole search, so
+    a results tab searching up to 10,000 lines shows nothing until the tree
+    is read. Stream results in batches as the search finds them, decide how
+    batches keep the tab's path order, and fill the results tab and the Find
+    in Files popup as they arrive.
 
 - **D124 — Workspace trust** 🚧
   - Depends on: none
