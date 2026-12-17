@@ -1,6 +1,6 @@
 # D292 — Explorer on the file index, and resource commands
 
-Status: 🚧 approved, not started. Roadmap item [D292](../roadmap.md).
+Status: 🚧 in progress. Roadmap item [D292](../roadmap.md).
 
 ## Goal
 
@@ -52,27 +52,13 @@ resource wherever it was invoked: a tab, a tree row, or an editor.
 
 ## Checkpoints
 
-### 1. Index change feed 🚧
+### 1. Index change feed ✅
 
-Deliverables: `FileIndex` subscribers receive each watch batch, unchanged,
-after the index applied it, in order, and the root after a rescan. The
-application file index exposes a subscription per root lease.
-
-Validation: model tests: a subscriber receives a batch only after a listing
-reflects it; a change inside an ignored directory is delivered; a rescan
-delivers the root; subscribers see batches in apply order.
-
-Review gate: review the feed API; `just check`.
-
-**Implementation context:** `crates/knot-model/src/files/index.rs`: deliver
-from `apply` and `scan` while the `updating` lock is held, so order follows
-application. Check that the index's root watch reports changes inside
-ignored directories, and ask for them if not.
-Subscribers are plain callbacks kept in `State`, mirroring the watch
-registry's subscription guard in `crates/knot-model/src/watch.rs`. Expose it
-through `src/app/file_index.rs` (`ApplicationFileIndex`).
-
-**Model:** Sonnet.
+`FileIndex::subscribe` delivers each applied batch unchanged, in apply order,
+and the root after a scan, including changes inside ignored directories; the
+application reaches it through `ApplicationFileIndex::covering`. The guard
+does not keep the index alive. A change Knot applies itself is delivered
+again when the watch reports it.
 
 ### 2. `files.onIndexChanged` and the explorer on it
 
