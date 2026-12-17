@@ -598,7 +598,8 @@ impl TestEditor {
             let tab = index.map_or(pane.active_tab_id(), |index| pane.tabs()[index].id());
             let (pane, tab) = (pane.id(), tab);
             let target = window.capture_tab_target(pane, tab, cx).unwrap();
-            KnotWindow::menu_groups(location, &target, cx)
+            window
+                .menu_groups(location, &target, cx)
                 .into_iter()
                 .map(|group| group.into_iter().map(|entry| entry.title).collect())
                 .collect()

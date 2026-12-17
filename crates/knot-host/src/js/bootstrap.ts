@@ -2072,7 +2072,7 @@ export async function createDecorationSource() {
   });
 }
 
-const MENU_LOCATIONS = ["tab", "content", "menubar.file", "menubar.edit", "menubar.view", "menubar.go"];
+const MENU_LOCATIONS = ["tab", "content", "resource", "menubar.file", "menubar.edit", "menubar.view", "menubar.go"];
 export async function addMenuItem(location: unknown, item: unknown) {
   if (typeof location !== "string" || !MENU_LOCATIONS.includes(location)) throw new TypeError(`unknown menu location: ${String(location)}`);
   const value = record(item, "menu item must be an object");
@@ -2082,8 +2082,9 @@ export async function addMenuItem(location: unknown, item: unknown) {
   if (!Number.isSafeInteger(order)) throw new TypeError("menu item order must be an integer");
   const view = optionalText(value.view);
   const context = optionalText(value.context);
-  if (location.startsWith("menubar.") && (view != null || context != null)) {
-    throw new TypeError("menu bar items take no view or context");
+  const when = textList(value.when, "menu item when terms must be text");
+  if (location.startsWith("menubar.") && (view != null || context != null || when.length > 0)) {
+    throw new TypeError("menu bar items take no view, context, or when");
   }
   if (context != null && view == null) throw new TypeError("a menu item context needs a view");
   const registration = await request("addMenuItem", location, {
@@ -2093,6 +2094,7 @@ export async function addMenuItem(location: unknown, item: unknown) {
     order,
     view,
     context,
+    when,
   });
   const owned = ownership(() => {}, () => request("removeMenuItem", registration));
   return disposableHandle(owned);

@@ -1,6 +1,6 @@
 //! The resource a command acts on, which native and JavaScript commands see
-//! alike from a tree row, a tab, and a focused editor, and which `resource:`
-//! conditions gate.
+//! alike from a tree row, a tab, and a focused editor, which `resource:`
+//! conditions gate, and the `resource` menu of rows and tabs.
 use super::*;
 use crate::app::tree_view::TreeView;
 use crate::test_support::settle;
@@ -9,7 +9,7 @@ use knot_protocol::{ExtensionKey, TreeAction};
 const FILE: &str = "mem://product/notes.txt";
 
 const SOURCE: &str = r#"
-import { commands, keymaps, workbench } from "knot";
+import { commands, keymaps, menus, workbench } from "knot";
 await workbench.registerView({
   id: "example.resources",
   title: "Resources",
@@ -30,7 +30,12 @@ await commands.register("test.resource", async ({ resource }) => {
 });
 await commands.register("test.folder-only", async ({ resource }) => {
   await workbench.writeClipboardText(`only ${resource.uri}`);
-}, { when: ["resource:folder"] });
+}, { title: "Folder Only", when: ["resource:folder"] });
+await commands.register("test.in-folder", async () => {}, { title: "In Folder" });
+await menus.add("resource", { command: "test.in-folder", when: ["!resource:file"], group: "1" });
+await menus.add("resource", { command: "file.copy-path", group: "2", order: 0 });
+await menus.add("resource", { command: "file.copy-name", group: "2", order: 1 });
+await menus.add("resource", { command: "test.folder-only", group: "2", order: 2 });
 keymaps.bind("f5", "test.resource");
 keymaps.bind("f6", "file.copy-name");
 keymaps.bind("f7", "test.folder-only");
@@ -109,6 +114,29 @@ impl Fixture {
         cx.refresh().unwrap();
         cx.simulate_keystrokes(self.native_window, keys);
         crate::app::product::driver::settle_window(&self.window, cx);
+    }
+
+    fn right_click(&self, index: usize, cx: &mut TestAppContext) {
+        settle(cx);
+        cx.refresh().unwrap();
+        let mut window_cx = VisualTestContext::from_window(self.native_window, cx);
+        let row = window_cx
+            .debug_bounds(
+                [
+                    "extension-tree-row-0",
+                    "extension-tree-row-1",
+                    "extension-tree-row-2",
+                ][index],
+            )
+            .expect("the row is laid out")
+            .center();
+        window_cx.simulate_mouse_down(row, MouseButton::Right, Modifiers::default());
+        window_cx.simulate_mouse_up(row, MouseButton::Right, Modifiers::default());
+        settle(cx);
+    }
+
+    fn menu(&self, cx: &TestAppContext) -> Vec<String> {
+        cx.read(|cx| self.tree.read(cx).context_menu_rows_for_test(cx))
     }
 
     fn selected(&self, cx: &TestAppContext) -> Option<String> {
@@ -249,4 +277,60 @@ fn resource_conditions_gate_commands_and_their_keys_on_a_row(cx: &mut TestAppCon
 
     fixture.press("down", cx);
     fixture.expect("f7", "only mem://product/src", cx);
+}
+
+#[gpui::test]
+fn a_row_menu_ends_with_the_resource_items_for_its_kind(cx: &mut TestAppContext) {
+    let fixture = Fixture::start(cx);
+    // A row without actions opens a menu for its resource; a file shows no
+    // folder items, and a command unavailable on it is disabled.
+    fixture.right_click(0, cx);
+    assert_eq!(
+        fixture.menu(cx),
+        ["Copy Path", "Copy File Name", "(Folder Only)"]
+    );
+    fixture.press("down down enter", cx);
+    wait_for_api_condition(cx, |cx| {
+        cx.read_from_clipboard()
+            .is_some_and(|item| item.text().as_deref() == Some("notes.txt"))
+    });
+
+    fixture.right_click(1, cx);
+    let folder = [
+        "In Folder",
+        "-",
+        "Copy Path",
+        "Copy File Name",
+        "Folder Only",
+    ];
+    assert_eq!(fixture.menu(cx), folder);
+    fixture.press("escape", cx);
+
+    // Shift+F10 opens the same menu, and a row without a resource has none.
+    fixture.press("shift-f10", cx);
+    assert_eq!(fixture.menu(cx), folder);
+    fixture.press("escape down", cx);
+    fixture.press("shift-f10", cx);
+    assert!(fixture.menu(cx).is_empty());
+}
+
+#[gpui::test]
+fn a_file_tab_menu_shows_the_items_of_a_file_row(cx: &mut TestAppContext) {
+    let fixture = Fixture::start(cx);
+    let titles = cx
+        .update_window(fixture.native_window, |_, _, cx| {
+            fixture.window.update(cx, |window, cx| {
+                let workbench = window.workbench.read(cx);
+                let pane = workbench.pane(workbench.center_pane().unwrap()).unwrap();
+                let (pane, tab) = (pane.id(), pane.active_tab().id());
+                let target = window.capture_tab_target(pane, tab, cx).unwrap();
+                window
+                    .menu_groups(crate::app::menus::MenuLocation::Tab, &target, cx)
+                    .into_iter()
+                    .map(|group| group.into_iter().map(|entry| entry.title).collect())
+                    .collect::<Vec<Vec<String>>>()
+            })
+        })
+        .unwrap();
+    assert_eq!(titles, [["Copy Path", "Copy File Name", "Folder Only"]]);
 }

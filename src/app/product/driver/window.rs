@@ -284,7 +284,8 @@ impl TestWindow {
                     (id, pane.tabs()[index].id())
                 };
                 let target = window.capture_tab_target(pane, tab, cx).unwrap();
-                KnotWindow::menu_groups(crate::app::menus::MenuLocation::Tab, &target, cx)
+                window
+                    .menu_groups(crate::app::menus::MenuLocation::Tab, &target, cx)
                     .into_iter()
                     .map(|group| group.into_iter().map(|entry| entry.title).collect())
                     .collect()
@@ -1668,6 +1669,35 @@ impl TestTree {
                 .update(cx, |window, cx| window.focus_view(&handle, cx));
         });
         cx.refresh().unwrap();
+        settle(cx);
+    }
+
+    /// Open the context menu of `row`, as a right-click would, and return
+    /// its rows, `(title)` for a disabled one and `-` for a separator.
+    pub fn context_menu(&self, row: &str, cx: &mut TestAppContext) -> Vec<String> {
+        self.focus(cx);
+        let native_window = self.native_window.expect("a native window");
+        cx.update_window(native_window, |_, window, cx| {
+            self.tree.update(cx, |tree, cx| {
+                tree.open_context_menu(row, gpui::Point::default(), window, cx)
+            })
+        })
+        .unwrap();
+        settle(cx);
+        cx.read(|cx| self.tree.read(cx).context_menu_rows_for_test(cx))
+    }
+
+    /// Run the item titled `title` of the open context menu.
+    pub fn choose_in_context_menu(&self, title: &str, cx: &mut TestAppContext) {
+        in_window(self.native_window, cx, |cx| {
+            let choose = self
+                .tree
+                .read(cx)
+                .context_menu_for_test()
+                .expect("a menu is open")
+                .chooser_for_test(title);
+            choose(cx);
+        });
         settle(cx);
     }
 

@@ -850,9 +850,13 @@ fn file_commands_act_on_the_selected_row_of_a_focused_tree(cx: &mut TestAppConte
 }
 
 #[gpui::test]
-fn file_commands_take_a_uri_argument_and_row_menu_actions_pass_theirs(cx: &mut TestAppContext) {
+fn file_commands_take_a_uri_argument_and_act_on_a_row_from_its_menu(cx: &mut TestAppContext) {
     let directory = fixture();
-    let explorer = Explorer::start(&[&directory.path().join("app")], cx);
+    let explorer = Explorer::over(
+        TestProduct::launch_windowed(only(&["@knot/explorer", "@knot/chrome"]), cx),
+        &[&directory.path().join("app")],
+        cx,
+    );
     explorer.wait_for_labels(&["app", "docs", "src", "README.md"], cx);
     let readme = directory.path().join("app/README.md");
 
@@ -864,8 +868,28 @@ fn file_commands_take_a_uri_argument_and_row_menu_actions_pass_theirs(cx: &mut T
     );
     assert_eq!(clipboard(cx), Some("README.md".to_owned()));
 
+    // A file row's menu has the file items, a folder's the folder items, and
+    // neither reveals in the explorer it is in.
+    let has = |menu: &[String], title: &str| menu.iter().any(|row| row == title);
+    let readme_row = explorer.tree.row_id("README.md", cx).unwrap();
+    let menu = explorer.tree.context_menu(&readme_row, cx);
+    assert!(
+        has(&menu, "Copy File Name") && has(&menu, "Rename…"),
+        "{menu:?}"
+    );
+    assert!(
+        !has(&menu, "Open in Terminal") && !has(&menu, "Reveal in Explorer"),
+        "{menu:?}"
+    );
+    explorer.window.press("escape", cx);
+
     let docs = explorer.tree.row_id("docs", cx).unwrap();
-    explorer.tree.invoke(&docs, "file.copy-path", cx);
+    let menu = explorer.tree.context_menu(&docs, cx);
+    assert!(
+        has(&menu, "Open in Terminal") && has(&menu, "New File…"),
+        "{menu:?}"
+    );
+    explorer.tree.choose_in_context_menu("Copy Path", cx);
     wait_until(cx, |cx| {
         clipboard(cx) == Some(platform_path(&directory.path().join("app/docs")))
     });

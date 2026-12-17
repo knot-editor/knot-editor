@@ -1,5 +1,5 @@
 // The explorer's rows: identities, ordering, and the tree items of a folder.
-import { homeUri, platform } from "knot";
+import { homeUri } from "knot";
 import type { FileEntry, TreeAction, TreeItem, WorkspaceRoot } from "knot";
 import type { Lister } from "./chains.js";
 import { followChain, type Chain, type ChainEntry } from "../../../lib/tree/src/compact.js";
@@ -24,21 +24,11 @@ export const DROP = "explorer.drop";
 export const SPLIT_CHAIN = "explorer.split-chain";
 export const JOIN_CHAIN = "explorer.join-chain";
 
-// The native commands on a file's path and location.
-const FILE_COPY_PATH = "file.copy-path";
-const FILE_COPY_RELATIVE_PATH = "file.copy-relative-path";
-const FILE_COPY_NAME = "file.copy-name";
-const FILE_REVEAL = "file.reveal";
-const TERMINAL_HERE = "terminal.new-here";
-
-/** The name of the platform's file manager action. */
-export const REVEAL_LABEL =
-  platform === "macos" ? "Reveal in Finder" : platform === "windows" ? "Reveal in File Explorer" : "Reveal in File Manager";
-
-/** What a row's context menu offers: new items in a folder, clipboard and
- * rename and delete for anything but a root, copied paths, and, on a joined
- * row, splitting its chain (or, on the top of a split chain, joining it). */
-function menuActions(id: string, uri: string, folder: boolean, root: boolean, chain: ChainChange | null = null): TreeAction[] {
+/** What a row's context menu offers before the resource items: new items in
+ * a folder, clipboard and rename and delete for anything but a root, and, on
+ * a joined row, splitting its chain (or, on the top of a split chain, joining
+ * it). */
+function menuActions(id: string, folder: boolean, root: boolean, chain: ChainChange | null = null): TreeAction[] {
   const action = (
     group: string,
     label: string,
@@ -51,11 +41,8 @@ function menuActions(id: string, uri: string, folder: boolean, root: boolean, ch
     menuOnly: true,
     group,
   });
-  const file = (group: string, label: string, command: string) => action(group, label, command, { uri });
   return [
     ...(folder ? [action("1_new", "New File…", NEW_FILE), action("1_new", "New Folder…", NEW_FOLDER)] : []),
-    file("2_reveal", REVEAL_LABEL, FILE_REVEAL),
-    ...(folder ? [file("2_reveal", "Open in Terminal", TERMINAL_HERE)] : []),
     ...(chain === null
       ? []
       : [
@@ -66,9 +53,6 @@ function menuActions(id: string, uri: string, folder: boolean, root: boolean, ch
         ]),
     ...(root ? [] : [action("3_clipboard", "Cut", CUT), action("3_clipboard", "Copy", COPY)]),
     action("3_clipboard", "Paste", PASTE),
-    file("4_paths", "Copy Path", FILE_COPY_PATH),
-    file("4_paths", "Copy Relative Path", FILE_COPY_RELATIVE_PATH),
-    file("4_paths", "Copy File Name", FILE_COPY_NAME),
     ...(root ? [] : [action("5_modify", "Rename…", RENAME), action("5_modify", "Delete…", DELETE)]),
   ];
 }
@@ -109,7 +93,6 @@ export function entryItem(root: string, entry: FileEntry, chain: Chain | null = 
     id,
     actions: menuActions(
       id,
-      uri,
       directory,
       false,
       chain !== null
@@ -135,7 +118,7 @@ export function rootItem(root: WorkspaceRoot): TreeItem {
   const id = rowId(root.id, root.uri);
   return {
     id,
-    actions: menuActions(id, root.uri, true, true),
+    actions: menuActions(id, true, true),
     label: name === "" ? root.uri : name,
     description: parentPath(root.uri, homeUri),
     tooltip: displayPath(root.uri),

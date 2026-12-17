@@ -42,9 +42,10 @@ async function open(context: CommandContext, location: string) {
 }
 
 /** Opens a terminal in the Terminal tool window, starting in the local
- * directory named by the command's `uri` argument. */
-async function openHere({ arguments: args }: CommandContext) {
-  const uri = typeof args === "object" && args !== null && !Array.isArray(args) ? (args as { uri?: unknown }).uri : null;
+ * directory named by the command's `uri` argument, else its resource. */
+async function openHere({ arguments: args, resource }: CommandContext) {
+  const named = typeof args === "object" && args !== null && !Array.isArray(args) ? (args as { uri?: unknown }).uri : undefined;
+  const uri = named ?? resource?.uri;
   if (typeof uri !== "string" || !uri.startsWith("file:") || (await files.stat(uri))?.kind !== "directory") {
     commands.unavailable();
   }
@@ -71,7 +72,7 @@ export async function registerTerminal() {
   });
   await commands.register(NEW_TERMINAL_HERE, openHere, {
     icon: "terminal",
-    title: "New Terminal Here",
+    title: "Open in Terminal",
     description: "Open a terminal in a folder.",
     palette: false,
   });

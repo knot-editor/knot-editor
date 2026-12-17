@@ -27,6 +27,7 @@ fn add(command: &str, group: &str, view: Option<&str>, cx: &mut TestAppContext) 
                     order: 0,
                     view: view.map(Into::into),
                     context: None,
+                    when: Default::default(),
                 },
             )
             .unwrap();
@@ -184,7 +185,8 @@ fn items_show_only_on_the_surfaces_they_are_scoped_to(cx: &mut TestAppContext) {
                     (pane.id(), pane.tabs()[index].id())
                 };
                 let target = window.capture_tab_target(pane, tab, cx).unwrap();
-                KnotWindow::menu_groups(MenuLocation::Tab, &target, cx)
+                window
+                    .menu_groups(MenuLocation::Tab, &target, cx)
                     .into_iter()
                     .map(|group| {
                         group
@@ -241,6 +243,7 @@ fn add_content(command: &str, view: &str, cx: &mut TestAppContext) {
                     order: 0,
                     view: Some(view.into()),
                     context: None,
+                    when: Default::default(),
                 },
             )
             .unwrap();

@@ -15,6 +15,7 @@ fn item(command: &str) -> MenuItem {
         order: 0,
         view: None,
         context: None,
+        when: Condition::default(),
     }
 }
 
@@ -26,11 +27,14 @@ fn titles(groups: &[Vec<MenuEntry>]) -> Vec<Vec<&str>> {
 }
 
 fn show(registry: &MenuRegistry, view: Option<&str>, contexts: &[&str]) -> Vec<Vec<MenuEntry>> {
-    registry.groups(MenuLocation::Tab, MenuScope { view, contexts }, |command| {
-        CommandLabel {
-            title: command.to_uppercase(),
-            icon: (command == "iconic").then(|| "copy".to_owned()),
-        }
+    let scope = MenuScope {
+        view,
+        contexts,
+        condition: None,
+    };
+    registry.groups(MenuLocation::Tab, scope, |command| CommandLabel {
+        title: command.to_uppercase(),
+        icon: (command == "iconic").then(|| "copy".to_owned()),
     })
 }
 
@@ -41,6 +45,11 @@ fn locations_are_a_fixed_set() {
         MenuLocation::parse("menubar.go"),
         Some(MenuLocation::MenubarGo)
     );
+    assert_eq!(
+        MenuLocation::parse("resource"),
+        Some(MenuLocation::Resource)
+    );
+    assert!(!MenuLocation::Resource.is_menubar());
     assert_eq!(MenuLocation::parse("menubar.help"), None);
     assert_eq!(MenuLocation::parse("Tab"), None);
 }
@@ -202,6 +211,17 @@ fn invalid_items_are_rejected() {
             ),
             Err(MenuError::MenubarScope)
         );
+        assert_eq!(
+            add(
+                &mut registry,
+                location,
+                MenuItem {
+                    when: Condition::parse(&["resource:file"]).unwrap(),
+                    ..item("a")
+                }
+            ),
+            Err(MenuError::MenubarScope)
+        );
     }
     assert_eq!(
         add(
@@ -215,4 +235,56 @@ fn invalid_items_are_rejected() {
         Err(MenuError::Context)
     );
     assert!(add(&mut registry, MenuLocation::MenubarEdit, item("a")).is_ok());
+}
+
+#[test]
+fn an_item_shows_only_where_its_condition_holds() {
+    use knot_protocol::CommandResourceKind;
+    let mut registry = MenuRegistry::default();
+    for (command, terms) in [
+        ("any", &[][..]),
+        ("file", &["resource:file"][..]),
+        ("folder", &["!resource:file", "!view:builtin.explorer"][..]),
+    ] {
+        let item = MenuItem {
+            when: Condition::parse(terms).unwrap(),
+            ..item(command)
+        };
+        registry
+            .add(owner(1), MenuLocation::Resource, item)
+            .unwrap();
+    }
+    let show = |condition: Option<&ContextScope>| {
+        let scope = MenuScope {
+            condition,
+            ..MenuScope::default()
+        };
+        registry
+            .entries(MenuLocation::Resource, scope, |command| CommandLabel {
+                title: command.to_owned(),
+                icon: None,
+            })
+            .into_iter()
+            .map(|(_, entry)| entry.title)
+            .collect::<Vec<_>>()
+    };
+    let mut context = ContextScope {
+        resource: Some(CommandResourceKind::File),
+        ..ContextScope::default()
+    };
+    assert_eq!(show(Some(&context)), ["any", "file"]);
+    context.resource = Some(CommandResourceKind::Root);
+    assert_eq!(show(Some(&context)), ["any", "folder"]);
+    context.view = Some("builtin.explorer".into());
+    assert_eq!(show(Some(&context)), ["any"]);
+    // Without a scope to evaluate them against, conditions do not hold.
+    assert_eq!(show(None), ["any"]);
+}
+
+#[test]
+fn a_malformed_condition_does_not_deserialize() {
+    let parse = |value: serde_json::Value| serde_json::from_value::<MenuItem>(value);
+    let item = parse(serde_json::json!({ "command": "a", "when": ["resource:file"] })).unwrap();
+    assert!(!item.when.is_empty());
+    assert!(parse(serde_json::json!({ "command": "a", "when": ["resource:tab"] })).is_err());
 }

@@ -247,8 +247,7 @@ different arguments.
 
 ```js
 await menus.add("tab", {
-  command: "my.copy-title",
-  title: "Copy Title", // defaults to the command's title
+  command: "my.copy-title", // the item shows the command's title
   group: "3_copy", // groups sort alphabetically, with a separator between them
   order: 0, // within a group; then by title
   view: "editor", // optional: only on editor tabs
@@ -257,15 +256,25 @@ await menus.add("tab", {
 
 The `location` is `"tab"` (the right-click menu of a tab header, in the center
 or a dock), `"content"` (the right-click and Shift+F10 menu inside an editor or terminal),
-or a menu bar menu (`"menubar.file"`,
+`"resource"` (after a tab's or tree row's own items, when it stands for a file
+or folder), or a menu bar menu (`"menubar.file"`,
 `"menubar.edit"`, `"menubar.view"`, `"menubar.go"`); any other name is a
 `TypeError`. `view` (`"editor"`, `"terminal"`, or a contributed view ID) and
 `context` (an editor key context, with `view`) show an item only on matching
-surfaces, as for keybindings; menu bar locations reject both. Ungrouped items
+surfaces, as for keybindings, and `when` (condition terms, as a command's) only
+where its terms hold; menu bar locations reject all three. Ungrouped items
 come last, and registration order never affects a menu.
+
+A `resource` item's command acts on `context.resource`, so one item serves
+every tab and tree. `when` picks the kinds it applies to:
+
+```js
+await menus.add("resource", { command: "terminal.new-here", when: ["!resource:file"] });
+```
 
 A menu runs its command on the surface that was clicked, without focusing it
 or changing the active tab, so a command reads `context.editor` and
-`context.buffer` rather than the window's active file. A command that does not
-apply returns `commands.unavailable()` and the click does nothing; menus have
-no disabled state. Bundled `@knot/chrome` fills the tab and content menus this way.
+`context.buffer` rather than the window's active file. An item whose command's
+condition is false shows disabled; a command that does not apply otherwise
+returns `commands.unavailable()` and the click does nothing. Bundled
+`@knot/chrome` fills the tab, content, and resource menus this way.

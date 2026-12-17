@@ -328,12 +328,15 @@ Packages fill context menus through `menus.add`; the registry in
 `knot_model::menus` and the application global in `src/app/menus.rs` hold
 items per lifecycle, and teardown removes them. Items sort by group, order,
 then title, and an item scoped to a view kind or key context shows only where
-the surface has it, by the keymap's scope rule. A menu opens through the shared
+the surface has it, by the keymap's scope rule; an item's `when` shows it only
+where its condition holds. A menu opens through the shared
 `src/app/popup_menu.rs`, and the window paints an item disabled when its
 command's condition is false in the clicked surface's scope, and runs its
 commands against a target captured for the clicked tab (`capture_tab_target`), not the focused one, so
 focus and the active tab stay. The `tab` location opens on a tab header and
-`content` inside an editor or terminal, from the pane's content area;
+`content` inside an editor or terminal, from the pane's content area; the
+`resource` items follow a tab's or a tree row's own items when it has a
+resource, and run with that resource;
 `workbench.show-context-menu` (Shift+F10) opens the focused tree row's menu or
 the editor's `content` menu below the caret, and `workbench.show-tool-options`
 (Alt+Shift+F10) opens the focused tool window's options menu (⋮) below its
@@ -368,8 +371,9 @@ are native commands in `src/app/product/commands.rs`. Each takes an optional
 `{ uri }` argument; without one it acts on the target's resource, and is
 unavailable when there is none. The relative path is below
 the window root that contains the file, falling back to the full path, and Reveal
-has the platform's label (Reveal in Finder on macOS). Packages list them in their
-own menus (the explorer, the changes view, and tabs), so none depends on another.
+has the platform's label (Reveal in Finder on macOS). `@knot/chrome` lists them,
+with Open in Terminal for folders, in the `resource` menu, so every tab and
+tree offers them without depending on another package.
 
 ## Extension execution
 

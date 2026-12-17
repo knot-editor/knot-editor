@@ -155,26 +155,68 @@ impl KnotWindow {
             .collect()
     }
 
-    /// The groups of a menu at `location` for the surface `target` captured.
+    /// The groups of a menu at `location` for the surface `target` captured,
+    /// followed on a tab by the `resource` items for its resource.
     pub(crate) fn menu_groups(
+        &self,
         location: MenuLocation,
         target: &ProductCommandTarget,
         cx: &App,
     ) -> Vec<Vec<MenuEntry>> {
         let (view, contexts) = Self::target_scope(target, cx);
         let contexts = contexts.iter().map(String::as_str).collect::<Vec<_>>();
+        let condition = Self::context_scope(target, self.key_contexts().clone(), cx);
+        let scope = MenuScope {
+            view: view.as_deref(),
+            contexts: &contexts,
+            condition: Some(&condition),
+        };
+        let mut groups = Self::location_groups(location, scope, cx);
+        if location == MenuLocation::Tab && target.resource.is_some() {
+            groups.extend(Self::location_groups(MenuLocation::Resource, scope, cx));
+        }
+        groups
+    }
+
+    /// The groups of the items at `location` that apply in `scope`.
+    fn location_groups(
+        location: MenuLocation,
+        scope: MenuScope<'_>,
+        cx: &App,
+    ) -> Vec<Vec<MenuEntry>> {
         let Some(menus) = cx.try_global::<ApplicationMenus>() else {
             return Vec::new();
         };
         let labels = Self::command_labels(cx);
-        menus.0.groups(
-            location,
+        menus
+            .0
+            .groups(location, scope, |command| command_label(&labels, command))
+    }
+
+    /// The `resource` items of a tree row of a view of kind `view` that
+    /// stands for `row`, and the commands among them unavailable on it.
+    pub(crate) fn row_menu_groups(
+        &self,
+        view: &str,
+        row: knot_protocol::TreeResource,
+        cx: &App,
+    ) -> (Vec<Vec<MenuEntry>>, std::collections::BTreeSet<String>) {
+        let resource = knot_model::commands::resource::command_resource(
+            &row.uri,
+            row.kind,
+            &self.workspace_roots(),
+        );
+        let condition = self.view_scope(view, resource.map(|resource| resource.kind), cx);
+        let groups = Self::location_groups(
+            MenuLocation::Resource,
             MenuScope {
-                view: view.as_deref(),
-                contexts: &contexts,
+                view: Some(view),
+                contexts: &[],
+                condition: Some(&condition),
             },
-            |command| command_label(&labels, command),
-        )
+            cx,
+        );
+        (groups, Self::unavailable_commands(&condition, cx))
     }
 
     /// Open the menu of tab `tab` at `position`. It takes focus, which returns
@@ -228,7 +270,7 @@ impl KnotWindow {
         let Some(target) = self.capture_tab_target(pane, tab, cx) else {
             return;
         };
-        let groups = Self::menu_groups(location, &target, cx);
+        let groups = self.menu_groups(location, &target, cx);
         if groups.is_empty() {
             return;
         }

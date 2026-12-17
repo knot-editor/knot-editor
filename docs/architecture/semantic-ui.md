@@ -421,10 +421,12 @@ that direction that has a row to select, and the tree it leaves selects
 nothing.
 
 A row's actions also form its context menu, a [native context
-menu](commands.md#keymaps) that the tree owns. Right-clicking a row selects it and opens the menu there;
+menu](commands.md#context-menus) that the tree owns, followed, for a row with a
+`resource`, by the `resource` menu items whose conditions hold for that
+resource's kind. Right-clicking a row selects it and opens the menu there;
 `workbench.show-context-menu` (Shift+F10) opens it below the selected row, needs a
 window, and is unavailable outside a focused extension tree or for a row
-without actions. Items emit the same captured-window command event as the
+whose menu would be empty. Items emit the same captured-window command event as the
 row's controls. The menu takes focus, tells the window, which gives it the `Popup` focus layer,
 receives the keys the keymap leaves, closes when dismissed or when it loses
 focus, and focus returns to the tree on dismissal. The menu and an edit field

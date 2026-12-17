@@ -1,6 +1,6 @@
 // Revealing a file in the explorer.
 import { documents, settings, windows, workspaces } from "knot";
-import type { CommandContext, DocumentInfo, ViewNodeTarget, ViewTarget, WindowTarget } from "knot";
+import type { DocumentInfo, ViewNodeTarget, ViewTarget, WindowTarget } from "knot";
 import { chainLister } from "./chains.js";
 import { idPath, parentOf, rootOf } from "./rows.js";
 import { AUTO_REVEAL } from "./settings.js";
@@ -19,12 +19,6 @@ export async function fileOf(target: ViewTarget | ViewNodeTarget): Promise<strin
 export async function activeFile(window: WindowTarget): Promise<string | null> {
   const info = await windows.get(window);
   return info?.statusView ? fileOf(info.statusView) : null;
-}
-
-/** The URI of the file the command's captured editor shows, or null for any
- * other surface or an untitled document. */
-export function capturedUri(ctx: CommandContext): string | null {
-  return ctx.editor === null ? null : (ctx.resource?.uri ?? null);
 }
 
 /** Select `uri` in the explorer of `window`, expanding the folders above it.

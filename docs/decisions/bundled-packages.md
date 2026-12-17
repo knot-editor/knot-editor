@@ -330,8 +330,8 @@ roadmap item. Git's actions act on the files the group lists below the path, so
 a folder in Unstaged never stages or discards files of another group.
 
 Copy Path, Copy Relative Path, Copy File Name, and Reveal are native commands
-that act on `{ uri }` or the command's resource, rather than commands the
-explorer exports: the changes view and
+that act on `{ uri }` or the command's resource, listed once in the `resource`
+menu, rather than commands the explorer exports: the changes view and
 tabs would otherwise depend on the explorer package, or each repeat the four
 commands.
 

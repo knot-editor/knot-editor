@@ -5,10 +5,13 @@
 //! own. Items belong to the lifecycle that added them. A context menu item
 //! may be scoped to a view kind and a key context by the keymap's rule: a
 //! scoped item shows only where the surface has that kind and, when it names
-//! one, that live context.
+//! one, that live context. It may also carry a command condition, and shows
+//! only where that holds.
 
 use knot_protocol::{CommandArgumentValue, ExtensionId, ExtensionLifecycleId};
 use serde::Deserialize;
+
+use crate::commands::condition::{Condition, ContextScope};
 
 /// Where an item can be added.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -17,6 +20,8 @@ pub enum MenuLocation {
     Tab,
     /// The right-click menu inside a surface.
     Content,
+    /// Appended to the menu of a tab or tree row that stands for a resource.
+    Resource,
     MenubarFile,
     MenubarEdit,
     MenubarView,
@@ -29,6 +34,7 @@ impl MenuLocation {
         Some(match name {
             "tab" => Self::Tab,
             "content" => Self::Content,
+            "resource" => Self::Resource,
             "menubar.file" => Self::MenubarFile,
             "menubar.edit" => Self::MenubarEdit,
             "menubar.view" => Self::MenubarView,
@@ -40,7 +46,7 @@ impl MenuLocation {
     /// Whether the location is in the application menu bar, which is global
     /// and so takes no scope.
     pub fn is_menubar(self) -> bool {
-        !matches!(self, Self::Tab | Self::Content)
+        !matches!(self, Self::Tab | Self::Content | Self::Resource)
     }
 }
 
@@ -64,10 +70,19 @@ pub struct MenuItem {
     /// A key context the surface must have; only with a view.
     #[serde(default)]
     pub context: Option<String>,
+    /// Condition terms, as a command's `when`, that must hold for the
+    /// surface.
+    #[serde(default, deserialize_with = "condition")]
+    pub when: Condition,
 }
 
 fn no_arguments() -> CommandArgumentValue {
     CommandArgumentValue::Null
+}
+
+fn condition<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<Condition, D::Error> {
+    let terms = Vec::<String>::deserialize(deserializer)?;
+    Condition::parse(&terms).map_err(serde::de::Error::custom)
 }
 
 impl MenuItem {
@@ -76,7 +91,9 @@ impl MenuItem {
         if self.command.is_empty() {
             return Err(MenuError::Command);
         }
-        if location.is_menubar() && (self.view.is_some() || self.context.is_some()) {
+        if location.is_menubar()
+            && (self.view.is_some() || self.context.is_some() || !self.when.is_empty())
+        {
             return Err(MenuError::MenubarScope);
         }
         if self.context.as_deref().is_some_and(str::is_empty)
@@ -93,7 +110,7 @@ impl MenuItem {
 pub enum MenuError {
     /// The command name is empty.
     Command,
-    /// A menu bar item names a view or a context.
+    /// A menu bar item names a view, a context, or a condition.
     MenubarScope,
     /// A context without a view.
     Context,
@@ -106,11 +123,14 @@ pub struct MenuOwner {
     pub lifecycle: ExtensionLifecycleId,
 }
 
-/// A surface a menu opens on: its view kind and live key contexts.
+/// A surface a menu opens on: its view kind and live key contexts, and what
+/// items' conditions are evaluated against, without which an item with a
+/// condition does not show.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct MenuScope<'a> {
     pub view: Option<&'a str>,
     pub contexts: &'a [&'a str],
+    pub condition: Option<&'a ContextScope>,
 }
 
 struct Registration {
@@ -240,11 +260,16 @@ impl MenuRegistry {
 }
 
 /// The keymap's scope rule: an item names the view kind it needs, and a key
-/// context that the surface must hold.
+/// context that the surface must hold; and its condition holds.
 fn applies(item: &MenuItem, scope: MenuScope<'_>) -> bool {
-    item.view
-        .as_deref()
-        .is_none_or(|view| scope.view == Some(view))
+    (item.when.is_empty()
+        || scope
+            .condition
+            .is_some_and(|context| item.when.holds(context)))
+        && item
+            .view
+            .as_deref()
+            .is_none_or(|view| scope.view == Some(view))
         && item
             .context
             .as_deref()

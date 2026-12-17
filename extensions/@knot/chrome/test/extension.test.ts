@@ -198,7 +198,7 @@ test("the other actions run their native command and need an editor", async () =
   assert.equal(await host.run(INDENTATION_COMMAND, { window: empty }), "unavailable");
 });
 
-test("the tab menu closes, splits, and lists the file commands, in order", async () => {
+test("the tab menu closes and splits, and the resource menu reveals and copies paths", async () => {
   await start();
   assert.deepEqual(
     host.menuItems("tab").map((item) => [item.command, item.group]),
@@ -209,9 +209,16 @@ test("the tab menu closes, splits, and lists the file commands, in order", async
       ["workbench.close-pane", "1_close"],
       ["workbench.split-horizontal", "2_split"],
       ["workbench.split-vertical", "2_split"],
-      ["file.copy-path", "3_file"],
-      ["file.copy-relative-path", "3_file"],
-      ["file.reveal", "3_file"],
+    ],
+  );
+  assert.deepEqual(
+    host.menuItems("resource").map((item) => [item.command, item.when ?? []]),
+    [
+      ["file.reveal", []],
+      ["terminal.new-here", ["!resource:file"]],
+      ["file.copy-path", []],
+      ["file.copy-relative-path", []],
+      ["file.copy-name", []],
     ],
   );
 });

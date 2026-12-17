@@ -1,6 +1,6 @@
 import { commands, documents, keymaps, settings, windows, workspaces } from "knot";
 import type { CommandContext, DocumentId, JsonValue, ViewNodeInfo, WindowTarget } from "knot";
-import { activeFile, capturedUri, revealFile } from "./reveal.js";
+import { activeFile, revealFile } from "./reveal.js";
 import { splitIn } from "./chains.js";
 import { ACTIVATE, JOIN_CHAIN, OPEN_FOLDER, parentOf, parseRowId, REVEAL_ACTIVE, SPLIT_CHAIN, VIEW_ID } from "./rows.js";
 import { AUTO_REVEAL, COMPACT_FOLDERS, OPEN_IN_NEW_WINDOW, SHOW_IGNORED } from "./settings.js";
@@ -132,7 +132,9 @@ export async function registerCommands(state: ExplorerState) {
   });
 
   await commands.register(REVEAL_ACTIVE, async (ctx) => {
-    const uri = capturedUri(ctx) ?? (await activeFile(ctx.target.windowTarget));
+    // In the explorer itself the resource is the row it would reveal.
+    const resource = ctx.target.tool === VIEW_ID ? null : ctx.resource;
+    const uri = (resource?.kind === "file" ? resource.uri : null) ?? (await activeFile(ctx.target.windowTarget));
     if (uri === null) return commands.unavailable();
     if (state.view === null) return;
     await state.view.show(ctx.target.windowTarget);

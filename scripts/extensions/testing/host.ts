@@ -3474,11 +3474,11 @@ export const api: KnotApi = {
   },
   menus: {
     add: async (location, item) => {
-      if (!["tab", "content", "menubar.file", "menubar.edit", "menubar.view", "menubar.go"].includes(location)) {
+      if (!["tab", "content", "resource", "menubar.file", "menubar.edit", "menubar.view", "menubar.go"].includes(location)) {
         throw new TypeError(`unknown menu location: ${String(location)}`);
       }
-      if (location.startsWith("menubar.") && (item.view !== undefined || item.context !== undefined)) {
-        throw new TypeError("menu bar items take no view or context");
+      if (location.startsWith("menubar.") && (item.view !== undefined || item.context !== undefined || item.when !== undefined)) {
+        throw new TypeError("menu bar items take no view, context, or when");
       }
       if (item.context !== undefined && item.view === undefined) {
         throw new TypeError("a menu item context needs a view");

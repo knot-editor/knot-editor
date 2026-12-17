@@ -1,6 +1,5 @@
 // The Changes view's rows: identities, ordering, and the tree items of a
 // repository, a group, and a folder, in the tree and list layouts.
-import { platform } from "knot";
 import type { JsonValue, TreeAction, TreeItem } from "knot";
 import { followChain, type ChainEntry } from "../../../lib/tree/src/compact.js";
 import { nameOf, trimmed } from "../../../lib/tree/src/uri.js";
@@ -39,16 +38,6 @@ export function parseId(id: string): RowId | null {
   }
 }
 
-// The native commands on a file's path and location.
-const NATIVE = [
-  ["Copy Path", "file.copy-path"],
-  ["Copy Relative Path", "file.copy-relative-path"],
-  ["Copy File Name", "file.copy-name"],
-] as const;
-const REVEAL = "file.reveal";
-const REVEAL_LABEL =
-  platform === "macos" ? "Reveal in Finder" : platform === "windows" ? "Reveal in File Explorer" : "Reveal in File Manager";
-
 /** The path of `uri` below `root`, decoded, without a trailing slash. */
 function relative(root: string, uri: string): string {
   const base = trimmed(root);
@@ -83,11 +72,6 @@ function backendActions(
       ...(action.showOnHover === undefined ? {} : { showOnHover: action.showOnHover }),
     }));
 }
-
-const native = (uri: string): TreeAction[] =>
-  [[REVEAL_LABEL, REVEAL, "3_reveal"] as const, ...NATIVE.map(([label, command]) => [label, command, "4_paths"] as const)].map(
-    ([label, command, group]) => ({ label, command, arguments: { uri }, menuOnly: true, group }),
-  );
 
 /** The arguments of the command that opens a file's changes. */
 export const changesArguments = (repository: Repository, group: string, file: string): JsonValue => ({
@@ -182,7 +166,6 @@ function fileItem(repository: Repository, group: Group, uri: string, folder: str
       ...backendActions(group.actions, "file", repository, group, uri),
       { label: "Show Diff", command: SHOW_FILE_CHANGES, arguments: changesArguments(repository, group.id, uri), menuOnly: true, group: "2_open" },
       { label: "Open File", command: OPEN_FILE, arguments: { uri }, menuOnly: true, group: "2_open" },
-      ...native(uri),
     ],
   };
 }
@@ -196,7 +179,7 @@ function folderItem(repository: Repository, group: Group, folders: readonly Chai
     icon: { folder: folders[0]!.name },
     collapsibleState: leaf ? "none" : "expanded",
     resource: { uri: folder, kind: "folder" },
-    actions: [...backendActions(group.actions, "folder", repository, group, folder), ...native(folder)],
+    actions: backendActions(group.actions, "folder", repository, group, folder),
   };
 }
 

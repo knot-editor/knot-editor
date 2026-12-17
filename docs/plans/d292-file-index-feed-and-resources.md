@@ -78,7 +78,14 @@ tests use a generic tree's rows for explorer and VCS rows, and `root` is
 covered by a model test only. Per-row menu filtering by `resource:` is part of
 checkpoint 4.
 
-### 4. `resource` menu location
+### 4. `resource` menu location 🚧
+
+Menu items gain `when`, condition terms that hide an item where they fail,
+which picks the resource kinds a `resource` item applies to. The explorer's own
+row actions (new, clipboard, rename, delete, chains) stay row actions; Reveal
+in Explorer moves to the `resource` menu, outside the explorer. Product tests
+use a generic tree and its own `resource` items, standing for the explorer,
+VCS, and chrome packages, whose tests check what they register.
 
 Deliverables: the `resource` location, shown after a tab's or a tree row's
 own items when the surface has a resource, filtered by its conditions; the

@@ -652,6 +652,22 @@ pub(crate) fn unavailable_for_view(
         .unwrap_or_default()
 }
 
+/// The `resource` menu items of a row of a tree of kind `kind` in `window`
+/// that stands for `row`, and the commands among them unavailable on it.
+pub(crate) fn row_menu_groups(
+    window: &str,
+    kind: &str,
+    row: knot_protocol::TreeResource,
+    cx: &mut App,
+) -> (
+    Vec<Vec<crate::app::menus::MenuEntry>>,
+    std::collections::BTreeSet<String>,
+) {
+    find_window(window, cx)
+        .map(|window| window.read(cx).row_menu_groups(kind, row, cx))
+        .unwrap_or_default()
+}
+
 fn unavailable_in(
     native_window: AnyWindowHandle,
     cx: &mut App,
@@ -2404,18 +2420,28 @@ impl KnotWindow {
         kind: &str,
         cx: &App,
     ) -> std::collections::BTreeSet<String> {
-        let scope = knot_model::commands::condition::ContextScope {
+        Self::unavailable_commands(&self.view_scope(kind, None, cx), cx)
+    }
+
+    /// What conditions are evaluated against for a view of `kind` that is not
+    /// necessarily focused, acting on a resource of kind `resource`.
+    pub(crate) fn view_scope(
+        &self,
+        kind: &str,
+        resource: Option<knot_protocol::CommandResourceKind>,
+        cx: &App,
+    ) -> knot_model::commands::condition::ContextScope {
+        knot_model::commands::condition::ContextScope {
             view: Some(kind.to_owned()),
             view_contexts: Vec::new(),
             language: None,
-            resource: None,
+            resource,
             window: self.key_contexts.clone(),
             application: cx
                 .try_global::<crate::app::commands::ApplicationKeyContexts>()
                 .map(|keys| keys.0.clone())
                 .unwrap_or_default(),
-        };
-        Self::unavailable_commands(&scope, cx)
+        }
     }
 
     pub(crate) fn layout_unavailable(

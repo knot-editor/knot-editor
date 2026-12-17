@@ -3711,10 +3711,12 @@ declare module "knot" {
     update(options: StatusItemOptions | null, scope: { readonly window: WindowTarget }): Promise<void>;
   }
   /** Where `menus.add` places an item. `tab` is the right-click menu of a tab
-   * header and `content` the one inside an editor or terminal; the `menubar`
-   * locations are the application menu bar's menus. */
+   * header and `content` the one inside an editor or terminal. `resource`
+   * items follow a tab's or a tree row's own items when it stands for a
+   * resource, which their commands act on as `CommandContext.resource`. The
+   * `menubar` locations are the application menu bar's menus. */
   export type MenuLocation =
-    | "tab" | "content"
+    | "tab" | "content" | "resource"
     | "menubar.file" | "menubar.edit" | "menubar.view" | "menubar.go";
   /** One command in a menu. */
   export interface MenuItemOptions {
@@ -3734,6 +3736,10 @@ declare module "knot" {
     /** Show the item only where the surface has this editor key context;
      * needs `view`. Not for menu bar locations. */
     readonly context?: string;
+    /** Show the item only where these terms all hold, in the syntax of
+     * `CommandOptions.when`, such as `["resource:file"]`. Not for menu bar
+     * locations. */
+    readonly when?: readonly string[];
   }
   /** What one source paints on a resource. */
   export interface ResourceDecoration {
@@ -3777,8 +3783,8 @@ declare module "knot" {
   export const menus: Readonly<{
     /** Adds a command to a menu until the returned handle or the owning
      * lifecycle is disposed.
-     * @throws TypeError for an unknown location, a bad item, or a view or
-     * context on a menu bar location. */
+     * @throws TypeError for an unknown location, a bad item or `when` term,
+     * or a view, context, or `when` on a menu bar location. */
     add(location: MenuLocation, item: MenuItemOptions): Promise<Disposable>;
   }>;
 

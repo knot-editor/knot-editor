@@ -1,14 +1,14 @@
-// The explorer's entry in the tab header menu: it acts on the clicked tab's
-// document, which it reads from the captured tab instead of the active file.
+// The explorer's entry in the menu of a tab or another tree's row that
+// stands for a file: it reveals that file.
 import { menus } from "knot";
 import type { MenuItemOptions } from "knot";
-import { REVEAL_ACTIVE } from "./rows.js";
+import { REVEAL_ACTIVE, VIEW_ID } from "./rows.js";
 
-/** Between the copied paths and the file manager entry of the tab menu. */
-const TAB_ITEMS: readonly MenuItemOptions[] = [
-  { command: REVEAL_ACTIVE, group: "3_file", order: 2 },
+/** Beside the file manager entry. */
+const RESOURCE_ITEMS: readonly MenuItemOptions[] = [
+  { command: REVEAL_ACTIVE, when: ["resource:file", `!view:${VIEW_ID}`], group: "1_reveal", order: 1 },
 ];
 
 export async function registerMenus() {
-  for (const item of TAB_ITEMS) await menus.add("tab", { ...item, view: "editor" });
+  for (const item of RESOURCE_ITEMS) await menus.add("resource", item);
 }

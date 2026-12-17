@@ -1155,6 +1155,19 @@ impl TreeView {
     }
 
     #[cfg(any(test, feature = "test-support"))]
+    pub(crate) fn context_menu_rows_for_test(&self, cx: &App) -> Vec<String> {
+        self.context_menu
+            .as_ref()
+            .map(|menu| menu.rows_for_test(cx))
+            .unwrap_or_default()
+    }
+
+    #[cfg(any(test, feature = "test-support"))]
+    pub(crate) fn context_menu_for_test(&self) -> Option<&crate::app::popup_menu::PopupMenu> {
+        self.context_menu.as_ref()
+    }
+
+    #[cfg(any(test, feature = "test-support"))]
     pub(crate) fn actions_for_row_for_test(&self, id: &str) -> Vec<TreeAction> {
         self.actions_for_row(id)
     }
@@ -1383,9 +1396,10 @@ impl TreeView {
         });
     }
 
-    /// Select row `id` and open its context menu. A row with no actions has
-    /// no menu, so the click activates it as `rightClick`; with a menu the
-    /// focus moves to the menu, away from the tree the command needs.
+    /// Select row `id` and open its context menu. A row with neither actions
+    /// nor a resource has no menu, so the click activates it as
+    /// `rightClick`; with a menu the focus moves to the menu, away from the
+    /// tree the command needs.
     fn right_click(
         &mut self,
         id: &str,
@@ -1398,9 +1412,10 @@ impl TreeView {
         }
     }
 
-    /// Select row `id` and open a menu of its actions at `position`, which
-    /// takes focus and returns it to the tree when dismissed. False when the
-    /// row has no actions.
+    /// Select row `id` and open a menu of its actions, then the `resource`
+    /// menu items for its resource, at `position`, which takes focus and
+    /// returns it to the tree when dismissed. False when the menu would be
+    /// empty.
     pub(crate) fn open_context_menu(
         &mut self,
         id: &str,
@@ -1409,15 +1424,23 @@ impl TreeView {
         cx: &mut Context<Self>,
     ) -> bool {
         let actions = self.actions_for_row(id);
-        if actions.is_empty() {
+        let (resource_groups, unavailable) =
+            match self.item(id).and_then(|item| item.resource.clone()) {
+                Some(resource) => {
+                    crate::app::product::row_menu_groups(&self.window, &self.view_id, resource, cx)
+                }
+                None => (
+                    Vec::new(),
+                    crate::app::product::unavailable_for_view(&self.window, &self.view_id, cx),
+                ),
+            };
+        if actions.is_empty() && resource_groups.is_empty() {
             return false;
         }
         let running = self.running.get(id).cloned();
-        let unavailable =
-            crate::app::product::unavailable_for_view(&self.window, &self.view_id, cx);
         self.selected = Some(id.to_owned());
         self.action_focus = None;
-        let groups = Self::action_menu(
+        let mut groups = Self::action_menu(
             cx.entity().downgrade(),
             &self.view_id,
             Some(id.to_owned()),
@@ -1426,6 +1449,36 @@ impl TreeView {
             running.as_deref(),
             cx,
         );
+        // Each group keeps its place after the row's own.
+        let resource_actions = resource_groups
+            .into_iter()
+            .enumerate()
+            .flat_map(|(index, group)| {
+                group
+                    .into_iter()
+                    .enumerate()
+                    .map(move |(order, entry)| TreeAction {
+                        label: entry.title,
+                        command: entry.command,
+                        arguments: entry.arguments,
+                        icon: None,
+                        menu_only: true,
+                        group: Some(format!("{index:04}")),
+                        order: order as f64,
+                        show_on_hover: false,
+                        toggled: false,
+                    })
+            })
+            .collect::<Vec<_>>();
+        groups.extend(Self::action_menu(
+            cx.entity().downgrade(),
+            &self.view_id,
+            Some(id.to_owned()),
+            resource_actions,
+            &unavailable,
+            running.as_deref(),
+            cx,
+        ));
         let menu = crate::app::popup_menu::PopupMenu::open(
             window,
             cx,
@@ -1485,7 +1538,7 @@ impl TreeView {
     }
 
     /// Open the selected row's context menu below it; false when no row is
-    /// selected or it has no actions.
+    /// selected or its menu would be empty.
     pub(crate) fn open_selected_context_menu(
         &mut self,
         window: &mut Window,

@@ -306,6 +306,38 @@ pub(crate) struct PopupMenu {
 }
 
 impl PopupMenu {
+    /// The menu's rows as `title` or, when disabled, `(title)`, with `-` for a
+    /// separator.
+    #[cfg(any(test, feature = "test-support"))]
+    pub(crate) fn rows_for_test(&self, cx: &App) -> Vec<String> {
+        self.menu
+            .read(cx)
+            .items
+            .iter()
+            .map(|item| match item {
+                Item::Row(entry) if entry.row.disabled => format!("({})", entry.row.title),
+                Item::Row(entry) => entry.row.title.clone(),
+                Item::Separator => "-".to_owned(),
+            })
+            .collect()
+    }
+
+    /// What runs the row titled `title`, as a click on it would.
+    #[cfg(any(test, feature = "test-support"))]
+    pub(crate) fn chooser_for_test(&self, title: &str) -> impl FnOnce(&mut App) + use<> {
+        let (menu, title) = (self.menu.clone(), title.to_owned());
+        move |cx| {
+            menu.update(cx, |menu, cx| {
+                let index = menu
+                    .items
+                    .iter()
+                    .position(|item| matches!(item, Item::Row(entry) if entry.row.title == title))
+                    .unwrap_or_else(|| panic!("the menu has no {title}"));
+                menu.activate(index, cx);
+            })
+        }
+    }
+
     /// Show a menu of `groups` at `position` and give it focus. `on_close`
     /// runs when the menu is dismissed, activated, or loses focus; the first
     /// two give focus to `return_focus` first.

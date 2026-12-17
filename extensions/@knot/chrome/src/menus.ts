@@ -2,7 +2,7 @@
 import { menus } from "knot";
 import type { MenuItemOptions } from "knot";
 
-/** The tab header menu: closing, splitting, then the document's file. */
+/** The tab header menu: closing and splitting. */
 const TAB_ITEMS: readonly MenuItemOptions[] = [
   { command: "workbench.close-tab", group: "1_close", order: 0 },
   { command: "workbench.close-other-tabs", group: "1_close", order: 1 },
@@ -10,9 +10,16 @@ const TAB_ITEMS: readonly MenuItemOptions[] = [
   { command: "workbench.close-pane", group: "1_close", order: 3 },
   { command: "workbench.split-horizontal", group: "2_split", order: 0 },
   { command: "workbench.split-vertical", group: "2_split", order: 1 },
-  { command: "file.copy-path", view: "editor", group: "3_file", order: 0 },
-  { command: "file.copy-relative-path", view: "editor", group: "3_file", order: 1 },
-  { command: "file.reveal", view: "editor", group: "3_file", order: 3 },
+];
+
+/** What a tab or tree row offers on the file or folder it stands for: the
+ * file manager and a terminal, then its copied paths. */
+const RESOURCE_ITEMS: readonly MenuItemOptions[] = [
+  { command: "file.reveal", group: "1_reveal", order: 0 },
+  { command: "terminal.new-here", when: ["!resource:file"], group: "1_reveal", order: 2 },
+  { command: "file.copy-path", group: "2_paths", order: 0 },
+  { command: "file.copy-relative-path", group: "2_paths", order: 1 },
+  { command: "file.copy-name", group: "2_paths", order: 2 },
 ];
 
 /** The editor's menu: the clipboard commands, then selection. */
@@ -31,5 +38,6 @@ const TERMINAL_ITEMS: readonly MenuItemOptions[] = [
 
 export async function registerMenus() {
   for (const item of TAB_ITEMS) await menus.add("tab", item);
+  for (const item of RESOURCE_ITEMS) await menus.add("resource", item);
   for (const item of [...EDITOR_ITEMS, ...TERMINAL_ITEMS]) await menus.add("content", item);
 }
