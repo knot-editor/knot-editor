@@ -13,7 +13,7 @@ mod text_search;
 
 use ignore::{Classifier, Scope, Visibility, segments};
 pub use ignore::{DEFAULT_HIDDEN, IgnorePolicy};
-pub use index::FileIndex;
+pub use index::{FileIndex, IndexSubscription};
 pub use search::{Search, SearchHit, SearchResults};
 pub use text_search::{
     FileFilter, TextQuery, TextSearchError, TextSearchFile, TextSearchLine, TextSearchResults,

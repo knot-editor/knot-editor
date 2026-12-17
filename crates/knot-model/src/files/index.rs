@@ -9,10 +9,14 @@
 //!
 //! Hidden entries are not stored. Ignored directories are recorded but their
 //! contents are never scanned.
+//!
+//! Subscribers receive each batch the index applies, unchanged and in order,
+//! once the tree reflects it, and the root after a scan, so a reader that
+//! lists on delivery sees the change.
 
 use std::{
     collections::{BTreeSet, HashMap},
-    sync::{Arc, Mutex, MutexGuard},
+    sync::{Arc, Mutex, MutexGuard, PoisonError},
     task::{Poll, Waker},
 };
 
@@ -29,6 +33,7 @@ use crate::{
     },
     matching::Query,
     resource::ResourceUri,
+    watch::WatchListener,
 };
 
 /// One indexed entry. `dir` is set for directories whose contents are indexed.
@@ -311,12 +316,40 @@ struct State {
     waiting: Vec<Waker>,
 }
 
+#[derive(Default)]
+struct Subscribers {
+    listeners: HashMap<u64, WatchListener>,
+    next: u64,
+}
+
+type SharedSubscribers = Arc<Mutex<Subscribers>>;
+
+fn lock_subscribers(subscribers: &SharedSubscribers) -> MutexGuard<'_, Subscribers> {
+    subscribers.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// Keeps a subscription to an index's batches; dropping it stops delivery.
+/// It does not keep the index alive.
+pub struct IndexSubscription {
+    subscribers: SharedSubscribers,
+    id: u64,
+}
+
+impl Drop for IndexSubscription {
+    fn drop(&mut self) {
+        lock_subscribers(&self.subscribers)
+            .listeners
+            .remove(&self.id);
+    }
+}
+
 /// The index of one root directory.
 pub struct FileIndex {
     provider: Arc<dyn FileSystemProvider>,
     root: ResourceUri,
     root_segments: Vec<String>,
     state: Mutex<State>,
+    subscribers: SharedSubscribers,
     /// Held while a scan or a batch changes the tree, so they never
     /// interleave: each starts from the tree the previous one left.
     updating: futures::lock::Mutex<()>,
@@ -334,6 +367,7 @@ impl FileIndex {
                 tree: None,
                 waiting: Vec::new(),
             }),
+            subscribers: SharedSubscribers::default(),
             updating: futures::lock::Mutex::new(()),
         }
     }
@@ -361,11 +395,40 @@ impl FileIndex {
             .fold(self.root.clone(), |uri, name| child_uri(&uri, name))
     }
 
+    /// Delivers each batch the index applies to `listener`, once the tree
+    /// reflects it, and the root after each scan. Batches arrive in the order
+    /// they were applied, on the task that applied them.
+    pub fn subscribe(&self, listener: WatchListener) -> IndexSubscription {
+        let mut subscribers = lock_subscribers(&self.subscribers);
+        let id = subscribers.next;
+        subscribers.next += 1;
+        subscribers.listeners.insert(id, listener);
+        IndexSubscription {
+            subscribers: self.subscribers.clone(),
+            id,
+        }
+    }
+
+    /// Delivers `batch` to every subscriber. Called with `updating` held, so
+    /// deliveries follow the order of application.
+    fn notify(&self, batch: &[ResourceUri]) {
+        let mut listeners = lock_subscribers(&self.subscribers)
+            .listeners
+            .iter()
+            .map(|(id, listener)| (*id, listener.clone()))
+            .collect::<Vec<_>>();
+        listeners.sort_by_key(|(id, _)| *id);
+        for (_, listener) in listeners {
+            listener(batch.to_vec());
+        }
+    }
+
     /// Scans the whole root with `policy` and installs the result, replacing
     /// the tree that queries have been using.
     pub async fn scan(&self, policy: IgnorePolicy) {
         let _updating = self.updating.lock().await;
         self.scan_tree(policy).await;
+        self.notify(std::slice::from_ref(&self.root));
     }
 
     async fn scan_tree(&self, policy: IgnorePolicy) {
@@ -558,9 +621,15 @@ impl FileIndex {
     /// Otherwise each parent directory of a changed URI that is indexed is
     /// listed again and compared with its entries, and a change that
     /// reclassifies entries scans a subtree again: an ignore file, a
-    /// repository's `.git` or `.git/info/exclude`.
+    /// repository's `.git` or `.git/info/exclude`. Subscribers then receive
+    /// the batch unchanged.
     pub async fn apply(&self, batch: &[ResourceUri]) {
         let _updating = self.updating.lock().await;
+        self.apply_batch(batch).await;
+        self.notify(batch);
+    }
+
+    async fn apply_batch(&self, batch: &[ResourceUri]) {
         let mut directories = BTreeSet::new();
         let mut rescans = BTreeSet::new();
         for path in batch.iter().filter_map(|uri| self.relative(uri)) {

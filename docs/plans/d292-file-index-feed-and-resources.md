@@ -49,7 +49,7 @@ resource wherever it was invoked: a tab, a tree row, or an editor.
 
 ## Checkpoints
 
-### 1. Index change feed
+### 1. Index change feed 🚧
 
 Deliverables: `FileIndex` subscribers receive each watch batch, unchanged,
 after the index applied it, in order, and the root after a rescan. The

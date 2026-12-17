@@ -489,6 +489,14 @@ await commands.register("files.report", async () => {
         report(cx),
         "kept.txt|kept.txt|invalid.txt,notes.txt,src|kept.txt:0-4:false"
     );
+    let batches = Arc::new(std::sync::Mutex::new(Vec::new()));
+    let recorded = batches.clone();
+    let subscription = cx
+        .read(|cx| crate::app::file_index::ApplicationFileIndex::covering(cx, &root))
+        .unwrap()
+        .subscribe(Arc::new(move |batch| {
+            recorded.lock().unwrap().extend(batch)
+        }));
 
     // An external change arrives through the watch.
     provider
@@ -504,6 +512,9 @@ await commands.register("files.report", async () => {
         seen,
         "added.txt,kept.txt|added.txt,kept.txt|invalid.txt,notes.txt,src|kept.txt:0-4:false"
     );
+    let added = ResourceUri::parse("mem://product/src/added.txt").unwrap();
+    crate::test_support::wait_until(cx, |_| batches.lock().unwrap().contains(&added));
+    drop(subscription);
 
     // Keeping the root keeps the index; dropping it releases the watch.
     window.update(cx, |window, cx| {
