@@ -58,35 +58,15 @@ Folder decisions with nearest-ancestor resolution live in
 observation are exposed to packages. Nothing creates decisions yet: `decide`
 and `forget` carry a dead-code allowance until checkpoints 2 and 3 call them.
 
-### 2. Prompt on open and `requestTrust` 🚧
+### 2. Prompt on open and `requestTrust` ✅
 
-Every root commit (`KnotWindow::replace_workspace_roots`, shared by Open
-Folder, `replaceRoots`, root edits, and session restore) asks about each
-undecided root. `requestTrust(uri, { target? })` resolves a boolean, like
-`isTrusted`; a prompt dropped with its window resolves false. Escape answers
-Don't Trust, which is stored.
-
-Deliverables: the native prompt when undecided roots are committed, with
-Trust / Trust parent / Don't Trust; `workspaces.requestTrust`; one outstanding
-prompt per folder, shared by concurrent windows and requests.
-
-Validation: product tests through the driver's `set_roots`: an undecided root
-prompts, a decided or inherited one does not, the parent option stores the
-parent, a second window waits on the same prompt, a closed window drops its
-prompt without a decision; `requestTrust` resolves without prompting when
-decided.
-
-Review gate: open a new folder in the running app and answer each button;
-reopen it and see no prompt; `just check`.
-
-**Implementation context:** hook root commits in
-`src/app/product/operations.rs` (`replace_roots`) and Folder Open, after the
-shared commit, plus session restore in launch. Use `KnotWindow::prompt`
-(`src/app/product.rs`) with revalidation of the window after the await. Keep
-the pending-prompt map in the trust global.
-
-**Model:** Opus — async prompts shared across windows and requests need
-careful revalidation and deduplication.
+Every root commit (`KnotWindow::replace_workspace_roots`) asks about each
+undecided root through `src/app/product/trust_prompt.rs`, one prompt per
+folder shared by windows and requests. `requestTrust(uri, { target? })`
+resolves a boolean; a prompt dropped with its window resolves false. Escape
+answers Don't Trust, which is stored. The driver's product trusts `file:///`
+unless a test calls `forget_local_trust`. The native alert's third button
+does not make the parent's scope clear; checkpoint 5 replaces it.
 
 ### 3. Manage Trusted Folders
 
@@ -120,5 +100,20 @@ then trusted folder; `just check`.
 **Implementation context:** `extensions/@knot/language-markdown/src/preview.ts`
 (`web.create({ html: PAGE, roots, remote: true })`) and its page under
 `assets/`; the page message bridge carries the Trust action back.
+
+**Model:** Sonnet.
+
+### 5. Trust prompt on the modal surface
+
+Deliverables: the prompt moves from the native alert to the D180 modal: Trust
+and Don't Trust buttons, and an "Also trust everything in “parent”" checkbox,
+with the same deduplication, revalidation, and `requestTrust` behavior.
+
+Validation: the checkpoint 2 product tests, driven through the modal.
+
+Review gate: open a new folder and answer with and without the checkbox;
+`just check`.
+
+**Depends on:** D180.
 
 **Model:** Sonnet.
