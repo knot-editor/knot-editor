@@ -303,9 +303,26 @@ impl EditorView {
         }
     }
 
-    #[cfg(test)]
+    /// Whether the editor draws as a text field.
     pub(crate) fn is_framed(&self) -> bool {
         self.rendering.framed
+    }
+
+    /// The key contexts keys typed in the view resolve against: its editor's,
+    /// and [`FIELD_KEY_CONTEXT`](knot_model::editor::FIELD_KEY_CONTEXT) while
+    /// it draws as a text field.
+    pub(crate) fn key_contexts(&self, cx: &App) -> Vec<String> {
+        let mut contexts: Vec<String> = self
+            .editor()
+            .read(cx)
+            .live_key_contexts(cx)
+            .into_iter()
+            .map(str::to_owned)
+            .collect();
+        if self.rendering.framed {
+            contexts.push(knot_model::editor::FIELD_KEY_CONTEXT.to_owned());
+        }
+        contexts
     }
 
     #[cfg(any(test, feature = "test-support"))]

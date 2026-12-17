@@ -2537,6 +2537,7 @@ impl KnotWindow {
             super::workbench::CommandView::Terminal(_) => "terminal".to_owned(),
             super::workbench::CommandView::Web(_) => "web".to_owned(),
             super::workbench::CommandView::Extension(view) => view.kind(cx),
+            super::workbench::CommandView::Controls(_) => "controls".to_owned(),
         }
     }
 

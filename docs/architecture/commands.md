@@ -166,6 +166,21 @@ binding: they move focus to the next or previous field across the editor's
 bars, top to bottom, wrapping, and never insert text. Up and Down in a field
 that has history recall its entries natively, before the text input sees them.
 
+### Layout fields and controls
+
+A layout's focus stops are its checkboxes, dropdowns, and enabled buttons,
+its trees, and its framed editors, in layout order
+(`crates/knot-model/src/focus_stops.rs`). A row of controls is a member of
+the view tree whose focused item draws a focus ring. While it has Knot-side
+focus, the router resolves keys against the view kind `controls` with no
+contexts, and keys the keymap leaves are native: Tab and Shift+Tab move to
+the next or previous stop, wrapping, Space toggles a checkbox or presses a
+button, Enter presses a button, and Space, Enter, or Down opens a dropdown. A
+tree takes Tab the same way. A framed editor holds the native `field` key
+context, which ranks below `completion` and `lineAction`, and the Knot preset
+binds Tab and Shift+Tab there to `layout.focus-next` and
+`layout.focus-previous`; an unframed editor keeps Tab for editing.
+
 ### Editor popovers
 
 An editor with open popovers holds the key context `popover:<id>` for each, so

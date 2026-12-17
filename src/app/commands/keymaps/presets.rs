@@ -118,6 +118,17 @@ pub(crate) fn knot_preset(platform: Platform) -> Vec<PresetBinding> {
         PresetBinding::new(key.into(), Some(command), Some("editor"))
             .in_context(knot_model::editor::COMPLETION_KEY_CONTEXT)
     }));
+    // Tab moves between the text fields and controls of a layout.
+    preset.extend(
+        [
+            ("tab", LAYOUT_FOCUS_NEXT_COMMAND),
+            ("shift-tab", LAYOUT_FOCUS_PREVIOUS_COMMAND),
+        ]
+        .map(|(key, command)| {
+            PresetBinding::new(key.into(), Some(command), Some("editor"))
+                .in_context(knot_model::editor::FIELD_KEY_CONTEXT)
+        }),
+    );
     preset.push(
         PresetBinding::new(
             "enter".into(),

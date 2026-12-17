@@ -128,6 +128,7 @@ fn kinds(leaves: &[Leaf]) -> Vec<&'static str> {
             Leaf::Editor(_) => "editor",
             Leaf::Tree(_) => "tree",
             Leaf::Web(_) => "web",
+            Leaf::Controls(_) => "controls",
         })
         .collect()
 }

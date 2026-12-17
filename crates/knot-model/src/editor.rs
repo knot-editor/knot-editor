@@ -158,6 +158,9 @@ pub const COMPLETION_KEY_CONTEXT: &str = "completion";
 /// (see [`crate::line_actions`]).
 pub const LINE_ACTION_KEY_CONTEXT: &str = "lineAction";
 
+/// The key context a framed editor of a layout, drawn as a text field, holds.
+pub const FIELD_KEY_CONTEXT: &str = "field";
+
 static NEXT_HISTORY_CONTEXT: AtomicU64 = AtomicU64::new(1);
 
 /// One contributed decoration segment, painted in `style` and the color of

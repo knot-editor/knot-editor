@@ -28,6 +28,8 @@ pub(crate) enum ViewKind {
     Composite,
     Popover,
     Zone,
+    /// A row of controls of a layout.
+    Controls,
 }
 
 impl ViewKind {
@@ -40,6 +42,7 @@ impl ViewKind {
             Self::Composite => "composite",
             Self::Popover => "popover",
             Self::Zone => "zone",
+            Self::Controls => "controls",
         }
     }
 }

@@ -96,13 +96,15 @@ pub enum BindingResolution {
 /// whether an extension wrote it, and its write order.
 type SlotRank = (u8, bool, u64);
 
-/// How a native modal context ranks above the other contexts an editor holds:
-/// the completion list's first, then a line action's, so their keys win over
-/// extension contexts such as a modal package's while they apply.
+/// How a native context ranks above the other contexts an editor holds: the
+/// completion list's first, then a line action's, then a text field's, so
+/// their keys win over extension contexts such as a modal package's while
+/// they apply.
 fn native_context_rank(context: &str) -> u8 {
     match context {
-        crate::editor::COMPLETION_KEY_CONTEXT => 2,
-        crate::editor::LINE_ACTION_KEY_CONTEXT => 1,
+        crate::editor::COMPLETION_KEY_CONTEXT => 3,
+        crate::editor::LINE_ACTION_KEY_CONTEXT => 2,
+        crate::editor::FIELD_KEY_CONTEXT => 1,
         _ => 0,
     }
 }

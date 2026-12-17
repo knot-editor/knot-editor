@@ -124,6 +124,8 @@ pub(crate) enum CommandView {
     Terminal(Entity<TerminalView>),
     Web(Entity<WebView>),
     Extension(ExtensionView),
+    /// A row of controls of a layout, one of whose items has focus.
+    Controls(Entity<super::view_controls::ControlsView>),
 }
 
 impl CommandView {
@@ -133,6 +135,7 @@ impl CommandView {
             Self::Terminal(view) => view.focus_handle(cx),
             Self::Web(view) => view.focus_handle(cx),
             Self::Extension(view) => view.focus_handle(cx),
+            Self::Controls(view) => view.focus_handle(cx),
         }
     }
 }

@@ -76,19 +76,12 @@ impl KnotWindow {
     fn target_scope(target: &ProductCommandTarget, cx: &App) -> (Option<String>, Vec<String>) {
         match target.command_view(cx) {
             Some(CommandView::Editor(view)) => {
-                let contexts = view
-                    .read(cx)
-                    .editor()
-                    .read(cx)
-                    .live_key_contexts(cx)
-                    .into_iter()
-                    .map(str::to_owned)
-                    .collect();
-                (Some("editor".to_owned()), contexts)
+                (Some("editor".to_owned()), view.read(cx).key_contexts(cx))
             }
             Some(CommandView::Terminal(_)) => (Some("terminal".to_owned()), Vec::new()),
             Some(CommandView::Web(_)) => (Some("web".to_owned()), Vec::new()),
             Some(CommandView::Extension(view)) => (Some(view.kind(cx)), Vec::new()),
+            Some(CommandView::Controls(_)) => (Some("controls".to_owned()), Vec::new()),
             None => (None, Vec::new()),
         }
     }

@@ -309,6 +309,17 @@ pub(crate) mod controls {
     pub(crate) const BUTTON_WEIGHT: FontWeight = weight::CONTROL;
 }
 
+/// The ring around a control that has keyboard focus, drawn outside its
+/// bounds in the focused text field's border color.
+pub(crate) mod focus_ring {
+    use super::{radius, space};
+
+    pub(crate) const WIDTH: f32 = 2.;
+    /// How far outside the control the ring's outer edge lies.
+    pub(crate) const OFFSET: f32 = space::XS;
+    pub(crate) const RADIUS: f32 = radius::MD;
+}
+
 /// A checkbox: its box, the check mark inside, and the label beside it.
 pub(crate) mod checkbox {
     use super::{radius, space};

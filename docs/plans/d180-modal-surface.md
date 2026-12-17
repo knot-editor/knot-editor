@@ -69,7 +69,22 @@ and dialogs such as settings, a diff, or a commit dialog.
 
 ## Checkpoints
 
-### 1. Focusable controls and Tab order in layouts
+### 1. Focusable controls and Tab order in layouts 🚧
+
+Scope decisions:
+- A controls row is a layout member like a view: it is in the view tree as a
+  `controls` node and holds focus for one of its items, so a command run from
+  the keyboard has the row as its focus. A click runs a control without
+  moving focus, as before.
+- Without a `focused` member or control, focus opens on the first view and
+  only then on the first stop, so composites whose first member is a header
+  row keep focus on their editor.
+- A control's focus survives an update by the row's position, since rows have
+  no key.
+- Enter does nothing on a checkbox. Popovers and zones hold no controls, so
+  they are unchanged.
+- The stop order is in `knot_model::focus_stops`; the layout spec types live
+  in `src/app/view_layout.rs`.
 
 Deliverables:
 - Controls become focus stops in every layout (composites, layout tool

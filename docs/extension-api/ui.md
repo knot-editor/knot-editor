@@ -318,9 +318,21 @@ as tall as its content:
 
 A click runs the item's `command` with `arguments`, with the tab as the
 command's target and the view focused in it as its focus, as a toolbar button
-does; it holds no state, so send the layout again to change `checked` or
-`disabled`. Controls have no `key`, `size`, or `focus`, are not members of
-`tabs`, and do not count as a view, so a layout still needs an editor, tree, or web view.
+does, without moving focus; it holds no state, so send the layout again to
+change `checked` or `disabled`. Controls have no `key`, `size`, or `focused`
+of their own, are not members of `tabs`, and do not count as a view, so a
+layout still needs an editor, tree, or web view.
+
+Every checkbox, dropdown, and enabled button is a keyboard focus stop, as are
+trees and framed editors. Tab and Shift+Tab move through the stops in layout
+order and wrap; an unframed editor keeps Tab for editing. Space toggles a
+checkbox or presses a button, Enter presses a button, and Space, Enter, or Down
+opens a dropdown; a command run so has the controls row as its focus. A framed
+editor holds the `field` key context, where the Knot preset binds Tab and
+Shift+Tab to `layout.focus-next` and `layout.focus-previous`. A layout opens
+with focus on its `focused` member, else on a control with `focused: true`,
+else on its first view, else on its first control. Focus on a control stays
+on the control of the same position when the layout is replaced.
 A `{ type: "label", text }` item is muted text; a row of only such labels, with
 icon buttons or dropdowns or not, draws as a compact header. A label may take a `size` (0.5 to 4 times interface text)
 and a text style, `color`, `fontWeight`, `fontStyle`, and `underline`, so

@@ -7,7 +7,7 @@
 //! A keyed member keeps its view when the package replaces the layout.
 
 use std::cell::{Cell, RefCell};
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeSet, HashMap, VecDeque};
 use std::ops::Range;
 use std::rc::Rc;
 
@@ -30,6 +30,7 @@ use super::web_view::WebView;
 use super::workbench::{CommandView, ExtensionView};
 use super::zoom;
 use knot_model::editor::popovers::Extent;
+use knot_model::focus_stops::{FocusMember, FocusStop, initial_focus, step_focus};
 
 /// An icon button of a composite's toolbar, which runs a command with the
 /// composite as its target.
@@ -350,10 +351,11 @@ pub(crate) enum ContentSpec {
 }
 
 impl ContentSpec {
+    /// The views and rows of controls beneath the content.
     fn leaf_count(&self) -> usize {
         match self {
             Self::Group(group) => group.leaf_count(),
-            Self::Connector(_) | Self::Controls(_) | Self::Spacer => 0,
+            Self::Connector(_) | Self::Spacer => 0,
             _ => 1,
         }
     }
@@ -458,12 +460,14 @@ impl GroupSpec {
     }
 }
 
-/// A view a composite lays out and can give focus to.
+/// A view a composite lays out and can give focus to: a member's view, or a
+/// row of controls.
 #[derive(Clone)]
 pub(crate) enum Leaf {
     Editor(Entity<EditorView>),
     Tree(Entity<TreeView>),
     Web(Entity<WebView>),
+    Controls(Entity<ControlsView>),
 }
 
 impl Leaf {
@@ -479,6 +483,19 @@ impl Leaf {
             Self::Editor(view) => view.focus_handle(cx),
             Self::Tree(view) => view.focus_handle(cx),
             Self::Web(view) => view.focus_handle(cx),
+            Self::Controls(view) => view.focus_handle(cx),
+        }
+    }
+
+    /// Where the view stands in the layout's Tab order.
+    fn focus_member(&self, cx: &App) -> FocusMember {
+        match self {
+            Self::Editor(view) => FocusMember::Editor {
+                framed: view.read(cx).is_framed(),
+            },
+            Self::Tree(_) => FocusMember::Tree,
+            Self::Web(_) => FocusMember::Web,
+            Self::Controls(view) => FocusMember::Controls(view.read(cx).stops()),
         }
     }
 
@@ -493,6 +510,7 @@ impl Leaf {
             Self::Editor(view) => cx.observe(view, move |this, _, cx| changed(this, cx)),
             Self::Tree(view) => cx.observe(view, move |this, _, cx| changed(this, cx)),
             Self::Web(view) => cx.observe(view, move |this, _, cx| changed(this, cx)),
+            Self::Controls(view) => cx.observe(view, move |this, _, cx| changed(this, cx)),
         }
     }
 
@@ -501,6 +519,7 @@ impl Leaf {
             Self::Editor(view) => view.entity_id(),
             Self::Tree(view) => view.entity_id(),
             Self::Web(view) => view.entity_id(),
+            Self::Controls(view) => view.entity_id(),
         }
     }
 
@@ -509,6 +528,7 @@ impl Leaf {
             Self::Editor(view) => view.view_node(cx),
             Self::Tree(view) => view.view_node(cx),
             Self::Web(view) => view.view_node(cx),
+            Self::Controls(view) => ViewNode::leaf(view.entity_id(), ViewKind::Controls),
         }
     }
 
@@ -517,6 +537,7 @@ impl Leaf {
             Self::Editor(view) => CommandView::Editor(view.clone()),
             Self::Tree(view) => CommandView::Extension(ExtensionView::Tree(view.clone())),
             Self::Web(view) => CommandView::Web(view.clone()),
+            Self::Controls(view) => CommandView::Controls(view.clone()),
         }
     }
 
@@ -531,8 +552,9 @@ impl Leaf {
         match self {
             Self::Editor(view) => lines(view),
             Self::Tree(view) => view.read(cx).natural_height(limit) * zoom::factor(cx),
-            // A web view has no height of its own.
-            Self::Web(_) => 0.,
+            // A web view has no height of its own, and controls lay
+            // themselves out.
+            Self::Web(_) | Self::Controls(_) => 0.,
         }
     }
 
@@ -541,6 +563,7 @@ impl Leaf {
             Self::Editor(view) => view.clone().into_any_element(),
             Self::Tree(view) => view.clone().into_any_element(),
             Self::Web(view) => view.clone().into_any_element(),
+            Self::Controls(view) => view.clone().into_any_element(),
         }
     }
 
@@ -555,7 +578,7 @@ impl Leaf {
     /// The contributed view this is, if it is one.
     fn hosted(&self) -> Option<ExtensionView> {
         match self {
-            Self::Editor(_) | Self::Web(_) => None,
+            Self::Editor(_) | Self::Web(_) | Self::Controls(_) => None,
             Self::Tree(view) => Some(ExtensionView::Tree(view.clone())),
         }
     }
@@ -689,9 +712,13 @@ impl Member {
     }
 }
 
-/// The keyed views of the layout being replaced, which the new one takes
-/// from.
-type Kept = HashMap<String, (Source, Content)>;
+/// The views of the layout being replaced, which the new one takes from: the
+/// keyed views by key, and the rows of controls by position.
+#[derive(Default)]
+struct Kept {
+    keyed: HashMap<String, (Source, Content)>,
+    controls: VecDeque<Entity<ControlsView>>,
+}
 
 #[derive(Clone)]
 enum Content {
@@ -771,8 +798,12 @@ impl Group {
             .map(|(index, member)| {
                 let source = Source::of(&member.content);
                 let reused = member.key.as_ref().and_then(|key| {
-                    if kept.get(key).is_some_and(|(found, _)| *found == source) {
-                        kept.remove(key).map(|(_, content)| content)
+                    if kept
+                        .keyed
+                        .get(key)
+                        .is_some_and(|(found, _)| *found == source)
+                    {
+                        kept.keyed.remove(key).map(|(_, content)| content)
                     } else {
                         None
                     }
@@ -850,9 +881,15 @@ impl Group {
                     (ContentSpec::Connector(spec), None) => {
                         Content::Connector(cx.new(|_| ConnectorView::new(spec, run.clone())))
                     }
-                    (ContentSpec::Controls(items), _) => {
-                        Content::Controls(cx.new(|_| ControlsView::new(items, run.clone())))
-                    }
+                    (ContentSpec::Controls(items), _) => match kept.controls.pop_front() {
+                        Some(view) => {
+                            view.update(cx, |view, cx| view.set_items(items, cx));
+                            Content::Controls(view)
+                        }
+                        None => Content::Controls(
+                            cx.new(|cx| ControlsView::new(items, run.clone(), cx)),
+                        ),
+                    },
                     (ContentSpec::Spacer, _) => Content::Spacer,
                     (ContentSpec::Group(group), None) => {
                         let group = Self::build(group, window, sizing, run, kept, None, cx);
@@ -891,14 +928,18 @@ impl Group {
         }
     }
 
-    /// Move the keyed members beneath this group into `kept`.
+    /// Move the keyed members and the rows of controls beneath this group
+    /// into `kept`.
     fn keep(&self, kept: &mut Kept, cx: &App) {
         for member in &self.members {
             if let Some(key) = &member.key {
-                kept.insert(key.clone(), (member.source.clone(), member.content.clone()));
+                kept.keyed
+                    .insert(key.clone(), (member.source.clone(), member.content.clone()));
             }
-            if let Content::Group(group) = &member.content {
-                group.read(cx).0.keep(kept, cx);
+            match &member.content {
+                Content::Group(group) => group.read(cx).0.keep(kept, cx),
+                Content::Controls(controls) => kept.controls.push_back(controls.clone()),
+                _ => {}
             }
         }
     }
@@ -989,12 +1030,13 @@ impl Group {
         for (index, member) in self.members.iter().enumerate() {
             let contains = match &member.content {
                 Content::Leaf(leaf) => leaf.entity_id() == focus,
+                Content::Controls(controls) => controls.entity_id() == focus,
                 Content::Group(group) => group.update(cx, |view, cx| {
                     let found = view.0.reveal(focus, cx);
                     cx.notify();
                     found
                 }),
-                Content::Connector(_) | Content::Controls(_) | Content::Spacer => false,
+                Content::Connector(_) | Content::Spacer => false,
             };
             if contains {
                 if self.arrangement == Arrangement::Tabs {
@@ -1014,14 +1056,15 @@ impl Group {
         }
     }
 
-    /// The views beneath this group in layout order.
+    /// The views and rows of controls beneath this group in layout order.
     fn leaves(&self, cx: &App) -> Vec<Leaf> {
         let mut leaves = Vec::new();
         for member in &self.members {
             match &member.content {
                 Content::Leaf(leaf) => leaves.push(leaf.clone()),
+                Content::Controls(controls) => leaves.push(Leaf::Controls(controls.clone())),
                 Content::Group(group) => leaves.extend(group.read(cx).0.leaves(cx)),
-                Content::Connector(_) | Content::Controls(_) | Content::Spacer => {}
+                Content::Connector(_) | Content::Spacer => {}
             }
         }
         leaves
@@ -1041,8 +1084,9 @@ impl Group {
                     }
                     index += 1;
                 }
+                Content::Controls(_) => index += 1,
                 Content::Group(group) => index += group.read(cx).0.tree_chains(index, chains, cx),
-                Content::Connector(_) | Content::Controls(_) | Content::Spacer => {}
+                Content::Connector(_) | Content::Spacer => {}
             }
         }
         if self.continuous {
@@ -1073,13 +1117,16 @@ impl Group {
             .iter()
             .filter_map(|member| match &member.content {
                 Content::Leaf(leaf) => Some(leaf.view_node(cx)),
+                Content::Controls(controls) => {
+                    Some(ViewNode::leaf(controls.entity_id(), ViewKind::Controls))
+                }
                 Content::Group(group) => Some(group.read(cx).0.node(
                     group.entity_id(),
                     ViewKind::Composite,
                     focused,
                     cx,
                 )),
-                Content::Connector(_) | Content::Controls(_) | Content::Spacer => None,
+                Content::Connector(_) | Content::Spacer => None,
             })
             .collect();
         ViewNode {
@@ -1775,6 +1822,62 @@ impl Shared {
     }
 }
 
+impl Shared {
+    /// Where focus is: the focused view, or the focused item of the focused
+    /// row of controls.
+    fn focus_stop(&self, cx: &App) -> FocusStop {
+        let member = self.focused.get();
+        match &self.leaves.borrow()[member] {
+            Leaf::Controls(view) => FocusStop {
+                member,
+                item: view.read(cx).selected(),
+            },
+            _ => FocusStop::member(member),
+        }
+    }
+
+    /// Move focus to the next focus stop, or the previous one unless
+    /// `forward`, wrapping. Returns whether focus moved.
+    pub(crate) fn step_focus(&self, forward: bool, cx: &mut App) -> bool {
+        let leaves = self.leaves();
+        let members: Vec<FocusMember> = leaves.iter().map(|leaf| leaf.focus_member(cx)).collect();
+        let from = self.focus_stop(cx);
+        let Some(to) = step_focus(&members, from, forward) else {
+            return false;
+        };
+        if to == from {
+            return false;
+        }
+        focus_stop(&leaves, to, cx);
+        self.focused.set(to.member);
+        true
+    }
+}
+
+/// Select the item of a row of controls that `stop` names.
+fn focus_stop(leaves: &[Leaf], stop: FocusStop, cx: &mut App) {
+    if let Some(Leaf::Controls(view)) = leaves.get(stop.member) {
+        view.update(cx, |view, cx| view.select(stop.item, cx));
+    }
+}
+
+/// Where focus goes in a layout of `leaves` when it opens, which marks the
+/// view at `focused` focused, if any.
+fn initial_stop(leaves: &[Leaf], focused: Option<usize>, cx: &App) -> FocusStop {
+    let members: Vec<FocusMember> = leaves.iter().map(|leaf| leaf.focus_member(cx)).collect();
+    let control = leaves
+        .iter()
+        .enumerate()
+        .find_map(|(member, leaf)| match leaf {
+            Leaf::Controls(view) => view
+                .read(cx)
+                .marked_focused()
+                .map(|item| FocusStop { member, item }),
+            _ => None,
+        });
+    initial_focus(&members, focused, control)
+}
+
 /// The trees an arrow leaving the tree at `focused` may move to, nearest
 /// first: those before it in its continuous column, or after it when
 /// `forward`.
@@ -1830,10 +1933,13 @@ impl Layout {
         cx: &mut App,
     ) -> Self {
         debug_assert!(spec.leaf_count() > 0 && spec.arrangement != Arrangement::Tabs);
-        let focused = spec.focused_leaf().unwrap_or(0);
-        let mut root = Group::build(spec, window, sizing, &run, &mut Kept::new(), None, cx);
+        let marked = spec.focused_leaf();
+        let mut root = Group::build(spec, window, sizing, &run, &mut Kept::default(), None, cx);
         root.connect(cx);
         let leaves: Rc<[Leaf]> = root.leaves(cx).into();
+        let stop = initial_stop(&leaves, marked, cx);
+        focus_stop(&leaves, stop, cx);
+        let focused = stop.member;
         root.reveal(leaves[focused].entity_id(), cx);
         let hosted = hosted_ids(&leaves, cx);
         let placement = Rc::new(());
@@ -1869,14 +1975,18 @@ impl Layout {
         debug_assert!(spec.leaf_count() > 0 && spec.arrangement != Arrangement::Tabs);
         let before = self.shared.leaves();
         let focused = self.shared.focused_leaf().entity_id();
-        let initial = spec.focused_leaf().unwrap_or(0);
-        let mut kept = Kept::new();
+        let marked = spec.focused_leaf();
+        let mut kept = Kept::default();
         self.root.keep(&mut kept, cx);
         self.root = Group::build(spec, window, sizing, &self.run, &mut kept, None, cx);
         self.root.connect(cx);
         let leaves: Rc<[Leaf]> = self.root.leaves(cx).into();
         let kept_focus = leaves.iter().position(|leaf| leaf.entity_id() == focused);
-        let index = kept_focus.unwrap_or(initial);
+        let index = kept_focus.unwrap_or_else(|| {
+            let stop = initial_stop(&leaves, marked, cx);
+            focus_stop(&leaves, stop, cx);
+            stop.member
+        });
         self.root.reveal(leaves[index].entity_id(), cx);
         let new = |leaf: &&Leaf| !before.iter().any(|old| old.entity_id() == leaf.entity_id());
         let attached = leaves.iter().filter(new).filter_map(Leaf::hosted).collect();

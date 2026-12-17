@@ -1041,6 +1041,33 @@ async fn show_report(context: CommandContext, report: Report) -> Result<(), Comm
         .await
 }
 
+async fn step_layout_focus(context: CommandContext, forward: bool) -> Result<(), CommandOutcome> {
+    context
+        .window(move |window, _, cx| {
+            window
+                .step_layout_focus(forward, cx)
+                .then_some(())
+                .ok_or(CommandOutcome::Unavailable)
+        })
+        .await
+}
+
+#[command("layout.focus-next", title = "Focus Next Field", description = "Move focus to the next control, tree, or text field of the focused layout, wrapping.", palette = false, id = LAYOUT_FOCUS_NEXT_COMMAND, participant = Workbench)]
+pub(crate) async fn layout_focus_next(
+    context: CommandContext,
+    (): (),
+) -> Result<(), CommandOutcome> {
+    step_layout_focus(context, true).await
+}
+
+#[command("layout.focus-previous", title = "Focus Previous Field", description = "Move focus to the previous control, tree, or text field of the focused layout, wrapping.", palette = false, id = LAYOUT_FOCUS_PREVIOUS_COMMAND, participant = Workbench)]
+pub(crate) async fn layout_focus_previous(
+    context: CommandContext,
+    (): (),
+) -> Result<(), CommandOutcome> {
+    step_layout_focus(context, false).await
+}
+
 async fn cycle_picker_tab(context: CommandContext, delta: isize) -> Result<(), CommandOutcome> {
     context
         .window(move |window, _, cx| {

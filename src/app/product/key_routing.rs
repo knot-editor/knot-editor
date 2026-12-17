@@ -360,6 +360,7 @@ impl KnotWindow {
                 Some(CommandView::Extension(ExtensionView::Tree(tree))) => {
                     tree.update(cx, |tree, cx| tree.key_down(keystroke, cx))
                         || self.leave_tree(keystroke, cx)
+                        || self.tab_in_layout(keystroke, cx)
                 }
                 Some(CommandView::Editor(view)) => {
                     let editor = view.read(cx).editor().clone();
@@ -385,6 +386,15 @@ impl KnotWindow {
                         return true;
                     }
                     input.update(cx, |input, cx| input.key_down(keystroke, cx))
+                }
+                Some(CommandView::Controls(view)) => {
+                    if self.tab_in_layout(keystroke, cx) {
+                        return true;
+                    }
+                    let Some(handle) = self.native_window else {
+                        return false;
+                    };
+                    view.update(cx, |view, cx| view.key_down(keystroke, handle, cx))
                 }
                 Some(CommandView::Extension(ExtensionView::Layout(..)) | CommandView::Web(_))
                 | None => false,
@@ -424,6 +434,35 @@ impl KnotWindow {
                 None => false,
             },
         }
+    }
+
+    /// Move focus through the focused layout's stops for a Tab or Shift+Tab;
+    /// false for any other key, or when the layout has no stop to move to.
+    fn tab_in_layout(&mut self, keystroke: &Keystroke, cx: &mut Context<Self>) -> bool {
+        let modifiers = keystroke.modifiers;
+        keystroke.key == "tab"
+            && !(modifiers.platform || modifiers.control || modifiers.alt)
+            && self.step_layout_focus(!modifiers.shift, cx)
+    }
+
+    /// Move focus to the next focus stop of the focused layout, or the
+    /// previous one unless `forward`, wrapping; false when it has none to
+    /// move to.
+    pub(crate) fn step_layout_focus(&mut self, forward: bool, cx: &mut Context<Self>) -> bool {
+        let workbench = self.workbench.read(cx);
+        let layout = match workbench.focused_pane_id() {
+            Some(_) => workbench.focused_layout(),
+            None => self
+                .shown_empty_center(cx)
+                .and_then(|view| view.read(cx).target().shared()),
+        };
+        if !layout.is_some_and(|layout| layout.step_focus(forward, cx)) {
+            return false;
+        }
+        crate::app::extensions::host::application_changed(cx);
+        self.follow_focus(cx);
+        cx.notify();
+        true
     }
 
     /// Move focus to the neighboring tree of the focused layout's continuous
@@ -606,15 +645,11 @@ impl KnotWindow {
     fn target_view_scope(target: &ProductCommandTarget, cx: &App) -> (Option<String>, Vec<String>) {
         let mut contexts: Vec<String> = Self::target_editor(target, cx)
             .map(|editor| {
-                let state = editor.read(cx).editor().read(cx);
-                match state.bars().focused_bar() {
+                let view = editor.read(cx);
+                match view.editor().read(cx).bars().focused_bar() {
                     // A bar field's keys resolve against the bar alone.
                     Some(bar) => vec![bar.id.clone()],
-                    None => state
-                        .live_key_contexts(cx)
-                        .into_iter()
-                        .map(str::to_owned)
-                        .collect(),
+                    None => view.key_contexts(cx),
                 }
             })
             .unwrap_or_default();

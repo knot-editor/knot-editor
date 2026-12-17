@@ -56,6 +56,9 @@ await commands.register("layout.click", async (context) => {
 await commands.register("layout.expect-none", async () => {
   check(clicks.length === 0, `no click: ${JSON.stringify(clicks)}`);
 });
+await commands.register("layout.expect-amend-commit", async () => {
+  check(JSON.stringify(clicks) === '["amend","commit"]', `clicks: ${JSON.stringify(clicks)}`);
+});
 await commands.register("layout.expect-amend-commit-output", async () => {
   check(JSON.stringify(clicks) === '["amend","commit","output"]', `clicks: ${JSON.stringify(clicks)}`);
 });
@@ -370,7 +373,7 @@ fn a_layout_tool_window_is_empty_until_updated_and_then_hosts_its_views(cx: &mut
     assert!(leaf_ids(&window, cx).is_empty());
 
     run(&window, native_window, "layout.show", cx);
-    assert_eq!(leaf_ids(&window, cx).len(), 2);
+    assert_eq!(leaf_ids(&window, cx).len(), 3);
     assert_eq!(placeholder(&window, cx).as_deref(), Some("Message"));
     assert!(!shows_gutter(&window, cx));
     assert!(!framed(&window, cx));
@@ -684,7 +687,7 @@ fn an_update_without_a_window_is_retained_for_windows_created_later(cx: &mut Tes
             .contains_key("layout.tool")
     });
     settle(cx);
-    assert_eq!(leaf_ids(&second, cx).len(), 2);
+    assert_eq!(leaf_ids(&second, cx).len(), 3);
     assert_eq!(placeholder(&second, cx).as_deref(), Some("Message"));
 }
 
@@ -709,7 +712,7 @@ fn an_update_to_one_window_is_not_retained_for_others(cx: &mut TestAppContext) {
     });
     settle(cx);
     assert!(leaf_ids(&second, cx).is_empty());
-    assert_eq!(leaf_ids(&window, cx).len(), 2);
+    assert_eq!(leaf_ids(&window, cx).len(), 3);
 }
 
 #[gpui::test]
@@ -825,4 +828,67 @@ fn a_following_editor_shows_the_end_after_each_replacement_and_others_keep_their
             .collect::<Vec<_>>()
     });
     assert_eq!(carets, [14, 0]);
+}
+
+/// What has focus in the window: an editor, a tree, or the index of the
+/// focused control.
+fn focused_stop(window: &Entity<KnotWindow>, cx: &TestAppContext) -> String {
+    use crate::app::workbench::{CommandView, ExtensionView};
+    cx.read(
+        |cx| match window.read(cx).focused_command_view(cx).unwrap() {
+            CommandView::Editor(_) => "editor".to_owned(),
+            CommandView::Extension(ExtensionView::Tree(_)) => "tree".to_owned(),
+            CommandView::Controls(view) => format!("control-{}", view.read(cx).selected()),
+            _ => "other".to_owned(),
+        },
+    )
+}
+
+/// The ids of the rows of controls of the tool window's layout.
+fn controls_ids(window: &Entity<KnotWindow>, cx: &TestAppContext) -> Vec<gpui::EntityId> {
+    let view = tool(window, cx);
+    cx.read(|cx| {
+        view.read(cx)
+            .leaves()
+            .iter()
+            .filter(|leaf| matches!(leaf, crate::app::view_layout::Leaf::Controls(_)))
+            .map(crate::app::view_layout::Leaf::entity_id)
+            .collect()
+    })
+}
+
+#[gpui::test]
+fn tab_reaches_the_checkbox_and_button_past_the_text_field_and_focus_survives_an_update(
+    cx: &mut TestAppContext,
+) {
+    let (window, native_window) = window_with_layout_tool(cx);
+    cx.update(crate::app::commands::keymaps::install);
+    run(&window, native_window, "layout.show", cx);
+    // The message editor draws as a text field from here on.
+    run(&window, native_window, "layout.relayout", cx);
+    window.update(cx, |window, cx| {
+        window.focus_contributed_view("layout.tool", Some("message"), cx);
+    });
+    settle(cx);
+    assert_eq!(focused_stop(&window, cx), "editor");
+
+    // The disabled button is no stop, so Tab wraps to the tree.
+    press(&window, native_window, "tab", cx);
+    assert_eq!(focused_stop(&window, cx), "control-0");
+    press(&window, native_window, "tab", cx);
+    assert_eq!(focused_stop(&window, cx), "control-1");
+    press(&window, native_window, "tab", cx);
+    assert_eq!(focused_stop(&window, cx), "tree");
+    press(&window, native_window, "shift-tab", cx);
+    assert_eq!(focused_stop(&window, cx), "control-1");
+
+    // A new layout keeps the focused control of the same position.
+    let controls = controls_ids(&window, cx);
+    run(&window, native_window, "layout.relayout", cx);
+    assert_eq!(controls_ids(&window, cx), controls);
+    assert_eq!(focused_stop(&window, cx), "control-1");
+
+    press(&window, native_window, "shift-tab space", cx);
+    press(&window, native_window, "tab enter", cx);
+    run(&window, native_window, "layout.expect-amend-commit", cx);
 }

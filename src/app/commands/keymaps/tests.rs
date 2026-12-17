@@ -44,6 +44,35 @@ fn every_knot_preset_binding_is_unique() {
 }
 
 #[test]
+fn tab_moves_between_layout_fields_in_a_text_field_and_the_completion_list_wins() {
+    use knot_model::editor::{COMPLETION_KEY_CONTEXT, FIELD_KEY_CONTEXT};
+    for platform in PLATFORMS {
+        let registry = preset_registry(platform);
+        let in_field = |key: &str, contexts: &[&str]| match registry.resolve_in(
+            &canonical_key(key).unwrap(),
+            Some("editor"),
+            contexts,
+        ) {
+            Some(BindingResolution::Command(command)) => Some(command.name.to_string()),
+            _ => None,
+        };
+        assert_eq!(
+            in_field("tab", &[FIELD_KEY_CONTEXT]).as_deref(),
+            Some(LAYOUT_FOCUS_NEXT_COMMAND)
+        );
+        assert_eq!(
+            in_field("shift-tab", &[FIELD_KEY_CONTEXT]).as_deref(),
+            Some(LAYOUT_FOCUS_PREVIOUS_COMMAND)
+        );
+        assert_eq!(
+            in_field("tab", &[COMPLETION_KEY_CONTEXT, FIELD_KEY_CONTEXT]).as_deref(),
+            Some(COMPLETION_ACCEPT_REPLACE_COMMAND)
+        );
+        assert_eq!(in_field("tab", &[]).as_deref(), Some(INSERT_TAB_COMMAND));
+    }
+}
+
+#[test]
 fn the_completion_list_keys_apply_only_while_the_list_shows() {
     let context = knot_model::editor::COMPLETION_KEY_CONTEXT;
     for platform in PLATFORMS {

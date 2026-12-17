@@ -12,7 +12,11 @@ use knot_model::icons::{IconColor, IconDefinition, IconSource};
 use knot_model::popup_list::Choice;
 use knot_model::style::FontStyle;
 use knot_protocol::{Command, CommandArgumentValue, FontFace, IconRef, TextStyle};
-use std::{cell::Cell, rc::Rc};
+use std::collections::HashMap;
+use std::{
+    cell::{Cell, RefCell},
+    rc::Rc,
+};
 
 use super::design_system;
 use super::icons::{AppIcon, Spinner, ref_definition};
@@ -57,6 +61,9 @@ pub(crate) enum ControlItem {
         arguments: CommandArgumentValue,
         #[serde(default)]
         tooltip: Option<String>,
+        /// Has focus when the layout opens.
+        #[serde(default)]
+        focused: bool,
     },
     Button {
         /// The tooltip when the button has an icon.
@@ -67,12 +74,15 @@ pub(crate) enum ControlItem {
         /// Drawn as the main action.
         #[serde(default)]
         primary: bool,
-        /// Dimmed, and does nothing when clicked.
+        /// Dimmed, does nothing when clicked, and takes no focus.
         #[serde(default)]
         disabled: bool,
         command: String,
         #[serde(default = "no_arguments")]
         arguments: CommandArgumentValue,
+        /// Has focus when the layout opens.
+        #[serde(default)]
+        focused: bool,
     },
     /// An icon button whose click lists `options` under it; choosing one runs
     /// the command with the option's ID as the `choice` argument.
@@ -85,6 +95,9 @@ pub(crate) enum ControlItem {
         #[serde(default = "no_arguments")]
         arguments: CommandArgumentValue,
         options: Vec<DropdownOption>,
+        /// Has focus when the layout opens.
+        #[serde(default)]
+        focused: bool,
     },
 }
 
@@ -259,8 +272,7 @@ struct ChoiceList {
 }
 
 impl ChoiceList {
-    fn open(self, bounds: Bounds<Pixels>, window: &mut Window, cx: &mut App) {
-        let handle = window.window_handle();
+    fn open(self, bounds: Bounds<Pixels>, handle: AnyWindowHandle, cx: &mut App) {
         let Self {
             run,
             owner,
@@ -294,6 +306,26 @@ fn no_arguments() -> CommandArgumentValue {
 }
 
 impl ControlItem {
+    /// Whether the item is a focus stop: a checkbox, a dropdown, or a button
+    /// that is not disabled.
+    fn takes_focus(&self) -> bool {
+        match self {
+            Self::Label { .. } => false,
+            Self::Checkbox { .. } | Self::Dropdown { .. } => true,
+            Self::Button { disabled, .. } => !disabled,
+        }
+    }
+
+    /// Whether the package gives the item focus when the layout opens.
+    fn marked_focused(&self) -> bool {
+        match self {
+            Self::Label { .. } => false,
+            Self::Checkbox { focused, .. }
+            | Self::Button { focused, .. }
+            | Self::Dropdown { focused, .. } => *focused,
+        }
+    }
+
     fn is_button(&self) -> bool {
         matches!(self, Self::Button { .. } | Self::Dropdown { .. })
     }
@@ -344,12 +376,45 @@ impl ControlItem {
     }
 }
 
-/// The view of a controls member.
+/// The view of a controls member. It holds focus for one of its items at a
+/// time, which draws a focus ring while the view has focus.
 pub(crate) struct ControlsView {
     items: Vec<ControlItem>,
     run: RunCommand,
     /// The item whose command is running; the other controls wait for it.
     running: Option<usize>,
+    focus: FocusHandle,
+    /// The item that has focus while the view has it.
+    selected: usize,
+    /// Where each dropdown was last drawn, which its list opens under.
+    anchors: Rc<RefCell<HashMap<usize, Bounds<Pixels>>>>,
+}
+
+/// What a key does to the focused control.
+#[derive(Clone, Copy, PartialEq)]
+enum Activation {
+    /// Space: toggles a checkbox, presses a button, opens a dropdown.
+    Space,
+    /// Enter: presses a button, opens a dropdown.
+    Enter,
+    /// Down: opens a dropdown.
+    Down,
+}
+
+/// Run `command` for the control at `index` of `owner` once the foreground is
+/// free, showing it running until it finishes.
+fn start(
+    run: RunCommand,
+    owner: WeakEntity<ControlsView>,
+    index: usize,
+    command: Command,
+    handle: AnyWindowHandle,
+    cx: &mut App,
+) {
+    cx.defer(move |cx| {
+        let completion = run.run(handle, command, cx);
+        track_index(owner, index, completion, |this| &mut this.running, cx);
+    });
 }
 
 impl ControlsView {
@@ -383,12 +448,155 @@ impl ControlsView {
         self.running
     }
 
-    pub(crate) fn new(items: Vec<ControlItem>, run: RunCommand) -> Self {
-        Self {
-            items,
+    pub(crate) fn new(items: Vec<ControlItem>, run: RunCommand, cx: &mut Context<Self>) -> Self {
+        let mut view = Self {
+            items: Vec::new(),
             run,
             running: None,
+            focus: cx.focus_handle(),
+            selected: 0,
+            anchors: Rc::default(),
+        };
+        view.set_items(items, cx);
+        view
+    }
+
+    /// Show `items` in place of the current ones. Focus stays on the item of
+    /// the same position while it still takes focus, else moves to the
+    /// first item that does.
+    pub(crate) fn set_items(&mut self, items: Vec<ControlItem>, cx: &mut Context<Self>) {
+        self.items = items;
+        if !self
+            .items
+            .get(self.selected)
+            .is_some_and(ControlItem::takes_focus)
+        {
+            self.selected = self
+                .items
+                .iter()
+                .position(ControlItem::takes_focus)
+                .unwrap_or(0);
         }
+        cx.notify();
+    }
+
+    /// Whether each item takes focus.
+    pub(crate) fn stops(&self) -> Vec<bool> {
+        self.items.iter().map(ControlItem::takes_focus).collect()
+    }
+
+    /// The item the package gives focus when the layout opens.
+    pub(crate) fn marked_focused(&self) -> Option<usize> {
+        self.items
+            .iter()
+            .position(|item| item.takes_focus() && item.marked_focused())
+    }
+
+    /// The item that has focus while the view has it.
+    pub(crate) fn selected(&self) -> usize {
+        self.selected
+    }
+
+    pub(crate) fn select(&mut self, item: usize, cx: &mut Context<Self>) {
+        if self.selected != item {
+            self.selected = item;
+            cx.notify();
+        }
+    }
+
+    /// Act on a key typed while the view has focus: Space, Enter, or Down on
+    /// the focused item, in the window `handle`. False for any other key, or
+    /// a key the item does not take.
+    pub(crate) fn key_down(
+        &mut self,
+        keystroke: &crate::app::keys::Keystroke,
+        handle: AnyWindowHandle,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        if keystroke.modifiers.modified() {
+            return false;
+        }
+        let activation = match keystroke.key.as_str() {
+            "space" => Activation::Space,
+            "enter" => Activation::Enter,
+            "down" => Activation::Down,
+            _ => return false,
+        };
+        let index = self.selected;
+        let Some(item) = self.items.get(index) else {
+            return false;
+        };
+        let takes = match item {
+            ControlItem::Label { .. } => false,
+            ControlItem::Checkbox { .. } => activation == Activation::Space,
+            ControlItem::Button { .. } => activation != Activation::Down,
+            ControlItem::Dropdown { .. } => true,
+        };
+        if !takes {
+            return false;
+        }
+        // Whether the command is available asks the window, which is busy
+        // routing this key.
+        let owner = cx.weak_entity();
+        cx.defer(move |cx| {
+            owner
+                .update(cx, |view, cx| view.activate(index, handle, cx))
+                .ok();
+        });
+        true
+    }
+
+    /// Run the control at `index` as a click would, unless it is disabled or
+    /// unavailable or a control's command runs.
+    fn activate(&mut self, index: usize, handle: AnyWindowHandle, cx: &mut Context<Self>) {
+        let Some(item) = self.items.get(index) else {
+            return;
+        };
+        let blocked = item.command().is_some_and(|command| {
+            self.run
+                .unavailable(handle, cx)
+                .contains(command.name.as_ref())
+        });
+        let disabled = matches!(item, ControlItem::Button { disabled: true, .. });
+        if blocked || disabled || self.running.is_some() {
+            return;
+        }
+        let owner = cx.weak_entity();
+        match item {
+            ControlItem::Dropdown {
+                command,
+                arguments,
+                options,
+                ..
+            } => {
+                let bounds = self
+                    .anchors
+                    .borrow()
+                    .get(&index)
+                    .copied()
+                    .unwrap_or_default();
+                ChoiceList {
+                    run: self.run.clone(),
+                    owner,
+                    index,
+                    command: command.clone(),
+                    arguments: arguments.clone(),
+                    choices: options.iter().map(DropdownOption::choice).collect(),
+                }
+                .open(bounds, handle, cx);
+            }
+            _ => {
+                if let Some(command) = item.command() {
+                    start(self.run.clone(), owner, index, command, handle, cx);
+                }
+            }
+        }
+    }
+}
+
+impl Focusable for ControlsView {
+    fn focus_handle(&self, _: &App) -> FocusHandle {
+        self.focus.clone()
     }
 }
 
@@ -397,20 +605,26 @@ impl Render for ControlsView {
         let running = self.running;
         let owner = cx.weak_entity();
         let unavailable = self.run.unavailable(window.window_handle(), cx);
+        let ringed = self
+            .focus
+            .is_focused(window)
+            .then_some(self.selected)
+            .filter(|index| self.items.get(*index).is_some_and(ControlItem::takes_focus));
         let items = self.items.iter().enumerate().map(|(index, item)| {
             let dropdown_owner = owner.clone();
             let link_owner = owner.clone();
             let (run, command, owner) = (self.run.clone(), item.command(), owner.clone());
             let click = move |window: &mut Window, cx: &mut App| {
-                let handle = window.window_handle();
-                let (run, Some(command), owner) = (run.clone(), command.clone(), owner.clone())
-                else {
-                    return;
-                };
-                cx.defer(move |cx| {
-                    let completion = run.run(handle, command, cx);
-                    track_index(owner, index, completion, |this| &mut this.running, cx);
-                });
+                if let Some(command) = command.clone() {
+                    start(
+                        run.clone(),
+                        owner.clone(),
+                        index,
+                        command,
+                        window.window_handle(),
+                        cx,
+                    );
+                }
             };
             let started = running == Some(index);
             let blocked = item
@@ -458,23 +672,20 @@ impl Render for ControlsView {
                                         if busy || unavailable.contains(command.name.as_ref()) {
                                             return;
                                         }
-                                        let handle = window.window_handle();
-                                        cx.defer(move |cx| {
-                                            let completion = run.run(handle, command, cx);
-                                            track_index(
-                                                owner,
-                                                index,
-                                                completion,
-                                                |this| &mut this.running,
-                                                cx,
-                                            );
-                                        });
+                                        start(
+                                            run,
+                                            owner,
+                                            index,
+                                            command,
+                                            window.window_handle(),
+                                            cx,
+                                        );
                                     }
                                     Link::Choose(list) => {
                                         if busy || unavailable.contains(list.command.as_str()) {
                                             return;
                                         }
-                                        list.open(anchor.get(), window, cx);
+                                        list.open(anchor.get(), window.window_handle(), cx);
                                     }
                                 }
                             })
@@ -529,9 +740,10 @@ impl Render for ControlsView {
                     command,
                     arguments,
                     options,
+                    ..
                 } => {
                     let disabled = blocked || (running.is_some() && !started);
-                    let bounds = Rc::new(Cell::new(Bounds::default()));
+                    let anchors = self.anchors.clone();
                     let list = ChoiceList {
                         run: self.run.clone(),
                         owner: dropdown_owner,
@@ -541,13 +753,16 @@ impl Render for ControlsView {
                         choices: options.iter().map(DropdownOption::choice).collect(),
                     };
                     let open = {
-                        let bounds = bounds.clone();
+                        let anchors = anchors.clone();
                         move |window: &mut Window, cx: &mut App| {
-                            list.clone().open(bounds.get(), window, cx)
+                            let bounds = anchors.borrow().get(&index).copied().unwrap_or_default();
+                            list.clone().open(bounds, window.window_handle(), cx)
                         }
                     };
                     icon_button(index, label, icon, disabled, started, cx)
-                        .on_prepaint(move |painted, _, _| bounds.set(painted))
+                        .on_prepaint(move |painted, _, _| {
+                            anchors.borrow_mut().insert(index, painted);
+                        })
                         .when(!disabled && !started, |button| {
                             button.on_click(move |_, window, cx| open(window, cx))
                         })
@@ -577,8 +792,12 @@ impl Render for ControlsView {
                         .into_any_element()
                 }
             };
-            let slot = div().debug_selector(move || format!("control-{index}"));
-            (item.is_icon_button(), slot.child(control))
+            let slot = div()
+                .relative()
+                .debug_selector(move || format!("control-{index}"))
+                .child(control)
+                .when(ringed == Some(index), |slot| slot.child(focus_ring(cx)));
+            (item.is_icon_button(), slot)
         });
         // Buttons gather at the right of the row, after the options; icon
         // buttons side by side are spaced as in a toolbar.
@@ -607,6 +826,9 @@ impl Render for ControlsView {
         children.extend(icons.map(IntoElement::into_any_element));
         let header = is_header(&self.items);
         div()
+            .track_focus(&self.focus)
+            // A click runs a control without moving focus to it.
+            .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
             .text_size(zoom::rems(design_system::controls::TEXT_SIZE))
             .pl(zoom::rems(design_system::controls::EDGE_PADDING))
             .pr(zoom::rems(if ends_with_icons {
@@ -628,6 +850,21 @@ impl Render for ControlsView {
             })
             .children(children)
     }
+}
+
+/// The ring around the focused control, outside its bounds.
+fn focus_ring(cx: &App) -> Div {
+    use design_system::focus_ring as tokens;
+    let offset = zoom::rems(-tokens::OFFSET);
+    div()
+        .absolute()
+        .top(offset)
+        .bottom(offset)
+        .left(offset)
+        .right(offset)
+        .border(zoom::rems(tokens::WIDTH))
+        .rounded(zoom::rems(tokens::RADIUS))
+        .border_color(theme(cx).paint_color(color::INPUT_FOCUSED_BORDER))
 }
 
 /// Whether a row of `items` is a header, drawn as small muted text: plain

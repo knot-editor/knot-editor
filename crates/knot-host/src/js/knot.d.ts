@@ -4102,7 +4102,9 @@ declare module "knot" {
      * `editor.renderWhitespace`) in the scope of the view that holds it: a
      * package writes them with `settings.set(key, value, { view })`. */
     /** Draws the editor as a text field: inset from the edges of its place,
-     * in a rounded border that shows focus. Defaults to false. */
+     * in a rounded border that shows focus. A text field is a keyboard focus
+     * stop and holds the `field` key context, where Tab and Shift+Tab run
+     * `layout.focus-next` and `layout.focus-previous`. Defaults to false. */
     readonly frame?: boolean;
     /** Shows the end of the buffer after each replacement of the text of a
      * read-only buffer, as a log does. Defaults to false, which keeps the
@@ -4229,6 +4231,9 @@ declare module "knot" {
     readonly command: string;
     readonly arguments?: JsonValue;
     readonly tooltip?: string;
+    /** Has focus when the layout opens, unless a member is `focused`.
+     * Defaults to false. */
+    readonly focused?: boolean;
   }
   /** A button of a controls member, which runs `command` as a toolbar
    * button does. With an `icon` it draws as a toolbar button does, showing
@@ -4240,10 +4245,14 @@ declare module "knot" {
     readonly icon?: IconRef;
     /** Draws the button as the main action. Defaults to false. */
     readonly primary?: boolean;
-    /** Dims the button and ignores clicks. Defaults to false. */
+    /** Dims the button, ignores clicks, and takes no keyboard focus.
+     * Defaults to false. */
     readonly disabled?: boolean;
     readonly command: string;
     readonly arguments?: JsonValue;
+    /** Has focus when the layout opens, unless a member is `focused`.
+     * Defaults to false. */
+    readonly focused?: boolean;
   }
   /** An option of a controls dropdown. */
   export interface CompositeDropdownOption {
@@ -4269,13 +4278,20 @@ declare module "knot" {
     /** Must be an object. */
     readonly arguments?: { readonly [key: string]: JsonValue };
     readonly options: readonly CompositeDropdownOption[];
+    /** Has focus when the layout opens, unless a member is `focused`.
+     * Defaults to false. */
+    readonly focused?: boolean;
   }
   /**
-   * A wrapping row of labels, checkboxes, buttons, and dropdowns, as tall as its content. It is
-   * not a view: it has no key, size, or focus, and is not a member of `tabs`
+   * A wrapping row of labels, checkboxes, buttons, and dropdowns, as tall as its content. It
+   * has no key, size, or `focused` of its own, and is not a member of `tabs`
    * or in a popover. A click runs the item's command with the tab or tool
-   * window as the target, and the view focused there as its focus, wherever
-   * focus is.
+   * window as the target, and the view focused there as its focus, without
+   * moving focus. Each checkbox, dropdown, and enabled button is a keyboard
+   * focus stop: Tab and Shift+Tab move through the controls, trees, and
+   * framed editors of the layout, Space toggles a checkbox or presses a
+   * button, Enter presses a button, and Space, Enter, or Down opens a
+   * dropdown. A command run from the keyboard has the row as its focus.
    */
   export interface CompositeControls {
     readonly type: "controls";

@@ -368,6 +368,27 @@ await commands.register("composite.open-controls", async () => {
   });
   keyed = { buffer };
 });
+// A form: a text field over a checkbox and a button that has focus on open.
+let formPresses = [];
+await commands.register("composite.form-run", async (context) => { formPresses.push(context.arguments); });
+await commands.register("composite.form-expect-box-go", async () => {
+  check(JSON.stringify(formPresses) === '["box","go"]', `pressed: ${JSON.stringify(formPresses)}`);
+});
+await commands.register("composite.open-form", async () => {
+  const kind = registration ?? (registration = await workbench.registerComposite({ id: "example.view" }));
+  const buffer = await buffers.create();
+  instance = await kind.open({
+    title: "Form",
+    layout: { type: "column", children: [
+      { type: "editor", key: "name", buffer, frame: true },
+      { type: "controls", items: [
+        { type: "label", text: "Options" },
+        { type: "checkbox", label: "Box", command: "composite.form-run", arguments: "box" },
+        { type: "button", label: "Go", primary: true, focused: true, command: "composite.form-run", arguments: "go" },
+      ] },
+    ] },
+  });
+});
 await commands.register("composite.controls-update", async () => {
   await instance.update({ layout: { type: "column", children: [
     { type: "editor", key: "message", buffer: keyed.buffer, placeholder: "Changed" },
@@ -1347,6 +1368,7 @@ fn command_view_kind(window: &Entity<KnotWindow>, cx: &TestAppContext) -> &'stat
             CommandView::Extension(ExtensionView::Layout(..)) => "layout",
             CommandView::Terminal(_) => "terminal",
             CommandView::Web(_) => "web",
+            CommandView::Controls(_) => "controls",
         }
     })
 }
@@ -2448,4 +2470,71 @@ fn save_in_a_composite_editor_without_a_document_is_unavailable(cx: &mut TestApp
 
     let execution = dispatch_product_command(&window, native_window, SAVE_COMMAND, cx);
     assert_eq!(wait_for_command(execution, cx), CommandOutcome::Unavailable);
+}
+
+/// What has focus in the focused composite: its editor, or the index of the
+/// focused control.
+fn focused_stop(window: &Entity<KnotWindow>, cx: &TestAppContext) -> String {
+    use crate::app::workbench::CommandView;
+    cx.read(
+        |cx| match window.read(cx).focused_command_view(cx).unwrap() {
+            CommandView::Editor(_) => "editor".to_owned(),
+            CommandView::Controls(view) => format!("control-{}", view.read(cx).selected()),
+            _ => "other".to_owned(),
+        },
+    )
+}
+
+fn press(
+    window: &Entity<KnotWindow>,
+    native_window: gpui::AnyWindowHandle,
+    keys: &str,
+    cx: &mut TestAppContext,
+) {
+    cx.refresh().unwrap();
+    cx.simulate_keystrokes(native_window, keys);
+    crate::app::product::driver::settle_window(window, cx);
+}
+
+#[gpui::test]
+fn tab_moves_through_a_forms_field_and_controls_which_space_and_enter_press(
+    cx: &mut TestAppContext,
+) {
+    let (window, native_window, _, _) = window_with_extension(cx);
+    cx.update(crate::app::commands::keymaps::install);
+    run(&window, native_window, "composite.open-form", cx);
+    // The button the layout marks has focus; the label is no stop.
+    assert_eq!(focused_stop(&window, cx), "control-2");
+    press(&window, native_window, "tab", cx);
+    assert_eq!(focused_stop(&window, cx), "editor");
+    // Tab in the text field moves on rather than inserting a tab.
+    press(&window, native_window, "tab", cx);
+    assert_eq!(focused_stop(&window, cx), "control-1");
+    press(&window, native_window, "shift-tab", cx);
+    assert_eq!(focused_stop(&window, cx), "editor");
+    press(&window, native_window, "shift-tab", cx);
+    assert_eq!(focused_stop(&window, cx), "control-2");
+    press(&window, native_window, "shift-tab", cx);
+    assert_eq!(focused_stop(&window, cx), "control-1");
+
+    // Enter does not toggle a checkbox; Space does, and Enter presses a button.
+    press(&window, native_window, "enter", cx);
+    press(&window, native_window, "space", cx);
+    press(&window, native_window, "tab enter", cx);
+    run(&window, native_window, "composite.form-expect-box-go", cx);
+    let text = cx.read(|cx| {
+        let workbench = window.read(cx).workbench.read(cx);
+        let tab = workbench.focused_pane().unwrap().active_tab();
+        let leaves = workbench.composite_view(tab).unwrap().read(cx).leaves();
+        leaves[0]
+            .editor()
+            .unwrap()
+            .read(cx)
+            .editor()
+            .read(cx)
+            .model()
+            .read(cx)
+            .text()
+    });
+    assert_eq!(text, "");
 }

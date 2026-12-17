@@ -2934,7 +2934,7 @@ function compositeControls(value: unknown): Rec[] {
     if (type !== "checkbox" && type !== "button") {
       throw new TypeError("composite control type must be label, checkbox, button or dropdown");
     }
-    const flags = type === "checkbox" ? ["checked"] : ["primary", "disabled"];
+    const flags = type === "checkbox" ? ["checked", "focused"] : ["primary", "disabled", "focused"];
     for (const flag of flags) {
       if (given[flag] !== undefined && typeof given[flag] !== "boolean") {
         throw new TypeError(`composite control ${flag} must be a boolean`);
@@ -2980,9 +2980,12 @@ function compositeDropdownOptions(value: unknown) {
   });
 }
 function compositeDropdown(given: Rec): Rec {
-  const known = ["type", "label", "icon", "command", "arguments", "options"];
+  const known = ["type", "label", "icon", "command", "arguments", "options", "focused"];
   for (const name of Object.keys(given)) {
     if (!known.includes(name)) throw new TypeError(`composite dropdown has no ${name}`);
+  }
+  if (given.focused !== undefined && typeof given.focused !== "boolean") {
+    throw new TypeError("composite control focused must be a boolean");
   }
   if (given.arguments != null && !isObject(given.arguments)) {
     throw new TypeError("composite dropdown arguments must be an object");
@@ -2995,6 +2998,7 @@ function compositeDropdown(given: Rec): Rec {
     command: string(given.command, "composite dropdown command must be text"),
     arguments: given.arguments == null ? null : validateJsonValue(given.arguments),
     options,
+    ...(given.focused === undefined ? {} : { focused: given.focused }),
   };
 }
 function compositeConnector(given: Rec, seen: CompositeSeen): Rec {
