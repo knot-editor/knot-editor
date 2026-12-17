@@ -898,14 +898,32 @@ fn removing_the_info_directory_reclassifies_what_its_exclude_file_hid() {
     assert_matches_disk(&fixture, &index, &policy, "info removed");
 }
 
-/// Records every batch an index delivers.
-fn record(index: &FileIndex) -> (IndexSubscription, Arc<Mutex<Vec<Vec<ResourceUri>>>>) {
-    let batches = Arc::new(Mutex::new(Vec::new()));
-    let recorded = batches.clone();
-    let subscription = index.subscribe(Arc::new(move |batch| {
-        recorded.lock().unwrap().push(batch);
-    }));
-    (subscription, batches)
+/// Records every batch an index delivers while subscribed.
+struct Recorded {
+    subscription: Option<IndexSubscription>,
+    batches: Arc<Mutex<Vec<Vec<ResourceUri>>>>,
+}
+
+impl Recorded {
+    fn new(index: &FileIndex) -> Self {
+        let batches = Arc::new(Mutex::new(Vec::new()));
+        let recorded = batches.clone();
+        let subscription = index.subscribe(Arc::new(move |batch| {
+            recorded.lock().unwrap().push(batch);
+        }));
+        Self {
+            subscription: Some(subscription),
+            batches,
+        }
+    }
+
+    fn batches(&self) -> Vec<Vec<ResourceUri>> {
+        self.batches.lock().unwrap().clone()
+    }
+
+    fn unsubscribe(&mut self) {
+        self.subscription = None;
+    }
 }
 
 #[test]
@@ -939,11 +957,11 @@ fn a_change_inside_an_ignored_directory_is_delivered_unchanged() {
         .unwrap();
     fixture.file("target/out.o");
     let index = fixture.scanned("");
-    let (_subscription, batches) = record(&index);
+    let recorded = Recorded::new(&index);
     fixture.file("target/more.o");
     let batch = [uri("target/more.o"), uri("target/out.o")];
     run(index.apply(&batch));
-    assert_eq!(*batches.lock().unwrap(), [batch.to_vec()]);
+    assert_eq!(recorded.batches(), [batch.to_vec()]);
 }
 
 #[test]
@@ -951,17 +969,17 @@ fn a_scan_delivers_the_root_and_a_dropped_subscription_receives_nothing() {
     let fixture = Fixture::new();
     fixture.file("a.txt");
     let index = fixture.index("");
-    let (subscription, batches) = record(&index);
+    let mut recorded = Recorded::new(&index);
     run(index.scan(IgnorePolicy::default()));
     let other = IgnorePolicy {
         respect_gitignore: !IgnorePolicy::default().respect_gitignore,
         ..IgnorePolicy::default()
     };
     run(index.list(&uri(""), &other));
-    assert_eq!(*batches.lock().unwrap(), [vec![uri("")], vec![uri("")]]);
-    drop(subscription);
+    assert_eq!(recorded.batches(), [vec![uri("")], vec![uri("")]]);
+    recorded.unsubscribe();
     run(index.apply(&[uri("a.txt")]));
-    assert_eq!(batches.lock().unwrap().len(), 2);
+    assert_eq!(recorded.batches().len(), 2);
 }
 
 #[test]
@@ -974,7 +992,7 @@ fn subscribers_receive_batches_in_the_order_they_were_applied() {
     });
     let index = FileIndex::new(provider.clone(), uri(""));
     run(index.scan(IgnorePolicy::default()));
-    let (_subscription, batches) = record(&index);
+    let recorded = Recorded::new(&index);
     let (release, held) = futures::channel::oneshot::channel();
     *provider.release.lock().unwrap() = Some(held);
     let mut context = Context::from_waker(futures::task::noop_waker_ref());
@@ -984,8 +1002,8 @@ fn subscribers_receive_batches_in_the_order_they_were_applied() {
     fixture.file("new/b.txt");
     let mut change = pin!(index.apply(&new));
     let _ = change.as_mut().poll(&mut context);
-    assert!(batches.lock().unwrap().is_empty());
+    assert!(recorded.batches().is_empty());
     release.send(()).unwrap();
     run(futures::future::join(rescan, change));
-    assert_eq!(*batches.lock().unwrap(), [root.to_vec(), new.to_vec()]);
+    assert_eq!(recorded.batches(), [root.to_vec(), new.to_vec()]);
 }
