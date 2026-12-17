@@ -52,6 +52,16 @@ fn uri(path: &Path) -> String {
     url::Url::from_file_path(path).unwrap().to_string()
 }
 
+/// How a prompt shows `path`: from `~` under the home folder (the temporary
+/// folder is there on Windows), absolute elsewhere.
+fn shown_path(path: &Path) -> String {
+    let home = std::fs::canonicalize(directories::BaseDirs::new().unwrap().home_dir()).unwrap();
+    match path.strip_prefix(&home) {
+        Ok(below) => format!("~/{}", below.to_string_lossy().replace('\\', "/")),
+        Err(_) => path.display().to_string(),
+    }
+}
+
 fn decision(uri: &str, cx: &mut TestAppContext) -> Option<TrustDecision> {
     let uri = ResourceUri::parse(uri).unwrap();
     cx.read(|cx| decision_for(&uri, cx))
@@ -74,7 +84,7 @@ fn an_undecided_root_asks_once_and_decisions_cover_the_folders_below(cx: &mut Te
     window.set_roots(&[&folders.uri("a")], cx);
     let (title, detail) = cx.pending_prompt().expect("a trust prompt");
     assert_eq!(title, "Trust “a”?");
-    assert!(detail.starts_with(&folders.parent.join("a").display().to_string()));
+    assert!(detail.starts_with(&shown_path(&folders.parent.join("a"))));
     answer("Trust", cx);
     assert_eq!(
         decision(&folders.uri("a"), cx),
