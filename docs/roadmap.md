@@ -345,6 +345,17 @@ hold the analyses that support some items.
     behind the same web view interface. WPE WebKit with dma-buf frames is the
     faster upgrade once distributions ship WPE 2.50 or later.
 
+- **D296 — Keep covered web pages live**
+  - Depends on: none
+  - Description: An overlay over a web page replaces the whole page with a
+    snapshot until it closes, so a toast that stays up stops the page from
+    scrolling or taking clicks. Cut each overlay's bounds out of the live page
+    instead (a window region on Windows, a layer mask on macOS, a shape region
+    on X11), so the rest of the page stays live, and drop the snapshots. An
+    overlay's shadow and rounded corners would clip to its rectangle. The
+    window messages that show and resize calls deliver during a frame on
+    Windows, which drop input, belong here too.
+
 - **D019 — Quotas, backpressure, slow-consumer policy, and timeouts**
   - Depends on: none
   - Description: Correct policy depends on observed extension workloads. Do it
