@@ -33,6 +33,18 @@ fn native_names_resolve_to_lucide_and_unknown_names_to_the_fallback() {
 }
 
 #[test]
+fn the_app_icon_is_native_and_keeps_its_own_colors() {
+    let mut registry = IconRegistry::default();
+    let icon = registry.icon(APP_ICON);
+    assert_eq!(icon.color, IconColor::Original);
+    assert!(matches!(icon.source, IconSource::Svg(text) if looks_like_svg(&text)));
+    assert_eq!(
+        registry.define(owner(1), APP_ICON, svg("<svg/>")),
+        Err(DuplicateIcon)
+    );
+}
+
+#[test]
 fn levels_win_in_order_and_removal_reveals_the_previous_level() {
     let mut registry = IconRegistry::default();
     registry.define(owner(1), "x.icon", svg("default")).unwrap();

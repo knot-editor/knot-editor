@@ -119,6 +119,12 @@ pub struct IconOwner {
     pub lifecycle: ExtensionLifecycleId,
 }
 
+/// The native icon that paints Knot's application icon in its own colors.
+pub const APP_ICON: &str = "knot";
+
+/// The application icon's SVG document.
+const APP_ICON_SVG: &str = include_str!("../../../assets/knot-icon.svg");
+
 /// The native default table: each name and the Lucide glyph it paints.
 pub const NATIVE_ICONS: &[(&str, &str)] = &[
     ("file", "file"),
@@ -368,6 +374,12 @@ impl IconRegistry {
     }
 
     fn default_definition(&self, name: &str) -> Option<IconDefinition> {
+        if name == APP_ICON {
+            return Some(IconDefinition {
+                source: IconSource::Svg(APP_ICON_SVG.to_owned()),
+                color: IconColor::Original,
+            });
+        }
         NATIVE_ICONS
             .iter()
             .find(|(native, _)| *native == name)

@@ -117,6 +117,11 @@ Scope decision: checkpoint 2 first shipped About on an in-window modal (a
 scrim and a panel in `KnotWindow`). About leaves that modal here; checkpoint
 3 moves the modal into a dialog window.
 
+Built for About first: a controls `icon` item (`size` in pixels) with the
+native `knot` icon in its own colors, and `selectable` labels that Copy
+copies (🚧 review via `Try: Icon and Selectable Labels`). Still open:
+centering a controls row, and Copy (⌘C) reaching a floating window.
+
 **Implementation context:** `src/app/product/about.rs`, `src/app/layout_view.rs`
 (`Sizing::Natural`), window opening in `src/app/product/launch.rs`, and the
 registry in `src/app/product.rs` (`windows`, `active_window`).

@@ -1,9 +1,10 @@
-//! The labels, checkboxes, buttons, and dropdowns of a layout's controls
-//! member, laid out in a wrapping row.
+//! The labels, icons, checkboxes, buttons, and dropdowns of a layout's
+//! controls member, laid out in a wrapping row.
 //!
-//! The controls hold no state of their own: a click runs the item's command
-//! with the owner of the layout as target, and the package sends the items
-//! again to change what they show.
+//! The controls hold no state of their own beyond focus and the text selected
+//! in a selectable label: a click runs the item's command with the owner of
+//! the layout as target, and the package sends the items again to change what
+//! they show.
 
 use gpui::{prelude::*, *};
 
@@ -51,7 +52,13 @@ pub(crate) enum ControlItem {
         font_style: Option<FontStyle>,
         #[serde(default)]
         underline: bool,
+        /// The mouse selects its text, which Copy copies.
+        #[serde(default)]
+        selectable: bool,
     },
+    /// An icon in its own colors or the surface's, `size` logical pixels
+    /// square.
+    Icon { icon: IconRef, size: f32 },
     Checkbox {
         label: String,
         #[serde(default)]
@@ -310,7 +317,7 @@ impl ControlItem {
     /// that is not disabled.
     fn takes_focus(&self) -> bool {
         match self {
-            Self::Label { .. } => false,
+            Self::Label { .. } | Self::Icon { .. } => false,
             Self::Checkbox { .. } | Self::Dropdown { .. } => true,
             Self::Button { disabled, .. } => !disabled,
         }
@@ -319,7 +326,7 @@ impl ControlItem {
     /// Whether the package gives the item focus when the layout opens.
     fn marked_focused(&self) -> bool {
         match self {
-            Self::Label { .. } => false,
+            Self::Label { .. } | Self::Icon { .. } => false,
             Self::Checkbox { focused, .. }
             | Self::Button { focused, .. }
             | Self::Dropdown { focused, .. } => *focused,
@@ -388,6 +395,80 @@ pub(crate) struct ControlsView {
     selected: usize,
     /// Where each dropdown was last drawn, which its list opens under.
     anchors: Rc<RefCell<HashMap<usize, Bounds<Pixels>>>>,
+    /// The text selected in a selectable label.
+    selection: Option<LabelSelection>,
+    /// The label a mouse drag is selecting in, until the button is released.
+    dragging: Option<usize>,
+    /// The text of each selectable label as last laid out, which the mouse
+    /// hits.
+    texts: Rc<RefCell<HashMap<usize, TextLayout>>>,
+}
+
+/// Text selected in the label at `item`, between byte offsets `anchor`, where
+/// the drag began, and `head`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct LabelSelection {
+    item: usize,
+    anchor: usize,
+    head: usize,
+}
+
+impl LabelSelection {
+    fn range(&self) -> std::ops::Range<usize> {
+        self.anchor.min(self.head)..self.anchor.max(self.head)
+    }
+}
+
+/// The word around byte offset `index` of `text`: a run of letters, digits,
+/// and underscores, or the one other character there.
+fn word_at(text: &str, index: usize) -> std::ops::Range<usize> {
+    let word = |c: char| c.is_alphanumeric() || c == '_';
+    let Some(at) = text[index..].chars().next() else {
+        return index..index;
+    };
+    if !word(at) {
+        return index..index + at.len_utf8();
+    }
+    let start = text[..index]
+        .char_indices()
+        .rev()
+        .take_while(|(_, c)| word(*c))
+        .last()
+        .map_or(index, |(start, _)| start);
+    let end = text[index..]
+        .char_indices()
+        .find(|(_, c)| !word(*c))
+        .map_or(text.len(), |(end, _)| index + end);
+    start..end
+}
+
+/// `styles` with `background` behind the bytes of `selected`, splitting the
+/// ranges it cuts.
+fn with_selection(
+    styles: Vec<(std::ops::Range<usize>, HighlightStyle)>,
+    selected: std::ops::Range<usize>,
+    background: Hsla,
+) -> Vec<(std::ops::Range<usize>, HighlightStyle)> {
+    let mut split = Vec::new();
+    for (range, style) in styles {
+        let inside = range.start.max(selected.start)..range.end.min(selected.end);
+        if inside.is_empty() {
+            split.push((range, style));
+            continue;
+        }
+        if range.start < inside.start {
+            split.push((range.start..inside.start, style));
+        }
+        let highlighted = HighlightStyle {
+            background_color: Some(background),
+            ..style
+        };
+        split.push((inside.clone(), highlighted));
+        if inside.end < range.end {
+            split.push((inside.end..range.end, style));
+        }
+    }
+    split
 }
 
 /// What a key does to the focused control.
@@ -456,6 +537,9 @@ impl ControlsView {
             focus: cx.focus_handle(),
             selected: 0,
             anchors: Rc::default(),
+            selection: None,
+            dragging: None,
+            texts: Rc::default(),
         };
         view.set_items(items, cx);
         view
@@ -465,6 +549,21 @@ impl ControlsView {
     /// the same position while it still takes focus, else moves to the
     /// first item that does.
     pub(crate) fn set_items(&mut self, items: Vec<ControlItem>, cx: &mut Context<Self>) {
+        // A selection outlives the update while its label keeps its text.
+        let text = |items: &[ControlItem], item: usize| match items.get(item) {
+            Some(ControlItem::Label {
+                text,
+                selectable: true,
+                ..
+            }) => Some(text.joined()),
+            _ => None,
+        };
+        if let Some(selection) = self.selection
+            && text(&self.items, selection.item) != text(&items, selection.item)
+        {
+            self.selection = None;
+            self.dragging = None;
+        }
         self.items = items;
         if !self
             .items
@@ -490,6 +589,91 @@ impl ControlsView {
         self.items
             .iter()
             .position(|item| item.takes_focus() && item.marked_focused())
+    }
+
+    /// The text selected in a selectable label, unless empty.
+    pub(crate) fn selected_text(&self) -> Option<String> {
+        let selection = self.selection?;
+        let ControlItem::Label { text, .. } = self.items.get(selection.item)? else {
+            return None;
+        };
+        let text = text.joined();
+        let selected = text.get(selection.range())?;
+        (!selected.is_empty()).then(|| selected.to_owned())
+    }
+
+    /// Copy the selected text for Copy; declines any other command, and Copy
+    /// with no text selected.
+    pub(crate) fn handle_command(
+        &self,
+        command: &Command,
+        cx: &mut App,
+    ) -> super::commands::dispatch::CommandClaim {
+        use super::commands::dispatch::{COPY_COMMAND, CommandClaim};
+        match self.selected_text() {
+            Some(text) if command.name.as_ref() == COPY_COMMAND => {
+                cx.write_to_clipboard(ClipboardItem::new_string(text));
+                CommandClaim::Finished(knot_protocol::CommandOutcome::Completed)
+            }
+            _ => CommandClaim::Declined,
+        }
+    }
+
+    /// The byte offset of the label `item`'s text under `position`.
+    fn text_index(&self, item: usize, position: Point<Pixels>) -> Option<usize> {
+        let texts = self.texts.borrow();
+        let index = texts.get(&item)?.index_for_position(position);
+        Some(index.unwrap_or_else(|nearest| nearest))
+    }
+
+    /// Start selecting in the selectable label `item` for a press at
+    /// `event`'s position: a caret for a click, the word for a double click,
+    /// and the whole label for a triple click. The row takes focus, on the
+    /// label, so Copy reaches it.
+    fn begin_selection(
+        &mut self,
+        item: usize,
+        event: &MouseDownEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(ControlItem::Label { text, .. }) = self.items.get(item) else {
+            return;
+        };
+        let Some(index) = self.text_index(item, event.position) else {
+            return;
+        };
+        let text = text.joined();
+        let range = match event.click_count {
+            0 | 1 => index..index,
+            2 => word_at(&text, index),
+            _ => 0..text.len(),
+        };
+        self.selection = Some(LabelSelection {
+            item,
+            anchor: range.start,
+            head: range.end,
+        });
+        self.dragging = Some(item);
+        self.selected = item;
+        window.focus(&self.focus, cx);
+        cx.notify();
+    }
+
+    /// Move the end of the selection being dragged to `position`.
+    fn extend_selection(&mut self, position: Point<Pixels>, cx: &mut Context<Self>) {
+        let Some(item) = self.dragging else {
+            return;
+        };
+        let Some(index) = self.text_index(item, position) else {
+            return;
+        };
+        if let Some(selection) = &mut self.selection
+            && selection.head != index
+        {
+            selection.head = index;
+            cx.notify();
+        }
     }
 
     /// The item that has focus while the view has it.
@@ -527,7 +711,7 @@ impl ControlsView {
             return false;
         };
         let takes = match item {
-            ControlItem::Label { .. } => false,
+            ControlItem::Label { .. } | ControlItem::Icon { .. } => false,
             ControlItem::Checkbox { .. } => activation == Activation::Space,
             ControlItem::Button { .. } => activation != Activation::Down,
             ControlItem::Dropdown { .. } => true,
@@ -638,6 +822,7 @@ impl Render for ControlsView {
                     font_weight,
                     font_style,
                     underline,
+                    selectable,
                 } => {
                     let base = TextStyle {
                         color: Some(key.clone().unwrap_or_else(|| color::TEXT_MUTED.into())),
@@ -649,14 +834,40 @@ impl Render for ControlsView {
                         strikethrough: false,
                     };
                     let theme = theme(cx);
-                    let styles = text
+                    let mut styles = text
                         .styles(&base)
                         .into_iter()
-                        .map(|(range, style)| (range, theme.paint_text_style(&style)));
+                        .map(|(range, style)| (range, theme.paint_text_style(&style)))
+                        .collect::<Vec<_>>();
+                    if let Some(selection) = self.selection.filter(|selection| {
+                        *selectable && selection.item == index && selection.anchor != selection.head
+                    }) {
+                        styles = with_selection(
+                            styles,
+                            selection.range(),
+                            theme.paint_color(color::EDITOR_SELECTION),
+                        );
+                    }
                     let styled = StyledText::new(text.joined()).with_highlights(styles);
                     let links = text.links(&self.run, &link_owner, index);
                     let anchor = Rc::new(Cell::new(Bounds::default()));
-                    let text = if links.is_empty() {
+                    let text = if *selectable {
+                        self.texts
+                            .borrow_mut()
+                            .insert(index, styled.layout().clone());
+                        let owner = link_owner.clone();
+                        div()
+                            .cursor(CursorStyle::IBeam)
+                            .on_mouse_down(MouseButton::Left, move |event, window, cx| {
+                                owner
+                                    .update(cx, |view, cx| {
+                                        view.begin_selection(index, event, window, cx)
+                                    })
+                                    .ok();
+                            })
+                            .child(styled)
+                            .into_any_element()
+                    } else if links.is_empty() {
                         styled.into_any_element()
                     } else {
                         let (ranges, links): (Vec<_>, Vec<_>) = links.into_iter().unzip();
@@ -699,6 +910,11 @@ impl Render for ControlsView {
                         .child(text)
                         .into_any_element()
                 }
+                ControlItem::Icon { icon, size } => div()
+                    .flex_none()
+                    .text_size(zoom::rems(*size))
+                    .child(AppIcon::new(ref_definition(icon, false, cx)))
+                    .into_any_element(),
                 ControlItem::Checkbox {
                     label,
                     checked,
@@ -829,6 +1045,27 @@ impl Render for ControlsView {
             .track_focus(&self.focus)
             // A click runs a control without moving focus to it.
             .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
+            // A press anywhere drops the selection; one on a selectable label
+            // then starts a new one.
+            .capture_any_mouse_down(cx.listener(|this, _, _, cx| {
+                this.dragging = None;
+                if this.selection.take().is_some() {
+                    cx.notify();
+                }
+            }))
+            .on_mouse_move(cx.listener(|this, event: &MouseMoveEvent, _, cx| {
+                if event.pressed_button == Some(MouseButton::Left) {
+                    this.extend_selection(event.position, cx);
+                }
+            }))
+            .on_mouse_up(
+                MouseButton::Left,
+                cx.listener(|this, _, _, _| this.dragging = None),
+            )
+            .on_mouse_up_out(
+                MouseButton::Left,
+                cx.listener(|this, _, _, _| this.dragging = None),
+            )
             .text_size(zoom::rems(design_system::controls::TEXT_SIZE))
             .pl(zoom::rems(design_system::controls::EDGE_PADDING))
             .pr(zoom::rems(if ends_with_icons {
@@ -983,7 +1220,50 @@ fn icon_button(
 
 #[cfg(test)]
 mod tests {
-    use super::{ControlItem, Link, TextStyle, is_header};
+    use super::{ControlItem, Link, TextStyle, is_header, with_selection, word_at};
+
+    #[test]
+    fn a_word_is_a_run_of_word_characters_or_one_other_character() {
+        let text = "Commit 1a2b_3c, ok";
+        assert_eq!(word_at(text, 0), 0..6);
+        assert_eq!(word_at(text, 3), 0..6);
+        assert_eq!(word_at(text, 10), 7..14);
+        assert_eq!(word_at(text, 6), 6..7);
+        assert_eq!(word_at(text, 14), 14..15);
+        assert_eq!(word_at(text, text.len()), text.len()..text.len());
+    }
+
+    #[test]
+    fn a_selection_splits_the_styles_it_cuts_and_keeps_their_style() {
+        let style = |weight: f32| gpui::HighlightStyle {
+            font_weight: Some(gpui::FontWeight(weight)),
+            ..Default::default()
+        };
+        let background = gpui::Hsla::default();
+        let selected = |weight: f32| gpui::HighlightStyle {
+            background_color: Some(background),
+            ..style(weight)
+        };
+        let split = with_selection(
+            vec![
+                (0..4, style(400.)),
+                (4..8, style(700.)),
+                (8..10, style(400.)),
+            ],
+            2..6,
+            background,
+        );
+        assert_eq!(
+            split,
+            [
+                (0..2, style(400.)),
+                (2..4, selected(400.)),
+                (4..6, selected(700.)),
+                (6..8, style(700.)),
+                (8..10, style(400.)),
+            ]
+        );
+    }
 
     fn items(json: &str) -> Vec<ControlItem> {
         serde_json::from_str(json).unwrap()

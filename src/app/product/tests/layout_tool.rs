@@ -153,6 +153,17 @@ await commands.register("layout.show-link", async () => {
     ] },
   });
 });
+await commands.register("layout.show-selectable", async () => {
+  await tool.update({
+    layout: { type: "column", children: [
+      { type: "tree", key: "files", view: files },
+      { type: "controls", items: [
+        { type: "label", text: "Commit 1a2b3c", selectable: true },
+        { type: "icon", icon: "knot", size: 48 },
+      ] },
+    ] },
+  });
+});
 await commands.register("layout.show-choice-link", async () => {
   await tool.update({
     layout: { type: "column", children: [
@@ -237,6 +248,17 @@ await commands.register("layout.invalid", async () => {
   await rejected(() => tool.update({ layout: { type: "column", children: [
     { type: "tree", view: files }, { type: "controls", items: [{ ...dropdown, primary: true }] },
   ] } }), "dropdown primary");
+  for (const [item, what] of [
+    [{ type: "label", text: "x", selectable: "yes" }, "selectable not a boolean"],
+    [{ type: "label", text: [{ text: "x", command: "x" }], selectable: true }, "selectable with a link"],
+    [{ type: "icon", icon: "knot", size: 4 }, "icon too small"],
+    [{ type: "icon", size: 16 }, "icon without an icon"],
+    [{ type: "icon", icon: "knot", size: 16, label: "x" }, "unknown icon field"],
+  ]) {
+    await rejected(() => tool.update({ layout: { type: "column", children: [
+      { type: "tree", view: files }, { type: "controls", items: [item] },
+    ] } }), what);
+  }
   await rejected(() => tool.update({ layout: { type: "column", children: [
     { type: "editor", buffer: message, resize: "x" },
   ] } }), "resize without pixels");
@@ -477,6 +499,92 @@ fn clicking_a_label_piece_with_a_command_runs_it(cx: &mut TestAppContext) {
     visual.simulate_mouse_up(link, gpui::MouseButton::Left, gpui::Modifiers::default());
     settle(cx);
     run(&window, native_window, "layout.expect-link", cx);
+}
+
+/// Press the left button at `position` as the `count`th click of a series.
+fn mouse_down(
+    native_window: gpui::AnyWindowHandle,
+    position: gpui::Point<gpui::Pixels>,
+    count: usize,
+    cx: &mut TestAppContext,
+) {
+    cx.refresh().unwrap();
+    let mut visual = gpui::VisualTestContext::from_window(native_window, cx);
+    visual.simulate_mouse_move(position, None, gpui::Modifiers::default());
+    visual.simulate_event(gpui::MouseDownEvent {
+        position,
+        modifiers: gpui::Modifiers::default(),
+        button: gpui::MouseButton::Left,
+        click_count: count,
+        first_mouse: false,
+    });
+}
+
+fn mouse_up(
+    native_window: gpui::AnyWindowHandle,
+    position: gpui::Point<gpui::Pixels>,
+    cx: &mut TestAppContext,
+) {
+    cx.refresh().unwrap();
+    let mut visual = gpui::VisualTestContext::from_window(native_window, cx);
+    visual.simulate_mouse_up(
+        position,
+        gpui::MouseButton::Left,
+        gpui::Modifiers::default(),
+    );
+    settle(cx);
+}
+
+fn clipboard(cx: &TestAppContext) -> Option<String> {
+    cx.read(|cx| cx.read_from_clipboard().and_then(|item| item.text()))
+}
+
+#[gpui::test]
+fn a_selectable_label_selects_by_drag_and_double_click_and_copy_copies_it(cx: &mut TestAppContext) {
+    let (window, native_window) = window_with_layout_tool(cx);
+    cx.update(crate::app::commands::keymaps::install);
+    run(&window, native_window, "layout.show-selectable", cx);
+    // Focus events reach an active window only.
+    cx.update_window(native_window, |_, window, _| window.activate_window())
+        .unwrap();
+    cx.refresh().unwrap();
+    let mut visual = gpui::VisualTestContext::from_window(native_window, cx);
+    let label = visual.debug_bounds("control-0").unwrap();
+    let icon = visual.debug_bounds("control-1").unwrap();
+    assert_eq!(icon.size, gpui::size(gpui::px(48.), gpui::px(48.)));
+    let (left, right) = (
+        gpui::point(label.left() + gpui::px(0.5), label.center().y),
+        gpui::point(label.right() - gpui::px(0.5), label.center().y),
+    );
+
+    // A drag across the label selects it all, and the row takes focus.
+    mouse_down(native_window, left, 1, cx);
+    let mut visual = gpui::VisualTestContext::from_window(native_window, cx);
+    visual.simulate_mouse_move(
+        right,
+        Some(gpui::MouseButton::Left),
+        gpui::Modifiers::default(),
+    );
+    mouse_up(native_window, right, cx);
+    cx.refresh().unwrap();
+    assert_eq!(focused_stop(&window, cx), "control-0");
+    press(&window, native_window, "secondary-c", cx);
+    assert_eq!(clipboard(cx).as_deref(), Some("Commit 1a2b3c"));
+
+    // A double click selects the word under it.
+    mouse_down(native_window, left, 1, cx);
+    mouse_up(native_window, left, cx);
+    mouse_down(native_window, left, 2, cx);
+    mouse_up(native_window, left, cx);
+    press(&window, native_window, "secondary-c", cx);
+    assert_eq!(clipboard(cx).as_deref(), Some("Commit"));
+
+    // A click leaves nothing selected, so Copy is not the label's.
+    mouse_down(native_window, right, 1, cx);
+    mouse_up(native_window, right, cx);
+    cx.write_to_clipboard(gpui::ClipboardItem::new_string("kept".to_owned()));
+    press(&window, native_window, "secondary-c", cx);
+    assert_eq!(clipboard(cx).as_deref(), Some("kept"));
 }
 
 #[gpui::test]

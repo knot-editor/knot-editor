@@ -38,6 +38,7 @@ fn label(text: String, size: Option<f32>, font_weight: Option<u16>) -> ControlIt
         font_weight,
         font_style: None,
         underline: false,
+        selectable: false,
     }
 }
 

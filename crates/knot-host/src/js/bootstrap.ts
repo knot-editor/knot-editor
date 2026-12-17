@@ -2909,18 +2909,24 @@ function compositeLabelText(value: unknown) {
     };
   });
 }
-/** The items of a controls member: labels, and checkboxes and buttons that run a command. */
+/** The items of a controls member: labels and icons, and checkboxes, buttons, and dropdowns that run a command. */
 function compositeControls(value: unknown): Rec[] {
   if (!Array.isArray(value)) throw new TypeError("composite controls items must be an array");
   return value.map((item) => {
     const given = record(item, "composite control must be an object");
     const { type } = given;
     if (type === "label") {
-      const known = ["type", "text", "size", "color", "fontWeight", "fontStyle", "underline"];
+      const known = ["type", "text", "size", "color", "fontWeight", "fontStyle", "underline", "selectable"];
       for (const name of Object.keys(given)) {
         if (!known.includes(name)) throw new TypeError(`composite label has no ${name}`);
       }
       const label: Rec = { type, text: compositeLabelText(given.text) };
+      if (given.selectable != null) {
+        if (typeof given.selectable !== "boolean") throw new TypeError("composite label selectable must be a boolean");
+        const linked = Array.isArray(label.text) && label.text.some((piece: Rec) => piece.command !== undefined);
+        if (given.selectable && linked) throw new TypeError("a selectable composite label has no links");
+        label.selectable = given.selectable;
+      }
       if (given.size != null) {
         const size = given.size;
         if (typeof size !== "number" || !(size >= 0.5 && size <= 4)) {
@@ -2930,9 +2936,20 @@ function compositeControls(value: unknown): Rec[] {
       }
       return { ...label, ...textStyle(given, "composite label") };
     }
+    if (type === "icon") {
+      for (const name of Object.keys(given)) {
+        if (!["type", "icon", "size"].includes(name)) throw new TypeError(`composite icon has no ${name}`);
+      }
+      const size = given.size;
+      if (typeof size !== "number" || !(size >= 8 && size <= 512)) {
+        throw new TypeError("composite icon size must be a number of pixels from 8 to 512");
+      }
+      if (given.icon == null) throw new TypeError("composite icon needs an icon");
+      return { type, icon: iconRef(given.icon), size };
+    }
     if (type === "dropdown") return compositeDropdown(given);
     if (type !== "checkbox" && type !== "button") {
-      throw new TypeError("composite control type must be label, checkbox, button or dropdown");
+      throw new TypeError("composite control type must be label, icon, checkbox, button or dropdown");
     }
     const flags = type === "checkbox" ? ["checked", "focused"] : ["primary", "disabled", "focused"];
     for (const flag of flags) {

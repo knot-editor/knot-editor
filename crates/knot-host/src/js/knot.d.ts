@@ -4219,6 +4219,20 @@ declare module "knot" {
     readonly text: string | readonly CompositeControlTextPiece[];
     /** Times the size of interface text, from 0.5 to 4. */
     readonly size?: number;
+    /** Lets the mouse select the text, which Copy copies: a drag selects, a
+     * double click a word, and a triple click the whole label. A press on
+     * the label gives the row focus. A selectable label has no links.
+     * Defaults to false. */
+    readonly selectable?: boolean;
+  }
+  /** An icon of a controls member, in its own colors when it is defined
+   * with them, such as the native `knot`, Knot's application icon. */
+  export interface CompositeControlIcon {
+    readonly type: "icon";
+    readonly icon: IconRef;
+    /** Its width and height in logical pixels, which zoom scales, from 8 to
+     * 512. */
+    readonly size: number;
   }
   /** A checkbox of a controls member. Clicking it runs `command` with the
    * composite's tab or the tool window as the target; the package sends the
@@ -4283,7 +4297,7 @@ declare module "knot" {
     readonly focused?: boolean;
   }
   /**
-   * A wrapping row of labels, checkboxes, buttons, and dropdowns, as tall as its content. It
+   * A wrapping row of labels, icons, checkboxes, buttons, and dropdowns, as tall as its content. It
    * has no key, size, or `focused` of its own, and is not a member of `tabs`
    * or in a popover. A click runs the item's command with the tab or tool
    * window as the target, and the view focused there as its focus, without
@@ -4295,7 +4309,7 @@ declare module "knot" {
    */
   export interface CompositeControls {
     readonly type: "controls";
-    readonly items: readonly (CompositeControlLabel | CompositeCheckbox | CompositeControlButton | CompositeDropdown)[];
+    readonly items: readonly (CompositeControlLabel | CompositeControlIcon | CompositeCheckbox | CompositeControlButton | CompositeDropdown)[];
   }
   /** Space along its group's axis that draws nothing, such as a margin above
    * a title. It takes no focus and arrows pass over it. Its `size` defaults to

@@ -632,7 +632,9 @@ pub(crate) fn dispatch_to_captured_target(
     {
         let result = match view {
             CommandView::Extension(view) => view.handle_command(command, cx),
-            CommandView::Controls(_) => CommandClaim::Declined,
+            CommandView::Controls(view) => {
+                view.update(cx, |view, cx| view.handle_command(command, cx))
+            }
             CommandView::Editor(_) => crate::app::commands::declarations::registry().dispatch(
                 crate::app::commands::declarations::Participant::Editor,
                 command,

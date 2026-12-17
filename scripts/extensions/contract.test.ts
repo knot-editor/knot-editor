@@ -199,6 +199,10 @@ const pieces: import("knot").TreeItem = {
   label: [{ text: "fix " }, { text: "bug", fontWeight: 700, color: "text.accent", underline: true }],
 };
 const title: import("knot").CompositeControlLabel = { type: "label", text: "Knot", size: 3, fontWeight: 300 };
+const version: import("knot").CompositeControlLabel = { type: "label", text: "Knot 1.0", selectable: true };
+const appIcon: import("knot").CompositeControlIcon = { type: "icon", icon: "knot", size: 64 };
+// @ts-expect-error an icon has a size
+const sizeless: import("knot").CompositeControlIcon = { type: "icon", icon: "knot" };
 // @ts-expect-error clipboard requires text
 await workbench.writeClipboardText(null);
 // @ts-expect-error contextual targets cannot be null

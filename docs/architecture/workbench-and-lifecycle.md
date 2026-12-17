@@ -505,9 +505,12 @@ page the keyboard, focus leaving it gives the keyboard back, and a click in the
 page focuses the leaf; [keymaps](commands.md#keymaps) covers its keys. Without
 a native window, as in tests, the view paints a placeholder.
 
-A controls member, a wrapping row of labels, checkboxes, buttons, and
-dropdowns, is not a view either: it holds no state, so a package changes it by
-sending the layout again, and its height is its content's. A label takes a
+A controls member, a wrapping row of labels, icons, checkboxes, buttons, and
+dropdowns, is not a view either: it holds no state beyond focus and a
+selectable label's selection, so a package changes it by sending the layout
+again, and its height is its content's. A press on a selectable label focuses
+the row on that label, and Copy with text selected there copies it; the
+selection lasts while the label keeps its text. A label takes a
 size, as a multiple of interface text, and the text style tree label pieces
 take, so a member can be a large title; only plain labels draw as a compact
 header. A dropdown's options travel with the layout: its click opens the

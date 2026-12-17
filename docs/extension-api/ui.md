@@ -341,7 +341,12 @@ large light title. Its `text` may be `{ text }` pieces in their own style over
 the label's, as a tree item's label, such as a bold name inside muted text. A piece with a `command` (and
 `arguments`) draws as a link, and a click runs it as a button's does; with `options`, as a
 dropdown's, a click lists them under the text and the command runs with the
-chosen `choice`. A
+chosen `choice`. With `selectable: true` the mouse selects a label's text,
+which Copy copies: a drag selects, a double click a word, and a triple click
+the label; a press gives the row focus. A selectable label has no links. A
+`{ type: "icon", icon, size }` item draws an icon `size` logical pixels square
+(8 to 512, scaled by zoom), in its own colors when it is defined with them,
+as the native `knot`, Knot's application icon, is. A
 button with an `icon` draws as a toolbar button, `label` being its tooltip.
 A `{ type: "dropdown", label, icon, command, arguments, options }` item draws
 the same way, and its click lists `options`, each `{ id, label, description?,
