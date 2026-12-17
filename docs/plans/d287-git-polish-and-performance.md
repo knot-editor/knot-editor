@@ -69,15 +69,12 @@ and `vcs.toggleOutput` shows and hides it from the Changes toolbar. The button
 does not yet show pressed while the output is visible (checkpoint 6). See
 [version control](../architecture/version-control.md).
 
-### 4. 🚧 Push shows what it sends
+### 4. ✅ Push shows what it sends
 
-In `extensions/@knot/git/src/remotes.ts` `push`, write the outgoing commits
-and stat to the output through `gitLogged` before the push, for both the
-upstream and first-push paths, and put the commit count in the notice.
-Validation: git package tests over a temporary repository with a remote:
-output holds the commits; nothing outgoing says so.
-Review gate: push from the app.
-**Model:** Sonnet.
+Done: push writes the outgoing commits and their stat to the output before it
+runs, and the notice names the commit count; with nothing outgoing it says so
+and does not push. Approving the commits before the push is D293. See
+[version control](../architecture/version-control.md).
 
 ### 5. Count forks from the logs
 
