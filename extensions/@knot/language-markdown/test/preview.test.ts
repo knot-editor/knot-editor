@@ -3,7 +3,6 @@ import { beforeEach, test } from "node:test";
 import { documents, windows } from "knot";
 import * as host from "knot/testing";
 import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
 import { runInThisContext } from "node:vm";
 import {
   OPEN_PREVIEW, OPEN_PREVIEW_TO_SIDE, PAGE, SHOW_SOURCE, linkAction, pageRoots, previewTitle, renderMessage, scrollMessage, scrolledLine, startPreviews,
@@ -132,9 +131,9 @@ type Links = {
   slug(text: string, seen: Map<string, number>): string;
 };
 // The page script is a plain script, run here from the package's source tree.
-const source = fileURLToPath(import.meta.url).replace("scripts/extensions/.test-build/", "");
-runInThisContext(readFileSync(new URL("../assets/links.js", `file://${source}`), "utf8"));
-runInThisContext(readFileSync(new URL("../assets/scroll.js", `file://${source}`), "utf8"));
+const source = import.meta.url.replace("scripts/extensions/.test-build/", "");
+runInThisContext(readFileSync(new URL("../assets/links.js", source), "utf8"));
+runInThisContext(readFileSync(new URL("../assets/scroll.js", source), "utf8"));
 const links = (globalThis as unknown as { knotLinks: Links }).knotLinks;
 const doc = "file:///w/docs/README.md";
 
