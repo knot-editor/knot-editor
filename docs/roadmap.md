@@ -36,6 +36,7 @@ point.
 - D234 — Next hunk across files.
 - D232 — Multi-file diff view.
 - D218 — Log, graph, and file history.
+- D293 — Push approval dialog.
 - D192 — Terminals that run a command.
 
 - D125 — Tasks and run configurations
@@ -386,6 +387,14 @@ These build on [version control](architecture/version-control.md).
   - Description: There is no view of a repository's history. A log view of commits with the
     branch graph, each commit's changed files opening in the diff view, and
     the same view filtered to one file's history across renames.
+
+- **D293 — Push approval dialog**
+  - Depends on: D180
+  - Description: Push writes the outgoing commits to the output as it runs,
+    so the user cannot decide on them first. Before pushing, show the commits
+    that would be sent and their changed files in a modal, as IntelliJ's push
+    dialog does, with Push and Cancel; the output keeps the stat once the user
+    approves.
 
 - **D219 — Merge conflict resolution**
   - Depends on: none
