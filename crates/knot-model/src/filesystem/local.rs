@@ -789,7 +789,19 @@ pub fn normalize_file_uri(uri: ResourceUri) -> Result<ResourceUri, ResourceError
             reason: "file URI authorities are unsupported".into(),
         });
     }
-    validate_and_normalize_uri(uri, "file")
+    let mut uri = validate_and_normalize_uri(uri, "file")?;
+    // A Windows drive root needs its separator: `C:` alone is the drive's
+    // current directory, not its root.
+    if cfg!(windows) && is_drive(&uri.as_url().path()[1..]) {
+        let mut url = uri.as_url().clone();
+        url.set_path(&format!("{}/", url.path()));
+        uri = ResourceUri::from_url(url);
+    }
+    Ok(uri)
+}
+
+fn is_drive(segment: &str) -> bool {
+    matches!(segment.as_bytes(), [letter, b':'] if letter.is_ascii_alphabetic())
 }
 
 fn metadata(
@@ -961,6 +973,26 @@ mod tests {
                 .collect::<Vec<_>>(),
             vec![std::ffi::OsString::from("document.txt")]
         );
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_drive_root_keeps_its_separator_and_maps_to_its_path() {
+        let drive = std::env::temp_dir()
+            .ancestors()
+            .last()
+            .unwrap()
+            .to_path_buf();
+        let provider = LocalFileSystemProvider::unrestricted();
+        let root = path_to_unrestricted_uri(&drive).unwrap();
+        assert!(root.to_string().ends_with(":/"), "{root}");
+        let child = ResourceUri::parse(&format!("{root}Windows/..")).unwrap();
+        assert_eq!(normalize_file_uri(child).unwrap(), root);
+        assert_eq!(provider.uri_to_path(&root).unwrap(), drive);
+        assert!(matches!(
+            run(provider.stat(root)),
+            Ok(ResourceStat::Directory)
+        ));
     }
 
     #[test]
