@@ -329,7 +329,11 @@ hold the analyses that support some items.
     must learn to dismiss it. Do it when a second informational view is needed
     (a changelog or a "what's new" panel), or the picker About proves
     confusing: add the modal surface, adjust abort, and move About onto it.
-    The workspace trust prompt (D124) needs it too, with buttons and a
+    Move the personal configuration error onto it too, replacing its
+    dedicated window. Constraint: that error shows before any workbench window
+    opens and then quits, so the modal must work in a window without a
+    workbench, not only over one. The
+    workspace trust prompt (D124) needs it too, with buttons and a
     checkbox ("also trust the parent folder"), since a native alert cannot
     make that scope clear.
 
