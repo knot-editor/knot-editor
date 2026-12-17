@@ -87,38 +87,9 @@ resource. The chrome package adds Reveal, Open in Terminal, and the copy items
 once; the explorer adds Reveal in Explorer outside itself. Product tests use a
 generic tree for explorer and VCS rows.
 
-### 5. Trees without the `resource` menu 🚧
+### 5. Trees without the `resource` menu ✅
 
-A tree can leave the `resource` items out of its row menus, for rows that
-reference a file rather than stand for it. On VCS changes rows, the shared
-Reveal, Open in Terminal, and copy items are noise; their own actions and
-Reveal in Explorer are what is wanted there.
-
-Design: `resourceMenu?: boolean` on a tree's `content`, beside `density`,
-true by default. With `false`, rows keep their `resource` (for `ctx.resource`,
-decorations, and drag) but their menus append no `resource` groups, and a
-row without actions opens no menu. The VCS package sets it and adds
-`explorer.reveal-active-file` as a row action on its file rows, which acts on
-the row's `ctx.resource`; naming the explorer's command is accepted coupling.
-
-Deliverables: the option through the view registration to the tree view; VCS
-rows show only their own actions and Reveal in Explorer.
-
-Validation: a product test: a generic tree with `resourceMenu: false` shows
-only its row actions, and a row without actions opens no menu; the VCS
-package test checks the registration and the Reveal in Explorer action.
-
-Review gate: right-click a VCS changes row and an explorer row in the
-running app; `just check`.
-
-**Implementation context:** `ViewContribution` in
-`crates/knot-host/src/js/knot.d.ts` and its marshalling in `bootstrap.ts`
-and `crates/knot-host/src/engine/marshal.rs`; the view registration in
-`knot-protocol`; `open_context_menu` in `src/app/tree_view.rs` and
-`row_menu_groups` in `src/app/product/surface_menu.rs`;
-`extensions/@knot/vcs/src/{rows,view}.ts` (mirror the explorer's
-`REVEAL_ACTIVE` id). Update the extension-trees section of
-[semantic UI](../architecture/semantic-ui.md#extension-trees) and the
-`registerView` guide.
-
-**Model:** Sonnet.
+A tree's `content.resourceMenu: false` leaves the `resource` items out of its
+row menus ([semantic UI](../architecture/semantic-ui.md#extension-trees),
+[guide](../extension-api/commands-and-keys.md)). The VCS changes tree sets it
+and adds the explorer's Reveal in Explorer as a file row action.
