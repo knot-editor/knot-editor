@@ -73,7 +73,7 @@ fn an_undecided_root_asks_once_and_decisions_cover_the_folders_below(cx: &mut Te
 
     window.set_roots(&[&folders.uri("a")], cx);
     let (title, detail) = cx.pending_prompt().expect("a trust prompt");
-    assert_eq!(title, "Do you trust the files in “a”?");
+    assert_eq!(title, "Trust “a”?");
     assert!(detail.starts_with(&folders.parent.join("a").display().to_string()));
     answer("Trust", cx);
     assert_eq!(
@@ -100,7 +100,7 @@ fn the_parent_option_trusts_the_parent_folder(cx: &mut TestAppContext) {
     let window = product.active_window(cx);
 
     window.set_roots(&[&folders.uri("c")], cx);
-    answer("Trust “parent”", cx);
+    answer("Trust Everything in “parent”", cx);
     assert_eq!(decision(&folders.uri(""), cx), Some(TrustDecision::Trusted));
     window.set_roots(&[&folders.uri("b")], cx);
     assert!(!cx.has_pending_prompt());

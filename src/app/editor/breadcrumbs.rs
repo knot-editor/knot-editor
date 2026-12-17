@@ -26,7 +26,7 @@ pub(super) struct BreadcrumbSymbols {
 
 /// The home directory as a resource, which paths outside the workspace roots
 /// start from when they are under it.
-fn home() -> Option<&'static ResourceUri> {
+pub(crate) fn home() -> Option<&'static ResourceUri> {
     static HOME: std::sync::LazyLock<Option<ResourceUri>> = std::sync::LazyLock::new(|| {
         let home = directories::BaseDirs::new()?.home_dir().to_owned();
         url::Url::from_directory_path(home)

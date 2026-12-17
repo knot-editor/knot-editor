@@ -26,19 +26,18 @@ impl KnotWindow {
         let mut buttons = vec![PromptButton::ok("Trust")];
         if let Some(parent) = &parent {
             buttons.push(PromptButton::new(format!(
-                "Trust “{}”",
+                "Trust Everything in “{}”",
                 folder_label(parent)
             )));
         }
         buttons.push(PromptButton::cancel("Don't Trust"));
         let answer = self.prompt(
             PromptLevel::Warning,
-            format!("Do you trust the files in “{}”?", folder_label(&folder)),
+            format!("Trust “{}”?", folder_label(&folder)),
             Some(format!(
-                "{}\n\nIn a trusted folder, packages may act on the files, such as \
-                 running tasks and loading remote images. Your choice also covers \
-                 the folders inside it.",
-                folder.display_path()
+                "{}\n\nPackages may run tasks and load remote images in a trusted \
+                 folder and the folders inside it.",
+                home_path(&folder)
             )),
             buttons,
             cx,
@@ -80,6 +79,17 @@ impl KnotWindow {
                 drop(self.request_folder_trust(root, cx));
             }
         }
+    }
+}
+
+/// The path of `folder`, starting with `~` under the home folder.
+fn home_path(folder: &ResourceUri) -> String {
+    match crate::app::editor::breadcrumbs::home() {
+        Some(home) if folder.is_within(home) => match folder.relative_path([home]).as_str() {
+            "." => "~".to_owned(),
+            below => format!("~/{below}"),
+        },
+        _ => folder.display_path(),
     }
 }
 

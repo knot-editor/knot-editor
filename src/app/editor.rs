@@ -7,7 +7,7 @@
 //! pointer hit testing uses shaped coordinates.
 
 mod bars;
-mod breadcrumbs;
+pub(crate) mod breadcrumbs;
 pub(crate) use breadcrumbs::{BreadcrumbClick, TEXT_SIZE as BREADCRUMB_TEXT_SIZE};
 mod completion;
 mod gap;
