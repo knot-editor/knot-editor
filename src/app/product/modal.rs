@@ -7,6 +7,7 @@
 //! layout, focus, and key routing: while it is open its focus layer is
 //! [`Focus::Modal`], the workbench's focus lands there, and the dialog hands
 //! its keys, menu commands, and clicks to the window.
+
 #![cfg_attr(
     not(test),
     expect(dead_code, reason = "no native surface opens a modal")
@@ -118,9 +119,21 @@ impl KnotWindow {
             return false;
         };
         if let Some(dialog) = modal.native {
+            let parent = self.native_window;
             // Deferred, since the dialog may be routing the key that closes it.
             cx.defer(move |cx| {
-                let _ = dialog.update(cx, |_, window, _| window.remove_window());
+                let active = dialog
+                    .update(cx, |_, window, _| {
+                        let active = window.is_window_active();
+                        window.remove_window();
+                        active
+                    })
+                    .unwrap_or(false);
+                // Removing a sheet leaves no window key, so the window takes
+                // the keyboard back.
+                if active && let Some(parent) = parent {
+                    let _ = parent.update(cx, |_, window, _| window.activate_window());
+                }
             });
         }
         true

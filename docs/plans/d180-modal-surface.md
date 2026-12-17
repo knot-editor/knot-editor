@@ -198,6 +198,12 @@ Deliverables:
   `WindowKind::Dialog`: macOS takes the parent's sheet in place of
   `mainWindow`, Windows the parent in place of `GetActiveWindow`, and X11 and
   Wayland the given parent.
+- In the same pull request, a macOS sheet stays attached: opening it skips
+  `setFrameTopLeftPoint`, which now moves it to the given bounds (the middle
+  of the window), and `resize` keeps its top edge, where `setContentSize`
+  keeps its bottom one. The window delegate's
+  `window:willPositionSheet:usingRect:` drops it from under Knot's toolbar
+  row.
 - Once released, Knot passes the modal's window and drops the main-window
   check.
 
