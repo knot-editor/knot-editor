@@ -40,6 +40,13 @@ fn titles(name: &str, cx: &TestAppContext) -> Option<Vec<String>> {
 }
 
 #[gpui::test]
+fn the_knot_menu_opens_with_about(cx: &mut TestAppContext) {
+    install_globals(cx);
+    let items = titles("Knot", cx).unwrap();
+    assert_eq!(items[..2], ["About Knot", "-"]);
+}
+
+#[gpui::test]
 fn contributed_items_join_native_groups_follow_them_and_run_with_their_arguments(
     cx: &mut TestAppContext,
 ) {

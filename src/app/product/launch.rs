@@ -871,6 +871,8 @@ pub(super) fn product_menus(
         Menu {
             name: "Knot".into(),
             items: vec![
+                item("About Knot", commands::ABOUT_COMMAND),
+                MenuItem::separator(),
                 item("Hide Knot", HIDE_COMMAND),
                 item("Hide Others", HIDE_OTHERS_COMMAND),
                 item("Show All", SHOW_ALL_COMMAND),
