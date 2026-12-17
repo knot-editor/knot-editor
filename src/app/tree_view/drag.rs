@@ -83,7 +83,7 @@ pub(super) fn row_hooks(
         let drag = TreeDrag {
             view,
             id: id.clone(),
-            resource: item.resource.clone(),
+            resource: item.resource.as_ref().map(|resource| resource.uri.clone()),
             arguments: item.arguments.clone(),
             label: item.label.clone().into(),
         };
@@ -267,6 +267,7 @@ impl TreeView {
             arguments,
             window: self.window.clone(),
             view: self.instance_id,
+            resource: None,
             started: None,
         });
     }

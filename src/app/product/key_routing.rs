@@ -507,8 +507,9 @@ impl KnotWindow {
             self.keys.router.clear();
         }
         let was_pending = self.keys.router.is_pending();
-        let (view, contexts, language) = self.key_scope(cx);
-        let availability = self.availability_in(view.clone(), contexts.clone(), language, cx);
+        let (view, contexts, language, resource) = self.key_scope(cx);
+        let availability =
+            self.availability_in(view.clone(), contexts.clone(), language, resource, cx);
         let contexts = contexts.iter().map(String::as_str).collect::<Vec<_>>();
         let Some(ApplicationKeymaps(keymaps)) = cx.try_global::<ApplicationKeymaps>() else {
             return false;
@@ -533,12 +534,14 @@ impl KnotWindow {
     }
 
     /// Which commands' conditions hold for a view of kind `view` holding
-    /// `view_contexts`, targeting an editor of `language`.
+    /// `view_contexts`, targeting an editor of `language` and a resource of
+    /// kind `resource`.
     pub(super) fn availability_in(
         &self,
         view: Option<String>,
         view_contexts: Vec<String>,
         language: Option<String>,
+        resource: Option<knot_protocol::CommandResourceKind>,
         cx: &App,
     ) -> KeyAvailability {
         KeyAvailability {
@@ -546,6 +549,7 @@ impl KnotWindow {
                 view,
                 view_contexts,
                 language,
+                resource,
                 window: self.key_contexts().clone(),
                 application: cx
                     .try_global::<crate::app::commands::ApplicationKeyContexts>()
@@ -556,24 +560,35 @@ impl KnotWindow {
         }
     }
 
-    /// The keymap view kind of the focused view, its live key contexts, and
-    /// the language of the editor it targets. The contexts are the view's
+    /// The keymap view kind of the focused view, its live key contexts, the
+    /// language of the editor it targets, and the kind of the resource it
+    /// targets. The contexts are the view's
     /// own rather than gpui's, which reflect the last rendered frame, since
     /// the previous key may have changed them.
     fn key_scope(
         &mut self,
         cx: &mut Context<Self>,
-    ) -> (Option<String>, Vec<String>, Option<String>) {
+    ) -> (
+        Option<String>,
+        Vec<String>,
+        Option<String>,
+        Option<knot_protocol::CommandResourceKind>,
+    ) {
         if self.focused_picker().is_some() {
-            return (Some(PICKER_VIEW.to_owned()), Vec::new(), None);
+            return (Some(PICKER_VIEW.to_owned()), Vec::new(), None, None);
         }
         // An open menu has the keys, so only global bindings match.
         if self.focus == Focus::Popup {
-            return (None, Vec::new(), None);
+            return (None, Vec::new(), None, None);
         }
         let target = self.capture_command_target(cx);
         let (view, contexts) = Self::target_view_scope(&target, cx);
-        (view, contexts, Self::target_language(&target, cx))
+        (
+            view,
+            contexts,
+            Self::target_language(&target, cx),
+            target.resource.as_ref().map(|resource| resource.kind),
+        )
     }
 
     /// The language of the editor a target captured, else, while focus is on
@@ -634,6 +649,7 @@ impl KnotWindow {
             view,
             view_contexts,
             language: Self::target_language(target, cx),
+            resource: target.resource.as_ref().map(|resource| resource.kind),
             window,
             application: cx
                 .try_global::<crate::app::commands::ApplicationKeyContexts>()
@@ -817,9 +833,14 @@ impl KnotWindow {
                         this.keys.router.clear();
                         return;
                     }
-                    let (view, contexts, language) = this.key_scope(cx);
-                    let availability =
-                        this.availability_in(view.clone(), contexts.clone(), language, cx);
+                    let (view, contexts, language, resource) = this.key_scope(cx);
+                    let availability = this.availability_in(
+                        view.clone(),
+                        contexts.clone(),
+                        language,
+                        resource,
+                        cx,
+                    );
                     let contexts = contexts.iter().map(String::as_str).collect::<Vec<_>>();
                     let keymaps = &cx.global::<ApplicationKeymaps>().0;
                     let actions = this.keys.router.flush(|typed| {

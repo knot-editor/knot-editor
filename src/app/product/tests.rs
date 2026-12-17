@@ -4,6 +4,7 @@ mod autosave;
 mod breadcrumbs;
 mod chrome;
 mod closure;
+mod command_resource;
 mod commands;
 mod composite;
 mod context_menus;

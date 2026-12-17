@@ -1,0 +1,252 @@
+//! The resource a command acts on, which native and JavaScript commands see
+//! alike from a tree row, a tab, and a focused editor, and which `resource:`
+//! conditions gate.
+use super::*;
+use crate::app::tree_view::TreeView;
+use crate::test_support::settle;
+use knot_protocol::{ExtensionKey, TreeAction};
+
+const FILE: &str = "mem://product/notes.txt";
+
+const SOURCE: &str = r#"
+import { commands, keymaps, workbench } from "knot";
+await workbench.registerView({
+  id: "example.resources",
+  title: "Resources",
+  content: { kind: "tree", provider: {
+    getChildren(parentId) {
+      return parentId === null ? [
+        { id: "file", label: "File", collapsibleState: "none",
+          resource: { uri: "mem://product/notes.txt", kind: "file" } },
+        { id: "folder", label: "Folder", collapsibleState: "none",
+          resource: { uri: "mem://product/src", kind: "folder" } },
+        { id: "bare", label: "Bare", collapsibleState: "none" },
+      ] : [];
+    },
+  } },
+});
+await commands.register("test.resource", async ({ resource }) => {
+  await workbench.writeClipboardText(resource === null ? "none" : `${resource.kind} ${resource.uri}`);
+});
+await commands.register("test.folder-only", async ({ resource }) => {
+  await workbench.writeClipboardText(`only ${resource.uri}`);
+}, { when: ["resource:folder"] });
+keymaps.bind("f5", "test.resource");
+keymaps.bind("f6", "file.copy-name");
+keymaps.bind("f7", "test.folder-only");
+"#;
+
+struct Fixture {
+    window: Entity<KnotWindow>,
+    native_window: gpui::AnyWindowHandle,
+    tree: Entity<TreeView>,
+    editor: gpui::FocusHandle,
+}
+
+impl Fixture {
+    /// A window whose editor shows the file `FILE`, with the tree focused.
+    fn start(cx: &mut TestAppContext) -> Self {
+        let documents = install_globals(cx);
+        cx.update(super::super::bind_product_keys);
+        let host = cx.update(super::super::super::extensions::host::install);
+        let (filesystems, provider) = memory_filesystems_with_provider();
+        cx.set_global(ApplicationFileSystems(filesystems));
+        let uri = ResourceUri::parse(FILE).unwrap();
+        let opened = pollster::block_on(provider.read(uri.clone())).unwrap();
+        let model = cx.new(|_| Buffer::new(BufferModel::from_text("")));
+        let document = documents.update(cx, |documents, cx| {
+            documents.create_persisted("notes.txt", model.clone(), uri, 0, opened.version, cx)
+        });
+        let (window, native_window) = product_window(document, model, cx);
+        let key = ExtensionKey::new(ExtensionId::new(991), ExtensionLifecycleId::new(1));
+        let loaded = Arc::new(Mutex::new(None));
+        let result = loaded.clone();
+        host.update(cx, |host, cx| {
+            let execution = host.load_test_source(key, SOURCE).unwrap();
+            cx.spawn(async move |_, _| {
+                *result.lock().unwrap() = Some(execution.await.map(|_| ()));
+            })
+            .detach();
+        });
+        wait_for_api_condition(cx, |_| loaded.lock().unwrap().is_some());
+        loaded.lock().unwrap().take().unwrap().unwrap();
+        let tree = wait_for_contributed_view(&window, "example.resources", cx);
+        wait_for_api_condition(cx, |cx| tree.read(cx).root_labels().len() == 3);
+        let editor = cx.read(|cx| {
+            window
+                .read(cx)
+                .workbench
+                .read(cx)
+                .focused_editor()
+                .unwrap()
+                .focus_handle(cx)
+        });
+        let fixture = Self {
+            window,
+            native_window,
+            tree,
+            editor,
+        };
+        let handle = fixture.tree.read_with(cx, |tree, cx| tree.focus_handle(cx));
+        fixture.focus(&handle, cx);
+        fixture
+    }
+
+    fn focus(&self, handle: &gpui::FocusHandle, cx: &mut TestAppContext) {
+        cx.update_window(self.native_window, |_, native_window, cx| {
+            handle.focus(native_window, cx);
+            focus_view(handle, native_window, cx);
+        })
+        .unwrap();
+        settle(cx);
+    }
+
+    fn focus_editor(&self, cx: &mut TestAppContext) {
+        self.focus(&self.editor.clone(), cx);
+    }
+
+    fn press(&self, keys: &str, cx: &mut TestAppContext) {
+        cx.refresh().unwrap();
+        cx.simulate_keystrokes(self.native_window, keys);
+        crate::app::product::driver::settle_window(&self.window, cx);
+    }
+
+    fn selected(&self, cx: &TestAppContext) -> Option<String> {
+        cx.read(|cx| self.tree.read(cx).selected_label())
+    }
+
+    /// Press `keys` and wait for the clipboard to read `text`.
+    fn expect(&self, keys: &str, text: &str, cx: &mut TestAppContext) {
+        cx.write_to_clipboard(gpui::ClipboardItem::new_string("cleared".into()));
+        self.press(keys, cx);
+        wait_for_api_condition(cx, |cx| {
+            cx.read_from_clipboard()
+                .is_some_and(|item| item.text().as_deref() == Some(text))
+        });
+    }
+
+    fn run(&self, name: &'static str, cx: &mut TestAppContext) -> CommandOutcome {
+        let execution = dispatch_tree_command(&self.window, self.native_window, name, cx);
+        wait_for_command(execution, cx)
+    }
+
+    /// Run `name` against the center's tab, captured as a tab menu captures
+    /// a clicked tab while the tree keeps focus.
+    fn run_on_tab(&self, name: &'static str, cx: &mut TestAppContext) -> CommandOutcome {
+        let target = cx
+            .update_window(self.native_window, |_, _, cx| {
+                self.window.update(cx, |window, cx| {
+                    let workbench = window.workbench.read(cx);
+                    let pane = workbench.pane(workbench.center_pane().unwrap()).unwrap();
+                    let (pane, tab) = (pane.id(), pane.active_tab().id());
+                    window.capture_tab_target(pane, tab, cx).unwrap()
+                })
+            })
+            .unwrap();
+        let dispatcher = cx.read(|cx| cx.global::<ApplicationProductCommands>().0.clone());
+        let execution = dispatcher.update(cx, |dispatcher, cx| {
+            dispatcher.dispatch(
+                Command {
+                    name: name.into(),
+                    arguments: CommandArgumentValue::Null,
+                },
+                target,
+                cx,
+            )
+        });
+        wait_for_command(execution, cx)
+    }
+
+    fn clipboard(&self, cx: &TestAppContext) -> Option<String> {
+        cx.read(|cx| cx.read_from_clipboard().and_then(|item| item.text()))
+    }
+}
+
+#[gpui::test]
+fn native_and_script_commands_act_on_the_selected_row(cx: &mut TestAppContext) {
+    let fixture = Fixture::start(cx);
+    fixture.press("down", cx);
+    assert_eq!(fixture.selected(cx).as_deref(), Some("File"));
+    fixture.expect("f5", &format!("file {FILE}"), cx);
+    fixture.expect("f6", "notes.txt", cx);
+
+    fixture.press("down", cx);
+    fixture.expect("f5", "folder mem://product/src", cx);
+    fixture.expect("f6", "src", cx);
+
+    // A row without a resource gives commands none.
+    fixture.press("down", cx);
+    assert_eq!(fixture.selected(cx).as_deref(), Some("Bare"));
+    fixture.expect("f5", "none", cx);
+    assert_eq!(
+        fixture.run("file.copy-name", cx),
+        CommandOutcome::Unavailable
+    );
+}
+
+#[gpui::test]
+fn a_row_action_acts_on_its_row_rather_than_the_selection(cx: &mut TestAppContext) {
+    let fixture = Fixture::start(cx);
+    fixture.press("down down down", cx);
+    assert_eq!(fixture.selected(cx).as_deref(), Some("Bare"));
+    cx.write_to_clipboard(gpui::ClipboardItem::new_string("cleared".into()));
+    fixture.tree.update(cx, |tree, cx| {
+        tree.invoke_action(
+            Some("folder".into()),
+            TreeAction {
+                label: "Resource".into(),
+                command: "test.resource".into(),
+                arguments: CommandArgumentValue::Null,
+                icon: None,
+                menu_only: false,
+                group: None,
+                order: 0.0,
+                show_on_hover: false,
+                toggled: false,
+            },
+            cx,
+        )
+    });
+    wait_for_api_condition(cx, |cx| {
+        cx.read_from_clipboard()
+            .is_some_and(|item| item.text().as_deref() == Some("folder mem://product/src"))
+    });
+}
+
+#[gpui::test]
+fn the_focused_editor_and_a_clicked_tab_give_their_document(cx: &mut TestAppContext) {
+    let fixture = Fixture::start(cx);
+    // The tree has focus and no selection, so the tab's document is the
+    // resource, not the tree's.
+    assert_eq!(
+        fixture.run_on_tab("test.resource", cx),
+        CommandOutcome::Completed
+    );
+    assert_eq!(fixture.clipboard(cx), Some(format!("file {FILE}")));
+    assert_eq!(
+        fixture.run_on_tab("file.copy-name", cx),
+        CommandOutcome::Completed
+    );
+    assert_eq!(fixture.clipboard(cx).as_deref(), Some("notes.txt"));
+
+    fixture.focus_editor(cx);
+    fixture.expect("f5", &format!("file {FILE}"), cx);
+    fixture.expect("f6", "notes.txt", cx);
+}
+
+#[gpui::test]
+fn resource_conditions_gate_commands_and_their_keys_on_a_row(cx: &mut TestAppContext) {
+    let fixture = Fixture::start(cx);
+    fixture.press("down", cx);
+    assert_eq!(
+        fixture.run("test.folder-only", cx),
+        CommandOutcome::Unavailable
+    );
+    cx.write_to_clipboard(gpui::ClipboardItem::new_string("cleared".into()));
+    fixture.press("f7", cx);
+    settle(cx);
+    assert_eq!(fixture.clipboard(cx).as_deref(), Some("cleared"));
+
+    fixture.press("down", cx);
+    fixture.expect("f7", "only mem://product/src", cx);
+}

@@ -69,6 +69,13 @@ active center tab, which a command reaches while focus is outside the center,
 as after a single click in the file tree; a `language:<id>` condition follows
 it there.
 
+`context.resource` is the resource the command acts on, `{ uri, kind }` with a
+`kind` of `file`, `folder`, or `root`: the tree row or tab it was invoked on,
+else the focused tree's selected row, else the focused editor's document. It is
+null when none of those has one, as for an untitled document. A `resource:<kind>`
+condition, such as `when: ["resource:file"]`, makes a command available only on
+that kind.
+
 A click on an editor contribution's gutter mark or text runs the
 contribution's `command` in the clicked editor, so `context.editor` and
 `context.buffer` are that editor and its buffer. Its `arguments`, an object,

@@ -106,6 +106,7 @@ impl KnotWindow {
                         leaf: None,
                         center: None,
                         active_editor: None,
+                        resource: None,
                     }),
                 }
             }));
@@ -232,6 +233,7 @@ impl KnotWindow {
             leaf: None,
             center: None,
             active_editor: None,
+            resource: None,
         };
         // Protected closure updates this window, so it starts outside the
         // current update.

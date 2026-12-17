@@ -448,7 +448,10 @@ because actions move focus to the menu. Bundled trees that open tabs (the
 explorer, the changes tree) preview on `click` and leave the focus in the tree,
 so speed search keeps working, and open a regular tab that takes the focus on
 `doubleClick` and `enter`. A command bound to a key in a view's
-scope asks `workbench.selectedTreeItem()` for the selected row. The extension
+scope asks `workbench.selectedTreeItem()` for the selected row. A row's
+`resource`, `{ uri, kind }` with a kind of `file` or `folder`, is the
+[resource](commands.md#file-commands) of the commands invoked on the row or
+while it is selected. The extension
 selects rows through `ViewRegistration.reveal`, which expands each ancestor in
 turn, waiting for its children, then selects and scrolls to the last ID.
 

@@ -173,7 +173,7 @@ function fileItem(repository: Repository, group: Group, uri: string, folder: str
     label: deleted ? [{ text: name, color: "text.muted", strikethrough: true }] : name,
     icon: { file: name },
     collapsibleState: "none",
-    resource: uri,
+    resource: { uri, kind: "file" },
     decorationColor: "badge",
     ...(folder === null || folder === "" ? {} : { description: folder }),
     command: SHOW_FILE_CHANGES,
@@ -195,7 +195,7 @@ function folderItem(repository: Repository, group: Group, folders: readonly Chai
     label,
     icon: { folder: folders[0]!.name },
     collapsibleState: leaf ? "none" : "expanded",
-    resource: folder,
+    resource: { uri: folder, kind: "folder" },
     actions: [...backendActions(group.actions, "folder", repository, group, folder), ...native(folder)],
   };
 }

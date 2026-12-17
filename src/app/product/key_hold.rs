@@ -216,7 +216,16 @@ impl KnotWindow {
         let (view, contexts) = editor.read(cx).key_scope(cx);
         let language =
             crate::app::languages::effective_language(editor.read(cx).model().read(cx), cx);
-        let availability = self.availability_in(Some(view), contexts, Some(language), cx);
+        let model = editor.read(cx).model().clone();
+        let documents = cx
+            .global::<crate::app::documents::ApplicationDocuments>()
+            .0
+            .read(cx);
+        let resource = documents
+            .document_for_model(&model)
+            .and_then(|document| documents.get(document)?.resource_uri())
+            .map(|_| knot_protocol::CommandResourceKind::File);
+        let availability = self.availability_in(Some(view), contexts, Some(language), resource, cx);
         let Some(command) = editor
             .read(cx)
             .text_command(&|name| availability.holds(name.as_ref()), cx)

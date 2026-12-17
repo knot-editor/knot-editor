@@ -1,9 +1,9 @@
-//! Command availability: a condition of key-context, view-kind, and language
-//! terms, and the scope it is evaluated against.
+//! Command availability: a condition of key-context, view-kind, language,
+//! and resource-kind terms, and the scope it is evaluated against.
 
 use std::sync::Arc;
 
-use knot_protocol::ExtensionKey;
+use knot_protocol::{CommandResourceKind, ExtensionKey};
 
 /// The key contexts one scope holds, each owned by a lifecycle or, with no
 /// owner, by Knot itself.
@@ -42,13 +42,14 @@ impl KeyContexts {
 }
 
 /// What a condition is evaluated against: the focused view's kind and live
-/// contexts, the language of the editor it targets, and the keys of its
-/// window and the application.
+/// contexts, the language of the editor it targets, the kind of the resource
+/// the command acts on, and the keys of its window and the application.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct ContextScope {
     pub view: Option<String>,
     pub view_contexts: Vec<String>,
     pub language: Option<String>,
+    pub resource: Option<CommandResourceKind>,
     pub window: KeyContexts,
     pub application: KeyContexts,
 }
@@ -58,6 +59,7 @@ enum Subject {
     Key(String),
     View(String),
     Language(String),
+    Resource(CommandResourceKind),
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -67,8 +69,9 @@ struct Term {
 }
 
 /// Terms that must all hold. A term is a key context name, `!name`,
-/// `view:<kind>`, `!view:<kind>`, `language:<id>`, or `!language:<id>`. The
-/// empty condition always holds.
+/// `view:<kind>`, `!view:<kind>`, `language:<id>`, `!language:<id>`,
+/// `resource:<kind>`, or `!resource:<kind>`, a resource kind being `file`,
+/// `folder`, or `root`. The empty condition always holds.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct Condition {
     terms: Vec<Term>,
@@ -104,11 +107,19 @@ impl Condition {
             Subject::View(kind.to_owned())
         } else if let Some(id) = name.strip_prefix("language:") {
             Subject::Language(id.to_owned())
+        } else if let Some(kind) = name.strip_prefix("resource:") {
+            Subject::Resource(match kind {
+                "file" => CommandResourceKind::File,
+                "folder" => CommandResourceKind::Folder,
+                "root" => CommandResourceKind::Root,
+                _ => return Err(error()),
+            })
         } else {
             Subject::Key(name.to_owned())
         };
-        let (Subject::View(text) | Subject::Language(text) | Subject::Key(text)) = &subject;
-        if !is_name(text) {
+        if let Subject::View(text) | Subject::Language(text) | Subject::Key(text) = &subject
+            && !is_name(text)
+        {
             return Err(error());
         }
         Ok(Term { subject, negated })
@@ -123,6 +134,7 @@ impl Condition {
             let present = match &term.subject {
                 Subject::View(kind) => scope.view.as_deref() == Some(kind),
                 Subject::Language(id) => scope.language.as_deref() == Some(id),
+                Subject::Resource(kind) => scope.resource == Some(*kind),
                 Subject::Key(name) => {
                     scope.application.contains(name)
                         || scope.window.contains(name)
@@ -164,6 +176,9 @@ mod tests {
             "!view:",
             "language:",
             "!language:",
+            "resource:",
+            "resource:files",
+            "!resource:tab",
             "a b",
             "a||b",
             "a=1",
@@ -233,6 +248,19 @@ mod tests {
         assert!(!condition(&["language:rust"]).holds(&scope));
         // A key named like the language is not the language.
         assert!(!condition(&["markdown"]).holds(&scope));
+    }
+
+    #[test]
+    fn resource_terms_match_the_kind_of_the_targeted_resource() {
+        let mut scope = ContextScope::default();
+        assert!(!condition(&["resource:file"]).holds(&scope));
+        assert!(condition(&["!resource:file"]).holds(&scope));
+        scope.resource = Some(CommandResourceKind::Folder);
+        assert!(condition(&["resource:folder"]).holds(&scope));
+        assert!(condition(&["!resource:file", "!resource:root"]).holds(&scope));
+        assert!(!condition(&["resource:root"]).holds(&scope));
+        scope.resource = Some(CommandResourceKind::Root);
+        assert!(condition(&["resource:root", "!resource:folder"]).holds(&scope));
     }
 
     #[test]

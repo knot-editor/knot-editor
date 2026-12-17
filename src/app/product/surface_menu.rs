@@ -51,18 +51,24 @@ impl KnotWindow {
             surface: clicked.surface_id(),
             presentation: clicked.presentation(),
         };
-        Some(ProductCommandTarget {
-            window: cx.entity().downgrade(),
-            workbench: self.workbench.downgrade(),
-            tab: Some(target),
-            focused: true,
-            view,
-            leaf: is_active_focus
-                .then(|| workbench.focused_leaf(clicked, cx))
-                .flatten(),
-            center: None,
-            active_editor: None,
-        })
+        Some(
+            self.with_resource(
+                ProductCommandTarget {
+                    window: cx.entity().downgrade(),
+                    workbench: self.workbench.downgrade(),
+                    tab: Some(target),
+                    focused: true,
+                    view,
+                    leaf: is_active_focus
+                        .then(|| workbench.focused_leaf(clicked, cx))
+                        .flatten(),
+                    center: None,
+                    active_editor: None,
+                    resource: None,
+                },
+                cx,
+            ),
+        )
     }
 
     /// The view kind and key contexts of a captured tab's surface, which the

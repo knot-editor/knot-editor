@@ -189,6 +189,8 @@ pub(crate) enum TreeViewEvent {
         window: String,
         /// The tree, which must still have focus there.
         view: ViewId,
+        /// The resource of the row the command was invoked on.
+        resource: Option<knot_protocol::TreeResource>,
         /// Told the command's completion once it started.
         started: Option<crate::app::running::Started>,
     },
@@ -381,14 +383,8 @@ impl TreeView {
     }
 
     /// The `resource` of the selected row, if it has one.
-    pub(crate) fn selected_resource(&self) -> Option<String> {
-        let selected = self.selected.as_deref()?;
-        self.children
-            .values()
-            .flat_map(|children| &children.items)
-            .find(|item| item.id == selected)?
-            .resource
-            .clone()
+    pub(crate) fn selected_resource(&self) -> Option<knot_protocol::TreeResource> {
+        self.item(self.selected.as_deref()?)?.resource.clone()
     }
 
     #[cfg(any(test, feature = "test-support"))]
@@ -1094,6 +1090,7 @@ impl TreeView {
                         arguments,
                         window: self.window.clone(),
                         view: self.instance_id,
+                        resource: item.resource,
                         started: None,
                     });
                 }
@@ -1352,6 +1349,9 @@ impl TreeView {
         {
             return;
         }
+        let resource = row
+            .as_deref()
+            .and_then(|row| self.item(row)?.resource.clone());
         let started = row.map(|row| {
             let tree = cx.weak_entity();
             let command = action.command.clone();
@@ -1378,6 +1378,7 @@ impl TreeView {
             arguments: action.arguments,
             window: self.window.clone(),
             view: self.instance_id,
+            resource,
             started,
         });
     }
@@ -2444,7 +2445,7 @@ mod tests;
 
 /// The decoration the application paints on `item`'s resource, if any.
 fn row_decoration(item: &TreeItem, cx: &App) -> Option<ResolvedDecoration> {
-    let resource = knot_model::resource::ResourceUri::parse(item.resource.as_deref()?).ok()?;
+    let resource = knot_model::resource::ResourceUri::parse(&item.resource.as_ref()?.uri).ok()?;
     cx.try_global::<ApplicationResourceDecorations>()?
         .0
         .lookup(&resource)

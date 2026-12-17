@@ -2007,6 +2007,76 @@ impl KnotWindow {
         }
     }
 
+    /// The URIs of the window's workspace roots.
+    pub(crate) fn workspace_roots(&self) -> Vec<knot_model::resource::ResourceUri> {
+        self.workspace
+            .snapshot()
+            .roots()
+            .iter()
+            .map(|root| root.uri.clone())
+            .collect()
+    }
+
+    /// The resource a command captured on `target` acts on: `row`, the tree
+    /// row it was invoked on, else the selected row of the focused tree,
+    /// else the document of the target's editor.
+    pub(crate) fn target_resource(
+        &self,
+        target: &ProductCommandTarget,
+        row: Option<knot_protocol::TreeResource>,
+        cx: &App,
+    ) -> Option<knot_protocol::CommandResource> {
+        use super::workbench::CommandView;
+        let resource = match row {
+            Some(row) => row,
+            None => match target.command_view(cx)? {
+                CommandView::Extension(view) if target.view.is_some() => {
+                    view.selected_tree_resource(cx)?
+                }
+                CommandView::Editor(_) => knot_protocol::TreeResource {
+                    uri: cx
+                        .global::<ApplicationDocuments>()
+                        .0
+                        .read(cx)
+                        .get(target.document_id(cx).ok()?)?
+                        .resource_uri()?
+                        .to_string(),
+                    kind: knot_protocol::TreeResourceKind::File,
+                },
+                _ => return None,
+            },
+        };
+        knot_model::commands::resource::command_resource(
+            &resource.uri,
+            resource.kind,
+            &self.workspace_roots(),
+        )
+    }
+
+    /// `target` with the resource it acts on.
+    pub(crate) fn with_resource(
+        &self,
+        mut target: ProductCommandTarget,
+        cx: &App,
+    ) -> ProductCommandTarget {
+        target.resource = self.target_resource(&target, None, cx);
+        target
+    }
+
+    /// The target of a command invoked on a tree row that stands for `row`,
+    /// in the focused tree.
+    pub(crate) fn capture_row_target(
+        &mut self,
+        row: Option<knot_protocol::TreeResource>,
+        cx: &mut Context<Self>,
+    ) -> ProductCommandTarget {
+        let mut target = self.capture_command_target(cx);
+        if row.is_some() {
+            target.resource = self.target_resource(&target, row, cx);
+        }
+        target
+    }
+
     /// The focused pane's active tab, with whether its view has focus.
     pub(crate) fn capture_command_target(
         &mut self,
@@ -2029,7 +2099,7 @@ impl KnotWindow {
                 }
                 _ => None,
             });
-        ProductCommandTarget {
+        let target = ProductCommandTarget {
             window: cx.entity().downgrade(),
             workbench: self.workbench.downgrade(),
             tab: pane.map(|pane| {
@@ -2046,7 +2116,9 @@ impl KnotWindow {
             leaf: pane.and_then(|pane| workbench.focused_leaf(pane.active_tab(), cx)),
             center: None,
             active_editor: self.active_center_editor(cx),
-        }
+            resource: None,
+        };
+        self.with_resource(target, cx)
     }
 
     /// The editor of the center's active tab, at the view that has or last
@@ -2112,21 +2184,25 @@ impl KnotWindow {
         use super::view_tree::ViewTree as _;
         let layout = self.shown_empty_center(cx)?;
         let view = self.empty_center_command_view(cx)?;
-        Some(ProductCommandTarget {
-            window: cx.entity().downgrade(),
-            workbench: self.workbench.downgrade(),
-            tab: None,
-            focused: true,
-            view: match view {
-                super::workbench::CommandView::Extension(extension) => {
-                    Some(extension.instance_id(cx))
-                }
-                _ => None,
+        Some(self.with_resource(
+            ProductCommandTarget {
+                window: cx.entity().downgrade(),
+                workbench: self.workbench.downgrade(),
+                tab: None,
+                focused: true,
+                view: match view {
+                    super::workbench::CommandView::Extension(extension) => {
+                        Some(extension.instance_id(cx))
+                    }
+                    _ => None,
+                },
+                leaf: Some(layout.view_node(cx).focused_leaf().id),
+                center: Some(layout.downgrade()),
+                active_editor: None,
+                resource: None,
             },
-            leaf: Some(layout.view_node(cx).focused_leaf().id),
-            center: Some(layout.downgrade()),
-            active_editor: None,
-        })
+            cx,
+        ))
     }
 
     /// Run the command of a clicked contribution against the view that was
@@ -2189,26 +2265,30 @@ impl KnotWindow {
                 .then(|| self.empty_center_target(cx))
                 .flatten();
         };
-        Some(ProductCommandTarget {
-            window: cx.entity().downgrade(),
-            workbench: self.workbench.downgrade(),
-            tab: Some(TargetTab {
-                pane,
-                tab: tab.id(),
-                surface: tab.surface_id(),
-                presentation: tab.presentation(),
-            }),
-            focused: true,
-            view: match &view {
-                super::workbench::CommandView::Extension(extension) => {
-                    Some(extension.instance_id(cx))
-                }
-                _ => None,
+        Some(self.with_resource(
+            ProductCommandTarget {
+                window: cx.entity().downgrade(),
+                workbench: self.workbench.downgrade(),
+                tab: Some(TargetTab {
+                    pane,
+                    tab: tab.id(),
+                    surface: tab.surface_id(),
+                    presentation: tab.presentation(),
+                }),
+                focused: true,
+                view: match &view {
+                    super::workbench::CommandView::Extension(extension) => {
+                        Some(extension.instance_id(cx))
+                    }
+                    _ => None,
+                },
+                leaf: workbench.focused_leaf(tab, cx),
+                center: None,
+                active_editor: None,
+                resource: None,
             },
-            leaf: workbench.focused_leaf(tab, cx),
-            center: None,
-            active_editor: None,
-        })
+            cx,
+        ))
     }
 
     /// The target of a command run from the toolbar of `composite`: its tab
@@ -2328,6 +2408,7 @@ impl KnotWindow {
             view: Some(kind.to_owned()),
             view_contexts: Vec::new(),
             language: None,
+            resource: None,
             window: self.key_contexts.clone(),
             application: cx
                 .try_global::<crate::app::commands::ApplicationKeyContexts>()
@@ -2354,26 +2435,30 @@ impl KnotWindow {
         cx: &Context<Self>,
     ) -> ProductCommandTarget {
         let workbench = self.workbench.read(cx);
-        ProductCommandTarget {
-            window: cx.entity().downgrade(),
-            workbench: self.workbench.downgrade(),
-            tab: Some(TargetTab {
-                pane,
-                tab: tab.id(),
-                surface: tab.surface_id(),
-                presentation: tab.presentation(),
-            }),
-            focused: true,
-            view: match workbench.command_view(tab) {
-                Some(super::workbench::CommandView::Extension(extension)) => {
-                    Some(extension.instance_id(cx))
-                }
-                _ => None,
+        self.with_resource(
+            ProductCommandTarget {
+                window: cx.entity().downgrade(),
+                workbench: self.workbench.downgrade(),
+                tab: Some(TargetTab {
+                    pane,
+                    tab: tab.id(),
+                    surface: tab.surface_id(),
+                    presentation: tab.presentation(),
+                }),
+                focused: true,
+                view: match workbench.command_view(tab) {
+                    Some(super::workbench::CommandView::Extension(extension)) => {
+                        Some(extension.instance_id(cx))
+                    }
+                    _ => None,
+                },
+                leaf,
+                center: None,
+                active_editor: None,
+                resource: None,
             },
-            leaf,
-            center: None,
-            active_editor: None,
-        }
+            cx,
+        )
     }
 
     pub(crate) fn dispatch_command(

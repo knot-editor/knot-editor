@@ -215,6 +215,8 @@ function emptyState() {
     compositeKinds: new Set<string>(),
     composites: [] as FakeComposite[],
     selectedTreeItem: null as string | null,
+    /** The resource of the selected row, which a command run in a tool acts on. */
+    selectedTreeResource: null as Knot.CommandResource | null,
     failures: new Map<string, HostErrorCode[]>(),
     replaced: [] as Knot.ReplaceWindowsOptions[],
     languages: [] as Knot.LanguageDefinition[],
@@ -1765,8 +1767,9 @@ export function setHomeUri(uri: string | null) {
   homeUri = uri;
 }
 
-export function setSelectedTreeItem(id: string | null) {
+export function setSelectedTreeItem(id: string | null, resource: Knot.CommandResource | null = null) {
   state.selectedTreeItem = id;
+  state.selectedTreeResource = resource;
 }
 
 export function view(id: string): FakeView {
@@ -2499,6 +2502,9 @@ function context(
     target,
     buffer: presented === undefined ? null : buffer(presented),
     editor: tab === undefined || presented === undefined ? null : editor(tab),
+    resource: tool !== null
+      ? state.selectedTreeResource
+      : presented?.resourceUri == null ? null : { uri: presented.resourceUri, kind: "file" },
     arguments: args,
     signal,
   };

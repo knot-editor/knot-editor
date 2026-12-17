@@ -584,6 +584,37 @@ pub enum TreeDecorationColor {
     Badge,
 }
 
+/// The resource a tree row stands for.
+#[derive(Clone, Debug, Eq, PartialEq, serde::Deserialize, serde::Serialize)]
+pub struct TreeResource {
+    pub uri: String,
+    pub kind: TreeResourceKind,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq, serde::Deserialize, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum TreeResourceKind {
+    File,
+    Folder,
+}
+
+/// The resource a command acts on: the clicked tab's or row's, else the
+/// focused tree's selected row's, else the focused editor's document.
+#[derive(Clone, Debug, Eq, PartialEq, serde::Serialize)]
+pub struct CommandResource {
+    pub uri: String,
+    pub kind: CommandResourceKind,
+}
+
+/// A `Root` is a folder that is a root of the command's workspace.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum CommandResourceKind {
+    File,
+    Folder,
+    Root,
+}
+
 /// Renderer-neutral semantics for one extension-provided tree item.
 #[derive(Clone, Debug, PartialEq, serde::Deserialize, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -660,10 +691,11 @@ pub struct TreeItem {
     /// A dragged row can be dropped onto this row.
     #[serde(default)]
     pub drop_target: bool,
-    /// The resource URI the row stands for. A `draggable` row with one can
-    /// be dropped onto the editor area, which opens it.
+    /// The resource the row stands for: commands invoked on the row act on
+    /// it, and a `draggable` row with one can be dropped onto the editor
+    /// area, which opens it.
     #[serde(default)]
-    pub resource: Option<String>,
+    pub resource: Option<TreeResource>,
     /// What the resource's decoration colors.
     #[serde(default)]
     pub decoration_color: TreeDecorationColor,
@@ -1526,6 +1558,8 @@ pub struct CommandCapture {
     pub view_target: Option<Box<PresentationTarget>>,
     /// Stable contribution ID for a captured contributed tool, when any.
     pub tool: Option<String>,
+    /// The resource the command acts on, when any.
+    pub resource: Option<CommandResource>,
     /// Whether the captured presentation is a document editor.
     pub editor: bool,
     /// The leaf view that had focus in the tab, whose editor the command acts
@@ -1547,7 +1581,7 @@ pub struct CommandInvocation {
     pub extension: ExtensionId,
     pub lifecycle: ExtensionLifecycleId,
     pub arguments: CommandArgumentValue,
-    pub capture: Option<CommandCapture>,
+    pub capture: Option<Box<CommandCapture>>,
 }
 
 /// Immutable UTF-16 snapshot storage shared across isolates and externalized by V8.

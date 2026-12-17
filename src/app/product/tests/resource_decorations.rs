@@ -171,12 +171,12 @@ await workbench.registerView({
   content: { kind: "tree", provider: {
     getChildren(parentId) {
       return parentId === null ? [
-        { id: "src", label: "src", collapsibleState: "expanded", resource: "file:///repo/src" },
+        { id: "src", label: "src", collapsibleState: "expanded", resource: { uri: "file:///repo/src", kind: "folder" } },
         { id: "plain", label: "plain.rs", collapsibleState: "none",
-          resource: "file:///repo/plain.rs", statusText: "own", badge: "info" },
+          resource: { uri: "file:///repo/plain.rs", kind: "file" }, statusText: "own", badge: "info" },
       ] : parentId === "src" ? [
         { id: "main", label: "main.rs", collapsibleState: "none",
-          resource: "file:///repo/src/main.rs" },
+          resource: { uri: "file:///repo/src/main.rs", kind: "file" } },
       ] : [];
     },
   } },

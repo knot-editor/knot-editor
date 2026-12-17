@@ -25,7 +25,7 @@ title only, matched natively, so a failure remains diagnosable.
 
 A definition may carry a condition, `when`, a list of terms that must all
 hold: a key context name, `!name`, `view:<kind>`, `!view:<kind>`,
-`language:<id>`, or `!language:<id>`. Admission
+`language:<id>`, `!language:<id>`, `resource:<kind>`, or `!resource:<kind>`. Admission
 checks it on every path (keys, palette, menus, scripted and nested invocations)
 before routing, and a false condition is the unavailable outcome; the palette
 and `commands.list` leave such commands out. Handlers still report
@@ -34,7 +34,8 @@ term looks its name up in the application's key contexts, the target's window,
 and the target's focused view; `view:<kind>` holds for the focused view's kind,
 and `language:<id>` for the language of the editor the command targets, else,
 while focus is on no editor (as in the file tree), of the center's active
-editor.
+editor; `resource:<kind>` holds when the command's resource is a `file`,
+`folder`, or `root`.
 Window and application contexts, like the view's, belong to the lifecycle that
 set them, and Knot sets its own, such as `workspace.multiRoot` while a window
 has several roots. Native `#[command]` declarations take `when = ["…"]`;
@@ -353,11 +354,19 @@ asynchronously, which the popup menu does not.
 
 ### File commands
 
+A captured target carries the resource the command acts on, resolved when it
+is captured (`KnotWindow::target_resource`): the resource of the tree row the
+command was invoked on, else the clicked tab's document, else the selected row
+of the focused tree, else the focused editor's document. A row declares its
+resource and whether it is a file or a folder; a folder that is a root of the
+window's workspace is a root. JavaScript handlers read it as
+`context.resource`, and `resource:` conditions test its kind, so neither a
+native nor a JavaScript command needs to know where it was invoked.
+
 `file.copy-path`, `file.copy-relative-path`, `file.copy-name`, and `file.reveal`
 are native commands in `src/app/product/commands.rs`. Each takes an optional
-`{ uri }` argument; without one it resolves its target from focus: the
-`resource` of the selected row of a focused tree, else the focused editor's file.
-A target with no file leaves the command unavailable. The relative path is below
+`{ uri }` argument; without one it acts on the target's resource, and is
+unavailable when there is none. The relative path is below
 the window root that contains the file, falling back to the full path, and Reveal
 has the platform's label (Reveal in Finder on macOS). Packages list them in their
 own menus (the explorer, the changes view, and tabs), so none depends on another.

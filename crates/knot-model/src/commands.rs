@@ -4,3 +4,4 @@ pub mod catalog;
 pub mod condition;
 pub mod key_router;
 pub mod keymaps;
+pub mod resource;

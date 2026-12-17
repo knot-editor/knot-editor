@@ -773,7 +773,7 @@ pub(crate) async fn reveal_log_folder(
 }
 
 /// The file a `file.*` command acts on: the `uri` it is given, else the
-/// selected row of a focused tree, else the focused editor's file.
+/// command's resource.
 pub(crate) struct FileArgument(Option<String>);
 
 impl crate::app::commands::declarations::CommandArguments for FileArgument {
@@ -805,35 +805,20 @@ async fn on_file(
         .window(move |window, target, cx| {
             let uri = match argument.0 {
                 Some(uri) => uri,
-                None => match target.command_view(cx) {
-                    Some(crate::app::workbench::CommandView::Extension(view)) => view
-                        .selected_tree_resource(cx)
-                        .ok_or(CommandOutcome::Unavailable)?,
-                    Some(crate::app::workbench::CommandView::Editor(_)) => {
-                        let document = target.document_id(cx)?;
-                        let documents = cx.global::<ApplicationDocuments>().0.read(cx);
-                        documents
-                            .get(document)
-                            .and_then(|document| document.resource_uri())
-                            .ok_or(CommandOutcome::Unavailable)?
-                            .to_string()
-                    }
-                    _ => return Err(CommandOutcome::Unavailable),
-                },
+                None => {
+                    target
+                        .resource
+                        .clone()
+                        .ok_or(CommandOutcome::Unavailable)?
+                        .uri
+                }
             };
             let uri = crate::app::resource::ResourceUri::parse(&uri).map_err(|error| {
                 CommandOutcome::InvalidArgument {
                     message: error.to_string(),
                 }
             })?;
-            let roots: Vec<_> = window
-                .workspace
-                .snapshot()
-                .roots()
-                .iter()
-                .map(|root| root.uri.clone())
-                .collect();
-            act(&uri, &roots, cx);
+            act(&uri, &window.workspace_roots(), cx);
             Ok(())
         })
         .await

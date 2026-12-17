@@ -207,7 +207,7 @@ test("the tree layout nests files in folders, folders first, and lists a single 
   const top = await folderChildren(REPOSITORY, unstaged, ROOT, false);
   assert.deepEqual(labels(top), ["src", "vendor", "z.txt"]);
   assert.equal(top[0]!.collapsibleState, "expanded");
-  assert.equal(top[0]!.resource, `${ROOT}/src`);
+  assert.deepEqual(top[0]!.resource, { uri: `${ROOT}/src`, kind: "folder" });
   assert.equal(top[1]!.collapsibleState, "none");
   const src = await folderChildren(REPOSITORY, unstaged, `${ROOT}/src`, false);
   assert.deepEqual(labels(src), ["b", "a.rs"]);
@@ -219,7 +219,7 @@ test("a chain of folders holding one folder joins into one row for the deepest f
   const [row] = await folderChildren(REPOSITORY, unstaged, ROOT, true);
   assert.equal(row!.label, "src/main/java");
   assert.equal(row!.id, idOf(["folder", "one", ROOT, "unstaged", `${ROOT}/src/main/java`]));
-  assert.equal(row!.resource, `${ROOT}/src/main/java`);
+  assert.deepEqual(row!.resource, { uri: `${ROOT}/src/main/java`, kind: "folder" });
   assert.deepEqual(row!.icon, { folder: "src" });
   assert.deepEqual(row!.actions![0]!.arguments, { repository: ROOT, group: "unstaged", path: `${ROOT}/src/main/java` });
 });
@@ -280,7 +280,7 @@ test("a file row carries its resource, ID, activation, and the actions of the ba
   const unstaged = group("unstaged", "Unstaged", [`${ROOT}/a.txt`], [STAGE, DISCARD_WITH_STAGED, { label: "Stage All", command: "git.stage", on: ["group"] as const }]);
   const [file] = await folderChildren(REPOSITORY, unstaged, ROOT, false);
   assert.equal(file!.id, idOf(["file", "one", ROOT, "unstaged", `${ROOT}/a.txt`]));
-  assert.equal(file!.resource, `${ROOT}/a.txt`);
+  assert.deepEqual(file!.resource, { uri: `${ROOT}/a.txt`, kind: "file" });
   assert.equal(file!.command, "vcs.showFileChanges");
   assert.deepEqual(file!.arguments, { backend: "one", repository: ROOT, group: "unstaged", file: `${ROOT}/a.txt` });
   assert.deepEqual(

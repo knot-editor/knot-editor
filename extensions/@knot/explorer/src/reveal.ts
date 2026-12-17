@@ -21,15 +21,10 @@ export async function activeFile(window: WindowTarget): Promise<string | null> {
   return info?.statusView ? fileOf(info.statusView) : null;
 }
 
-/** The URI of the document the command's captured tab shows, or null for any
- * other surface or an untitled document. Buffer wrappers are interned per
- * buffer, so the captured buffer is identical to its document's. */
-export async function capturedUri(ctx: CommandContext): Promise<string | null> {
-  if (ctx.buffer === null) return null;
-  for (const document of await documents.list()) {
-    if (document.buffer === ctx.buffer) return document.resourceUri;
-  }
-  return null;
+/** The URI of the file the command's captured editor shows, or null for any
+ * other surface or an untitled document. */
+export function capturedUri(ctx: CommandContext): string | null {
+  return ctx.editor === null ? null : (ctx.resource?.uri ?? null);
 }
 
 /** Select `uri` in the explorer of `window`, expanding the folders above it.

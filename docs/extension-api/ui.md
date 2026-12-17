@@ -142,7 +142,7 @@ A `draggable` row can be dragged onto a `dropTarget` row of its tree, which
 runs the view's `drop` command with a `TreeDrop`:
 `{ source: { id, arguments }, target: { id, arguments }, copy }`, where `copy`
 is true when Option was held. The command decides what the drop means and
-throws to reject one it cannot do. A draggable row with a `resource` URI can
+throws to reject one it cannot do. A draggable row with a `resource` can
 also be dropped onto the editor area, which opens it as a tab in the pane or
 new split under the pointer. The explorer moves files by dropping them on
 folders and copies them with Option.
@@ -736,7 +736,7 @@ bar describes, observe `statusView` on each window, and locate it with
 ## Decorate resources
 
 A package can color and badge any resource URI. Trees paint a decoration on
-every row whose `resource` is that URI, and document tabs tint their title and
+every row whose `resource` has that URI, and document tabs tint their title and
 show the tooltip. A tree row with `decorationColor: "badge"` keeps its label
 color and takes the color only on the badge. Create a source, then set the
 URIs it decorates:

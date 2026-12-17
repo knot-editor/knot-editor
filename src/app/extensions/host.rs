@@ -3491,7 +3491,7 @@ impl ProductExtensionHost {
                         buffer,
                     } => {
                         invocation.capture = self.command_targets.get(&root).map(|target| {
-                            knot_protocol::CommandCapture {
+                            Box::new(knot_protocol::CommandCapture {
                                 authority: root,
                                 window: crate::app::product::window_id(target.window.entity_id()),
                                 view: target.view.map(|view| format!("{view:?}")),
@@ -3515,6 +3515,7 @@ impl ProductExtensionHost {
                                     })
                                 }),
                                 tool: target.extension_tool_id(cx),
+                                resource: target.resource.clone(),
                                 editor: matches!(
                                     target.command_view(cx),
                                     Some(crate::app::workbench::CommandView::Editor(_))
@@ -3538,7 +3539,7 @@ impl ProductExtensionHost {
                                             editor.entity_id(),
                                         ))
                                     }),
-                            }
+                            })
                         });
                         let id = invocation.id;
                         let key = ExtensionKey::new(invocation.extension, invocation.lifecycle);
@@ -3660,6 +3661,7 @@ impl ProductExtensionHost {
                 arguments,
                 window,
                 view,
+                resource,
                 started,
             } => {
                 if !self
@@ -3670,7 +3672,9 @@ impl ProductExtensionHost {
                 }
                 // The tree must still have focus in its session.
                 let Some(target) = crate::app::product::find_window(window, cx).map(|window| {
-                    window.update(cx, |window, cx| window.capture_command_target(cx))
+                    window.update(cx, |window, cx| {
+                        window.capture_row_target(resource.clone(), cx)
+                    })
                 }) else {
                     return;
                 };

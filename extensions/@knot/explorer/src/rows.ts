@@ -124,7 +124,7 @@ export function entryItem(root: string, entry: FileEntry, chain: Chain | null = 
     muted: entry.ignored,
     draggable: true,
     dropTarget: true,
-    resource: uri,
+    resource: { uri, kind: directory ? "folder" : "file" },
     ...(directory ? {} : { command: ACTIVATE, arguments: { uri } }),
   };
 }
@@ -142,7 +142,7 @@ export function rootItem(root: WorkspaceRoot): TreeItem {
     icon: { folder: name },
     collapsibleState: "expanded",
     dropTarget: true,
-    resource: root.uri,
+    resource: { uri: root.uri, kind: "folder" },
   };
 }
 

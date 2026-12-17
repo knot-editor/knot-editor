@@ -68,7 +68,14 @@ anything but an indexed root; the explorer's `syncWatches` follows it.
 `files.watch` still applies its batches to the index, so a root another
 package watches can deliver a change a few extra times.
 
-### 3. Resource command target
+### 3. Resource command target 🚧
+
+Tree rows declare `resource: { uri, kind: "file" | "folder" }`; Knot reports
+`root` for a folder that is a workspace root. The product tests use a generic
+tree's file and folder rows to stand for explorer and VCS rows, whose packages
+test the kinds they declare. The explorer's and VCS's `selectedTreeItem`
+callers need the row ID, so they stay; the explorer's captured-document lookup
+reads `ctx.resource`.
 
 Deliverables: `ctx.resource` on the command context, resolved from the
 clicked tab or row, else the focused tree's selection or editor's document;

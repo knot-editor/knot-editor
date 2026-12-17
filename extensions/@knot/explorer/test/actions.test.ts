@@ -183,7 +183,7 @@ test("rows declare drags: entries drag and take drops, roots only take drops", a
     const label = item.label as string;
     assert.equal(item.draggable, true, label);
     assert.equal(item.dropTarget, true, label);
-    assert.equal(item.resource, `${ROOT}/${label}`, label);
+    assert.equal(item.resource?.uri, `${ROOT}/${label}`, label);
   }
 });
 

@@ -36,7 +36,10 @@ fn row(id: &str, resource: Option<&str>) -> TreeItem {
         actions: Vec::new(),
         draggable: true,
         drop_target: false,
-        resource: resource.map(str::to_owned),
+        resource: resource.map(|uri| knot_protocol::TreeResource {
+            uri: uri.to_owned(),
+            kind: knot_protocol::TreeResourceKind::File,
+        }),
         pill: None,
         decoration_color: Default::default(),
         group_style: Default::default(),

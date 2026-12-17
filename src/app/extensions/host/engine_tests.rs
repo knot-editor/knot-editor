@@ -539,17 +539,18 @@ fn execute_captured_fixture(
             extension: runtime.extension,
             lifecycle: runtime.lifecycle,
             arguments: CommandArgumentValue::Null,
-            capture: Some(knot_protocol::CommandCapture {
+            capture: Some(Box::new(knot_protocol::CommandCapture {
                 authority: CommandInvocationId::new(900),
                 window: "fixture-window".into(),
                 view: None,
                 view_target: None,
                 tool: None,
+                resource: None,
                 editor: false,
                 focused_view: None,
                 view_chain: Vec::new(),
                 active_editor: None,
-            }),
+            })),
         },
         Some(BufferHandle::new(3)),
     )

@@ -565,6 +565,13 @@ function treeAction(value: unknown) {
 function treeActions(value: unknown) {
   return value == null ? [] : arrayItems(value, treeAction);
 }
+function treeResource(value: unknown) {
+  if (value == null) return null;
+  expectRecord(value, "tree item resource must be an object");
+  const kind = token(value.kind, ["file", "folder"]);
+  if (kind === null) throw new TypeError("tree item resource kind is required");
+  return { uri: string(value.uri, "tree item resource URI must be text"), kind };
+}
 function treeItem(value: unknown) {
   expectRecord(value, "tree item must be an object");
   const collapsibleState = token(value.collapsibleState, ["none", "collapsed", "expanded"]);
@@ -598,7 +605,7 @@ function treeItem(value: unknown) {
     actions: treeActions(value.actions),
     draggable: value.draggable == null ? false : flag(value.draggable, "tree item draggable must be a boolean"),
     dropTarget: value.dropTarget == null ? false : flag(value.dropTarget, "tree item dropTarget must be a boolean"),
-    resource: optionalText(value.resource),
+    resource: treeResource(value.resource),
     decorationColor: decorationColor === null ? "label" : decorationColor,
   };
 }
@@ -2214,6 +2221,7 @@ async function invokeRegisteredCommand(
         target,
         buffer: activeHandle === null ? null : bufferFor(activeHandle),
         editor: capture?.editor ? editorFor(capture.authority) : null,
+        resource: capture?.resource == null ? null : Object.freeze({ uri: capture.resource.uri, kind: capture.resource.kind }),
         arguments: validateJsonValue(commandArguments),
         signal: controller.signal,
       })));

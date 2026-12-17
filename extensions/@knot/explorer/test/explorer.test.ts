@@ -266,7 +266,7 @@ test("a chain of folders that each hold only one folder is one row for the deepe
   const root = parseRowId(app.id).root;
   assert.equal(lib.label, "lib/main/java");
   assert.equal(lib.id, rowId(root, JAVA));
-  assert.equal(lib.resource, JAVA);
+  assert.deepEqual(lib.resource, { uri: JAVA, kind: "folder" });
   assert.deepEqual(lib.icon, { folder: "lib" });
   assert.deepEqual(lib.actions?.find((action) => action.command === "file.copy-path")?.arguments, { uri: JAVA });
   assert.deepEqual(labels(await children(lib.id)), ["App.java", "Util.java"]);

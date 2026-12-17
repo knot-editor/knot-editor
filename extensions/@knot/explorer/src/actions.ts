@@ -49,7 +49,7 @@ export async function rowFor(state: ExplorerState, ctx: CommandContext, selected
     if (id !== null) return id;
   }
   const window = ctx.target.windowTarget;
-  const uri = (await capturedUri(ctx)) ?? (await activeFile(window));
+  const uri = capturedUri(ctx) ?? (await activeFile(window));
   const root = uri === null ? null : rootOf(await rootsOf(window), uri);
   const path = root === null || uri === null ? null : await idPath(root, uri, await chainLister(state, window));
   return path === null ? null : path[path.length - 1]!;

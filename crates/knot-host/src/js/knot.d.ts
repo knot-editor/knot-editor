@@ -2898,10 +2898,23 @@ declare module "knot" {
     readonly buffer: Buffer | null;
     /** Captured document editor, or null for any other surface. */
     readonly editor: Editor | null;
+    /**
+     * The resource the command acts on: the tab or tree row it was invoked
+     * on, else the selected row of the focused tree, else the focused
+     * editor's document; null when none has one. A row's resource is its
+     * `TreeItem.resource`, and a folder that is a root of the window's
+     * workspace is a `root`.
+     */
+    readonly resource: CommandResource | null;
     /** Caller-supplied JSON value, defaulting to null when omitted. */
     readonly arguments: JsonValue;
     /** Cancellation of this admitted command. */
     readonly signal: CancellationSignal;
+  }
+  /** A resource a command acts on. */
+  export interface CommandResource {
+    readonly uri: string;
+    readonly kind: "file" | "folder" | "root";
   }
   /**
    * Awaited handler; return values do not become command results.
@@ -2928,11 +2941,13 @@ declare module "knot" {
     /**
      * Terms that must all hold for the command to be available: a key
      * context name, `!name`, `view:<kind>`, `!view:<kind>`, `language:<id>`,
-     * or `!language:<id>`. A key context holds when set in the application
-     * (`workbench.setKeyContext`), the target's window, or its focused view
-     * (`Editor.setKeyContext`); `view:<kind>` holds for the focused view's
-     * kind, and `language:<id>` while the focused editor's language ID is
-     * `<id>`, or, with focus on no editor, `activeEditor`'s. While one is false the
+     * `!language:<id>`, `resource:<kind>`, or `!resource:<kind>`. A key
+     * context holds when set in the application (`workbench.setKeyContext`),
+     * the target's window, or its focused view (`Editor.setKeyContext`);
+     * `view:<kind>` holds for the focused view's kind, `language:<id>` while
+     * the focused editor's language ID is `<id>`, or, with focus on no
+     * editor, `activeEditor`'s, and `resource:<kind>` while the command's
+     * `CommandContext.resource` is a `file`, `folder`, or `root`. While one is false the
      * command is unavailable and the palette and `commands.list` omit it.
      * @throws TypeError for a term that is not a name, in `register`.
      */
@@ -3067,13 +3082,19 @@ declare module "knot" {
     readonly draggable?: boolean;
     /** Whether a dragged row can be dropped onto this row. */
     readonly dropTarget?: boolean;
-    /** The resource URI the row stands for. A `draggable` row with one can
-     * be dropped onto the editor area, which opens it as a tab. */
-    readonly resource?: string;
+    /** The resource the row stands for: commands invoked on the row get it
+     * as `CommandContext.resource`, and a `draggable` row with one can be
+     * dropped onto the editor area, which opens it as a tab. */
+    readonly resource?: TreeResource;
     /** What the resource's decoration colors: the label and the badge
      * (`label`, the default), or only the badge, the label keeping the row's
      * color. */
     readonly decorationColor?: "label" | "badge";
+  }
+  /** The resource a tree row stands for. */
+  export interface TreeResource {
+    readonly uri: string;
+    readonly kind: "file" | "folder";
   }
   /** The argument value of a tree's `drop` command. */
   export interface TreeDrop {

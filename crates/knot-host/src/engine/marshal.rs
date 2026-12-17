@@ -1164,6 +1164,27 @@ fn pill_property<'s>(
     }))
 }
 
+fn tree_resource_property<'s>(
+    scope: &mut v8::PinScope<'s, '_>,
+    object: v8::Local<'s, v8::Object>,
+) -> Result<Option<knot_protocol::TreeResource>, BoundaryError> {
+    let value = property(scope, object, "resource", "invalid tree item resource")?;
+    if value.is_null_or_undefined() {
+        return Ok(None);
+    }
+    let resource = v8::Local::<v8::Object>::try_from(value)
+        .map_err(|_| BoundaryError::Type("tree item resource must be an object"))?;
+    let kind = match string_property(scope, resource, "kind")?.as_str() {
+        "file" => knot_protocol::TreeResourceKind::File,
+        "folder" => knot_protocol::TreeResourceKind::Folder,
+        _ => return Err(BoundaryError::Type("invalid tree item resource kind")),
+    };
+    Ok(Some(knot_protocol::TreeResource {
+        uri: string_property(scope, resource, "uri")?,
+        kind,
+    }))
+}
+
 pub(super) fn tree_item_from_v8<'s>(
     scope: &mut v8::PinScope<'s, '_>,
     value: v8::Local<'s, v8::Value>,
@@ -1229,7 +1250,7 @@ pub(super) fn tree_item_from_v8<'s>(
         actions: tree_actions_from_v8(scope, object, "actions")?,
         draggable: optional_flag_property(scope, object, "draggable")?,
         drop_target: optional_flag_property(scope, object, "dropTarget")?,
-        resource: optional_text_property(scope, object, "resource")?,
+        resource: tree_resource_property(scope, object)?,
         decoration_color,
     })
 }

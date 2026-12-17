@@ -132,7 +132,7 @@ export async function registerCommands(state: ExplorerState) {
   });
 
   await commands.register(REVEAL_ACTIVE, async (ctx) => {
-    const uri = (await capturedUri(ctx)) ?? (await activeFile(ctx.target.windowTarget));
+    const uri = capturedUri(ctx) ?? (await activeFile(ctx.target.windowTarget));
     if (uri === null) return commands.unavailable();
     if (state.view === null) return;
     await state.view.show(ctx.target.windowTarget);
