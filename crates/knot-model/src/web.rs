@@ -10,9 +10,11 @@ pub const SCHEME: &str = "knot";
 
 /// The script that gives a page the theme: each color key as the CSS
 /// variable `--knot-<key>` (dots become dashes) on the root element, and the
-/// page's `color-scheme`, as inline style of the root element.
+/// page's `color-scheme`, as inline style of the root element. WebView2 runs
+/// start-of-document scripts before the root element exists, so the script
+/// then waits for it.
 pub fn theme_script(theme: &Theme) -> String {
-    let mut script = String::from("(() => {\n  const style = document.documentElement.style;\n");
+    let mut script = String::from("(() => {\n  const apply = (style) => {\n");
     for (key, color) in theme.colors() {
         let name = key.replace('.', "-");
         script.push_str(&format!(
@@ -24,7 +26,20 @@ pub fn theme_script(theme: &Theme) -> String {
         Appearance::Dark => "dark",
         Appearance::Light => "light",
     };
-    script.push_str(&format!("  style.colorScheme = \"{scheme}\";\n}})();"));
+    script.push_str(&format!("  style.colorScheme = \"{scheme}\";\n  }};\n"));
+    script.push_str(
+        r#"  if (document.documentElement) {
+    apply(document.documentElement.style);
+  } else {
+    new MutationObserver((_, observer) => {
+      if (document.documentElement) {
+        observer.disconnect();
+        apply(document.documentElement.style);
+      }
+    }).observe(document, { childList: true });
+  }
+})();"#,
+    );
     script
 }
 
@@ -177,6 +192,7 @@ mod tests {
         let dark = theme_script(&Theme::default());
         assert!(dark.contains("style.setProperty(\"--knot-editor-background\", \"#"));
         assert!(dark.contains("style.colorScheme = \"dark\";"));
+        assert!(dark.contains("}).observe(document, { childList: true });"));
         assert!(!dark.contains("--knot-editor.background"));
         let light = theme_script(&Theme::defaults(
             Appearance::Light,
