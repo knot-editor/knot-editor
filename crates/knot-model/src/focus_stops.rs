@@ -16,6 +16,8 @@ pub enum FocusMember {
     Web,
     /// A row of controls, with whether each item takes focus.
     Controls(Vec<bool>),
+    /// A member of tabs that does not show, which is no stop.
+    Hidden,
 }
 
 /// Where focus is in a layout: a member and, in a row of controls, its item.
@@ -41,7 +43,7 @@ pub fn focus_stops(members: &[FocusMember]) -> Vec<FocusStop> {
             FocusMember::Editor { framed: true } | FocusMember::Tree => {
                 stops.push(FocusStop::member(member));
             }
-            FocusMember::Editor { framed: false } | FocusMember::Web => {}
+            FocusMember::Editor { framed: false } | FocusMember::Web | FocusMember::Hidden => {}
             FocusMember::Controls(items) => stops.extend(
                 items
                     .iter()
@@ -146,6 +148,16 @@ mod tests {
         assert_eq!(step_focus(&members, stop(2, 0), true), Some(stop(3, 0)));
         assert_eq!(step_focus(&members, stop(4, 0), false), Some(stop(3, 0)));
         assert_eq!(step_focus(&members, stop(1, 0), true), Some(stop(1, 2)));
+    }
+
+    #[test]
+    fn a_member_of_tabs_that_does_not_show_is_passed_over() {
+        let members = [
+            FocusMember::Tree,
+            FocusMember::Hidden,
+            FocusMember::Controls(vec![true]),
+        ];
+        assert_eq!(step_focus(&members, stop(0, 0), true), Some(stop(2, 0)));
     }
 
     #[test]

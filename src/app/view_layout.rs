@@ -1095,6 +1095,43 @@ impl Group {
         index - start
     }
 
+    /// Add to `tabs` each tabs group beneath this one with the layout-order
+    /// range of its members' views, whose views start at index `start`.
+    /// Returns how many views are beneath this group.
+    fn tab_ranges(&self, start: usize, tabs: &mut Vec<TabRanges>, cx: &App) -> usize {
+        let mut index = start;
+        for member in &self.members {
+            index += match &member.content {
+                Content::Leaf(_) | Content::Controls(_) => 1,
+                Content::Group(group) => {
+                    let inner = &group.read(cx).0;
+                    if inner.arrangement == Arrangement::Tabs {
+                        let begin = index;
+                        let mut ranges = Vec::new();
+                        let mut at = index;
+                        for tab in &inner.members {
+                            let count = match &tab.content {
+                                Content::Leaf(_) | Content::Controls(_) => 1,
+                                Content::Group(nested) => {
+                                    nested.read(cx).0.tab_ranges(at, tabs, cx)
+                                }
+                                Content::Connector(_) | Content::Spacer => 0,
+                            };
+                            ranges.push(at..at + count);
+                            at += count;
+                        }
+                        tabs.push((group.clone(), ranges));
+                        at - begin
+                    } else {
+                        inner.tab_ranges(index, tabs, cx)
+                    }
+                }
+                Content::Connector(_) | Content::Spacer => 0,
+            };
+        }
+        index - start
+    }
+
     /// The nested groups beneath this one in layout order, this one's
     /// excluded.
     #[cfg(test)]
@@ -1788,7 +1825,12 @@ pub(crate) struct Shared {
     focused: Cell<usize>,
     /// The layout-order indices of the trees of each continuous column.
     chains: RefCell<Vec<Vec<usize>>>,
+    /// Each tabs group and the layout-order ranges of its members' views.
+    tabs: RefCell<Vec<TabRanges>>,
 }
+
+/// A tabs group and the layout-order range of each member's views.
+type TabRanges = (Entity<GroupView>, Vec<Range<usize>>);
 
 impl Shared {
     pub(crate) fn leaves(&self) -> Rc<[Leaf]> {
@@ -1840,7 +1882,16 @@ impl Shared {
     /// `forward`, wrapping. Returns whether focus moved.
     pub(crate) fn step_focus(&self, forward: bool, cx: &mut App) -> bool {
         let leaves = self.leaves();
-        let members: Vec<FocusMember> = leaves.iter().map(|leaf| leaf.focus_member(cx)).collect();
+        let mut members: Vec<FocusMember> =
+            leaves.iter().map(|leaf| leaf.focus_member(cx)).collect();
+        for (group, ranges) in self.tabs.borrow().iter() {
+            let shown = group.read(cx).0.active;
+            for (index, range) in ranges.iter().enumerate() {
+                if index != shown {
+                    members[range.clone()].fill(FocusMember::Hidden);
+                }
+            }
+        }
         let from = self.focus_stop(cx);
         let Some(to) = step_focus(&members, from, forward) else {
             return false;
@@ -1946,6 +1997,8 @@ impl Layout {
         place_web_views(&leaves, &placement, cx);
         let mut chains = Vec::new();
         root.tree_chains(0, &mut chains, cx);
+        let mut tabs = Vec::new();
+        root.tab_ranges(0, &mut tabs, cx);
         Self {
             root,
             run,
@@ -1953,6 +2006,7 @@ impl Layout {
                 leaves: RefCell::new(leaves),
                 focused: Cell::new(focused),
                 chains: RefCell::new(chains),
+                tabs: RefCell::new(tabs),
             }),
             hosted,
             focus_subscriptions: Vec::new(),
@@ -2016,6 +2070,9 @@ impl Layout {
         let mut chains = Vec::new();
         self.root.tree_chains(0, &mut chains, cx);
         *self.shared.chains.borrow_mut() = chains;
+        let mut tabs = Vec::new();
+        self.root.tab_ranges(0, &mut tabs, cx);
+        *self.shared.tabs.borrow_mut() = tabs;
         *self.shared.leaves.borrow_mut() = leaves;
         self.shared.focused.set(index);
         self.focus_subscriptions.clear();
