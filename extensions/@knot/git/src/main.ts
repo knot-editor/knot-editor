@@ -6,7 +6,6 @@ import { baseline } from "./baseline.js";
 import { commit, commitMessage, commitOptions } from "./commit.js";
 import { isMissingProgram } from "./git.js";
 import { registerMenu } from "./menu.js";
-import { ref } from "./ref.js";
 import { hunkActions, registerStaging, stageFile } from "./staging.js";
 import { status } from "./status.js";
 import { repositories, repositoryOf } from "./repositories.js";
@@ -51,7 +50,7 @@ if (await available()) {
     },
     baseline: ({ repository, file }) => baseline(repository, file).catch(() => null),
     blame: ({ repository, file }) => blame(repository, file).catch(() => null),
-    status: (repository) => status(repository).catch(() => ({ files: [], groups: [] })),
+    status: (repository) => status(repository).catch(() => ({ files: [], groups: [], ref: null })),
     discard: ({ repository, path }) => discard(repository, path),
     stage: ({ repository, path, text }) => stageFile(repository, path, text),
     unstage: ({ repository, path }) => unstageFile(repository, path),
@@ -59,7 +58,6 @@ if (await available()) {
     commitMessage: ({ repository, options }) => commitMessage(repository, options),
     commit: ({ repository, message, options }, { window }) => commit(repository, message, options, window),
     hunkActions: () => hunkActions,
-    ref: (repository) => ref(repository).catch(() => null),
   });
   await (await vcs.client()).register("git");
 }

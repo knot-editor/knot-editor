@@ -29,9 +29,8 @@ async function backend(refs: Record<string, Ref>) {
     repositories: (root) => Object.keys(refs).filter((repository) => root === repository || repository.startsWith(`${root}/`)),
     repositoryOf: (directory) => Object.keys(refs).find((repository) => directory === repository || directory.startsWith(`${repository}/`)) ?? null,
     baseline: () => null,
-    status: () => ({ files: [], groups: [] }), discard: () => {}, stage: () => {}, unstage: () => {}, commitOptions: () => [], commitMessage: () => null, commit: () => null,
+    status: (repository) => ({ files: [], groups: [], ref: refs[repository] ?? null }), discard: () => {}, stage: () => {}, unstage: () => {}, commitOptions: () => [], commitMessage: () => null, commit: () => null,
     blame: () => null, hunkActions: () => [],
-    ref: (repository) => refs[repository] ?? null,
   });
   await (await vcs.client()).register("one");
 }
@@ -141,7 +140,7 @@ test("a change reported by the backend updates the ref", async () => {
   assert.equal(shown(window)?.text, "abc1234");
 });
 
-test("a status change leaves the ref alone", async () => {
+test("a status change updates the ref", async () => {
   const window = host.openWindow({ roots: [A] });
   const refs: Record<string, Ref> = { [A]: { label: "main" } };
   await backend(refs);
@@ -150,7 +149,7 @@ test("a status change leaves the ref alone", async () => {
   refs[A] = { label: "other" };
   await (await vcs.client()).statusChanged({ backend: "one", repository: A });
   await settle();
-  assert.equal(shown(window)?.text, "main");
+  assert.equal(shown(window)?.text, "other");
 });
 
 test("a busy repository shows its label and a busy icon until it is cleared", async () => {

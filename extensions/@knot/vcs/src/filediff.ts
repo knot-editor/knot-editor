@@ -130,17 +130,6 @@ const keyOf = (repository: Repository, file: string) => JSON.stringify([reposito
 export function createFileDiffs(deps: FileDiffDeps): FileDiffs {
   const open = new Map<string, Open>();
 
-  /** What the backend shows as the ref of the repository. */
-  async function refLabel(repository: Repository) {
-    try {
-      return (await (await backendContract(repository.backend).client()).ref(repository.root))?.label ?? "Baseline";
-    } catch (error) {
-      if (!isGone(error)) throw error;
-      deps.gone(repository.backend);
-      return "Baseline";
-    }
-  }
-
   /** The sides of the file's diff, or null when it has none. */
   async function sidesOf(repository: Repository, file: string, base: Base): Promise<Sides | null> {
     const status: Status | undefined = deps.snapshot(repository)?.entries.find((entry) => entry.file === file)?.status;
@@ -158,7 +147,7 @@ export function createFileDiffs(deps: FileDiffDeps): FileDiffs {
     }
     const staged = answer.staged ?? answer.text;
     if (base === "index") return { original: { label: "Staged", text: staged }, staged, deleted };
-    const label = status === "added" ? "Empty" : await refLabel(repository);
+    const label = status === "added" ? "Empty" : (deps.snapshot(repository)?.ref?.label ?? "Baseline");
     return { original: { label, text: answer.text }, staged, deleted };
   }
 

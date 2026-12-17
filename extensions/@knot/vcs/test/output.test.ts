@@ -20,14 +20,13 @@ async function backend(id: string) {
     repositories: () => [],
     repositoryOf: () => null,
     baseline: () => null,
-    status: () => ({ files: [], groups: [] }),
+    status: () => ({ files: [], groups: [], ref: null }),
    
     discard: () => {}, stage: () => {}, unstage: () => {},
     commitOptions: () => [],
     commitMessage: () => null,
     commit: () => null,
     blame: () => null, hunkActions: () => [],
-    ref: () => null,
   });
   await (await vcs.client()).register(id);
   return serving;

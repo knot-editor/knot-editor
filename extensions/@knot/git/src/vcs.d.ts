@@ -57,6 +57,11 @@ declare module "@knot/vcs" {
             role?: "stage" | "unstage";
           }[];
         }[];
+        readonly ref: {
+          label: string;
+          tooltip?: string;
+          command?: { name: string; arguments?: import("knot").JsonValue };
+        } | null;
       }
     >;
     discard: FnSchema<{ repository: string; path: string }, void>;
@@ -71,14 +76,6 @@ declare module "@knot/vcs" {
     hunkActions: FnSchema<
       string,
       readonly { label: string; icon: string; command: string; on: readonly ("staged" | "unstaged")[] }[]
-    >;
-    ref: FnSchema<
-      string,
-      {
-        label: string;
-        tooltip?: string;
-        command?: { name: string; arguments?: import("knot").JsonValue };
-      } | null
     >;
   }>;
 }

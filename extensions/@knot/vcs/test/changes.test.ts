@@ -86,14 +86,13 @@ async function backend(id: string, answers: Answers, root = ROOT) {
     baseline: ({ file }) => (answers.baseline ?? (() => null))(file),
     status: async () => {
       await answers.hold;
-      return { files: answers.files ?? [], groups: answers.groups as never };
+      return { files: answers.files ?? [], groups: answers.groups as never, ref: { label: answers.ref ?? "main" } };
     },
     discard: () => {}, stage: () => {}, unstage: () => {},
     commitOptions: () => [],
     commitMessage: () => null,
     commit: () => null,
     blame: () => null, hunkActions: () => [],
-    ref: () => ({ label: answers.ref ?? "main" }),
   });
   await (await vcs.client()).register(id);
   await settle();

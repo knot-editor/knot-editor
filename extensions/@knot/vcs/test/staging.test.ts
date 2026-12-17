@@ -44,7 +44,7 @@ async function serve(answer: { text: string; staged?: string }) {
       await held;
       return answer;
     },
-    status: () => ({ files: [], groups: [] }),
+    status: () => ({ files: [], groups: [], ref: null }),
     discard: () => {},
     stage: ({ text }) => {
       calls.push(`stage ${JSON.stringify(text)}`);
@@ -56,7 +56,6 @@ async function serve(answer: { text: string; staged?: string }) {
     commitMessage: () => null,
     commit: () => null,
     blame: () => null, hunkActions: () => [],
-    ref: () => null,
   });
   await start();
   await (await vcs.client()).register("one");

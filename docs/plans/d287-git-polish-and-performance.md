@@ -44,9 +44,7 @@ Status: 🚧 in progress. Source: [roadmap D287](../roadmap.md).
   branch, its upstream, and ahead/behind, so the backend's `status` returns
   the ref with the files and the separate `ref` call leaves the contract.
   `@knot/vcs` keeps the ref in the status snapshot; the status bar, Changes
-  header, commit panel, and file diff read it there. Every `status` runs with
-  `--no-optional-locks`, so it never rewrites the index and wakes the
-  metadata watch.
+  header, commit panel, and file diff read it there.
 
 ## Exclusions
 
@@ -97,10 +95,10 @@ Review gate: **the user runs it on the work repository** and we read the
 numbers together, then add a checkpoint for the fixes.
 **Model:** Sonnet.
 
-### 6. The ref from the status fork
+### 6. The ref from the status fork 🚧
 
-Add `--branch` and `--no-optional-locks` to `status`, parse the ref from its
-header lines (a detached HEAD shows the short ID; a branch with no commit
+Add `--branch` to `status` (optional locks are already off for every call
+through `GIT_OPTIONAL_LOCKS=0`), parse the ref from its header lines (a detached HEAD shows the short ID; a branch with no commit
 keeps its name), return it from the backend's `status`, and drop the `ref`
 call from the contract. The four ref readers in `@knot/vcs` read the status
 snapshot instead. Update `docs/reports/git-forks.md` with the new counts.

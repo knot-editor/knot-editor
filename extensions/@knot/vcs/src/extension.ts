@@ -166,7 +166,7 @@ export async function start(): Promise<Disposable> {
     gone: drop,
     loadingChanged: () => changes.refreshStates(),
     changed: async (repository) => {
-      await Promise.all([changes.refresh(repository).catch(() => {}), panel.render().catch(() => {})]);
+      await Promise.all([changes.refresh(repository).catch(() => {}), panel.render().catch(() => {}), refs.refresh()]);
     },
   });
   await defineColors();
@@ -209,8 +209,7 @@ export async function start(): Promise<Disposable> {
     },
     find: (file, roots) => discovery.find(file, roots),
     covering: (roots) => discovery.covering(roots),
-    fetch: async (repository) => (await backendContract(repository.backend).client()).ref(repository.root),
-    gone: drop,
+    ref: (repository) => statuses.snapshot(repository)?.ref ?? null,
     busy: (repository) => running.get(keyOf(repository)),
     refreshed: () => {
       void changes.refreshRefs().catch(() => {});
@@ -230,7 +229,7 @@ export async function start(): Promise<Disposable> {
     snapshot: (repository) => statuses.snapshot(repository),
     loading: (repository) => statuses.loading(repository),
     busy: (repository) => running.get(keyOf(repository)),
-    refLabel: async (repository) => (await (await backendContract(repository.backend).client()).ref(repository.root))?.label ?? null,
+    refLabel: async (repository) => statuses.snapshot(repository)?.ref?.label ?? null,
     fileDiffs,
     selected: (window, repository) => panel.select(window, repository),
   });
@@ -240,7 +239,7 @@ export async function start(): Promise<Disposable> {
     gone: drop,
     changed: (repository) => statuses.request(keyOf(repository)),
     toggleLayout: TOGGLE_LAYOUT,
-    refLabel: async (repository) => (await (await backendContract(repository.backend).client()).ref(repository.root))?.label ?? null,
+    refLabel: async (repository) => statuses.snapshot(repository)?.ref?.label ?? null,
   });
   await panel.render();
 
@@ -449,7 +448,6 @@ export async function start(): Promise<Disposable> {
       void statuses.request();
       const done = [
         statuses.request(keyOf({ backend, root: repository })).then(() => output.trace(backend, repository, "status landed")),
-        refs.refresh().then(() => output.trace(backend, repository, "ref landed")),
       ];
       for (const follow of follows.values()) {
         const mine = follow.repository?.backend === backend && follow.repository.root === repository;

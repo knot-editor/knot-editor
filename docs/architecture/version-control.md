@@ -149,7 +149,7 @@ Status reflects files on disk only; unsaved edits show in the gutter. Pulls are
 coalesced per repository: one in flight and at most one more queued. A backend
 reports `changed` when baselines and status may differ, and `statusChanged`
 when only the working tree did, which pulls status alone. `changed` resolves
-once the repository's status and ref have been pulled again and handed to the
+once the repository's status, which carries its ref, has been pulled again and handed to the
 changes view, the status decorations, and the ref item. The gutter marks and
 the hunk popup follow right after, since the popup is open while the hunk
 action that waits on `changed` runs.
@@ -251,14 +251,14 @@ as one undoable edit; with no history it raises a notice.
 
 ## Current ref
 
-The `vcs.ref` status item, at the right end of the bar, shows a branch icon, the backend's `ref` label, and
-its tooltip. The backend's answer may carry a `command`, which a click runs; Git's
+The `vcs.ref` status item, at the right end of the bar, shows a branch icon, the
+label of the `ref` the backend's last status reported, and its tooltip. The ref may carry a `command`, which a click runs; Git's
 opens its repository's menu, which in a window with several repositories sits one level below the repository list. The menu has Actions (Pull, Push, Fetch, New Branch…, and Stash…, which opens Stash, Stash Including Untracked, and Apply, Pop, and Drop Stash as a nested level that picks from `git stash list`, Drop confirming), Local Branches (the current one first), and Remote Branches. Enter on a branch checks it out, and Cmd+K lists Checkout, Rename…, Delete, and Merge into Current for the branch. A conflicting pop or merge raises an error notice and keeps the work. A push first writes the outgoing commits and their stat to the Version Control output and names their count in its notice (with nothing outgoing it only says so); with no upstream it sets one, asking which remote when there are several. In a multi-repo window `Git: Menu` opens the repository list (`name  branch ↑↓`, the focused file's repository first), and every other Git palette command asks which repository with that list unless it was given a `repository` argument. Git's label appends `↑ahead ↓behind` counts against the
 upstream when either is non-zero. While a backend reports an operation
 through `vcs.busy`, the item shows a busy icon and that label as its tooltip. Each window shows the ref of the repository
 of its focused editor's file, falling back to that of its first root; a window
 with neither, or a backend with no ref, shows nothing. It is recomputed when the
-focused editor, a window's roots, the windows, or a repository's baselines
+focused editor, a window's roots, the windows, or a repository's status
 change.
 
 ### Hunk toolbar in a diff
@@ -448,7 +448,8 @@ not register.
   two columns collapse into one HEAD-relative status, so a file added to the
   index and then removed from disk is not listed. Untracked files are listed one
   by one until 2,000 are seen; past that the listing is cut short and each
-  untracked folder is one entry.
+  untracked folder is one entry. The same call's `--branch` headers give the
+  ref, so showing it costs no `git` call of its own.
 - **Groups** come from the same `porcelain=v2` output, one `git` call per
   refresh: Staged (index column set), Unstaged (worktree column set), Conflicts
   (`u` entries, listed only when there are any), and Untracked (`?` entries). A

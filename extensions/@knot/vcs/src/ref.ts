@@ -2,14 +2,9 @@
 // checked out in the repository of the window's focused editor's file, or of
 // its first root when no editor has a file. A window with neither shows nothing.
 import { icons, windows, workbench } from "knot";
-import type { JsonValue, StatusItem, WindowInfo, WindowTarget } from "knot";
-import { isGone, type Repository } from "./repositories.js";
-
-type Ref = {
-  label: string;
-  tooltip?: string;
-  command?: { name: string; arguments?: JsonValue };
-};
+import type { StatusItem, WindowInfo, WindowTarget } from "knot";
+import type { Repository } from "./repositories.js";
+import type { Ref } from "./status.js";
 
 export type RefDeps = {
   /** The document URI of a window's focused editor, or null. */
@@ -18,10 +13,8 @@ export type RefDeps = {
   find(file: string, roots: readonly string[]): Promise<Repository | null>;
   /** Every repository covering the window roots. */
   covering(roots: readonly string[]): Promise<Repository[]>;
-  /** What the backend shows for a repository. */
-  fetch(repository: Repository): Promise<Ref | null>;
-  /** A backend whose contract no longer binds. */
-  gone(backend: string): void;
+  /** What the backend last reported as the repository's ref, or null. */
+  ref(repository: Repository): Ref | null;
   /** The label of the operation a repository is running, if any. */
   busy(repository: Repository): string | undefined;
   /** The item was brought up to date. */
@@ -69,15 +62,7 @@ export async function createRefs(deps: RefDeps): Promise<Refs> {
     const file = await deps.fileOf(window);
     let repository = file === null ? null : await deps.find(file, roots);
     if (repository === null && roots[0] !== undefined) repository = await deps.find(roots[0], roots);
-    let ref: Ref | null = null;
-    if (repository !== null) {
-      try {
-        ref = await deps.fetch(repository);
-      } catch (error) {
-        if (!isGone(error)) throw error;
-        deps.gone(repository.backend);
-      }
-    }
+    let ref = repository === null ? null : deps.ref(repository);
     const working = repository === null ? undefined : deps.busy(repository);
     if (ref !== null && repository !== null) {
       const multi = (await deps.covering(roots)).length > 1;

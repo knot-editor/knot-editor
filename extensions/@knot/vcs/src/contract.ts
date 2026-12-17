@@ -128,6 +128,9 @@ function defineBackend(id: string) {
      * baseline, as file URIs (one it does not list is unchanged, ignored files
      * are never listed, and `renamed` is the new path); `groups` are the lists
      * the backend shows them in, in its order. A file can be in several groups.
+     * `ref` is what is checked out, or null when the backend has nothing to
+     * show; its `command` is one of the backend's own commands, which clicking
+     * the ref item runs.
      */
     status: s.fn(
       s.string(),
@@ -144,6 +147,13 @@ function defineBackend(id: string) {
             label: s.string(),
             files: s.array(s.string()),
             actions: s.array(action),
+          }),
+        ),
+        ref: s.nullable(
+          s.object({
+            label: s.string(),
+            tooltip: s.optional(s.string()),
+            command: s.optional(s.object({ name: s.string(), arguments: s.optional(s.json()) })),
           }),
         ),
       }),
@@ -171,21 +181,6 @@ function defineBackend(id: string) {
     ),
     /** The actions the hunk popup offers for a repository's hunks. */
     hunkActions: s.fn(s.string(), s.array(hunkAction)),
-    /**
-     * What is checked out in the repository, or null when the backend has
-     * nothing to show. `command` is one of the backend's own commands, which
-     * clicking the item runs.
-     */
-    ref: s.fn(
-      s.string(),
-      s.nullable(
-        s.object({
-          label: s.string(),
-          tooltip: s.optional(s.string()),
-          command: s.optional(s.object({ name: s.string(), arguments: s.optional(s.json()) })),
-        }),
-      ),
-    ),
   });
 }
 

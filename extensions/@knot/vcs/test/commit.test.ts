@@ -55,7 +55,7 @@ async function backend(id: string, roots: string[], fake: Fake) {
     baseline: () => null,
     status: (repository) => {
       fake.statuses.push(repository);
-      return { files: [], groups: groups as never };
+      return { files: [], groups: groups as never, ref: fake.refs?.[repository] === undefined ? null : { label: fake.refs[repository]! } };
     },
    
     discard: () => {}, stage: () => {}, unstage: () => {},
@@ -71,7 +71,6 @@ async function backend(id: string, roots: string[], fake: Fake) {
       return fake.answer;
     },
     blame: () => null, hunkActions: () => [],
-    ref: (repository) => (fake.refs?.[repository] === undefined ? null : { label: fake.refs[repository]! }),
   });
   await (await vcs.client()).register(id);
   await settle();

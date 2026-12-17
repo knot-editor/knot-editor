@@ -83,9 +83,8 @@ async function backend(id: string, answers: Answers) {
       const staged = answers.staged?.(repository, file);
       return staged === undefined ? { text } : { text, staged };
     },
-    status: () => ({ files: [], groups: [] }), discard: () => {}, stage: () => {}, unstage: () => {}, commitOptions: () => [], commitMessage: () => null, commit: () => null,
+    status: (repository) => ({ files: [], groups: [], ref: (answers.ref ?? (() => null))(repository) }), discard: () => {}, stage: () => {}, unstage: () => {}, commitOptions: () => [], commitMessage: () => null, commit: () => null,
     blame: () => null, hunkActions: () => [],
-    ref: (repository) => (answers.ref ?? (() => null))(repository),
   });
   await (await vcs.client()).register(id);
   return serving;

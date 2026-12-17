@@ -3,7 +3,7 @@
 // status as a color, a letter badge, and a tooltip; each folder above a change
 // takes the color of its most important change, up to the repository root.
 import { decorations, themes } from "knot";
-import type { DecorationSource, ResourceDecoration } from "knot";
+import type { DecorationSource, JsonValue, ResourceDecoration } from "knot";
 import { contains, directoryOf, isGone, type Repository } from "./repositories.js";
 
 export type Status = "added" | "modified" | "deleted" | "renamed" | "untracked" | "conflicted";
@@ -30,11 +30,23 @@ export type Group = {
   readonly actions: readonly GroupAction[];
 };
 
-/** What a backend reports of a repository's status. */
-export type Report = { readonly files: readonly Entry[]; readonly groups: readonly Group[] };
+/** What is checked out; `command` is one of the backend's own, which clicking the ref item runs. */
+export type Ref = {
+  readonly label: string;
+  readonly tooltip?: string;
+  readonly command?: { readonly name: string; readonly arguments?: JsonValue };
+};
 
-/** A repository and what its backend reported as changed. */
-export type Snapshot = { readonly repository: Repository; readonly entries: readonly Entry[]; readonly groups: readonly Group[] };
+/** What a backend reports of a repository's status. */
+export type Report = { readonly files: readonly Entry[]; readonly groups: readonly Group[]; readonly ref: Ref | null };
+
+/** A repository, what its backend reported as changed, and its ref. */
+export type Snapshot = {
+  readonly repository: Repository;
+  readonly entries: readonly Entry[];
+  readonly groups: readonly Group[];
+  readonly ref: Ref | null;
+};
 
 /** Most important first: the status a folder takes when its changes differ. */
 const PRIORITY: readonly Status[] = ["conflicted", "deleted", "modified", "renamed", "added", "untracked"];
@@ -190,8 +202,8 @@ export function createStatuses(deps: StatusDeps): Statuses {
   async function fetch(repository: Repository) {
     const key = keyOf(repository);
     try {
-      const { files, groups } = await deps.fetch(repository);
-      snapshots.set(key, { repository, entries: files, groups });
+      const { files, groups, ref } = await deps.fetch(repository);
+      snapshots.set(key, { repository, entries: files, groups, ref });
     } catch (error) {
       // A repository whose status failed keeps what it showed; one that never had any shows none.
       if (!isGone(error)) return;

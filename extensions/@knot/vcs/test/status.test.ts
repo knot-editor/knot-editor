@@ -37,6 +37,7 @@ async function backend(id: string, answers: Answers) {
     status: async (repository) => ({
       files: await (answers.status ?? (() => []))(repository),
       groups: answers.groups ?? [],
+      ref: (answers.ref ?? (() => null))(repository),
     }),
    
     discard: () => {}, stage: () => {}, unstage: () => {},
@@ -44,7 +45,6 @@ async function backend(id: string, answers: Answers) {
     commitMessage: () => null,
     commit: () => null,
     blame: () => null, hunkActions: () => [],
-    ref: (repository) => (answers.ref ?? (() => null))(repository),
   });
   await (await vcs.client()).register(id);
   return serving;
@@ -241,14 +241,13 @@ test("a document outside every root decorates its own repository", async () => {
     repositories: () => [],
     repositoryOf: (directory) => (directory.startsWith(OUTSIDE) ? OUTSIDE : null),
     baseline: () => null,
-    status: () => ({ files: [{ file: `${OUTSIDE}/f.txt`, status: "modified" }], groups: [] }),
+    status: () => ({ files: [{ file: `${OUTSIDE}/f.txt`, status: "modified" }], groups: [], ref: null }),
    
     discard: () => {}, stage: () => {}, unstage: () => {},
     commitOptions: () => [],
     commitMessage: () => null,
     commit: () => null,
     blame: () => null, hunkActions: () => [],
-    ref: () => null,
   });
   await (await vcs.client()).register("one");
   await settle();
@@ -364,14 +363,13 @@ test("statusChanged pulls status and leaves the baselines alone", async () => {
       baselines += 1;
       return null;
     },
-    status: () => ({ files: entries, groups: [] }),
+    status: () => ({ files: entries, groups: [], ref: null }),
    
     discard: () => {}, stage: () => {}, unstage: () => {},
     commitOptions: () => [],
     commitMessage: () => null,
     commit: () => null,
     blame: () => null, hunkActions: () => [],
-    ref: () => null,
   });
   await (await vcs.client()).register("one");
   await settle();

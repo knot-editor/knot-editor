@@ -3,6 +3,7 @@
 // lists tracked entries with an index column X and a worktree column Y, and
 // untracked files one by one, up to a limit; ignored files are not listed.
 import { git, gitWhile } from "./git.js";
+import { refIn } from "./ref.js";
 import { below } from "./uri.js";
 
 export type Status = "added" | "modified" | "deleted" | "renamed" | "untracked" | "conflicted";
@@ -154,11 +155,11 @@ function groupsOf(repository: string, found: Groups) {
   return groups.filter((group) => group.id !== "conflicts" || group.files.length > 0);
 }
 
-const EMPTY = { files: [], groups: groupsOf("file:///", { staged: [], unstaged: [], conflicts: [], untracked: [] }) };
+const EMPTY = { files: [], groups: groupsOf("file:///", { staged: [], unstaged: [], conflicts: [], untracked: [] }), ref: null };
 
-/** The status of `repository`: its changed files against HEAD, and the groups showing them. */
+/** The status of `repository`: its changed files against HEAD, the groups showing them, and its ref. */
 export async function status(repository: string) {
-  const base = ["status", "--porcelain=v2", "-z"];
+  const base = ["status", "--porcelain=v2", "-z", "--branch"];
   // Tracked changes come first and untracked files last, so a long listing is cut short.
   let result = await gitWhile(repository, [...base, "--untracked-files=all"], manyUntracked);
   result ??= await git(repository, [...base, "--untracked-files=normal"]);
@@ -169,5 +170,6 @@ export async function status(repository: string) {
       status,
     })),
     groups: groupsOf(repository, parseGroups(result.stdout)),
+    ref: refIn(repository, result.stdout),
   };
 }
