@@ -96,14 +96,9 @@ separate `ref` call left the contract. Opening a small repository went from 21
 forks to 5, an outside edit from 7 to 1. See
 [version control](../architecture/version-control.md).
 
-### 7. 🚧 Toolbar button pressed while its view is shown
+### 7. ✅ Toolbar button pressed while its view is shown
 
-The extension API cannot read a view's visibility, so the output button never
-draws pressed. Add a native, per-window `toggled` that follows a view: a
-toolbar action takes `toggled: { view: "<view id>" }` and paints pressed while
-that view is shown in the window, with no extension round trip. The output
-button uses it.
-Validation: native test that the button follows show and hide; vcs test for the
-toolbar declaration.
-Review gate: the button is lit when the output is visible, and not when hidden.
-**Model:** Sonnet.
+Done: a toolbar button's `toggled` takes `{ view }` and draws pressed while that
+view is shown in the window; the output button uses it. It applies to layout
+tool window toolbars only. See [extension UI](../extension-api/ui.md) and
+[version control](../architecture/version-control.md).
