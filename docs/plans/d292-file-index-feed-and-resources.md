@@ -78,36 +78,47 @@ tests use a generic tree's rows for explorer and VCS rows, and `root` is
 covered by a model test only. Per-row menu filtering by `resource:` is part of
 checkpoint 4.
 
-### 4. `resource` menu location 🚧
+### 4. `resource` menu location ✅
 
-Menu items gain `when`, condition terms that hide an item where they fail,
-which picks the resource kinds a `resource` item applies to. The explorer's own
-row actions (new, clipboard, rename, delete, chains) stay row actions; Reveal
-in Explorer moves to the `resource` menu, outside the explorer. Product tests
-use a generic tree and its own `resource` items, standing for the explorer,
-VCS, and chrome packages, whose tests check what they register.
+The `resource` location ([semantic UI](../architecture/semantic-ui.md#extension-trees),
+[commands](../architecture/commands.md)) follows a tab's or tree row's own
+items; menu items gain `when`, and the row menu opens for a row with only a
+resource. The chrome package adds Reveal, Open in Terminal, and the copy items
+once; the explorer adds Reveal in Explorer outside itself. Product tests use a
+generic tree for explorer and VCS rows.
 
-Deliverables: the `resource` location, shown after a tab's or a tree row's
-own items when the surface has a resource, filtered by its conditions; the
-row menu opens for a row with a resource even without row actions; the
-chrome package adds the `file.*` items and Open in Terminal there once, and
-the tab menu entries, explorer row actions, and VCS `native(uri)` row actions
-it replaces go; explorer commands read `ctx.resource`.
+### 5. Trees without the `resource` menu
 
-Validation: model tests for the location; product tests: a file tab, an
-explorer row, and a VCS row show the same file items; a folder row shows
-folder items only; Shift+F10 opens the same menu.
+A tree can leave the `resource` items out of its row menus, for rows that
+reference a file rather than stand for it. On VCS changes rows, the shared
+Reveal, Open in Terminal, and copy items are noise; their own actions and
+Reveal in Explorer are what is wanted there.
 
-Review gate: right-click a tab, an explorer row, and a VCS row in the running
-app; `just check`.
+Design: `ViewContribution.resourceMenu?: boolean`, true by default, for trees
+only. With `false`, rows keep their `resource` (for `ctx.resource`,
+decorations, and drag) but their menus append no `resource` groups, and a
+row without actions opens no menu. The VCS package sets it and adds
+`explorer.reveal-active-file` as a row action on its file rows, which acts on
+the row's `ctx.resource`; naming the explorer's command is accepted coupling.
 
-**Implementation context:** `crates/knot-model/src/menus.rs`
-(`MenuLocation`), the tab menu path in `src/app/product/surface_menu.rs`
-(`menu_groups`, `open_tab_menu`), the row context menu in
-`src/app/tree_view.rs`, `extensions/@knot/chrome/src/menus.ts`,
-`extensions/@knot/explorer/src/{actions,menus,commands}.ts`, and
-`extensions/@knot/vcs/src/rows.ts` (`native`). Update
+Deliverables: the option through the view registration to the tree view; VCS
+rows show only their own actions and Reveal in Explorer.
+
+Validation: a product test: a generic tree with `resourceMenu: false` shows
+only its row actions, and a row without actions opens no menu; the VCS
+package test checks the registration and the Reveal in Explorer action.
+
+Review gate: right-click a VCS changes row and an explorer row in the
+running app; `just check`.
+
+**Implementation context:** `ViewContribution` in
+`crates/knot-host/src/js/knot.d.ts` and its marshalling in `bootstrap.ts`
+and `crates/knot-host/src/engine/marshal.rs`; the view registration in
+`knot-protocol`; `open_context_menu` in `src/app/tree_view.rs` and
+`row_menu_groups` in `src/app/product/surface_menu.rs`;
+`extensions/@knot/vcs/src/{rows,view}.ts` (mirror the explorer's
+`REVEAL_ACTIVE` id). Update the extension-trees section of
 [semantic UI](../architecture/semantic-ui.md#extension-trees) and the
-[commands](../architecture/commands.md) reference.
+`registerView` guide.
 
 **Model:** Sonnet.
