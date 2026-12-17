@@ -189,8 +189,9 @@ window's focus layer is `Modal`, and focus meant for the workbench lands on
 it. Pickers, inputs, the palette, and menus open above it and return focus
 to it. The router resolves keys against the focused member's view kind and
 contexts, plus `modal:<id>`, and a global binding applies only to an
-`Application` command such as Quit; the menu bar disables every other
-command. Keys the keymap leaves reach the member as in any layout, and an
+`Application` command such as Quit or to an editing command (Undo, Redo,
+Cut, Copy, Paste, Select All), which the focused member takes; the menu bar
+disables every other command. Keys the keymap leaves reach the member as in any layout, and an
 Escape left unclaimed closes a dismissable modal. Commands run in the modal
 target its focused member, and `modal.close` closes the modal of its target.
 

@@ -40,7 +40,7 @@ modal consumers are the trust prompt (D124 checkpoint 5), the push dialog
 - **Focus and keys.** While a modal has focus, keys resolve against the
   focused member's view and contexts, plus a `modal:<id>` context. Workbench
   and global bindings are blocked, except commands with the `Application`
-  participant (Quit). Escape goes to the keymap first, so Vim in a modal
+  participant (Quit) and the editing commands (Undo through Select All). Escape goes to the keymap first, so Vim in a modal
   editor keeps it. Escape left unclaimed closes a dismissable modal.
 - **Focusable controls in every layout.** Each checkbox, button, and dropdown
   is a focus stop with a visible focus ring. Space toggles or presses, Enter
@@ -61,7 +61,8 @@ modal consumers are the trust prompt (D124 checkpoint 5), the push dialog
   layout and belongs to no workbench window. It is not recorded in the
   session and is not one of the editor windows commands target. Its close
   button and ⌘W / Ctrl+W close it, and Quit and the other `Application`
-  commands run from it. It takes no other keys until a window needs them.
+  commands and the editing commands run from it, so Copy copies About's
+  selected text. It takes no other keys until a window needs them.
 - **About.** A floating window as macOS shows it on every platform: the
   icon, the name, the version, and the commit, centered, with no title and no
   buttons. Its text is selectable.
@@ -103,8 +104,8 @@ Deliverables:
 - A floating window that shows a layout, with native chrome, sized to its
   content, following the theme and zoom, outside the session and the
   editor-window registry.
-- Its close button and ⌘W / Ctrl+W close it; `Application` commands run
-  from it.
+- Its close button and ⌘W / Ctrl+W close it; `Application` and editing
+  commands run from it.
 - `Knot: About` opens it as designed, or focuses the one already open.
 
 Validation: product tests covering open, a second About focusing the first,
@@ -118,9 +119,10 @@ scrim and a panel in `KnotWindow`). About leaves that modal here; checkpoint
 3 moves the modal into a dialog window.
 
 Built for About first: a controls `icon` item (`size` in pixels) with the
-native `knot` icon in its own colors, and `selectable` labels that Copy
-copies (🚧 review via `Try: Icon and Selectable Labels`). Still open:
-centering a controls row, and Copy (⌘C) reaching a floating window.
+native `knot` icon in its own colors, `selectable` labels that Copy
+copies, and `align: "center"` on a controls row (🚧 review via `Try: Icon
+and Selectable Labels`). In a modal, global bindings and the menus also
+reach the editing commands.
 
 **Implementation context:** `src/app/product/about.rs`, `src/app/layout_view.rs`
 (`Sizing::Natural`), window opening in `src/app/product/launch.rs`, and the

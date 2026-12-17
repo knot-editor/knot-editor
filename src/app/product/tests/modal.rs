@@ -251,6 +251,31 @@ fn the_workbench_behind_a_modal_takes_no_keys_or_bindings_but_quit_runs(cx: &mut
 }
 
 #[gpui::test]
+fn the_edit_keys_reach_the_modal_s_editor_and_not_the_workbench(cx: &mut TestAppContext) {
+    let (window, _, documents, document) = window(cx);
+    let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
+    let buffer = open_form(&window, true, cx);
+    type_text(&window, "typed", cx);
+    press_keys(&window, "secondary-a secondary-c", cx);
+    settle(cx);
+    assert_eq!(
+        cx.read(|cx| cx.read_from_clipboard().and_then(|item| item.text())),
+        Some("typed".to_owned())
+    );
+    press_keys(&window, "secondary-x", cx);
+    settle(cx);
+    assert_eq!(cx.read(|cx| buffer.read(cx).text()), "");
+    press_keys(&window, "secondary-v secondary-v", cx);
+    settle(cx);
+    assert_eq!(cx.read(|cx| buffer.read(cx).text()), "typedtyped");
+    press_keys(&window, "secondary-z", cx);
+    settle(cx);
+    assert_eq!(cx.read(|cx| buffer.read(cx).text()), "typed");
+    assert_eq!(cx.read(|cx| model.read(cx).text()), "");
+    assert!(modal_open(&window, cx));
+}
+
+#[gpui::test]
 fn escape_reaches_a_binding_in_the_modal_context_before_it_closes_the_modal(
     cx: &mut TestAppContext,
 ) {

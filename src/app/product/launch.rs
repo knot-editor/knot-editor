@@ -744,16 +744,15 @@ pub(super) fn unavailable_menu_commands(cx: &mut App) -> std::collections::BTree
         None => Default::default(),
     };
     let mut unavailable = KnotWindow::unavailable_commands(&scope, cx);
-    // A modal leaves the menus only the application's commands, such as Quit.
+    // A modal leaves the menus the application's and the editing commands.
     if modal {
         let commands = KnotWindow::command_dispatcher(cx).read(cx).catalog();
-        let registry = crate::app::commands::declarations::registry();
         unavailable.extend(
             commands
                 .borrow()
                 .definitions()
                 .map(|definition| definition.name.to_string())
-                .filter(|name| !registry.is_application_command(name)),
+                .filter(|name| !super::key_routing::runs_under_modal(name)),
         );
     }
     unavailable

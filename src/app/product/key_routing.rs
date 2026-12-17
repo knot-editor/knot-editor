@@ -64,9 +64,27 @@ impl KeyAvailability {
     }
 }
 
+/// The editing commands every text surface takes.
+const EDIT_COMMANDS: &[&str] = &[
+    knot_model::editor::commands::UNDO_COMMAND,
+    knot_model::editor::commands::REDO_COMMAND,
+    knot_model::editor::commands::CUT_COMMAND,
+    knot_model::editor::commands::COPY_COMMAND,
+    knot_model::editor::commands::PASTE_COMMAND,
+    knot_model::editor::commands::SELECT_ALL_COMMAND,
+];
+
+/// Whether the command `name` runs from a global binding or the menus while
+/// a modal is open: the application's commands, such as Quit, and the
+/// editing commands, which the modal's focused view takes.
+pub(super) fn runs_under_modal(name: &str) -> bool {
+    EDIT_COMMANDS.contains(&name)
+        || crate::app::commands::declarations::registry().is_application_command(name)
+}
+
 /// How `typed` matches the keymap where it was typed; a binding whose
 /// command is unavailable does not match. Under a `modal`, global bindings
-/// apply only to the application's commands, such as Quit.
+/// apply only to the commands that [`runs_under_modal`] accepts.
 fn match_keys(
     keymaps: &knot_model::commands::keymaps::BindingRegistry,
     typed: &[Keystroke],
@@ -82,10 +100,7 @@ fn match_keys(
             typed,
             view,
             contexts,
-            &|command| {
-                crate::app::commands::declarations::registry()
-                    .is_application_command(command.name.as_ref())
-            },
+            &|command| runs_under_modal(command.name.as_ref()),
             &available,
         ),
         _ => keymaps.match_typed(typed, view, contexts, &available),
