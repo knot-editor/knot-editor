@@ -252,13 +252,23 @@ pub(crate) fn reset_launched_for_test(cx: &mut App) {
     }
 }
 
-/// One lifecycle-owned file watch; dropping it releases the watch.
+/// One lifecycle-owned file watch or index feed; dropping it releases it.
 struct FileWatch {
     owner: ExtensionKey,
     /// Whether entries `files.hidden` names are reported too.
     include_hidden: bool,
-    _subscription: knot_model::watch::WatchSubscription,
+    _feed: FileFeed,
     _task: Task<()>,
+}
+
+/// What a [`FileWatch`] receives its batches from.
+enum FileFeed {
+    Watch {
+        _subscription: knot_model::watch::WatchSubscription,
+    },
+    Index {
+        _subscription: knot_model::files::IndexSubscription,
+    },
 }
 
 #[cfg(test)]
@@ -4253,11 +4263,53 @@ impl ProductExtensionHost {
             FileWatch {
                 owner: key,
                 include_hidden,
-                _subscription: subscription,
+                _feed: FileFeed::Watch {
+                    _subscription: subscription,
+                },
                 _task: task,
             },
         );
         Ok((id, live))
+    }
+
+    /// Starts passing on each batch `index` applies to the caller's listener,
+    /// without the entries `files.hidden` names.
+    pub(crate) fn watch_file_index(
+        &mut self,
+        index: &knot_model::files::FileIndex,
+        key: ExtensionKey,
+        cx: &mut Context<Self>,
+    ) -> knot_protocol::WatchSubscriptionId {
+        use futures::StreamExt as _;
+
+        let (sender, mut batches) = futures::channel::mpsc::unbounded();
+        let subscription = index.subscribe(std::sync::Arc::new(move |batch| {
+            let _ = sender.unbounded_send(batch);
+        }));
+        self.next_file_watch += 1;
+        let id = knot_protocol::WatchSubscriptionId::new(self.next_file_watch);
+        let task = cx.spawn(async move |this, cx| {
+            while let Some(batch) = batches.next().await {
+                if this
+                    .update(cx, |host, cx| host.file_watch_batch(id, batch, cx))
+                    .is_err()
+                {
+                    break;
+                }
+            }
+        });
+        self.file_watches.insert(
+            id,
+            FileWatch {
+                owner: key,
+                include_hidden: false,
+                _feed: FileFeed::Index {
+                    _subscription: subscription,
+                },
+                _task: task,
+            },
+        );
+        id
     }
 
     pub(crate) fn unwatch_files(

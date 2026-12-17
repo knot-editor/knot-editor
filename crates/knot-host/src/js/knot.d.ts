@@ -1471,6 +1471,27 @@ declare module "knot" {
       listener: (uris: readonly string[]) => void | Promise<void>,
       options?: { readonly recursive?: boolean; readonly includeHidden?: boolean },
     ): Promise<Disposable>;
+    /** Calls `listener` with the URIs of each batch of changes the workspace
+     * file index applied under the workspace root `root`, once `list` and
+     * `search` already reflect it. Batches name what the root's recursive
+     * watch reported, including entries inside ignored directories, and
+     * `root` itself after the index rescanned; entries the `files.hidden`
+     * setting names are left out.
+     *
+     * A batch means "re-read these", never one event per change. The same
+     * change can arrive twice: a change Knot makes itself is delivered when
+     * Knot applies it and again when the watch reports it, and a batch may
+     * name an entry that did not change. Never count, diff, or act once per
+     * delivery.
+     *
+     * Notifications reach one listener in order, and it stops with its
+     * lifecycle or when it is disposed.
+     * @throws HostError with InvalidUri, or ProviderFailure when `root` is not
+     * a workspace root the index follows. */
+    onIndexChanged(
+      root: string,
+      listener: (uris: readonly string[]) => void | Promise<void>,
+    ): Promise<Disposable>;
   }>;
   /** What a process is started with. */
   export interface ProcessOptions {

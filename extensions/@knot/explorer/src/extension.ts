@@ -1,5 +1,5 @@
 // The bundled file explorer. Every root of a window is a top-level row; folders
-// load when expanded and reload when a recursive watch of their root reports a
+// load when expanded and reload when the file index of their root reports a
 // change, so the tree needs no private access to the application.
 import { icons, settings, workbench } from "knot";
 import { registerActions } from "./actions.js";

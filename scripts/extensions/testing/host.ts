@@ -201,7 +201,13 @@ function emptyState() {
     files: new Map<string, string>(),
     directories: new Set<string>(),
     textSearchGroups: [] as (string | undefined)[],
-    fileWatches: [] as { uri: string; recursive: boolean; listener: (uris: readonly string[]) => void | Promise<void> }[],
+    fileWatches: [] as {
+      uri: string;
+      recursive: boolean;
+      /** Whether it is a `files.onIndexChanged` feed rather than a `files.watch`. */
+      index: boolean;
+      listener: (uris: readonly string[]) => void | Promise<void>;
+    }[],
     /** The `documents.open` calls, oldest first. */
     opens: [] as { uri: string; options: Knot.OpenDocumentOptions }[],
     loads: [] as string[],
@@ -1610,13 +1616,19 @@ export function textSearchGroups(): (string | undefined)[] {
   return [...state.textSearchGroups];
 }
 
-/** The URIs with a live file watch. */
+/** The URIs with a live `files.watch`. */
 export function watchedUris(): string[] {
-  return state.fileWatches.map((watch) => watch.uri);
+  return state.fileWatches.filter((watch) => !watch.index).map((watch) => watch.uri);
 }
 
-/** Delivers a batch of changed URIs to the watches of `watched`, as when the
- * platform drops events and names the watched URI itself. */
+/** The roots with a live `files.onIndexChanged` feed. */
+export function indexFeedRoots(): string[] {
+  return state.fileWatches.filter((watch) => watch.index).map((watch) => watch.uri);
+}
+
+/** Delivers a batch of changed URIs to the watches and index feeds of
+ * `watched`, as when the platform drops events and names the watched URI
+ * itself. */
 export function notifyWatchers(watched: string, uris: readonly string[]) {
   for (const watch of [...state.fileWatches]) {
     if (watch.uri === watched) void watch.listener([...uris]);
@@ -3290,7 +3302,19 @@ export const api: KnotApi = {
       maybeFail("files.watch");
       const checked = checkedFileUri(uri);
       if (fileKind(checked) === null) throw hostError("ResourceNotFound");
-      const entry = { uri: checked, recursive: options?.recursive ?? false, listener };
+      const entry = { uri: checked, recursive: options?.recursive ?? false, index: false, listener };
+      state.fileWatches.push(entry);
+      return {
+        ...disposers(async () => {
+          state.fileWatches = state.fileWatches.filter((candidate) => candidate !== entry);
+        }),
+      };
+    },
+    onIndexChanged: async (root, listener) => {
+      maybeFail("files.onIndexChanged");
+      const checked = checkedFileUri(root);
+      if (fileKind(checked) !== "directory") throw hostError("ProviderFailure");
+      const entry = { uri: checked, recursive: true, index: true, listener };
       state.fileWatches.push(entry);
       return {
         ...disposers(async () => {

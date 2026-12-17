@@ -158,14 +158,14 @@ test("a batch naming the root reloads every loaded folder of it", async () => {
   assert.deepEqual(view.invalidated.map((call) => call.parent).sort(), [app!.id, src.id].sort());
 });
 
-test("roots are watched once and unwatched when no window shows them", async () => {
-  assert.deepEqual(host.watchedUris().sort(), [ROOT, OTHER]);
+test("roots are followed once and dropped when no window shows them", async () => {
+  assert.deepEqual(host.indexFeedRoots().sort(), [ROOT, OTHER]);
   host.setRoots(window, [ROOT]);
   await host.emit({ type: "workspaceChanged", workspace: { window, roots: [], generation: 1 } });
-  assert.deepEqual(host.watchedUris(), [ROOT]);
+  assert.deepEqual(host.indexFeedRoots(), [ROOT]);
   const second = host.openWindow({ roots: [ROOT] });
   await host.emit({ type: "windowOpened", window: { target: second } as never });
-  assert.deepEqual(host.watchedUris(), [ROOT]);
+  assert.deepEqual(host.indexFeedRoots(), [ROOT]);
 });
 
 test("a changed workspace reloads the root rows of that window", async () => {

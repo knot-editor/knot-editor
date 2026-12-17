@@ -119,6 +119,14 @@ impl ApplicationFileIndex {
         })
     }
 
+    /// The index of the leased root `root`, with or without a trailing slash.
+    pub(crate) fn of_root(cx: &App, root: &ResourceUri) -> Option<Arc<FileIndex>> {
+        lock(&cx.try_global::<Self>()?.slots)
+            .iter()
+            .find(|(leased, _)| root.is_within(leased) && leased.is_within(root))
+            .map(|(_, slot)| slot.index.clone())
+    }
+
     /// The index of the innermost leased root that contains `uri`.
     pub(crate) fn covering(cx: &App, uri: &ResourceUri) -> Option<Arc<FileIndex>> {
         let slots = lock(&cx.try_global::<Self>()?.slots);

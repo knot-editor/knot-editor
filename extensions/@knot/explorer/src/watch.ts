@@ -1,12 +1,12 @@
-// File watching: one recursive watch per root that a window shows, and the
-// refresh of the loaded folders a batch of changes touches.
+// Live updates: the file index's change feed of each root that a window
+// shows, and the refresh of the loaded folders a batch of changes touches.
 import { files, windows } from "knot";
 import type { WindowTarget } from "knot";
 import { parentOf, parseRowId, rowId, trimmed } from "./rows.js";
 import { brokenChains, chainParents } from "./chains.js";
 import type { ExplorerState } from "./state.js";
 
-/** Whether `uri` is the watched root or below it. */
+/** Whether `uri` is the root or below it. */
 function within(root: string, uri: string): boolean {
   const base = trimmed(root);
   const target = trimmed(uri);
@@ -54,7 +54,7 @@ export async function refreshAll(state: ExplorerState) {
   }
 }
 
-/** Watch exactly the roots some window shows. */
+/** Follow the index feed of exactly the roots some window shows. */
 export async function syncWatches(state: ExplorerState) {
   const wanted = new Set<string>();
   for (const window of await windows.list()) {
@@ -70,10 +70,10 @@ export async function syncWatches(state: ExplorerState) {
     try {
       state.watches.set(
         uri,
-        await files.watch(uri, (changed) => refreshChanged(state, uri, changed), { recursive: true }),
+        await files.onIndexChanged(uri, (changed) => refreshChanged(state, uri, changed)),
       );
     } catch {
-      // A root that cannot be watched is browsed without live updates.
+      // A root the index does not follow is browsed without live updates.
     }
   }
 }

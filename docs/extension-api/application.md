@@ -246,6 +246,17 @@ out unless `includeHidden` is set, as a watch of `.git` needs. A batch does not
 say whether an entry was created, changed, or removed, so stat or list what you
 need, and read the current state after awaiting the watch. The returned `Disposable` and the lifecycle end it.
 
+`files.onIndexChanged(root, listener)` calls the listener with each batch the
+workspace file index applied under a workspace root, once `list` and `search`
+already reflect it, so a view that lists what a batch names never reads a
+stale tree. Batches carry what the root's watch reported, including entries
+inside ignored directories, and the root itself after a rescan; hidden entries
+are left out. **A batch means "re-read these", never one event per change**:
+a change Knot makes itself arrives twice, when Knot applies it and again when
+the watch reports it, and a batch may name an unchanged entry. A root the index
+does not follow rejects with `ProviderFailure`; browse it without live updates
+or use `files.watch`.
+
 `readText` decodes UTF-8 and drops a leading byte-order mark. It reads what is
 saved, never an open document's buffer, so unsaved edits are invisible; use
 `documents` and `Buffer.snapshot` for live text. `list` returns one directory in

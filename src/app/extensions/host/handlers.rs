@@ -3306,6 +3306,32 @@ async fn watch_files(
     Ok(subscription)
 }
 
+#[host_operation("watchFileIndex")]
+async fn watch_file_index(
+    context: HostContext,
+    arguments: FileUriArguments,
+) -> Result<knot_protocol::WatchSubscriptionId, OpenError> {
+    let providers = context.foreground(|_, cx| KnotWindow::filesystems(cx))?;
+    let root = knot_model::files::normalize(&providers, &arguments.uri)
+        .await
+        .map_err(|error| product::operations::resource_error(error.into()))?;
+    let key = ExtensionKey::new(context.request.extension, context.request.lifecycle);
+    context
+        .foreground(|host, cx| {
+            let index = crate::app::file_index::ApplicationFileIndex::of_root(cx, &root)?;
+            Some(host.watch_file_index(&index, key, cx))
+        })?
+        .ok_or_else(|| {
+            product::operations::resource_error(
+                knot_model::filesystem::ResourceError::Io {
+                    operation: "index watch",
+                    message: format!("{root} is not an indexed workspace root"),
+                }
+                .into(),
+            )
+        })
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct WatchSubscription {
     subscription: knot_protocol::WatchSubscriptionId,

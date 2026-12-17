@@ -60,7 +60,7 @@ application reaches it through `ApplicationFileIndex::covering`. The guard
 does not keep the index alive. A change Knot applies itself is delivered
 again when the watch reports it.
 
-### 2. `files.onIndexChanged` and the explorer on it
+### 2. `files.onIndexChanged` and the explorer on it 🚧
 
 Deliverables: the public `files.onIndexChanged`, disposed with its lifecycle;
 the explorer's `syncWatches` subscribes to it instead of `files.watch`.

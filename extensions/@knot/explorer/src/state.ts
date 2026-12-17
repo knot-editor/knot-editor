@@ -11,7 +11,7 @@ export interface ExplorerState {
   /** The folders, by URI, whose chains each window's user split: they never
    * join a chain nor start one. */
   readonly split: Map<WindowTarget, Set<string>>;
-  /** The recursive watch of each root URI that some window shows. */
+  /** The index feed of each root URI that some window shows. */
   readonly watches: Map<string, Disposable>;
   /** The latest reveal each window started; an earlier one still resolving
    * its rows gives way to it. */

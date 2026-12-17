@@ -244,6 +244,89 @@ await commands.register("files.unwatch", async () => { await handle[Symbol.async
 }
 
 #[gpui::test]
+fn files_on_index_changed_delivers_batches_a_listing_already_reflects(cx: &mut TestAppContext) {
+    let documents = install_globals(cx);
+    let (filesystems, provider) = memory_filesystems_with_provider();
+    provider
+        .seed_directory(ResourceUri::parse("mem://product/src/build").unwrap())
+        .unwrap();
+    for (path, text) in [
+        ("mem://product/src/.gitignore", "build/\n"),
+        ("mem://product/src/kept.txt", "x"),
+    ] {
+        provider
+            .seed_file(ResourceUri::parse(path).unwrap(), text)
+            .unwrap();
+    }
+    cx.set_global(ApplicationFileSystems(filesystems));
+    let host = cx.update(extensions::host::install);
+    let key = install_operation_fixture(
+        &host,
+        r#"
+import { commands, files, workbench } from "knot";
+async function rejects(action, code) {
+  try { await action(); } catch (error) { if (error.code === code) return; throw error; }
+  throw new Error(`expected ${code}`);
+}
+await commands.register("files.follow", async () => {
+  await rejects(() => files.onIndexChanged("not a URI", () => {}), "InvalidUri");
+  await rejects(() => files.onIndexChanged("mem://product/", () => {}), "ProviderFailure");
+  await rejects(() => files.onIndexChanged("mem://product/src/build/", () => {}), "ProviderFailure");
+  await files.onIndexChanged("mem://product/src/", async (uris) => {
+    // Each batch names what changed and what its folder lists by then.
+    const reports = [];
+    for (const uri of uris) {
+      const folder = uri.slice(0, uri.lastIndexOf("/"));
+      const names = (await files.list(folder)).map(entry => entry.name).sort().join();
+      reports.push(`${uri}=${names}`);
+    }
+    await workbench.writeClipboardText(reports.join("|"));
+  });
+});
+"#,
+        "files.follow",
+        cx,
+    );
+    let (window, native_window) = empty_headless_window(&documents, cx);
+    window.update(cx, |window, cx| {
+        window.replace_workspace_roots(vec![ResourceUri::parse("mem://product/src/").unwrap()], cx)
+    });
+    assert_eq!(
+        wait_for_command(
+            dispatch_product_command(&window, native_window, "files.follow", cx),
+            cx
+        ),
+        CommandOutcome::Completed
+    );
+    assert_eq!(cx.read(extensions::host::file_watch_count), 1);
+    let clipboard = |cx: &gpui::App| cx.read_from_clipboard().and_then(|item| item.text());
+
+    provider
+        .seed_file(
+            ResourceUri::parse("mem://product/src/added.txt").unwrap(),
+            "x",
+        )
+        .unwrap();
+    wait_for_api_condition(cx, |cx| {
+        clipboard(cx).as_deref()
+            == Some("mem://product/src/added.txt=.gitignore,added.txt,build,kept.txt")
+    });
+    // The index never scans an ignored directory, but its changes still arrive.
+    provider
+        .seed_file(
+            ResourceUri::parse("mem://product/src/build/out.js").unwrap(),
+            "x",
+        )
+        .unwrap();
+    wait_for_api_condition(cx, |cx| {
+        clipboard(cx).as_deref() == Some("mem://product/src/build/out.js=out.js")
+    });
+
+    host.update(cx, |host, cx| host.unload(key, cx).unwrap());
+    assert_eq!(cx.read(extensions::host::file_watch_count), 0);
+}
+
+#[gpui::test]
 fn files_search_ranks_several_directories_as_one_whether_or_not_they_are_indexed(
     cx: &mut TestAppContext,
 ) {

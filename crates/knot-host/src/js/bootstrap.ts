@@ -3799,6 +3799,16 @@ export async function watchFiles(uri: unknown, listener: unknown, options?: Opts
     () => request("unwatchFiles", subscription));
   return disposableHandle(owned);
 }
+export async function onFileIndexChanged(root: unknown, listener: unknown) {
+  string(root, "resource URI must be text");
+  expectFunction(listener, "files.onIndexChanged requires a listener");
+  const subscription = await registerCallable(
+    (subscription: number) => watchListeners.set(subscription, listener),
+    () => request("watchFileIndex", root));
+  const owned = ownership(() => watchListeners.delete(subscription),
+    () => request("unwatchFiles", subscription));
+  return disposableHandle(owned);
+}
 globalThis.__knotDispatchWatchChange = async (subscription, uris) => {
   const listener = await callable(watchListeners, subscription);
   if (listener) await listener(Object.freeze([...uris]));
