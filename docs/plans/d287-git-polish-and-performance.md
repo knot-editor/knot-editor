@@ -83,30 +83,19 @@ runs, and the notice names the commit count; with nothing outgoing it says so
 and does not push. Approving the commits before the push is D293. See
 [version control](../architecture/version-control.md).
 
-### 5. 🚧 Count forks from the logs
+### 5. ✅ Count forks from the logs
 
-Log every `git` fork (arguments, duration, cwd) from `git()` and `gitWhile()`
-in `extensions/@knot/git/src/git.ts` to the output under the debug setting,
-and a per-action tally. Suspects to read in the logs: `status` on every
-refresh, up to four processes per `baseline` (`baseline.ts`), `headPath`
-re-running `status`, and the working-tree watch's `statusChanged` rate.
-Validation: test that a fork is logged with its duration.
-Review gate: **the user runs it on the work repository** and we read the
-numbers together, then add a checkpoint for the fixes.
-**Model:** Sonnet.
+Done: under `vcs.debug`, `@knot/git` traces each `git` fork with its duration
+and a tally per burst. Counts are in
+[git-forks](../reports/git-forks.md); they come from a small repository, and
+the work repository and `baseline` forks were not measured.
 
-### 6. The ref from the status fork 🚧
+### 6. ✅ The ref from the status fork
 
-Add `--branch` to `status` (optional locks are already off for every call
-through `GIT_OPTIONAL_LOCKS=0`), parse the ref from its header lines (a detached HEAD shows the short ID; a branch with no commit
-keeps its name), return it from the backend's `status`, and drop the `ref`
-call from the contract. The four ref readers in `@knot/vcs` read the status
-snapshot instead. Update `docs/reports/git-forks.md` with the new counts.
-Validation: parser tests for branch, detached, unborn, and diverged headers;
-vcs tests that the ref follows the snapshot.
-Review gate: with `vcs.debug`, open the repository and edit a file from
-outside: no `symbolic-ref` or `rev-list`, one `status` per refresh.
-**Model:** Sonnet.
+Done: the backend's `status` runs with `--branch` and carries the ref, and the
+separate `ref` call left the contract. Opening a small repository went from 21
+forks to 5, an outside edit from 7 to 1. See
+[version control](../architecture/version-control.md).
 
 ### 7. Toolbar button pressed while its view is shown
 
