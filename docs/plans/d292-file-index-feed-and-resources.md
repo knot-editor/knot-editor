@@ -60,27 +60,13 @@ application reaches it through `ApplicationFileIndex::covering`. The guard
 does not keep the index alive. A change Knot applies itself is delivered
 again when the watch reports it.
 
-### 2. `files.onIndexChanged` and the explorer on it 🚧
+### 2. `files.onIndexChanged` and the explorer on it ✅
 
-Deliverables: the public `files.onIndexChanged`, disposed with its lifecycle;
-the explorer's `syncWatches` subscribes to it instead of `files.watch`.
-
-Validation: product tests: a file created on disk is listed by `files.list`
-when its batch arrives, including inside an ignored directory; a closed lifecycle drops its subscription; a root the
-index cannot watch rejects as `files.watch` does. Explorer package tests:
-batches reload the loaded folders they name and the rows above a changed
-chain.
-
-Review gate: in the running app, create nested folders and files from a
-terminal and see them appear in the explorer; `just check`.
-
-**Implementation context:** the handler beside `WatchFilesArguments` in
-`src/app/extensions/host/handlers.rs`, using `indexed_uri` to find the index;
-the protocol in `crates/knot-protocol`; the JS types and bootstrap in
-`crates/knot-host/src/js/{knot.d.ts,bootstrap.ts}`; the guide in
-`docs/extension-api/application.md`; `extensions/@knot/explorer/src/watch.ts`.
-
-**Model:** Sonnet.
+`files.onIndexChanged` ([guide](../extension-api/application.md)) passes on
+the index's batches without hidden entries and rejects `ProviderFailure` for
+anything but an indexed root; the explorer's `syncWatches` follows it.
+`files.watch` still applies its batches to the index, so a root another
+package watches can deliver a change a few extra times.
 
 ### 3. Resource command target
 
