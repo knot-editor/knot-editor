@@ -282,9 +282,10 @@ impl EditorView {
         self.placeholder.as_deref()
     }
 
-    /// Whether the view shows its gutter of markers and line numbers.
+    /// Whether the view shows its gutter of markers and line numbers, which
+    /// a text field never does.
     pub(crate) fn shows_gutter(&self, cx: &App) -> bool {
-        self.editor.read(cx).shows_gutter(cx)
+        !self.rendering.framed && self.editor.read(cx).shows_gutter(cx)
     }
 
     /// Whether the view is as tall as its text, which stops scrolling at the

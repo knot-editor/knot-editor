@@ -347,6 +347,10 @@ fn keys_and_text_typed_in_the_dialog_reach_the_modal_s_editor(cx: &mut TestAppCo
     let (window, _, documents, document) = window(cx);
     let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
     let buffer = open_form(&window, true, cx);
+    cx.read(|cx| match window.read(cx).focused_command_view(cx) {
+        Some(CommandView::Editor(view)) => assert!(!view.read(cx).shows_gutter(cx)),
+        _ => panic!("the form's field has focus"),
+    });
     input(&window, "typed", cx);
     assert_eq!(cx.read(|cx| buffer.read(cx).text()), "typed");
     press(&window, "secondary-a secondary-c", cx);
