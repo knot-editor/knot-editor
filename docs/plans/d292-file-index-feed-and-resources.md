@@ -87,15 +87,15 @@ resource. The chrome package adds Reveal, Open in Terminal, and the copy items
 once; the explorer adds Reveal in Explorer outside itself. Product tests use a
 generic tree for explorer and VCS rows.
 
-### 5. Trees without the `resource` menu
+### 5. Trees without the `resource` menu 🚧
 
 A tree can leave the `resource` items out of its row menus, for rows that
 reference a file rather than stand for it. On VCS changes rows, the shared
 Reveal, Open in Terminal, and copy items are noise; their own actions and
 Reveal in Explorer are what is wanted there.
 
-Design: `ViewContribution.resourceMenu?: boolean`, true by default, for trees
-only. With `false`, rows keep their `resource` (for `ctx.resource`,
+Design: `resourceMenu?: boolean` on a tree's `content`, beside `density`,
+true by default. With `false`, rows keep their `resource` (for `ctx.resource`,
 decorations, and drag) but their menus append no `resource` groups, and a
 row without actions opens no menu. The VCS package sets it and adds
 `explorer.reveal-active-file` as a row action on its file rows, which acts on

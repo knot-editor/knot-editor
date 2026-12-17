@@ -25,6 +25,21 @@ await workbench.registerView({
     },
   } },
 });
+await workbench.registerView({
+  id: "example.references",
+  title: "References",
+  content: { kind: "tree", resourceMenu: false, provider: {
+    getChildren(parentId) {
+      return parentId === null ? [
+        { id: "acted", label: "Acted", collapsibleState: "none",
+          resource: { uri: "mem://product/notes.txt", kind: "file" },
+          actions: [{ label: "Act", command: "test.resource", menuOnly: true }] },
+        { id: "plain", label: "Plain", collapsibleState: "none",
+          resource: { uri: "mem://product/notes.txt", kind: "file" } },
+      ] : [];
+    },
+  } },
+});
 await commands.register("test.resource", async ({ resource }) => {
   await workbench.writeClipboardText(resource === null ? "none" : `${resource.kind} ${resource.uri}`);
 });
@@ -312,6 +327,28 @@ fn a_row_menu_ends_with_the_resource_items_for_its_kind(cx: &mut TestAppContext)
     fixture.press("escape down", cx);
     fixture.press("shift-f10", cx);
     assert!(fixture.menu(cx).is_empty());
+}
+
+#[gpui::test]
+fn a_tree_without_the_resource_menu_shows_only_its_row_actions(cx: &mut TestAppContext) {
+    let fixture = Fixture::start(cx);
+    let tree = wait_for_contributed_view(&fixture.window, "example.references", cx);
+    wait_for_api_condition(cx, |cx| tree.read(cx).root_labels().len() == 2);
+    let open = |id: &str, cx: &mut TestAppContext| {
+        cx.update_window(fixture.native_window, |_, native_window, cx| {
+            tree.update(cx, |tree, cx| {
+                tree.open_context_menu(id, gpui::Point::default(), native_window, cx)
+            })
+        })
+        .unwrap()
+    };
+    assert!(open("acted", cx));
+    settle(cx);
+    assert_eq!(
+        cx.read(|cx| tree.read(cx).context_menu_rows_for_test(cx)),
+        ["Act"]
+    );
+    assert!(!open("plain", cx));
 }
 
 #[gpui::test]

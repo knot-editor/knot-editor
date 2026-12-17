@@ -205,7 +205,12 @@ export async function registerChanges(deps: ChangesDeps): Promise<Changes> {
     id: TREE_ID,
     title: "Changes",
     embedded: true,
-    content: { kind: "tree", provider: { getChildren: (parentId, { window }) => children(parentId, window) } },
+    content: {
+      kind: "tree",
+      provider: { getChildren: (parentId, { window }) => children(parentId, window) },
+      // Rows reference the files they change; their own actions replace the shared file items.
+      resourceMenu: false,
+    },
   });
   registrations.push(view);
 

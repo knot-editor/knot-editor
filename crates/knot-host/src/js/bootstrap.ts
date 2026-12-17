@@ -2282,6 +2282,7 @@ export async function registerView(contribution: unknown) {
     : record(value.content, "view content must be an object");
   let provider: { getChildren: Fn } | null = null;
   let density = "standard";
+  let resourceMenu = true;
   if (content.kind === "container" && value.content !== undefined) {
     throw new TypeError("view content kind must be \"tree\" or \"layout\"");
   }
@@ -2296,6 +2297,12 @@ export async function registerView(contribution: unknown) {
       if (density !== "standard" && density !== "comfortable") {
         throw new TypeError("tree density must be \"standard\" or \"comfortable\"");
       }
+    }
+    if (content.resourceMenu !== undefined) {
+      if (typeof content.resourceMenu !== "boolean") {
+        throw new TypeError("tree resourceMenu must be a boolean");
+      }
+      resourceMenu = content.resourceMenu;
     }
   } else if (content.kind !== "layout" && content.kind !== "container") {
     throw new TypeError("view content kind must be \"tree\" or \"layout\"");
@@ -2364,6 +2371,7 @@ export async function registerView(contribution: unknown) {
     drop,
     embedded ? 1 : 0,
     density,
+    resourceMenu ? 1 : 0,
   ));
   const owned = ownership(() => treeProviders.delete(registration),
     () => request("unregisterView", registration));

@@ -319,6 +319,8 @@ pub(crate) struct TreeView {
     pending_scroll: Option<usize>,
     drag: DragState,
     density: TreeDensity,
+    /// Whether row menus end with the `resource` menu items.
+    resource_menu: bool,
 }
 
 impl TreeView {
@@ -354,7 +356,13 @@ impl TreeView {
             pending_scroll: None,
             drag: DragState::default(),
             density: TreeDensity::default(),
+            resource_menu: true,
         }
+    }
+
+    /// Set whether row menus end with the `resource` menu items.
+    pub(crate) fn set_resource_menu(&mut self, resource_menu: bool) {
+        self.resource_menu = resource_menu;
     }
 
     /// Set how much room the tree's rows take.
@@ -1412,10 +1420,10 @@ impl TreeView {
         }
     }
 
-    /// Select row `id` and open a menu of its actions, then the `resource`
-    /// menu items for its resource, at `position`, which takes focus and
-    /// returns it to the tree when dismissed. False when the menu would be
-    /// empty.
+    /// Select row `id` and open a menu of its actions, then, unless the tree
+    /// leaves them out, the `resource` menu items for its resource, at
+    /// `position`, which takes focus and returns it to the tree when
+    /// dismissed. False when the menu would be empty.
     pub(crate) fn open_context_menu(
         &mut self,
         id: &str,
@@ -1424,16 +1432,19 @@ impl TreeView {
         cx: &mut Context<Self>,
     ) -> bool {
         let actions = self.actions_for_row(id);
-        let (resource_groups, unavailable) =
-            match self.item(id).and_then(|item| item.resource.clone()) {
-                Some(resource) => {
-                    crate::app::product::row_menu_groups(&self.window, &self.view_id, resource, cx)
-                }
-                None => (
-                    Vec::new(),
-                    crate::app::product::unavailable_for_view(&self.window, &self.view_id, cx),
-                ),
-            };
+        let (resource_groups, unavailable) = match self
+            .item(id)
+            .and_then(|item| item.resource.clone())
+            .filter(|_| self.resource_menu)
+        {
+            Some(resource) => {
+                crate::app::product::row_menu_groups(&self.window, &self.view_id, resource, cx)
+            }
+            None => (
+                Vec::new(),
+                crate::app::product::unavailable_for_view(&self.window, &self.view_id, cx),
+            ),
+        };
         if actions.is_empty() && resource_groups.is_empty() {
             return false;
         }

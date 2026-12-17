@@ -3154,7 +3154,18 @@ declare module "knot" {
    * provider; a layout tool window starts empty and is replaced with update.
    */
   export type ViewContent =
-    | Readonly<{ kind: "tree"; provider: TreeDataProvider; density?: TreeDensity }>
+    | Readonly<{
+      kind: "tree";
+      provider: TreeDataProvider;
+      density?: TreeDensity;
+      /**
+       * Whether row menus end with the `resource` menu items for a row's
+       * resource. Defaults to true; false suits rows that reference a file
+       * rather than stand for it, which keep their `resource` for commands,
+       * decorations, and drag.
+       */
+      resourceMenu?: boolean;
+    }>
     | Readonly<{ kind: "layout" }>;
   /**
    * How much room a tree's rows take. `standard`, the default, suits tool

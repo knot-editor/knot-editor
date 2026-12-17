@@ -266,7 +266,10 @@ where its terms hold; menu bar locations reject all three. Ungrouped items
 come last, and registration order never affects a menu.
 
 A `resource` item's command acts on `context.resource`, so one item serves
-every tab and tree. `when` picks the kinds it applies to:
+every tab and tree. A tree whose rows reference files rather than stand for
+them, such as a list of changes, leaves these items out with
+`content: { kind: "tree", resourceMenu: false, ... }` and lists what it wants
+as row actions. `when` picks the kinds an item applies to:
 
 ```js
 await menus.add("resource", { command: "terminal.new-here", when: ["!resource:file"] });

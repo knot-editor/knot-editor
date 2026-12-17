@@ -98,6 +98,8 @@ struct TreeRegistration {
     drop: Option<String>,
     /// How much room the tree's rows take.
     density: crate::app::tree_view::TreeDensity,
+    /// Whether the tree's row menus end with the `resource` menu items.
+    resource_menu: bool,
     /// What the last update to every window set on a layout, which windows
     /// created later start with.
     layout: RetainedLayout,
@@ -160,10 +162,12 @@ impl ExtensionSemanticBridge {
             let actions = registration.definition.actions.clone();
             let drop = registration.drop.clone();
             let density = registration.density;
+            let resource_menu = registration.resource_menu;
             view.update(cx, |tree, cx| {
                 tree.register_provider(&kind, registration.identity, actions, cx)?;
                 tree.set_drop_command(drop);
                 tree.set_density(density, cx);
+                tree.set_resource_menu(resource_menu);
                 Ok(())
             })?;
         }
@@ -235,6 +239,7 @@ impl ExtensionSemanticBridge {
             embedded,
             empty_center,
             density,
+            resource_menu,
         } = arguments;
 
         if id.is_empty() || id.starts_with("knot.") {
@@ -286,6 +291,7 @@ impl ExtensionSemanticBridge {
                     tree.register_provider(&id, identity, actions.clone(), cx)?;
                     tree.set_drop_command(drop.clone());
                     tree.set_density(density, cx);
+                    tree.set_resource_menu(resource_menu);
                     Ok(())
                 })
                 .map_err(map_tree_error)?;
@@ -302,6 +308,7 @@ impl ExtensionSemanticBridge {
                 identity,
                 drop,
                 density,
+                resource_menu,
                 layout: RetainedLayout::default(),
             },
         );
@@ -717,6 +724,7 @@ mod tests {
             embedded: false,
             empty_center: false,
             density: crate::app::tree_view::TreeDensity::Standard,
+            resource_menu: true,
         }
     }
 

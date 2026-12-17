@@ -423,7 +423,7 @@ nothing.
 A row's actions also form its context menu, a [native context
 menu](commands.md#context-menus) that the tree owns, followed, for a row with a
 `resource`, by the `resource` menu items whose conditions hold for that
-resource's kind. Right-clicking a row selects it and opens the menu there;
+resource's kind, unless the tree was registered with `resourceMenu: false`. Right-clicking a row selects it and opens the menu there;
 `workbench.show-context-menu` (Shift+F10) opens it below the selected row, needs a
 window, and is unavailable outside a focused extension tree or for a row
 whose menu would be empty. Items emit the same captured-window command event as the

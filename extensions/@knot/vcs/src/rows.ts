@@ -12,6 +12,8 @@ export const VIEW_ID = "vcs.changes";
 export const TREE_ID = "vcs.changes.tree";
 export const SHOW_FILE_CHANGES = "vcs.showFileChanges";
 export const OPEN_FILE = "vcs.changes.openFile";
+/** The explorer's command that reveals a row's file there. */
+const REVEAL_IN_EXPLORER = "explorer.reveal-active-file";
 export const NO_REPOSITORY = "vcs.changes.none";
 export const NO_CHANGES = "vcs.changes.clean";
 export const LOADING = "vcs.changes.loading";
@@ -166,6 +168,7 @@ function fileItem(repository: Repository, group: Group, uri: string, folder: str
       ...backendActions(group.actions, "file", repository, group, uri),
       { label: "Show Diff", command: SHOW_FILE_CHANGES, arguments: changesArguments(repository, group.id, uri), menuOnly: true, group: "2_open" },
       { label: "Open File", command: OPEN_FILE, arguments: { uri }, menuOnly: true, group: "2_open" },
+      { label: "Reveal in Explorer", command: REVEAL_IN_EXPLORER, menuOnly: true, group: "3_reveal" },
     ],
   };
 }

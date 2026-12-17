@@ -1680,6 +1680,8 @@ pub(crate) struct TreeArguments {
     pub empty_center: bool,
     /// How much room a tree's rows take.
     pub density: crate::app::tree_view::TreeDensity,
+    /// Whether a tree's row menus end with the `resource` menu items.
+    pub resource_menu: bool,
 }
 impl HostArguments for TreeArguments {
     fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
@@ -1721,6 +1723,7 @@ impl HostArguments for TreeArguments {
                 "comfortable" => crate::app::tree_view::TreeDensity::Comfortable,
                 _ => return Err(DecodeError::Type("invalid tree density")),
             },
+            resource_menu: reader.integer(13)? != 0,
         })
     }
 }

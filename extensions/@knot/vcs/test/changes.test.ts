@@ -121,6 +121,13 @@ test("a repository's non-empty groups are the top level, each with its file coun
   assert.deepEqual(rows.map((row) => [row.kind, row.groupStyle, row.selectable, row.collapsibleState]), [["group", "bold", true, "expanded"], ["group", "bold", true, "expanded"]]);
 });
 
+test("the changes tree leaves the shared file items out of its row menus", async () => {
+  host.openWindow({ roots: [ROOT] });
+  await backend("one", { groups: [] });
+  const content = host.view(VIEW).contribution.content;
+  assert.equal(content?.kind === "tree" && content.resourceMenu, false);
+});
+
 test("a lone repository is a header over its groups that does not collapse, its ref refreshed when it changes", async () => {
   const window = host.openWindow({ roots: [ROOT] });
   const answers: Answers = { groups: [group("unstaged", "Unstaged", [`${ROOT}/a.txt`])], ref: "main ↑1" };
@@ -285,8 +292,9 @@ test("a file row carries its resource, ID, activation, and the actions of the ba
   assert.deepEqual(file!.arguments, { backend: "one", repository: ROOT, group: "unstaged", file: `${ROOT}/a.txt` });
   assert.deepEqual(
     file!.actions!.map((action) => action.label),
-    ["Stage", "Discard Including Staged", "Show Diff", "Open File"],
+    ["Stage", "Discard Including Staged", "Show Diff", "Open File", "Reveal in Explorer"],
   );
+  assert.equal(file!.actions!.at(-1)!.command, "explorer.reveal-active-file");
   const stage = file!.actions![0]!;
   assert.deepEqual(stage.arguments, { repository: ROOT, group: "unstaged", path: `${ROOT}/a.txt` });
   assert.equal(stage.showOnHover, true);

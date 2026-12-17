@@ -3194,6 +3194,7 @@ fn install_semantic_providers(
             embedded: false,
             empty_center: false,
             density: crate::app::tree_view::TreeDensity::Comfortable,
+            resource_menu: true,
         })
     );
     pool.respond(HostResponse {
