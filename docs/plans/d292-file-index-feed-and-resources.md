@@ -68,38 +68,15 @@ anything but an indexed root; the explorer's `syncWatches` follows it.
 `files.watch` still applies its batches to the index, so a root another
 package watches can deliver a change a few extra times.
 
-### 3. Resource command target 🚧
+### 3. Resource command target ✅
 
-Tree rows declare `resource: { uri, kind: "file" | "folder" }`; Knot reports
-`root` for a folder that is a workspace root. The product tests use a generic
-tree's file and folder rows to stand for explorer and VCS rows, whose packages
-test the kinds they declare. The explorer's and VCS's `selectedTreeItem`
-callers need the row ID, so they stay; the explorer's captured-document lookup
-reads `ctx.resource`.
-
-Deliverables: `ctx.resource` on the command context, resolved from the
-clicked tab or row, else the focused tree's selection or editor's document;
-the `resource:<kind>` condition subject over it; the native `file.*` commands
-read it instead of `FileArgument`'s own resolution; `selectedTreeItem`
-callers that only want the resource move to it.
-
-Validation: model tests for the condition subject; product tests: `file.*`
-commands and a JS command see the same resource from a tab, an explorer row,
-a VCS row, and a focused editor; `resource:` conditions gate key bindings on
-a tree row.
-
-Review gate: review the target API; `just check`.
-
-**Implementation context:** `crates/knot-model/src/commands/condition.rs`
-(a `Subject::Resource` beside `View` and `Language`, filled into
-`ContextScope`); target capture and scope in
-`src/app/product/key_routing.rs` (`target_view_scope`) and
-`src/app/product/surface_menu.rs` (`capture_tab_target`); the resolution in
-`on_file` and `FileArgument` in `src/app/product/commands.rs`;
-`selected_tree_resource` on the extension view; the command context type in
-`crates/knot-host/src/js/knot.d.ts`.
-
-**Model:** Opus — crosses command targets and admission.
+A captured target carries its resource
+([commands](../architecture/commands.md#file-commands)), which JavaScript reads
+as `ctx.resource` and `resource:<kind>` conditions test. Tree rows declare
+`resource: { uri, kind }`; Knot reports `root` for a workspace root. Product
+tests use a generic tree's rows for explorer and VCS rows, and `root` is
+covered by a model test only. Per-row menu filtering by `resource:` is part of
+checkpoint 4.
 
 ### 4. `resource` menu location
 
