@@ -4,14 +4,15 @@ Status: 🚧 proposed. Roadmap item [D180](../roadmap.md).
 
 ## Goal
 
-A window can show a modal: a centered panel over a scrim that holds a
-toolbar over a layout, the same content as a composite tab, a popover, or a
-layout tool window. Packages open modals through `workbench.openModal`, and
-native code builds the same layout data. Every control in a layout
-(checkbox, button, dropdown) takes keyboard focus, so a modal can be a real
-form. `Knot: About` and the personal configuration error move onto it. Later
-consumers are the trust prompt (D124 checkpoint 5), the push dialog (D293),
-and dialogs such as settings, a diff, or a commit dialog.
+Knot shows auxiliary content the way a normal desktop app does. A modal is
+a native sheet on macOS and a dialog the OS ties to its parent window on
+Windows and Linux; About is an ordinary floating window. Both hold a toolbar
+over a layout, the same content as a composite tab, a popover, or a layout
+tool window. Packages open modals through `workbench.openModal`, and native
+code builds the same layout data. Every control in a layout (checkbox,
+button, dropdown) takes keyboard focus, so a modal can be a real form. Later
+modal consumers are the trust prompt (D124 checkpoint 5), the push dialog
+(D293), and dialogs such as a diff or a commit dialog.
 
 ## Design
 
@@ -20,18 +21,25 @@ and dialogs such as settings, a diff, or a commit dialog.
   the layout may hold no view: only labels and controls is valid. There is no
   separate dialog layout or button set. A dialog's buttons are a `controls`
   row, and its fields are `editor` members with `frame: true`.
-- **Size.** Without `width` or `height`, the modal sizes to its content as a
-  popover does. With them it takes `{ pixels }` that zoom scales. It is capped
-  to the window, and content that does not fit scrolls.
-- **One modal per window, under the transient slot.** A window holds at most
-  one modal. Pickers, inputs, the palette, and popup menus open above it, so a
-  modal's command can ask through a picker. While a modal is open, the
-  workbench behind it takes neither pointer nor keys. There are no nested
-  modals: opening a second one rejects `OperationInProgress`.
-- **Focus and keys.** The modal's views and controls join the view tree under
-  the window. While focus is inside a modal, keys resolve against the focused
-  member's view and contexts, plus a `modal:<id>` context. Workbench and
-  global bindings are blocked, except commands with the `Application`
+- **A modal is a native dialog window.** gpui's `WindowKind::Dialog`: a sheet
+  on macOS, a window owned by its parent that disables it on Windows, and a
+  transient modal dialog on X11 and Wayland. The OS blocks the parent and
+  draws the chrome; Knot draws no scrim or panel. A sheet has no close
+  button: Escape and the modal's own buttons close it. On Windows and Linux
+  the dialog's close button closes it too.
+- **The parent window owns the modal.** The modal belongs to its parent
+  `KnotWindow`, which keeps its layout, focus, and key routing; the dialog
+  window renders the layout and passes its keys to the parent. A window holds
+  at most one modal: opening a second rejects `OperationInProgress`. There are
+  no nested modals. gpui attaches a dialog to the main (active) window, so a
+  modal opens only on the main window until gpui takes a parent; opening one
+  on another window rejects.
+- **Size.** Without `width` or `height`, the modal sizes to its content.
+  With them it takes `{ pixels }` that zoom scales. It is capped to the
+  parent window, and content that does not fit scrolls.
+- **Focus and keys.** While a modal has focus, keys resolve against the
+  focused member's view and contexts, plus a `modal:<id>` context. Workbench
+  and global bindings are blocked, except commands with the `Application`
   participant (Quit). Escape goes to the keymap first, so Vim in a modal
   editor keeps it. Escape left unclaimed closes a dismissable modal.
 - **Focusable controls in every layout.** Each checkbox, button, and dropdown
@@ -49,16 +57,25 @@ and dialogs such as settings, a diff, or a commit dialog.
   `"command"` (`modal.close`). `modal.close` closes the modal of its target, so
   a Cancel button needs no package code. `dismissable: false` turns off
   Escape. Modals are never restored.
-- **Configuration error.** A failed launch opens one ordinary Knot window with
-  an empty workbench. The window is not recorded in the session and restores
-  nothing. It shows a non-dismissable modal with the phase, the location, a
-  read-only editor holding the cause and stack, and Copy and Quit buttons.
-  Closing the window quits. `personal_config_error.rs` and its dedicated
-  window go away.
+- **Floating window.** A native window with standard chrome that shows a
+  layout and belongs to no workbench window. It is not recorded in the
+  session and is not one of the editor windows commands target. Its close
+  button and ⌘W / Ctrl+W close it, and Quit and the other `Application`
+  commands run from it. It takes no other keys until a window needs them.
+- **About.** A floating window as macOS shows it on every platform: the
+  icon, the name, the version, and the commit, centered, with no title and no
+  buttons. Its text is selectable.
+- **Configuration error.** A failed launch opens one floating window, the
+  only window, with the phase, the location, a read-only editor holding the
+  cause and stack, and Copy and Quit buttons. Closing it quits.
+  `personal_config_error.rs` and its dedicated window go away.
 
 ## Exclusions
 
 - Nested modals, and modals that drag or resize.
+- Pickers, inputs, the palette, and popup menus over a modal.
+- Full key routing, focus, and Tab in a floating window: they come with the
+  first floating window that has fields, such as a settings window.
 - The entitlement consent window stays as it is.
 - The trust prompt moves in D124 checkpoint 5, and the push dialog in D293.
 
@@ -80,45 +97,57 @@ Completed. Behavior is in
 focus survives an update by the row's position. Tab in the Commit message
 moves on rather than inserting a tab, by choice.
 
-### 2. Native modal surface, and About on it 🚧
+### 2. Floating window, and About in it
 
 Deliverables:
-- A modal layer in `KnotWindow` that renders and owns a `Layout`: scrim,
-  centered panel with its title, sizing, scrolling, and blocking of the
-  workbench.
-- Focus and key routing as designed: the `modal:<id>` context, the
-  Application-only global commands, and Escape after the keymap.
-- Pickers, inputs, and the palette open above the modal.
-- The `modal.close` command, and the modal's views in the view tree.
-- `Knot: About` shows the name, the version, and the commit as labels, with
-  Copy and Close buttons.
+- A floating window that shows a layout, with native chrome, sized to its
+  content, following the theme and zoom, outside the session and the
+  editor-window registry.
+- Its close button and ⌘W / Ctrl+W close it; `Application` commands run
+  from it.
+- `Knot: About` opens it as designed, or focuses the one already open.
 
-Validation: product tests covering opening, focusing the first stop,
-blocking of workbench and global bindings, Quit still running, an Escape that
-Vim claims versus one left unclaimed, a picker over the modal that returns
-focus to it, `modal.close`, and the window closing with a modal open. The
-About test is updated.
+Validation: product tests covering open, a second About focusing the first,
+close by command and by the window, Quit from it, and no session record.
 
-Review gate: run `Knot: About`, Tab between Copy and Close, then Copy and
-Escape; `just check`.
+Review gate: run `Knot: About`, close it with ⌘W, open it again and close it
+with its close button; `just check`.
 
-Scope decisions: the modal's views reach command targets through the view
-tree, but not yet the window snapshot packages observe or editor view
-handles; checkpoint 3 adds them with `openModal`. While a modal is open the
-menu bar disables every command but the `Application` ones, since menu key
-equivalents bypass the keymap.
+Scope decision: checkpoint 2 first shipped About on an in-window modal (a
+scrim and a panel in `KnotWindow`). About leaves that modal here; checkpoint
+3 moves the modal into a dialog window.
 
-**Implementation context:** `src/app/transient.rs` and `src/app/product.rs`
-(the transient slot, `Focus::Transient`), `src/app/product/render.rs` for the
-overlay. Mirror `src/app/editor/popovers.rs` for a layout without a view and
-for sizing to content, and `src/app/view_tree.rs` for membership.
-`src/app/product/about.rs` replaces its picker. Bindings go in the keymaps
-under `crates/knot-model/src/commands/`.
+**Implementation context:** `src/app/product/about.rs`, `src/app/layout_view.rs`
+(`Sizing::Natural`), window opening in `src/app/product/launch.rs`, and the
+registry in `src/app/product.rs` (`windows`, `active_window`).
 
-**Model:** Opus: a new window layer that changes focus and the key routing
-invariants.
+**Model:** Opus: a second kind of native window.
 
-### 3. `workbench.openModal`
+### 3. Modals in native dialog windows
+
+Deliverables:
+- The modal from the first checkpoint 2 renders in a `WindowKind::Dialog`
+  window instead of the scrim and panel, sized to its content.
+- The dialog window's keys route through the parent's modal routing; the
+  dialog's close button on Windows and Linux closes the modal.
+- Opening a modal on a window that is not the main window rejects.
+- Closing the parent closes the modal.
+
+Validation: product tests covering open, keys typed in the dialog reaching
+the modal's views, Tab, Escape (dismissable or not, and claimed by Vim),
+`modal.close`, blocking of workbench and global bindings, Quit, the
+main-window check, and the parent closing.
+
+Review gate: none of its own; checkpoint 4's Try: command shows the sheet.
+`just check`.
+
+**Implementation context:** `src/app/product/modal.rs` (the modal layer),
+`src/app/product/key_routing.rs`, and gpui's `WindowKind::Dialog` in
+`gpui_platform_macos` (`beginSheet` on `mainWindow`).
+
+**Model:** Opus: keys cross windows.
+
+### 4. `workbench.openModal`
 
 Deliverables:
 - `workbench.openModal(window, { title, toolbar, layout, width?, height?,
@@ -136,7 +165,8 @@ Validation: host engine tests (open, update, close reasons, unload,
 `OperationInProgress` on a second modal, invalid target) and a product test
 driving a form modal from a package.
 
-Review gate: run the Try: command, then fill the form by keyboard and submit;
+Review gate: run the Try: command, check the sheet slides from the title bar,
+then fill the form by keyboard and submit;
 `just check`.
 
 **Implementation context:** mirror the popover operations in
@@ -147,17 +177,16 @@ Review gate: run the Try: command, then fill the form by keyboard and submit;
 
 **Model:** Sonnet.
 
-### 4. Configuration error on the modal
+### 5. Configuration error in a floating window
 
 Deliverables:
-- The failed launch opens an unrecorded empty Knot window with the
-  non-dismissable error modal.
-- Closing that window quits.
+- The failed launch opens only the error's floating window, with the
+  read-only editor and Copy and Quit buttons; no workbench window opens.
+- Closing it quits.
 - `src/app/personal_config_error.rs` is removed.
 
-Validation: product tests covering one window open with no session record,
-the modal's text and Copy on the clipboard, Escape doing nothing, and Quit
-and window close quitting.
+Validation: product tests covering the only window open with no session
+record, the text and Copy on the clipboard, and Quit and close quitting.
 
 Review gate: break `post-init.js`, launch, check the single window, then Copy
 and Quit; `just check`.
@@ -165,13 +194,30 @@ and Quit; `just check`.
 **Implementation context:** the `Err(diagnostic)` branch in
 `src/app/product/launch.rs`, which bypasses `open_launch_windows` and session
 recording. Reuse `ConfigDiagnostic::clipboard_text`. The stack goes into a
-read-only buffer for the editor member.
+read-only buffer for the editor member. The floating window gains buttons
+here, and with them clicks and their commands.
 
 **Model:** Sonnet.
 
+### 6. A dialog's parent in gpui
+
+Deliverables:
+- A pull request to gpui adding a parent window to `WindowOptions` for
+  `WindowKind::Dialog`: macOS takes the parent's sheet in place of
+  `mainWindow`, Windows the parent in place of `GetActiveWindow`, and X11 and
+  Wayland the given parent.
+- Once released, Knot passes the modal's window and drops the main-window
+  check.
+
+Review gate: the pull request, before it is opened; then a modal opened by a
+package on a background window attaches to that window.
+
+**Model:** Opus.
+
 ## Docs to update on completion
 
-`docs/decisions/semantic-ui.md` (a modal surface over layouts, focusable
-controls), `docs/architecture/semantic-ui.md`, `docs/architecture/commands.md`
-(modal and layout keys), `docs/architecture/workbench-and-lifecycle.md`
-(configuration error at startup), and `docs/extension-api/ui.md`.
+`docs/decisions/semantic-ui.md` (modals as native dialogs, floating windows,
+focusable controls), `docs/architecture/semantic-ui.md`,
+`docs/architecture/commands.md` (modal and layout keys),
+`docs/architecture/workbench-and-lifecycle.md` (floating windows,
+configuration error at startup), and `docs/extension-api/ui.md`.
