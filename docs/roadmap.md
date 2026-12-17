@@ -28,7 +28,7 @@ point.
 
 ## Next up
 
-- D180 — Modal surface for informational views.
+- D180 — Modal surface for informational views. 🚧
 - D124 — Workspace trust. 🚧
 
 - D234 — Next hunk across files.
@@ -311,9 +311,9 @@ hold the analyses that support some items.
     in place, and keys other than Enter bound to the line under the caret. Do
     it when a concrete workflow such as a Git status view needs them.
 
-- **D180 — Modal surface for informational views**
+- **D180 — Modal surface for informational views** 🚧
   - Depends on: none
-  - Description: Transient surfaces are only a picker and a text input, so
+  - Description: [Plan](plans/d180-modal-surface.md). Transient surfaces are only a picker and a text input, so
     `Knot: About` shows its version and commit as picker rows. A modal surface
     needs its own view, focus handling, and key routing, and the abort command
     must learn to dismiss it. Do it when a second informational view is needed
