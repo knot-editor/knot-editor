@@ -80,7 +80,7 @@ Completed. Behavior is in
 focus survives an update by the row's position. Tab in the Commit message
 moves on rather than inserting a tab, by choice.
 
-### 2. Native modal surface, and About on it
+### 2. Native modal surface, and About on it 🚧
 
 Deliverables:
 - A modal layer in `KnotWindow` that renders and owns a `Layout`: scrim,
@@ -102,6 +102,12 @@ About test is updated.
 Review gate: run `Knot: About`, Tab between Copy and Close, then Copy and
 Escape; `just check`.
 
+Scope decisions: the modal's views reach command targets through the view
+tree, but not yet the window snapshot packages observe or editor view
+handles; checkpoint 3 adds them with `openModal`. While a modal is open the
+menu bar disables every command but the `Application` ones, since menu key
+equivalents bypass the keymap.
+
 **Implementation context:** `src/app/transient.rs` and `src/app/product.rs`
 (the transient slot, `Focus::Transient`), `src/app/product/render.rs` for the
 overlay. Mirror `src/app/editor/popovers.rs` for a layout without a view and
@@ -118,6 +124,8 @@ Deliverables:
 - `workbench.openModal(window, { title, toolbar, layout, width?, height?,
   dismissable? })` returns a handle with `update`, `close`, and
   `onDidClose(reason)`.
+- The modal's views in the window snapshot packages observe, and editor
+  view handles that resolve in a modal.
 - Lifecycle teardown closes the modals a lifecycle owns, and keyed members
   survive `update`.
 - Types in `knot.d.ts`, docs in `docs/extension-api/ui.md`, and coverage in

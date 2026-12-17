@@ -32,6 +32,7 @@ mod key_routing;
 mod language_mode;
 mod launch;
 mod messages;
+mod modal;
 mod navigation;
 mod notifications;
 mod open;
@@ -82,8 +83,8 @@ use super::{
         NEW_WINDOW_COMMAND, OPEN_COMMAND, PASTE_COMMAND, ProductCommandDispatcher,
         ProductCommandSource, ProductCommandTarget, QUIT_COMMAND, REDO_COMMAND, RESET_ZOOM_COMMAND,
         SAVE_AS_COMMAND, SAVE_COMMAND, SELECT_ALL_COMMAND, SHOW_ALL_COMMAND,
-        SPLIT_HORIZONTAL_COMMAND, SPLIT_VERTICAL_COMMAND, TargetTab, UNDO_COMMAND, ZOOM_IN_COMMAND,
-        ZOOM_OUT_COMMAND, ZOOM_WINDOW_COMMAND, dispatch_close_to_captured_target,
+        SPLIT_HORIZONTAL_COMMAND, SPLIT_VERTICAL_COMMAND, TargetTab, UNDO_COMMAND, WindowLayout,
+        ZOOM_IN_COMMAND, ZOOM_OUT_COMMAND, ZOOM_WINDOW_COMMAND, dispatch_close_to_captured_target,
         dispatch_open_to_captured_target, dispatch_save_to_captured_target,
     },
     commands::keymaps::ApplicationKeymaps,
@@ -816,6 +817,7 @@ pub(crate) struct KnotWindow {
     command_palette: Option<CommandPalette<ProductCommandTarget>>,
     command_palette_subscription: Option<Subscription>,
     transient: Option<ActiveTransient>,
+    modal: Option<modal::WindowModal>,
     workspace: WorkspaceState,
     /// The key contexts set for this window, by Knot and by lifecycles.
     key_contexts: knot_model::commands::condition::KeyContexts,
@@ -877,12 +879,14 @@ struct FocusTarget {
 }
 
 /// The layer of a window that has focus: the focused pane's active
-/// surface, the command palette, the transient interaction, or an open
-/// context menu.
+/// surface, the modal over it, the command palette, the transient
+/// interaction, or an open context menu.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 enum Focus {
     #[default]
     Workbench,
+    /// The modal, which takes the workbench's focus while it is open.
+    Modal,
     Palette,
     Transient,
     /// An open context menu, which takes the keys the keymap leaves.
@@ -1042,6 +1046,7 @@ impl KnotWindow {
             command_palette: None,
             command_palette_subscription: None,
             transient: None,
+            modal: None,
             workspace: WorkspaceState::default(),
             key_contexts: Default::default(),
             file_index_leases: Vec::new(),
@@ -1395,7 +1400,7 @@ impl KnotWindow {
         };
         // A menu inside the view holds focus there, so the layer stays.
         if self.focus != Focus::Popup {
-            self.focus = Focus::Workbench;
+            self.focus = self.workbench_layer();
         }
         self.workbench.update(cx, |workbench, _| {
             workbench.focus_pane(pane);
@@ -1414,7 +1419,7 @@ impl KnotWindow {
     /// shown.
     pub(super) fn focus_empty_center(&mut self, cx: &mut Context<Self>) {
         if self.focus != Focus::Popup {
-            self.focus = Focus::Workbench;
+            self.focus = self.workbench_layer();
         }
         self.workbench
             .update(cx, |workbench, _| workbench.focus_center());
@@ -1846,9 +1851,13 @@ impl KnotWindow {
         }
     }
 
-    /// Give Knot-side focus to `focus` and have the window follow.
+    /// Give Knot-side focus to `focus` and have the window follow. The
+    /// workbench's focus lands on the modal while one is open.
     fn set_focus(&mut self, focus: Focus, cx: &mut Context<Self>) {
-        self.focus = focus;
+        self.focus = match focus {
+            Focus::Workbench | Focus::Modal => self.workbench_layer(),
+            other => other,
+        };
         self.focus_moved(cx);
         self.follow_focus(cx);
         // After the window follows, so released keys reach what took focus.
@@ -1930,6 +1939,7 @@ impl KnotWindow {
                     None => Some(self.empty_center_focus(cx)),
                 }
             }
+            Focus::Modal => self.modal_view().map(|view| view.read(cx).focus_handle(cx)),
             Focus::Palette => self
                 .command_palette
                 .as_ref()
@@ -2093,11 +2103,18 @@ impl KnotWindow {
         target
     }
 
-    /// The focused pane's active tab, with whether its view has focus.
+    /// The focused pane's active tab, with whether its view has focus, or
+    /// the modal's focused view while the modal, or a menu over it, has
+    /// focus.
     pub(crate) fn capture_command_target(
         &mut self,
         cx: &mut Context<Self>,
     ) -> ProductCommandTarget {
+        if (self.focus == Focus::Modal || self.focus == Focus::Popup)
+            && let Some(target) = self.modal_target(cx)
+        {
+            return target;
+        }
         let workbench = self.workbench.read(cx);
         let focused = matches!(self.focus, Focus::Workbench | Focus::Popup);
         let pane = workbench.focused_pane();
@@ -2130,7 +2147,7 @@ impl KnotWindow {
             focused,
             view,
             leaf: pane.and_then(|pane| workbench.focused_leaf(pane.active_tab(), cx)),
-            center: None,
+            layout: None,
             active_editor: self.active_center_editor(cx),
             resource: None,
         };
@@ -2213,7 +2230,7 @@ impl KnotWindow {
                     _ => None,
                 },
                 leaf: Some(layout.view_node(cx).focused_leaf().id),
-                center: Some(layout.downgrade()),
+                layout: Some(WindowLayout::Center(layout.downgrade())),
                 active_editor: None,
                 resource: None,
             },
@@ -2299,7 +2316,7 @@ impl KnotWindow {
                     _ => None,
                 },
                 leaf: workbench.focused_leaf(tab, cx),
-                center: None,
+                layout: None,
                 active_editor: None,
                 resource: None,
             },
@@ -2335,6 +2352,9 @@ impl KnotWindow {
     ) -> Option<ProductCommandTarget> {
         if self.shown_empty_center(cx) == Some(layout) {
             return self.empty_center_target(cx);
+        }
+        if self.modal_view() == Some(layout) {
+            return self.modal_target(cx);
         }
         let workbench = self.workbench.read(cx);
         let found = workbench
@@ -2479,7 +2499,7 @@ impl KnotWindow {
                     _ => None,
                 },
                 leaf,
-                center: None,
+                layout: None,
                 active_editor: None,
                 resource: None,
             },
@@ -2653,9 +2673,10 @@ impl KnotWindow {
             ..self.focus_target(cx)
         };
         let editor = match (restore_focus, self.focused_command_view(cx)) {
-            (Focus::Workbench, Some(super::workbench::CommandView::Editor(view))) => {
-                Some(view.read(cx).editor().clone())
-            }
+            (
+                Focus::Workbench | Focus::Modal,
+                Some(super::workbench::CommandView::Editor(view)),
+            ) => Some(view.read(cx).editor().clone()),
             _ => None,
         };
         if !self.retarget_picker_hold(focus, editor.clone(), cx) {

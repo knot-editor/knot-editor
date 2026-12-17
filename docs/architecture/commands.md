@@ -181,6 +181,19 @@ context, which ranks below `completion` and `lineAction`, and the Knot preset
 binds Tab and Shift+Tab there to `layout.focus-next` and
 `layout.focus-previous`; an unframed editor keeps Tab for editing.
 
+### Modals
+
+A window shows at most one modal (`src/app/product/modal.rs`): a layout in a
+panel over a scrim that takes the workbench's clicks. While it is open the
+window's focus layer is `Modal`, and focus meant for the workbench lands on
+it. Pickers, inputs, the palette, and menus open above it and return focus
+to it. The router resolves keys against the focused member's view kind and
+contexts, plus `modal:<id>`, and a global binding applies only to an
+`Application` command such as Quit; the menu bar disables every other
+command. Keys the keymap leaves reach the member as in any layout, and an
+Escape left unclaimed closes a dismissable modal. Commands run in the modal
+target its focused member, and `modal.close` closes the modal of its target.
+
 ### Editor popovers
 
 An editor with open popovers holds the key context `popover:<id>` for each, so

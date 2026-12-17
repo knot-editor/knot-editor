@@ -356,6 +356,12 @@ impl CommandRegistry {
         self.entries.contains_key(&(name, Participant::Editor))
     }
 
+    /// Whether `name` is a native command of the application, such as Quit,
+    /// which runs whatever surface has focus.
+    pub(crate) fn is_application_command(&self, name: &str) -> bool {
+        self.entries.contains_key(&(name, Participant::Application))
+    }
+
     pub(crate) fn dispatch(
         &self,
         participant: Participant,

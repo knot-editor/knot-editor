@@ -735,14 +735,28 @@ pub(super) fn unavailable_menu_commands(cx: &mut App) -> std::collections::BTree
     if !cx.has_global::<ApplicationProductCommands>() {
         return Default::default();
     }
-    let scope = match super::active_window(cx) {
+    let (scope, modal) = match super::active_window(cx) {
         Some(window) => window.update(cx, |window, cx| {
             let target = window.capture_command_target(cx);
-            KnotWindow::context_scope(&target, window.key_contexts().clone(), cx)
+            let scope = KnotWindow::context_scope(&target, window.key_contexts().clone(), cx);
+            (scope, window.modal_view().is_some())
         }),
         None => Default::default(),
     };
-    KnotWindow::unavailable_commands(&scope, cx)
+    let mut unavailable = KnotWindow::unavailable_commands(&scope, cx);
+    // A modal leaves the menus only the application's commands, such as Quit.
+    if modal {
+        let commands = KnotWindow::command_dispatcher(cx).read(cx).catalog();
+        let registry = crate::app::commands::declarations::registry();
+        unavailable.extend(
+            commands
+                .borrow()
+                .definitions()
+                .map(|definition| definition.name.to_string())
+                .filter(|name| !registry.is_application_command(name)),
+        );
+    }
+    unavailable
 }
 
 /// Set the menus again when which items are disabled has changed, as after a

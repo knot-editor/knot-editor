@@ -1378,3 +1378,42 @@ fn the_knot_preset_is_returned_without_the_pass_through() {
     assert_eq!(presets.get(KNOT_PRESET).unwrap().bindings, native);
     assert!(presets.select(KNOT_PRESET.into(), false).unwrap().len() > native.len());
 }
+
+#[test]
+fn limited_matching_keeps_scoped_bindings_and_only_the_accepted_global_ones() {
+    let mut registry = BindingRegistry::new();
+    let preset = BindingOwner::Preset;
+    registry
+        .set(preset, "cmd-q", None, Some(command("quit")))
+        .unwrap();
+    registry
+        .set(preset, "cmd-w", None, Some(command("close-tab")))
+        .unwrap();
+    registry
+        .set(preset, "cmd-z", Some("editor"), Some(command("undo")))
+        .unwrap();
+    registry
+        .set(
+            preset,
+            "cmd-w",
+            Some("editor"),
+            Some(command("close-editor")),
+        )
+        .unwrap();
+    let limited = |keys: &str, view: &str| {
+        registry
+            .match_typed_limited(
+                &typed(keys),
+                Some(view),
+                &[],
+                &|command| command.name.as_ref() == "quit",
+                &|_| true,
+            )
+            .exact
+            .map(|command| command.name.to_string())
+    };
+    assert_eq!(limited("cmd-q", "controls").as_deref(), Some("quit"));
+    assert_eq!(limited("cmd-w", "controls"), None);
+    assert_eq!(limited("cmd-z", "editor").as_deref(), Some("undo"));
+    assert_eq!(limited("cmd-w", "editor").as_deref(), Some("close-editor"));
+}

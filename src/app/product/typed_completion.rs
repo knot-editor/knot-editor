@@ -81,7 +81,7 @@ impl KnotWindow {
         trigger: CompletionTrigger,
         cx: &mut Context<Self>,
     ) {
-        if self.focus != Focus::Workbench {
+        if !matches!(self.focus, Focus::Workbench | Focus::Modal) {
             return;
         }
         let target = self.capture_command_target(cx);

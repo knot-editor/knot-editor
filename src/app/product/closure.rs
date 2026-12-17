@@ -104,7 +104,7 @@ impl KnotWindow {
                         focused: true,
                         view: None,
                         leaf: None,
-                        center: None,
+                        layout: None,
                         active_editor: None,
                         resource: None,
                     }),
@@ -231,7 +231,7 @@ impl KnotWindow {
             focused: true,
             view: None,
             leaf: None,
-            center: None,
+            layout: None,
             active_editor: None,
             resource: None,
         };

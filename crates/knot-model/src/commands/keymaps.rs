@@ -556,7 +556,7 @@ impl BindingRegistry {
         contexts: &[&str],
         available: &dyn Fn(&Command) -> bool,
     ) -> TypedMatch {
-        self.match_typed_with(typed, view, contexts, false, available)
+        self.match_typed_with(typed, view, contexts, &|_| true, available)
     }
 
     /// As [`Self::match_typed`], but only bindings scoped to `view` or its
@@ -568,26 +568,45 @@ impl BindingRegistry {
         contexts: &[&str],
         available: &dyn Fn(&Command) -> bool,
     ) -> TypedMatch {
-        self.match_typed_with(typed, Some(view), contexts, true, available)
+        self.match_typed_with(typed, Some(view), contexts, &|_| false, available)
+    }
+
+    /// As [`Self::match_typed`], but a global binding applies only when
+    /// `global` accepts its command.
+    pub fn match_typed_limited(
+        &self,
+        typed: &[Keystroke],
+        view: Option<&str>,
+        contexts: &[&str],
+        global: &dyn Fn(&Command) -> bool,
+        available: &dyn Fn(&Command) -> bool,
+    ) -> TypedMatch {
+        self.match_typed_with(typed, view, contexts, global, available)
     }
 
     /// The command `key` gives in `view` holding `contexts`: the winning
     /// binding's, or, when its command is not `available`, the next-ranked
-    /// binding's. An unbinding ends the search.
+    /// binding's. An unbinding ends the search. A global binding applies
+    /// only when `global` accepts its command.
     fn resolve_available(
         &self,
         key: &str,
         effective: &EffectiveKey,
         view: Option<&str>,
         contexts: &[&str],
-        scoped_only: bool,
+        global: &dyn Fn(&Command) -> bool,
         available: &dyn Fn(&Command) -> bool,
     ) -> Option<Command> {
-        let winner = if scoped_only {
-            effective.resolve_scoped(view, contexts)
-        } else {
-            effective.resolve(view, contexts)
-        };
+        let applies = |command: Option<&Command>| command.is_none_or(global);
+        let winner = effective.resolve_scoped(view, contexts).or_else(|| {
+            effective
+                .global
+                .as_ref()
+                .filter(|resolution| match resolution {
+                    BindingResolution::Command(command) => applies(Some(command)),
+                    BindingResolution::Unbound => true,
+                })
+        });
         match winner {
             Some(BindingResolution::Command(command)) if available(command) => {
                 return Some(command.clone());
@@ -598,8 +617,9 @@ impl BindingRegistry {
         let mut ranked = self
             .slots
             .iter()
-            .filter(|(slot_key, _)| {
-                slot_key.applies(key, view, contexts) && (!scoped_only || slot_key.view.is_some())
+            .filter(|(slot_key, slot)| {
+                slot_key.applies(key, view, contexts)
+                    && (slot_key.view.is_some() || applies(slot.command.as_ref()))
             })
             .collect::<Vec<_>>();
         ranked.sort_by_key(|(slot_key, slot)| {
@@ -626,7 +646,7 @@ impl BindingRegistry {
         typed: &[Keystroke],
         view: Option<&str>,
         contexts: &[&str],
-        scoped_only: bool,
+        global: &dyn Fn(&Command) -> bool,
         available: &dyn Fn(&Command) -> bool,
     ) -> TypedMatch {
         let mut result = TypedMatch::default();
@@ -642,7 +662,7 @@ impl BindingRegistry {
                 continue;
             }
             let Some(command) =
-                self.resolve_available(key, effective, view, contexts, scoped_only, available)
+                self.resolve_available(key, effective, view, contexts, global, available)
             else {
                 continue;
             };

@@ -735,6 +735,31 @@ pub(crate) async fn about(context: CommandContext, (): ()) -> Result<(), Command
         .await
 }
 
+#[command("app.copy-about", title = "Copy Knot Version", description = "Copy the Knot version and commit.", palette = false, id = COPY_ABOUT_COMMAND, participant = Workbench)]
+pub(crate) async fn copy_about(context: CommandContext, (): ()) -> Result<(), CommandOutcome> {
+    context
+        .window(|_, _, cx| {
+            copy_text(super::about::about_text(), cx);
+            Ok(())
+        })
+        .await
+}
+
+#[command("modal.close", title = "Close Modal", description = "Close the modal the command runs in.", palette = false, id = CLOSE_MODAL_COMMAND, participant = Workbench)]
+pub(crate) async fn close_modal(context: CommandContext, (): ()) -> Result<(), CommandOutcome> {
+    context
+        .window(|window, target, cx| {
+            let in_modal = matches!(
+                target.layout,
+                Some(crate::app::commands::dispatch::WindowLayout::Modal(_))
+            );
+            (in_modal && window.close_modal(cx))
+                .then_some(())
+                .ok_or(CommandOutcome::Unavailable)
+        })
+        .await
+}
+
 #[command("app.open-log", title = "Knot: Open Log", description = "Open the application log file.", id = OPEN_LOG_COMMAND, participant = Workbench)]
 pub(crate) async fn open_log(
     context: CommandContext,

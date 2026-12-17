@@ -65,17 +65,29 @@ impl KeyAvailability {
 }
 
 /// How `typed` matches the keymap where it was typed; a binding whose
-/// command is unavailable does not match.
+/// command is unavailable does not match. Under a `modal`, global bindings
+/// apply only to the application's commands, such as Quit.
 fn match_keys(
     keymaps: &knot_model::commands::keymaps::BindingRegistry,
     typed: &[Keystroke],
     view: Option<&str>,
     contexts: &[&str],
+    modal: bool,
     availability: &KeyAvailability,
 ) -> knot_model::commands::key_router::TypedMatch {
     let available = |command: &Command| availability.holds(command.name.as_ref());
     match view {
         Some(PICKER_VIEW) => keymaps.match_typed_scoped(typed, PICKER_VIEW, contexts, &available),
+        _ if modal => keymaps.match_typed_limited(
+            typed,
+            view,
+            contexts,
+            &|command| {
+                crate::app::commands::declarations::registry()
+                    .is_application_command(command.name.as_ref())
+            },
+            &available,
+        ),
         _ => keymaps.match_typed(typed, view, contexts, &available),
     }
 }
@@ -179,6 +191,13 @@ impl KnotWindow {
             && !keystroke.modifiers.modified()
             && !self.keys.router.is_pending()
             && self.dismiss_popover(true, cx)
+        {
+            return true;
+        }
+        if keystroke.key == "escape"
+            && !keystroke.modifiers.modified()
+            && !self.keys.router.is_pending()
+            && self.dismiss_modal(cx)
         {
             return true;
         }
@@ -304,7 +323,7 @@ impl KnotWindow {
     /// Type `text` into the focused surface, as committed platform input.
     pub(crate) fn type_text(&mut self, text: &str, cx: &mut Context<Self>) {
         match self.focus {
-            Focus::Workbench => match self.focused_command_view(cx) {
+            Focus::Workbench | Focus::Modal => match self.focused_command_view(cx) {
                 Some(CommandView::Editor(view)) => {
                     let editor = view.read(cx).editor().clone();
                     match editor.read(cx).focused_bar_input().cloned() {
@@ -353,7 +372,7 @@ impl KnotWindow {
     /// it ignores the key.
     fn deliver_key(&mut self, keystroke: &Keystroke, cx: &mut Context<Self>) -> bool {
         match self.focus {
-            Focus::Workbench => match self.focused_command_view(cx) {
+            Focus::Workbench | Focus::Modal => match self.focused_command_view(cx) {
                 Some(CommandView::Terminal(view)) => {
                     view.update(cx, |view, cx| view.key_down(keystroke, cx))
                 }
@@ -449,13 +468,7 @@ impl KnotWindow {
     /// previous one unless `forward`, wrapping; false when it has none to
     /// move to.
     pub(crate) fn step_layout_focus(&mut self, forward: bool, cx: &mut Context<Self>) -> bool {
-        let workbench = self.workbench.read(cx);
-        let layout = match workbench.focused_pane_id() {
-            Some(_) => workbench.focused_layout(),
-            None => self
-                .shown_empty_center(cx)
-                .and_then(|view| view.read(cx).target().shared()),
-        };
+        let layout = self.focused_layout(cx);
         if !layout.is_some_and(|layout| layout.step_focus(forward, cx)) {
             return false;
         }
@@ -475,13 +488,7 @@ impl KnotWindow {
             "down" => true,
             _ => return false,
         };
-        let workbench = self.workbench.read(cx);
-        let layout = match workbench.focused_pane_id() {
-            Some(_) => workbench.focused_layout(),
-            None => self
-                .shown_empty_center(cx)
-                .and_then(|view| view.read(cx).target().shared()),
-        };
+        let layout = self.focused_layout(cx);
         if !layout.is_some_and(|layout| layout.step_tree(forward, cx)) {
             return false;
         }
@@ -489,6 +496,21 @@ impl KnotWindow {
         self.follow_focus(cx);
         cx.notify();
         true
+    }
+
+    /// The layout holding the view with Knot-side focus: the modal's, the
+    /// focused pane's, or the empty center's.
+    fn focused_layout(&self, cx: &App) -> Option<std::rc::Rc<crate::app::view_layout::Shared>> {
+        if self.focus == Focus::Modal {
+            return self.modal_view()?.read(cx).target().shared();
+        }
+        let workbench = self.workbench.read(cx);
+        match workbench.focused_pane_id() {
+            Some(_) => workbench.focused_layout(),
+            None => self
+                .shown_empty_center(cx)
+                .and_then(|view| view.read(cx).target().shared()),
+        }
     }
 
     /// Deliver an unclaimed key without a window: to the focused surface,
@@ -510,9 +532,13 @@ impl KnotWindow {
         }
     }
 
-    /// The view of the focused pane's active tab, or, while no pane has
-    /// focus, the empty center's.
+    /// The modal's focused view while it has focus, else the view of the
+    /// focused pane's active tab, or, while no pane has focus, the empty
+    /// center's.
     pub(super) fn focused_command_view(&self, cx: &App) -> Option<CommandView> {
+        if self.focus == Focus::Modal {
+            return self.modal_view()?.read(cx).target().command_view();
+        }
         let workbench = self.workbench.read(cx);
         match workbench.focused_pane_id() {
             Some(_) => workbench.focused_command_view(),
@@ -528,7 +554,8 @@ impl KnotWindow {
         native_window: Option<&mut Window>,
         cx: &mut Context<Self>,
     ) -> bool {
-        if !matches!(self.focus, Focus::Workbench | Focus::Popup) && self.focused_picker().is_none()
+        if !matches!(self.focus, Focus::Workbench | Focus::Modal | Focus::Popup)
+            && self.focused_picker().is_none()
         {
             return false;
         }
@@ -553,8 +580,16 @@ impl KnotWindow {
         let Some(ApplicationKeymaps(keymaps)) = cx.try_global::<ApplicationKeymaps>() else {
             return false;
         };
+        let modal = self.modal.is_some();
         let actions = self.keys.router.key(keystroke.clone(), |typed| {
-            match_keys(keymaps, typed, view.as_deref(), &contexts, &availability)
+            match_keys(
+                keymaps,
+                typed,
+                view.as_deref(),
+                &contexts,
+                modal,
+                &availability,
+            )
         });
         self.keys.generation += 1;
         if self.keys.router.is_pending() {
@@ -669,6 +704,12 @@ impl KnotWindow {
                 }
             }
         }
+        // A view inside the modal also has the modal's context.
+        if let Some(WindowLayout::Modal(modal)) = &target.layout
+            && let Some(modal) = modal.upgrade()
+        {
+            contexts.push(format!("modal:{}", modal.read(cx).kind()));
+        }
         (Self::target_view_kind(target, cx), contexts)
     }
 
@@ -768,7 +809,7 @@ impl KnotWindow {
         if self.focused_picker().is_some() {
             // A picker's keys act on the picker, not on the pane behind it.
             target.tab = None;
-            target.center = None;
+            target.layout = None;
             target.view = None;
         }
         let editor = Self::target_editor(&target, cx);
@@ -878,8 +919,16 @@ impl KnotWindow {
                     );
                     let contexts = contexts.iter().map(String::as_str).collect::<Vec<_>>();
                     let keymaps = &cx.global::<ApplicationKeymaps>().0;
+                    let modal = this.modal.is_some();
                     let actions = this.keys.router.flush(|typed| {
-                        match_keys(keymaps, typed, view.as_deref(), &contexts, &availability)
+                        match_keys(
+                            keymaps,
+                            typed,
+                            view.as_deref(),
+                            &contexts,
+                            modal,
+                            &availability,
+                        )
                     });
                     this.perform_key_actions(actions.into(), native_window, cx);
                 };

@@ -42,6 +42,7 @@ pub(crate) struct LayoutView {
     view_id: String,
     instance_id: ViewId,
     window: String,
+    sizing: Sizing,
     toolbar: Vec<ToolbarButton>,
     /// The toolbar button whose command is running.
     running: Option<usize>,
@@ -54,6 +55,7 @@ impl LayoutView {
     pub(crate) fn new(
         view_id: impl Into<String>,
         window: impl Into<String>,
+        sizing: Sizing,
         cx: &mut Context<Self>,
     ) -> Self {
         cx.on_release(|this, cx| {
@@ -69,6 +71,7 @@ impl LayoutView {
                 super::tree_view::NEXT_VIEW_ID.fetch_add(1, Ordering::Relaxed),
             ),
             window: window.into(),
+            sizing,
             toolbar: Vec::new(),
             running: None,
             layout: None,
@@ -124,9 +127,9 @@ impl LayoutView {
             self.toolbar = toolbar;
         }
         let change = spec.map(|spec| match &mut self.layout {
-            Some(layout) => layout.update(spec, &self.window, Sizing::Fill, cx),
+            Some(layout) => layout.update(spec, &self.window, self.sizing, cx),
             None => {
-                let layout = Layout::new(spec, &self.window, Sizing::Fill, run, cx);
+                let layout = Layout::new(spec, &self.window, self.sizing, run, cx);
                 *self.target.0.borrow_mut() = Some(layout.shared());
                 let attached = layout.hosted_views();
                 self.layout = Some(layout);
@@ -160,6 +163,12 @@ impl LayoutView {
         self.toolbar.clear();
         cx.emit(ViewTreeChanged);
         cx.notify();
+    }
+
+    /// The height of the layout's content in window pixels; none before the
+    /// first layout.
+    pub(crate) fn natural_height(&self, cx: &App) -> Option<f32> {
+        self.layout.as_ref().map(|layout| layout.natural_height(cx))
     }
 
     #[cfg(any(test, feature = "test-support"))]

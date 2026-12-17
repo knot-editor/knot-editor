@@ -202,7 +202,14 @@ impl KnotWindow {
     /// tree and focus changes to the extension host.
     fn new_layout_view(&self, id: String, cx: &mut Context<Self>) -> ContributedView {
         let window = window_id(cx.entity_id());
-        let view = cx.new(|cx| crate::app::layout_view::LayoutView::new(id, window, cx));
+        let view = cx.new(|cx| {
+            crate::app::layout_view::LayoutView::new(
+                id,
+                window,
+                crate::app::view_layout::Sizing::Fill,
+                cx,
+            )
+        });
         let target = view.read(cx).target();
         let tree_changed = cx.subscribe(&view, |_, _, _: &ViewTreeChanged, cx| {
             crate::app::extensions::host::application_changed(cx);

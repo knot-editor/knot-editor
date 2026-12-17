@@ -525,7 +525,7 @@ pub(crate) fn close_presentation_unattended(presentation: PresentationTarget, cx
         focused: true,
         view: None,
         leaf: None,
-        center: None,
+        layout: None,
         active_editor: None,
         resource: None,
     };
@@ -673,7 +673,7 @@ pub(crate) fn command_scope(
                 focused: false,
                 view: None,
                 leaf: None,
-                center: None,
+                layout: None,
                 active_editor: None,
                 resource: None,
             },
@@ -689,7 +689,7 @@ pub(crate) fn command_scope(
         focused: true,
         view: None,
         leaf: None,
-        center: None,
+        layout: None,
         active_editor: window.read(cx).active_center_editor(cx),
         resource: None,
     };
@@ -971,7 +971,7 @@ pub(crate) fn close_presentation(
         focused: true,
         view: None,
         leaf: None,
-        center: None,
+        layout: None,
         active_editor: None,
         resource: None,
     };

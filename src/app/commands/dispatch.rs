@@ -120,6 +120,23 @@ impl TargetTab {
     }
 }
 
+/// A layout view a window shows outside its tabs.
+#[derive(Clone, PartialEq)]
+pub(crate) enum WindowLayout {
+    /// The empty center's, while no center tab is open.
+    Center(WeakEntity<crate::app::layout_view::LayoutView>),
+    /// The open modal's.
+    Modal(WeakEntity<crate::app::layout_view::LayoutView>),
+}
+
+impl WindowLayout {
+    pub(crate) fn view(&self) -> &WeakEntity<crate::app::layout_view::LayoutView> {
+        match self {
+            Self::Center(view) | Self::Modal(view) => view,
+        }
+    }
+}
+
 #[derive(Clone, PartialEq)]
 pub(crate) struct ProductCommandTarget {
     /// The session the command runs in.
@@ -136,10 +153,9 @@ pub(crate) struct ProductCommandTarget {
     /// editor is that exact view, whatever has focus later; a leaf that has
     /// left the tab's views makes the target invalid.
     pub(crate) leaf: Option<gpui::EntityId>,
-    /// The empty center's layout view, when the command was captured there
-    /// with no tab. It holds the target's views as a tab does, while the
-    /// center stays empty.
-    pub(crate) center: Option<WeakEntity<crate::app::layout_view::LayoutView>>,
+    /// The window-level layout view the command was captured in with no
+    /// tab, which holds the target's views as a tab does.
+    pub(crate) layout: Option<WindowLayout>,
     /// The editor of the center's active tab when captured, at the view
     /// that has or last had focus in it: the editor a command acts on while
     /// focus is outside the center, such as in the file tree.
@@ -241,10 +257,15 @@ impl ProductCommandTarget {
         crate::app::view_tree::ViewNode,
     )> {
         use crate::app::view_tree::ViewTree as _;
-        if let Some(center) = &self.center {
-            let layout = center.upgrade()?;
+        if let Some(window_layout) = &self.layout {
+            let layout = window_layout.view().upgrade()?;
             let workbench = self.workbench.upgrade()?;
-            if self.window(cx).is_none() || workbench.read(cx).center().is_some() {
+            self.window(cx)?;
+            // The empty center holds its views while the center stays empty;
+            // a modal's view is dropped and cleared when it closes.
+            if matches!(window_layout, WindowLayout::Center(_))
+                && workbench.read(cx).center().is_some()
+            {
                 return None;
             }
             let view = layout.read(cx).target().command_view()?;
@@ -310,7 +331,7 @@ impl ProductCommandTarget {
         if self.tab.is_some() {
             self.validate_tab(cx)?;
             self.validate_view(cx)
-        } else if self.center.is_some() {
+        } else if self.layout.is_some() {
             self.validate_view(cx)
         } else {
             self.window(cx)
