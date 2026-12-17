@@ -1251,7 +1251,6 @@ impl Render for KnotWindow {
             .as_ref()
             .map(|palette| palette.picker().clone());
         let transient = self.render_transient();
-        let modal = self.render_modal(window, cx);
         let toolbar = self.render_toolbar_row(window, cx);
         let status_bar = self.render_status_bar(cx);
         let notices = self.render_notices(toolbar.is_some(), status_bar.is_some(), cx);
@@ -1333,7 +1332,6 @@ impl Render for KnotWindow {
             )
             .children(status_bar)
             .child(self.drag_listener(cx))
-            .children(modal)
             .when_some(stripe_menu, |root, menu| root.child(menu))
             .when_some(surface_menu, |root, menu| root.child(menu))
             .when_some(list_dropdown, |root, menu| root.child(menu))

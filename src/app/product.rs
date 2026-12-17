@@ -130,6 +130,9 @@ struct OpenWindow {
     window: WeakEntity<KnotWindow>,
     workbench: WeakEntity<Workbench>,
     native_window: Option<AnyWindowHandle>,
+    /// The native dialog window of the window's modal, which belongs to the
+    /// window as its native window does.
+    modal_window: Option<AnyWindowHandle>,
     /// Whether this window was activated last, which makes it the active
     /// window while it has no native window.
     active: bool,
@@ -333,6 +336,7 @@ impl ApplicationWindows {
                 window,
                 workbench: workbench.downgrade(),
                 native_window: None,
+                modal_window: None,
                 active: false,
             }),
         }
@@ -347,6 +351,19 @@ impl ApplicationWindows {
             .find(|open| open.window.entity_id() == window)
         {
             open.native_window = Some(native_window);
+        }
+    }
+
+    /// Record the native dialog window of `window`'s modal, or that it has
+    /// none.
+    fn set_modal_window(&self, window: EntityId, modal_window: Option<AnyWindowHandle>) {
+        if let Some(open) = self
+            .0
+            .borrow_mut()
+            .iter_mut()
+            .find(|open| open.window.entity_id() == window)
+        {
+            open.modal_window = modal_window;
         }
     }
 
@@ -430,12 +447,15 @@ impl ApplicationWindows {
             .and_then(|open| open.native_window)
     }
 
-    /// The open window shown in `native_window`.
+    /// The open window shown in `native_window`, or whose modal it shows.
     fn in_native_window(&self, native_window: AnyWindowHandle) -> Option<Entity<KnotWindow>> {
         self.0
             .borrow()
             .iter()
-            .find(|open| open.native_window == Some(native_window))
+            .find(|open| {
+                open.native_window == Some(native_window)
+                    || open.modal_window == Some(native_window)
+            })
             .and_then(|open| open.window.upgrade())
     }
 
@@ -496,7 +516,19 @@ pub(crate) fn windows_by_activation(cx: &App) -> Vec<Entity<KnotWindow>> {
         .unwrap_or_default()
 }
 
-/// The window shown in `native_window`.
+/// The window whose content `native_window` shows: its root, or the window
+/// whose modal it shows.
+pub(crate) fn window_of(native_window: &Window, cx: &App) -> Option<Entity<KnotWindow>> {
+    if let Some(Some(window)) = native_window.root::<KnotWindow>() {
+        return Some(window);
+    }
+    native_window
+        .root::<modal::ModalWindow>()
+        .flatten()
+        .and_then(|modal| modal.read(cx).parent())
+}
+
+/// The window shown in `native_window`, or whose modal it shows.
 pub(crate) fn window_in(native_window: AnyWindowHandle, cx: &App) -> Option<Entity<KnotWindow>> {
     cx.try_global::<ApplicationWindows>()?
         .in_native_window(native_window)
@@ -1103,7 +1135,7 @@ impl KnotWindow {
 
     /// The modifier keys held in the native window; none without one.
     fn modifiers(&self, cx: &mut App) -> Modifiers {
-        self.native_window
+        self.input_window()
             .and_then(|native_window| {
                 native_window
                     .update(cx, |_, window, _| window.modifiers())
@@ -1122,7 +1154,14 @@ impl KnotWindow {
         buttons: Vec<PromptButton>,
         cx: &mut App,
     ) -> PromptAnswer {
-        prompt(self.native_window, level, title.into(), detail, buttons, cx)
+        prompt(
+            self.input_window(),
+            level,
+            title.into(),
+            detail,
+            buttons,
+            cx,
+        )
     }
 
     /// Orders windows by creation.
@@ -1167,6 +1206,7 @@ impl KnotWindow {
 
     /// Close the window without its native window.
     fn end(&mut self, cx: &mut Context<Self>) {
+        self.close_modal(cx);
         cx.global::<ApplicationWindows>().close(cx.entity_id());
         #[cfg(any(test, feature = "test-support"))]
         if let Some(headless) = cx.try_global::<HeadlessWindows>() {
@@ -1198,6 +1238,10 @@ impl KnotWindow {
             self.end(cx);
             return Ok(());
         };
+        // The dialog goes first, so the window closes with no sheet on it.
+        if let Some(dialog) = self.modal_window() {
+            let _ = cx.update_window(dialog, |_, window, _| window.remove_window());
+        }
         cx.update_window(native_window, |_, window, cx| {
             tab_drag::cancel_source_window(window, cx);
             window.remove_window();
@@ -1957,7 +2001,7 @@ impl KnotWindow {
     /// Have the attached native window focus what has Knot-side focus once the
     /// current update ends, so a caller may hold the window.
     fn follow_focus(&mut self, cx: &mut Context<Self>) {
-        let Some(native_window) = self.native_window else {
+        let Some(native_window) = self.input_window() else {
             // Without a native window nothing reports the focus change back.
             #[cfg(any(test, feature = "test-support"))]
             self.record_focused_tab(cx);
@@ -2593,6 +2637,10 @@ impl KnotWindow {
     }
 
     fn open_command_palette_from(&mut self, origin: ProductCommandTarget, cx: &mut Context<Self>) {
+        // Nothing opens over a modal.
+        if self.modal.is_some() {
+            return;
+        }
         let mut definitions = Self::command_dispatcher(cx)
             .read(cx)
             .definitions()
@@ -2630,8 +2678,10 @@ impl KnotWindow {
         cx.notify();
     }
 
+    /// Free unless a transient interaction is open, or a modal, which
+    /// nothing opens over.
     fn transient_slot_free(&self) -> Result<(), TransientError> {
-        if self.transient.is_some() {
+        if self.transient.is_some() || self.modal.is_some() {
             Err(TransientError::OperationInProgress)
         } else {
             Ok(())

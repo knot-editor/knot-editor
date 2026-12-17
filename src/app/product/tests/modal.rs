@@ -1,7 +1,7 @@
 use super::*;
 use crate::app::documents::DocumentId;
 use crate::app::product::Focus;
-use crate::app::product::modal::{ModalRejection, ModalSpec};
+use crate::app::product::modal::{ModalRejection, ModalSpec, ModalWindow};
 use crate::app::view_controls::ControlItem;
 use crate::app::view_layout::{Arrangement, ContentSpec, GroupSpec, LayoutSize, MemberSpec};
 use crate::app::workbench::CommandView;
@@ -22,7 +22,36 @@ fn window(
     let document = cx.update(|cx| create_untitled_document(&documents, cx));
     let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
     let (window, native_window) = product_window(document, model, cx);
+    // gpui attaches a dialog to the main window.
+    cx.update_window(native_window, |_, native_window, _| {
+        native_window.activate_window()
+    })
+    .unwrap();
     (window, native_window, documents, document)
+}
+
+/// The dialog window showing the modal.
+fn dialog(window: &Entity<KnotWindow>, cx: &TestAppContext) -> gpui::AnyWindowHandle {
+    cx.read(|cx| window.read(cx).modal_window())
+        .expect("the modal shows in a dialog")
+}
+
+/// Type `keys` in the modal's dialog.
+fn press(window: &Entity<KnotWindow>, keys: &str, cx: &mut TestAppContext) {
+    let dialog = dialog(window, cx);
+    cx.simulate_keystrokes(dialog, keys);
+    settle(cx);
+}
+
+/// Type `text` in the modal's dialog, as committed platform input.
+fn input(window: &Entity<KnotWindow>, text: &str, cx: &mut TestAppContext) {
+    let dialog = dialog(window, cx);
+    cx.simulate_input(dialog, text);
+    settle(cx);
+}
+
+fn window_open(native_window: gpui::AnyWindowHandle, cx: &TestAppContext) -> bool {
+    cx.read(|cx| cx.windows().contains(&native_window))
 }
 
 fn run(
@@ -193,22 +222,34 @@ fn open_form(
 }
 
 #[gpui::test]
-fn a_modal_s_buttons_tab_and_escape_closes_it(cx: &mut TestAppContext) {
-    let (window, _, _, _) = window(cx);
+fn a_modal_opens_in_a_dialog_whose_keys_tab_through_its_buttons(cx: &mut TestAppContext) {
+    let (window, native_window, _, _) = window(cx);
     open_dialog(&window, cx);
     assert!(modal_open(&window, cx));
     assert_eq!(focus(&window, cx), Focus::Modal);
+    let shown = dialog(&window, cx);
+    assert_ne!(shown, native_window);
+    assert!(shown.downcast::<ModalWindow>().is_some());
     cx.read(|cx| {
         let view = window.read(cx).modal_view().unwrap().read(cx);
         assert_eq!(view.control_labels(cx), ["One", "Two", "Three"]);
+        // The dialog belongs to the window, as its own native window does.
+        assert_eq!(
+            crate::app::product::window_in(shown, cx).as_ref(),
+            Some(&window)
+        );
+        assert_eq!(
+            crate::app::product::windows(cx),
+            std::slice::from_ref(&window)
+        );
     });
     assert_eq!(focused(&window, cx), "Cancel");
 
-    press_keys(&window, "tab", cx);
+    press(&window, "tab", cx);
     assert_eq!(focused(&window, cx), "OK");
-    press_keys(&window, "tab", cx);
+    press(&window, "tab", cx);
     assert_eq!(focused(&window, cx), "Cancel");
-    press_keys(&window, "shift-tab", cx);
+    press(&window, "shift-tab", cx);
     assert_eq!(focused(&window, cx), "OK");
 
     // A window shows one modal.
@@ -216,29 +257,35 @@ fn a_modal_s_buttons_tab_and_escape_closes_it(cx: &mut TestAppContext) {
     let second = window.update(cx, |window, cx| window.open_modal(form(&buffer, true), cx));
     assert_eq!(second, Err(ModalRejection::Open));
 
-    press_keys(&window, "escape", cx);
+    press(&window, "escape", cx);
     assert!(!modal_open(&window, cx));
+    assert!(!window_open(shown, cx));
     assert_eq!(focus(&window, cx), Focus::Workbench);
 }
 
 #[gpui::test]
-fn a_modal_without_a_height_takes_its_rows_of_controls_height(cx: &mut TestAppContext) {
-    let (window, native_window, _, _) = window(cx);
+fn a_dialog_without_a_height_takes_its_content_s_height(cx: &mut TestAppContext) {
+    let (window, _, _, _) = window(cx);
     open_dialog(&window, cx);
+    let shown = dialog(&window, cx);
     cx.refresh().unwrap();
-    let mut visual = gpui::VisualTestContext::from_window(native_window, cx);
-    let panel = visual.debug_bounds("modal").unwrap();
-    let header = crate::app::design_system::toolbar::HEIGHT;
-    // The header, three labels, and the buttons.
-    assert!(
-        f32::from(panel.size.height) > 3. * header,
-        "{:?}",
-        panel.size
+    settle(cx);
+    let mut visual = gpui::VisualTestContext::from_window(shown, cx);
+    let layout = visual.debug_bounds("modal-layout").unwrap();
+    let size = cx
+        .update_window(shown, |_, window, _| window.bounds().size)
+        .unwrap();
+    let header = gpui::px(crate::app::design_system::toolbar::HEIGHT);
+    assert_eq!(
+        size,
+        gpui::size(gpui::px(360.), header + layout.size.height)
     );
+    // The header, three labels, and the buttons.
+    assert!(size.height > header * 3., "{size:?}");
 }
 
 #[gpui::test]
-fn the_close_button_runs_modal_close_which_needs_a_modal(cx: &mut TestAppContext) {
+fn a_button_running_modal_close_closes_the_dialog(cx: &mut TestAppContext) {
     let (window, native_window, _, _) = window(cx);
     let close = super::super::commands::CLOSE_MODAL_COMMAND;
     assert_eq!(
@@ -246,7 +293,19 @@ fn the_close_button_runs_modal_close_which_needs_a_modal(cx: &mut TestAppContext
         CommandOutcome::Unavailable
     );
     open_dialog(&window, cx);
-    press_keys(&window, "tab enter", cx);
+    let shown = dialog(&window, cx);
+    press(&window, "tab enter", cx);
+    assert!(!modal_open(&window, cx));
+    assert!(!window_open(shown, cx));
+    assert_eq!(focus(&window, cx), Focus::Workbench);
+}
+
+#[gpui::test]
+fn the_dialog_s_close_button_closes_the_modal(cx: &mut TestAppContext) {
+    let (window, _, _, _) = window(cx);
+    open_dialog(&window, cx);
+    let shown = dialog(&window, cx);
+    assert!(gpui::VisualTestContext::from_window(shown, cx).simulate_close());
     settle(cx);
     assert!(!modal_open(&window, cx));
     assert_eq!(focus(&window, cx), Focus::Workbench);
@@ -267,16 +326,16 @@ fn the_workbench_behind_a_modal_takes_no_keys_or_bindings_but_quit_runs(cx: &mut
     });
     open_dialog(&window, cx);
 
-    type_text(&window, "x", cx);
-    press_keys(&window, "secondary-w", cx);
+    input(&window, "x", cx);
+    press(&window, "x secondary-w", cx);
     cx.read(|cx| {
         assert_eq!(model.read(cx).text(), "dirty");
         assert_eq!(window.read(cx).workbench.read(cx).tab_snapshots().len(), 1);
     });
     assert!(modal_open(&window, cx));
 
-    // Quit asks about the dirty document, behind the modal.
-    press_keys(&window, "secondary-q", cx);
+    // Quit asks about the dirty document, over the modal.
+    press(&window, "secondary-q", cx);
     assert!(cx.has_pending_prompt());
     cx.simulate_prompt_answer("Cancel");
     settle(cx);
@@ -284,27 +343,27 @@ fn the_workbench_behind_a_modal_takes_no_keys_or_bindings_but_quit_runs(cx: &mut
 }
 
 #[gpui::test]
-fn the_edit_keys_reach_the_modal_s_editor_and_not_the_workbench(cx: &mut TestAppContext) {
+fn keys_and_text_typed_in_the_dialog_reach_the_modal_s_editor(cx: &mut TestAppContext) {
     let (window, _, documents, document) = window(cx);
     let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
     let buffer = open_form(&window, true, cx);
-    type_text(&window, "typed", cx);
-    press_keys(&window, "secondary-a secondary-c", cx);
-    settle(cx);
+    input(&window, "typed", cx);
+    assert_eq!(cx.read(|cx| buffer.read(cx).text()), "typed");
+    press(&window, "secondary-a secondary-c", cx);
     assert_eq!(
         cx.read(|cx| cx.read_from_clipboard().and_then(|item| item.text())),
         Some("typed".to_owned())
     );
-    press_keys(&window, "secondary-x", cx);
-    settle(cx);
+    press(&window, "secondary-x", cx);
     assert_eq!(cx.read(|cx| buffer.read(cx).text()), "");
-    press_keys(&window, "secondary-v secondary-v", cx);
-    settle(cx);
+    press(&window, "secondary-v secondary-v", cx);
     assert_eq!(cx.read(|cx| buffer.read(cx).text()), "typedtyped");
-    press_keys(&window, "secondary-z", cx);
-    settle(cx);
+    press(&window, "secondary-z", cx);
     assert_eq!(cx.read(|cx| buffer.read(cx).text()), "typed");
     assert_eq!(cx.read(|cx| model.read(cx).text()), "");
+    // Tab leaves the framed editor for the button.
+    press(&window, "tab", cx);
+    assert_eq!(focused(&window, cx), "OK");
     assert!(modal_open(&window, cx));
 }
 
@@ -343,16 +402,14 @@ fn escape_reaches_a_binding_in_the_modal_context_before_it_closes_the_modal(
         _ => panic!("the modal's editor is not the target"),
     });
 
-    type_text(&window, "typed", cx);
-    assert_eq!(cx.read(|cx| buffer.read(cx).text()), "typed");
-    press_keys(&window, "escape", cx);
+    press(&window, "escape", cx);
     wait_for_api_condition(cx, |cx| editor.read(cx).key_contexts() == ["escaped"]);
     assert!(modal_open(&window, cx));
 
     // On the button no binding claims Escape, so it closes the modal.
-    press_keys(&window, "tab", cx);
+    press(&window, "tab", cx);
     assert_eq!(focused(&window, cx), "OK");
-    press_keys(&window, "escape", cx);
+    press(&window, "escape", cx);
     assert!(!modal_open(&window, cx));
     host.update(cx, |host, cx| host.unload(key, cx).unwrap());
 }
@@ -361,16 +418,15 @@ fn escape_reaches_a_binding_in_the_modal_context_before_it_closes_the_modal(
 fn escape_leaves_a_modal_that_is_not_dismissable_open(cx: &mut TestAppContext) {
     let (window, _, _, _) = window(cx);
     open_form(&window, false, cx);
-    press_keys(&window, "tab escape", cx);
+    press(&window, "tab escape", cx);
     assert!(modal_open(&window, cx));
     assert_eq!(focus(&window, cx), Focus::Modal);
 }
 
 #[gpui::test]
-fn a_picker_over_the_modal_returns_focus_to_it(cx: &mut TestAppContext) {
+fn no_picker_opens_over_a_modal(cx: &mut TestAppContext) {
     let (window, _, _, _) = window(cx);
     open_dialog(&window, cx);
-    press_keys(&window, "tab", cx);
     let item = knot_protocol::PickerItem {
         tabs: Vec::new(),
         section: None,
@@ -386,24 +442,38 @@ fn a_picker_over_the_modal_returns_focus_to_it(cx: &mut TestAppContext) {
         detail: None,
         hint: None,
     };
-    window
-        .update(cx, |window, cx| {
-            window.begin_owned_picker(None, "Pick".into(), vec![item], None, cx)
-        })
-        .unwrap();
-    settle(cx);
-    assert_eq!(focus(&window, cx), Focus::Transient);
-
-    press_keys(&window, "escape", cx);
+    let picker = window.update(cx, |window, cx| {
+        window.begin_owned_picker(None, "Pick".into(), vec![item], None, cx)
+    });
+    assert!(matches!(
+        picker,
+        Err(crate::app::product::TransientError::OperationInProgress)
+    ));
     assert_eq!(focus(&window, cx), Focus::Modal);
-    assert!(modal_open(&window, cx));
-    assert_eq!(focused(&window, cx), "OK");
 }
 
 #[gpui::test]
-fn the_window_closes_with_a_modal_open(cx: &mut TestAppContext) {
+fn only_the_main_window_opens_a_modal(cx: &mut TestAppContext) {
+    let (window, native_window, documents, _) = window(cx);
+    let document = cx.update(|cx| create_untitled_document(&documents, cx));
+    let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
+    let (other, _) = product_window(document, model, cx);
+    cx.update_window(native_window, |_, native_window, _| {
+        native_window.activate_window()
+    })
+    .unwrap();
+    let buffer = cx.new(|_| Buffer::new(BufferModel::from_text("")));
+    let opened = other.update(cx, |other, cx| other.open_modal(form(&buffer, true), cx));
+    assert_eq!(opened, Err(ModalRejection::NotMain));
+    open_form(&window, true, cx);
+    assert!(modal_open(&window, cx));
+}
+
+#[gpui::test]
+fn closing_the_window_closes_its_modal(cx: &mut TestAppContext) {
     let (window, native_window, _, _) = window(cx);
     open_form(&window, true, cx);
+    let shown = dialog(&window, cx);
     let weak = window.downgrade();
     drop(window);
     cx.update_window(native_window, |_, native_window, _| {
@@ -411,6 +481,66 @@ fn the_window_closes_with_a_modal_open(cx: &mut TestAppContext) {
     })
     .unwrap();
     settle(cx);
-    assert!(!cx.read(|cx| cx.windows().contains(&native_window)));
+    assert!(!window_open(native_window, cx));
+    assert!(!window_open(shown, cx));
     assert!(weak.upgrade().is_none());
+}
+
+#[gpui::test]
+fn a_dropdown_in_the_modal_opens_in_its_dialog(cx: &mut TestAppContext) {
+    let (window, native_window, _, _) = window(cx);
+    let dropdown = serde_json::from_value::<ControlItem>(serde_json::json!({
+        "type": "dropdown", "label": "Pick", "icon": "file", "focused": true,
+        "command": super::super::commands::CLOSE_MODAL_COMMAND,
+        "options": [{ "id": "a", "label": "A" }, { "id": "b", "label": "B" }],
+    }))
+    .unwrap();
+    let spec = ModalSpec {
+        id: "pick".to_owned(),
+        title: "Pick".to_owned(),
+        toolbar: Vec::new(),
+        layout: GroupSpec {
+            arrangement: Arrangement::Column,
+            max_width: None,
+            continuous: false,
+            dividers: false,
+            members: vec![member(
+                false,
+                ContentSpec::Controls {
+                    items: vec![dropdown],
+                    align: Default::default(),
+                },
+            )],
+        },
+        width: None,
+        height: None,
+        dismissable: true,
+    };
+    window
+        .update(cx, |window, cx| window.open_modal(spec, cx))
+        .unwrap();
+    settle(cx);
+    let shown = dialog(&window, cx);
+
+    press(&window, "down", cx);
+    settle(cx);
+    assert_eq!(focus(&window, cx), Focus::Popup);
+    cx.refresh().unwrap();
+    settle(cx);
+    let list = "breadcrumb-dropdown-0";
+    assert!(
+        gpui::VisualTestContext::from_window(shown, cx)
+            .debug_bounds(list)
+            .is_some()
+    );
+    assert!(
+        gpui::VisualTestContext::from_window(native_window, cx)
+            .debug_bounds(list)
+            .is_none()
+    );
+
+    // Escape closes the list and leaves the modal open.
+    press(&window, "escape", cx);
+    assert_eq!(focus(&window, cx), Focus::Modal);
+    assert!(modal_open(&window, cx));
 }

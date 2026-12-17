@@ -97,7 +97,7 @@ impl KnotWindow {
 
 /// Offer the text just typed into an editor of a window to that window.
 fn observe_typed_text(editor: &Entity<Editor>, text: &str, window: &mut Window, cx: &mut App) {
-    if let Some(Some(window)) = window.root::<KnotWindow>() {
+    if let Some(window) = super::window_of(window, cx) {
         window.update(cx, |window, cx| window.typed_completion(editor, text, cx));
     }
 }

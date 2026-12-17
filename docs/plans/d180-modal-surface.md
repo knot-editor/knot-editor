@@ -110,7 +110,12 @@ workbench window activated last. Editing commands reach only a row of
 controls; an editor member gets them in checkpoint 5. Until checkpoint 4 no
 native surface opens a modal, so `modal.rs` expects dead code outside tests.
 
-### 3. Modals in native dialog windows
+### 3. Modals in native dialog windows 🚧
+
+Scope decisions: a picker or input requested over a modal rejects
+`OperationInProgress` and the palette does not open; a controls dropdown in
+a modal opens in its dialog. Without `width`, the dialog keeps the panel
+width; only its height follows the content.
 
 Deliverables:
 - The modal from the first checkpoint 2 renders in a `WindowKind::Dialog`

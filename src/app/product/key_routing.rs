@@ -164,7 +164,7 @@ pub(in crate::app) fn intercept_keys(cx: &mut App) {
             }
             return;
         }
-        let Some(Some(window)) = native_window.root::<KnotWindow>() else {
+        let Some(window) = super::window_of(native_window, cx) else {
             return;
         };
         // An unhandled key propagates to the window's text input.
@@ -433,7 +433,7 @@ impl KnotWindow {
                     if self.tab_in_layout(keystroke, cx) {
                         return true;
                     }
-                    let Some(handle) = self.native_window else {
+                    let Some(handle) = self.input_window() else {
                         return false;
                     };
                     view.update(cx, |view, cx| view.key_down(keystroke, handle, cx))

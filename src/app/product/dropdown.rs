@@ -63,6 +63,9 @@ type ChooseFn = dyn Fn(String, &mut App);
 pub(super) struct ListDropdown {
     pub(super) list: PopupStack,
     source: DropdownSource,
+    /// The native window it shows in: the window's own, or its modal's
+    /// dialog.
+    window: AnyWindowHandle,
     focus: FocusHandle,
     /// One entry per list of `list`, kept in step by [`Self::sync_layout`].
     pub(super) layout: Rc<RefCell<Vec<LevelLayout>>>,
@@ -212,6 +215,7 @@ impl KnotWindow {
         let dropdown = ListDropdown {
             list,
             source,
+            window: native_window.window_handle(),
             focus,
             layout: Rc::default(),
             _blur: blur,
@@ -555,7 +559,10 @@ impl KnotWindow {
         window: &Window,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
-        let dropdown = self.list_dropdown.as_ref()?;
+        let dropdown = self
+            .list_dropdown
+            .as_ref()
+            .filter(|dropdown| dropdown.window == window.window_handle())?;
         let layout = dropdown.layout.borrow().clone();
         let viewport = window.viewport_size();
         let zoom = crate::app::zoom::factor(cx);

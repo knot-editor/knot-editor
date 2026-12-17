@@ -35,7 +35,7 @@ use knot_webview::{Assets, Cover, Edit, Frame, Key, Origin, Page, PageEvent, Pai
 use super::commands::declarations::{CommandContext, command};
 use super::commands::dispatch::ProductCommandTarget;
 use super::convert::ThemePaint as _;
-use super::product::{ApplicationFileSystems, KnotWindow};
+use super::product::ApplicationFileSystems;
 use super::theme::{self, chrome, color};
 use super::workbench::CommandView;
 use super::zoom;
@@ -297,7 +297,7 @@ impl WebView {
             key_app
                 .clone()
                 .update_window(handle, |_, window, cx| {
-                    let Some(Some(root)) = window.root::<KnotWindow>() else {
+                    let Some(root) = crate::app::product::window_of(window, cx) else {
                         return false;
                     };
                     root.update(cx, |root, cx| root.web_key_down(key, window, cx))

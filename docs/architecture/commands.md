@@ -184,10 +184,14 @@ binds Tab and Shift+Tab there to `layout.focus-next` and
 ### Modals
 
 A window shows at most one modal (`src/app/product/modal.rs`): a layout in a
-panel over a scrim that takes the workbench's clicks. While it is open the
-window's focus layer is `Modal`, and focus meant for the workbench lands on
-it. Pickers, inputs, the palette, and menus open above it and return focus
-to it. The router resolves keys against the focused member's view kind and
+gpui `WindowKind::Dialog` window, a sheet on macOS, which the OS ties to the
+window and which blocks it. gpui attaches a dialog to the main window, so
+only the main window opens a modal. The dialog belongs to the window as its
+native window does: it hands the window its keys, text, menu commands, and
+clicks, and closes with the window or through its close button. While it is
+open the window's focus layer is `Modal`, focus meant for the workbench
+lands on it, and a controls dropdown opens in the dialog. No picker, input,
+or palette opens over it. The router resolves keys against the focused member's view kind and
 contexts, plus `modal:<id>`, and a global binding applies only to an
 `Application` command such as Quit or to an editing command (Undo, Redo,
 Cut, Copy, Paste, Select All), which the focused member takes; the menu bar

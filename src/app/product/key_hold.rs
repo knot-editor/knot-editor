@@ -310,7 +310,7 @@ fn route_typed_text(
     window: &mut Window,
     cx: &mut App,
 ) -> bool {
-    let Some(Some(window)) = window.root::<KnotWindow>() else {
+    let Some(window) = super::window_of(window, cx) else {
         return false;
     };
     window.update(cx, |window, cx| window.take_typed_text(editor, text, cx))
@@ -362,7 +362,7 @@ fn replay(
         return;
     };
     match input {
-        HeldInput::Key(keystroke) => match window.read(cx).native_window {
+        HeldInput::Key(keystroke) => match window.read(cx).input_window() {
             Some(window) => {
                 let _ = window.update(cx, |_, native_window, cx| {
                     native_window.dispatch_keystroke(keystroke_to_gpui(&keystroke), cx)
