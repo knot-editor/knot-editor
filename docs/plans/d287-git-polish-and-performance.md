@@ -86,9 +86,8 @@ and does not push. Approving the commits before the push is D293. See
 ### 5. ✅ Count forks from the logs
 
 Done: under `vcs.debug`, `@knot/git` traces each `git` fork with its duration
-and a tally per burst. Counts are in
-[git-forks](../reports/git-forks.md); they come from a small repository, and
-the work repository and `baseline` forks were not measured.
+and a tally per burst. Counts came from a small repository; the work
+repository and `baseline` forks were not measured.
 
 ### 6. ✅ The ref from the status fork
 
