@@ -495,8 +495,9 @@ not register.
   shows no whitespace marks, and opens from its stripe button, the Changes
   toolbar (`vcs.toggleOutput`, which also hides it), or `vcs.showOutput`. Git logs
   its actions through `gitLogged`. With the `vcs.debug` setting on, `vcs.trace`
-  lines (timestamped watch batches, `changed` calls, and status and ref
-  landings) join the log.
+  lines (timestamped watch batches, `changed` calls, status and ref
+  landings, each `git` fork with its arguments and duration, and a tally of the
+  forks of each burst) join the log.
 - **Ref** is the branch name, or the short commit ID when HEAD is detached; an
   unborn branch keeps its name.
 

@@ -76,7 +76,7 @@ runs, and the notice names the commit count; with nothing outgoing it says so
 and does not push. Approving the commits before the push is D293. See
 [version control](../architecture/version-control.md).
 
-### 5. Count forks from the logs
+### 5. 🚧 Count forks from the logs
 
 Log every `git` fork (arguments, duration, cwd) from `git()` and `gitWhile()`
 in `extensions/@knot/git/src/git.ts` to the output under the debug setting,

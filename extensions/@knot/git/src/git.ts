@@ -3,6 +3,8 @@
 // variables that would point Git at another repository than the directory.
 // Commands that may reach a remote add GIT_TERMINAL_PROMPT=0, so a missing
 // credential fails instead of waiting for a terminal that is not there.
+// Each fork is traced with its duration, and a tally of them follows each
+// burst, under the `vcs.debug` setting.
 // Paths are literal pathspecs unless the caller sets GIT_LITERAL_PATHSPECS=0,
 // which `git stash -u` needs to clean the untracked files it saved.
 import { processes } from "knot";
@@ -21,6 +23,7 @@ export async function git(
   stdin?: string,
   env: Readonly<Record<string, string>> = {},
 ): Promise<Output | null> {
+  const started = Date.now();
   try {
     const { exitCode, stdout, stderr } = await processes.run({
       command: "git",
@@ -29,11 +32,42 @@ export async function git(
       ...(stdin === undefined ? {} : { stdin }),
       env: { GIT_OPTIONAL_LOCKS: "0", GIT_DIR: null, GIT_WORK_TREE: null, GIT_INDEX_FILE: null, ...env },
     });
+    recordFork(cwd, args, started);
     return { exitCode, stdout, stderr };
   } catch (error) {
     if ((error as { code?: string }).code === "WorkingDirectoryNotFound") return null;
     throw error;
   }
+}
+
+const QUIET_MS = 1000;
+const bursts = new Map<string, { counts: Map<string, number>; timer: ReturnType<typeof setTimeout> }>();
+
+const subcommand = (args: readonly string[]) => args.find((arg) => !arg.startsWith("-")) ?? "git";
+
+/** Sends a debug line about `cwd`; the Version Control output drops it unless `vcs.debug` is on. */
+async function trace(cwd: string, message: string) {
+  await (await vcs.client()).trace({ backend: "git", repository: cwd, message }).catch(() => {});
+}
+
+/**
+ * Traces one fork (arguments and duration) and adds it to the tally of its
+ * directory, which is traced once no `git` has run there for a second: the
+ * forks of one action, such as a refresh, land together.
+ */
+export function recordFork(cwd: string, args: readonly string[], started: number) {
+  void trace(cwd, `fork git ${args.map(quoted).join(" ")} (${Math.round(Date.now() - started)} ms)`);
+  const burst = bursts.get(cwd) ?? { counts: new Map(), timer: undefined as never };
+  clearTimeout(burst.timer);
+  const name = subcommand(args);
+  burst.counts.set(name, (burst.counts.get(name) ?? 0) + 1);
+  burst.timer = setTimeout(() => {
+    bursts.delete(cwd);
+    const total = [...burst.counts.values()].reduce((sum, count) => sum + count, 0);
+    const detail = [...burst.counts].map(([command, count]) => `${command}×${count}`).join(" ");
+    void trace(cwd, `${total} git forks: ${detail}`);
+  }, QUIET_MS);
+  bursts.set(cwd, burst);
 }
 
 export function isMissingProgram(error: unknown): boolean {
@@ -50,6 +84,7 @@ export async function gitWhile(
   args: readonly string[],
   enough: (stdout: string) => boolean,
 ): Promise<Output | null> {
+  const started = Date.now();
   const child = await processes.spawn({
     command: "git",
     args: ["--literal-pathspecs", ...args],
@@ -67,6 +102,7 @@ export async function gitWhile(
     }
   });
   const [{ exitCode }] = await Promise.all([child.exited, child.stdoutEnded]);
+  recordFork(cwd, args, started);
   return killed ? null : { exitCode, stdout, stderr: "" };
 }
 
