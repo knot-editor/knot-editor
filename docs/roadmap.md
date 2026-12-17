@@ -28,6 +28,7 @@ point.
 
 ## Next up
 
+- D180 — Modal surface for informational views.
 - D124 — Workspace trust. 🚧
 - D292 — Native workspace file tree. 🚧
 - D287 — Git polish and performance. 🚧
@@ -334,6 +335,9 @@ hold the analyses that support some items.
     must learn to dismiss it. Do it when a second informational view is needed
     (a changelog or a "what's new" panel), or the picker About proves
     confusing: add the modal surface, adjust abort, and move About onto it.
+    The workspace trust prompt (D124) needs it too, with buttons and a
+    checkbox ("also trust the parent folder"), since a native alert cannot
+    make that scope clear.
 
 - **D273 — Web views on Wayland**
   - Depends on: none
