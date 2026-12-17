@@ -315,6 +315,20 @@ impl<I: Clone> Cover<I> {
     }
 }
 
+/// A picture of a page, encoded as its engine takes it.
+#[derive(Debug)]
+pub struct Snapshot {
+    pub bytes: Vec<u8>,
+    pub format: SnapshotFormat,
+}
+
+/// The encoding of a [`Snapshot`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SnapshotFormat {
+    Tiff,
+    Png,
+}
+
 /// Why a page could not be created.
 #[derive(Debug)]
 pub enum Error {
@@ -450,10 +464,10 @@ impl Page {
         }
     }
 
-    /// Take a picture of the visible page; `done` receives it as TIFF data on
-    /// the main thread, from inside the engine's callback, or none when the
-    /// engine cannot take one.
-    pub fn snapshot(&self, done: impl FnOnce(Option<Vec<u8>>) + 'static) {
+    /// Take a picture of the visible page; `done` receives it on the main
+    /// thread, from inside the engine's callback, or none when the engine
+    /// cannot take one.
+    pub fn snapshot(&self, done: impl FnOnce(Option<Snapshot>) + 'static) {
         #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
         self.inner.snapshot(done);
         #[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]

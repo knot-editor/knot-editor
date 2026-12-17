@@ -505,8 +505,8 @@ over it, so each element drawn over the workbench (pickers, menus, dropdowns,
 completion, notices, tooltips, and tab drags with their drop previews) reports
 its bounds as it prepaints. A page decides as it paints, after every element
 has prepainted: one an overlay covers takes a snapshot while it still shows,
-then hides and paints the snapshot until no overlay covers it. Only macOS takes
-snapshots; elsewhere a covered page hides. Messages to the page wait
+then hides and paints the snapshot until no overlay covers it. macOS and
+Windows take snapshots; on X11 a covered page hides. Messages to the page wait
 until its bridge reports ready after each load. Focus on the leaf gives the
 page the keyboard, focus leaving it gives the keyboard back, and a click in the
 page focuses the leaf; [keymaps](commands.md#keymaps) covers its keys. Without

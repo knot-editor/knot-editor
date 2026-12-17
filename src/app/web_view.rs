@@ -89,7 +89,8 @@ pub(crate) struct WebView {
 
 /// A native page in one window.
 struct Native {
-    page: Page,
+    /// Shared so a capture can start outside the frame.
+    page: Rc<Page>,
     window: AnyWindowHandle,
     /// Whether the current document's bridge is ready for messages.
     ready: bool,
@@ -346,7 +347,7 @@ impl WebView {
                         .ok();
                 });
                 self.native = Some(Native {
-                    page,
+                    page: Rc::new(page),
                     window: handle,
                     ready: false,
                     painted: false,
@@ -424,14 +425,20 @@ impl WebView {
             Paint::Live => native.page.show(frame, scale),
             Paint::Snapshot => {
                 native.page.show(frame, scale);
-                let this = cx.weak_entity();
-                let app = cx.to_async();
-                native.page.snapshot(move |tiff| {
-                    app.spawn(async move |cx| {
-                        this.update(cx, |view, cx| view.snapshot_arrived(tiff, cx))
-                    })
-                    .detach();
-                });
+                // Windows delivers window messages, gpui's included, while a
+                // capture starts; started after the frame, they find the app
+                // free.
+                let page = native.page.clone();
+                cx.spawn(async move |this, cx| {
+                    let app = cx.clone();
+                    page.snapshot(move |snapshot| {
+                        app.spawn(async move |cx| {
+                            this.update(cx, |view, cx| view.snapshot_arrived(snapshot, cx))
+                        })
+                        .detach();
+                    });
+                })
+                .detach();
             }
             Paint::Covered(image) => {
                 native.page.show(None, scale);
@@ -460,9 +467,17 @@ impl WebView {
         }
     }
 
-    fn snapshot_arrived(&mut self, tiff: Option<Vec<u8>>, cx: &mut Context<Self>) {
-        let image = tiff.and_then(|tiff| {
-            Image::from_bytes(ImageFormat::Tiff, tiff)
+    fn snapshot_arrived(
+        &mut self,
+        snapshot: Option<knot_webview::Snapshot>,
+        cx: &mut Context<Self>,
+    ) {
+        let image = snapshot.and_then(|snapshot| {
+            let format = match snapshot.format {
+                knot_webview::SnapshotFormat::Tiff => ImageFormat::Tiff,
+                knot_webview::SnapshotFormat::Png => ImageFormat::Png,
+            };
+            Image::from_bytes(format, snapshot.bytes)
                 .to_image_data(cx.svg_renderer())
                 .ok()
         });

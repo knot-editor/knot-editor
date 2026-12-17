@@ -15,7 +15,9 @@ use raw_window_handle::HasWindowHandle;
 use wry::WebViewExtMacOS as _;
 use wry::dpi::{LogicalPosition, LogicalSize};
 
-use crate::{Assets, BRIDGE, Edit, Error, Frame, Key, Origin, PageEvent, page_event};
+#[cfg(not(target_os = "linux"))]
+use crate::SnapshotFormat;
+use crate::{Assets, BRIDGE, Edit, Error, Frame, Key, Origin, PageEvent, Snapshot, page_event};
 
 #[cfg(target_os = "linux")]
 pub(crate) use linux::pump;
@@ -300,6 +302,34 @@ mod monitor {
     }
 }
 
+/// The whole content of `stream`, read from its start.
+#[cfg(target_os = "windows")]
+fn read_stream(stream: &windows::Win32::System::Com::IStream) -> Option<Vec<u8>> {
+    use windows::Win32::System::Com::STREAM_SEEK_SET;
+
+    // SAFETY: the stream is a live COM object and the buffer outlives each read.
+    unsafe {
+        stream.Seek(0, STREAM_SEEK_SET, None).ok()?;
+        let mut bytes = Vec::new();
+        let mut chunk = [0u8; 64 * 1024];
+        loop {
+            let mut read = 0;
+            stream
+                .Read(
+                    chunk.as_mut_ptr().cast(),
+                    chunk.len() as u32,
+                    Some(&mut read),
+                )
+                .ok()
+                .ok()?;
+            if read == 0 {
+                return Some(bytes);
+            }
+            bytes.extend_from_slice(&chunk[..read as usize]);
+        }
+    }
+}
+
 type Response = wry::http::Response<Cow<'static, [u8]>>;
 
 /// Answer a request over the page's scheme: the document with its policy, or
@@ -486,7 +516,7 @@ impl Page {
     pub(crate) fn replay(&self, _: &Key) {}
 
     #[cfg(target_os = "macos")]
-    pub(crate) fn snapshot(&self, done: impl FnOnce(Option<Vec<u8>>) + 'static) {
+    pub(crate) fn snapshot(&self, done: impl FnOnce(Option<Snapshot>) + 'static) {
         use std::cell::RefCell;
 
         use block2::RcBlock;
@@ -498,7 +528,10 @@ impl Page {
             // SAFETY: WebKit hands a valid image or null.
             let tiff = unsafe { image.as_ref() }
                 .and_then(|image| image.TIFFRepresentation())
-                .map(|data| data.to_vec());
+                .map(|data| Snapshot {
+                    bytes: data.to_vec(),
+                    format: SnapshotFormat::Tiff,
+                });
             if let Some(done) = done.borrow_mut().take() {
                 done(tiff);
             }
@@ -511,9 +544,50 @@ impl Page {
         }
     }
 
-    /// Windows and X11 pages take no snapshots yet.
-    #[cfg(not(target_os = "macos"))]
-    pub(crate) fn snapshot(&self, done: impl FnOnce(Option<Vec<u8>>) + 'static) {
+    #[cfg(target_os = "windows")]
+    pub(crate) fn snapshot(&self, done: impl FnOnce(Option<Snapshot>) + 'static) {
+        use webview2_com::CapturePreviewCompletedHandler;
+        use webview2_com::Microsoft::Web::WebView2::Win32::COREWEBVIEW2_CAPTURE_PREVIEW_IMAGE_FORMAT_PNG;
+        use windows::Win32::UI::Shell::SHCreateMemStream;
+        use wry::WebViewExtWindows as _;
+
+        let Some(stream) = (unsafe { SHCreateMemStream(None) }) else {
+            done(None);
+            return;
+        };
+        let done = std::cell::RefCell::new(Some(done));
+        let finish = move |png: Option<Vec<u8>>| {
+            if let Some(done) = done.borrow_mut().take() {
+                done(png.map(|bytes| Snapshot {
+                    bytes,
+                    format: SnapshotFormat::Png,
+                }));
+            }
+        };
+        let finish = Rc::new(finish);
+        let finished = finish.clone();
+        let captured = stream.clone();
+        let handler = CapturePreviewCompletedHandler::create(Box::new(move |result| {
+            finished(result.ok().and_then(|()| read_stream(&captured)));
+            Ok(())
+        }));
+        // SAFETY: the page and the stream outlive the call, and WebView2 calls
+        // the handler on this thread.
+        let started = unsafe {
+            self.view.webview().CapturePreview(
+                COREWEBVIEW2_CAPTURE_PREVIEW_IMAGE_FORMAT_PNG,
+                &stream,
+                &handler,
+            )
+        };
+        if started.is_err() {
+            finish(None);
+        }
+    }
+
+    /// X11 pages take no snapshots yet.
+    #[cfg(target_os = "linux")]
+    pub(crate) fn snapshot(&self, done: impl FnOnce(Option<Snapshot>) + 'static) {
         done(None);
     }
 
@@ -634,5 +708,17 @@ mod tests {
         assert_eq!(asset.status(), 200);
         assert_eq!(asset.headers()["content-type"], "text/javascript");
         assert_eq!(asset.body().as_ref(), b"1");
+    }
+
+    #[cfg(target_os = "windows")]
+    #[test]
+    fn a_stream_is_read_whole_from_its_start() {
+        use windows::Win32::System::Com::STREAM_SEEK_END;
+        use windows::Win32::UI::Shell::SHCreateMemStream;
+
+        let bytes: Vec<u8> = (0..200_000u32).map(|n| n as u8).collect();
+        let stream = unsafe { SHCreateMemStream(Some(&bytes)) }.unwrap();
+        unsafe { stream.Seek(0, STREAM_SEEK_END, None) }.unwrap();
+        assert_eq!(read_stream(&stream), Some(bytes));
     }
 }
