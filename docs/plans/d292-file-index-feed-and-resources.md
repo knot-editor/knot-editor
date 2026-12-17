@@ -20,7 +20,10 @@ resource wherever it was invoked: a tab, a tree row, or an editor.
   index's watch batches, the same URIs `files.watch` would report, including
   those inside ignored directories, and the root itself after a rescan. No
   diffing: a batch may name an unchanged entry, such as a file whose content
-  changed. Ignored directories, which the index never scans, list from disk,
+  changed. **The same change may arrive twice**: a change Knot makes itself
+  is delivered when Knot applies it, and again when the watch reports it.
+  A batch means "re-read these", never one event per change; the public
+  guide must say so. Ignored directories, which the index never scans, list from disk,
   so the explorer reflects the file system everywhere. A root the index
   cannot watch has no feed and is browsed without live updates, as today.
 - **The explorer's rows, chains, and per-folder compacting stay in

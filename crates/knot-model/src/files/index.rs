@@ -12,7 +12,10 @@
 //!
 //! Subscribers receive each batch the index applies, unchanged and in order,
 //! once the tree reflects it, and the root after a scan, so a reader that
-//! lists on delivery sees the change.
+//! lists on delivery sees the change. A change the application makes itself
+//! is usually delivered twice: once from
+//! [`apply_changes`](FileIndex::apply_changes) and again when the watch
+//! reports it. Batches are hints to re-read, not a log of distinct changes.
 
 use std::{
     collections::{BTreeSet, HashMap},
@@ -398,6 +401,12 @@ impl FileIndex {
     /// Delivers each batch the index applies to `listener`, once the tree
     /// reflects it, and the root after each scan. Batches arrive in the order
     /// they were applied, on the task that applied them.
+    ///
+    /// The same change may be delivered more than once: a change made through
+    /// [`apply_changes`](Self::apply_changes) is delivered then, and again
+    /// when the watch reports it from the disk. Batches also name entries
+    /// whose listing did not change. A listener must treat a batch as "re-read
+    /// these", never count, diff, or act once per delivery.
     pub fn subscribe(&self, listener: WatchListener) -> IndexSubscription {
         let mut subscribers = lock_subscribers(&self.subscribers);
         let id = subscribers.next;
@@ -674,7 +683,8 @@ impl FileIndex {
     /// as the watch would report them. A change below a directory the index
     /// does not know yet also names that directory and each one above it, so
     /// the directories created on the way are indexed; the root is left out,
-    /// since naming it scans everything.
+    /// since naming it scans everything. Subscribers receive this batch, and
+    /// later the watch's report of the same change.
     pub async fn apply_changes(&self, changed: &[ResourceUri]) {
         let mut batch = Vec::new();
         for uri in changed {
