@@ -141,18 +141,32 @@ commands. The buttons sit left-aligned: a controls row has no right align.
 ### 6. A dialog's parent in gpui
 
 Deliverables:
-- A pull request to gpui adding a parent window to `WindowOptions` for
-  `WindowKind::Dialog`: macOS takes the parent's sheet in place of
-  `mainWindow`, Windows the parent in place of `GetActiveWindow`, and X11 and
-  Wayland the given parent.
+- A pull request to `zed-industries/gpui` adding
+  `WindowOptions::parent: Option<AnyWindowHandle>`, `None` by default so
+  nothing changes for existing callers. A `Dialog` uses it in place of the
+  platform's guess: macOS sheets on the parent (or on its attached sheet) in
+  place of `mainWindow`, Windows takes it in place of `GetActiveWindow`, and
+  X11 and Wayland in place of the keyboard-focused window. On X11 and Wayland
+  a `Floating` window takes it too; other kinds ignore it.
 - In the same pull request, a macOS sheet stays attached: opening it skips
   `setFrameTopLeftPoint`, which now moves it to the given bounds (the middle
   of the window), and `resize` keeps its top edge, where `setContentSize`
   keeps its bottom one. The window delegate's
-  `window:willPositionSheet:usingRect:` drops it from under Knot's toolbar
-  row.
+  `window:willPositionSheet:usingRect:`, which gpui does not implement yet,
+  drops it from under Knot's toolbar row. Knot gives that row's height
+  with a new `Window::set_sheet_offset(Pixels)`, macOS only, modeled on
+  `Window::set_traffic_light_position`; Knot calls it again when zoom
+  changes the row. There is no `TitlebarOptions` field, which would break
+  callers that list every field.
+
+Checked against gpui 0.3.0 and gpui main on 2026-12-18: no parent option
+exists and no pull request proposes one. `WindowKind::Dialog` is left
+unchanged so nothing breaks; `AnchoredPopup` keeps its own parent in
+`PopupOptions`, which also places it, while this field only names the
+owner.
 - Once released, Knot passes the modal's window and drops the main-window
-  check.
+  check (`cx.active_window()` now returns the key window on macOS, no longer
+  the main window a sheet attaches to).
 
 Review gate: the pull request, before it is opened; then a modal opened by a
 package on a background window attaches to that window.
