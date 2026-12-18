@@ -32,7 +32,7 @@ pub mod editing {
     pub use crate::app::driver::editing::{Action, BACKSPACE, Outcome, run};
 }
 
-pub use crate::app::driver::{advance, park, settle, wait_until, wait_until_eq};
+pub use crate::app::driver::{advance, park, poll_until, settle, wait_until, wait_until_eq};
 
 /// A temporary directory named by its resolved path, for a test that watches
 /// a Git repository made in it. The system's temporary directory can be

@@ -258,6 +258,13 @@ export async function start(): Promise<Disposable> {
   }
 
   /** Marks the lines that differ from the baseline, or clears the marks. */
+  /** A debug line about the gutter of `follow`, under its repository or, without one, its file. */
+  function traceGutter(follow: Follow, message: string) {
+    const source = follow.repository?.backend ?? "gutter";
+    const where = follow.repository?.root ?? follow.uri ?? "";
+    void output.trace(source, where, `gutter ${message}`).catch(() => {});
+  }
+
   async function paint(follow: Follow) {
     if (follow.baseline === null && !follow.painted) return;
     for (let attempt = 0; attempt < ATTEMPTS; attempt += 1) {
@@ -269,11 +276,13 @@ export async function start(): Promise<Disposable> {
           const { hunks, newRevision } = await diff(follow.baseline, follow.buffer);
           const items = await contributionsOf(follow.buffer, hunks, await stagedOf(follow, hunks));
           if (items.length > 0 || follow.painted) await replace(follow, items, newRevision!);
+          traceGutter(follow, `painted ${items.length} marks at revision ${newRevision}`);
         }
         return;
       } catch (error) {
         // An edit raced the diff: its own notification diffs again.
         if (!isConflict(error)) throw error;
+        traceGutter(follow, "paint conflicted");
       }
     }
   }
@@ -282,6 +291,7 @@ export async function start(): Promise<Disposable> {
     if (follow.resolve) {
       follow.resolve = false;
       const next = follow.uri === null ? null : await discovery.find(follow.uri, await roots());
+      traceGutter(follow, `resolved ${next === null ? "no repository" : next.root}`);
       if (!same(next, follow.repository)) {
         follow.repository = next;
         follow.fetch = true;
@@ -321,6 +331,7 @@ export async function start(): Promise<Disposable> {
       }
       follow.baseline = baseline;
       follow.staged = staged;
+      traceGutter(follow, baseline === null ? "has no baseline" : "fetched its baseline");
       follow.blame = undefined;
       currentLine.refresh(follow.id);
       column.refresh(follow.id);
@@ -408,6 +419,7 @@ export async function start(): Promise<Disposable> {
     if (follow.timer !== null) clearTimeout(follow.timer);
     follow.timer = setTimeout(() => {
       follow.timer = null;
+      traceGutter(follow, `delay elapsed, running: ${follow.running}`);
       kick(follow);
     }, DELAY);
   }
@@ -513,6 +525,7 @@ export async function start(): Promise<Disposable> {
     try {
       follow.disposables.push(
         await document.buffer.onDidChange(async () => {
+          traceGutter(follow, `edited, running: ${follow.running}`);
           schedule(follow);
           // The hunk it shows may have changed, and a zone does not close on an edit by itself.
           await closePopup(follow);
