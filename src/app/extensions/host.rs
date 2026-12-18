@@ -462,7 +462,15 @@ pub(crate) fn completion_provider_count(cx: &App) -> usize {
         .unwrap_or_default()
 }
 
+#[cfg(test)]
+thread_local! {
+    /// How many times this thread asked to quit.
+    pub(crate) static QUITS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
 pub(crate) fn quit_after_storage(cx: &mut App) {
+    #[cfg(test)]
+    QUITS.with(|quits| quits.set(quits.get() + 1));
     let Some(host) = entity(cx) else {
         crate::app::logging::flush();
         cx.quit();

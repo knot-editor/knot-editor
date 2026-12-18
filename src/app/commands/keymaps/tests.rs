@@ -507,7 +507,7 @@ fn every_platform_binds_back_and_forward_to_the_bracket_keys() {
 }
 
 #[gpui::test]
-fn rebuilt_map_retains_fixed_config_error_binding(cx: &mut TestAppContext) {
+fn rebuilt_map_retains_fixed_consent_binding(cx: &mut TestAppContext) {
     cx.update(install);
     let quit_key = "secondary-q";
     cx.update(|cx| {
@@ -524,7 +524,7 @@ fn rebuilt_map_retains_fixed_config_error_binding(cx: &mut TestAppContext) {
         let keymap = cx.key_bindings();
         let keymap = keymap.borrow();
         let input = [gpui::Keystroke::parse_with_os(quit_key, cx.platform_info().os).unwrap()];
-        let contexts = [KeyContext::parse("config-error").unwrap()];
+        let contexts = [KeyContext::parse("entitlement-consent").unwrap()];
         let (bindings, _) = keymap.bindings_for_input(&input, &contexts);
         assert_eq!(bindings.len(), 1);
         assert!(

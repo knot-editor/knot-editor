@@ -5,7 +5,8 @@
 //! target. Its close button and the keys of Close Tab and Close Window close
 //! it; the application's commands and the editing commands run from it, from
 //! keys and the menus, and it takes no other keys. Its width is given and its
-//! height follows its content.
+//! height follows its content. The commands of its controls run in the window
+//! itself.
 
 use super::*;
 use crate::app::commands::declarations::registry;
@@ -15,9 +16,15 @@ use crate::app::keys::Keystroke;
 use crate::app::layout_view::LayoutView;
 use crate::app::prepaint::PrepaintExt as _;
 use crate::app::theme::{color, theme};
-use crate::app::view_layout::{GroupSpec, Sizing};
+use crate::app::view_layout::{GroupSpec, RunCommand, Sizing};
 use crate::app::workbench::CommandView;
 use crate::app::{design_system, zoom};
+use std::collections::BTreeSet;
+use std::rc::Rc;
+
+/// Runs the command of a control the window itself answers, and says whether
+/// it did.
+pub(super) type CommandAnswer = Rc<dyn Fn(&knot_protocol::Command, &mut App) -> bool>;
 
 /// What a floating window shows.
 pub(super) struct FloatingSpec {
@@ -26,12 +33,19 @@ pub(super) struct FloatingSpec {
     pub layout: GroupSpec,
     /// In logical pixels, which zoom scales.
     pub width: f32,
+    /// Runs the command of a control the window itself answers, and says
+    /// whether it did.
+    pub on_command: Option<CommandAnswer>,
+    /// Closing the window quits the application.
+    pub quit_on_close: bool,
 }
 
 pub(crate) struct FloatingWindow {
     view: Entity<LayoutView>,
     width: f32,
     focus: FocusHandle,
+    on_command: Option<CommandAnswer>,
+    quit_on_close: bool,
     _activation: Subscription,
 }
 
@@ -62,20 +76,43 @@ pub(super) fn open(
     cx.open_window(options, move |native_window, cx| {
         native_window.activate_window();
         let view = cx.new(|cx| LayoutView::new(spec.id, spec.id, Sizing::Natural, cx));
-        view.update(cx, |view, cx| view.update(Some(spec.layout), None, cx));
-        cx.new(|cx| {
-            let focus = cx.focus_handle();
-            focus.focus(native_window, cx);
-            FloatingWindow {
-                view,
-                width: spec.width,
-                focus,
-                _activation: cx.observe_window_activation(native_window, |_, window, cx| {
-                    if window.is_window_active() {
-                        cx.defer(launch::refresh_menu_availability);
-                    }
-                }),
-            }
+        view.update(cx, |view, cx| {
+            view.run_commands_with(RunCommand::new(
+                |window, command, cx| {
+                    cx.defer(move |cx| {
+                        if let Some(floating) = window.downcast::<FloatingWindow>() {
+                            let _ = floating.update(cx, |floating, window, cx| {
+                                floating.run(command, window, cx)
+                            });
+                        }
+                    });
+                    None
+                },
+                |_, _| BTreeSet::new(),
+            ));
+            view.update(Some(spec.layout), None, cx)
+        });
+        if spec.quit_on_close {
+            native_window.on_window_should_close(cx, |_, cx| {
+                crate::app::extensions::host::quit_after_storage(cx);
+                false
+            });
+        }
+        // The layout's focused view takes the keys the window passes on.
+        if let Some(command_view) = view.read(cx).target().command_view() {
+            command_view.focus_handle(cx).focus(native_window, cx);
+        }
+        cx.new(|cx| FloatingWindow {
+            view,
+            width: spec.width,
+            focus: cx.focus_handle(),
+            on_command: spec.on_command,
+            quit_on_close: spec.quit_on_close,
+            _activation: cx.observe_window_activation(native_window, |_, window, cx| {
+                if window.is_window_active() {
+                    cx.defer(launch::refresh_menu_availability);
+                }
+            }),
         })
     })
 }
@@ -114,17 +151,30 @@ impl FloatingWindow {
     /// application commands in the workbench window activated last, or with
     /// none, on the application.
     fn run(&mut self, command: knot_protocol::Command, window: &mut Window, cx: &mut App) {
+        if let Some(answer) = self.on_command.clone()
+            && answer(&command, cx)
+        {
+            return;
+        }
         let name = command.name.as_ref();
         match name {
+            CLOSE_TAB_COMMAND | CLOSE_WINDOW_COMMAND if self.quit_on_close => {
+                crate::app::extensions::host::quit_after_storage(cx)
+            }
             CLOSE_TAB_COMMAND | CLOSE_WINDOW_COMMAND => window.remove_window(),
             MINIMIZE_WINDOW_COMMAND => window.minimize_window(),
             ZOOM_WINDOW_COMMAND => window.zoom_window(),
             _ if !runs_in_floating(name) => {}
             _ if !registry().is_application_command(name) => {
-                if let Some(CommandView::Controls(view)) =
-                    self.view.read(cx).target().command_view()
-                {
-                    view.update(cx, |view, cx| view.handle_command(&command, cx));
+                match self.view.read(cx).target().command_view() {
+                    Some(CommandView::Controls(view)) => {
+                        view.update(cx, |view, cx| view.handle_command(&command, cx));
+                    }
+                    Some(CommandView::Editor(view)) => {
+                        let editor = view.read(cx).editor().clone();
+                        editor.update(cx, |editor, cx| editor.execute_editing_command(name, cx));
+                    }
+                    _ => {}
                 }
             }
             _ => match super::windows_by_activation(cx).into_iter().next() {

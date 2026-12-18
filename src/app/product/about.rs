@@ -82,6 +82,8 @@ pub(super) fn show(cx: &mut App) {
             id: "about",
             layout: layout(),
             width: WIDTH,
+            on_command: None,
+            quit_on_close: false,
         },
         cx,
     );

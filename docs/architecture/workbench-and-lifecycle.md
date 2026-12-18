@@ -51,9 +51,10 @@ report once; windows opened later do not.
 extensions that startup windows exist; extensions activate before any window
 does. A reopen after launch opens an empty window and restores nothing. The
 [zoom level](#zoom) is read before the first window opens. Fatal
-config failure discards the queue and opens a focused diagnostic window with
-Copy and Quit; windows remain unavailable for that launch, and nothing
-is recorded.
+config failure discards the queue and opens the diagnostic window, a
+[floating window](#windows) holding the phase, the location, a read-only editor
+with the cause and stack, and Copy and Quit buttons; closing it quits. No
+workbench window opens for that launch, and nothing is recorded.
 
 A native operation whose failure leaves no other visible effect, such as Save,
 Open, Add Folder, recovery, or creating a transfer window, reports it through a
@@ -94,7 +95,8 @@ A floating window (`src/app/product/floating.rs`) is a native window with
 standard chrome that shows a layout and belongs to no workbench: Knot: About
 is one. It stays out of the window registry, so the session does not record
 it and commands that target a window never reach it. Its width is given,
-scaled by zoom, and it takes its content's height. Its keys are in
+scaled by zoom, and it takes its content's height. Its controls' commands run
+in the window itself; one may quit the application when it closes. Its keys are in
 [commands](commands.md#floating-windows).
 
 A window paints the center and each shown tool window as cards on the

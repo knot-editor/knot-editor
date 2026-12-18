@@ -459,7 +459,7 @@ pub(in crate::app) fn finish_product_startup(
                 "{}",
                 diagnostic.clipboard_text().replace('\n', ": ")
             );
-            crate::app::personal_config_error::open(diagnostic, cx);
+            super::config_error::open(diagnostic, cx);
             crate::app::extensions::consent::close(cx);
         }
     }

@@ -8,6 +8,7 @@ mod closure;
 mod command_resource;
 mod commands;
 mod composite;
+mod config_error;
 mod context_menus;
 mod contracts;
 mod contribution_clicks;

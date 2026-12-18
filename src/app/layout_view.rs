@@ -49,6 +49,8 @@ pub(crate) struct LayoutView {
     layout: Option<Layout>,
     target: LayoutTarget,
     focus: FocusHandle,
+    /// Runs the commands of the controls where no workbench window does.
+    commands: Option<RunCommand>,
 }
 
 impl LayoutView {
@@ -77,7 +79,14 @@ impl LayoutView {
             layout: None,
             target: LayoutTarget::default(),
             focus: cx.focus_handle(),
+            commands: None,
         }
+    }
+
+    /// Run the commands of the layout's controls with `commands`, for a layout
+    /// that no workbench window hosts.
+    pub(crate) fn run_commands_with(&mut self, commands: RunCommand) {
+        self.commands = Some(commands);
     }
 
     /// The running toolbar button and the running control of each controls
@@ -113,16 +122,20 @@ impl LayoutView {
     ) -> Option<LayoutChange> {
         let this = cx.weak_entity();
         let unavailable_this = this.clone();
-        let run = RunCommand::new(
-            move |window, command, cx| {
-                let view = this.upgrade()?;
-                crate::app::product::run_layout_command(window, view, command, cx)
-            },
-            move |window, cx| match unavailable_this.upgrade() {
-                Some(view) => crate::app::product::unavailable_layout_commands(window, &view, cx),
-                None => Default::default(),
-            },
-        );
+        let run = self.commands.clone().unwrap_or_else(|| {
+            RunCommand::new(
+                move |window, command, cx| {
+                    let view = this.upgrade()?;
+                    crate::app::product::run_layout_command(window, view, command, cx)
+                },
+                move |window, cx| match unavailable_this.upgrade() {
+                    Some(view) => {
+                        crate::app::product::unavailable_layout_commands(window, &view, cx)
+                    }
+                    None => Default::default(),
+                },
+            )
+        });
         if let Some(toolbar) = toolbar {
             self.toolbar = toolbar;
         }

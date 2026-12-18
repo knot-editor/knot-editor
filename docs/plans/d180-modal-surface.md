@@ -129,7 +129,7 @@ the [UI API](../extension-api/ui.md#show-a-modal); the host side is
 `modal:<id>` context. A command that closes the modal it ran in finishes with
 `InvalidTarget`, as for composites. Imperative control updates are D297.
 
-### 5. Configuration error in a floating window
+### 5. Configuration error in a floating window 🚧
 
 Deliverables:
 - The failed launch opens only the error's floating window, with the

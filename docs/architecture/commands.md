@@ -137,7 +137,7 @@ tap; a tap that continues no binding is ignored, and no surface receives one.
 Display shows taps as `⇧⇧` on macOS and `Shift Shift` elsewhere. Keys
 typed in the palette or a transient interaction skip the router and go to
 them, except in a [picker](#picker-keys). Menus and palette commands bypass keymaps. gpui holds bindings only for
-menu key equivalents and the config-error and entitlement-consent windows' Quit.
+menu key equivalents and the entitlement-consent window's Quit.
 
 A web page holding the keyboard sees keys before the window
 (`crates/knot-webview`, macOS only; pages on Windows and X11 get every key).
@@ -209,7 +209,7 @@ global bindings alone, for an `Application` command, an editing command, or
 Close Tab; any other key goes to its focused view, and its menu bar disables
 every other command. Close Tab, Close Window, Minimize, and Zoom act on the
 floating window, an editing command on its focused row of controls (Copy
-copies a selectable label's selection), and any other `Application` command
+copies a selectable label's selection) or editor, and any other `Application` command
 on the workbench window activated last, or with none on the application.
 
 ### Editor popovers

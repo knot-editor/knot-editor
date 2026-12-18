@@ -159,7 +159,7 @@ for the clicked surface shows disabled rather than hidden, so menus do not
 reshuffle as state changes; an unavailable command does nothing.
 
 The menu bar stays native: it must exist before extensions start and where none
-run (macOS with no window, the config-error window). Contributions join named
+run (macOS with no window, the configuration error window). Contributions join named
 native groups, and the bar is set again when the registry or which commands
 are unavailable changes. Contributed items use a window-only action so they are
 disabled with no window.

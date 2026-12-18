@@ -21,6 +21,7 @@ mod about;
 mod application_log;
 mod closure;
 pub(super) mod commands;
+mod config_error;
 mod document_watch;
 mod dropdown;
 mod extension_entitlements;

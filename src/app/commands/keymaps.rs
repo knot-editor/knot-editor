@@ -26,8 +26,8 @@ pub(crate) fn install(cx: &mut App) {
     rebuild(cx);
 }
 
-/// Give gpui the bindings it still needs: menu key equivalents, the config
-/// error and entitlement consent windows' Quit.
+/// Give gpui the bindings it still needs: menu key equivalents and the
+/// entitlement consent window's Quit.
 ///
 /// Menus show the key bound to their action. Binding the menu shortcuts to the
 /// menu action in a context no element declares labels the menu without the
@@ -38,7 +38,6 @@ pub(crate) fn rebuild(cx: &mut App) {
     let bindings: Vec<_> = shortcuts
         .into_iter()
         .filter_map(|(name, key)| binding(&key, name.as_ref(), MENU_SHORTCUT_CONTEXT, cx))
-        .chain(binding("secondary-q", QUIT_COMMAND, "config-error", cx))
         .chain(binding(
             "secondary-q",
             QUIT_COMMAND,
