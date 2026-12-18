@@ -2,9 +2,7 @@
 //! backend, whose baseline of `file.txt` is `a`, `b`, `c`, `d` on lines of
 //! their own.
 use gpui::TestAppContext;
-use knot::test_support::{
-    CommandOutcome, TestWindow, advance, poll_until, wait_until, wait_until_eq,
-};
+use knot::test_support::{CommandOutcome, TestWindow, advance, wait_until, wait_until_eq};
 
 use super::fake::Repository;
 
@@ -258,10 +256,6 @@ fn save_after_typing(
     cx: &mut TestAppContext,
 ) -> String {
     let repository = Repository::launch(&[("file.txt", text)], false, &[], cx);
-    // Its traces show which gutter step stalled when the bars never come.
-    repository
-        .product
-        .set_setting("vcs.debug", serde_json::json!(true), cx);
     if let Some(baseline) = baseline {
         repository.set_baselines(&[("file.txt", baseline, None)], cx);
     }
@@ -269,17 +263,10 @@ fn save_after_typing(
     window.open_path(&repository.root().join("file.txt"), cx);
     window.type_input("x", cx);
     window.press("down", cx);
+    // An edit after the first paint is diffed once the delay elapses.
+    advance(cx, super::DEBOUNCE);
     if baseline.is_some() {
-        let mut observed = Vec::new();
-        let held = poll_until(cx, |cx| {
-            observed = bars(window, cx);
-            observed == marked
-        });
-        assert!(
-            held,
-            "the bars never came\n  expected: {marked:?}\n  observed: {observed:?}\n  output:\n{}",
-            window.tool_text("vcs.output", cx).unwrap_or_default()
-        );
+        wait_until_eq(cx, |cx| bars(window, cx), marked.to_vec());
     }
     let save = window.start_command("file.save", cx);
     assert_eq!(save.finish(cx), CommandOutcome::Completed);

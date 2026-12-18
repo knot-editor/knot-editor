@@ -68,13 +68,8 @@ pub fn wait_until_eq<T: PartialEq<E> + std::fmt::Debug, E: std::fmt::Debug>(
     );
 }
 
-/// Whether `ready` held before the ten-second deadline, for a test that
-/// reports more than the probed value when it did not. Waits like
-/// `wait_until`.
-pub fn poll_until(
-    cx: &mut TestAppContext,
-    mut ready: impl FnMut(&mut TestAppContext) -> bool,
-) -> bool {
+/// Whether `ready` held before the ten-second deadline.
+fn poll_until(cx: &mut TestAppContext, mut ready: impl FnMut(&mut TestAppContext) -> bool) -> bool {
     let deadline = Instant::now() + Duration::from_secs(10);
     loop {
         // The pool can appear while a test waits, so look it up each time.
