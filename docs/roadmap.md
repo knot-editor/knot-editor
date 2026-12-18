@@ -335,6 +335,17 @@ hold the analyses that support some items.
     checkbox ("also trust the parent folder"), since a native alert cannot
     make that scope clear.
 
+- **D297 — Imperative updates of layout controls**
+  - Depends on: D180
+  - Description: A layout holds controls rows that cannot be keyed, so
+    toggling a checkbox or relabeling a dropdown means sending the whole layout
+    again, which rebuilds the row. Do it when a modal or composite with
+    frequently changing controls (the push dialog, a settings window) needs
+    it: give controls items an optional `key` and a
+    `control(key).update({ checked, label, disabled, options })` on the modal,
+    composite, popover, and zone handles, which changes only those fields and
+    keeps focus.
+
 - **D273 — Web views on Wayland**
   - Depends on: none
   - Description: Web views are wry child views, which work on macOS
