@@ -11,6 +11,9 @@ use crate::app::view_layout::{Arrangement, ContentSpec, GroupSpec, LayoutSize, M
 /// The window's width, in logical pixels.
 const WIDTH: f32 = 640.;
 
+/// The editor's height, in logical pixels.
+const EDITOR_HEIGHT: f32 = 240.;
+
 /// The command of the Copy button.
 const COPY_COMMAND: &str = "config-error.copy";
 
@@ -40,7 +43,7 @@ fn label(text: String, size: Option<f32>, color: &str) -> MemberSpec {
                 underline: false,
                 selectable: true,
             }],
-            align: RowAlign::Center,
+            align: RowAlign::Start,
         },
     )
 }
@@ -79,11 +82,10 @@ fn layout(diagnostic: &ConfigDiagnostic, buffer: Entity<Buffer>) -> GroupSpec {
                 Some(1.25),
                 color::TEXT,
             ),
-            label(phase.to_owned(), None, color::ERROR),
-            label(location, None, color::TEXT_MUTED),
+            label(format!("{phase} · {location}"), None, color::TEXT_MUTED),
             member(
                 Some("diagnostic"),
-                LayoutSize::Auto,
+                LayoutSize::Pixels(EDITOR_HEIGHT),
                 ContentSpec::Editor {
                     buffer,
                     document: None,
@@ -101,7 +103,7 @@ fn layout(diagnostic: &ConfigDiagnostic, buffer: Entity<Buffer>) -> GroupSpec {
                         button("Copy", COPY_COMMAND, false),
                         button("Quit", crate::app::commands::dispatch::QUIT_COMMAND, true),
                     ],
-                    align: RowAlign::Center,
+                    align: RowAlign::Start,
                 },
             ),
         ],
@@ -132,6 +134,7 @@ pub(super) fn open(diagnostic: ConfigDiagnostic, cx: &mut App) {
         })),
         quit_on_close: true,
     };
+    cx.activate(true);
     let opening: Task<anyhow::Result<WindowHandle<FloatingWindow>>> =
         super::floating::open(spec, cx);
     opening.detach_and_log_err(cx);

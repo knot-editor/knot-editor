@@ -129,27 +129,14 @@ the [UI API](../extension-api/ui.md#show-a-modal); the host side is
 `modal:<id>` context. A command that closes the modal it ran in finishes with
 `InvalidTarget`, as for composites. Imperative control updates are D297.
 
-### 5. Configuration error in a floating window 🚧
+### 5. Configuration error in a floating window ✅
 
-Deliverables:
-- The failed launch opens only the error's floating window, with the
-  read-only editor and Copy and Quit buttons; no workbench window opens.
-- Closing it quits.
-- `src/app/personal_config_error.rs` is removed.
-
-Validation: product tests covering the only window open with no session
-record, the text and Copy on the clipboard, and Quit and close quitting.
-
-Review gate: break `post-init.js`, launch, check the single window, then Copy
-and Quit; `just check`.
-
-**Implementation context:** the `Err(diagnostic)` branch in
-`src/app/product/launch.rs`, which bypasses `open_launch_windows` and session
-recording. Reuse `ConfigDiagnostic::clipboard_text`. The stack goes into a
-read-only buffer for the editor member. The floating window gains buttons
-here, and with them clicks and their commands.
-
-**Model:** Sonnet.
+Completed. Behavior is in
+[workbench and lifecycle](../architecture/workbench-and-lifecycle.md#startup)
+and [commands](../architecture/commands.md#floating-windows); the window is
+`src/app/product/config_error.rs`. A floating window's controls run their
+commands in the window itself, and an editor member takes the editing
+commands. The buttons sit left-aligned: a controls row has no right align.
 
 ### 6. A dialog's parent in gpui
 
