@@ -715,6 +715,53 @@ package whose keymap always takes Escape binds its own key to `closeZone`.
 `closeZone`, the editor closing, and unloading the package report nothing. The
 precise contracts are in `knot.d.ts`.
 
+## Show a modal
+
+A modal is a native dialog over a window, a sheet on macOS, which blocks the
+window while it is open. It shows what a [popover](#show-a-popover) shows, a
+toolbar over a layout, which may hold no view: a form is framed editors and
+a `controls` row of checkboxes, dropdowns, and buttons, each a keyboard focus
+stop.
+
+```js
+const modal = await workbench.openModal(context.target.windowTarget, {
+  title: "Rename",
+  width: { pixels: 420 },
+  layout: {
+    type: "column",
+    children: [
+      { type: "editor", buffer: name, key: "name", frame: true, maxLines: 1, focused: true },
+      { type: "controls", items: [
+        { type: "button", label: "Cancel", command: "modal.close" },
+        { type: "button", label: "Rename", primary: true, command: "rename.apply" },
+      ] },
+    ],
+  },
+});
+modal.onDidClose(({ reason }) => forget(reason));
+await modal.update({ layout: next });
+await modal.close();
+```
+
+Without `width` and `height` the dialog is the panel's width and as tall as
+its content, at most its window's, and content that does not fit scrolls.
+`update` replaces the title, toolbar, and layout it is given, and keyed members
+keep their views. A window holds one modal, so opening a second rejects
+`OperationInProgress`, and a modal opens only on the main window; another
+rejects `InvalidTarget`. The modal's views are `modal` in the window's
+snapshot, so `workbench.editor` takes them, and while it has focus `focusedView`
+is its focused view.
+
+Keys resolve against the focused view and the key context `modal:<id>` (`id`
+defaults to a name Knot picks); workbench and global bindings do not apply,
+except quitting and editing commands. Escape goes to the keymap first and,
+left unclaimed, closes the modal unless `dismissable: false`. `modal.close`
+closes the modal of the command's target, so a Cancel button needs no code.
+`onDidClose` reports `"escape"`, `"window"`, or `"command"`; `close`, and
+unloading the package, which closes its modal, report nothing. A command that
+closes the modal it ran in finishes with `InvalidTarget`. The precise contracts
+are in `knot.d.ts`.
+
 ## Show status items
 
 Every window shows a status bar below the workbench. A package fills

@@ -1590,6 +1590,7 @@ log.push("bars subscribed");
                     }),
                     status_view: None,
                     last_focused_document: None,
+                    modal: None,
                     workspace: knot_protocol::WorkspaceInfo {
                         window: target.pane.window.clone(),
                         roots: Vec::new(),

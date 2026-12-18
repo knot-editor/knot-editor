@@ -1204,7 +1204,7 @@ function editorFor(authority: Native) {
         ...(focus === undefined ? {} : { focus }),
         toolbar: JSON.parse(toolbar === undefined ? "[]" : compositeToolbar(toolbar)),
       });
-      await request("editorOpenPopover", authority, popoverId(id), start, end, options, compositeLayoutJson(popover.layout, true));
+      await request("editorOpenPopover", authority, popoverId(id), start, end, options, compositeLayoutJson(popover.layout, "popover"));
     },
     async closePopover(id: unknown) {
       await request("editorClosePopover", authority, popoverId(id));
@@ -1228,7 +1228,7 @@ function editorFor(authority: Native) {
         ...(gutter === undefined ? {} : { gutter }),
         toolbar: JSON.parse(toolbar === undefined ? "[]" : compositeToolbar(toolbar)),
       });
-      await request("editorOpenZone", authority, zoneId(id), line, options, compositeLayoutJson(zone.layout, true));
+      await request("editorOpenZone", authority, zoneId(id), line, options, compositeLayoutJson(zone.layout, "popover"));
     },
     async closeZone(id: unknown) {
       await request("editorCloseZone", authority, zoneId(id));
@@ -1403,6 +1403,7 @@ export async function openEditor(target: unknown) {
 }
 
 globalThis.__knotDispatchEditorEvent = async (authority, kind) => {
+  if (kind === "modal") return dispatchModal(authority);
   const entry = editorHandles.get(authority);
   if (!entry) return;
   if (kind === "selection") {
@@ -1477,6 +1478,79 @@ async function dispatchBars(authority: Native, entry: EditorEntry) {
   const results = await Promise.allSettled(calls);
   const failure = results.find((result) => result.status === "rejected");
   if (failure) throw failure.reason;
+}
+
+type ModalEntry = { listeners: Set<Fn>; closed: boolean };
+const modalHandles = new Map<Native, ModalEntry>();
+
+async function dispatchModal(handle: Native) {
+  const entry = modalHandles.get(handle);
+  if (!entry) return;
+  const reason = await request("acknowledgeModal", handle);
+  if (reason === null) return;
+  entry.closed = true;
+  modalHandles.delete(handle);
+  const event = Object.freeze({ reason });
+  const results = await Promise.allSettled([...entry.listeners].map((listener) => listener(event)));
+  entry.listeners.clear();
+  const failure = results.find((result) => result.status === "rejected");
+  if (failure) throw failure.reason;
+}
+
+export async function openModal(window: unknown, options: unknown) {
+  const given = record(options, "modal options must be an object");
+  const target = windowAuthority(window);
+  const { id, title, toolbar, width, height, dismissable } = given;
+  if (id !== undefined && (typeof id !== "string" || id === "")) throw new TypeError("modal id must be a non-empty string");
+  if (typeof title !== "string") throw new TypeError("modal title must be a string");
+  for (const [name, size] of [["width", width], ["height", height]]) {
+    if (size !== undefined) {
+      const pixels = isObject(size) ? (size as Rec).pixels : undefined;
+      if (Object.keys(size as object).length !== 1 || typeof pixels !== "number" || !Number.isFinite(pixels) || pixels <= 0) {
+        throw new TypeError(`modal ${name} must be { pixels } with a positive number`);
+      }
+    }
+  }
+  if (dismissable !== undefined && typeof dismissable !== "boolean") throw new TypeError("modal dismissable must be a boolean");
+  const wire = JSON.stringify({
+    ...(id === undefined ? {} : { id }),
+    title,
+    toolbar: JSON.parse(toolbar === undefined ? "[]" : compositeToolbar(toolbar)),
+    ...(width === undefined ? {} : { width: (width as Rec).pixels }),
+    ...(height === undefined ? {} : { height: (height as Rec).pixels }),
+    ...(dismissable === undefined ? {} : { dismissable }),
+  });
+  const handle = await request("openModal", target, wire, compositeLayoutJson(given.layout, "modal"));
+  const entry: ModalEntry = { listeners: new Set(), closed: false };
+  modalHandles.set(handle, entry);
+  const owned = ownership(() => {
+    modalHandles.delete(handle);
+    entry.listeners.clear();
+  }, () => request("closeModal", handle));
+  return Object.freeze({
+    async update(changes: unknown) {
+      const next = record(changes, "modal update must be an object");
+      if (next.title !== undefined && typeof next.title !== "string") throw new TypeError("modal title must be a string");
+      owned.assertActive();
+      await owned.track(request("updateModal", handle,
+        JSON.stringify({
+          ...(next.title === undefined ? {} : { title: next.title }),
+          ...(next.toolbar === undefined ? {} : { toolbar: JSON.parse(compositeToolbar(next.toolbar)) }),
+        }),
+        next.layout === undefined ? null : compositeLayoutJson(next.layout, "modal")));
+    },
+    async close() {
+      if (entry.closed) return;
+      await owned.dispose();
+    },
+    onDidClose(listener: unknown) {
+      expectFunction(listener, "onDidClose requires a listener");
+      owned.assertActive();
+      entry.listeners.add(listener);
+      return disposableHandle({ dispose: async () => { entry.listeners.delete(listener); } });
+    },
+    [Symbol.asyncDispose]: () => owned.dispose(),
+  });
 }
 
 async function dispatchPopovers(authority: Native, entry: EditorEntry) {
@@ -2759,6 +2833,7 @@ function windowFromNative(value: Native) {
     statusTarget: value.statusTarget === null ? null : presentationTarget(value.statusTarget),
     focusedView: value.focusedView === null ? null : viewNodeTarget(value.focusedView),
     statusView: value.statusView === null ? null : viewNodeTarget(value.statusView),
+    modal: value.modal === null ? null : viewNodeFromNative(value.modal),
     workspace: workspaceFromNative(value.workspace),
     panes: Object.freeze(value.panes.map((pane: Native) => Object.freeze({
       target: paneTarget(pane.target), selected: presentationTarget(pane.selected),
@@ -2881,10 +2956,10 @@ function compositeTab(given: Rec, titleRequired: boolean) {
   };
 }
 /** The layout JSON of a composite's row or column, or of one member of it. */
-function compositeLayoutJson(node: unknown, popover = false): string {
-  const seen: CompositeSeen = { keys: new Set(), editors: new Set(), connectors: [], popover };
+function compositeLayoutJson(node: unknown, surface: "tab" | "popover" | "modal" = "tab"): string {
+  const seen: CompositeSeen = { keys: new Set(), editors: new Set(), connectors: [], popover: surface !== "tab", controls: surface !== "popover" };
   const wire = compositeLayout(node, true, false, seen);
-  if (!popover && !/"type":"(editor|text|tree|web)"/.test(JSON.stringify(wire))) throw new TypeError("composite layout needs a view");
+  if (surface === "tab" && !/"type":"(editor|text|tree|web)"/.test(JSON.stringify(wire))) throw new TypeError("composite layout needs a view");
   for (const [first, second] of seen.connectors) {
     if (first === second || !seen.editors.has(first) || !seen.editors.has(second)) {
       throw new TypeError("a composite connector joins two editors of the layout by key");
@@ -2892,7 +2967,7 @@ function compositeLayoutJson(node: unknown, popover = false): string {
   }
   return JSON.stringify(wire);
 }
-type CompositeSeen = { keys: Set<string>; editors: Set<string>; connectors: [string, string][]; popover: boolean };
+type CompositeSeen = { keys: Set<string>; editors: Set<string>; connectors: [string, string][]; popover: boolean; controls: boolean };
 /** A controls label's text; a piece may carry the command a click runs. */
 function compositeLabelText(value: unknown) {
   const text = styledText(value, "composite label text");
@@ -3068,10 +3143,10 @@ function compositeLayout(node: unknown, root: boolean, inTabs: boolean, seen: Co
   if (type === "connector" && (key !== undefined || focused !== undefined || inTabs)) {
     throw new TypeError("a composite connector has no key or focus and is not in tabs");
   }
-  if (type === "controls" && (key !== undefined || size !== undefined || focused !== undefined || inTabs || seen.popover)) {
+  if (type === "controls" && (key !== undefined || size !== undefined || focused !== undefined || inTabs || !seen.controls)) {
     throw new TypeError("composite controls have no key, size, or focus and are not in tabs or popovers");
   }
-  if (type === "spacer" && (key !== undefined || focused !== undefined || size === "fit" || inTabs || seen.popover)) {
+  if (type === "spacer" && (key !== undefined || focused !== undefined || size === "fit" || inTabs || !seen.controls)) {
     throw new TypeError("a composite spacer has no key or focus, is not fit, and is not in tabs or popovers");
   }
   if (focused !== undefined && typeof focused !== "boolean") throw new TypeError("composite focused must be a boolean");

@@ -255,7 +255,7 @@ fn a_modal_opens_in_a_dialog_whose_keys_tab_through_its_buttons(cx: &mut TestApp
     // A window shows one modal.
     let buffer = cx.new(|_| Buffer::new(BufferModel::from_text("")));
     let second = window.update(cx, |window, cx| window.open_modal(form(&buffer, true), cx));
-    assert_eq!(second, Err(ModalRejection::Open));
+    assert_eq!(second.map(drop), Err(ModalRejection::Open));
 
     press(&window, "escape", cx);
     assert!(!modal_open(&window, cx));
@@ -473,7 +473,7 @@ fn only_the_main_window_opens_a_modal(cx: &mut TestAppContext) {
     .unwrap();
     let buffer = cx.new(|_| Buffer::new(BufferModel::from_text("")));
     let opened = other.update(cx, |other, cx| other.open_modal(form(&buffer, true), cx));
-    assert_eq!(opened, Err(ModalRejection::NotMain));
+    assert_eq!(opened.map(drop), Err(ModalRejection::NotMain));
     open_form(&window, true, cx);
     assert!(modal_open(&window, cx));
 }

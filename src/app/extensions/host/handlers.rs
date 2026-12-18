@@ -824,11 +824,11 @@ fn decode_composite_tab(
 /// A composite layout, sent as JSON.
 fn decode_composite_layout(
     json: &str,
-    popover: bool,
+    surface: Surface,
 ) -> Result<super::composites::LayoutWire, DecodeError> {
     let layout: super::composites::LayoutWire =
         serde_json::from_str(json).map_err(|_| DecodeError::Type("composite layout is invalid"))?;
-    layout.check(popover).map_err(DecodeError::Range)?;
+    layout.check(surface).map_err(DecodeError::Range)?;
     Ok(layout)
 }
 
@@ -847,7 +847,7 @@ impl HostArguments for OpenCompositeArguments {
                 tab: decode_composite_tab(reader, 4)?,
                 layout: decode_composite_layout(
                     &reader.text(10, "composite layout must be text")?,
-                    false,
+                    Surface::Tab,
                 )?,
                 preview: reader
                     .optional_boolean(11, "preview must be a boolean")?
@@ -948,7 +948,7 @@ impl HostArguments for UpdateCompositeArguments {
             tab: decode_composite_tab(reader, 3)?,
             layout: reader
                 .optional_text(9, "composite layout must be text or null")?
-                .map(|json| decode_composite_layout(&json, false))
+                .map(|json| decode_composite_layout(&json, Surface::Tab))
                 .transpose()?,
         })
     }
@@ -973,6 +973,7 @@ pub(crate) async fn update_composite(
     })?
 }
 
+use super::composites::Surface;
 pub(crate) use crate::app::extensions::buffers::BufferError;
 use knot_protocol::{
     BufferHandle, BufferSubscriptionId, ByteRange, DiffHunk, DiffResult, EditorContribution,
@@ -3557,7 +3558,7 @@ impl HostArguments for UpdateViewArguments {
             registration: TreeProviderRegistrationId::new(reader.integer(2)?),
             layout: reader
                 .optional_text(3, "view layout must be text or null")?
-                .map(|json| decode_composite_layout(&json, false))
+                .map(|json| decode_composite_layout(&json, Surface::Tab))
                 .transpose()?,
             toolbar: reader
                 .optional_text(4, "view toolbar must be text or null")?
@@ -5244,7 +5245,10 @@ impl HostArguments for OpenPopoverArguments {
             anchor: line(reader.integer(4)?)?..line(reader.integer(5)?)?,
             options: serde_json::from_str(&reader.text(6, "popover options must be text")?)
                 .map_err(|_| DecodeError::Type("popover options are invalid"))?,
-            layout: decode_composite_layout(&reader.text(7, "popover layout must be text")?, true)?,
+            layout: decode_composite_layout(
+                &reader.text(7, "popover layout must be text")?,
+                Surface::Popover,
+            )?,
         })
     }
 }
@@ -5502,7 +5506,10 @@ impl HostArguments for OpenZoneArguments {
                 .map_err(|_| DecodeError::Range("zone line is too large"))?,
             options: serde_json::from_str(&reader.text(5, "zone options must be text")?)
                 .map_err(|_| DecodeError::Type("zone options are invalid"))?,
-            layout: decode_composite_layout(&reader.text(6, "zone layout must be text")?, true)?,
+            layout: decode_composite_layout(
+                &reader.text(6, "zone layout must be text")?,
+                Surface::Popover,
+            )?,
         })
     }
 }
@@ -9016,4 +9023,159 @@ pub(crate) async fn clear_notifications(context: HostContext, (): ()) -> Result<
     context.foreground(|_, cx| {
         crate::app::notifications::update(cx, |store| store.clear());
     })
+}
+
+/// Failures of a package's modal operations.
+#[derive(Debug, HostError)]
+pub(crate) enum ModalError {
+    #[error(transparent)]
+    Open(OpenError),
+    /// The window shows a modal already.
+    #[error(code = "OperationInProgress", message = "OperationInProgress")]
+    OperationInProgress,
+}
+
+impl From<OpenError> for ModalError {
+    fn from(error: OpenError) -> Self {
+        Self::Open(error)
+    }
+}
+
+impl From<AccessError> for ModalError {
+    fn from(error: AccessError) -> Self {
+        Self::Open(error.into())
+    }
+}
+
+impl From<product::operations::ModalFailure> for ModalError {
+    fn from(failure: product::operations::ModalFailure) -> Self {
+        match failure {
+            product::operations::ModalFailure::InProgress => Self::OperationInProgress,
+            product::operations::ModalFailure::Target => AccessError::InvalidTarget.into(),
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct OpenModalArguments {
+    window: knot_protocol::WindowTarget,
+    options: super::modals::ModalOptions,
+    layout: super::composites::LayoutWire,
+}
+impl HostArguments for OpenModalArguments {
+    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
+        Ok(Self {
+            window: knot_protocol::WindowTarget {
+                window: reader.text(2, "window target must be text")?,
+            },
+            options: serde_json::from_str(&reader.text(3, "modal options must be text")?)
+                .map_err(|_| DecodeError::Type("modal options are invalid"))?,
+            layout: decode_composite_layout(
+                &reader.text(4, "modal layout must be text")?,
+                Surface::Modal,
+            )?,
+        })
+    }
+}
+
+/// Open the caller's modal in a window; returns its handle.
+#[host_operation("openModal")]
+pub(crate) async fn open_modal(
+    context: HostContext,
+    arguments: OpenModalArguments,
+) -> Result<u64, ModalError> {
+    let owner = ExtensionKey::new(context.request.extension, context.request.lifecycle);
+    context.foreground(|host, cx| {
+        host.open_modal(
+            owner,
+            &arguments.window,
+            arguments.options,
+            arguments.layout,
+            cx,
+        )
+    })?
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct UpdateModalArguments {
+    modal: u64,
+    changes: super::modals::ModalChanges,
+    layout: Option<super::composites::LayoutWire>,
+}
+impl HostArguments for UpdateModalArguments {
+    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
+        Ok(Self {
+            modal: reader.integer(2)?,
+            changes: serde_json::from_str(&reader.text(3, "modal changes must be text")?)
+                .map_err(|_| DecodeError::Type("modal changes are invalid"))?,
+            layout: reader
+                .optional_text(4, "modal layout must be text or null")?
+                .map(|layout| decode_composite_layout(&layout, Surface::Modal))
+                .transpose()?,
+        })
+    }
+}
+
+/// Replace what the caller's open modal shows.
+#[host_operation("updateModal")]
+pub(crate) async fn update_modal(
+    context: HostContext,
+    arguments: UpdateModalArguments,
+) -> Result<(), ModalError> {
+    let owner = ExtensionKey::new(context.request.extension, context.request.lifecycle);
+    context.foreground(|host, cx| {
+        host.update_modal(
+            owner,
+            arguments.modal,
+            arguments.changes,
+            arguments.layout,
+            cx,
+        )
+    })?
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct ModalArguments {
+    modal: u64,
+}
+impl HostArguments for ModalArguments {
+    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
+        Ok(Self {
+            modal: reader.integer(2)?,
+        })
+    }
+}
+
+/// Close the caller's open modal; closing one already closed does nothing.
+#[host_operation("closeModal")]
+pub(crate) async fn close_modal(
+    context: HostContext,
+    arguments: ModalArguments,
+) -> Result<(), ModalError> {
+    let owner = ExtensionKey::new(context.request.extension, context.request.lifecycle);
+    context.foreground(
+        |host, cx| match host.close_modal(owner, arguments.modal, cx) {
+            Err(ModalError::Open(OpenError::Access(AccessError::InvalidTarget))) => Ok(()),
+            other => other,
+        },
+    )?
+}
+
+/// Why Knot closed a modal; none when it did not.
+#[derive(Clone, Debug, PartialEq, serde::Serialize)]
+pub(crate) struct ModalClosedReason(pub Option<&'static str>);
+impl HostSuccess for ModalClosedReason {
+    fn encode(self) -> Result<EncodedValue, DecodeError> {
+        encode_json(self)
+    }
+}
+
+/// A modal notification's listener turn began: returns why Knot closed it.
+#[host_operation("acknowledgeModal")]
+pub(crate) async fn acknowledge_modal(
+    context: HostContext,
+    arguments: ModalArguments,
+) -> Result<ModalClosedReason, AccessError> {
+    let owner = ExtensionKey::new(context.request.extension, context.request.lifecycle);
+    context.foreground(|host, _| ModalClosedReason(host.acknowledge_modal(owner, arguments.modal)))
 }

@@ -198,6 +198,9 @@ Cut, Copy, Paste, Select All), which the focused member takes; the menu bar
 disables every other command. Keys the keymap leaves reach the member as in any layout, and an
 Escape left unclaimed closes a dismissable modal. Commands run in the modal
 target its focused member, and `modal.close` closes the modal of its target.
+A package opens one with `workbench.openModal`
+([UI API](../extension-api/ui.md#show-a-modal)); the host owns it per
+lifecycle, tells its owner why Knot closed it, and closes it on unload.
 
 ### Floating windows
 

@@ -68,6 +68,14 @@ impl CompositeTabSpec {
     }
 }
 
+/// What a layout is for, which decides what it may hold.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum Surface {
+    Tab,
+    Popover,
+    Modal,
+}
+
 /// One member of a layout as the package sends it.
 #[derive(Clone, Debug, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -199,8 +207,10 @@ impl LayoutWire {
     /// in a popover, spacers that have no key, focus, or fit size and are
     /// in no tabs or popover, and web views that are not in a popover either.
     ///
-    /// A popover's layout may hold no view, leaving only its toolbar.
-    pub(crate) fn check(&self, popover: bool) -> Result<(), &'static str> {
+    /// A popover's or modal's layout may hold no view; a popover's may hold
+    /// no control either, leaving only its toolbar. A modal's may hold
+    /// controls and spacers.
+    pub(crate) fn check(&self, surface: Surface) -> Result<(), &'static str> {
         #[derive(Default)]
         struct Seen {
             keys: HashSet<String>,
@@ -211,9 +221,10 @@ impl LayoutWire {
             node: &LayoutWire,
             root: bool,
             in_tabs: bool,
-            popover: bool,
+            surface: Surface,
             seen: &mut Seen,
         ) -> Result<usize, &'static str> {
+            let popover = surface == Surface::Popover;
             if let Some(key) = &node.key
                 && (key.is_empty() || !seen.keys.insert(key.clone()))
             {
@@ -261,7 +272,7 @@ impl LayoutWire {
                     seen.editors.insert(key.clone());
                 }
             }
-            if popover && matches!(node.content, ContentWire::Web { .. }) {
+            if surface != Surface::Tab && matches!(node.content, ContentWire::Web { .. }) {
                 return Err("a web view is not in a popover or zone");
             }
             if matches!(node.content, ContentWire::Controls { .. }) {
@@ -332,20 +343,20 @@ impl LayoutWire {
                         child,
                         false,
                         arrangement == Arrangement::Tabs,
-                        popover,
+                        surface,
                         seen,
                     )?)
             })
         }
         let mut seen = Seen::default();
-        let views = check(self, true, false, popover, &mut seen)?;
+        let views = check(self, true, false, surface, &mut seen)?;
         if seen.connectors.iter().any(|(first, second)| {
             first == second || !seen.editors.contains(first) || !seen.editors.contains(second)
         }) {
             return Err("a composite connector joins two editors of the layout by key");
         }
         match views {
-            0 if !popover => Err("composite layout needs a view"),
+            0 if surface == Surface::Tab => Err("composite layout needs a view"),
             _ => Ok(()),
         }
     }
@@ -760,7 +771,7 @@ mod tests {
     fn checked(json: &str) -> Result<(), &'static str> {
         serde_json::from_str::<LayoutWire>(json)
             .unwrap()
-            .check(false)
+            .check(Surface::Tab)
     }
 
     #[test]
@@ -884,16 +895,16 @@ mod tests {
             .is_err()
         );
         let wire: LayoutWire = serde_json::from_str(&column(r#"{"type":"spacer"}"#)).unwrap();
-        assert!(wire.check(true).is_err());
+        assert!(wire.check(Surface::Popover).is_err());
     }
 
     #[test]
     fn a_web_view_is_a_view_of_a_layout_but_not_of_a_popover() {
         let wire: LayoutWire =
             serde_json::from_str(r#"{"type":"row","children":[{"type":"web","view":1}]}"#).unwrap();
-        assert_eq!(wire.check(false), Ok(()));
+        assert_eq!(wire.check(Surface::Tab), Ok(()));
         assert_eq!(
-            wire.check(true),
+            wire.check(Surface::Popover),
             Err("a web view is not in a popover or zone")
         );
     }

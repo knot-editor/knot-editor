@@ -7,6 +7,8 @@ mod declaration_tests;
 mod engine_tests;
 pub(crate) mod extension_buffers;
 pub(crate) mod handlers;
+mod modals;
+pub(crate) use modals::modal_closed;
 mod web_views;
 use crate::app::documents::DocumentDirty;
 use std::{
@@ -1131,6 +1133,8 @@ pub(crate) struct ProductExtensionHost {
     /// The composite view kinds in use, with the lifecycle that registered each.
     composite_kinds: HashMap<String, ExtensionKey>,
     owned_composites: HashMap<ExtensionKey, Vec<composites::OwnedComposite>>,
+    owned_modals: HashMap<u64, modals::OwnedModal>,
+    next_modal: u64,
     commands: ExtensionCommandBridge,
     completion_editors: Vec<gpui::WeakEntity<crate::app::editor::Editor>>,
     command_targets: HashMap<CommandInvocationId, ProductCommandTarget>,
@@ -1233,6 +1237,8 @@ impl ProductExtensionHost {
             extension_buffers: HashMap::new(),
             composite_kinds: HashMap::new(),
             owned_composites: HashMap::new(),
+            owned_modals: HashMap::new(),
+            next_modal: 0,
             commands,
             completion_editors: Vec::new(),
             command_targets: HashMap::new(),
@@ -4823,6 +4829,7 @@ impl ProductExtensionHost {
         crate::app::product::operations::remove_key_contexts_of(key, cx);
         self.editor_handles.retain(|_, handle| handle.owner != key);
         self.release_composites_of(key, cx);
+        self.release_modals_of(key, cx);
         self.end_undo_groups_where(cx, |group| group.owner == key);
         self.end_recordings_where(cx, |recording| recording.owner == key);
         for editor in self.owned_editors.remove(&key).unwrap_or_default() {

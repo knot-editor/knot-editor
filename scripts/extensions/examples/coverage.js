@@ -228,6 +228,38 @@ async function exerciseDocumentsAndWorkbench() {
   await workbench.clearNotifications();
   await workbench.writeClipboardText("coverage");
   check(await workbench.readClipboardText() === "coverage", "clipboard");
+  await exerciseModal(windowInfo.target);
+}
+
+/**
+ * A modal with every option, updated, listened to, and closed.
+ * @param {import("knot").WindowTarget} window
+ */
+async function exerciseModal(window) {
+  let modal;
+  try {
+    modal = await workbench.openModal(window, {
+      id: "coverage",
+      title: "Coverage",
+      toolbar: [],
+      width: { pixels: 360 },
+      height: { pixels: 200 },
+      dismissable: false,
+      layout: {
+        type: "column",
+        children: [{ type: "controls", items: [{ type: "button", label: "Close", command: "modal.close" }] }],
+      },
+    });
+  } catch (error) {
+    // Only the main window opens a modal.
+    if (/** @type {{ code?: string }} */ (error).code !== "InvalidTarget") throw error;
+    return;
+  }
+  const listener = modal.onDidClose((event) => { check(event.reason === "escape", "modal reason"); });
+  await modal.update({ title: "Updated" });
+  await listener[Symbol.asyncDispose]();
+  await modal.close();
+  await modal[Symbol.asyncDispose]();
 }
 
 /**

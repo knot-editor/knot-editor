@@ -121,7 +121,7 @@ Closing a sheet makes the parent key again. The sheet opens in the middle
 of the window until checkpoint 6's gpui fix; the real sheet was checked by
 hand with a temporary command, otherwise only in product tests.
 
-### 4. `workbench.openModal`
+### 4. `workbench.openModal` 🚧
 
 Deliverables:
 - `workbench.openModal(window, { title, toolbar, layout, width?, height?,
@@ -131,6 +131,8 @@ Deliverables:
   view handles that resolve in a modal.
 - Lifecycle teardown closes the modals a lifecycle owns, and keyed members
   survive `update`.
+- An optional `id` option names the modal's `modal:<id>` key context, which
+  the plan's signature left unnamed.
 - Types in `knot.d.ts`, docs in `docs/extension-api/ui.md`, and coverage in
   `scripts/extensions/examples/coverage.js`.
 - A Try: command in post-init.js that opens a form modal.

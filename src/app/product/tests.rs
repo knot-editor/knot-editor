@@ -37,6 +37,7 @@ mod line_actions;
 mod menu_bar;
 mod messages;
 mod modal;
+mod modal_api;
 mod navigation;
 mod notifications;
 mod observation;

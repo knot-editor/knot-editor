@@ -8,11 +8,6 @@
 //! [`Focus::Modal`], the workbench's focus lands there, and the dialog hands
 //! its keys, menu commands, and clicks to the window.
 
-#![cfg_attr(
-    not(test),
-    expect(dead_code, reason = "no native surface opens a modal")
-)]
-
 use super::*;
 use crate::app::convert::ThemePaint as _;
 use crate::app::layout_view::LayoutView;
@@ -37,6 +32,34 @@ pub(crate) struct ModalSpec {
     pub dismissable: bool,
 }
 
+/// What `update_modal` replaces; a part left out stays.
+pub(crate) struct ModalUpdate {
+    pub title: Option<String>,
+    pub toolbar: Option<Vec<ToolbarButton>>,
+    pub layout: Option<GroupSpec>,
+}
+
+/// Why a modal closed.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum ModalClose {
+    /// An Escape the keymap left.
+    Escape,
+    /// Its window, or the dialog's own, closed.
+    Window,
+    /// `modal.close`, or the owner's `close`.
+    Command,
+}
+
+impl ModalClose {
+    pub(crate) fn name(self) -> &'static str {
+        match self {
+            Self::Escape => "escape",
+            Self::Window => "window",
+            Self::Command => "command",
+        }
+    }
+}
+
 /// Why a modal did not open.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum ModalRejection {
@@ -46,10 +69,13 @@ pub(crate) enum ModalRejection {
     Empty,
     /// The window is not the main window, which gpui attaches a dialog to.
     NotMain,
+    /// The window shows no modal.
+    Closed,
 }
 
 /// The modal a window shows.
 pub(super) struct WindowModal {
+    id: String,
     title: SharedString,
     width: Option<f32>,
     height: Option<f32>,
@@ -71,7 +97,7 @@ impl KnotWindow {
         &mut self,
         spec: ModalSpec,
         cx: &mut Context<Self>,
-    ) -> Result<(), ModalRejection> {
+    ) -> Result<Vec<crate::app::workbench::ExtensionView>, ModalRejection> {
         if self.modal.is_some() {
             return Err(ModalRejection::Open);
         }
@@ -82,11 +108,16 @@ impl KnotWindow {
             return Err(ModalRejection::NotMain);
         }
         let window = window_id(cx.entity_id());
+        let id = spec.id.clone();
         let view = cx.new(|cx| LayoutView::new(spec.id, window, Sizing::Natural, cx));
-        view.update(cx, |view, cx| {
-            view.update(Some(spec.layout), Some(spec.toolbar), cx)
-        });
+        let hosted = view
+            .update(cx, |view, cx| {
+                view.update(Some(spec.layout), Some(spec.toolbar), cx)
+            })
+            .map(|change| change.attached)
+            .unwrap_or_default();
         self.modal = Some(WindowModal {
+            id,
             title: spec.title.into(),
             width: spec.width,
             height: spec.height,
@@ -109,13 +140,49 @@ impl KnotWindow {
         self.set_focus(Focus::Modal, cx);
         crate::app::extensions::host::application_changed(cx);
         cx.notify();
-        Ok(())
+        Ok(hosted)
+    }
+
+    /// Replace what the open modal shows, each part when given. Returns the
+    /// views the new layout added, which the host binds; `None` when no
+    /// modal is open.
+    pub(crate) fn update_modal(
+        &mut self,
+        update: ModalUpdate,
+        cx: &mut Context<Self>,
+    ) -> Result<Vec<crate::app::workbench::ExtensionView>, ModalRejection> {
+        if update
+            .layout
+            .as_ref()
+            .is_some_and(|layout| layout.leaf_count() == 0)
+        {
+            return Err(ModalRejection::Empty);
+        }
+        let modal = self.modal.as_mut().ok_or(ModalRejection::Closed)?;
+        if let Some(title) = update.title {
+            modal.title = title.into();
+        }
+        let view = modal.view.clone();
+        let hosted = view
+            .update(cx, |view, cx| {
+                view.update(update.layout, update.toolbar, cx)
+            })
+            .map(|change| change.attached)
+            .unwrap_or_default();
+        crate::app::extensions::host::application_changed(cx);
+        cx.notify();
+        Ok(hosted)
+    }
+
+    /// The open modal's title.
+    fn modal_title(&self) -> Option<SharedString> {
+        self.modal.as_ref().map(|modal| modal.title.clone())
     }
 
     /// Close the modal and its dialog, returning focus to the workbench;
     /// false when none is open.
-    pub(crate) fn close_modal(&mut self, cx: &mut Context<Self>) -> bool {
-        let Some(modal) = self.take_modal(cx) else {
+    pub(crate) fn close_modal(&mut self, reason: ModalClose, cx: &mut Context<Self>) -> bool {
+        let Some(modal) = self.take_modal(reason, cx) else {
             return false;
         };
         if let Some(dialog) = modal.native {
@@ -142,12 +209,13 @@ impl KnotWindow {
     /// Close the modal `dialog` shows, as its native window closes.
     fn dialog_closed(&mut self, dialog: AnyWindowHandle, cx: &mut Context<Self>) {
         if self.modal.as_ref().and_then(|modal| modal.native) == Some(dialog) {
-            self.take_modal(cx);
+            self.take_modal(ModalClose::Window, cx);
         }
     }
 
-    fn take_modal(&mut self, cx: &mut Context<Self>) -> Option<WindowModal> {
+    fn take_modal(&mut self, reason: ModalClose, cx: &mut Context<Self>) -> Option<WindowModal> {
         let modal = self.modal.take()?;
+        crate::app::extensions::host::modal_closed(cx.entity_id(), modal.id.clone(), reason, cx);
         cx.global::<ApplicationWindows>()
             .set_modal_window(cx.entity_id(), None);
         modal.view.update(cx, |view, cx| view.clear(cx));
@@ -164,7 +232,7 @@ impl KnotWindow {
     pub(super) fn dismiss_modal(&mut self, cx: &mut Context<Self>) -> bool {
         self.focus == Focus::Modal
             && self.modal.as_ref().is_some_and(|modal| modal.dismissable)
-            && self.close_modal(cx)
+            && self.close_modal(ModalClose::Escape, cx)
     }
 
     /// The layout view of the open modal.
@@ -410,9 +478,18 @@ impl Render for ModalWindow {
             }),
             None => (None, None),
         };
+        let current = self
+            .parent
+            .upgrade()
+            .and_then(|parent| parent.read(cx).modal_title())
+            .unwrap_or_else(|| self.title.clone());
+        if self.title != current {
+            window.set_window_title(&current);
+            self.title = current.clone();
+        }
         // A sheet has no title bar, so the modal shows its title; elsewhere
         // the dialog's title bar does.
-        let title = cfg!(target_os = "macos").then(|| self.title.clone());
+        let title = cfg!(target_os = "macos").then_some(current);
         let header = if title.is_some() || toolbar.is_some() {
             px(design_system::toolbar::HEIGHT * zoom)
         } else {

@@ -564,11 +564,18 @@ impl EditorViewHandle {
             return None;
         }
         let workbench = workbench.read(cx);
+        use crate::app::view_tree::ViewTree as _;
         workbench
             .panes()
             .iter()
             .flat_map(|pane| pane.tabs())
             .filter_map(|tab| workbench.view_node(tab, cx))
+            .chain(
+                window
+                    .read(cx)
+                    .modal_view()
+                    .map(|layout| layout.view_node(cx)),
+            )
             .find_map(|root| {
                 root.descendants()
                     .into_iter()
@@ -1181,4 +1188,42 @@ pub(crate) fn save_document(
     })
     .detach();
     Ok(())
+}
+
+/// Show `spec` as the modal of `window`; returns the window's entity and the
+/// contributed views the layout holds.
+pub(crate) fn open_modal(
+    window: &WindowTarget,
+    spec: super::ModalSpec,
+    cx: &mut App,
+) -> Result<
+    (
+        Entity<KnotWindow>,
+        Vec<crate::app::workbench::ExtensionView>,
+    ),
+    ModalFailure,
+> {
+    let window = capture_window(window, cx).map_err(|_| ModalFailure::Target)?;
+    let hosted = window
+        .update(cx, |window, cx| window.open_modal(spec, cx))
+        .map_err(ModalFailure::from)?;
+    Ok((window, hosted))
+}
+
+/// Why a modal operation failed.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum ModalFailure {
+    /// The window has a modal already.
+    InProgress,
+    /// The window or modal is gone, cannot take a modal, or the layout is empty.
+    Target,
+}
+
+impl From<super::ModalRejection> for ModalFailure {
+    fn from(rejection: super::ModalRejection) -> Self {
+        match rejection {
+            super::ModalRejection::Open => Self::InProgress,
+            _ => Self::Target,
+        }
+    }
 }

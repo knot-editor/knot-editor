@@ -743,7 +743,7 @@ pub(crate) async fn close_modal(context: CommandContext, (): ()) -> Result<(), C
                 target.layout,
                 Some(crate::app::commands::dispatch::WindowLayout::Modal(_))
             );
-            (in_modal && window.close_modal(cx))
+            (in_modal && window.close_modal(crate::app::product::modal::ModalClose::Command, cx))
                 .then_some(())
                 .ok_or(CommandOutcome::Unavailable)
         })

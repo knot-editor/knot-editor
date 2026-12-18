@@ -181,6 +181,10 @@ declare module "knot" {
      * editor view, else the last focused one while its tab is shown; null
      * while a terminal has focus or before any editor was. */
     readonly statusView: ViewNodeTarget | null;
+    /** The views of the window's modal while one is open (see
+     * `workbench.openModal`); null otherwise. While a modal has focus,
+     * `focusedView` is its focused view. */
+    readonly modal: ViewNodeInfo | null;
     readonly workspace: WorkspaceInfo;
   }
   /** Current metadata queries do not grant future target validity. Valid during
@@ -2460,6 +2464,43 @@ declare module "knot" {
     readonly toggles?: readonly EditorBarToggle[];
     readonly buttons?: readonly EditorBarButton[];
     readonly message?: string | null;
+  }
+  /** What a modal shows. */
+  export interface ModalContent {
+    /** Names the modal's key context, `modal:<id>`, which holds while it has
+     * focus; Knot picks a name by default. */
+    readonly id?: string;
+    /** The sheet's header on macOS, the dialog's title elsewhere. */
+    readonly title: string;
+    /** Icon buttons above the layout; each runs its command in the modal. */
+    readonly toolbar?: readonly CompositeToolbarItem[];
+    /** Its content, as a composite view's, and as a popover's it may hold no
+     * view. A dialog's buttons are a `controls` row, and `modal.close`
+     * closes the modal of the command's target. */
+    readonly layout: CompositeGroup;
+    /** Logical pixels, which zoom scales; the dialog is the panel's width by
+     * default. It never exceeds its window. */
+    readonly width?: { readonly pixels: number };
+    /** The dialog takes its content's height by default; content that does
+     * not fit scrolls. */
+    readonly height?: { readonly pixels: number };
+    /** Whether an Escape the keymap leaves closes the modal. Default true. */
+    readonly dismissable?: boolean;
+  }
+  /** Why Knot closed a modal: `"escape"` was left unclaimed, `"window"`
+   * closed it, or `"command"` (`modal.close`) ran. */
+  export type ModalCloseReason = "escape" | "window" | "command";
+  /** An open modal, from `workbench.openModal`. */
+  export interface Modal extends AsyncDisposable {
+    /** Replace the title, the toolbar, and the layout, each when given; a
+     * member with the same `key` keeps its view.
+     * @throws HostError with InvalidTarget once the modal is closed. */
+    update(changes: Partial<Pick<ModalContent, "title" | "toolbar" | "layout">>): Promise<void>;
+    /** Close it; closing a closed modal does nothing. Its listeners are not
+     * called. */
+    close(): Promise<void>;
+    /** Knot closed the modal, for the reason it gives; once. */
+    onDidClose(listener: (event: { readonly reason: ModalCloseReason }) => void | Promise<void>): AsyncDisposable;
   }
   /** What an editor popover shows and where it floats. */
   export interface EditorPopover {
@@ -4792,6 +4833,16 @@ declare module "knot" {
      * an empty name or a non-boolean `active`.
      */
     setKeyContext(name: string, active: boolean, window?: WindowTarget): Promise<void>;
+    /**
+     * Show a modal over `window`: a native dialog (a sheet on macOS, a
+     * dialog its window owns elsewhere) that blocks the window while it is
+     * open. It belongs to the caller's lifecycle and closes when that ends.
+     * A window holds one modal, and a modal opens only on the main window.
+     * @throws HostError with OperationInProgress when the window has a modal,
+     * and InvalidTarget for a closed window or a window that is not the main
+     * one; TypeError for invalid options.
+     */
+    openModal(window: WindowTarget, modal: ModalContent): Promise<Modal>;
     /**
      * Open an `http:`, `https:`, or `mailto:` URL in the system browser or
      * mail client.

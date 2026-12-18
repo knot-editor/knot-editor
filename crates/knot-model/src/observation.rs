@@ -263,6 +263,7 @@ mod tests {
             focused_view: None,
             status_view: None,
             last_focused_document: None,
+            modal: None,
             panes: vec![PaneInfo {
                 target: pane,
                 selected: view.clone(),

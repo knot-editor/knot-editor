@@ -34,6 +34,7 @@ mod language_mode;
 mod launch;
 mod messages;
 mod modal;
+pub(crate) use modal::{ModalClose, ModalRejection, ModalSpec, ModalUpdate};
 mod navigation;
 mod notifications;
 mod open;
@@ -1206,7 +1207,7 @@ impl KnotWindow {
 
     /// Close the window without its native window.
     fn end(&mut self, cx: &mut Context<Self>) {
-        self.close_modal(cx);
+        self.close_modal(ModalClose::Window, cx);
         cx.global::<ApplicationWindows>().close(cx.entity_id());
         #[cfg(any(test, feature = "test-support"))]
         if let Some(headless) = cx.try_global::<HeadlessWindows>() {
@@ -1674,6 +1675,17 @@ impl KnotWindow {
             }
             _ => last_editor_view,
         };
+        use crate::app::view_tree::ViewTree as _;
+        let modal = self.modal_view().map(|layout| layout.view_node(cx));
+        if self.focus == Focus::Modal
+            && let Some(root) = &modal
+        {
+            focused_view = Some(knot_protocol::ViewNodeTarget {
+                window: target.clone(),
+                view: root.focused_leaf().id.as_u64().to_string(),
+            });
+        }
+        let modal = modal.map(|root| Self::view_node_info(&root, &target, buffers, cx));
         let workspace = self.workspace.snapshot();
         WindowInfo {
             target: target.clone(),
@@ -1686,18 +1698,21 @@ impl KnotWindow {
                 .last_focused_document
                 .and_then(|id| documents.get(id))
                 .map(|document| document.identity().to_string()),
+            modal,
             workspace: operations::workspace_info(target, &workspace),
         }
     }
 
     /// The buffers of every editor the window shows, for the host to track.
     pub(crate) fn editor_models(&self, cx: &App) -> Vec<Entity<Buffer>> {
+        use crate::app::view_tree::ViewTree as _;
         let workbench = self.workbench.read(cx);
         workbench
             .panes()
             .iter()
             .flat_map(|pane| pane.tabs())
             .filter_map(|tab| workbench.view_node(tab, cx))
+            .chain(self.modal_view().map(|layout| layout.view_node(cx)))
             .flat_map(|root| {
                 root.descendants()
                     .into_iter()

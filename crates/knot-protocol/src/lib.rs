@@ -1282,6 +1282,8 @@ pub struct WindowInfo {
     pub status_view: Option<ViewNodeTarget>,
     /// The identity of the document whose tab most recently had focus.
     pub last_focused_document: Option<String>,
+    /// The views of the window's modal while one is open.
+    pub modal: Option<ViewNodeInfo>,
     pub workspace: WorkspaceInfo,
 }
 
@@ -1418,6 +1420,8 @@ pub enum EditorEvent {
     /// A layout changed the editor's viewport since the last acknowledged
     /// notification.
     ViewportChanged,
+    /// Knot closed a modal of the owner; the handle is the modal's.
+    ModalClosed,
 }
 impl EditorEvent {
     pub fn name(self) -> &'static str {
@@ -1429,6 +1433,7 @@ impl EditorEvent {
             Self::ZonesClosed => "zones",
             Self::FoldsChanged => "folds",
             Self::ViewportChanged => "viewport",
+            Self::ModalClosed => "modal",
         }
     }
 }

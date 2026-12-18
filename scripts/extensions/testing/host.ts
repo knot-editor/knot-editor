@@ -1297,6 +1297,7 @@ function windowInfo(window: FakeWindow): Knot.WindowInfo {
     statusTarget: selected,
     focusedView: root,
     statusView: root,
+    modal: null,
     workspace: workspaceInfo(window),
   };
 }
@@ -3706,6 +3707,7 @@ export const api: KnotApi = {
       };
     },
     close: notFaked("workbench.close"),
+    openModal: notFaked("workbench.openModal"),
     registerComposite: async (contribution) => {
       const id = contribution.id;
       if (id.length === 0 || id.startsWith("knot.") || /\s/.test(id)) throw hostError("InvalidViewId");
