@@ -121,37 +121,13 @@ Closing a sheet makes the parent key again. The sheet opens in the middle
 of the window until checkpoint 6's gpui fix; the real sheet was checked by
 hand with a temporary command, otherwise only in product tests.
 
-### 4. `workbench.openModal` 🚧
+### 4. `workbench.openModal` ✅
 
-Deliverables:
-- `workbench.openModal(window, { title, toolbar, layout, width?, height?,
-  dismissable? })` returns a handle with `update`, `close`, and
-  `onDidClose(reason)`.
-- The modal's views in the window snapshot packages observe, and editor
-  view handles that resolve in a modal.
-- Lifecycle teardown closes the modals a lifecycle owns, and keyed members
-  survive `update`.
-- An optional `id` option names the modal's `modal:<id>` key context, which
-  the plan's signature left unnamed.
-- Types in `knot.d.ts`, docs in `docs/extension-api/ui.md`, and coverage in
-  `scripts/extensions/examples/coverage.js`.
-- A Try: command in post-init.js that opens a form modal.
-
-Validation: host engine tests (open, update, close reasons, unload,
-`OperationInProgress` on a second modal, invalid target) and a product test
-driving a form modal from a package.
-
-Review gate: run the Try: command, check the sheet slides from the title bar,
-then fill the form by keyboard and submit;
-`just check`.
-
-**Implementation context:** mirror the popover operations in
-`src/app/extensions/host/composites.rs` and
-`src/app/extensions/host/handlers.rs`, `crates/knot-host/src/js/bootstrap.ts`,
-`crates/knot-protocol/src/lib.rs`, and the close-event pattern of
-`onDidClosePopover`.
-
-**Model:** Sonnet.
+Completed. Behavior is in [commands](../architecture/commands.md#modals) and
+the [UI API](../extension-api/ui.md#show-a-modal); the host side is
+`src/app/extensions/host/modals.rs`. An optional `id` names the modal's
+`modal:<id>` context. A command that closes the modal it ran in finishes with
+`InvalidTarget`, as for composites. Imperative control updates are D297.
 
 ### 5. Configuration error in a floating window
 
