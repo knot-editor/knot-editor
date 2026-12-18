@@ -37,8 +37,7 @@ fn the_error_is_the_only_window_and_shows_the_diagnostic(cx: &mut TestAppContext
             view.control_labels(cx),
             [
                 "Personal configuration failed".to_owned(),
-                "Post-init".to_owned(),
-                format!("{}:7:3", diagnostic().path.display()),
+                format!("Post-init · {}:7:3", diagnostic().path.display()),
             ]
         );
         assert_eq!(
