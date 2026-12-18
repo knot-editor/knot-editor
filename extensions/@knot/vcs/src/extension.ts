@@ -307,7 +307,12 @@ export async function start(): Promise<Disposable> {
           staged = answer?.staged ?? null;
         } catch (error) {
           // A backend that stopped is dropped, and the file looked up again.
-          if (!isGone(error)) throw error;
+          if (!isGone(error)) {
+            // Any other failure is asked again after the delay.
+            follow.fetch = true;
+            schedule(follow);
+            throw error;
+          }
           drop(repository.backend);
           follow.repository = null;
           follow.resolve = true;
