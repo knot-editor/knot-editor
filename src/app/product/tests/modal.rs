@@ -275,7 +275,12 @@ fn a_dialog_without_a_height_takes_its_content_s_height(cx: &mut TestAppContext)
     let size = cx
         .update_window(shown, |_, window, _| window.bounds().size)
         .unwrap();
-    let header = gpui::px(crate::app::design_system::toolbar::HEIGHT);
+    // Only a sheet shows its title in a header; a dialog has a title bar.
+    let header = if cfg!(target_os = "macos") {
+        gpui::px(crate::app::design_system::toolbar::HEIGHT)
+    } else {
+        gpui::px(0.)
+    };
     assert_eq!(
         size,
         gpui::size(gpui::px(360.), header + layout.size.height)
