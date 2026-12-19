@@ -57,29 +57,12 @@ Done: `parseEditorConfig(folder, text)` in
 problem, like a numeric range; `tab_width` and `indent_size` fall back to each
 other when one is absent.
 
-### 2. 🚧 Load, watch, and order `.editorconfig` with the project files
+### 2. ✅ Load, watch, and order `.editorconfig` with the project files
 
-Deliverables: `load(folder)` writes the folder's `.editorconfig` writes, then
-its `.knot/settings.json`, into the same `Written` record, so `reload` takes
-back and reapplies both and keeps nested folders after; the folder watcher
-also reloads when `.editorconfig` changes, appears, or goes away. Update
-[settings](../settings.md#project-settings), the package description in
-`knot.jsonc`, [extension host](../architecture/extension-host.md), and the
-project-settings decision in
-[commands and settings](../decisions/commands-and-settings.md#project-settings).
-
-Validation: package tests that a nearer `.editorconfig` beats a farther
-one, `.knot/settings.json` beats `.editorconfig` in the same folder, an
-editorconfig tab size beats a detected document value written earlier,
-and editing or deleting the file reloads.
-
-Review gate: `just check`; open a file under a folder whose `.editorconfig`
-sets `indent_style = tab` and `indent_size = 2` for `*.md`, and check the
-status bar shows Tabs: 2 and that editing the file updates it.
-
-**Implementation context:** `load`, `reload`, and `scan` in
-`extensions/@knot/project-settings/src/extension.ts`; the folder watch filter
-in `scan` only reacts to `.knot` today. Tests use `knot/testing`
-(`seedFile`, `addDocument`, `notices`) as `test/extension.test.ts` does.
+Done: `load(folder)` writes the folder's `.editorconfig`, then its
+`.knot/settings.json`, into one `Written` record, and the folder watcher also
+reloads on `.editorconfig`. See [settings](../settings.md#project-settings).
+Detection writes document scope, so order never beats it; the
+`editor.detectIndentation: false` write does.
 
 **Model:** Sonnet.
