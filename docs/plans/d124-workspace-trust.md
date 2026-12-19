@@ -71,10 +71,10 @@ does not make the parent's scope clear; checkpoint 5 replaces it.
 ### 3. Manage Trusted Folders 🚧
 
 Deliverables: Workspace: Manage Trusted Folders… listing every decision with
-its state; choosing one toggles trusted/denied, its Forget row action
-(Cmd+K or →) forgets it. Each change fires the trust-change event.
+its state; choosing one opens a nested list with the opposite decision
+(Trust or Don't Trust) and Forget. Each change fires the trust-change event.
 
-Validation: product tests for listing, toggle, forget, and the event.
+Validation: product tests for listing, changing, forgetting, and the event.
 
 Review gate: run the command in the app after checkpoint 2's grants;
 `just check`.

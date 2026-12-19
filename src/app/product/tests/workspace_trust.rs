@@ -179,7 +179,7 @@ await commands.register("trust.changes", async ({ arguments: { expected } }) => 
 "#;
 
 #[gpui::test]
-fn manage_trusted_folders_lists_toggles_and_forgets_decisions(cx: &mut TestAppContext) {
+fn manage_trusted_folders_lists_changes_and_forgets_decisions(cx: &mut TestAppContext) {
     let folders = Folders::new();
     let product = TestProduct::launch_windowed_with_post_init(&[], TRUST_CHANGES, cx);
     product.forget_local_trust(cx);
@@ -224,11 +224,15 @@ fn manage_trusted_folders_lists_toggles_and_forgets_decisions(cx: &mut TestAppCo
         ]
     );
     window.press("enter", cx);
+    assert_eq!(window.picker_labels(cx), ["Don't Trust", "Forget"]);
+    window.press("enter", cx);
     assert_eq!(decision(&folders.uri("a"), cx), Some(TrustDecision::Denied));
     changes("4", cx);
 
     manage(cx);
-    window.press("down secondary-k enter", cx);
+    window.press("down enter", cx);
+    assert_eq!(window.picker_labels(cx), ["Trust", "Forget"]);
+    window.press("down enter", cx);
     assert_eq!(decision(&folders.uri("b"), cx), None);
     changes("5", cx);
 }

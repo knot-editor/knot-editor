@@ -56,19 +56,6 @@ impl WorkspaceTrust {
         self.folders.insert(folder_key(folder), decision);
     }
 
-    /// Switch the decision stored on `folder` itself between trusted and
-    /// denied; whether it had one.
-    pub fn toggle(&mut self, folder: &ResourceUri) -> bool {
-        let Some(decision) = self.folders.get_mut(&folder_key(folder)) else {
-            return false;
-        };
-        *decision = match decision {
-            TrustDecision::Trusted => TrustDecision::Denied,
-            TrustDecision::Denied => TrustDecision::Trusted,
-        };
-        true
-    }
-
     /// Drop the decision stored on `folder` itself; whether there was one.
     pub fn forget(&mut self, folder: &ResourceUri) -> bool {
         self.folders.remove(&folder_key(folder)).is_some()
@@ -122,20 +109,6 @@ mod tests {
         assert!(trust.forget(&uri("file:///src/app")));
         assert!(!trust.forget(&uri("file:///src/app/")));
         assert_eq!(trust.decision_for(&uri("file:///src/app")), None);
-    }
-
-    #[test]
-    fn toggling_switches_only_a_stored_decision() {
-        let mut trust = WorkspaceTrust::default();
-        trust.decide(&uri("file:///src"), TrustDecision::Trusted);
-        assert!(!trust.toggle(&uri("file:///src/app")));
-        assert!(trust.toggle(&uri("file:///src/")));
-        assert_eq!(
-            trust.decision_for(&uri("file:///src/app")),
-            Some(TrustDecision::Denied)
-        );
-        assert!(trust.toggle(&uri("file:///src")));
-        assert!(trust.is_trusted(&uri("file:///src")));
     }
 
     #[test]

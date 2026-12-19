@@ -97,11 +97,6 @@ pub(crate) fn decide(folder: &ResourceUri, decision: TrustDecision, cx: &mut App
     });
 }
 
-/// Switch the decision stored on `folder` between trusted and denied.
-pub(crate) fn toggle(folder: &ResourceUri, cx: &mut App) {
-    update(cx, |trust| trust.toggle(folder));
-}
-
 /// Drop the decision stored on `folder`; whether there was one.
 pub(crate) fn forget(folder: &ResourceUri, cx: &mut App) -> bool {
     update(cx, |trust| trust.forget(folder))
