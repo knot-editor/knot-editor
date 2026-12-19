@@ -7,6 +7,7 @@
 // file wrote, reads it again, and rewrites the files below it so they still
 // come later and keep winning.
 import { documents, files, settings, workbench } from "knot";
+import { escapeGlob } from "./glob.js";
 import type { Disposable, DocumentInfo, JsonValue } from "knot";
 
 const FILE = ".knot/settings.json";
@@ -39,7 +40,7 @@ const pathOf = (folder: string) => decodeURIComponent(/^[^:/]+:\/\/[^/]*(.*)$/.e
 const uriOf = (folder: string) => (/^[^:/]+:\/\/[^/]*$/.test(folder) ? `${folder}/` : folder);
 
 /** The glob matching every path below a folder, its own characters escaped. */
-const below = (folder: string) => `${pathOf(folder).replace(/[*?[\]{}]/g, "[$&]")}/**`;
+const below = (folder: string) => `${escapeGlob(pathOf(folder))}/**`;
 
 const failure = (error: unknown) => (error instanceof Error ? error.message : String(error));
 

@@ -48,7 +48,7 @@ picks up edits to those files without reopening.
 
 ## Checkpoints
 
-### 1. Parse `.editorconfig` into scoped writes
+### 1. 🚧 Parse `.editorconfig` into scoped writes
 
 Deliverables: a pure module turning a folder and a `.editorconfig` text into
 an ordered list of `{ key, value, scope }` writes plus problems: the INI
