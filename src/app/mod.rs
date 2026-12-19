@@ -142,28 +142,41 @@ impl CommandCompletion {
             .user_command = Some(UserCommand { name, owner });
     }
 
-    fn complete(&self, outcome: CommandOutcome) {
-        let (sender, user_command) = {
-            let mut state = self.state.lock().expect("command completion lock poisoned");
-            (state.sender.take(), state.user_command.take())
-        };
-        let Some(sender) = sender else {
+    /// Logs a failed outcome of a command the user started, once.
+    fn log_user_outcome(&self, outcome: &CommandOutcome) {
+        let user_command = self
+            .state
+            .lock()
+            .expect("command completion lock poisoned")
+            .user_command
+            .take();
+        let Some(UserCommand { name, owner }) = user_command else {
             return;
         };
-        if let Some(UserCommand { name, owner }) = user_command {
-            match &outcome {
-                CommandOutcome::HandlerFailure { message } => tracing::error!(
-                    target: "knot::extensions",
-                    "command {name} ({owner}) failed: {message}"
-                ),
-                CommandOutcome::InvalidArgument { message } => tracing::warn!(
-                    target: "knot::config",
-                    "command {name} ({owner}) rejected its arguments: {message}"
-                ),
-                _ => {}
-            }
+        match outcome {
+            CommandOutcome::HandlerFailure { message } => tracing::error!(
+                target: "knot::extensions",
+                "command {name} ({owner}) failed: {message}"
+            ),
+            CommandOutcome::InvalidArgument { message } => tracing::warn!(
+                target: "knot::config",
+                "command {name} ({owner}) rejected its arguments: {message}"
+            ),
+            _ => {}
         }
-        let _ = sender.send(outcome);
+    }
+
+    fn complete(&self, outcome: CommandOutcome) {
+        let sender = self
+            .state
+            .lock()
+            .expect("command completion lock poisoned")
+            .sender
+            .take();
+        if let Some(sender) = sender {
+            self.log_user_outcome(&outcome);
+            let _ = sender.send(outcome);
+        }
     }
 }
 

@@ -3852,6 +3852,9 @@ impl ProductExtensionHost {
                 .completion
                 .await
                 .unwrap_or(CommandOutcome::Cancelled);
+            // The handler's own failure is logged even when a target that
+            // closed meanwhile replaces it below.
+            completion.log_user_outcome(&outcome);
             let outcome = cx.update(|cx| {
                 if target.window(cx).is_none() {
                     return CommandOutcome::InvalidTarget;
