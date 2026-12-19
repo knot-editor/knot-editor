@@ -1761,7 +1761,7 @@ fn heap_exhaustion_probe_child() {
         Some(EngineEvent::LifecycleEnded { key: ended, reason: LifecycleEnd::Failed(failure) })
             if ended == exhausted
                 && failure.cause() == crate::lifecycle::FailureCause::OutOfMemory
-                && failure.message() == "extension exceeded its JavaScript heap limit"
+                && failure.message() == "extension exceeded its JavaScript heap limit of 16 MiB"
     ));
     assert!(pool.execute(exhausted, "late.js", "1").is_err());
     assert_eq!(

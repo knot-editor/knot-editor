@@ -11,6 +11,7 @@ pub struct RuntimeCapsule {
     pub data: Mutex<Option<IsolateData>>,
     pub local_state: Arc<RuntimeLocalState>,
     pub(super) heap_state: Box<HeapLimitState>,
+    heap_limit_bytes: usize,
     pub status: Arc<AtomicU8>,
     /// The root evaluating the package or config entry, until it settles.
     startup_root: Mutex<Option<RootId>>,
@@ -89,6 +90,7 @@ impl RuntimeCapsule {
             data: Mutex::new(Some(IsolateData { isolate, context })),
             local_state,
             heap_state,
+            heap_limit_bytes: config.heap_limit_bytes,
             status,
             startup_root: Mutex::new(None),
         })
@@ -1597,7 +1599,10 @@ impl RuntimeCapsule {
         match self.status.load(Ordering::Acquire) {
             HEAP_LIMIT_EXCEEDED => RuntimeError::fatal(
                 RuntimeErrorKind::HeapLimitExceeded,
-                "extension exceeded its JavaScript heap limit",
+                format!(
+                    "extension exceeded its JavaScript heap limit of {} MiB",
+                    self.heap_limit_bytes / (1024 * 1024)
+                ),
             ),
             TERMINATED => RuntimeError::fatal(
                 RuntimeErrorKind::Terminated,
