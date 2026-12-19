@@ -68,22 +68,12 @@ answers Don't Trust, which is stored. The driver's product trusts `file:///`
 unless a test calls `forget_local_trust`. The native alert's third button
 does not make the parent's scope clear; checkpoint 5 replaces it.
 
-### 3. Manage Trusted Folders 🚧
+### 3. Manage Trusted Folders ✅
 
-Deliverables: Workspace: Manage Trusted Folders… listing every decision with
-its state; choosing one opens a nested list with the opposite decision
-(Trust or Don't Trust) and Forget. Each change fires the trust-change event.
-
-Validation: product tests for listing, changing, forgetting, and the event.
-
-Review gate: run the command in the app after checkpoint 2's grants;
-`just check`.
-
-**Implementation context:** mirror `src/app/product/extension_entitlements.rs`
-and its `#[command]` in `src/app/product/commands.rs`; transient picker with
-`PickerItem`.
-
-**Model:** Sonnet.
+Workspace: Manage Trusted Folders… (`src/app/product/trusted_folders.rs`)
+lists every decision; choosing a folder opens a nested list with the opposite
+decision and Forget. Changes go through `workspace_trust::decide` and
+`forget`, which fire the trust-change event.
 
 ### 4. Markdown preview honors trust
 
