@@ -1,6 +1,6 @@
 # D124 — Workspace trust
 
-Status: 🚧 approved, not started. Roadmap item [D124](../roadmap.md).
+Status: ✅ complete. Roadmap item [D124](../roadmap.md).
 
 ## Goal
 
@@ -82,16 +82,8 @@ document with no folder), shows a Trust folder notice when blocked images are
 present, and replaces its page on `trustChanged`. See
 [workspace trust](../architecture/documents-and-persistence.md#workspace-trust).
 
-### 5. Trust prompt on the modal surface 🚧
+### 5. Trust prompt on the modal surface ✅
 
-Deliverables: the prompt moves from the native alert to a modal: Trust
-and Don't Trust buttons, and an "Also trust everything in “parent”" checkbox,
-with the same deduplication, revalidation, and `requestTrust` behavior. A prompt that cannot open (background window, another modal) waits
-and retries when the window becomes main or its modal closes.
-
-Validation: the checkpoint 2 product tests, driven through the modal.
-
-Review gate: open a new folder and answer with and without the checkbox;
-`just check`.
-
-**Model:** Sonnet.
+The prompt is the window's modal (`src/app/product/trust_prompt.rs`) with a
+parent checkbox; it waits while the window is not main or shows another modal.
+See [workspace trust](../architecture/documents-and-persistence.md#workspace-trust).
