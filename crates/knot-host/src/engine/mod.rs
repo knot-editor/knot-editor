@@ -49,7 +49,7 @@ use knot_protocol::{
 };
 
 static V8_INITIALIZATION: Once = Once::new();
-const DEFAULT_HEAP_LIMIT_BYTES: usize = 32 * 1024 * 1024;
+const DEFAULT_HEAP_LIMIT_BYTES: usize = 128 * 1024 * 1024;
 const ACTIVE: u8 = 0;
 const TERMINATED: u8 = 1;
 const HEAP_LIMIT_EXCEEDED: u8 = 2;

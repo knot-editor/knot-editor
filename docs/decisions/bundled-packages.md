@@ -314,9 +314,9 @@ hash order, so a folder with a modified file and an untracked one would take an
 arbitrary color.
 
 Git lists untracked files one by one so each gets its badge, but only up to
-2,000: unbounded listing overran the 32 MiB extension heap at roughly 25,000
-files, so past the limit the call is killed and untracked folders are listed
-collapsed. With the limit, a refresh after an on-disk change took about 0.2 s
+2,000: unbounded listing overran the then 32 MiB extension heap at roughly
+25,000 files, so past the limit the call is killed and untracked folders are
+listed collapsed. With the limit, a refresh after an on-disk change took about 0.2 s
 on clones of two repositories of about 15,000 files, and about 0.4 s with
 60,000 unignored untracked files.
 

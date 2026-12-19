@@ -32,8 +32,14 @@ Immutable external UTF-16 snapshots serve V8 without changing the UTF-8 core. A
 prototype V8 149/deno_core benchmark on Apple M1 Pro/macOS release builds
 measured 10 MiB Unicode marshaling at p50 36.0 ms versus 10.6 ms for cold
 external UTF-16 and 321 µs cached. A whole-document UTF-16 boundary-table
-adapter exceeded its 32 MiB isolate heap cap. This supports revision- and
-range-scoped snapshots and caching, not a public byte-array API.
+adapter exceeded the 32 MiB isolate heap cap of the time. This supports
+revision- and range-scoped snapshots and caching, not a public byte-array API.
+
+Each isolate's heap is capped at 128 MiB. The cap reserves nothing; it only
+stops a runaway package before it hurts the editor, and its failure is
+contained to that package. 32 MiB was too tight: a search results tab of
+10,000 lines, about 11 MiB of results and rendering plus the previous results
+still alive, killed the search package.
 
 Immutable captured module graphs separate filesystem discovery from execution
 and keep useful source locations without granting cross-package imports.
