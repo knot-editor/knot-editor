@@ -173,14 +173,10 @@ hold the analyses that support some items.
     batches keep the tab's path order, and fill the results tab and the Find
     in Files popup as they arrive.
 
-- **D090 — EditorConfig support**
+- **D090 — EditorConfig support** 🚧
   - Depends on: none
-  - Description: Knot ignores `.editorconfig` files. Do it when daily use hits
-    a project that relies on them: `@knot/project-settings`, not a separate
-    package, finds the files above each opened document, turns each section into a
-    `path`-glob scope, and writes them from the root down to the nearest file,
-    so last-write-wins reproduces EditorConfig's rule that the nearest file
-    takes precedence.
+  - Description: Knot ignores `.editorconfig` files. Plan:
+    [d090-editorconfig](plans/d090-editorconfig.md).
 
 - **D166 — Guided personal configuration**
   - Depends on: none
@@ -743,7 +739,9 @@ and may move into a section above when daily use asks for them.
     editing: add an indent width setting defaulting to the tab size, and carry
     it through indent and outdent, reindent and indent queries, Enter's
     indentation, indentation detection, the conversion commands, the status
-    bar's picker, and `DocumentInfo.indentation`.
+    bar's picker, and `DocumentInfo.indentation`. Then map EditorConfig's
+    `indent_size` and `tab_width` to the two settings in
+    `@knot/project-settings`, where both write `editor.tabSize` today.
 
 - **D011 — Remote filesystem providers**
   - Depends on: none
@@ -798,7 +796,9 @@ and may move into a section above when daily use asks for them.
 - **D009 — Binary buffers and encoding detection**
   - Depends on: none
   - Description: The first slice explicitly targets UTF-8 text. Do it when a
-    concrete file workflow requires non-UTF-8 or binary inspection.
+    concrete file workflow requires non-UTF-8 or binary inspection. With an
+    encoding setting, map EditorConfig's `charset` to it in
+    `@knot/project-settings`.
 
 - **D171 — Binary file reads for extensions**
   - Depends on: none
@@ -891,7 +891,8 @@ and may move into a section above when daily use asks for them.
     it to `DocumentInfo` as `documentChanged`, convert every terminator in one
     undo step, and add a status bar item (click: LF or CRLF). Keep it
     consistent with the final-newline insertion on save, which uses
-    `line_ending()`.
+    `line_ending()`. If new files get a configurable ending, map
+    EditorConfig's `end_of_line` to it in `@knot/project-settings`.
 
 - **D208 — Vim pane swap and rotate**
   - Depends on: none
