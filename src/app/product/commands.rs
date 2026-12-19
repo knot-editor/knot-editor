@@ -1419,6 +1419,19 @@ pub(crate) async fn add_folder(context: CommandContext, (): ()) -> Result<(), Co
         .await
 }
 
+#[command("workspace.manage-trusted-folders", title = "Workspace: Manage Trusted Folders…", description = "Review which folders are trusted, change them, or forget them.", id = MANAGE_TRUSTED_FOLDERS_COMMAND, participant = Workbench)]
+pub(crate) async fn manage_trusted_folders(
+    context: CommandContext,
+    (): (),
+) -> Result<(), CommandOutcome> {
+    context
+        .window(|window, _, cx| {
+            window.start_trusted_folders(cx);
+            Ok(())
+        })
+        .await
+}
+
 #[command("workspace.remove-folder", when = ["workspace.multiRoot"], title = "Remove Folder from Workspace…", description = "Choose a folder to remove from this window's workspace.", id = REMOVE_FOLDER_COMMAND, participant = Workbench)]
 pub(crate) async fn remove_folder(context: CommandContext, (): ()) -> Result<(), CommandOutcome> {
     context

@@ -66,6 +66,19 @@ pub(crate) fn clear_pending(folder: &ResourceUri, cx: &mut App) {
         .remove(&knot_model::workspace_trust::folder_key(folder));
 }
 
+/// The stored decisions, in folder URI order.
+pub(crate) fn decisions(cx: &App) -> Vec<(ResourceUri, TrustDecision)> {
+    cx.try_global::<ApplicationWorkspaceTrust>()
+        .map(|state| {
+            state
+                .trust
+                .decisions()
+                .filter_map(|(folder, decision)| Some((ResourceUri::parse(folder).ok()?, decision)))
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
 pub(crate) fn decision_for(folder: &ResourceUri, cx: &App) -> Option<TrustDecision> {
     cx.try_global::<ApplicationWorkspaceTrust>()?
         .trust
@@ -84,8 +97,12 @@ pub(crate) fn decide(folder: &ResourceUri, decision: TrustDecision, cx: &mut App
     });
 }
 
+/// Switch the decision stored on `folder` between trusted and denied.
+pub(crate) fn toggle(folder: &ResourceUri, cx: &mut App) {
+    update(cx, |trust| trust.toggle(folder));
+}
+
 /// Drop the decision stored on `folder`; whether there was one.
-#[cfg_attr(not(test), allow(dead_code))]
 pub(crate) fn forget(folder: &ResourceUri, cx: &mut App) -> bool {
     update(cx, |trust| trust.forget(folder))
 }

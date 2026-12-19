@@ -167,3 +167,68 @@ fn request_trust_asks_only_without_a_decision(cx: &mut TestAppContext) {
     );
     assert!(!cx.has_pending_prompt());
 }
+
+const TRUST_CHANGES: &str = r#"
+import { commands, workbench } from "knot";
+let changes = 0;
+await workbench.observe(event => { if (event.type === "trustChanged") changes++; });
+await commands.register("trust.changes", async ({ arguments: { expected } }) => {
+  for (let turn = 0; String(changes) !== expected && turn < 100; turn++) await Promise.resolve();
+  if (String(changes) !== expected) throw new Error(`changes ${changes}`);
+});
+"#;
+
+#[gpui::test]
+fn manage_trusted_folders_lists_toggles_and_forgets_decisions(cx: &mut TestAppContext) {
+    let folders = Folders::new();
+    let product = TestProduct::launch_windowed_with_post_init(&[], TRUST_CHANGES, cx);
+    product.forget_local_trust(cx);
+    let window = product.active_window(cx);
+    let changes = |expected: &str, cx: &mut TestAppContext| {
+        assert_eq!(
+            window
+                .start_command_with_text("trust.changes", &[("expected", expected)], cx)
+                .finish(cx),
+            CommandOutcome::Completed
+        );
+    };
+    let manage = |cx: &mut TestAppContext| {
+        assert_eq!(
+            window.run_command("workspace.manage-trusted-folders", cx),
+            CommandOutcome::Completed
+        );
+        crate::test_support::wait_until(cx, |cx| window.transient_open(cx));
+    };
+
+    assert_eq!(
+        window.run_command("workspace.manage-trusted-folders", cx),
+        CommandOutcome::Completed
+    );
+    assert!(!window.transient_open(cx));
+
+    cx.update(|cx| {
+        for (folder, decision) in [("a", TrustDecision::Trusted), ("b", TrustDecision::Denied)] {
+            let folder = ResourceUri::parse(&folders.uri(folder)).unwrap();
+            crate::app::workspace_trust::decide(&folder, decision, cx);
+        }
+    });
+    // Forgetting local trust was the first change.
+    changes("3", cx);
+
+    manage(cx);
+    assert_eq!(
+        window.picker_labels(cx),
+        [
+            shown_path(&folders.parent.join("a")),
+            shown_path(&folders.parent.join("b"))
+        ]
+    );
+    window.press("enter", cx);
+    assert_eq!(decision(&folders.uri("a"), cx), Some(TrustDecision::Denied));
+    changes("4", cx);
+
+    manage(cx);
+    window.press("down secondary-k enter", cx);
+    assert_eq!(decision(&folders.uri("b"), cx), None);
+    changes("5", cx);
+}

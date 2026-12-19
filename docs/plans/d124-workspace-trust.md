@@ -68,11 +68,11 @@ answers Don't Trust, which is stored. The driver's product trusts `file:///`
 unless a test calls `forget_local_trust`. The native alert's third button
 does not make the parent's scope clear; checkpoint 5 replaces it.
 
-### 3. Manage Trusted Folders
+### 3. Manage Trusted Folders 🚧
 
 Deliverables: Workspace: Manage Trusted Folders… listing every decision with
-its state; choosing one toggles trusted/denied, the alternate action forgets
-it. Each change fires the trust-change event.
+its state; choosing one toggles trusted/denied, its Forget row action
+(Cmd+K or →) forgets it. Each change fires the trust-change event.
 
 Validation: product tests for listing, toggle, forget, and the event.
 

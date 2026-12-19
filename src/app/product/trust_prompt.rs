@@ -83,7 +83,7 @@ impl KnotWindow {
 }
 
 /// The path of `folder`, starting with `~` under the home folder.
-fn home_path(folder: &ResourceUri) -> String {
+pub(super) fn home_path(folder: &ResourceUri) -> String {
     match crate::app::editor::breadcrumbs::home() {
         Some(home) if folder.is_within(home) => match folder.relative_path([home]).as_str() {
             "." => "~".to_owned(),
