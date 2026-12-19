@@ -24,6 +24,8 @@ md.renderer.rules.fence = (tokens, index, options, env, self) => {
 };
 
 const content = document.getElementById("content");
+const notice = document.getElementById("notice");
+notice.querySelector("button").addEventListener("click", () => knot.post({ type: "trust" }));
 let last = null;
 let documentUri = null;
 let mermaidLoad = null;
@@ -46,6 +48,8 @@ function scheme() {
 }
 
 let rendering = Promise.resolve();
+/** Whether the document's folder is trusted, so remote images load. */
+let trusted = true;
 
 function place() {
   for (const image of content.querySelectorAll("img[src]")) {
@@ -62,6 +66,7 @@ function place() {
 async function render(text) {
   content.innerHTML = DOMPurify.sanitize(md.render(text));
   place();
+  notice.hidden = trusted || content.querySelector('img[src^="https:"]') === null;
   const diagrams = [...content.querySelectorAll("pre.mermaid")];
   if (diagrams.length === 0) return;
   const mermaid = await loadMermaid();
@@ -100,6 +105,7 @@ function show(text) {
 knot.onMessage((message) => {
   if (message?.type === "render" && typeof message.text === "string") {
     documentUri = message.documentUri ?? null;
+    trusted = message.trusted !== false;
     show(message.text);
   } else if (message?.type === "scroll" && typeof message.line === "number") {
     // After the render before it, so the line maps through the current blocks.

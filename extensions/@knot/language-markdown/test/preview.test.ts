@@ -5,7 +5,7 @@ import * as host from "knot/testing";
 import { readFileSync } from "node:fs";
 import { runInThisContext } from "node:vm";
 import {
-  OPEN_PREVIEW, OPEN_PREVIEW_TO_SIDE, PAGE, SHOW_SOURCE, linkAction, pageRoots, previewTitle, renderMessage, scrollMessage, scrolledLine, startPreviews,
+  OPEN_PREVIEW, OPEN_PREVIEW_TO_SIDE, PAGE, SHOW_SOURCE, linkAction, pageRoots, previewTitle, renderMessage, scrollMessage, scrolledLine, startPreviews, trustRequested,
 } from "../src/preview.js";
 
 beforeEach(() => host.reset());
@@ -111,8 +111,72 @@ test("show source opens the file when the document itself is gone", async () => 
 });
 
 test("a render message carries the text and the document's resource", () => {
-  assert.deepEqual(renderMessage("# A\n", "file:///w/a.md"), { type: "render", text: "# A\n", documentUri: "file:///w/a.md" });
-  assert.deepEqual(renderMessage("", null), { type: "render", text: "", documentUri: null });
+  assert.deepEqual(renderMessage("# A\n", "file:///w/a.md", true), {
+    type: "render", text: "# A\n", documentUri: "file:///w/a.md", trusted: true,
+  });
+  assert.deepEqual(renderMessage("", null, false), { type: "render", text: "", documentUri: null, trusted: false });
+});
+
+function pageView(index = 0) {
+  const layout = host.composites()[index]!.layout.children[0]!;
+  assert.equal(layout.type, "web");
+  return (layout as { view: import("knot").ExtensionWebView }).view;
+}
+
+test("the page loads remote images only for a trusted folder", async () => {
+  await startPreviews();
+  await markdownWindow();
+  await host.run(OPEN_PREVIEW);
+  assert.equal(host.pageOptions(pageView()).remote, false);
+  await host.closeComposite(host.composites()[0]!);
+  await host.emit({ type: "presentationsChanged", window: (await windows.get(host.windowTargets()[0]!))! });
+  host.setTrusted("file:///w", true);
+  await host.run(OPEN_PREVIEW);
+  assert.equal(host.pageOptions(pageView(1)).remote, true);
+});
+
+test("a document with no folder loads remote images", async () => {
+  await startPreviews();
+  const id = host.addDocument({ text: "# T\n", language: "markdown" });
+  host.openWindow({ documents: [id] });
+  await host.run(OPEN_PREVIEW);
+  assert.equal(host.pageOptions(pageView()).remote, true);
+});
+
+test("a change of trust replaces the page and renders it again", async () => {
+  await startPreviews();
+  await markdownWindow();
+  await host.run(OPEN_PREVIEW);
+  const untrusted = pageView();
+  host.setTrusted("file:///w", true);
+  await host.emit({ type: "trustChanged" });
+  const trusted = pageView();
+  assert.notEqual(trusted, untrusted);
+  assert.equal(host.pageOptions(trusted).remote, true);
+  assert.deepEqual(host.pagePosts(trusted)[0], renderMessage("# Title\n", "file:///w/README.md", true));
+  await assert.rejects(untrusted.post({}));
+  host.setTrusted("file:///w", false);
+  await host.emit({ type: "trustChanged" });
+  assert.equal(host.pageOptions(pageView()).remote, false);
+});
+
+test("a trust change that leaves the preview's trust alone keeps its page", async () => {
+  await startPreviews();
+  await markdownWindow();
+  await host.run(OPEN_PREVIEW);
+  const view = pageView();
+  await host.emit({ type: "trustChanged" });
+  assert.equal(pageView(), view);
+});
+
+test("the page's trust action asks to trust the document's folder", async () => {
+  await startPreviews();
+  await markdownWindow();
+  await host.run(OPEN_PREVIEW);
+  assert.equal(trustRequested({ type: "trust" }), true);
+  assert.equal(trustRequested({ type: "scroll", line: 1 }), false);
+  await host.postFromPage(pageView(), { type: "trust" });
+  assert.deepEqual(host.trustRequests(), [{ uri: "file:///w", target: host.windowTargets()[0] }]);
 });
 
 test("the page loads its libraries and script from the package's assets", () => {

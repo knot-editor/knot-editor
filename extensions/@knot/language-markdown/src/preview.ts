@@ -7,7 +7,7 @@
 import { commands, documents, icons, web, windows, workbench, workspaces } from "knot";
 import type {
   Buffer, CommandContext, CompositeInstance, Disposable, DocumentId, DocumentInfo, EditorHandle, ExtensionWebView, JsonValue,
-  ViewNodeTarget, Viewport,
+  ViewNodeTarget, Viewport, WindowTarget,
 } from "knot";
 
 export const OPEN_PREVIEW = "markdown.openPreview";
@@ -27,6 +27,7 @@ export const PAGE = `<!DOCTYPE html>
 <script src="assets/vendor/purify.min.js"></script>
 </head>
 <body>
+<div id="notice" hidden>Remote images blocked · <button type="button">Trust folder</button></div>
 <main id="content"></main>
 <script src="assets/links.js"></script>
 <script src="assets/scroll.js"></script>
@@ -36,8 +37,22 @@ export const PAGE = `<!DOCTYPE html>
 `;
 
 /** The message that has the page render a document's text. */
-export function renderMessage(text: string, documentUri: string | null): JsonValue {
-  return { type: "render", text, documentUri };
+export function renderMessage(text: string, documentUri: string | null, trusted: boolean): JsonValue {
+  return { type: "render", text, documentUri, trusted };
+}
+
+/** Whether a message from the page asks to trust the document's folder. */
+export function trustRequested(message: JsonValue): boolean {
+  if (typeof message !== "object" || message === null || Array.isArray(message)) return false;
+  return (message as { readonly [key: string]: JsonValue }).type === "trust";
+}
+
+/** The folder of a file document, which a trust decision covers; null for a
+ * document with no folder. */
+export function documentFolder(documentUri: string | null): string | null {
+  if (documentUri === null || !documentUri.startsWith("file:")) return null;
+  const folder = documentUri.slice(0, documentUri.lastIndexOf("/"));
+  return folder === "" ? null : folder;
 }
 
 /** The message that has the page put source line `line` at its top. */
@@ -70,8 +85,8 @@ export function linkAction(message: JsonValue): { type: "external" | "file"; url
 
 /** The resources a page may read: the document's folder, then the workspace roots. */
 export function pageRoots(documentUri: string | null, workspaceRoots: readonly string[]): string[] {
-  const folder = documentUri?.startsWith("file:") ? documentUri.slice(0, documentUri.lastIndexOf("/")) : null;
-  return [...new Set([...(folder === null || folder === "" ? [] : [folder]), ...workspaceRoots])];
+  const folder = documentFolder(documentUri);
+  return [...new Set([...(folder === null ? [] : [folder]), ...workspaceRoots])];
 }
 
 /** The title of a document's preview tab. */
@@ -93,6 +108,13 @@ type Preview = {
   document: DocumentInfo;
   composite: CompositeInstance;
   view: ExtensionWebView;
+  /** The window the preview opened in, which a trust prompt names. */
+  window: WindowTarget;
+  /** The resources the page may read. */
+  roots: readonly string[];
+  /** Whether the page may load remote images: the document's folder is
+   * trusted, or the document has no folder. */
+  trusted: boolean;
   changes: Disposable | null;
   messages: Disposable | null;
   timer: ReturnType<typeof setTimeout> | null;
@@ -136,7 +158,50 @@ export async function startPreviews(): Promise<AsyncDisposable> {
   async function send(preview: Preview) {
     const { text } = await preview.document.buffer.snapshot();
     if (preview.closed) return;
-    await quietly(preview.view.post(renderMessage(text, preview.document.resourceUri)));
+    await quietly(preview.view.post(renderMessage(text, preview.document.resourceUri, preview.trusted)));
+  }
+
+  async function trustOf(document: DocumentInfo): Promise<boolean> {
+    const folder = documentFolder(document.resourceUri);
+    return folder === null || (await workspaces.isTrusted(folder).catch(() => false));
+  }
+
+  /** Handles what the page reports: scrolling, links, and the trust action. */
+  function listen(preview: Preview, view: ExtensionWebView): Disposable {
+    return view.onMessage((message) => {
+      const line = scrolledLine(message);
+      if (line !== null) return quietly(fromPage(preview, line));
+      if (trustRequested(message)) {
+        const folder = documentFolder(preview.document.resourceUri);
+        return folder === null ? undefined : quietly(workspaces.requestTrust(folder, { target: preview.window }));
+      }
+      const action = linkAction(message);
+      if (action === null) return;
+      return quietly(action.type === "external" ? workbench.openExternal(action.url) : documents.open(action.url));
+    });
+  }
+
+  /** Brings the page in line with the folder's trust: a change of trust
+   * replaces the page with one that loads remote images or none. */
+  async function reconcile(preview: Preview) {
+    const trusted = await trustOf(preview.document);
+    if (preview.closed || trusted === preview.trusted) return;
+    const view = await web.create({ html: PAGE, roots: preview.roots, remote: trusted });
+    const old = preview.view;
+    try {
+      await preview.composite.update({ layout: { type: "column", children: [{ type: "web", view }] } });
+    } catch (error) {
+      await quietly(view[Symbol.asyncDispose]());
+      throw error;
+    }
+    await quietly(preview.messages?.[Symbol.asyncDispose]());
+    preview.view = view;
+    preview.trusted = trusted;
+    preview.messages = listen(preview, view);
+    await quietly(old[Symbol.asyncDispose]());
+    const source = preview.source;
+    await send(preview);
+    if (source !== null && preview.source === source) await quietly(toPage(preview, source, await source.editor.viewport()));
   }
 
   function schedule(preview: Preview) {
@@ -247,7 +312,8 @@ export async function startPreviews(): Promise<AsyncDisposable> {
     }
     const workspace = await workspaces.get(context.target.windowTarget);
     const roots = pageRoots(document.resourceUri, workspace?.roots.map((root) => root.uri) ?? []);
-    const view = await web.create({ html: PAGE, roots, remote: true });
+    const trusted = await trustOf(document);
+    const view = await web.create({ html: PAGE, roots, remote: trusted });
     let composite: CompositeInstance;
     try {
       composite = await registration.open({
@@ -261,15 +327,9 @@ export async function startPreviews(): Promise<AsyncDisposable> {
       throw error;
     }
     const preview: Preview = {
-      document, composite, view, changes: null, messages: null, timer: null, following: null, source: null, closed: false,
+      document, composite, view, window: context.target.windowTarget, roots, trusted, changes: null, messages: null, timer: null, following: null, source: null, closed: false,
     };
-    preview.messages = view.onMessage((message) => {
-      const line = scrolledLine(message);
-      if (line !== null) return quietly(fromPage(preview, line));
-      const action = linkAction(message);
-      if (action === null) return;
-      return quietly(action.type === "external" ? workbench.openExternal(action.url) : documents.open(action.url));
-    });
+    preview.messages = listen(preview, view);
     await attach(preview, document);
     await quietly(follow(preview, targetEditor(context)));
   };
@@ -321,7 +381,7 @@ export async function startPreviews(): Promise<AsyncDisposable> {
       const before = preview.document;
       preview.document = now;
       if (now.title !== before.title) await quietly(preview.composite.update({ title: previewTitle(now) }));
-      if (now.resourceUri !== before.resourceUri) await quietly(send(preview));
+      if (now.resourceUri !== before.resourceUri) await quietly(reconcile(preview).then(() => send(preview)));
     });
     tracked.onDidClose(async () => {
       const preview = previews.get(id);
@@ -333,6 +393,10 @@ export async function startPreviews(): Promise<AsyncDisposable> {
   // previews that went. A change of focus to an editor on a previewed
   // document makes it the one the preview follows.
   const observation = await workbench.observe(async (event) => {
+    if (event.type === "trustChanged") {
+      for (const preview of every()) await quietly(reconcile(preview));
+      return;
+    }
     if (event.type !== "presentationsChanged" && event.type !== "windowClosed") return;
     for (const preview of every()) {
       void preview.composite.currentTarget().then((now) => (now !== null ? undefined : release(preview))).catch(() => {});

@@ -109,3 +109,26 @@ th {
 img {
   max-width: 100%;
 }
+
+#notice {
+  max-width: 880px;
+  margin: 0 auto 12px;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+#notice[hidden] {
+  display: none;
+}
+
+#notice button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  cursor: pointer;
+}

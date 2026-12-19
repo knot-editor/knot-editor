@@ -171,6 +171,8 @@ function emptyState() {
     windowAccents: new Map<Knot.WindowTarget, string>(),
     /** The folders the fake user trusts, with everything below them. */
     trustedFolders: new Set<string>(),
+    /** The folders packages asked to trust, with the window each named. */
+    trustRequests: [] as { uri: string; target: Knot.WindowTarget | undefined }[],
     captures: new Map<Knot.CaptureId, Knot.RetainedCapture & { text: string }>(),
     views: new Map<string, FakeView>(),
     commands: new Map<string, Handler>(),
@@ -381,6 +383,7 @@ function checkConnectors(layout: Knot.CompositeLayout) {
  * with `postFromPage`; links never arrive. */
 const webViews = new WeakMap<Knot.ExtensionWebView, boolean>();
 type FakePage = {
+  options: Knot.CreateWebViewOptions;
   posts: Knot.JsonValue[];
   listeners: Set<(message: Knot.JsonValue) => void | Promise<void>>;
 };
@@ -390,6 +393,11 @@ function page(view: Knot.ExtensionWebView): FakePage {
   const found = webPages.get(view);
   if (found === undefined) throw new Error("not a web view of web.create");
   return found;
+}
+
+/** The options `view` was created with. */
+export function pageOptions(view: Knot.ExtensionWebView): Knot.CreateWebViewOptions {
+  return page(view).options;
 }
 
 /** The messages the package posted to `view`'s page, oldest first. */
@@ -1204,6 +1212,11 @@ export function setRoots(target: Knot.WindowTarget, roots: readonly string[]): K
 function isTrusted(uri: string) {
   const folder = checkedFileUri(uri);
   return [...state.trustedFolders].some((trusted) => folder === trusted || folder.startsWith(`${trusted}/`));
+}
+
+/** The trust requests packages made, oldest first. */
+export function trustRequests(): readonly { uri: string; target: Knot.WindowTarget | undefined }[] {
+  return state.trustRequests;
 }
 
 /** Trusts `folder` and everything below it, or stops trusting it. */
@@ -3179,7 +3192,10 @@ export const api: KnotApi = {
     pickFolder: async (options) => prompt("pickFolder", options),
     isTrusted: async (uri) => isTrusted(uri),
     // The fake user answers a trust request with the decision setTrusted made.
-    requestTrust: async (uri) => isTrusted(uri),
+    requestTrust: async (uri, options) => {
+      state.trustRequests.push({ uri, target: options?.target });
+      return isTrusted(uri);
+    },
   },
   completion: {
     match: async (query, candidates, options) => matchCandidates(query, candidates, options),
@@ -3525,7 +3541,7 @@ export const api: KnotApi = {
         throw new TypeError("web view html must be text");
       }
       const live = () => { if (!webViews.get(view)) throw hostError("WebViewClosed"); };
-      const fake: FakePage = { posts: [], listeners: new Set() };
+      const fake: FakePage = { options, posts: [], listeners: new Set() };
       const view: Knot.ExtensionWebView = Object.freeze({
         setHtml: async (html: string) => {
           if (typeof html !== "string") throw new TypeError("web view html must be text");
