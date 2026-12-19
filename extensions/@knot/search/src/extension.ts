@@ -3,8 +3,10 @@
 // results tab. Alt-cmd-C, W, and R (ctrl-alt elsewhere) flip the case, whole
 // word, and regular expression toggles of the picker or of a results tab's
 // bar; F4 and Shift+F4 open the next and previous result of the last tab.
-import { commands, icons, keymaps, platform, themes } from "knot";
+// A folder's context menu offers Find in Folder, a results tab kept to it.
+import { commands, icons, keymaps, menus, platform, themes } from "knot";
 import { findInFiles, resetToggles } from "./findInFiles.js";
+import { FIND_IN_FOLDER_COMMAND, findInFolder } from "./findInFolder.js";
 import { CASE, REGEX, WORD } from "./options.js";
 import { UNTITLED_COLOR } from "./results.js";
 import { NEXT_RESULT, PREVIOUS_RESULT, RESULTS_BAR, startResults, TOGGLE_RESULTS_OPTION } from "./resultsTab.js";
@@ -32,6 +34,12 @@ export async function start() {
     description: "Search the text of every file in the window's folders.",
   });
   const mod = platform === "macos" ? "cmd" : "ctrl";
+  await commands.register(FIND_IN_FOLDER_COMMAND, findInFolder, {
+    title: "Find in Folder…",
+    description: "Search the text of the files in the selected folder.",
+    palette: false,
+  });
+  await menus.add("resource", { command: FIND_IN_FOLDER_COMMAND, when: ["!resource:file"], group: "1_reveal", order: 3 });
   keymaps.bind(`${mod}-shift-f`, FIND_IN_FILES_COMMAND);
   keymaps.bind("f4", NEXT_RESULT);
   keymaps.bind("shift-f4", PREVIOUS_RESULT);
