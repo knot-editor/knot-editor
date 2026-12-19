@@ -1,6 +1,6 @@
 # D090 — EditorConfig support
 
-Status: 🚧 approved, not started. Roadmap item [D090](../roadmap.md).
+Status: 🚧 in progress. Roadmap item [D090](../roadmap.md).
 
 ## Goal
 
@@ -57,7 +57,7 @@ Done: `parseEditorConfig(folder, text)` in
 problem, like a numeric range; `tab_width` and `indent_size` fall back to each
 other when one is absent.
 
-### 2. Load, watch, and order `.editorconfig` with the project files
+### 2. 🚧 Load, watch, and order `.editorconfig` with the project files
 
 Deliverables: `load(folder)` writes the folder's `.editorconfig` writes, then
 its `.knot/settings.json`, into the same `Written` record, so `reload` takes

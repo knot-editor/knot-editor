@@ -123,8 +123,8 @@ not travel with the repository. The file is declarative JSON. A JavaScript file
 was deferred to workspace trust (D124), because running code from a cloned
 repository needs consent first. Discovery follows EditorConfig, walking from the
 document's folder up to the root, rather than reading only workspace roots: a
-file opened alone still gets its settings, and EditorConfig (D090) can reuse
-the same walk.
+file opened alone still gets its settings, and `.editorconfig` reuses the same
+walk.
 
 `path` is an ordinary fact rather than a separate layer with its own
 precedence, so the fact-count rule still covers everything. The files are
@@ -132,7 +132,10 @@ ordered by writing them root-down, which is EditorConfig's nearest-file rule.
 As a result, a path value and a document value tie and the later write wins,
 which was accepted: editing the file is a deliberate choice that should take
 effect. The reader is a bundled package on the public API instead of native
-code, so EditorConfig and other formats can extend it without native changes.
+code, so EditorConfig needed no native change. It maps sections to `path`
+globs and writes before `.knot/settings.json`, so the folder's own file wins.
+Ignoring `unset` and `root = true` keeps it to plain writes: honoring either
+would need a way to reset values below a folder or to exclude farther files.
 Keys read without context ignore path values, since following the project would
 need a path at every read.
 

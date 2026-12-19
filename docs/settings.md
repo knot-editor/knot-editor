@@ -39,6 +39,22 @@ an earlier per-document toggle. Global keys never see path values. Invalid JSON
 or a value of the wrong type raises a notice, and the file's other values still
 apply. The file holds data only and runs no code.
 
+A folder's `.editorconfig` applies the same way and is written before the
+folder's `.knot/settings.json`, so Knot's own file wins. Its sections become
+`path` globs: a section without `/` matches at any depth below the folder, one
+with `/` is relative to it, and later sections win. These properties map:
+
+| EditorConfig | Setting |
+| --- | --- |
+| `indent_style` | `editor.insertSpaces` |
+| `indent_size`, `tab_width` | `editor.tabSize` |
+| `trim_trailing_whitespace` | `files.trimTrailingWhitespace` (`true` is `all`, `false` is `off`) |
+| `insert_final_newline` | `files.insertFinalNewline` |
+
+An indentation property also turns `editor.detectIndentation` off in its
+scope. `end_of_line`, `charset`, `max_line_length`, `unset`, `root`, and
+numeric ranges such as `{1..3}` are ignored, the last with a notice.
+
 ## Editor
 
 | Key | Type | Default | Scope | Owner | Description |
