@@ -63,6 +63,13 @@ interaction while open, and returns a provider-normalized directory URI. Dismiss
 is a normal result; a missing directory rejects `ResourceNotFound` and a file
 rejects `ResourceWrongKind`.
 
+Before a feature acts on behalf of a repository, check
+`await workspaces.isTrusted(folder)`; the user decides per folder, and a
+decision covers the folders below it. `workspaces.requestTrust(folder)` shows
+the same prompt and resolves with the answer, or at once when a decision
+exists. The `trustChanged` workbench event reports a changed decision. Trust
+is consent that packages honor, not a sandbox.
+
 Use `terminals.open` to open a terminal tab, optionally starting in a local
 directory:
 

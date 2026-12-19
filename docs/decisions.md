@@ -293,6 +293,9 @@ touches.
   `workspaces.pickFolder` returns a checked directory without committing roots.
 - [Extension file reads](decisions/documents-and-persistence.md#extension-file-reads):
   ungated, text-only `files` reads over any provider; no bytes or list options.
+- [Workspace trust](decisions/documents-and-persistence.md#workspace-trust):
+  consent packages honor, per folder and inherited; asked when a root has no
+  decision; git and terminals ungated; untrusted previews load no remote images.
 - [Extension file mutation](decisions/documents-and-persistence.md#extension-file-mutation):
   no-clobber with parents created, trash by default, rename-following only for
   Knot-issued renames; no prompts or closing.

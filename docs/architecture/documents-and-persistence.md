@@ -251,6 +251,24 @@ them. A missing selection rejects `ResourceNotFound` and a file rejects
 Documents open through the application provider independently of root
 containment.
 
+## Workspace trust
+
+`knot-model` resolves a folder's trust from decisions stored on normalized
+folder URIs: the nearest decided ancestor wins, and a folder with no decided
+ancestor is untrusted. `src/app/workspace_trust.rs` persists the decisions as
+one versioned record of the state database and fires the trust-change
+observation. Every root commit asks about each undecided root through one
+native prompt per folder, shared by windows and by `workspaces.requestTrust`;
+a prompt dropped with its window resolves false and stores nothing, while
+Don't Trust is stored. Workspace: Manage Trusted Folders… lists, changes, and
+forgets decisions. Packages read trust with `workspaces.isTrusted` and the
+`trustChanged` event, and nothing in the host enforces it.
+
+The Markdown preview creates its page with `remote` only when the document's
+folder is trusted, or the document has no folder. In an untrusted folder the
+page shows a notice with a Trust folder action that calls `requestTrust`, and
+a trust change replaces the page.
+
 ## Saving
 
 Save and Save As require a document presentation: a document tab, or an editor

@@ -72,8 +72,7 @@ Reference: [workspaces](../architecture/documents-and-persistence.md#workspaces-
 Reads are ungated and text-only. Entitlements gate processes and the
 network, the only ways file contents could leave the machine, so reading alone
 exposes nothing a package cannot already leak by being installed; a read gate
-would add consent prompts without a boundary behind them. Workspace trust
-remains deferred. Reading ignores workspace roots because the consumers look
+would add consent prompts without a boundary behind them. Reading ignores workspace roots because the consumers look
 upward from a document (EditorConfig, project settings) and outside any root.
 
 Bytes are not exposed because no consumer needs non-UTF-8 content, and a binary
@@ -82,6 +81,26 @@ the explorer wants to own its order, and a caller-supplied filter would add a
 second pattern syntax beside project settings' globs.
 
 Reference: [URI providers](../architecture/documents-and-persistence.md#uri-providers).
+
+## Workspace trust
+
+Trust is consent that packages honor, not a sandbox, like extension
+entitlements. A decision, trusted or denied, covers its folder and everything
+below it and the nearest decided ancestor wins, so a trusted `~/src` can hold a
+denied vendor folder; denials are stored so Knot never asks twice. Knot asks
+when a root has no decision, not when a document opens, because a folder opened
+as a root is the user choosing to work in it; a document outside every root asks
+only when a package needs trust. Grants live beside the entitlement grants and
+only native code writes them.
+
+Git keeps running in untrusted folders because a cloned repository cannot carry
+the `.git/config` that runs commands, and terminals run the user's own shell,
+so neither is gated. No Restricted Mode banner: features that need trust
+degrade where they are. The Markdown preview blocks remote images in an
+untrusted folder, since a repository's text could otherwise report that it was
+read to any host.
+
+Reference: [Workspace trust](../architecture/documents-and-persistence.md#workspace-trust).
 
 ## Extension file mutation
 

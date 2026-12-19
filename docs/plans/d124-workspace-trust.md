@@ -75,7 +75,7 @@ lists every decision; choosing a folder opens a nested list with the opposite
 decision and Forget. Changes go through `workspace_trust::decide` and
 `forget`, which fire the trust-change event.
 
-### 4. Markdown preview honors trust
+### 4. Markdown preview honors trust 🚧
 
 Deliverables: the preview passes `remote` only for trusted folders, shows the
 blocked-images notice with a Trust folder action, and rebuilds on trust
@@ -83,6 +83,10 @@ change. Docs: decision entry in `docs/decisions/` and its index, the
 architecture section, and user-facing docs.
 
 Validation: package tests for the `remote` choice and rebuild on change.
+
+Built: the page is replaced through `composite.update` on `trustChanged`; it
+shows the notice only when the render has `https:` images. A document with no
+folder counts as trusted.
 
 Review gate: preview a Markdown file with a remote image in an untrusted and
 then trusted folder; `just check`.
