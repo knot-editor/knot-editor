@@ -51,7 +51,7 @@ display name. Lines read `package="Display (id)"` with `<label> failed: …`.
 The cancellation-listener line has no automated test: pool workers need a
 global subscriber, which only one test per binary can install.
 
-### 2. Log every uncaught exception and rejection
+### 2. Log every uncaught exception and rejection 🚧
 
 Deliverables: Command, Tree, and Call completions call `report_failure` with
 their label for thrown exceptions and turn rejections, keeping the stack.

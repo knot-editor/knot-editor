@@ -312,6 +312,18 @@ impl RuntimeCapsule {
         );
     }
 
+    /// Record a failure a package callback returned as a result: `detail`
+    /// carries the JavaScript stack when the callback threw.
+    fn report_handler_failure(&self, label: &str, detail: &str) {
+        tracing::error!(
+            target: "knot::extensions",
+            package = self.local_state.package_label(),
+            stack = %detail,
+            "{label} failed: {}",
+            detail.lines().next().unwrap_or(detail),
+        );
+    }
+
     fn start_package_turn(
         &self,
         root: RootId,
@@ -1249,6 +1261,14 @@ impl RuntimeCapsule {
                 column: one_based_coordinate(message.get_start_column()),
                 stack: rejection_stack(scope, value),
             };
+            if matches!(
+                execution.completion,
+                ActiveCompletion::Command(_)
+                    | ActiveCompletion::Tree { .. }
+                    | ActiveCompletion::Call { .. }
+            ) {
+                self.report_failure(&execution.label, &error);
+            }
             match execution.completion {
                 ActiveCompletion::Report(sender) => {
                     let _ = sender.send(Err(error));
@@ -1277,6 +1297,16 @@ impl RuntimeCapsule {
             return;
         }
         let rejection = execution.rejection;
+        if let Some(error) = &rejection
+            && matches!(
+                execution.completion,
+                ActiveCompletion::Command(_)
+                    | ActiveCompletion::Tree { .. }
+                    | ActiveCompletion::Call { .. }
+            )
+        {
+            self.report_failure(&execution.label, error);
+        }
         match execution.completion {
             ActiveCompletion::Report(sender) => {
                 let text = value.to_rust_string_lossy(scope);
@@ -1293,6 +1323,9 @@ impl RuntimeCapsule {
             }
             ActiveCompletion::Command(sender) => {
                 let result = rejection.map_or_else(|| command_outcome_from_v8(scope, value), Err);
+                if let Ok(CommandOutcome::HandlerFailure { message }) = &result {
+                    self.report_handler_failure(&execution.label, message);
+                }
                 let _ = sender.send(result);
             }
             ActiveCompletion::Tree {
@@ -1304,6 +1337,9 @@ impl RuntimeCapsule {
                     None => tree_response_from_v8(scope, request, value),
                     Some(error) => tree_failure(&request, &error),
                 };
+                if let Err(error) = &response.result {
+                    self.report_handler_failure(&execution.label, &error.message);
+                }
                 completed.store(true, Ordering::Release);
                 let _ = result.send(Ok(response));
             }
@@ -1312,6 +1348,13 @@ impl RuntimeCapsule {
                     None => provider_call_response_from_v8(scope, value),
                     Some(error) => Err(error.to_string()),
                 };
+                if let Err(message) = &response {
+                    let stack = provider_call_stack(scope, value);
+                    self.report_handler_failure(
+                        &execution.label,
+                        stack.as_deref().unwrap_or(message),
+                    );
+                }
                 completed.store(true, Ordering::Release);
                 let _ = result.send(Ok(response));
             }

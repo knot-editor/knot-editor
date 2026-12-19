@@ -4879,3 +4879,116 @@ fn public_facade_is_semantic_and_private_bindings_are_hidden() {
     assert!(unsupported.message().contains("UnsupportedOperation"));
     pool.shutdown();
 }
+
+#[test]
+fn failing_commands_tree_providers_and_provider_calls_are_logged_with_a_stack() {
+    #[derive(Clone, Default)]
+    struct Captured(std::sync::Arc<std::sync::Mutex<Vec<u8>>>);
+    impl std::io::Write for Captured {
+        fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+            self.0.lock().unwrap().extend_from_slice(bytes);
+            Ok(bytes.len())
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+    let captured = Captured::default();
+    // Pool workers run on their own threads, so the subscriber is global; no
+    // other test in this binary installs one.
+    tracing::subscriber::set_global_default(crate::app::logging::subscriber(
+        {
+            let captured = captured.clone();
+            move || captured.clone()
+        },
+        None,
+    ))
+    .unwrap();
+    let pool = RuntimePool::new(PoolConfig::single_worker());
+    let runtime = key(310);
+    pool.load(
+        runtime,
+        IsolateConfig::named("@scope/logged", "Logged Package"),
+    )
+    .unwrap();
+    let setup = pool
+        .execute_fixture_module(
+            runtime,
+            "file:///fixtures/logged-failures.js",
+            r#"
+              import { commands, completionContract, workbench } from "knot";
+              await commands.register("example.explode", () => { throw new Error("command boom"); });
+              await workbench.registerView({ id: "example.outline", title: "Outline", content: { kind: "tree", provider: {
+                async getChildren() { throw new Error("tree boom"); },
+              } } });
+              await completionContract.serve({
+                async provideCompletions() { throw new Error("call boom"); },
+              });
+            "#,
+        )
+        .unwrap();
+    let values = [
+        success::<declared::register_command>(CommandRegistrationId::new(910)),
+        success::<declared::register_tree_provider>(TreeProviderRegistrationId::new(911)),
+        success::<declared::serve_contract>(ProviderRegistrationId::new(912)),
+    ];
+    for value in values {
+        let request = pool.receive_request().unwrap();
+        pool.respond(HostResponse {
+            extension: runtime.extension,
+            lifecycle: runtime.lifecycle,
+            id: request.id,
+            result: Ok(value),
+        })
+        .unwrap();
+    }
+    setup.wait().unwrap();
+    let outcome = pool
+        .invoke_command(
+            runtime,
+            command_invocation(runtime, 910, CommandRegistrationId::new(910)),
+            None,
+        )
+        .unwrap()
+        .wait()
+        .unwrap();
+    assert!(matches!(outcome, CommandOutcome::HandlerFailure { .. }));
+    let tree = pool
+        .request_tree_children(
+            runtime,
+            TreeChildrenRequest {
+                registration: TreeProviderRegistrationId::new(911),
+                window: "1".into(),
+                view: knot_protocol::ViewId::new(1),
+                parent_id: None,
+                generation: 1,
+            },
+        )
+        .unwrap()
+        .wait()
+        .unwrap();
+    assert!(tree.result.is_err());
+    let call = pool
+        .call_provider(
+            runtime,
+            completion_call(ProviderRegistrationId::new(912), ""),
+        )
+        .unwrap()
+        .wait()
+        .unwrap();
+    assert!(call.is_err());
+    pool.shutdown();
+    let text = String::from_utf8(captured.0.lock().unwrap().clone()).unwrap();
+    for failure in ["command boom", "tree boom", "call boom"] {
+        let lines: Vec<_> = text
+            .lines()
+            .filter(|line| line.contains("ERROR knot::extensions") && line.contains(failure))
+            .collect();
+        assert_eq!(lines.len(), 1, "{failure}: {text:?}");
+        assert!(
+            lines[0].contains(r#"package="Logged Package (@scope/logged)""#),
+            "{text}"
+        );
+        assert!(lines[0].contains("stack="), "{text}");
+    }
+}

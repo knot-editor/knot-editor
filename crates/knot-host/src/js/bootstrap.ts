@@ -2585,7 +2585,7 @@ globalThis.__knotCallProvider = async (registration: number, method: string, arg
     const result = await handler.call(implementation, JSON.parse(argument), context);
     return { result: JSON.stringify(validateJsonValue(result === undefined ? null : result)) };
   } catch (error) {
-    return { error: errorMessage(error) };
+    return { error: errorMessage(error), stack: errorStack(error) };
   } finally {
     if (root !== undefined) providerCalls.delete(root);
   }

@@ -1525,6 +1525,15 @@ pub(super) fn provider_call_response_from_v8<'s>(
     string_property(scope, object, "result").map_err(|error| error.to_string())
 }
 
+/// The stack of a failed provider call, when its callback threw.
+pub(super) fn provider_call_stack<'s>(
+    scope: &mut v8::PinScope<'s, '_>,
+    value: v8::Local<'s, v8::Value>,
+) -> Option<String> {
+    let object = v8::Local::<v8::Object>::try_from(value).ok()?;
+    optional_text_property(scope, object, "stack").ok()?
+}
+
 pub const MAX_JS_INTEGER: u64 = 9_007_199_254_740_991;
 
 pub(super) fn exact_number<'s>(
