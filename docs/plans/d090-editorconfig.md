@@ -48,26 +48,14 @@ picks up edits to those files without reopening.
 
 ## Checkpoints
 
-### 1. 🚧 Parse `.editorconfig` into scoped writes
+### 1. ✅ Parse `.editorconfig` into scoped writes
 
-Deliverables: a pure module turning a folder and a `.editorconfig` text into
-an ordered list of `{ key, value, scope }` writes plus problems: the INI
-parser (comments, sections, case-insensitive keys and values), the glob
-translation, and the property mapping above.
-
-Validation: unit tests for each property, `indent_size = tab`, detection
-off, glob forms (bare name, `/`-relative, braces, negation, escaped folder
-characters), a numeric range problem, unknown properties and values.
-
-Review gate: `just check`.
-
-**Implementation context:** new `extensions/@knot/project-settings/src/editorconfig.ts`
-with its test beside `test/extension.test.ts`. Reuse the escaping in `below()`
-from `src/extension.ts` (move it to a shared helper). Scopes are
-`{ path }`, matched by `compile_path_glob` in `crates/knot-model/src/settings.rs`
-(`literal_separator`: `*` stays within a folder).
-
-**Model:** Sonnet.
+Done: `parseEditorConfig(folder, text)` in
+`extensions/@knot/project-settings/src/editorconfig.ts` returns the ordered
+`{ key, value, scope }` writes and problems; folder escaping is shared from
+`src/glob.ts`. A section with unbalanced brackets or braces is skipped with a
+problem, like a numeric range; `tab_width` and `indent_size` fall back to each
+other when one is absent.
 
 ### 2. Load, watch, and order `.editorconfig` with the project files
 
