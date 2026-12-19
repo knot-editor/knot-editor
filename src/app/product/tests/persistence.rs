@@ -494,6 +494,7 @@ async fn external_conflict_reload_rejects_an_edit_racing_its_read(cx: &mut TestA
         inner: provider.clone(),
         read_release: Mutex::new(Some(gated_read)),
         replace_release: Mutex::new(None),
+        written_release: Mutex::new(None),
     });
     let mut filesystems = FileSystemProviderRegistry::default();
     filesystems.register("mem", gated_provider).unwrap();

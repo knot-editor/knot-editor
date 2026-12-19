@@ -1163,7 +1163,9 @@ pub(crate) fn save_document(
         })
         .ok_or(OpenError::DocumentNotFound)?;
     let providers = KnotWindow::filesystems(cx);
+    let writing = super::document_watch::begin_write(document, cx);
     cx.spawn(async move |cx| {
+        let _writing = writing;
         let written =
             super::save::write_document_text(cx, providers, target, text, state, explicit).await;
         cx.update(|cx| {

@@ -128,6 +128,8 @@ struct GatedFileSystemProvider {
     inner: Arc<dyn FileSystemProvider>,
     read_release: Mutex<Option<tokio::sync::oneshot::Receiver<()>>>,
     replace_release: Mutex<Option<tokio::sync::oneshot::Receiver<()>>>,
+    /// Holds a replace after it wrote, before it returns.
+    written_release: Mutex<Option<tokio::sync::oneshot::Receiver<()>>>,
 }
 
 impl FileSystemProvider for GatedFileSystemProvider {
@@ -160,11 +162,16 @@ impl FileSystemProvider for GatedFileSystemProvider {
         bytes: Vec<u8>,
     ) -> ProviderFuture<'_, ResourceVersion> {
         let release = self.replace_release.lock().unwrap().take();
+        let written = self.written_release.lock().unwrap().take();
         Box::pin(async move {
             if let Some(release) = release {
                 let _ = release.await;
             }
-            self.inner.replace(uri, expected, bytes).await
+            let version = self.inner.replace(uri, expected, bytes).await;
+            if let Some(written) = written {
+                let _ = written.await;
+            }
+            version
         })
     }
 

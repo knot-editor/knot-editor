@@ -192,6 +192,7 @@ async fn stale_open_does_not_publish_or_leak_a_document(cx: &mut TestAppContext)
         inner: provider,
         read_release: std::sync::Mutex::new(Some(gate)),
         replace_release: std::sync::Mutex::new(None),
+        written_release: std::sync::Mutex::new(None),
     });
     let mut filesystems = FileSystemProviderRegistry::default();
     filesystems.register("mem", gated.clone()).unwrap();
@@ -245,6 +246,7 @@ async fn save_as_and_racing_edits_publish_current_metadata_without_changing_iden
         inner: provider.clone(),
         read_release: std::sync::Mutex::new(None),
         replace_release: std::sync::Mutex::new(Some(gate)),
+        written_release: std::sync::Mutex::new(None),
     });
     let mut filesystems = FileSystemProviderRegistry::default();
     filesystems.register("mem", gated.clone()).unwrap();
@@ -440,6 +442,7 @@ async fn replaced_or_closed_open_presentations_cannot_accept_in_flight_results(
             inner: provider,
             read_release: std::sync::Mutex::new(Some(gate)),
             replace_release: std::sync::Mutex::new(None),
+            written_release: std::sync::Mutex::new(None),
         });
         let mut filesystems = FileSystemProviderRegistry::default();
         filesystems.register("mem", gated.clone()).unwrap();

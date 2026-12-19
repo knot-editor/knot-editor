@@ -319,7 +319,9 @@ new version with the saved content only records the version. Otherwise a clean d
 buffer and the file is applied as one commit, one undo step, and the new
 version and revision become the saved state. Only the changed lines are edited,
 so carets, folds, and anchored ranges elsewhere stay put. A document edited
-while the read was pending is left alone.
+while the read was pending is left alone, and so is one a save is writing,
+since the read may see the save's own write before the save records its
+version.
 
 A document with unsaved changes, or a clean one while `files.autoReload` is off,
 is marked changed on disk with the new version instead, and the tab says so.

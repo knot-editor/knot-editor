@@ -1,7 +1,9 @@
 //! Watching persisted documents' files, and reloading clean documents whose
 //! file changed outside Knot.
 
+use std::cell::RefCell;
 use std::collections::HashMap;
+use std::rc::Rc;
 
 use futures::StreamExt as _;
 use gpui::{App, Entity, Global, Task};
@@ -38,6 +40,45 @@ struct DocumentWatches {
 }
 
 impl Global for DocumentWatches {}
+
+/// The documents a save is writing, with how many saves write each. A read
+/// of such a document's file may see the save's own write before the save
+/// records its version, so rechecks leave the document alone until then.
+#[derive(Clone, Default)]
+struct DocumentWrites(Rc<RefCell<HashMap<DocumentId, usize>>>);
+
+impl Global for DocumentWrites {}
+
+/// Holds a document as being written by a save until dropped, after the save
+/// recorded what it wrote.
+pub(super) struct WriteGuard {
+    writes: DocumentWrites,
+    id: DocumentId,
+}
+
+impl Drop for WriteGuard {
+    fn drop(&mut self) {
+        let mut writes = self.writes.0.borrow_mut();
+        if let Some(count) = writes.get_mut(&self.id) {
+            *count -= 1;
+            if *count == 0 {
+                writes.remove(&self.id);
+            }
+        }
+    }
+}
+
+/// Mark a document as being written by a save until the guard drops.
+pub(super) fn begin_write(id: DocumentId, cx: &mut App) -> WriteGuard {
+    let writes = cx.default_global::<DocumentWrites>().clone();
+    *writes.0.borrow_mut().entry(id).or_default() += 1;
+    WriteGuard { writes, id }
+}
+
+fn being_written(id: DocumentId, cx: &App) -> bool {
+    cx.try_global::<DocumentWrites>()
+        .is_some_and(|writes| writes.0.borrow().contains_key(&id))
+}
 
 /// Follow the application's documents and `files.watchDocuments`. Idempotent.
 pub(super) fn install(cx: &mut App) {
@@ -172,6 +213,9 @@ struct Snapshot {
 
 /// Read a document's file and reload, mark, or record what changed.
 fn recheck(id: DocumentId, cx: &mut App) {
+    if being_written(id, cx) {
+        return;
+    }
     let Some(snapshot) = snapshot(id, cx) else {
         return;
     };
@@ -237,9 +281,10 @@ fn deleted(id: DocumentId, snapshot: &Snapshot, cx: &mut App) {
 }
 
 /// Record, reload, or mark what the read found, unless the document moved on
-/// while it was read: edits that race the read win.
+/// or a save started writing it while it was read: edits that race the read
+/// win, and a save records its own write.
 fn apply(id: DocumentId, snapshot: &Snapshot, text: &str, version: ResourceVersion, cx: &mut App) {
-    if !unchanged_since(id, snapshot, cx) {
+    if being_written(id, cx) || !unchanged_since(id, snapshot, cx) {
         return;
     }
     let documents = cx.global::<ApplicationDocuments>().0.clone();

@@ -355,6 +355,7 @@ fn an_edit_racing_a_public_close_save_preserves_the_live_dirty_document(cx: &mut
         inner: provider.clone(),
         read_release: Mutex::new(None),
         replace_release: Mutex::new(Some(gate)),
+        written_release: Mutex::new(None),
     });
     let mut filesystems = FileSystemProviderRegistry::default();
     filesystems.register("mem", gated.clone()).unwrap();
@@ -740,6 +741,7 @@ async fn edit_racing_protected_close_save_preserves_the_document_and_every_view(
         inner: provider.clone(),
         read_release: Mutex::new(None),
         replace_release: Mutex::new(Some(gated_replace)),
+        written_release: Mutex::new(None),
     });
     let mut filesystems = FileSystemProviderRegistry::default();
     filesystems.register("mem", gated_provider).unwrap();

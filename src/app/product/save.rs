@@ -191,7 +191,9 @@ impl KnotWindow {
         };
         cx.notify();
         let providers = Self::filesystems(cx);
+        let writing = super::document_watch::begin_write(document_id, cx);
         let task = cx.spawn(async move |this, cx| {
+            let _writing = writing;
             let result =
                 write_document_text(cx, providers, uri, text, state, explicit_overwrite).await;
             let fallback = completion.clone();

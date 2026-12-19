@@ -37,6 +37,7 @@ fn harness(cx: &mut TestAppContext) -> Harness {
         inner: provider.clone(),
         read_release: Mutex::new(None),
         replace_release: Mutex::new(None),
+        written_release: Mutex::new(None),
     });
     let mut providers = FileSystemProviderRegistry::default();
     providers.register("mem", read_gate.clone()).unwrap();

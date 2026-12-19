@@ -208,6 +208,7 @@ async fn an_edit_racing_the_read_wins(cx: &mut TestAppContext) {
                 inner: provider,
                 read_release: Mutex::new(Some(gated_read)),
                 replace_release: Mutex::new(None),
+                written_release: Mutex::new(None),
             }),
         )
         .unwrap();
@@ -227,6 +228,66 @@ async fn an_edit_racing_the_read_wins(cx: &mut TestAppContext) {
     assert_eq!(
         model.read_with(cx, |model, _| model.text()),
         format!("newer {TEXT}")
+    );
+}
+
+#[gpui::test]
+async fn a_read_during_an_automatic_save_does_not_mark_the_saves_own_write(
+    cx: &mut TestAppContext,
+) {
+    let documents = install_globals(cx);
+    let root = ResourceUri::parse("mem://product/").unwrap();
+    let provider = Arc::new(MemoryFileSystemProvider::new(root).unwrap());
+    let uri = ResourceUri::parse("mem://product/notes.txt").unwrap();
+    provider.seed_file(uri.clone(), TEXT).unwrap();
+    let opened = provider.read(uri.clone()).await.unwrap();
+    let (written_release, gated_written) = tokio::sync::oneshot::channel();
+    let mut filesystems = FileSystemProviderRegistry::default();
+    filesystems
+        .register(
+            "mem",
+            Arc::new(GatedFileSystemProvider {
+                inner: provider,
+                read_release: Mutex::new(None),
+                replace_release: Mutex::new(None),
+                written_release: Mutex::new(Some(gated_written)),
+            }),
+        )
+        .unwrap();
+    cx.set_global(ApplicationFileSystems(Arc::new(filesystems)));
+    let model = cx.new(|_| Buffer::new(BufferModel::from_text(TEXT)));
+    let document = documents.update(cx, |documents, cx| {
+        documents.create_persisted("notes.txt", model.clone(), uri, 0, opened.version, cx)
+    });
+    let _window = headless_window(document, model.clone(), cx);
+    let identity = cx.read(|cx| documents.read(cx).get(document).unwrap().identity());
+    model.update(cx, |model, _| model.replace(0..0, "saved ").unwrap());
+
+    cx.update(|cx| crate::app::autosave::save_automatically(identity, cx));
+    settle(cx);
+    // Typing goes on while the file holds the save's write.
+    model.update(cx, |model, _| model.replace(0..0, "typing ").unwrap());
+    cx.update(document_watch::recheck_all);
+    settle(cx);
+    let external = |cx: &mut TestAppContext| {
+        cx.read(|cx| {
+            documents
+                .read(cx)
+                .get(document)
+                .unwrap()
+                .external_change()
+                .cloned()
+        })
+    };
+    assert_eq!(external(cx), None);
+    written_release.send(()).unwrap();
+    settle(cx);
+
+    assert_eq!(external(cx), None);
+    assert!(cx.read(|cx| documents.read(cx).get(document).unwrap().is_dirty(cx)));
+    assert_eq!(
+        model.read_with(cx, |model, _| model.text()),
+        format!("typing saved {TEXT}")
     );
 }
 
