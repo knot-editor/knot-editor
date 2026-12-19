@@ -98,6 +98,14 @@ const TRANSIENT_KEY_CONTEXT: &str = "transient";
 
 struct CommandCompletionState {
     sender: Option<tokio::sync::oneshot::Sender<CommandOutcome>>,
+    /// Set for a command the user started: what a failed outcome logs.
+    user_command: Option<UserCommand>,
+}
+
+/// A command the user started and the handler that owns it.
+struct UserCommand {
+    name: String,
+    owner: String,
 }
 
 #[derive(Clone)]
@@ -118,22 +126,44 @@ impl CommandCompletion {
             Self {
                 state: Arc::new(Mutex::new(CommandCompletionState {
                     sender: Some(sender),
+                    user_command: None,
                 })),
             },
             receiver,
         )
     }
 
-    fn complete(&self, outcome: CommandOutcome) {
-        let sender = self
-            .state
+    /// Marks the command as started by the user, so a failed outcome is
+    /// logged with its name and owner.
+    fn started_by_user(&self, name: String, owner: String) {
+        self.state
             .lock()
             .expect("command completion lock poisoned")
-            .sender
-            .take();
-        if let Some(sender) = sender {
-            let _ = sender.send(outcome);
+            .user_command = Some(UserCommand { name, owner });
+    }
+
+    fn complete(&self, outcome: CommandOutcome) {
+        let (sender, user_command) = {
+            let mut state = self.state.lock().expect("command completion lock poisoned");
+            (state.sender.take(), state.user_command.take())
+        };
+        let Some(sender) = sender else {
+            return;
+        };
+        if let Some(UserCommand { name, owner }) = user_command {
+            match &outcome {
+                CommandOutcome::HandlerFailure { message } => tracing::error!(
+                    target: "knot::extensions",
+                    "command {name} ({owner}) failed: {message}"
+                ),
+                CommandOutcome::InvalidArgument { message } => tracing::warn!(
+                    target: "knot::config",
+                    "command {name} ({owner}) rejected its arguments: {message}"
+                ),
+                _ => {}
+            }
         }
+        let _ = sender.send(outcome);
     }
 }
 

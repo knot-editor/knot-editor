@@ -59,7 +59,7 @@ stack) where it completes the invocation, as well as turn rejections. Provider
 call results carry a `stack` field for this. The test installs the one global
 subscriber of the root crate's test binary.
 
-### 3. Failed commands the user started
+### 3. Failed commands the user started 🚧
 
 Deliverables: `dispatch` knows whether the user or a package started the
 command; for the user, `HandlerFailure` and `InvalidArgument` outcomes are

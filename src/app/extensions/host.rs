@@ -179,6 +179,26 @@ pub(crate) struct ApplicationExtensionHost {
 
 impl Global for ApplicationExtensionHost {}
 
+impl ApplicationExtensionHost {
+    /// The `Display (id)` label of the package that owns `handler`, if the
+    /// application has an extension host.
+    pub(crate) fn package_label(handler: CommandTarget, cx: &App) -> Option<String> {
+        let host = cx.try_global::<Self>()?._host.read(cx);
+        let key = ExtensionKey::new(handler.extension, handler.lifecycle);
+        if host.personal_config_key == Some(key) {
+            return Some("Personal configuration".to_owned());
+        }
+        let name = host
+            .package_keys
+            .iter()
+            .find_map(|(name, live)| (*live == key).then_some(name.as_str()))?;
+        Some(match host.package_display_names.get(&key) {
+            Some(display) if display != name => format!("{display} ({name})"),
+            _ => name.to_owned(),
+        })
+    }
+}
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum StartupState {
     Scanning,

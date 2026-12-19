@@ -2023,3 +2023,110 @@ await workbench.writeClipboardText(`rejected ${rejected.length}`);
         ["https://example.com/a", "mailto:me@example.com"]
     );
 }
+
+#[gpui::test]
+fn failed_commands_the_user_started_are_logged_but_not_those_a_package_ran(
+    cx: &mut TestAppContext,
+) {
+    use knot_protocol::ExtensionKey;
+
+    #[derive(Clone, Default)]
+    struct Captured(std::sync::Arc<std::sync::Mutex<Vec<u8>>>);
+    impl std::io::Write for Captured {
+        fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+            self.0.lock().unwrap().extend_from_slice(bytes);
+            Ok(bytes.len())
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+    let captured = Captured::default();
+    let writer = captured.clone();
+    // Dispatch completes on this thread, so a thread-local subscriber sees it.
+    let _guard = tracing::subscriber::set_default(crate::app::logging::subscriber(
+        move || writer.clone(),
+        None,
+    ));
+
+    let documents = install_globals(cx);
+    let host = cx.update(super::super::super::extensions::host::install);
+    let document = cx.update(|cx| create_untitled_document(&documents, cx));
+    let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
+    let window = headless_window(document, model, cx);
+    let native_window = Headless;
+    let key = ExtensionKey::new(ExtensionId::new(93), ExtensionLifecycleId::new(1));
+    host.update(cx, |host, cx| {
+        let execution = host
+            .load_test_source(
+                key,
+                r#"
+import * as knot from "knot"; const { commands } = knot;
+await commands.register("editor.boom", async () => { throw new Error("boom"); });
+await commands.register("editor.picky", async () => commands.invalidArguments("picky"));
+await commands.register("editor.outer", async () => {
+  try { await commands.invoke("editor.boom"); } catch (error) {}
+  await commands.invoke("editor.picky");
+});
+"#,
+            )
+            .unwrap();
+        cx.spawn(async move |_, _| {
+            execution.await.unwrap();
+        })
+        .detach();
+    });
+    crate::test_support::wait_until(cx, |cx| {
+        cx.read(|cx| {
+            cx.global::<ApplicationProductCommands>()
+                .0
+                .read(cx)
+                .catalog()
+                .borrow()
+                .resolve("editor.outer")
+                .is_ok()
+        })
+    });
+    let target = native_window.run(cx, |cx| {
+        window.update(cx, |window, cx| window.focus_active_editor(cx));
+        window.update(cx, |window, cx| window.capture_command_target(cx))
+    });
+    let dispatcher = cx.read(|cx| cx.global::<ApplicationProductCommands>().0.clone());
+    let run = |name: &str, cx: &mut TestAppContext| {
+        let execution = dispatcher.update(cx, |dispatcher, cx| {
+            dispatcher.dispatch(
+                Command {
+                    name: name.into(),
+                    arguments: CommandArgumentValue::Null,
+                },
+                target.clone(),
+                cx,
+            )
+        });
+        wait_for_command(execution, cx)
+    };
+    let lines = |needle: &str| {
+        String::from_utf8(captured.0.lock().unwrap().clone())
+            .unwrap()
+            .lines()
+            .filter(|line| line.contains(needle))
+            .map(str::to_owned)
+            .collect::<Vec<_>>()
+    };
+
+    // Run by a package, the failures are results it handles.
+    run("editor.outer", cx);
+    assert!(lines("command editor.boom").is_empty(), "{:?}", lines(""));
+    assert!(lines("command editor.picky").is_empty(), "{:?}", lines(""));
+
+    run("editor.boom", cx);
+    let failed = lines("command editor.boom");
+    assert_eq!(failed.len(), 1, "{failed:?}");
+    assert!(failed[0].contains("ERROR knot::extensions"), "{failed:?}");
+    assert!(failed[0].contains("editor.boom (") && failed[0].contains("boom"));
+
+    run("editor.picky", cx);
+    let rejected = lines("command editor.picky");
+    assert_eq!(rejected.len(), 1, "{rejected:?}");
+    assert!(rejected[0].contains("WARN knot::config"), "{rejected:?}");
+}

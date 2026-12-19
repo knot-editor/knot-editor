@@ -443,10 +443,25 @@ impl ProductCommandDispatcher {
             completion: receiver,
         };
 
-        let admitted = self.catalog.borrow().resolve(command.name.as_ref()).is_ok();
+        let resolved = self.catalog.borrow().resolve(command.name.as_ref());
+        let admitted = resolved.is_ok();
+        let owner = match resolved {
+            Ok(super::catalog::CommandTargetKind::Extension(handler)) => Some(handler),
+            _ => None,
+        };
         let dispatcher = cx.entity();
         // Release any window on the update stack before reentering it in this turn's effect cycle.
         cx.defer(move |cx| {
+            let owner = match owner {
+                Some(handler) => {
+                    crate::app::extensions::host::ApplicationExtensionHost::package_label(
+                        handler, cx,
+                    )
+                    .unwrap_or_else(|| "unknown package".to_owned())
+                }
+                None => "native".to_owned(),
+            };
+            completion.started_by_user(command.name.to_string(), owner);
             let claim = if !admitted {
                 CommandClaim::Declined
             } else {
