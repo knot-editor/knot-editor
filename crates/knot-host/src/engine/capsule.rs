@@ -32,7 +32,7 @@ impl RuntimeCapsule {
         let status = Arc::new(AtomicU8::new(ACTIVE));
         let local_state = Arc::new(RuntimeLocalState::new(
             key,
-            config.name.clone(),
+            &config,
             graph,
             Arc::clone(&status),
         ));
@@ -304,7 +304,7 @@ impl RuntimeCapsule {
     fn report_failure(&self, label: &str, error: &RuntimeError) {
         tracing::error!(
             target: "knot::extensions",
-            package = self.local_state.name.as_deref().unwrap_or("unknown"),
+            package = self.local_state.package_label(),
             source = error.source().unwrap_or("unknown"),
             line = error.line(),
             stack = %error.stack().unwrap_or("none"),
@@ -384,7 +384,7 @@ impl RuntimeCapsule {
         let context = v8::Local::new(&scope, &data.context);
         let scope = &mut v8::ContextScope::new(&mut scope, context);
         v8::tc_scope!(let try_catch, scope);
-        enter_root_frame(try_catch, root);
+        enter_root_frame(try_catch, root, label);
         let evaluation = (|| {
             let function = self.local_state.callback(try_catch, callback)?;
             let subscription = v8::Number::new(try_catch, subscription as f64);
@@ -442,7 +442,8 @@ impl RuntimeCapsule {
             ActiveExecution::new(
                 v8::Global::new(try_catch, promise),
                 source.into(),
-                ActiveCompletion::Detached(label),
+                label.into(),
+                ActiveCompletion::Detached,
             ),
         );
         try_catch.perform_microtask_checkpoint();
@@ -498,7 +499,8 @@ impl RuntimeCapsule {
         let context = v8::Local::new(&scope, &data.context);
         let scope = &mut v8::ContextScope::new(&mut scope, context);
         v8::tc_scope!(let try_catch, scope);
-        enter_root_frame(try_catch, root);
+        let label: Arc<str> = format!("command {}", invocation.name).into();
+        enter_root_frame(try_catch, root, &label);
         let evaluated = (|| {
             let function = self
                 .local_state
@@ -557,6 +559,7 @@ impl RuntimeCapsule {
             let mut execution = ActiveExecution::new(
                 v8::Global::new(try_catch, promise),
                 "knot:command".into(),
+                label,
                 ActiveCompletion::Command(result),
             );
             execution.command = Some(invocation.id);
@@ -616,7 +619,8 @@ impl RuntimeCapsule {
         let context = v8::Local::new(&scope, &data.context);
         let scope = &mut v8::ContextScope::new(&mut scope, context);
         v8::tc_scope!(let try_catch, scope);
-        enter_root_frame(try_catch, root);
+        let label = call.label();
+        enter_root_frame(try_catch, root, &label);
         let (source, evaluated) = match &call {
             ProviderCall::Tree { request, .. } => {
                 let source = "knot:tree-provider";
@@ -711,6 +715,7 @@ impl RuntimeCapsule {
             ActiveExecution::new(
                 v8::Global::new(try_catch, promise),
                 source.into(),
+                label,
                 call.into_active_completion(),
             ),
         );
@@ -729,6 +734,16 @@ impl RuntimeCapsule {
         let mut scope = scope.init();
         let context = v8::Local::new(&scope, &data.context);
         let scope = &mut v8::ContextScope::new(&mut scope, context);
+        let label = self
+            .local_state
+            .active
+            .lock()
+            .unwrap()
+            .get(&root)
+            .map(|active| Arc::clone(&active.label));
+        if let Some(label) = &label {
+            enter_task_frame(scope, label);
+        }
         // The provider's own signal fires before its pending requests reject.
         let _ = self
             .local_state
@@ -740,6 +755,7 @@ impl RuntimeCapsule {
                     &[v8::Number::new(scope, root.value() as f64).into()],
                 )
             });
+        leave_frame(scope);
         self.reject_pending_for_root(scope, root);
         let active = self.local_state.active.lock().unwrap().remove(&root);
         let Some(active) = active else {
@@ -788,7 +804,20 @@ impl RuntimeCapsule {
         let mut scope = scope.init();
         let context = v8::Local::new(&scope, &data.context);
         let scope = &mut v8::ContextScope::new(&mut scope, context);
-        if self.cancel_command_in_scope(scope, invocation) {
+        let label = self
+            .local_state
+            .active
+            .lock()
+            .unwrap()
+            .values()
+            .find(|active| active.command == Some(invocation))
+            .map(|active| Arc::clone(&active.label));
+        if let Some(label) = &label {
+            enter_task_frame(scope, label);
+        }
+        let found = self.cancel_command_in_scope(scope, invocation);
+        leave_frame(scope);
+        if found {
             self.local_state
                 .cancelled_commands
                 .lock()
@@ -846,7 +875,8 @@ impl RuntimeCapsule {
         let context = v8::Local::new(&scope, &data.context);
         let scope = &mut v8::ContextScope::new(&mut scope, context);
         v8::tc_scope!(let try_catch, scope);
-        enter_root_frame(try_catch, root);
+        let label: Arc<str> = format!("entry module {source}").into();
+        enter_root_frame(try_catch, root, &label);
         let evaluated = match evaluation {
             #[cfg(any(test, feature = "test-support"))]
             RootEvaluation::Script {
@@ -968,6 +998,7 @@ impl RuntimeCapsule {
             ActiveExecution::new(
                 v8::Global::new(try_catch, promise),
                 source,
+                label,
                 ActiveCompletion::Report(result),
             ),
         );
@@ -1239,8 +1270,8 @@ impl RuntimeCapsule {
                     completed.store(true, Ordering::Release);
                     let _ = result.send(Ok(Err(error.to_string())));
                 }
-                ActiveCompletion::Detached(label) => {
-                    self.report_failure(label, &error);
+                ActiveCompletion::Detached => {
+                    self.report_failure(&execution.label, &error);
                 }
             }
             return;
@@ -1284,9 +1315,9 @@ impl RuntimeCapsule {
                 completed.store(true, Ordering::Release);
                 let _ = result.send(Ok(response));
             }
-            ActiveCompletion::Detached(label) => {
+            ActiveCompletion::Detached => {
                 if let Some(error) = rejection {
-                    self.report_failure(label, &error);
+                    self.report_failure(&execution.label, &error);
                 }
             }
         }
@@ -1479,7 +1510,7 @@ impl RuntimeCapsule {
                 completed.store(true, Ordering::Release);
                 let _ = result.send(Err(error));
             }
-            ActiveCompletion::Detached(_) => {}
+            ActiveCompletion::Detached => {}
         }
     }
 

@@ -187,13 +187,20 @@ pub(super) fn cancellation_listener_failure_callback<'s, 'i>(
     arguments: v8::FunctionCallbackArguments<'s>,
     _result: v8::ReturnValue,
 ) {
-    if arguments.get(0).is_string() {
-        tracing::error!(
-            target: "knot::extensions",
-            "cancellation listener failed: {}",
-            arguments.get(0).to_rust_string_lossy(scope)
-        );
+    if !arguments.get(0).is_string() {
+        return;
     }
+    let message = arguments.get(0).to_rust_string_lossy(scope);
+    let task = frame_task(scope);
+    let package = scope
+        .get_slot::<Arc<RuntimeLocalState>>()
+        .map_or_else(|| "unknown".to_owned(), |state| state.package_label());
+    tracing::error!(
+        target: "knot::extensions",
+        package,
+        "cancellation listener of {} failed: {message}",
+        task.as_deref().unwrap_or("an unknown task"),
+    );
 }
 
 /// `timer("start", delay)` returns a new timer's ID, `timer("restart", id,
@@ -260,15 +267,43 @@ fn frame_root(scope: &mut v8::PinnedRef<'_, v8::HandleScope<'_>>) -> Option<Root
     Some(RootId::new(root as u64))
 }
 
-/// Starts a turn of `root`: continuations created from here on carry its
+/// The label of the task the running continuation serves, read from its
 /// frame.
-pub(super) fn enter_root_frame(scope: &mut v8::PinScope<'_, '_>, root: RootId) {
-    let frame = v8::Object::new(scope);
+fn frame_task(scope: &mut v8::PinnedRef<'_, v8::HandleScope<'_>>) -> Option<String> {
+    let frame =
+        v8::Local::<v8::Object>::try_from(scope.get_continuation_preserved_embedder_data()).ok()?;
+    let key = v8::String::new(scope, "task")?;
+    let value = frame.get(scope, key.into())?;
+    value.is_string().then(|| value.to_rust_string_lossy(scope))
+}
+
+/// Starts a turn of `root`, which serves the task `label`: continuations
+/// created from here on carry its frame.
+pub(super) fn enter_root_frame(scope: &mut v8::PinScope<'_, '_>, root: RootId, label: &str) {
+    let frame = task_frame(scope, label);
     if let Some(key) = v8::String::new(scope, "root") {
         let value = v8::Number::new(scope, root.value() as f64);
         frame.set(scope, key.into(), value.into());
     }
     scope.set_continuation_preserved_embedder_data(frame.into());
+}
+
+/// Starts a turn that serves the task `label` outside any root, such as a
+/// cancellation.
+pub(super) fn enter_task_frame(scope: &mut v8::PinScope<'_, '_>, label: &str) {
+    let frame = task_frame(scope, label);
+    scope.set_continuation_preserved_embedder_data(frame.into());
+}
+
+fn task_frame<'s>(scope: &mut v8::PinScope<'s, '_>, label: &str) -> v8::Local<'s, v8::Object> {
+    let frame = v8::Object::new(scope);
+    if let (Some(key), Some(value)) = (
+        v8::String::new(scope, "task"),
+        v8::String::new(scope, label),
+    ) {
+        frame.set(scope, key.into(), value.into());
+    }
+    frame
 }
 
 /// Ends a turn: the next synchronous code runs with no frame.

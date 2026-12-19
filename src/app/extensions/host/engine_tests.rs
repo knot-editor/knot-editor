@@ -535,6 +535,7 @@ fn execute_captured_fixture(
         runtime,
         CommandInvocation {
             id: CommandInvocationId::new(900),
+            name: "test.command".into(),
             registration,
             extension: runtime.extension,
             lifecycle: runtime.lifecycle,
@@ -2011,6 +2012,7 @@ fn private_dispatch_handles_ignore_author_globals_and_teardown_rejects_new_reque
             runtime,
             CommandInvocation {
                 id: CommandInvocationId::new(901),
+                name: "test.command".into(),
                 registration: CommandRegistrationId::new(900),
                 extension: runtime.extension,
                 lifecycle: runtime.lifecycle,
@@ -3625,6 +3627,7 @@ fn command_registration_delivers_arguments_and_captured_buffer() {
             runtime,
             CommandInvocation {
                 id: invocation,
+                name: "test.command".into(),
                 registration,
                 extension: runtime.extension,
                 lifecycle: runtime.lifecycle,
@@ -3767,6 +3770,7 @@ fn command_registration_errors_are_stable_and_disposal_removes_the_handler() {
             runtime,
             CommandInvocation {
                 id: CommandInvocationId::new(902),
+                name: "test.command".into(),
                 registration,
                 extension: runtime.extension,
                 lifecycle: runtime.lifecycle,
@@ -3840,6 +3844,7 @@ fn command_same_runtime_nesting_preserves_order_and_frame_attribution() {
             runtime,
             CommandInvocation {
                 id: outer,
+                name: "test.command".into(),
                 registration: outer_registration,
                 extension: runtime.extension,
                 lifecycle: runtime.lifecycle,
@@ -4020,6 +4025,7 @@ fn assert_command_cancellation(cancel_before_publication: bool) {
             runtime,
             CommandInvocation {
                 id: invocation,
+                name: "test.command".into(),
                 registration,
                 extension: runtime.extension,
                 lifecycle: runtime.lifecycle,
@@ -4075,6 +4081,7 @@ fn command_invocation(
 ) -> CommandInvocation {
     CommandInvocation {
         id: CommandInvocationId::new(id),
+        name: "test.command".into(),
         registration,
         extension: runtime.extension,
         lifecycle: runtime.lifecycle,
@@ -4334,6 +4341,7 @@ await commands.register("cancel-response", async () => {
             runtime,
             CommandInvocation {
                 id: invocation,
+                name: "test.command".into(),
                 registration,
                 extension: runtime.extension,
                 lifecycle: runtime.lifecycle,
@@ -4436,6 +4444,7 @@ fn command_handlers_classify_invalid_arguments_and_failures() {
             runtime,
             CommandInvocation {
                 id: CommandInvocationId::new(906),
+                name: "test.command".into(),
                 registration: invalid_registration,
                 extension: runtime.extension,
                 lifecycle: runtime.lifecycle,
@@ -4458,6 +4467,7 @@ fn command_handlers_classify_invalid_arguments_and_failures() {
             runtime,
             CommandInvocation {
                 id: CommandInvocationId::new(907),
+                name: "test.command".into(),
                 registration: failing_registration,
                 extension: runtime.extension,
                 lifecycle: runtime.lifecycle,
@@ -4522,6 +4532,7 @@ fn command_forced_termination_is_fatal_and_does_not_poison_a_neighbor() {
             runaway,
             CommandInvocation {
                 id: CommandInvocationId::new(908),
+                name: "test.command".into(),
                 registration,
                 extension: runaway.extension,
                 lifecycle: runaway.lifecycle,

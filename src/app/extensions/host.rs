@@ -2164,7 +2164,11 @@ impl ProductExtensionHost {
             );
         }
         self.pool
-            .load_personal_config(key, ExtensionConfig::named("personal-config"), graph)
+            .load_personal_config(
+                key,
+                ExtensionConfig::named("personal-config", "Personal configuration"),
+                graph,
+            )
             .map_err(|error| error.to_string())?;
         self.storage_owners.insert(
             key,
@@ -2245,7 +2249,9 @@ impl ProductExtensionHost {
         let config = owner
             .as_ref()
             .map_or_else(ExtensionConfig::default, |owner| {
-                ExtensionConfig::named(&owner.identity())
+                let name = owner.identity();
+                let display_name = self.package_display_names.get(&key).unwrap_or(&name);
+                ExtensionConfig::named(&name, display_name)
             });
         let execution = self
             .pool

@@ -24,9 +24,10 @@ pub use super::engine::{
 pub struct ExtensionConfig(engine::IsolateConfig);
 
 impl ExtensionConfig {
-    /// Names the extension in its console output.
-    pub fn named(name: &str) -> Self {
-        Self(engine::IsolateConfig::named(name))
+    /// Names the extension by its id in its console output, and by both
+    /// names in logged failures.
+    pub fn named(name: &str, display_name: &str) -> Self {
+        Self(engine::IsolateConfig::named(name, display_name))
     }
 
     #[cfg(any(test, feature = "test-support"))]

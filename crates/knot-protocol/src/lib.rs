@@ -1582,6 +1582,8 @@ pub struct CommandCapture {
 #[derive(Clone, Debug, PartialEq)]
 pub struct CommandInvocation {
     pub id: CommandInvocationId,
+    /// The command's name, for logged failures.
+    pub name: CommandName,
     pub registration: CommandRegistrationId,
     pub extension: ExtensionId,
     pub lifecycle: ExtensionLifecycleId,

@@ -568,6 +568,7 @@ impl ExtensionCommandBridge {
                         root,
                         invocation: CommandInvocation {
                             id: invocation,
+                            name: node.command.name.clone(),
                             registration: target.registration,
                             extension: target.extension,
                             lifecycle: target.lifecycle,

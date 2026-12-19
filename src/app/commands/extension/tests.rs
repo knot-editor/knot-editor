@@ -156,6 +156,7 @@ fn roots_start_on_enqueue_and_keep_arguments_and_captured_buffer() {
                 root: first.id,
                 invocation: CommandInvocation {
                     id: first.id,
+                    name: "fixture.command".into(),
                     registration,
                     extension: owner.0,
                     lifecycle: owner.1,
@@ -168,6 +169,7 @@ fn roots_start_on_enqueue_and_keep_arguments_and_captured_buffer() {
                 root: second.id,
                 invocation: CommandInvocation {
                     id: second.id,
+                    name: "fixture.command".into(),
                     registration,
                     extension: owner.0,
                     lifecycle: owner.1,

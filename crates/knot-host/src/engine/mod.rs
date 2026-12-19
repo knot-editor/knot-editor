@@ -89,6 +89,8 @@ pub struct IsolateConfig {
     heap_limit_bytes: usize,
     /// Names the extension in its console output.
     name: Option<Arc<str>>,
+    /// Names the extension to the user in logged failures.
+    display_name: Option<Arc<str>>,
 }
 
 impl IsolateConfig {
@@ -96,12 +98,14 @@ impl IsolateConfig {
         Self {
             heap_limit_bytes,
             name: None,
+            display_name: None,
         }
     }
 
-    pub fn named(name: &str) -> Self {
+    pub fn named(name: &str, display_name: &str) -> Self {
         Self {
             name: Some(Arc::from(name)),
+            display_name: Some(Arc::from(display_name)),
             ..Self::default()
         }
     }
@@ -292,6 +296,7 @@ enum RuntimeCallback {
 pub struct RuntimeLocalState {
     key: ExtensionKey,
     name: Option<Arc<str>>,
+    display_name: Option<Arc<str>>,
     pub status: Arc<AtomicU8>,
     next_request: AtomicU64,
     event_sender: Mutex<Option<tokio::sync::mpsc::UnboundedSender<EngineEvent>>>,
@@ -319,15 +324,25 @@ pub struct RuntimeLocalState {
 }
 
 impl RuntimeLocalState {
+    /// The package's display name and id, as logged failures name it.
+    fn package_label(&self) -> String {
+        let name = self.name.as_deref().unwrap_or("unknown");
+        match self.display_name.as_deref() {
+            Some(display_name) if display_name != name => format!("{display_name} ({name})"),
+            _ => name.to_owned(),
+        }
+    }
+
     fn new(
         key: ExtensionKey,
-        name: Option<Arc<str>>,
+        config: &IsolateConfig,
         graph: Option<&ModuleGraph>,
         status: Arc<AtomicU8>,
     ) -> Self {
         Self {
             key,
-            name,
+            name: config.name.clone(),
+            display_name: config.display_name.clone(),
             status,
             next_request: AtomicU64::new(1),
             event_sender: Mutex::new(None),
@@ -404,6 +419,8 @@ pub struct PendingRequest {
 struct ActiveExecution {
     promise: v8::Global<v8::Promise>,
     source: Arc<str>,
+    /// What the invocation serves, for logged failures.
+    label: Arc<str>,
     completion: ActiveCompletion,
     /// The command this invocation runs, for cancellation.
     command: Option<CommandInvocationId>,
@@ -416,11 +433,13 @@ impl ActiveExecution {
     fn new(
         promise: v8::Global<v8::Promise>,
         source: Arc<str>,
+        label: Arc<str>,
         completion: ActiveCompletion,
     ) -> Self {
         Self {
             promise,
             source,
+            label,
             completion,
             command: None,
             rejection: None,
@@ -440,7 +459,7 @@ enum ActiveCompletion {
         result: ResultSender<ProviderCallResponse>,
         completed: Arc<AtomicBool>,
     },
-    Detached(&'static str),
+    Detached,
 }
 
 /// Observed buffer-change callback pressure for one extension lifetime.
@@ -488,6 +507,22 @@ enum ProviderCall {
 }
 
 impl ProviderCall {
+    /// What the call serves, for logged failures.
+    fn label(&self) -> Arc<str> {
+        match self {
+            Self::Tree { request, .. } => {
+                format!("tree provider {}", request.registration.value()).into()
+            }
+            Self::Call { request, .. } => format!(
+                "provider {} {}",
+                request.registration.value(),
+                request.method
+            )
+            .into(),
+            Self::Surface { request, .. } => format!("surface callback {}", request.session).into(),
+        }
+    }
+
     fn cancelled(&self) -> bool {
         match self {
             Self::Tree { cancelled, .. }

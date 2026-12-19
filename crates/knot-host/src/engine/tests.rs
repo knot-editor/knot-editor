@@ -1080,7 +1080,8 @@ fn console_methods_are_logged_with_level_target_and_package() {
         .with_max_level(tracing::Level::DEBUG)
         .finish();
     tracing::subscriber::with_default(subscriber, || {
-        let capsule = RuntimeCapsule::new(key(202), IsolateConfig::named("@scope/pkg")).unwrap();
+        let capsule =
+            RuntimeCapsule::new(key(202), IsolateConfig::named("@scope/pkg", "Package")).unwrap();
         capsule
             .execute(
                 "levels.js",
@@ -2147,7 +2148,7 @@ fn unloading_cancels_every_timer() {
 }
 
 #[test]
-fn a_failing_callback_is_logged_with_package_position_and_stack() {
+fn a_failing_callback_is_logged_with_package_task_position_and_stack() {
     #[derive(Clone, Default)]
     struct Captured(std::sync::Arc<std::sync::Mutex<Vec<u8>>>);
     impl std::io::Write for Captured {
@@ -2174,8 +2175,11 @@ fn a_failing_callback_is_logged_with_package_position_and_stack() {
         let timers = crate::timers::ManualTimers::new();
         let pool = RuntimePool::new(PoolConfig::new(NonZeroUsize::MIN, Arc::new(timers.clone())));
         let runtime = key(301);
-        pool.load(runtime, IsolateConfig::named("@scope/failing"))
-            .unwrap();
+        pool.load(
+            runtime,
+            IsolateConfig::named("@scope/failing", "Failing Package"),
+        )
+        .unwrap();
         // The failure is reported while another invocation awaits.
         let parked = pool
             .execute(
@@ -2199,7 +2203,11 @@ fn a_failing_callback_is_logged_with_package_position_and_stack() {
     let text = String::from_utf8(captured.0.lock().unwrap().clone()).unwrap();
     assert!(text.contains("ERROR knot::extensions"), "{text}");
     assert!(text.contains("timer boom"), "{text}");
-    assert!(text.contains(r#"package="@scope/failing""#), "{text}");
+    assert!(
+        text.contains(r#"package="Failing Package (@scope/failing)""#),
+        "{text}"
+    );
+    assert!(text.contains("timer callback failed"), "{text}");
     assert!(text.contains(".explode (file:///timers/run.js"), "{text}");
 }
 

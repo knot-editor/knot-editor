@@ -1,6 +1,6 @@
 # D299 — Log what fails inside packages and native code
 
-Status: 🚧 approved, not started. Roadmap item [D299](../roadmap.md).
+Status: 🚧 in progress. Roadmap item [D299](../roadmap.md).
 
 ## Goal
 
@@ -42,7 +42,7 @@ names the task it was running.
 
 ## Checkpoints
 
-### 1. Task labels and display names in the host
+### 1. Task labels and display names in the host 🚧
 
 Deliverables: each active execution and detached callback carries a label;
 the runtime state carries the package's display name; `report_failure` and
