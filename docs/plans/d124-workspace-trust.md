@@ -105,7 +105,7 @@ then trusted folder; `just check`.
 
 ### 5. Trust prompt on the modal surface
 
-Deliverables: the prompt moves from the native alert to the D180 modal: Trust
+Deliverables: the prompt moves from the native alert to a modal: Trust
 and Don't Trust buttons, and an "Also trust everything in “parent”" checkbox,
 with the same deduplication, revalidation, and `requestTrust` behavior.
 
@@ -113,7 +113,5 @@ Validation: the checkpoint 2 product tests, driven through the modal.
 
 Review gate: open a new folder and answer with and without the checkbox;
 `just check`.
-
-**Depends on:** D180.
 
 **Model:** Sonnet.

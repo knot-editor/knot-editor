@@ -361,6 +361,32 @@ References: [editor bars](../architecture/editor-and-languages.md#editor-bars),
 [key routing](../architecture/commands.md#editor-bars), and
 [text search](../architecture/core-and-buffers.md#text-search).
 
+## Modals and floating windows
+
+- **A modal is a native dialog window** (a sheet on macOS, an owned window on
+  Windows, a transient dialog on Linux), as desktop apps show one, rather than
+  a scrim and panel drawn in the window: the OS blocks the parent and draws
+  the chrome.
+- **Content is a layout**, the same as a composite or popover, with no
+  dialog-specific layout or button set: buttons are a controls row and fields
+  framed editors. One window holds at most one modal; nested modals and
+  pickers over a modal are left out.
+- **The parent window owns the modal**, its focus and key routing, so a
+  modal's keys resolve against its focused member and `modal:<id>`, and only
+  `Application` and editing commands pass through.
+- **Every control in a layout is a focus stop**, with Tab order across
+  controls, trees, and framed editors, so a modal can be a real form; an
+  unframed editor keeps Tab for editing.
+- **A floating window** is a native window owned by no workbench, for About
+  and the configuration error, so they need no workbench to exist. It takes
+  only global commands until a floating window with fields needs full
+  routing.
+- **Confirmations and messages stay native prompts** for now.
+
+References: [modals](../architecture/commands.md#modals),
+[floating windows](../architecture/workbench-and-lifecycle.md#windows), and
+[layout fields](../architecture/commands.md#layout-fields-and-controls).
+
 ## Editor popovers
 
 Content anchored to lines of an editor, such as a hunk's baseline or a hover,

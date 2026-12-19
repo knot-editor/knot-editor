@@ -112,6 +112,9 @@ touches.
 - [Editor bars](decisions/semantic-ui.md#editor-bars): non-modal data-described
   strips rather than the modal input; native matching and replacement, Find in
   a bundled package, Replace as a second bar.
+- [Modals and floating windows](decisions/semantic-ui.md#modals-and-floating-windows):
+  native dialog windows holding a layout, owned by their parent window;
+  focusable controls with Tab order; floating windows outside any workbench.
 - [Editor popovers](decisions/semantic-ui.md#editor-popovers): floating
   data-described content with the composite layout, several per editor,
   children of their editor in the view tree, zoom-scaled pixels, closed by every

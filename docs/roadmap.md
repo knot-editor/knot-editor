@@ -13,7 +13,7 @@ Every item has the same shape:
 - **Description** says what is missing today and when it becomes worth doing,
   then what to build.
 
-The next unused ID is **D295**, and for bugs **B005**; take it for a new item and bump this line.
+The next unused ID is **D298**, and for bugs **B006**; take it for a new item and bump this line.
 
 Each section is ordered so that an item comes after the items it depends on,
 wherever the sections allow it. Items with no dependencies are ordered by
@@ -28,7 +28,6 @@ point.
 
 ## Next up
 
-- D180 — Modal surface for informational views. 🚧
 - D124 — Workspace trust. 🚧
 
 - D234 — Next hunk across files.
@@ -72,6 +71,17 @@ hold the analyses that support some items.
     looking for it with `windows.findView` no longer finds it. Not confirmed
     with a test: move an open composite's tab to a new pane, then call
     `instance.update`. Give a tab one target for its whole life in a window.
+
+- **B005 — A modal attaches to the main window, not its own**
+  - Depends on: none
+  - Description: gpui sheets a dialog on the main window (the active window
+    on Windows, the focused one on Linux), so Knot opens a modal only on the
+    main window and `workbench.openModal` on a background window rejects;
+    while Knot is not the active app a dialog opens as a plain window. Fix it
+    in gpui with a `WindowOptions::parent` (plan:
+    `../gpui-dialog-parent.md`, outside this repository); once released,
+    pass the modal's window and drop the main-window check in
+    `src/app/product/modal.rs`.
 
 ## Architecture and technical debt
 
@@ -319,24 +329,8 @@ hold the analyses that support some items.
     in place, and keys other than Enter bound to the line under the caret. Do
     it when a concrete workflow such as a Git status view needs them.
 
-- **D180 — Modal surface for informational views** 🚧
-  - Depends on: none
-  - Description: [Plan](plans/d180-modal-surface.md). Transient surfaces are only a picker and a text input, so
-    `Knot: About` shows its version and commit as picker rows. A modal surface
-    needs its own view, focus handling, and key routing, and the abort command
-    must learn to dismiss it. Do it when a second informational view is needed
-    (a changelog or a "what's new" panel), or the picker About proves
-    confusing: add the modal surface, adjust abort, and move About onto it.
-    Move the personal configuration error onto it too, replacing its
-    dedicated window. Constraint: that error shows before any workbench window
-    opens and then quits, so the modal must work in a window without a
-    workbench, not only over one. The
-    workspace trust prompt (D124) needs it too, with buttons and a
-    checkbox ("also trust the parent folder"), since a native alert cannot
-    make that scope clear.
-
 - **D297 — Imperative updates of layout controls**
-  - Depends on: D180
+  - Depends on: none
   - Description: A layout holds controls rows that cannot be keyed, so
     toggling a checkbox or relabeling a dropdown means sending the whole layout
     again, which rebuilds the row. Do it when a modal or composite with
@@ -406,7 +400,7 @@ These build on [version control](architecture/version-control.md).
     the same view filtered to one file's history across renames.
 
 - **D293 — Push approval dialog**
-  - Depends on: D180
+  - Depends on: none
   - Description: Push writes the outgoing commits to the output as it runs,
     so the user cannot decide on them first. Before pushing, show the commits
     that would be sent and their changed files in a modal, as IntelliJ's push

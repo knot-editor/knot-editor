@@ -533,6 +533,8 @@ one extension interaction; the palette is a separate native surface and may be
 open at the same time. Native confirmation, message, and directory prompts occupy
 the same slot without a rendered overlay; the folder picker normalizes and stats
 its selected path through providers before delivering a URI.
+A [modal](commands.md#modals) is not an interaction in this slot: it is a
+layout in a native dialog window, and no picker or input opens over it.
 
 ```text
 extension host request (showPicker/showInput/...)
