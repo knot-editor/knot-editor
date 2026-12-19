@@ -28,8 +28,6 @@ point.
 
 ## Next up
 
-- D124 — Workspace trust. 🚧
-
 - D234 — Next hunk across files.
 - D232 — Multi-file diff view.
 - D218 — Log, graph, and file history.
@@ -175,19 +173,6 @@ hold the analyses that support some items.
     batches keep the tab's path order, and fill the results tab and the Find
     in Files popup as they arrive.
 
-- **D124 — Workspace trust** 🚧
-  - Depends on: none
-  - Description: [Plan](plans/d124-workspace-trust.md). Project-local settings start as data that runs no code, and
-    nothing else executes on behalf of a repository. Do it when project
-    settings, tasks (D125), or language servers would run code or commands from
-    an opened repository, and before D125 runs repository-defined commands:
-    decide, as VS Code's workspace trust and Neovim's `exrc` trust database do,
-    how a folder becomes trusted, what an untrusted folder disables, and where
-    grants are stored, reusing the entitlement grant storage if it fits. Decide
-    whether the Markdown preview loads remote images in an untrusted folder.
-    Add a per-project JavaScript settings file beside the declarative
-    `.knot/settings.json`, run only in trusted folders.
-
 - **D090 — EditorConfig support**
   - Depends on: none
   - Description: Knot ignores `.editorconfig` files. Do it when daily use hits
@@ -306,7 +291,7 @@ hold the analyses that support some items.
     completion list.
 
 - **D125 — Tasks and run configurations**
-  - Depends on: D124
+  - Depends on: none
   - Description: No investigation yet. VS Code and Zed read `tasks.json`, Emacs
     has `compile` and `project-compile`, and Neovim has `:make` and plugins. Do
     it when running builds, tests, or scripts from a terminal becomes friction
