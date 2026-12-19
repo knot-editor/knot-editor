@@ -42,25 +42,14 @@ names the task it was running.
 
 ## Checkpoints
 
-### 1. Task labels and display names in the host 🚧
+### 1. Task labels and display names in the host ✅
 
-Deliverables: each active execution and detached callback carries a label;
-the runtime state carries the package's display name; `report_failure` and
-the cancellation-listener failure print both.
-
-Validation: host tests that a failing detached callback logs its label,
-display name, and id.
-
-Review gate: `just check`.
-
-**Implementation context:** `ActiveCompletion` and the active-execution map in
-`crates/knot-host/src/engine/capsule.rs` (`report_failure` at the top of the
-turn methods); `cancellation_listener_failure_callback` in
-`crates/knot-host/src/engine/marshal.rs`; runtime start in
-`src/app/extensions/host.rs`, which owns `package_display_names`. Mirror the
-`tracing::subscriber::with_default` capture in `src/app/logging.rs` tests.
-
-**Model:** Opus, changes turn bookkeeping shared by every completion kind.
+Done. `ActiveExecution` carries a label, also stored in the continuation
+frame so a cancellation listener's failure names its task;
+`CommandInvocation` carries the command name; `IsolateConfig::named` takes the
+display name. Lines read `package="Display (id)"` with `<label> failed: …`.
+The cancellation-listener line has no automated test: pool workers need a
+global subscriber, which only one test per binary can install.
 
 ### 2. Log every uncaught exception and rejection
 
