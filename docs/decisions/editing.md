@@ -141,7 +141,8 @@ tab size itself, as in VS Code, with no separate indent size. A mixed file or an
 unclear width falls back to the default rather than guessing. The width is
 the most frequent step between consecutive indented lines, as in VS Code.
 `editor.detectIndentation` turns the load-time detection off globally or per
-language; the explicit command ignores it. EditorConfig is D090.
+language; the explicit command ignores it. `.editorconfig` files turn it off in their
+scope (see [project settings](../settings.md#project-settings)).
 
 Words split at VS Code's default separators rather than at Unicode word
 boundaries alone: UAX #29 is designed for prose and keeps `some.thing`, `a:b`,

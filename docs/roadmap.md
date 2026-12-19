@@ -37,7 +37,6 @@ point.
 - D125 — Tasks and run configurations
 - D290 — Persisted user settings
 
-- D090 — EditorConfig support
 - D039 — Shell integration.
 - D157 — Indent width separate from tab width.
 - D224 — Improve entitlement management window.
@@ -172,11 +171,6 @@ hold the analyses that support some items.
     is read. Stream results in batches as the search finds them, decide how
     batches keep the tab's path order, and fill the results tab and the Find
     in Files popup as they arrive.
-
-- **D090 — EditorConfig support** 🚧
-  - Depends on: none
-  - Description: Knot ignores `.editorconfig` files. Plan:
-    [d090-editorconfig](plans/d090-editorconfig.md).
 
 - **D166 — Guided personal configuration**
   - Depends on: none
