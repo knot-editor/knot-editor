@@ -1130,7 +1130,7 @@ impl RuntimeCapsule {
                 self.reject_pending_for_root(scope, root);
             }
             self.fail_all_active(error.clone());
-            return TurnOutcome::Fatal(Failure::new(error.to_string()));
+            return TurnOutcome::Fatal(error.failure());
         }
         let source = root
             .and_then(|root| {
@@ -1668,7 +1668,7 @@ fn tree_failure(request: &TreeChildrenRequest, error: &RuntimeError) -> TreeChil
 
 pub(super) fn fatal_or_completed(error: &RuntimeError) -> TurnOutcome {
     if error.is_fatal() {
-        TurnOutcome::Fatal(Failure::new(error.to_string()))
+        TurnOutcome::Fatal(error.failure())
     } else {
         TurnOutcome::idle()
     }

@@ -1737,6 +1737,7 @@ fn heap_exhaustion_probe_child() {
     let pool = RuntimePool::new(PoolConfig::with_manual_timers(
         NonZeroUsize::new(2).unwrap(),
     ));
+    let mut inbox = pool.take_event_inbox().unwrap();
     let exhausted = key(1);
     let neighbor = key(2);
     // A limit near V8's minimum working set can fail a background compiler's
@@ -1755,6 +1756,13 @@ fn heap_exhaustion_probe_child() {
         .wait()
         .unwrap_err();
     assert_eq!(error.kind(), RuntimeErrorKind::HeapLimitExceeded);
+    assert!(matches!(
+        inbox.receive_timeout(Duration::from_secs(2)),
+        Some(EngineEvent::LifecycleEnded { key: ended, reason: LifecycleEnd::Failed(failure) })
+            if ended == exhausted
+                && failure.cause() == crate::lifecycle::FailureCause::OutOfMemory
+                && failure.message() == "extension exceeded its JavaScript heap limit"
+    ));
     assert!(pool.execute(exhausted, "late.js", "1").is_err());
     assert_eq!(
         &*pool

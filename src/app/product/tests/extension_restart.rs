@@ -513,3 +513,68 @@ fn an_open_startup_report_follows_a_package_restart(cx: &mut TestAppContext) {
     let text = cx.read(|cx| buffer.read(cx).text());
     assert!(text.contains("- `@example/loop`"), "{text}");
 }
+
+#[gpui::test]
+fn a_package_that_runs_out_of_memory_is_logged_and_reported(cx: &mut TestAppContext) {
+    #[derive(Clone, Default)]
+    struct Captured(Arc<std::sync::Mutex<Vec<u8>>>);
+    impl std::io::Write for Captured {
+        fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+            self.0.lock().unwrap().extend_from_slice(bytes);
+            Ok(bytes.len())
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+    crate::app::logging::keep_callsites_visible_to_scoped_subscribers();
+    let fixture = start(&[("@example/loop", &[], LOOP_V1)], cx);
+    let captured = Captured::default();
+    let subscriber = tracing_subscriber::fmt()
+        .with_writer({
+            let captured = captured.clone();
+            move || captured.clone()
+        })
+        .with_ansi(false)
+        .finish();
+    tracing::subscriber::with_default(subscriber, || {
+        fixture.host.update(cx, |host, cx| {
+            host.fail_package_for_test(
+                "@example/loop",
+                knot_host::lifecycle::Failure::with_cause(
+                    knot_host::lifecycle::FailureCause::OutOfMemory,
+                    "extension exceeded its JavaScript heap limit",
+                ),
+                cx,
+            )
+        });
+    });
+    let log = String::from_utf8(captured.0.lock().unwrap().clone()).unwrap();
+    assert!(
+        log.contains(
+            "extension stopped: @example/loop (@example/loop): extension exceeded its JavaScript heap limit"
+        ),
+        "{log}"
+    );
+    let notices = notices(cx);
+    assert_eq!(notices.len(), 1, "{notices:?}");
+    assert_eq!(
+        notices[0].message,
+        "@example/loop stopped: it ran out of memory"
+    );
+    assert_eq!(
+        notices[0].severity,
+        crate::app::notifications::Severity::Error
+    );
+    assert_eq!(notices[0].actions[0].command.name, "app.open-log");
+}
+
+#[gpui::test]
+fn unloading_a_package_raises_no_notice(cx: &mut TestAppContext) {
+    let fixture = start(&[("@example/loop", &[], LOOP_V1)], cx);
+    fixture.host.update(cx, |host, cx| {
+        host.unload_package_for_test("@example/loop", cx)
+    });
+    settle(cx);
+    assert!(notices(cx).is_empty());
+}

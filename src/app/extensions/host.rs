@@ -26,9 +26,11 @@ use std::collections::BTreeMap;
 use gpui::{App, AppContext, Context, Entity, Global, Subscription, Task};
 
 use knot_host::{
+    lifecycle::{Failure, FailureCause},
     module_graph::{ConfigPhase as HostConfigPhase, ModuleGraph},
     pool::{
-        ExtensionConfig, ExtensionEvent, ExtensionEventInbox, ExtensionExecution, ExtensionPool,
+        ExtensionConfig, ExtensionEvent, ExtensionEventInbox, ExtensionExecution, ExtensionExit,
+        ExtensionPool,
     },
     scheduler::PoolConfig,
     timers::{TimerDriver, TimerGuard},
@@ -51,6 +53,7 @@ use crate::app::{
     extensions::load::{DependencyPlan, LoadEntry, LoadReport, LoadResult, StartupAttempt},
     extensions::package::InstalledPackage,
     extensions::semantics::ExtensionSemanticBridge,
+    notifications,
     personal_config::{self, ConfigDiagnostic, ConfigPhase},
     product::{self, KnotWindow},
     transient::TransientOwner,
@@ -1167,6 +1170,8 @@ pub(crate) struct ProductExtensionHost {
     personal_config_root: String,
     /// The live lifecycle of each admitted package, by canonical name.
     package_keys: HashMap<String, ExtensionKey>,
+    /// The display name of each live package.
+    package_display_names: HashMap<ExtensionKey, String>,
     /// The entitlements each live package declared. Every loaded package
     /// holds them all: one the user denied or has not decided on never loads.
     declared_entitlements: HashMap<ExtensionKey, Vec<knot_model::extensions::package::Entitlement>>,
@@ -1265,6 +1270,7 @@ impl ProductExtensionHost {
             contract_packages: Default::default(),
             personal_config_root: String::new(),
             package_keys: HashMap::new(),
+            package_display_names: HashMap::new(),
             declared_entitlements: HashMap::new(),
             package_assets: HashMap::new(),
             processes: Default::default(),
@@ -2203,6 +2209,14 @@ impl ProductExtensionHost {
     /// Records `package` as the live package of `key`, with what it declared.
     fn admit_package(&mut self, key: ExtensionKey, package: &InstalledPackage) {
         self.package_keys.insert(package.manifest.name.clone(), key);
+        self.package_display_names.insert(
+            key,
+            package
+                .manifest
+                .display_name
+                .clone()
+                .unwrap_or_else(|| package.manifest.name.clone()),
+        );
         self.declared_entitlements
             .insert(key, package.manifest.entitlements.clone());
         self.package_assets.insert(key, package.assets.clone());
@@ -2405,10 +2419,73 @@ impl ProductExtensionHost {
         match event {
             ExtensionEvent::Request(request) => self.handle_request(request, cx),
             ExtensionEvent::LifecycleEnded { key, reason } => {
-                let _ = reason;
+                if let ExtensionExit::Failed(failure) = &reason {
+                    self.report_failure(key, failure, cx);
+                }
                 self.remove_lifecycle(key, cx);
             }
         }
+    }
+
+    /// Log that the live lifecycle `key` failed and tell the user what
+    /// stopped. Startup failures are reported by the startup report instead.
+    fn report_failure(&self, key: ExtensionKey, failure: &Failure, cx: &mut App) {
+        if !self.lifecycles.contains(&key) {
+            return;
+        }
+        let (display_name, name) = if self.personal_config_key == Some(key) {
+            ("Personal configuration", "personal configuration")
+        } else {
+            let name = self
+                .package_keys
+                .iter()
+                .find_map(|(name, live)| (*live == key).then_some(name.as_str()))
+                .unwrap_or("<unknown package>");
+            let display_name = self
+                .package_display_names
+                .get(&key)
+                .map_or(name, String::as_str);
+            (display_name, name)
+        };
+        tracing::error!(
+            target: "knot::extensions",
+            "extension stopped: {display_name} ({name}): {failure}"
+        );
+        let message = match failure.cause() {
+            FailureCause::OutOfMemory => format!("{display_name} stopped: it ran out of memory"),
+            FailureCause::Other => format!("{display_name} stopped unexpectedly"),
+        };
+        notifications::raise(
+            notifications::NoticeSpec {
+                message,
+                title: None,
+                severity: notifications::Severity::Error,
+                auto_dismiss: Some(false),
+                actions: vec![notifications::action("Open Log", "app.open-log")],
+                target: None,
+                source: "Knot".into(),
+            },
+            cx,
+        );
+    }
+
+    /// Handle the end of `key`'s lifecycle with `failure`, as the pool reports
+    /// a package that failed while running.
+    #[cfg(test)]
+    pub(crate) fn fail_package_for_test(
+        &mut self,
+        name: &str,
+        failure: Failure,
+        cx: &mut Context<Self>,
+    ) {
+        let key = self.package_keys[name];
+        self.handle_event(
+            ExtensionEvent::LifecycleEnded {
+                key,
+                reason: ExtensionExit::Failed(failure),
+            },
+            cx,
+        );
     }
 
     fn handle_request(&mut self, request: HostRequest, cx: &mut Context<Self>) {
@@ -4811,6 +4888,7 @@ impl ProductExtensionHost {
         self.release_extension_buffers_of(key, cx);
         self.release_web_views_of(key, cx);
         self.package_keys.retain(|_, live| *live != key);
+        self.package_display_names.remove(&key);
         self.declared_entitlements.remove(&key);
         self.package_assets.remove(&key);
         self.processes.kill_owned_by(key);

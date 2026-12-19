@@ -317,6 +317,12 @@ and terminates running JavaScript. Once its locker leaves, the finalizer release
 persistent handles while locked, settles accepted native work exactly once, and
 drops the isolate. A terminal lifecycle event triggers foreground cleanup.
 
+A lifecycle that fails while running (heap failure, forced termination, a
+worker panic) is logged with the package's name and the failure, and raises a
+sticky error notice with an Open Log action; a failure carries its cause, so
+heap failure reads as running out of memory. Startup failures are reported by
+the startup report instead, and unload and shutdown stay silent.
+
 Foreground cleanup is shared by lifecycle events, startup rollback, explicit
 unload, and host release. It removes command/keymap registrations, subscriptions,
 contributions, and semantic providers even when buffer models or views are still

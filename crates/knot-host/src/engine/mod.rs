@@ -25,7 +25,7 @@ use url::Url;
 use std::sync::mpsc;
 
 use super::{
-    lifecycle::Failure,
+    lifecycle::{Failure, FailureCause},
     module_graph::{ConfigPhase, ModuleGraph, PackageModules},
     scheduler::{
         CompletionOutcome, CompletionReceiver, PoolConfig, RootId, SchedulerError, SchedulerHandle,
@@ -187,6 +187,15 @@ impl RuntimeError {
 
     fn disposed() -> Self {
         Self::fatal(RuntimeErrorKind::Disposed, "extension isolate is disposed")
+    }
+
+    /// The lifecycle failure this fatal error causes.
+    fn failure(&self) -> Failure {
+        let cause = match self.kind {
+            RuntimeErrorKind::HeapLimitExceeded => FailureCause::OutOfMemory,
+            _ => FailureCause::Other,
+        };
+        Failure::with_cause(cause, self.to_string())
     }
 
     fn is_fatal(&self) -> bool {
