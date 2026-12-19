@@ -170,7 +170,7 @@ hold the analyses that support some items.
 - **D294 — Streaming text search**
   - Depends on: none
   - Description: `files.searchText` answers once, after the whole search, so
-    a results tab searching up to 10,000 lines shows nothing until the tree
+    a results tab searching up to 1,000 lines shows nothing until the tree
     is read. Stream results in batches as the search finds them, decide how
     batches keep the tab's path order, and fill the results tab and the Find
     in Files popup as they arrive.

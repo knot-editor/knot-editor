@@ -31,7 +31,7 @@ export const PREVIOUS_RESULT = "search.previous-result";
 export const TOGGLE_RESULTS_OPTION = "search.toggle-results-option";
 
 /** The most lines a results tab lists. */
-export const TAB_LIMIT = 10_000;
+export const TAB_LIMIT = 1_000;
 
 /** What a results tab searches: the query, the IDs of the toggles that are
  * on, and the text of the files field. */
