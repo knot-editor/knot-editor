@@ -369,13 +369,12 @@ hold the analyses that support some items.
     manifest field, an entitlement, or a higher default for all, and whether
     the user sees or approves it.
 
-- **D299 — Name what a package was running when it failed**
+- **D299 — Log what fails inside packages and native code** 🚧
   - Depends on: none
-  - Description: A package that fails while running (heap limit, forced
-    termination, worker panic) is logged with its name and the failure, but not
-    with what it was doing. Have the host track the task each turn serves (a
-    command name, a provider or callback, the package entry) and add it to the
-    failure, so an extension developer can tell which code hit the limit.
+  - Description: Failed commands, uncaught exceptions in package code, and
+    dropped native I/O errors leave nothing in the log, and a package that
+    stops doesn't say what it was running. Plan:
+    [d299-failure-logging](plans/d299-failure-logging.md).
 
 - **D019 — Quotas, backpressure, slow-consumer policy, and timeouts**
   - Depends on: none
