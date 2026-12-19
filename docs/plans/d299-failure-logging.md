@@ -51,21 +51,13 @@ display name. Lines read `package="Display (id)"` with `<label> failed: …`.
 The cancellation-listener line has no automated test: pool workers need a
 global subscriber, which only one test per binary can install.
 
-### 2. Log every uncaught exception and rejection 🚧
+### 2. Log every uncaught exception and rejection ✅
 
-Deliverables: Command, Tree, and Call completions call `report_failure` with
-their label for thrown exceptions and turn rejections, keeping the stack.
-
-Validation: host tests that a throwing command, tree provider, and provider
-call each log one `error` line with a stack.
-
-Review gate: `just check`.
-
-**Implementation context:** the exception and rejection branches of
-`capsule.rs` that build `HandlerFailure`, `tree_failure`, and
-`provider_call_response_from_v8` results.
-
-**Model:** Sonnet.
+Done. Commands, tree providers, and provider calls catch their exceptions in
+JavaScript and return them as results, so the host logs the failure (with the
+stack) where it completes the invocation, as well as turn rejections. Provider
+call results carry a `stack` field for this. The test installs the one global
+subscriber of the root crate's test binary.
 
 ### 3. Failed commands the user started
 
