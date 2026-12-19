@@ -750,6 +750,45 @@ pub(crate) async fn close_modal(context: CommandContext, (): ()) -> Result<(), C
         .await
 }
 
+#[command("trust.accept", title = "Trust Folder", description = "Answer the folder trust prompt with Trust.", palette = false, id = ACCEPT_TRUST_COMMAND, participant = Workbench)]
+pub(crate) async fn accept_trust(context: CommandContext, (): ()) -> Result<(), CommandOutcome> {
+    context
+        .window(|window, _, cx| {
+            window
+                .answer_trust(true, cx)
+                .then_some(())
+                .ok_or(CommandOutcome::Unavailable)
+        })
+        .await
+}
+
+#[command("trust.deny", title = "Don't Trust Folder", description = "Answer the folder trust prompt with Don't Trust.", palette = false, id = DENY_TRUST_COMMAND, participant = Workbench)]
+pub(crate) async fn deny_trust(context: CommandContext, (): ()) -> Result<(), CommandOutcome> {
+    context
+        .window(|window, _, cx| {
+            window
+                .answer_trust(false, cx)
+                .then_some(())
+                .ok_or(CommandOutcome::Unavailable)
+        })
+        .await
+}
+
+#[command("trust.toggle-parent", title = "Also Trust the Parent Folder", description = "Toggle whether the folder trust prompt also trusts the parent folder.", palette = false, id = TOGGLE_TRUST_PARENT_COMMAND, participant = Workbench)]
+pub(crate) async fn toggle_trust_parent(
+    context: CommandContext,
+    (): (),
+) -> Result<(), CommandOutcome> {
+    context
+        .window(|window, _, cx| {
+            window
+                .toggle_trust_parent(cx)
+                .then_some(())
+                .ok_or(CommandOutcome::Unavailable)
+        })
+        .await
+}
+
 #[command("app.open-log", title = "Knot: Open Log", description = "Open the application log file.", id = OPEN_LOG_COMMAND, participant = Workbench)]
 pub(crate) async fn open_log(
     context: CommandContext,

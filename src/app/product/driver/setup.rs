@@ -55,7 +55,26 @@ pub(crate) fn install_globals(cx: &mut TestAppContext) -> Entity<DocumentCollect
             &crate::app::record_store::StateDatabase::in_memory(cx.background_executor.clone()),
         ),
     );
+    cx.set_global(
+        crate::app::workspace_trust::ApplicationWorkspaceTrust::open(
+            &crate::app::record_store::StateDatabase::in_memory(cx.background_executor.clone()),
+        ),
+    );
+    trust_test_folders(&["file:///", "mem://product/"], cx);
     documents
+}
+
+/// The test user trusts `roots`, unless a test forgets them.
+pub(crate) fn trust_test_folders(roots: &[&str], cx: &mut TestAppContext) {
+    cx.update(|cx| {
+        for root in roots {
+            crate::app::workspace_trust::decide(
+                &crate::app::resource::ResourceUri::parse(root).unwrap(),
+                knot_model::workspace_trust::TrustDecision::Trusted,
+                cx,
+            );
+        }
+    });
 }
 
 /// Hold launch until product startup finishes, as the application does.

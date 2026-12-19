@@ -175,7 +175,7 @@ impl KnotWindow {
     }
 
     /// The open modal's title.
-    fn modal_title(&self) -> Option<SharedString> {
+    pub(crate) fn modal_title(&self) -> Option<SharedString> {
         self.modal.as_ref().map(|modal| modal.title.clone())
     }
 
@@ -223,6 +223,9 @@ impl KnotWindow {
             self.focus_active_surface(cx);
         }
         crate::app::extensions::host::application_changed(cx);
+        if modal.id == super::trust_prompt::MODAL_ID {
+            self.trust_modal_closed(cx);
+        }
         cx.notify();
         Some(modal)
     }

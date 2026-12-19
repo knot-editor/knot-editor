@@ -405,13 +405,7 @@ impl TestProduct {
         cx.set_global(crate::app::workspace_trust::ApplicationWorkspaceTrust::open(&state));
         // The test user trusts every local folder unless a test forgets it
         // with [`Self::forget_local_trust`].
-        cx.update(|cx| {
-            crate::app::workspace_trust::decide(
-                &ResourceUri::parse("file:///").unwrap(),
-                knot_model::workspace_trust::TrustDecision::Trusted,
-                cx,
-            )
-        });
+        super::setup::trust_test_folders(&["file:///"], cx);
     }
 
     fn storage_root(&self) -> PathBuf {

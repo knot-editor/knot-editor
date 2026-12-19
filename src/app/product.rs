@@ -854,6 +854,7 @@ pub(crate) struct KnotWindow {
     command_palette_subscription: Option<Subscription>,
     transient: Option<ActiveTransient>,
     modal: Option<modal::WindowModal>,
+    trust_asks: trust_prompt::TrustAsks,
     workspace: WorkspaceState,
     /// The key contexts set for this window, by Knot and by lifecycles.
     key_contexts: knot_model::commands::condition::KeyContexts,
@@ -1083,6 +1084,7 @@ impl KnotWindow {
             command_palette_subscription: None,
             transient: None,
             modal: None,
+            trust_asks: Default::default(),
             workspace: WorkspaceState::default(),
             key_contexts: Default::default(),
             file_index_leases: Vec::new(),
@@ -1209,6 +1211,8 @@ impl KnotWindow {
 
     /// Close the window without its native window.
     fn end(&mut self, cx: &mut Context<Self>) {
+        // Prompts still waiting go unanswered, which asks again later.
+        self.trust_asks.drop_waiting();
         self.close_modal(ModalClose::Window, cx);
         cx.global::<ApplicationWindows>().close(cx.entity_id());
         #[cfg(any(test, feature = "test-support"))]
@@ -1259,10 +1263,11 @@ impl KnotWindow {
         self.observe_window_bounds(native_window, cx);
         self.application_activation = Some(cx.observe_window_activation(
             native_window,
-            |_, window, cx| {
+            |this, window, cx| {
                 super::extensions::host::application_changed(cx);
                 if window.is_window_active() {
                     cx.global::<ApplicationWindows>().activate(cx.entity_id());
+                    this.show_next_trust_ask(cx);
                     cx.defer(launch::refresh_menu_availability);
                     document_watch::recheck_all(cx);
                 } else {

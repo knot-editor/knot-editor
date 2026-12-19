@@ -7,7 +7,7 @@ use knot_model::workspace_trust::TrustDecision;
 
 use crate::app::resource::ResourceUri;
 use crate::app::workspace_trust::decision_for;
-use crate::test_support::{CommandOutcome, TestProduct, settle};
+use crate::test_support::{CommandOutcome, TestProduct, TestWindow, settle};
 
 const POST_INIT: &str = r#"
 import { commands, workspaces } from "knot";
@@ -67,11 +67,17 @@ fn decision(uri: &str, cx: &mut TestAppContext) -> Option<TrustDecision> {
     cx.read(|cx| decision_for(&uri, cx))
 }
 
-fn answer(button: &str, cx: &mut TestAppContext) {
+/// Answer the window's trust modal with `keys`: Enter trusts, Escape does
+/// not, and Tab reaches the parent checkbox, which Space flips.
+fn answer(window: &TestWindow, keys: &str, cx: &mut TestAppContext) {
     settle(cx);
-    cx.simulate_prompt_answer(button);
-    settle(cx);
-    assert!(!cx.has_pending_prompt());
+    assert!(window.modal_title(cx).is_some(), "a trust modal");
+    window.press(keys, cx);
+    assert_eq!(window.modal_title(cx), None);
+}
+
+fn asks(window: &TestWindow, cx: &mut TestAppContext) -> bool {
+    window.modal_title(cx).is_some()
 }
 
 #[gpui::test]
@@ -82,10 +88,12 @@ fn an_undecided_root_asks_once_and_decisions_cover_the_folders_below(cx: &mut Te
     let window = product.active_window(cx);
 
     window.set_roots(&[&folders.uri("a")], cx);
-    let (title, detail) = cx.pending_prompt().expect("a trust prompt");
-    assert_eq!(title, "Trust “a”?");
-    assert!(detail.starts_with(&shown_path(&folders.parent.join("a"))));
-    answer("Trust", cx);
+    assert_eq!(window.modal_title(cx).as_deref(), Some("Trust “a”?"));
+    assert_eq!(
+        window.modal_labels(cx)[0],
+        shown_path(&folders.parent.join("a"))
+    );
+    answer(&window, "enter", cx);
     assert_eq!(
         decision(&folders.uri("a"), cx),
         Some(TrustDecision::Trusted)
@@ -93,51 +101,55 @@ fn an_undecided_root_asks_once_and_decisions_cover_the_folders_below(cx: &mut Te
 
     window.set_roots(&[&folders.uri("a/inner")], cx);
     window.set_roots(&[&folders.uri("a")], cx);
-    assert!(!cx.has_pending_prompt());
+    assert!(!asks(&window, cx));
 
     window.set_roots(&[&folders.uri("b")], cx);
-    answer("Don't Trust", cx);
+    answer(&window, "escape", cx);
     assert_eq!(decision(&folders.uri("b"), cx), Some(TrustDecision::Denied));
     window.set_roots(&[&folders.uri("b")], cx);
-    assert!(!cx.has_pending_prompt());
+    assert!(!asks(&window, cx));
 }
 
 #[gpui::test]
-fn the_parent_option_trusts_the_parent_folder(cx: &mut TestAppContext) {
+fn the_parent_checkbox_trusts_the_parent_folder(cx: &mut TestAppContext) {
     let folders = Folders::new();
     let product = TestProduct::launch_windowed(&[], cx);
     product.forget_local_trust(cx);
     let window = product.active_window(cx);
 
     window.set_roots(&[&folders.uri("c")], cx);
-    answer("Trust Everything in “parent”", cx);
+    answer(&window, "tab space shift-tab enter", cx);
     assert_eq!(decision(&folders.uri(""), cx), Some(TrustDecision::Trusted));
     window.set_roots(&[&folders.uri("b")], cx);
-    assert!(!cx.has_pending_prompt());
+    assert!(!asks(&window, cx));
 }
 
 #[gpui::test]
-fn windows_share_one_prompt_and_a_closed_window_drops_it(cx: &mut TestAppContext) {
+fn a_prompt_for_a_background_window_waits_until_it_is_the_main_window(cx: &mut TestAppContext) {
     let folders = Folders::new();
     let product = TestProduct::launch_windowed(&[], cx);
     product.forget_local_trust(cx);
     let first = product.active_window(cx);
     let second = product.new_window(cx);
 
+    second.activate(cx);
     first.set_roots(&[&folders.uri("a")], cx);
-    second.set_roots(&[&folders.uri("a")], cx);
-    answer("Trust", cx);
+    assert!(!asks(&first, cx));
+    first.activate(cx);
+    answer(&first, "enter", cx);
     assert_eq!(
         decision(&folders.uri("a"), cx),
         Some(TrustDecision::Trusted)
     );
 
+    // A closed window drops its prompt without a decision.
+    second.activate(cx);
     first.set_roots(&[&folders.uri("b")], cx);
     first.run_command("window.close", cx);
-    answer("Trust", cx);
+    settle(cx);
     assert_eq!(decision(&folders.uri("b"), cx), None);
     second.set_roots(&[&folders.uri("b")], cx);
-    assert!(cx.has_pending_prompt());
+    assert!(asks(&second, cx));
 }
 
 #[gpui::test]
@@ -151,7 +163,7 @@ fn request_trust_asks_only_without_a_decision(cx: &mut TestAppContext) {
     };
 
     let asked = request(&folders.uri("a"), "true", cx);
-    answer("Trust", cx);
+    answer(&window, "enter", cx);
     assert_eq!(asked.finish(cx), CommandOutcome::Completed);
     assert_eq!(
         request(&folders.uri("a/inner"), "true", cx).finish(cx),
@@ -159,13 +171,13 @@ fn request_trust_asks_only_without_a_decision(cx: &mut TestAppContext) {
     );
 
     let asked = request(&folders.uri("b"), "false", cx);
-    answer("Don't Trust", cx);
+    answer(&window, "escape", cx);
     assert_eq!(asked.finish(cx), CommandOutcome::Completed);
     assert_eq!(
         request(&folders.uri("b"), "false", cx).finish(cx),
         CommandOutcome::Completed
     );
-    assert!(!cx.has_pending_prompt());
+    assert!(!asks(&window, cx));
 }
 
 const TRUST_CHANGES: &str = r#"

@@ -574,6 +574,27 @@ impl TestWindow {
         })
     }
 
+    /// The title of the window's modal, when one is open.
+    pub fn modal_title(&self, cx: &mut TestAppContext) -> Option<String> {
+        cx.read(|cx| {
+            self.window
+                .read(cx)
+                .modal_title()
+                .map(|title| title.to_string())
+        })
+    }
+
+    /// The labels of the window's modal's controls.
+    pub fn modal_labels(&self, cx: &mut TestAppContext) -> Vec<String> {
+        cx.read(|cx| {
+            self.window
+                .read(cx)
+                .modal_view()
+                .map(|view| view.read(cx).control_labels(cx))
+                .unwrap_or_default()
+        })
+    }
+
     /// The buttons of the layout tool window `view`: each label and whether
     /// it is disabled.
     pub fn tool_buttons(&self, view: &str, cx: &mut TestAppContext) -> Vec<(String, bool)> {

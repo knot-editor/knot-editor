@@ -1033,6 +1033,9 @@ fn workspaces_is_trusted_follows_native_decisions_and_reports_changes(cx: &mut T
     use knot_model::workspace_trust::TrustDecision;
 
     let documents = install_globals(cx);
+    cx.update(|cx| {
+        workspace_trust::forget(&ResourceUri::parse("mem://product/").unwrap(), cx);
+    });
     let (filesystems, _) = memory_filesystems_with_provider();
     cx.set_global(ApplicationFileSystems(filesystems));
     let host = cx.update(extensions::host::install);

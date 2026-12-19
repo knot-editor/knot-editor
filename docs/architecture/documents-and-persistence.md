@@ -258,9 +258,12 @@ folder URIs: the nearest decided ancestor wins, and a folder with no decided
 ancestor is untrusted. `src/app/workspace_trust.rs` persists the decisions as
 one versioned record of the state database and fires the trust-change
 observation. Every root commit asks about each undecided root through one
-native prompt per folder, shared by windows and by `workspaces.requestTrust`;
-a prompt dropped with its window resolves false and stores nothing, while
-Don't Trust is stored. Workspace: Manage Trusted Folders… lists, changes, and
+prompt per folder, shared by windows and by `workspaces.requestTrust`. The
+prompt is the window's [modal](commands.md#modals) with Trust, Don't Trust,
+and an "Also trust everything in" checkbox for the parent; it waits while the
+window is not the main window or shows another modal. A prompt dropped with
+its window resolves false and stores nothing, while Don't Trust, Escape, and
+closing the dialog are stored. Workspace: Manage Trusted Folders… lists, changes, and
 forgets decisions. Packages read trust with `workspaces.isTrusted` and the
 `trustChanged` event, and nothing in the host enforces it.
 
