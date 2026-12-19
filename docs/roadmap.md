@@ -13,7 +13,7 @@ Every item has the same shape:
 - **Description** says what is missing today and when it becomes worth doing,
   then what to build.
 
-The next unused ID is **D299**, and for bugs **B006**; take it for a new item and bump this line.
+The next unused ID is **D300**, and for bugs **B006**; take it for a new item and bump this line.
 
 Each section is ordered so that an item comes after the items it depends on,
 wherever the sections allow it. Items with no dependencies are ordered by
@@ -368,6 +368,14 @@ hold the analyses that support some items.
     the cap. Decide how a package gets a larger cap, up to about 1 GiB: a
     manifest field, an entitlement, or a higher default for all, and whether
     the user sees or approves it.
+
+- **D299 — Name what a package was running when it failed**
+  - Depends on: none
+  - Description: A package that fails while running (heap limit, forced
+    termination, worker panic) is logged with its name and the failure, but not
+    with what it was doing. Have the host track the task each turn serves (a
+    command name, a provider or callback, the package entry) and add it to the
+    failure, so an extension developer can tell which code hit the limit.
 
 - **D019 — Quotas, backpressure, slow-consumer policy, and timeouts**
   - Depends on: none
