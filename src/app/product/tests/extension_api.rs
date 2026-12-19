@@ -2025,9 +2025,7 @@ await workbench.writeClipboardText(`rejected ${rejected.length}`);
 }
 
 #[gpui::test]
-fn failed_commands_the_user_started_are_logged_but_not_those_a_package_ran(
-    cx: &mut TestAppContext,
-) {
+fn failed_commands_are_logged_whoever_started_them(cx: &mut TestAppContext) {
     use knot_protocol::ExtensionKey;
 
     #[derive(Clone, Default)]
@@ -2114,19 +2112,21 @@ await commands.register("editor.outer", async () => {
             .collect::<Vec<_>>()
     };
 
-    // Run by a package, the failures are results it handles.
+    // Run by a package, the failures are results it handles, still logged.
     run("editor.outer", cx);
-    assert!(lines("command editor.boom").is_empty(), "{:?}", lines(""));
-    assert!(lines("command editor.picky").is_empty(), "{:?}", lines(""));
+    let by_package = lines("run by a package");
+    assert_eq!(by_package.len(), 2, "{by_package:?}");
+    assert!(by_package[0].contains("ERROR") && by_package[0].contains("editor.boom"));
+    assert!(by_package[1].contains("WARN knot::config") && by_package[1].contains("editor.picky"));
 
     run("editor.boom", cx);
-    let failed = lines("command editor.boom");
+    let failed = lines("command editor.boom (");
     assert_eq!(failed.len(), 1, "{failed:?}");
     assert!(failed[0].contains("ERROR knot::extensions"), "{failed:?}");
     assert!(failed[0].contains("editor.boom (") && failed[0].contains("boom"));
 
     run("editor.picky", cx);
-    let rejected = lines("command editor.picky");
+    let rejected = lines("command editor.picky (");
     assert_eq!(rejected.len(), 1, "{rejected:?}");
     assert!(rejected[0].contains("WARN knot::config"), "{rejected:?}");
 }

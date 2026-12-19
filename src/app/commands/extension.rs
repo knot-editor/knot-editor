@@ -269,6 +269,22 @@ impl ExtensionCommandBridge {
         if node.handler_outcome.is_some() {
             return;
         }
+        // A command a package ran logs its failure even when the package
+        // handles it; the user's own commands log where they complete.
+        if node.parent.is_some() {
+            let name = &node.command.name;
+            match &outcome {
+                CommandOutcome::HandlerFailure { message } => tracing::error!(
+                    target: "knot::extensions",
+                    "command {name} run by a package failed: {message}"
+                ),
+                CommandOutcome::InvalidArgument { message } => tracing::warn!(
+                    target: "knot::config",
+                    "command {name} run by a package rejected its arguments: {message}"
+                ),
+                _ => {}
+            }
+        }
         node.handler_outcome = Some(if node.cancelled {
             CommandOutcome::Cancelled
         } else {

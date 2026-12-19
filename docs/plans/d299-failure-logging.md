@@ -34,8 +34,9 @@ names the task it was running.
 
 ## Exclusions
 
-- Failures returned to a package as API results, including the outcome of its
-  own `executeCommand`.
+- Failures returned to a package as API results, except a command a package
+  ran with `commands.invoke`: its failure is logged even when the package
+  handles it, since a picker runs the user's choice that way.
 - `InvalidTarget` and `Cancelled`: a target closing mid-command is normal.
 - No notices, no log viewer changes, no new extension logging API.
 - Channel sends and window updates whose result is dropped.
