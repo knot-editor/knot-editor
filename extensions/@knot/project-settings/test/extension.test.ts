@@ -131,3 +131,53 @@ test("documents without a file are left alone", async () => {
   await settle();
   assert.deepEqual(host.notices(), []);
 });
+
+test("a nearer .editorconfig beats a farther one", async () => {
+  host.seedFile("file:///work/.editorconfig", "[*]\nindent_size = 8\ninsert_final_newline = true\n");
+  host.seedFile("file:///work/app/.editorconfig", "[*.rs]\nindent_size = 2\n");
+  host.addDocument({ uri: "file:///work/app/src/main.rs" });
+  host.addDocument({ uri: "file:///work/lib.rs" });
+  await start();
+  await settle();
+  assert.equal(await read("editor.tabSize", "/work/app/src/main.rs"), 2);
+  assert.equal(await settings.get("files.insertFinalNewline", { path: "/work/app/src/main.rs", language: "plaintext" }), true);
+  assert.equal(await read("editor.tabSize", "/work/lib.rs"), 8);
+});
+
+test(".knot/settings.json beats .editorconfig in the same folder", async () => {
+  host.seedFile("file:///work/.editorconfig", "[*]\nindent_size = 8\n");
+  host.seedFile("file:///work/.knot/settings.json", '{ "editor.tabSize": 3 }');
+  host.addDocument({ uri: "file:///work/a.rs" });
+  await start();
+  await settle();
+  assert.equal(await read("editor.tabSize", "/work/a.rs"), 3);
+});
+
+test("an editorconfig indentation turns detection off for its documents", async () => {
+  host.seedFile("file:///work/.editorconfig", "[*.md]\nindent_style = tab\nindent_size = 2\n");
+  host.addDocument({ uri: "file:///work/a.md" });
+  await start();
+  await settle();
+  const scope = { path: "/work/a.md", language: "plaintext" };
+  assert.equal(await settings.get("editor.tabSize", scope), 2);
+  assert.equal(await settings.get("editor.insertSpaces", scope), false);
+  assert.equal(await settings.get("editor.detectIndentation", scope), false);
+  assert.equal(await settings.get("editor.detectIndentation", { path: "/work/a.rs", language: "plaintext" }), true);
+});
+
+test("editing or deleting .editorconfig reloads it", async () => {
+  host.seedFile("file:///work/.editorconfig", "[*]\nindent_size = 8\n");
+  host.addDocument({ uri: "file:///work/a.rs" });
+  await start();
+  await settle();
+  assert.equal(await read("editor.tabSize", "/work/a.rs"), 8);
+  host.seedFile("file:///work/.editorconfig", "[*]\nindent_size = 6\n");
+  await settle();
+  assert.equal(await read("editor.tabSize", "/work/a.rs"), 6);
+  host.removeFile("file:///work/.editorconfig");
+  await settle();
+  assert.equal(await read("editor.tabSize", "/work/a.rs"), 4);
+  host.seedFile("file:///work/.editorconfig", "[*]\nindent_size = 5\n");
+  await settle();
+  assert.equal(await read("editor.tabSize", "/work/a.rs"), 5);
+});

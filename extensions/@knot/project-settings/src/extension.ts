@@ -1,5 +1,6 @@
-// Project settings: a `.knot/settings.json` in a folder applies its values to
-// every document under that folder. For each opened document the package reads
+// Project settings: a `.editorconfig` or `.knot/settings.json` in a folder
+// applies its values to every document under that folder; within a folder the
+// `.editorconfig` is written first, so Knot's own file wins. For each opened document the package reads
 // the files on the way from the document's folder up to the filesystem root
 // and writes each one scoped by the folder's path, from the root down, so the
 // nearest file wins. It watches every folder it scanned and its `.knot`
@@ -7,10 +8,12 @@
 // file wrote, reads it again, and rewrites the files below it so they still
 // come later and keep winning.
 import { documents, files, settings, workbench } from "knot";
+import { parseEditorConfig } from "./editorconfig.js";
 import { escapeGlob } from "./glob.js";
 import type { Disposable, DocumentInfo, JsonValue } from "knot";
 
 const FILE = ".knot/settings.json";
+const EDITORCONFIG = ".editorconfig";
 
 type Scope = { path: string; language?: string };
 
@@ -67,19 +70,42 @@ export async function start() {
     queue = queue.then(task).catch(() => {});
   };
 
-  /** Reads and writes the file of one folder, reporting what it cannot apply. */
-  async function load(folder: string) {
-    const uri = `${folder}/${FILE}`;
-    let text: string;
+  /** Writes one value, recording it in `written`, or records why it could not be applied. */
+  async function apply(written: Written, problems: string[], key: string, value: JsonValue, scope: Scope) {
     try {
-      text = await files.readText(uri);
+      await settings.set({ [key]: value } as never, scope);
+      written.push({ key, value, scope });
     } catch (error) {
-      if ((error as { code?: string }).code === "ResourceNotFound") return;
-      await notice(uri, [failure(error)]);
-      return;
+      problems.push(`${key}: ${failure(error)}`);
     }
-    const written: Written = [];
-    loaded.set(folder, written);
+  }
+
+  /** The text of a file, or null when it is missing or unreadable (reported). */
+  async function read(uri: string): Promise<string | null> {
+    try {
+      return await files.readText(uri);
+    } catch (error) {
+      if ((error as { code?: string }).code !== "ResourceNotFound") await notice(uri, [failure(error)]);
+      return null;
+    }
+  }
+
+  /** Writes the folder's `.editorconfig`, reporting what it cannot apply. */
+  async function loadEditorConfig(folder: string, written: Written) {
+    const uri = `${folder}/${EDITORCONFIG}`;
+    const text = await read(uri);
+    if (text === null) return;
+    const parsed = parseEditorConfig(pathOf(folder), text);
+    const problems = [...parsed.problems];
+    for (const { key, value, scope } of parsed.writes) await apply(written, problems, key, value, scope);
+    if (problems.length > 0) await notice(uri, problems);
+  }
+
+  /** Writes the folder's `.knot/settings.json`, reporting what it cannot apply. */
+  async function loadKnotSettings(folder: string, written: Written) {
+    const uri = `${folder}/${FILE}`;
+    const text = await read(uri);
+    if (text === null) return;
     const problems: string[] = [];
     let data: unknown;
     try {
@@ -94,14 +120,7 @@ export async function start() {
     }
     const path = below(folder);
     const write = async (values: Record<string, JsonValue>, scope: Scope) => {
-      for (const [key, value] of Object.entries(values)) {
-        try {
-          await settings.set({ [key]: value } as never, scope);
-          written.push({ key, value, scope });
-        } catch (error) {
-          problems.push(`${key}: ${failure(error)}`);
-        }
-      }
+      for (const [key, value] of Object.entries(values)) await apply(written, problems, key, value, scope);
     };
     const { languages, ...own } = data;
     await write(own, { path });
@@ -115,6 +134,14 @@ export async function start() {
       }
     }
     if (problems.length > 0) await notice(uri, problems);
+  }
+
+  /** Writes the folder's `.editorconfig`, then its `.knot/settings.json`, so Knot's own file wins. */
+  async function load(folder: string) {
+    const written: Written = [];
+    loaded.set(folder, written);
+    await loadEditorConfig(folder, written);
+    await loadKnotSettings(folder, written);
   }
 
   /** Takes back what the folder's file wrote, reads it again, and rewrites the files below it after it. */
@@ -146,7 +173,8 @@ export async function start() {
     const watches: Watches = { folder: null, knot: null };
     watched.set(folder, watches);
     watches.folder = await watch(uriOf(folder), (uris) => {
-      if (!uris.includes(knot) && !uris.includes(uriOf(folder))) return;
+      const own = [knot, uriOf(folder), `${folder}/${EDITORCONFIG}`];
+      if (!uris.some((uri) => own.includes(uri))) return;
       enqueue(async () => {
         await watchKnot(folder);
         await reload(folder);

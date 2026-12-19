@@ -262,6 +262,9 @@ function emptyState() {
       ["notifications.maxVisible", { key: "notifications.maxVisible", type: "integer", default: 3, description: "How many popups show at once" }],
       ["files.hidden", { key: "files.hidden", type: "strings", default: [".git", ".hg", ".svn", ".jj", "CVS", ".DS_Store", "Thumbs.db"], description: "Entries that file listings never show" }],
       ["files.ignored", { key: "files.ignored", type: "strings", default: [], description: "Entries that listings mark ignored" }],
+      ["editor.detectIndentation", { key: "editor.detectIndentation", type: "boolean", default: true, description: "Detect a document's indentation from its text when it opens" }],
+      ["files.trimTrailingWhitespace", { key: "files.trimTrailingWhitespace", type: "string", default: "modified", description: "Which lines saving trims of trailing whitespace" }],
+      ["files.insertFinalNewline", { key: "files.insertFinalNewline", type: "boolean", default: false, description: "Whether saving ends the file with a newline" }],
       ["files.respectGitignore", { key: "files.respectGitignore", type: "boolean", default: true, description: "Treat repository ignore file matches as ignored" }],
       ["completion.styles", { key: "completion.styles", type: "strings", default: ["prefix", "flex"], description: "How pickers and completion lists match, in order: prefix, substring, flex, or orderless" }],
     ]),
@@ -2819,12 +2822,13 @@ function sameScope(entry: FakeSettingValue, scope: ReturnType<typeof settingScop
   return entry.language === scope.language && entry.view === scope.view && entry.document === scope.document && entry.path === scope.path;
 }
 
-// `*` stays within a folder and `**` crosses folders; a trailing `/**` also matches nothing below.
+// `*` stays within a folder and `**` crosses folders, `**/` also matching no folder; a trailing `/**` also matches nothing below.
 function pathGlobMatches(glob: string, path: string): boolean {
+  const star = (part: string) => part.split("*").map((piece) => piece.replace(/[.+^${}()|[\]\\?]/g, "\\$&")).join("[^/]*");
   const pattern = glob
-    .split("**")
-    .map((part) => part.split("*").map((piece) => piece.replace(/[.+^${}()|[\]\\?]/g, "\\$&")).join("[^/]*"))
-    .join(".*");
+    .split("**/")
+    .map((section) => section.split("**").map(star).join(".*"))
+    .join("(?:.*/)?");
   return new RegExp(`^${pattern}$`).test(path);
 }
 
