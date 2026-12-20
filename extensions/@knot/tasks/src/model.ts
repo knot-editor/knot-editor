@@ -1,0 +1,81 @@
+// The task model: what a context is, which tasks apply to it, and the terminal
+// a task runs in. Pure data and functions, so tests need no host.
+
+export type Context = {
+  readonly uri: string | null;
+  readonly line: number | null;
+  readonly root: string | null;
+  readonly window: string;
+};
+export type Command = string | { readonly program: string; readonly args?: readonly string[] };
+export type Env = Readonly<Record<string, string | null>>;
+/** A value, or a function of the context returning it. */
+export type Resolvable<T> = T | ((context: Context) => T | Promise<T>);
+
+export type Task = {
+  readonly label: string;
+  readonly command: Resolvable<Command>;
+  readonly cwd?: Resolvable<string>;
+  readonly env?: Resolvable<Env>;
+  readonly folder?: string;
+};
+
+/** A defined task and its identity, which names its terminal. */
+export type Entry = { readonly id: string; readonly task: Task };
+
+/** What `terminals.open` takes to run a task. */
+export type Launch = {
+  command: string;
+  args: string[];
+  cwd?: string;
+  env?: Env;
+  name: string;
+  key: string;
+};
+
+const resolve = async <T>(value: Resolvable<T>, context: Context): Promise<T> =>
+  typeof value === "function" ? (value as (context: Context) => T | Promise<T>)(context) : value;
+
+const trimmed = (uri: string) => uri.replace(/\/+$/, "");
+
+/** Whether `uri` is `folder` or below it. */
+export function isUnder(uri: string, folder: string): boolean {
+  const base = trimmed(folder);
+  return uri === base || uri.startsWith(`${base}/`);
+}
+
+/** Whether a task shows in a context: unrestricted, or the context is under its folder. */
+export function appliesTo(task: Task, context: Context): boolean {
+  if (task.folder === undefined) return true;
+  const where = context.uri ?? context.root;
+  return where !== null && isUnder(where, task.folder);
+}
+
+/** The root of `roots` holding `uri`, the deepest one; else the first root. */
+export function rootFor(uri: string | null, roots: readonly string[]): string | null {
+  const holding = uri === null ? [] : roots.filter((root) => isUnder(uri, root));
+  holding.sort((a, b) => trimmed(b).length - trimmed(a).length);
+  return holding[0] ?? roots[0] ?? null;
+}
+
+/** The terminal launch of a task in a context. */
+export async function launchOf(entry: Entry, context: Context): Promise<Launch> {
+  const { task } = entry;
+  const command = await resolve(task.command, context);
+  const cwd = task.cwd === undefined ? (context.root ?? undefined) : await resolve(task.cwd, context);
+  const env = task.env === undefined ? undefined : await resolve(task.env, context);
+  const launch: Launch = {
+    command: typeof command === "string" ? "/bin/sh" : command.program,
+    args: typeof command === "string" ? ["-c", command] : [...(command.args ?? [])],
+    name: task.label,
+    key: `task:${entry.id}`,
+  };
+  if (cwd !== undefined) launch.cwd = cwd;
+  if (env !== undefined) launch.env = env;
+  return launch;
+}
+
+/** The tasks that apply to a context, in definition order. */
+export function visible(entries: readonly Entry[], context: Context): Entry[] {
+  return entries.filter((entry) => appliesTo(entry.task, context));
+}

@@ -58,7 +58,10 @@ Contracts carry functions and disposables as host-brokered handles; see
 [extension contracts decision](../decisions/extension-host.md#extension-contracts).
 Simplifying vcs backends with them is D303.
 
-### 2. Tasks package with personal-config tasks
+### 2. Tasks package with personal-config tasks 🚧
+
+A context carries the window as an ID string, not a target, because a target
+cannot cross a contract.
 
 Deliverables: the `@knot/tasks` package; the `tasks` contract with `define`
 returning a disposable; Run Task as a picker over the defined tasks; running a

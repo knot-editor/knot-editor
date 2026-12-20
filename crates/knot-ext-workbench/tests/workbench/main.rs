@@ -13,6 +13,7 @@ mod project_settings;
 mod projects;
 mod search;
 mod search_everywhere;
+mod tasks;
 mod themes;
 mod welcome;
 mod word_highlight;

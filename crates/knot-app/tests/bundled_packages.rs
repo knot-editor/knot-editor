@@ -19,6 +19,7 @@ fn bundled_packages_load_with_product_discovery(cx: &mut TestAppContext) {
         "@knot/outline",
         "@knot/keymaps",
         "@knot/project-settings",
+        "@knot/tasks",
         "@knot/language-c",
         "@knot/language-cpp",
         "@knot/language-css",

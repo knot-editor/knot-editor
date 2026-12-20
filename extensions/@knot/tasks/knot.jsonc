@@ -1,0 +1,13 @@
+{
+  // Bundled tasks: named commands that run in reused terminals.
+  "name": "@knot/tasks",
+  "apiVersion": 1,
+  "version": "0.1.0",
+  "main": "dist/main.js",
+  "contract": "dist/contract.js",
+  "entitlements": ["process"],
+  "displayName": "Tasks",
+  "description": "Define tasks in JavaScript config and run them from a picker, each in its own reused terminal.",
+  "author": "Knot",
+  "license": "GPL-3.0-or-later",
+}

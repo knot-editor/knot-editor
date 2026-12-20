@@ -1,0 +1,74 @@
+import assert from "node:assert/strict";
+import { beforeEach, test } from "node:test";
+import * as host from "knot/testing";
+import { tasks } from "../src/contract.js";
+import { RERUN, RUN, start } from "../src/extension.js";
+
+beforeEach(() => host.reset());
+
+const setup = async () => {
+  const document = host.addDocument({ uri: "file:///work/app/src/a.rs", text: "a\nb\nc\n" });
+  const window = host.openWindow({ roots: ["file:///work/app"], documents: [document] });
+  await start();
+  return { window, client: await tasks.client() };
+};
+
+test("Run Task lists the defined tasks and runs the chosen one in a keyed terminal", async () => {
+  const { client } = await setup();
+  await client.define({ label: "Build", command: (c) => `make ${c.line}` });
+  await client.define({ label: "Test", command: { program: "cargo", args: ["test"] } });
+  host.answer("showPicker", { kind: "selected", id: "0" });
+  await host.run(RUN);
+  const picker = host.prompts().at(-1)!.options as { title: string; items: unknown[] };
+  assert.equal(picker.title, "Run Task");
+  assert.deepEqual(picker.items, [{ id: "0", label: "Build" }, { id: "1", label: "Test" }]);
+  const [open] = host.terminalOpens();
+  assert.deepEqual(open, {
+    command: "/bin/sh",
+    args: ["-c", "make 0"],
+    cwd: "file:///work/app",
+    name: "Build",
+    key: "task:0",
+  });
+});
+
+test("running a task again uses the same terminal key", async () => {
+  const { client } = await setup();
+  await client.define({ label: "Build", command: "make" });
+  host.answer("showPicker", { kind: "selected", id: "0" });
+  await host.run(RUN);
+  host.answer("showPicker", { kind: "selected", id: "0" });
+  await host.run(RUN);
+  assert.equal(host.terminalOpens().length, 2);
+  assert.equal(host.terminalOpens()[0]!.key, host.terminalOpens()[1]!.key);
+});
+
+test("Rerun Last Task runs the last task, and is unavailable before any", async () => {
+  const { client } = await setup();
+  await client.define({ label: "Build", command: "make" });
+  assert.equal(await host.run(RERUN), "unavailable");
+  host.answer("showPicker", { kind: "selected", id: "0" });
+  await host.run(RUN);
+  assert.equal(await host.run(RERUN), "completed");
+  assert.equal(host.terminalOpens().length, 2);
+});
+
+test("disposing a definition removes the task", async () => {
+  const { client } = await setup();
+  const handle = await client.define({ label: "Build", command: "make" });
+  await client.define({ label: "Lint", command: "lint" });
+  await handle[Symbol.asyncDispose]();
+  host.answer("showPicker", { kind: "dismissed" });
+  await host.run(RUN);
+  assert.deepEqual((host.prompts().at(-1)!.options as { items: unknown[] }).items, [{ id: "1", label: "Lint" }]);
+  assert.equal(host.terminalOpens().length, 0);
+});
+
+test("a task restricted to another folder is not listed", async () => {
+  const { client } = await setup();
+  await client.define({ label: "Here", command: "a", folder: "file:///work/app" });
+  await client.define({ label: "There", command: "b", folder: "file:///work/other" });
+  host.answer("showPicker", { kind: "dismissed" });
+  await host.run(RUN);
+  assert.deepEqual((host.prompts().at(-1)!.options as { items: { label: string }[] }).items.map((i) => i.label), ["Here"]);
+});

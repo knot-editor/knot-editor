@@ -214,6 +214,7 @@ function emptyState() {
     }[],
     /** The `documents.open` calls, oldest first. */
     opens: [] as { uri: string; options: Knot.OpenDocumentOptions }[],
+    terminalOpens: [] as Knot.TerminalOptions[],
     loads: [] as string[],
     /** The composite kinds registered, and the instances opened of them, oldest first. */
     compositeKinds: new Set<string>(),
@@ -1817,6 +1818,11 @@ export async function closeComposite(composite: FakeComposite) {
 /** The `documents.open` calls so far. */
 export function opens(): readonly { uri: string; options: Knot.OpenDocumentOptions }[] {
   return state.opens;
+}
+
+/** The `terminals.open` calls so far. */
+export function terminalOpens(): readonly Knot.TerminalOptions[] {
+  return state.terminalOpens;
 }
 
 /** The `documents.load` calls so far. */
@@ -3497,7 +3503,10 @@ export const api: KnotApi = {
     },
   },
   terminals: {
-    open: notFaked("terminals.open"),
+    open: async (options = {}) => {
+      state.terminalOpens.push(options);
+      return undefined as never;
+    },
   },
   processes: {
     run: notFaked("processes.run"),

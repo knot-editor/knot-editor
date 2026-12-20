@@ -15,5 +15,6 @@ fn main() {
         "notifications",
         "keymaps",
         "project-settings",
+        "tasks",
     ]);
 }
