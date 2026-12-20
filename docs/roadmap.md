@@ -344,13 +344,6 @@ hold the analyses that support some items.
     manifest field, an entitlement, or a higher default for all, and whether
     the user sees or approves it.
 
-- **D299 — Log what fails inside packages and native code** 🚧
-  - Depends on: none
-  - Description: Failed commands, uncaught exceptions in package code, and
-    dropped native I/O errors leave nothing in the log, and a package that
-    stops doesn't say what it was running. Plan:
-    [d299-failure-logging](plans/d299-failure-logging.md).
-
 - **D019 — Quotas, backpressure, slow-consumer policy, and timeouts**
   - Depends on: none
   - Description: Correct policy depends on observed extension workloads. Do it
