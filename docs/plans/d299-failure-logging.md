@@ -68,22 +68,13 @@ at `warn` on `knot::config`, naming the command and its owner, where
 `CommandCompletion` completes. A command a package ran with `executeCommand`
 logs its failure too, as the exclusions say.
 
-### 4. Name the task in whole-package failures 🚧
+### 4. Name the task in whole-package failures ✅
 
-Deliverables: `Failure` carries the label of the turn that was running when
-the package failed (heap limit, termination, panic), and the existing
-"extension stopped" line prints it.
-
-Validation: host test that a heap-limit failure during a command names the
-command; product test of the logged line.
-
-Review gate: `just check`.
-
-**Implementation context:** `Failure` in `crates/knot-host/src/lifecycle.rs`,
-the worker paths that build it, and `report_failure` in
-`src/app/extensions/host.rs`.
-
-**Model:** Opus, termination crosses the worker and foreground lifecycle.
+Done. `Failure` carries the label of the turn that was running when the
+package failed, and the "extension stopped" line reads `… while running
+<label>: …`. A failure before any task starts (a disposed isolate) names none.
+The heap-exhaustion probe now runs in its sacrificial process; its launcher
+had named a test its binary lacks.
 
 ### 5. Native I/O audit
 
