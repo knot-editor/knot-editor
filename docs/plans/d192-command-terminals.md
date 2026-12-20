@@ -1,6 +1,6 @@
 # D192 — Terminals that run a command
 
-Status: 🚧 in progress (checkpoint 2 ready for review). Source: [roadmap D192](../roadmap.md).
+Status: 🚧 in progress (checkpoints 1–2 done). Source: [roadmap D192](../roadmap.md).
 Needed by [D125](d125-tasks.md).
 
 ## Outcome
@@ -57,15 +57,11 @@ and run in the login-shell environment. A command terminal has no Restart,
 ends with a status line in its output instead of the overlay, is labelled by
 `name` or the program, and is left out of layouts. See the API in `knot.d.ts`.
 
-### 2. Exit status line and restart chip for plain shells 🚧
+### 2. Exit status line and restart chip for plain shells ✅
 
-Deliverables: every terminal appends the status line when its program ends; an
-ended plain shell shows a small "↻ Restart" chip pinned to the top-right corner
-of the terminal; the centered overlay is removed.
-Validation: session tests for the appended line; a view test for the chip on
-plain shells and none on command terminals.
-Review gate: `just check`; end a shell with `exit` and click the chip.
-**Model:** Sonnet.
+Every terminal appends the status line when its program ends. An ended plain
+shell shows a "↻ Restart" chip in the top-right corner, with the start error
+when the shell never started; command terminals show none.
 
 ### 3. Reuse key
 
