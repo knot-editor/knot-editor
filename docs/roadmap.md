@@ -38,7 +38,6 @@ point.
 - D290 — Persisted user settings
 
 - D039 — Shell integration.
-- D157 — Indent width separate from tab width.
 - D224 — Improve entitlement management window.
 - D208 — Vim pane swap and rotate.
 - D144 — Syntax-tree queries and text objects.
@@ -715,21 +714,6 @@ and may move into a section above when daily use asks for them.
     replacement is typed as `\n` in regex mode. Do it when that is too awkward
     in daily use: let bar fields grow to several lines, and seed the query from
     a multi-line selection.
-
-- **D157 — Indent width separate from tab width** 🚧
-  - Depends on: none
-  - Description: The [plan](plans/d157-indent-width.md) holds the design and
-    checkpoints. `editor.tabSize` sets both how wide a tab displays and how
-    far indentation steps, so Vim's `:set tabstop` and `:set shiftwidth` write
-    the same setting. Only mixed styles lose, such as
-    GNU-style C that indents by 4 and shows tabs as 8, turning 8 columns of
-    indentation into one tab. Do it when real files in such a style need
-    editing: add an indent width setting defaulting to the tab size, and carry
-    it through indent and outdent, reindent and indent queries, Enter's
-    indentation, indentation detection, the conversion commands, the status
-    bar's picker, and `DocumentInfo.indentation`. Then map EditorConfig's
-    `indent_size` and `tab_width` to the two settings in
-    `@knot/project-settings`, where both write `editor.tabSize` today.
 
 - **D011 — Remote filesystem providers**
   - Depends on: none
