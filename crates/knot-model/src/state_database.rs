@@ -154,7 +154,13 @@ impl StateDatabase {
             if !self.inner.path.is_file() {
                 return None;
             }
-            *connection = Some(Connection::open(&self.inner.path).ok()?);
+            match Connection::open(&self.inner.path) {
+                Ok(opened) => *connection = Some(opened),
+                Err(error) => {
+                    self.warn_read("open", &error);
+                    return None;
+                }
+            }
         }
         let (stored, payload): (u32, String) = connection
             .as_ref()?
@@ -163,10 +169,26 @@ impl StateDatabase {
                 [],
                 |row| Ok((row.get(0)?, row.get(1)?)),
             )
+            .map_err(|error| {
+                if !matches!(error, rusqlite::Error::QueryReturnedNoRows) {
+                    self.warn_read(table, &error);
+                }
+            })
             .ok()?;
-        (stored == version)
-            .then(|| serde_json::from_str(&payload).ok())
-            .flatten()
+        if stored != version {
+            return None;
+        }
+        serde_json::from_str(&payload)
+            .map_err(|error| self.warn_read(table, &error))
+            .ok()
+    }
+
+    fn warn_read(&self, what: &str, error: &dyn std::fmt::Display) {
+        tracing::warn!(
+            target: "knot::state",
+            "cannot read {what} from {}: {error}",
+            self.inner.path.display()
+        );
     }
 
     fn read_rows<T: DeserializeOwned>(
@@ -181,29 +203,40 @@ impl StateDatabase {
             }
             match Connection::open(&self.inner.path) {
                 Ok(opened) => *connection = Some(opened),
-                Err(_) => return BTreeMap::new(),
+                Err(error) => {
+                    self.warn_read("open", &error);
+                    return BTreeMap::new();
+                }
             }
         }
         let Some(connection) = connection.as_ref() else {
             return BTreeMap::new();
         };
+        // A table missing from the file is normal: nothing was written yet.
         let Ok(mut statement) = connection.prepare(&format!(
             "SELECT key, payload, last_used FROM {table} WHERE version = ?1"
         )) else {
             return BTreeMap::new();
         };
-        let Ok(rows) = statement.query_map(params![version], |row| {
+        let rows = match statement.query_map(params![version], |row| {
             Ok((
                 row.get::<_, String>(0)?,
                 row.get::<_, String>(1)?,
                 row.get::<_, i64>(2)?,
             ))
-        }) else {
-            return BTreeMap::new();
+        }) {
+            Ok(rows) => rows,
+            Err(error) => {
+                self.warn_read(table, &error);
+                return BTreeMap::new();
+            }
         };
-        rows.filter_map(Result::ok)
+        rows.filter_map(|row| row.map_err(|error| self.warn_read(table, &error)).ok())
             .filter_map(|(key, payload, last_used)| {
-                Some((key, (serde_json::from_str(&payload).ok()?, last_used)))
+                let value = serde_json::from_str(&payload)
+                    .map_err(|error| self.warn_read(&format!("{table} row {key}"), &error))
+                    .ok()?;
+                Some((key, (value, last_used)))
             })
             .collect()
     }
@@ -568,7 +601,9 @@ impl DebouncedWrite {
     /// write; both persist the same value, so whichever runs first wins.
     pub fn run(self) {
         if self.record.generation() == self.generation {
-            let _ = self.record.write_pending();
+            if let Err(error) = self.record.write_pending() {
+                tracing::warn!(target: "knot::state", "cannot write state: {error}");
+            }
         }
     }
 }
@@ -666,6 +701,42 @@ mod tests {
         assert_eq!(
             reopened.record::<Value>("good", 1, DEBOUNCE).current(),
             Some(Value(7))
+        );
+    }
+
+    #[test]
+    fn a_write_that_cannot_land_logs_a_warning() {
+        #[derive(Clone, Default)]
+        struct Captured(Arc<Mutex<Vec<u8>>>);
+        impl std::io::Write for Captured {
+            fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+                self.0.lock().unwrap().extend_from_slice(bytes);
+                Ok(bytes.len())
+            }
+            fn flush(&mut self) -> std::io::Result<()> {
+                Ok(())
+            }
+        }
+        let dir = tempfile::tempdir().unwrap();
+        let blocker = dir.path().join("blocker");
+        std::fs::write(&blocker, "").unwrap();
+        let database = open(&blocker.join("state.sqlite3"));
+        let record = database.record::<Value>("first", 1, DEBOUNCE);
+        let captured = Captured::default();
+        let subscriber = tracing_subscriber::fmt()
+            .with_writer({
+                let captured = captured.clone();
+                move || captured.clone()
+            })
+            .with_ansi(false)
+            .finish();
+        tracing::subscriber::with_default(subscriber, || {
+            record.publish(Value(1)).unwrap().run();
+        });
+        let log = String::from_utf8(captured.0.lock().unwrap().clone()).unwrap();
+        assert!(
+            log.contains("WARN") && log.contains("knot::state") && log.contains("cannot write"),
+            "{log}"
         );
     }
 
