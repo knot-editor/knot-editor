@@ -158,6 +158,16 @@ is a deliberate choice while shells and programs rewrite their title at every
 prompt; a title that replaced it would undo the rename on the next command.
 Titles are not persisted, since a restored session starts a new shell.
 
+A terminal that runs a command takes `command` and `args` rather than a shell
+line, because a line needs a shell and its quoting rules, which `{ command:
+"/bin/sh", args: ["-c", line] }` gives to whoever wants them. It requires the
+`process` entitlement, since it has the power of `processes.spawn`. It has no
+Restart, because a reuse key is how a command runs again, and the opener's
+`name` wins over the title like Rename Session. Its end shows as a status line
+and a tab icon rather than a centered overlay, so the output stays readable and
+a background tab still reports the result. Exit events and auto-close wait for
+shell integration (D039).
+
 A terminal opened from a terminal starts in that terminal's directory, as
 iTerm, Ghostty, and Zed's split do: someone working in a terminal wants the
 next one where they already are. Otherwise it follows the most recently

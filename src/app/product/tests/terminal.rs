@@ -2230,3 +2230,73 @@ fn a_terminal_file_link_opens_in_the_center_of_its_window(cx: &mut TestAppContex
     });
     session.update(cx, |session, cx| session.close(cx));
 }
+
+#[cfg(unix)]
+#[gpui::test]
+fn a_command_terminal_tab_icon_follows_the_run(cx: &mut TestAppContext) {
+    use crate::app::terminal::session::CommandSpec;
+    let documents = install_globals(cx);
+    let document = cx.update(|cx| create_untitled_document(&documents, cx));
+    let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
+    let (window, native_window) = product_window(document, model, cx);
+    let run = |line: &str, cx: &mut TestAppContext| {
+        let spec = CommandSpec {
+            program: "/bin/sh".into(),
+            args: vec!["-c".into(), line.into()],
+            environment: Vec::new(),
+            name: None,
+            key: Some("task".into()),
+            append: false,
+        };
+        window.update(cx, |window, cx| {
+            window
+                .new_terminal_running_in_pane(
+                    None,
+                    &crate::app::product::operations::TerminalLocation::Center,
+                    None,
+                    Some(spec),
+                    cx,
+                )
+                .unwrap()
+        })
+    };
+    let target = run("sleep 30", cx);
+    settle(cx);
+    let tab = cx.read(|cx| {
+        let workbench = window.read(cx).workbench.read(cx);
+        let tab = workbench.focused_pane().unwrap().active_tab();
+        (tab.id(), tab.surface_id())
+    });
+    let TabSurfaceId::Terminal(id) = tab.1 else {
+        panic!("a terminal")
+    };
+    let _ = target;
+    let icon = |cx: &TestAppContext| cx.read(|cx| KnotWindow::terminal_run_icon(id, cx));
+    assert_eq!(icon(cx), Some(("play", None)));
+    let shown = |cx: &mut TestAppContext| {
+        let selector = format!("run-icon-{}", tab.0.value());
+        let selector: &'static str = Box::leak(selector.into_boxed_str());
+        VisualTestContext::from_window(native_window, cx)
+            .debug_bounds(selector)
+            .is_some()
+    };
+    assert!(shown(cx));
+
+    // The same key runs again in the tab: success, then failure, then running.
+    run("exit 0", cx);
+    wait_until_eq(cx, |cx| icon(cx).map(|(name, _)| name), Some("check"));
+    assert_eq!(
+        icon(cx).and_then(|(_, tint)| tint),
+        Some(crate::app::theme::color::SUCCESS)
+    );
+    run("exit 3", cx);
+    wait_until_eq(cx, |cx| icon(cx).map(|(name, _)| name), Some("circle-x"));
+    assert_eq!(
+        icon(cx).and_then(|(_, tint)| tint),
+        Some(crate::app::theme::color::ERROR)
+    );
+    run("sleep 30", cx);
+    assert_eq!(icon(cx), Some(("play", None)));
+    settle(cx);
+    assert!(shown(cx));
+}

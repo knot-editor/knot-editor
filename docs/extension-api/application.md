@@ -84,6 +84,14 @@ terminal's directory (`PresentationInfo.directory`), else the root containing
 Here takes a local directory's `uri` argument and starts there, and is
 unavailable for anything else.
 
+`command`, `args`, `env` and `name` open a terminal that runs a program
+instead of the login shell, which requires the `process` entitlement. It is
+looked up on the `PATH` of the login-shell environment, with `env` merged over
+it as in `processes.spawn`. For a shell line, pass
+`{ command: "/bin/sh", args: ["-c", line] }`. `key` makes a later open with the
+same key reuse the tab in the same window, killing a running program; `append`
+keeps the old output. See `TerminalOptions` in `knot.d.ts`.
+
 `location` chooses where the tab opens. `"editor"`, the default, opens it in
 the last focused center pane. A container view's ID opens it beside the
 captured terminal when that is in the container, else in the container's last

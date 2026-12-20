@@ -100,6 +100,8 @@ pub(crate) struct TerminalSession {
     runs_command: bool,
     /// The key a later open reuses this command terminal by.
     key: Option<String>,
+    /// Whether the last run ended with exit code 0, once it has ended.
+    succeeded: Option<bool>,
 }
 
 /// A program a terminal runs instead of the login shell.
@@ -266,6 +268,12 @@ impl TerminalSession {
         self.start(carried, cx);
     }
 
+    /// How the last run ended: `Some(true)` after exit code 0, `Some(false)`
+    /// after a failure or a signal, `None` while it runs.
+    pub(crate) fn succeeded(&self) -> Option<bool> {
+        self.succeeded
+    }
+
     /// Whether the session runs a command, which cannot restart.
     pub(crate) fn runs_command(&self) -> bool {
         self.runs_command
@@ -300,6 +308,7 @@ impl TerminalSession {
             title: None,
             runs_command,
             key: None,
+            succeeded: None,
         };
         this.start(None, cx);
         this
@@ -311,6 +320,7 @@ impl TerminalSession {
         self.generation += 1;
         self.reported_directory = None;
         self.title = None;
+        self.succeeded = None;
         let generation = self.generation;
         let mut terminal = Terminal::new(self.size, SCROLLBACK_LINES);
         terminal.set_default_cursor_style(terminal_cursor_style(cx));
@@ -351,6 +361,7 @@ impl TerminalSession {
                 // The terminal is empty, so the line needs no break above it.
                 let line = status_line(&error, false);
                 lock(&terminal).write(line.trim_start_matches("\r\n").as_bytes());
+                self.succeeded = Some(false);
                 TerminalState::Stopped {
                     terminal,
                     status: TerminalStatus::Failed(error),
@@ -429,6 +440,7 @@ impl TerminalSession {
                     self.with_terminal(|terminal| {
                         terminal.write(status_line(&line, success).as_bytes());
                     });
+                    self.succeeded = Some(success);
                     self.finish_exit(status.to_string());
                 }
                 PtyEvent::Terminal(TerminalEvent::WorkingDirectory(reported)) => {

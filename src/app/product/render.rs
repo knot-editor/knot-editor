@@ -480,6 +480,10 @@ impl KnotWindow {
                     tab.surface_id(),
                     TabSurfaceId::Terminal(session) if workbench.bell_marked(session)
                 );
+                let run_icon = match tab.surface_id() {
+                    TabSurfaceId::Terminal(session) => Self::terminal_run_icon(session, cx),
+                    _ => None,
+                };
                 let capture = workbench.capture_tab_move(pane_id, tab_id).unwrap();
                 let source = self.capture_tab_relocation(pane_id, tab_id, cx).unwrap();
                 let icon = match tab.surface_id() {
@@ -552,6 +556,16 @@ impl KnotWindow {
                         div()
                             .debug_selector(move || format!("tab-icon-{}", tab_id.value()))
                             .child(crate::app::icons::AppIcon::new(icon))
+                    }))
+                    .children(run_icon.map(|(name, tint)| {
+                        div()
+                            .debug_selector(move || format!("run-icon-{}", tab_id.value()))
+                            .child(
+                                crate::app::icons::AppIcon::new(
+                                    knot_model::icons::IconDefinition::lucide(name),
+                                )
+                                .tinted(tint.map(str::to_owned)),
+                            )
                     }))
                     .when(bell_marked, |element| {
                         element.child(

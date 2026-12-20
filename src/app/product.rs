@@ -1504,6 +1504,24 @@ impl KnotWindow {
             .map(|session| session.read(cx).label().to_owned())
     }
 
+    /// The tab icon and its color key for a command terminal: running,
+    /// succeeded or failed. Plain shells have none.
+    fn terminal_run_icon(
+        id: TerminalSessionId,
+        cx: &App,
+    ) -> Option<(&'static str, Option<&'static str>)> {
+        let sessions = cx.global::<ApplicationTerminalSessions>().0.borrow();
+        let session = sessions.sessions.get(&id)?.read(cx);
+        if !session.runs_command() {
+            return None;
+        }
+        Some(match session.succeeded() {
+            None => ("play", None),
+            Some(true) => ("check", Some(crate::app::theme::color::SUCCESS)),
+            Some(false) => ("circle-x", Some(crate::app::theme::color::ERROR)),
+        })
+    }
+
     /// Name a terminal session's tab, winning over its program's title.
     fn set_terminal_name(id: TerminalSessionId, name: String, cx: &mut App) {
         let session = cx

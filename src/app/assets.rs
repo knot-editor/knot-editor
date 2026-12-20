@@ -83,6 +83,7 @@ glyphs!(
     "panel-top-close",
     "pencil",
     "pin",
+    "play",
     "plug",
     "plus",
     "quote",

@@ -28,6 +28,18 @@ rejects old events, carrying the prior grid's lines into the new session
 above a `--- terminal restarted ---` divider with new output continuing
 below. Shutdown and child reaping run off the foreground.
 
+A session opened with `command` runs that program, found on the login-shell
+`PATH`, instead of the login shell, and has no Restart. Its tab is labelled by
+the opener's `name`, else the program's file name, which a title overrides; its
+icon is `play` while it runs, then `check` or `circle-x` in the `success` or
+`error` color until the next run. Every session appends a bold status line to
+its output when the program ends, and an ended plain shell offers a Restart chip
+in the corner. A command terminal with a `key` is reused by a later open with
+that key in the same window: the running process is killed, the tab shown, and
+the new run starts with cleared output, or with the old output above a divider
+when `append` is set. Layouts drop command terminals, and splitting one opens a
+plain shell.
+
 A new session's working directory is chosen when it is created, and Restart
 starts the new shell in the session's current directory. The opener chooses it: `@knot/chrome`'s New Terminal passes the focused
 terminal's directory, else the root containing the last focused document, else
