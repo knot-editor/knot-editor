@@ -15,7 +15,14 @@ type ValueDescriptor =
   | { readonly kind: "tuple"; readonly items: readonly ValueDescriptor[] }
   | { readonly kind: "record"; readonly values: ValueDescriptor }
   | { readonly kind: "object"; readonly fields: Readonly<Record<string, ValueDescriptor | OptionalDescriptor>> }
-  | { readonly kind: "union"; readonly options: readonly ValueDescriptor[] };
+  | { readonly kind: "union"; readonly options: readonly ValueDescriptor[] }
+  | {
+    readonly kind: "callback";
+    readonly argument: ValueDescriptor | VoidDescriptor;
+    readonly result: ValueDescriptor | VoidDescriptor;
+    /** A callback with no argument or result that a `Disposable` supplies. */
+    readonly disposable?: true;
+  };
 type OptionalDescriptor = { readonly kind: "optional"; readonly schema: ValueDescriptor };
 type VoidDescriptor = { readonly kind: "void" };
 type FnDescriptor = {
@@ -71,6 +78,9 @@ const null_ = schema({ kind: "null" });
 const json = schema({ kind: "json" });
 const void_ = schema({ kind: "void" });
 
+const part = (value: unknown, where: string) => (value === void_ ? void_ : nested(value, where));
+const disposable = schema({ kind: "callback", argument: void_, result: void_, disposable: true });
+
 export const s = Object.freeze({
   string: () => string,
   int: () => int,
@@ -115,9 +125,16 @@ export const s = Object.freeze({
   nullable: (value: unknown) =>
     schema({ kind: "union", options: Object.freeze([nested(value, "s.nullable"), null_]) }),
   fn(argument: unknown, result: unknown) {
-    const part = (value: unknown, where: string) => (value === void_ ? void_ : nested(value, where));
     return schema({ kind: "fn", argument: part(argument, "s.fn argument"), result: part(result, "s.fn result") });
   },
+  callback(argument: unknown, result: unknown) {
+    return schema({
+      kind: "callback",
+      argument: part(argument, "s.callback argument"),
+      result: part(result, "s.callback result"),
+    });
+  },
+  disposable: () => disposable,
 }) satisfies typeof Declared.s;
 
 export function defineContract<const M extends Declared.ContractMethods>(

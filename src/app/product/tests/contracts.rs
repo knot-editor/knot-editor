@@ -456,3 +456,76 @@ await commands.register("consumer.example", async () => {
         serde_json::json!({ "greeting": "HELLO KNOT", "window": true })
     );
 }
+
+const JOBS: &str = r#"
+import { defineContract, s } from "knot/contract";
+export const jobs = defineContract("jobs", {
+  define: s.fn(s.object({ id: s.string(), command: s.callback(s.string(), s.string()) }), s.disposable()),
+  run: s.fn(s.string(), s.string()),
+});
+"#;
+
+const SERVES_JOBS: &str = r#"
+import { jobs } from "./contract.js";
+const defined = new Map();
+await jobs.serve({
+  define({ id, command }) {
+    defined.set(id, command);
+    return { [Symbol.asyncDispose]() { defined.delete(id); } };
+  },
+  async run(id) {
+    const command = defined.get(id);
+    return command === undefined ? "none" : await command("make");
+  },
+});
+"#;
+
+const DEFINES_JOBS: &str = r#"
+import { commands, workbench } from "knot";
+import { jobs } from "@example/provider";
+let handle = null;
+const show = (value) => workbench.writeClipboardText(JSON.stringify(value ?? null));
+const attempt = async (run) => {
+  try { await show(await run()); }
+  catch (error) { await show({ code: error.code, message: error.message }); }
+};
+await commands.register("consumer.define", () => attempt(async () => {
+  handle = await (await jobs.client()).define({ id: "build", command: (line) => `ran ${line}` });
+  return (await jobs.client()).run("build");
+}));
+await commands.register("consumer.run", () => attempt(async () => (await jobs.client()).run("build")));
+await commands.register("consumer.remove", () => attempt(async () => {
+  await handle[Symbol.asyncDispose]();
+  return (await jobs.client()).run("build");
+}));
+"#;
+
+fn start_jobs(cx: &mut TestAppContext) -> Fixture {
+    start_with_contracts(
+        &[
+            (PROVIDER, &[], SERVES_JOBS, Some(JOBS)),
+            (CONSUMER, &[PROVIDER], DEFINES_JOBS, None),
+        ],
+        cx,
+    )
+}
+
+#[gpui::test]
+fn a_provider_runs_a_function_the_consumer_sent_and_its_disposable_ends_it(
+    cx: &mut TestAppContext,
+) {
+    let fixture = start_jobs(cx);
+    assert_eq!(json(&fixture, "consumer.define", cx), "ran make");
+    assert_eq!(json(&fixture, "consumer.run", cx), "ran make");
+    assert_eq!(json(&fixture, "consumer.remove", cx), "none");
+}
+
+#[gpui::test]
+fn a_callback_ends_with_the_lifecycle_that_sent_it(cx: &mut TestAppContext) {
+    let fixture = start_jobs(cx);
+    assert_eq!(json(&fixture, "consumer.define", cx), "ran make");
+    fixture.restart(CONSUMER, cx);
+    let (code, message) = failure(&fixture, "consumer.run", cx);
+    assert_eq!(code, "ProviderFailure");
+    assert!(message.contains("no longer served"), "{message}");
+}

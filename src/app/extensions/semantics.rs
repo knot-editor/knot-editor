@@ -615,6 +615,16 @@ impl ExtensionSemanticBridge {
         Ok(())
     }
 
+    /// Lets a lifecycle call the callbacks whose handles it received.
+    pub(crate) fn grant_callbacks(
+        &mut self,
+        handles: &[u64],
+        extension: ExtensionId,
+        lifecycle: ExtensionLifecycleId,
+    ) {
+        self.providers.grant(handles, extension, lifecycle);
+    }
+
     pub(crate) fn providers(&self) -> &ProviderRegistry {
         &self.providers
     }

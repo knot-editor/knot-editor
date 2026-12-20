@@ -40,6 +40,25 @@ test("a provider receives a cancellation signal", async () => {
   assert.equal(await (await live.client()).live(), true);
 });
 
+test("callbacks and disposables cross a contract", async () => {
+  const jobs = defineContract("jobs", {
+    define: s.fn(s.object({ id: s.string(), command: s.callback(s.string(), s.string()) }), s.disposable()),
+  });
+  const defined: string[] = [];
+  let removed = 0;
+  await jobs.serve({
+    define: async ({ id, command }) => {
+      defined.push(`${id}: ${await command("make")}`);
+      return { [Symbol.asyncDispose]: async () => { removed += 1; } };
+    },
+  });
+  const handle = await (await jobs.client()).define({ id: "build", command: (line) => `run ${line}` });
+  assert.deepEqual(defined, ["build: run make"]);
+  await handle[Symbol.asyncDispose]();
+  await handle[Symbol.asyncDispose]();
+  assert.equal(removed, 1);
+});
+
 test("serve requires every method", async () => {
   await assert.rejects(greeter.serve({} as never), TypeError);
 });

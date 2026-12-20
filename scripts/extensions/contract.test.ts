@@ -746,5 +746,28 @@ const wrongImplementation: ContractImplementation<typeof rowsContract.methods> =
   refresh: () => {},
 };
 void wrongImplementation;
+const jobsContract = defineContract("jobs", {
+  define: s.fn(
+    s.object({ command: s.callback(s.string(), s.string()), done: s.optional(s.callback(s.void(), s.void())) }),
+    s.disposable(),
+  ),
+});
+declare const jobsClient: ContractClient<typeof jobsContract.methods>;
+const jobHandle: Disposable = await jobsClient.define({ command: (line) => line.toUpperCase() });
+await jobsClient.define({ command: async (line) => line, done: () => {} });
+void jobHandle;
+// @ts-expect-error the callback takes the declared argument
+await jobsClient.define({ command: (line: number) => `${line}` });
+// @ts-expect-error the callback returns the declared result
+await jobsClient.define({ command: () => 1 });
+const jobsImplementation: ContractImplementation<typeof jobsContract.methods> = {
+  define: async ({ command, done }) => {
+    const line: string = await command("make");
+    await done?.();
+    void line;
+    return { [Symbol.asyncDispose]: async () => {} };
+  },
+};
+void jobsImplementation;
 // @ts-expect-error a method is an s.fn schema
 defineContract("bad", { files: s.string() });

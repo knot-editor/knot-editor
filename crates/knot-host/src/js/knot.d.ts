@@ -5078,7 +5078,7 @@ declare module "knot/contract" {
   export interface Schema<T> {
     readonly kind:
       | "string" | "int" | "number" | "boolean" | "null" | "json"
-      | "literal" | "enum" | "array" | "tuple" | "record" | "object" | "union";
+      | "literal" | "enum" | "array" | "tuple" | "record" | "object" | "union" | "callback";
     /** Never present at runtime: carries `T` for inference. */
     readonly [inferred]?: T;
   }
@@ -5136,6 +5136,25 @@ declare module "knot/contract" {
     union<const T extends readonly [Schema<any>, ...Schema<any>[]]>(options: T): Schema<Infer<T[number]>>;
     nullable<T>(schema: Schema<T>): Schema<T | null>;
     fn<A = void, R = void>(argument: Schema<A> | VoidSchema, result: Schema<R> | VoidSchema): FnSchema<A, R>;
+    /**
+     * A function of the sending package, which the receiving package calls
+     * through the host: the sender passes a function and the receiver gets
+     * one that resolves with its result, after the argument and result are
+     * checked like a method's. It runs in the sender's isolate, ends with the
+     * sender's lifecycle (calls then reject ContractNotFound), and only the
+     * package it was sent to may call it. A callback is kept until its
+     * lifecycle ends, so send few.
+     */
+    callback<A = void, R = void>(
+      argument: Schema<A> | VoidSchema,
+      result: Schema<R> | VoidSchema,
+    ): Schema<[A] extends [void] ? () => R | Promise<R> : (argument: A) => R | Promise<R>>;
+    /**
+     * A handle the sender returns or passes and the receiver disposes. The
+     * sender supplies a `Disposable` (or one with `Symbol.dispose`), which
+     * runs once when the receiver disposes its handle.
+     */
+    disposable(): Schema<Disposable>;
   }>;
 
   export type ContractMethods = Readonly<Record<string, FnSchema<any, any>>>;

@@ -3957,13 +3957,15 @@ pub(crate) async fn contract_client(
 
 /// Runs a method of the registration a client is bound to and answers with
 /// its JSON result as text, checking the argument and the result against the
-/// consumer's and the provider's schemas.
+/// consumer's and the provider's schemas. The callbacks the argument carries
+/// become callable by the provider, and those of the result by the caller.
 #[host_operation("callContract")]
 pub(crate) async fn call_contract(
     context: HostContext,
     arguments: CallContractArguments,
 ) -> Result<String, ContractCallError> {
     let caller = context.request.extension;
+    let caller_lifecycle = context.request.lifecycle;
     let method = arguments.method.clone();
     let (execution, binding, label) = context.foreground(move |host, _| {
         let (client, provider) = host
@@ -3975,32 +3977,58 @@ pub(crate) async fn call_contract(
             return Err(ContractCallError::OwnContract);
         }
         let label = provider.contract.label();
+        let binding = client.binding.clone();
+        let (registration, extension, lifecycle) =
+            (provider.id, provider.extension, provider.lifecycle);
         let argument = serde_json::from_str(&arguments.argument).map_err(|error| {
             ContractCallError::Failure {
                 message: error.to_string(),
             }
         })?;
-        client
-            .binding
+        let handles = binding
             .validate_argument(&arguments.method, &argument)
             .map_err(|violation| ContractCallError::Violation {
                 message: format!("{label}: {violation}"),
             })?;
-        let key = ExtensionKey::new(provider.extension, provider.lifecycle);
         let execution = host
             .pool
             .call_provider(
-                key,
+                ExtensionKey::new(extension, lifecycle),
                 knot_protocol::ProviderCallRequest {
-                    registration: provider.id,
+                    registration,
                     method: arguments.method,
                     argument: arguments.argument,
                     window: arguments.window,
                 },
             )
             .map_err(|_| ContractCallError::NotFound)?;
-        Ok((execution, client.binding.clone(), label))
+        host.semantics
+            .grant_callbacks(&handles, extension, lifecycle);
+        Ok((execution, binding, label))
     })??;
+    settle_call(
+        &context,
+        execution,
+        &binding,
+        &method,
+        &label,
+        caller,
+        caller_lifecycle,
+    )
+    .await
+}
+
+/// Awaits a provider's answer, checks it against `binding`, and lets the
+/// caller call the callbacks it carries.
+async fn settle_call(
+    context: &HostContext,
+    execution: knot_host::pool::ExtensionProviderExecution<knot_protocol::ProviderCallResponse>,
+    binding: &knot_model::contracts::ContractBinding,
+    method: &str,
+    label: &str,
+    caller: knot_protocol::ExtensionId,
+    caller_lifecycle: knot_protocol::ExtensionLifecycleId,
+) -> Result<String, ContractCallError> {
     let result = match execution.await {
         Ok(Ok(result)) => result,
         Ok(Err(message)) => return Err(ContractCallError::Failure { message }),
@@ -4013,13 +4041,96 @@ pub(crate) async fn call_contract(
     let value = serde_json::from_str(&result).map_err(|error| ContractCallError::Failure {
         message: error.to_string(),
     })?;
-    binding
-        .validate_result(&method, &value)
+    let handles = binding
+        .validate_result(method, &value)
         .map_err(|violation| ContractCallError::Violation {
             message: format!("{label}: {violation}"),
         })?;
+    context.foreground(move |host, _| {
+        host.semantics
+            .grant_callbacks(&handles, caller, caller_lifecycle);
+    })?;
     Ok(result)
 }
+
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct CallCallbackArguments {
+    pub handle: u64,
+    pub argument: String,
+    pub window: Option<String>,
+}
+impl HostArguments for CallCallbackArguments {
+    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
+        Ok(Self {
+            handle: reader.integer(2)?,
+            argument: reader.text(3, "callback argument must be JSON text")?,
+            window: reader.optional_text(4, "window target must be text")?,
+        })
+    }
+}
+
+/// Runs a callback a package received in a call or its result, in the
+/// package that sent it, with the same checks and grants as a contract call.
+#[host_operation("callCallback")]
+pub(crate) async fn call_callback(
+    context: HostContext,
+    arguments: CallCallbackArguments,
+) -> Result<String, ContractCallError> {
+    let caller = context.request.extension;
+    let caller_lifecycle = context.request.lifecycle;
+    let (execution, binding) = context.foreground(move |host, _| {
+        let registration = host
+            .semantics
+            .providers()
+            .callback(arguments.handle, caller, caller_lifecycle)
+            .ok_or(ContractCallError::NotFound)?;
+        let binding =
+            knot_model::contracts::ContractBinding::new(registration.contract.schema.clone(), None);
+        let (id, extension, lifecycle) = (
+            registration.id,
+            registration.extension,
+            registration.lifecycle,
+        );
+        let argument = serde_json::from_str(&arguments.argument).map_err(|error| {
+            ContractCallError::Failure {
+                message: error.to_string(),
+            }
+        })?;
+        let handles = binding
+            .validate_argument(CALLBACK_METHOD, &argument)
+            .map_err(|violation| ContractCallError::Violation {
+                message: format!("callback: {violation}"),
+            })?;
+        let execution = host
+            .pool
+            .call_provider(
+                ExtensionKey::new(extension, lifecycle),
+                knot_protocol::ProviderCallRequest {
+                    registration: id,
+                    method: CALLBACK_METHOD.into(),
+                    argument: arguments.argument,
+                    window: arguments.window,
+                },
+            )
+            .map_err(|_| ContractCallError::NotFound)?;
+        host.semantics
+            .grant_callbacks(&handles, extension, lifecycle);
+        Ok::<_, ContractCallError>((execution, binding))
+    })??;
+    settle_call(
+        &context,
+        execution,
+        &binding,
+        CALLBACK_METHOD,
+        "callback",
+        caller,
+        caller_lifecycle,
+    )
+    .await
+}
+
+/// The one method of a callback's contract.
+const CALLBACK_METHOD: &str = "call";
 
 use crate::app::commands::catalog::CommandMetadata;
 use crate::app::commands::extension::CommandError;
