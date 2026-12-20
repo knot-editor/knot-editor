@@ -560,15 +560,12 @@ Kakoune mode could use them too. The
 
 ### Terminal
 
-- **D192 — Terminals that run a command**
+- **D192 — Terminals that run a command** 🚧
   - Depends on: none
   - Description: `terminals.open` always starts the login shell, so an
     extension or personal configuration cannot open a terminal that runs a
-    given program, and manual review commands can only tell the user what to
-    type. Do it when an extension needs to run a program in a terminal, or
-    when review commands should start their fixtures directly: add a command
-    and arguments to the terminal options, run instead of the shell, and
-    define how restart and exit treat such a terminal.
+    given program. Add a command to the terminal options, run instead of the
+    shell; the [plan](plans/d192-command-terminals.md) holds the design.
 
 - **D039 — Shell integration**
   - Depends on: none
