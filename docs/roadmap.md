@@ -716,9 +716,10 @@ and may move into a section above when daily use asks for them.
     in daily use: let bar fields grow to several lines, and seed the query from
     a multi-line selection.
 
-- **D157 — Indent width separate from tab width**
+- **D157 — Indent width separate from tab width** 🚧
   - Depends on: none
-  - Description: `editor.tabSize` sets both how wide a tab displays and how
+  - Description: The [plan](plans/d157-indent-width.md) holds the design and
+    checkpoints. `editor.tabSize` sets both how wide a tab displays and how
     far indentation steps, so Vim's `:set tabstop` and `:set shiftwidth` write
     the same setting. Only mixed styles lose, such as
     GNU-style C that indents by 4 and shows tabs as 8, turning 8 columns of
