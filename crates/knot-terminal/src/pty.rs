@@ -57,6 +57,9 @@ pub struct PtyOptions {
     pub working_directory: Option<PathBuf>,
     /// Variables set on top of the editor's environment.
     pub env: Vec<(String, String)>,
+    /// Whether the program starts with only `env`, not the editor's own
+    /// environment.
+    pub clean_env: bool,
 }
 
 /// What the engine reports, from its threads.
@@ -330,6 +333,9 @@ fn command(options: &PtyOptions) -> CommandBuilder {
     };
     if let Some(directory) = &options.working_directory {
         command.cwd(directory);
+    }
+    if options.clean_env {
+        command.env_clear();
     }
     // Startup notification belongs to the editor, not to programs it runs.
     command.env_remove("XDG_ACTIVATION_TOKEN");

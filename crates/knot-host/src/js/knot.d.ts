@@ -314,11 +314,30 @@ declare module "knot" {
      * terminal when that is in the container, else in the container's last
      * focused pane, which it shows. */
     readonly location?: "editor" | (string & {});
+    /** A program to run in the terminal instead of the login shell. It is
+     * looked up on the `PATH` of the login-shell environment that `processes`
+     * uses, and needs the `process` entitlement. A terminal that runs a
+     * command has no Restart, and a layout does not keep it. There is no
+     * shell-line form: run a line with
+     * `{ command: "/bin/sh", args: ["-c", line] }`; `$SHELL` is in that
+     * environment. */
+    readonly command?: string;
+    /** Arguments of `command`. */
+    readonly args?: readonly string[];
+    /** Variables merged over the login-shell environment for `command`; a
+     * `null` value unsets one. */
+    readonly env?: Readonly<Record<string, string | null>>;
+    /** The tab's label, which wins over the title the program sets. Without
+     * it a command terminal is labelled with the program's file name, and the
+     * title wins. */
+    readonly name?: string;
   }
   export const terminals: Readonly<{
     /** Opens and focuses a terminal tab where `location` says. Resolves after
      * commit.
-     * @throws TypeError for a non-text cwd or location; HostError with InvalidUri for a
+     * @throws TypeError for a non-text cwd, location, command, or name, or
+     * args or env without a command; HostError with EntitlementNotDeclared
+     * for a command without the `process` entitlement, InvalidUri for a
      * malformed or non-file URI, ResourceNotFound, ResourceWrongKind,
      * ProviderFailure, InvalidTarget, ContextUnavailable, or Cancelled. */
     open(options?: TerminalOptions): Promise<PresentationInfo>;

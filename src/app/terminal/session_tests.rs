@@ -15,7 +15,7 @@ use knot_terminal::{Point, PtyOptions, Scroll, Shell, TerminalSize};
 
 use crate::app::{
     keys::Keystroke,
-    terminal::session::{TerminalSession, TerminalSessionEvent, TerminalStatus, lock},
+    terminal::session::{CommandSpec, TerminalSession, TerminalSessionEvent, TerminalStatus, lock},
     terminal::view::TerminalView,
 };
 
@@ -1048,4 +1048,80 @@ fn program_titles_label_the_session_until_cleared_or_renamed(cx: &mut TestAppCon
         assert_eq!(session.explicit_name(), Some("build"));
     });
     session.update(cx, |session, cx| session.close(cx));
+}
+
+fn command_session(
+    program: &str,
+    args: &[&str],
+    environment: Vec<(String, String)>,
+    name: Option<&str>,
+    cx: &mut TestAppContext,
+) -> Entity<TerminalSession> {
+    let spec = CommandSpec {
+        program: program.to_owned(),
+        args: args.iter().map(|arg| (*arg).to_owned()).collect(),
+        environment,
+        name: name.map(str::to_owned),
+    };
+    cx.new(|cx| TerminalSession::new_command(None, spec, cx))
+}
+
+#[gpui::test]
+fn a_command_session_runs_in_the_given_environment_and_cannot_restart(cx: &mut TestAppContext) {
+    let environment = vec![
+        ("PATH".to_owned(), "/bin:/usr/bin".to_owned()),
+        ("GREETING".to_owned(), "hello".to_owned()),
+    ];
+    let session = command_session(
+        "sh",
+        &["-c", "echo $GREETING-${HOME:-nohome}; exit 3"],
+        environment,
+        None,
+        cx,
+    );
+    wait_for(cx, &session, |session| {
+        matches!(session.status(), TerminalStatus::Exited(_))
+    });
+    session.update(cx, |session, cx| {
+        // The program is found on the given `PATH`, and the editor's own
+        // environment does not leak in.
+        assert!(output(session).contains("hello-nohome"));
+        assert!(session.runs_command());
+        let generation = session.generation();
+        session.restart(cx);
+        assert_eq!(session.generation(), generation);
+        assert!(matches!(session.status(), TerminalStatus::Exited(_)));
+    });
+}
+
+#[gpui::test]
+fn a_missing_command_shows_as_failed(cx: &mut TestAppContext) {
+    let environment = vec![("PATH".to_owned(), "/bin:/usr/bin".to_owned())];
+    let session = command_session("no-such-program-anywhere", &[], environment, None, cx);
+    wait_for(cx, &session, |session| {
+        matches!(session.status(), TerminalStatus::Failed(_))
+    });
+}
+
+#[gpui::test]
+fn a_command_session_is_labelled_by_its_program_or_explicit_name(cx: &mut TestAppContext) {
+    let environment = vec![("PATH".to_owned(), "/bin:/usr/bin".to_owned())];
+    let set_title = |cx: &mut TestAppContext, session: &Entity<TerminalSession>| {
+        session.read_with(cx, |session, _| {
+            session.with_terminal(|t| t.write(b"\x1b]2;from-program\x07"))
+        });
+    };
+
+    let plain = command_session("/bin/sleep", &["30"], environment.clone(), None, cx);
+    plain.read_with(cx, |session, _| assert_eq!(session.label(), "sleep"));
+    set_title(cx, &plain);
+    wait_for(cx, &plain, |session| session.label() == "from-program");
+
+    let named = command_session("/bin/sleep", &["30"], environment, Some("Build"), cx);
+    set_title(cx, &named);
+    settle(cx);
+    named.read_with(cx, |session, _| assert_eq!(session.label(), "Build"));
+    for session in [plain, named] {
+        session.update(cx, |session, cx| session.close(cx));
+    }
 }

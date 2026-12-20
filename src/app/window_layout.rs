@@ -347,6 +347,9 @@ impl WindowLayout {
             }
             TabSurfaceId::Terminal(id) => {
                 let facts = terminal_directory(id);
+                if facts.command {
+                    return None;
+                }
                 LayoutTab::Terminal {
                     directory: facts
                         .directory
@@ -549,6 +552,8 @@ pub(crate) enum PlannedTab<D> {
 pub(crate) struct TerminalFacts {
     pub(crate) directory: Option<std::path::PathBuf>,
     pub(crate) name: Option<String>,
+    /// Whether the session runs a command, which a layout does not keep.
+    pub(crate) command: bool,
 }
 
 /// A connected display: its persisted identity and logical bounds.

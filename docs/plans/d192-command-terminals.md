@@ -46,7 +46,7 @@ a shell-line option, and an opener-chosen icon.
 
 ## Checkpoints
 
-### 1. Run a command in a terminal
+### 1. Run a command in a terminal 🚧
 
 Deliverables: `command`, `args`, `env` and `name` on `terminals.open`, gated
 by `process`; command sessions run in the login-shell environment; no Restart

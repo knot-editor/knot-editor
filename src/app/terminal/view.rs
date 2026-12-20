@@ -245,7 +245,7 @@ impl TerminalView {
     }
 
     pub(crate) fn restart(&mut self, cx: &mut Context<Self>) {
-        if self.attachment.is_none() {
+        if self.attachment.is_none() || self.session.read(cx).runs_command() {
             return;
         }
         self.cancel_pointer(cx);
@@ -978,6 +978,7 @@ impl Render for TerminalView {
         }
         let entity = cx.entity();
         let status = self.session.read(cx).status();
+        let runs_command = self.session.read(cx).runs_command();
         div()
             .size_full()
             .relative()
@@ -1016,14 +1017,18 @@ impl Render for TerminalView {
                                 .text_xs()
                                 .text_color(theme(cx).paint_color(color::TEXT_MUTED))
                                 .child(label)
-                                .child(
-                                    div()
-                                        .id("restart-terminal")
-                                        .cursor_pointer()
-                                        .text_color(theme(cx).paint_color(color::TEXT_ACCENT))
-                                        .child("restart")
-                                        .on_click(cx.listener(|this, _, _, cx| this.restart(cx))),
-                                ),
+                                .when(!runs_command, |this| {
+                                    this.child(
+                                        div()
+                                            .id("restart-terminal")
+                                            .cursor_pointer()
+                                            .text_color(theme(cx).paint_color(color::TEXT_ACCENT))
+                                            .child("restart")
+                                            .on_click(
+                                                cx.listener(|this, _, _, cx| this.restart(cx)),
+                                            ),
+                                    )
+                                }),
                         ),
                 )
             })
@@ -1581,6 +1586,9 @@ fn claim_terminal(command: &Command, target: &ProductCommandTarget, cx: &App) ->
     };
     let view = view.read(cx);
     if view.attachment.is_none() {
+        return false;
+    }
+    if command.name.as_ref() == RESTART_TERMINAL_COMMAND && view.session.read(cx).runs_command() {
         return false;
     }
     if command.arguments != CommandArgumentValue::Null {

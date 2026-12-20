@@ -286,13 +286,20 @@ pub(crate) enum TerminalLocation {
 pub(crate) fn open_terminal(
     destination: DocumentDestination,
     directory: Option<std::path::PathBuf>,
+    command: Option<crate::app::terminal::session::CommandSpec>,
     location: &TerminalLocation,
     cx: &mut App,
 ) -> Result<PresentationTarget, AccessError> {
     let (window, target) = capture_destination(&destination, cx)?;
     window.update(cx, |window, cx| {
         window
-            .new_terminal_in_pane(target.tab.map(|tab| tab.pane), location, directory, cx)
+            .new_terminal_running_in_pane(
+                target.tab.map(|tab| tab.pane),
+                location,
+                directory,
+                command,
+                cx,
+            )
             .map(|target| target.public_target())
             .ok_or(AccessError::InvalidTarget)
     })

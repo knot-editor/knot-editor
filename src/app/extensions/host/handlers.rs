@@ -144,6 +144,9 @@ pub(crate) enum OpenError {
     Access(AccessError),
     #[error(code = "InvalidUri", message = "InvalidUri")]
     InvalidUri,
+    /// Running a command needs the `process` entitlement.
+    #[error(code = "EntitlementNotDeclared", message = "EntitlementNotDeclared")]
+    EntitlementNotDeclared,
     #[error(code = "InvalidUtf8", message = "InvalidUtf8")]
     InvalidUtf8,
     #[error(code = "ResourceNotFound", message = "ResourceNotFound")]
@@ -348,6 +351,14 @@ pub(crate) struct TerminalArguments {
     pub cwd: Option<String>,
     pub target: Option<knot_protocol::DocumentDestination>,
     pub location: product::operations::TerminalLocation,
+    /// The program to run instead of the login shell.
+    pub command: Option<String>,
+    pub args: Vec<String>,
+    /// `NAME=value` entries merged over the login-shell environment.
+    pub env: Vec<String>,
+    /// Names removed from the login-shell environment.
+    pub unset: Vec<String>,
+    pub name: Option<String>,
 }
 
 impl HostArguments for TerminalArguments {
@@ -362,6 +373,11 @@ impl HostArguments for TerminalArguments {
                 None | Some("editor") => product::operations::TerminalLocation::Center,
                 Some(view) => product::operations::TerminalLocation::Container(view.to_owned()),
             },
+            command: reader.optional_text(5, "terminal command must be text")?,
+            args: reader.text_list(6)?,
+            env: reader.text_list(7)?,
+            unset: reader.text_list(8)?,
+            name: reader.optional_text(9, "terminal name must be text")?,
         })
     }
 }
@@ -390,9 +406,28 @@ async fn open_terminal(
         }
         None => None,
     };
+    let command = match arguments.command {
+        Some(program) => {
+            let environment =
+                process::caller_environment(&context, &arguments.env, &arguments.unset)
+                    .await
+                    .map_err(|error| match error {
+                        process::ProcessError::Access(error) => OpenError::Access(error),
+                        _ => OpenError::EntitlementNotDeclared,
+                    })?;
+            Some(crate::app::terminal::session::CommandSpec {
+                program,
+                args: arguments.args,
+                environment,
+                name: arguments.name,
+            })
+        }
+        None => None,
+    };
     let location = arguments.location;
     context.foreground(move |host, cx| {
-        let target = product::operations::open_terminal(destination, directory, &location, cx)?;
+        let target =
+            product::operations::open_terminal(destination, directory, command, &location, cx)?;
         host.presentation_info(&target, cx)
             .ok_or(OpenError::from(AccessError::InvalidTarget))
     })?

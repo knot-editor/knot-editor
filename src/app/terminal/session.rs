@@ -96,6 +96,18 @@ pub(crate) struct TerminalSession {
     name_explicit: bool,
     /// The title the running program set, if non-empty.
     title: Option<String>,
+    /// Whether the session runs a command instead of the login shell.
+    runs_command: bool,
+}
+
+/// A program a terminal runs instead of the login shell.
+pub(crate) struct CommandSpec {
+    pub program: String,
+    pub args: Vec<String>,
+    /// The complete environment the program starts with.
+    pub environment: Vec<(String, String)>,
+    /// A label that wins over the program's title.
+    pub name: Option<String>,
 }
 
 pub(crate) struct TerminalAttachment {
@@ -163,8 +175,40 @@ impl TerminalSession {
             }),
             working_directory,
             env: Vec::new(),
+            clean_env: false,
         };
         Self::new_with_options(options, cx)
+    }
+
+    /// A session that runs `command`, which has no Restart.
+    pub(crate) fn new_command(
+        working_directory: Option<PathBuf>,
+        command: CommandSpec,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        let file_name = std::path::Path::new(&command.program)
+            .file_name()
+            .and_then(|name| name.to_str())
+            .unwrap_or(&command.program)
+            .to_owned();
+        let options = PtyOptions {
+            shell: Some(Shell::new(command.program, command.args)),
+            working_directory,
+            env: command.environment,
+            clean_env: true,
+        };
+        let mut this = Self::new_with_options(options, cx);
+        this.runs_command = true;
+        match command.name {
+            Some(name) => this.rename(name),
+            None => this.name = file_name,
+        }
+        this
+    }
+
+    /// Whether the session runs a command, which cannot restart.
+    pub(crate) fn runs_command(&self) -> bool {
+        self.runs_command
     }
 
     pub(crate) fn new_with_options(mut options: PtyOptions, cx: &mut Context<Self>) -> Self {
@@ -190,6 +234,7 @@ impl TerminalSession {
             name: shell_name(),
             name_explicit: false,
             title: None,
+            runs_command: false,
         };
         this.start(None, cx);
         this
@@ -496,6 +541,9 @@ impl TerminalSession {
 
     /// Start a new process in the current directory, below the old output.
     pub(crate) fn restart(&mut self, cx: &mut Context<Self>) {
+        if self.runs_command {
+            return;
+        }
         self.options.working_directory = self.current_directory();
         let carried = self.with_terminal(|terminal| terminal.text());
         self.close(cx);

@@ -13,6 +13,8 @@ const PACKAGE: &str = "@example/runner";
 
 struct Loaded {
     host: Entity<ProductExtensionHost>,
+    window: Entity<KnotWindow>,
+    native_window: gpui::AnyWindowHandle,
     _extensions: tempfile::TempDir,
     _storage: tempfile::TempDir,
 }
@@ -34,7 +36,7 @@ fn load(main: &str, declared: &[&str], cx: &mut TestAppContext) -> Loaded {
     host.update(cx, |host, cx| {
         host.set_test_storage_root(storage.path().to_owned(), cx)
     });
-    let _window = empty_product_window(&documents, cx);
+    let (window, native_window) = empty_product_window(&documents, cx);
     let root = extensions.path().to_owned();
     host.update(cx, |host, cx| host.start_installed_extensions(root, cx));
     let report = wait_for_extension_report(&host, cx);
@@ -49,6 +51,8 @@ fn load(main: &str, declared: &[&str], cx: &mut TestAppContext) -> Loaded {
     );
     Loaded {
         host,
+        window,
+        native_window,
         _extensions: extensions,
         _storage: storage,
     }
@@ -704,4 +708,99 @@ await workbench.writeClipboardText(JSON.stringify({{ status, lines, exit }}));"#
     assert_eq!(result["status"], serde_json::json!(["?? new.txt"]));
     assert_eq!(result["lines"], serde_json::json!(["a", "b", "tail"]));
     assert_eq!(result["exit"]["exitCode"], 0);
+}
+
+/// The sessions of the terminals the window shows, in tab order.
+fn terminal_sessions(
+    window: &Entity<KnotWindow>,
+    cx: &mut TestAppContext,
+) -> Vec<Entity<crate::app::terminal::session::TerminalSession>> {
+    cx.read(|cx| {
+        let sessions = cx.global::<ApplicationTerminalSessions>().0.borrow();
+        window
+            .read(cx)
+            .workbench
+            .read(cx)
+            .tab_snapshots()
+            .into_iter()
+            .filter_map(|tab| match tab.surface {
+                TabSurfaceId::Terminal(id) => Some(sessions.sessions[&id].clone()),
+                _ => None,
+            })
+            .collect()
+    })
+}
+
+#[cfg(unix)]
+#[gpui::test]
+fn a_terminal_opened_with_a_command_runs_it_and_is_left_out_of_layouts(cx: &mut TestAppContext) {
+    use crate::app::terminal::session::TerminalStatus;
+    let main = r#"
+import { commands, terminals, workbench } from "knot";
+await commands.register("runner.go", async () => {
+  await terminals.open();
+  await terminals.open({ command: "sh", args: ["-c", "echo $KNOT_X-$SHELL_FREE; exit 3"],
+    env: { KNOT_X: "x", SHELL_FREE: null }, name: "Job" });
+  await terminals.open({ command: "no-such-program-anywhere" });
+  await workbench.writeClipboardText("opened");
+});
+"#;
+    let loaded = load(main, &["process"], cx);
+    let go = dispatch_product_command(&loaded.window, loaded.native_window, "runner.go", cx);
+    assert_eq!(wait_for_command(go, cx), CommandOutcome::Completed);
+    assert_eq!(answer(cx), "opened");
+    let sessions = terminal_sessions(&loaded.window, cx);
+    assert_eq!(sessions.len(), 3);
+    let (shell, job, missing) = (&sessions[0], &sessions[1], &sessions[2]);
+    cx.read(|cx| {
+        assert!(!shell.read(cx).runs_command());
+        assert!(job.read(cx).runs_command());
+        assert_eq!(job.read(cx).label(), "Job");
+        assert!(matches!(
+            missing.read(cx).status(),
+            TerminalStatus::Failed(_)
+        ));
+        assert_eq!(missing.read(cx).label(), "no-such-program-anywhere");
+    });
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    while !cx.read(|cx| matches!(job.read(cx).status(), TerminalStatus::Exited(_))) {
+        assert!(
+            std::time::Instant::now() < deadline,
+            "the command did not exit"
+        );
+        crate::test_support::settle(cx);
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    cx.read(|cx| {
+        let text = job
+            .read(cx)
+            .with_terminal(|terminal| terminal.text())
+            .unwrap_or_default();
+        assert!(text.contains("x-"), "{text:?}");
+    });
+    // Only the plain shell is recorded.
+    let layout = cx.read(|cx| loaded.window.read(cx).capture_layout(None, cx));
+    let recorded = serde_json::to_string(&layout).unwrap();
+    assert_eq!(recorded.matches("\"terminal\"").count(), 1, "{recorded}");
+    for session in sessions {
+        session.update(cx, |session, cx| session.close(cx));
+    }
+}
+
+#[gpui::test]
+fn opening_a_terminal_with_a_command_needs_the_entitlement(cx: &mut TestAppContext) {
+    let main = r#"
+import { commands, terminals, workbench } from "knot";
+await commands.register("runner.go", async () => {
+  let code = "none";
+  try { await terminals.open({ command: "true" }); } catch (error) { code = error.code; }
+  await terminals.open();
+  await workbench.writeClipboardText(code);
+});
+"#;
+    let loaded = load(main, &[], cx);
+    let go = dispatch_product_command(&loaded.window, loaded.native_window, "runner.go", cx);
+    assert_eq!(wait_for_command(go, cx), CommandOutcome::Completed);
+    assert_eq!(answer(cx), "EntitlementNotDeclared");
+    assert_eq!(terminal_sessions(&loaded.window, cx).len(), 1);
 }

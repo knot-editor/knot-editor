@@ -201,12 +201,13 @@ fn working_directory(cwd: Option<&str>) -> Result<PathBuf, ProcessError> {
     }
 }
 
-/// Starts the process `arguments` describe for the caller, if it declared the
-/// entitlement.
-async fn start(
+/// The login-shell environment with `env` merged over it and `unset` removed,
+/// when the caller declared the `process` entitlement.
+pub(super) async fn caller_environment(
     context: &HostContext,
-    arguments: &ProcessArguments,
-) -> Result<(ProcessId, OwnedProcess), ProcessError> {
+    env: &[String],
+    unset: &[String],
+) -> Result<Vec<(String, String)>, ProcessError> {
     let key = caller(context);
     let inherited = context.foreground(|host, cx| {
         host.holds_entitlement(key, Entitlement::Process).then(|| {
@@ -218,20 +219,27 @@ async fn start(
         return Err(ProcessError::EntitlementNotDeclared);
     };
     let base = inherited_environment(inherited).await;
-    let mut overrides: Vec<(String, Option<String>)> = arguments
-        .unset
-        .iter()
-        .map(|name| (name.clone(), None))
-        .collect();
-    overrides.extend(arguments.env.iter().filter_map(|entry| {
+    let mut overrides: Vec<(String, Option<String>)> =
+        unset.iter().map(|name| (name.clone(), None)).collect();
+    overrides.extend(env.iter().filter_map(|entry| {
         let (name, value) = entry.split_once('=')?;
         Some((name.to_owned(), Some(value.to_owned())))
     }));
+    Ok(knot_process::merge_environment(&base, &overrides))
+}
+
+/// Starts the process `arguments` describe for the caller, if it declared the
+/// entitlement.
+async fn start(
+    context: &HostContext,
+    arguments: &ProcessArguments,
+) -> Result<(ProcessId, OwnedProcess), ProcessError> {
+    let key = caller(context);
     let spec = ProcessSpec {
         command: arguments.command.clone(),
         args: arguments.args.clone(),
         cwd: working_directory(arguments.cwd.as_deref())?,
-        environment: knot_process::merge_environment(&base, &overrides),
+        environment: caller_environment(context, &arguments.env, &arguments.unset).await?,
     };
     context.foreground(|host, _| {
         let process = Process::spawn(&spec)?;

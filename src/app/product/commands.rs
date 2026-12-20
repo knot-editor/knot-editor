@@ -50,7 +50,13 @@ async fn open_new_terminal(
                 _ => None,
             };
             window
-                .new_terminal_in_pane(target.tab.map(|tab| tab.pane), &location, directory, cx)
+                .new_terminal_running_in_pane(
+                    target.tab.map(|tab| tab.pane),
+                    &location,
+                    directory,
+                    None,
+                    cx,
+                )
                 .map(|_| ())
                 .ok_or(CommandOutcome::InvalidTarget)
         })

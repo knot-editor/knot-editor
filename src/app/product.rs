@@ -105,7 +105,7 @@ use super::{
         Picker, PickerAction, PickerEntry, PickerEvent, PickerHighlight, PickerRequest,
         PickerSection, PickerTab,
     },
-    terminal::session::{TerminalSession, TerminalSessionEvent},
+    terminal::session::{CommandSpec, TerminalSession, TerminalSessionEvent},
     terminal::view::TerminalView,
     transient::{
         InputEvent, InputSpec, InputView, PromptText, TransientOutcome, TransientOwner,
@@ -1517,6 +1517,13 @@ impl KnotWindow {
         crate::app::window_layout::TerminalFacts {
             directory: Self::terminal_session_directory(id, cx),
             name: Self::terminal_session_explicit_name(id, cx),
+            command: cx
+                .global::<ApplicationTerminalSessions>()
+                .0
+                .borrow()
+                .sessions
+                .get(&id)
+                .is_some_and(|session| session.read(cx).runs_command()),
         }
     }
 
@@ -1787,12 +1794,25 @@ impl KnotWindow {
         directory: Option<std::path::PathBuf>,
         cx: &mut Context<Self>,
     ) -> (TerminalSessionId, Entity<TerminalView>) {
+        self.create_terminal_running(directory, None, cx)
+    }
+
+    /// Creates a terminal session that runs `command`, or the login shell.
+    fn create_terminal_running(
+        &mut self,
+        directory: Option<std::path::PathBuf>,
+        command: Option<CommandSpec>,
+        cx: &mut Context<Self>,
+    ) -> (TerminalSessionId, Entity<TerminalView>) {
         let id = cx
             .global::<ApplicationTerminalSessions>()
             .0
             .borrow_mut()
             .allocate_id();
-        let session = cx.new(|cx| TerminalSession::new(directory, cx));
+        let session = cx.new(|cx| match command {
+            Some(command) => TerminalSession::new_command(directory, command, cx),
+            None => TerminalSession::new(directory, cx),
+        });
         let taken = self
             .workbench
             .read(cx)
@@ -1802,8 +1822,10 @@ impl KnotWindow {
                 _ => None,
             })
             .collect::<Vec<_>>();
-        let name = knot_model::workbench::free_label(session.read(cx).name(), &taken);
-        session.update(cx, |session, _| session.set_default_name(name));
+        if session.read(cx).explicit_name().is_none() {
+            let name = knot_model::workbench::free_label(session.read(cx).name(), &taken);
+            session.update(cx, |session, _| session.set_default_name(name));
+        }
         let view = cx.new(|cx| TerminalView::new(session.clone(), cx));
         // The subscription lives as long as the session, whichever window
         // holds its tab.
@@ -3392,11 +3414,25 @@ impl KnotWindow {
     /// directory. In a container tool window it opens beside the terminal in
     /// `pane` when that is in the container, else in its last focused pane; in
     /// the center, beside `pane` or in the center pane.
+    #[cfg(test)]
     fn new_terminal_in_pane(
         &mut self,
         pane: Option<PaneId>,
         location: &operations::TerminalLocation,
         directory: Option<std::path::PathBuf>,
+        cx: &mut Context<Self>,
+    ) -> Option<OpenTarget> {
+        self.new_terminal_running_in_pane(pane, location, directory, None, cx)
+    }
+
+    /// Opens a terminal that runs `command`, or the login shell, where
+    /// `location` says.
+    fn new_terminal_running_in_pane(
+        &mut self,
+        pane: Option<PaneId>,
+        location: &operations::TerminalLocation,
+        directory: Option<std::path::PathBuf>,
+        command: Option<CommandSpec>,
         cx: &mut Context<Self>,
     ) -> Option<OpenTarget> {
         enum Destination {
@@ -3425,7 +3461,7 @@ impl KnotWindow {
             },
         };
         let directory = directory.or_else(|| self.default_directory());
-        let (id, view) = self.create_terminal_in(directory, cx);
+        let (id, view) = self.create_terminal_running(directory, command, cx);
         let Some((pane, tab)) = self.workbench.update(cx, |workbench, _| match destination {
             Destination::Pane(pane) => workbench
                 .open_terminal_tab(pane, id, view)
