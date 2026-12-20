@@ -71,7 +71,7 @@ or kept above a divider, and its tab shown and focused. Reuse across windows is
 excluded by construction (the search covers the window's workbench) but has no
 test.
 
-### 4. State icon and docs
+### 4. State icon and docs 🚧
 
 Deliverables: the running, success and failure tab icons; native `play` and
 `circle-x`; docs in `docs/architecture/terminal.md` and the terminal
