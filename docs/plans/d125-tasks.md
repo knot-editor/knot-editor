@@ -58,24 +58,11 @@ Contracts carry functions and disposables as host-brokered handles; see
 [extension contracts decision](../decisions/extension-host.md#extension-contracts).
 Simplifying vcs backends with them is D303.
 
-### 2. Tasks package with personal-config tasks 🚧
+### 2. Tasks package with personal-config tasks ✅
 
-A context carries the window as an ID string, not a target, because a target
-cannot cross a contract.
-
-Deliverables: the `@knot/tasks` package; the `tasks` contract with `define`
-returning a disposable; Run Task as a picker over the defined tasks; running a
-task in its own reused terminal; Rerun Last Task.
-Validation: package tests for the task model, context resolution, `folder`
-filtering, and terminal reuse; a Rust test that the bundled package loads.
-Review gate: `just check`; Try: commands in post-init.js that define a task
-with a function command; run it and run it again; Rerun Last Task.
-**Implementation context:** mirror `extensions/@knot/project-settings` for the
-package layout and tests; add it to `crates/knot-ext-workbench/build.rs`.
-Contracts use `serve` and `client()` (`docs/architecture/extension-host.md`).
-Running goes through `terminals.open` with the terminal command options, and the
-picker through `showPicker` (`crates/knot-host/src/js/knot.d.ts`).
-**Model:** Sonnet.
+The bundled `@knot/tasks` package serves the `tasks` contract and owns Run Task
+and Rerun Last Task; a task runs in a terminal keyed by its identity. A context
+carries the window as an ID string, because a target cannot cross a contract.
 
 ### 3. Ad-hoc commands with history
 
