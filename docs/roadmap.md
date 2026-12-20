@@ -13,7 +13,7 @@ Every item has the same shape:
 - **Description** says what is missing today and when it becomes worth doing,
   then what to build.
 
-The next unused ID is **D303**, and for bugs **B006**; take it for a new item and bump this line.
+The next unused ID is **D304**, and for bugs **B006**; take it for a new item and bump this line.
 
 Each section is ordered so that an item comes after the items it depends on,
 wherever the sections allow it. Items with no dependencies are ordered by
@@ -79,6 +79,17 @@ hold the analyses that support some items.
     `src/app/product/modal.rs`.
 
 ## Architecture and technical debt
+
+- **D303 — Simplify version control backends with callbacks**
+  - Depends on: none
+  - Description: Each backend serves its own `backendContract(id)`, built by a
+    factory in `@knot/vcs`, because contracts could not carry functions and
+    `client()` binds only the latest registration. Contracts now carry
+    callbacks and disposables, so a backend could pass its handlers to
+    `register` and get a disposable back. That would remove the factory and
+    its memoizing, and withdraw a backend when its lifecycle ends instead of
+    when `@knot/vcs` next fails to call it. No user-visible change; do it when
+    the backend contracts are next touched, such as for a second backend.
 
 - **D265 — Faster highlighting of a minified file**
   - Depends on: none
