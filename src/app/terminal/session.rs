@@ -147,6 +147,7 @@ fn replay(terminal: &mut Terminal, text: &str) {
 /// partial line.
 fn status_line(text: &str, success: bool) -> String {
     let color = if success { 32 } else { 31 };
+    let text = text.replace('\n', "\r\n");
     format!("\r\n\x1b[1;{color}m{text}\x1b[0m\r\n")
 }
 
@@ -287,7 +288,9 @@ impl TerminalSession {
                     .as_ref()
                     .map_or("", |shell| &shell.program);
                 let error = format!("cannot run {program}: {error}");
-                lock(&terminal).write(status_line(&error, false).as_bytes());
+                // The terminal is empty, so the line needs no break above it.
+                let line = status_line(&error, false);
+                lock(&terminal).write(line.trim_start_matches("\r\n").as_bytes());
                 TerminalState::Stopped {
                     terminal,
                     status: TerminalStatus::Failed(error),
