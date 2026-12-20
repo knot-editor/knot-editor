@@ -13,7 +13,7 @@ Every item has the same shape:
 - **Description** says what is missing today and when it becomes worth doing,
   then what to build.
 
-The next unused ID is **D300**, and for bugs **B006**; take it for a new item and bump this line.
+The next unused ID is **D303**, and for bugs **B006**; take it for a new item and bump this line.
 
 Each section is ordered so that an item comes after the items it depends on,
 wherever the sections allow it. Items with no dependencies are ordered by
@@ -208,7 +208,9 @@ hold the analyses that support some items.
     explorer's Auto-Reveal, Compact Folders, and Show Ignored toggles, is lost
     at restart, and packages can only keep it by storing it themselves. Add a
     user settings store that such writes reach and that loads before packages
-    start, with a defined precedence against values set by config code.
+    start, with a defined precedence against values set by config code. Also
+    decide whether project `.knot/settings.json` files and this store share
+    one format and mechanism.
 
 - **D268 — Quit callback for packages**
   - Depends on: none
@@ -279,19 +281,34 @@ hold the analyses that support some items.
     how an accepted suggestion records for undo, and how it coexists with the
     completion list.
 
-- **D125 — Tasks and run configurations**
-  - Depends on: none
-  - Description: No investigation yet. VS Code and Zed read `tasks.json`, Emacs
-    has `compile` and `project-compile`, and Neovim has `:make` and plugins. Do
-    it when running builds, tests, or scripts from a terminal becomes friction
-    in daily use: investigate what a task is (a command line, a working
-    directory, environment, and output handling), where definitions live
-    (project-local settings or a separate file), whether output goes to a
-    terminal or a generated text view with clickable locations (D027), and
-    whether it ships as a bundled extension over process spawning. It comes
-    with or after workspace trust. Also decide whether project settings become
-    a JavaScript file only or JavaScript beside `.knot/settings.json`, run only
-    in trusted folders.
+- **D125 — Tasks and run configurations** 🚧
+  - Depends on: D192
+  - Description: Builds, tests, and scripts run only from a terminal the user
+    types into. Add tasks defined in JavaScript, run in terminals, together
+    with a `.knot/init.js` folder config for trusted workspace roots; the
+    [plan](plans/d125-tasks.md) holds the design.
+
+- **D300 — VS Code tasks files**
+  - Depends on: D125
+  - Description: Repositories commonly commit `.vscode/tasks.json`, which Knot
+    ignores. Do it when such projects are worked on in Knot: read the file in
+    trusted folders and translate its basic fields (label, command, args, cwd,
+    env, common variables) into tasks, dropping what tasks cannot express, as
+    Zed does.
+
+- **D301 — Problem matchers and next-error navigation**
+  - Depends on: D125
+  - Description: Task output locations are clickable in the terminal, but
+    nothing collects them, so there is no next and previous error. Do it when
+    stepping through build errors becomes friction: decide how a task declares
+    its output format, where matched locations are kept, and the navigation
+    commands, as Emacs `next-error` and VS Code problem matchers do.
+
+- **D302 — Detected tasks**
+  - Depends on: D125
+  - Description: Every task must be written by hand. Do it when common
+    project scripts are tedious to define: offer tasks from `package.json`
+    scripts, justfile recipes, and Cargo targets through providers.
 
 - **D027 — Interactive generated text views**
   - Depends on: none
