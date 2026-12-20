@@ -60,24 +60,13 @@ stack) where it completes the invocation, as well as turn rejections. Provider
 call results carry a `stack` field for this. The test installs the one global
 subscriber of the root crate's test binary.
 
-### 3. Failed commands the user started 🚧
+### 3. Failed commands the user started ✅
 
-Deliverables: `dispatch` knows whether the user or a package started the
-command; for the user, `HandlerFailure` and `InvalidArgument` outcomes are
-logged with the command name and its owning package or native handler.
-
-Validation: product tests: a failing user command logs; the same command run
-through a package's `executeCommand` does not; `InvalidTarget` does not.
-
-Review gate: `just check`.
-
-**Implementation context:** `CommandDispatcher::dispatch` in
-`src/app/commands/dispatch.rs` (every outcome passes through
-`completion.complete`) and its callers: keymaps, palette, menus, and the
-extension `executeCommand` handler. Asynchronous outcomes complete through
-`CommandCompletion`, so log where it completes, not only in `dispatch`.
-
-**Model:** Sonnet.
+Done. `dispatch` takes who started the command; a user command's
+`HandlerFailure` logs at `error` on `knot::extensions` and `InvalidArgument`
+at `warn` on `knot::config`, naming the command and its owner, where
+`CommandCompletion` completes. A command a package ran with `executeCommand`
+logs its failure too, as the exclusions say.
 
 ### 4. Name the task in whole-package failures
 
