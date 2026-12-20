@@ -19,6 +19,7 @@ pub enum ExtensionState {
 pub struct Failure {
     cause: FailureCause,
     message: Arc<str>,
+    task: Option<Arc<str>>,
 }
 
 /// What made an extension lifetime fail.
@@ -39,7 +40,13 @@ impl Failure {
         Self {
             cause,
             message: message.into(),
+            task: None,
         }
+    }
+
+    /// This failure, naming the task that was running when it happened.
+    pub fn with_task(self, task: Option<Arc<str>>) -> Self {
+        Self { task, ..self }
     }
 
     pub fn cause(&self) -> FailureCause {
@@ -48,6 +55,11 @@ impl Failure {
 
     pub fn message(&self) -> &str {
         &self.message
+    }
+
+    /// The label of the turn that was running, such as `command foo`.
+    pub fn task(&self) -> Option<&str> {
+        self.task.as_deref()
     }
 }
 

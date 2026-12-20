@@ -544,7 +544,8 @@ fn a_package_that_runs_out_of_memory_is_logged_and_reported(cx: &mut TestAppCont
                 knot_host::lifecycle::Failure::with_cause(
                     knot_host::lifecycle::FailureCause::OutOfMemory,
                     "extension exceeded its JavaScript heap limit of 128 MiB",
-                ),
+                )
+                .with_task(Some("command example.loop".into())),
                 cx,
             )
         });
@@ -552,7 +553,7 @@ fn a_package_that_runs_out_of_memory_is_logged_and_reported(cx: &mut TestAppCont
     let log = String::from_utf8(captured.0.lock().unwrap().clone()).unwrap();
     assert!(
         log.contains(
-            "extension stopped: @example/loop (@example/loop): extension exceeded its JavaScript heap limit of 128 MiB"
+            "extension stopped: @example/loop (@example/loop) while running command example.loop: extension exceeded its JavaScript heap limit of 128 MiB"
         ),
         "{log}"
     );

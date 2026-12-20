@@ -2473,9 +2473,13 @@ impl ProductExtensionHost {
                 .map_or(name, String::as_str);
             (display_name, name)
         };
+        let task = failure
+            .task()
+            .map(|task| format!(" while running {task}"))
+            .unwrap_or_default();
         tracing::error!(
             target: "knot::extensions",
-            "extension stopped: {display_name} ({name}): {failure}"
+            "extension stopped: {display_name} ({name}){task}: {failure}"
         );
         let message = match failure.cause() {
             FailureCause::OutOfMemory => format!("{display_name} stopped: it ran out of memory"),

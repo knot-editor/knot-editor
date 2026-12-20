@@ -1730,53 +1730,6 @@ fn stale_unload_cannot_dispose_a_replacement_lifecycle() {
     pool.shutdown();
 }
 
-#[test]
-fn heap_exhaustion_probe_child() {
-    if std::env::var_os("KNOT_RUN_HEAP_EXHAUSTION_PROBE").is_none() {
-        return;
-    }
-    let pool = RuntimePool::new(PoolConfig::with_manual_timers(
-        NonZeroUsize::new(2).unwrap(),
-    ));
-    let mut inbox = pool.take_event_inbox().unwrap();
-    let exhausted = key(1);
-    let neighbor = key(2);
-    // A limit near V8's minimum working set can fail a background compiler's
-    // allocation, which is fatal for the process rather than reaching the
-    // near-heap-limit callback.
-    pool.load(exhausted, IsolateConfig::with_heap_limit(16 * 1024 * 1024))
-        .unwrap();
-    pool.load(neighbor, IsolateConfig::default()).unwrap();
-    let error = pool
-        .execute(
-            exhausted,
-            "heap.js",
-            "let value = ''; while (true) { value += '0123456789abcdef'; }",
-        )
-        .unwrap()
-        .wait()
-        .unwrap_err();
-    assert_eq!(error.kind(), RuntimeErrorKind::HeapLimitExceeded);
-    assert!(matches!(
-        inbox.receive_timeout(Duration::from_secs(2)),
-        Some(EngineEvent::LifecycleEnded { key: ended, reason: LifecycleEnd::Failed(failure) })
-            if ended == exhausted
-                && failure.cause() == crate::lifecycle::FailureCause::OutOfMemory
-                && failure.message() == "extension exceeded its JavaScript heap limit of 16 MiB"
-    ));
-    assert!(pool.execute(exhausted, "late.js", "1").is_err());
-    assert_eq!(
-        &*pool
-            .execute(neighbor, "neighbor.js", "6 * 7")
-            .unwrap()
-            .wait()
-            .unwrap()
-            .value,
-        "42"
-    );
-    pool.shutdown();
-}
-
 fn used_heap(pool: &RuntimePool, runtime: ExtensionKey) -> usize {
     pool.heap_usage()
         .into_iter()

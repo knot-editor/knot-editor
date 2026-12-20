@@ -396,6 +396,7 @@ impl RuntimeCapsule {
         let context = v8::Local::new(&scope, &data.context);
         let scope = &mut v8::ContextScope::new(&mut scope, context);
         v8::tc_scope!(let try_catch, scope);
+        self.local_state.run_task(label);
         enter_root_frame(try_catch, root, label);
         let evaluation = (|| {
             let function = self.local_state.callback(try_catch, callback)?;
@@ -512,6 +513,7 @@ impl RuntimeCapsule {
         let scope = &mut v8::ContextScope::new(&mut scope, context);
         v8::tc_scope!(let try_catch, scope);
         let label: Arc<str> = format!("command {}", invocation.name).into();
+        self.local_state.run_task(Arc::clone(&label));
         enter_root_frame(try_catch, root, &label);
         let evaluated = (|| {
             let function = self
@@ -632,6 +634,7 @@ impl RuntimeCapsule {
         let scope = &mut v8::ContextScope::new(&mut scope, context);
         v8::tc_scope!(let try_catch, scope);
         let label = call.label();
+        self.local_state.run_task(Arc::clone(&label));
         enter_root_frame(try_catch, root, &label);
         let (source, evaluated) = match &call {
             ProviderCall::Tree { request, .. } => {
@@ -754,6 +757,7 @@ impl RuntimeCapsule {
             .get(&root)
             .map(|active| Arc::clone(&active.label));
         if let Some(label) = &label {
+            self.local_state.run_task(Arc::clone(label));
             enter_task_frame(scope, label);
         }
         // The provider's own signal fires before its pending requests reject.
@@ -825,6 +829,7 @@ impl RuntimeCapsule {
             .find(|active| active.command == Some(invocation))
             .map(|active| Arc::clone(&active.label));
         if let Some(label) = &label {
+            self.local_state.run_task(Arc::clone(label));
             enter_task_frame(scope, label);
         }
         let found = self.cancel_command_in_scope(scope, invocation);
@@ -888,6 +893,7 @@ impl RuntimeCapsule {
         let scope = &mut v8::ContextScope::new(&mut scope, context);
         v8::tc_scope!(let try_catch, scope);
         let label: Arc<str> = format!("entry module {source}").into();
+        self.local_state.run_task(Arc::clone(&label));
         enter_root_frame(try_catch, root, &label);
         let evaluated = match evaluation {
             #[cfg(any(test, feature = "test-support"))]
@@ -1037,6 +1043,16 @@ impl RuntimeCapsule {
                 .unwrap()
                 .push(response);
             return TurnOutcome::idle();
+        }
+        if let Some(label) = root.and_then(|root| {
+            self.local_state
+                .active
+                .lock()
+                .unwrap()
+                .get(&root)
+                .map(|active| Arc::clone(&active.label))
+        }) {
+            self.local_state.run_task(label);
         }
         let pending = self
             .local_state
@@ -1773,6 +1789,7 @@ pub(super) fn execute_engine_turn(
     if matches!(work.work, EngineWork::PackageModule { .. }) {
         *capsule.startup_root.lock().unwrap() = task_root;
     }
+    *capsule.local_state.running_task.lock().unwrap() = None;
     let started = Instant::now();
     let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| match work.work {
         #[cfg(any(test, feature = "test-support"))]
@@ -1873,7 +1890,11 @@ pub(super) fn execute_engine_turn(
             "extension engine panicked while executing a turn",
         ))
     });
-    let mut outcome = outcome;
+    let running_task = capsule.local_state.running_task.lock().unwrap().take();
+    let mut outcome = match outcome {
+        TurnOutcome::Fatal(failure) => TurnOutcome::Fatal(failure.with_task(running_task)),
+        outcome => outcome,
+    };
     if let (TurnOutcome::Completed { settled }, true, Some(task_root)) =
         (&mut outcome, starts_invocation, task_root)
         && !capsule

@@ -68,7 +68,7 @@ at `warn` on `knot::config`, naming the command and its owner, where
 `CommandCompletion` completes. A command a package ran with `executeCommand`
 logs its failure too, as the exclusions say.
 
-### 4. Name the task in whole-package failures
+### 4. Name the task in whole-package failures 🚧
 
 Deliverables: `Failure` carries the label of the turn that was running when
 the package failed (heap limit, termination, panic), and the existing

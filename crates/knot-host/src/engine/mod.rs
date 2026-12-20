@@ -308,6 +308,9 @@ pub struct RuntimeLocalState {
     callbacks: Mutex<HashMap<RuntimeCallback, v8::Global<v8::Function>>>,
     buffer_changes: Mutex<BufferChangeQueueState>,
     cancelled_commands: Mutex<HashSet<CommandInvocationId>>,
+    /// The label of the task the current turn serves, which a whole-package
+    /// failure during the turn names.
+    running_task: Mutex<Option<Arc<str>>>,
     #[cfg(any(test, feature = "test-support"))]
     pub command_start_gate: Mutex<Option<Arc<std::sync::Barrier>>>,
     keybinding_mutations: Mutex<Vec<KeybindingMutation>>,
@@ -353,6 +356,7 @@ impl RuntimeLocalState {
             callbacks: Mutex::new(HashMap::new()),
             buffer_changes: Mutex::new(BufferChangeQueueState::default()),
             cancelled_commands: Mutex::new(HashSet::new()),
+            running_task: Mutex::new(None),
             #[cfg(any(test, feature = "test-support"))]
             command_start_gate: Mutex::new(None),
             keybinding_mutations: Mutex::new(Vec::new()),
@@ -366,6 +370,11 @@ impl RuntimeLocalState {
             #[cfg(any(test, feature = "test-support"))]
             entered: Mutex::new(None),
         }
+    }
+
+    /// Record that the current turn serves the task `label`.
+    fn run_task(&self, label: impl Into<Arc<str>>) {
+        *self.running_task.lock().unwrap() = Some(label.into());
     }
 
     fn callback<'s>(

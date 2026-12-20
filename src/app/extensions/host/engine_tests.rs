@@ -4562,16 +4562,114 @@ fn command_forced_termination_is_fatal_and_does_not_poison_a_neighbor() {
 }
 
 #[test]
+fn heap_exhaustion_probe_child() {
+    if std::env::var_os("KNOT_RUN_HEAP_EXHAUSTION_PROBE").is_none() {
+        return;
+    }
+    let pool = RuntimePool::new(PoolConfig::with_manual_timers(
+        NonZeroUsize::new(2).unwrap(),
+    ));
+    let exhausted = key(1);
+    let neighbor = key(2);
+    let command_exhausted = key(3);
+    // A limit near V8's minimum working set can fail a background compiler's
+    // allocation, which is fatal for the process rather than reaching the
+    // near-heap-limit callback.
+    pool.load(exhausted, IsolateConfig::with_heap_limit(16 * 1024 * 1024))
+        .unwrap();
+    pool.load(neighbor, IsolateConfig::default()).unwrap();
+    pool.load(
+        command_exhausted,
+        IsolateConfig::with_heap_limit(16 * 1024 * 1024),
+    )
+    .unwrap();
+    let registration = CommandRegistrationId::new(89);
+    let setup = pool
+        .execute_fixture_module(
+            command_exhausted,
+            "file:///fixtures/heap-command.js",
+            r#"
+                import * as knot from "knot"; const { commands } = knot;
+                await commands.register("knot.fixture.heap", () => {
+                  let value = ""; while (true) { value += "0123456789abcdef"; }
+                });
+            "#,
+        )
+        .unwrap();
+    let request = pool
+        .receive_request_timeout(Duration::from_secs(1))
+        .unwrap();
+    pool.respond(HostResponse {
+        extension: command_exhausted.extension,
+        lifecycle: command_exhausted.lifecycle,
+        id: request.id,
+        result: Ok(success::<declared::register_command>(registration)),
+    })
+    .unwrap();
+    setup.wait().unwrap();
+    let mut inbox = pool.take_event_inbox().unwrap();
+
+    let error = pool
+        .execute(
+            exhausted,
+            "heap.js",
+            "let value = ''; while (true) { value += '0123456789abcdef'; }",
+        )
+        .unwrap()
+        .wait()
+        .unwrap_err();
+    assert_eq!(error.kind(), RuntimeErrorKind::HeapLimitExceeded);
+    assert!(matches!(
+        inbox.receive_timeout(Duration::from_secs(2)),
+        Some(EngineEvent::LifecycleEnded { key: ended, reason: LifecycleEnd::Failed(failure) })
+            if ended == exhausted
+                && failure.cause() == knot_host::lifecycle::FailureCause::OutOfMemory
+                && failure.message() == "extension exceeded its JavaScript heap limit of 16 MiB"
+                && failure.task() == Some("entry module heap.js")
+    ));
+    assert!(pool.execute(exhausted, "late.js", "1").is_err());
+
+    let error = pool
+        .invoke_command(
+            command_exhausted,
+            command_invocation(command_exhausted, 909, registration),
+            None,
+        )
+        .unwrap()
+        .wait()
+        .unwrap_err();
+    assert_eq!(error.kind(), RuntimeErrorKind::HeapLimitExceeded);
+    assert!(matches!(
+        inbox.receive_timeout(Duration::from_secs(2)),
+        Some(EngineEvent::LifecycleEnded { key: ended, reason: LifecycleEnd::Failed(failure) })
+            if ended == command_exhausted
+                && failure.cause() == knot_host::lifecycle::FailureCause::OutOfMemory
+                && failure.task() == Some("command test.command")
+    ));
+
+    assert_eq!(
+        &*pool
+            .execute(neighbor, "neighbor.js", "6 * 7")
+            .unwrap()
+            .wait()
+            .unwrap()
+            .value,
+        "42"
+    );
+    pool.shutdown();
+}
+
+#[test]
 fn heap_exhaustion_probe_runs_in_a_sacrificial_process() {
     let output = Command::new(std::env::current_exe().unwrap())
         .arg("--exact")
-        .arg("host::engine::tests::heap_exhaustion_probe_child")
+        .arg("app::extensions::host::engine_tests::heap_exhaustion_probe_child")
         .arg("--nocapture")
         .env("KNOT_RUN_HEAP_EXHAUSTION_PROBE", "1")
         .output()
         .expect("heap-exhaustion probe process must start");
     assert!(
-        output.status.success(),
+        output.status.success() && String::from_utf8_lossy(&output.stdout).contains("1 passed"),
         "heap limit must fail only its isolate; child status: {:?}\n--- stdout ---\n{}\n--- stderr ---\n{}",
         output.status,
         String::from_utf8_lossy(&output.stdout),
