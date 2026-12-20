@@ -2,12 +2,19 @@
 //! lifecycle that registered them. A contract may have several registrations;
 //! lookups return the latest one or all of them, oldest first. A contract
 //! client binds one consumer to one registration and lives as long as both.
+//! A callback a package sends in a call is a registration of the contract
+//! `knot callback`, whose one method `call` is the function; the packages it
+//! was sent to are granted calls to it.
 
 use std::sync::Arc;
 
 use knot_protocol::{ContractClientId, ExtensionId, ExtensionLifecycleId, ProviderRegistrationId};
 
 use crate::contracts::{ContractBinding, ContractSchema};
+
+/// The owner and name of the contract a callback registers as.
+pub const CALLBACK_OWNER: &str = "knot";
+pub const CALLBACK_NAME: &str = "callback";
 
 /// The contract a registration serves: the package whose contract module
 /// defines it, its name there, and the provider's schema.
@@ -55,6 +62,8 @@ pub struct ProviderRegistry {
     /// Kept in registration order, which identities also follow.
     registrations: Vec<ProviderRegistration>,
     clients: Vec<ContractClient>,
+    /// The callbacks each lifecycle may call: it received their handles.
+    grants: Vec<(ProviderRegistrationId, ExtensionId, ExtensionLifecycleId)>,
 }
 
 impl ProviderRegistry {
@@ -96,6 +105,7 @@ impl ProviderRegistry {
                 && registration.lifecycle == lifecycle)
         });
         self.clients.retain(|client| client.registration != id);
+        self.grants.retain(|(callback, ..)| *callback != id);
         self.registrations.len() != before
     }
 
@@ -170,11 +180,50 @@ impl ProviderRegistry {
         Some((client, self.registration(client.registration)?))
     }
 
+    /// Lets a lifecycle call the callbacks whose handles it received.
+    pub fn grant(
+        &mut self,
+        handles: &[u64],
+        extension: ExtensionId,
+        lifecycle: ExtensionLifecycleId,
+    ) {
+        for handle in handles {
+            let grant = (ProviderRegistrationId::new(*handle), extension, lifecycle);
+            if !self.grants.contains(&grant) {
+                self.grants.push(grant);
+            }
+        }
+    }
+
+    /// The callback a lifecycle may call under `handle`, while it is live.
+    pub fn callback(
+        &self,
+        handle: u64,
+        extension: ExtensionId,
+        lifecycle: ExtensionLifecycleId,
+    ) -> Option<&ProviderRegistration> {
+        let id = ProviderRegistrationId::new(handle);
+        if !self.grants.contains(&(id, extension, lifecycle)) {
+            return None;
+        }
+        self.registration(id).filter(|registration| {
+            registration.contract.owner == CALLBACK_OWNER
+                && registration.contract.name == CALLBACK_NAME
+        })
+    }
+
     pub fn remove_lifecycle(&mut self, extension: ExtensionId, lifecycle: ExtensionLifecycleId) {
         self.registrations.retain(|registration| {
             (registration.extension, registration.lifecycle) != (extension, lifecycle)
         });
         let registrations = &self.registrations;
+        self.grants
+            .retain(|(callback, grantee, grantee_lifecycle)| {
+                (*grantee, *grantee_lifecycle) != (extension, lifecycle)
+                    && registrations
+                        .iter()
+                        .any(|registration| registration.id == *callback)
+            });
         self.clients.retain(|client| {
             (client.extension, client.lifecycle) != (extension, lifecycle)
                 && registrations
@@ -274,6 +323,74 @@ mod tests {
         assert!(
             restarted.value() > kept.value(),
             "identities are never reused"
+        );
+    }
+
+    #[test]
+    fn a_callback_is_called_only_by_a_lifecycle_it_was_sent_to() {
+        let mut registry = ProviderRegistry::new();
+        let (sender, sender_lifecycle) = owner(1);
+        let (receiver, receiver_lifecycle) = owner(2);
+        let callback = registry.serve(
+            sender,
+            sender_lifecycle,
+            ServedContract {
+                owner: CALLBACK_OWNER.into(),
+                name: CALLBACK_NAME.into(),
+                schema: Arc::new(schema("string")),
+            },
+            Vec::new(),
+        );
+        let plain = serve(&mut registry, owner(1), "rows");
+        let handle = callback.value();
+
+        assert!(
+            registry
+                .callback(handle, receiver, receiver_lifecycle)
+                .is_none()
+        );
+        registry.grant(&[handle, plain.value()], receiver, receiver_lifecycle);
+        assert_eq!(
+            registry
+                .callback(handle, receiver, receiver_lifecycle)
+                .map(|found| found.id),
+            Some(callback)
+        );
+        assert!(
+            registry
+                .callback(handle, ExtensionId::new(3), receiver_lifecycle)
+                .is_none(),
+            "another package may not call it"
+        );
+        assert!(
+            registry
+                .callback(plain.value(), receiver, receiver_lifecycle)
+                .is_none(),
+            "only callbacks are called through handles"
+        );
+
+        registry.unregister(callback, sender, sender_lifecycle);
+        assert!(
+            registry
+                .callback(handle, receiver, receiver_lifecycle)
+                .is_none()
+        );
+        let again = registry.serve(
+            sender,
+            sender_lifecycle,
+            ServedContract {
+                owner: CALLBACK_OWNER.into(),
+                name: CALLBACK_NAME.into(),
+                schema: Arc::new(schema("string")),
+            },
+            Vec::new(),
+        );
+        registry.grant(&[again.value()], receiver, receiver_lifecycle);
+        registry.remove_lifecycle(receiver, receiver_lifecycle);
+        assert!(
+            registry
+                .callback(again.value(), receiver, receiver_lifecycle)
+                .is_none()
         );
     }
 

@@ -28,6 +28,9 @@ enum Schema {
     Record(Box<Schema>),
     Object(BTreeMap<String, Field>),
     Union(Vec<Schema>),
+    /// A function of the sender's package, carried as a handle the receiver
+    /// calls back through the host.
+    Callback(Box<Method>),
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -180,41 +183,50 @@ impl ContractBinding {
     pub fn check_result_text(&self, method: &str, text: &str) -> Result<(), String> {
         let value = serde_json::from_str(text).map_err(|error| error.to_string())?;
         self.validate_result(method, &value)
+            .map(|_| ())
             .map_err(|violation| violation.to_string())
     }
 
-    /// Checks an argument against the consumer's, then the provider's schema.
+    /// Checks an argument against the consumer's, then the provider's schema,
+    /// and returns the callback handles it carries.
     pub fn validate_argument(
         &self,
         method: &str,
         argument: &Value,
-    ) -> Result<(), ContractViolation> {
+    ) -> Result<Vec<u64>, ContractViolation> {
         let sides = [
             self.consumer
                 .as_deref()
                 .map(|schema| (Side::Consumer, schema)),
             Some((Side::Provider, self.provider.as_ref())),
         ];
+        let mut handles = Vec::new();
         for (side, schema) in sides.into_iter().flatten() {
             let method_schema = lookup(schema, side, method)?;
-            check(&method_schema.argument, argument, "argument", method, side)?;
+            handles = check(&method_schema.argument, argument, "argument", method, side)?;
         }
-        Ok(())
+        Ok(handles)
     }
 
-    /// Checks a result against the provider's, then the consumer's schema.
-    pub fn validate_result(&self, method: &str, result: &Value) -> Result<(), ContractViolation> {
+    /// Checks a result against the provider's, then the consumer's schema,
+    /// and returns the callback handles it carries.
+    pub fn validate_result(
+        &self,
+        method: &str,
+        result: &Value,
+    ) -> Result<Vec<u64>, ContractViolation> {
         let sides = [
             Some((Side::Provider, self.provider.as_ref())),
             self.consumer
                 .as_deref()
                 .map(|schema| (Side::Consumer, schema)),
         ];
+        let mut handles = Vec::new();
         for (side, schema) in sides.into_iter().flatten() {
             let method_schema = lookup(schema, side, method)?;
-            check(&method_schema.result, result, "result", method, side)?;
+            handles = check(&method_schema.result, result, "result", method, side)?;
         }
-        Ok(())
+        Ok(handles)
     }
 }
 
@@ -237,14 +249,28 @@ fn check(
     root: &str,
     method: &str,
     side: Side,
-) -> Result<(), ContractViolation> {
+) -> Result<Vec<u64>, ContractViolation> {
     let mut path = vec![Segment::Root(root)];
-    validate(schema, value, &mut path).map_err(|message| ContractViolation {
+    let mut handles = Vec::new();
+    validate(schema, value, &mut path, &mut handles).map_err(|message| ContractViolation {
         method: method.to_owned(),
         side,
         path: render(&path),
         message,
-    })
+    })?;
+    Ok(handles)
+}
+
+/// The key of the object a callback is carried as.
+const CALLBACK_KEY: &str = "$callback";
+
+/// The handle a callback value carries, if it is one.
+fn callback_handle(values: &Map<String, Value>) -> Option<u64> {
+    if values.len() != 1 {
+        return None;
+    }
+    let number = values.get(CALLBACK_KEY)?.as_number()?;
+    safe_integer(number).then(|| number.as_u64()).flatten()
 }
 
 enum Segment<'a> {
@@ -277,11 +303,13 @@ fn identifier(key: &str) -> bool {
         && characters.all(|rest| rest.is_ascii_alphanumeric() || rest == '_' || rest == '$')
 }
 
-/// Walks `value`; on failure `path` is left pointing at the offending value.
+/// Walks `value`, collecting the callback handles it carries into `handles`;
+/// on failure `path` is left pointing at the offending value.
 fn validate<'a>(
     schema: &Schema,
     value: &'a Value,
     path: &mut Vec<Segment<'a>>,
+    handles: &mut Vec<u64>,
 ) -> Result<(), String> {
     let mismatch = || {
         Err(format!(
@@ -302,7 +330,7 @@ fn validate<'a>(
         (Schema::Array(items), Value::Array(values)) => {
             for (index, item) in values.iter().enumerate() {
                 path.push(Segment::Index(index));
-                validate(items, item, path)?;
+                validate(items, item, path, handles)?;
                 path.pop();
             }
             Ok(())
@@ -317,7 +345,7 @@ fn validate<'a>(
             }
             for (index, (item, value)) in items.iter().zip(values).enumerate() {
                 path.push(Segment::Index(index));
-                validate(item, value, path)?;
+                validate(item, value, path, handles)?;
                 path.pop();
             }
             Ok(())
@@ -325,7 +353,7 @@ fn validate<'a>(
         (Schema::Record(values_schema), Value::Object(values)) => {
             for (key, item) in values {
                 path.push(Segment::Key(key));
-                validate(values_schema, item, path)?;
+                validate(values_schema, item, path, handles)?;
                 path.pop();
             }
             Ok(())
@@ -339,7 +367,7 @@ fn validate<'a>(
                 match values.get_key_value(name) {
                     Some((key, item)) => {
                         path.push(Segment::Key(key));
-                        validate(&field.schema, item, path)?;
+                        validate(&field.schema, item, path, handles)?;
                         path.pop();
                     }
                     None if field.optional => {}
@@ -349,16 +377,23 @@ fn validate<'a>(
             Ok(())
         }
         (Schema::Union(options), _) => {
-            let mut scratch = Vec::new();
-            if options
-                .iter()
-                .any(|option| validate(option, value, &mut scratch).is_ok())
-            {
-                Ok(())
-            } else {
-                mismatch()
+            for option in options {
+                let mut scratch = Vec::new();
+                let mut found = Vec::new();
+                if validate(option, value, &mut scratch, &mut found).is_ok() {
+                    handles.extend(found);
+                    return Ok(());
+                }
             }
+            mismatch()
         }
+        (Schema::Callback(_), Value::Object(values)) => match callback_handle(values) {
+            Some(handle) => {
+                handles.push(handle);
+                Ok(())
+            }
+            None => mismatch(),
+        },
         _ => mismatch(),
     }
 }
@@ -403,6 +438,7 @@ fn expected(schema: &Schema) -> String {
         Schema::Array(_) => "array".into(),
         Schema::Tuple(items) => format!("tuple of {}", items.len()),
         Schema::Record(_) | Schema::Object(_) => "object".into(),
+        Schema::Callback(_) => "callback".into(),
         Schema::Union(options) => options
             .iter()
             .map(expected)
@@ -513,6 +549,7 @@ fn compile_schema(value: &Value, path: &mut Vec<String>) -> Result<Schema, Descr
         "record" => &["values"],
         "object" => &["fields"],
         "union" => &["options"],
+        "callback" => &["argument", "result", "disposable"],
         "void" => return Err(error(path, "void is only a method argument or result")),
         "optional" => return Err(error(path, "optional is only an object field")),
         "fn" => return Err(error(path, "fn is only a contract method")),
@@ -564,6 +601,17 @@ fn compile_schema(value: &Value, path: &mut Vec<String>) -> Result<Schema, Descr
                 return Err(error(path, "a union needs at least one option"));
             }
             Schema::Union(options)
+        }
+        "callback" => {
+            if node
+                .get("disposable")
+                .is_some_and(|flag| !flag.is_boolean())
+            {
+                return Err(error(path, "disposable must be a boolean"));
+            }
+            let argument = compile_part(node, "argument", path)?;
+            let result = compile_part(node, "result", path)?;
+            Schema::Callback(Box::new(Method { argument, result }))
         }
         "object" => {
             let fields = object(member(node, "fields", path)?, path, "fields")?;

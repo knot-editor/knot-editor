@@ -211,6 +211,85 @@ fn void_carries_null_only() {
     );
 }
 
+fn callback(argument: Value, result: Value) -> Value {
+    json!({ "kind": "callback", "argument": argument, "result": result })
+}
+
+#[test]
+fn a_callback_is_a_handle_object_and_reports_its_handles() {
+    let void = json!({ "kind": "void" });
+    let binding = taking(json!({
+        "kind": "object",
+        "fields": {
+            "run": callback(json!({ "kind": "string" }), void.clone()),
+            "later": { "kind": "array", "items": callback(void.clone(), void.clone()) },
+        },
+    }));
+    assert_eq!(
+        binding
+            .validate_argument(
+                "call",
+                &json!({ "run": { "$callback": 4 }, "later": [{ "$callback": 5 }, { "$callback": 6 }] }),
+            )
+            .unwrap(),
+        vec![5, 6, 4]
+    );
+    for bad in [
+        json!("fn"),
+        json!({}),
+        json!({ "$callback": "4" }),
+        json!({ "$callback": 1.5 }),
+        json!({ "$callback": -1 }),
+        json!({ "$callback": 4, "extra": 1 }),
+    ] {
+        assert!(
+            !accepts(callback(void.clone(), void.clone()), bad.clone()),
+            "{bad}"
+        );
+    }
+}
+
+#[test]
+fn a_union_reports_the_handles_of_the_option_that_matched() {
+    let void = json!({ "kind": "void" });
+    let nullable = json!({
+        "kind": "union",
+        "options": [callback(void.clone(), void.clone()), { "kind": "null" }],
+    });
+    let binding = taking(nullable);
+    assert_eq!(
+        binding
+            .validate_argument("call", &json!({ "$callback": 2 }))
+            .unwrap(),
+        vec![2]
+    );
+    assert!(
+        binding
+            .validate_argument("call", &json!(null))
+            .unwrap()
+            .is_empty()
+    );
+}
+
+#[test]
+fn a_callback_descriptor_checks_its_parts() {
+    assert_eq!(
+        descriptor_error(
+            json!({ "call": method(json!({ "kind": "callback", "argument": { "kind": "void" } }), json!({ "kind": "void" })) })
+        ),
+        "invalid contract descriptor at call.argument: missing key \"result\""
+    );
+    assert!(
+        ContractSchema::compile(&json!({
+            "call": method(
+                json!({ "kind": "callback", "argument": { "kind": "void" }, "result": { "kind": "void" }, "disposable": true }),
+                json!({ "kind": "void" }),
+            ),
+        }))
+        .is_ok()
+    );
+}
+
 #[test]
 fn nested_paths_name_the_offending_value() {
     let item = json!({
