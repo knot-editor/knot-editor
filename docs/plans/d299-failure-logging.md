@@ -76,7 +76,7 @@ package failed, and the "extension stopped" line reads `… while running
 The heap-exhaustion probe now runs in its sacrificial process; its launcher
 had named a test its binary lacks.
 
-### 5. Native I/O audit 🚧
+### 5. Native I/O audit ✅
 
 Deliverables: dropped `Result`s on I/O log at `warn` with their subsystem
 target. Known gaps: state database open, read, and debounced write
