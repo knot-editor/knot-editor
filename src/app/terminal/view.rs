@@ -994,58 +994,37 @@ impl Render for TerminalView {
                     .child(TerminalElement { entity }),
             )
             .when(
-                !runs_command && terminal_overlay_label(&status).is_some(),
+                !runs_command && !matches!(status, TerminalStatus::Running),
                 |this| {
-                    let label = terminal_overlay_label(&status).unwrap_or_default();
-                    this.child(
-                        div()
-                            .absolute()
-                            .inset_0()
-                            .flex()
-                            .items_center()
-                            .justify_center()
-                            .child(
-                                div()
-                                    .flex()
-                                    .flex_col()
-                                    .items_center()
-                                    .gap_1()
-                                    .px_4()
-                                    .py_2()
-                                    .rounded_md()
-                                    .border_1()
-                                    .border_color(theme(cx).paint_color(color::BORDER))
-                                    .bg(theme(cx).paint_color(color::TAB_BAR_BACKGROUND))
-                                    .text_xs()
-                                    .text_color(theme(cx).paint_color(color::TEXT_MUTED))
-                                    .child(label)
-                                    .child(
-                                        div()
-                                            .id("restart-terminal")
-                                            .cursor_pointer()
-                                            .text_color(theme(cx).paint_color(color::TEXT_ACCENT))
-                                            .child("restart")
-                                            .on_click(
-                                                cx.listener(|this, _, _, cx| this.restart(cx)),
-                                            ),
-                                    ),
-                            ),
-                    )
+                    let chip = div()
+                        .id("restart-terminal")
+                        .debug_selector(|| "restart-chip".to_owned())
+                        .absolute()
+                        .top_2()
+                        .right_2()
+                        .px_2()
+                        .py_1()
+                        .rounded_md()
+                        .border_1()
+                        .border_color(theme(cx).paint_color(color::BORDER))
+                        .bg(theme(cx).paint_color(color::TAB_BAR_BACKGROUND))
+                        .text_xs()
+                        .text_color(theme(cx).paint_color(color::TEXT_ACCENT))
+                        .cursor_pointer()
+                        .child(restart_chip_label(&status))
+                        .on_click(cx.listener(|this, _, _, cx| this.restart(cx)));
+                    this.child(chip)
                 },
             )
     }
 }
 
-/// The overlay caption for a non-running session; `None` while running,
-/// where the grid paints alone with no header chrome. The exit payload is
-/// already a plain description (`exit code 0`, a signal line), so it is
-/// shown verbatim instead of gaining a redundant prefix.
-fn terminal_overlay_label(status: &TerminalStatus) -> Option<String> {
+/// The caption of the restart chip on an ended plain shell. A shell that
+/// never started has no output to carry its error, so the chip says it.
+fn restart_chip_label(status: &TerminalStatus) -> String {
     match status {
-        TerminalStatus::Running => None,
-        TerminalStatus::Exited(status) => Some(status.clone()),
-        TerminalStatus::Failed(error) => Some(format!("failed: {error}")),
-        TerminalStatus::Closed => Some("closed".to_owned()),
+        TerminalStatus::Failed(error) => format!("failed: {error} · ↻ Restart"),
+        _ => "↻ Restart".to_owned(),
     }
 }
 

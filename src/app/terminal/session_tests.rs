@@ -439,6 +439,17 @@ fn repeated_close_reaps_child_without_blocking_foreground(cx: &mut TestAppContex
 }
 
 #[gpui::test]
+fn an_ended_shell_ends_its_output_with_a_status_line(cx: &mut TestAppContext) {
+    let session = cx.new(|cx| TerminalSession::new_with_options(shell("exit 2"), cx));
+    wait_for(cx, &session, |session| {
+        matches!(session.status(), TerminalStatus::Exited(_))
+    });
+    session.read_with(cx, |session, _| {
+        assert!(output(session).contains("exited with code 2"));
+    });
+}
+
+#[gpui::test]
 fn an_ended_shell_keeps_its_directory_and_restarts_there(cx: &mut TestAppContext) {
     let temp = tempfile::tempdir().unwrap();
     let nested = temp.path().join("nested");

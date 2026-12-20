@@ -1,7 +1,7 @@
 use crate::app::keys::{Keystroke, Modifiers};
 #[cfg(unix)]
 use crate::test_support::settle;
-use gpui::TestAppContext;
+use gpui::{AppContext, TestAppContext};
 
 use super::terminal_key_bytes;
 
@@ -281,27 +281,68 @@ fn terminal_font_family_follows_the_terminal_scope(cx: &mut TestAppContext) {
 }
 
 #[test]
-fn overlay_label_only_shows_for_non_running_sessions() {
+fn restart_chip_names_a_failed_start() {
     use super::TerminalStatus;
-    use super::terminal_overlay_label;
-    assert_eq!(terminal_overlay_label(&TerminalStatus::Running), None);
+    use super::restart_chip_label;
     assert_eq!(
-        terminal_overlay_label(&TerminalStatus::Closed),
-        Some("closed".to_owned())
+        restart_chip_label(&TerminalStatus::Closed),
+        "↻ Restart".to_owned()
     );
-    assert_eq!(
-        terminal_overlay_label(&TerminalStatus::Exited("exit code 0".into())),
-        Some("exit code 0".to_owned())
-    );
-    assert_eq!(
-        terminal_overlay_label(&TerminalStatus::Exited("terminated by Killed: 9".into())),
-        Some("terminated by Killed: 9".to_owned())
-    );
-    assert!(
-        terminal_overlay_label(&TerminalStatus::Failed("boom".into()))
-            .unwrap()
-            .contains("failed")
-    );
+    assert!(restart_chip_label(&TerminalStatus::Failed("boom".into())).contains("boom"));
+}
+
+#[cfg(unix)]
+fn restart_chip_shown(
+    cx: &mut TestAppContext,
+    session: gpui::Entity<crate::app::terminal::session::TerminalSession>,
+) -> bool {
+    use crate::app::terminal::session::TerminalStatus;
+    let (_view, cx) = cx.add_window_view(|_, cx| super::TerminalView::new(session.clone(), cx));
+    for _ in 0..200 {
+        settle(cx);
+        if cx.read(|cx| matches!(session.read(cx).status(), TerminalStatus::Exited(_))) {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    cx.refresh().unwrap();
+    cx.debug_bounds("restart-chip").is_some()
+}
+
+#[cfg(unix)]
+#[gpui::test]
+fn an_ended_plain_shell_shows_the_restart_chip(cx: &mut TestAppContext) {
+    use crate::app::terminal::session::TerminalSession;
+    use knot_terminal::{PtyOptions, Shell};
+    let session = cx.new(|cx| {
+        TerminalSession::new_with_options(
+            PtyOptions {
+                shell: Some(Shell::new("/bin/sh", vec!["-c".into(), "exit 0".into()])),
+                ..PtyOptions::default()
+            },
+            cx,
+        )
+    });
+    assert!(restart_chip_shown(cx, session));
+}
+
+#[cfg(unix)]
+#[gpui::test]
+fn an_ended_command_terminal_has_no_restart_chip(cx: &mut TestAppContext) {
+    use crate::app::terminal::session::{CommandSpec, TerminalSession};
+    let session = cx.new(|cx| {
+        TerminalSession::new_command(
+            None,
+            CommandSpec {
+                program: "/bin/sh".into(),
+                args: vec!["-c".into(), "exit 0".into()],
+                environment: Vec::new(),
+                name: None,
+            },
+            cx,
+        )
+    });
+    assert!(!restart_chip_shown(cx, session));
 }
 
 #[cfg(unix)]

@@ -143,7 +143,7 @@ fn replay(terminal: &mut Terminal, text: &str) {
     terminal.write(&bytes);
 }
 
-/// A bold green or red line that closes the output of a command, below any
+/// A bold green or red line that closes the output of a program, below any
 /// partial line.
 fn status_line(text: &str, success: bool) -> String {
     let color = if success { 32 } else { 31 };
@@ -367,16 +367,14 @@ impl TerminalSession {
         for event in events {
             match event {
                 PtyEvent::Exited(status) => {
-                    if self.runs_command {
-                        let line = match &status.signal {
-                            Some(signal) => format!("terminated by {signal}"),
-                            None => format!("exited with code {}", status.code),
-                        };
-                        let success = status.signal.is_none() && status.code == 0;
-                        self.with_terminal(|terminal| {
-                            terminal.write(status_line(&line, success).as_bytes());
-                        });
-                    }
+                    let line = match &status.signal {
+                        Some(signal) => format!("terminated by {signal}"),
+                        None => format!("exited with code {}", status.code),
+                    };
+                    let success = status.signal.is_none() && status.code == 0;
+                    self.with_terminal(|terminal| {
+                        terminal.write(status_line(&line, success).as_bytes());
+                    });
                     self.finish_exit(status.to_string());
                 }
                 PtyEvent::Terminal(TerminalEvent::WorkingDirectory(reported)) => {

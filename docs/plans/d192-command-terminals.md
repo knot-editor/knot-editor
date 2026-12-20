@@ -1,6 +1,6 @@
 # D192 — Terminals that run a command
 
-Status: 🚧 in progress (checkpoint 1 done). Source: [roadmap D192](../roadmap.md).
+Status: 🚧 in progress (checkpoint 2 ready for review). Source: [roadmap D192](../roadmap.md).
 Needed by [D125](d125-tasks.md).
 
 ## Outcome
@@ -57,7 +57,7 @@ and run in the login-shell environment. A command terminal has no Restart,
 ends with a status line in its output instead of the overlay, is labelled by
 `name` or the program, and is left out of layouts. See the API in `knot.d.ts`.
 
-### 2. Exit status line and restart chip for plain shells
+### 2. Exit status line and restart chip for plain shells 🚧
 
 Deliverables: every terminal appends the status line when its program ends; an
 ended plain shell shows a small "↻ Restart" chip pinned to the top-right corner
