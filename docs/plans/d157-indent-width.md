@@ -44,34 +44,14 @@ spaces, two levels are one tab.
 
 ## Checkpoints
 
-### 1. Indent size setting and indentation edits 🚧
+### 1. Indent size setting and indentation edits ✅
 
-Deliverables: the new setting type, `editor.indentSize` with its resolution,
-and the indent width flowing into every indentation edit, including mixed
-tabs and spaces.
-
-Validation: settings tests for the new type and `"tabSize"` resolution across
-scopes. `knot-model` indentation tests for indent, outdent, Tab, delete-unit,
-reindent, and Enter with indent 4, tab 8, tabs on. One app test showing a
-document-scoped `indentSize` reaching the editor.
-
-Review gate: in `post-init.js`, set indent 4, tab 8, tabs on for C. Then open
-a C file and check that Tab, Shift-Tab, and Enter inside nested blocks give
-4 spaces, then one tab, then a tab plus 4 spaces.
-
-**Implementation context**: `SettingType` in `crates/knot-model/src/settings.rs`
-(add the variant, `parse`/`name`/`accepts`, the definition next to
-`EDITOR_TAB_SIZE`), the type list in `crates/knot-host/src/js/knot.d.ts` and
-the extension setting-declaration validation. Resolve it in
-`src/app/settings.rs` next to `editor_tab_size`. Then add `indent_size` to
-`EditorSettings` in `crates/knot-model/src/editor.rs`, filled where
-`src/app/editor.rs:1218` fills `tab_size`. `IndentUnit` and its edits live in
-`crates/knot-model/src/indentation.rs`; its callers are in
-`crates/knot-model/src/editor/indentation.rs`, and `indent_unit()` is in
-`editor/rows.rs`. Update the indentation section of `docs/decisions/editing.md`.
-
-**Model:** Opus. The mixed tab/space rebuilding touches every indentation edit
-and has subtle column cases.
+Done: `editor.indentSize` (type `integerOrString`) and mixed tab/space
+indentation, approved in the app with GNU-style C settings. See
+[indentation decisions](../decisions/editing.md#indentation) and
+[settings](../settings.md#editor). The testing host's native definitions
+(`scripts/extensions/testing/host.ts`) don't list `editor.indentSize` yet;
+add it when checkpoint 3's package tests need it.
 
 ### 2. Detection, conversion, and the API
 
