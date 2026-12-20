@@ -1,6 +1,6 @@
 # D192 — Terminals that run a command
 
-Status: 🚧 approved, not started. Source: [roadmap D192](../roadmap.md).
+Status: 🚧 in progress (checkpoint 1 done). Source: [roadmap D192](../roadmap.md).
 Needed by [D125](d125-tasks.md).
 
 ## Outcome
@@ -50,29 +50,12 @@ a shell-line option, and an opener-chosen icon.
 
 ## Checkpoints
 
-### 1. Run a command in a terminal 🚧
+### 1. Run a command in a terminal ✅
 
-Deliverables: `command`, `args`, `env` and `name` on `terminals.open`, gated
-by `process`; command sessions run in the login-shell environment; no Restart
-for them; the explicit name wins over the title; layouts drop them; `knot.d.ts`
-docs including the shell-line example.
-Validation: session tests for the command spec, the missing Restart and the
-label precedence; product tests for open with a command, the entitlement
-refusal, a missing program shown as failed, and the layout capture that
-leaves them out.
-Review gate: `just check`; Try: commands in post-init.js that open
-`ls -la` and a `sh -c` line with a name; check the label, the exit overlay
-with no Restart, and that a restart of Knot doesn't restore them.
-**Implementation context:** `PtyOptions.shell` in
-`crates/knot-terminal/src/pty.rs` already runs any program. Add the command
-spec to `TerminalSession` (`src/app/terminal/session.rs`; `name_explicit`
-holds the label rule) and thread it through `open_terminal`
-(`src/app/extensions/host/handlers.rs`, `src/app/product/operations.rs`) to
-`new_terminal_in_pane`. Mirror the entitlement check and environment merge of
-`src/app/extensions/host/handlers/process.rs`. The Restart button is in
-`src/app/terminal/view.rs` and `terminal.restart` is `claim_terminal`
-there. The layout capture is in `src/app/window_layout.rs` (`LayoutTab::Terminal`).
-**Model:** Sonnet.
+`terminals.open` takes `command`, `args`, `env` and `name`, gated by `process`
+and run in the login-shell environment. A command terminal has no Restart,
+ends with a status line in its output instead of the overlay, is labelled by
+`name` or the program, and is left out of layouts. See the API in `knot.d.ts`.
 
 ### 2. Exit status line and restart chip for plain shells
 
