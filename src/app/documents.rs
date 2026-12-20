@@ -298,7 +298,7 @@ fn detect_indentation_on_load(model: &Entity<Buffer>, path: String, cx: &mut App
 }
 
 /// Record the indentation a stamped buffer's text shows as its document's own
-/// `editor.insertSpaces` and `editor.tabSize`, each only when the text makes it
+/// `editor.insertSpaces` and `editor.indentSize`, each only when the text makes it
 /// clear.
 pub(crate) fn detect_indentation(model: &Entity<Buffer>, cx: &mut App) {
     let model = model.read(cx);
@@ -314,7 +314,7 @@ pub(crate) fn detect_indentation(model: &Entity<Buffer>, cx: &mut App) {
         );
     }
     if let Some(width) = detected.width {
-        super::settings::set_document_tab_size(document, width, cx);
+        super::settings::set_document_indent_size(document, width, cx);
     }
 }
 
@@ -339,7 +339,7 @@ mod tests {
         })
     }
 
-    fn resolved_tab_size(model: &Entity<Buffer>, cx: &mut TestAppContext) -> usize {
+    fn resolved_indent_size(model: &Entity<Buffer>, cx: &mut TestAppContext) -> usize {
         cx.read(|cx| {
             let buffer = model.read(cx);
             let scope = SettingsScope {
@@ -348,7 +348,7 @@ mod tests {
                 document: buffer.document().map(|id| id.to_string()),
                 path: None,
             };
-            crate::app::settings::editor_tab_size(&scope, cx)
+            crate::app::settings::editor_indent_size(&scope, cx)
         })
     }
 
@@ -369,7 +369,7 @@ mod tests {
     fn load_detects_indentation_by_default(cx: &mut TestAppContext) {
         let model = loaded_two_space_document(cx);
         cx.update(|cx| detect_indentation_on_load(&model, "/test.txt".into(), cx));
-        assert_eq!(resolved_tab_size(&model, cx), 2);
+        assert_eq!(resolved_indent_size(&model, cx), 2);
     }
 
     #[gpui::test]
@@ -377,9 +377,9 @@ mod tests {
         let model = loaded_two_space_document(cx);
         turn_detection_off(SettingsScope::default(), cx);
         cx.update(|cx| detect_indentation_on_load(&model, "/test.txt".into(), cx));
-        assert_eq!(resolved_tab_size(&model, cx), 4);
+        assert_eq!(resolved_indent_size(&model, cx), 4);
         cx.update(|cx| detect_indentation(&model, cx));
-        assert_eq!(resolved_tab_size(&model, cx), 2);
+        assert_eq!(resolved_indent_size(&model, cx), 2);
     }
 
     #[gpui::test]
@@ -395,7 +395,7 @@ mod tests {
             cx,
         );
         cx.update(|cx| detect_indentation_on_load(&model, "/test.txt".into(), cx));
-        assert_eq!(resolved_tab_size(&model, cx), 4);
+        assert_eq!(resolved_indent_size(&model, cx), 4);
     }
 
     fn version(value: u8) -> ResourceVersion {

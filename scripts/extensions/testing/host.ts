@@ -228,6 +228,7 @@ function emptyState() {
     settingDefinitions: new Map<string, Knot.SettingDefinition>([
       ["font.size", { key: "font.size", type: "number", default: 14, description: "Text size in pixels" }],
       ["editor.tabSize", { key: "editor.tabSize", type: "integer", default: 4, description: "Columns per tab stop in editor views" }],
+      ["editor.indentSize", { key: "editor.indentSize", type: "integerOrString", default: "tabSize", description: "Columns per indentation level, or \"tabSize\" to follow editor.tabSize" }],
       ["editor.insertSpaces", { key: "editor.insertSpaces", type: "boolean", default: true, description: "Indent with spaces rather than tabs; a document whose text shows a clear style gets its own value" }],
       ["editor.autoClosingBrackets", { key: "editor.autoClosingBrackets", type: "boolean", default: true, description: "Insert the closer of a typed bracket or quote where the language allows, and step over or delete it with the opener" }],
       ["editor.autoSurround", { key: "editor.autoSurround", type: "boolean", default: true, description: "Wrap the selection when typing an opening bracket or quote over it" }],
@@ -1011,6 +1012,11 @@ function createBuffer(document: FakeDocument): Knot.Buffer {
   return fake as unknown as Knot.Buffer;
 }
 
+function indentSize(context: ReturnType<typeof settingScope>): number {
+  const size = resolveSetting("editor.indentSize", context);
+  return typeof size === "number" ? size : (resolveSetting("editor.tabSize", context) as number);
+}
+
 function documentInfo(document: FakeDocument): Knot.DocumentInfo {
   const { text: _text, ...info } = document;
   const context = settingScope({ language: document.language, view: "editor", document: document.id });
@@ -1019,7 +1025,8 @@ function documentInfo(document: FakeDocument): Knot.DocumentInfo {
     buffer: buffer(document),
     indentation: {
       style: resolveSetting("editor.insertSpaces", context) === false ? "tabs" : "spaces",
-      size: resolveSetting("editor.tabSize", context) as number,
+      indentSize: indentSize(context),
+      tabSize: resolveSetting("editor.tabSize", context) as number,
     },
   };
 }

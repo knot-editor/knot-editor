@@ -55,13 +55,13 @@ test("observers see writes and resets of their key in any scope", async () => {
 
 test("a document value beats language values and shows in the document's indentation", async () => {
   const id = host.addDocument({ language: "rust" });
-  assert.deepEqual((await documents.get(id))?.indentation, { style: "spaces", size: 4 });
+  assert.deepEqual((await documents.get(id))?.indentation, { style: "spaces", indentSize: 4, tabSize: 4 });
   await settings.set("editor.tabSize", 2, { language: "rust" });
   await settings.set("editor.insertSpaces", false, { document: id });
   await settings.set("editor.tabSize", 8, { document: id });
-  assert.deepEqual((await documents.get(id))?.indentation, { style: "tabs", size: 8 });
+  assert.deepEqual((await documents.get(id))?.indentation, { style: "tabs", indentSize: 8, tabSize: 8 });
   assert.equal(await settings.get("editor.tabSize", { language: "rust" }), 2);
   assert.equal(await settings.get("editor.tabSize", { document: id }), 8);
   await settings.reset("editor.tabSize", { document: id });
-  assert.equal((await documents.get(id))?.indentation.size, 2);
+  assert.equal((await documents.get(id))?.indentation.indentSize, 2);
 });

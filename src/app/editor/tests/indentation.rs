@@ -112,7 +112,7 @@ fn indent_size_follows_the_tab_size_of_the_same_scope_unless_set(cx: &mut TestAp
 }
 
 #[gpui::test]
-fn detected_width_becomes_the_documents_tab_size(cx: &mut TestAppContext) {
+fn detected_width_becomes_the_documents_indent_size(cx: &mut TestAppContext) {
     cx.update(|cx| cx.set_global(ApplicationSettings::default()));
     let default = 4;
     let two = document_editor("a:\n  b:\n    c: 1\n  d: 2\n", cx);
@@ -121,22 +121,41 @@ fn detected_width_becomes_the_documents_tab_size(cx: &mut TestAppContext) {
         let model = cx.read(|cx| editor.read(cx).model().clone());
         cx.update(|cx| crate::app::documents::detect_indentation(&model, cx));
     }
-    assert_eq!(tab_size(&two, cx), 2);
-    assert_eq!(tab_size(&tabs, cx), default);
+    assert_eq!(indent_size(&two, cx), 2);
+    assert_eq!(tab_size(&two, cx), default);
+    assert_eq!(indent_size(&tabs, cx), default);
 
     // Re-detecting restores the width after a user write, and drops it once
     // the text no longer shows one.
     let document = cx.read(|cx| two.read(cx).model().read(cx).document().unwrap());
-    cx.update(|cx| settings::set_document_tab_size(document, 8, cx));
-    assert_eq!(tab_size(&two, cx), 8);
+    cx.update(|cx| settings::set_document_indent_size(document, 8, cx));
+    assert_eq!(indent_size(&two, cx), 8);
     assert!(run(&two, "editor.detect-indentation", cx));
-    assert_eq!(tab_size(&two, cx), 2);
+    assert_eq!(indent_size(&two, cx), 2);
     two.update(cx, |editor, cx| {
         editor.set_selection(0, editor.text(cx).len(), Reveal::Nearest, cx);
         editor.type_text(None, "x", cx);
     });
     assert!(run(&two, "editor.detect-indentation", cx));
-    assert_eq!(tab_size(&two, cx), default);
+    assert_eq!(indent_size(&two, cx), default);
+}
+
+#[gpui::test]
+fn converting_indentation_respects_differing_widths(cx: &mut TestAppContext) {
+    cx.update(|cx| cx.set_global(ApplicationSettings::default()));
+    let editor = document_editor("a\n    b\n\t\tc\n\t    d", cx);
+    let document = cx.read(|cx| editor.read(cx).model().read(cx).document().unwrap());
+    cx.update(|cx| {
+        settings::set_document_indent_size(document, 4, cx);
+        settings::set_document_tab_size(document, 8, cx);
+    });
+    assert!(run(&editor, "editor.convert-indentation-to-tabs", cx));
+    assert_eq!(text(&editor, cx), "a\n    b\n\t\tc\n\t    d");
+    assert!(run(&editor, "editor.convert-indentation-to-spaces", cx));
+    assert_eq!(
+        text(&editor, cx),
+        format!("a\n    b\n{}c\n{}d", " ".repeat(16), " ".repeat(12))
+    );
 }
 
 #[gpui::test]

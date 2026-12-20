@@ -1186,7 +1186,10 @@ pub enum IndentationStyle {
 #[serde(rename_all = "camelCase")]
 pub struct IndentationInfo {
     pub style: IndentationStyle,
-    pub size: usize,
+    /// Columns per indentation level.
+    pub indent_size: usize,
+    /// Columns a tab displays.
+    pub tab_size: usize,
 }
 
 /// A palette-visible command as extensions list it.

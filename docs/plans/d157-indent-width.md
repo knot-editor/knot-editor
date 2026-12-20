@@ -53,7 +53,7 @@ indentation, approved in the app with GNU-style C settings. See
 (`scripts/extensions/testing/host.ts`) don't list `editor.indentSize` yet;
 add it when checkpoint 3's package tests need it.
 
-### 2. Detection, conversion, and the API
+### 2. Detection, conversion, and the API 🚧
 
 Deliverables: detection writes `editor.indentSize`, and resetting a document's
 indentation resets both settings. The conversion commands handle differing

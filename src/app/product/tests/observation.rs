@@ -1446,7 +1446,8 @@ await commands.register("indentation.write", async () => {
         last.indentation,
         IndentationInfo {
             style: IndentationStyle::Tabs,
-            size: 8
+            indent_size: 8,
+            tab_size: 8
         }
     );
 

@@ -183,7 +183,8 @@ mod tests {
             language: "plaintext".into(),
             indentation: IndentationInfo {
                 style: IndentationStyle::Spaces,
-                size: 4,
+                indent_size: 4,
+                tab_size: 4,
             },
         }
     }

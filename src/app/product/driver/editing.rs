@@ -83,7 +83,7 @@ pub fn run(
     cx.update(|cx| {
         crate::app::documents::detect_indentation(&model, cx);
         if let Some(document) = model.read(cx).document() {
-            crate::app::settings::reset_document_tab_size(document, cx);
+            crate::app::settings::reset_document_sizes(document, cx);
         }
     });
     cx.update(|cx| crate::app::languages::set_language(&model, language.into(), cx));

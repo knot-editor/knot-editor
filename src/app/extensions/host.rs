@@ -5022,7 +5022,8 @@ fn application_document_info(
             } else {
                 IndentationStyle::Tabs
             },
-            size: crate::app::settings::editor_tab_size(&scope, cx),
+            indent_size: crate::app::settings::editor_indent_size(&scope, cx),
+            tab_size: crate::app::settings::editor_tab_size(&scope, cx),
         },
     }
 }

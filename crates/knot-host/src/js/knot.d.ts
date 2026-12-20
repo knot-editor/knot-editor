@@ -137,9 +137,10 @@ declare module "knot" {
      * kept explicit ID reappears once something registers it. Changes
      * publish documentChanged. */
     readonly language: string;
-    /** The indentation `editor.insertSpaces` and `editor.tabSize` resolve to
-     * for this document. Writes to either publish documentChanged. */
-    readonly indentation: { readonly style: "spaces" | "tabs"; readonly size: number };
+    /** The indentation `editor.insertSpaces`, `editor.indentSize`, and
+     * `editor.tabSize` resolve to for this document. Writes to any publish
+     * documentChanged. */
+    readonly indentation: { readonly style: "spaces" | "tabs"; readonly indentSize: number; readonly tabSize: number };
   }
   export interface PresentationInfo {
     readonly target: ViewTarget;
