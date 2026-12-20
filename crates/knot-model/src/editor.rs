@@ -80,6 +80,8 @@ use crate::{
 pub struct EditorSettings {
     /// Columns per tab stop.
     pub tab_size: usize,
+    /// Columns per indentation level.
+    pub indent_size: usize,
     /// Whether indentation inserts spaces rather than tabs.
     pub insert_spaces: bool,
     /// Whether typing an opener inserts its closer.
@@ -117,6 +119,7 @@ impl Default for EditorSettings {
     fn default() -> Self {
         Self {
             tab_size: 4,
+            indent_size: 4,
             insert_spaces: true,
             auto_closing_brackets: true,
             auto_surround: true,

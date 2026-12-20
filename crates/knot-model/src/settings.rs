@@ -36,6 +36,8 @@ pub const FONT_LIGATURES: &str = "font.ligatures";
 pub const FONT_FEATURES: &str = "font.features";
 /// Columns per tab stop in editor views.
 pub const EDITOR_TAB_SIZE: &str = "editor.tabSize";
+/// Columns per indentation level, or `"tabSize"` to follow `editor.tabSize`.
+pub const EDITOR_INDENT_SIZE: &str = "editor.indentSize";
 /// Whether indenting inserts spaces rather than a tab, unless the document's
 /// own indentation shows otherwise.
 pub const EDITOR_INSERT_SPACES: &str = "editor.insertSpaces";
@@ -156,6 +158,8 @@ pub enum SettingType {
     Strings,
     /// A list of integers.
     Integers,
+    /// An integer or a string, such as a size or a name standing for one.
+    IntegerOrString,
 }
 
 impl SettingType {
@@ -167,6 +171,7 @@ impl SettingType {
             "string" => Self::String,
             "strings" => Self::Strings,
             "integers" => Self::Integers,
+            "integerOrString" => Self::IntegerOrString,
             _ => return None,
         })
     }
@@ -179,6 +184,7 @@ impl SettingType {
             Self::String => "string",
             Self::Strings => "strings",
             Self::Integers => "integers",
+            Self::IntegerOrString => "integerOrString",
         }
     }
 
@@ -194,6 +200,7 @@ impl SettingType {
             Self::Integers => value
                 .as_array()
                 .is_some_and(|items| items.iter().all(Value::is_i64)),
+            Self::IntegerOrString => value.is_i64() || value.is_string(),
         }
     }
 }
@@ -405,7 +412,13 @@ fn native_definitions() -> Vec<SettingDefinition> {
             key: EDITOR_TAB_SIZE.into(),
             value_type: SettingType::Integer,
             default: 4.into(),
-            description: "Columns per tab stop in editor views and per level of space indentation; a document whose text shows a clear width gets its own value".into(),
+            description: "Columns per tab stop in editor views; a document whose text shows a clear width gets its own value".into(),
+        },
+        SettingDefinition {
+            key: EDITOR_INDENT_SIZE.into(),
+            value_type: SettingType::IntegerOrString,
+            default: "tabSize".into(),
+            description: "Columns per indentation level, or \"tabSize\" to follow editor.tabSize; with tabs, a level narrower than a tab stop indents with spaces".into(),
         },
         SettingDefinition {
             key: EDITOR_INSERT_SPACES.into(),

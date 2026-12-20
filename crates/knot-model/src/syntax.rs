@@ -519,16 +519,18 @@ impl SyntaxState {
     }
 
     /// How `row` of `text` indents, from the indent query of the deepest
-    /// layer at its first non-blank byte, with `size` columns per level and
-    /// per tab stop. `None` when that layer's language has no indent query.
+    /// layer at its first non-blank byte, with `indent` columns per level and
+    /// `tab` per tab stop. `None` when that layer's language has no indent
+    /// query.
     pub fn line_indent(
         &self,
         text: &TextSnapshot,
         lines: &dyn indent::LineSource,
         row: usize,
-        size: usize,
+        indent: usize,
+        tab: usize,
     ) -> Option<indent::LineIndent> {
-        self.indent_row(text, &indent::Lines::new(lines, size), row)
+        self.indent_row(text, &indent::Lines::new(lines, indent, tab), row)
     }
 
     /// Whether typing up to byte `caret` of `row` completed a closing or
@@ -551,11 +553,18 @@ impl SyntaxState {
         else {
             return false;
         };
-        indent::closes(tree, query, text, &indent::Lines::new(lines, 1), row, caret)
+        indent::closes(
+            tree,
+            query,
+            text,
+            &indent::Lines::new(lines, 1, 1),
+            row,
+            caret,
+        )
     }
 
     /// The rows of `rows` whose indentation changes, with their new columns
-    /// at `size` columns per level and per tab stop. Each row is indented as
+    /// at `indent` columns per level and `tab` per tab stop. Each row is indented as
     /// though the rows before it already were; a row whose layer has no
     /// indent query, or that holds only whitespace among several rows, is
     /// left as it is.
@@ -564,9 +573,10 @@ impl SyntaxState {
         text: &TextSnapshot,
         lines: &dyn indent::LineSource,
         rows: Range<usize>,
-        size: usize,
+        indent: usize,
+        tab: usize,
     ) -> Vec<(usize, usize)> {
-        let mut indented = indent::Lines::new(lines, size);
+        let mut indented = indent::Lines::new(lines, indent, tab);
         indent::reindent(&mut indented, rows, |lines, row| {
             self.indent_row(text, lines, row)
         })

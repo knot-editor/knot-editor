@@ -60,6 +60,7 @@ numeric ranges such as `{1..3}` are ignored, the last with a notice.
 | Key | Type | Default | Scope | Owner | Description |
 | --- | --- | --- | --- | --- | --- |
 | `editor.tabSize` | integer | `4` | Any (document scope used by the status bar tab-size picker); clamped to 1-32 | native | Columns per tab stop in editor views. |
+| `editor.indentSize` | integer or string | `"tabSize"` | Any; clamped to 1-32 | native | Columns per indentation level; `"tabSize"` (or any other text) follows `editor.tabSize` in the same scope. With tabs, a level narrower than a tab stop indents with spaces. |
 | `editor.insertSpaces` | boolean | `true` | Any; a document whose text shows a clear indentation style gets its own document-scoped value | native | Indent with spaces rather than tabs. |
 | `editor.detectIndentation` | boolean | `true` | Any (resolved in the document's scope, language included) | native | Detect a document's indentation style and width from its text when it opens; the explicit command ignores it. |
 | `editor.autoClosingBrackets` | boolean | `true` | Any | native | Insert the closer of a typed bracket or quote where the language allows, and step over or delete it with the opener. |

@@ -113,6 +113,32 @@ fn a_rulers_setting_accepts_only_a_list_of_integers() {
 }
 
 #[test]
+fn an_indent_size_accepts_an_integer_or_text() {
+    let mut store = SettingsStore::default();
+    assert_eq!(
+        store.get(EDITOR_INDENT_SIZE, &SettingsScope::default()),
+        Some(&json!("tabSize"))
+    );
+    for valid in [json!(2), json!("tabSize")] {
+        store
+            .set(EDITOR_INDENT_SIZE, valid, SettingsScope::default())
+            .unwrap();
+    }
+    for invalid in [json!(2.5), json!(true), json!([2])] {
+        assert_eq!(
+            store.set(EDITOR_INDENT_SIZE, invalid, SettingsScope::default()),
+            Err(SettingsError::TypeMismatch {
+                expected: SettingType::IntegerOrString
+            })
+        );
+    }
+    assert_eq!(
+        SettingType::parse("integerOrString"),
+        Some(SettingType::IntegerOrString)
+    );
+}
+
+#[test]
 fn find_skips_the_default_and_reports_undefined_keys() {
     let mut store = store_with_integer();
     assert_eq!(store.find(KEY, &rust_editor()), None);

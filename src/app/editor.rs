@@ -1216,6 +1216,7 @@ fn editor_settings(kind: &str, model: &BufferModel, cx: &App) -> EditorSettings 
     let scope = settings_scope(kind, model, cx);
     EditorSettings {
         tab_size: settings::editor_tab_size(&scope, cx),
+        indent_size: settings::editor_indent_size(&scope, cx),
         insert_spaces: settings::editor_insert_spaces(&scope, cx),
         auto_closing_brackets: settings::editor_auto_closing_brackets(&scope, cx),
         auto_surround: settings::editor_auto_surround(&scope, cx),

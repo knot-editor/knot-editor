@@ -499,11 +499,16 @@ declare module "knot" {
      * "-calt" off, and "cv05=2" sets a value. Malformed entries are ignored.
      * Native default empty. */
     "font.features": readonly string[];
-    /** Columns per tab stop in editor views, and per indentation level when
-     * indenting with spaces. A document whose spaces show a clear width when
-     * it opens follows that instead. Native default 4; editors use at least 1
-     * and at most 32. */
+    /** Columns per tab stop in editor views. A document whose spaces show a
+     * clear width when it opens follows that instead. Native default 4;
+     * editors use at least 1 and at most 32. */
     "editor.tabSize": number;
+    /** Columns per indentation level, or "tabSize" to follow `editor.tabSize`
+     * in the same context. When indenting with tabs, leading whitespace is a
+     * tab per full tab stop and then spaces, so a level narrower than a tab
+     * stop indents with spaces. Native default "tabSize"; editors use at
+     * least 1 and at most 32. */
+    "editor.indentSize": number | "tabSize";
     /** Whether indenting inserts spaces rather than a tab. A document whose
      * own indentation is detected from its text when it opens follows that
      * instead. Native default true. */
@@ -687,8 +692,16 @@ declare module "knot" {
   }
   export type SettingKey = keyof Settings & string;
   /** "integer" accepts safe integers; "number" accepts any finite number;
-   * "strings" accepts an array of strings and "integers" an array of integers. */
-  export type SettingType = "boolean" | "integer" | "number" | "string" | "strings" | "integers";
+   * "strings" accepts an array of strings and "integers" an array of integers;
+   * "integerOrString" accepts a safe integer or a string. */
+  export type SettingType =
+    | "boolean"
+    | "integer"
+    | "number"
+    | "string"
+    | "strings"
+    | "integers"
+    | "integerOrString";
   export interface SettingDefinition<K extends SettingKey = SettingKey> {
     /** Flat dotted name saying what the key sets, such as "lsp.timeout.launch". */
     readonly key: K;

@@ -200,6 +200,16 @@ pub(crate) fn editor_tab_size(context: &SettingsScope, cx: &App) -> usize {
         .clamp(1, 32) as usize
 }
 
+/// The columns per indentation level of an editor in `context`: its
+/// `editor.indentSize`, or its tab size when that is `"tabSize"` or any other
+/// text.
+pub(crate) fn editor_indent_size(context: &SettingsScope, cx: &App) -> usize {
+    resolve(EDITOR_INDENT_SIZE, context, cx, Value::as_i64).map_or_else(
+        || editor_tab_size(context, cx),
+        |size| size.clamp(1, 32) as usize,
+    )
+}
+
 /// Whether an editor in `context` indents with spaces by default.
 pub(crate) fn editor_insert_spaces(context: &SettingsScope, cx: &App) -> bool {
     resolve(EDITOR_INSERT_SPACES, context, cx, Value::as_bool)

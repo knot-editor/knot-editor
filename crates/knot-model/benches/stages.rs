@@ -114,7 +114,7 @@ fn syntax(c: &mut Criterion) {
     let buffer = rust_buffer();
     let window = buffer.line_range(25_000).start..buffer.line_range(25_060).start;
     group.bench_function("indent_line", |bencher| {
-        bencher.iter(|| black_box(buffer.line_indent(black_box(25_001), 4)));
+        bencher.iter(|| black_box(buffer.line_indent(black_box(25_001), 4, 4)));
     });
     group.bench_function("highlights_visible_window", |bencher| {
         bencher.iter(|| black_box(buffer.syntax_highlights(window.clone())));

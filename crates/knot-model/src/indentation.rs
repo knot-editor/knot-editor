@@ -83,12 +83,17 @@ pub fn leading_whitespace(line: &str) -> &str {
     &line[..line.len() - line.trim_start_matches([' ', '\t']).len()]
 }
 
-/// One level of indentation: a tab, or `size` columns of spaces.
+/// One level of indentation and how leading whitespace spells it.
+///
+/// With tabs, leading whitespace is a tab per full tab stop and then spaces,
+/// so one level can be spaces when it is narrower than a tab stop.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct IndentUnit {
     pub tabs: bool,
+    /// Columns per indentation level.
+    pub indent: usize,
     /// Columns per tab stop.
-    pub size: usize,
+    pub tab: usize,
 }
 
 impl IndentUnit {
@@ -97,65 +102,103 @@ impl IndentUnit {
     pub fn width(&self, text: &str) -> usize {
         text.chars().fold(0, |width, character| {
             if character == '\t' {
-                width + self.size - width % self.size
+                width + self.tab - width % self.tab
             } else {
                 width + 1
             }
         })
     }
 
-    /// What Tab inserts after `before`, the line's text before the caret: a
-    /// tab, or spaces to the next tab stop.
-    pub fn insertion(&self, before: &str) -> String {
-        if self.tabs {
-            "\t".into()
-        } else {
-            " ".repeat(self.size - self.width(before) % self.size)
+    /// What Tab does after `before`, the line's text before the caret: the
+    /// bytes at the end of `before` it replaces and the text that reaches the
+    /// next indentation stop. Within leading whitespace that indents with
+    /// tabs, it respells the whole whitespace, so spaces join into tabs.
+    pub fn insertion(&self, before: &str) -> (usize, String) {
+        let column = self.width(before);
+        let target = column + self.indent - column % self.indent;
+        if self.tabs && leading_whitespace(before) == before {
+            return (before.len(), self.whitespace(target));
         }
+        (0, self.fill(column, target))
     }
 
     /// Leading whitespace spanning `columns`: as many tabs as fit and then
     /// spaces, or only spaces.
     pub fn whitespace(&self, columns: usize) -> String {
-        if self.tabs {
-            "\t".repeat(columns / self.size) + &" ".repeat(columns % self.size)
-        } else {
-            " ".repeat(columns)
-        }
+        self.fill(0, columns)
     }
 
-    /// The column and text that indent `line` by one level. Spaces go after
-    /// the existing indentation and round it up to the next tab stop.
-    pub fn indent(&self, line: &str) -> (usize, String) {
-        if self.tabs {
-            return (0, "\t".into());
+    /// Whitespace from column `from` to column `to`: with tabs, a tab for
+    /// each tab stop it passes and spaces for the rest.
+    fn fill(&self, from: usize, to: usize) -> String {
+        if !self.tabs {
+            return " ".repeat(to - from);
         }
+        let mut text = String::new();
+        let mut column = from;
+        while column + self.tab - column % self.tab <= to {
+            text.push('\t');
+            column += self.tab - column % self.tab;
+        }
+        text + &" ".repeat(to - column)
+    }
+
+    /// The edit that indents `line` by one level: the range of `line` it
+    /// replaces and its text. Spaces go after the existing indentation and
+    /// round it up to the next indentation stop; with tabs, the leading
+    /// whitespace is respelled one level wider.
+    pub fn indent(&self, line: &str) -> (Range<usize>, String) {
         let leading = leading_whitespace(line);
-        (leading.len(), self.insertion(leading))
+        if self.tabs {
+            return (
+                0..leading.len(),
+                self.whitespace(self.width(leading) + self.indent),
+            );
+        }
+        let (_, text) = self.insertion(leading);
+        (leading.len()..leading.len(), text)
     }
 
-    /// The range that outdents `line` by one level: a leading tab, or leading
-    /// spaces back to the previous tab stop. Empty when `line` is not
-    /// indented. Either character outdents in either style.
-    pub fn outdent(&self, line: &str) -> Range<usize> {
-        if line.starts_with('\t') {
-            return 0..1;
+    /// The edit that outdents `line` by one level, as for [`Self::indent`]:
+    /// it deletes spaces back to the previous indentation stop. With spaces,
+    /// a leading tab is deleted instead; with tabs, leading whitespace whose
+    /// spaces don't reach that stop is respelled at it. `None` when `line` is
+    /// not indented.
+    pub fn outdent(&self, line: &str) -> Option<(Range<usize>, String)> {
+        let leading = leading_whitespace(line);
+        if leading.is_empty() {
+            return None;
         }
-        0..self.spaces_to_previous_stop(line.len() - line.trim_start_matches(' ').len())
+        if !self.tabs && line.starts_with('\t') {
+            return Some((0..1, String::new()));
+        }
+        let columns = self.width(leading);
+        let spaces = leading.len() - leading.trim_end_matches(' ').len();
+        let step = self.spaces_to_previous_stop(columns, columns);
+        if spaces >= step || !self.tabs {
+            let end = leading.len();
+            return Some((end - step.min(spaces)..end, String::new()));
+        }
+        Some((0..leading.len(), self.whitespace(columns - step)))
     }
 
     /// How many bytes Backspace deletes after `before`, the line's text before
-    /// the caret, when that text is only spaces: back to the previous tab stop.
+    /// the caret, when that text is only whitespace ending in spaces: the
+    /// spaces back to the previous indentation stop.
     pub fn backspace(&self, before: &str) -> Option<usize> {
-        (!before.is_empty() && before.bytes().all(|byte| byte == b' '))
-            .then(|| self.spaces_to_previous_stop(before.len()))
+        let spaces = before.len() - before.trim_end_matches(' ').len();
+        (spaces > 0 && leading_whitespace(before) == before)
+            .then(|| self.spaces_to_previous_stop(self.width(before), spaces))
     }
 
-    fn spaces_to_previous_stop(&self, spaces: usize) -> usize {
-        match spaces % self.size {
-            0 => spaces.min(self.size),
+    /// How many of the `spaces` that end a whitespace spanning `columns` lie
+    /// past the previous indentation stop.
+    fn spaces_to_previous_stop(&self, columns: usize, spaces: usize) -> usize {
+        match columns % self.indent {
+            0 => self.indent,
             partial => partial,
         }
+        .min(spaces)
     }
 }
 
@@ -211,34 +254,37 @@ mod tests {
         assert_eq!(style(aligned), Some(IndentStyle::Tabs));
     }
 
+    fn unit(tabs: bool, indent: usize, tab: usize) -> IndentUnit {
+        IndentUnit { tabs, indent, tab }
+    }
+
     #[test]
-    fn indents_outdents_and_deletes_by_tab_stops() {
-        let spaces = IndentUnit {
-            tabs: false,
-            size: 4,
-        };
-        let tabs = IndentUnit {
-            tabs: true,
-            size: 4,
-        };
+    fn indents_outdents_and_deletes_by_stops() {
+        let spaces = unit(false, 4, 4);
+        let tabs = unit(true, 4, 4);
 
-        assert_eq!(spaces.insertion(""), "    ");
-        assert_eq!(spaces.insertion("ab"), "  ");
-        assert_eq!(spaces.insertion("\tx"), "   ");
-        assert_eq!(tabs.insertion("ab"), "\t");
+        assert_eq!(spaces.insertion(""), (0, "    ".into()));
+        assert_eq!(spaces.insertion("ab"), (0, "  ".into()));
+        assert_eq!(spaces.insertion("\tx"), (0, "   ".into()));
+        assert_eq!(tabs.insertion("ab"), (0, "\t".into()));
+        assert_eq!(tabs.insertion("  "), (2, "\t".into()));
 
-        assert_eq!(spaces.indent("foo"), (0, "    ".into()));
-        assert_eq!(spaces.indent("  foo"), (2, "  ".into()));
-        assert_eq!(spaces.indent("\tfoo"), (1, "    ".into()));
-        assert_eq!(tabs.indent("    foo"), (0, "\t".into()));
+        assert_eq!(spaces.indent("foo"), (0..0, "    ".into()));
+        assert_eq!(spaces.indent("  foo"), (2..2, "  ".into()));
+        assert_eq!(spaces.indent("\tfoo"), (1..1, "    ".into()));
+        assert_eq!(tabs.indent("foo"), (0..0, "\t".into()));
+        assert_eq!(tabs.indent("\t  foo"), (0..3, "\t\t  ".into()));
+        assert_eq!(tabs.indent("    foo"), (0..4, "\t\t".into()));
 
-        for unit in [spaces, tabs] {
-            assert_eq!(unit.outdent("\t\tfoo"), 0..1);
-            assert_eq!(unit.outdent("        foo"), 0..4);
-            assert_eq!(unit.outdent("      foo"), 0..2);
-            assert_eq!(unit.outdent("  foo"), 0..2);
-            assert_eq!(unit.outdent("foo"), 0..0);
-        }
+        assert_eq!(spaces.outdent("\t\tfoo"), Some((0..1, String::new())));
+        assert_eq!(spaces.outdent("        foo"), Some((4..8, String::new())));
+        assert_eq!(spaces.outdent("      foo"), Some((4..6, String::new())));
+        assert_eq!(spaces.outdent("  foo"), Some((0..2, String::new())));
+        assert_eq!(spaces.outdent("foo"), None);
+        assert_eq!(tabs.outdent("\t\tfoo"), Some((0..2, "\t".into())));
+        assert_eq!(tabs.outdent("  foo"), Some((0..2, String::new())));
+        assert_eq!(tabs.outdent("      foo"), Some((4..6, String::new())));
+        assert_eq!(tabs.outdent("foo"), None);
 
         assert_eq!(spaces.backspace("        "), Some(4));
         assert_eq!(spaces.backspace("      "), Some(2));
@@ -246,5 +292,36 @@ mod tests {
         assert_eq!(spaces.backspace("  a "), None);
         assert_eq!(spaces.backspace("\t"), None);
         assert_eq!(spaces.backspace(""), None);
+    }
+
+    #[test]
+    fn mixes_tabs_and_spaces_when_a_level_is_narrower_than_a_tab() {
+        let gnu = unit(true, 4, 8);
+
+        assert_eq!(gnu.whitespace(4), "    ");
+        assert_eq!(gnu.whitespace(8), "\t");
+        assert_eq!(gnu.whitespace(12), "\t    ");
+
+        assert_eq!(gnu.insertion(""), (0, "    ".into()));
+        assert_eq!(gnu.insertion("    "), (4, "\t".into()));
+        assert_eq!(gnu.insertion("\t"), (1, "\t    ".into()));
+        assert_eq!(gnu.insertion("abc"), (0, " ".into()));
+        assert_eq!(gnu.insertion("x = 1;"), (0, "\t".into()));
+
+        assert_eq!(gnu.indent("foo"), (0..0, "    ".into()));
+        assert_eq!(gnu.indent("    foo"), (0..4, "\t".into()));
+        assert_eq!(gnu.indent("\tfoo"), (0..1, "\t    ".into()));
+
+        assert_eq!(gnu.outdent("\t    foo"), Some((1..5, String::new())));
+        assert_eq!(gnu.outdent("\tfoo"), Some((0..1, "    ".into())));
+        assert_eq!(gnu.outdent("    foo"), Some((0..4, String::new())));
+
+        assert_eq!(gnu.backspace("\t    "), Some(4));
+        assert_eq!(gnu.backspace("\t      "), Some(2));
+        assert_eq!(gnu.backspace("\t"), None);
+
+        let spaces = unit(false, 2, 8);
+        assert_eq!(spaces.insertion("\t"), (0, "  ".into()));
+        assert_eq!(spaces.outdent("    foo"), Some((2..4, String::new())));
     }
 }

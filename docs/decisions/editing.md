@@ -136,13 +136,23 @@ API surface for a minor loss. VS Code and Zed lose them too.
 Indentation style and width are detected once, on load, and written as the
 document-scoped `editor.insertSpaces` and `editor.tabSize` rather than fields
 on the buffer, so a document's indentation is one resolved setting that the
-status bar and any extension change with an ordinary write. The width is the
-tab size itself, as in VS Code, with no separate indent size. A mixed file or an
+status bar and any extension change with an ordinary write. A mixed file or an
 unclear width falls back to the default rather than guessing. The width is
 the most frequent step between consecutive indented lines, as in VS Code.
 `editor.detectIndentation` turns the load-time detection off globally or per
 language; the explicit command ignores it. `.editorconfig` files turn it off in their
 scope (see [project settings](../settings.md#project-settings)).
+
+`editor.indentSize` sets the columns per level apart from `editor.tabSize`,
+the display width of a tab, so GNU-style code (levels of 4, tabs of 8) edits
+correctly. Its default, `"tabSize"`, follows the tab size of the same scope,
+as in VS Code, so a single width stays enough for most files. The setting
+type is an integer or a string, read at use like `editor.renderWhitespace`,
+rather than a dedicated enumeration type. With tabs, leading whitespace is a
+tab per full tab stop and then spaces, as with Vim's `noexpandtab`: Tab,
+indent, outdent, Enter, and reindent respell a line's leading whitespace from
+its target column, and Backspace deletes trailing spaces back to the previous
+level but never splits a tab.
 
 Words split at VS Code's default separators rather than at Unicode word
 boundaries alone: UAX #29 is designed for prose and keeps `some.thing`, `a:b`,

@@ -170,8 +170,9 @@ line commands compute every edit first and commit them as one batch that
 records the view's selection before and after, so each command is one undo
 step that restores the selection it started from. Commands that act on lines
 take every line the selection touches, except a last line it reaches only at
-column 0. The indentation unit is a tab or `editor.tabSize` spaces, resolved
-from `editor.insertSpaces` in the view's scope, which includes its document:
+column 0. The indentation unit is `editor.indentSize` columns, spelled with
+spaces or, per `editor.insertSpaces`, a tab per `editor.tabSize` columns and
+spaces for the rest, resolved in the view's scope, which includes its document:
 a document entering the collection from a resource, unless `editor.detectIndentation` is off in its scope, writes the style and the
 space width (`editor.tabSize`) its leading lines show as its own
 document-scoped values, each only when clear, and any later write to that scope
@@ -180,9 +181,9 @@ document's own values when the text shows nothing clear. The two Convert
 Indentation commands rewrite every line's leading whitespace at the same widths
 as one undo step and write the same value; they never change how deep a line is
 indented. Reindent Buffer recomputes every line from the language's indent query,
-at `editor.tabSize` per level, and Reindent Selected Lines only the selection.
-Backspace in leading spaces deletes back to
-the previous tab stop. Comment
+at `editor.indentSize` per level, and Reindent Selected Lines only the
+selection. Backspace in leading whitespace ending in spaces deletes those
+spaces back to the previous level. Comment
 toggling reads the editing data of the language at the selection start,
 including an injected one such as a Markdown code fence's
 ([languages](#syntax-highlighting-and-languages)).

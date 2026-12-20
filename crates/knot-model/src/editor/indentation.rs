@@ -50,7 +50,7 @@ impl EditorState {
             (line_start..line_end, text, caret)
         } else if between_pair {
             let unit = self.indent_unit();
-            let middle = indent.clone() + &unit.whitespace(unit.size);
+            let middle = unit.whitespace(unit.width(&indent) + unit.indent);
             let text = format!("{ending}{middle}{ending}{indent}");
             let caret = ending.len() + middle.len();
             let end = range.end + (after.len() - close.len());
@@ -118,7 +118,8 @@ impl EditorState {
             return;
         }
         let unit = self.indent_unit();
-        let Some(LineIndent::Columns(columns)) = model.line_indent(line, unit.size) else {
+        let Some(LineIndent::Columns(columns)) = model.line_indent(line, unit.indent, unit.tab)
+        else {
             return;
         };
         let text = line_text(model, line);
@@ -167,11 +168,16 @@ impl EditorState {
         }
         let model = &*buffer;
         let range = self.implicit_replacement_range(model);
-        let text = self
+        let (replaced, text) = self
             .indent_unit()
             .insertion(&text_before_on_line(model, range.start));
         self.break_history_group(buffer);
-        self.replace_text_with_grouping(Some(range), &text, None, buffer);
+        self.replace_text_with_grouping(
+            Some(range.start - replaced..range.end),
+            &text,
+            None,
+            buffer,
+        );
     }
 
     /// Indent each selected line by one unit, skipping empty lines when there
@@ -187,9 +193,11 @@ impl EditorState {
                 if several && text.is_empty() {
                     return None;
                 }
-                let (col, indent) = unit.indent(&text);
-                let at = to_flat_byte(model, line, col);
-                Some((at..at, indent))
+                let (range, indent) = unit.indent(&text);
+                Some((
+                    to_flat_byte(model, line, range.start)..to_flat_byte(model, line, range.end),
+                    indent,
+                ))
             })
             .collect();
         self.commit_line_edits(edits, buffer);
@@ -202,14 +210,11 @@ impl EditorState {
         let edits = self
             .selected_lines()
             .filter_map(|line| {
-                let range = unit.outdent(&line_text(model, line));
-                (!range.is_empty()).then(|| {
-                    (
-                        to_flat_byte(model, line, range.start)
-                            ..to_flat_byte(model, line, range.end),
-                        String::new(),
-                    )
-                })
+                let (range, text) = unit.outdent(&line_text(model, line))?;
+                Some((
+                    to_flat_byte(model, line, range.start)..to_flat_byte(model, line, range.end),
+                    text,
+                ))
             })
             .collect();
         self.commit_line_edits(edits, buffer);
@@ -226,7 +231,7 @@ impl EditorState {
             0..model.line_count()
         };
         let edits = model
-            .reindent(lines, unit.size)
+            .reindent(lines, unit.indent, unit.tab)
             .into_iter()
             .map(|(line, columns)| {
                 let text = line_text(model, line);

@@ -103,7 +103,7 @@ fn reindent_rows(
     assert!(state.parse_in_foreground(&buffer.snapshot(), Duration::from_secs(60)));
     let source = Source::new(text);
     let changes: HashMap<usize, usize> = state
-        .reindent(&buffer.snapshot(), &source, rows, size)
+        .reindent(&buffer.snapshot(), &source, rows, size, size)
         .into_iter()
         .collect();
     source
@@ -128,7 +128,7 @@ fn line_indent(indents: &str, text: &str, row: usize) -> Option<LineIndent> {
     let mut state = SyntaxState::new(resolver("rust").unwrap(), resolver);
     let buffer = TextBuffer::from_text(text);
     assert!(state.parse_in_foreground(&buffer.snapshot(), Duration::from_secs(60)));
-    state.line_indent(&buffer.snapshot(), &Source::new(text), row, 4)
+    state.line_indent(&buffer.snapshot(), &Source::new(text), row, 4, 4)
 }
 
 #[test]

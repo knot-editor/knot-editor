@@ -64,6 +64,53 @@ fn tab_size(editor: &Entity<Editor>, cx: &mut TestAppContext) -> usize {
     })
 }
 
+/// The indent size `editor` resolves, as its settings now stand.
+fn indent_size(editor: &Entity<Editor>, cx: &mut TestAppContext) -> usize {
+    cx.read(|cx| {
+        let editor = editor.read(cx);
+        let scope = editor.settings_scope(editor.model().read(cx), cx);
+        settings::editor_indent_size(&scope, cx)
+    })
+}
+
+#[gpui::test]
+fn indent_size_follows_the_tab_size_of_the_same_scope_unless_set(cx: &mut TestAppContext) {
+    cx.update(|cx| cx.set_global(ApplicationSettings::default()));
+    let editor = document_editor("a", cx);
+    let document = cx.read(|cx| editor.read(cx).model().read(cx).document().unwrap());
+    let document_scope = settings::SettingsScope {
+        document: Some(document.to_string()),
+        ..Default::default()
+    };
+    assert_eq!(indent_size(&editor, cx), 4);
+
+    // "tabSize" resolves to the tab size the editor's context resolves.
+    cx.update(|cx| settings::set_document_tab_size(document, 8, cx));
+    assert_eq!(indent_size(&editor, cx), 8);
+    assert_eq!(tab_size(&editor, cx), 8);
+
+    // A size the document sets reaches its editor's indentation, with tabs
+    // still 8 wide.
+    cx.update(|cx| {
+        let store = &mut cx.global_mut::<ApplicationSettings>().0;
+        store
+            .set(
+                settings::EDITOR_INSERT_SPACES,
+                false.into(),
+                document_scope.clone(),
+            )
+            .unwrap();
+        store
+            .set(settings::EDITOR_INDENT_SIZE, 4.into(), document_scope)
+            .unwrap();
+    });
+    assert_eq!(indent_size(&editor, cx), 4);
+    assert_eq!(tab_size(&editor, cx), 8);
+    run(&editor, "editor.indent-lines", cx);
+    run(&editor, "editor.indent-lines", cx);
+    assert_eq!(text(&editor, cx), "\ta");
+}
+
 #[gpui::test]
 fn detected_width_becomes_the_documents_tab_size(cx: &mut TestAppContext) {
     cx.update(|cx| cx.set_global(ApplicationSettings::default()));

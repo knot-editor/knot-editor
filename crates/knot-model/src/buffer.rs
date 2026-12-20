@@ -934,11 +934,11 @@ impl BufferModel {
     }
 
     /// The rows of `rows` whose indentation the language's indent query
-    /// changes, with their new columns at `size` columns per level and per
-    /// tab stop. Empty without a syntax state.
-    pub fn reindent(&self, rows: Range<usize>, size: usize) -> Vec<(usize, usize)> {
+    /// changes, with their new columns at `indent` columns per level and
+    /// `tab` per tab stop. Empty without a syntax state.
+    pub fn reindent(&self, rows: Range<usize>, indent: usize, tab: usize) -> Vec<(usize, usize)> {
         self.syntax.as_ref().map_or_else(Vec::new, |syntax| {
-            syntax.reindent(&self.buffer.snapshot(), self, rows, size)
+            syntax.reindent(&self.buffer.snapshot(), self, rows, indent, tab)
         })
     }
 
@@ -1246,12 +1246,12 @@ impl BufferModel {
     }
 
     /// How `row` indents from the indent query of the language there, at
-    /// `size` columns per level and per tab stop. `None` without syntax or
-    /// an indent query.
-    pub fn line_indent(&self, row: usize, size: usize) -> Option<LineIndent> {
+    /// `indent` columns per level and `tab` per tab stop. `None` without
+    /// syntax or an indent query.
+    pub fn line_indent(&self, row: usize, indent: usize, tab: usize) -> Option<LineIndent> {
         self.syntax
             .as_ref()?
-            .line_indent(&self.buffer.snapshot(), self, row, size)
+            .line_indent(&self.buffer.snapshot(), self, row, indent, tab)
     }
 
     /// Whether typing up to byte `col` of `row` completed a node that closes

@@ -14,14 +14,16 @@ spaces, two levels are one tab.
 ## Design
 
 - **Setting**: `editor.indentSize` is `number | "tabSize"`, default
-  `"tabSize"`, as in VS Code. Settings gain a type that accepts an integer or
-  named strings. Resolution turns `"tabSize"` into the tab size of the same
-  scope.
+  `"tabSize"`, as in VS Code. Settings gain an `integerOrString` type; text
+  is read at use like `editor.renderWhitespace`, so any text follows the tab
+  size of the same scope.
 - **Indent unit**: `IndentUnit` holds an indent width and a tab width. With
   tabs on, indentation at a given column is tabs for each full tab stop, then
   spaces for the rest, as with Vim's `noexpandtab`. Indent, outdent, Tab,
   deleting one unit, reindent, and Enter rebuild a line's leading whitespace
-  from its target column rather than adding or removing one `\t`.
+  from its target column rather than adding or removing one `\t`. Outdent
+  and Backspace delete trailing spaces when they reach the previous level;
+  Backspace never splits a tab.
 - **Conversion**: to spaces expands tabs at the tab width. To tabs packs the
   columns into tabs at the tab width, keeping leftover spaces.
 - **Detection** writes the document's `editor.indentSize` (not `tabSize`), so
@@ -42,7 +44,7 @@ spaces, two levels are one tab.
 
 ## Checkpoints
 
-### 1. Indent size setting and indentation edits
+### 1. Indent size setting and indentation edits 🚧
 
 Deliverables: the new setting type, `editor.indentSize` with its resolution,
 and the indent width flowing into every indentation edit, including mixed
@@ -113,7 +115,3 @@ Review gate: `:set sw=4 ts=8 noet` in Vim mode changes the status bar to
 of `docs/decisions/semantic-ui.md`.
 
 **Model:** Sonnet.
-
-## Deferred
-
-- The exact shape of the new setting type, chosen in checkpoint 1.

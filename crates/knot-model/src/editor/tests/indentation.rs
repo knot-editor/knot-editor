@@ -308,3 +308,51 @@ fn reindent_buffer_covers_the_whole_document_regardless_of_the_selection() {
     assert!(f.run(REINDENT));
     assert_eq!(f.text(), "fn a() {\n    b();\n  c();\n}");
 }
+
+/// A Rust editor with GNU-style indentation: 4 columns per level, 8 per tab
+/// stop, with tabs.
+fn gnu_editor(text: &str) -> Fixture {
+    let mut f = rust_editor(BLOCKS, text);
+    f.editor.set_settings(EditorSettings {
+        insert_spaces: false,
+        indent_size: 4,
+        tab_size: 8,
+        ..EditorSettings::default()
+    });
+    f
+}
+
+#[test]
+fn a_level_narrower_than_a_tab_mixes_tabs_and_spaces() {
+    // Tab respells leading whitespace one level deeper.
+    let mut f = gnu_editor("");
+    for expected in ["    ", "\t", "\t    "] {
+        f.run(TAB);
+        assert_eq!(f.text(), expected);
+    }
+    // Backspace deletes the spaces after the tab back to the stop.
+    f.run(BACKSPACE);
+    assert_eq!(f.text(), "\t");
+
+    // Indent and outdent respell each line.
+    let mut f = gnu_editor("a\n    b\n\tc");
+    f.place((0, 0), (2, 2));
+    f.run(INDENT);
+    assert_eq!(f.text(), "    a\n\tb\n\t    c");
+    f.run(OUTDENT);
+    f.run(OUTDENT);
+    assert_eq!(f.text(), "a\nb\n    c");
+
+    // Enter and reindent indent nested blocks by levels.
+    let mut f = gnu_editor("fn a() {\n    if b {\n\t{\n\t}\n    }\n}");
+    f.place((2, 2), (2, 2));
+    f.run(NEWLINE);
+    assert_eq!(f.text(), "fn a() {\n    if b {\n\t{\n\t    \n\t}\n    }\n}");
+    let mut f = gnu_editor("fn a() {\nif b {\n{\nc();\n}\n}\n}");
+    f.place((0, 0), (6, 1));
+    f.run(REINDENT);
+    assert_eq!(
+        f.text(),
+        "fn a() {\n    if b {\n\t{\n\t    c();\n\t}\n    }\n}"
+    );
+}

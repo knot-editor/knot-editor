@@ -175,12 +175,13 @@ impl EditorState {
         row
     }
 
-    /// One indentation level from the `editor.insertSpaces` and
-    /// `editor.tabSize` settings.
+    /// One indentation level from the `editor.insertSpaces`,
+    /// `editor.indentSize`, and `editor.tabSize` settings.
     pub(crate) fn indent_unit(&self) -> IndentUnit {
         IndentUnit {
             tabs: !self.settings.insert_spaces,
-            size: self.settings.tab_size,
+            indent: self.settings.indent_size,
+            tab: self.settings.tab_size,
         }
     }
 

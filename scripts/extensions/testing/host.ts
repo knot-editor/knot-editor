@@ -2812,6 +2812,7 @@ const settingTypes: Record<Knot.SettingType, (value: unknown) => boolean> = {
   string: (value) => typeof value === "string",
   integers: (value) => Array.isArray(value) && value.every((item) => Number.isSafeInteger(item)),
   strings: (value) => Array.isArray(value) && value.every((item) => typeof item === "string"),
+  integerOrString: (value) => Number.isSafeInteger(value) || typeof value === "string",
 };
 
 function settingScope(scope: Knot.SettingsScope | undefined) {

@@ -274,17 +274,20 @@ pub trait LineSource {
 /// row has been given so far.
 pub(super) struct Lines<'a> {
     source: &'a dyn LineSource,
-    /// Columns per indentation level and per tab stop.
-    size: usize,
+    /// Columns per indentation level.
+    indent: usize,
+    /// Columns per tab stop.
+    tab: usize,
     /// Rows whose indentation changed, with their new columns.
     changed: HashMap<usize, usize>,
 }
 
 impl<'a> Lines<'a> {
-    pub(super) fn new(source: &'a dyn LineSource, size: usize) -> Self {
+    pub(super) fn new(source: &'a dyn LineSource, indent: usize, tab: usize) -> Self {
         Self {
             source,
-            size: size.max(1),
+            indent: indent.max(1),
+            tab: tab.max(1),
             changed: HashMap::new(),
         }
     }
@@ -301,7 +304,7 @@ impl<'a> Lines<'a> {
     pub(super) fn columns(&self, row: usize) -> usize {
         self.changed.get(&row).copied().unwrap_or_else(|| {
             let line = self.source.line(row);
-            width(&line[..leading_whitespace(&line)], 0, self.size)
+            width(&line[..leading_whitespace(&line)], 0, self.tab)
         })
     }
 
@@ -312,7 +315,7 @@ impl<'a> Lines<'a> {
         let indent = leading_whitespace(&line);
         let start = self.columns(row);
         match line.get(indent.min(col)..col) {
-            Some(text) => start + width(text, start, self.size),
+            Some(text) => start + width(text, start, self.tab),
             None => start,
         }
     }
@@ -485,7 +488,7 @@ pub(super) fn evaluate(
     row: usize,
     injected: bool,
 ) -> LineIndent {
-    let size = lines.size as isize;
+    let size = lines.indent as isize;
     let root = tree.root_node();
     let line = lines.source.line(row);
     let first = leading_whitespace(&line);
@@ -712,7 +715,7 @@ pub(super) fn reindent(
                 };
                 let before = {
                     let text = lines.source.line(start);
-                    width(&text[..leading_whitespace(&text)], 0, lines.size)
+                    width(&text[..leading_whitespace(&text)], 0, lines.tab)
                 };
                 (current as isize + moved as isize - before as isize).max(0) as usize
             }
