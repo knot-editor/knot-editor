@@ -143,6 +143,13 @@ fn replay(terminal: &mut Terminal, text: &str) {
     terminal.write(&bytes);
 }
 
+/// A bold green or red line that closes the output of a command, below any
+/// partial line.
+fn status_line(text: &str, success: bool) -> String {
+    let color = if success { 32 } else { 31 };
+    format!("\r\n\x1b[1;{color}m{text}\x1b[0m\r\n")
+}
+
 /// The name of the shell new sessions run, such as `zsh`.
 pub(crate) fn shell_name() -> String {
     if cfg!(test) {
@@ -197,8 +204,7 @@ impl TerminalSession {
             env: command.environment,
             clean_env: true,
         };
-        let mut this = Self::new_with_options(options, cx);
-        this.runs_command = true;
+        let mut this = Self::create(options, true, cx);
         match command.name {
             Some(name) => this.rename(name),
             None => this.name = file_name,
@@ -211,7 +217,11 @@ impl TerminalSession {
         self.runs_command
     }
 
-    pub(crate) fn new_with_options(mut options: PtyOptions, cx: &mut Context<Self>) -> Self {
+    pub(crate) fn new_with_options(options: PtyOptions, cx: &mut Context<Self>) -> Self {
+        Self::create(options, false, cx)
+    }
+
+    fn create(mut options: PtyOptions, runs_command: bool, cx: &mut Context<Self>) -> Self {
         options.env.extend([
             ("TERM".to_owned(), "xterm-256color".to_owned()),
             ("COLORTERM".to_owned(), "truecolor".to_owned()),
@@ -234,7 +244,7 @@ impl TerminalSession {
             name: shell_name(),
             name_explicit: false,
             title: None,
-            runs_command: false,
+            runs_command,
         };
         this.start(None, cx);
         this
@@ -267,8 +277,22 @@ impl TerminalSession {
             }
             let _ = wakeups.try_send(());
         };
-        self.state = match Pty::spawn(Arc::new(Mutex::new(terminal)), &self.options, listener) {
+        let terminal = Arc::new(Mutex::new(terminal));
+        self.state = match Pty::spawn(terminal.clone(), &self.options, listener) {
             Ok(pty) => TerminalState::Running(pty),
+            Err(error) if self.runs_command => {
+                let program = self
+                    .options
+                    .shell
+                    .as_ref()
+                    .map_or("", |shell| &shell.program);
+                let error = format!("cannot run {program}: {error}");
+                lock(&terminal).write(status_line(&error, false).as_bytes());
+                TerminalState::Stopped {
+                    terminal,
+                    status: TerminalStatus::Failed(error),
+                }
+            }
             Err(error) => TerminalState::Failed(error.to_string()),
         };
         self._wakeup_task = Some(cx.spawn(async move |this, cx| {
@@ -333,7 +357,19 @@ impl TerminalSession {
         }
         for event in events {
             match event {
-                PtyEvent::Exited(status) => self.finish_exit(status.to_string()),
+                PtyEvent::Exited(status) => {
+                    if self.runs_command {
+                        let line = match &status.signal {
+                            Some(signal) => format!("terminated by {signal}"),
+                            None => format!("exited with code {}", status.code),
+                        };
+                        let success = status.signal.is_none() && status.code == 0;
+                        self.with_terminal(|terminal| {
+                            terminal.write(status_line(&line, success).as_bytes());
+                        });
+                    }
+                    self.finish_exit(status.to_string());
+                }
                 PtyEvent::Terminal(TerminalEvent::WorkingDirectory(reported)) => {
                     self.reported_directory = knot_terminal::local_directory(&reported);
                 }

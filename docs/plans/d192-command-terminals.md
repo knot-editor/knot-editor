@@ -36,6 +36,10 @@ the run's state in its icon, and can be run again in place through a reuse key.
   `success` color after exit 0, and `circle-x` in `error` color after a
   failure or a signal. It stays until the next run. The bell mark works as
   before.
+- **Status line:** a command terminal has no centered overlay. When the
+  program ends, Knot appends a bold line to the output: green `exited with code
+  0`, red for another code, `terminated by SIGTERM`, or a start failure such as
+  a missing program.
 - **Layouts** drop command terminals. Splitting a command terminal's pane
   opens a plain shell.
 
@@ -70,7 +74,17 @@ holds the label rule) and thread it through `open_terminal`
 there. The layout capture is in `src/app/window_layout.rs` (`LayoutTab::Terminal`).
 **Model:** Sonnet.
 
-### 2. Reuse key
+### 2. Exit status line and restart chip for plain shells
+
+Deliverables: every terminal appends the status line when its program ends; an
+ended plain shell shows a small "↻ Restart" chip pinned to the top-right corner
+of the terminal; the centered overlay is removed.
+Validation: session tests for the appended line; a view test for the chip on
+plain shells and none on command terminals.
+Review gate: `just check`; end a shell with `exit` and click the chip.
+**Model:** Sonnet.
+
+### 3. Reuse key
 
 Deliverables: `key` and `append` on `terminals.open`; a matching command
 terminal in the window is reused, its running process killed, its output
@@ -85,7 +99,7 @@ clears. The search for a key covers the sessions in the window's workbench, as
 the terminal notifications already do in `src/app/product`.
 **Model:** Sonnet.
 
-### 3. State icon and docs
+### 4. State icon and docs
 
 Deliverables: the running, success and failure tab icons; native `play` and
 `circle-x`; docs in `docs/architecture/terminal.md` and the terminal

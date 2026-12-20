@@ -993,32 +993,33 @@ impl Render for TerminalView {
                     ))
                     .child(TerminalElement { entity }),
             )
-            .when(terminal_overlay_label(&status).is_some(), |this| {
-                let label = terminal_overlay_label(&status).unwrap_or_default();
-                this.child(
-                    div()
-                        .absolute()
-                        .inset_0()
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .child(
-                            div()
-                                .flex()
-                                .flex_col()
-                                .items_center()
-                                .gap_1()
-                                .px_4()
-                                .py_2()
-                                .rounded_md()
-                                .border_1()
-                                .border_color(theme(cx).paint_color(color::BORDER))
-                                .bg(theme(cx).paint_color(color::TAB_BAR_BACKGROUND))
-                                .text_xs()
-                                .text_color(theme(cx).paint_color(color::TEXT_MUTED))
-                                .child(label)
-                                .when(!runs_command, |this| {
-                                    this.child(
+            .when(
+                !runs_command && terminal_overlay_label(&status).is_some(),
+                |this| {
+                    let label = terminal_overlay_label(&status).unwrap_or_default();
+                    this.child(
+                        div()
+                            .absolute()
+                            .inset_0()
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .child(
+                                div()
+                                    .flex()
+                                    .flex_col()
+                                    .items_center()
+                                    .gap_1()
+                                    .px_4()
+                                    .py_2()
+                                    .rounded_md()
+                                    .border_1()
+                                    .border_color(theme(cx).paint_color(color::BORDER))
+                                    .bg(theme(cx).paint_color(color::TAB_BAR_BACKGROUND))
+                                    .text_xs()
+                                    .text_color(theme(cx).paint_color(color::TEXT_MUTED))
+                                    .child(label)
+                                    .child(
                                         div()
                                             .id("restart-terminal")
                                             .cursor_pointer()
@@ -1027,11 +1028,11 @@ impl Render for TerminalView {
                                             .on_click(
                                                 cx.listener(|this, _, _, cx| this.restart(cx)),
                                             ),
-                                    )
-                                }),
-                        ),
-                )
-            })
+                                    ),
+                            ),
+                    )
+                },
+            )
     }
 }
 

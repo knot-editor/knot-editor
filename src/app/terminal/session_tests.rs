@@ -1086,6 +1086,7 @@ fn a_command_session_runs_in_the_given_environment_and_cannot_restart(cx: &mut T
         // The program is found on the given `PATH`, and the editor's own
         // environment does not leak in.
         assert!(output(session).contains("hello-nohome"));
+        assert!(output(session).contains("exited with code 3"));
         assert!(session.runs_command());
         let generation = session.generation();
         session.restart(cx);
@@ -1100,6 +1101,13 @@ fn a_missing_command_shows_as_failed(cx: &mut TestAppContext) {
     let session = command_session("no-such-program-anywhere", &[], environment, None, cx);
     wait_for(cx, &session, |session| {
         matches!(session.status(), TerminalStatus::Failed(_))
+    });
+    session.read_with(cx, |session, _| {
+        assert!(
+            output(session).contains("no-such-program-anywhere"),
+            "{:?}",
+            output(session)
+        );
     });
 }
 
