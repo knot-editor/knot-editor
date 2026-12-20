@@ -51,22 +51,12 @@ tool window, and gutter runnables.
 
 ## Checkpoints
 
-### 1. Callbacks in contracts 🚧
+### 1. Callbacks in contracts ✅
 
-Contracts carry only JSON, so a task's command functions and `define`'s
-disposable cannot cross one. This checkpoint adds `s.callback(argument,
-result)` and `s.disposable()` to the contract schema: a function or a disposable
-the sender passes or returns arrives as a function the receiver calls back
-through the host, validated like a method call, owned by the sender's lifecycle.
-Deliverables: the schema kinds and their types, host-side handle brokering
-with per-lifecycle grants, the fake host's support, and the docs
-(`docs/architecture/extension-host.md`, the extension contracts decision).
-Validation: model tests for the schema and the grants; JS tests for the
-marshalling; a product test where a provider runs a consumer's function and
-the consumer's disposable ends it, and where a restarted consumer's callback
-rejects.
-Review gate: `just check`.
-**Model:** Opus.
+Contracts carry functions and disposables as host-brokered handles; see
+[extension host](../architecture/extension-host.md#providers) and the
+[extension contracts decision](../decisions/extension-host.md#extension-contracts).
+Simplifying vcs backends with them is D303.
 
 ### 2. Tasks package with personal-config tasks
 
