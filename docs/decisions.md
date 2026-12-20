@@ -185,7 +185,8 @@ touches.
   one config directory with pre- and post-init modules; failure is fatal;
   pre-init disables packages through a setting.
 - [Extension contracts](decisions/extension-host.md#extension-contracts): typed
-  schema contracts imported as modules; host-side validation of both sides.
+  schema contracts imported as modules; host-side validation of both sides;
+  functions cross as host-brokered handles.
 - [Application observation](decisions/extension-host.md#application-observation):
   atomic registration, snapshot, and watermark; no second catalog.
 - [Extension record storage](decisions/extension-host.md#extension-record-storage):

@@ -51,7 +51,24 @@ tool window, and gutter runnables.
 
 ## Checkpoints
 
-### 1. Tasks package with personal-config tasks
+### 1. Callbacks in contracts 🚧
+
+Contracts carry only JSON, so a task's command functions and `define`'s
+disposable cannot cross one. This checkpoint adds `s.callback(argument,
+result)` and `s.disposable()` to the contract schema: a function or a disposable
+the sender passes or returns arrives as a function the receiver calls back
+through the host, validated like a method call, owned by the sender's lifecycle.
+Deliverables: the schema kinds and their types, host-side handle brokering
+with per-lifecycle grants, the fake host's support, and the docs
+(`docs/architecture/extension-host.md`, the extension contracts decision).
+Validation: model tests for the schema and the grants; JS tests for the
+marshalling; a product test where a provider runs a consumer's function and
+the consumer's disposable ends it, and where a restarted consumer's callback
+rejects.
+Review gate: `just check`.
+**Model:** Opus.
+
+### 2. Tasks package with personal-config tasks
 
 Deliverables: the `@knot/tasks` package; the `tasks` contract with `define`
 returning a disposable; Run Task as a picker over the defined tasks; running a
@@ -67,7 +84,7 @@ Running goes through `terminals.open` with the terminal command options, and the
 picker through `showPicker` (`crates/knot-host/src/js/knot.d.ts`).
 **Model:** Sonnet.
 
-### 2. Ad-hoc commands with history
+### 3. Ad-hoc commands with history
 
 Deliverables: Run Task accepts a typed line; recent lines are listed per
 workspace root, most recent first and deduplicated; Rerun Last Task covers
@@ -81,7 +98,7 @@ and check the history.
 workspace.
 **Model:** Sonnet.
 
-### 3. Folder config lifecycle
+### 4. Folder config lifecycle
 
 Deliverables: discovery and loading of `.knot/init.js` per trusted root,
 covering startup, roots added or removed, and trust changes; teardown when the
@@ -105,7 +122,7 @@ need a lifecycle (distinct, trusted, open) is a pure function in `knot-model`.
 **Model:** Opus. It is a new lifecycle owner with trust and root
 reconciliation across windows.
 
-### 4. Folder-scoped tasks and docs
+### 5. Folder-scoped tasks and docs
 
 Deliverables: the lifecycle exposes its root to the file; tasks a folder file
 defines are scoped to it; Run Task lists them only under that root. Docs:
@@ -116,6 +133,6 @@ Validation: package tests for scoping; a product test where two roots each
 define a "build" task.
 Review gate: `just check`; two windows on fixture projects, each showing only
 its own tasks.
-**Implementation context:** the root API follows from checkpoint 3's
-lifecycle; filtering reuses the `folder` field from checkpoint 1.
+**Implementation context:** the root API follows from checkpoint 4's
+lifecycle; filtering reuses the `folder` field from checkpoint 2.
 **Model:** Sonnet.

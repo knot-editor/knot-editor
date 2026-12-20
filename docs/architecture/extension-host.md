@@ -354,6 +354,16 @@ the result against both, once when the two are equal. A violation names the
 package, contract, method, and path, and a consumer built against another
 revision of the contract fails per call, not at load.
 
+A function in a contract value, built with `s.callback`, or a `Disposable`, built
+with `s.disposable`, crosses as a handle: the sender registers the function as a
+provider of the Knot contract `callback`, whose one method `call` is the
+function, and the receiver holds a function that calls it back through the host
+with the same validation as a method. The registration belongs to the sender's
+lifecycle and is kept until that ends, or, for a disposable, until it has been
+disposed. Only the lifecycle that received a handle, in an argument or result
+the host validated, may call it; once the sender stops, a call rejects
+`ContractNotFound`.
+
 A call is a host request of the caller that enqueues a task in the provider's
 package, like a semantic provider callback, with the method, a JSON argument,
 and the caller's command window, which the provider sees as its own target. The

@@ -283,8 +283,7 @@ References: [projects](../architecture/workbench-and-lifecycle.md#projects).
 `@knot/vcs` owns what every backend shares and each backend serves a contract
 of its own, so several can be active at once and a package such as Git only
 answers questions about repositories. The contracts run in both directions
-because no callbacks cross a contract and `client()` binds only the latest
-registration: `vcs`, served by `@knot/vcs`, is what backends call to register
+because `client()` binds only the latest registration: `vcs`, served by `@knot/vcs`, is what backends call to register
 and to report changed baselines, and `backendContract(id)` is what `@knot/vcs`
 calls on each backend. The factory lives in `@knot/vcs`'s contract module, so
 the host owns every backend contract under that package, and a backend needs

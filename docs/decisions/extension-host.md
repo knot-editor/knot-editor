@@ -334,6 +334,15 @@ cause mistakes.
   back to the previous one. A `declare`
   single-or-multiple step was rejected for the same reason: a second
   registration must still be accepted.
+- **Functions cross as handles the host brokers, not as JSON.** Config and
+  packages need to hand a provider code, such as a task's command computed
+  from the context, and a registration it can later withdraw. Each function
+  becomes a hidden registration in the sender's lifecycle, so teardown,
+  validation, and routing are the ones calls already have; a handle is callable
+  only by lifecycles the host sent it to, so guessing one gets nothing. A
+  callback outlives its call and is released only with its lifecycle, because
+  nothing tells the sender when a receiver drops one; senders are few and
+  long-lived, so this was preferred to release tracking.
 - **Knot-defined contracts native code interprets** (completion, paste) keep
   native aggregation and failure isolation instead of `client()` semantics,
   since Knot is the consumer. Paste is a memoized per-language factory so a
