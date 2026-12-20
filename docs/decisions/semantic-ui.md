@@ -464,7 +464,8 @@ Selection size stops counting characters past 1 MiB because counting sends the
 selection to JavaScript on every change. The indentation picker follows VS
 Code's actions but drops its "Indent Using Spaces" and "Indent Using Tabs",
 which differ from the Convert entries only by leaving the text alone, so users
-could not tell them apart. A changed tab size never rewrites text, and reindent
+could not tell them apart. It adds a separate indent size next to the tab
+display size, and the item reads `Indent: 4, Tab: 8` when they differ. A changed size never rewrites text, and reindent
 is a separate action, as in Zed, Sublime Text, Emacs, Vim, and JetBrains.
 
 Reference: [status bar](../architecture/workbench-and-lifecycle.md#status-bar).

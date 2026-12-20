@@ -1525,12 +1525,14 @@ fn ex_set_writes_document_scoped_settings(cx: &mut TestAppContext) {
     let test_editor = open(&product, "one", 0, cx);
     let here = |key: &str, cx: &mut TestAppContext| test_editor.setting(key, cx);
     let elsewhere = |key: &str, cx: &mut TestAppContext| product.setting(key, Some("editor"), cx);
-    test_editor.press(":set ts=2 noet wrap rnu<cr>", cx);
-    assert_eq!(here("editor.tabSize", cx), Some(json!(2)));
+    test_editor.press(":set ts=8 sw=2 noet wrap rnu<cr>", cx);
+    assert_eq!(here("editor.tabSize", cx), Some(json!(8)));
+    assert_eq!(here("editor.indentSize", cx), Some(json!(2)));
     assert_eq!(here("editor.insertSpaces", cx), Some(Value::Bool(false)));
     assert_eq!(here("editor.softWrap", cx), Some(Value::Bool(true)));
     assert_eq!(here("editor.lineNumbers", cx), Some(json!("relative")));
     assert_eq!(elsewhere("editor.tabSize", cx), Some(json!(4)));
+    assert_eq!(elsewhere("editor.indentSize", cx), Some(json!("tabSize")));
     assert_eq!(elsewhere("editor.lineNumbers", cx), Some(json!("on")));
     test_editor.press(":set nornu nonu<cr>", cx);
     assert_eq!(here("editor.lineNumbers", cx), Some(json!("off")));

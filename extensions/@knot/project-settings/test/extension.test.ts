@@ -11,7 +11,7 @@ const settle = async () => {
 };
 
 /** The value a document at `path` reads, in `language`. */
-const read = (key: "editor.tabSize" | "editor.softWrap", path: string, language = "plaintext") =>
+const read = (key: "editor.tabSize" | "editor.indentSize" | "editor.softWrap", path: string, language = "plaintext") =>
   settings.get(key, { path, language });
 
 test("a file applies to the documents below its folder and not to others", async () => {
@@ -139,18 +139,18 @@ test("a nearer .editorconfig beats a farther one", async () => {
   host.addDocument({ uri: "file:///work/lib.rs" });
   await start();
   await settle();
-  assert.equal(await read("editor.tabSize", "/work/app/src/main.rs"), 2);
+  assert.equal(await read("editor.indentSize", "/work/app/src/main.rs"), 2);
   assert.equal(await settings.get("files.insertFinalNewline", { path: "/work/app/src/main.rs", language: "plaintext" }), true);
-  assert.equal(await read("editor.tabSize", "/work/lib.rs"), 8);
+  assert.equal(await read("editor.indentSize", "/work/lib.rs"), 8);
 });
 
 test(".knot/settings.json beats .editorconfig in the same folder", async () => {
   host.seedFile("file:///work/.editorconfig", "[*]\nindent_size = 8\n");
-  host.seedFile("file:///work/.knot/settings.json", '{ "editor.tabSize": 3 }');
+  host.seedFile("file:///work/.knot/settings.json", '{ "editor.indentSize": 3 }');
   host.addDocument({ uri: "file:///work/a.rs" });
   await start();
   await settle();
-  assert.equal(await read("editor.tabSize", "/work/a.rs"), 3);
+  assert.equal(await read("editor.indentSize", "/work/a.rs"), 3);
 });
 
 test("an editorconfig indentation turns detection off for its documents", async () => {
@@ -159,7 +159,7 @@ test("an editorconfig indentation turns detection off for its documents", async 
   await start();
   await settle();
   const scope = { path: "/work/a.md", language: "plaintext" };
-  assert.equal(await settings.get("editor.tabSize", scope), 2);
+  assert.equal(await settings.get("editor.indentSize", scope), 2);
   assert.equal(await settings.get("editor.insertSpaces", scope), false);
   assert.equal(await settings.get("editor.detectIndentation", scope), false);
   assert.equal(await settings.get("editor.detectIndentation", { path: "/work/a.rs", language: "plaintext" }), true);
@@ -170,14 +170,14 @@ test("editing or deleting .editorconfig reloads it", async () => {
   host.addDocument({ uri: "file:///work/a.rs" });
   await start();
   await settle();
-  assert.equal(await read("editor.tabSize", "/work/a.rs"), 8);
+  assert.equal(await read("editor.indentSize", "/work/a.rs"), 8);
   host.seedFile("file:///work/.editorconfig", "[*]\nindent_size = 6\n");
   await settle();
-  assert.equal(await read("editor.tabSize", "/work/a.rs"), 6);
+  assert.equal(await read("editor.indentSize", "/work/a.rs"), 6);
   host.removeFile("file:///work/.editorconfig");
   await settle();
-  assert.equal(await read("editor.tabSize", "/work/a.rs"), 4);
+  assert.equal(await read("editor.indentSize", "/work/a.rs"), "tabSize");
   host.seedFile("file:///work/.editorconfig", "[*]\nindent_size = 5\n");
   await settle();
-  assert.equal(await read("editor.tabSize", "/work/a.rs"), 5);
+  assert.equal(await read("editor.indentSize", "/work/a.rs"), 5);
 });

@@ -15,6 +15,7 @@ test("small selections count characters and large ones kilobytes", () => {
 test("indentation names the style and its size", () => {
   assert.equal(indentationText({ style: "spaces", indentSize: 4, tabSize: 4 }), "Spaces: 4");
   assert.equal(indentationText({ style: "tabs", indentSize: 8, tabSize: 8 }), "Tab Size: 8");
+  assert.equal(indentationText({ style: "tabs", indentSize: 4, tabSize: 8 }), "Indent: 4, Tab: 8");
 });
 
 test("languages show their name, falling back to the ID", () => {

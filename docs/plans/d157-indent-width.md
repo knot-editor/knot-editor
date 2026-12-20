@@ -59,7 +59,7 @@ reports `indentSize` and `tabSize`. Conversion already followed both widths.
 Approved in the app. The status bar still shows only the indent size until
 checkpoint 3.
 
-### 3. Status bar, Vim, and EditorConfig
+### 3. Status bar, Vim, and EditorConfig 🚧
 
 Deliverables: the status bar item and picker from the design, Vim
 `tabstop`/`shiftwidth`, and the EditorConfig mapping.

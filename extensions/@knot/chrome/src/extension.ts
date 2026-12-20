@@ -202,6 +202,7 @@ async function statusDocument(context: CommandContext): Promise<DocumentId> {
  * also making the style the document's own. All but the size run native
  * commands on the focused editor. */
 const ACTIONS = [
+  { id: "indent-size", label: "Change Indent Size" },
   { id: "size", label: "Change Tab Display Size" },
   { id: "detect", label: "Detect Indentation from Content", command: "editor.detect-indentation" },
   { id: "to-spaces", label: "Convert Indentation to Spaces", command: "editor.convert-indentation-to-spaces" },
@@ -222,14 +223,17 @@ async function changeIndentation(context: CommandContext) {
     await commands.invoke(chosen.command);
     return;
   }
-  const current = await settings.get("editor.tabSize", { document });
+  const indent = chosen.id === "indent-size";
+  const key = indent ? "editor.indentSize" : "editor.tabSize";
+  const info = await documents.get(document);
+  const current = indent ? info?.indentation.indentSize : info?.indentation.tabSize;
   const size = await workbench.showPicker({
-    title: "Select Tab Size for Current File",
+    title: indent ? "Select Indent Size for Current File" : "Select Tab Size for Current File",
     items: [1, 2, 3, 4, 5, 6, 7, 8].map((n) => ({
       id: String(n),
       label: String(n),
-      ...(n === current ? { description: "Configured Tab Size" } : {}),
+      ...(n === current ? { description: indent ? "Configured Indent Size" : "Configured Tab Size" } : {}),
     })),
   });
-  if (size.kind === "selected") await settings.set("editor.tabSize", Number(size.id), { document });
+  if (size.kind === "selected") await settings.set(key, Number(size.id), { document });
 }

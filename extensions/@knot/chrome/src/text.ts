@@ -31,7 +31,9 @@ export function positionText(line: number, column: number, selected: string | nu
 }
 
 export function indentationText(indentation: DocumentInfo["indentation"]): string {
-  return `${indentation.style === "tabs" ? "Tab Size" : "Spaces"}: ${indentation.indentSize}`;
+  const { style, indentSize, tabSize } = indentation;
+  if (indentSize !== tabSize) return `Indent: ${indentSize}, Tab: ${tabSize}`;
+  return `${style === "tabs" ? "Tab Size" : "Spaces"}: ${indentSize}`;
 }
 
 export function languageText(id: string, languages: readonly LanguageInfo[]): string {

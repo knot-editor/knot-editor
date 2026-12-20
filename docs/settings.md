@@ -47,7 +47,8 @@ with `/` is relative to it, and later sections win. These properties map:
 | EditorConfig | Setting |
 | --- | --- |
 | `indent_style` | `editor.insertSpaces` |
-| `indent_size`, `tab_width` | `editor.tabSize` |
+| `indent_size` (`tab` is `"tabSize"`) | `editor.indentSize` |
+| `tab_width` | `editor.tabSize` |
 | `trim_trailing_whitespace` | `files.trimTrailingWhitespace` (`true` is `all`, `false` is `off`) |
 | `insert_final_newline` | `files.insertFinalNewline` |
 
@@ -59,7 +60,7 @@ numeric ranges such as `{1..3}` are ignored, the last with a notice.
 
 | Key | Type | Default | Scope | Owner | Description |
 | --- | --- | --- | --- | --- | --- |
-| `editor.tabSize` | integer | `4` | Any (document scope used by the status bar tab-size picker); clamped to 1-32 | native | Columns per tab stop in editor views. |
+| `editor.tabSize` | integer | `4` | Any (document scope used by the status bar picker); clamped to 1-32 | native | Columns per tab stop in editor views. |
 | `editor.indentSize` | integer or string | `"tabSize"` | Any; clamped to 1-32 | native | Columns per indentation level; `"tabSize"` (or any other text) follows `editor.tabSize` in the same scope. With tabs, a level narrower than a tab stop indents with spaces. |
 | `editor.insertSpaces` | boolean | `true` | Any; a document whose text shows a clear indentation style gets its own document-scoped value | native | Indent with spaces rather than tabs. |
 | `editor.detectIndentation` | boolean | `true` | Any (resolved in the document's scope, language included) | native | Detect a document's indentation style and width from its text when it opens; the explicit command ignores it. |

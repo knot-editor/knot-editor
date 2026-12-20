@@ -133,6 +133,7 @@ test("Change Indentation lists the actions and a tab size from 1 to 8", async ()
   });
   assert.equal(actions!.title, "Select Action");
   assert.deepEqual(actions!.items.map((item) => item.label), [
+    "Change Indent Size",
     "Change Tab Display Size",
     "Detect Indentation from Content",
     "Convert Indentation to Spaces",
@@ -165,6 +166,11 @@ test("a size writes the document's own tab size, and dismissing writes nothing",
   assert.equal(await settings.get("editor.tabSize", { document }), 7);
   assert.equal(await settings.get("editor.tabSize", { document: other }), 4);
   assert.equal(await settings.get("editor.insertSpaces", { document }), true);
+
+  await pick("indent-size", "3");
+  assert.equal(await settings.get("editor.indentSize", { document }), 3);
+  assert.equal(await settings.get("editor.tabSize", { document }), 7);
+  assert.equal(await settings.get("editor.indentSize", { document: other }), "tabSize");
 
   await pick("size", null);
   await pick(null);

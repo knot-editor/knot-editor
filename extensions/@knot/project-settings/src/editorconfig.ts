@@ -42,18 +42,19 @@ function sectionWrites(properties: Map<string, string>, problems: string[], labe
   if (style === "tab" || style === "space") writes.push(["editor.insertSpaces", style === "space"]);
   else if (style !== undefined) bad("indent_style", style);
 
-  const sizes: number[] = [];
-  const addSize = (name: string, accepted: boolean) => {
-    const value = get(name);
-    if (value === undefined || (accepted && value === "tab")) return;
-    const size = positiveInteger(value);
-    if (size === null) bad(name, value);
-    else sizes.push(size);
-  };
-  const tabFirst = style === "tab" || get("indent_size") === "tab";
-  const order = tabFirst ? ["tab_width", "indent_size"] : ["indent_size", "tab_width"];
-  for (const name of order) addSize(name, name === "indent_size");
-  if (sizes.length > 0) writes.push(["editor.tabSize", sizes[0]!]);
+  const indent = get("indent_size");
+  if (indent === "tab") writes.push(["editor.indentSize", "tabSize"]);
+  else if (indent !== undefined) {
+    const size = positiveInteger(indent);
+    if (size === null) bad("indent_size", indent);
+    else writes.push(["editor.indentSize", size]);
+  }
+  const width = get("tab_width");
+  if (width !== undefined) {
+    const size = positiveInteger(width);
+    if (size === null) bad("tab_width", width);
+    else writes.push(["editor.tabSize", size]);
+  }
   if (writes.length > 0) writes.push(["editor.detectIndentation", false]);
 
   const trim = get("trim_trailing_whitespace");

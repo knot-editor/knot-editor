@@ -5,10 +5,10 @@ import { parseEditorConfig } from "../src/editorconfig.js";
 const keys = (text: string, folder = "/work") =>
   parseEditorConfig(folder, text).writes.map(({ key, value }) => [key, value]);
 
-test("indent_style and indent_size write insertSpaces and tabSize and turn detection off", () => {
+test("indent_style and indent_size write insertSpaces and indentSize and turn detection off", () => {
   assert.deepEqual(keys("[*]\nindent_style = space\nindent_size = 2"), [
     ["editor.insertSpaces", true],
-    ["editor.tabSize", 2],
+    ["editor.indentSize", 2],
     ["editor.detectIndentation", false],
   ]);
   assert.deepEqual(keys("[*]\nindent_style = tab"), [
@@ -17,13 +17,18 @@ test("indent_style and indent_size write insertSpaces and tabSize and turn detec
   ]);
 });
 
-test("tab_width sizes tabs, and indent_size = tab takes it", () => {
-  assert.deepEqual(keys("[*]\nindent_style = tab\nindent_size = 2\ntab_width = 8")[1], ["editor.tabSize", 8]);
+test("tab_width sets the tab size, and indent_size = tab follows it", () => {
+  assert.deepEqual(keys("[*]\nindent_style = tab\nindent_size = 4\ntab_width = 8"), [
+    ["editor.insertSpaces", false],
+    ["editor.indentSize", 4],
+    ["editor.tabSize", 8],
+    ["editor.detectIndentation", false],
+  ]);
   assert.deepEqual(keys("[*]\nindent_size = tab\ntab_width = 3"), [
+    ["editor.indentSize", "tabSize"],
     ["editor.tabSize", 3],
     ["editor.detectIndentation", false],
   ]);
-  assert.deepEqual(keys("[*]\nindent_style = space\nindent_size = 2\ntab_width = 8")[1], ["editor.tabSize", 2]);
 });
 
 test("trailing whitespace and final newline map to files settings", () => {

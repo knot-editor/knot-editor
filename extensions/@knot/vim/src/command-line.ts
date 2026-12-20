@@ -616,8 +616,8 @@ async function open(uri: string, name: string, target?: ViewTarget): Promise<str
 const BOOLEAN_KEYS = {
   wrap: "editor.softWrap", expandtab: "editor.insertSpaces", ignorecase: IGNORE_CASE, smartcase: SMART_CASE,
 } as const;
-/** Knot has one indentation size, so `tabstop` and `shiftwidth` both set it. */
-const SIZE = "editor.tabSize";
+/** `shiftwidth` is the indent size and `tabstop` the tab display size. */
+const SIZE_KEYS = { tabstop: "editor.tabSize", shiftwidth: "editor.indentSize" } as const;
 const LINE_NUMBERS = "editor.lineNumbers";
 
 /** `:set`: writes each option scoped to the document; returns the values
@@ -627,8 +627,9 @@ async function set(state: Documented, args: readonly SetArgument[]): Promise<str
   const shown: string[] = [];
   for (const argument of args) {
     if (argument.option === "tabstop" || argument.option === "shiftwidth") {
-      if (argument.action === "set") await settings.set(SIZE, argument.value, scope);
-      else shown.push(`${argument.option}=${await settings.get(SIZE, { ...scope, view: "editor" })}`);
+      const key = SIZE_KEYS[argument.option];
+      if (argument.action === "set") await settings.set(key, argument.value, scope);
+      else shown.push(`${argument.option}=${await settings.get(key, { ...scope, view: "editor" })}`);
       continue;
     }
     const current = await booleanValue(state, argument.option);
