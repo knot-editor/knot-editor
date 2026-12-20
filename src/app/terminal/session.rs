@@ -287,7 +287,13 @@ impl TerminalSession {
                     .shell
                     .as_ref()
                     .map_or("", |shell| &shell.program);
-                let error = format!("cannot run {program}: {error}");
+                let error = error.to_string();
+                // The engine lists the whole `PATH` when it finds nothing.
+                let error = if error.contains("No viable candidates") {
+                    format!("cannot run {program}: not found")
+                } else {
+                    format!("cannot run {program}: {error}")
+                };
                 // The terminal is empty, so the line needs no break above it.
                 let line = status_line(&error, false);
                 lock(&terminal).write(line.trim_start_matches("\r\n").as_bytes());
