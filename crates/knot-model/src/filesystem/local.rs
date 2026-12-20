@@ -212,13 +212,16 @@ fn io_pool() -> &'static IoPool {
             .clamp(4, 16);
         for _ in 0..workers {
             let queue = queue.clone();
-            let _ = std::thread::Builder::new()
+            if let Err(error) = std::thread::Builder::new()
                 .name("knot-filesystem".into())
                 .spawn(move || {
                     while let Ok(job) = queue.lock().unwrap().recv() {
                         job();
                     }
-                });
+                })
+            {
+                tracing::warn!(target: "knot::files", "cannot start a filesystem worker: {error}");
+            }
         }
         IoPool { jobs }
     })
@@ -363,8 +366,14 @@ impl FileSystemProvider for LocalFileSystemProvider {
             });
             let _ = files.par_bridge().try_for_each(|(directory, name)| {
                 let (path, uri) = &*directory;
-                let Ok(mut file) = std::fs::File::open(path.join(&name)) else {
-                    return Ok(());
+                let mut file = match std::fs::File::open(path.join(&name)) {
+                    Ok(file) => file,
+                    Err(error) => {
+                        if error.kind() != std::io::ErrorKind::NotFound {
+                            tracing::warn!(target: "knot::files", "cannot read {name} in {}: {error}", path.display());
+                        }
+                        return Ok(());
+                    }
                 };
                 if visit(&child_uri(uri, &name), &mut file) {
                     Ok(())
@@ -619,10 +628,12 @@ impl Drop for OsWatchGuard {
             OsWatch::Dropped,
         );
         // Stopping an OS watch joins its thread, so it happens elsewhere too.
-        if let OsWatch::Running(Some(watcher)) = previous {
-            let _ = std::thread::Builder::new()
+        if let OsWatch::Running(Some(watcher)) = previous
+            && let Err(error) = std::thread::Builder::new()
                 .name("knot-watch-stop".into())
-                .spawn(move || drop(watcher));
+                .spawn(move || drop(watcher))
+        {
+            tracing::warn!(target: "knot::files", "cannot stop a file watch: {error}");
         }
     }
 }
@@ -657,7 +668,10 @@ fn start_os_watch(
                     sink(WatchEvent::Changed(uris));
                 }
             }
-            Err(_) => sink(WatchEvent::Rescan),
+            Err(error) => {
+                tracing::warn!(target: "knot::files", "file watch error: {error}");
+                sink(WatchEvent::Rescan)
+            }
         })?;
     let mode = if recursive {
         RecursiveMode::Recursive

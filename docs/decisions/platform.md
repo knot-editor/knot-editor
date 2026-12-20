@@ -235,6 +235,14 @@ their settings or install use the target `knot::config`. Each site also raises
 a notice itself, so the log stays a plain `tracing` sink with no bridge that
 turns records into notices.
 
+Failures are logged, never routine calls, and none raises a notice. Knot's
+records about a package use `knot::extensions`, leaving `knot::extension` to the
+package's own `console`; each names the package and the task the turn was
+serving, and the host logs an uncaught exception where the stack is known.
+Native I/O whose `Result` nothing else reports logs at `warn` on its
+subsystem's target. Records are neither deduplicated nor rate limited: a
+provider that fails on every keystroke is rare enough to accept.
+
 Reference: [development](../development.md#application-log).
 
 ## Performance measurement

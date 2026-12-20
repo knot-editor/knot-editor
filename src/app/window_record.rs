@@ -86,8 +86,15 @@ pub(crate) fn take_for_restore(cx: &App) -> Task<Option<WindowRecord>> {
         ..record.clone()
     });
     let flush = state.store.flush();
-    cx.background_executor()
-        .spawn(async move { flush.await.ok().map(|()| record) })
+    cx.background_executor().spawn(async move {
+        match flush.await {
+            Ok(()) => Some(record),
+            Err(error) => {
+                tracing::warn!(target: "knot::state", "cannot save the window record: {error}");
+                None
+            }
+        }
+    })
 }
 
 /// Record every window from now on, starting with the current ones.

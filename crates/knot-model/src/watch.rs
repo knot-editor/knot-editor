@@ -129,9 +129,12 @@ impl WatchRegistry {
         let state = Arc::new(Mutex::new(State::default()));
         let (messages, receiver) = channel();
         let delivery = state.clone();
-        let _ = std::thread::Builder::new()
+        if let Err(error) = std::thread::Builder::new()
             .name("knot-watch".into())
-            .spawn(move || deliver(&delivery, &receiver, window));
+            .spawn(move || deliver(&delivery, &receiver, window))
+        {
+            tracing::warn!(target: "knot::files", "cannot start the file watch thread: {error}");
+        }
         Self {
             inner: Arc::new(Inner { state, messages }),
         }

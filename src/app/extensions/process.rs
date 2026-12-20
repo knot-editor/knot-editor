@@ -121,7 +121,9 @@ fn login_shell_environment(
     let (sender, receiver) = std::sync::mpsc::channel();
     std::thread::spawn(move || {
         let mut output = Vec::new();
-        let _ = stdout.read_to_end(&mut output);
+        if let Err(error) = stdout.read_to_end(&mut output) {
+            tracing::warn!(target: "knot::process", "cannot read command output: {error}");
+        }
         let _ = sender.send(output);
     });
     let output = match receiver.recv_timeout(timeout) {

@@ -328,7 +328,11 @@ fn read_stream(mut source: impl Read + Send + 'static) -> channel::mpsc::Receive
         let mut consumed = false;
         loop {
             let count = match source.read(&mut buffer) {
-                Ok(0) | Err(_) => break,
+                Ok(0) => break,
+                Err(error) => {
+                    tracing::warn!(target: "knot::process", "cannot read process output: {error}");
+                    break;
+                }
                 Ok(count) => count,
             };
             pending.extend_from_slice(&buffer[..count]);

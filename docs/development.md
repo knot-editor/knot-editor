@@ -109,6 +109,10 @@ Each such warning also raises a [notice](architecture/workbench-and-lifecycle.md
 Every child process, whatever started it, logs its command line, directory, and
 PID under `knot::process` when it spawns, and its exit code and duration when
 it ends.
+Failures are logged without a notice: a package's command, provider, or
+callback that fails logs at `error` on `knot::extensions`, naming the package
+and the task, and native I/O whose result nothing else reports logs at `warn`
+on its subsystem's target (`knot::state`, `knot::files`, `knot::process`).
 The writer runs off the foreground and is flushed when
 Knot quits.
 

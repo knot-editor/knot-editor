@@ -600,10 +600,10 @@ impl DebouncedWrite {
     /// write. Only one of the debounce and a flush can take the pending
     /// write; both persist the same value, so whichever runs first wins.
     pub fn run(self) {
-        if self.record.generation() == self.generation {
-            if let Err(error) = self.record.write_pending() {
-                tracing::warn!(target: "knot::state", "cannot write state: {error}");
-            }
+        if self.record.generation() == self.generation
+            && let Err(error) = self.record.write_pending()
+        {
+            tracing::warn!(target: "knot::state", "cannot write state: {error}");
         }
     }
 }
