@@ -162,8 +162,11 @@ dependencies are loaded, and activates a fresh lifecycle under the same storage
 and recovery owner. The outcome replaces that package's report entry and is shown
 in a message. Dependents keep running: packages share only the global command
 namespace, so a dependent's own registrations never depended on the restarted
-lifecycle. Personal config is not restartable; restarting Knot is its recovery
-path. Per-turn timeouts remain [D019](../roadmap.md).
+lifecycle. Developer: Reload Personal Config unloads the personal-config
+lifecycle and reruns pre-init and post-init from disk under a fresh lifecycle,
+leaving installed packages running; a failure leaves the config unloaded.
+Pre-init effects that outlive the lifecycle (such as the process environment)
+are not undone, so restarting Knot remains the full recovery path. Per-turn timeouts remain [D019](../roadmap.md).
 
 ### Memory diagnostics
 

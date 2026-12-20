@@ -90,4 +90,27 @@ impl KnotWindow {
         });
         self.tasks.push(task);
     }
+
+    /// Reload the personal config and report the outcome.
+    pub(crate) fn start_personal_config_reload(&mut self, cx: &mut Context<Self>) {
+        let task = cx.spawn(async move |this, cx| {
+            let reload = cx.update(|cx| {
+                super::super::extensions::host::entity(cx)
+                    .map(|host| host.update(cx, |host, cx| host.reload_personal_config(cx)))
+            });
+            let (severity, title, detail) = match reload {
+                None => (Severity::Warning, "Extensions are unavailable", None),
+                Some(reload) => match reload.await {
+                    Ok(()) => (Severity::Info, "Reloaded personal config", None),
+                    Err(error) => (
+                        Severity::Error,
+                        "Personal config failed to reload",
+                        Some(format!("{}: {}", error.path.display(), error.cause)),
+                    ),
+                },
+            };
+            Self::notice(&this, severity, title, detail, cx);
+        });
+        self.tasks.push(task);
+    }
 }

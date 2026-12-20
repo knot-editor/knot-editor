@@ -712,6 +712,19 @@ pub(crate) async fn restart_extension(
         .await
 }
 
+#[command("extensions.reload-config", title = "Developer: Reload Personal Config", description = "Run pre-init and post-init again without restarting Knot.", id = RELOAD_PERSONAL_CONFIG_COMMAND, participant = Workbench)]
+pub(crate) async fn reload_personal_config(
+    context: CommandContext,
+    (): (),
+) -> Result<(), CommandOutcome> {
+    context
+        .window(|window, _, cx| {
+            window.start_personal_config_reload(cx);
+            Ok(())
+        })
+        .await
+}
+
 #[command("extensions.manage-entitlements", title = "Extensions: Manage Entitlements…", description = "Review and change which entitlements installed extensions hold.", id = MANAGE_ENTITLEMENTS_COMMAND, participant = Workbench)]
 pub(crate) async fn manage_entitlements(
     context: CommandContext,

@@ -579,3 +579,50 @@ fn unloading_a_package_raises_no_notice(cx: &mut TestAppContext) {
     settle(cx);
     assert!(notices(cx).is_empty());
 }
+
+const CONFIG_V1: &str = r#"
+import { commands, workbench } from "knot";
+await commands.register("config.ping", async () => { await workbench.writeClipboardText("v1"); });
+await commands.register("config.old", async () => {});
+"#;
+
+const CONFIG_V2: &str = r#"
+import { commands, workbench } from "knot";
+await commands.register("config.ping", async () => { await workbench.writeClipboardText("v2"); });
+"#;
+
+#[gpui::test]
+fn reload_personal_config_reruns_the_edited_file(cx: &mut TestAppContext) {
+    let fixture = start(&[], cx);
+    let config = tempfile::tempdir().unwrap();
+    let post_init = config.path().join("post-init.js");
+    *crate::app::personal_config::TEST_ROOT.lock().unwrap() = Some(config.path().to_path_buf());
+    let reload = |cx: &mut TestAppContext| {
+        let before = notices(cx).len();
+        let execution = fixture.command(super::super::commands::RELOAD_PERSONAL_CONFIG_COMMAND, cx);
+        assert_eq!(wait_for_command(execution, cx), CommandOutcome::Completed);
+        crate::test_support::wait_until(cx, |cx| notices(cx).len() > before);
+        latest_notice(cx).unwrap()
+    };
+
+    std::fs::write(&post_init, CONFIG_V1).unwrap();
+    assert_eq!(reload(cx).message, "Reloaded personal config");
+    assert_eq!(fixture.clipboard_after("config.ping", cx), "v1");
+    assert!(resolves("config.old", cx));
+
+    std::fs::write(&post_init, CONFIG_V2).unwrap();
+    assert_eq!(reload(cx).message, "Reloaded personal config");
+    assert_eq!(fixture.clipboard_after("config.ping", cx), "v2");
+    assert!(!resolves("config.old", cx));
+
+    // A broken file is reported and leaves the config unloaded.
+    std::fs::write(&post_init, "throw new Error('boom');").unwrap();
+    let notice = reload(cx);
+    assert_eq!(
+        notice.title.as_deref(),
+        Some("Personal config failed to reload")
+    );
+    assert!(notice.message.contains("boom"), "{}", notice.message);
+    assert!(!resolves("config.ping", cx));
+    *crate::app::personal_config::TEST_ROOT.lock().unwrap() = None;
+}

@@ -2037,32 +2037,15 @@ impl ProductExtensionHost {
                 };
                 if pre_init {
                     let key = config_key.expect("pre-init has a loaded config graph");
-                    let execution = this
-                        .update(cx, |host, _| {
-                            host.evaluate_personal_config_phase(key, HostConfigPhase::PreInit)
-                        })
-                        .map_err(|error| {
-                            ConfigDiagnostic::new(
-                                Some(ConfigPhase::PreInit),
-                                &config_root.join(ConfigPhase::PreInit.entry()),
-                                error.to_string(),
-                            )
-                        })?
-                        .map_err(|cause| {
-                            ConfigDiagnostic::new(
-                                Some(ConfigPhase::PreInit),
-                                &config_root.join(ConfigPhase::PreInit.entry()),
-                                cause,
-                            )
-                        })?;
-                    execution.await.map_err(|error| {
-                        ConfigDiagnostic::from_runtime(
-                            ConfigPhase::PreInit,
-                            &config_root,
-                            &canonical_config_root,
-                            &error,
-                        )
-                    })?;
+                    Self::run_config_phase(
+                        &this,
+                        cx,
+                        key,
+                        ConfigPhase::PreInit,
+                        &config_root,
+                        &canonical_config_root,
+                    )
+                    .await?;
                 }
                 // Installed packages may spawn processes as soon as they
                 // load, so the environment they inherit is ready by then.
@@ -2104,33 +2087,15 @@ impl ProductExtensionHost {
                 }
                 if post_init {
                     let key = config_key.expect("post-init has a loaded config graph");
-                    let execution = this
-                        .update(cx, |host, _| {
-                            host.share_contracts_with_personal_config(key)?;
-                            host.evaluate_personal_config_phase(key, HostConfigPhase::PostInit)
-                        })
-                        .map_err(|error| {
-                            ConfigDiagnostic::new(
-                                Some(ConfigPhase::PostInit),
-                                &config_root.join(ConfigPhase::PostInit.entry()),
-                                error.to_string(),
-                            )
-                        })?
-                        .map_err(|cause| {
-                            ConfigDiagnostic::new(
-                                Some(ConfigPhase::PostInit),
-                                &config_root.join(ConfigPhase::PostInit.entry()),
-                                cause,
-                            )
-                        })?;
-                    execution.await.map_err(|error| {
-                        ConfigDiagnostic::from_runtime(
-                            ConfigPhase::PostInit,
-                            &config_root,
-                            &canonical_config_root,
-                            &error,
-                        )
-                    })?;
+                    Self::run_config_phase(
+                        &this,
+                        cx,
+                        key,
+                        ConfigPhase::PostInit,
+                        &config_root,
+                        &canonical_config_root,
+                    )
+                    .await?;
                 }
                 Ok(())
             }
@@ -2140,6 +2105,118 @@ impl ProductExtensionHost {
             }
             cx.update(|cx| product::finish_product_startup(result, cx));
         }));
+    }
+
+    /// Evaluates one phase of the loaded personal config; post-init first
+    /// shares the packages' contract modules.
+    async fn run_config_phase(
+        this: &gpui::WeakEntity<Self>,
+        cx: &mut gpui::AsyncApp,
+        key: ExtensionKey,
+        phase: ConfigPhase,
+        config_root: &std::path::Path,
+        canonical_config_root: &std::path::Path,
+    ) -> Result<(), ConfigDiagnostic> {
+        let entry = config_root.join(phase.entry());
+        let host_phase = match phase {
+            ConfigPhase::PreInit => HostConfigPhase::PreInit,
+            ConfigPhase::PostInit => HostConfigPhase::PostInit,
+        };
+        let execution = this
+            .update(cx, |host, _| {
+                if phase == ConfigPhase::PostInit {
+                    host.share_contracts_with_personal_config(key)?;
+                }
+                host.evaluate_personal_config_phase(key, host_phase)
+            })
+            .map_err(|error| ConfigDiagnostic::new(Some(phase), &entry, error.to_string()))?
+            .map_err(|cause| ConfigDiagnostic::new(Some(phase), &entry, cause))?;
+        execution.await.map(|_| ()).map_err(|error| {
+            ConfigDiagnostic::from_runtime(phase, config_root, canonical_config_root, &error)
+        })
+    }
+
+    /// Unloads the personal config and runs its pre-init and post-init again
+    /// from disk, leaving installed packages running. On failure the config
+    /// stays unloaded.
+    pub(in crate::app) fn reload_personal_config(
+        &mut self,
+        cx: &mut Context<Self>,
+    ) -> Task<Result<(), ConfigDiagnostic>> {
+        let complete = self
+            .startup_report
+            .as_ref()
+            .is_some_and(|snapshot| snapshot.state == StartupState::Complete);
+        if !complete {
+            return Task::ready(Err(ConfigDiagnostic::new(
+                None,
+                std::path::Path::new("<user configuration>"),
+                "extension startup is still running",
+            )));
+        }
+        if let Some(key) = self.personal_config_key {
+            let _ = self.pool.unload(key);
+            self.remove_lifecycle(key, cx);
+        }
+        let next_extension_id = self.next_extension_id.clone();
+        let capture = cx.background_executor().spawn(async move {
+            let root = personal_config::user_config_root().map_err(|cause| {
+                ConfigDiagnostic::new(None, std::path::Path::new("<user configuration>"), cause)
+            })?;
+            personal_config::capture(&root).map(|sources| (root, sources))
+        });
+        cx.spawn(async move |this, cx| {
+            let (config_root, captured) = capture.await?;
+            let canonical_config_root = captured.canonical_directory().to_path_buf();
+            let pre_init = captured.pre_init;
+            let post_init = captured.post_init;
+            let post_init_error = captured.post_init_error.clone();
+            let Some(graph) = captured.into_graph() else {
+                return Ok(());
+            };
+            let id = next_extension_id.fetch_add(1, Ordering::Relaxed);
+            assert_ne!(id, u64::MAX, "extension identity exhausted");
+            let key = ExtensionKey::new(ExtensionId::new(id), ExtensionLifecycleId::new(1));
+            this.update(cx, |host, _| host.load_personal_config(key, graph))
+                .map_err(|error| ConfigDiagnostic::new(None, &config_root, error.to_string()))?
+                .map_err(|cause| ConfigDiagnostic::new(None, &config_root, cause))?;
+            let result = async {
+                if pre_init {
+                    Self::run_config_phase(
+                        &this,
+                        cx,
+                        key,
+                        ConfigPhase::PreInit,
+                        &config_root,
+                        &canonical_config_root,
+                    )
+                    .await?;
+                }
+                if let Some(error) = post_init_error {
+                    return Err(error);
+                }
+                if post_init {
+                    Self::run_config_phase(
+                        &this,
+                        cx,
+                        key,
+                        ConfigPhase::PostInit,
+                        &config_root,
+                        &canonical_config_root,
+                    )
+                    .await?;
+                }
+                Ok(())
+            }
+            .await;
+            if result.is_err() {
+                let _ = this.update(cx, |host, cx| {
+                    let _ = host.pool.unload(key);
+                    host.remove_lifecycle(key, cx);
+                });
+            }
+            result
+        })
     }
 
     /// Lets the personal config import the contract module of every
