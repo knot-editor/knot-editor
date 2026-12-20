@@ -64,7 +64,25 @@ The bundled `@knot/tasks` package serves the `tasks` contract and owns Run Task
 and Rerun Last Task; a task runs in a terminal keyed by its identity. A context
 carries the window as an ID string, because a target cannot cross a contract.
 
-### 3. Ad-hoc commands with history
+### 3. Palette commands that open a list
+
+Deliverables: a command can declare that it opens a list; the palette shows its
+row with ›, and → or Enter opens the list in place, answered by a provider the
+package registers, with ← returning to the palette's query and highlight. Run
+Task uses it, listing the visible tasks; run from a key or script, it opens the
+same list as its own picker. Docs: the palette and commands references.
+Validation: tests for the row's marker, opening and returning in the palette,
+the provider's rows, and a command run without a palette.
+Review gate: `just check`; Cmd+Shift+P, Run Task shows ›, → lists the tasks, ←
+goes back.
+**Implementation context:** the palette is Search Everywhere's Actions tab
+(`extensions/@knot/search-everywhere`); rows that open a list are `opens` with
+the picker's `onOpen` (`PickerItem.opens` in `knot.d.ts`), as the Git menu's
+Stash… row does (`extensions/@knot/git/src/menu.ts`). Any new command option
+and provider shape need a proposal before building.
+**Model:** Opus. It is a new link between the palette and command providers.
+
+### 4. Ad-hoc commands with history
 
 Deliverables: Run Task accepts a typed line; recent lines are listed per
 workspace root, most recent first and deduplicated; Rerun Last Task covers
@@ -78,7 +96,7 @@ and check the history.
 workspace.
 **Model:** Sonnet.
 
-### 4. Folder config lifecycle
+### 5. Folder config lifecycle
 
 Deliverables: discovery and loading of `.knot/init.js` per trusted root,
 covering startup, roots added or removed, and trust changes; teardown when the
@@ -102,7 +120,7 @@ need a lifecycle (distinct, trusted, open) is a pure function in `knot-model`.
 **Model:** Opus. It is a new lifecycle owner with trust and root
 reconciliation across windows.
 
-### 5. Folder-scoped tasks and docs
+### 6. Folder-scoped tasks and docs
 
 Deliverables: the lifecycle exposes its root to the file; tasks a folder file
 defines are scoped to it; Run Task lists them only under that root. Docs:
@@ -113,6 +131,6 @@ Validation: package tests for scoping; a product test where two roots each
 define a "build" task.
 Review gate: `just check`; two windows on fixture projects, each showing only
 its own tasks.
-**Implementation context:** the root API follows from checkpoint 4's
+**Implementation context:** the root API follows from checkpoint 5's
 lifecycle; filtering reuses the `folder` field from checkpoint 2.
 **Model:** Sonnet.
