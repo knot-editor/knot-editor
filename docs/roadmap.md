@@ -32,7 +32,6 @@ point.
 - D232 — Multi-file diff view.
 - D218 — Log, graph, and file history.
 - D293 — Push approval dialog.
-- D192 — Terminals that run a command.
 
 - D125 — Tasks and run configurations
 - D290 — Persisted user settings
@@ -282,7 +281,7 @@ hold the analyses that support some items.
     completion list.
 
 - **D125 — Tasks and run configurations** 🚧
-  - Depends on: D192
+  - Depends on: none
   - Description: Builds, tests, and scripts run only from a terminal the user
     types into. Add tasks defined in JavaScript, run in terminals, together
     with a `.knot/init.js` folder config for trusted workspace roots; the
@@ -559,13 +558,6 @@ Kakoune mode could use them too. The
     text in its place, reflowing the line.
 
 ### Terminal
-
-- **D192 — Terminals that run a command** 🚧
-  - Depends on: none
-  - Description: `terminals.open` always starts the login shell, so an
-    extension or personal configuration cannot open a terminal that runs a
-    given program. Add a command to the terminal options, run instead of the
-    shell; the [plan](plans/d192-command-terminals.md) holds the design.
 
 - **D039 — Shell integration**
   - Depends on: none

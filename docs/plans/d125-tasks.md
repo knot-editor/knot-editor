@@ -1,7 +1,7 @@
 # D125 — Tasks and folder config
 
 Status: 🚧 approved, not started. Source: [roadmap D125](../roadmap.md).
-Depends on D192 (terminals that run a command).
+Builds on terminals that run a command ([terminal](../architecture/terminal.md)).
 
 ## Outcome
 
@@ -22,7 +22,7 @@ config defines global tasks, and a trusted workspace root defines its own in
   The command, cwd and env may be functions of a context (active document URI,
   caret line, workspace root, window), so there is no `${var}` syntax. An
   optional `folder` restricts the task to contexts under that folder.
-- **Output** goes to a terminal tab opened with D192's command option, in the
+- **Output** goes to a terminal tab opened with the terminal command option, in the
   center area. Running a task again restarts its own terminal when that terminal
   is still open. Clickable locations come from the existing terminal file links.
 - **Ad-hoc commands**: typing a line that matches no task runs it at the
@@ -63,7 +63,7 @@ with a function command; run it and run it again; Rerun Last Task.
 **Implementation context:** mirror `extensions/@knot/project-settings` for the
 package layout and tests; add it to `crates/knot-ext-workbench/build.rs`.
 Contracts use `serve` and `client()` (`docs/architecture/extension-host.md`).
-Running goes through `terminals.open` with D192's command options, and the
+Running goes through `terminals.open` with the terminal command options, and the
 picker through `showPicker` (`crates/knot-host/src/js/knot.d.ts`).
 **Model:** Sonnet.
 
