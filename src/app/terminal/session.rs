@@ -98,6 +98,8 @@ pub(crate) struct TerminalSession {
     title: Option<String>,
     /// Whether the session runs a command instead of the login shell.
     runs_command: bool,
+    /// The key a later open reuses this command terminal by.
+    key: Option<String>,
 }
 
 /// A program a terminal runs instead of the login shell.
@@ -108,6 +110,10 @@ pub(crate) struct CommandSpec {
     pub environment: Vec<(String, String)>,
     /// A label that wins over the program's title.
     pub name: Option<String>,
+    /// Lets a later open with the same key run in this terminal.
+    pub key: Option<String>,
+    /// Keeps the old output above a divider when the key reuses a terminal.
+    pub append: bool,
 }
 
 pub(crate) struct TerminalAttachment {
@@ -149,6 +155,25 @@ fn status_line(text: &str, success: bool) -> String {
     let color = if success { 32 } else { 31 };
     let text = text.replace('\n', "\r\n");
     format!("\r\n\x1b[1;{color}m{text}\x1b[0m\r\n")
+}
+
+/// The options that run `command`, and the program's file name.
+fn command_options(
+    working_directory: Option<PathBuf>,
+    command: &CommandSpec,
+) -> (PtyOptions, String) {
+    let file_name = std::path::Path::new(&command.program)
+        .file_name()
+        .and_then(|name| name.to_str())
+        .unwrap_or(&command.program)
+        .to_owned();
+    let options = PtyOptions {
+        shell: Some(Shell::new(command.program.clone(), command.args.clone())),
+        working_directory,
+        env: command.environment.clone(),
+        clean_env: true,
+    };
+    (options, file_name)
 }
 
 /// The name of the shell new sessions run, such as `zsh`.
@@ -194,23 +219,51 @@ impl TerminalSession {
         command: CommandSpec,
         cx: &mut Context<Self>,
     ) -> Self {
-        let file_name = std::path::Path::new(&command.program)
-            .file_name()
-            .and_then(|name| name.to_str())
-            .unwrap_or(&command.program)
-            .to_owned();
-        let options = PtyOptions {
-            shell: Some(Shell::new(command.program, command.args)),
-            working_directory,
-            env: command.environment,
-            clean_env: true,
-        };
+        let (options, name) = command_options(working_directory, &command);
         let mut this = Self::create(options, true, cx);
-        match command.name {
-            Some(name) => this.rename(name),
-            None => this.name = file_name,
-        }
+        this.key = command.key;
+        this.name_command(name, command.name);
         this
+    }
+
+    fn name_command(&mut self, file_name: String, name: Option<String>) {
+        match name {
+            Some(name) => self.rename(name),
+            None => {
+                self.name = file_name;
+                self.name_explicit = false;
+            }
+        }
+    }
+
+    /// The key a later open reuses this command terminal by.
+    pub(crate) fn key(&self) -> Option<&str> {
+        self.key.as_deref()
+    }
+
+    /// Kills the running process and runs `command` here, clearing the
+    /// output or keeping it above a divider when `command.append`.
+    pub(crate) fn rerun(
+        &mut self,
+        working_directory: Option<PathBuf>,
+        command: CommandSpec,
+        cx: &mut Context<Self>,
+    ) {
+        let (mut options, name) = command_options(working_directory, &command);
+        options.env.extend([
+            ("TERM".to_owned(), "xterm-256color".to_owned()),
+            ("COLORTERM".to_owned(), "truecolor".to_owned()),
+        ]);
+        let carried = if command.append {
+            self.with_terminal(|terminal| terminal.text())
+                .filter(|text| !text.is_empty())
+        } else {
+            None
+        };
+        self.options = options;
+        self.name_command(name, command.name);
+        self.close(cx);
+        self.start(carried, cx);
     }
 
     /// Whether the session runs a command, which cannot restart.
@@ -246,6 +299,7 @@ impl TerminalSession {
             name_explicit: false,
             title: None,
             runs_command,
+            key: None,
         };
         this.start(None, cx);
         this

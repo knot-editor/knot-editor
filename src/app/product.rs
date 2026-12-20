@@ -1480,6 +1480,11 @@ impl KnotWindow {
         self.follow_focus(cx);
     }
 
+    fn terminal_session(id: TerminalSessionId, cx: &App) -> Option<Entity<TerminalSession>> {
+        let sessions = cx.global::<ApplicationTerminalSessions>().0.borrow();
+        sessions.sessions.get(&id).cloned()
+    }
+
     /// The name a terminal session has without a title, which default labels
     /// are made unique against.
     fn terminal_session_name(id: TerminalSessionId, cx: &App) -> Option<String> {
@@ -3461,6 +3466,15 @@ impl KnotWindow {
             },
         };
         let directory = directory.or_else(|| self.default_directory());
+        let command = match command {
+            Some(command) if command.key.is_some() => {
+                match self.reuse_keyed_terminal(directory.clone(), command, cx) {
+                    Ok(target) => return Some(target),
+                    Err(command) => Some(*command),
+                }
+            }
+            command => command,
+        };
         let (id, view) = self.create_terminal_running(directory, command, cx);
         let Some((pane, tab)) = self.workbench.update(cx, |workbench, _| match destination {
             Destination::Pane(pane) => workbench
@@ -3475,6 +3489,39 @@ impl KnotWindow {
         self.focus_active_surface(cx);
         cx.notify();
         Some(OpenTarget::at(
+            cx.weak_entity(),
+            &self.workbench,
+            pane,
+            tab,
+            cx,
+        ))
+    }
+
+    /// Runs `command` in this window's command terminal with the same key,
+    /// showing and focusing its tab. Gives the command back when none matches.
+    fn reuse_keyed_terminal(
+        &mut self,
+        directory: Option<std::path::PathBuf>,
+        command: CommandSpec,
+        cx: &mut Context<Self>,
+    ) -> Result<OpenTarget, Box<CommandSpec>> {
+        let found = self.workbench.read(cx).tabs().find_map(|tab| {
+            let TabSurfaceId::Terminal(id) = tab.surface_id() else {
+                return None;
+            };
+            let session = Self::terminal_session(id, cx)?;
+            (session.read(cx).key() == command.key.as_deref()).then_some((id, session))
+        });
+        let located = found.and_then(|(id, session)| {
+            let (pane, tab) = self.workbench.read(cx).terminal_tab(id)?;
+            Some((session, pane, tab))
+        });
+        let Some((session, pane, tab)) = located else {
+            return Err(Box::new(command));
+        };
+        session.update(cx, |session, cx| session.rerun(directory, command, cx));
+        self.activate_tab(pane, tab, cx);
+        Ok(OpenTarget::at(
             cx.weak_entity(),
             &self.workbench,
             pane,

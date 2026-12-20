@@ -1,6 +1,6 @@
 # D192 — Terminals that run a command
 
-Status: 🚧 in progress (checkpoints 1–2 done). Source: [roadmap D192](../roadmap.md).
+Status: 🚧 in progress (checkpoints 1–2 done, 3 ready for review). Source: [roadmap D192](../roadmap.md).
 Needed by [D125](d125-tasks.md).
 
 ## Outcome
@@ -63,7 +63,7 @@ Every terminal appends the status line when its program ends. An ended plain
 shell shows a "↻ Restart" chip in the top-right corner, with the start error
 when the shell never started; command terminals show none.
 
-### 3. Reuse key
+### 3. Reuse key 🚧
 
 Deliverables: `key` and `append` on `terminals.open`; a matching command
 terminal in the window is reused, its running process killed, its output

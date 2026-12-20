@@ -724,7 +724,7 @@ fn terminal_sessions(
             .tab_snapshots()
             .into_iter()
             .filter_map(|tab| match tab.surface {
-                TabSurfaceId::Terminal(id) => Some(sessions.sessions[&id].clone()),
+                TabSurfaceId::Terminal(id) => sessions.sessions.get(&id).cloned(),
                 _ => None,
             })
             .collect()
@@ -803,4 +803,91 @@ await commands.register("runner.go", async () => {
     assert_eq!(wait_for_command(go, cx), CommandOutcome::Completed);
     assert_eq!(answer(cx), "EntitlementNotDeclared");
     assert_eq!(terminal_sessions(&loaded.window, cx).len(), 1);
+}
+
+#[cfg(unix)]
+#[gpui::test]
+fn a_key_reuses_the_command_terminal_of_the_window(cx: &mut TestAppContext) {
+    use crate::app::terminal::session::TerminalStatus;
+    let main = r#"
+import { commands, terminals } from "knot";
+const run = (script, extra = {}) => terminals.open({ command: "sh", args: ["-c", script], key: "job", ...extra });
+await commands.register("runner.long", async () => { await run("echo first; sleep 30"); });
+await commands.register("runner.clear", async () => { await run("echo second"); });
+await commands.register("runner.append", async () => { await run("echo third", { append: true }); });
+await commands.register("runner.other", async () => { await terminals.open({ command: "sh", args: ["-c", "echo other"], key: "other" }); });
+"#;
+    let loaded = load(main, &["process"], cx);
+    let go = |name: &'static str, cx: &mut TestAppContext| {
+        let run = dispatch_product_command(&loaded.window, loaded.native_window, name, cx);
+        assert_eq!(wait_for_command(run, cx), CommandOutcome::Completed);
+    };
+    let text = |session: &Entity<crate::app::terminal::session::TerminalSession>,
+                cx: &mut TestAppContext| {
+        cx.read(|cx| {
+            session
+                .read(cx)
+                .with_terminal(|terminal| terminal.text())
+                .unwrap_or_default()
+        })
+    };
+    let wait = |session: &Entity<crate::app::terminal::session::TerminalSession>,
+                needle: &str,
+                cx: &mut TestAppContext| {
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+        while !text(session, cx).contains(needle) {
+            assert!(std::time::Instant::now() < deadline, "no {needle:?}");
+            crate::test_support::settle(cx);
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+    };
+
+    go("runner.long", cx);
+    let sessions = terminal_sessions(&loaded.window, cx);
+    assert_eq!(sessions.len(), 1);
+    let session = sessions[0].clone();
+    wait(&session, "first", cx);
+    cx.read(|cx| assert_eq!(session.read(cx).status(), TerminalStatus::Running));
+
+    // The running process is killed and the output starts over.
+    go("runner.clear", cx);
+    assert_eq!(terminal_sessions(&loaded.window, cx).len(), 1);
+    wait(&session, "second", cx);
+    let cleared = text(&session, cx);
+    assert!(!cleared.contains("first"), "{cleared:?}");
+
+    // A different key opens another tab.
+    go("runner.other", cx);
+    assert_eq!(terminal_sessions(&loaded.window, cx).len(), 2);
+
+    // `append` keeps the old output above a divider.
+    go("runner.append", cx);
+    assert_eq!(terminal_sessions(&loaded.window, cx).len(), 2);
+    wait(&session, "third", cx);
+    let appended = text(&session, cx);
+    let second = appended.find("second").expect("old output kept");
+    let divider = appended.find("---").expect("divider");
+    let third = appended.find("third").expect("new output");
+    assert!(second < divider && divider < third, "{appended:?}");
+
+    // Once the terminal is gone the key opens a new tab.
+    let id = cx.read(|cx| {
+        let sessions = cx.global::<ApplicationTerminalSessions>().0.borrow();
+        sessions
+            .sessions
+            .iter()
+            .find(|(_, candidate)| **candidate == session)
+            .map(|(id, _)| *id)
+            .unwrap()
+    });
+    loaded
+        .window
+        .update(cx, |window, cx| window.close_terminal(id, cx));
+    go("runner.clear", cx);
+    let sessions = terminal_sessions(&loaded.window, cx);
+    assert_eq!(sessions.len(), 2);
+    assert!(sessions.iter().all(|candidate| *candidate != session));
+    for session in sessions {
+        session.update(cx, |session, cx| session.close(cx));
+    }
 }

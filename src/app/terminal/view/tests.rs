@@ -338,6 +338,8 @@ fn an_ended_command_terminal_has_no_restart_chip(cx: &mut TestAppContext) {
                 args: vec!["-c".into(), "exit 0".into()],
                 environment: Vec::new(),
                 name: None,
+                key: None,
+                append: false,
             },
             cx,
         )

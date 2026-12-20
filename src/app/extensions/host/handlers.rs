@@ -359,6 +359,8 @@ pub(crate) struct TerminalArguments {
     /// Names removed from the login-shell environment.
     pub unset: Vec<String>,
     pub name: Option<String>,
+    pub key: Option<String>,
+    pub append: bool,
 }
 
 impl HostArguments for TerminalArguments {
@@ -378,6 +380,10 @@ impl HostArguments for TerminalArguments {
             env: reader.text_list(7)?,
             unset: reader.text_list(8)?,
             name: reader.optional_text(9, "terminal name must be text")?,
+            key: reader.optional_text(10, "terminal key must be text")?,
+            append: reader
+                .optional_boolean(11, "terminal append must be a boolean")?
+                .unwrap_or(false),
         })
     }
 }
@@ -420,6 +426,8 @@ async fn open_terminal(
                 args: arguments.args,
                 environment,
                 name: arguments.name,
+                key: arguments.key,
+                append: arguments.append,
             })
         }
         None => None,

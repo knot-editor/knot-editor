@@ -331,12 +331,20 @@ declare module "knot" {
      * it a command terminal is labelled with the program's file name, and the
      * title wins. */
     readonly name?: string;
+    /** With `command`: when a command terminal opened by this window with the
+     * same key is still open, it is reused: Knot kills a running process,
+     * shows and focuses the tab, and runs the command there. Without a match
+     * a new tab opens. The key lasts as long as the terminal does. */
+    readonly key?: string;
+    /** With `key`: keep the old output above a divider instead of clearing
+     * it. */
+    readonly append?: boolean;
   }
   export const terminals: Readonly<{
     /** Opens and focuses a terminal tab where `location` says. Resolves after
      * commit.
      * @throws TypeError for a non-text cwd, location, command, or name, or
-     * args or env without a command; HostError with EntitlementNotDeclared
+     * args, env, key or append without a command, or a non-text key; HostError with EntitlementNotDeclared
      * for a command without the `process` entitlement, InvalidUri for a
      * malformed or non-file URI, ResourceNotFound, ResourceWrongKind,
      * ProviderFailure, InvalidTarget, ContextUnavailable, or Cancelled. */

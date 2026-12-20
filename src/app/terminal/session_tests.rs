@@ -1073,6 +1073,8 @@ fn command_session(
         args: args.iter().map(|arg| (*arg).to_owned()).collect(),
         environment,
         name: name.map(str::to_owned),
+        key: None,
+        append: false,
     };
     cx.new(|cx| TerminalSession::new_command(None, spec, cx))
 }

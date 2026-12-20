@@ -3377,19 +3377,21 @@ export async function loadDocument(uri: unknown, options?: Opts) {
 
 export async function openTerminal(options?: Opts) {
   const fields = options === undefined ? {} : record(options, "terminal options must be an object");
-  const { cwd, location, command, name } = fields;
+  const { cwd, location, command, name, key, append } = fields;
   if (location !== undefined && (typeof location !== "string" || location.length === 0)) {
     throw new TypeError("terminal location must be \"editor\" or a container view ID");
   }
-  if (command === undefined && (fields.args !== undefined || fields.env !== undefined)) {
-    throw new TypeError("terminal args and env need a command");
+  if (command === undefined && (fields.args !== undefined || fields.env !== undefined || key !== undefined || append !== undefined)) {
+    throw new TypeError("terminal args, env, key and append need a command");
   }
   const [program, args, , env, unset] = command === undefined
     ? [null, [], null, [], []]
     : processArguments({ command, args: fields.args, env: fields.env }, false);
   const tab = await request("openTerminal", cwd === undefined ? null : string(cwd, "terminal directory must be text"),
     destinationAuthority(options), location ?? null, program, args, env, unset,
-    name === undefined ? null : string(name, "terminal name must be text"));
+    name === undefined ? null : string(name, "terminal name must be text"),
+    key === undefined ? null : string(key, "terminal key must be text"),
+    append === undefined ? null : append === true || append === false ? append : (() => { throw new TypeError("terminal append must be a boolean"); })());
   return presentationFromNative(tab);
 }
 
