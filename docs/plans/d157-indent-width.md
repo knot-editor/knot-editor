@@ -49,31 +49,15 @@ spaces, two levels are one tab.
 Done: `editor.indentSize` (type `integerOrString`) and mixed tab/space
 indentation, approved in the app with GNU-style C settings. See
 [indentation decisions](../decisions/editing.md#indentation) and
-[settings](../settings.md#editor). The testing host's native definitions
-(`scripts/extensions/testing/host.ts`) don't list `editor.indentSize` yet;
-add it when checkpoint 3's package tests need it.
+[settings](../settings.md#editor). The testing host defines it too.
 
-### 2. Detection, conversion, and the API 🚧
+### 2. Detection, conversion, and the API ✅
 
-Deliverables: detection writes `editor.indentSize`, and resetting a document's
-indentation resets both settings. The conversion commands handle differing
-widths. `DocumentInfo.indentation` reports both widths.
-
-Validation: `src/app/documents.rs` detection tests, conversion tests in
-`knot-model`, and the observation product test for `DocumentInfo`.
-
-Review gate: open a 2-space file with a stray tab and check that the tab shows
-4 wide. Run both Convert Indentation commands on a GNU-style file.
-
-**Implementation context**: `detect_document_indentation` in
-`src/app/documents.rs`, plus `set_`/`reset_document_tab_size` in
-`src/app/settings.rs` (add indent-size twins) and the caller in
-`src/app/product/driver/editing.rs`. The conversion is the `IndentUnit`
-override in `crates/knot-model/src/editor/indentation.rs`. `IndentationInfo` is
-in `crates/knot-protocol/src/lib.rs`, filled at
-`src/app/extensions/host.rs:5025`, and typed in `knot.d.ts`.
-
-**Model:** Sonnet.
+Done: detection writes the document's `editor.indentSize`, resetting a
+document's indentation resets both sizes, and `DocumentInfo.indentation`
+reports `indentSize` and `tabSize`. Conversion already followed both widths.
+Approved in the app. The status bar still shows only the indent size until
+checkpoint 3.
 
 ### 3. Status bar, Vim, and EditorConfig
 
