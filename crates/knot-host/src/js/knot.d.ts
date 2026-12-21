@@ -3453,7 +3453,8 @@ declare module "knot" {
      * command, instead of settling; the row shows a "›". The picker the
      * command shows takes the picker's place as the row's list, ← on an empty
      * query or Esc at its top returns here with the query and highlight, and
-     * choosing in it closes both, this picker settling `dismissed`. When the
+     * choosing in it closes both, this picker settling `dismissed` once the
+     * command finishes, so the command outlives it. When the
      * command shows no picker, the picker stays as it was. Needs no `onOpen`. */
     readonly command?: string | null;
   }

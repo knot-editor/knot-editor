@@ -654,7 +654,9 @@ command under the same root command takes the window's transient slot, and the
 waiting one is kept beneath it. Stepping back from the top of the new picker
 settles it and shows the one beneath, no longer waiting; settling it any other
 way settles both, except that a cancelled one brings the one beneath back. A
-command that shows no picker answers no level, which unfreezes the field. The
+command that shows no picker answers no level, which unfreezes the field. A
+picker's outcome waits for the open asks in flight, so a row's command, a child
+of the picker's command, is not cancelled by that command finishing. The
 palette marks the commands registered with `opens` this way.
 
 The bundled `@knot/search-everywhere` package builds the workbench's one navigation

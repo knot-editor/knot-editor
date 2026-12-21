@@ -507,7 +507,7 @@ A row with `command: name` also shows a "›", needs no `onOpen`, and on Enter o
 shows takes this one's place as the row's list, with the titles leading to it
 in its trail. ← on an empty query or Esc at its top settles it `dismissed` and
 returns here with the query and highlight; choosing in it settles it and closes
-both, this picker settling `dismissed`. A command that shows no picker leaves
+both, this picker settling `dismissed` once the command finishes. A command that shows no picker leaves
 this one as it was. The palette lists commands registered with `opens` this way.
 
 ```js

@@ -2040,6 +2040,10 @@ struct Answered<Q> {
     concurrent: bool,
     argument: fn(&Q) -> serde_json::Value,
     apply: ApplyAnswer<Q>,
+    /// Whether the outcome waits for the call of a value, as it does for a
+    /// row that runs a command: the command is a child of the surface's
+    /// command, which would cancel it by finishing.
+    awaited: fn(&Q) -> bool,
 }
 
 /// Shows a callback's answer as JSON text for a value, or `None` when the
@@ -2056,8 +2060,9 @@ type ApplyAnswer<Q> = Box<dyn FnMut(&HostContext, &Q, Option<String>)>;
 /// further calls, unless its answer was dropped for a later one; values of a
 /// serial source then still go to `apply` as `None`, so a field waiting for
 /// an answer to its text gets one. Concurrent answers still pending when the surface settles
-/// are dropped, but the outcome waits for the calls of a serial source and
-/// for a highlight's, so a preview never lands after the command resumes.
+/// are dropped, but the outcome waits for the calls of a serial source, for
+/// the `awaited` ones, and for a highlight's, so a preview never lands after
+/// the command resumes.
 async fn follow_surface<Q: Clone>(
     context: &HostContext,
     session: u64,
@@ -2080,7 +2085,9 @@ async fn follow_surface<Q: Clone>(
         concurrent,
         argument,
         mut apply,
+        awaited,
     } = answered;
+    let mut waiting = 0_usize;
     let key = ExtensionKey::new(context.request.extension, context.request.lifecycle);
     let call = |argument: serde_json::Value| -> LocalBoxFuture<'static, Option<String>> {
         let execution = context
@@ -2148,6 +2155,7 @@ async fn follow_surface<Q: Clone>(
                 failed |= result.is_none();
             }
             Next::Answer(answered, value, result) => {
+                waiting -= usize::from(awaited(&value));
                 if answered == generation {
                     failed |= result.is_none();
                     apply(context, &value, result);
@@ -2165,6 +2173,7 @@ async fn follow_surface<Q: Clone>(
                     continue;
                 }
                 generation += 1;
+                waiting += usize::from(awaited(&value));
                 let pending = call(argument(&value));
                 answers.push(pending.map(move |result| (generation, value, result)));
             }
@@ -2186,6 +2195,11 @@ async fn follow_surface<Q: Clone>(
     }
     if !concurrent {
         while answers.next().await.is_some() {}
+    }
+    while waiting > 0
+        && let Some((_, value, _)) = answers.next().await
+    {
+        waiting -= usize::from(awaited(&value));
     }
     outcome.map_err(|_| TransientError::Cancelled)
 }
@@ -2341,6 +2355,7 @@ pub(crate) async fn follow_picker(
                 "kind": "query", "query": "", "tab": null, "toggled": [], "path": [],
             }),
         },
+        awaited: |ask| matches!(ask, Some(PickerRequest::Open(_))),
         apply: Box::new(
             move |context: &HostContext, ask: &Option<PickerRequest>, answer: Option<String>| {
                 let (Some(picker), Some(ask)) = (picker.upgrade(), ask.clone()) else {
@@ -2432,6 +2447,7 @@ fn field_answers(
     Answered {
         values: Some(changes),
         concurrent: false,
+        awaited: |_| false,
         argument: |value: &Option<String>| {
             serde_json::Value::from(value.clone().unwrap_or_default())
         },

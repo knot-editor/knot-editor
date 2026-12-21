@@ -1187,6 +1187,8 @@ await commands.register("transient.child-picker", async () => {
     title: "Child",
     items: [{ id: "c1", label: "C1" }, { id: "c2", label: "C2" }],
   });
+  // Work after the choice, as running a task does, outlives the picker.
+  for (let turn = 0; turn < 20; turn++) await workbench.readClipboardText();
   await note(`child ${JSON.stringify(result)}`);
 }, { opens: true });
 await commands.register("transient.child-nothing", async () => {
