@@ -78,8 +78,16 @@ goes back.
 **Implementation context:** the palette is Search Everywhere's Actions tab
 (`extensions/@knot/search-everywhere`); rows that open a list are `opens` with
 the picker's `onOpen` (`PickerItem.opens` in `knot.d.ts`), as the Git menu's
-Stash… row does (`extensions/@knot/git/src/menu.ts`). Any new command option
-and provider shape need a proposal before building.
+Stash… row does (`extensions/@knot/git/src/menu.ts`).
+**Design:** one new option on `commands.register`, no new API:
+`opens: (command: CommandContext) => PickerLevel | Promise<PickerLevel>`, as in
+`{ title: "Run Task", opens: (command) => ({ title: "Run Task", items }) }`.
+`CommandInfo` gains `opens: boolean`. The palette marks those rows `opens: true`
+(the ›), and its `onOpen` calls the command's function for the level. Choosing a
+row in that list runs the command with `arguments: { id }`, the row's ID. A
+command run with no such argument (key, script) calls the same function and
+shows the level with `workbench.showPicker`, then runs the choice. The handler
+therefore has two modes: a row ID given, or open the picker.
 **Model:** Opus. It is a new link between the palette and command providers.
 
 ### 4. Ad-hoc commands with history
