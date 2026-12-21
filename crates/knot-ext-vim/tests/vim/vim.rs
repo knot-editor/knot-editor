@@ -582,6 +582,39 @@ fn a_visual_put_of_a_url_over_selected_markdown_text_makes_a_link(cx: &mut TestA
     assert_eq!(put("wyiW0viwp$p", cx), format!("[word]({URL}) {URL}wor‸d"));
 }
 
+#[gpui::test]
+fn tag_objects_read_the_bundled_html_language(cx: &mut TestAppContext) {
+    let mut packages = vim_and_requirements();
+    packages.extend(knot_ext_languages::PACKAGES.iter().filter(|package| {
+        package
+            .manifest
+            .contains("\"name\": \"@knot/language-html\"")
+            || package
+                .manifest
+                .contains("\"name\": \"@knot/language-typescript\"")
+    }));
+    let packages: &'static [knot_bundled::BundledSource] = Box::leak(packages.into_boxed_slice());
+    let product = TestProduct::start_with_post_init(packages, Some(ENABLE), cx);
+    let run = |before: &str, keys: &str, cx: &mut TestAppContext| {
+        let (text, selection) = unmark(&[before.to_owned()]);
+        let test_editor = product.editor(&text, Some("html"), selection.unwrap(), cx);
+        start_over(&test_editor, cx);
+        test_editor.press(keys, cx);
+        test_editor.marked(cx)
+    };
+    assert_eq!(
+        run("<ul><li class=\"a\">x‸y</li><li>z</li></ul>", "dit", cx),
+        "<ul><li class=\"a\">‸</li><li>z</li></ul>"
+    );
+    assert_eq!(
+        run("<ul><li class=\"a\">x‸y</li><li>z</li></ul>", "vatd", cx),
+        "<ul>‸<li>z</li></ul>"
+    );
+    assert_eq!(run("<p>a<br‸></p>", "dat", cx), "<p>a‸</p>");
+    // The script's JavaScript has no tag objects, so its element answers.
+    assert_eq!(run("<script>let x‸ = 1;</script>", "dat", cx), "‸");
+}
+
 /// Restart the Vim package and wait until it follows the editor again.
 fn restart_vim(product: &TestProduct, test_editor: &TestEditor, cx: &mut TestAppContext) {
     product.restart_package("@knot/vim", cx);
