@@ -89,7 +89,7 @@ grow an extended selection to the next enclosing match. Cases run in
 `test/cases/objects.jsonc` and `motions.jsonc` over a Rust fixture query in
 `crates/knot-ext-vim/tests/vim/vim.rs`.
 
-### 4. Queries: C family
+### 4. Queries: C family 🚧
 
 Deliverables: `textobjects` queries and cases for C, C++, Java, Go, Kotlin and
 Swift.

@@ -1,0 +1,60 @@
+// Text object cases; see language-rust/test/cases/textobjects.jsonc for the format.
+{
+  "languages": ["go"],
+  "objects": [
+    {
+      "name": "a function's contents are its body's statements",
+      "object": "function",
+      "before": ["func f(x int) int {", "\ty := x‸", "\treturn y", "}"],
+      "after": ["«func f(x int) int {", "\t‹y := x", "\treturn y›", "}»"]
+    },
+    {
+      "name": "an empty body has no contents",
+      "object": "function",
+      "before": ["func f() {‸}"],
+      "after": ["«func f() {}»"]
+    },
+    {
+      "name": "a method is a function",
+      "object": "function",
+      "before": ["func (s S) f() {", "\tg‸()", "}"],
+      "after": ["«func (s S) f() {", "\t‹g()›", "}»"]
+    },
+    {
+      "name": "a function literal is the innermost function",
+      "object": "function",
+      "before": ["func f() {", "\tg := func() { h‸() }", "}"],
+      "after": ["func f() {", "\tg := «func() { ‹h()› }»", "}"]
+    },
+    {
+      "name": "a struct's contents are its fields",
+      "object": "class",
+      "before": ["type S struct {", "\ta int‸", "\tb int", "}"],
+      "after": ["«type S struct {", "\t‹a int", "\tb int›", "}»"]
+    },
+    {
+      "name": "an interface is a class",
+      "object": "class",
+      "before": ["type I interface {", "\tF‸()", "}"],
+      "after": ["«type I interface {", "\t‹F()›", "}»"]
+    },
+    {
+      "name": "the first parameter takes the comma after it",
+      "object": "parameter",
+      "before": ["func f(a‸ int, b int) {}"],
+      "after": ["func f(«‹a int›,» b int) {}"]
+    },
+    {
+      "name": "a later argument takes the comma before it",
+      "object": "parameter",
+      "before": ["func g() { f(1, ‸b) }"],
+      "after": ["func g() { f(1«, ‹b›») }"]
+    },
+    {
+      "name": "a comment has no contents",
+      "object": "comment",
+      "before": ["// o‸ne", "var x int"],
+      "after": ["«// one»", "var x int"]
+    }
+  ]
+}

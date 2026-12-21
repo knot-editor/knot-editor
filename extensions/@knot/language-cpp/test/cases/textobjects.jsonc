@@ -1,0 +1,55 @@
+// Text object cases; see language-rust/test/cases/textobjects.jsonc for the format.
+{
+  "languages": ["cpp"],
+  "objects": [
+    {
+      "name": "a function's contents are its body's statements",
+      "object": "function",
+      "before": ["int f(int x) {", "    int y = x‸;", "    return y;", "}"],
+      "after": ["«int f(int x) {", "    ‹int y = x;", "    return y;›", "}»"]
+    },
+    {
+      "name": "a method nests in its class",
+      "object": "function",
+      "before": ["class A {", "    void f() {", "        g‸();", "    }", "};"],
+      "after": ["class A {", "    «void f() {", "        ‹g();›", "    }»", "};"]
+    },
+    {
+      "name": "a lambda is the innermost function",
+      "object": "function",
+      "before": ["void f() {", "    auto g = [](int x) { return x‸; };", "}"],
+      "after": ["void f() {", "    auto g = «[](int x) { ‹return x;› }»;", "}"]
+    },
+    {
+      "name": "a class's contents are its members",
+      "object": "class",
+      "before": ["class A {", "    int a‸;", "};"],
+      "after": ["«class A {", "    ‹int a;›", "}»;"]
+    },
+    {
+      "name": "a namespace is a class",
+      "object": "class",
+      "count": 2,
+      "before": ["namespace n {", "    struct S { int a‸; };", "}"],
+      "after": ["«namespace n {", "    ‹struct S { int a; }›;", "}»"]
+    },
+    {
+      "name": "the first parameter takes the comma after it",
+      "object": "parameter",
+      "before": ["int f(int a‸, int b) {}"],
+      "after": ["int f(«‹int a›,» int b) {}"]
+    },
+    {
+      "name": "template arguments are parameters",
+      "object": "parameter",
+      "before": ["std::map<int, ‸std::string> m;"],
+      "after": ["std::map<int«, ‹std::string›»> m;"]
+    },
+    {
+      "name": "a comment has no contents",
+      "object": "comment",
+      "before": ["// o‸ne", "int x;"],
+      "after": ["«// one»", "int x;"]
+    }
+  ]
+}

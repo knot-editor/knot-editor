@@ -6,6 +6,7 @@ import * as folds from "./queries/folds.js";
 import * as indents from "./queries/indents.js";
 import * as java from "./queries/java.js";
 import * as symbols from "./queries/symbols.js";
+import * as textobjects from "./queries/textobjects.js";
 
 export const LANGUAGES: readonly LanguageDefinition[] = [
   {
@@ -13,7 +14,7 @@ export const LANGUAGES: readonly LanguageDefinition[] = [
     name: "Java",
     grammar: "java",
     fileExtensions: ["java"],
-    queries: { highlights: java.highlights, indents: indents.java, folds: folds.java, symbols: symbols.java },
+    queries: { highlights: java.highlights, indents: indents.java, folds: folds.java, symbols: symbols.java, textobjects: textobjects.java },
     comments: { line: ["//"], block: ["/*", "*/"] },
     brackets: [
       { open: "{", close: "}" },

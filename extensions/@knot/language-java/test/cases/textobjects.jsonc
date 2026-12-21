@@ -1,0 +1,61 @@
+// Text object cases; see language-rust/test/cases/textobjects.jsonc for the format.
+{
+  "languages": ["java"],
+  "objects": [
+    {
+      "name": "a method nests in its class",
+      "object": "function",
+      "before": ["class A {", "    void f() {", "        g‸();", "    }", "}"],
+      "after": ["class A {", "    «void f() {", "        ‹g();›", "    }»", "}"]
+    },
+    {
+      "name": "an empty body has no contents",
+      "object": "function",
+      "before": ["class A { void f() {‸} }"],
+      "after": ["class A { «void f() {}» }"]
+    },
+    {
+      "name": "a constructor is a function",
+      "object": "function",
+      "before": ["class A {", "    A() {", "        x‸ = 1;", "    }", "}"],
+      "after": ["class A {", "    «A() {", "        ‹x = 1;›", "    }»", "}"]
+    },
+    {
+      "name": "a lambda is the innermost function",
+      "object": "function",
+      "before": ["class A { void f() { run(x -> x‸ + 1); } }"],
+      "after": ["class A { void f() { run(«x -> ‹x + 1›»); } }"]
+    },
+    {
+      "name": "a class's contents are its members",
+      "object": "class",
+      "before": ["class A {", "    int a‸;", "    int b;", "}"],
+      "after": ["«class A {", "    ‹int a;", "    int b;›", "}»"]
+    },
+    {
+      "name": "interfaces and enums are classes",
+      "object": "class",
+      "count": 2,
+      "before": ["class A {", "    enum E { ONE‸ }", "}"],
+      "after": ["«class A {", "    ‹enum E { ONE }›", "}»"]
+    },
+    {
+      "name": "the first parameter takes the comma after it",
+      "object": "parameter",
+      "before": ["class A { void f(int a‸, int b) {} }"],
+      "after": ["class A { void f(«‹int a›,» int b) {} }"]
+    },
+    {
+      "name": "a later argument takes the comma before it",
+      "object": "parameter",
+      "before": ["class A { void f() { g(1, ‸b); } }"],
+      "after": ["class A { void f() { g(1«, ‹b›»); } }"]
+    },
+    {
+      "name": "a comment has no contents",
+      "object": "comment",
+      "before": ["// o‸ne", "class A {}"],
+      "after": ["«// one»", "class A {}"]
+    }
+  ]
+}

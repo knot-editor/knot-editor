@@ -1,0 +1,60 @@
+// Text object cases; see language-rust/test/cases/textobjects.jsonc for the format.
+{
+  "languages": ["kotlin"],
+  "objects": [
+    {
+      "name": "a function's contents are its body's statements",
+      "object": "function",
+      "before": ["fun f(x: Int): Int {", "    val y = x‸", "    return y", "}"],
+      "after": ["«fun f(x: Int): Int {", "    ‹val y = x", "    return y›", "}»"]
+    },
+    {
+      "name": "an empty body has no contents",
+      "object": "function",
+      "before": ["fun f() {‸}"],
+      "after": ["«fun f() {}»"]
+    },
+    {
+      "name": "a method nests in its class",
+      "object": "function",
+      "before": ["class A {", "    fun f() {", "        g‸()", "    }", "}"],
+      "after": ["class A {", "    «fun f() {", "        ‹g()›", "    }»", "}"]
+    },
+    {
+      "name": "a lambda is the innermost function",
+      "object": "function",
+      "before": ["fun f() {", "    run { x‸ }", "}"],
+      "after": ["fun f() {", "    run «{ ‹x› }»", "}"]
+    },
+    {
+      "name": "a class's contents are its members",
+      "object": "class",
+      "before": ["class A {", "    val a = 1‸", "    val b = 2", "}"],
+      "after": ["«class A {", "    ‹val a = 1", "    val b = 2›", "}»"]
+    },
+    {
+      "name": "an object is a class",
+      "object": "class",
+      "before": ["object O {", "    val a = 1‸", "}"],
+      "after": ["«object O {", "    ‹val a = 1›", "}»"]
+    },
+    {
+      "name": "the first parameter takes the comma after it",
+      "object": "parameter",
+      "before": ["fun f(a‸: Int, b: Int) {}"],
+      "after": ["fun f(«‹a: Int›,» b: Int) {}"]
+    },
+    {
+      "name": "a later argument takes the comma before it",
+      "object": "parameter",
+      "before": ["fun g() { f(1, ‸b) }"],
+      "after": ["fun g() { f(1«, ‹b›») }"]
+    },
+    {
+      "name": "a comment has no contents",
+      "object": "comment",
+      "before": ["// o‸ne", "val x = 1"],
+      "after": ["«// one»", "val x = 1"]
+    }
+  ]
+}

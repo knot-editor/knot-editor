@@ -6,6 +6,7 @@ import * as folds from "./queries/folds.js";
 import * as go from "./queries/go.js";
 import * as indents from "./queries/indents.js";
 import * as symbols from "./queries/symbols.js";
+import * as textobjects from "./queries/textobjects.js";
 
 export const LANGUAGES: readonly LanguageDefinition[] = [
   {
@@ -18,6 +19,7 @@ export const LANGUAGES: readonly LanguageDefinition[] = [
       indents: indents.go,
       folds: folds.go,
       symbols: symbols.go,
+      textobjects: textobjects.go,
     },
     // gofmt indents with tabs.
     settings: { "editor.insertSpaces": false },

@@ -6,6 +6,7 @@ import * as c from "./queries/c.js";
 import * as folds from "./queries/folds.js";
 import * as indents from "./queries/indents.js";
 import * as symbols from "./queries/symbols.js";
+import * as textobjects from "./queries/textobjects.js";
 
 export const LANGUAGES: readonly LanguageDefinition[] = [
   {
@@ -13,7 +14,7 @@ export const LANGUAGES: readonly LanguageDefinition[] = [
     name: "C",
     grammar: "c",
     fileExtensions: ["c", "h"],
-    queries: { highlights: c.highlights, indents: indents.c, folds: folds.c, symbols: symbols.c },
+    queries: { highlights: c.highlights, indents: indents.c, folds: folds.c, symbols: symbols.c, textobjects: textobjects.c },
     comments: { line: ["//"], block: ["/*", "*/"] },
     brackets: [
       { open: "{", close: "}" },

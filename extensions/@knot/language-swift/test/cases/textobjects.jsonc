@@ -1,0 +1,60 @@
+// Text object cases; see language-rust/test/cases/textobjects.jsonc for the format.
+{
+  "languages": ["swift"],
+  "objects": [
+    {
+      "name": "a function's contents are its body's statements",
+      "object": "function",
+      "before": ["func f(x: Int) -> Int {", "    let y = x‸", "    return y", "}"],
+      "after": ["«func f(x: Int) -> Int {", "    ‹let y = x", "    return y›", "}»"]
+    },
+    {
+      "name": "an empty body has no contents",
+      "object": "function",
+      "before": ["func f() {‸}"],
+      "after": ["«func f() {}»"]
+    },
+    {
+      "name": "a method nests in its struct",
+      "object": "function",
+      "before": ["struct S {", "    func f() {", "        g‸()", "    }", "}"],
+      "after": ["struct S {", "    «func f() {", "        ‹g()›", "    }»", "}"]
+    },
+    {
+      "name": "an initializer is a function",
+      "object": "function",
+      "before": ["struct S {", "    init() {", "        x‸ = 1", "    }", "}"],
+      "after": ["struct S {", "    «init() {", "        ‹x = 1›", "    }»", "}"]
+    },
+    {
+      "name": "a class's contents are its members",
+      "object": "class",
+      "before": ["class A {", "    var a = 1‸", "    var b = 2", "}"],
+      "after": ["«class A {", "    ‹var a = 1", "    var b = 2›", "}»"]
+    },
+    {
+      "name": "a protocol is a class",
+      "object": "class",
+      "before": ["protocol P {", "    func f()‸", "}"],
+      "after": ["«protocol P {", "    ‹func f()›", "}»"]
+    },
+    {
+      "name": "the first parameter takes the comma after it",
+      "object": "parameter",
+      "before": ["func f(a‸: Int, b: Int) {}"],
+      "after": ["func f(«‹a: Int›,» b: Int) {}"]
+    },
+    {
+      "name": "a later argument takes the comma before it",
+      "object": "parameter",
+      "before": ["func g() { f(1, ‸b) }"],
+      "after": ["func g() { f(1«, ‹b›») }"]
+    },
+    {
+      "name": "a comment has no contents",
+      "object": "comment",
+      "before": ["// o‸ne", "let x = 1"],
+      "after": ["«// one»", "let x = 1"]
+    }
+  ]
+}

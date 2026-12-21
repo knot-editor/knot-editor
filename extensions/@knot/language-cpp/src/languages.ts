@@ -6,6 +6,7 @@ import * as cpp from "./queries/cpp.js";
 import * as folds from "./queries/folds.js";
 import * as indents from "./queries/indents.js";
 import * as symbols from "./queries/symbols.js";
+import * as textobjects from "./queries/textobjects.js";
 
 export const LANGUAGES: readonly LanguageDefinition[] = [
   {
@@ -13,7 +14,7 @@ export const LANGUAGES: readonly LanguageDefinition[] = [
     name: "C++",
     grammar: "cpp",
     fileExtensions: ["cpp", "cc", "cxx", "hpp", "hh", "hxx"],
-    queries: { highlights: cpp.highlights, indents: indents.cpp, folds: folds.cpp, symbols: symbols.cpp },
+    queries: { highlights: cpp.highlights, indents: indents.cpp, folds: folds.cpp, symbols: symbols.cpp, textobjects: textobjects.cpp },
     comments: { line: ["//"], block: ["/*", "*/"] },
     brackets: [
       { open: "{", close: "}" },

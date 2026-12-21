@@ -6,6 +6,7 @@ import * as folds from "./queries/folds.js";
 import * as indents from "./queries/indents.js";
 import * as swift from "./queries/swift.js";
 import * as symbols from "./queries/symbols.js";
+import * as textobjects from "./queries/textobjects.js";
 
 export const LANGUAGES: readonly LanguageDefinition[] = [
   {
@@ -18,6 +19,7 @@ export const LANGUAGES: readonly LanguageDefinition[] = [
       indents: indents.swift,
       folds: folds.swift,
       symbols: symbols.swift,
+      textobjects: textobjects.swift,
     },
     comments: { line: ["//"], block: ["/*", "*/"] },
     brackets: [
