@@ -91,7 +91,7 @@ installed packages. Any `.js`/`.mjs` change under `.knot/` restarts it; a
 root whose config failed loads again on such a change or when it is reopened.
 Docs land with checkpoint 6.
 
-### 6. Folder-scoped tasks and docs
+### 6. Folder-scoped tasks and docs 🚧
 
 Deliverables: the lifecycle exposes its root to the file; tasks a folder file
 defines are scoped to it; Run Task lists them only under that root. Docs:
