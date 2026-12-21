@@ -70,31 +70,14 @@ Done: `syntax/textobjects.rs` evaluates every layer's `textobjects` query,
   any layer's query defines an object, for the `it`/`at` fallback.
 - An empty range at a match's end is outside it.
 
-### 2. Extension API 🚧
+### 2. Extension API ✅
 
-Deliverables:
-- `documents.textObjects` and `documents.textObjectStarts` in the protocol,
-  host glue and `knot.d.ts`, waiting for a current tree.
-- The same calls in the extension test host and facade.
-
-Validation:
-- Product API tests: a read right after an edit sees the new tree, a closed
-  document is rejected, and a language without a query returns empty.
-
-Review gate: `just check`.
-
-Scope decisions: the motions call is `textObjectNeighbors` (starts and ends,
-for `]m`/`[m`/`]M`/`[M`), and both reads report `defined`, for the `it`/`at`
-fallback. The test host seeds objects with `setTextObjects`.
-
-**Implementation context:**
-- Handlers mirror the symbols read in `src/app/extensions/host/handlers.rs`
-  and `src/app/extensions/host.rs`.
-- The protocol type goes in `crates/knot-protocol/src/lib.rs`.
-- JS: `crates/knot-host/src/js/knot.ts`, `knot.d.ts` and `bootstrap.ts`.
-- Tests mirror `src/app/product/tests/symbols_api.rs`.
-
-**Model:** Sonnet.
+Done: `documents.textObjects` and `documents.textObjectNeighbors` (starts and
+ends, for `]m`/`[m`/`]M`/`[M`) wait for a current tree, and both report
+`defined` so `it`/`at` can fall back for a language without a query. The test
+host seeds objects with `setTextObjects`. Documented in
+[application API](../extension-api/application.md); covered by
+`src/app/product/tests/textobjects_api.rs`.
 
 ### 3. Vim objects and motions
 
