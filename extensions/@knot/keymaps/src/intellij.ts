@@ -15,6 +15,8 @@ const BLOCK_COMMENT = "editor.toggle-block-comment";
 const BACK = "workbench.back";
 const FORWARD = "workbench.forward";
 const TERMINAL = "builtin.terminal.toggle";
+const EXPAND_SELECTION = "editor.expand-selection";
+const SHRINK_SELECTION = "editor.shrink-selection";
 
 /** Knot's keys that IntelliJ's default keymap uses differently or not at all.
  * Where IntelliJ has a different key for a Knot command, the entry binds it;
@@ -52,6 +54,8 @@ function entries(platform: Platform): Entry[] {
         ["ctrl-shift-j", JOIN_LINES, "editor"],
         ["shift-alt-a", null, "editor"],
         ["cmd-alt-/", BLOCK_COMMENT, "editor"],
+        ["alt-up", EXPAND_SELECTION, "editor"],
+        ["alt-down", SHRINK_SELECTION, "editor"],
         // Collapse and Expand take over the zoom keys.
         ["cmd-alt-left", BACK],
         ["cmd-alt-right", FORWARD],
@@ -102,6 +106,8 @@ function entries(platform: Platform): Entry[] {
         ["alt-right", "workbench.next-tab"],
         ["alt-left", "workbench.previous-tab"],
         ["ctrl-w", null],
+        ["ctrl-w", EXPAND_SELECTION, "editor"],
+        ["ctrl-shift-w", SHRINK_SELECTION, "editor"],
         ["ctrl-f4", "workbench.close-tab"],
         ["ctrl-b", null],
         ["ctrl-j", null],

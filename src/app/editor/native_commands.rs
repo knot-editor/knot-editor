@@ -68,6 +68,8 @@ fn claim_editor(command: &Command, target: &ProductCommandTarget, cx: &App) -> b
 #[command(knot_model::editor::commands::MOVE_LINES_DOWN_COMMAND, title = "Move Lines Down", description = "Move the selected lines below the next line.", participant = Editor)]
 #[command(knot_model::editor::commands::DELETE_LINES_COMMAND, title = "Delete Lines", description = "Delete the selected lines.", participant = Editor)]
 #[command(knot_model::editor::commands::JOIN_LINES_COMMAND, title = "Join Lines", description = "Join the selected lines, or the current line and the next.", participant = Editor)]
+#[command(knot_model::editor::commands::EXPAND_SELECTION_COMMAND, title = "Expand Selection", keywords = ["extend selection", "syntax node"], description = "Grow the selection to the smallest syntax node around it.", participant = Editor)]
+#[command(knot_model::editor::commands::SHRINK_SELECTION_COMMAND, title = "Shrink Selection", description = "Return to the selection before the last Expand Selection.", participant = Editor)]
 #[command(knot_model::editor::commands::JUMP_TO_MATCHING_BRACKET_COMMAND, title = "Jump to Matching Bracket", description = "Move to the bracket matching the one at the cursor, or to the closing bracket around it.", participant = Editor)]
 #[command(knot_model::editor::commands::TOGGLE_LINE_COMMENT_COMMAND, title = "Toggle Line Comment", keywords = ["comment out", "uncomment"], description = "Comment or uncomment the selected lines.", participant = Editor)]
 #[command(knot_model::editor::commands::TOGGLE_BLOCK_COMMENT_COMMAND, title = "Toggle Block Comment", keywords = ["comment out", "uncomment"], description = "Wrap the selection in a block comment, or unwrap it.", participant = Editor)]

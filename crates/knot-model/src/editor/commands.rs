@@ -66,6 +66,10 @@ pub const MOVE_LINES_UP_COMMAND: &str = "editor.move-lines-up";
 pub const MOVE_LINES_DOWN_COMMAND: &str = "editor.move-lines-down";
 pub const DELETE_LINES_COMMAND: &str = "editor.delete-lines";
 pub const JOIN_LINES_COMMAND: &str = "editor.join-lines";
+/// Grows the selection to the smallest syntax node around it.
+pub const EXPAND_SELECTION_COMMAND: &str = "editor.expand-selection";
+/// Returns to the selection before the last Expand Selection.
+pub const SHRINK_SELECTION_COMMAND: &str = "editor.shrink-selection";
 pub const JUMP_TO_MATCHING_BRACKET_COMMAND: &str = "editor.jump-to-matching-bracket";
 pub const TOGGLE_LINE_COMMENT_COMMAND: &str = "editor.toggle-line-comment";
 pub const TOGGLE_BLOCK_COMMENT_COMMAND: &str = "editor.toggle-block-comment";

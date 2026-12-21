@@ -27,6 +27,7 @@ pub mod popovers;
 mod recording;
 mod rows;
 mod save_hygiene;
+mod structure;
 mod text;
 mod whitespace;
 mod wrap;
@@ -384,6 +385,8 @@ pub struct EditorState {
     pending_indent: Option<indentation::PendingIndent>,
     /// Pairs typing closed, tracked while the caret stays inside them.
     auto_closed: Vec<brackets::AutoClosed>,
+    /// The selections Expand Selection replaced, for Shrink Selection.
+    expansions: Option<structure::Expansions>,
     /// Named key contexts keybindings can require, each owned by the
     /// extension lifecycle that set it. Presentation state, never recorded.
     key_contexts: Vec<(knot_protocol::ExtensionKey, Arc<str>)>,
@@ -463,6 +466,7 @@ impl EditorState {
             next_completion_generation: 1,
             pending_indent: None,
             auto_closed: Vec::new(),
+            expansions: None,
             key_contexts: Vec::new(),
             caret_shapes: Vec::new(),
             bars: bars::EditorBars::default(),

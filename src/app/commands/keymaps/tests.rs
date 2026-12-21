@@ -412,6 +412,14 @@ fn every_platform_binds_the_editing_commands_in_the_editor_only() {
             ("alt-down".to_owned(), MOVE_LINES_DOWN_COMMAND),
             (format!("{secondary}-shift-k"), DELETE_LINES_COMMAND),
             (format!("{secondary}-|"), JUMP_TO_MATCHING_BRACKET_COMMAND),
+            (
+                expand_selection_key(platform, "right"),
+                EXPAND_SELECTION_COMMAND,
+            ),
+            (
+                expand_selection_key(platform, "left"),
+                SHRINK_SELECTION_COMMAND,
+            ),
             ("ctrl-g".to_owned(), presets::GO_TO_LINE_COMMAND),
             (
                 format!("{secondary}-shift-o"),
@@ -656,5 +664,14 @@ fn the_macos_preset_binds_the_standard_application_and_window_keys() {
             Some(command_name),
             "{key}"
         );
+    }
+}
+
+/// VS Code's Expand and Shrink Selection key toward `arrow`.
+fn expand_selection_key(platform: Platform, arrow: &str) -> String {
+    if platform == Platform::MacOs {
+        format!("ctrl-shift-cmd-{arrow}")
+    } else {
+        format!("shift-alt-{arrow}")
     }
 }

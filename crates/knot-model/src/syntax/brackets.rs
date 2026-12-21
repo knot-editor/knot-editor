@@ -59,7 +59,7 @@ impl SyntaxState {
 
     /// The layers whose parsed ranges contain `offset`, deepest first; none
     /// outside the root's window.
-    fn layers_at(&self, offset: usize) -> Vec<Arc<Layer>> {
+    pub(super) fn layers_at(&self, offset: usize) -> Vec<Arc<Layer>> {
         if !self.root.parses(offset) {
             return Vec::new();
         }

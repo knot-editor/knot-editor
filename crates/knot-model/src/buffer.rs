@@ -936,6 +936,12 @@ impl BufferModel {
             .enclosing_brackets(&self.buffer.snapshot(), offset)
     }
 
+    /// The smallest syntax node larger than `range` that holds it, in any
+    /// layer.
+    pub fn expanded_selection(&self, range: Range<usize>) -> Option<Range<usize>> {
+        self.syntax.as_ref()?.expanded_selection(range)
+    }
+
     /// The rows of `rows` whose indentation the language's indent query
     /// changes, with their new columns at `indent` columns per level and
     /// `tab` per tab stop. Empty without a syntax state.

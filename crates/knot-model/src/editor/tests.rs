@@ -17,6 +17,7 @@ mod paste;
 mod position;
 mod rows;
 mod save_hygiene;
+mod structure;
 mod zones;
 
 type Position = (usize, usize);

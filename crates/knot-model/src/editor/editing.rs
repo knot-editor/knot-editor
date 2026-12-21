@@ -112,6 +112,14 @@ impl EditorState {
                 self.join_lines(buffer);
                 return true;
             }
+            commands::EXPAND_SELECTION_COMMAND => {
+                self.expand_selection(buffer);
+                return true;
+            }
+            commands::SHRINK_SELECTION_COMMAND => {
+                self.shrink_selection(buffer);
+                return true;
+            }
             commands::JUMP_TO_MATCHING_BRACKET_COMMAND => {
                 self.jump_to_matching_bracket(buffer);
                 return true;

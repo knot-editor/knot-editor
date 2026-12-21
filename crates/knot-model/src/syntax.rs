@@ -39,6 +39,7 @@ pub mod brackets;
 pub mod fold;
 pub mod grammars;
 pub mod indent;
+pub mod selection;
 pub mod symbols;
 pub mod textobjects;
 

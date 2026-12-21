@@ -354,6 +354,16 @@ const MACOS_BINDINGS: &[PresetEntry] = &[
     ("shift-alt-up", COPY_LINES_UP_COMMAND, Some("editor")),
     ("shift-alt-down", COPY_LINES_DOWN_COMMAND, Some("editor")),
     ("ctrl-j", JOIN_LINES_COMMAND, Some("editor")),
+    (
+        "ctrl-shift-cmd-right",
+        EXPAND_SELECTION_COMMAND,
+        Some("editor"),
+    ),
+    (
+        "ctrl-shift-cmd-left",
+        SHRINK_SELECTION_COMMAND,
+        Some("editor"),
+    ),
     ("cmd-alt-[", FOLD_COMMAND, Some("editor")),
     ("cmd-alt-]", UNFOLD_COMMAND, Some("editor")),
     // macOS reports cmd-shift-] as cmd-}.
@@ -403,6 +413,8 @@ const PC_BINDINGS: &[PresetEntry] = &[
     // Keyboards report ctrl-shift-[ and ctrl-shift-] as ctrl-{ and ctrl-}.
     ("ctrl-{", FOLD_COMMAND, Some("editor")),
     ("ctrl-}", UNFOLD_COMMAND, Some("editor")),
+    ("shift-alt-right", EXPAND_SELECTION_COMMAND, Some("editor")),
+    ("shift-alt-left", SHRINK_SELECTION_COMMAND, Some("editor")),
     ("ctrl-y", REDO_COMMAND, None),
     ("ctrl-pagedown", NEXT_TAB_COMMAND, None),
     ("ctrl-pageup", PREVIOUS_TAB_COMMAND, None),
