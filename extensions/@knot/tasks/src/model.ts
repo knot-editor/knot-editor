@@ -79,3 +79,28 @@ export async function launchOf(entry: Entry, context: Context): Promise<Launch> 
 export function visible(entries: readonly Entry[], context: Context): Entry[] {
   return entries.filter((entry) => appliesTo(entry.task, context));
 }
+
+/** The name of a root's ad-hoc history; roots keep separate lists. */
+export const historyName = (root: string | null): string => `tasks.adhoc:${root ?? ""}`;
+
+const ADHOC = "adhoc:";
+
+/** The picker ID of a recent ad-hoc line. */
+export const adhocId = (line: string): string => `${ADHOC}${line}`;
+
+/** The line a picker ID names, or null for a task's ID. */
+export function adhocLine(id: string): string | null {
+  return id.startsWith(ADHOC) ? id.slice(ADHOC.length) : null;
+}
+
+/** The terminal launch of an ad-hoc line, run at the root; the line names its terminal. */
+export function adhocLaunch(line: string, root: string | null): Launch {
+  const launch: Launch = { command: "/bin/sh", args: ["-c", line], name: line, key: `${ADHOC}${root ?? ""}:${line}` };
+  if (root !== null) launch.cwd = root;
+  return launch;
+}
+
+/** The picker rows of recent ad-hoc lines, in the order given. */
+export function adhocItems(lines: readonly string[]): { id: string; label: string; description: string }[] {
+  return lines.map((line) => ({ id: adhocId(line), label: line, description: "Recent command" }));
+}

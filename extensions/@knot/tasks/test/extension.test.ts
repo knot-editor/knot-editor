@@ -80,3 +80,50 @@ test("a task restricted to another folder is not listed", async () => {
   await host.run(RUN);
   assert.deepEqual((host.prompts().at(-1)!.options as { items: { label: string }[] }).items.map((i) => i.label), ["Here"]);
 });
+
+const lines = (items: unknown) => (items as { id: string }[]).map((item) => item.id);
+
+test("Run Task runs a typed line at the root, and lists it next time, most recent first", async () => {
+  await setup();
+  host.answer("showPicker", { kind: "query", query: " make ", toggled: [], highlighted: null, path: [] });
+  await host.run(RUN);
+  host.answer("showPicker", { kind: "query", query: "ls", toggled: [], highlighted: null, path: [] });
+  await host.run(RUN);
+  host.answer("showPicker", { kind: "query", query: "make", toggled: [], highlighted: null, path: [] });
+  await host.run(RUN);
+  assert.deepEqual(host.terminalOpens()[0], {
+    command: "/bin/sh",
+    args: ["-c", "make"],
+    cwd: "file:///work/app",
+    name: "make",
+    key: "adhoc:file:///work/app:make",
+  });
+  host.answer("showPicker", { kind: "dismissed" });
+  await host.run(RUN);
+  const picker = host.prompts().at(-1)!.options as { acceptsQuery: boolean; items: unknown[] };
+  assert.equal(picker.acceptsQuery, true);
+  assert.deepEqual(lines(picker.items), ["adhoc:make", "adhoc:ls"]);
+});
+
+test("choosing a recent line runs it, and Rerun Last Task repeats it", async () => {
+  await setup();
+  host.answer("showPicker", { kind: "query", query: "ls", toggled: [], highlighted: null, path: [] });
+  await host.run(RUN);
+  host.answer("showPicker", { kind: "selected", id: "adhoc:ls", path: [] });
+  await host.run(RUN);
+  assert.equal(await host.run(RERUN), "completed");
+  assert.deepEqual(host.terminalOpens().map((open) => open.args), [["-c", "ls"], ["-c", "ls"], ["-c", "ls"]]);
+});
+
+test("recent lines are kept per workspace root", async () => {
+  const document = host.addDocument({ uri: "file:///work/app/a.rs", text: "a" });
+  host.openWindow({ roots: ["file:///work/app"], documents: [document] });
+  await start();
+  host.answer("showPicker", { kind: "query", query: "ls", toggled: [], highlighted: null, path: [] });
+  await host.run(RUN);
+  const other = host.addDocument({ uri: "file:///work/other/b.rs", text: "b" });
+  const window = host.openWindow({ roots: ["file:///work/other"], documents: [other] });
+  host.answer("showPicker", { kind: "dismissed" });
+  await host.run(RUN, { window });
+  assert.deepEqual(lines((host.prompts().at(-1)!.options as { items: unknown[] }).items), []);
+});

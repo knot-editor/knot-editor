@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { appliesTo, isUnder, launchOf, rootFor, visible, type Context, type Entry } from "../src/model.js";
+import { adhocId, adhocItems, adhocLaunch, adhocLine, historyName, appliesTo, isUnder, launchOf, rootFor, visible, type Context, type Entry } from "../src/model.js";
 
 const context = (over: Partial<Context> = {}): Context => ({
   uri: "file:///work/app/src/a.rs",
@@ -83,4 +83,22 @@ test("the root of a document is the deepest holding it, else the first", () => {
   assert.equal(rootFor(null, roots), "file:///work");
   assert.equal(rootFor("file:///a", []), null);
   assert.equal(isUnder("file:///work/app", "file:///work/app/"), true);
+});
+
+test("ad-hoc lines run under sh at the root, in a terminal named by root and line", () => {
+  assert.deepEqual(adhocLaunch("ls -l", "file:///a"), {
+    command: "/bin/sh",
+    args: ["-c", "ls -l"],
+    name: "ls -l",
+    key: "adhoc:file:///a:ls -l",
+    cwd: "file:///a",
+  });
+  assert.equal("cwd" in adhocLaunch("ls", null), false);
+});
+
+test("history is named per root, and picker ids tell lines from tasks", () => {
+  assert.notEqual(historyName("file:///a"), historyName("file:///b"));
+  assert.equal(adhocLine(adhocId("make: all")), "make: all");
+  assert.equal(adhocLine("3"), null);
+  assert.deepEqual(adhocItems(["b", "a"]).map((item) => item.label), ["b", "a"]);
 });

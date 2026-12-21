@@ -73,7 +73,9 @@ The picker's outcome waits for that command, which its parent finishing would
 otherwise cancel. See [semantic UI](../architecture/semantic-ui.md) and the
 [picker reference](../extension-api/ui.md).
 
-### 4. Ad-hoc commands with history
+### 4. Ad-hoc commands with history 🚧
+
+A typed line runs with Cmd+Enter (`acceptsQuery`), since Enter needs a matching row.
 
 Deliverables: Run Task accepts a typed line; recent lines are listed per
 workspace root, most recent first and deduplicated; Rerun Last Task covers
