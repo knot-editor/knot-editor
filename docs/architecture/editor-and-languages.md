@@ -607,6 +607,28 @@ documents.setLanguage / Set Language Mode --> explicit ID   |
   the text, and coalesces until its listener turn starts. Packages keep their
   cases in `test/cases/symbols.jsonc`, which a product test runs; a language
   with a symbols query must have cases.
+- An optional `textobjects` query marks function, class, parameter, comment,
+  and tag objects, as `@function`, `@class`, `@parameter`, `@comment`, and
+  Knot's `@tag` captures, each with `.inner` and `.outer`, over every layer's
+  tree, so a code fence or an injected `<script>` uses its own language.
+  Nodes captured under one name span from the first to the last. A match
+  without an inner capture has no inner range. For a range and an object, the
+  model answers the chain of matches enclosing it, innermost first, and the
+  starts and ends of the nearest matches around it; an empty range at a
+  match's end is outside it. The matches are cached per text revision and
+  syntax generation on the buffer model, like fold regions. The extension API
+  reads them as `documents.textObjects` and `documents.textObjectNeighbors`,
+  which wait for a current tree and report whether any layer defines the
+  object, so Vim's `it`/`at` fall back to a text scan for a language without a
+  query; counts and the nearest-match-on-the-line policy stay in the Vim
+  package. Packages keep their cases in `test/cases/textobjects.jsonc`, which
+  a product test runs; a language with a textobjects query must have cases.
+- Expand Selection and Shrink Selection are native editor commands over the
+  syntax tree. Expand grows the selection to the smallest named node, over
+  all layers, that is strictly larger than it; Shrink pops back through the
+  expansions. The stack holds only while the text revision and the selected
+  range are what the last expand or shrink left, so any other selection
+  change or edit clears it.
 - The native Set Language Mode command offers the registered languages, or Auto
   Detect, in the window's transient picker. Extension buffers take a fixed
   language when created.

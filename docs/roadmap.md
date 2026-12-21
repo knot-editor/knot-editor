@@ -38,7 +38,6 @@ point.
 - D039 — Shell integration.
 - D224 — Improve entitlement management window.
 - D208 — Vim pane swap and rotate.
-- D144 — Syntax-tree queries and text objects.
 
 - D166 — Guided personal configuration.
 
@@ -924,14 +923,3 @@ and may move into a section above when daily use asks for them.
     with two block comment styles (Pascal's `{ }` and `(* *)`), needs them:
     extend the same registration as D131
     rather than adding a parallel one.
-
-- **D144 — Syntax-tree queries and text objects** 🚧
-  - Depends on: none
-  - Description: The `folds` queries serve folding only. Extensions cannot
-    query the syntax tree, and there are no `textobjects` queries, so Vim's
-    `if`, `ac`, and `ia`, structural selection expansion, and tree-based
-    motions, and Vim's `it` and `at`, cannot be built. Do it when daily Vim use misses tree-sitter text
-    objects, or structural selection is selected: add per-language
-    `textobjects` queries beside `folds` and `indents`, and expose node queries
-    through the extension API without exposing tree-sitter objects; the
-    [plan](plans/d144-syntax-text-objects.md) holds the design.

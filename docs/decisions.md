@@ -77,6 +77,9 @@ touches.
   punctuation runs.
 - [Folding](decisions/editing.md#folding): per-view anchored folds as zero-row
   lines in the wrap map.
+- [Syntax-tree text objects](decisions/editing.md#syntax-tree-text-objects):
+  native `textobjects` queries behind a fixed object union, not a generic node
+  API; structural selection native.
 
 ## [Semantic UI](decisions/semantic-ui.md)
 

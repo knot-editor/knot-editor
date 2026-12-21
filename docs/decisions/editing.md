@@ -237,3 +237,19 @@ ownership story across splits; and a fold-aware second row space, which every
 row consumer would have to translate through.
 
 Reference: [editor views](../architecture/editor-and-languages.md#editor-views).
+
+## Syntax-tree text objects
+
+Text objects come from per-language `textobjects` queries evaluated natively
+over every layer's tree, named after nvim-treesitter-textobjects so its
+queries adapt with little change. Extensions read matches for a fixed union of
+objects, never tree-sitter nodes or generic captures, so the API stays stable
+across grammar changes and no V8 object holds a tree. Vim keeps counts and
+fallback policy in its package. Structural selection is native because the
+selection is per-editor state.
+
+Rejected: a generic node API (`nodeAt`, kinds, parents) or capture read, which
+would expose grammar details to every package for five objects; and Vim
+walking the tree itself, which would need that API and a round trip per key.
+
+Reference: [syntax highlighting and languages](../architecture/editor-and-languages.md#syntax-highlighting-and-languages).
