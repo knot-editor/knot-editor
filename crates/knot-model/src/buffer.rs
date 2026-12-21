@@ -168,6 +168,8 @@ pub struct BufferModel {
     fold_regions: RefCell<Option<folds::FoldRegions>>,
     /// The document symbols of the current text and syntax.
     document_symbols: RefCell<Option<symbols::CachedSymbols>>,
+    /// The text objects of the current text and syntax.
+    text_objects: RefCell<Option<textobjects::CachedTextObjects>>,
     /// Whole-document reads, so tests can assert that views never make them.
     #[cfg(any(test, feature = "test-support"))]
     whole_text_reads: std::cell::Cell<usize>,
@@ -363,6 +365,7 @@ impl BufferModel {
             visible_ranges: Vec::new(),
             fold_regions: RefCell::new(None),
             document_symbols: RefCell::new(None),
+            text_objects: RefCell::new(None),
             #[cfg(any(test, feature = "test-support"))]
             whole_text_reads: Default::default(),
             #[cfg(any(test, feature = "test-support"))]
@@ -1628,6 +1631,7 @@ mod find;
 mod folds;
 mod query;
 mod symbols;
+mod textobjects;
 mod window;
 
 pub use find::{FindError, FindMatches, MAX_FIND_MATCHES, ReplaceOutcome, Replacements};

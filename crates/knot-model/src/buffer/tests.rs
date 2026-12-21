@@ -976,6 +976,52 @@ fn document_symbols_follow_edits_and_are_cached_by_version() {
 }
 
 #[test]
+fn text_objects_follow_edits_and_are_cached_by_version() {
+    use crate::syntax::{SyntaxLanguage, textobjects::TextObject};
+    let language = Arc::new(
+        SyntaxLanguage::new("rust", "", "")
+            .unwrap()
+            .with_textobjects("(function_item) @function.outer")
+            .unwrap(),
+    );
+    let mut model = BufferModel::from_text("fn a() {}\n");
+    assert!(!model.text_objects().defines(TextObject::Function));
+
+    model.set_syntax(Some(SyntaxState::new(language, Arc::new(|_| None))));
+    assert_eq!(
+        model.text_objects().enclosing(TextObject::Function, 0..0)[0].outer,
+        0..9
+    );
+    assert!(Arc::ptr_eq(&model.text_objects(), &model.text_objects()));
+
+    let revision = model.revision();
+    model
+        .apply_edits(
+            &[TextEdit {
+                range: ByteRange {
+                    start_byte_offset: 0,
+                    end_byte_offset: 0,
+                },
+                text: "fn b() {}\n".into(),
+            }],
+            revision,
+        )
+        .unwrap();
+    let objects = model.text_objects();
+    assert_eq!(
+        objects.enclosing(TextObject::Function, 12..12)[0].outer,
+        10..19
+    );
+    assert_eq!(
+        objects.neighbors(TextObject::Function, 5).next_start,
+        Some(10)
+    );
+
+    model.set_syntax(None);
+    assert!(!model.text_objects().defines(TextObject::Function));
+}
+
+#[test]
 fn a_view_batch_is_one_undo_step_that_restores_its_selection() {
     let mut model = BufferModel::from_text("one\ntwo\nthree");
     let view = |anchor, caret| HistoryViewState {

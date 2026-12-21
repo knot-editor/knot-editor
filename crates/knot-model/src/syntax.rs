@@ -40,6 +40,7 @@ pub mod fold;
 pub mod grammars;
 pub mod indent;
 pub mod symbols;
+pub mod textobjects;
 
 use std::{
     ops::{ControlFlow, Range},
@@ -122,6 +123,8 @@ pub struct SyntaxLanguage {
     folds: Option<fold::FoldQuery>,
     /// `None` when the language registers no symbols query.
     symbols: Option<symbols::SymbolQuery>,
+    /// `None` when the language registers no textobjects query.
+    textobjects: Option<textobjects::TextObjectQuery>,
 }
 
 struct InjectionPattern {
@@ -139,6 +142,7 @@ pub enum SyntaxQuery {
     Indents,
     Folds,
     Symbols,
+    TextObjects,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -226,6 +230,7 @@ impl SyntaxLanguage {
             indents: None,
             folds: None,
             symbols: None,
+            textobjects: None,
         })
     }
 
@@ -252,6 +257,15 @@ impl SyntaxLanguage {
     pub fn with_symbols(self, source: &str) -> Result<Self, SyntaxLanguageError> {
         Ok(Self {
             symbols: symbols::SymbolQuery::new(&self.grammar, source)?,
+            ..self
+        })
+    }
+
+    /// This language with a textobjects query, compiled from `source`; an
+    /// empty query leaves it without one.
+    pub fn with_textobjects(self, source: &str) -> Result<Self, SyntaxLanguageError> {
+        Ok(Self {
+            textobjects: textobjects::TextObjectQuery::new(&self.grammar, source)?,
             ..self
         })
     }

@@ -430,13 +430,18 @@ declare module "knot" {
      * `@name` capture is the name; `@reference.*` captures are ignored.
      * Symbols nest by the containment of their nodes, and only the document's
      * own language contributes, not injected layers. The kind is one of
-     * `SymbolKind`. */
+     * `SymbolKind`. Text objects follow nvim-treesitter-textobjects:
+     * `@<object>.outer` is the whole object and `@<object>.inner` its
+     * contents, for `function`, `class`, `parameter`, `comment`, and `tag`;
+     * captures starting with `_` are ignored. Nodes a match captures under
+     * one name span from the first to the last. */
     readonly queries: Readonly<{
       highlights: string;
       injections?: string;
       indents?: string;
       folds?: string;
       symbols?: string;
+      textobjects?: string;
     }>;
     readonly comments?: LanguageComments;
     /** One list for matching, auto-closing, and surrounding. Matching pairs
@@ -470,7 +475,7 @@ declare module "knot" {
      * @throws TypeError for invalid fields, including empty comment or
      * bracket tokens and tokens with surrounding whitespace; HostError with
      * UnknownGrammar, InvalidQuery (details: query "highlights",
-     * "injections", "indents", "folds", or "symbols", message, and the 0-indexed row and column),
+     * "injections", "indents", "folds", "symbols", or "textobjects", message, and the 0-indexed row and column),
      * UndefinedSetting or SettingTypeMismatch for `settings`, or
      * Cancelled. */
     register(definition: LanguageDefinition): Promise<Disposable>;

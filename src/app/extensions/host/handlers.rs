@@ -7108,6 +7108,7 @@ impl LanguageError {
                     SyntaxQuery::Indents => "indents",
                     SyntaxQuery::Folds => "folds",
                     SyntaxQuery::Symbols => "symbols",
+                    SyntaxQuery::TextObjects => "textobjects",
                 }
                 .into(),
                 message,
@@ -7138,12 +7139,13 @@ impl HostArguments for LanguageArguments {
                 indents: reader.text(10, "indents query must be text")?,
                 folds: reader.text(11, "folds query must be text")?,
                 symbols: reader.text(12, "symbols query must be text")?,
+                textobjects: reader.text(13, "textobjects query must be text")?,
             },
             editing: serde_json::from_value::<EditingDefinition>(setting_value(
-                reader.command_arguments(13)?,
+                reader.command_arguments(14)?,
             ))
             .map_err(|_| DecodeError::Type("invalid language editing data"))?,
-            settings: match setting_value(reader.command_arguments(14)?) {
+            settings: match setting_value(reader.command_arguments(15)?) {
                 serde_json::Value::Object(settings) => settings,
                 _ => return Err(DecodeError::Type("language settings must be an object")),
             },

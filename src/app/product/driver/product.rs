@@ -55,6 +55,8 @@ pub struct Language {
     pub folds: bool,
     /// It registers a symbols query.
     pub symbols: bool,
+    /// It registers a textobjects query.
+    pub textobjects: bool,
 }
 
 /// Files served from memory to the product's file-system providers.
@@ -269,6 +271,8 @@ impl TestProduct {
                         folds: language.is_some_and(|language| !language.queries.folds.is_empty()),
                         symbols: language
                             .is_some_and(|language| !language.queries.symbols.is_empty()),
+                        textobjects: language
+                            .is_some_and(|language| !language.queries.textobjects.is_empty()),
                         id,
                     }
                 })

@@ -38,6 +38,7 @@ fn definition(id: &str, name: &str) -> LanguageDefinition {
             indents: String::new(),
             folds: String::new(),
             symbols: String::new(),
+            textobjects: String::new(),
         },
         editing: EditingDefinition::default(),
         settings: Default::default(),
