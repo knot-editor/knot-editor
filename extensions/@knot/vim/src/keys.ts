@@ -132,7 +132,10 @@ export type Command =
   /** `:`: opens the Ex line. */
   | { readonly kind: "ex" }
   /** A text object typed in visual mode, which selects it. */
-  | { readonly kind: "select-object"; readonly object: TextObject; readonly around: boolean; readonly count: number };
+  | { readonly kind: "select-object"; readonly object: TextObject; readonly around: boolean; readonly count: number }
+  /** Visual `an` and `in`, as in Neovim: grows the selection to the syntax
+   * node around it, or returns to the selection before that. */
+  | { readonly kind: "syntax-node"; readonly expand: boolean; readonly count: number };
 
 /** Input typed so far: a register, a count, an operator with its own count,
  * a key prefix such as "g" or "f", and the keys as typed, for display. */
@@ -328,6 +331,7 @@ export function feed(pending: Pending, key: string, visual = false): Fed {
     case "i": case "a": {
       const object = OBJECTS[key];
       const around = pending.prefix === "a";
+      if (visual && key === "n") return done({ kind: "syntax-node", expand: around, count: count ?? 1 });
       if (object === undefined) return done(null);
       if (visual) return done({ kind: "select-object", object, around, count: count ?? 1 });
       return target({ kind: "object", object, around });

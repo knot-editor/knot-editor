@@ -2,7 +2,7 @@
 // selection's ends as the characters where it began and where its caret is,
 // and shows them as an editor selection that includes both. Motions move the
 // caret; operators apply to the selected text through normal mode's code.
-import type { EditorSelection } from "knot";
+import { commands, type EditorSelection } from "knot";
 import { createFold, intoShownLine, lastLine, runFold } from "./folds.js";
 import type { Command, TextObject } from "./keys.js";
 import { BufferLines } from "./lines.js";
@@ -75,6 +75,14 @@ export async function runVisual(state: State, command: Command) {
     }
     case "select-object":
       return selectObject(state, lines, command.object, command.around, command.count);
+    case "syntax-node": {
+      const native = command.expand ? "editor.expand-selection" : "editor.shrink-selection";
+      for (let n = 0; n < command.count; n++) await commands.invoke(native);
+      // Shown as the editor's own selection; the stack holds while Vim shows
+      // the same range.
+      await followSelection(state);
+      return;
+    }
     case "operator": {
       if (command.target.kind !== "selection") return;
       const linewise = command.target.linewise || state.mode === "visual-line";

@@ -50,11 +50,6 @@ selection.
   Helix's test and entry or nvim's loop, conditional and call.
 - Language-server selection ranges.
 
-## Deferred decisions
-
-- Default key bindings for Expand/Shrink Selection outside Vim (decided in
-  checkpoint 7).
-
 ## Checkpoints
 
 ### 1. Model: query and evaluator ✅
@@ -114,7 +109,17 @@ text-scan fallback where no query exists. Decisions:
 - Vim had no `it`/`at` before, so the fallback is new: it pairs tags in the
   text, skipping self-closing and unclosed ones.
 
-### 7. Native structural selection
+### 7. Native structural selection 🚧
+
+Decisions:
+- An editor has one selection (several selections are D142), so the stack is
+  per editor. It holds while the text revision and the selected range stay
+  what the last expand or shrink left, so Vim re-showing the same range keeps
+  it.
+- Keys: VS Code's (`ctrl-shift-cmd-right`/`left` on macOS,
+  `shift-alt-right`/`left` elsewhere) in the Knot preset, IntelliJ's
+  (`alt-up`/`alt-down` on macOS, `ctrl-w`/`ctrl-shift-w` elsewhere), and
+  Neovim's visual `an`/`in`, with counts.
 
 Deliverables:
 - Expand Selection and Shrink Selection commands with multi-cursor support
