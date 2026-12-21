@@ -5,7 +5,7 @@ import {
   historyRecent, historyRecord, historyForget, historyOrder,
   recoveryList, recoveryRetain, recoveryRelease, recoveryRestore,
   observeWorkbench, trackDocuments, documentSymbols, onDidChangeDocumentSymbols, closePresentation, registerComposite, openEditor, replaceWindows, captureLayout,
-  openDocument, loadDocument, createUntitled, presentDocument, reloadDocument, saveDocument, listDocuments, getDocument, setDocumentLanguage, listWindows, getWindow, findView, openWindow, focusWindow, setWindowTitle, setWindowAccent, getWorkspace, openFolder, replaceWorkspaceRoots, pickFolder, isFolderTrusted, requestFolderTrust, readFileText, listFiles, searchFiles, searchText, isFileIgnored, statFile, writeFileText, createFile, createDirectory, renameFile, copyFile, revealFile, deleteFile, watchFiles, onFileIndexChanged, runProcess, spawnProcess, openTerminal, createWebView,
+  openDocument, loadDocument, createUntitled, presentDocument, reloadDocument, saveDocument, listDocuments, getDocument, setDocumentLanguage, listWindows, getWindow, findView, openWindow, focusWindow, setWindowTitle, setWindowAccent, getWorkspace, folderConfigRoot, openFolder, replaceWorkspaceRoots, pickFolder, isFolderTrusted, requestFolderTrust, readFileText, listFiles, searchFiles, searchText, isFileIgnored, statFile, writeFileText, createFile, createDirectory, renameFile, copyFile, revealFile, deleteFile, watchFiles, onFileIndexChanged, runProcess, spawnProcess, openTerminal, createWebView,
   invalidCommandArguments,
   unavailableCommand,
   keybinding,
@@ -120,6 +120,7 @@ export const files = Object.freeze({ readText: readFileText, list: listFiles, se
 export const processes = Object.freeze({ run: runProcess, spawn: spawnProcess }) satisfies typeof Declared.processes;
 export const workspaces = Object.freeze({ get: getWorkspace, openFolder, replaceRoots: replaceWorkspaceRoots, pickFolder, isTrusted: isFolderTrusted, requestTrust: requestFolderTrust }) satisfies typeof Declared.workspaces;
 
+export const folderConfig = Object.freeze({ root: folderConfigRoot }) satisfies typeof Declared.folderConfig;
 export const buffers = Object.freeze({ create: createBuffer }) satisfies typeof Declared.buffers;
 export const web = Object.freeze({ create: createWebView }) satisfies typeof Declared.web;
 export const history = Object.freeze({ recent: historyRecent, record: historyRecord, forget: historyForget, order: historyOrder }) satisfies typeof Declared.history;

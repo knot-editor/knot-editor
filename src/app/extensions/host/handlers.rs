@@ -3213,6 +3213,17 @@ fn protocol_lines(
         .collect()
 }
 
+/// The workspace root of the calling folder configuration, none for any other
+/// lifecycle.
+#[host_operation("folderConfigRoot")]
+async fn folder_config_root(context: HostContext, _: ()) -> Result<Option<String>, AccessError> {
+    let key = ExtensionKey::new(context.request.extension, context.request.lifecycle);
+    context.foreground(|host, _| {
+        host.folder_config_root(key)
+            .map(|root| root.as_url().to_string())
+    })
+}
+
 #[host_operation("isFolderTrusted")]
 async fn is_folder_trusted(
     context: HostContext,

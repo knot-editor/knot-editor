@@ -191,3 +191,21 @@ fn a_failing_config_stays_unloaded_until_edited(cx: &mut TestAppContext) {
     root.write_init(&registering("folder.fixed"));
     wait_until(cx, |cx| has_command(&product, "folder.fixed", cx));
 }
+
+#[gpui::test]
+fn a_config_sees_its_own_root(cx: &mut TestAppContext) {
+    let source = r#"import { commands, folderConfig } from "knot";
+await commands.register(`folder.root ${await folderConfig.root()}`, async () => {});
+"#;
+    let first = Root::new("unused");
+    let second = Root::new("unused");
+    first.write_init(source);
+    second.write_init(source);
+    let product = TestProduct::launch(&[], cx);
+    let window = product.active_window(cx);
+    window.set_roots(&[&first.uri(), &second.uri()], cx);
+    let named = |root: &Root| format!("folder.root {}", root.uri());
+    wait_until(cx, |cx| {
+        has_command(&product, &named(&first), cx) && has_command(&product, &named(&second), cx)
+    });
+}

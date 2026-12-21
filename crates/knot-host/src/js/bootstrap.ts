@@ -4048,6 +4048,9 @@ export async function pickFolder(options?: Opts) {
     ? { kind: "selected", uri: value.uri }
     : { kind: "dismissed" });
 }
+export function folderConfigRoot() {
+  return request("folderConfigRoot");
+}
 export function isFolderTrusted(uri: unknown) {
   return request("isFolderTrusted", string(uri, "resource URI must be text"));
 }

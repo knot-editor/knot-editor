@@ -1614,6 +1614,14 @@ declare module "knot" {
      * control it. Rejects like `run`. */
     spawn(options: ProcessOptions): Promise<ProcessHandle>;
   }>;
+  /** The folder configuration (`.knot/init.js` of a workspace root) running
+   * this code. */
+  export const folderConfig: Readonly<{
+    /** The workspace root's URI when this code is a folder configuration,
+     * else null. */
+    root(): Promise<string | null>;
+  }>;
+
   export const workspaces: Readonly<{
     get(target: WindowTarget): Promise<WorkspaceInfo | null>;
     /** Validates an existing directory and replaces this window's roots. Missing
