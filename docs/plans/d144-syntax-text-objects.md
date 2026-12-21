@@ -109,40 +109,19 @@ text-scan fallback where no query exists. Decisions:
 - Vim had no `it`/`at` before, so the fallback is new: it pairs tags in the
   text, skipping self-closing and unclosed ones.
 
-### 7. Native structural selection 🚧
+### 7. Native structural selection ✅
 
+Done: `syntax/selection.rs` finds the smallest larger named node over every
+layer, `editor/structure.rs` keeps the shrink stack, with cases in
+`editor/tests/structure.rs`, and Vim visual `an`/`in` run the commands.
 Decisions:
-- An editor has one selection (several selections are D142), so the stack is
-  per editor. It holds while the text revision and the selected range stay
-  what the last expand or shrink left, so Vim re-showing the same range keeps
-  it.
-- The Knot preset follows IntelliJ: `alt-up`/`alt-down` on macOS and, in the
-  editor, `ctrl-w`/`ctrl-shift-w` elsewhere, where `ctrl-f4` closes a tab.
-  Move Lines moves to `shift-alt-up`/`down`, and Copy Lines has no Knot key.
-  The VS Code preset binds VS Code's keys back. Vim uses Neovim's visual
-  `an`/`in`, with counts.
-
-Deliverables:
-- Expand Selection and Shrink Selection commands with multi-cursor support
-  and a shrink stack per editor.
-- Default bindings and Vim visual-mode bindings.
-
-Validation:
-- Editor-state model tests: expansion across injected layers, shrink after
-  expand, and the stack clearing on edits and on other selection changes.
-
-Review gate: `just check`; expand and shrink in a Rust file and in a Markdown
-code fence.
-
-**Implementation context:**
-- Node walk in `crates/knot-model/src/syntax/`, beside `brackets.rs`, which
-  already walks layers by offset.
-- Editor state and commands in `crates/knot-model/src/editor/commands.rs`,
-  with tests in `editor/tests`.
-- Registration follows the existing editor commands in `src/app/editor/`.
-- Keymaps in `extensions/@knot/keymaps`, and Vim bindings in `vim`.
-
-**Model:** Opus. Selection-stack lifecycle across edits and multiple cursors.
+- An editor has one selection (several are D142). The stack holds while the
+  text revision and the selected range stay what the last expand or shrink
+  left, so Vim showing the same range again keeps it.
+- The Knot preset follows IntelliJ: `alt-up`/`alt-down` on macOS, and in the
+  editor `ctrl-w`/`ctrl-shift-w` elsewhere, with `ctrl-f4` closing a tab.
+  Move Lines moved to `shift-alt-up`/`down`, and Copy Lines has no Knot key;
+  the VS Code preset binds VS Code's keys back.
 
 ### 8. Documentation
 
