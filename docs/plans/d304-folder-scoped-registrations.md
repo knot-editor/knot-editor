@@ -1,7 +1,7 @@
 # D304 — Folder-scoped registrations
 
 Status: 🚧 approved, not started. Source: [roadmap D304](../roadmap.md).
-Builds on the folder config lifecycle of [D125](d125-tasks.md).
+Builds on the [folder configuration](../architecture/extension-host.md#folder-configuration) lifecycle.
 
 ## Outcome
 
@@ -67,7 +67,7 @@ Validation:
   other window.
 - A window that adds the root gains the command.
 
-Review gate: `just check`; two windows, the D125 fixture folder and another
+Review gate: `just check`; two windows, a folder with a `.knot/init.js` and another
 one; Folder Fixture: Hello in the fixture's palette only.
 
 **Implementation context:**
@@ -162,7 +162,7 @@ a language, opened inside and outside the root.
 
 Deliverables:
 - The owner scope in `docs/architecture/extension-host.md`, next to the folder
-  config lifecycle that D125 documents.
+  configuration lifecycle.
 - The decision and its index line.
 - The extension API note on what a folder config's registrations reach.
 - Removal of D304 and of this plan.

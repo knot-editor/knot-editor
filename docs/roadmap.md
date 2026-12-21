@@ -33,7 +33,6 @@ point.
 - D218 — Log, graph, and file history.
 - D293 — Push approval dialog.
 
-- D125 — Tasks and run configurations
 - D290 — Persisted user settings
 
 - D039 — Shell integration.
@@ -291,15 +290,8 @@ hold the analyses that support some items.
     how an accepted suggestion records for undo, and how it coexists with the
     completion list.
 
-- **D125 — Tasks and run configurations** 🚧
-  - Depends on: none
-  - Description: Builds, tests, and scripts run only from a terminal the user
-    types into. Add tasks defined in JavaScript, run in terminals, together
-    with a `.knot/init.js` folder config for trusted workspace roots; the
-    [plan](plans/d125-tasks.md) holds the design.
-
 - **D300 — VS Code tasks files**
-  - Depends on: D125
+  - Depends on: none
   - Description: Repositories commonly commit `.vscode/tasks.json`, which Knot
     ignores. Do it when such projects are worked on in Knot: read the file in
     trusted folders and translate its basic fields (label, command, args, cwd,
@@ -307,7 +299,7 @@ hold the analyses that support some items.
     Zed does.
 
 - **D301 — Problem matchers and next-error navigation**
-  - Depends on: D125
+  - Depends on: none
   - Description: Task output locations are clickable in the terminal, but
     nothing collects them, so there is no next and previous error. Do it when
     stepping through build errors becomes friction: decide how a task declares
@@ -315,13 +307,13 @@ hold the analyses that support some items.
     commands, as Emacs `next-error` and VS Code problem matchers do.
 
 - **D302 — Detected tasks**
-  - Depends on: D125
+  - Depends on: none
   - Description: Every task must be written by hand. Do it when common
     project scripts are tedious to define: offer tasks from `package.json`
     scripts, justfile recipes, and Cargo targets through providers.
 
 - **D304 — Folder-scoped registrations** 🚧
-  - Depends on: D125
+  - Depends on: none
   - Description: What a folder's `.knot/init.js` registers (commands, key
     bindings, menu items, status bar items, tool windows, window-title parts,
     resource decorations) shows in every window while it is loaded, not only
