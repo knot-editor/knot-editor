@@ -49,7 +49,7 @@ export type FoldAction =
 export type TextObject =
   | "word" | "WORD" | "paren" | "brace" | "bracket" | "angle"
   | "dquote" | "squote" | "backtick" | "paragraph" | "sentence"
-  | "function" | "class" | "parameter";
+  | "function" | "class" | "parameter" | "tag";
 
 /** What an operator applies to: a motion, a text object, whole lines from
  * a doubled operator such as `dd`, or the visual selection, taken as whole
@@ -236,7 +236,7 @@ const OBJECTS: Readonly<Record<string, TextObject>> = {
   "<": "angle", ">": "angle",
   '"': "dquote", "'": "squote", "`": "backtick",
   p: "paragraph", s: "sentence",
-  f: "function", c: "class", a: "parameter",
+  f: "function", c: "class", a: "parameter", t: "tag",
 };
 
 const OPERATORS = new Set<string>(["d", "c", "y", ">", "<", "="]);

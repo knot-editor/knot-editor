@@ -151,3 +151,15 @@ test("a tree object without contents has no inner range", async () => {
   assert.equal(await textObject(linesOf("fn f() {}"), { line: 0, col: 1 }, "function", false, 1, syntax), null);
   assert.notEqual(await textObject(linesOf("fn f() {}"), { line: 0, col: 1 }, "function", true, 1, syntax), null);
 });
+
+test("tag objects scan the text for the enclosing element", async () => {
+  assert.equal(await covered("<a><b>x‸y</b> z</a>", "tag", false), "xy");
+  assert.equal(await covered("<a><b>x‸y</b> z</a>", "tag", true), "<b>xy</b>");
+  assert.equal(await covered("<a><b>x‸y</b> z</a>", "tag", false, 2), "<b>xy</b> z");
+  assert.equal(await covered("<a><br/>x‸</a>", "tag", false), "<br/>x");
+  assert.equal(await covered("<a><b>x‸y</a>", "tag", false), "<b>xy", "an unclosed tag is skipped");
+  assert.equal(await covered("‸t <i>u</i>", "tag", true), "<i>u</i>", "the next element on the line");
+  assert.equal(await covered("<a>‸</a>", "tag", false), null, "no contents");
+  assert.equal(await covered("<a>\n‸x\n</a>", "tag", true), "<a>\nx\n</a>");
+  assert.equal(await covered("‸x", "tag", true), null);
+});

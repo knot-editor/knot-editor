@@ -103,7 +103,7 @@ Ruby, Lua and shell, run by the same case runner. Shell has function and
 comment objects only. In TypeScript a trailing `;` or `,` stays outside the
 node, so it is outside the inner range too.
 
-### 6. Tags and markup
+### 6. Tags and markup 🚧
 
 Deliverables:
 - `@tag.*` queries and cases for HTML, XML and TSX.
@@ -114,6 +114,14 @@ Deliverables:
 Validation:
 - Case runner.
 - Vim tests for nested and self-closing tags, and for a `<script>` injection.
+
+Done: `tag` queries and cases for HTML, XML and JSX (JavaScript, TSX), and
+`comment` or `parameter` queries for CSS, JSON, YAML and TOML. Decisions:
+- A tag's inner range runs from its first child to its last, since a query
+  cannot start it at the start tag's end; for `<script>` and `<style>` it is
+  the raw text, whitespace included.
+- Vim had no `it`/`at` before, so the text fallback is new: it pairs tags in
+  the text, skipping self-closing and unclosed ones.
 
 Review gate: `just check`; `dit` and `vat` in an HTML file.
 

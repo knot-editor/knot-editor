@@ -17,7 +17,7 @@ export type Span = Readonly<{ start: Position; end: Position }>;
 export type SyntaxMatch = Readonly<{ inner: Span | null; outer: Span }>;
 
 /** The tree objects. */
-export type TreeObject = "function" | "class" | "parameter";
+export type TreeObject = "function" | "class" | "parameter" | "tag";
 
 /** What the syntax tree tells of objects, for the document the lines are of. */
 export interface Syntax {
@@ -28,7 +28,7 @@ export interface Syntax {
   nextStart(at: Position, object: TreeObject): Promise<Position | null>;
 }
 
-const TREE_OBJECTS: ReadonlySet<TextObject> = new Set<TextObject>(["function", "class", "parameter"]);
+const TREE_OBJECTS: ReadonlySet<TextObject> = new Set<TextObject>(["function", "class", "parameter", "tag"]);
 
 /** Whether `object` comes from the syntax tree. */
 export function isTreeObject(object: TextObject): object is TreeObject {
@@ -50,7 +50,7 @@ export async function textObject(
   count: number,
   syntax: Syntax | null = null,
 ): Promise<Region | null> {
-  if (isTreeObject(object)) return treeObject(syntax, at, object, around, count);
+  if (isTreeObject(object)) return treeObject(lines, syntax, at, object, around, count);
   if (object === "word" || object === "WORD") {
     return wordObject(await lines.text(at.line), at, count, object === "WORD", around);
   }
@@ -65,15 +65,16 @@ export async function textObject(
  * counting outward, or where none encloses it, the next match that starts on
  * the caret's line. `i` takes the match's contents, and fails on one without. */
 async function treeObject(
+  lines: Lines,
   syntax: Syntax | null,
   at: Position,
   object: TreeObject,
   around: boolean,
   count: number,
 ): Promise<Region | null> {
-  if (syntax === null) return null;
+  if (syntax === null) return object === "tag" ? tagObject(lines, at, around, count) : null;
   let chain = await syntax.enclosing(at, object);
-  if (chain === null) return null;
+  if (chain === null) return object === "tag" ? tagObject(lines, at, around, count) : null;
   if (chain.length === 0) {
     const next = await syntax.nextStart(at, object);
     if (next === null || next.line !== at.line) return null;
@@ -82,6 +83,67 @@ async function treeObject(
   const found = chain[count - 1];
   const span = found === undefined ? null : around ? found.outer : found.inner;
   return span === null ? null : { ...span, linewise: false };
+}
+
+/** One element found by scanning the text, as offsets into it. */
+type TagPair = Readonly<{ open: number; innerStart: number; innerEnd: number; close: number }>;
+
+const TAG = /<(\/?)([A-Za-z][^\s/>]*)[^>]*?(\/?)>/g;
+
+/** The elements of `text` that have both tags, outermost first, found by
+ * pairing each end tag with the nearest open tag of the same name. */
+function tagPairs(text: string): TagPair[] {
+  const open: { name: string; start: number; end: number }[] = [];
+  const pairs: TagPair[] = [];
+  for (const tag of text.matchAll(TAG)) {
+    const start = tag.index!;
+    const end = start + tag[0].length;
+    if (tag[3] === "/") continue;
+    if (tag[1] === "") {
+      open.push({ name: tag[2]!, start, end });
+      continue;
+    }
+    let index = open.length - 1;
+    while (index >= 0 && open[index]!.name !== tag[2]) index--;
+    if (index === -1) continue;
+    const opener = open[index]!;
+    open.length = index;
+    pairs.push({ open: opener.start, innerStart: opener.end, innerEnd: start, close: end });
+  }
+  return pairs.sort((a, b) => a.open - b.open);
+}
+
+/** `it` and `at` in text without a tag query: the count-th element around the
+ * caret, or the first one that starts after it on its line, found by
+ * matching tags in the text. `i` fails on an empty element. */
+async function tagObject(lines: Lines, at: Position, around: boolean, count: number): Promise<Region | null> {
+  const rows: string[] = [];
+  for (let line = 0, total = await lines.count(); line < total; line++) rows.push(await lines.text(line));
+  const starts: number[] = [];
+  let length = 0;
+  for (const row of rows) {
+    starts.push(length);
+    length += row.length + 1;
+  }
+  const position = (offset: number): Position => {
+    let line = starts.length - 1;
+    while (starts[line]! > offset) line--;
+    return { line, col: offset - starts[line]! };
+  };
+  const pairs = tagPairs(rows.join("\n"));
+  const caret = starts[at.line]! + at.col;
+  const enclosing = (offset: number) => pairs.filter((pair) => pair.open <= offset && offset < pair.close).reverse();
+  let chain = enclosing(caret);
+  if (chain.length === 0) {
+    const next = pairs.find((pair) => pair.open > caret && pair.open < starts[at.line]! + rows[at.line]!.length);
+    if (next === undefined) return null;
+    chain = enclosing(next.open);
+  }
+  const found = chain[count - 1];
+  if (found === undefined) return null;
+  const [from, to] = around ? [found.open, found.close] : [found.innerStart, found.innerEnd];
+  if (!around && from === to) return null;
+  return { start: position(from), end: position(to), linewise: false };
 }
 
 /** The end of the run of one character class that starts at or spans `col`. */

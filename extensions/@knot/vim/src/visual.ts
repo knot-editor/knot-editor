@@ -272,7 +272,7 @@ async function selectedRegion(
   return { region: { start: from, end, linewise: false }, from };
 }
 
-const PAIR_OBJECTS = new Set<TextObject>(["paren", "brace", "bracket", "angle", "function", "class", "parameter"]);
+const PAIR_OBJECTS = new Set<TextObject>(["paren", "brace", "bracket", "angle", "function", "class", "parameter", "tag"]);
 
 /** A text object typed in visual mode selects it, or adds it to a
  * selection of more than one character. A pair or tree object grows an

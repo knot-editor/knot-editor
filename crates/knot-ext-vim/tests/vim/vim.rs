@@ -53,6 +53,35 @@ await languages.register({
   },
   brackets: [{ open: "{", close: "}" }, { open: "[", close: "]" }, { open: "(", close: ")" }],
 });
+await languages.register({
+  id: "html",
+  name: "HTML",
+  grammar: "html",
+  queries: {
+    highlights: "(tag_name) @tag",
+    injections: String.raw`
+((script_element (raw_text) @injection.content) (#set! injection.language "javascript"))
+`,
+    textobjects: String.raw`
+(element) @tag.outer
+(element (start_tag) . (_) @tag.inner (_)? @tag.inner . (end_tag)) @tag.outer
+(script_element) @tag.outer
+(script_element (start_tag) . (_) @tag.inner . (end_tag)) @tag.outer
+`,
+  },
+});
+await languages.register({
+  id: "javascript",
+  name: "JavaScript",
+  grammar: "javascript",
+  queries: {
+    highlights: "(identifier) @variable",
+    textobjects: String.raw`
+(function_declaration body: (statement_block "{" . (_) @function.inner (_)? @function.inner . "}")) @function.outer
+(function_declaration) @function.outer
+`,
+  },
+});
 "#;
 
 #[derive(Deserialize)]

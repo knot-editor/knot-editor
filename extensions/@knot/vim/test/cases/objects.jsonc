@@ -57,6 +57,19 @@
     { "name": "vif selects the function's contents", "language": "rust", "before": ["fn a() {", "    ‸b();", "}"], "keys": "vifd", "after": ["fn a() {", "   ‸ ", "}"] },
     { "name": "vafaf has nothing to grow to outside a nested function", "language": "rust", "before": ["fn a() {", "    ‸b();", "}"], "keys": "vafafd", "after": ["‸"] },
     { "name": "vifif grows to the enclosing function's contents", "language": "rust", "before": ["fn a() {", "    fn b() {", "        ‸c();", "    }", "}"], "keys": "vififd", "after": ["fn a() {", "   ‸ ", "}"] },
-    { "name": "a language without tree objects has none", "before": ["fn a() {", "    ‸b();", "}"], "keys": "daf", "after": ["fn a() {", "    ‸b();", "}"] }
+    { "name": "a language without tree objects has none", "before": ["fn a() {", "    ‸b();", "}"], "keys": "daf", "after": ["fn a() {", "    ‸b();", "}"] },
+
+    // Tag objects.
+    { "name": "dit deletes an element's contents", "language": "html", "before": ["<div><p>a‸b</p></div>"], "keys": "dit", "after": ["<div><p>‸</p></div>"] },
+    { "name": "dat deletes the element", "language": "html", "before": ["<div><p>a‸b</p></div>"], "keys": "dat", "after": ["<div>‸</div>"] },
+    { "name": "d2it takes the contents of the enclosing element", "language": "html", "before": ["<div><p>a‸b</p></div>"], "keys": "d2it", "after": ["<div>‸</div>"] },
+    { "name": "dat on a self-closing element", "language": "html", "before": ["<div><br‸ /> x</div>"], "keys": "dat", "after": ["<div>‸ x</div>"] },
+    { "name": "dit takes the next element on the line", "language": "html", "before": ["‸x <b>y</b>"], "keys": "dit", "after": ["x <b>‸</b>"] },
+    { "name": "dit in a script uses the script", "language": "html", "before": ["<script>", "  let ‸x = 1;", "</script>"], "keys": "dit", "after": ["<script‸>", "</script>"] },
+    { "name": "daf in a script uses the injected language", "language": "html", "before": ["<script>", "  function f() {", "    ‸g();", "  }", "</script>"], "keys": "daf", "after": ["<script>", "‸</script>"] },
+    { "name": "vitit grows to the enclosing element's contents", "language": "html", "before": ["<div><p>a‸b</p></div>"], "keys": "vititd", "after": ["<div>‸</div>"] },
+    { "name": "dit scans the text where the language has no tag objects", "before": ["<a><b>x‸</b> y</a>"], "keys": "dit", "after": ["<a><b>‸</b> y</a>"] },
+    { "name": "d2at scans the text for the enclosing element", "before": ["<a><b>x‸</b> y</a>"], "keys": "d2at", "after": ["‸"] },
+    { "name": "dit scans past a self-closing tag", "before": ["<a><br/>x‸</a>"], "keys": "dit", "after": ["<a>‸</a>"] }
   ]
 }
