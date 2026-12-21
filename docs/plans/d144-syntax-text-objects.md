@@ -79,27 +79,15 @@ host seeds objects with `setTextObjects`. Documented in
 [application API](../extension-api/application.md); covered by
 `src/app/product/tests/textobjects_api.rs`.
 
-### 3. Vim objects and motions 🚧
+### 3. Vim objects and motions ✅
 
-Deliverables:
-- `if`/`af`, `ic`/`ac` and `ia`/`aa` in operator-pending and visual mode, with
-  counts.
-- `]m`/`[m` and `]M`/`[M` over function starts and ends.
-
-Validation:
-- Vim package tests over Rust fixtures through the real editor.
-
-Review gate: `just check`; in a Rust file, `daf`, `cia`, `vic` and `3]m`.
-
-**Implementation context:**
-- `TextObject` and key parsing in `extensions/@knot/vim/src/keys.ts` (around
-  `"paren"`).
-- Region building in `vim/src/objects.ts`.
-- Visual mode in `vim/src/visual.ts`.
-- Motions in `vim/src/motions.ts`.
-- The host read goes behind the editor's document, as `Lines` does.
-
-**Model:** Sonnet.
+Done: `extensions/@knot/vim/src/syntax.ts` reads the objects behind the
+editor's document, `objects.ts` holds the policy (count-th enclosing match, else
+the next match on the line, `i` fails on a match without contents), and
+`]m`/`[m`/`]M`/`[M` move over function starts and ends. Visual `if`/`ic`/`ia`
+grow an extended selection to the next enclosing match. Cases run in
+`test/cases/objects.jsonc` and `motions.jsonc` over a Rust fixture query in
+`crates/knot-ext-vim/tests/vim/vim.rs`.
 
 ### 4. Queries: C family
 
