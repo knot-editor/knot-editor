@@ -103,34 +103,16 @@ Ruby, Lua and shell, run by the same case runner. Shell has function and
 comment objects only. In TypeScript a trailing `;` or `,` stays outside the
 node, so it is outside the inner range too.
 
-### 6. Tags and markup 🚧
+### 6. Tags and markup ✅
 
-Deliverables:
-- `@tag.*` queries and cases for HTML, XML and TSX.
-- Vim `it`/`at` from the tree where a query exists, keeping the text scan
-  elsewhere.
-- Queries for CSS, JSON, YAML and TOML where upstream has them.
-
-Validation:
-- Case runner.
-- Vim tests for nested and self-closing tags, and for a `<script>` injection.
-
-Done: `tag` queries and cases for HTML, XML and JSX (JavaScript, TSX), and
-`comment` or `parameter` queries for CSS, JSON, YAML and TOML. Decisions:
-- A tag's inner range runs from its first child to its last, since a query
-  cannot start it at the start tag's end; for `<script>` and `<style>` it is
-  the raw text, whitespace included.
-- Vim had no `it`/`at` before, so the text fallback is new: it pairs tags in
-  the text, skipping self-closing and unclosed ones.
-
-Review gate: `just check`; `dit` and `vat` in an HTML file.
-
-**Implementation context:**
-- Queries in the `language-html`, `language-xml` and `language-typescript`
-  packages.
-- Tags in `vim/src/objects.ts`.
-
-**Model:** Sonnet.
+Done: `tag` queries and cases for HTML, XML and JSX, `comment` or `parameter`
+queries for CSS, JSON, YAML and TOML, and Vim `it`/`at` from the tree with a
+text-scan fallback where no query exists. Decisions:
+- A tag's inner range runs from its first child to its last (the raw text for
+  `<script>` and `<style>`), since a query cannot start it at the start tag's
+  end.
+- Vim had no `it`/`at` before, so the fallback is new: it pairs tags in the
+  text, skipping self-closing and unclosed ones.
 
 ### 7. Native structural selection
 
