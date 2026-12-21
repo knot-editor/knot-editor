@@ -10,7 +10,9 @@ use std::collections::HashMap;
 
 use serde::Deserialize;
 
-use knot_protocol::{CommandArgumentValue, ExtensionId, ExtensionLifecycleId};
+use knot_protocol::{CommandArgumentValue, ExtensionId, ExtensionKey, ExtensionLifecycleId};
+
+use crate::folder_config::WindowView;
 
 /// Which end of the bar an item sits at.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Deserialize)]
@@ -94,6 +96,12 @@ struct Registration {
     value: StatusItem,
     /// Replacements for single windows, by window ID.
     windows: HashMap<String, StatusItem>,
+}
+
+impl StatusOwner {
+    pub fn key(self) -> ExtensionKey {
+        ExtensionKey::new(self.extension, self.lifecycle)
+    }
 }
 
 /// An item the bar shows.
@@ -202,22 +210,31 @@ impl StatusRegistry {
     }
 
     /// The items a window's status bar shows; see [`Self::bar_items`].
-    pub fn items(&self, window: &str, hidden: &[String]) -> BarItems {
-        self.bar_items(window, hidden, StatusPlacement::StatusBar)
+    pub fn items(&self, view: &WindowView, hidden: &[String]) -> BarItems {
+        self.bar_items(view, hidden, StatusPlacement::StatusBar)
     }
 
     /// The items a window's toolbar shows; see [`Self::bar_items`].
-    pub fn toolbar_items(&self, window: &str, hidden: &[String]) -> BarItems {
-        self.bar_items(window, hidden, StatusPlacement::Toolbar)
+    pub fn toolbar_items(&self, view: &WindowView, hidden: &[String]) -> BarItems {
+        self.bar_items(view, hidden, StatusPlacement::Toolbar)
     }
 
     /// The items a window's bar of `placement` shows: each ID's latest
     /// registration, minus the hidden IDs and the items with no text, icon, or
     /// badge, ordered by priority and then by registration. The window's
     /// value decides the placement.
-    fn bar_items(&self, window: &str, hidden: &[String], placement: StatusPlacement) -> BarItems {
+    fn bar_items(
+        &self,
+        view: &WindowView,
+        hidden: &[String],
+        placement: StatusPlacement,
+    ) -> BarItems {
+        let window = view.window;
         let mut effective = Vec::<&Registration>::new();
         for registration in &self.registrations {
+            if !view.shows(registration.owner.key()) {
+                continue;
+            }
             match effective
                 .iter_mut()
                 .find(|existing| existing.item_id == registration.item_id)

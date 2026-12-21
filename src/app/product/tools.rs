@@ -13,7 +13,8 @@ impl KnotWindow {
     /// defaults once; later host notifications never override a window-local
     /// programmatic hide.
     pub(super) fn sync_contributed_views(&mut self, cx: &mut Context<Self>) {
-        let definitions = crate::app::extensions::host::view_definitions(cx);
+        let roots = self.workspace_roots();
+        let definitions = crate::app::extensions::host::view_definitions_in(&roots, cx);
         let live = definitions
             .iter()
             .map(|definition| definition.id.as_str())
@@ -496,8 +497,16 @@ impl KnotWindow {
             .map(|root| root.uri.clone())
             .collect();
         self.set_window_key(None, "workspace.multiRoot", roots.len() > 1, cx);
-        self.workbench
-            .update(cx, |workbench, cx| workbench.set_workspace_roots(roots, cx));
+        self.workbench.update(cx, |workbench, cx| {
+            workbench.set_workspace_roots(roots.clone(), cx)
+        });
+        // A folder configuration whose root the window dropped stops showing
+        // its tool windows and closes its composite tabs.
+        self.sync_contributed_views(cx);
+        let window = window_id(cx.entity_id());
+        cx.defer(move |cx| {
+            crate::app::extensions::host::close_hidden_composites(&window, &roots, cx)
+        });
         self.request_root_trust(cx);
         cx.notify();
         workspace

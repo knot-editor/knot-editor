@@ -53,7 +53,12 @@ fn texts(
     let key = crate::app::product::test_window_id(native_window);
     cx.read(|cx| {
         let hidden = crate::app::settings::strings(STATUS_BAR_HIDDEN_ITEMS, cx);
-        let items = cx.global::<ApplicationStatusBar>().0.items(&key, &hidden);
+        let view = knot_model::folder_config::WindowView {
+            window: &key,
+            roots: &[],
+            owners: &Default::default(),
+        };
+        let items = cx.global::<ApplicationStatusBar>().0.items(&view, &hidden);
         let texts = |items: Vec<crate::app::status_bar::BarItem>| {
             items.into_iter().map(|bar| bar.item.text).collect()
         };

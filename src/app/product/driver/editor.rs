@@ -325,7 +325,14 @@ impl TestEditor {
                 Some((native_window, _)) => crate::app::product::test_window_id(*native_window),
                 None => crate::app::product::window_id(self.window.entity_id()),
             };
-            let items = cx.global::<ApplicationStatusBar>().0.items(&key, &[]);
+            let roots = self.window.read(cx).workspace_roots();
+            let owners = crate::app::folder_config::owner_scope(cx);
+            let view = knot_model::folder_config::WindowView {
+                window: &key,
+                roots: &roots,
+                owners: &owners,
+            };
+            let items = cx.global::<ApplicationStatusBar>().0.items(&view, &[]);
             let texts = |side: Vec<crate::app::status_bar::BarItem>| {
                 side.into_iter().map(|bar| bar.item.text).collect()
             };

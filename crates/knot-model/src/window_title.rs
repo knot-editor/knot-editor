@@ -5,7 +5,9 @@
 //! set one for the same window, the latest set wins, and removing it reveals
 //! the previous.
 
-use knot_protocol::{ExtensionId, ExtensionLifecycleId};
+use knot_protocol::{ExtensionId, ExtensionKey, ExtensionLifecycleId};
+
+use crate::folder_config::WindowView;
 
 /// The title of a window with neither a prefix nor an active tab.
 pub const DEFAULT_TITLE: &str = "Knot";
@@ -78,6 +80,26 @@ impl WindowTitles {
         before.as_deref() != self.accent(window)
     }
 
+    /// The theme color key that tints the toolbar of `view`'s window, from the
+    /// latest lifecycle that shows in it.
+    pub fn accent_in(&self, view: &WindowView) -> Option<&str> {
+        Self::latest(&self.accents, view)
+    }
+
+    /// The prefix of `view`'s window, from the latest lifecycle that shows in it.
+    pub fn prefix_in(&self, view: &WindowView) -> Option<&str> {
+        Self::latest(&self.prefixes, view)
+    }
+
+    fn latest<'a>(entries: &'a [Prefix], view: &WindowView) -> Option<&'a str> {
+        entries
+            .iter()
+            .rev()
+            .filter(|entry| entry.window == view.window)
+            .find(|entry| view.shows(ExtensionKey::new(entry.extension, entry.lifecycle)))
+            .map(|entry| entry.text.as_str())
+    }
+
     /// The theme color key that tints `window`'s toolbar.
     pub fn accent(&self, window: &str) -> Option<&str> {
         self.accents
@@ -102,9 +124,9 @@ impl WindowTitles {
             .map(|prefix| prefix.text.as_str())
     }
 
-    /// The title of `window` whose active tab is titled `tab`.
-    pub fn title(&self, window: &str, tab: Option<&str>) -> String {
-        compose(self.prefix(window), tab)
+    /// The title of `view`'s window whose active tab is titled `tab`.
+    pub fn title(&self, view: &WindowView, tab: Option<&str>) -> String {
+        compose(self.prefix_in(view), tab)
     }
 }
 
@@ -145,7 +167,13 @@ mod tests {
         assert_eq!(titles.prefix("w"), Some("two"));
         titles.remove_lifecycle(extension, second);
         assert_eq!(titles.prefix("w"), Some("one"));
-        assert_eq!(titles.title("other", Some("tab")), "tab");
+        let owners = crate::folder_config::OwnerScope::default();
+        let view = WindowView {
+            window: "other",
+            roots: &[],
+            owners: &owners,
+        };
+        assert_eq!(titles.title(&view, Some("tab")), "tab");
     }
 
     #[test]

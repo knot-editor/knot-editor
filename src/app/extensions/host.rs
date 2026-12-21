@@ -684,6 +684,31 @@ pub(crate) fn view_definitions(cx: &App) -> Vec<crate::app::extensions::semantic
         .unwrap_or_default()
 }
 
+/// The definitions that get a tool window in a window holding `roots`.
+pub(crate) fn view_definitions_in(
+    roots: &[knot_model::resource::ResourceUri],
+    cx: &App,
+) -> Vec<crate::app::extensions::semantics::ViewDefinition> {
+    let owners = crate::app::folder_config::owner_scope(cx);
+    let mut definitions = view_definitions(cx);
+    definitions.retain(|definition| owners.visible_in(definition.owner, roots));
+    definitions
+}
+
+/// Close the composite tabs of folder configurations that `window`, now
+/// holding `roots`, no longer shows.
+pub(crate) fn close_hidden_composites(
+    window: &str,
+    roots: &[knot_model::resource::ResourceUri],
+    cx: &mut App,
+) {
+    let Some(host) = entity(cx) else { return };
+    let owners = crate::app::folder_config::owner_scope(cx);
+    host.update(cx, |host, cx| {
+        host.close_composites_hidden_in(window, roots, &owners, cx)
+    });
+}
+
 /// The ID of the view registered for the empty center, when there is one.
 pub(crate) fn empty_center_view(cx: &App) -> Option<String> {
     let host = entity(cx)?;

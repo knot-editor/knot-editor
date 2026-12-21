@@ -1,9 +1,19 @@
 use super::*;
+use crate::folder_config::OwnerScope;
+use crate::resource::ResourceUri;
 
 fn owner(lifecycle: u64) -> StatusOwner {
     StatusOwner {
         extension: ExtensionId::new(1),
         lifecycle: ExtensionLifecycleId::new(lifecycle),
+    }
+}
+
+fn view(window: &'static str) -> WindowView<'static> {
+    WindowView {
+        window,
+        roots: &[],
+        owners: Box::leak(Box::default()),
     }
 }
 
@@ -33,7 +43,7 @@ fn items_sit_on_their_side_with_higher_priority_further_left() {
     registry.register(owner(1), "c".into(), item("c", StatusSide::Left, 0));
     registry.register(owner(1), "d".into(), item("d", StatusSide::Right, 1));
     registry.register(owner(1), "e".into(), item("e", StatusSide::Right, 2));
-    let items = registry.items("w", &[]);
+    let items = registry.items(&view("w"), &[]);
     assert_eq!(texts(&items.left), ["b", "a", "c"]);
     assert_eq!(texts(&items.right), ["e", "d"]);
 }
@@ -51,13 +61,13 @@ fn the_latest_registration_of_an_id_wins_and_removal_reveals_the_previous() {
         "position".into(),
         item("second", StatusSide::Left, 0),
     );
-    assert_eq!(texts(&registry.items("w", &[]).left), ["second"]);
+    assert_eq!(texts(&registry.items(&view("w"), &[]).left), ["second"]);
     // A lifecycle cannot remove another's registration.
     assert!(!registry.unregister(owner(1), second));
     assert!(registry.unregister(owner(2), second));
-    assert_eq!(texts(&registry.items("w", &[]).left), ["first"]);
+    assert_eq!(texts(&registry.items(&view("w"), &[]).left), ["first"]);
     registry.remove_lifecycle(ExtensionId::new(1), ExtensionLifecycleId::new(1));
-    assert_eq!(registry.items("w", &[]), BarItems::default());
+    assert_eq!(registry.items(&view("w"), &[]), BarItems::default());
 }
 
 #[test]
@@ -74,15 +84,15 @@ fn a_window_override_replaces_the_value_for_that_window_only() {
         Some("w1".into()),
         Some(item("Ln 9", StatusSide::Right, 0)),
     ));
-    assert_eq!(texts(&registry.items("w1", &[]).right), ["Ln 9"]);
-    assert_eq!(texts(&registry.items("w2", &[]).right), ["Ln 1"]);
+    assert_eq!(texts(&registry.items(&view("w1"), &[]).right), ["Ln 9"]);
+    assert_eq!(texts(&registry.items(&view("w2"), &[]).right), ["Ln 1"]);
     // The application-wide value changes beneath the override.
     assert!(registry.update(owner(1), id, None, Some(item("Ln 2", StatusSide::Right, 0))));
-    assert_eq!(texts(&registry.items("w1", &[]).right), ["Ln 9"]);
-    assert_eq!(texts(&registry.items("w2", &[]).right), ["Ln 2"]);
+    assert_eq!(texts(&registry.items(&view("w1"), &[]).right), ["Ln 9"]);
+    assert_eq!(texts(&registry.items(&view("w2"), &[]).right), ["Ln 2"]);
     // Clearing the override returns the window to the application value.
     assert!(registry.update(owner(1), id, Some("w1".into()), None));
-    assert_eq!(texts(&registry.items("w1", &[]).right), ["Ln 2"]);
+    assert_eq!(texts(&registry.items(&view("w1"), &[]).right), ["Ln 2"]);
     // An override may move an item to the other side.
     registry.update(
         owner(1),
@@ -90,8 +100,8 @@ fn a_window_override_replaces_the_value_for_that_window_only() {
         Some("w1".into()),
         Some(item("Ln 9", StatusSide::Left, 0)),
     );
-    assert_eq!(texts(&registry.items("w1", &[]).left), ["Ln 9"]);
-    assert!(registry.items("w1", &[]).right.is_empty());
+    assert_eq!(texts(&registry.items(&view("w1"), &[]).left), ["Ln 9"]);
+    assert!(registry.items(&view("w1"), &[]).right.is_empty());
 }
 
 #[test]
@@ -110,15 +120,15 @@ fn updates_need_a_live_registration_of_the_owner_and_a_value() {
 fn items_without_text_are_not_shown() {
     let mut registry = StatusRegistry::default();
     let id = registry.register(owner(1), "a".into(), item("", StatusSide::Left, 0));
-    assert_eq!(registry.items("w", &[]), BarItems::default());
+    assert_eq!(registry.items(&view("w"), &[]), BarItems::default());
     registry.update(
         owner(1),
         id,
         Some("w".into()),
         Some(item("a", StatusSide::Left, 0)),
     );
-    assert_eq!(texts(&registry.items("w", &[]).left), ["a"]);
-    assert_eq!(registry.items("other", &[]), BarItems::default());
+    assert_eq!(texts(&registry.items(&view("w"), &[]).left), ["a"]);
+    assert_eq!(registry.items(&view("other"), &[]), BarItems::default());
 }
 
 #[test]
@@ -130,7 +140,7 @@ fn an_item_with_only_a_badge_is_shown() {
         color: "project.color3".into(),
     });
     registry.register(owner(1), "a".into(), only_badge);
-    assert_eq!(registry.items("w", &[]).left.len(), 1);
+    assert_eq!(registry.items(&view("w"), &[]).left.len(), 1);
 }
 
 #[test]
@@ -138,8 +148,11 @@ fn hidden_ids_are_skipped_but_keep_their_registration() {
     let mut registry = StatusRegistry::default();
     registry.register(owner(1), "a".into(), item("a", StatusSide::Left, 0));
     registry.register(owner(1), "b".into(), item("b", StatusSide::Left, 0));
-    assert_eq!(texts(&registry.items("w", &["a".into()]).left), ["b"]);
-    assert_eq!(texts(&registry.items("w", &[]).left), ["a", "b"]);
+    assert_eq!(
+        texts(&registry.items(&view("w"), &["a".into()]).left),
+        ["b"]
+    );
+    assert_eq!(texts(&registry.items(&view("w"), &[]).left), ["a", "b"]);
 }
 
 #[test]
@@ -191,13 +204,40 @@ fn toolbar_items_are_kept_apart_and_may_have_only_an_icon() {
     tool.placement = StatusPlacement::Toolbar;
     tool.icon = Some(knot_protocol::IconRef::Name("search".into()));
     let id = registry.register(owner(1), "tool".into(), tool.clone());
-    assert_eq!(texts(&registry.items("w", &[]).left), ["bar"]);
-    assert!(registry.items("w", &[]).right.is_empty());
-    assert_eq!(registry.toolbar_items("w", &[]).right.len(), 1);
-    assert!(registry.toolbar_items("w", &[]).left.is_empty());
+    assert_eq!(texts(&registry.items(&view("w"), &[]).left), ["bar"]);
+    assert!(registry.items(&view("w"), &[]).right.is_empty());
+    assert_eq!(registry.toolbar_items(&view("w"), &[]).right.len(), 1);
+    assert!(registry.toolbar_items(&view("w"), &[]).left.is_empty());
     // A window's value can hide the item by clearing text and icon.
     tool.icon = None;
     assert!(registry.update(owner(1), id, Some("w".into()), Some(tool)));
-    assert!(registry.toolbar_items("w", &[]).right.is_empty());
-    assert_eq!(registry.toolbar_items("other", &[]).right.len(), 1);
+    assert!(registry.toolbar_items(&view("w"), &[]).right.is_empty());
+    assert_eq!(registry.toolbar_items(&view("other"), &[]).right.len(), 1);
+}
+
+#[test]
+fn a_folder_configurations_items_show_only_in_windows_holding_its_root() {
+    let root = ResourceUri::parse("file:///work/app").unwrap();
+    let mut owners = OwnerScope::default();
+    owners.admit(owner(2).key(), &root);
+    let mut registry = StatusRegistry::default();
+    registry.register(owner(1), "base".into(), item("base", StatusSide::Left, 0));
+    registry.register(owner(2), "base".into(), item("folder", StatusSide::Left, 0));
+    registry.register(owner(2), "only".into(), item("only", StatusSide::Left, 0));
+    let held = [root];
+    let inside = WindowView {
+        window: "w",
+        roots: &held,
+        owners: &owners,
+    };
+    let outside = WindowView {
+        window: "w",
+        roots: &[],
+        owners: &owners,
+    };
+    assert_eq!(
+        texts(&registry.items(&inside, &[]).left),
+        ["folder", "only"]
+    );
+    assert_eq!(texts(&registry.items(&outside, &[]).left), ["base"]);
 }

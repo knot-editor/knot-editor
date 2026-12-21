@@ -578,6 +578,8 @@ impl ProductExtensionHost {
             return Err(OpenError::WebViewInUse);
         }
         let tab = tab.tab()?;
+        // A folder configuration's kinds open only where its root is held.
+        product::operations::destination_shows(owner, &destination, cx)?;
         let (target, window, hosted) = product::operations::open_composite(
             destination,
             tab,
@@ -727,6 +729,31 @@ impl ProductExtensionHost {
             self.attach_view(kind, window.clone(), view, cx);
         }
         Ok(())
+    }
+
+    /// Close the instances in `window` whose owner does not show in a window
+    /// holding `roots`.
+    pub(super) fn close_composites_hidden_in(
+        &mut self,
+        window: &str,
+        roots: &[knot_model::resource::ResourceUri],
+        owners: &knot_model::folder_config::OwnerScope,
+        cx: &mut App,
+    ) {
+        for (owner, instances) in &mut self.owned_composites {
+            if owners.visible_in(*owner, roots) {
+                continue;
+            }
+            let (closing, kept) = std::mem::take(instances)
+                .into_iter()
+                .partition(|instance| instance.target.pane.window.window == window);
+            *instances = kept;
+            for instance in closing {
+                if let Some(target) = instance.current_target(cx) {
+                    product::operations::close_presentation_unattended(target, cx);
+                }
+            }
+        }
     }
 
     /// End the kinds and instances one lifecycle owns.

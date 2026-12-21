@@ -980,10 +980,17 @@ impl KnotWindow {
     fn render_toolbar_row(&self, window: &Window, cx: &mut Context<Self>) -> Option<AnyElement> {
         use crate::app::{settings, status_bar::ApplicationStatusBar};
         let window_key = window_id(cx.entity_id());
+        let roots = self.workspace_roots();
+        let owners = crate::app::folder_config::owner_scope(cx);
+        let view = knot_model::folder_config::WindowView {
+            window: &window_key,
+            roots: &roots,
+            owners: &owners,
+        };
         let hidden = settings::strings(settings::STATUS_BAR_HIDDEN_ITEMS, cx);
         let items = cx
             .try_global::<ApplicationStatusBar>()
-            .map(|bar| bar.0.toolbar_items(&window_key, &hidden))
+            .map(|bar| bar.0.toolbar_items(&view, &hidden))
             .unwrap_or_default();
         if !TOOLBAR_ROW_IS_TITLE_BAR && items.left.is_empty() && items.right.is_empty() {
             return None;
@@ -1067,9 +1074,16 @@ impl KnotWindow {
     pub(super) fn toolbar_background(&self, cx: &Context<Self>) -> gpui::Hsla {
         let base = theme(cx).paint_color(color::TOOLBAR_BACKGROUND);
         let window_key = window_id(cx.entity_id());
+        let roots = self.workspace_roots();
+        let owners = crate::app::folder_config::owner_scope(cx);
+        let view = knot_model::folder_config::WindowView {
+            window: &window_key,
+            roots: &roots,
+            owners: &owners,
+        };
         let accent = cx
             .try_global::<crate::app::window_titles::ApplicationWindowTitles>()
-            .and_then(|titles| titles.0.accent(&window_key));
+            .and_then(|titles| titles.0.accent_in(&view));
         match accent {
             Some(key) => {
                 let tint = theme(cx).paint_color(key);
@@ -1100,9 +1114,16 @@ impl KnotWindow {
             }
         });
         let window_key = window_id(cx.entity_id());
+        let roots = self.workspace_roots();
+        let owners = crate::app::folder_config::owner_scope(cx);
+        let view = knot_model::folder_config::WindowView {
+            window: &window_key,
+            roots: &roots,
+            owners: &owners,
+        };
         let prefix = cx
             .try_global::<crate::app::window_titles::ApplicationWindowTitles>()
-            .and_then(|titles| titles.0.prefix(&window_key));
+            .and_then(|titles| titles.0.prefix_in(&view));
         crate::app::window_titles::compose(prefix, tab.flatten().as_deref())
     }
 
@@ -1113,10 +1134,17 @@ impl KnotWindow {
             return None;
         }
         let window_key = window_id(cx.entity_id());
+        let roots = self.workspace_roots();
+        let owners = crate::app::folder_config::owner_scope(cx);
+        let view = knot_model::folder_config::WindowView {
+            window: &window_key,
+            roots: &roots,
+            owners: &owners,
+        };
         let hidden = settings::strings(settings::STATUS_BAR_HIDDEN_ITEMS, cx);
         let items = cx
             .try_global::<ApplicationStatusBar>()
-            .map(|bar| bar.0.items(&window_key, &hidden))
+            .map(|bar| bar.0.items(&view, &hidden))
             .unwrap_or_default();
         let left = items
             .left

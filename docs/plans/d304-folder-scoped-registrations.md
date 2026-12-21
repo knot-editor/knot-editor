@@ -60,7 +60,7 @@ gate the palette, `listCommands`, key bindings, dispatch and menu items. The
 menu bar admits a folder config's items only when the active window holds its
 root, and none with no window.
 
-### 2. Window surfaces
+### 2. Window surfaces 🚧
 
 Deliverables:
 - Status bar items, window-title parts, tool windows and composite kinds

@@ -54,6 +54,20 @@ impl OwnerScope {
     }
 }
 
+/// The window a surface is read for: its ID, its workspace roots, and the
+/// owner scope that decides which folder configurations show in it.
+pub struct WindowView<'a> {
+    pub window: &'a str,
+    pub roots: &'a [ResourceUri],
+    pub owners: &'a OwnerScope,
+}
+
+impl WindowView<'_> {
+    pub fn shows(&self, owner: ExtensionKey) -> bool {
+        self.owners.visible_in(owner, self.roots)
+    }
+}
+
 /// The roots that run their folder configuration, by folder identity.
 pub fn configured_roots<'a>(
     roots: impl IntoIterator<Item = &'a ResourceUri>,

@@ -342,6 +342,21 @@ pub(crate) fn open_composite(
     Ok((target.public_target(), id, hosted))
 }
 
+/// Whether the window `destination` names shows `owner`'s registrations.
+pub(crate) fn destination_shows(
+    owner: knot_protocol::ExtensionKey,
+    destination: &DocumentDestination,
+    cx: &App,
+) -> Result<(), AccessError> {
+    let window = capture_window(window_target(destination), cx)?;
+    let roots = window.read(cx).workspace_roots();
+    if crate::app::folder_config::owner_scope(cx).visible_in(owner, &roots) {
+        Ok(())
+    } else {
+        Err(AccessError::InvalidTarget)
+    }
+}
+
 /// The identity of the composite view `target` names, which survives moves
 /// between panes.
 pub(crate) fn composite_id(

@@ -671,6 +671,12 @@ impl TestWindow {
             .unwrap()
     }
 
+    /// The title the native window shows.
+    pub fn window_title(&self, cx: &mut TestAppContext) -> String {
+        settle(cx);
+        self.window.update(cx, |window, cx| window.window_title(cx))
+    }
+
     /// Whether the tool window `stable_id` is shown.
     pub fn tool_shown(&self, stable_id: &str, cx: &mut TestAppContext) -> bool {
         cx.read(|cx| {
@@ -788,7 +794,14 @@ impl TestWindow {
                 Some(native_window) => test_window_id(*native_window),
                 None => window_id(self.window.entity_id()),
             };
-            let items = cx.global::<ApplicationStatusBar>().0.items(&key, &[]);
+            let roots = self.window.read(cx).workspace_roots();
+            let owners = crate::app::folder_config::owner_scope(cx);
+            let view = knot_model::folder_config::WindowView {
+                window: &key,
+                roots: &roots,
+                owners: &owners,
+            };
+            let items = cx.global::<ApplicationStatusBar>().0.items(&view, &[]);
             let texts = |side: Vec<BarItem>| side.into_iter().map(|bar| bar.item.text).collect();
             (texts(items.left), texts(items.right))
         })

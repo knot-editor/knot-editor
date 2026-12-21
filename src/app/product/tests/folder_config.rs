@@ -290,3 +290,65 @@ await menus.add("tab", { command: "folder.hello" });
     assert!(palette(&outside, cx));
     assert!(menu(&outside, cx));
 }
+
+/// A folder config's status bar item, title prefix, tool window and composite
+/// tabs follow the windows that hold its root, and go when a window drops it.
+#[gpui::test]
+fn a_configs_window_surfaces_follow_the_windows_holding_its_root(cx: &mut TestAppContext) {
+    let root = Root::new("unused");
+    root.write_init(
+        r#"import { buffers, commands, windows, workbench } from "knot";
+await workbench.registerStatusItem("folder", { text: "FolderItem", side: "left" });
+await workbench.registerView({
+  id: "folder.tool",
+  title: "Folder Tool",
+  content: { kind: "tree", provider: { getChildren: () => [] } },
+});
+const kind = await workbench.registerComposite({ id: "folder.view" });
+await commands.register("folder.open", async () => {
+  const buffer = await buffers.create({ text: "x\n" });
+  await kind.open({ title: "FolderTab", layout: { type: "row", children: [{ type: "editor", buffer }] } });
+});
+for (const window of await windows.list()) {
+  await windows.setTitle("folder", { window: window.target });
+}
+"#,
+    );
+    let other = tempfile::tempdir().unwrap();
+    let product = TestProduct::launch_windowed(&[], cx);
+    let first = product.active_window(cx);
+    let second = product.new_window(cx);
+    first.set_roots(&[&root.uri()], cx);
+    second.set_roots(&[&uri(other.path())], cx);
+    wait_until(cx, |cx| has_command(&product, "folder.open", cx));
+
+    let shows = |window: &crate::test_support::TestWindow, cx: &mut TestAppContext| {
+        (
+            window.status_bar(cx).0.contains(&"FolderItem".to_owned()),
+            window.window_title(cx).starts_with("folder"),
+            window.has_tool("folder.tool", cx),
+        )
+    };
+    assert_eq!(shows(&first, cx), (true, true, true));
+    assert_eq!(shows(&second, cx), (false, false, false));
+
+    // A window that adds the root gains the surfaces; one that drops it
+    // loses them, and closes the config's composite tab, while the other
+    // keeps them.
+    second.set_roots(&[&root.uri()], cx);
+    assert_eq!(shows(&second, cx), (true, true, true));
+    first.run_command("folder.open", cx);
+    wait_until(cx, |cx| !first.composite_titles(cx).is_empty());
+    first.set_roots(&[&uri(other.path())], cx);
+    wait_until(cx, |cx| first.composite_titles(cx).is_empty());
+    assert_eq!(shows(&first, cx), (false, false, false));
+    assert_eq!(shows(&second, cx), (true, true, true));
+    assert_eq!(states(cx).get(&root.key()), Some(&true));
+
+    // The kind opens only where the root is held.
+    first.run_command("folder.open", cx);
+    settle(cx);
+    assert!(first.composite_titles(cx).is_empty());
+    second.run_command("folder.open", cx);
+    wait_until(cx, |cx| !second.composite_titles(cx).is_empty());
+}

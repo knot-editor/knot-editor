@@ -75,6 +75,8 @@ pub(crate) enum ViewPresentation {
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct ViewDefinition {
     pub(crate) id: String,
+    /// The lifecycle that registered the view.
+    pub(crate) owner: ExtensionKey,
     pub(crate) title: String,
     pub(crate) content: ViewContentKind,
     pub(crate) actions: Vec<TreeAction>,
@@ -274,6 +276,7 @@ impl ExtensionSemanticBridge {
         });
         let definition = ViewDefinition {
             id: id.clone(),
+            owner: ExtensionKey::new(request.extension, request.lifecycle),
             title,
             content,
             actions: actions.clone(),
