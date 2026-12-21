@@ -51,41 +51,14 @@ opt out.
 
 ## Checkpoints
 
-### 1. Owner scope and commands 🚧
+### 1. Owner scope and commands ✅
 
-Deliverables:
-- The owner-scope map and its two rules in `knot-model`, kept by the host.
-- Window roots in the condition scope, and the window rule applied to command
-  availability, which covers the palette, dispatch, key bindings and menu
-  items.
-
-Validation:
-- Model tests for both rules: exact root, parent and child roots, and an owner
-  with no root.
-- Product tests with two windows on different roots: palette, a key binding
-  that falls through, a menu item, and invocation by name rejected in the
-  other window.
-- A window that adds the root gains the command.
-
-Review gate: `just check`; two windows, a folder with a `.knot/init.js` and another
-one; Folder Fixture: Hello in the fixture's palette only.
-
-**Implementation context:**
-- New owner-scope type in `crates/knot-model/src/folder_config.rs`, held as an
-  application global.
-- Updated in `host/folder_configs.rs` (`start_folder_lifecycle`,
-  `remove_folder_config_lifecycle`).
-- `ContextScope` in `crates/knot-model/src/commands/condition.rs` gains the
-  window's roots and the command's owner check. The catalog in
-  `commands/catalog.rs` knows each definition's owner.
-- Scopes are built in `context_scope` in `src/app/product.rs` and in
-  `src/app/product/key_routing.rs`. They are checked at the palette filter in
-  `product.rs`, the palette listing in `host/handlers.rs`, and
-  `src/app/commands/dispatch.rs`.
-- Menu entries in `crates/knot-model/src/menus.rs` (`groups`, `entries`) take
-  the window's roots.
-
-**Model:** Opus. A new cross-registry invariant over command availability.
+`OwnerScope` in `crates/knot-model/src/folder_config.rs`, kept by the host as
+`ApplicationOwnerScope`. `ContextScope` carries the window's roots and the
+owner scope; `CommandDefinition::available` and `CommandCatalog::available`
+gate the palette, `listCommands`, key bindings, dispatch and menu items. The
+menu bar admits a folder config's items only when the active window holds its
+root, and none with no window.
 
 ### 2. Window surfaces
 
