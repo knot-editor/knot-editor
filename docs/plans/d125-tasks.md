@@ -67,8 +67,8 @@ carries the window as an ID string, because a target cannot cross a contract.
 ### 3. Palette commands that open a list
 
 Deliverables: a command can declare that it opens a list; the palette shows its
-row with ›, and → or Enter opens the list in place, answered by a provider the
-package registers, with ← returning to the palette's query and highlight. Run
+row with ›, and → or Enter opens the list in place, answered by the command's
+own package, with ← returning to the palette's query and highlight. Run
 Task uses it, listing the visible tasks; run from a key or script, it opens the
 same list as its own picker. Docs: the palette and commands references.
 Validation: tests for the row's marker, opening and returning in the palette,
@@ -79,15 +79,21 @@ goes back.
 (`extensions/@knot/search-everywhere`); rows that open a list are `opens` with
 the picker's `onOpen` (`PickerItem.opens` in `knot.d.ts`), as the Git menu's
 Stash… row does (`extensions/@knot/git/src/menu.ts`).
-**Design:** one new option on `commands.register`, no new API:
+**Design:** a new option on `commands.register`,
 `opens: (command: CommandContext) => PickerLevel | Promise<PickerLevel>`, as in
 `{ title: "Run Task", opens: (command) => ({ title: "Run Task", items }) }`.
-`CommandInfo` gains `opens: boolean`. The palette marks those rows `opens: true`
-(the ›), and its `onOpen` calls the command's function for the level. Choosing a
-row in that list runs the command with `arguments: { id }`, the row's ID. A
-command run with no such argument (key, script) calls the same function and
-shows the level with `workbench.showPicker`, then runs the choice. The handler
-therefore has two modes: a row ID given, or open the picker.
+`CommandInfo` gains `opens: boolean`, and the palette marks those rows
+`opens: true` (the ›). The palette lives in another isolate, so its `onOpen`
+calls a new `commands.open(name)`: native routes it to the owner's isolate,
+which runs `opens` with a `CommandContext` captured like a child command's
+(the palette's window, editor and resource), and returns the level. The level
+is data only: `items`, `sections` and `acceptsQuery`, which `PickerLevel` gains
+for checkpoint 4; no `onQuery` or `onHighlight`, and its rows open no further
+lists. Choosing a row runs the command with `arguments: { id }`; accepting the
+query runs it with `arguments: { query }`. A command with `opens` run with
+neither argument (key, script) is handled by the bootstrap: it calls `opens`,
+shows the level with `workbench.showPicker`, and calls the handler with the
+choice. Handlers therefore only ever receive a choice.
 **Model:** Opus. It is a new link between the palette and command providers.
 
 ### 4. Ad-hoc commands with history
