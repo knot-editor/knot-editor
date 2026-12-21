@@ -81,29 +81,15 @@ it exactly as typed (`acceptsQuery`, see the [picker reference](../extension-api
 Recent lines are kept per workspace root in the package's history, and Rerun
 Last Task covers them.
 
-### 5. Folder config lifecycle 🚧
+### 5. Folder config lifecycle ✅
 
-Deliverables: discovery and loading of `.knot/init.js` per trusted root,
-covering startup, roots added or removed, and trust changes; teardown when the
-last window drops the root or trust is revoked; restart on file change;
-imports under `.knot/`; a failure raises a notice, logs, and stops the
-lifecycle until the file changes.
-Validation: product tests for load on a trusted root, no load when untrusted
-or undecided, teardown on root removal and on revocation, a shared lifecycle
-across two windows, restart after an edit, and a failing file that stays
-unloaded until edited.
-Review gate: `just check`; a fixture folder whose `.knot/init.js` registers a
-command, then open, trust, edit and close it.
-**Implementation context:** mirror `src/app/personal_config.rs` (`capture`,
-containment) and its loading in `start_product_startup` in
-`src/app/extensions/host.rs`, with a fresh `ExtensionLifecycleId` per load.
-Trust state lives in `src/app/workspace_trust.rs` and
-`crates/knot-model/src/workspace_trust.rs`; the root set comes from the
-workbench windows. Teardown goes through the shared lifecycle cleanup, so
-registrations and processes die with the lifecycle. The rule for which roots
-need a lifecycle (distinct, trusted, open) is a pure function in `knot-model`.
-**Model:** Opus. It is a new lifecycle owner with trust and root
-reconciliation across windows.
+`.knot/init.js` loads as one lifecycle per distinct trusted local root that a
+window holds (`knot_model::folder_config`, `src/app/extensions/host/folder_configs.rs`),
+once product startup has admitted every package. It may import every
+package's contract module, holds every entitlement, and survives a reload of
+installed packages. Any `.js`/`.mjs` change under `.knot/` restarts it; a
+root whose config failed loads again on such a change or when it is reopened.
+Docs land with checkpoint 6.
 
 ### 6. Folder-scoped tasks and docs
 
