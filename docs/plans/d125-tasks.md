@@ -37,8 +37,9 @@ config defines global tasks, and a trusted workspace root defines its own in
   loading or running it raises a notice, is logged, and tears the lifecycle
   down; that root is not loaded again until its file changes. Trust grants every
   entitlement. The lifecycle exposes its root, and tasks defined with that root
-  as `folder` belong to the folder. Other registrations are global while the
-  lifecycle is loaded, like any package's.
+  as `folder` belong to the folder. Its other registrations are global while
+  it is loaded, like any package's, until D304 scopes them to the windows
+  that hold the root.
 - `.knot/settings.json` stays declarative and separate. Whether it should share
   one format with personal settings is decided in D290.
 

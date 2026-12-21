@@ -13,7 +13,7 @@ Every item has the same shape:
 - **Description** says what is missing today and when it becomes worth doing,
   then what to build.
 
-The next unused ID is **D304**, and for bugs **B006**; take it for a new item and bump this line.
+The next unused ID is **D305**, and for bugs **B006**; take it for a new item and bump this line.
 
 Each section is ordered so that an item comes after the items it depends on,
 wherever the sections allow it. Items with no dependencies are ordered by
@@ -319,6 +319,15 @@ hold the analyses that support some items.
   - Description: Every task must be written by hand. Do it when common
     project scripts are tedious to define: offer tasks from `package.json`
     scripts, justfile recipes, and Cargo targets through providers.
+
+- **D304 — Window-scoped folder-config registrations**
+  - Depends on: D125
+  - Description: What a folder's `.knot/init.js` registers (commands, key
+    bindings, menu items, status bar items, tool windows, window-title parts,
+    resource decorations) shows in every window while it is loaded, not only
+    in windows that hold its root. Scope each registration that belongs to a
+    window to the windows that hold that exact root, enforced by Knot rather
+    than opted into by the config.
 
 - **D027 — Interactive generated text views**
   - Depends on: none
