@@ -76,14 +76,3 @@ test("Windows and Linux follow IntelliJ's default keymap", () => {
     assert.equal(commandOf(bindings, "alt-right"), "workbench.next-tab");
   }
 });
-
-test("IntelliJ's Extend and Shrink Selection keys", () => {
-  const mac = intellijPreset(base, "macos").bindings;
-  assert.equal(commandOf(mac, "alt-up", "editor"), "editor.expand-selection");
-  assert.equal(commandOf(mac, "alt-down", "editor"), "editor.shrink-selection");
-  for (const platform of ["windows", "linux"] as const) {
-    const { bindings } = intellijPreset(base, platform);
-    assert.equal(commandOf(bindings, "ctrl-w", "editor"), "editor.expand-selection");
-    assert.equal(commandOf(bindings, "ctrl-shift-w", "editor"), "editor.shrink-selection");
-  }
-});

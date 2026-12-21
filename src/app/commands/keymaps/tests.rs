@@ -186,8 +186,7 @@ fn windows_and_linux_presets_use_control_shortcuts() {
             ("ctrl-c", COPY_COMMAND),
             ("ctrl-x", CUT_COMMAND),
             ("ctrl-v", PASTE_COMMAND),
-            ("ctrl-w", CLOSE_TAB_COMMAND),
-            ("ctrl-shift-w", CLOSE_WINDOW_COMMAND),
+            ("ctrl-f4", CLOSE_TAB_COMMAND),
             ("ctrl-q", QUIT_COMMAND),
             ("ctrl-y", REDO_COMMAND),
             ("ctrl-shift-z", REDO_COMMAND),
@@ -202,6 +201,15 @@ fn windows_and_linux_presets_use_control_shortcuts() {
                 "{platform:?}: {key}"
             );
         }
+        // Outside the editor, ctrl-w and ctrl-shift-w close.
+        assert_eq!(
+            resolved(&registry, "ctrl-w", None).as_deref(),
+            Some(CLOSE_TAB_COMMAND)
+        );
+        assert_eq!(
+            resolved(&registry, "ctrl-shift-w", None).as_deref(),
+            Some(CLOSE_WINDOW_COMMAND)
+        );
         assert!(
             registry.keys().iter().all(|key| !key.contains("cmd-")),
             "{platform:?} binds the platform key"
@@ -408,18 +416,10 @@ fn every_platform_binds_the_editing_commands_in_the_editor_only() {
             (format!("{secondary}-/"), TOGGLE_LINE_COMMENT_COMMAND),
             ("home".to_owned(), MOVE_SMART_HOME_COMMAND),
             ("shift-home".to_owned(), SELECT_SMART_HOME_COMMAND),
-            ("alt-up".to_owned(), MOVE_LINES_UP_COMMAND),
-            ("alt-down".to_owned(), MOVE_LINES_DOWN_COMMAND),
+            ("shift-alt-up".to_owned(), MOVE_LINES_UP_COMMAND),
+            ("shift-alt-down".to_owned(), MOVE_LINES_DOWN_COMMAND),
             (format!("{secondary}-shift-k"), DELETE_LINES_COMMAND),
             (format!("{secondary}-|"), JUMP_TO_MATCHING_BRACKET_COMMAND),
-            (
-                expand_selection_key(platform, "right"),
-                EXPAND_SELECTION_COMMAND,
-            ),
-            (
-                expand_selection_key(platform, "left"),
-                SHRINK_SELECTION_COMMAND,
-            ),
             ("ctrl-g".to_owned(), presets::GO_TO_LINE_COMMAND),
             (
                 format!("{secondary}-shift-o"),
@@ -452,24 +452,6 @@ fn every_platform_binds_the_editing_commands_in_the_editor_only() {
             ),
             (
                 if platform == Platform::Linux {
-                    "ctrl-shift-alt-up"
-                } else {
-                    "shift-alt-up"
-                }
-                .to_owned(),
-                COPY_LINES_UP_COMMAND,
-            ),
-            (
-                if platform == Platform::Linux {
-                    "ctrl-shift-alt-down"
-                } else {
-                    "shift-alt-down"
-                }
-                .to_owned(),
-                COPY_LINES_DOWN_COMMAND,
-            ),
-            (
-                if platform == Platform::Linux {
                     "ctrl-shift-a"
                 } else {
                     "shift-alt-a"
@@ -487,6 +469,24 @@ fn every_platform_binds_the_editing_commands_in_the_editor_only() {
                 resolved(&registry, &key, Some("terminal")),
                 None,
                 "{platform:?}: {key} in a terminal"
+            );
+        }
+    }
+}
+
+#[test]
+fn every_platform_binds_intellij_s_expand_and_shrink_selection_keys() {
+    for platform in PLATFORMS {
+        let registry = preset_registry(platform);
+        for (shrink, command) in [
+            (false, EXPAND_SELECTION_COMMAND),
+            (true, SHRINK_SELECTION_COMMAND),
+        ] {
+            let key = expand_selection_key(platform, shrink);
+            assert_eq!(
+                resolved(&registry, &key, Some("editor")).as_deref(),
+                Some(command),
+                "{platform:?}: {key}"
             );
         }
     }
@@ -667,11 +667,14 @@ fn the_macos_preset_binds_the_standard_application_and_window_keys() {
     }
 }
 
-/// VS Code's Expand and Shrink Selection key toward `arrow`.
-fn expand_selection_key(platform: Platform, arrow: &str) -> String {
-    if platform == Platform::MacOs {
-        format!("ctrl-shift-cmd-{arrow}")
-    } else {
-        format!("shift-alt-{arrow}")
+/// IntelliJ's Extend Selection key, or its Shrink Selection key when
+/// `shrink`.
+fn expand_selection_key(platform: Platform, shrink: bool) -> String {
+    match (platform, shrink) {
+        (Platform::MacOs, false) => "alt-up",
+        (Platform::MacOs, true) => "alt-down",
+        (_, false) => "ctrl-w",
+        (_, true) => "ctrl-shift-w",
     }
+    .to_owned()
 }

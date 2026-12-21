@@ -156,3 +156,25 @@ test("an unreadable record keeps the default", async () => {
   await start();
   assert.equal(await settings.get(PRESET), "knot");
 });
+
+test("VS Code's Move Lines, Copy Lines, and Expand and Shrink Selection keys replace IntelliJ's", () => {
+  const knot: Bindings = [
+    binding("alt-up", "editor.expand-selection", "editor"),
+    binding("shift-alt-up", "editor.move-lines-up", "editor"),
+    binding("ctrl-w", "editor.expand-selection", "editor"),
+    binding("ctrl-w", "workbench.close-tab"),
+  ];
+  const mac = vscodePreset(knot, "macos").bindings;
+  assert.equal(commandOf(mac, "alt-up", "editor"), "editor.move-lines-up");
+  assert.equal(commandOf(mac, "shift-alt-up", "editor"), "editor.copy-lines-up");
+  assert.equal(commandOf(mac, "ctrl-shift-cmd-right", "editor"), "editor.expand-selection");
+  for (const platform of ["windows", "linux"] as const) {
+    const { bindings } = vscodePreset(knot, platform);
+    assert.equal(commandOf(bindings, "ctrl-w", "editor"), null);
+    assert.equal(commandOf(bindings, "ctrl-w"), "workbench.close-tab");
+    assert.equal(commandOf(bindings, "shift-alt-right", "editor"), "editor.expand-selection");
+  }
+  const linux = vscodePreset(knot, "linux").bindings;
+  assert.equal(commandOf(linux, "shift-alt-up", "editor"), null);
+  assert.equal(commandOf(linux, "ctrl-shift-alt-up", "editor"), "editor.copy-lines-up");
+});

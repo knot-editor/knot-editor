@@ -9,14 +9,10 @@ const REPLACE = "editor.replace";
 const DUPLICATE_LINE = "editor.copy-lines-down";
 const DELETE_LINE = "editor.delete-lines";
 const JOIN_LINES = "editor.join-lines";
-const MOVE_LINES_UP = "editor.move-lines-up";
-const MOVE_LINES_DOWN = "editor.move-lines-down";
 const BLOCK_COMMENT = "editor.toggle-block-comment";
 const BACK = "workbench.back";
 const FORWARD = "workbench.forward";
 const TERMINAL = "builtin.terminal.toggle";
-const EXPAND_SELECTION = "editor.expand-selection";
-const SHRINK_SELECTION = "editor.shrink-selection";
 
 /** Knot's keys that IntelliJ's default keymap uses differently or not at all.
  * Where IntelliJ has a different key for a Knot command, the entry binds it;
@@ -25,11 +21,6 @@ function entries(platform: Platform): Entry[] {
   const shared: Entry[] = [
     ["shift shift", SEARCH_EVERYWHERE],
     ["alt-f12", TERMINAL],
-    // Move Line replaces Knot's alt-up and alt-down.
-    ["alt-up", null, "editor"],
-    ["alt-down", null, "editor"],
-    ["shift-alt-up", MOVE_LINES_UP, "editor"],
-    ["shift-alt-down", MOVE_LINES_DOWN, "editor"],
   ];
   switch (platform) {
     case "macos":
@@ -54,8 +45,6 @@ function entries(platform: Platform): Entry[] {
         ["ctrl-shift-j", JOIN_LINES, "editor"],
         ["shift-alt-a", null, "editor"],
         ["cmd-alt-/", BLOCK_COMMENT, "editor"],
-        ["alt-up", EXPAND_SELECTION, "editor"],
-        ["alt-down", SHRINK_SELECTION, "editor"],
         // Collapse and Expand take over the zoom keys.
         ["cmd-alt-left", BACK],
         ["cmd-alt-right", FORWARD],
@@ -92,8 +81,6 @@ function entries(platform: Platform): Entry[] {
         ["ctrl-shift-/", BLOCK_COMMENT, "editor"],
         ["ctrl-alt-left", BACK],
         ["ctrl-alt-right", FORWARD],
-        ["ctrl-shift-alt-up", null, "editor"],
-        ["ctrl-shift-alt-down", null, "editor"],
         // Tool windows are numbered with alt, tabs move with alt-arrows.
         ["ctrl-1", null],
         ["ctrl-2", null],
@@ -106,9 +93,6 @@ function entries(platform: Platform): Entry[] {
         ["alt-right", "workbench.next-tab"],
         ["alt-left", "workbench.previous-tab"],
         ["ctrl-w", null],
-        ["ctrl-w", EXPAND_SELECTION, "editor"],
-        ["ctrl-shift-w", SHRINK_SELECTION, "editor"],
-        ["ctrl-f4", "workbench.close-tab"],
         ["ctrl-b", null],
         ["ctrl-j", null],
         ["ctrl-q", null],

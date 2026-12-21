@@ -180,8 +180,8 @@ const SHARED_BINDINGS: &[PresetEntry] = &[
         JUMP_TO_MATCHING_BRACKET_COMMAND,
         Some("editor"),
     ),
-    ("alt-up", MOVE_LINES_UP_COMMAND, Some("editor")),
-    ("alt-down", MOVE_LINES_DOWN_COMMAND, Some("editor")),
+    ("shift-alt-up", MOVE_LINES_UP_COMMAND, Some("editor")),
+    ("shift-alt-down", MOVE_LINES_DOWN_COMMAND, Some("editor")),
     ("secondary-shift-k", DELETE_LINES_COMMAND, Some("editor")),
     ("backspace", DELETE_BACKWARD_COMMAND, Some("editor")),
     ("delete", DELETE_FORWARD_COMMAND, Some("editor")),
@@ -351,19 +351,9 @@ const MACOS_BINDINGS: &[PresetEntry] = &[
     ("ctrl-h", DELETE_BACKWARD_COMMAND, Some("editor")),
     ("ctrl-k", DELETE_TO_LINE_END_COMMAND, Some("editor")),
     ("shift-alt-a", TOGGLE_BLOCK_COMMENT_COMMAND, Some("editor")),
-    ("shift-alt-up", COPY_LINES_UP_COMMAND, Some("editor")),
-    ("shift-alt-down", COPY_LINES_DOWN_COMMAND, Some("editor")),
     ("ctrl-j", JOIN_LINES_COMMAND, Some("editor")),
-    (
-        "ctrl-shift-cmd-right",
-        EXPAND_SELECTION_COMMAND,
-        Some("editor"),
-    ),
-    (
-        "ctrl-shift-cmd-left",
-        SHRINK_SELECTION_COMMAND,
-        Some("editor"),
-    ),
+    ("alt-up", EXPAND_SELECTION_COMMAND, Some("editor")),
+    ("alt-down", SHRINK_SELECTION_COMMAND, Some("editor")),
     ("cmd-alt-[", FOLD_COMMAND, Some("editor")),
     ("cmd-alt-]", UNFOLD_COMMAND, Some("editor")),
     // macOS reports cmd-shift-] as cmd-}.
@@ -413,8 +403,11 @@ const PC_BINDINGS: &[PresetEntry] = &[
     // Keyboards report ctrl-shift-[ and ctrl-shift-] as ctrl-{ and ctrl-}.
     ("ctrl-{", FOLD_COMMAND, Some("editor")),
     ("ctrl-}", UNFOLD_COMMAND, Some("editor")),
-    ("shift-alt-right", EXPAND_SELECTION_COMMAND, Some("editor")),
-    ("shift-alt-left", SHRINK_SELECTION_COMMAND, Some("editor")),
+    // IntelliJ's Extend and Shrink Selection take ctrl-w and ctrl-shift-w in
+    // the editor, which closes its tab with ctrl-f4.
+    ("ctrl-w", EXPAND_SELECTION_COMMAND, Some("editor")),
+    ("ctrl-shift-w", SHRINK_SELECTION_COMMAND, Some("editor")),
+    ("ctrl-f4", CLOSE_TAB_COMMAND, None),
     ("ctrl-y", REDO_COMMAND, None),
     ("ctrl-pagedown", NEXT_TAB_COMMAND, None),
     ("ctrl-pageup", PREVIOUS_TAB_COMMAND, None),
@@ -433,17 +426,8 @@ const PC_BINDINGS: &[PresetEntry] = &[
 const WINDOWS_BINDINGS: &[PresetEntry] = &[
     ("alt-f4", CLOSE_WINDOW_COMMAND, None),
     ("shift-alt-a", TOGGLE_BLOCK_COMMENT_COMMAND, Some("editor")),
-    ("shift-alt-up", COPY_LINES_UP_COMMAND, Some("editor")),
-    ("shift-alt-down", COPY_LINES_DOWN_COMMAND, Some("editor")),
 ];
 
 /// VS Code's Linux keys for the commands in `WINDOWS_BINDINGS`.
-const LINUX_BINDINGS: &[PresetEntry] = &[
-    ("ctrl-shift-a", TOGGLE_BLOCK_COMMENT_COMMAND, Some("editor")),
-    ("ctrl-shift-alt-up", COPY_LINES_UP_COMMAND, Some("editor")),
-    (
-        "ctrl-shift-alt-down",
-        COPY_LINES_DOWN_COMMAND,
-        Some("editor"),
-    ),
-];
+const LINUX_BINDINGS: &[PresetEntry] =
+    &[("ctrl-shift-a", TOGGLE_BLOCK_COMMENT_COMMAND, Some("editor"))];

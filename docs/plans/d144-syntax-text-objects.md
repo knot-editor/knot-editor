@@ -116,10 +116,11 @@ Decisions:
   per editor. It holds while the text revision and the selected range stay
   what the last expand or shrink left, so Vim re-showing the same range keeps
   it.
-- Keys: VS Code's (`ctrl-shift-cmd-right`/`left` on macOS,
-  `shift-alt-right`/`left` elsewhere) in the Knot preset, IntelliJ's
-  (`alt-up`/`alt-down` on macOS, `ctrl-w`/`ctrl-shift-w` elsewhere), and
-  Neovim's visual `an`/`in`, with counts.
+- The Knot preset follows IntelliJ: `alt-up`/`alt-down` on macOS and, in the
+  editor, `ctrl-w`/`ctrl-shift-w` elsewhere, where `ctrl-f4` closes a tab.
+  Move Lines moves to `shift-alt-up`/`down`, and Copy Lines has no Knot key.
+  The VS Code preset binds VS Code's keys back. Vim uses Neovim's visual
+  `an`/`in`, with counts.
 
 Deliverables:
 - Expand Selection and Shrink Selection commands with multi-cursor support
