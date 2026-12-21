@@ -64,7 +64,7 @@ The bundled `@knot/tasks` package serves the `tasks` contract and owns Run Task
 and Rerun Last Task; a task runs in a terminal keyed by its identity. A context
 carries the window as an ID string, because a target cannot cross a contract.
 
-### 3. Palette commands that open a list
+### 3. Palette commands that open a list 🚧
 
 Deliverables: a command can declare that it opens a list; the palette shows its
 row with ›, and → or Enter opens the list in place, answered by the command's

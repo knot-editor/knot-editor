@@ -89,6 +89,7 @@ mod tests {
             keywords: Vec::new(),
             icon: None,
             when: Default::default(),
+            opens: false,
             owner: CommandOwner::Native,
         }
     }

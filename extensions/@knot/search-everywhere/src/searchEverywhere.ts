@@ -219,7 +219,9 @@ export async function searchEverywhere({ target, arguments: argument }: CommandC
     if ((scope === "all" || scope === "actions") && line === null) {
       actions = await actionRows(lists.available, text);
       if (scope === "all") actions = text.trim() === "" ? [] : actions.slice(0, ALL_TAB_ACTIONS);
-      actions = actions.map(wrap("command"));
+      // A command that shows a picker shows it in place of its row.
+      const opening = new Set(lists.available.filter((command) => command.opens).map((command) => command.name));
+      actions = actions.map((row) => ({ ...wrap("command")(row), ...(opening.has(row.id) ? { command: row.id } : {}) }));
     }
     return [...buffers, ...files, ...actions];
   };

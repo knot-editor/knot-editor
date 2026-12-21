@@ -138,6 +138,20 @@ test("a keyword finds its command below title hits, with no highlight and no dup
   assert.deepEqual(titled?.map((row) => row.label), ["Discard Everywhere"]);
 });
 
+test("the row of a command that shows a picker names the command, so it opens in place", async () => {
+  await commands.register("demo.pick", async () => {}, { title: "Pick Thing", opens: true });
+  await commands.register("demo.plain", async () => {}, { title: "Plain Thing" });
+  host.selectTab("actions");
+  host.query("thing");
+  host.answer("showPicker", { kind: "dismissed" });
+  await host.run(SEARCH_EVERYWHERE_COMMAND);
+  const [rows] = host.pickerRows().slice(-1);
+  assert.deepEqual(
+    rows?.map((row) => [row.label, row.command]),
+    [["Pick Thing", "demo.pick"], ["Plain Thing", undefined]],
+  );
+});
+
 test("choosing an action runs it and choosing a file opens it", async () => {
   let ran = 0;
   await commands.register("demo.run", async () => { ran += 1; }, { title: "Run Me" });

@@ -939,6 +939,9 @@ struct ActiveTransient {
     completion: Option<tokio::sync::oneshot::Sender<TransientOutcome>>,
     restore_focus: Focus,
     _subscription: Option<Subscription>,
+    /// The picker this one was shown for a row of, hidden until this one
+    /// steps back to it.
+    below: Option<Box<ActiveTransient>>,
 }
 
 impl ActiveTransient {
@@ -947,6 +950,13 @@ impl ActiveTransient {
             TransientSurface::Picker(view) => view.clone().into_any_element(),
             TransientSurface::Input(view) => view.clone().into_any_element(),
         })
+    }
+
+    fn picker(&self) -> Option<&Entity<Picker>> {
+        match self.surface.as_ref()? {
+            TransientSurface::Picker(picker) => Some(picker),
+            TransientSurface::Input(_) => None,
+        }
     }
 
     fn settle(&mut self, outcome: TransientOutcome) {
@@ -2755,10 +2765,21 @@ impl KnotWindow {
         }
     }
 
+    /// Settle the interaction shown. A picker shown for a row of the picker
+    /// below brings that one back when it is cancelled, and otherwise settles
+    /// it as dismissed.
     fn finish_transient(&mut self, outcome: TransientOutcome, cx: &mut Context<Self>) {
         let Some(mut active) = self.transient.take() else {
             return;
         };
+        if let Some(mut below) = active.below.take() {
+            if outcome == TransientOutcome::Cancelled {
+                active.settle(outcome);
+                self.show_below(*below, cx);
+                return;
+            }
+            below.settle(TransientOutcome::Dismissed);
+        }
         let accepted = matches!(
             outcome,
             TransientOutcome::Picker(..)
@@ -2818,6 +2839,48 @@ impl KnotWindow {
         }
     }
 
+    /// Step back from a picker shown for a row of the picker below: it
+    /// settles as dismissed and the picker below shows again, waiting for no
+    /// list.
+    fn step_back_transient(&mut self, cx: &mut Context<Self>) {
+        let Some(mut active) = self.transient.take() else {
+            return;
+        };
+        let Some(below) = active.below.take() else {
+            self.transient = Some(active);
+            return;
+        };
+        active.settle(TransientOutcome::Dismissed);
+        self.show_below(*below, cx);
+    }
+
+    fn show_below(&mut self, below: ActiveTransient, cx: &mut Context<Self>) {
+        if let Some(picker) = below.picker() {
+            picker.update(cx, |picker, cx| picker.cancel_open(cx));
+        }
+        self.transient = Some(below);
+        self.set_focus(Focus::Transient, cx);
+        cx.notify();
+    }
+
+    /// The picker shown, taken out of the slot, when a picker of `owner`
+    /// should show in its place: it waits for the list of a row, and the
+    /// two belong to one command, as when a row runs a command.
+    fn take_picker_to_stack_on(
+        &mut self,
+        owner: Option<TransientOwner>,
+        cx: &App,
+    ) -> Option<Box<ActiveTransient>> {
+        let root = owner?.root?;
+        let active = self.transient.as_ref()?;
+        let picker = active.picker()?;
+        if self.modal.is_some() || active.owner?.root != Some(root) || !picker.read(cx).is_opening()
+        {
+            return None;
+        }
+        self.transient.take().map(Box::new)
+    }
+
     fn refocus_active_transient(&mut self, cx: &mut Context<Self>) {
         if self
             .transient
@@ -2830,17 +2893,26 @@ impl KnotWindow {
 
     /// Cancel the live interaction when it belongs to the requested owner.
     /// A `None` invocation cancels any interaction of that extension lifetime.
+    /// A hidden picker below the one shown is cancelled the same way.
     pub(crate) fn cancel_transient(&mut self, owner: TransientOwner, cx: &mut Context<Self>) {
-        let matches = self
-            .transient
-            .as_ref()
-            .and_then(|active| active.owner)
-            .is_some_and(|active| {
+        let owned = |active: &ActiveTransient| {
+            active.owner.is_some_and(|active| {
                 active.extension == owner.extension
                     && active.lifecycle == owner.lifecycle
                     && (owner.invocation.is_none() || active.invocation == owner.invocation)
-            });
-        if matches {
+            })
+        };
+        if let Some(active) = self.transient.as_mut()
+            && active.below.as_deref().is_some_and(owned)
+            && let Some(mut below) = active.below.take()
+        {
+            below.settle(TransientOutcome::Cancelled);
+            active.restore_focus = below.restore_focus;
+            if let Some(picker) = active.picker() {
+                picker.update(cx, |picker, _| picker.set_under(Vec::new()));
+            }
+        }
+        if self.transient.as_ref().is_some_and(owned) {
             self.finish_transient(TransientOutcome::Cancelled, cx);
         }
     }
@@ -2976,12 +3048,21 @@ impl KnotWindow {
         ),
         TransientError,
     > {
-        self.transient_slot_free()?;
-        let restore_focus = self.focus;
+        let below = self.take_picker_to_stack_on(owner, cx);
+        if below.is_none() {
+            self.transient_slot_free()?;
+        }
+        let restore_focus = below
+            .as_ref()
+            .map_or(self.focus, |below| below.restore_focus);
         let view = cx.new(|cx| match entries {
             Some(entries) => Picker::new(Some(title), entries, super::TRANSIENT_KEY_CONTEXT, cx),
             None => Picker::supplied(Some(title), super::TRANSIENT_KEY_CONTEXT, cx),
         });
+        if let Some(picker) = below.as_ref().and_then(|below| below.picker()) {
+            let titles = picker.read(cx).titles();
+            view.update(cx, |picker, _| picker.set_under(titles));
+        }
         let PickerScope {
             tabs,
             initial_tab,
@@ -3169,6 +3250,10 @@ impl KnotWindow {
                         view.read(cx).path(),
                     ),
                     PickerEvent::Dismissed => TransientOutcome::Dismissed,
+                    PickerEvent::Back => {
+                        this.step_back_transient(cx);
+                        return;
+                    }
                 };
                 if let Some((workspace, title)) = workspace_key
                     .as_deref()
@@ -3189,6 +3274,7 @@ impl KnotWindow {
             completion: Some(completion),
             restore_focus,
             _subscription: Some(subscription),
+            below,
         });
         self.set_focus(Focus::Transient, cx);
         cx.notify();
@@ -3253,6 +3339,7 @@ impl KnotWindow {
             completion: Some(completion),
             restore_focus,
             _subscription: Some(subscription),
+            below: None,
         });
         self.set_focus(Focus::Transient, cx);
         cx.notify();
@@ -3289,6 +3376,7 @@ impl KnotWindow {
             completion: Some(completion),
             restore_focus,
             _subscription: None,
+            below: None,
         });
         cx.spawn(async move |this, cx| {
             let outcome = match prompt.await {
@@ -3342,6 +3430,7 @@ impl KnotWindow {
             completion: Some(completion),
             restore_focus,
             _subscription: None,
+            below: None,
         });
         cx.spawn(async move |this, cx| {
             let outcome = match selection.await {

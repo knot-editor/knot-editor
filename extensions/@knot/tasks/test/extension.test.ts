@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
+import { commands } from "knot";
 import * as host from "knot/testing";
 import { tasks } from "../src/contract.js";
 import { RERUN, RUN, start } from "../src/extension.js";
@@ -30,6 +31,13 @@ test("Run Task lists the defined tasks and runs the chosen one in a keyed termin
     name: "Build",
     key: "task:0",
   });
+});
+
+test("Run Task shows its picker in place of its palette row", async () => {
+  await setup();
+  const listed = await commands.list();
+  assert.equal(listed.find((command) => command.name === RUN)?.opens, true);
+  assert.equal(listed.find((command) => command.name === RERUN)?.opens, false);
 });
 
 test("running a task again uses the same terminal key", async () => {

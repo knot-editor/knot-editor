@@ -1954,6 +1954,20 @@ fn transient_owner(request: &knot_protocol::RequestContext) -> TransientOwner {
         extension: request.extension,
         lifecycle: request.lifecycle,
         invocation: request.invocation,
+        root: None,
+    }
+}
+
+/// The owner of a picker, with the root of its command.
+fn picker_owner(
+    host: &ProductExtensionHost,
+    request: &knot_protocol::RequestContext,
+) -> TransientOwner {
+    TransientOwner {
+        root: request
+            .invocation
+            .and_then(|invocation| host.commands.root_of(invocation)),
+        ..transient_owner(request)
     }
 }
 
@@ -1963,13 +1977,13 @@ pub(crate) async fn show_picker(
     arguments: PickerArguments,
 ) -> Result<PickerResult, TransientError> {
     let request = context.request;
-    let owner = transient_owner(&request);
     let PickerArguments {
         title,
         items,
         target,
     } = arguments;
     let receiver = context.foreground(|host, cx| {
+        let owner = picker_owner(host, &request);
         host.with_transient_window(
             &request,
             target.as_deref(),
@@ -2251,7 +2265,6 @@ pub(crate) async fn follow_picker(
     arguments: FollowPickerArguments,
 ) -> Result<PickerResult, TransientError> {
     let request = context.request;
-    let owner = transient_owner(&request);
     let FollowPickerArguments {
         picker:
             PickerArguments {
@@ -2291,6 +2304,7 @@ pub(crate) async fn follow_picker(
     let (sender, changes) = tokio::sync::watch::channel(PickerHighlight::default());
     let (query_sender, queries) = tokio::sync::watch::channel(None);
     let (completion, picker) = context.foreground(|host, cx| {
+        let owner = picker_owner(host, &request);
         host.with_transient_window(
             &request,
             target.as_deref(),
@@ -2360,6 +2374,8 @@ pub(crate) async fn follow_picker(
                                 }
                             }
                         }
+                        // A row that runs a command answers no level: the
+                        // picker the command shows stands in for it.
                         PickerRequest::Open(path) => {
                             match answer.and_then(|level| {
                                 serde_json::from_str::<knot_protocol::PickerLevel>(&level).ok()
@@ -4156,6 +4172,7 @@ impl HostArguments for RegisterCommandArguments {
                 icon: reader.optional_text(8, "UnsupportedOperation")?,
                 when: Condition::parse(&reader.text_list(7)?)
                     .map_err(|_| DecodeError::Range("command condition has an invalid term"))?,
+                opens: reader.integer(9)? != 0,
             },
         })
     }
@@ -4354,6 +4371,7 @@ async fn list_commands(
                 description: definition.description,
                 keywords: definition.keywords,
                 icon: definition.icon,
+                opens: definition.opens,
             })
             .collect::<Vec<_>>();
         commands.sort_by(|left, right| left.title.cmp(&right.title));

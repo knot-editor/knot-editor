@@ -4748,6 +4748,7 @@ impl ProductExtensionHost {
                     keywords: Vec::new(),
                     icon: None,
                     when: Default::default(),
+                    opens: false,
                 },
             );
         }
@@ -4896,6 +4897,7 @@ impl ProductExtensionHost {
             extension,
             lifecycle,
             invocation,
+            root: None,
         };
         for window in crate::app::product::windows(cx) {
             window.update(cx, |window, cx| window.cancel_transient(owner, cx));

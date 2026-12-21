@@ -134,6 +134,9 @@ pub(crate) enum PickerEvent {
     /// the owner should answer with [`Picker::push_level`], or
     /// [`Picker::cancel_open`] when it cannot.
     Open(Vec<String>),
+    /// ← or Esc at the top of a picker shown for a row of the picker below
+    /// it: that picker should show again.
+    Back,
 }
 
 /// What the owner of a picker is asked to answer.
@@ -313,6 +316,9 @@ pub(crate) struct Picker {
     /// The path of the row accepted to open a list the owner has not
     /// answered yet. The field is frozen meanwhile.
     opening: Option<Vec<String>>,
+    /// The titles leading to the row of the picker below that this one was
+    /// shown for, outermost first; empty for a picker of its own.
+    under: Vec<SharedString>,
     /// The highlighted entry last reported.
     highlighted: Option<usize>,
     input: Entity<TextInput>,
@@ -396,6 +402,7 @@ impl Picker {
             in_actions: None,
             levels: Vec::new(),
             opening: None,
+            under: Vec::new(),
             highlighted: None,
             input,
             scroll: UniformListScrollHandle::new(),
@@ -577,21 +584,47 @@ impl Picker {
     /// The titles of the lists from the top down to the one shown; the action
     /// list shows under the title of the list it belongs to.
     pub(crate) fn trail(&self) -> Vec<SharedString> {
-        let mut trail: Vec<SharedString> = self
-            .levels
-            .iter()
-            .chain(self.in_actions.as_deref())
-            .map(|level| level.title.clone().unwrap_or_default())
-            .collect();
-        if self.in_actions.is_none() && !self.levels.is_empty() {
+        let mut trail: Vec<SharedString> = self.under.clone();
+        trail.extend(
+            self.levels
+                .iter()
+                .chain(self.in_actions.as_deref())
+                .map(|level| level.title.clone().unwrap_or_default()),
+        );
+        if self.in_actions.is_none() && !trail.is_empty() {
             trail.push(self.title.clone().unwrap_or_default());
         }
         trail
     }
 
-    /// Step back out of the action list or the level shown, as ← and Esc do.
+    /// The titles from the top down to the list shown.
+    pub(crate) fn titles(&self) -> Vec<SharedString> {
+        let trail = self.trail();
+        if trail.is_empty() {
+            vec![self.title.clone().unwrap_or_default()]
+        } else {
+            trail
+        }
+    }
+
+    /// Show this picker for a row of the picker below, whose list has
+    /// `titles`: it shows them in its trail, and stepping back from its top
+    /// returns there.
+    pub(crate) fn set_under(&mut self, titles: Vec<SharedString>) {
+        self.under = titles;
+    }
+
+    /// Step back out of the action list or the level shown, as ← and Esc do,
+    /// or at the top, to the picker below.
     fn go_back(&mut self, cx: &mut Context<Self>) -> bool {
-        self.leave_actions(cx) || self.pop_level(cx)
+        if self.leave_actions(cx) || self.pop_level(cx) {
+            return true;
+        }
+        if self.under.is_empty() {
+            return false;
+        }
+        cx.emit(PickerEvent::Back);
+        true
     }
 
     /// Show the list above the current one again, with its query and
@@ -687,6 +720,11 @@ impl Picker {
     /// Whether the owner supplies the rows shown.
     pub(crate) fn is_supplied(&self) -> bool {
         self.supplied
+    }
+
+    /// Whether a row was accepted to open a list not answered yet.
+    pub(crate) fn is_opening(&self) -> bool {
+        self.opening.is_some()
     }
 
     /// Whether the field is frozen until the owner answers.
@@ -1594,7 +1632,7 @@ impl Render for Picker {
         let rows = self.matches.len();
         let badge_slot = self.entries.iter().any(|entry| entry.badge.is_some());
         let list_height = (self.lines.len() as f32 * row_height).min(PANEL_MAX_HEIGHT * zoom);
-        let nested = !self.levels.is_empty() || self.in_actions.is_some();
+        let nested = !self.under.is_empty() || !self.levels.is_empty() || self.in_actions.is_some();
         let trail = self
             .trail()
             .iter()
@@ -2800,6 +2838,33 @@ mod tests {
             picker.key_down(&key("escape"), cx);
         });
         assert!(events.borrow().contains(&PickerEvent::Dismissed));
+    }
+
+    #[gpui::test]
+    fn a_picker_shown_for_a_row_below_trails_its_titles_and_steps_back_to_it(
+        cx: &mut TestAppContext,
+    ) {
+        let picker = picker(vec![opening("repo")], cx);
+        let events = recorded(&picker, cx);
+        let key = |name: &str| Keystroke::parse(name).unwrap();
+        picker.update(cx, |picker, cx| {
+            picker.set_under(vec!["Palette".into()]);
+            assert_eq!(picker.trail(), ["Palette", "Pick"]);
+            picker.confirm(cx);
+            picker.push_level(
+                &path(&["repo"]),
+                level("Repo", Some(vec![leaf("pull")])),
+                cx,
+            );
+            assert_eq!(picker.trail(), ["Palette", "Pick", "Repo"]);
+            // Esc pops its own level first, then steps back below.
+            picker.key_down(&key("escape"), cx);
+            assert_eq!(picker.path(), Vec::<String>::new());
+            picker.key_down(&key("left"), cx);
+        });
+        let events = events.borrow();
+        assert!(events.contains(&PickerEvent::Back));
+        assert!(!events.contains(&PickerEvent::Dismissed));
     }
 
     #[gpui::test]

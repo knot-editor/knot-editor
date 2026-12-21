@@ -4086,6 +4086,7 @@ export const api: KnotApi = {
             keywords: options?.keywords ?? [],
             icon: options?.icon ?? null,
             key: state.commandKeys.get(`${view === undefined ? "" : "view"}:${name}`) ?? null,
+            opens: options?.opens ?? false,
           };
         })
         .sort((left, right) => left.title.localeCompare(right.title)),

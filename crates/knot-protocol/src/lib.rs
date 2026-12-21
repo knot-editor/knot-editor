@@ -1205,6 +1205,8 @@ pub struct CommandInfo {
     pub icon: Option<String>,
     /// The key binding to show, formatted for display.
     pub key: Option<String>,
+    /// Whether the command shows a picker the palette shows in place.
+    pub opens: bool,
 }
 
 /// A registered language as extensions see it.

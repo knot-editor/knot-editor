@@ -1651,9 +1651,10 @@ export async function registerCommand(name: unknown, handler: unknown, options: 
   }
   const icon = optionalText(fields.icon);
   const when = textList(fields.when, "command when terms must be text");
+  const opens = fields.opens == null ? false : flag(fields.opens, "command opens option must be a boolean");
   const registration = await registerCallable(
     (registration: number) => commandHandlers.set(registration, handler),
-    () => request("registerCommand", name, title, description, palette, keywords, when, icon));
+    () => request("registerCommand", name, title, description, palette, keywords, when, icon, opens ? 1 : 0));
   const owned = ownership(() => commandHandlers.delete(registration),
     () => request("unregisterCommand", registration));
   return disposableHandle(owned);
@@ -1719,7 +1720,8 @@ function pickerItem(value: unknown) {
     badge: pickerBadge(value.badge),
     actions: value.actions == null
       ? [] : arrayItems(value.actions, (action: unknown) => string(action, "picker item action must be text")),
-    opens: value.opens === true,
+    opens: value.opens === true || value.command != null,
+    command: value.command == null ? null : string(value.command, "picker item command must be a command name"),
   };
 }
 
@@ -1849,7 +1851,7 @@ type PickerSpec = {
   initialTab: number;
   sections: ReturnType<typeof pickerSection>[];
   actions: ReturnType<typeof pickerAction>[];
-  checkOpens: (rows: { opens: boolean }[]) => void;
+  checkOpens: (rows: { opens: boolean; command: string | null }[]) => void;
 };
 
 function pickerSpec(options: Opts, hasOnOpen: boolean): PickerSpec {
@@ -1859,8 +1861,8 @@ function pickerSpec(options: Opts, hasOnOpen: boolean): PickerSpec {
     if (options.items != null) throw new TypeError("picker onQuery must be a function and excludes items");
     expectFunction(onQuery, "picker onQuery must be a function and excludes items");
   }
-  const checkOpens = (rows: { opens: boolean }[]) => {
-    if (!hasOnOpen && rows.some((row) => row.opens)) {
+  const checkOpens = (rows: { opens: boolean; command: string | null }[]) => {
+    if (!hasOnOpen && rows.some((row) => row.opens && row.command === null)) {
       throw new TypeError("picker items that open require onOpen");
     }
   };
@@ -1934,18 +1936,25 @@ export async function showPicker(options: Opts) {
   }
   // The lists opened so far, by the path that opened them.
   const specs = new Map<string, PickerSpec>([["[]", top]]);
+  // The command each row that runs one names, by the path that opens it.
+  const commandRows = new Map<string, string>();
+  const noteCommands = (at: readonly string[], rows: readonly { id: string; command: string | null }[]) => {
+    for (const row of rows) if (row.command !== null) commandRows.set(JSON.stringify([...at, row.id]), row.command);
+  };
+  noteCommands([], items);
   const openLevel = async (at: readonly string[]) => {
     const level = await (onOpen as (path: readonly string[]) => unknown)(Object.freeze([...at]));
     expectRecord(level, "picker onOpen must return a picker level");
     const spec = pickerSpec(level, true);
     specs.set(JSON.stringify(at), spec);
+    noteCommands(at, spec.items);
     return spec;
   };
   const levels: ReturnType<typeof pickerLevelDescriptor>[] = [];
   for (let depth = 1; depth <= path.length; depth++) {
     levels.push(pickerLevelDescriptor(await openLevel(path.slice(0, depth))));
   }
-  if (onHighlight == null && top.onQuery == null && onOpen == null && tabs.length === 0
+  if (onHighlight == null && top.onQuery == null && onOpen == null && commandRows.size === 0 && tabs.length === 0
     && sections.length === 0 && actions.length === 0 && query === "" && !acceptsQuery
     && !restoreQuery && badgeSide === "start") {
     return request("showPicker", title, items, target);
@@ -1957,15 +1966,25 @@ export async function showPicker(options: Opts) {
       const answer = pickerAnswer(
         await spec.onQuery!(event.query, event.tab, Object.freeze([...event.toggled])), spec.sections);
       spec.checkOpens(answer.rows);
+      noteCommands(event.path, answer.rows);
       return answer;
     }
-    if (event.kind === "open") return pickerLevelDescriptor(await openLevel(event.path));
+    if (event.kind === "open") {
+      // A row that runs a command opens no list of its own: the picker the
+      // command shows stands in for it, and none answers here.
+      const command = commandRows.get(JSON.stringify(event.path));
+      if (command !== undefined) {
+        await invokeCommand(command, undefined);
+        return null;
+      }
+      return pickerLevelDescriptor(await openLevel(event.path));
+    }
     await onHighlight!(event.id, Object.freeze(event.path));
     return null;
   }, (session: number) => request(
     "followPicker", title, items, target, session,
     top.onQuery == null ? 0 : 1, onHighlight == null ? 0 : 1, tabs, initialTab, sections, actions, query,
-    onOpen == null ? 0 : 1, path, levels, toggles, acceptsQuery ? 1 : 0,
+    onOpen == null && commandRows.size === 0 ? 0 : 1, path, levels, toggles, acceptsQuery ? 1 : 0,
     badgeSide === "end" ? 1 : 0, restoreQuery ? 1 : 0,
   ), (event: Native) => event.kind === "query");
   return Object.freeze(result);

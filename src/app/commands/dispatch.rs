@@ -401,6 +401,7 @@ impl ProductCommandDispatcher {
                         icon: metadata.icon.map(str::to_owned),
                         when: Condition::parse(metadata.when)
                             .expect("native command conditions are valid"),
+                        opens: false,
                     },
                 )
                 .expect("product command names are unique");

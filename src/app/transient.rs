@@ -33,6 +33,9 @@ pub(crate) struct TransientOwner {
     pub(crate) extension: ExtensionId,
     pub(crate) lifecycle: ExtensionLifecycleId,
     pub(crate) invocation: Option<CommandInvocationId>,
+    /// The root command `invocation` descends from, for a picker; a picker
+    /// waiting for a row's list gives way to a picker of the same root.
+    pub(crate) root: Option<CommandInvocationId>,
 }
 
 /// Title and optional body shared by native prompt interactions.

@@ -502,6 +502,14 @@ highlight, and Esc at the top dismisses. Results carry the `path` of the list
 the row was in (empty at the top), and `onHighlight(id, path)` reports it too.
 Pass `path` to open the levels when the picker shows, so ← still climbs.
 
+A row with `command: name` also shows a "›", needs no `onOpen`, and on Enter or
+→ runs that command as a child of the picker's command. The picker the command
+shows takes this one's place as the row's list, with the titles leading to it
+in its trail. ← on an empty query or Esc at its top settles it `dismissed` and
+returns here with the query and highlight; choosing in it settles it and closes
+both, this picker settling `dismissed`. A command that shows no picker leaves
+this one as it was. The palette lists commands registered with `opens` this way.
+
 ```js
 const picked = await workbench.showPicker({
   title: "Repositories",

@@ -58,7 +58,7 @@ export async function start() {
       const chosen = shown.find((entry) => entry.id === result.id);
       if (chosen !== undefined) await run(chosen, context);
     },
-    { title: "Run Task" },
+    { title: "Run Task", opens: true },
   );
 
   await commands.register(

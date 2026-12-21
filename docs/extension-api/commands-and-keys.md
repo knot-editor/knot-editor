@@ -25,7 +25,11 @@ its description and binding, and still matches the name as typed. Pass
 `palette: false` for a command that only makes sense from a key. Pass
 `keywords: ["revert", "undo changes"]` for words a person would search for that
 the title lacks: they are search hints only, never shown, never invoke anything,
-and must not be blank.
+and must not be blank. Pass `opens: true` for a command that shows a picker:
+the palette marks its row with "›", and → or Enter shows the command's picker
+in place, with ← going back to the palette (`PickerItem.command` in
+[pickers](ui.md)). Run from a key or a script, the command shows its picker on
+its own.
 
 The buffer belongs to the command’s captured context. Focus changes during
 `await` do not select another buffer. Offsets are UTF-8 bytes; edits require
@@ -214,7 +218,7 @@ can return `unavailable` for a command unsupported by its captured surface. Call
 from activation or unrelated callbacks rejects `ContextUnavailable`.
 
 `await commands.list(view?)` returns the commands the palette lists as `{ name,
-title, description, keywords, key }`, sorted by title, so a package can offer them in its
+title, description, keywords, key, opens }`, sorted by title, so a package can offer them in its
 own picker and run the chosen one with `invoke`. `key` is the binding shown for
 `view`'s kind of view, formatted for display, or null.
 

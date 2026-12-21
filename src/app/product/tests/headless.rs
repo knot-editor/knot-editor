@@ -24,6 +24,7 @@ fn owner() -> TransientOwner {
         extension: ExtensionId::new(1),
         lifecycle: ExtensionLifecycleId::new(1),
         invocation: None,
+        root: None,
     }
 }
 

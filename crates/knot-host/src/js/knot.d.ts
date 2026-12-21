@@ -3034,6 +3034,9 @@ declare module "knot" {
      * @throws TypeError for a term that is not a name, in `register`.
      */
     readonly when?: readonly string[];
+    /** The command shows a picker, so the palette lists its row as one that
+     * opens that picker in place (`PickerItem.command`). */
+    readonly opens?: boolean;
   }
   /**
    * Execution status rather than a semantic result. Unavailable includes declined
@@ -3443,8 +3446,16 @@ declare module "knot" {
      * a click) opens a list of its own in place, answered by the picker's
      * `onOpen`, instead of settling; the row shows a "›". Cmd+K still lists
      * its `actions`.
-     * @throws TypeError when the picker has no `onOpen`. */
+     * @throws TypeError when the picker has no `onOpen` and the row no
+     * `command`. */
     readonly opens?: boolean;
+    /** A command accepting the row runs, as a child of the picker's
+     * command, instead of settling; the row shows a "›". The picker the
+     * command shows takes the picker's place as the row's list, ← on an empty
+     * query or Esc at its top returns here with the query and highlight, and
+     * choosing in it closes both, this picker settling `dismissed`. When the
+     * command shows no picker, the picker stays as it was. Needs no `onOpen`. */
+    readonly command?: string | null;
   }
   /** A list a row opens: the options of a picker that describe one list. Its
    * rows may open further lists. Exactly one of `items` and `onQuery` gives
@@ -4048,6 +4059,8 @@ declare module "knot" {
     /** The key binding shown for the view given to `commands.list`, formatted
      * for display; null when it has none. */
     readonly key: string | null;
+    /** Whether the command was registered with `opens`. */
+    readonly opens: boolean;
   }
   /** Register handlers and compose child invocations with captured context. */
   export const commands: Readonly<{

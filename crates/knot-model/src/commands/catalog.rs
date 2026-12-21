@@ -37,6 +37,9 @@ pub struct CommandDefinition {
     pub icon: Option<String>,
     /// What must hold for the command to be available; empty always holds.
     pub when: Condition,
+    /// Whether the command shows a picker, which the palette shows in place
+    /// of the command's row.
+    pub opens: bool,
     pub owner: CommandOwner,
 }
 
@@ -49,6 +52,7 @@ pub struct CommandMetadata {
     pub keywords: Vec<String>,
     pub icon: Option<String>,
     pub when: Condition,
+    pub opens: bool,
 }
 
 impl From<&str> for CommandMetadata {
@@ -60,6 +64,7 @@ impl From<&str> for CommandMetadata {
             keywords: Vec::new(),
             icon: None,
             when: Condition::default(),
+            opens: false,
         }
     }
 }
@@ -74,6 +79,7 @@ impl CommandDefinition {
             keywords: metadata.keywords,
             icon: metadata.icon,
             when: metadata.when,
+            opens: metadata.opens,
             owner,
         }
     }
@@ -455,6 +461,7 @@ mod tests {
                 keywords: vec!["change".into()],
                 icon: Some("pencil".into()),
                 when: Condition::default(),
+                opens: false,
                 owner: CommandOwner::Extension {
                     extension,
                     lifecycle,
@@ -568,6 +575,7 @@ mod tests {
                 keywords: Vec::new(),
                 icon: None,
                 when: Condition::default(),
+                opens: false,
                 owner: CommandOwner::Native,
             }]
         );
@@ -683,6 +691,7 @@ mod tests {
             keywords: Vec::new(),
             icon: None,
             when: Condition::default(),
+            opens: false,
             owner: CommandOwner::Native,
         };
         let extension = CommandDefinition {
@@ -693,6 +702,7 @@ mod tests {
             keywords: Vec::new(),
             icon: None,
             when: Condition::default(),
+            opens: false,
             owner: CommandOwner::Extension {
                 extension: ExtensionId::new(7),
                 lifecycle: ExtensionLifecycleId::new(3),

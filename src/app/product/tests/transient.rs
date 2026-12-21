@@ -11,6 +11,7 @@ fn owner(invocation: Option<u64>) -> TransientOwner {
         extension: ExtensionId::new(7),
         lifecycle: ExtensionLifecycleId::new(3),
         invocation: invocation.map(CommandInvocationId::new),
+        root: None,
     }
 }
 
@@ -322,6 +323,7 @@ fn cancellation_matches_the_owner_and_two_windows_stay_independent(cx: &mut Test
         extension: ExtensionId::new(7),
         lifecycle: ExtensionLifecycleId::new(9),
         invocation: None,
+        root: None,
     };
     first_window.update(cx, |window, cx| window.cancel_transient(other, cx));
     crate::test_support::settle(cx);
@@ -1173,6 +1175,35 @@ await commands.register("transient.late-query", async ({ target }) => {
   });
   await workbench.writeClipboardText("settled");
   while (!((await workbench.readClipboardText()) ?? "").startsWith("late ")) {}
+});
+// The log of the command-row commands, written whole on each entry.
+const log = [];
+async function note(entry) {
+  log.push(entry);
+  await workbench.writeClipboardText(log.join(";"));
+}
+await commands.register("transient.child-picker", async () => {
+  const result = await workbench.showPicker({
+    title: "Child",
+    items: [{ id: "c1", label: "C1" }, { id: "c2", label: "C2" }],
+  });
+  await note(`child ${JSON.stringify(result)}`);
+}, { opens: true });
+await commands.register("transient.child-nothing", async () => {
+  await note("nothing ran");
+}, { opens: true });
+await commands.register("transient.command-row", async () => {
+  const listed = (await commands.list()).filter((command) => command.opens).map((command) => command.name);
+  await note(`opens ${listed.sort().join(",")}`);
+  const result = await workbench.showPicker({
+    title: "Top",
+    onQuery: () => [
+      { id: "a", label: "Alpha" },
+      { id: "child", label: "Child", command: "transient.child-picker" },
+      { id: "none", label: "None", command: "transient.child-nothing" },
+    ],
+  });
+  await note(`top ${JSON.stringify(result)}`);
 });
 // Registered last: the tests start once it is live.
 await commands.register("transient.slow-query", async () => {
@@ -2178,6 +2209,87 @@ fn a_row_opens_nested_lists_and_back_restores_each_one(cx: &mut TestAppContext) 
         r#"{"kind":"selected","id":"b:y","path":["repo","branches"]}"#
     );
     assert_eq!(wait_for_command(completion, cx), CommandOutcome::Completed);
+}
+
+fn shown_picker(
+    window: &Entity<KnotWindow>,
+    cx: &gpui::App,
+) -> Option<Entity<crate::app::picker::Picker>> {
+    window
+        .read(cx)
+        .transient
+        .as_ref()
+        .and_then(|active| active.picker())
+        .cloned()
+}
+
+fn clipboard_has(entry: &'static str) -> impl Fn(&gpui::App) -> bool {
+    move |cx| {
+        cx.read_from_clipboard()
+            .and_then(|item| item.text())
+            .is_some_and(|text| text.contains(entry))
+    }
+}
+
+#[gpui::test]
+fn a_command_row_shows_the_commands_picker_in_place_and_back_returns(cx: &mut TestAppContext) {
+    let (_host, _key, window, native_window, completion) =
+        start_live_input("transient.command-row", cx);
+    let top = transient_picker(&window, cx);
+    wait_for_api_condition(cx, |cx| {
+        picker_labels(&top, cx) == ["Alpha", "Child", "None"]
+    });
+    assert!(
+        clipboard(cx)
+            .unwrap()
+            .contains("opens transient.child-nothing,transient.child-picker")
+    );
+    cx.simulate_keystrokes(native_window, "down enter");
+    wait_for_api_condition(cx, |cx| {
+        shown_picker(&window, cx).is_some_and(|shown| shown != top)
+    });
+    let child = transient_picker(&window, cx);
+    wait_for_api_condition(cx, |cx| picker_labels(&child, cx) == ["C1", "C2"]);
+    child.read_with(cx, |picker, _| assert_eq!(picker.trail(), ["Top", "Child"]));
+    // ← on the empty query returns to the list below, its highlight kept.
+    cx.simulate_keystrokes(native_window, "left");
+    wait_for_api_condition(cx, clipboard_has(r#"child {"kind":"dismissed"}"#));
+    assert_eq!(transient_picker(&window, cx), top);
+    top.read_with(cx, |picker, _| {
+        assert_eq!(picker.selected_entry(), Some(1));
+        assert!(!picker.is_opening());
+    });
+    // Choosing in the command's picker closes both.
+    cx.simulate_keystrokes(native_window, "enter");
+    wait_for_api_condition(cx, |cx| {
+        shown_picker(&window, cx)
+            .is_some_and(|shown| shown != top && picker_labels(&shown, cx) == ["C1", "C2"])
+    });
+    cx.simulate_keystrokes(native_window, "down enter");
+    wait_for_api_condition(cx, clipboard_has(r#"top {"kind":"dismissed"}"#));
+    wait_for_api_condition(
+        cx,
+        clipboard_has(r#"child {"kind":"selected","id":"c2","path":[]}"#),
+    );
+    assert!(cx.read(|cx| window.read(cx).transient.is_none()));
+    assert_eq!(wait_for_command(completion, cx), CommandOutcome::Completed);
+}
+
+#[gpui::test]
+fn a_command_row_whose_command_shows_no_picker_leaves_the_picker(cx: &mut TestAppContext) {
+    let (_host, _key, window, native_window, _completion) =
+        start_live_input("transient.command-row", cx);
+    let top = transient_picker(&window, cx);
+    wait_for_api_condition(cx, |cx| {
+        picker_labels(&top, cx) == ["Alpha", "Child", "None"]
+    });
+    cx.simulate_keystrokes(native_window, "down down enter");
+    wait_for_api_condition(cx, clipboard_has("nothing ran"));
+    wait_for_api_condition(cx, |cx| !top.read(cx).is_opening());
+    assert_eq!(transient_picker(&window, cx), top);
+    // The field takes keys again.
+    cx.simulate_input(native_window, "al");
+    wait_for_api_condition(cx, |cx| top.read(cx).query(cx) == "al");
 }
 
 #[gpui::test]
