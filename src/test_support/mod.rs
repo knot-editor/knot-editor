@@ -25,6 +25,7 @@ pub use crate::app::driver::window::{
 };
 pub use knot_model::editor::FoldReveal;
 pub use knot_model::large_documents;
+pub use knot_model::syntax::textobjects::{TextObject, TextObjectMatch};
 pub use knot_protocol::CommandOutcome;
 
 /// One editing action run in a bare editor, without a session or window.

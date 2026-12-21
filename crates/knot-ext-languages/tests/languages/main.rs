@@ -7,6 +7,7 @@ mod highlights;
 mod indents;
 mod paste;
 mod symbols;
+mod textobjects;
 
 /// One product runs every topic: starting the language packages compiles
 /// every query, which costs more than all the cases together.
@@ -20,6 +21,7 @@ fn bundled_language_cases_run_on_their_registered_languages(cx: &mut gpui::TestA
     indents::check(&product, cx);
     paste::check_all(&product, cx);
     symbols::check(&product, cx);
+    textobjects::check(&product, cx);
 }
 
 mod bundled {

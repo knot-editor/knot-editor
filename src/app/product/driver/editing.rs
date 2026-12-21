@@ -2,9 +2,11 @@
 
 use super::settle;
 use std::ops::Range;
+use std::sync::Arc;
 
 use gpui::{AppContext, TestAppContext};
 use knot_model::syntax::symbols::DocumentSymbol;
+use knot_model::syntax::textobjects::TextObjects;
 
 use crate::app::editor::{Editor, EditorViewState};
 use crate::app::model::{Buffer, BufferModel};
@@ -38,6 +40,8 @@ pub struct Outcome {
     /// The document symbols as `kind name` lines, indented two spaces per
     /// level of nesting.
     pub symbols: Vec<String>,
+    /// The text objects of the document.
+    pub text_objects: Arc<TextObjects>,
 }
 
 /// `symbols` as indented `kind name` lines.
@@ -141,5 +145,6 @@ pub fn run(
             outline(&model.document_symbols(), 0, &mut lines);
             lines
         }),
+        text_objects: model.read_with(cx, |model, _| model.text_objects()),
     }
 }

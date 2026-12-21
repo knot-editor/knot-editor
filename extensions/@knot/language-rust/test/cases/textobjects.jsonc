@@ -1,0 +1,107 @@
+// Text object cases, run through an editor on each listed language. An
+// objects case marks, in `before`, the match of `object` whose outer range
+// holds the caret or selection: « » around the outer range and ‹ › around
+// the inner one. A `count` of n marks the n-th enclosing match outward.
+{
+  "languages": ["rust"],
+  "objects": [
+    {
+      "name": "a function's contents are its body's statements",
+      "object": "function",
+      "before": ["fn f(x: u8) -> u8 {", "    let y = x‸;", "    y + 1", "}"],
+      "after": ["«fn f(x: u8) -> u8 {", "    ‹let y = x;", "    y + 1›", "}»"]
+    },
+    {
+      "name": "an empty body has no contents",
+      "object": "function",
+      "before": ["fn f() {‸}"],
+      "after": ["«fn f() {}»"]
+    },
+    {
+      "name": "a method nests in its impl",
+      "object": "function",
+      "before": ["impl S {", "    fn f(&self) {", "        g‸();", "    }", "}"],
+      "after": ["impl S {", "    «fn f(&self) {", "        ‹g();›", "    }»", "}"]
+    },
+    {
+      "name": "a closure is the innermost function, and its function is next",
+      "object": "function",
+      "count": 2,
+      "before": ["fn f() {", "    let g = |x| x‸ + 1;", "}"],
+      "after": ["«fn f() {", "    ‹let g = |x| x + 1;›", "}»"]
+    },
+    {
+      "name": "a closure's contents are its body",
+      "object": "function",
+      "before": ["fn f() {", "    let g = |x| x‸ + 1;", "}"],
+      "after": ["fn f() {", "    let g = «|x| ‹x + 1›»;", "}"]
+    },
+    {
+      "name": "a trait's signature is a function",
+      "object": "function",
+      "before": ["trait T {", "    fn f(&self‸);", "}"],
+      "after": ["trait T {", "    «fn f(&self);»", "}"]
+    },
+    {
+      "name": "outside any function there is none",
+      "object": "function",
+      "before": ["use a::b‸;"],
+      "after": ["use a::b;"]
+    },
+    {
+      "name": "a struct's contents are its fields",
+      "object": "class",
+      "before": ["struct S {", "    a: u8‸,", "    b: u8,", "}"],
+      "after": ["«struct S {", "    ‹a: u8,", "    b: u8›,", "}»"]
+    },
+    {
+      "name": "a tuple struct is a class without contents",
+      "object": "class",
+      "before": ["struct S(u8‸);"],
+      "after": ["«struct S(u8);»"]
+    },
+    {
+      "name": "an impl holds its methods",
+      "object": "class",
+      "before": ["impl S {", "    fn f() {‸}", "}"],
+      "after": ["«impl S {", "    ‹fn f() {}›", "}»"]
+    },
+    {
+      "name": "enums, traits, and modules are classes",
+      "object": "class",
+      "count": 2,
+      "before": ["mod m {", "    enum E {", "        A‸,", "    }", "}"],
+      "after": ["«mod m {", "    ‹enum E {", "        A,", "    }›", "}»"]
+    },
+    {
+      "name": "the first parameter takes the comma after it",
+      "object": "parameter",
+      "before": ["fn f(a‸: u8, b: u8) {}"],
+      "after": ["fn f(«‹a: u8›,» b: u8) {}"]
+    },
+    {
+      "name": "a later parameter takes the comma before it",
+      "object": "parameter",
+      "before": ["fn f(a: u8, b‸: u8) {}"],
+      "after": ["fn f(a: u8«, ‹b: u8›») {}"]
+    },
+    {
+      "name": "arguments and type arguments are parameters",
+      "object": "parameter",
+      "before": ["fn f() { g(1, Vec::<u‸8>::new()); }"],
+      "after": ["fn f() { g(1, Vec::<«‹u8›»>::new()); }"]
+    },
+    {
+      "name": "a selection over two parameters is in neither",
+      "object": "parameter",
+      "before": ["fn f(a‸: u8, b‸: u8) {}"],
+      "after": ["fn f(a: u8, b: u8) {}"]
+    },
+    {
+      "name": "a comment has no contents",
+      "object": "comment",
+      "before": ["// o‸ne", "fn f() {}"],
+      "after": ["«// one»", "fn f() {}"]
+    }
+  ]
+}
