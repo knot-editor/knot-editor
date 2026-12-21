@@ -209,7 +209,7 @@ indentation, bracket, and fold cases, which `indents.rs`,
 editor without a window. `@knot/vim` keeps one file per topic, each its own
 parallel test in `crates/knot-ext-vim/tests/vim/vim.rs`. Instead of the language
 packages, the topics whose cases are syntax-aware register a minimal Rust
-fixture language (indent, fold, highlight, and bracket configuration) from
+fixture language (indent, fold, text object, highlight, and bracket configuration) from
 `post-init.js`; the others start with no languages.
 
 Tests of bundled packages use only `knot::test_support` (feature

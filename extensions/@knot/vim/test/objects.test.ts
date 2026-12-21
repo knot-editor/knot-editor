@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { TextObject } from "../src/keys.js";
 import { linesOf } from "../src/motions.js";
-import { textObject } from "../src/objects.js";
+import { type Span, type Syntax, type SyntaxMatch, textObject } from "../src/objects.js";
 
 /** The text a text object covers in `text`, where "‸" marks the caret, or
  * the covered lines joined with "\n" plus "(lines)" when linewise. */
@@ -96,4 +96,58 @@ test("a sentence spans lines and stops at empty lines", async () => {
   assert.equal(await covered("A b\n‸c d. E.\n\nF.", "sentence", false), "A b\nc d.");
   assert.equal(await covered("A.\n\n‸F.", "sentence", true), "F.", "no sentence before in the paragraph");
   assert.equal(await covered("A.\n‸\nF.", "sentence", false), null);
+});
+
+/** A syntax over `text` whose functions are the given offsets: `[outer, inner]` pairs. */
+function functions(text: string, ranges: readonly (readonly [[number, number], [number, number] | null])[]): Syntax {
+  const rows = text.split("\n");
+  const position = (offset: number) => {
+    let line = 0;
+    let rest = offset;
+    while (rest > rows[line]!.length) rest -= rows[line++]!.length + 1;
+    return { line, col: rest };
+  };
+  const offsetOf = ({ line, col }: { line: number; col: number }) =>
+    rows.slice(0, line).reduce((sum, row) => sum + row.length + 1, 0) + col;
+  const span = ([start, end]: [number, number]): Span => ({ start: position(start), end: position(end) });
+  const matches: SyntaxMatch[] = ranges.map(([outer, inner]) => ({ outer: span(outer), inner: inner && span(inner) }));
+  return {
+    async enclosing(at, object) {
+      if (object !== "function") return null;
+      const caret = offsetOf(at);
+      return ranges.flatMap(([outer], index) => outer[0] <= caret && caret < outer[1] ? [matches[index]!] : [])
+        .sort((a, b) => offsetOf(b.outer.start) - offsetOf(a.outer.start));
+    },
+    async nextStart(at) {
+      const caret = offsetOf(at);
+      const next = ranges.map(([outer]) => outer[0]).filter((start) => start > caret).sort((a, b) => a - b)[0];
+      return next === undefined ? null : position(next);
+    },
+  };
+}
+
+test("tree objects take the count-th enclosing match, or the next one on the line", async () => {
+  // fn a() { fn b() { x } }  with b's contents "x".
+  const text = "fn a() { fn b() { x } }";
+  const syntax = functions(text, [[[0, 23], [9, 21]], [[9, 21], [18, 19]]]);
+  const at = { line: 0, col: 18 };
+  const rows = async (count: number, around: boolean) => {
+    const region = await textObject(linesOf(text), at, "function", around, count, syntax);
+    return region === null ? null : text.slice(region.start.col, region.end.col);
+  };
+  assert.equal(await rows(1, true), "fn b() { x }");
+  assert.equal(await rows(1, false), "x");
+  assert.equal(await rows(2, false), "fn b() { x }");
+  assert.equal(await rows(3, true), null);
+  const before = await textObject(linesOf("  fn b() { x }"), { line: 0, col: 0 }, "function", true, 1,
+    functions("  fn b() { x }", [[[2, 14], [11, 12]]]));
+  assert.deepEqual(before?.start, { line: 0, col: 2 }, "the next match on the line");
+  assert.equal(await textObject(linesOf(text), at, "class", true, 1, syntax), null, "an object no language defines");
+  assert.equal(await textObject(linesOf(text), at, "function", true, 1, null), null, "no syntax");
+});
+
+test("a tree object without contents has no inner range", async () => {
+  const syntax = functions("fn f() {}", [[[0, 9], null]]);
+  assert.equal(await textObject(linesOf("fn f() {}"), { line: 0, col: 1 }, "function", false, 1, syntax), null);
+  assert.notEqual(await textObject(linesOf("fn f() {}"), { line: 0, col: 1 }, "function", true, 1, syntax), null);
 });

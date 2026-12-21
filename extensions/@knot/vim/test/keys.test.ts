@@ -321,3 +321,17 @@ test("search keys are motions, with a count and after an operator", () => {
 test("the search register can be named", () => {
   assert.deepEqual(parse('"', "/", "p").command, { kind: "put", before: false, register: "/", count: 1 });
 });
+
+test("function, class, and parameter objects and the function motions", () => {
+  assert.deepEqual(parse("d", "i", "f").command, {
+    kind: "operator", operator: "d", register: null, count: null, target: { kind: "object", object: "function", around: false },
+  });
+  assert.deepEqual(parse("y", "a", "c").command, {
+    kind: "operator", operator: "y", register: null, count: null, target: { kind: "object", object: "class", around: true },
+  });
+  assert.deepEqual(parse("c", "i", "a").command, {
+    kind: "operator", operator: "c", register: null, count: null, target: { kind: "object", object: "parameter", around: false },
+  });
+  assert.deepEqual(parse("]", "m").command, { kind: "motion", motion: "function-next-start", count: null });
+  assert.deepEqual(parse("[", "M").command, { kind: "motion", motion: "function-previous-end", count: null });
+});

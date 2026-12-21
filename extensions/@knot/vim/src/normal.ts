@@ -17,6 +17,7 @@ import {
 import { type Region, textObject } from "./objects.js";
 import type { Highlights } from "./highlight.js";
 import { searchMotion } from "./search.js";
+import { functionMotion, syntaxOf } from "./syntax.js";
 import type { Register, Registers } from "./registers.js";
 import {
   columnAtByte, firstNonBlank, lastColumn, nextColumn, previousColumn, utf8Length,
@@ -568,6 +569,13 @@ export async function resolve(
       const line = await foldMotion(state, from.line, name, n);
       return line === null ? null : { to: await lineStart(lines, line), type: "linewise" };
     }
+    case "function-next-start":
+    case "function-previous-start":
+    case "function-next-end":
+    case "function-previous-end": {
+      const to = await functionMotion(state, lines, from, name, n);
+      return to === null ? null : { to, type: name.endsWith("start") ? "exclusive" : "inclusive" };
+    }
     case "window-top":
     case "window-middle":
     case "window-bottom": {
@@ -1060,7 +1068,7 @@ async function operate(
       break;
     }
     case "object":
-      region = await textObject(lines, from, target.object, target.around, count ?? 1);
+      region = await textObject(lines, from, target.object, target.around, count ?? 1, syntaxOf(state, lines));
       break;
     case "motion": {
       const moved = await resolve(state, lines, from, target.motion, count, operator);

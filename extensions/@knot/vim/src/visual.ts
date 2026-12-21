@@ -12,6 +12,7 @@ import {
   regionText, rememberChange, rememberSelection, replace, reposition, resolve, scroll, setMode, type State, cellsAt, towardWant,
 } from "./normal.js";
 import { type Region, textObject } from "./objects.js";
+import { syntaxOf } from "./syntax.js";
 import { lastColumn, nextColumn, previousColumn, utf8Length } from "./text.js";
 
 /** Runs a command in a visual mode, or `v`, `V`, or `gv` from normal mode. */
@@ -271,13 +272,15 @@ async function selectedRegion(
   return { region: { start: from, end, linewise: false }, from };
 }
 
-const PAIR_OBJECTS = new Set<TextObject>(["paren", "brace", "bracket", "angle"]);
+const PAIR_OBJECTS = new Set<TextObject>(["paren", "brace", "bracket", "angle", "function", "class", "parameter"]);
 
 /** A text object typed in visual mode selects it, or adds it to a
- * selection of more than one character. A linewise object, as `ip` is,
+ * selection of more than one character. A pair or tree object grows an
+ * extended selection to the next enclosing one that selects more. A linewise object, as `ip` is,
  * switches to visual-line mode. */
 async function selectObject(state: State, lines: BufferLines, object: TextObject, around: boolean, count: number) {
   const visual = state.visual!;
+  const syntax = syntaxOf(state, lines);
   // Extending a selection starts from the character after it, so `vawaw`
   // takes the next word.
   const extending = visual.anchor !== visual.caret;
@@ -285,12 +288,12 @@ async function selectObject(state: State, lines: BufferLines, object: TextObject
   let start: Position;
   let last: Position;
   if (extending && PAIR_OBJECTS.has(object)) {
-    // A pair object grows to the nearest enclosing pair that selects more.
+    // A pair or tree object grows to the nearest enclosing pair that selects more.
     const low = await lines.offset((await lines.position(Math.min(visual.anchor, visual.caret))));
     const high = Math.max(visual.anchor, visual.caret);
     let grown: { start: Position; last: Position } | null = null;
     for (let n = count; grown === null; n++) {
-      const region = await textObject(lines, await lines.position(low), object, around, n);
+      const region = await textObject(lines, await lines.position(low), object, around, n, syntax);
       if (region === null) return;
       const bounds = await inclusive(lines, region);
       if (!before(bounds.start, bounds.last)) continue;
@@ -300,7 +303,7 @@ async function selectObject(state: State, lines: BufferLines, object: TextObject
     }
     ({ start, last } = grown);
   } else {
-    const region = await textObject(lines, await lines.position(at), object, around, count);
+    const region = await textObject(lines, await lines.position(at), object, around, count, syntax);
     if (region === null) return;
     if (region.linewise) {
       start = { line: region.start.line, col: 0 };

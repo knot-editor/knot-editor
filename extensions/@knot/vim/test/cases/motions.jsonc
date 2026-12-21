@@ -99,6 +99,18 @@
     { "name": "( goes to the sentence start, then the one before", "before": ["One. Tw‸o."], "keys": "(", "after": ["One. ‸Two."] },
     { "name": "2) crosses a line to an empty line", "before": ["‸One.", "Two.", "", "Three."], "keys": "2)", "after": ["One.", "Two.", "‸", "Three."] },
     { "name": ") at the last sentence goes to the last character", "before": ["One. ‸Two."], "keys": ")", "after": ["One. Two‸."] },
-    { "name": "( skips a closing quote and a period without white space after", "before": ["Say \"hi.\" a.b. ‸Go."], "keys": "(", "after": ["Say \"hi.\" ‸a.b. Go."] }
+    { "name": "( skips a closing quote and a period without white space after", "before": ["Say \"hi.\" a.b. ‸Go."], "keys": "(", "after": ["Say \"hi.\" ‸a.b. Go."] },
+
+    // Function motions.
+    { "name": "]m goes to the next function's start", "language": "rust", "before": ["‸fn a() {}", "", "fn b() {}", "", "fn c() {}"], "keys": "]m", "after": ["fn a() {}", "", "‸fn b() {}", "", "fn c() {}"] },
+    { "name": "a count of ]m stops at the last function", "language": "rust", "before": ["‸x;", "fn a() {}", "fn b() {}", "fn c() {}"], "keys": "5]m", "after": ["x;", "fn a() {}", "fn b() {}", "‸fn c() {}"] },
+    { "name": "]m with no function after it fails", "language": "rust", "before": ["fn a() {}", "‸x;"], "keys": "]m", "after": ["fn a() {}", "‸x;"] },
+    { "name": "[m goes to the function start before the caret", "language": "rust", "before": ["fn a() {}", "fn b() {", "    ‸x;", "}"], "keys": "[m", "after": ["fn a() {}", "‸fn b() {", "    x;", "}"] },
+    { "name": "[m twice goes to the one before", "language": "rust", "before": ["fn a() {}", "fn b() {", "    ‸x;", "}"], "keys": "[m[m", "after": ["‸fn a() {}", "fn b() {", "    x;", "}"] },
+    { "name": "]M goes to the function's last character", "language": "rust", "before": ["fn a() {", "    ‸x;", "}", "fn b() {}"], "keys": "]M", "after": ["fn a() {", "    x;", "‸}", "fn b() {}"] },
+    { "name": "]M again goes to the next function's end", "language": "rust", "before": ["fn a() {", "    ‸x;", "}", "fn b() {}"], "keys": "]M]M", "after": ["fn a() {", "    x;", "}", "fn b() {‸}"] },
+    { "name": "[M goes to the previous function's end", "language": "rust", "before": ["fn a() {}", "fn b() {", "    ‸x;", "}"], "keys": "[M", "after": ["fn a() {‸}", "fn b() {", "    x;", "}"] },
+    { "name": "d]m deletes up to the line before the next function when it starts a line", "language": "rust", "before": ["x; ‸y;", "fn a() {}"], "keys": "d]m", "after": ["x;‸ ", "fn a() {}"] },
+    { "name": "]m in a language without functions fails", "before": ["‸a", "b"], "keys": "]m", "after": ["‸a", "b"] }
   ]
 }

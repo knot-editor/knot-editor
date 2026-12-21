@@ -9,7 +9,8 @@ export type SimpleMotion =
   | "first-line" | "last-line" | "line-down-first-non-blank" | "column" | "match-pair" | "paragraph-forward" | "paragraph-back"
   | "sentence-forward" | "sentence-back"
   | "repeat-find" | "repeat-find-reverse" | "window-top" | "window-middle" | "window-bottom"
-  | "fold-next" | "fold-previous" | "fold-start" | "fold-end";
+  | "fold-next" | "fold-previous" | "fold-start" | "fold-end"
+  | "function-next-start" | "function-previous-start" | "function-next-end" | "function-previous-end";
 
 /** A scroll by half a view (`ctrl-d`, `ctrl-u`), a page (`ctrl-f`,
  * `ctrl-b`), or lines (`ctrl-e`, `ctrl-y`). */
@@ -47,7 +48,8 @@ export type FoldAction =
 
 export type TextObject =
   | "word" | "WORD" | "paren" | "brace" | "bracket" | "angle"
-  | "dquote" | "squote" | "backtick" | "paragraph" | "sentence";
+  | "dquote" | "squote" | "backtick" | "paragraph" | "sentence"
+  | "function" | "class" | "parameter";
 
 /** What an operator applies to: a motion, a text object, whole lines from
  * a doubled operator such as `dd`, or the visual selection, taken as whole
@@ -203,6 +205,13 @@ const FOLD_MOTIONS: Readonly<Record<string, SimpleMotion>> = { j: "fold-next", k
 /** The keys after `[` and `]` that move to the start and end of a fold. */
 const BRACKET_FOLD_MOTIONS: Readonly<Record<string, SimpleMotion>> = { "[": "fold-start", "]": "fold-end" };
 
+/** The keys after `[` and `]` that move to the start and end of a function,
+ * by the prefix and then the key. */
+const BRACKET_FUNCTION_MOTIONS: Readonly<Record<string, Readonly<Record<string, SimpleMotion>>>> = {
+  "]": { m: "function-next-start", M: "function-next-end" },
+  "[": { m: "function-previous-start", M: "function-previous-end" },
+};
+
 /** The keys after `ctrl-w`. With ctrl held, `h` arrives as Backspace, as in
  * Vim, and the others as their control names. */
 const WINDOW_ACTIONS: Readonly<Record<string, WindowAction>> = {
@@ -227,6 +236,7 @@ const OBJECTS: Readonly<Record<string, TextObject>> = {
   "<": "angle", ">": "angle",
   '"': "dquote", "'": "squote", "`": "backtick",
   p: "paragraph", s: "sentence",
+  f: "function", c: "class", a: "parameter",
 };
 
 const OPERATORS = new Set<string>(["d", "c", "y", ">", "<", "="]);
@@ -351,7 +361,7 @@ export function feed(pending: Pending, key: string, visual = false): Fed {
       if (key === "c" && operator === null && !visual) {
         return done({ kind: "change", forward: pending.prefix === "]", count: count ?? 1 });
       }
-      const bracketMotion = key === "z" ? BRACKET_FOLD_MOTIONS[pending.prefix] : undefined;
+      const bracketMotion = key === "z" ? BRACKET_FOLD_MOTIONS[pending.prefix] : BRACKET_FUNCTION_MOTIONS[pending.prefix]?.[key];
       return bracketMotion === undefined ? done(null) : motion(bracketMotion);
     }
     case "g": {

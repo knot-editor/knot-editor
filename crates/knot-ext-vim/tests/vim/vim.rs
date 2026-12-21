@@ -43,6 +43,13 @@ await languages.register({
     highlights: "(string_literal) @string",
     indents: "[ (block) (declaration_list) ] @indent.begin\n\"}\" @indent.branch",
     folds: "(block) @fold",
+    textobjects: String.raw`
+(function_item body: (block "{" . (_) @function.inner (_)? @function.inner . "}")) @function.outer
+(function_item) @function.outer
+(struct_item body: (field_declaration_list "{" . (_) @class.inner (_)? @class.inner . "}")) @class.outer
+(parameters "," @parameter.outer . (_) @parameter.inner @parameter.outer)
+(parameters . (_) @parameter.inner @parameter.outer . ","? @parameter.outer)
+`,
   },
   brackets: [{ open: "{", close: "}" }, { open: "[", close: "]" }, { open: "(", close: ")" }],
 });
@@ -217,7 +224,7 @@ fn start_with_language_fixture(cx: &mut TestAppContext) -> TestProduct {
 fn needs_language_fixture(topic: &str) -> bool {
     matches!(
         topic,
-        "ex" | "folding" | "insert" | "motions" | "operators" | "repeat" | "visual"
+        "ex" | "folding" | "insert" | "motions" | "objects" | "operators" | "repeat" | "visual"
     )
 }
 

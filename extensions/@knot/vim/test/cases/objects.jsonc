@@ -39,6 +39,24 @@
     { "name": "das on the last sentence takes the white space before", "before": ["One. T‸wo."], "keys": "das", "after": ["One‸."] },
     { "name": "cis changes a sentence across lines", "before": ["A b", "‸c d. E."], "keys": "cisX<esc>", "after": ["‸X E."] },
     { "name": "d2as deletes two sentences", "before": ["‸A. B. C."], "keys": "d2as", "after": ["‸C."] },
-    { "name": "yis then P puts the sentence", "before": ["‸One. Two."], "keys": "yisP", "after": ["One‸.One. Two."] }
+    { "name": "yis then P puts the sentence", "before": ["‸One. Two."], "keys": "yisP", "after": ["One‸.One. Two."] },
+
+    // Tree objects.
+    { "name": "daf deletes the function around the caret, as whole lines when it fills them", "language": "rust", "before": ["fn a() {", "    ‸b();", "}", "", "fn c() {}"], "keys": "daf", "after": ["‸", "fn c() {}"] },
+    { "name": "cif changes a function's contents", "language": "rust", "before": ["fn a() {", "    ‸b();", "    d();", "}"], "keys": "cifx<esc>", "after": ["fn a() {", "    ‸x", "}"] },
+    { "name": "d2if takes the contents of the function around the inner one", "language": "rust", "before": ["fn a() {", "    fn b() {", "        ‸c();", "    }", "}"], "keys": "d2if", "after": ["fn a() {", "‸}"] },
+    { "name": "daf with a count too large does nothing", "language": "rust", "before": ["fn a() {", "    ‸b();", "}"], "keys": "d2af", "after": ["fn a() {", "    ‸b();", "}"] },
+    { "name": "daf outside a function does nothing", "language": "rust", "before": ["‸let x = 1;", "fn a() {}"], "keys": "daf", "after": ["‸let x = 1;", "fn a() {}"] },
+    { "name": "daf takes the next function on the line", "language": "rust", "before": ["‸  fn a() {}"], "keys": "daf", "after": [" ‸ "] },
+    { "name": "cif in an empty function does nothing", "language": "rust", "before": ["fn a() {‸}"], "keys": "cif", "after": ["fn a() {‸}"] },
+    { "name": "dic deletes a struct's fields", "language": "rust", "before": ["struct S {", "    ‸a: u8,", "    b: u8", "}"], "keys": "dic", "after": ["struct S {", "‸}"] },
+    { "name": "dac deletes the struct", "language": "rust", "before": ["struct S {", "    ‸a: u8,", "}"], "keys": "dac", "after": ["‸"] },
+    { "name": "cia changes a parameter", "language": "rust", "before": ["fn f(a: u8, ‸b: u8) {}"], "keys": "ciax<esc>", "after": ["fn f(a: u8, ‸x) {}"] },
+    { "name": "daa takes the comma before the parameter", "language": "rust", "before": ["fn f(a: u8, ‸b: u8) {}"], "keys": "daa", "after": ["fn f(a: u8‸) {}"] },
+    { "name": "daa on the first parameter takes the comma after it", "language": "rust", "before": ["fn f(‸a: u8, b: u8) {}"], "keys": "daa", "after": ["fn f(‸ b: u8) {}"] },
+    { "name": "vif selects the function's contents", "language": "rust", "before": ["fn a() {", "    ‸b();", "}"], "keys": "vifd", "after": ["fn a() {", "   ‸ ", "}"] },
+    { "name": "vafaf has nothing to grow to outside a nested function", "language": "rust", "before": ["fn a() {", "    ‸b();", "}"], "keys": "vafafd", "after": ["‸"] },
+    { "name": "vifif grows to the enclosing function's contents", "language": "rust", "before": ["fn a() {", "    fn b() {", "        ‸c();", "    }", "}"], "keys": "vififd", "after": ["fn a() {", "   ‸ ", "}"] },
+    { "name": "a language without tree objects has none", "before": ["fn a() {", "    ‸b();", "}"], "keys": "daf", "after": ["fn a() {", "    ‸b();", "}"] }
   ]
 }

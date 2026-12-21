@@ -8,6 +8,33 @@ import { firstNonBlank, nextColumn, previousColumn } from "./text.js";
  * through `end.line`. */
 export type Region = Readonly<{ start: Position; end: Position; linewise: boolean }>;
 
+/** A range of the text, as the positions it starts at and ends before. */
+export type Span = Readonly<{ start: Position; end: Position }>;
+
+/** One object the syntax tree finds: its whole `outer` range, and the
+ * `inner` one that leaves out its delimiters, absent for an object without
+ * contents. */
+export type SyntaxMatch = Readonly<{ inner: Span | null; outer: Span }>;
+
+/** The tree objects. */
+export type TreeObject = "function" | "class" | "parameter";
+
+/** What the syntax tree tells of objects, for the document the lines are of. */
+export interface Syntax {
+  /** The matches of `object` around `at`, innermost first, or null where no
+   * language of the text defines the object. */
+  enclosing(at: Position, object: TreeObject): Promise<readonly SyntaxMatch[] | null>;
+  /** Where the next match of `object` starts after `at`. */
+  nextStart(at: Position, object: TreeObject): Promise<Position | null>;
+}
+
+const TREE_OBJECTS: ReadonlySet<TextObject> = new Set<TextObject>(["function", "class", "parameter"]);
+
+/** Whether `object` comes from the syntax tree. */
+export function isTreeObject(object: TextObject): object is TreeObject {
+  return TREE_OBJECTS.has(object);
+}
+
 const PAIRS: Readonly<Partial<Record<TextObject, readonly [string, string]>>> = {
   paren: ["(", ")"], brace: ["{", "}"], bracket: ["[", "]"], angle: ["<", ">"],
 };
@@ -21,7 +48,9 @@ export async function textObject(
   object: TextObject,
   around: boolean,
   count: number,
+  syntax: Syntax | null = null,
 ): Promise<Region | null> {
+  if (isTreeObject(object)) return treeObject(syntax, at, object, around, count);
   if (object === "word" || object === "WORD") {
     return wordObject(await lines.text(at.line), at, count, object === "WORD", around);
   }
@@ -30,6 +59,29 @@ export async function textObject(
   const pair = PAIRS[object];
   if (pair !== undefined) return bracketObject(lines, at, pair, count, around);
   return quoteObject(await lines.text(at.line), at, QUOTES[object]!, around);
+}
+
+/** `if`, `ic`, `ia` and their `a` forms: the count-th match around the caret
+ * counting outward, or where none encloses it, the next match that starts on
+ * the caret's line. `i` takes the match's contents, and fails on one without. */
+async function treeObject(
+  syntax: Syntax | null,
+  at: Position,
+  object: TreeObject,
+  around: boolean,
+  count: number,
+): Promise<Region | null> {
+  if (syntax === null) return null;
+  let chain = await syntax.enclosing(at, object);
+  if (chain === null) return null;
+  if (chain.length === 0) {
+    const next = await syntax.nextStart(at, object);
+    if (next === null || next.line !== at.line) return null;
+    chain = (await syntax.enclosing(next, object)) ?? [];
+  }
+  const found = chain[count - 1];
+  const span = found === undefined ? null : around ? found.outer : found.inner;
+  return span === null ? null : { ...span, linewise: false };
 }
 
 /** The end of the run of one character class that starts at or spans `col`. */

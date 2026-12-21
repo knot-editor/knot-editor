@@ -79,7 +79,7 @@ host seeds objects with `setTextObjects`. Documented in
 [application API](../extension-api/application.md); covered by
 `src/app/product/tests/textobjects_api.rs`.
 
-### 3. Vim objects and motions
+### 3. Vim objects and motions 🚧
 
 Deliverables:
 - `if`/`af`, `ic`/`ac` and `ia`/`aa` in operator-pending and visual mode, with
