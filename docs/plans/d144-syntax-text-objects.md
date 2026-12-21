@@ -57,7 +57,7 @@ selection.
 
 ## Checkpoints
 
-### 1. Model: query and evaluator
+### 1. Model: query and evaluator 🚧
 
 Deliverables:
 - `textobjects` in the language registration's queries, compiled with the
@@ -88,6 +88,14 @@ Review gate: `just check`.
   `folds.ts`, and is wired in `languages.ts`.
 
 **Model:** Opus. A new cross-layer evaluator and its cache invariants.
+
+Decisions:
+- Nodes a match captures under one name span from the first to the last,
+  replacing nvim's `#make-range!`.
+- A match without an inner capture, such as an empty body or a comment, has
+  no inner range (`inner` is optional), rather than reusing the outer one.
+- The model also answers the nearest outer ends, for `]M`/`[M`, and whether
+  any layer's query defines an object, for the `it`/`at` fallback.
 
 ### 2. Extension API
 
