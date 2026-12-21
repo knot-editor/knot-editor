@@ -75,7 +75,7 @@ await languages.register({
 const edited = await languages.get("edited");
 const expected = {
   id: "edited", name: "Edited", grammar: "python", fileExtensions: [], fileNames: [],
-  interpreters: [], queries: { highlights: "", injections: "", indents: "(block) @indent.begin", folds: "", symbols: "" },
+  interpreters: [], queries: { highlights: "", injections: "", indents: "(block) @indent.begin", folds: "", symbols: "", textobjects: "" },
   comments: { line: ["#"], block: ['"""', '"""'] },
   brackets: [{ open: "(", close: ")" }, { open: "'", close: "'", notIn: ["string"] }],
   autoCloseBefore: ";)",

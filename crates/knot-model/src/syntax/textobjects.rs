@@ -84,8 +84,8 @@ pub struct TextObjectQuery {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Part {
-    Inner,
     Outer,
+    Inner,
 }
 
 impl TextObjectQuery {
@@ -207,32 +207,21 @@ fn collect(layer: &Layer, text: &TextSnapshot, objects: &mut TextObjects) {
         };
         let mut matches = cursor.matches(&query.query, tree.root_node(), node_text);
         while let Some(found) = matches.next() {
-            // The outer and inner span of each object the match captures.
-            let mut spans: Vec<(TextObject, Option<Range<usize>>, Option<Range<usize>>)> =
-                Vec::new();
+            // The outer and inner span of each object the match captures,
+            // indexed like `TextObject::ALL`.
+            let mut spans: [[Option<Range<usize>>; 2]; TextObject::ALL.len()] = Default::default();
             for capture in found.captures() {
                 let Some((object, part)) = query.captures[capture.index as usize] else {
                     continue;
                 };
                 let range = clamp(capture.node.byte_range(), text);
-                let index = match spans.iter().position(|(seen, ..)| *seen == object) {
-                    Some(index) => index,
-                    None => {
-                        spans.push((object, None, None));
-                        spans.len() - 1
-                    }
-                };
-                let (_, outer, inner) = &mut spans[index];
-                let span = match part {
-                    Part::Outer => outer,
-                    Part::Inner => inner,
-                };
+                let span = &mut spans[object as usize][part as usize];
                 *span = Some(match span.take() {
                     Some(span) => span.start.min(range.start)..span.end.max(range.end),
                     None => range,
                 });
             }
-            for (object, outer, inner) in spans {
+            for (object, [outer, inner]) in TextObject::ALL.into_iter().zip(spans) {
                 let Some(outer) = outer.or_else(|| inner.clone()) else {
                     continue;
                 };
