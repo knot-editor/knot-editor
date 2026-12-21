@@ -64,35 +64,14 @@ The bundled `@knot/tasks` package serves the `tasks` contract and owns Run Task
 and Rerun Last Task; a task runs in a terminal keyed by its identity. A context
 carries the window as an ID string, because a target cannot cross a contract.
 
-### 3. Palette commands that open a list 🚧
+### 3. Palette commands that open a list ✅
 
-Deliverables: a command can declare that it opens a list; the palette shows its
-row with ›, and → or Enter opens the list in place, answered by the command's
-own package, with ← returning to the palette's query and highlight. Run
-Task uses it, listing the visible tasks; run from a key or script, it opens the
-same list as its own picker. Docs: the palette and commands references.
-Validation: tests for the row's marker, opening and returning in the palette,
-the provider's rows, and a command run without a palette.
-Review gate: `just check`; Cmd+Shift+P, Run Task shows ›, → lists the tasks, ←
-goes back.
-**Implementation context:** the palette is Search Everywhere's Actions tab
-(`extensions/@knot/search-everywhere`); rows that open a list are `opens` with
-the picker's `onOpen` (`PickerItem.opens` in `knot.d.ts`), as the Git menu's
-Stash… row does (`extensions/@knot/git/src/menu.ts`).
-**Design:** the command just runs and shows its own picker; the palette hosts
-that picker as a level. `commands.register` gains `opens: boolean`, which
-`CommandInfo` reports, and the palette gives those rows `command: name`, a new
-`PickerItem` field that shows the ›. Accepting such a row makes native run the
-command as a child of the picker's owning command, with its captured target;
-the child's first `showPicker` shows in place as the row's level under a fresh
-query, with all its options. ← on an empty query or Esc pops the level, settles
-the child's picker `dismissed`, and restores the palette's query and highlight.
-Choosing in the level settles the child's picker and closes the whole picker,
-the palette's settling `dismissed`. A command that ends without showing a picker
-leaves the palette as it was. Run from a key or script, the command shows an
-ordinary picker, so its handler has one mode. Native work: the picker's level
-stack holds levels owned by different surface sessions.
-**Model:** Opus. It is a new link between the palette and command providers.
+A command registered with `opens` shows its own picker in place of its palette
+row (`PickerItem.command`): the bootstrap runs it as a child of the picker's
+command, and the window stacks its picker over the waiting one, with ← back.
+The picker's outcome waits for that command, which its parent finishing would
+otherwise cancel. See [semantic UI](../architecture/semantic-ui.md) and the
+[picker reference](../extension-api/ui.md).
 
 ### 4. Ad-hoc commands with history
 
