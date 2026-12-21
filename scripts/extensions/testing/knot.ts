@@ -24,6 +24,7 @@ export const {
   pasteContract,
   platform,
   processes,
+  folderConfig,
   recovery,
   settings,
   storage,

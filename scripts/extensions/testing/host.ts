@@ -3207,6 +3207,7 @@ export const api: KnotApi = {
       else state.windowAccents.set(window, color);
     },
   },
+  folderConfig: { root: async () => null },
   workspaces: {
     get: async (target) => {
       const window = state.windows.find((candidate) => candidate.target === target);
