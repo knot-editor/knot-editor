@@ -89,19 +89,12 @@ grow an extended selection to the next enclosing match. Cases run in
 `test/cases/objects.jsonc` and `motions.jsonc` over a Rust fixture query in
 `crates/knot-ext-vim/tests/vim/vim.rs`.
 
-### 4. Queries: C family 🚧
+### 4. Queries: C family ✅
 
-Deliverables: `textobjects` queries and cases for C, C++, Java, Go, Kotlin and
-Swift.
-
-Validation: the case runner.
-
-Review gate: `just check`.
-
-**Implementation context:** each `extensions/@knot/language-*/src/queries/`
-and `test/cases/`, following the Rust query.
-
-**Model:** Sonnet.
+Done: `textobjects` queries and cases for C, C++, Java, Go, Kotlin and Swift
+in each `language-*` package, run by the same case runner as Rust. Go and
+Swift take a body's inner range from the statements inside the list node,
+which runs through the final newline.
 
 ### 5. Queries: scripting languages
 
