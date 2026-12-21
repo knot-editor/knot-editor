@@ -1,0 +1,31 @@
+// Text object cases; see language-rust/test/cases/textobjects.jsonc for the format.
+{
+  "languages": ["xml"],
+  "objects": [
+    {
+      "name": "an element's contents are between its tags",
+      "object": "tag",
+      "before": ["<a>", "  <b>x‸y</b>", "</a>"],
+      "after": ["<a>", "  «<b>‹xy›</b>»", "</a>"]
+    },
+    {
+      "name": "a count picks the enclosing element",
+      "object": "tag",
+      "count": 2,
+      "before": ["<a><b>x‸</b></a>"],
+      "after": ["«<a>‹<b>x</b>›</a>»"]
+    },
+    {
+      "name": "an empty element tag has no contents",
+      "object": "tag",
+      "before": ["<a><b x=\"1\"‸/></a>"],
+      "after": ["<a>«<b x=\"1\"/>»</a>"]
+    },
+    {
+      "name": "a comment",
+      "object": "comment",
+      "before": ["<!-- a‸ -->"],
+      "after": ["«<!-- a -->»"]
+    }
+  ]
+}

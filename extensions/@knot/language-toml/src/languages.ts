@@ -4,6 +4,7 @@
 import type { LanguageDefinition } from "knot";
 import * as folds from "./queries/folds.js";
 import * as symbols from "./queries/symbols.js";
+import * as textobjects from "./queries/textobjects.js";
 import * as toml from "./queries/toml.js";
 
 export const LANGUAGES: readonly LanguageDefinition[] = [
@@ -13,7 +14,7 @@ export const LANGUAGES: readonly LanguageDefinition[] = [
     grammar: "toml",
     fileExtensions: ["toml"],
     fileNames: ["Cargo.lock", "Pipfile", "poetry.lock", "uv.lock", "rust-toolchain"],
-    queries: { highlights: toml.highlights, indents: toml.indents, folds: folds.toml, symbols: symbols.toml },
+    queries: { highlights: toml.highlights, indents: toml.indents, folds: folds.toml, symbols: symbols.toml, textobjects: textobjects.toml },
     comments: { line: ["#"] },
     brackets: [
       // Inline tables stay on one line.

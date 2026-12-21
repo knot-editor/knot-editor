@@ -1,0 +1,55 @@
+// Text object cases; see language-rust/test/cases/textobjects.jsonc for the format.
+{
+  "languages": ["html"],
+  "objects": [
+    {
+      "name": "an element's contents run from its first child to its last",
+      "object": "tag",
+      "before": ["<div>", "  <p>a‸b</p>", "</div>"],
+      "after": ["<div>", "  «<p>‹ab›</p>»", "</div>"]
+    },
+    {
+      "name": "a count picks the enclosing element",
+      "object": "tag",
+      "count": 2,
+      "before": ["<div><p>a‸b</p></div>"],
+      "after": ["«<div>‹<p>ab</p>›</div>»"]
+    },
+    {
+      "name": "an empty element has no contents",
+      "object": "tag",
+      "before": ["<p>‸</p>"],
+      "after": ["«<p></p>»"]
+    },
+    {
+      "name": "a void element has no contents",
+      "object": "tag",
+      "before": ["<p><br‸></p>"],
+      "after": ["<p>«<br>»</p>"]
+    },
+    {
+      "name": "a self-closing element has no contents",
+      "object": "tag",
+      "before": ["<p><img src=\"a\"‸ /></p>"],
+      "after": ["<p>«<img src=\"a\" />»</p>"]
+    },
+    {
+      "name": "a script element's contents are the text between its tags",
+      "object": "tag",
+      "before": ["<script>", "  let x‸ = 1;", "</script>"],
+      "after": ["«<script>‹", "  let x = 1;", "›</script>»"]
+    },
+    {
+      "name": "a style element's contents are the text between its tags",
+      "object": "tag",
+      "before": ["<style>", "  p { color: red‸ }", "</style>"],
+      "after": ["«<style>‹", "  p { color: red }", "›</style>»"]
+    },
+    {
+      "name": "a comment",
+      "object": "comment",
+      "before": ["<!-- a‸ -->"],
+      "after": ["«<!-- a -->»"]
+    }
+  ]
+}

@@ -4,6 +4,7 @@
 import type { LanguageDefinition } from "knot";
 import * as dtd from "./queries/dtd.js";
 import * as symbols from "./queries/symbols.js";
+import * as textobjects from "./queries/textobjects.js";
 import * as xml from "./queries/xml.js";
 
 export const LANGUAGES: readonly LanguageDefinition[] = [
@@ -15,7 +16,7 @@ export const LANGUAGES: readonly LanguageDefinition[] = [
       "xml", "xsd", "xsl", "xslt", "svg", "plist", "rss", "atom", "xaml", "wsdl", "resx",
       "csproj", "fsproj", "vbproj", "props", "targets", "iml",
     ],
-    queries: { highlights: xml.highlights, indents: xml.indents, folds: xml.folds, symbols: symbols.xml },
+    queries: { highlights: xml.highlights, indents: xml.indents, folds: xml.folds, symbols: symbols.xml, textobjects: textobjects.xml },
     comments: { block: ["<!--", "-->"] },
     autoCloseBefore: "/>",
     brackets: [

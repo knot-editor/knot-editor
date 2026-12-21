@@ -1,0 +1,30 @@
+// Text object cases; see language-rust/test/cases/textobjects.jsonc for the format.
+{
+  "languages": ["toml"],
+  "objects": [
+    {
+      "name": "a table's pairs are parameters",
+      "object": "parameter",
+      "before": ["[t]", "a = 1", "b‸ = 2"],
+      "after": ["[t]", "a = 1", "«‹b = 2›»"]
+    },
+    {
+      "name": "an array element takes the comma before it",
+      "object": "parameter",
+      "before": ["a = [1, ‸2, 3]"],
+      "after": ["a = [1«, ‹2›», 3]"]
+    },
+    {
+      "name": "an inline table's first pair takes the comma after it",
+      "object": "parameter",
+      "before": ["a = { x‸ = 1, y = 2 }"],
+      "after": ["a = { «‹x = 1›,» y = 2 }"]
+    },
+    {
+      "name": "a comment",
+      "object": "comment",
+      "before": ["a = 1 # no‸te"],
+      "after": ["a = 1 «# note»"]
+    }
+  ]
+}

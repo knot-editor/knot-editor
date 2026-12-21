@@ -5,6 +5,7 @@ import type { LanguageDefinition } from "knot";
 import * as folds from "./queries/folds.js";
 import * as indents from "./queries/indents.js";
 import * as symbols from "./queries/symbols.js";
+import * as textobjects from "./queries/textobjects.js";
 import * as yaml from "./queries/yaml.js";
 
 export const LANGUAGES: readonly LanguageDefinition[] = [
@@ -19,6 +20,7 @@ export const LANGUAGES: readonly LanguageDefinition[] = [
       indents: indents.yaml,
       folds: folds.yaml,
       symbols: symbols.yaml,
+      textobjects: textobjects.yaml,
     },
     // YAML forbids tab indentation; its convention is two spaces.
     settings: { "editor.tabSize": 2, "editor.insertSpaces": true },

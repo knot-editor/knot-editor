@@ -7,6 +7,7 @@ import * as html from "./queries/html.js";
 import * as indents from "./queries/indents.js";
 import * as injections from "./queries/injections.js";
 import * as symbols from "./queries/symbols.js";
+import * as textobjects from "./queries/textobjects.js";
 
 export const LANGUAGES: readonly LanguageDefinition[] = [
   {
@@ -20,6 +21,7 @@ export const LANGUAGES: readonly LanguageDefinition[] = [
       indents: indents.html,
       folds: folds.html,
       symbols: symbols.html,
+      textobjects: textobjects.html,
     },
     // Two spaces is the common convention for markup.
     settings: { "editor.tabSize": 2, "editor.insertSpaces": true },

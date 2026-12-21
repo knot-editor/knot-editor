@@ -1,0 +1,12 @@
+// Text object cases; see language-rust/test/cases/textobjects.jsonc for the format.
+{
+  "languages": ["yaml"],
+  "objects": [
+    {
+      "name": "a comment",
+      "object": "comment",
+      "before": ["a: 1 # no‸te"],
+      "after": ["a: 1 «# note»"]
+    }
+  ]
+}

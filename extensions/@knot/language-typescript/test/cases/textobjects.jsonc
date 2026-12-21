@@ -87,5 +87,29 @@
       "after": ["interface I {", "  «m(): void»;", "}"]
     }
   ]
+},
+{
+  "languages": ["javascript", "javascriptreact", "typescriptreact"],
+  "objects": [
+    {
+      "name": "a JSX element's contents run from its first child to its last",
+      "object": "tag",
+      "before": ["const a = <div><b>x‸</b> y</div>;"],
+      "after": ["const a = <div>«<b>‹x›</b>» y</div>;"]
+    },
+    {
+      "name": "a count picks the enclosing JSX element",
+      "object": "tag",
+      "count": 2,
+      "before": ["const a = <div><b>x‸</b> y</div>;"],
+      "after": ["const a = «<div>‹<b>x</b> y›</div>»;"]
+    },
+    {
+      "name": "a self-closing JSX element has no contents",
+      "object": "tag",
+      "before": ["const a = <div><i‸ /></div>;"],
+      "after": ["const a = <div>«<i />»</div>;"]
+    }
+  ]
 }
 ]

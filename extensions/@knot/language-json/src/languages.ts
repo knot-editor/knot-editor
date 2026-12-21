@@ -6,6 +6,7 @@ import * as folds from "./queries/folds.js";
 import * as indents from "./queries/indents.js";
 import * as json from "./queries/json.js";
 import * as symbols from "./queries/symbols.js";
+import * as textobjects from "./queries/textobjects.js";
 
 export const LANGUAGES: readonly LanguageDefinition[] = [
   {
@@ -19,6 +20,7 @@ export const LANGUAGES: readonly LanguageDefinition[] = [
       indents: indents.json,
       folds: folds.json,
       symbols: symbols.json,
+      textobjects: textobjects.json,
     },
     // JSON's convention is two spaces.
     settings: { "editor.tabSize": 2 },
@@ -50,6 +52,7 @@ export const LANGUAGES: readonly LanguageDefinition[] = [
       indents: indents.json,
       folds: folds.json,
       symbols: symbols.json,
+      textobjects: textobjects.json,
     },
     comments: { line: ["//"], block: ["/*", "*/"] },
     // JSON's convention is two spaces.

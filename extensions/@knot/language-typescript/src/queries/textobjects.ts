@@ -43,3 +43,12 @@ ${body("interface_declaration", "body", "interface_body", "class")}
 ${body("enum_declaration", "body", "enum_body", "class")}
 ${parameters(["type_parameters", "type_arguments"])}
 `;
+
+// Knot's own `@tag` objects for JSX: an element is a tag with its contents,
+// which run from its first child to its last.
+export const jsx = String.raw`
+(jsx_element) @tag.outer
+(jsx_self_closing_element) @tag.outer
+(jsx_element
+  open_tag: (_) . (_) @tag.inner (_)? @tag.inner . close_tag: (_)) @tag.outer
+`;
