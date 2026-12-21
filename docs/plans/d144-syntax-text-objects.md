@@ -96,18 +96,12 @@ in each `language-*` package, run by the same case runner as Rust. Go and
 Swift take a body's inner range from the statements inside the list node,
 which runs through the final newline.
 
-### 5. Queries: scripting languages 🚧
+### 5. Queries: scripting languages ✅
 
-Deliverables: queries and cases for TypeScript/TSX (functions, classes,
-parameters), Python, Ruby, Lua and shell.
-
-Validation: the case runner.
-
-Review gate: `just check`.
-
-**Implementation context:** same as checkpoint 4.
-
-**Model:** Sonnet.
+Done: `textobjects` queries and cases for TypeScript/TSX/JavaScript, Python,
+Ruby, Lua and shell, run by the same case runner. Shell has function and
+comment objects only. In TypeScript a trailing `;` or `,` stays outside the
+node, so it is outside the inner range too.
 
 ### 6. Tags and markup
 
