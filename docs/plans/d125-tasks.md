@@ -79,21 +79,19 @@ goes back.
 (`extensions/@knot/search-everywhere`); rows that open a list are `opens` with
 the picker's `onOpen` (`PickerItem.opens` in `knot.d.ts`), as the Git menu's
 Stash… row does (`extensions/@knot/git/src/menu.ts`).
-**Design:** a new option on `commands.register`,
-`opens: (command: CommandContext) => PickerLevel | Promise<PickerLevel>`, as in
-`{ title: "Run Task", opens: (command) => ({ title: "Run Task", items }) }`.
-`CommandInfo` gains `opens: boolean`, and the palette marks those rows
-`opens: true` (the ›). The palette lives in another isolate, so its `onOpen`
-calls a new `commands.open(name)`: native routes it to the owner's isolate,
-which runs `opens` with a `CommandContext` captured like a child command's
-(the palette's window, editor and resource), and returns the level. The level
-is data only: `items`, `sections` and `acceptsQuery`, which `PickerLevel` gains
-for checkpoint 4; no `onQuery` or `onHighlight`, and its rows open no further
-lists. Choosing a row runs the command with `arguments: { id }`; accepting the
-query runs it with `arguments: { query }`. A command with `opens` run with
-neither argument (key, script) is handled by the bootstrap: it calls `opens`,
-shows the level with `workbench.showPicker`, and calls the handler with the
-choice. Handlers therefore only ever receive a choice.
+**Design:** the command just runs and shows its own picker; the palette hosts
+that picker as a level. `commands.register` gains `opens: boolean`, which
+`CommandInfo` reports, and the palette gives those rows `command: name`, a new
+`PickerItem` field that shows the ›. Accepting such a row makes native run the
+command as a child of the picker's owning command, with its captured target;
+the child's first `showPicker` shows in place as the row's level under a fresh
+query, with all its options. ← on an empty query or Esc pops the level, settles
+the child's picker `dismissed`, and restores the palette's query and highlight.
+Choosing in the level settles the child's picker and closes the whole picker,
+the palette's settling `dismissed`. A command that ends without showing a picker
+leaves the palette as it was. Run from a key or script, the command shows an
+ordinary picker, so its handler has one mode. Native work: the picker's level
+stack holds levels owned by different surface sessions.
 **Model:** Opus. It is a new link between the palette and command providers.
 
 ### 4. Ad-hoc commands with history
