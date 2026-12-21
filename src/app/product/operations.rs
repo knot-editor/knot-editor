@@ -679,21 +679,7 @@ pub(crate) fn command_scope(
     cx: &mut App,
 ) -> Result<knot_model::commands::condition::ContextScope, AccessError> {
     let Some(target) = target else {
-        return Ok(KnotWindow::context_scope(
-            &ProductCommandTarget {
-                window: WeakEntity::new_invalid(),
-                workbench: WeakEntity::new_invalid(),
-                tab: None,
-                focused: false,
-                view: None,
-                leaf: None,
-                layout: None,
-                active_editor: None,
-                resource: None,
-            },
-            Default::default(),
-            cx,
-        ));
+        return Ok(KnotWindow::application_scope(cx));
     };
     let (window, open) = capture_destination(&DocumentDestination::View(target.clone()), cx)?;
     let origin = ProductCommandTarget {
@@ -708,8 +694,7 @@ pub(crate) fn command_scope(
         resource: None,
     };
     let origin = window.read(cx).with_resource(origin, cx);
-    let keys = window.read(cx).key_contexts().clone();
-    Ok(KnotWindow::context_scope(&origin, keys, cx))
+    Ok(window.read(cx).context_scope(&origin, cx))
 }
 
 pub(crate) fn validate_presentation(

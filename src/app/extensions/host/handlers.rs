@@ -4388,7 +4388,7 @@ async fn list_commands(
             .0
             .read(cx)
             .definitions()
-            .filter(|definition| definition.palette && definition.when.holds(&scope))
+            .filter(|definition| definition.palette && definition.available(&scope))
             .map(|definition| knot_protocol::CommandInfo {
                 key: bindings
                     .get(&definition.name)

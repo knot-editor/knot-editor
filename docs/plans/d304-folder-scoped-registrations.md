@@ -51,7 +51,7 @@ opt out.
 
 ## Checkpoints
 
-### 1. Owner scope and commands
+### 1. Owner scope and commands 🚧
 
 Deliverables:
 - The owner-scope map and its two rules in `knot-model`, kept by the host.

@@ -125,7 +125,7 @@ pub struct MenuOwner {
 
 /// A surface a menu opens on: its view kind and live key contexts, and what
 /// items' conditions are evaluated against, without which an item with a
-/// condition does not show.
+/// condition does not show. When given, it also decides whose items show.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct MenuScope<'a> {
     pub view: Option<&'a str>,
@@ -229,7 +229,14 @@ impl MenuRegistry {
             .registrations
             .iter()
             .filter(|registration| {
-                registration.location == location && applies(&registration.item, scope)
+                registration.location == location
+                    && applies(&registration.item, scope)
+                    && scope.condition.is_none_or(|context| {
+                        context.admits(Some(knot_protocol::ExtensionKey::new(
+                            registration.owner.extension,
+                            registration.owner.lifecycle,
+                        )))
+                    })
             })
             .map(|registration| {
                 let item = &registration.item;

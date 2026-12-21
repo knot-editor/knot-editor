@@ -5063,7 +5063,7 @@ impl ProductExtensionHost {
         if self.personal_config_key == Some(key) {
             self.personal_config_key = None;
         }
-        self.remove_folder_config_lifecycle(key);
+        self.remove_folder_config_lifecycle(key, cx);
         self.commands.remove_lifecycle(key.extension, key.lifecycle);
         crate::app::languages::remove_lifecycle(key.extension, key.lifecycle, cx);
         crate::app::settings::remove_lifecycle(key.extension, key.lifecycle, cx);

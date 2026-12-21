@@ -7,9 +7,9 @@ use std::{
     rc::Rc,
 };
 
-use super::condition::Condition;
+use super::condition::{Condition, ContextScope};
 use knot_protocol::{
-    CommandName, CommandRegistrationId, ExtensionId, ExtensionLifecycleId, ViewId,
+    CommandName, CommandRegistrationId, ExtensionId, ExtensionKey, ExtensionLifecycleId, ViewId,
 };
 
 /// The application owner of a discoverable command definition.
@@ -20,6 +20,19 @@ pub enum CommandOwner {
         extension: ExtensionId,
         lifecycle: ExtensionLifecycleId,
     },
+}
+
+impl CommandOwner {
+    /// The owning lifecycle; none for Knot's own commands.
+    pub fn key(self) -> Option<ExtensionKey> {
+        match self {
+            Self::Native => None,
+            Self::Extension {
+                extension,
+                lifecycle,
+            } => Some(ExtensionKey::new(extension, lifecycle)),
+        }
+    }
 }
 
 /// Foreground-owned metadata for one discoverable command.
@@ -70,6 +83,12 @@ impl From<&str> for CommandMetadata {
 }
 
 impl CommandDefinition {
+    /// Whether the command is available in `scope`: its owner shows there
+    /// and its condition holds.
+    pub fn available(&self, scope: &ContextScope) -> bool {
+        scope.admits(self.owner.key()) && self.when.holds(scope)
+    }
+
     fn new(name: CommandName, metadata: CommandMetadata, owner: CommandOwner) -> Self {
         Self {
             name,
@@ -294,12 +313,11 @@ impl CommandCatalog {
         self.by_name.values().map(|entry| &entry.definition)
     }
 
-    /// The condition of `name`, when it has one.
-    pub fn condition(&self, name: &str) -> Option<&Condition> {
+    /// Whether `name` is available in `scope`; a name with no definition is.
+    pub fn available(&self, name: &str, scope: &ContextScope) -> bool {
         self.by_name
             .get(name)
-            .map(|entry| &entry.definition.when)
-            .filter(|when| !when.is_empty())
+            .is_none_or(|entry| entry.definition.available(scope))
     }
 
     pub fn resolve(&self, name: &str) -> Result<CommandTargetKind, CommandCatalogError> {
@@ -659,7 +677,7 @@ mod tests {
     }
 
     #[test]
-    fn only_conditioned_commands_report_a_condition() {
+    fn availability_needs_the_condition_and_a_visible_owner() {
         let mut catalog = CommandCatalog::new();
         catalog
             .register_native("plain".into(), "Plain".into())
@@ -673,12 +691,23 @@ mod tests {
                 },
             )
             .unwrap();
-        assert_eq!(catalog.condition("plain"), None);
-        assert_eq!(catalog.condition("missing"), None);
-        assert_eq!(
-            catalog.condition("gated"),
-            Some(&Condition::parse(&["on"]).unwrap())
-        );
+        let (extension, lifecycle) = (ExtensionId::new(1), ExtensionLifecycleId::new(1));
+        catalog
+            .register_extension("folder".into(), "Folder".into(), extension, lifecycle)
+            .unwrap();
+        let root = crate::resource::ResourceUri::parse("file:///work").unwrap();
+        let mut scope = ContextScope::default();
+        scope
+            .owners
+            .admit(ExtensionKey::new(extension, lifecycle), &root);
+        assert!(catalog.available("plain", &scope));
+        assert!(catalog.available("missing", &scope));
+        assert!(!catalog.available("gated", &scope));
+        assert!(!catalog.available("folder", &scope));
+        scope.application.set(None, "on", true);
+        scope.roots.push(root);
+        assert!(catalog.available("gated", &scope));
+        assert!(catalog.available("folder", &scope));
     }
 
     #[test]

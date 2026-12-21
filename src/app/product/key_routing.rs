@@ -55,12 +55,9 @@ pub(super) struct KeyAvailability {
 }
 
 impl KeyAvailability {
-    /// Whether the named command has no condition or its condition holds.
+    /// Whether the named command is available where the key is typed.
     pub(super) fn holds(&self, name: &str) -> bool {
-        self.catalog
-            .borrow()
-            .condition(name)
-            .is_none_or(|condition| condition.holds(&self.scope))
+        self.catalog.borrow().available(name, &self.scope)
     }
 }
 
@@ -648,10 +645,8 @@ impl KnotWindow {
                 language,
                 resource,
                 window: self.key_contexts().clone(),
-                application: cx
-                    .try_global::<crate::app::commands::ApplicationKeyContexts>()
-                    .map(|keys| keys.0.clone())
-                    .unwrap_or_default(),
+                roots: self.workspace_roots(),
+                ..Self::application_scope(cx)
             },
             catalog: Self::command_dispatcher(cx).read(cx).catalog(),
         }
@@ -737,10 +732,10 @@ impl KnotWindow {
     }
 
     /// What a command's condition is evaluated against for the view a target
-    /// captured, in the window whose own keys are `window`.
+    /// captured in this window.
     pub(crate) fn context_scope(
+        &self,
         target: &ProductCommandTarget,
-        window: knot_model::commands::condition::KeyContexts,
         cx: &App,
     ) -> knot_model::commands::condition::ContextScope {
         let (view, view_contexts) = Self::target_view_scope(target, cx);
@@ -749,11 +744,22 @@ impl KnotWindow {
             view_contexts,
             language: Self::target_language(target, cx),
             resource: target.resource.as_ref().map(|resource| resource.kind),
-            window,
+            window: self.key_contexts().clone(),
+            roots: self.workspace_roots(),
+            ..Self::application_scope(cx)
+        }
+    }
+
+    /// What a command's condition is evaluated against with no window: the
+    /// application's keys alone.
+    pub(crate) fn application_scope(cx: &App) -> knot_model::commands::condition::ContextScope {
+        knot_model::commands::condition::ContextScope {
             application: cx
                 .try_global::<crate::app::commands::ApplicationKeyContexts>()
                 .map(|keys| keys.0.clone())
                 .unwrap_or_default(),
+            owners: crate::app::folder_config::owner_scope(cx),
+            ..Default::default()
         }
     }
 

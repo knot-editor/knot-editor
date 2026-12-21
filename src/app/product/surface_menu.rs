@@ -86,7 +86,7 @@ impl KnotWindow {
         }
     }
 
-    /// The commands whose condition is false in `scope`.
+    /// The commands unavailable in `scope`.
     pub(crate) fn unavailable_commands(
         scope: &knot_model::commands::condition::ContextScope,
         cx: &App,
@@ -96,7 +96,7 @@ impl KnotWindow {
             .catalog()
             .borrow()
             .definitions()
-            .filter(|definition| !definition.when.is_empty() && !definition.when.holds(scope))
+            .filter(|definition| !definition.available(scope))
             .map(|definition| definition.name.to_string())
             .collect()
     }
@@ -158,7 +158,7 @@ impl KnotWindow {
     ) -> Vec<Vec<MenuEntry>> {
         let (view, contexts) = Self::target_scope(target, cx);
         let contexts = contexts.iter().map(String::as_str).collect::<Vec<_>>();
-        let condition = Self::context_scope(target, self.key_contexts().clone(), cx);
+        let condition = self.context_scope(target, cx);
         let scope = MenuScope {
             view: view.as_deref(),
             contexts: &contexts,
@@ -267,10 +267,7 @@ impl KnotWindow {
         if groups.is_empty() {
             return;
         }
-        let unavailable = Self::unavailable_commands(
-            &Self::context_scope(&target, self.key_contexts().clone(), cx),
-            cx,
-        );
+        let unavailable = Self::unavailable_commands(&self.context_scope(&target, cx), cx);
         let bindings = Self::shown_bindings(&target, cx);
         let window = cx.entity().downgrade();
         let groups = groups

@@ -608,24 +608,19 @@ fn claim_tool_toggle(
     CommandClaim::Finished(CommandOutcome::Completed)
 }
 
-/// Whether the command's condition, if it has one, holds for the target.
-fn condition_holds(command: &Command, target: &ProductCommandTarget, cx: &App) -> bool {
-    let condition = cx
-        .global::<ApplicationProductCommands>()
+/// Whether the command is available for the target: its owner shows in the
+/// target's window and its condition holds.
+fn available(command: &Command, target: &ProductCommandTarget, cx: &App) -> bool {
+    let Some(window) = target.window(cx) else {
+        return false;
+    };
+    let scope = window.read(cx).context_scope(target, cx);
+    cx.global::<ApplicationProductCommands>()
         .0
         .read(cx)
         .catalog()
         .borrow()
-        .condition(command.name.as_ref())
-        .cloned();
-    let Some(condition) = condition else {
-        return true;
-    };
-    let Some(window) = target.window(cx) else {
-        return false;
-    };
-    let keys = window.read(cx).key_contexts().clone();
-    condition.holds(&KnotWindow::context_scope(target, keys, cx))
+        .available(command.name.as_ref(), &scope)
 }
 
 pub(crate) fn dispatch_to_captured_target(
@@ -640,7 +635,7 @@ pub(crate) fn dispatch_to_captured_target(
     if let Err(outcome) = target.validate(cx) {
         return CommandClaim::Finished(outcome);
     }
-    if !condition_holds(command, target, cx) {
+    if !available(command, target, cx) {
         return CommandClaim::Declined;
     }
     if let Some(view) = target.command_view(cx)

@@ -5,6 +5,9 @@ use std::sync::Arc;
 
 use knot_protocol::{CommandResourceKind, ExtensionKey};
 
+use crate::folder_config::OwnerScope;
+use crate::resource::ResourceUri;
+
 /// The key contexts one scope holds, each owned by a lifecycle or, with no
 /// owner, by Knot itself.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
@@ -43,7 +46,8 @@ impl KeyContexts {
 
 /// What a condition is evaluated against: the focused view's kind and live
 /// contexts, the language of the editor it targets, the kind of the resource
-/// the command acts on, and the keys of its window and the application.
+/// the command acts on, and the keys of its window and the application. The
+/// window's roots and the owner scope decide which owners' commands show.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct ContextScope {
     pub view: Option<String>,
@@ -52,6 +56,16 @@ pub struct ContextScope {
     pub resource: Option<CommandResourceKind>,
     pub window: KeyContexts,
     pub application: KeyContexts,
+    pub roots: Vec<ResourceUri>,
+    pub owners: OwnerScope,
+}
+
+impl ContextScope {
+    /// Whether what `owner` registered shows here; with no owner, Knot's own
+    /// does.
+    pub fn admits(&self, owner: Option<ExtensionKey>) -> bool {
+        owner.is_none_or(|owner| self.owners.visible_in(owner, &self.roots))
+    }
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]

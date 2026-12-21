@@ -1,9 +1,12 @@
 //! Which workspace roots run their folder configuration, `.knot/init.js`.
 //!
 //! A root runs it when the root is a local folder that some window holds and
-//! the user trusts. Roots several windows hold run it once.
+//! the user trusts. Roots several windows hold run it once. What a
+//! configuration registers is scoped to its root by [`OwnerScope`].
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
+
+use knot_protocol::ExtensionKey;
 
 use crate::resource::ResourceUri;
 use crate::workspace_trust::{WorkspaceTrust, folder_key};
@@ -12,6 +15,44 @@ use crate::workspace_trust::{WorkspaceTrust, folder_key};
 pub const DIRECTORY: &str = ".knot";
 /// The module a folder configuration starts from, relative to [`DIRECTORY`].
 pub const ENTRY: &str = "init.js";
+
+/// The root of each folder configuration lifecycle. An owner it does not
+/// name, as Knot, a package or personal configuration, has no root.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct OwnerScope {
+    roots: HashMap<ExtensionKey, String>,
+}
+
+impl OwnerScope {
+    /// Record that `owner` is the configuration of `root`.
+    pub fn admit(&mut self, owner: ExtensionKey, root: &ResourceUri) {
+        self.roots.insert(owner, folder_key(root));
+    }
+
+    pub fn remove(&mut self, owner: ExtensionKey) {
+        self.roots.remove(&owner);
+    }
+
+    /// Whether `owner` shows in a window holding `roots`: it has no root, or
+    /// the window holds that exact root.
+    pub fn visible_in(&self, owner: ExtensionKey, roots: &[ResourceUri]) -> bool {
+        self.roots
+            .get(&owner)
+            .is_none_or(|root| roots.iter().any(|held| folder_key(held) == *root))
+    }
+
+    /// Whether `owner` applies to `resource`: it has no root, or the resource
+    /// is that root or below it.
+    pub fn applies_to(&self, owner: ExtensionKey, resource: &ResourceUri) -> bool {
+        self.roots.get(&owner).is_none_or(|root| {
+            let resource = folder_key(resource);
+            resource == *root
+                || resource
+                    .strip_prefix(root.trim_end_matches('/'))
+                    .is_some_and(|below| below.starts_with('/'))
+        })
+    }
+}
 
 /// The roots that run their folder configuration, by folder identity.
 pub fn configured_roots<'a>(
@@ -49,6 +90,54 @@ mod tests {
 
     fn uri(text: &str) -> ResourceUri {
         ResourceUri::parse(text).unwrap()
+    }
+
+    fn key(id: u64) -> ExtensionKey {
+        ExtensionKey::new(
+            knot_protocol::ExtensionId::new(id),
+            knot_protocol::ExtensionLifecycleId::new(1),
+        )
+    }
+
+    #[test]
+    fn a_configuration_shows_only_in_windows_holding_its_exact_root() {
+        let mut scope = OwnerScope::default();
+        scope.admit(key(1), &uri("file:///work/a/"));
+        for (roots, visible) in [
+            (&["file:///work/a"][..], true),
+            (&["file:///elsewhere", "file:///work/a/"][..], true),
+            (&["file:///work"][..], false),
+            (&["file:///work/a/src"][..], false),
+            (&["file:///work/ab"][..], false),
+            (&[][..], false),
+        ] {
+            let roots = roots.iter().map(|root| uri(root)).collect::<Vec<_>>();
+            assert_eq!(scope.visible_in(key(1), &roots), visible, "{roots:?}");
+        }
+        assert!(scope.visible_in(key(2), &[]), "an owner with no root");
+        scope.remove(key(1));
+        assert!(scope.visible_in(key(1), &[]));
+    }
+
+    #[test]
+    fn a_configuration_applies_to_its_root_and_below() {
+        let mut scope = OwnerScope::default();
+        scope.admit(key(1), &uri("file:///work/a"));
+        for (resource, applies) in [
+            ("file:///work/a", true),
+            ("file:///work/a/", true),
+            ("file:///work/a/src/main.rs", true),
+            ("file:///work", false),
+            ("file:///work/ab/main.rs", false),
+            ("file:///elsewhere/main.rs", false),
+        ] {
+            assert_eq!(
+                scope.applies_to(key(1), &uri(resource)),
+                applies,
+                "{resource}"
+            );
+        }
+        assert!(scope.applies_to(key(2), &uri("file:///elsewhere")));
     }
 
     #[test]

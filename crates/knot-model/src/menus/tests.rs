@@ -288,3 +288,37 @@ fn a_malformed_condition_does_not_deserialize() {
     assert!(!item.when.is_empty());
     assert!(parse(serde_json::json!({ "command": "a", "when": ["resource:tab"] })).is_err());
 }
+
+#[test]
+fn a_folder_configuration_item_shows_only_in_windows_holding_its_root() {
+    let mut registry = MenuRegistry::default();
+    registry
+        .add(owner(1), MenuLocation::Content, item("package"))
+        .unwrap();
+    registry
+        .add(owner(2), MenuLocation::Content, item("folder"))
+        .unwrap();
+    let root = crate::resource::ResourceUri::parse("file:///work").unwrap();
+    let mut context = ContextScope::default();
+    context.owners.admit(
+        knot_protocol::ExtensionKey::new(ExtensionId::new(1), ExtensionLifecycleId::new(2)),
+        &root,
+    );
+    let show = |context: &ContextScope| {
+        let scope = MenuScope {
+            condition: Some(context),
+            ..MenuScope::default()
+        };
+        registry
+            .entries(MenuLocation::Content, scope, |command| CommandLabel {
+                title: command.to_owned(),
+                icon: None,
+            })
+            .into_iter()
+            .map(|(_, entry)| entry.title)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(show(&context), ["package"]);
+    context.roots.push(root);
+    assert_eq!(show(&context), ["folder", "package"]);
+}

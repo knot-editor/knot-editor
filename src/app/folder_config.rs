@@ -1,6 +1,8 @@
 //! Folder configuration source capture before JavaScript enters the host:
 //! the modules under a workspace root's `.knot/` folder, started from
-//! `.knot/init.js`, with personal configuration's containment rules.
+//! `.knot/init.js`, with personal configuration's containment rules; and
+//! the owner scope that confines what each configuration registers to its
+//! root.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -12,6 +14,19 @@ use knot_host::module_graph::ModuleGraph;
 use knot_model::folder_config::{DIRECTORY, ENTRY};
 
 use crate::app::personal_config::{ConfigDiagnostic, collect};
+
+/// The root of each live folder configuration lifecycle.
+#[derive(Default)]
+pub(crate) struct ApplicationOwnerScope(pub(crate) knot_model::folder_config::OwnerScope);
+
+impl gpui::Global for ApplicationOwnerScope {}
+
+/// The application's owner scope.
+pub(crate) fn owner_scope(cx: &gpui::App) -> knot_model::folder_config::OwnerScope {
+    cx.try_global::<ApplicationOwnerScope>()
+        .map(|scope| scope.0.clone())
+        .unwrap_or_default()
+}
 
 /// A root's captured configuration.
 pub(crate) struct FolderSources {

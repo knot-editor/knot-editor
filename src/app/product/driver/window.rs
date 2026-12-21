@@ -377,6 +377,22 @@ impl TestWindow {
         cx.read(|cx| self.window.read(cx).transient.is_some())
     }
 
+    /// The labels of the rows the command palette shows when opened here,
+    /// leaving it closed.
+    pub fn command_palette_labels(&self, cx: &mut TestAppContext) -> Vec<String> {
+        in_window(self.native_window, cx, |cx| {
+            self.window.update(cx, |window, cx| {
+                let origin = window.capture_command_target(cx);
+                window.open_command_palette_from(origin, cx);
+                let palette = window.command_palette.take().expect("the palette opened");
+                window.command_palette_subscription = None;
+                window.restore_palette_origin_focus(&palette.origin(), cx);
+                cx.notify();
+                palette.picker().read(cx).visible_labels()
+            })
+        })
+    }
+
     /// The labels of the rows an open picker shows, best first; empty when
     /// no picker is open.
     pub fn picker_labels(&self, cx: &mut TestAppContext) -> Vec<String> {

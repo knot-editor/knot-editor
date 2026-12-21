@@ -319,7 +319,7 @@ fn a_command_with_a_false_condition_is_unavailable_in_a_menu_surface(cx: &mut Te
                     (pane.id(), pane.tabs()[0].id())
                 };
                 let target = window.capture_tab_target(pane, tab, cx).unwrap();
-                let scope = KnotWindow::context_scope(&target, window.key_contexts().clone(), cx);
+                let scope = window.context_scope(&target, cx);
                 KnotWindow::unavailable_commands(&scope, cx)
             })
         })

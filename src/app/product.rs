@@ -2548,10 +2548,7 @@ impl KnotWindow {
         cx: &App,
     ) -> std::collections::BTreeSet<String> {
         target.map_or_else(Default::default, |target| {
-            Self::unavailable_commands(
-                &Self::context_scope(&target, self.key_contexts.clone(), cx),
-                cx,
-            )
+            Self::unavailable_commands(&self.context_scope(&target, cx), cx)
         })
     }
 
@@ -2575,14 +2572,10 @@ impl KnotWindow {
     ) -> knot_model::commands::condition::ContextScope {
         knot_model::commands::condition::ContextScope {
             view: Some(kind.to_owned()),
-            view_contexts: Vec::new(),
-            language: None,
             resource,
             window: self.key_contexts.clone(),
-            application: cx
-                .try_global::<crate::app::commands::ApplicationKeyContexts>()
-                .map(|keys| keys.0.clone())
-                .unwrap_or_default(),
+            roots: self.workspace_roots(),
+            ..Self::application_scope(cx)
         }
     }
 
@@ -2718,17 +2711,12 @@ impl KnotWindow {
         if self.modal.is_some() {
             return;
         }
-        let mut definitions = Self::command_dispatcher(cx)
+        let scope = self.context_scope(&origin, cx);
+        let definitions = Self::command_dispatcher(cx)
             .read(cx)
             .definitions()
+            .filter(|definition| definition.available(&scope))
             .collect::<Vec<_>>();
-        if definitions
-            .iter()
-            .any(|definition| !definition.when.is_empty())
-        {
-            let scope = Self::context_scope(&origin, self.key_contexts.clone(), cx);
-            definitions.retain(|definition| definition.when.holds(&scope));
-        }
         let palette = CommandPalette::new(definitions, origin, cx);
         let picker = palette.picker().clone();
         let subscription = cx.subscribe(&picker, |this, _picker, event: &PickerEvent, cx| {

@@ -193,8 +193,8 @@ impl ProductExtensionHost {
                 }
             };
             let directory = sources.directory.clone();
-            let started = this.update(cx, |host, _| {
-                host.start_folder_lifecycle(&folder_key, &sources)
+            let started = this.update(cx, |host, cx| {
+                host.start_folder_lifecycle(&folder_key, &sources, cx)
             });
             let (key, execution) = match started {
                 Ok(Ok(started)) => started,
@@ -224,6 +224,7 @@ impl ProductExtensionHost {
         &mut self,
         folder: &str,
         sources: &FolderSources,
+        cx: &mut Context<Self>,
     ) -> Result<(ExtensionKey, knot_host::pool::ExtensionExecution), String> {
         let mut graph = sources.graph.clone();
         for package in self.contract_packages.values() {
@@ -253,10 +254,11 @@ impl ProductExtensionHost {
             .load_package(key, config, graph)
             .map_err(|error| error.to_string())?;
         self.admit_lifecycle(key);
-        self.folder_configs
-            .get_mut(folder)
-            .expect("checked above")
-            .key = Some(key);
+        let config = self.folder_configs.get_mut(folder).expect("checked above");
+        config.key = Some(key);
+        cx.default_global::<folder_config::ApplicationOwnerScope>()
+            .0
+            .admit(key, &config.root);
         Ok((key, execution))
     }
 
@@ -311,10 +313,13 @@ impl ProductExtensionHost {
     }
 
     /// Forget that `key` runs a folder configuration, as its lifecycle ended.
-    pub(super) fn remove_folder_config_lifecycle(&mut self, key: ExtensionKey) {
+    pub(super) fn remove_folder_config_lifecycle(&mut self, key: ExtensionKey, cx: &mut gpui::App) {
         for config in self.folder_configs.values_mut() {
             if config.key == Some(key) {
                 config.key = None;
+                cx.default_global::<folder_config::ApplicationOwnerScope>()
+                    .0
+                    .remove(key);
             }
         }
     }

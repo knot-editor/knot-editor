@@ -729,8 +729,8 @@ struct MenuAvailability(std::collections::BTreeSet<String>);
 
 impl Global for MenuAvailability {}
 
-/// The commands whose condition is false for the active window's focused
-/// view, or, with no window, for the application's keys alone.
+/// The commands unavailable for the active window's focused view, or, with
+/// no window, for the application's keys alone.
 pub(super) fn unavailable_menu_commands(cx: &mut App) -> std::collections::BTreeSet<String> {
     if !cx.has_global::<ApplicationProductCommands>() {
         return Default::default();
@@ -743,10 +743,10 @@ pub(super) fn unavailable_menu_commands(cx: &mut App) -> std::collections::BTree
     let (scope, modal) = match super::active_window(cx) {
         Some(window) => window.update(cx, |window, cx| {
             let target = window.capture_command_target(cx);
-            let scope = KnotWindow::context_scope(&target, window.key_contexts().clone(), cx);
+            let scope = window.context_scope(&target, cx);
             (scope, window.modal_view().is_some())
         }),
-        None => Default::default(),
+        None => (KnotWindow::application_scope(cx), false),
     };
     let mut unavailable = KnotWindow::unavailable_commands(&scope, cx);
     // A modal or a floating window leaves the menus the application's and the
@@ -783,17 +783,28 @@ pub(super) fn refresh_menu_availability(cx: &mut App) {
     }
 }
 
-/// The items packages placed at `location`, in menu order with their groups.
+/// The items packages placed at `location`, in menu order with their groups,
+/// of the owners that show in the active window.
 fn contributions(
     location: MenuLocation,
     labels: &std::collections::HashMap<String, CommandLabel>,
     cx: &App,
 ) -> Vec<(Option<String>, MenuEntry)> {
+    let owners = knot_model::commands::condition::ContextScope {
+        roots: super::active_window(cx)
+            .map(|window| window.read(cx).workspace_roots())
+            .unwrap_or_default(),
+        ..KnotWindow::application_scope(cx)
+    };
+    let scope = MenuScope {
+        condition: Some(&owners),
+        ..MenuScope::default()
+    };
     cx.try_global::<ApplicationMenus>()
         .map(|menus| {
-            menus.0.entries(location, MenuScope::default(), |command| {
-                command_label(labels, command)
-            })
+            menus
+                .0
+                .entries(location, scope, |command| command_label(labels, command))
         })
         .unwrap_or_default()
 }

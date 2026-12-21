@@ -226,3 +226,67 @@ await commands.register(`folder.root ${await folderConfig.root()}`, async () => 
         has_command(&product, &named(&first), cx) && has_command(&product, &named(&second), cx)
     });
 }
+
+/// A folder config's command, key binding and menu item reach only windows
+/// that hold its root.
+#[gpui::test]
+fn a_configs_commands_show_only_in_windows_holding_its_root(cx: &mut TestAppContext) {
+    let root = Root::new("unused");
+    root.write_init(
+        r#"import { commands, keymaps, menus, workbench } from "knot";
+await commands.register("folder.hello", () => workbench.setKeyContext("folder.ran", true), { title: "Folder Hello" });
+keymaps.bind("h", "folder.hello", { view: "editor" });
+await menus.add("tab", { command: "folder.hello" });
+"#,
+    );
+    let other = tempfile::tempdir().unwrap();
+    let product = TestProduct::launch_windowed(&[], cx);
+    let inside = product.active_window(cx);
+    let outside = product.new_window(cx);
+    inside.set_roots(&[&root.uri()], cx);
+    outside.set_roots(&[&uri(other.path())], cx);
+    wait_until(cx, |cx| has_command(&product, "folder.hello", cx));
+
+    for window in [&inside, &outside] {
+        window.new_document(cx);
+    }
+    let palette = |window: &crate::test_support::TestWindow, cx: &mut TestAppContext| {
+        window
+            .command_palette_labels(cx)
+            .iter()
+            .any(|label| label == "Folder Hello")
+    };
+    let menu = |window: &crate::test_support::TestWindow, cx: &mut TestAppContext| {
+        window
+            .tab_menu(0, cx)
+            .concat()
+            .iter()
+            .any(|label| label == "Folder Hello")
+    };
+    assert!(palette(&inside, cx));
+    assert!(!palette(&outside, cx));
+    assert!(menu(&inside, cx));
+    assert!(!menu(&outside, cx));
+
+    // The binding falls through to typing outside the root.
+    outside.press("h", cx);
+    assert!(outside.document_texts(cx).contains(&"h".to_owned()));
+    inside.press("h", cx);
+    wait_until(cx, |cx| {
+        cx.read(|cx| {
+            cx.try_global::<crate::app::commands::ApplicationKeyContexts>()
+                .is_some_and(|keys| keys.0.contains("folder.ran"))
+        })
+    });
+    assert!(!inside.document_texts(cx).contains(&"h".to_owned()));
+
+    assert_eq!(
+        outside.run_command("folder.hello", cx),
+        crate::test_support::CommandOutcome::Unavailable
+    );
+
+    // A window that adds the root gains the command.
+    outside.set_roots(&[&uri(other.path()), &root.uri()], cx);
+    assert!(palette(&outside, cx));
+    assert!(menu(&outside, cx));
+}
