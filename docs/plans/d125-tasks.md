@@ -80,7 +80,7 @@ it exactly as typed (`acceptsQuery`, see the [picker reference](../extension-api
 Recent lines are kept per workspace root in the package's history, and Rerun
 Last Task covers them.
 
-### 5. Folder config lifecycle
+### 5. Folder config lifecycle 🚧
 
 Deliverables: discovery and loading of `.knot/init.js` per trusted root,
 covering startup, roots added or removed, and trust changes; teardown when the

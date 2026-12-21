@@ -79,6 +79,13 @@ pub(crate) fn decisions(cx: &App) -> Vec<(ResourceUri, TrustDecision)> {
         .unwrap_or_default()
 }
 
+/// Every stored decision.
+pub(crate) fn trust(cx: &App) -> WorkspaceTrust {
+    cx.try_global::<ApplicationWorkspaceTrust>()
+        .map(|state| state.trust.clone())
+        .unwrap_or_default()
+}
+
 pub(crate) fn decision_for(folder: &ResourceUri, cx: &App) -> Option<TrustDecision> {
     cx.try_global::<ApplicationWorkspaceTrust>()?
         .trust

@@ -26,6 +26,7 @@ pub mod file_links;
 pub mod files;
 pub mod filesystem;
 pub mod focus_stops;
+pub mod folder_config;
 pub mod history;
 pub mod icons;
 pub mod indentation;

@@ -22,6 +22,7 @@ pub(crate) use extensions::host::handlers as declared_host;
 mod extensions;
 mod file_index;
 mod file_watch;
+mod folder_config;
 use knot_model::{entry, filesystem, indentation, keys, open, resource, style, syntax, workspace};
 mod icons;
 mod keycaps;

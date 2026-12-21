@@ -26,6 +26,7 @@ mod extension_api;
 mod extension_restart;
 mod file_links;
 mod files;
+mod folder_config;
 mod headless;
 mod icons;
 mod interleaving;

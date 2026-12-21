@@ -6,6 +6,7 @@ mod declaration_tests;
 #[cfg(test)]
 mod engine_tests;
 pub(crate) mod extension_buffers;
+mod folder_configs;
 pub(crate) mod handlers;
 mod modals;
 pub(crate) use modals::modal_closed;
@@ -187,6 +188,9 @@ impl ApplicationExtensionHost {
         let key = ExtensionKey::new(handler.extension, handler.lifecycle);
         if host.personal_config_key == Some(key) {
             return Some("Personal configuration".to_owned());
+        }
+        if let Some(root) = host.folder_config_root(key) {
+            return Some(folder_configs::folder_label(root));
         }
         let name = host
             .package_keys
@@ -1188,6 +1192,11 @@ pub(crate) struct ProductExtensionHost {
     contract_packages: std::collections::BTreeMap<String, InstalledPackage>,
     /// The directory URL of the loaded personal config.
     personal_config_root: String,
+    /// The configuration lifecycle of each configured root, by folder identity.
+    folder_configs: HashMap<String, folder_configs::FolderConfig>,
+    /// Whether product startup has admitted every package, so folder
+    /// configurations may load.
+    folder_configs_started: bool,
     /// The live lifecycle of each admitted package, by canonical name.
     package_keys: HashMap<String, ExtensionKey>,
     /// The display name of each live package.
@@ -1289,6 +1298,8 @@ impl ProductExtensionHost {
             personal_config_key: None,
             contract_packages: Default::default(),
             personal_config_root: String::new(),
+            folder_configs: HashMap::new(),
+            folder_configs_started: false,
             package_keys: HashMap::new(),
             package_display_names: HashMap::new(),
             declared_entitlements: HashMap::new(),
@@ -1377,7 +1388,9 @@ impl ProductExtensionHost {
             .lifecycles
             .iter()
             .copied()
-            .filter(|key| Some(*key) != self.personal_config_key)
+            .filter(|key| {
+                Some(*key) != self.personal_config_key && self.folder_config_root(*key).is_none()
+            })
             .collect::<Vec<_>>();
         for key in previous {
             let _ = self.pool.unload(key);
@@ -2100,9 +2113,10 @@ impl ProductExtensionHost {
                 Ok(())
             }
             .await;
-            if result.is_err() {
-                let _ = this.update(cx, |host, cx| host.abort_product_startup(cx));
-            }
+            let _ = this.update(cx, |host, cx| match result {
+                Ok(()) => host.start_folder_configs(cx),
+                Err(_) => host.abort_product_startup(cx),
+            });
             cx.update(|cx| product::finish_product_startup(result, cx));
         }));
     }
@@ -2323,14 +2337,16 @@ impl ProductExtensionHost {
         self.package_assets.insert(key, package.assets.clone());
     }
 
-    /// Whether the lifecycle may use `entitlement`: the personal config holds
-    /// every one, and a package holds what it declared.
+    /// Whether the lifecycle may use `entitlement`: the personal config and
+    /// folder configurations hold every one, and a package holds what it
+    /// declared.
     pub(crate) fn holds_entitlement(
         &self,
         key: ExtensionKey,
         entitlement: knot_model::extensions::package::Entitlement,
     ) -> bool {
         self.personal_config_key == Some(key)
+            || self.folder_config_root(key).is_some()
             || self
                 .declared_entitlements
                 .get(&key)
@@ -2536,8 +2552,13 @@ impl ProductExtensionHost {
         if !self.lifecycles.contains(&key) {
             return;
         }
+        let folder_label = self
+            .folder_config_root(key)
+            .map(folder_configs::folder_label);
         let (display_name, name) = if self.personal_config_key == Some(key) {
             ("Personal configuration", "personal configuration")
+        } else if let Some(label) = &folder_label {
+            (label.as_str(), "folder configuration")
         } else {
             let name = self
                 .package_keys
@@ -4161,6 +4182,9 @@ impl ProductExtensionHost {
         if self.personal_config_key == Some(key) {
             return Some("personal config".into());
         }
+        if let Some(root) = self.folder_config_root(key) {
+            return Some(folder_configs::folder_label(root));
+        }
         self.package_keys
             .iter()
             .find(|(_, package)| **package == key)
@@ -4355,6 +4379,7 @@ impl ProductExtensionHost {
     fn refresh_application_observation(&mut self, cx: &mut Context<Self>) {
         self.release_stale_editor_handles(cx);
         let snapshot = self.application_snapshot(cx);
+        self.reconcile_folder_configs(&snapshot, cx);
         let events = self.application_observation.commit(snapshot);
         #[cfg(any(test, feature = "test-support"))]
         self.application_events.extend(events.iter().cloned());
@@ -5038,6 +5063,7 @@ impl ProductExtensionHost {
         if self.personal_config_key == Some(key) {
             self.personal_config_key = None;
         }
+        self.remove_folder_config_lifecycle(key);
         self.commands.remove_lifecycle(key.extension, key.lifecycle);
         crate::app::languages::remove_lifecycle(key.extension, key.lifecycle, cx);
         crate::app::settings::remove_lifecycle(key.extension, key.lifecycle, cx);

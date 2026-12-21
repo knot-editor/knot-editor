@@ -64,6 +64,20 @@ impl ConfigDiagnostic {
         canonical_directory: &Path,
         error: &RuntimeError,
     ) -> Self {
+        Self {
+            phase: Some(phase),
+            ..Self::from_module_error(phase.entry(), directory, canonical_directory, error)
+        }
+    }
+
+    /// A diagnostic for `error` from a module of the configuration in
+    /// `directory`, which started from `entry`.
+    pub(crate) fn from_module_error(
+        entry: &str,
+        directory: &Path,
+        canonical_directory: &Path,
+        error: &RuntimeError,
+    ) -> Self {
         let path = error
             .source()
             .and_then(|source| url::Url::parse(source).ok())
@@ -73,9 +87,9 @@ impl ConfigDiagnostic {
                     .map(|relative| directory.join(relative))
                     .unwrap_or(path)
             })
-            .unwrap_or_else(|| directory.join(phase.entry()));
+            .unwrap_or_else(|| directory.join(entry));
         Self {
-            phase: Some(phase),
+            phase: None,
             path,
             line: error.line(),
             column: error.column(),
@@ -320,7 +334,10 @@ pub(crate) fn capture(directory: &Path) -> Result<ConfigSources, ConfigDiagnosti
     Ok(captured)
 }
 
-fn collect(
+/// Read every module below `directory` into `sources`, by slash-separated
+/// path relative to `root`; a module that cannot be read, or resolves outside
+/// `canonical_root`, goes to `failures` instead.
+pub(crate) fn collect(
     root: &Path,
     directory: &Path,
     canonical_root: &Path,
