@@ -70,7 +70,7 @@ Done: `syntax/textobjects.rs` evaluates every layer's `textobjects` query,
   any layer's query defines an object, for the `it`/`at` fallback.
 - An empty range at a match's end is outside it.
 
-### 2. Extension API
+### 2. Extension API 🚧
 
 Deliverables:
 - `documents.textObjects` and `documents.textObjectStarts` in the protocol,
@@ -82,6 +82,10 @@ Validation:
   document is rejected, and a language without a query returns empty.
 
 Review gate: `just check`.
+
+Scope decisions: the motions call is `textObjectNeighbors` (starts and ends,
+for `]m`/`[m`/`]M`/`[M`), and both reads report `defined`, for the `it`/`at`
+fallback. The test host seeds objects with `setTextObjects`.
 
 **Implementation context:**
 - Handlers mirror the symbols read in `src/app/extensions/host/handlers.rs`

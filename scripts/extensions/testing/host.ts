@@ -28,6 +28,8 @@ export type FakeDocument = {
   symbols?: readonly Knot.DocumentSymbol[];
   /** What `documents.onDidChangeSymbols` registered; `setSymbols` calls them. */
   symbolListeners?: Set<() => void | Promise<void>>;
+  /** What `setTextObjects` seeded, by object. */
+  textObjects?: Map<Knot.TextObjectKind, readonly Knot.TextObjectMatch[]>;
 };
 
 type FakeTab = {
@@ -2069,6 +2071,17 @@ export function setSymbols(id: Knot.DocumentId, symbols: readonly Knot.DocumentS
   for (const listener of fake.symbolListeners ?? []) void listener();
 }
 
+/** Sets the objects of one kind `documents.textObjects` and
+ * `documents.textObjectNeighbors` answer for a document; the fake evaluates no
+ * queries. */
+export function setTextObjects(
+  id: Knot.DocumentId,
+  object: Knot.TextObjectKind,
+  matches: readonly Knot.TextObjectMatch[],
+) {
+  (document(id).textObjects ??= new Map()).set(object, matches);
+}
+
 /** Sets the view state of the window's selected document editor. */
 export function setEditorView(
   view: Partial<Knot.EditorViewState>,
@@ -3002,6 +3015,29 @@ export const api: KnotApi = {
       const document = state.documents.get(id);
       if (document === undefined) throw hostError("DocumentNotFound");
       return Object.freeze({ revision: document.revision, symbols: document.symbols ?? Object.freeze([]) });
+    },
+    textObjects: async (id, range, object) => {
+      const document = state.documents.get(id);
+      if (document === undefined) throw hostError("DocumentNotFound");
+      const seeded = document.textObjects?.get(object);
+      const matches = (seeded ?? []).filter((found) => found.outer.startByteOffset <= range.startByteOffset
+        && range.endByteOffset <= found.outer.endByteOffset
+        && (range.startByteOffset !== range.endByteOffset || range.startByteOffset < found.outer.endByteOffset))
+        .sort((a, b) => (a.outer.endByteOffset - a.outer.startByteOffset) - (b.outer.endByteOffset - b.outer.startByteOffset));
+      return Object.freeze({ revision: document.revision, defined: seeded !== undefined, matches: Object.freeze(matches) });
+    },
+    textObjectNeighbors: async (id, offset, object) => {
+      const document = state.documents.get(id);
+      if (document === undefined) throw hostError("DocumentNotFound");
+      const seeded = document.textObjects?.get(object);
+      const starts = (seeded ?? []).map((found) => found.outer.startByteOffset);
+      const ends = (seeded ?? []).map((found) => found.outer.endByteOffset);
+      const before = (values: number[]) => values.filter((value) => value < offset).reduce<number | null>((best, value) => best === null || value > best ? value : best, null);
+      const after = (values: number[]) => values.filter((value) => value > offset).reduce<number | null>((best, value) => best === null || value < best ? value : best, null);
+      return Object.freeze({
+        revision: document.revision, defined: seeded !== undefined,
+        previousStart: before(starts), nextStart: after(starts), previousEnd: before(ends), nextEnd: after(ends),
+      });
     },
     onDidChangeSymbols: async (id, listener) => {
       if (typeof listener !== "function") throw new TypeError("onDidChangeSymbols requires a listener");

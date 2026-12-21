@@ -4462,6 +4462,35 @@ export async function documentSymbols(id: unknown) {
   const result = await request("documentSymbols", string(id, "document identity must be text"));
   return Object.freeze({ revision: result.revision, symbols: Object.freeze(result.symbols.map(symbolFromNative)) });
 }
+const TEXT_OBJECTS = ["function", "class", "parameter", "comment", "tag"];
+function textObjectName(value: unknown) {
+  if (typeof value !== "string" || !TEXT_OBJECTS.includes(value)) {
+    throw new TypeError("text object must be function, class, parameter, comment, or tag");
+  }
+  return value;
+}
+export async function textObjects(id: unknown, range: unknown, object: unknown) {
+  const result = await request("textObjects", string(id, "document identity must be text"),
+    byteRange(range), textObjectName(object));
+  return Object.freeze({
+    revision: result.revision,
+    defined: result.defined,
+    matches: Object.freeze(result.matches.map((found: Native) => Object.freeze({
+      inner: found.inner === null ? null : Object.freeze({ ...found.inner }),
+      outer: Object.freeze({ ...found.outer }),
+    }))),
+  });
+}
+export async function textObjectNeighbors(id: unknown, offset: unknown, object: unknown) {
+  const at = safeInteger(offset);
+  const result = await request("textObjectNeighbors", string(id, "document identity must be text"),
+    { startByteOffset: at, endByteOffset: at }, textObjectName(object));
+  return Object.freeze({
+    revision: result.revision, defined: result.defined,
+    previousStart: result.previousStart, nextStart: result.nextStart,
+    previousEnd: result.previousEnd, nextEnd: result.nextEnd,
+  });
+}
 const symbolsListeners = new Map<number, { listener: Fn; turn?: Promise<unknown> }>();
 export async function onDidChangeDocumentSymbols(id: unknown, listener: unknown) {
   const document = string(id, "document identity must be text");

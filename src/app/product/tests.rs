@@ -60,6 +60,7 @@ mod status_bar;
 mod stripes;
 mod symbols_api;
 mod terminal;
+mod textobjects_api;
 mod themes;
 mod tool_layout;
 mod tools;

@@ -290,6 +290,20 @@ declare module "knot" {
      * @throws TypeError for a nonfunction; HostError with DocumentNotFound or
      * Cancelled. */
     onDidChangeSymbols(id: DocumentId, listener: () => void | Promise<void>): Promise<Disposable>;
+    /** The objects of one kind from the `textobjects` queries of every syntax
+     * layer that enclose a byte range, innermost first, once the document's
+     * syntax tree is current with its text. An empty range encloses at an
+     * offset inside an object, not at its end. `revision` is the text they
+     * describe; `defined` is false when no layer's query has the object, which
+     * tells a language without it from a text with no match.
+     * @throws TypeError for an unknown object; HostError with DocumentNotFound
+     * or Cancelled. */
+    textObjects(id: DocumentId, range: ByteRange, object: TextObjectKind): Promise<TextObjects>;
+    /** The start and end of the nearest objects of one kind, before and after
+     * a byte offset, once the syntax tree is current with the text.
+     * @throws TypeError for an unknown object; HostError with DocumentNotFound
+     * or Cancelled. */
+    textObjectNeighbors(id: DocumentId, offset: number, object: TextObjectKind): Promise<TextObjectNeighbors>;
   }>;
   export interface DocumentSymbol {
     readonly name: string;
@@ -299,6 +313,27 @@ declare module "knot" {
     /** The name within it. */
     readonly nameRange: ByteRange;
     readonly children: readonly DocumentSymbol[];
+  }
+  export type TextObjectKind = "function" | "class" | "parameter" | "comment" | "tag";
+  export interface TextObjectMatch {
+    /** The object's contents; null for an object without any, such as an empty
+     * body. */
+    readonly inner: ByteRange | null;
+    /** The whole object. */
+    readonly outer: ByteRange;
+  }
+  export interface TextObjects {
+    readonly revision: number;
+    readonly defined: boolean;
+    readonly matches: readonly TextObjectMatch[];
+  }
+  export interface TextObjectNeighbors {
+    readonly revision: number;
+    readonly defined: boolean;
+    readonly previousStart: number | null;
+    readonly nextStart: number | null;
+    readonly previousEnd: number | null;
+    readonly nextEnd: number | null;
   }
   export interface DocumentSymbols {
     readonly revision: number;

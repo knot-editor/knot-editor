@@ -147,6 +147,16 @@ change. Notifications coalesce while a listener turn runs, so read the symbols
 inside the listener; compare `revision` with the text you hold to tell whether
 they are current.
 
+`documents.textObjects(id, range, object)` reads the objects (`function`,
+`class`, `parameter`, `comment`, `tag`) that enclose a byte range, innermost
+first, from the `textobjects` queries of every syntax layer. Each match has an
+`outer` range and an `inner` one, which is null for an object without contents.
+`documents.textObjectNeighbors(id, offset, object)` reads the nearest starts
+and ends before and after an offset. Both wait until the syntax tree is current
+with the text, return its `revision`, and report `defined: false` when no
+layer's query has the object, so a language without it differs from a text with
+no match.
+
 The bundled [project registry](../../extensions/@knot/projects/src/) is a
 complete observer: it waits for `launched`, then tracks windows with `workbench.observe` and documents with `documents.track`.
 

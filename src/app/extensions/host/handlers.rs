@@ -7465,6 +7465,153 @@ async fn document_symbols(
     })?
 }
 
+/// A document's text-object read: a range or offset, and the object's name.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct TextObjectArguments {
+    id: String,
+    range: knot_protocol::ByteRange,
+    object: knot_model::syntax::textobjects::TextObject,
+}
+
+impl HostArguments for TextObjectArguments {
+    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
+        let id = reader.text(2, "document identity must be text")?;
+        let range = reader
+            .range(3)?
+            .ok_or(DecodeError::Type("range must be an object"))?;
+        let name = reader.text(4, "text object must be text")?;
+        let object = knot_model::syntax::textobjects::TextObject::from_name(&name)
+            .ok_or(DecodeError::Range("unknown text object"))?;
+        Ok(Self { id, range, object })
+    }
+}
+
+/// One object as extensions read it; a match without contents has no inner
+/// range.
+#[derive(Clone, Debug, PartialEq, serde::Serialize)]
+pub(crate) struct TextObjectInfo {
+    inner: Option<knot_protocol::ByteRange>,
+    outer: knot_protocol::ByteRange,
+}
+
+/// The objects enclosing a range, innermost first, and the text revision they
+/// describe. `defined` tells a language without the object from a text
+/// without a match.
+#[derive(Clone, Debug, PartialEq, serde::Serialize)]
+pub(crate) struct TextObjectMatches {
+    revision: u64,
+    defined: bool,
+    matches: Vec<TextObjectInfo>,
+}
+
+impl HostSuccess for TextObjectMatches {
+    fn encode(self) -> Result<EncodedValue, DecodeError> {
+        encode_json(self)
+    }
+}
+
+/// The nearest starts and ends of an object's outer ranges around an offset.
+#[derive(Clone, Debug, PartialEq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct TextObjectNeighborInfo {
+    revision: u64,
+    defined: bool,
+    previous_start: Option<usize>,
+    next_start: Option<usize>,
+    previous_end: Option<usize>,
+    next_end: Option<usize>,
+}
+
+impl HostSuccess for TextObjectNeighborInfo {
+    fn encode(self) -> Result<EncodedValue, DecodeError> {
+        encode_json(self)
+    }
+}
+
+/// A document's text objects once its syntax tree is current with its text;
+/// a document without syntax has none.
+async fn current_text_objects(
+    context: &HostContext,
+    id: &str,
+) -> Result<
+    (
+        u64,
+        std::sync::Arc<knot_model::syntax::textobjects::TextObjects>,
+    ),
+    OpenError,
+> {
+    let (sender, receiver) = tokio::sync::oneshot::channel();
+    context.foreground(|_, cx| {
+        let buffer = document_buffer(id, cx)?;
+        let model = buffer.read(cx);
+        if model.syntax_language().is_none() || model.syntax_is_current() {
+            let _ = sender.send(());
+            return Ok(());
+        }
+        let sender = std::cell::RefCell::new(Some(sender));
+        let slot = std::rc::Rc::new(std::cell::RefCell::new(None));
+        let subscription = cx.observe(&buffer, {
+            let slot = slot.clone();
+            move |_, buffer, cx| {
+                if buffer.read(cx).syntax_is_current()
+                    && let Some(sender) = sender.take()
+                {
+                    let _ = sender.send(());
+                    slot.borrow_mut().take();
+                }
+            }
+        });
+        *slot.borrow_mut() = Some(subscription);
+        Ok::<_, OpenError>(())
+    })??;
+    receiver.await.map_err(|_| AccessError::Cancelled)?;
+    context.foreground(|_, cx| {
+        let buffer = document_buffer(id, cx)?;
+        let model = buffer.read(cx);
+        Ok((model.revision(), model.text_objects()))
+    })?
+}
+
+/// The objects of one kind that enclose a byte range, innermost first.
+#[host_operation("textObjects")]
+async fn text_objects(
+    context: HostContext,
+    arguments: TextObjectArguments,
+) -> Result<TextObjectMatches, OpenError> {
+    let (revision, objects) = current_text_objects(&context, &arguments.id).await?;
+    let range = arguments.range.start_byte_offset..arguments.range.end_byte_offset;
+    Ok(TextObjectMatches {
+        revision,
+        defined: objects.defines(arguments.object),
+        matches: objects
+            .enclosing(arguments.object, range)
+            .into_iter()
+            .map(|found| TextObjectInfo {
+                inner: found.inner.as_ref().map(byte_range),
+                outer: byte_range(&found.outer),
+            })
+            .collect(),
+    })
+}
+
+/// The nearest object starts and ends around a byte offset.
+#[host_operation("textObjectNeighbors")]
+async fn text_object_neighbors(
+    context: HostContext,
+    arguments: TextObjectArguments,
+) -> Result<TextObjectNeighborInfo, OpenError> {
+    let (revision, objects) = current_text_objects(&context, &arguments.id).await?;
+    let neighbors = objects.neighbors(arguments.object, arguments.range.start_byte_offset);
+    Ok(TextObjectNeighborInfo {
+        revision,
+        defined: objects.defines(arguments.object),
+        previous_start: neighbors.previous_start,
+        next_start: neighbors.next_start,
+        previous_end: neighbors.previous_end,
+        next_end: neighbors.next_end,
+    })
+}
+
 /// Start notifications for changes of a document's symbols.
 #[host_operation("watchDocumentSymbols")]
 async fn watch_document_symbols(
