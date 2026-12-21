@@ -73,21 +73,12 @@ The picker's outcome waits for that command, which its parent finishing would
 otherwise cancel. See [semantic UI](../architecture/semantic-ui.md) and the
 [picker reference](../extension-api/ui.md).
 
-### 4. Ad-hoc commands with history 🚧
+### 4. Ad-hoc commands with history ✅
 
-A typed line runs with Enter when no row matches, or with Cmd+Enter (`acceptsQuery`) to run it exactly as typed.
-
-Deliverables: Run Task accepts a typed line; recent lines are listed per
-workspace root, most recent first and deduplicated; Rerun Last Task covers
-ad-hoc runs.
-Validation: package tests for history ordering, the per-root keys, and the
-picker items.
-Review gate: `just check`; run two ad-hoc commands in a project, reopen Knot,
-and check the history.
-**Implementation context:** history goes in `storage`
-(`crates/knot-host/src/js/knot.d.ts`); the root comes from the active window's
-workspace.
-**Model:** Sonnet.
+Run Task runs a typed line, with Enter when no row matches or Cmd+Enter to run
+it exactly as typed (`acceptsQuery`, see the [picker reference](../extension-api/ui.md)).
+Recent lines are kept per workspace root in the package's history, and Rerun
+Last Task covers them.
 
 ### 5. Folder config lifecycle
 
