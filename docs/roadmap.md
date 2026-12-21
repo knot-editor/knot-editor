@@ -925,7 +925,7 @@ and may move into a section above when daily use asks for them.
     extend the same registration as D131
     rather than adding a parallel one.
 
-- **D144 — Syntax-tree queries and text objects**
+- **D144 — Syntax-tree queries and text objects** 🚧
   - Depends on: none
   - Description: The `folds` queries serve folding only. Extensions cannot
     query the syntax tree, and there are no `textobjects` queries, so Vim's
@@ -933,4 +933,5 @@ and may move into a section above when daily use asks for them.
     motions, and Vim's `it` and `at`, cannot be built. Do it when daily Vim use misses tree-sitter text
     objects, or structural selection is selected: add per-language
     `textobjects` queries beside `folds` and `indents`, and expose node queries
-    through the extension API without exposing tree-sitter objects.
+    through the extension API without exposing tree-sitter objects; the
+    [plan](plans/d144-syntax-text-objects.md) holds the design.
