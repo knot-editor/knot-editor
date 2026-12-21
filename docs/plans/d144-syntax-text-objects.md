@@ -57,45 +57,18 @@ selection.
 
 ## Checkpoints
 
-### 1. Model: query and evaluator 🚧
+### 1. Model: query and evaluator ✅
 
-Deliverables:
-- `textobjects` in the language registration's queries, compiled with the
-  others.
-- An evaluator that returns the enclosing chain and next and previous starts
-  over all layers, cached on the buffer model.
-- The Rust `textobjects` query and its `test/cases/textobjects.jsonc`.
-- A product case runner. A language with a query must have cases.
-
-Validation:
-- Model tests for nesting, injected layers, a range spanning several matches,
-  no query, and cache invalidation on edit.
-- Rust cases through the runner.
-
-Review gate: `just check`.
-
-**Implementation context:**
-- The query field goes in `crates/knot-model/src/languages.rs`, beside
-  `symbols` (`with_symbols`).
-- The evaluator is new: `crates/knot-model/src/syntax/textobjects.rs`, which
-  mirrors `syntax/fold.rs` and `syntax/symbols.rs` for the layer walk.
-- The cache is new: `crates/knot-model/src/buffer/textobjects.rs`, which
-  mirrors `buffer.rs` `fold_regions` and `buffer/symbols.rs`.
-- The case runner is new:
-  `crates/knot-ext-languages/tests/languages/textobjects.rs`, which mirrors
-  `folds.rs` and `symbols.rs`.
-- The query goes in `extensions/@knot/language-rust/src/queries/`, beside
-  `folds.ts`, and is wired in `languages.ts`.
-
-**Model:** Opus. A new cross-layer evaluator and its cache invariants.
-
-Decisions:
+Done: `syntax/textobjects.rs` evaluates every layer's `textobjects` query,
+`buffer/textobjects.rs` caches it, and the Rust query's cases run through
+`crates/knot-ext-languages/tests/languages/textobjects.rs`. Decisions:
 - Nodes a match captures under one name span from the first to the last,
   replacing nvim's `#make-range!`.
 - A match without an inner capture, such as an empty body or a comment, has
   no inner range (`inner` is optional), rather than reusing the outer one.
 - The model also answers the nearest outer ends, for `]M`/`[M`, and whether
   any layer's query defines an object, for the `it`/`at` fallback.
+- An empty range at a match's end is outside it.
 
 ### 2. Extension API
 
