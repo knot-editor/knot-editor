@@ -71,6 +71,7 @@ Bundled packages publish contracts for each other:
 | --- | --- | --- |
 | `@knot/search-everywhere` | `workspace` | `files(query)`, `buffers(query)`, `actions(query)`: the rows of that Search Everywhere tab for the caller's window |
 | `@knot/bookmarks` | `bookmarks` | Named bookmarks, which `@knot/vim` uses for letter marks in files: `set`, `get`, `remove`, `list` |
+| `@knot/tasks` | `tasks` | `define(task)`: a named command run from Run Task; see [tasks](tasks.md) |
 | `@knot/projects` | `projects` | `owners(uris)`: the project owning each file (deepest containing root, then most recently opened) as `{ id, name, badge }`, or null |
 | `@knot/vcs` | `vcs`, `backendContract(id)` | `vcs`, served by `@knot/vcs`: backends `register(id)`, `unregister(id)`, and report `changed(...)` baselines or `statusChanged(...)` files. `backendContract(id)`, served by the backend `id` and called by `@knot/vcs`: `repositories(root)`, `repositoryOf(file)`, `baseline(...)` (`{ text, staged? }`), `blame({ repository, file })` (`{ runs, commits }` of the baseline's lines, or null), `status(repository)`, `hunkActions(repository)`, `ref(repository)` |
 

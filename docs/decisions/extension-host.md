@@ -294,6 +294,23 @@ unload.
 References: [extension host](../architecture/extension-host.md#package-admission-and-startup)
 and [product launch](../architecture/workbench-and-lifecycle.md#product-application-launch).
 
+## Folder configuration and tasks
+
+A workspace root configures itself in JavaScript, in `.knot/init.js` with the
+whole editor API, rather than in a declarative file: tasks need functions of
+the editor's context, so a `${var}` syntax would be a second, weaker language.
+It loads only at roots, without walking upward, and only when trusted, because
+it runs with every entitlement; trust is the consent. One lifecycle serves
+every window that holds a root, so two windows never run the same config twice.
+`.knot/settings.json` stays declarative and separate.
+
+Tasks are a bundled package on a contract, with no native task model, so
+config defines them with the same public API as any package. They are not
+scoped by Knot: a task names its `folder`, taken from `folderConfig.root()`.
+
+References: [extension host](../architecture/extension-host.md#folder-configuration)
+and [tasks](../extension-api/tasks.md).
+
 ## Extension contracts
 
 A package reuses another's feature through a contract defined once in code:

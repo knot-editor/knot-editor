@@ -95,6 +95,21 @@ unloads every startup lifecycle; installed-package failures do not stop post-ini
 Window admission and fatal diagnostics belong to
 [product launch](workbench-and-lifecycle.md#product-application-launch).
 
+### Folder configuration
+
+A trusted local workspace root with a `.knot/init.js` loads it as a
+manifest-free lifecycle, one per distinct root however many windows hold it,
+once product startup has admitted every package
+([folder_configs.rs](../../src/app/extensions/host/folder_configs.rs), source
+capture in [folder_config.rs](../../src/app/folder_config.rs), root selection in
+`knot_model::folder_config`). It holds every entitlement, may import every
+package's contract module, and survives a reload of installed packages. It
+ends when the last window drops the root or trust is revoked, and restarts when
+a `.js` or `.mjs` file under `.knot/` changes. A failure raises a notice, is
+logged, and ends the lifecycle; the root loads again when such a file changes
+or it is reopened. `folderConfig.root()` gives the code its root. Its
+registrations are global while it is loaded.
+
 ### Extension entitlements
 
 A manifest lists the capabilities a package needs beyond the editor API in
