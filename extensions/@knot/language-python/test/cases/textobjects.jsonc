@@ -1,0 +1,48 @@
+// Text object cases; see language-rust/test/cases/textobjects.jsonc for the format.
+{
+  "languages": ["python"],
+  "objects": [
+    {
+      "name": "a function's contents are its body",
+      "object": "function",
+      "before": ["def f(x):", "    y = x‸", "    return y"],
+      "after": ["«def f(x):", "    ‹y = x", "    return y›»"]
+    },
+    {
+      "name": "a method nests in its class",
+      "object": "function",
+      "before": ["class A:", "    def m(self):", "        g‸()"],
+      "after": ["class A:", "    «def m(self):", "        ‹g()›»"]
+    },
+    {
+      "name": "a lambda is the innermost function",
+      "object": "function",
+      "before": ["f = lambda x: x‸ + 1"],
+      "after": ["f = «lambda x: ‹x + 1›»"]
+    },
+    {
+      "name": "a class's contents are its body",
+      "object": "class",
+      "before": ["class A:", "    x = 1‸", "    y = 2"],
+      "after": ["«class A:", "    ‹x = 1", "    y = 2›»"]
+    },
+    {
+      "name": "the first parameter takes the comma after it",
+      "object": "parameter",
+      "before": ["def f(a‸, b):", "    pass"],
+      "after": ["def f(«‹a›,» b):", "    pass"]
+    },
+    {
+      "name": "a later argument takes the comma before it",
+      "object": "parameter",
+      "before": ["f(1, ‸b)"],
+      "after": ["f(1«, ‹b›»)"]
+    },
+    {
+      "name": "a comment has no contents",
+      "object": "comment",
+      "before": ["# o‸ne", "x = 1"],
+      "after": ["«# one»", "x = 1"]
+    }
+  ]
+}

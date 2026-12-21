@@ -6,6 +6,7 @@ import * as folds from "./queries/folds.js";
 import * as indents from "./queries/indents.js";
 import * as lua from "./queries/lua.js";
 import * as symbols from "./queries/symbols.js";
+import * as textobjects from "./queries/textobjects.js";
 
 export const LANGUAGES: readonly LanguageDefinition[] = [
   {
@@ -14,7 +15,7 @@ export const LANGUAGES: readonly LanguageDefinition[] = [
     grammar: "lua",
     fileExtensions: ["lua"],
     interpreters: ["lua"],
-    queries: { highlights: lua.highlights, indents: indents.lua, folds: folds.lua, symbols: symbols.lua },
+    queries: { highlights: lua.highlights, indents: indents.lua, folds: folds.lua, symbols: symbols.lua, textobjects: textobjects.lua },
     comments: { line: ["--"], block: ["--[[", "]]"] },
     brackets: [
       { open: "{", close: "}" },

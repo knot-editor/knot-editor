@@ -10,6 +10,7 @@ import * as folds from "./queries/folds.js";
 import * as javascript from "./queries/javascript.js";
 import * as jsx from "./queries/jsx.js";
 import * as symbols from "./queries/symbols.js";
+import * as textobjects from "./queries/textobjects.js";
 import * as typescript from "./queries/typescript.js";
 
 const javascriptHighlights = ecma.highlights + jsx.highlights + javascript.highlights;
@@ -40,7 +41,7 @@ export const LANGUAGES: readonly LanguageDefinition[] = [
     grammar: "javascript",
     fileExtensions: ["js", "mjs", "cjs"],
     interpreters: ["node"],
-    queries: { highlights: javascriptHighlights, indents: javascriptIndents, folds: javascriptFolds, symbols: javascriptSymbols },
+    queries: { highlights: javascriptHighlights, indents: javascriptIndents, folds: javascriptFolds, symbols: javascriptSymbols, textobjects: textobjects.ecma },
     ...EDITING,
   },
   {
@@ -48,7 +49,7 @@ export const LANGUAGES: readonly LanguageDefinition[] = [
     name: "JavaScript JSX",
     grammar: "javascript",
     fileExtensions: ["jsx"],
-    queries: { highlights: javascriptHighlights, indents: javascriptIndents, folds: javascriptFolds, symbols: javascriptSymbols },
+    queries: { highlights: javascriptHighlights, indents: javascriptIndents, folds: javascriptFolds, symbols: javascriptSymbols, textobjects: textobjects.ecma },
     ...EDITING,
   },
   {
@@ -62,6 +63,7 @@ export const LANGUAGES: readonly LanguageDefinition[] = [
       indents: ecma.indents + typescript.indents,
       folds: folds.ecma + folds.typescript,
       symbols: symbols.ecma + symbols.typescript,
+      textobjects: textobjects.ecma + textobjects.typescript,
     },
     ...EDITING,
   },
@@ -75,6 +77,7 @@ export const LANGUAGES: readonly LanguageDefinition[] = [
       indents: ecma.indents + typescript.indents + jsx.indents,
       folds: folds.ecma + folds.typescript + folds.jsx,
       symbols: symbols.ecma + symbols.typescript,
+      textobjects: textobjects.ecma + textobjects.typescript,
     },
     ...EDITING,
   },

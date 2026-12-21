@@ -96,7 +96,7 @@ in each `language-*` package, run by the same case runner as Rust. Go and
 Swift take a body's inner range from the statements inside the list node,
 which runs through the final newline.
 
-### 5. Queries: scripting languages
+### 5. Queries: scripting languages 🚧
 
 Deliverables: queries and cases for TypeScript/TSX (functions, classes,
 parameters), Python, Ruby, Lua and shell.

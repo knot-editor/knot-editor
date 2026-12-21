@@ -6,6 +6,7 @@ import * as bash from "./queries/bash.js";
 import * as folds from "./queries/folds.js";
 import * as indents from "./queries/indents.js";
 import * as symbols from "./queries/symbols.js";
+import * as textobjects from "./queries/textobjects.js";
 
 export const LANGUAGES: readonly LanguageDefinition[] = [
   {
@@ -31,7 +32,7 @@ export const LANGUAGES: readonly LanguageDefinition[] = [
       "APKBUILD",
     ],
     interpreters: ["sh", "bash", "zsh", "dash", "ksh"],
-    queries: { highlights: bash.highlights, indents: indents.bash, folds: folds.bash, symbols: symbols.bash },
+    queries: { highlights: bash.highlights, indents: indents.bash, folds: folds.bash, symbols: symbols.bash, textobjects: textobjects.bash },
     comments: { line: ["#"] },
     brackets: [
       { open: "{", close: "}" },

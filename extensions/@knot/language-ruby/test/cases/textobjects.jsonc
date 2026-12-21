@@ -1,0 +1,48 @@
+// Text object cases; see language-rust/test/cases/textobjects.jsonc for the format.
+{
+  "languages": ["ruby"],
+  "objects": [
+    {
+      "name": "a method nests in its class",
+      "object": "function",
+      "before": ["class A", "  def m(x)", "    g‸(x)", "  end", "end"],
+      "after": ["class A", "  «def m(x)", "    ‹g(x)›", "  end»", "end"]
+    },
+    {
+      "name": "a block is a function",
+      "object": "function",
+      "before": ["items.each do |i|", "  puts i‸", "end"],
+      "after": ["items.each «do |i|", "  ‹puts i›", "end»"]
+    },
+    {
+      "name": "a class's contents are its body",
+      "object": "class",
+      "before": ["class A", "  def m", "    x‸", "  end", "end"],
+      "after": ["«class A", "  ‹def m", "    x", "  end›", "end»"]
+    },
+    {
+      "name": "a module is a class",
+      "object": "class",
+      "before": ["module M", "  X = 1‸", "end"],
+      "after": ["«module M", "  ‹X = 1›", "end»"]
+    },
+    {
+      "name": "the first parameter takes the comma after it",
+      "object": "parameter",
+      "before": ["def m(a‸, b)", "end"],
+      "after": ["def m(«‹a›,» b)", "end"]
+    },
+    {
+      "name": "a later argument takes the comma before it",
+      "object": "parameter",
+      "before": ["f(1, ‸b)"],
+      "after": ["f(1«, ‹b›»)"]
+    },
+    {
+      "name": "a comment has no contents",
+      "object": "comment",
+      "before": ["# o‸ne", "x = 1"],
+      "after": ["«# one»", "x = 1"]
+    }
+  ]
+}

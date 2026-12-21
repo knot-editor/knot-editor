@@ -6,6 +6,7 @@ import * as folds from "./queries/folds.js";
 import * as indents from "./queries/indents.js";
 import * as ruby from "./queries/ruby.js";
 import * as symbols from "./queries/symbols.js";
+import * as textobjects from "./queries/textobjects.js";
 
 export const LANGUAGES: readonly LanguageDefinition[] = [
   {
@@ -15,7 +16,7 @@ export const LANGUAGES: readonly LanguageDefinition[] = [
     fileExtensions: ["rb", "gemspec", "rake"],
     fileNames: ["Gemfile", "Rakefile"],
     interpreters: ["ruby"],
-    queries: { highlights: ruby.highlights, indents: indents.ruby, folds: folds.ruby, symbols: symbols.ruby },
+    queries: { highlights: ruby.highlights, indents: indents.ruby, folds: folds.ruby, symbols: symbols.ruby, textobjects: textobjects.ruby },
     settings: { "editor.tabSize": 2 },
     comments: { line: ["#"] },
     brackets: [

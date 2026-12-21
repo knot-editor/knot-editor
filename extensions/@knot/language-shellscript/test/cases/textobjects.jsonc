@@ -1,0 +1,24 @@
+// Text object cases; see language-rust/test/cases/textobjects.jsonc for the format.
+{
+  "languages": ["shellscript"],
+  "objects": [
+    {
+      "name": "a function's contents are its body's commands",
+      "object": "function",
+      "before": ["f() {", "  echo a‸", "  echo b", "}"],
+      "after": ["«f() {", "  ‹echo a", "  echo b›", "}»"]
+    },
+    {
+      "name": "the function keyword form",
+      "object": "function",
+      "before": ["function f {", "  echo a‸", "}"],
+      "after": ["«function f {", "  ‹echo a›", "}»"]
+    },
+    {
+      "name": "a comment has no contents",
+      "object": "comment",
+      "before": ["# o‸ne", "echo a"],
+      "after": ["«# one»", "echo a"]
+    }
+  ]
+}
