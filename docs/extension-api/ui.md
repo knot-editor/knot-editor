@@ -475,7 +475,8 @@ action, query }` where `query` is the text the rows were filtered by, while Ente
 which a package may treat as "open elsewhere" and others ignore. With
 `acceptsQuery: true`, Cmd+Enter settles `{ kind: "query", query, toggled,
 highlighted }` instead, even on an empty query or a disabled row, with the
-highlighted row's ID or null. Bind a key to
+highlighted row's ID or null. Enter settles the same way when the query is not
+empty and no row matches it. Bind a key to
 `picker.run-action` with `{ action }` to choose an action on the highlighted row
 directly. An item with `disabled: true` is struck through and dimmed, and
 accepting it does nothing while its actions still work. Because an action closes the picker, ask for any further input after

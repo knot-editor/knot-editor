@@ -75,7 +75,7 @@ otherwise cancel. See [semantic UI](../architecture/semantic-ui.md) and the
 
 ### 4. Ad-hoc commands with history 🚧
 
-A typed line runs with Cmd+Enter (`acceptsQuery`), since Enter needs a matching row.
+A typed line runs with Enter when no row matches, or with Cmd+Enter (`acceptsQuery`) to run it exactly as typed.
 
 Deliverables: Run Task accepts a typed line; recent lines are listed per
 workspace root, most recent first and deduplicated; Rerun Last Task covers

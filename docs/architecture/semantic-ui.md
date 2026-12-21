@@ -622,7 +622,7 @@ Cmd+Enter (`picker.accept-alternate`) accepts the highlighted row of an
 extension picker as `{ kind: "selected", id, alternate: true }`; a picker with
 `acceptsQuery` settles it as `{ kind: "query", query, toggled, highlighted }`
 instead, even with no row to accept, so a search can open its results in a
-tab. A picker may
+tab; Enter does too when the query is not empty and no row matches. A picker may
 declare actions that its rows list by ID. Cmd+K, or → with the caret at the end
 of the query, replaces the rows with the highlighted row's actions under a fresh
 query, and Esc or ← on an empty query puts back the rows, query, and

@@ -1016,7 +1016,7 @@ await commands.register("transient.accepts-query", async () => {
     acceptsQuery: true,
     toggles: [{ id: "case", icon: "toggle.case" }],
     onQuery: (query) => {
-      if (query === "") return { rows: [], footer: "open a tab" };
+      if (query === "" || query === "zip") return { rows: [], footer: "open a tab" };
       if (query === "none") return [{ id: "message", label: "No matches", disabled: true }];
       return { rows: [{ id: "m1", label: `${query} 1` }, { id: "m2", label: `${query} 2` }], footer: "2 of 9" };
     },
@@ -1667,6 +1667,11 @@ fn the_alternate_key_settles_an_empty_query_with_no_row(cx: &mut TestAppContext)
 #[gpui::test]
 fn the_alternate_key_settles_on_a_disabled_row_without_naming_it(cx: &mut TestAppContext) {
     settles_with_the_query("n o n e secondary-enter", "none", cx);
+}
+
+#[gpui::test]
+fn enter_settles_the_query_when_no_row_matches(cx: &mut TestAppContext) {
+    settles_with_the_query("z i p enter", "zip", cx);
 }
 
 #[gpui::test]

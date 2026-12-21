@@ -3633,7 +3633,8 @@ declare module "knot" {
     readonly restoreQuery?: boolean;
     /** The alternate accept key (Cmd+Enter) settles with the query, as
      * `{ kind: "query" }`, even with no row to accept, such as a search that
-     * opens its results elsewhere. */
+     * opens its results elsewhere. Enter settles the same way when the query is
+     * not empty and no row matches it. */
     readonly acceptsQuery?: boolean;
     /** Where every row's `badge` shows: `"start"` (the default) before the
      * icon and label, or `"end"` after the description. */

@@ -1213,6 +1213,8 @@ impl Picker {
         }
         if let Some(entry) = self.selected_entry() {
             self.confirm_entry(entry, cx);
+        } else if self.accepts_query && self.in_actions.is_none() && !self.query(cx).is_empty() {
+            cx.emit(PickerEvent::QueryAccepted(self.ask(cx), None));
         }
     }
 
