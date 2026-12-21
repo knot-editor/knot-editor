@@ -99,7 +99,8 @@ Window admission and fatal diagnostics belong to
 
 A trusted local workspace root with a `.knot/init.js` loads it as a
 manifest-free lifecycle, one per distinct root however many windows hold it,
-once product startup has admitted every package
+once product startup has admitted every package and its watch of the root
+runs, so no edit goes unseen
 ([folder_configs.rs](../../src/app/extensions/host/folder_configs.rs), source
 capture in [folder_config.rs](../../src/app/folder_config.rs), root selection in
 `knot_model::folder_config`). It holds every entitlement, may import every

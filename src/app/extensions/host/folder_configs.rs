@@ -89,7 +89,6 @@ impl ProductExtensionHost {
                     },
                 );
                 self.watch_folder_config(&folder, root, cx);
-                self.load_folder_config(&folder, cx);
             }
         }
     }
@@ -101,7 +100,9 @@ impl ProductExtensionHost {
         }
     }
 
-    /// Load `folder`'s configuration again whenever one of its modules changes.
+    /// Load `folder`'s configuration once its watch runs, so no change goes
+    /// unseen, and again whenever one of its modules changes. A root that
+    /// cannot be watched loads at once.
     fn watch_folder_config(&mut self, folder: &str, root: ResourceUri, cx: &mut Context<Self>) {
         use futures::StreamExt as _;
 
@@ -125,20 +126,29 @@ impl ProductExtensionHost {
                 }
             }),
         );
-        let watch = match watch {
+        let mut watch = match watch {
             Ok(watch) => watch,
             Err(error) => {
                 tracing::warn!(
                     target: "knot::config",
                     "cannot watch the folder configuration of {root}: {error}"
                 );
+                self.load_folder_config(folder, cx);
                 return;
             }
         };
+        let live = watch.live();
         let folder = folder.to_owned();
         let task = cx.spawn({
             let folder = folder.clone();
             async move |this, cx| {
+                live.await;
+                if this
+                    .update(cx, |host, cx| host.load_folder_config(&folder, cx))
+                    .is_err()
+                {
+                    return;
+                }
                 while batches.next().await.is_some() {
                     if this
                         .update(cx, |host, cx| host.load_folder_config(&folder, cx))

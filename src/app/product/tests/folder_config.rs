@@ -7,7 +7,7 @@ use gpui::TestAppContext;
 use knot_model::workspace_trust::TrustDecision;
 
 use crate::app::resource::ResourceUri;
-use crate::test_support::{TestProduct, settle, wait_until, wait_until_eq};
+use crate::test_support::{TestProduct, settle, wait_until};
 
 /// A workspace root on disk whose `.knot/init.js` registers `command`.
 struct Root {
@@ -166,6 +166,22 @@ fn an_edit_restarts_the_config(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn a_config_loads_once_its_watch_runs(cx: &mut TestAppContext) {
+    let root = Root::new("folder.before");
+    let product = TestProduct::launch(&[], cx);
+    let held = product.hold_watch_starts(cx);
+    let window = product.active_window(cx);
+    window.set_roots(&[&root.uri()], cx);
+    settle(cx);
+
+    // The watch would miss this edit, so the load must read it afterwards.
+    root.write_init(&registering("folder.after"));
+    held.release();
+    wait_until(cx, |cx| has_command(&product, "folder.after", cx));
+    assert!(!has_command(&product, "folder.before", cx));
+}
+
+#[gpui::test]
 fn a_failing_config_stays_unloaded_until_edited(cx: &mut TestAppContext) {
     let root = Root::new("unused");
     root.write_init("throw new Error('broken on purpose');");
@@ -173,7 +189,8 @@ fn a_failing_config_stays_unloaded_until_edited(cx: &mut TestAppContext) {
     product.watch_files(cx);
     let window = product.active_window(cx);
     window.set_roots(&[&root.uri()], cx);
-    wait_until_eq(cx, states, BTreeMap::from([(root.key(), false)]));
+    wait_until(cx, |cx| !product.notice_messages(cx).is_empty());
+    assert_eq!(states(cx), BTreeMap::from([(root.key(), false)]));
     let notices = product.notice_messages(cx);
     assert_eq!(notices.len(), 1, "{notices:?}");
     assert!(

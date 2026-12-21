@@ -18,7 +18,8 @@ use super::window::TestWindow;
 use crate::app::extensions::storage::{ExtensionStorage, StorageOwner};
 use crate::app::filesystem::{
     FileSystemProvider, FileSystemProviderRegistry, LocalFileSystemProvider, ProviderFuture,
-    ResourceEntry, ResourceFile, ResourceStat, ResourceVersion,
+    ResourceEntry, ResourceError, ResourceFile, ResourceStat, ResourceVersion, WatchEvent,
+    WatchGuard, WatchSink,
 };
 use crate::app::product::{
     ApplicationDocuments, ApplicationFileSystems, ApplicationLaunchGate, ApplicationOpenDialog,
@@ -56,6 +57,19 @@ impl HeldReads {
     /// Let the held read, and every later one, through.
     pub fn release(self) {
         self.0.send(()).unwrap();
+    }
+}
+
+/// Local watches held before they start until [`HeldWatches::release`].
+pub struct HeldWatches(Arc<Mutex<Option<Vec<WatchSink>>>>);
+
+impl HeldWatches {
+    /// Start the held watches, and every later one at once.
+    pub fn release(self) {
+        let held = self.0.lock().unwrap().take();
+        for sink in held.into_iter().flatten() {
+            sink(WatchEvent::Started);
+        }
     }
 }
 
@@ -225,6 +239,25 @@ impl TestProduct {
         cx.set_global(ApplicationOpenDialog(Arc::new(ChosenPath(
             path.to_path_buf(),
         ))));
+    }
+
+    /// Hold new local file watches before they start, as platform watches
+    /// that take time to run, until the returned handle releases them. The
+    /// watches report no changes.
+    pub fn hold_watch_starts(&self, cx: &mut TestAppContext) -> HeldWatches {
+        let held = Arc::new(Mutex::new(Some(Vec::new())));
+        let mut providers = FileSystemProviderRegistry::default();
+        providers
+            .register(
+                "file",
+                Arc::new(HeldWatchProvider {
+                    inner: LocalFileSystemProvider::unrestricted_with_scratch_trash(),
+                    held: held.clone(),
+                }),
+            )
+            .unwrap();
+        cx.set_global(ApplicationFileSystems(Arc::new(providers)));
+        HeldWatches(held)
     }
 
     /// Hold the next local file read until the returned handle releases it.
@@ -529,6 +562,74 @@ impl FileSystemProvider for HeldReadProvider {
 
     fn delete(&self, uri: ResourceUri, permanent: bool) -> ProviderFuture<'_, ()> {
         self.inner.delete(uri, permanent)
+    }
+}
+
+/// Local files whose watches start once [`HeldWatches`] releases them.
+struct HeldWatchProvider {
+    inner: LocalFileSystemProvider,
+    held: Arc<Mutex<Option<Vec<WatchSink>>>>,
+}
+
+impl FileSystemProvider for HeldWatchProvider {
+    fn normalize(&self, uri: ResourceUri) -> ProviderFuture<'_, ResourceUri> {
+        self.inner.normalize(uri)
+    }
+
+    fn enumerate(&self, uri: ResourceUri) -> ProviderFuture<'_, Vec<ResourceEntry>> {
+        self.inner.enumerate(uri)
+    }
+
+    fn read(&self, uri: ResourceUri) -> ProviderFuture<'_, ResourceFile> {
+        self.inner.read(uri)
+    }
+
+    fn create(&self, uri: ResourceUri, bytes: Vec<u8>) -> ProviderFuture<'_, ResourceVersion> {
+        self.inner.create(uri, bytes)
+    }
+
+    fn replace(
+        &self,
+        uri: ResourceUri,
+        expected: ResourceVersion,
+        bytes: Vec<u8>,
+    ) -> ProviderFuture<'_, ResourceVersion> {
+        self.inner.replace(uri, expected, bytes)
+    }
+
+    fn stat(&self, uri: ResourceUri) -> ProviderFuture<'_, ResourceStat> {
+        self.inner.stat(uri)
+    }
+
+    fn create_directory(&self, uri: ResourceUri) -> ProviderFuture<'_, ()> {
+        self.inner.create_directory(uri)
+    }
+
+    fn rename(&self, from: ResourceUri, to: ResourceUri) -> ProviderFuture<'_, ()> {
+        self.inner.rename(from, to)
+    }
+
+    fn copy(&self, from: ResourceUri, to: ResourceUri) -> ProviderFuture<'_, ()> {
+        self.inner.copy(from, to)
+    }
+
+    fn delete(&self, uri: ResourceUri, permanent: bool) -> ProviderFuture<'_, ()> {
+        self.inner.delete(uri, permanent)
+    }
+
+    fn watch(
+        &self,
+        uri: ResourceUri,
+        recursive: bool,
+        sink: WatchSink,
+    ) -> Result<WatchGuard, ResourceError> {
+        // The inner watch reports nothing but its start.
+        let guard = self.inner.watch(uri, recursive, Arc::new(|_| {}))?;
+        match self.held.lock().unwrap().as_mut() {
+            Some(held) => held.push(sink),
+            None => sink(WatchEvent::Started),
+        }
+        Ok(guard)
     }
 }
 
