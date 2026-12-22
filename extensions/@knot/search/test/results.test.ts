@@ -38,9 +38,9 @@ function covered(rendered: ReturnType<typeof render>) {
   ]);
 }
 
-test("a header per file, its lines numbered and aligned, and a blank line between files", () => {
+test("a header per file, its lines numbered and aligned within it, and a blank line between files", () => {
   const rendered = render(result, false);
-  assert.equal(rendered.text, "src/main.rs\n   1: fn main() {\n  12: let é = main;\n\nREADME.md\n   3: main main\n");
+  assert.equal(rendered.text, "src/main.rs\n   1: fn main() {\n  12: let é = main;\n\nREADME.md\n  3: main main\n");
   assert.deepEqual(covered(rendered), [
     ["src/main.rs", "bold"],
     ["   1:", "text"],
@@ -48,7 +48,7 @@ test("a header per file, its lines numbered and aligned, and a blank line betwee
     ["  12:", "text"],
     ["main", "background"],
     ["README.md", "bold"],
-    ["   3:", "text"],
+    ["  3:", "text"],
     ["main", "background"],
     ["main", "background"],
   ]);

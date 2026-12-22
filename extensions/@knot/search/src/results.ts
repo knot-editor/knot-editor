@@ -55,9 +55,6 @@ export function openCommand(match: ResultMatch): ContributionCommand {
 /** The results text of a search. With several roots a file's header starts
  * with its root's name. */
 export function render(result: TextSearchResult, severalRoots: boolean): RenderedResults {
-  const width = String(
-    Math.max(0, ...result.files.flatMap((file) => file.lines.map((line) => line.line + 1))),
-  ).length;
   const lines: string[] = [];
   const actions: (ContributionCommand | null)[] = [];
   const contributions: EditorContribution[] = [];
@@ -79,6 +76,8 @@ export function render(result: TextSearchResult, severalRoots: boolean): Rendere
       decoration: { color: file.document === null ? FILE_NAME_COLOR : UNTITLED_COLOR, style: "text", fontWeight: 700 },
     });
     add(header, first === undefined ? null : openCommand(matchOf(sourceOf(file), first)));
+    // Aligned within the file, so a later file never shifts the lines before it.
+    const width = String((file.lines.at(-1)?.line ?? 0) + 1).length;
     for (const line of file.lines) {
       const number = String(line.line + 1).padStart(width + 2);
       const prefix = `${number}: `;
