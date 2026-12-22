@@ -2113,15 +2113,16 @@ fn a_terminal_notification_becomes_a_notice_that_shows_the_terminal(cx: &mut Tes
     // title of its own it carries the tab's label.
     // Each terminal parses on its own thread, so the second waits for the
     // first notice to fix their order.
+    // cmd.exe titles itself at any time after starting, so fix the label.
+    cx.update(|cx| KnotWindow::set_terminal_name(first, "server".to_owned(), cx));
     write(second, b"\x1b]777;notify;Build;all green\x07", cx);
     notices(1, cx);
     write(first, b"\x1b]9;done\x07", cx);
     let notices = notices(2, cx);
     let window_id = super::super::window_id(window.entity_id());
-    let label = cx.read(|cx| KnotWindow::terminal_session_label(first, cx).unwrap());
     assert_eq!(notices[0].title.as_deref(), Some("Build"));
     assert_eq!(notices[0].message, "all green");
-    assert_eq!(notices[1].title.as_deref(), Some(label.as_str()));
+    assert_eq!(notices[1].title.as_deref(), Some("server"));
     assert_eq!(notices[1].message, "done");
     for notice in &notices {
         assert_eq!(notice.severity, Severity::Info);
