@@ -886,7 +886,7 @@ impl Editor {
             commands::COMPLETION_ACCEPT_REPLACE_COMMAND => {
                 self.accept_selected_completion(true, cx)
             }
-            commands::COMPLETION_DISMISS_COMMAND => self.state.dismiss_completion(),
+            commands::COMPLETION_DISMISS_COMMAND => self.state.reject_completion(),
             _ => return false,
         }
         self.sync_completion_tasks(cx);

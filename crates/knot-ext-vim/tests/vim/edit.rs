@@ -295,7 +295,13 @@ fn an_uppercase_mark_in_an_untitled_document_says_it_needs_a_file(cx: &mut TestA
 /// Escape with the completion list open closes it and leaves insert mode.
 #[gpui::test]
 fn escape_with_completions_open_leaves_insert(cx: &mut TestAppContext) {
-    let fixture = fixture(true, cx);
+    const PROVIDER: &str = r#"
+import { completionContract } from "knot";
+await completionContract.serve({
+  provideCompletions: () => ({ items: [{ label: "food", insertText: "food" }] }),
+});
+"#;
+    let fixture = fixture_with(packages(true), Some(PROVIDER), cx);
     wait_until(cx, |cx| {
         fixture.editor.active_contexts(cx) == ["vim.normal"]
     });

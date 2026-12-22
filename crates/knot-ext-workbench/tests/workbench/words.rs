@@ -30,14 +30,14 @@ fn packages() -> &'static [knot_bundled::BundledSource] {
 #[gpui::test]
 fn typing_offers_the_words_of_open_documents_of_the_same_language(cx: &mut TestAppContext) {
     let product = TestProduct::start(packages(), cx);
-    let _same = product.editor("alphabet altitude\n", Some("rust"), (0, 0), cx);
+    let _same = product.editor("alphabet\n", Some("rust"), (0, 0), cx);
     let _other = product.editor("alpacas\n", Some("python"), (0, 0), cx);
     let editor = product.windowed_editor("alpha\n", cx);
     editor.set_language("rust", cx);
     editor.select(6, 6, cx);
     editor.settle(cx);
 
-    editor.type_input("al", cx);
+    editor.type_input("alp", cx);
     knot::test_support::advance(cx, Duration::from_millis(30));
     wait_until(cx, |cx| {
         editor
@@ -54,10 +54,6 @@ fn typing_offers_the_words_of_open_documents_of_the_same_language(cx: &mut TestA
     rows.sort();
     assert_eq!(
         rows,
-        [
-            ("alpha".to_owned(), false),
-            ("alphabet".to_owned(), true),
-            ("altitude".to_owned(), true),
-        ]
+        [("alpha".to_owned(), false), ("alphabet".to_owned(), true),]
     );
 }

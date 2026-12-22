@@ -334,3 +334,23 @@ fn a_trigger_character_opens_at_once_for_the_providers_that_declared_it() {
     assert_eq!(requests[0].1.trigger, CompletionTrigger::Character('.'));
     assert_eq!(requests[0].1.prefix, "");
 }
+
+#[test]
+fn a_dismissed_word_opens_no_other_completion() {
+    let mut f = Fixture::new("fo");
+    f.complete((0, 2), &["food"]);
+    f.editor.reject_completion();
+    f.type_text("o");
+    assert!(!f.editor.completion_is_due(&f.buffer));
+    f.type_text(" f");
+    assert!(f.editor.completion_is_due(&f.buffer));
+}
+
+#[test]
+fn a_completion_with_nothing_to_show_yet_has_no_list() {
+    let mut f = Fixture::new("fo");
+    f.place((0, 2), (0, 2));
+    f.open();
+    assert_eq!(f.listed(), None);
+    assert!(f.editor.key_contexts().is_empty());
+}

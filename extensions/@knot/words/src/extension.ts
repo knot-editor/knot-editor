@@ -4,7 +4,7 @@
 import { completionContract, documents, settings } from "knot";
 import type { CompletionItem, CompletionRequest, CompletionResult, DocumentInfo } from "knot";
 import { WordIndex } from "./index.js";
-import { ENABLED, SCOPE, defineSettings } from "./settings.js";
+import { AUTO, ENABLED, MIN_LENGTH, SCOPE, defineSettings } from "./settings.js";
 
 /** Most candidates one answer carries; the editor filters them as the user types. */
 const LIMIT = 500;
@@ -32,8 +32,19 @@ export async function start() {
     });
   });
 
+  /** Whether typing alone is reason enough to offer words here. */
+  async function offeredWhileTyping(request: CompletionRequest): Promise<boolean> {
+    const language = request.languageId;
+    if (language === null || !(await settings.get(AUTO, { language }))) return false;
+    return [...request.prefix].length >= (await settings.get(MIN_LENGTH))!;
+  }
+
   async function provideCompletions(request: CompletionRequest): Promise<CompletionResult> {
     if (!(await settings.get(ENABLED))) return { items: [] };
+    // Incomplete, so a longer prefix asks again.
+    if (request.trigger.kind === "typed" && !(await offeredWhileTyping(request))) {
+      return { items: [], incomplete: true };
+    }
     const current = open.get(request.document);
     if (current === undefined) return { items: [] };
     const scope = await settings.get(SCOPE);

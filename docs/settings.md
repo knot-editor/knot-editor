@@ -176,6 +176,8 @@ and `icons.pack` when the user runs Select Icon Pack.
 | `selectionHighlight.enabled` | boolean | `true` | Global | `@knot/word-highlight` | Highlight the other occurrences of the selected text. |
 | `wordHighlight.delay` | integer | `250` | Global | `@knot/word-highlight` | Milliseconds the cursor rests before the highlights update. |
 | `words.enabled` | boolean | `true` | Global | `@knot/words` | Offer the words of open documents as completions. |
+| `words.auto` | boolean | `true` (`false` for `markdown`) | Language | `@knot/words` | Offer words while typing, except in plain text; Show Completions always does. |
+| `words.minLength` | integer | `3` | Global | `@knot/words` | Characters of a word to type before typing offers words. |
 | `words.scope` | string: `current`, `language`, `all` | `"language"` | Global | `@knot/words` | Which open documents word completion reads: the current one, the open ones of its language too, or every open one. |
 | `explorer.autoReveal` | boolean | `true` | Global | `@knot/explorer` | Select the active file in the explorer whenever it changes. |
 | `explorer.showIgnored` | boolean | `true` | Global | `@knot/explorer` | Show files and folders that ignore rules match, dimmed; off hides them. |

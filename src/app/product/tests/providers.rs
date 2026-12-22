@@ -395,7 +395,11 @@ fn typing_a_word_opens_the_list_after_the_delay_and_more_typing_restarts_it(
         serde_json::json!(100),
         cx,
     );
+    // The dismissed word opens nothing more; the next one does.
     type_text(&window, "c", cx);
+    wait(150, cx);
+    assert!(!open(cx));
+    type_text(&window, " c", cx);
     wait(50, cx);
     assert!(!open(cx));
     wait(60, cx);

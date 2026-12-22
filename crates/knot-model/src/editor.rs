@@ -380,6 +380,9 @@ pub struct EditorState {
     completion: Option<CompletionController>,
     completion_surface: Option<CompletionSurface>,
     next_completion_generation: u64,
+    /// The start of the word whose completion the user dismissed, while the
+    /// caret stays in it.
+    dismissed_word: Option<usize>,
     /// A line Enter left for the indent query to indent, once the tree
     /// covers the edit.
     pending_indent: Option<indentation::PendingIndent>,
@@ -464,6 +467,7 @@ impl EditorState {
             completion: None,
             completion_surface: None,
             next_completion_generation: 1,
+            dismissed_word: None,
             pending_indent: None,
             auto_closed: Vec::new(),
             expansions: None,
@@ -680,9 +684,13 @@ impl EditorState {
         &self.virtual_texts[start..end]
     }
 
-    /// The completion list, while a completion is open.
+    /// The completion list, while a completion is open and has an item or a
+    /// failure to show.
     pub fn completion_surface(&self) -> Option<&CompletionSurface> {
-        self.completion_surface.as_ref()
+        self.completion_surface.as_ref().filter(|surface| {
+            let snapshot = surface.snapshot();
+            !snapshot.items.is_empty() || !snapshot.failures.is_empty()
+        })
     }
 
     /// The generation of the open completion.
@@ -781,7 +789,7 @@ impl EditorState {
             .chain(self.popovers.contexts())
             .chain(self.zones.contexts())
             .chain(
-                self.completion_surface
+                self.completion_surface()
                     .is_some()
                     .then_some(COMPLETION_KEY_CONTEXT),
             )

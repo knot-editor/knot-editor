@@ -89,6 +89,21 @@ test("edits update the index line by line, including inserted and removed lines"
   assert.deepEqual(labels(await ask(a, "t")).sort(), ["tall", "three", "tötal"]);
 });
 
+test("typing offers words only in a language, after words.minLength characters", async () => {
+  const a = host.addDocument({ text: "alpha\n" });
+  await start();
+  const client = await host.contractClient("knot:completion");
+  await settle();
+  const typed = async (prefix: string, languageId: string | null) =>
+    labels(await client.provideCompletions({
+      document: a, revision: 0, cursorByteOffset: 6, prefix, languageId, trigger: { kind: "typed" },
+    }));
+  assert.deepEqual(await typed("al", "rust"), []);
+  assert.deepEqual(await typed("alp", "rust"), ["alpha"]);
+  assert.deepEqual(await typed("alp", null), []);
+  assert.deepEqual(await typed("alp", "markdown"), []);
+});
+
 test("words.enabled turns it off and it answers nothing", async () => {
   const a = host.addDocument({ text: "alpha\n" });
   await start();

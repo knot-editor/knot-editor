@@ -80,7 +80,8 @@ impl EditorState {
     }
 
     /// Whether typing a word may open a completion now: the caret ends a
-    /// word, nothing is selected, and no completion is open.
+    /// word the user has not dismissed a completion in, nothing is selected,
+    /// and no completion is open.
     pub fn completion_is_due(&self, model: &BufferModel) -> bool {
         if self.has_selection
             || self.marked_range_utf16.is_some()
@@ -90,7 +91,8 @@ impl EditorState {
             return false;
         }
         let caret = to_flat_byte(model, self.cursor_line, self.cursor_col);
-        !completion_word(model, caret).0.is_empty()
+        let prefix = completion_word(model, caret).0;
+        !prefix.is_empty() && self.dismissed_word != Some(prefix.start)
     }
 
     /// Open a completion at the caret over the word before it, asking
@@ -143,6 +145,13 @@ impl EditorState {
     /// moved it or edited at it: refilter for the new prefix while the caret
     /// stays in the word the completion opened on, or close it.
     pub(crate) fn follow_completion(&mut self, model: &BufferModel) {
+        if let Some(start) = self.dismissed_word {
+            let caret = to_flat_byte(model, self.cursor_line, self.cursor_col);
+            let (prefix, _) = completion_word(model, caret);
+            if prefix.is_empty() || prefix.start != start {
+                self.dismissed_word = None;
+            }
+        }
         let Some(controller) = self.completion.as_mut() else {
             return;
         };
@@ -196,6 +205,16 @@ impl EditorState {
         {
             self.sync_completion_surface();
         }
+    }
+
+    /// Close the completion at the user's request: typing on in the same word
+    /// opens no other.
+    pub fn reject_completion(&mut self) {
+        self.dismissed_word = self
+            .completion
+            .as_ref()
+            .map(|controller| controller.prefix_range().start);
+        self.dismiss_completion();
     }
 
     pub fn dismiss_completion(&mut self) {

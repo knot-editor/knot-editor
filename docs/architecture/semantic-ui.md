@@ -225,6 +225,8 @@ each answer is logged at debug level under `knot::completion`. The session
 closes when the caret leaves the word, a selection appears, the buffer changes
 from elsewhere, or nothing is left to show. An item whose insertion text equals
 the prefix is hidden, so Enter after typing a whole word inserts a newline.
+The list and its key context appear only once there is an item or a failure to
+show. After the user dismisses it, typing on in that word opens no other.
 
 The controller merges partial results deterministically
 and assigns stable semantic item identities. The native list surface presents
@@ -236,7 +238,9 @@ the selected identity through the controller and replaces the prefix (Enter)
 or the prefix and the suffix (Tab) as one undo step. The bundled
 `@knot/words` package is one such provider: it keeps a word index per open
 document, updated line by line from buffer changes, and offers the words of
-the current document and of the open documents its `words.scope` allows.
+the current document and of the open documents its `words.scope` allows. To a
+typed trigger it answers only past `words.minLength`, where `words.auto` holds,
+and never in plain text.
 
 - Completion composition is feature-specific and independent of arrival timing.
   Filtering, ranking, and deduplication rules live in the
