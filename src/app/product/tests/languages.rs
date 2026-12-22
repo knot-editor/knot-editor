@@ -125,7 +125,7 @@ fn language(model: &Entity<Buffer>, cx: &TestAppContext) -> (Option<String>, boo
 }
 
 fn reported(model: &Entity<Buffer>, cx: &TestAppContext) -> String {
-    cx.read(|cx| crate::app::languages::effective_language(model.read(cx), cx))
+    cx.read(|cx| crate::app::languages::effective_language(model.read(cx)))
 }
 
 fn active_model(window: &Entity<KnotWindow>, cx: &TestAppContext) -> Entity<Buffer> {

@@ -20,16 +20,15 @@ impl KnotWindow {
         let Some(TabSurfaceId::Document(document)) = target.surface() else {
             return Err(CommandOutcome::Unavailable);
         };
-        let model = Self::documents(cx)
+        let (model, uri) = Self::documents(cx)
             .read(cx)
             .get(document)
-            .ok_or(CommandOutcome::InvalidTarget)?
-            .model()
-            .clone();
+            .map(|document| (document.model().clone(), document.resource_uri().cloned()))
+            .ok_or(CommandOutcome::InvalidTarget)?;
         let current = model
             .read(cx)
             .language_is_explicit()
-            .then(|| crate::app::languages::effective_language(model.read(cx), cx));
+            .then(|| crate::app::languages::effective_language(model.read(cx)));
         let mut choices = vec![None];
         let mut items = vec![PickerItem {
             tabs: Vec::new(),
@@ -53,7 +52,7 @@ impl KnotWindow {
                 .into(),
             ),
         }];
-        for language in crate::app::languages::list(cx) {
+        for language in crate::app::languages::list_for(uri.as_ref(), cx) {
             let description = if current.as_deref() == Some(&language.id) {
                 format!("{} (current)", language.id)
             } else {

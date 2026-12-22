@@ -76,11 +76,11 @@ fn document_scope(identity: uuid::Uuid, cx: &App) -> Option<SettingsScope> {
     Some(SettingsScope {
         language: Some(super::languages::effective_language(
             document.model().read(cx),
-            cx,
         )),
         view: None,
         document: Some(identity.to_string()),
         path: settings::document_path(identity, cx),
+        resource: document.resource_uri().cloned(),
     })
 }
 

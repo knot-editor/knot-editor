@@ -1202,12 +1202,15 @@ pub(crate) fn clean_up_model_for_save(model: &Entity<Buffer>, cx: &mut App) {
 /// The settings scope of an editor of view `kind` over `model`.
 fn settings_scope(kind: &str, model: &BufferModel, cx: &App) -> SettingsScope {
     SettingsScope {
-        language: Some(crate::app::languages::effective_language(model, cx)),
+        language: Some(crate::app::languages::effective_language(model)),
         view: Some(kind.to_string()),
         document: model.document().map(|document| document.to_string()),
         path: model
             .document()
             .and_then(|document| settings::document_path(document, cx)),
+        resource: model
+            .document()
+            .and_then(|document| settings::document_resource(document, cx)),
     }
 }
 

@@ -22,6 +22,18 @@ pub(crate) struct ApplicationOwnerScope(pub(crate) knot_model::folder_config::Ow
 impl gpui::Global for ApplicationOwnerScope {}
 
 /// The application's owner scope.
+pub(crate) fn update_owner_scope(
+    cx: &mut gpui::App,
+    update: impl FnOnce(&mut knot_model::folder_config::OwnerScope),
+) {
+    let owners = cx.default_global::<ApplicationOwnerScope>();
+    update(&mut owners.0);
+    let owners = owners.0.clone();
+    cx.default_global::<super::settings::ApplicationSettings>()
+        .0
+        .set_owner_scope(owners);
+}
+
 pub(crate) fn owner_scope(cx: &gpui::App) -> knot_model::folder_config::OwnerScope {
     cx.try_global::<ApplicationOwnerScope>()
         .map(|scope| scope.0.clone())

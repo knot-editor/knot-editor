@@ -10,6 +10,7 @@ fn scope(language: Option<&str>, view: Option<&str>) -> SettingsScope {
         view: view.map(Into::into),
         document: None,
         path: None,
+        resource: None,
     }
 }
 
@@ -415,6 +416,7 @@ fn document_values_list_only_entries_scoped_exactly_to_the_document() {
                 language: Some("rust".into()),
                 view: None,
                 path: None,
+                resource: None,
             },
         )
         .unwrap();
@@ -591,6 +593,7 @@ fn a_language_default_ranks_between_user_language_and_global_values() {
         view: Some("editor".into()),
         document: Some("doc".into()),
         path: None,
+        resource: None,
     };
     add_default(&mut store, 2, 1, 20);
     assert_eq!(store.get(KEY, &make()), Some(&json!(20)));

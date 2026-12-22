@@ -294,7 +294,7 @@ fn associations_redetect_open_documents(cx: &mut TestAppContext) {
     let cobol = cx.update(|cx| super::associate(owner(2), association("cobol", &["rs"], &[]), cx));
     assert_eq!(state(&main, cx), (Some("cobol".into()), false, false));
     assert_eq!(
-        cx.read(|cx| super::effective_language(main.read(cx), cx)),
+        cx.read(|cx| super::effective_language(main.read(cx))),
         "plaintext"
     );
 
@@ -328,7 +328,7 @@ fn language_settings_default_for_their_documents_until_removed(cx: &mut TestAppC
     let insert_spaces = |model: &Entity<Buffer>, cx: &mut TestAppContext| {
         cx.update(|cx| {
             let scope = crate::app::settings::SettingsScope {
-                language: Some(effective_language(model.read(cx), cx)),
+                language: Some(effective_language(model.read(cx))),
                 ..Default::default()
             };
             crate::app::settings::editor_insert_spaces(&scope, cx)

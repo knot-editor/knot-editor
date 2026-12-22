@@ -7721,6 +7721,7 @@ fn settings_scope(
         view: reader.optional_text(index + 1, "scope view must be text")?,
         document: reader.optional_text(index + 2, "scope document must be text")?,
         path: reader.optional_text(index + 3, "scope path must be text")?,
+        resource: None,
     })
 }
 
@@ -7840,9 +7841,19 @@ async fn get_setting(
     arguments: SettingLookup,
 ) -> Result<SettingValue, AccessError> {
     context.foreground(|_, cx| {
+        let mut scope = arguments.scope;
+        scope.resource = scope
+            .document
+            .as_deref()
+            .and_then(|document| document.parse().ok())
+            .and_then(|document| crate::app::settings::document_resource(document, cx))
+            .or_else(|| {
+                let url = url::Url::from_file_path(scope.path.as_deref()?).ok()?;
+                crate::app::resource::ResourceUri::parse(url.as_str()).ok()
+            });
         SettingValue(
             cx.try_global::<ApplicationSettings>()
-                .and_then(|settings| settings.0.get(&arguments.key, &arguments.scope))
+                .and_then(|settings| settings.0.get(&arguments.key, &scope))
                 .cloned(),
         )
     })

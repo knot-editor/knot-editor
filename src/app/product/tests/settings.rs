@@ -121,11 +121,8 @@ fn config_and_packages_share_settings_across_phases_and_restart(cx: &mut TestApp
     // post-init's Rust value for a Rust buffer.
     let tab_sizes = |cx: &mut TestAppContext| {
         cx.update(|cx| {
-            let rust = cx.new(|_| {
-                let mut model = BufferModel::from_text("\tx");
-                model.set_language(Some("rust".into()), true);
-                Buffer::new(model)
-            });
+            let rust = cx.new(|_| Buffer::new(BufferModel::from_text("\tx")));
+            crate::app::languages::set_language(&rust, "rust".into(), cx);
             let plain = cx.new(|_| Buffer::new(BufferModel::from_text("\tx")));
             [rust, plain].map(|model| {
                 let editor = cx.new(|cx| EditorView::new(model.clone(), cx));
@@ -165,11 +162,8 @@ fn config_and_packages_share_settings_across_phases_and_restart(cx: &mut TestApp
         })
         .unwrap()
     };
-    let rust = cx.new(|_| {
-        let mut model = BufferModel::from_text("");
-        model.set_language(Some("rust".into()), true);
-        Buffer::new(model)
-    });
+    let rust = cx.new(|_| Buffer::new(BufferModel::from_text("")));
+    cx.update(|cx| crate::app::languages::set_language(&rust, "rust".into(), cx));
     assert_eq!(painted_tab(rust, cx), 8);
     assert_eq!(
         painted_tab(cx.new(|_| Buffer::new(BufferModel::from_text(""))), cx),
@@ -277,7 +271,7 @@ fn personal_config_associates_an_extension_and_open_documents_redetect(cx: &mut 
             .clone()
     });
     let language = |cx: &mut TestAppContext| {
-        cx.read(|cx| crate::app::languages::effective_language(opened.read(cx), cx))
+        cx.read(|cx| crate::app::languages::effective_language(opened.read(cx)))
     };
     assert_eq!(language(cx), "rust");
 

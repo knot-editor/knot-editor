@@ -413,7 +413,9 @@ await commands.register("folder.ready", () => {{}});
                 .model()
                 .clone();
             model.update(cx, |model, _| model.reset_to_text(""));
-            crate::app::languages::set_document_language(&model, None, Some("rust".into()), cx);
+            let uri = ResourceUri::parse(&uri(path)).unwrap();
+            let rust = Some("rust".into());
+            crate::app::languages::set_document_language(&model, Some(&uri), rust, cx);
             cx.write_to_clipboard(gpui::ClipboardItem::new_string("url".into()));
         });
         settle(cx);
@@ -422,5 +424,61 @@ await commands.register("folder.ready", () => {{}});
         wait_until(cx, |cx| {
             window.document_texts(cx).contains(&expected.to_owned())
         });
+    }
+}
+
+/// A folder config's languages, associations and language defaults reach only
+/// documents under its root.
+#[gpui::test]
+fn a_configs_languages_apply_only_under_its_root(cx: &mut TestAppContext) {
+    let root = Root::new("unused");
+    root.write_init(
+        r#"import { commands, languages } from "knot";
+await languages.register({
+  id: "folder-rust",
+  name: "Folder Rust",
+  grammar: "rust",
+  queries: { highlights: "(string_literal) @string" },
+  settings: { "editor.tabSize": 7 },
+});
+await languages.associate("folder-rust", { fileExtensions: ["folder"] });
+await commands.register("folder.ready", () => {});
+"#,
+    );
+    let other = tempfile::tempdir().unwrap();
+    let inside = root.path.join("a.folder");
+    let outside = std::fs::canonicalize(other.path())
+        .unwrap()
+        .join("a.folder");
+    std::fs::write(&inside, "x").unwrap();
+    std::fs::write(&outside, "x").unwrap();
+    let product = TestProduct::launch_windowed(&[], cx);
+    let window = product.active_window(cx);
+    window.set_roots(&[&root.uri()], cx);
+    wait_until(cx, |cx| has_command(&product, "folder.ready", cx));
+
+    for (path, language, tab_size) in [(&inside, "folder-rust", 7), (&outside, "plaintext", 4)] {
+        window.open_path(path, cx);
+        let found = cx.read(|cx| {
+            let documents = cx.global::<crate::app::documents::ApplicationDocuments>();
+            let document = documents
+                .0
+                .read(cx)
+                .documents()
+                .find(|document| {
+                    document
+                        .resource_uri()
+                        .is_some_and(|found| found.to_string() == uri(path))
+                })
+                .unwrap();
+            let language = crate::app::languages::effective_language(document.model().read(cx));
+            let scope = crate::app::settings::SettingsScope {
+                language: Some(language.clone()),
+                resource: document.resource_uri().cloned(),
+                ..Default::default()
+            };
+            (language, crate::app::settings::editor_tab_size(&scope, cx))
+        });
+        assert_eq!(found, (language.to_owned(), tab_size), "{}", path.display());
     }
 }

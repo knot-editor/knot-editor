@@ -214,8 +214,7 @@ impl KnotWindow {
             return true;
         }
         let (view, contexts) = editor.read(cx).key_scope(cx);
-        let language =
-            crate::app::languages::effective_language(editor.read(cx).model().read(cx), cx);
+        let language = crate::app::languages::effective_language(editor.read(cx).model().read(cx));
         let model = editor.read(cx).model().clone();
         let documents = cx
             .global::<crate::app::documents::ApplicationDocuments>()

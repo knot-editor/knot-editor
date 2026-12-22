@@ -100,8 +100,7 @@ fn save_writes_the_cleaned_text_and_undo_restores_it_as_unsaved(cx: &mut TestApp
 #[gpui::test]
 fn a_language_or_document_setting_can_opt_out(cx: &mut TestAppContext) {
     let saved = saved_document(cx, BufferModel::from_text(DIRTY));
-    let language =
-        cx.read(|cx| crate::app::languages::effective_language(saved.model.read(cx), cx));
+    let language = cx.read(|cx| crate::app::languages::effective_language(saved.model.read(cx)));
     let scope = SettingsScope {
         language: Some(language),
         ..Default::default()

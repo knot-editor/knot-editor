@@ -1806,7 +1806,7 @@ impl KnotWindow {
                 .copied(),
             language: editor
                 .as_ref()
-                .map(|(_, model)| super::languages::effective_language(model, cx)),
+                .map(|(_, model)| super::languages::effective_language(model)),
             read_only: editor.as_ref().map(|(_, model)| !model.is_editable()),
         }
     }

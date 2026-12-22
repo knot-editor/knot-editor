@@ -38,8 +38,9 @@ use super::{
 pub(crate) struct ApplicationLanguages {
     registry: LanguageRegistry,
     /// Every live buffer whose language has been resolved, so a registration
-    /// change can reattach its syntax.
-    models: HashMap<EntityId, WeakEntity<Buffer>>,
+    /// change can reattach its syntax, with the resource that decides which
+    /// registrations reach it.
+    models: HashMap<EntityId, (WeakEntity<Buffer>, Option<ResourceUri>)>,
 }
 
 impl Global for ApplicationLanguages {}
@@ -131,22 +132,24 @@ fn remove_defaults(cx: &mut App, remove: impl FnOnce(&mut SettingsStore) -> Vec<
     }
 }
 
-/// The language a buffer reports: its ID while registered, else plain text.
-pub(crate) fn effective_language(model: &BufferModel, cx: &App) -> String {
+/// The language a buffer reports: the one it parses, else plain text.
+pub(crate) fn effective_language(model: &BufferModel) -> String {
     model
-        .language()
-        .filter(|id| {
-            cx.try_global::<ApplicationLanguages>()
-                .is_some_and(|languages| languages.registry.resolve(id).is_some())
-        })
-        .unwrap_or(PLAIN_TEXT)
+        .syntax_language()
+        .map_or(PLAIN_TEXT, |language| language.id())
         .to_owned()
 }
 
 /// The language a file called `file_name` is detected as, ignoring its text.
+/// The name alone does not say where the file is, so folder configurations
+/// have no say.
 pub(crate) fn detect_file_name(file_name: &str, cx: &App) -> Option<String> {
+    let owners = super::folder_config::owner_scope(cx);
     cx.try_global::<ApplicationLanguages>()
-        .and_then(|languages| languages.registry.detect(Some(file_name), ""))
+        .and_then(|languages| {
+            let languages = languages.registry.scoped(&owners, None);
+            languages.detect(Some(file_name), "")
+        })
 }
 
 /// The editing configuration of a registered language ID.
@@ -170,6 +173,14 @@ pub(crate) fn list(cx: &App) -> Vec<LanguageInfo> {
         .unwrap_or_default()
 }
 
+/// The languages a document at `uri` can have.
+pub(crate) fn list_for(uri: Option<&ResourceUri>, cx: &App) -> Vec<LanguageInfo> {
+    let owners = super::folder_config::owner_scope(cx);
+    cx.try_global::<ApplicationLanguages>()
+        .map(|languages| languages.registry.scoped(&owners, uri).list())
+        .unwrap_or_default()
+}
+
 pub(crate) fn get(id: &str, cx: &App) -> Option<LanguageDefinition> {
     cx.try_global::<ApplicationLanguages>()
         .and_then(|languages| languages.registry.get(id).cloned())
@@ -178,8 +189,26 @@ pub(crate) fn get(id: &str, cx: &App) -> Option<LanguageDefinition> {
 /// Detect a document's language from its resource name and first line,
 /// unless its language is explicit, and attach the matching syntax.
 pub(crate) fn detect_document(model: &Entity<Buffer>, uri: Option<&ResourceUri>, cx: &mut App) {
+    track(model, cx).1 = uri.cloned();
     redetect(model, uri, cx);
     attach(model, false, cx);
+}
+
+/// The record of `model`, added without a resource if it is new.
+fn track<'a>(
+    model: &Entity<Buffer>,
+    cx: &'a mut App,
+) -> &'a mut (WeakEntity<Buffer>, Option<ResourceUri>) {
+    let languages = cx.default_global::<ApplicationLanguages>();
+    if !languages.models.contains_key(&model.entity_id()) {
+        languages
+            .models
+            .retain(|_, (model, _)| model.upgrade().is_some());
+    }
+    languages
+        .models
+        .entry(model.entity_id())
+        .or_insert_with(|| (model.downgrade(), None))
 }
 
 /// Make `language` a document's explicit language, or return the document to
@@ -210,9 +239,11 @@ fn redetect(model: &Entity<Buffer>, uri: Option<&ResourceUri>, cx: &mut App) {
     }
     let file_name = uri.and_then(|uri| uri.as_url().path_segments()?.next_back());
     let first_line = shebang_line(model.read(cx));
+    let owners = super::folder_config::owner_scope(cx);
     let detected = cx
         .default_global::<ApplicationLanguages>()
         .registry
+        .scoped(&owners, uri)
         .detect(file_name, &first_line);
     model.update(cx, |model, _| model.set_language(detected, false));
 }
@@ -221,19 +252,15 @@ fn redetect(model: &Entity<Buffer>, uri: Option<&ResourceUri>, cx: &mut App) {
 /// differs from the one it parses. After a registration change, a language
 /// that injects reparses too, since its injections may resolve differently.
 fn attach(model: &Entity<Buffer>, registration_changed: bool, cx: &mut App) {
-    let languages = cx.default_global::<ApplicationLanguages>();
-    if !languages.models.contains_key(&model.entity_id()) {
-        languages
-            .models
-            .retain(|_, model| model.upgrade().is_some());
-        languages
-            .models
-            .insert(model.entity_id(), model.downgrade());
-    }
+    let uri = track(model, cx).1.clone();
+    let owners = super::folder_config::owner_scope(cx);
+    let languages = cx.global::<ApplicationLanguages>();
+    let languages = languages.registry.scoped(&owners, uri.as_ref());
     let resolved = model
         .read(cx)
         .language()
-        .and_then(|id| cx.global::<ApplicationLanguages>().registry.resolve(id));
+        .and_then(|id| languages.resolve(id));
+    let resolver = languages.resolver();
     let current = model.read(cx).syntax_language();
     let unchanged = match (&resolved, current) {
         (Some(resolved), Some(current)) => {
@@ -245,7 +272,6 @@ fn attach(model: &Entity<Buffer>, registration_changed: bool, cx: &mut App) {
     if unchanged {
         return;
     }
-    let resolver = cx.global::<ApplicationLanguages>().registry.resolver();
     model.update(cx, |model, cx| {
         model.set_syntax(
             resolved.map(|language| SyntaxState::new(language, resolver)),
@@ -279,7 +305,7 @@ fn refresh(cx: &mut App) {
         .default_global::<ApplicationLanguages>()
         .models
         .values()
-        .filter_map(WeakEntity::upgrade)
+        .filter_map(|(model, _)| model.upgrade())
         .collect();
     for model in models {
         if model.read(cx).is_open() {

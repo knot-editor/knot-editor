@@ -266,7 +266,7 @@ impl DocumentCollection {
         super::languages::detect_document(model, document.resource_uri(), cx);
         model.update(cx, |model, _| model.set_document(identity));
         if let Some(uri) = document.resource_uri() {
-            detect_indentation_on_load(model, uri.decoded_path(), cx);
+            detect_indentation_on_load(model, uri.clone(), cx);
         }
         let subscription = cx.observe(model, move |_model, cx| {
             super::recovery::document_committed(identity, cx);
@@ -279,17 +279,18 @@ impl DocumentCollection {
 
 /// Detect indentation for a document that just loaded, unless
 /// `editor.detectIndentation` is off in its scope.
-fn detect_indentation_on_load(model: &Entity<Buffer>, path: String, cx: &mut App) {
+fn detect_indentation_on_load(model: &Entity<Buffer>, uri: ResourceUri, cx: &mut App) {
     let scope = {
         let buffer = model.read(cx);
         let Some(document) = buffer.document() else {
             return;
         };
         SettingsScope {
-            language: Some(super::languages::effective_language(buffer, cx)),
+            language: Some(super::languages::effective_language(buffer)),
             view: None,
             document: Some(document.to_string()),
-            path: Some(path),
+            path: Some(uri.decoded_path()),
+            resource: Some(uri),
         }
     };
     if super::settings::editor_detect_indentation(&scope, cx) {
@@ -343,10 +344,11 @@ mod tests {
         cx.read(|cx| {
             let buffer = model.read(cx);
             let scope = SettingsScope {
-                language: Some(super::super::languages::effective_language(buffer, cx)),
+                language: Some(super::super::languages::effective_language(buffer)),
                 view: None,
                 document: buffer.document().map(|id| id.to_string()),
                 path: None,
+                resource: None,
             };
             crate::app::settings::editor_indent_size(&scope, cx)
         })
@@ -368,7 +370,9 @@ mod tests {
     #[gpui::test]
     fn load_detects_indentation_by_default(cx: &mut TestAppContext) {
         let model = loaded_two_space_document(cx);
-        cx.update(|cx| detect_indentation_on_load(&model, "/test.txt".into(), cx));
+        cx.update(|cx| {
+            detect_indentation_on_load(&model, ResourceUri::parse("file:///test.txt").unwrap(), cx)
+        });
         assert_eq!(resolved_indent_size(&model, cx), 2);
     }
 
@@ -376,7 +380,9 @@ mod tests {
     fn global_off_skips_detection_on_load_but_not_the_command(cx: &mut TestAppContext) {
         let model = loaded_two_space_document(cx);
         turn_detection_off(SettingsScope::default(), cx);
-        cx.update(|cx| detect_indentation_on_load(&model, "/test.txt".into(), cx));
+        cx.update(|cx| {
+            detect_indentation_on_load(&model, ResourceUri::parse("file:///test.txt").unwrap(), cx)
+        });
         assert_eq!(resolved_indent_size(&model, cx), 4);
         cx.update(|cx| detect_indentation(&model, cx));
         assert_eq!(resolved_indent_size(&model, cx), 2);
@@ -385,8 +391,7 @@ mod tests {
     #[gpui::test]
     fn language_scoped_off_skips_detection_on_load(cx: &mut TestAppContext) {
         let model = loaded_two_space_document(cx);
-        let language =
-            cx.read(|cx| super::super::languages::effective_language(model.read(cx), cx));
+        let language = cx.read(|cx| super::super::languages::effective_language(model.read(cx)));
         turn_detection_off(
             SettingsScope {
                 language: Some(language),
@@ -394,7 +399,9 @@ mod tests {
             },
             cx,
         );
-        cx.update(|cx| detect_indentation_on_load(&model, "/test.txt".into(), cx));
+        cx.update(|cx| {
+            detect_indentation_on_load(&model, ResourceUri::parse("file:///test.txt").unwrap(), cx)
+        });
         assert_eq!(resolved_indent_size(&model, cx), 4);
     }
 

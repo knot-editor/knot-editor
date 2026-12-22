@@ -238,11 +238,8 @@ fn tab_stops_follow_the_settings_for_each_open_view(cx: &mut TestAppContext) {
         languages::register(owner, rust.compile().unwrap(), cx);
     });
     let text = "\tab\tc";
-    let rust_model = cx.new(|_| {
-        let mut model = BufferModel::from_text(text);
-        model.set_language(Some("rust".into()), true);
-        Buffer::new(model)
-    });
+    let rust_model = cx.new(|_| Buffer::new(BufferModel::from_text(text)));
+    cx.update(|cx| languages::set_language(&rust_model, "rust".into(), cx));
     let plain_model = cx.new(|_| Buffer::new(BufferModel::from_text(text)));
     let plain = cx.new(|cx| EditorView::new(plain_model, cx));
     let (rust, cx) = cx.add_window_view(|_, cx| EditorView::new(rust_model, cx));
@@ -294,6 +291,7 @@ fn tab_stops_follow_the_settings_for_each_open_view(cx: &mut TestAppContext) {
                         view: None,
                         document: None,
                         path: None,
+                        resource: None,
                     },
                 )
                 .unwrap();

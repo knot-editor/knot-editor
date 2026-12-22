@@ -489,10 +489,8 @@ impl KnotWindow {
                 let icon = match tab.surface_id() {
                     TabSurfaceId::Document(document_id) => {
                         let document = documents.get(document_id).unwrap();
-                        let language = crate::app::languages::effective_language(
-                            document.model().read(cx),
-                            cx,
-                        );
+                        let language =
+                            crate::app::languages::effective_language(document.model().read(cx));
                         Some(crate::app::icons::file_definition(
                             Some(document.title()),
                             Some(&language),

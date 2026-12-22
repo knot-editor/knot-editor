@@ -14,16 +14,21 @@
 //! something registers it. Every registration change re-detects open documents whose
 //! language is not explicit and reattaches syntax wherever the resolved
 //! language changed.
+//!
+//! A folder configuration's registrations reach only resources at or below its
+//! root, so lookups for a resource go through [`LanguageRegistry::scoped`].
 
 use std::{collections::HashMap, sync::Arc};
 
 use serde::Serialize;
 
-use knot_protocol::{ExtensionId, ExtensionLifecycleId, LanguageInfo};
+use knot_protocol::{ExtensionId, ExtensionKey, ExtensionLifecycleId, LanguageInfo};
 
 use crate::{
     buffer::BufferModel,
     editing::EditingDefinition,
+    folder_config::OwnerScope,
+    resource::ResourceUri,
     syntax::{LanguageResolver, SyntaxLanguage, SyntaxLanguageError},
 };
 
@@ -127,6 +132,24 @@ struct LanguageTable {
 }
 
 impl LanguageTable {
+    fn new(registrations: &[&Registration]) -> Self {
+        let mut languages = HashMap::new();
+        for registration in effective(registrations) {
+            let language = registration.language.as_ref().expect("effective languages");
+            languages.insert(registration.info.id.clone(), Arc::clone(&language.syntax));
+        }
+        let mut extensions = HashMap::new();
+        for registration in registrations {
+            for extension in &registration.info.file_extensions {
+                extensions.insert(extension.to_lowercase(), registration.info.id.clone());
+            }
+        }
+        Self {
+            languages,
+            extensions,
+        }
+    }
+
     /// The language an injection names: a language ID, compared exactly and
     /// then in lowercase, or else a file extension, as Markdown fences often
     /// name `js` or `py`.
@@ -142,6 +165,13 @@ impl LanguageTable {
             })
             .cloned()
     }
+}
+
+/// The registrations that reach one resource.
+pub struct ScopedLanguages<'a> {
+    /// In registration order, so a later index wins.
+    registrations: Vec<&'a Registration>,
+    table: Arc<LanguageTable>,
 }
 
 #[derive(Default)]
@@ -224,45 +254,48 @@ impl LanguageRegistry {
         changed
     }
 
-    /// The registration that defines each language ID, sorted by ID.
-    fn effective(&self) -> Vec<&Registration> {
-        let mut effective: HashMap<&str, &Registration> = HashMap::new();
-        for registration in self
-            .registrations
-            .iter()
-            .filter(|registration| registration.language.is_some())
-        {
-            effective.insert(&registration.info.id, registration);
-        }
-        let mut effective: Vec<_> = effective.into_values().collect();
-        effective.sort_by(|a, b| a.info.id.cmp(&b.info.id));
-        effective
+    fn rebuild(&mut self) {
+        let registrations: Vec<_> = self.registrations.iter().collect();
+        self.table = Arc::new(LanguageTable::new(&registrations));
     }
 
-    fn rebuild(&mut self) {
-        let mut languages = HashMap::new();
-        for registration in self.effective() {
-            let language = registration.language.as_ref().expect("effective languages");
-            languages.insert(registration.info.id.clone(), Arc::clone(&language.syntax));
+    /// The registrations that reach `resource` under `owners`.
+    pub fn scoped(
+        &self,
+        owners: &OwnerScope,
+        resource: Option<&ResourceUri>,
+    ) -> ScopedLanguages<'_> {
+        let registrations: Vec<_> = self
+            .registrations
+            .iter()
+            .filter(|registration| {
+                let owner = registration.owner;
+                let key = ExtensionKey::new(owner.extension, owner.lifecycle);
+                owners.applies_to(key, resource)
+            })
+            .collect();
+        let table = if registrations.len() == self.registrations.len() {
+            Arc::clone(&self.table)
+        } else {
+            Arc::new(LanguageTable::new(&registrations))
+        };
+        ScopedLanguages {
+            registrations,
+            table,
         }
-        let mut extensions = HashMap::new();
-        for registration in &self.registrations {
-            for extension in &registration.info.file_extensions {
-                extensions.insert(extension.to_lowercase(), registration.info.id.clone());
-            }
+    }
+
+    /// Every registration, wherever it reaches.
+    fn all(&self) -> ScopedLanguages<'_> {
+        ScopedLanguages {
+            registrations: self.registrations.iter().collect(),
+            table: Arc::clone(&self.table),
         }
-        self.table = Arc::new(LanguageTable {
-            languages,
-            extensions,
-        });
     }
 
     /// The language each registered ID resolves to, sorted by ID.
     pub fn list(&self) -> Vec<LanguageInfo> {
-        self.effective()
-            .into_iter()
-            .map(|registration| registration.info.clone())
-            .collect()
+        self.all().list()
     }
 
     /// The definition of the registration that defines `id`.
@@ -276,7 +309,7 @@ impl LanguageRegistry {
     }
 
     pub fn resolve(&self, id: &str) -> Option<Arc<SyntaxLanguage>> {
-        self.table.languages.get(id).cloned()
+        self.all().resolve(id)
     }
 
     /// The editing configuration of the registration that defines `id`.
@@ -288,6 +321,44 @@ impl LanguageRegistry {
 
     /// Resolves injected language names against the registrations as they
     /// are now.
+    pub fn resolver(&self) -> LanguageResolver {
+        self.all().resolver()
+    }
+
+    /// See [`ScopedLanguages::detect`].
+    pub fn detect(&self, file_name: Option<&str>, first_line: &str) -> Option<String> {
+        self.all().detect(file_name, first_line)
+    }
+}
+
+/// The registration that defines each language ID, sorted by ID.
+fn effective<'a>(registrations: &[&'a Registration]) -> Vec<&'a Registration> {
+    let mut effective: HashMap<&str, &Registration> = HashMap::new();
+    for registration in registrations
+        .iter()
+        .filter(|registration| registration.language.is_some())
+    {
+        effective.insert(&registration.info.id, registration);
+    }
+    let mut effective: Vec<_> = effective.into_values().collect();
+    effective.sort_by(|a, b| a.info.id.cmp(&b.info.id));
+    effective
+}
+
+impl ScopedLanguages<'_> {
+    /// The language each registered ID resolves to, sorted by ID.
+    pub fn list(&self) -> Vec<LanguageInfo> {
+        effective(&self.registrations)
+            .into_iter()
+            .map(|registration| registration.info.clone())
+            .collect()
+    }
+
+    pub fn resolve(&self, id: &str) -> Option<Arc<SyntaxLanguage>> {
+        self.table.languages.get(id).cloned()
+    }
+
+    /// Resolves injected language names against these registrations.
     pub fn resolver(&self) -> LanguageResolver {
         let table = Arc::clone(&self.table);
         Arc::new(move |name| table.resolve_injection(name))

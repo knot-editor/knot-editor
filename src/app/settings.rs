@@ -10,6 +10,8 @@ use knot_protocol::{ExtensionId, ExtensionLifecycleId};
 
 pub(crate) use knot_model::settings::*;
 
+use super::resource::ResourceUri;
+
 /// The application's settings store.
 #[derive(Default)]
 pub(crate) struct ApplicationSettings(pub(crate) SettingsStore);
@@ -56,10 +58,16 @@ pub(crate) fn set_document_insert_spaces(document: uuid::Uuid, spaces: bool, cx:
 /// The normalized path of a document's file, `None` for an untitled document:
 /// the one path-scoped settings values match.
 pub(crate) fn document_path(document: uuid::Uuid, cx: &App) -> Option<String> {
+    document_resource(document, cx).map(|uri| uri.decoded_path())
+}
+
+pub(crate) fn document_resource(document: uuid::Uuid, cx: &App) -> Option<ResourceUri> {
     let documents = cx.try_global::<super::documents::ApplicationDocuments>()?;
     let documents = documents.0.read(cx);
-    let uri = documents.document_by_identity(document)?.resource_uri()?;
-    Some(uri.decoded_path())
+    documents
+        .document_by_identity(document)?
+        .resource_uri()
+        .cloned()
 }
 
 /// The values scoped to exactly this document.

@@ -72,10 +72,11 @@ fn file_key(model: &Entity<Buffer>, cx: &App) -> Option<String> {
     let documents = cx.try_global::<ApplicationDocuments>()?.0.read(cx);
     let uri = documents.document_by_identity(identity)?.resource_uri()?;
     let scope = SettingsScope {
-        language: Some(super::languages::effective_language(buffer, cx)),
+        language: Some(super::languages::effective_language(buffer)),
         view: None,
         document: Some(identity.to_string()),
         path: Some(uri.decoded_path()),
+        resource: Some(uri.clone()),
     };
     settings::workbench_restore_view_state(&scope, cx).then(|| uri.to_string())
 }

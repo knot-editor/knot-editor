@@ -689,7 +689,7 @@ impl KnotWindow {
         Self::target_editor(target, cx)
             .or_else(|| target.active_editor.as_ref()?.upgrade())
             .map(|editor| {
-                crate::app::languages::effective_language(editor.read(cx).model().read(cx), cx)
+                crate::app::languages::effective_language(editor.read(cx).model().read(cx))
             })
     }
 

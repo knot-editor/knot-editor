@@ -5155,12 +5155,13 @@ fn application_document_info(
 ) -> knot_protocol::DocumentInfo {
     use crate::app::documents::DocumentState;
     use knot_protocol::{DocumentInfo, DocumentKind, IndentationInfo, IndentationStyle};
-    let language = crate::app::languages::effective_language(document.model().read(cx), cx);
+    let language = crate::app::languages::effective_language(document.model().read(cx));
     let scope = crate::app::settings::SettingsScope {
         language: Some(language.clone()),
         view: Some("editor".into()),
         document: Some(document.identity().to_string()),
         path: document.resource_uri().map(|uri| uri.decoded_path()),
+        resource: document.resource_uri().cloned(),
     };
     DocumentInfo {
         id: document.identity().to_string(),

@@ -256,9 +256,7 @@ impl ProductExtensionHost {
         self.admit_lifecycle(key);
         let config = self.folder_configs.get_mut(folder).expect("checked above");
         config.key = Some(key);
-        cx.default_global::<folder_config::ApplicationOwnerScope>()
-            .0
-            .admit(key, &config.root);
+        folder_config::update_owner_scope(cx, |owners| owners.admit(key, &config.root));
         Ok((key, execution))
     }
 
@@ -317,9 +315,7 @@ impl ProductExtensionHost {
         for config in self.folder_configs.values_mut() {
             if config.key == Some(key) {
                 config.key = None;
-                cx.default_global::<folder_config::ApplicationOwnerScope>()
-                    .0
-                    .remove(key);
+                folder_config::update_owner_scope(cx, |owners| owners.remove(key));
             }
         }
     }

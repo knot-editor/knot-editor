@@ -18,7 +18,9 @@ use std::collections::HashMap;
 
 use serde_json::Value;
 
-use knot_protocol::{ExtensionId, ExtensionLifecycleId};
+use knot_protocol::{ExtensionId, ExtensionKey, ExtensionLifecycleId};
+
+use crate::{folder_config::OwnerScope, resource::ResourceUri};
 
 /// Base text size in pixels of editors and terminals.
 pub const FONT_SIZE: &str = "font.size";
@@ -237,6 +239,9 @@ pub struct SettingsScope {
     /// In a write's scope, a glob over normalized document paths; in a read's
     /// context, the document's normalized path.
     pub path: Option<String>,
+    /// In a read's context, the resource the language defaults of a folder
+    /// configuration must reach; writes leave it absent.
+    pub resource: Option<ResourceUri>,
 }
 
 impl SettingsScope {
@@ -339,6 +344,9 @@ pub struct SettingsStore {
     /// an entry scoped to one language that loses to any entry with as many
     /// facts, and the registering lifecycle owns them.
     language_defaults: HashMap<String, Vec<LanguageDefault>>,
+    /// The roots of the folder configurations, whose language defaults reach
+    /// only resources below them.
+    owners: OwnerScope,
     next_sequence: u64,
 }
 
@@ -348,6 +356,7 @@ impl Default for SettingsStore {
             definitions: HashMap::new(),
             entries: HashMap::new(),
             language_defaults: HashMap::new(),
+            owners: OwnerScope::default(),
             next_sequence: 0,
         };
         for definition in native_definitions() {
@@ -762,6 +771,10 @@ impl SettingsStore {
         self.definitions.len() != before
     }
 
+    pub fn set_owner_scope(&mut self, owners: OwnerScope) {
+        self.owners = owners;
+    }
+
     /// Supply `values` as the defaults of `language` for one registration, or
     /// none: the first key that is undefined or whose value does not fit its
     /// definition rejects the call, naming the key.
@@ -994,6 +1007,10 @@ impl SettingsStore {
                 .into_iter()
                 .flatten()
                 .filter(|default| default.language == language)
+                .filter(|default| {
+                    let owner = ExtensionKey::new(default.extension, default.lifecycle);
+                    self.owners.applies_to(owner, context.resource.as_ref())
+                })
                 .max_by_key(|default| default.registration)
         });
         default
