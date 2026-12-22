@@ -43,12 +43,12 @@
 
     // Undo and redo.
     { "name": "an insert session undoes as one step", "before": ["a‸b"], "keys": "ixyz<esc>u", "after": ["a‸b"] },
-    { "name": "A with a line break undoes as one step", "before": ["o‸ne", "two"], "keys": "Ax<cr>y<esc>u", "after": ["o‸ne", "two"] },
-    { "name": "o undoes as one step", "before": ["a‸b"], "keys": "ox<esc>u", "after": ["a‸b"] },
+    { "name": "after a line break u takes back only the last line", "before": ["o‸ne", "two"], "keys": "Ax<cr>y<esc>u", "after": ["onex", "‸", "two"] },
+    { "name": "u takes back typing apart from the line o opened", "before": ["a‸b"], "keys": "ox<esc>u", "after": ["ab", "‸"] },
     { "name": "a count undoes several sessions", "before": ["‸a"], "keys": "ix<esc>iy<esc>2u", "after": ["‸a"] },
 
     // Redo restores the caret from the end of the change: back on the last
     // inserted character after Escape.
-    { "name": "ctrl-r redoes", "before": ["‸a"], "keys": "ix<esc>iy<esc>2u<c-r>", "after": ["‸xa"] }
+    { "name": "ctrl-r redoes", "before": ["‸a"], "keys": "ix<esc>iy<esc>2u<c-r>", "after": ["x‸a"] }
   ]
 }

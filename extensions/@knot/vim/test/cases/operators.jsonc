@@ -54,8 +54,8 @@
 
     // Undo restores the caret from before the change, where Vim puts it at
     // the change's start.
-    { "name": "ciw…<Esc> undoes as one step", "before": ["foo b‸ar baz"], "keys": "ciwxy<esc>u", "after": ["foo b‸ar baz"] },
-    { "name": "cw…<Esc> with a line break undoes as one step", "before": ["‸foo bar"], "keys": "cwx<cr>y<esc>u", "after": ["‸foo bar"] },
+    { "name": "u after ciw takes back the typing first", "before": ["foo b‸ar baz"], "keys": "ciwxy<esc>u", "after": ["foo ‸ baz"] },
+    { "name": "u after cw with a line break takes back the last line", "before": ["‸foo bar"], "keys": "cwx<cr>y<esc>u", "after": ["x", "‸ bar"] },
 
     // y and p.
     { "name": "yy then p puts the line below", "before": ["‸a", "b"], "keys": "yyp", "after": ["a", "‸a", "b"] },

@@ -8,7 +8,7 @@ use std::{
 use knot_core::{buffer::TextBuffer, transaction::EditTransaction};
 use knot_protocol::ExtensionKey;
 
-const GROUPING_TIMEOUT: Duration = Duration::from_secs(1);
+const GROUPING_TIMEOUT: Duration = Duration::from_millis(300);
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum EditGroupKind {
@@ -351,6 +351,7 @@ impl GroupState {
         match grouping.kind {
             EditGroupKind::Typing | EditGroupKind::Composition => {
                 !text.is_empty()
+                    && (grouping.kind == EditGroupKind::Composition || !text.contains('\n'))
                     && ((range.is_empty() && range.start == self.end)
                         || (range.start == self.start && range.end == self.end))
             }
@@ -431,6 +432,25 @@ mod tests {
         }
         assert!(history.undo(&mut buffer).is_some());
         assert_eq!(buffer.read_range(0..buffer.len()), "aβc");
+    }
+
+    #[test]
+    fn a_typed_line_break_starts_a_new_step() {
+        let now = Instant::now();
+        let mut buffer = TextBuffer::from_text("");
+        let mut history = EditHistory::default();
+        for (at, text) in [(0, "a"), (1, "\n"), (2, "b")] {
+            history.apply_replace(
+                &mut buffer,
+                (at..at, text),
+                Some(grouping(1, EditGroupKind::Typing)),
+                now,
+                (0, 1),
+                None,
+            );
+        }
+        assert!(history.undo(&mut buffer).is_some());
+        assert_eq!(buffer.read_range(0..buffer.len()), "a");
     }
 
     #[test]

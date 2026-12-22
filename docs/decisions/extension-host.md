@@ -220,7 +220,7 @@ suite 1.37 s to 1.27 s); adding `v8`, `serde`, and `serde_json` gave the same
 speedup for a 35 s longer clean rebuild, so they stay unoptimized.
 
 Undo groups are opened and closed rather than scoped to a callback, because a
-Vim-style `ciw…<Esc>` spans extension commands and native typing, which no
+mode's change can span extension commands and native typing, which no
 callback can span. The group lives in buffer history, so native typing joins it
 without a hook. Groups, caret styles, and key contexts are lifecycle-owned, so a
 stuck or unloaded extension cannot leave history unbreakable or a mode's look

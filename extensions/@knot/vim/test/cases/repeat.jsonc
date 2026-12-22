@@ -39,7 +39,7 @@
     { "name": ". repeats in another buffer position after motions", "before": ["‸a b", "c d"], "keys": "dwj0.", "after": ["b", "‸d"] },
 
     // Undo of a repeat.
-    { "name": "a repeated change undoes as one step", "before": ["‸one two"], "keys": "cwx<esc>w.u", "after": ["x ‸two"] },
+    { "name": "u takes back the text of a repeated change first", "before": ["‸one two"], "keys": "cwx<esc>w.u", "after": ["x‸ "] },
     { "name": "a repeated counted insert undoes as one step", "before": ["‸"], "keys": "ix<esc>3.u", "after": ["‸x"] },
 
     // Visual changes.

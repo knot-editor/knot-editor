@@ -44,7 +44,7 @@
     { "name": "a visual delete undoes as one step", "before": ["‸abc"], "keys": "vldu", "after": ["‸abc"] },
     { "name": "vc changes the selection", "before": ["‸abc"], "keys": "vlcx<esc>", "after": ["‸xc"] },
     { "name": "Vc keeps the indentation", "before": ["  a‸b", "c"], "keys": "Vcx<esc>", "after": ["  ‸x", "c"] },
-    { "name": "vc…<Esc> undoes as one step", "before": ["‸abc"], "keys": "vlcxy<esc>u", "after": ["‸abc"] },
+    { "name": "u after vc takes back the typing first", "before": ["‸abc"], "keys": "vlcxy<esc>u", "after": ["‸c"] },
     { "name": "vy yanks and goes to the start", "before": ["ab‸cd"], "keys": "vhy", "after": ["a‸bcd"] },
     { "name": "vy then p puts the text", "before": ["ab‸cd"], "keys": "vhy$p", "after": ["abcdb‸c"] },
     { "name": "Vy then p puts the line", "before": ["‸a", "b"], "keys": "Vyjp", "after": ["a", "b", "‸a"] },

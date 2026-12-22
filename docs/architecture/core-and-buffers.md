@@ -244,7 +244,7 @@ BufferEdit log ---> AnchoredRangeStore::stabilize
   documents can recognize a return to a saved state without making public
   revisions non-monotonic.
 - Typing and directional deletion group by originating editor interaction and
-  a short elapsed-time boundary. Cursor or selection movement, focus transfer,
+  a short elapsed-time boundary, and typed line breaks start a new group. Cursor or selection movement, focus transfer,
   paste, other explicit commands, and a change of editor or edit kind end the
   current group. A forward edit after undo clears redo.
 - An extension can hold one undo group open on a buffer. Every commit while it

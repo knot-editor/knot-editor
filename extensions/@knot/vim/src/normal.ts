@@ -120,7 +120,7 @@ export type State = {
    * it was appended at the line's end, and the caret after the last one;
    * Backspace restores them while the caret stays there. */
   replaced: { readonly originals: string[]; caret: number } | null;
-  /** The undo group of the current insert session. */
+  /** The undo group of the current replace-mode session. */
   group: Disposable | null;
   /** The input of the current insert session, null outside one and while
    * `.` replays it. */
@@ -1180,10 +1180,9 @@ export async function applyOperator(
   }
 }
 
-/** `c`: deletes the region and starts inserting there, as one undo step
- * with the typing. Changed lines keep the first one's indentation. */
+/** `c`: deletes the region and starts inserting there. Changed lines keep the first one's indentation. */
 async function change(state: State, lines: BufferLines, region: Region, register: string | null, big: boolean) {
-  const group = await openGroup(state);
+  await using _group = await openGroup(state);
   if (!empty(region)) await record(state, register, await regionText(lines, region), "delete", big);
   let caret: number;
   if (region.linewise) {
@@ -1198,7 +1197,6 @@ async function change(state: State, lines: BufferLines, region: Region, register
     if (end > start) await replace(state, start, end, "");
     caret = start;
   }
-  state.group = group;
   state.opened = region.linewise;
   state.repeat = { count: 1, open: false };
   await setMode(state, "insert");
@@ -1389,7 +1387,9 @@ async function enterInsert(state: State, at: InsertAt, count: number) {
   if (info !== null && windows.findView(info, state.view)?.view.readOnly === true) {
     throw Object.assign(new Error(READ_ONLY), { code: "BufferReadOnly" });
   }
-  state.group = await openGroup(state);
+  // Replace mode edits one key at a time, so it groups them; typing in insert
+  // mode takes the editor's own undo steps.
+  if (at === "R") state.group = await openGroup(state);
   state.opened = at === "o" || at === "O";
   state.repeat = { count, open: state.opened };
   await setMode(state, at === "R" ? "replace" : "insert");
@@ -1429,8 +1429,10 @@ async function enterInsert(state: State, at: InsertAt, count: number) {
         // current line's indentation, as Vim's autoindent does.
         const indent = /^[ \t]*/.exec(text)![0];
         const start = await lines.offset({ line: from.line, col: 0 });
-        await replace(state, start, start, `${indent}\n`);
-        await moveTo(state, new BufferLines(state.buffer), { line: from.line, col: indent.length });
+        await grouped(state, async () => {
+          await replace(state, start, start, `${indent}\n`);
+          await moveTo(state, new BufferLines(state.buffer), { line: from.line, col: indent.length });
+        });
       }
       break;
   }
