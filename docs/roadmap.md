@@ -311,16 +311,6 @@ hold the analyses that support some items.
     project scripts are tedious to define: offer tasks from `package.json`
     scripts, justfile recipes, and Cargo targets through providers.
 
-- **D304 — Folder-scoped registrations** 🚧
-  - Depends on: none
-  - Description: What a folder's `.knot/init.js` registers (commands, key
-    bindings, menu items, status bar items, tool windows, window-title parts,
-    resource decorations) shows in every window while it is loaded, not only
-    in windows that hold its root. Scope each registration that belongs to a
-    window to the windows that hold that exact root, enforced by Knot rather
-    than opted into by the config; the [plan](plans/d304-folder-scoped-registrations.md)
-    holds the design.
-
 - **D027 — Interactive generated text views**
   - Depends on: none
   - Description: A package's read-only buffer shown in a composite is a
