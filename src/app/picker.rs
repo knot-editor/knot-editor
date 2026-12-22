@@ -123,8 +123,8 @@ pub(crate) enum PickerEvent {
     /// The action with the second ID was chosen on the entry with the first.
     /// The row, the action, and the query the rows were filtered by.
     Action(String, String, String),
-    /// Enter on supplied rows that do not answer the query yet: the picker
-    /// confirms once [`Picker::supply`] answers it.
+    /// Enter before supplied rows answer the query: the picker confirms once
+    /// [`Picker::supply`] brings some or [`Picker::end_answers`] ends them.
     Pending,
     Dismissed,
     /// A picker whose rows are supplied: the query, the active tab, or a
@@ -248,6 +248,7 @@ struct SavedRows {
     selected: usize,
     supplied: bool,
     answered: Option<PickerAsk>,
+    more: bool,
     footer: Option<String>,
 }
 
@@ -274,6 +275,27 @@ impl PickerAsk {
             query: query.to_owned(),
             tab: tab.map(str::to_owned),
             toggled: Vec::new(),
+        }
+    }
+}
+
+/// One answer to what a picker with supplied rows asked.
+#[derive(Default)]
+pub(crate) struct SuppliedRows {
+    pub(crate) entries: Vec<PickerEntry>,
+    /// Replace the list's sections when given.
+    pub(crate) sections: Option<Vec<PickerSection>>,
+    pub(crate) footer: Option<String>,
+    /// Whether later answers to the same ask may replace this one, until
+    /// [`Picker::end_answers`].
+    pub(crate) more: bool,
+}
+
+impl From<Vec<PickerEntry>> for SuppliedRows {
+    fn from(entries: Vec<PickerEntry>) -> Self {
+        Self {
+            entries,
+            ..Self::default()
         }
     }
 }
@@ -334,6 +356,8 @@ pub(crate) struct Picker {
     toggles: Vec<PickerToggle>,
     /// What the supplied rows answer; `None` before the first answer.
     answered: Option<PickerAsk>,
+    /// Whether later answers to `answered` may replace the rows.
+    more: bool,
     /// Muted text under the rows, given with the supplied rows.
     footer: Option<String>,
     /// Whether the alternate accept key settles with the query even when no
@@ -341,8 +365,8 @@ pub(crate) struct Picker {
     accepts_query: bool,
     /// Whether row badges end their rows instead of leading them.
     badges_at_end: bool,
-    /// Enter was pressed on rows that did not answer the field. The field is
-    /// frozen and the highlighted row is confirmed once they do.
+    /// Enter was pressed before rows answered the field. The field is frozen
+    /// and the highlighted row is confirmed once they do.
     confirm_pending: bool,
     _input_subscription: Subscription,
 }
@@ -412,6 +436,7 @@ impl Picker {
             supplied,
             toggles: Vec::new(),
             answered: None,
+            more: false,
             footer: None,
             accepts_query: false,
             badges_at_end: false,
@@ -541,6 +566,7 @@ impl Picker {
             selected: self.selected,
             supplied: std::mem::take(&mut self.supplied),
             answered: self.answered.take(),
+            more: std::mem::take(&mut self.more),
             footer: self.footer.take(),
         }
     }
@@ -558,6 +584,7 @@ impl Picker {
         self.selected = saved.selected;
         self.supplied = saved.supplied;
         self.answered = saved.answered;
+        self.more = saved.more;
         self.footer = saved.footer;
         self.input
             .update(cx, |input, cx| input.set_text_quietly(saved.query, cx));
@@ -573,6 +600,7 @@ impl Picker {
             return false;
         };
         self.restore(*saved, cx);
+        self.ask_unfinished(cx);
         true
     }
 
@@ -634,10 +662,7 @@ impl Picker {
             return false;
         };
         self.restore(saved, cx);
-        // A toggle may have changed while the list was set aside.
-        if self.supplied && self.answered.as_ref() != Some(&self.ask(cx)) {
-            cx.emit(PickerEvent::Queried(self.ask(cx)));
-        }
+        self.ask_unfinished(cx);
         self.highlighted = self.selected_entry();
         cx.emit(PickerEvent::Highlighted(self.highlighted));
         true
@@ -713,7 +738,17 @@ impl Picker {
     /// Stop waiting for the list a row was to open.
     pub(crate) fn cancel_open(&mut self, cx: &mut Context<Self>) {
         if self.opening.take().is_some() {
+            self.ask_unfinished(cx);
             cx.notify();
+        }
+    }
+
+    /// Ask again for supplied rows that do not answer the field in full:
+    /// answers are dropped while the list is set aside or opens a row, and a
+    /// toggle may have changed meanwhile.
+    fn ask_unfinished(&mut self, cx: &mut Context<Self>) {
+        if self.supplied && (self.more || self.answered.as_ref() != Some(&self.ask(cx))) {
+            cx.emit(PickerEvent::Queried(self.ask(cx)));
         }
     }
 
@@ -917,7 +952,7 @@ impl Picker {
         self.update_placeholder(cx);
         let query = self.query(cx);
         if self.supplied {
-            self.selected = 0;
+            self.select_first();
             cx.emit(PickerEvent::Queried(self.ask(cx)));
         } else {
             self.refilter(&query, cx);
@@ -1030,38 +1065,55 @@ impl Picker {
         };
         toggle.on = !toggle.on;
         if self.supplied {
-            self.selected = 0;
+            self.select_first();
             cx.emit(PickerEvent::Queried(self.ask(cx)));
         }
         cx.notify();
         true
     }
 
-    /// Show `entries` in the given order as the rows that answer `ask`, with
-    /// `footer` under them, unless the field, the active tab, or a toggle has
-    /// changed since. `sections`, when given, replace the list's sections.
-    /// The highlight is
-    /// reported even when it keeps its index, because it may now name
-    /// another row. False when the rows no longer answer.
+    /// Whether the list shown is the one at `path` and still asks `ask`.
+    fn asks(&self, path: &[String], ask: &PickerAsk, cx: &App) -> bool {
+        self.supplied
+            && self.ask(cx) == *ask
+            && self
+                .levels
+                .iter()
+                .map(|level| level.item.as_str())
+                .eq(path.iter().map(String::as_str))
+    }
+
+    /// Show `rows` in the given order as the answer to `ask`, unless the
+    /// field, the active tab, or a toggle has changed since. A later answer to
+    /// the same ask keeps the highlighted row, found by its ID, and the scroll
+    /// position. Otherwise the first row is highlighted, and reported even
+    /// when the index stays, because it may now name another row. False when
+    /// the rows no longer answer.
     pub(crate) fn supply(
         &mut self,
         path: &[String],
         ask: &PickerAsk,
-        entries: Vec<PickerEntry>,
-        sections: Option<Vec<PickerSection>>,
-        footer: Option<String>,
+        rows: SuppliedRows,
         cx: &mut Context<Self>,
     ) -> bool {
-        if !self.supplied
-            || self.ask(cx) != *ask
-            || self
-                .levels
-                .iter()
-                .map(|level| level.item.as_str())
-                .ne(path.iter().map(String::as_str))
-        {
+        if !self.asks(path, ask, cx) {
             return false;
         }
+        let SuppliedRows {
+            entries,
+            sections,
+            footer,
+            more,
+        } = rows;
+        let kept = self
+            .selected_entry()
+            .filter(|_| self.answered.as_ref() == Some(ask))
+            .and_then(|entry| self.entries[entry].id.clone())
+            .and_then(|id| {
+                entries
+                    .iter()
+                    .position(|entry| entry.id.as_ref() == Some(&id))
+            });
         self.matches = entries
             .iter()
             .enumerate()
@@ -1078,17 +1130,56 @@ impl Picker {
         self.footer = footer;
         self.mark_actions();
         self.answered = Some(ask.clone());
-        self.selected = 0;
+        self.more = more;
         self.rebuild_lines();
-        self.scroll.scroll_to_item(0, ScrollStrategy::Top);
-        self.section_scroll.scroll_to_item(0);
+        match kept {
+            Some(row) => self.selected = row,
+            None => self.select_first(),
+        }
         self.highlighted = self.selected_entry();
-        cx.emit(PickerEvent::Highlighted(self.highlighted));
+        if kept.is_none() {
+            cx.emit(PickerEvent::Highlighted(self.highlighted));
+        }
         cx.notify();
-        if std::mem::take(&mut self.confirm_pending) {
+        self.confirm_answered(cx);
+        true
+    }
+
+    /// No later answer to `ask` follows for the list at `path`: the rows shown
+    /// are its last.
+    pub(crate) fn end_answers(&mut self, path: &[String], ask: &PickerAsk, cx: &mut Context<Self>) {
+        if self.asks(path, ask, cx) && self.answered.as_ref() == Some(ask) {
+            self.more = false;
+            self.confirm_answered(cx);
+        }
+    }
+
+    /// Whether Enter must wait: the rows do not answer the field yet, or none
+    /// came so far and more may.
+    fn awaits_rows(&self, cx: &App) -> bool {
+        self.supplied
+            && (self.answered.as_ref() != Some(&self.ask(cx))
+                || (self.more && self.matches.is_empty()))
+    }
+
+    #[cfg(test)]
+    pub(crate) fn awaits_first_answer(&self, cx: &App) -> bool {
+        self.answered.as_ref() != Some(&self.ask(cx))
+    }
+
+    /// Confirm for an Enter that waited, once it need not wait any longer.
+    fn confirm_answered(&mut self, cx: &mut Context<Self>) {
+        if self.confirm_pending && !self.awaits_rows(cx) {
+            self.confirm_pending = false;
             self.confirm(cx);
         }
-        true
+    }
+
+    /// Highlight the first row and scroll to it.
+    fn select_first(&mut self) {
+        self.selected = 0;
+        self.scroll.scroll_to_item(0, ScrollStrategy::Top);
+        self.section_scroll.scroll_to_item(0);
     }
 
     /// Make the tab with ID `id` active for the rows just supplied, which
@@ -1108,9 +1199,7 @@ impl Picker {
     }
 
     fn refilter(&mut self, query: &str, cx: &App) {
-        self.selected = 0;
-        self.scroll.scroll_to_item(0, ScrollStrategy::Top);
-        self.section_scroll.scroll_to_item(0);
+        self.select_first();
         if self.supplied {
             return;
         }
@@ -1205,7 +1294,7 @@ impl Picker {
         if self.opening.is_some() {
             return;
         }
-        if self.supplied && self.answered.as_ref() != Some(&self.ask(cx)) {
+        if self.awaits_rows(cx) {
             if !std::mem::replace(&mut self.confirm_pending, true) {
                 cx.emit(PickerEvent::Pending);
             }
@@ -1788,7 +1877,7 @@ mod tests {
 
     use super::{
         Picker, PickerAction, PickerAsk, PickerEntry, PickerEvent, PickerLevel, PickerSection,
-        PickerTab, PickerToggle,
+        PickerTab, PickerToggle, SuppliedRows,
     };
 
     fn entry(label: &str, description: Option<&str>) -> PickerEntry {
@@ -1999,9 +2088,7 @@ mod tests {
             picker.supply(
                 &[],
                 &PickerAsk::new("", None),
-                vec![row("zed", vec![]), row("alpha", vec![0..2])],
-                None,
-                None,
+                vec![row("zed", vec![]), row("alpha", vec![0..2])].into(),
                 cx,
             );
             assert_eq!(labels(picker), ["zed", "alpha"]);
@@ -2017,9 +2104,7 @@ mod tests {
             picker.supply(
                 &[],
                 &PickerAsk::new("", None),
-                vec![row("stale", vec![])],
-                None,
-                None,
+                vec![row("stale", vec![])].into(),
                 cx,
             );
             assert_eq!(labels(picker), ["zed", "alpha"]);
@@ -2027,9 +2112,7 @@ mod tests {
             picker.supply(
                 &[],
                 &PickerAsk::new("a", None),
-                vec![row("beta", vec![]), row("omega", vec![])],
-                None,
-                None,
+                vec![row("beta", vec![]), row("omega", vec![])].into(),
                 cx,
             );
             assert_eq!(labels(picker), ["beta", "omega"]);
@@ -2067,14 +2150,7 @@ mod tests {
             ..PickerEntry::new(label)
         };
         picker.update(cx, |picker, cx| {
-            picker.supply(
-                &[],
-                &PickerAsk::new("", None),
-                vec![row("old")],
-                None,
-                None,
-                cx,
-            );
+            picker.supply(&[], &PickerAsk::new("", None), vec![row("old")].into(), cx);
             picker.insert_text("ab", cx);
             picker.confirm(cx);
             // A second Enter while waiting announces nothing new; the
@@ -2097,22 +2173,77 @@ mod tests {
             picker.supply(
                 &[],
                 &PickerAsk::new("", None),
-                vec![row("stale")],
-                None,
-                None,
+                vec![row("stale")].into(),
                 cx,
             );
             picker.supply(
                 &[],
                 &PickerAsk::new("ab", None),
-                vec![row("new")],
-                None,
-                None,
+                vec![row("new")].into(),
                 cx,
             );
         });
         assert!(events.borrow().contains(&PickerEvent::Confirmed(0)));
         assert_eq!(labels_of(&picker, cx), ["new"]);
+    }
+
+    fn answer(ids: &[&str], more: bool) -> SuppliedRows {
+        SuppliedRows {
+            entries: ids.iter().map(|id| leaf(id)).collect(),
+            more,
+            ..SuppliedRows::default()
+        }
+    }
+
+    #[gpui::test]
+    fn a_later_answer_keeps_the_highlighted_row_while_it_is_there(cx: &mut TestAppContext) {
+        let picker = cx.new(|cx| Picker::supplied(Some("Pick".into()), "picker", cx));
+        let events = recorded(&picker, cx);
+        let ask = PickerAsk::new("", None);
+        picker.update(cx, |picker, cx| {
+            picker.supply(&[], &ask, answer(&["a", "b"], true), cx);
+            picker.move_selection(1, cx);
+            picker.supply(&[], &ask, answer(&["z", "a", "b"], true), cx);
+            assert_eq!(picker.selected_entry(), Some(2));
+            picker.supply(&[], &ask, answer(&["z", "a"], false), cx);
+            assert_eq!(picker.selected_entry(), Some(0));
+        });
+        // The kept row is not reported again.
+        assert_eq!(
+            *events.borrow(),
+            [
+                PickerEvent::Highlighted(Some(0)),
+                PickerEvent::Highlighted(Some(1)),
+                PickerEvent::Highlighted(Some(0)),
+            ]
+        );
+    }
+
+    #[gpui::test]
+    fn leaving_the_actions_asks_again_only_for_an_unfinished_list(cx: &mut TestAppContext) {
+        let picker = cx.new(|cx| Picker::supplied(Some("Pick".into()), "picker", cx));
+        let events = recorded(&picker, cx);
+        let ask = PickerAsk::new("", None);
+        let asked = PickerEvent::Queried(ask.clone());
+        let rows = |more| SuppliedRows {
+            entries: vec![with_actions("a", &["go"])],
+            more,
+            ..SuppliedRows::default()
+        };
+        picker.update(cx, |picker, cx| {
+            picker.set_actions(vec![action("go")], cx);
+            picker.supply(&[], &ask, rows(false), cx);
+            assert!(picker.show_actions(false, cx));
+            assert!(picker.leave_actions(cx));
+        });
+        assert!(!events.borrow().contains(&asked));
+        picker.update(cx, |picker, cx| {
+            picker.supply(&[], &ask, rows(true), cx);
+            assert!(picker.show_actions(false, cx));
+            assert!(!picker.supply(&[], &ask, rows(false), cx));
+            assert!(picker.leave_actions(cx));
+        });
+        assert!(events.borrow().contains(&asked));
     }
 
     fn labels_of(picker: &Entity<Picker>, cx: &mut TestAppContext) -> Vec<String> {
@@ -2294,13 +2425,11 @@ mod tests {
             picker.supply(
                 &[],
                 &PickerAsk::new("", None),
-                vec![PickerEntry::new("old")],
-                None,
-                None,
+                vec![PickerEntry::new("old")].into(),
                 cx,
             );
             assert!(picker.visible_labels().is_empty());
-            picker.supply(&[], &on, vec![PickerEntry::new("new")], None, None, cx);
+            picker.supply(&[], &on, vec![PickerEntry::new("new")].into(), cx);
             assert_eq!(picker.visible_labels(), ["new"]);
         });
         assert!(events.borrow().contains(&PickerEvent::Queried(on)));
@@ -2374,7 +2503,7 @@ mod tests {
         picker.update(cx, |picker, cx| {
             picker.set_tabs(tabs(), 0, cx);
             let ask = PickerAsk::new("", Some("all"));
-            assert!(picker.supply(&[], &ask, vec![PickerEntry::new("one")], None, None, cx));
+            assert!(picker.supply(&[], &ask, vec![PickerEntry::new("one")].into(), cx));
             picker.show_tab("nowhere", cx);
             assert_eq!(picker.active_tab_id().as_deref(), Some("all"));
             picker.show_tab("files", cx);
@@ -2384,12 +2513,10 @@ mod tests {
             assert!(picker.supply(
                 &[],
                 &PickerAsk::new("", Some("files")),
-                vec![PickerEntry::new("two")],
-                None,
-                None,
+                vec![PickerEntry::new("two")].into(),
                 cx
             ));
-            assert!(!picker.supply(&[], &ask, vec![], None, None, cx));
+            assert!(!picker.supply(&[], &ask, vec![].into(), cx));
             assert_eq!(labels(picker), ["two"]);
         });
         assert!(
@@ -2443,9 +2570,8 @@ mod tests {
                     in_section("one", Some("b")),
                     in_section("two", Some("b")),
                     in_section("three", Some("a")),
-                ],
-                None,
-                None,
+                ]
+                .into(),
                 cx,
             );
             assert_eq!(shown(picker), ["# B", "one", "two", "# A", "three"]);
@@ -2603,9 +2729,7 @@ mod tests {
             picker.supply(
                 &[],
                 &PickerAsk::new("", Some("all")),
-                vec![row("everything")],
-                None,
-                None,
+                vec![row("everything")].into(),
                 cx,
             );
             assert!(picker.cycle_tab(1, cx));
@@ -2614,18 +2738,14 @@ mod tests {
             picker.supply(
                 &[],
                 &PickerAsk::new("", Some("all")),
-                vec![row("stale")],
-                None,
-                None,
+                vec![row("stale")].into(),
                 cx,
             );
             assert_eq!(picker.visible_labels(), ["everything"]);
             picker.supply(
                 &[],
                 &PickerAsk::new("", Some("files")),
-                vec![row("main.rs")],
-                None,
-                None,
+                vec![row("main.rs")].into(),
                 cx,
             );
             assert_eq!(picker.visible_labels(), ["main.rs"]);
@@ -2914,18 +3034,14 @@ mod tests {
             picker.supply(
                 &[],
                 &PickerAsk::new("", None),
-                vec![leaf("stale")],
-                None,
-                None,
+                vec![leaf("stale")].into(),
                 cx,
             );
             assert!(labels(picker).is_empty());
             picker.supply(
                 &path(&["repo"]),
                 &PickerAsk::new("", None),
-                vec![leaf("main.rs")],
-                None,
-                None,
+                vec![leaf("main.rs")].into(),
                 cx,
             );
             assert_eq!(labels(picker), ["main.rs"]);

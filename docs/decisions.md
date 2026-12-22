@@ -110,7 +110,7 @@ touches.
   resource; icon or text badges, none on tabs; selection keeps its foreground.
 - [Extension transient interactions](decisions/semantic-ui.md#extension-transient-interactions):
   typed results, complete lists filtered natively or rows supplied per query,
-  pushed callbacks; whole-value completion items with menu accept; one native matcher
+  several answers pulled one at a time; pushed callbacks; whole-value completion items with menu accept; one native matcher
   with user-ordered styles; recency owned by extensions.
 - [Editor bars](decisions/semantic-ui.md#editor-bars): non-modal data-described
   strips rather than the modal input; native matching and replacement, Find in

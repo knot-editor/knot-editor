@@ -286,8 +286,11 @@ common case. A picker whose rows depend on the query, such as Go to File over
 a large tree, supplies them through `onQuery` instead, answered per query
 by a callback like highlights, and shows them unmatched: the
 extension ranks, because it holds the index and the recency, and re-matching
-its rows natively would reorder them. A streaming provider and a second
-scheduler were rejected as more machinery than one answer per query.
+its rows natively would reorder them. A slow source answers with an async
+iterable, which native code pulls: a picker that has moved on simply stops
+asking, so neither a push channel with its own cancellation nor a second
+scheduler is needed. Each answer replaces the whole list instead of appending
+to it, so the extension stays free to rank and to change its footer.
 One native picker serves the palette,
 native pickers, and extensions, so every picker inherits the same matching.
 Matching uses `nucleo-matcher` rather than a hand-written scorer, because fzf's

@@ -2048,15 +2048,17 @@ struct Answered<Q> {
 }
 
 /// Shows a callback's answer as JSON text for a value, or `None` when the
-/// call failed.
-type ApplyAnswer<Q> = Box<dyn FnMut(&HostContext, &Q, Option<String>)>;
+/// call failed. Returns the argument that asks for a further answer to the
+/// same value, when one is wanted.
+type ApplyAnswer<Q> = Box<dyn FnMut(&HostContext, &Q, Option<String>) -> Option<serde_json::Value>>;
 
 /// Settles with a surface's outcome while calling the callback the command
 /// passed with it (the `session` the bootstrap numbered) as tasks of the
 /// command's package. A new value of `answered` is passed to the callback at
 /// once when the source is concurrent, and otherwise once the previous call
 /// has returned; its answer goes to `apply` only when no later value was
-/// passed meanwhile, as `None` when the call failed. Each new highlight is
+/// passed meanwhile, as `None` when the call failed, and may ask for a further
+/// answer to the same value. Each new highlight is
 /// passed once the previous one's call has returned. A failing call stops
 /// further calls, unless its answer was dropped for a later one; values of a
 /// serial source then still go to `apply` as `None`, so a field waiting for
@@ -2159,7 +2161,14 @@ async fn follow_surface<Q: Clone>(
                 waiting -= usize::from(awaited(&value));
                 if answered == generation {
                     failed |= result.is_none();
-                    apply(context, &value, result);
+                    if let Some(further) = apply(context, &value, result) {
+                        let pending = call(further);
+                        answers.push(
+                            pending
+                                .map(move |result| (answered, value, result))
+                                .boxed_local(),
+                        );
+                    }
                 }
             }
             Next::Answered(false) => answered = None,
@@ -2176,7 +2185,11 @@ async fn follow_surface<Q: Clone>(
                 generation += 1;
                 waiting += usize::from(awaited(&value));
                 let pending = call(argument(&value));
-                answers.push(pending.map(move |result| (generation, value, result)));
+                answers.push(
+                    pending
+                        .map(move |result| (generation, value, result))
+                        .boxed_local(),
+                );
             }
             Next::Highlight(false) => highlights = None,
             Next::Highlight(true) => {
@@ -2360,35 +2373,40 @@ pub(crate) async fn follow_picker(
         apply: Box::new(
             move |context: &HostContext, ask: &Option<PickerRequest>, answer: Option<String>| {
                 let (Some(picker), Some(ask)) = (picker.upgrade(), ask.clone()) else {
-                    return;
+                    return None;
                 };
-                let _ = context.foreground(|_, cx| {
+                let more = context.foreground(|_, cx| {
                     picker.update(cx, |picker, cx| match ask {
                         PickerRequest::Rows { ask, path } => {
-                            if let Some(Ok(answer)) = answer.map(|answer| {
-                                serde_json::from_str::<knot_protocol::PickerAnswer>(&answer)
-                            }) {
-                                let entries = answer.rows.into_iter().map(picker_entry).collect();
-                                let sections = answer
-                                    .sections
-                                    .into_iter()
-                                    .map(|section| crate::app::picker::PickerSection {
-                                        id: section.id,
-                                        label: section.label,
-                                    })
-                                    .collect();
-                                let supplied = picker.supply(
-                                    &path,
-                                    &ask,
-                                    entries,
-                                    Some(sections),
-                                    answer.footer,
-                                    cx,
-                                );
-                                if let (true, Some(tab)) = (supplied, answer.tab) {
-                                    picker.show_tab(&tab, cx);
-                                }
+                            // Null follows the last of several answers.
+                            let Some(answer) = answer.and_then(|answer| {
+                                serde_json::from_str::<Option<knot_protocol::PickerAnswer>>(&answer)
+                                    .ok()
+                                    .flatten()
+                            }) else {
+                                picker.end_answers(&path, &ask, cx);
+                                return false;
+                            };
+                            let rows = crate::app::picker::SuppliedRows {
+                                entries: answer.rows.into_iter().map(picker_entry).collect(),
+                                sections: Some(
+                                    answer
+                                        .sections
+                                        .into_iter()
+                                        .map(|section| crate::app::picker::PickerSection {
+                                            id: section.id,
+                                            label: section.label,
+                                        })
+                                        .collect(),
+                                ),
+                                footer: answer.footer,
+                                more: answer.more,
+                            };
+                            let supplied = picker.supply(&path, &ask, rows, cx);
+                            if let (true, Some(tab)) = (supplied, answer.tab) {
+                                picker.show_tab(&tab, cx);
                             }
+                            supplied && answer.more
                         }
                         // A row that runs a command answers no level: the
                         // picker the command shows stands in for it.
@@ -2399,9 +2417,12 @@ pub(crate) async fn follow_picker(
                                 Some(level) => picker.push_level(&path, level.into(), cx),
                                 None => picker.cancel_open(cx),
                             }
+                            false
                         }
                     })
                 });
+                more.unwrap_or(false)
+                    .then(|| serde_json::json!({ "kind": "more" }))
             },
         ),
     };
@@ -2458,6 +2479,7 @@ fn field_answers(
                 None => FieldFeedback::default(),
             };
             feedback(context, value.as_deref().unwrap_or_default(), answer);
+            None
         }),
     }
 }

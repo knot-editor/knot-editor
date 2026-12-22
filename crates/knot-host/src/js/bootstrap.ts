@@ -1841,6 +1841,10 @@ function pickerAnswer(value: unknown, declared: ReturnType<typeof pickerSection>
   return { rows, sections, footer, tab };
 }
 
+function isAsyncIterable(value: unknown): value is AsyncIterable<unknown> {
+  return typeof value === "object" && value !== null && Symbol.asyncIterator in value;
+}
+
 // The validated description of one list of a picker: the top level's options
 // or what `onOpen` answered.
 type PickerSpec = {
@@ -1950,6 +1954,38 @@ export async function showPicker(options: Opts) {
     noteCommands(at, spec.items);
     return spec;
   };
+  const answerOf = (event: Native, value: unknown, more: boolean) => {
+    const spec = specs.get(JSON.stringify(event.path))!;
+    const answer = pickerAnswer(value, spec.sections);
+    spec.checkOpens(answer.rows);
+    noteCommands(event.path, answer.rows);
+    const switched = answer.tab !== null && answer.tab !== event.tab && spec.tabs.some((tab) => tab.id === answer.tab);
+    return { ...answer, more: more && !switched };
+  };
+  // The answers of the latest query when `onQuery` returned an async iterable,
+  // read one at a time as the picker shows them.
+  type Reading = { iterator: AsyncIterator<unknown>; event: Native };
+  let reading: Reading | null = null;
+  let queries = 0;
+  // Closing also turns away the iterable of a query that has not returned one
+  // yet. Nothing waits for it: a generator closes once its pending step ends.
+  const stopReading = () => {
+    queries++;
+    const stopped = reading;
+    reading = null;
+    void stopped?.iterator.return?.();
+  };
+  const readAnswer = async (from: Reading, first: boolean) => {
+    const { done, value } = await from.iterator.next();
+    if (reading !== from) return null;
+    if (done) {
+      reading = null;
+      return first ? answerOf(from.event, [], false) : null;
+    }
+    const answer = answerOf(from.event, value, true);
+    if (!answer.more) stopReading();
+    return answer;
+  };
   const levels: ReturnType<typeof pickerLevelDescriptor>[] = [];
   for (let depth = 1; depth <= path.length; depth++) {
     levels.push(pickerLevelDescriptor(await openLevel(path.slice(0, depth))));
@@ -1962,13 +1998,17 @@ export async function showPicker(options: Opts) {
   if (onHighlight != null) expectFunction(onHighlight, "picker onHighlight must be a function");
   const result = await withSurfaceCallback(async (event: Native) => {
     if (event.kind === "query") {
+      stopReading();
+      const query = queries;
       const spec = specs.get(JSON.stringify(event.path))!;
-      const answer = pickerAnswer(
-        await spec.onQuery!(event.query, event.tab, Object.freeze([...event.toggled])), spec.sections);
-      spec.checkOpens(answer.rows);
-      noteCommands(event.path, answer.rows);
-      return answer;
+      const value = await spec.onQuery!(event.query, event.tab, Object.freeze([...event.toggled]));
+      if (!isAsyncIterable(value)) return answerOf(event, value, false);
+      if (query !== queries) return null;
+      reading = { iterator: value[Symbol.asyncIterator](), event };
+      return readAnswer(reading, true);
     }
+    // Null tells that the answers ended.
+    if (event.kind === "more") return reading === null ? null : readAnswer(reading, false);
     if (event.kind === "open") {
       // A row that runs a command opens no list of its own: the picker the
       // command shows stands in for it, and none answers here.
@@ -1986,7 +2026,7 @@ export async function showPicker(options: Opts) {
     top.onQuery == null ? 0 : 1, onHighlight == null ? 0 : 1, tabs, initialTab, sections, actions, query,
     onOpen == null && commandRows.size === 0 ? 0 : 1, path, levels, toggles, acceptsQuery ? 1 : 0,
     badgeSide === "end" ? 1 : 0, restoreQuery ? 1 : 0,
-  ), (event: Native) => event.kind === "query");
+  ), (event: Native) => event.kind === "query" || event.kind === "more").finally(stopReading);
   return Object.freeze(result);
 }
 

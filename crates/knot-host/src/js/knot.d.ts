@@ -3636,12 +3636,23 @@ declare module "knot" {
      * that are on, in their order; flipping one calls it again, and an
      * answer applies only while the toggles still hold what it answers.
      * `onHighlight` works as it does with `items`.
+     *
+     * An async iterable, such as an async generator returns, gives several
+     * answers to one query, each replacing the one before; the highlighted
+     * row, found by its ID, and the scroll position stay. The next answer is
+     * asked for once one shows. Iteration stops, running a generator's
+     * `finally`, when the query, tab, or toggles change, when an answer
+     * switches the tab, or when the picker settles; a generator still waiting
+     * then stops at its next `yield`. It may start over for the same query
+     * when the user returns from a nested list or a row's actions. Enter with
+     * no rows yet waits for the first answer that has some, or the last.
      */
     readonly onQuery?: (
       query: string,
       tab: string | null,
       toggled: readonly string[],
-    ) => readonly PickerRow[] | PickerAnswer | Promise<readonly PickerRow[] | PickerAnswer>;
+    ) => readonly PickerRow[] | PickerAnswer | Promise<readonly PickerRow[] | PickerAnswer>
+      | AsyncIterable<readonly PickerRow[] | PickerAnswer>;
     /**
      * Scope tabs shown under the field, the first active; by convention an
      * "All" tab leads. The IDs must be unique. Tab and Shift+Tab switch

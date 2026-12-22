@@ -1390,7 +1390,8 @@ export function flipToggle(...ids: string[]) {
   state.pickerQueries.push(...ids.map((toggle) => ({ toggle })));
 }
 
-/** The rows each `onQuery` call returned, in order. */
+/** The rows of each `onQuery` answer, in order; an async iterable gives
+ * several to one call. */
 export function pickerRows(): readonly (readonly Knot.PickerRow[])[] {
   return state.pickerRows;
 }
@@ -4058,14 +4059,29 @@ export const api: KnotApi = {
         const on = new Set((options.toggles ?? []).filter((toggle) => toggle.toggled === true).map((toggle) => toggle.id));
         const ask = async () => {
           const toggled = (options.toggles ?? []).map((toggle) => toggle.id).filter((id) => on.has(id));
-          const answer = await onQuery(text, tab, Object.freeze(toggled));
+          const answered = await onQuery(text, tab, Object.freeze(toggled));
+          if (!(Symbol.asyncIterator in answered)) {
+            take(answered);
+            return;
+          }
+          let any = false;
+          for await (const answer of answered) {
+            any = true;
+            if (take(answer)) break;
+          }
+          if (!any) take([]);
+        };
+        // Records an answer and tells whether it switched the tab.
+        const take = (answer: readonly Knot.PickerRow[] | Knot.PickerAnswer) => {
           const rows = "rows" in answer ? answer.rows : answer;
           state.pickerRows.push(rows);
           state.pickerSections.push("rows" in answer ? (answer.sections ?? null) : null);
           state.pickerFooters.push("rows" in answer ? (answer.footer ?? null) : null);
-          const switched = "rows" in answer ? answer.tab : null;
-          if (switched != null && options.tabs?.some((candidate) => candidate.id === switched)) tab = switched;
+          const named = "rows" in answer ? answer.tab : null;
+          const switched = named != null && named !== tab && options.tabs?.some((candidate) => candidate.id === named) === true;
+          if (switched) tab = named;
           state.pickerTabs.push(tab);
+          return switched;
         };
         await ask();
         for (const next of asks) {

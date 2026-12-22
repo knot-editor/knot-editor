@@ -1125,6 +1125,40 @@ await commands.register("transient.failing-query", async () => {
 async function released(value) {
   while (!((await workbench.readClipboardText()) ?? "").includes(`[${value}]`)) {}
 }
+// Answers twice, the second time after a timer, and notes the closed ones.
+const closed = [];
+const streamed = (list) => async function* (query) {
+  const rows = (...ids) => ids.map((id) => ({ id, label: `${id} ${list}${query}`, opens: id === "open" }));
+  try {
+    yield query === "late" || query === "none" ? [] : query === "open" ? rows("open") : rows("a", "b");
+    if (query === "tab") {
+      yield { rows: rows("t"), tab: "files" };
+      yield rows("never");
+    }
+    await new Promise((done) => setTimeout(done, 10));
+    if (query === "fail") throw new Error("boom");
+    if (query !== "none") yield rows("z", "a", "b", "c");
+  } finally {
+    closed.push(`[${list}${query}]`);
+    await workbench.writeClipboardText(`closed ${closed.join("")}`);
+  }
+};
+await commands.register("transient.streamed", async () => {
+  try {
+    const result = await workbench.showPicker({
+      title: "Streamed",
+      acceptsQuery: true,
+      tabs: TABS,
+      onQuery: streamed(""),
+      onOpen: () => ({ title: "Level", onQuery: streamed("level") }),
+    });
+    await workbench.writeClipboardText(`|${JSON.stringify(result)}`);
+    // Stay alive for the note of a list closed by settling.
+    if (result.kind === "dismissed") await new Promise((done) => setTimeout(done, 20));
+  } catch (error) {
+    await workbench.writeClipboardText(`|caught ${error.message}`);
+  }
+});
 await commands.register("transient.stale-query", async () => {
   await workbench.showPicker({
     title: "Query",
@@ -1706,6 +1740,161 @@ fn rows_for_an_older_query_are_dropped(cx: &mut TestAppContext) {
     cx.write_to_clipboard(gpui::ClipboardItem::new_string("[al][]".into()));
     crate::test_support::settle(cx);
     assert_eq!(cx.read(|cx| picker_labels(&picker, cx)), ["row al"]);
+}
+
+/// The streamed picker showing its first answer to `query`.
+fn streamed_picker(
+    query: &str,
+    rows: &[&str],
+    cx: &mut TestAppContext,
+) -> (
+    Entity<KnotWindow>,
+    Entity<crate::app::picker::Picker>,
+    crate::app::CommandExecution,
+) {
+    let (_host, _key, window, _window, completion) = start_live_input("transient.streamed", cx);
+    let picker = transient_picker(&window, cx);
+    if !query.is_empty() {
+        picker.update(cx, |picker, cx| picker.set_query(query, cx));
+    }
+    wait_for_api_condition(cx, |cx| {
+        !picker.read(cx).awaits_first_answer(cx) && picker_labels(&picker, cx) == rows
+    });
+    (window, picker, completion)
+}
+
+/// Let the streamed lists give their second answers.
+fn release(cx: &mut TestAppContext) {
+    crate::test_support::settle(cx);
+    crate::test_support::advance(cx, std::time::Duration::from_millis(10));
+}
+
+/// Whether the answers to `query` were closed, as the clipboard last tells.
+fn answers_closed(query: &str, cx: &mut TestAppContext) -> bool {
+    clipboard(cx)
+        .is_some_and(|text| text.starts_with("closed ") && text.contains(&format!("[{query}]")))
+}
+
+fn dismiss(picker: &Entity<crate::app::picker::Picker>, cx: &mut TestAppContext) {
+    picker.update(cx, |_, cx| {
+        cx.emit(crate::app::picker::PickerEvent::Dismissed)
+    });
+}
+
+#[gpui::test]
+fn later_answers_to_a_query_replace_the_rows_and_keep_the_highlighted_one(cx: &mut TestAppContext) {
+    let (_window, picker, completion) = streamed_picker("", &["a ", "b "], cx);
+    picker.update(cx, |picker, cx| picker.move_selection(1, cx));
+    release(cx);
+    wait_for_api_condition(cx, |cx| {
+        picker_labels(&picker, cx) == ["z ", "a ", "b ", "c "]
+    });
+    crate::test_support::settle(cx);
+    assert!(answers_closed("", cx));
+    picker.update(cx, |picker, cx| picker.confirm(cx));
+    settled_with(r#"|{"kind":"selected","id":"b","path":[]}"#, cx);
+    assert_eq!(wait_for_command(completion, cx), CommandOutcome::Completed);
+}
+
+#[gpui::test]
+fn a_new_query_ends_the_answers_to_the_one_before(cx: &mut TestAppContext) {
+    let (_window, picker, _completion) = streamed_picker("", &["a ", "b "], cx);
+    picker.update(cx, |picker, cx| picker.set_query("x", cx));
+    wait_for_api_condition(cx, |cx| picker_labels(&picker, cx) == ["a x", "b x"]);
+    release(cx);
+    crate::test_support::settle(cx);
+    assert!(answers_closed("", cx));
+    crate::test_support::settle(cx);
+    // The rows are the new query's second answer, whichever came last.
+    assert_eq!(
+        cx.read(|cx| picker_labels(&picker, cx)),
+        ["z x", "a x", "b x", "c x"]
+    );
+}
+
+#[gpui::test]
+fn settling_the_picker_ends_its_answers(cx: &mut TestAppContext) {
+    let (_window, picker, completion) = streamed_picker("", &["a ", "b "], cx);
+    // The second answer is being waited for.
+    crate::test_support::settle(cx);
+    dismiss(&picker, cx);
+    settled_with(r#"|{"kind":"dismissed"}"#, cx);
+    release(cx);
+    assert!(answers_closed("", cx));
+    release(cx);
+    assert_eq!(wait_for_command(completion, cx), CommandOutcome::Completed);
+}
+
+#[gpui::test]
+fn a_failure_after_a_first_answer_keeps_its_rows_and_rethrows(cx: &mut TestAppContext) {
+    let (window, picker, completion) = streamed_picker("fail", &["a fail", "b fail"], cx);
+    release(cx);
+    crate::test_support::settle(cx);
+    assert!(answers_closed("fail", cx));
+    crate::test_support::settle(cx);
+    cx.read(|cx| assert!(window.read(cx).transient.is_some()));
+    assert_eq!(
+        cx.read(|cx| picker_labels(&picker, cx)),
+        ["a fail", "b fail"]
+    );
+    dismiss(&picker, cx);
+    settled_with("|caught boom", cx);
+    assert_eq!(wait_for_command(completion, cx), CommandOutcome::Completed);
+}
+
+fn enter_waits_past_an_empty_answer(query: &str, outcome: &str, cx: &mut TestAppContext) {
+    let (window, picker, completion) = streamed_picker(query, &[], cx);
+    picker.update(cx, |picker, cx| picker.confirm(cx));
+    crate::test_support::settle(cx);
+    cx.read(|cx| assert!(window.read(cx).transient.is_some()));
+    release(cx);
+    assert_eq!(wait_for_command(completion, cx), CommandOutcome::Completed);
+    assert_eq!(clipboard(cx).as_deref(), Some(outcome));
+}
+
+#[gpui::test]
+fn enter_waits_for_the_first_answer_with_rows(cx: &mut TestAppContext) {
+    enter_waits_past_an_empty_answer("late", r#"|{"kind":"selected","id":"z","path":[]}"#, cx);
+}
+
+#[gpui::test]
+fn enter_settles_the_query_once_the_last_answer_has_no_rows(cx: &mut TestAppContext) {
+    enter_waits_past_an_empty_answer(
+        "none",
+        r#"|{"kind":"query","query":"none","toggled":[],"highlighted":null,"path":[]}"#,
+        cx,
+    );
+}
+
+#[gpui::test]
+fn an_answer_that_switches_the_tab_is_the_last(cx: &mut TestAppContext) {
+    let (_host, _key, window, _window, _completion) = start_live_input("transient.streamed", cx);
+    let picker = transient_picker(&window, cx);
+    picker.update(cx, |picker, cx| picker.set_query("tab", cx));
+    crate::test_support::settle(cx);
+    assert!(answers_closed("tab", cx));
+    crate::test_support::settle(cx);
+    assert_eq!(cx.read(|cx| picker_labels(&picker, cx)), ["t tab"]);
+    assert_eq!(
+        picker.read_with(cx, |picker, _| picker.active_tab_id()),
+        Some("files".into())
+    );
+}
+
+#[gpui::test]
+fn a_nested_list_streams_and_going_back_asks_the_unfinished_list_again(cx: &mut TestAppContext) {
+    let (_window, picker, _completion) = streamed_picker("open", &["open open"], cx);
+    picker.update(cx, |picker, cx| picker.confirm(cx));
+    wait_for_api_condition(cx, |cx| {
+        picker_labels(&picker, cx) == ["a level", "b level"]
+    });
+    release(cx);
+    wait_for_api_condition(cx, |cx| picker_labels(&picker, cx).len() == 4);
+    picker.update(cx, |picker, cx| assert!(picker.pop_level(cx)));
+    assert_eq!(cx.read(|cx| picker_labels(&picker, cx)), ["open open"]);
+    crate::test_support::settle(cx);
+    release(cx);
+    wait_for_api_condition(cx, |cx| picker_labels(&picker, cx).len() == 4);
 }
 
 #[gpui::test]

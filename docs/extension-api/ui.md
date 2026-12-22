@@ -427,6 +427,22 @@ const picked = await workbench.showPicker({
 });
 ```
 
+When rows take time to find, return an async iterable, such as an async
+generator does. Each answer replaces the one before and keeps the highlighted
+row and the scroll position, and the generator is closed when the query changes
+or the picker settles:
+
+```js
+onQuery: async function* (query) {
+  const rows = [];
+  for await (const batch of find(query)) {
+    rows.push(...batch.map(toRow));
+    yield { rows: [...rows], footer: "Searching…" };
+  }
+  yield { rows, footer: `${rows.length} found` };
+},
+```
+
 Pass `tabs` for scope tabs under the field. With `onQuery`, the callback
 receives the active tab's ID as its second argument and runs again when the user
 switches tabs. Tab and Shift+Tab switch tabs through the `picker.next-tab` and

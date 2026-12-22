@@ -282,8 +282,8 @@ Native surfaces call back into the package the same way. A picker's
 run as surface-callback tasks while the command awaits the surface's result,
 keyed by a session the bootstrap numbers and drops when the surface settles;
 each callback restores the command's frame, so it keeps the command's
-authority until then. Only `onQuery` calls overlap, and only the answer to the
-latest applies; the others stay serial with coalescing. A failing callback
+authority until then. Only `onQuery` calls and the reads of its iterables
+overlap, and only the answer to the latest applies; the others stay serial with coalescing. A failing callback
 stops further calls and rethrows once the surface settles. Behavior of the
 surfaces is in [semantic UI](semantic-ui.md#extension-transient-interactions).
 

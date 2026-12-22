@@ -854,6 +854,10 @@ pub struct PickerAnswer {
     /// The tab to switch to along with the rows.
     #[serde(default)]
     pub tab: Option<String>,
+    /// Whether the callback may have a later answer to the same query, which
+    /// replaces this one.
+    #[serde(default)]
+    pub more: bool,
 }
 
 /// Settled outcome of a picker interaction.

@@ -344,6 +344,13 @@ await workbench.showPicker({
   items: [{ id: "a", label: "A", tabs: ["all"] }],
 });
 await workbench.showPicker({
+  title: "Streamed",
+  onQuery: async function* (query: string) {
+    yield [{ id: query, label: "A" }];
+    yield { rows: [{ id: query, label: "A" }], footer: "1 match" };
+  },
+});
+await workbench.showPicker({
   title: "Nested",
   path: ["a"],
   items: [{ id: "a", label: "A", opens: true }],

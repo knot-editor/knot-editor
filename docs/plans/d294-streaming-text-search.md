@@ -71,7 +71,7 @@ arrives. During a Refresh the bar counts what the new search has found, which
 can be fewer lines than are still listed. A search that fails midway keeps what
 it found. Closing the tab stops its search at the next batch or its end.
 
-### 4. Picker answers as an async iterable
+### 4. 🚧 Picker answers as an async iterable
 
 Deliverables:
 - `onQuery` accepts an async iterable, in top-level and nested lists.

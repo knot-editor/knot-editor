@@ -590,6 +590,15 @@ rows that do not answer the field waits for the rows that do, freezing the
 field meanwhile, and then confirms the highlighted row; the window holds the
 keys typed meanwhile ([ordered delivery](commands.md#ordered-delivery)).
 
+An `onQuery` that returns an async iterable answers one query several times.
+The bootstrap keeps the iterator and replies with one answer at a time; native
+code asks for the next once it has applied one, so a picker that drops an answer
+also stops the iteration. A later answer keeps the highlighted row, found by its
+ID, and the scroll position. A new query, an answer that switches the tab, or
+settling closes the iterator, and Enter with no rows yet waits for the first
+answer with some, or the last. Answers do not reach a list set aside for a row's
+actions or a nested list, so an unfinished one is asked again when it returns.
+
 A picker opens empty unless it sets `restoreQuery`; then, without a query of
 its own, it reopens with the one it held when it settled, selected so typing
 replaces it (`picker.restoreQuery` turns this off everywhere). The

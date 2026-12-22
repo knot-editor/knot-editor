@@ -100,3 +100,27 @@ test("a picker with tabs starts on its initial tab", async () => {
   });
   assert.deepEqual(asked, ["files", "all"]);
 });
+
+test("a picker takes each answer of an async iterable until one switches the tab", async () => {
+  const window = host.openWindow();
+  host.query("a");
+  host.answer("showPicker", { kind: "dismissed" });
+  const closed: string[] = [];
+  await workbench.showPicker({
+    title: "Streamed",
+    target: window,
+    tabs: [{ id: "all", label: "All" }, { id: "files", label: "Files" }],
+    onQuery: async function* (query) {
+      try {
+        yield [{ id: "1", label: "one" }];
+        yield { rows: [], footer: "none", tab: query === "a" ? "files" : null };
+        yield [{ id: "2", label: "two" }];
+      } finally {
+        closed.push(query);
+      }
+    },
+  });
+  assert.deepEqual(host.pickerRows().map((rows) => rows.map((row) => row.id)), [["1"], [], ["2"], ["1"], []]);
+  assert.deepEqual(host.pickerTabs(), ["all", "all", "all", "all", "files"]);
+  assert.deepEqual(closed, ["", "a"]);
+});
