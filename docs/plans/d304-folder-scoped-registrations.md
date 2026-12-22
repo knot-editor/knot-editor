@@ -91,26 +91,12 @@ root.
 
 **Model:** Sonnet.
 
-### 3. Resource-scoped providers and decorations 🚧
+### 3. Resource-scoped providers and decorations ✅
 
-Deliverables: completion and paste providers and resource decorations follow
-the resource rule.
-
-Validation:
-- Product tests: a folder config's completion provider answers in a document
-  under its root and not in one outside.
-- Its paste provider applies the same way.
-- Its decoration on a file outside the root is ignored.
-
-Review gate: `just check`; a fixture `init.js` serving completion, used in
-files inside and outside the root.
-
-**Implementation context:**
-- Providers: `completion_providers` and `paste_provider_call` in
-  `src/app/extensions/host.rs` filter by the document's URI.
-- Decorations: `lookup` in `crates/knot-model/src/resource_decorations.rs`.
-
-**Model:** Sonnet.
+`OwnerScope::applies_to` gates completion and paste providers by the
+document's resource, so an untitled document gets none from a folder config.
+`DecorationRegistry` resolves a folder config's decorations only at its root
+and below, propagation included.
 
 ### 4. Resource-scoped languages
 
