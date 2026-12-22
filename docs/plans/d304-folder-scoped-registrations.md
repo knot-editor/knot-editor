@@ -98,28 +98,11 @@ document's resource, so an untitled document gets none from a folder config.
 `DecorationRegistry` resolves a folder config's decorations only at its root
 and below, propagation included.
 
-### 4. Resource-scoped languages 🚧
+### 4. Resource-scoped languages ✅
 
 A buffer's effective language is the one its syntax parses, resolved against
 `LanguageRegistry::scoped`. `SettingsScope::resource` gates a folder config's
 language defaults. File icons known only by name ignore folder configs.
-
-Deliverables: language definitions and associations in document detection,
-and language defaults in settings resolution, follow the resource rule.
-
-Validation: product tests where a folder config's association and its
-language defaults apply to a document below the root and not to one outside.
-
-Review gate: `just check`; a fixture `init.js` associating an extension with
-a language, opened inside and outside the root.
-
-**Implementation context:**
-- Detection: `detect_document` in `src/app/languages.rs` and the registry in
-  `crates/knot-model/src/languages.rs`.
-- Language defaults: resolution by document scope in
-  `crates/knot-model/src/settings.rs`.
-
-**Model:** Sonnet.
 
 ### 5. Documentation
 
