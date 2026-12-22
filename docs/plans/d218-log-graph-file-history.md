@@ -72,33 +72,14 @@ Tree items take a `graph`, `cells` in the view's `columns`, and `pills`; see
 [UI guide](../extension-api/ui.md#groups-status-and-actions). The graph shows
 16 lanes, and `graph.color0` to `graph.color7` color it.
 
-### 2. 🚧 Tree paging and long lists
+### 2. ✅ Tree paging and long lists
 
-Deliverables:
-- Paged `getChildren` as above, for the root and for any parent.
-- Rows are flattened again only when they change, and rendering no longer
-  clones or remeasures every row.
-
-Validation:
-- Tree tests: one request at a time; a page arriving after an invalidation is
-  dropped; a failed page offers a retry; a refresh keeps scroll and selection;
-  End, speed search, and `reveal` over the loaded rows.
-- A bench of rendering with 50,000 loaded rows, before and after.
-
-Review gate: `just check`, the bench numbers, then scrolling a Try: tree of
-50,000 rows.
-
-**Implementation context:**
-- `ChildrenState`, `apply_response`, `sync_list`, `visible_rows`, and `render`
-  in `src/app/tree_view.rs`. A row's height may change with its content, so
-  `sync_list` must still remeasure rows whose item changed.
-- `TreeChildrenRequest` and `TreeChildrenResponse` in `knot-protocol`;
-  `handle_tree_event` in `src/app/extensions/host.rs`; the `getChildren` call
-  in `bootstrap.ts`; `treeItems` in `scripts/extensions/testing/host.ts`.
-- Tests in `src/app/tree_view/tests.rs` and
-  `src/app/extensions/host/engine_tests.rs`.
-
-**Model:** Opus. Generations, paging, and scroll stability interact.
+A provider answers `getChildren` with a `TreePage`, from `context.after` or with
+at least `context.count` rows; see
+[extension trees](../architecture/semantic-ui.md#extension-trees) and the
+[UI guide](../extension-api/ui.md#load-a-long-tree-in-pages). In the test host,
+`treePage` asks for one page. The [`tree` bench](../reports/benchmarks.md#extension-trees-tree)
+draws 50,000 loaded rows.
 
 ### 3. Tree selection event
 
