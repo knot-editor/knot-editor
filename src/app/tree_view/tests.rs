@@ -2663,6 +2663,37 @@ fn a_failed_page_keeps_the_rows_and_loads_again_on_retry(cx: &mut TestAppContext
 }
 
 #[gpui::test]
+fn a_failure_with_a_stack_takes_one_line_clear_of_the_graph(cx: &mut TestAppContext) {
+    let fixture = PagedFixture::new(cx);
+    fixture.invalidate(cx);
+    let mut row = plain("r0");
+    row.graph = Some(graph(1, &[(0, 0)], &[(0, 0)]));
+    fixture.answer(cx, vec![row], true);
+    let error = TreeProviderError {
+        message: "Error: boom\n    at getChildren (file:///a.js)\n    at b".into(),
+    };
+    let generation = fixture.read(cx, |tree| tree.root_generation());
+    assert!(fixture.answer_to(cx, None, generation, Err(error)));
+    let rows = fixture.read(cx, |tree| tree.visible_rows());
+    let Some(super::VisibleRow::End {
+        error: Some(text), ..
+    }) = rows.last()
+    else {
+        panic!("the rows end with the failure");
+    };
+    assert_eq!(text.as_ref(), "Couldn't load more: boom");
+
+    let mut visual = gpui::VisualTestContext::from_window(fixture.inner.window.into(), cx);
+    let mut bounds = |name| visual.debug_bounds(name).unwrap();
+    let row = bounds("extension-tree-status-1");
+    let text = bounds("extension-tree-status-text-1");
+    let retry = bounds("extension-tree-retry-1");
+    assert!(text.top() >= row.top() && text.bottom() <= row.bottom());
+    assert!(text.left() >= bounds("extension-tree-graph-0").right());
+    assert!(retry.left() - text.right() < gpui::px(10.), "Retry follows");
+}
+
+#[gpui::test]
 fn a_refresh_keeps_the_scroll_position_and_the_selection(cx: &mut TestAppContext) {
     let fixture = PagedFixture::new(cx);
     fixture.reveal(cx, "r30");

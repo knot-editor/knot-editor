@@ -211,6 +211,8 @@ pub(crate) static NEXT_VIEW_ID: AtomicU64 = AtomicU64::new(1);
 static NEXT_TREE_GENERATION: AtomicU64 = AtomicU64::new(1);
 /// How many rows before the last loaded one the tree asks for more.
 const PAGE_AHEAD: usize = 50;
+/// How far the text of a status row is from its indent, past an icon's place.
+const STATUS_INSET: f32 = 14.;
 /// The most rows between the top of the screen and one still near it.
 const NEAR_ROWS: usize = 200;
 
@@ -1808,10 +1810,24 @@ impl TreeView {
             .child(input.clone())
     }
 
-    /// A row that says something about the rows around it.
+    /// How far the text ending the children of `parent_id` is from the indent
+    /// of their rows, in pixels at 100% zoom: where a label starts, clear of
+    /// the graph if they have one.
+    fn end_inset(&self, parent_id: &Option<String>) -> f32 {
+        self.children
+            .get(parent_id)
+            .and_then(|state| state.items.last()?.graph.as_ref())
+            .map_or(STATUS_INSET, |graph| {
+                graph::width(graph) + design_system::space::XS
+            })
+    }
+
+    /// A row that says something about the rows around it, its text `inset`
+    /// from the indent of its `depth`.
     fn status_row(
         index: usize,
         depth: usize,
+        inset: f32,
         text: SharedString,
         error: bool,
         theme: &knot_model::theme::Theme,
@@ -1822,7 +1838,7 @@ impl TreeView {
             .w_full()
             .pl(zoom::rems(
                 design_system::list::TREE_INSET
-                    + 14.
+                    + inset
                     + depth as f32 * design_system::list::TREE_INDENT,
             ))
             .pr(zoom::rems(design_system::space::MD))
@@ -1838,7 +1854,13 @@ impl TreeView {
             } else {
                 color::TEXT_MUTED
             }))
-            .child(div().min_w_0().truncate().child(text))
+            .child(
+                div()
+                    .debug_selector(move || format!("extension-tree-status-text-{index}"))
+                    .min_w_0()
+                    .truncate()
+                    .child(text),
+            )
     }
 
     fn disclosure(item: &TreeItem, expanded: bool, cx: &App) -> AppIcon {
@@ -2512,19 +2534,31 @@ impl Render for TreeView {
                     )
                     .into_any_element(),
                 VisibleRow::EditMessage { message, depth } => {
-                    Self::status_row(index, *depth, message.clone(), true, theme).into_any_element()
+                    Self::status_row(index, *depth, STATUS_INSET, message.clone(), true, theme)
+                        .into_any_element()
                 }
                 VisibleRow::End {
-                    depth, error: None, ..
-                } => Self::status_row(index, *depth, "Loading…".into(), false, theme)
-                    .into_any_element(),
+                    parent_id,
+                    depth,
+                    error: None,
+                } => Self::status_row(
+                    index,
+                    *depth,
+                    tree.end_inset(parent_id),
+                    "Loading…".into(),
+                    false,
+                    theme,
+                )
+                .into_any_element(),
                 VisibleRow::End {
                     parent_id,
                     depth,
                     error: Some(error),
                 } => {
+                    let inset = tree.end_inset(parent_id);
                     let (entity, parent_id) = (entity.clone(), parent_id.clone());
-                    Self::status_row(index, *depth, error.clone(), true, theme)
+                    Self::status_row(index, *depth, inset, error.clone(), true, theme)
+                        .tooltip(tooltip(error.clone()))
                         .child(
                             div()
                                 .id(("extension-tree-retry", index))

@@ -101,6 +101,19 @@ impl Rows {
     }
 }
 
+/// What a row says of children that failed to load with `error`, which may
+/// come with its stack: the first line alone, without its `Error:` prefix.
+fn failure_text(error: &str, paging: bool) -> SharedString {
+    let reason = error.lines().next().unwrap_or_default();
+    let reason = reason.strip_prefix("Error: ").unwrap_or(reason);
+    let failure = if paging {
+        "Couldn't load more"
+    } else {
+        "Couldn't load"
+    };
+    format!("{failure}: {reason}").into()
+}
+
 impl TreeView {
     /// Forget the flattened rows, after a change to something they show: the
     /// loaded children, the expanded rows, or the edit.
@@ -298,7 +311,7 @@ impl TreeView {
                     .error
                     .as_ref()
                     .filter(|_| !state.loading)
-                    .map(|error| format!("Error: {error}").into()),
+                    .map(|error| failure_text(error, state.paging)),
             });
         }
     }
