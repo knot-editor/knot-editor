@@ -1658,7 +1658,10 @@ declare module "knot" {
    * this code. */
   export const folderConfig: Readonly<{
     /** The workspace root's URI when this code is a folder configuration,
-     * else null. */
+     * else null. What a folder configuration registers applies only to windows
+     * holding that root and to files under it, except themes, icons, keymap
+     * presets, setting definitions, observers and package-contract providers,
+     * which are global. */
     root(): Promise<string | null>;
   }>;
 

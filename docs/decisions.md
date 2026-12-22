@@ -188,8 +188,9 @@ touches.
   one config directory with pre- and post-init modules; failure is fatal;
   pre-init disables packages through a setting.
 - [Folder configuration and tasks](decisions/extension-host.md#folder-configuration-and-tasks):
-  `.knot/init.js` at trusted roots, one lifecycle per root; tasks are a bundled
-  package on a contract, scoped by a `folder` they name.
+  `.knot/init.js` at trusted roots, one lifecycle per root; Knot scopes its
+  registrations to the root; tasks are a bundled package on a contract, scoped
+  by a `folder` they name.
 - [Extension contracts](decisions/extension-host.md#extension-contracts): typed
   schema contracts imported as modules; host-side validation of both sides;
   functions cross as host-brokered handles.

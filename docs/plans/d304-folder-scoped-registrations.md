@@ -104,7 +104,7 @@ A buffer's effective language is the one its syntax parses, resolved against
 `LanguageRegistry::scoped`. `SettingsScope::resource` gates a folder config's
 language defaults. File icons known only by name ignore folder configs.
 
-### 5. Documentation
+### 5. Documentation 🚧
 
 Deliverables:
 - The owner scope in `docs/architecture/extension-host.md`, next to the folder

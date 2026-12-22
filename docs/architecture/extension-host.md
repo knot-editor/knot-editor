@@ -108,8 +108,28 @@ package's contract module, and survives a reload of installed packages. It
 ends when the last window drops the root or trust is revoked, and restarts when
 a `.js` or `.mjs` file under `.knot/` changes. A failure raises a notice, is
 logged, and ends the lifecycle; the root loads again when such a file changes
-or it is reopened. `folderConfig.root()` gives the code its root. Its
-registrations are global while it is loaded.
+or it is reopened. `folderConfig.root()` gives the code its root.
+
+What it registers is scoped to that root, and the config cannot opt out.
+`knot_model::folder_config::OwnerScope` maps each folder lifecycle to its root.
+Registrations carry no scope of their own: every read that has a window or a
+resource filters their owners through the map. An owner with no root, such as
+personal config or a package, is never filtered.
+
+- **Windows holding the exact root:** commands (palette, availability, and
+  dispatch), key bindings, menu items, status bar items, window-title parts,
+  tool windows, and composite kinds. A window that drops the root closes the
+  config's views it shows, while other windows keep the shared lifecycle.
+- **Documents and files at or below the root:** completion and paste providers,
+  resource decorations, languages, associations, and language defaults. An
+  untitled document or extension buffer has no resource, so none reach it, and
+  neither do file icons resolved from a name alone.
+- **Global:** themes, icon definitions and associations, keymap presets,
+  setting definitions, application observers, and providers of package
+  contracts, whose calls carry no resource Knot knows.
+
+Effects other than registrations, such as setting values it writes, are not
+scoped.
 
 ### Extension entitlements
 

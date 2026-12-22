@@ -36,8 +36,13 @@ restricts the task to contexts under that folder.
 A trusted workspace root may hold `.knot/init.js`, and only the root itself:
 nothing above it is searched. It has the whole editor API, every package's
 contract module, and every entitlement, and imports modules under `.knot/` with
-personal config's containment rules. `folderConfig.root()` gives its root, so
-tasks defined there apply only under it:
+personal config's containment rules.
+
+Commands, key bindings, menu items, and window surfaces it registers appear only
+in windows that hold its root, and its languages, completion and paste
+providers, and decorations reach only files under it. Themes, icons, settings
+definitions, and observers are global, as are providers of package contracts,
+so tasks name their root from `folderConfig.root()` to apply only under it:
 
 ```js
 import { folderConfig } from "knot";
@@ -47,6 +52,5 @@ const root = await folderConfig.root();
 await (await tasks.client()).define({ label: "build", command: "just build", folder: root });
 ```
 
-Its other registrations are global while the config is loaded. See
-[folder configuration](../architecture/extension-host.md#folder-configuration)
-for when it loads and restarts, and what a failure does.
+See [folder configuration](../architecture/extension-host.md#folder-configuration)
+for the full scoping rules, when it loads and restarts, and what a failure does.

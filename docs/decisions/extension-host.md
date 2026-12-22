@@ -305,8 +305,15 @@ every window that holds a root, so two windows never run the same config twice.
 `.knot/settings.json` stays declarative and separate.
 
 Tasks are a bundled package on a contract, with no native task model, so
-config defines them with the same public API as any package. They are not
-scoped by Knot: a task names its `folder`, taken from `folderConfig.root()`.
+config defines them with the same public API as any package. Knot does not
+scope them: a task names its `folder`, taken from `folderConfig.root()`.
+
+Knot scopes what a config registers to its root, rather than letting the config
+opt in, because a config that forgets to would change every other window. The
+scope is kept per lifecycle and applied where registries are read, so no
+registration can omit or remove it. Lifecycles stay one per root rather than
+per window, since window scope only needs filtering. Package-contract providers
+stay global because their calls carry no resource to filter by.
 
 References: [extension host](../architecture/extension-host.md#folder-configuration)
 and [tasks](../extension-api/tasks.md).
