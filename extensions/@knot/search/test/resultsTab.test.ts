@@ -1,13 +1,14 @@
 import assert from "node:assert/strict";
-import { beforeEach, test } from "node:test";
+import { beforeEach, mock, test } from "node:test";
 import type { ExtensionBuffer } from "knot";
 import * as host from "knot/testing";
 import { FIND_IN_FILES_COMMAND, start } from "../src/extension.js";
 import { POPUP_LIMIT } from "../src/findInFiles.js";
-import { SEARCHING } from "../src/options.js";
+import { SEARCHING, TYPING_DELAY_MS } from "../src/options.js";
 import { NEXT_RESULT, PREVIOUS_RESULT, REFRESH_RESULTS, RESULTS_BAR } from "../src/resultsTab.js";
 import type { ResultMatch } from "../src/results.js";
 import { rowId } from "../src/rows.js";
+import { settle, typeInResults } from "./typing.js";
 
 const ROOT = "file:///work/app";
 const MAIN = `${ROOT}/src/main.rs`;
@@ -118,9 +119,6 @@ test("without the popup's results the bar shows before the search ends", async (
   assert.equal(message(), "4 matches in 2 files");
 });
 
-/** Lets a released batch reach the tab. */
-const settle = () => new Promise((resolve) => setImmediate(resolve));
-
 /** Seeds files a, b, and c, each with a "hit" line, for a search held in the tab. */
 function seedHits() {
   for (const name of ["a", "b", "c"]) host.seedFile(`${ROOT}/${name}`, `hit ${name}\n`);
@@ -208,7 +206,7 @@ test("a changed search keeps the old results until its first batch", async () =>
   const { composite, buffer } = await openTab("main");
   const before = await text(buffer);
   const held = host.holdTextSearch("results:");
-  const typing = host.typeInBar(RESULTS_BAR, "query", "hit");
+  await typeInResults("query", "hit");
   await held.reached;
   assert.equal(await text(buffer), before);
   assert.equal(message(), SEARCHING);
@@ -217,13 +215,13 @@ test("a changed search keeps the old results until its first batch", async () =>
   assert.equal(await text(buffer), HITS[0]);
   assert.equal(composite.tab.title, "Find: hit");
   held.release();
-  await typing;
+  await settle();
   assert.equal(await text(buffer), HITS[2]);
 });
 
 test("a changed search without matches clears the old results at its end", async () => {
   const { buffer } = await openTab("main");
-  await host.typeInBar(RESULTS_BAR, "query", "nowhere");
+  await typeInResults("query", "nowhere");
   assert.equal(await text(buffer), "");
   assert.equal(message(), "No matches");
 });
@@ -262,12 +260,12 @@ test("a search replaced midway shows only the later one's results", async () => 
   await held.reached;
   held.releaseBatch();
   await settle();
-  const typing = host.typeInBar(RESULTS_BAR, "query", "Run");
+  await typeInResults("query", "Run");
   await opening;
   const buffer = openBuffer();
   assert.equal(await text(buffer), HITS[0]);
   held.release();
-  await typing;
+  await settle();
   assert.equal(await text(buffer), "README.md\n  1: Run main.\n");
   assert.equal(message(), "1 match in 1 file");
 });
@@ -286,16 +284,15 @@ test("a tab closed midway ends its search quietly", async () => {
 
 test("an error after some batches keeps what was found and says so", async () => {
   seedHits();
-  const { buffer } = await openTab("main");
   const held = host.holdTextSearch("results:");
-  const typing = assert.rejects(host.typeInBar(RESULTS_BAR, "query", "hit"), { code: "ProviderFailure" });
+  const opening = assert.rejects(openTab("hit"), { code: "ProviderFailure" });
   await held.reached;
   held.releaseBatch();
   await settle();
   host.failNext("files.searchText", "ProviderFailure");
   held.releaseBatch();
-  await typing;
-  assert.equal(await text(buffer), HITS[0]);
+  await opening;
+  assert.equal(await text(openBuffer()), HITS[0]);
   assert.equal(message(), "Search failed");
 });
 
@@ -322,18 +319,38 @@ test("a line opens its match, found again when the file changed", async () => {
 
 test("the bar searches again as its query, files, and toggles change", async () => {
   const { composite, buffer } = await openTab("main");
-  await host.typeInBar(RESULTS_BAR, "query", "Main");
+  await typeInResults("query", "Main");
   assert.equal(composite.tab.title, "Find: Main");
   await host.clickBarControl(RESULTS_BAR, "case");
   assert.equal(await text(buffer), "src/main.rs\n  2: let é = Main;\n");
   assert.equal(host.editorBars().bars[0]!.toggles.find((toggle) => toggle.id === "case")!.active, true);
   await host.clickBarControl(RESULTS_BAR, "case");
-  await host.typeInBar(RESULTS_BAR, "files", "!*.rs");
+  await typeInResults("files", "!*.rs");
   assert.equal(await text(buffer), "README.md\n  1: Run main.\n");
-  await host.typeInBar(RESULTS_BAR, "query", "(");
+  await typeInResults("query", "(");
   await host.clickBarControl(RESULTS_BAR, "regex");
   assert.equal(await text(buffer), "");
   assert.match(message() ?? "", /regular expression|unclosed|group/i);
+});
+
+test("typing in the bar searches once, when it pauses, and a toggle flipped meanwhile searches at once", async () => {
+  const { composite } = await openTab("main");
+  const searches = host.textSearchGroups().length;
+  await typeInResults("query", "M", "Ma", "Mai");
+  assert.equal(composite.tab.title, "Find: Mai");
+  assert.equal(host.textSearchGroups().length, searches + 1);
+
+  mock.timers.enable({ apis: ["setTimeout"] });
+  try {
+    await host.typeInBar(RESULTS_BAR, "query", "Main");
+    await host.clickBarControl(RESULTS_BAR, "case");
+    assert.equal(composite.tab.title, "Find: Main");
+    mock.timers.tick(TYPING_DELAY_MS);
+    await settle();
+    assert.equal(host.textSearchGroups().length, searches + 2);
+  } finally {
+    mock.timers.reset();
+  }
 });
 
 test("each tab and the popup search in a group of their own, so a new search cancels the last", async () => {
@@ -341,7 +358,7 @@ test("each tab and the popup search in a group of their own, so a new search can
   host.answer("showPicker", { kind: "dismissed" });
   await host.run(FIND_IN_FILES_COMMAND);
   const { composite } = await openTab("main");
-  await host.typeInBar(RESULTS_BAR, "query", "Main");
+  await typeInResults("query", "Main");
   await openTab("main");
   const [popup, ...tabs] = host.textSearchGroups();
   assert.equal(popup, "popup");

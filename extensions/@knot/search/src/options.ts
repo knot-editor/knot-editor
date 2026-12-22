@@ -16,6 +16,10 @@ export function sameToggles(a: readonly string[], b: readonly string[]) {
   return a.length === b.length && a.every((id) => b.includes(id));
 }
 
+/** How long a typed query stays unchanged before it is searched for, so typing
+ * a word does not search for each of its letters. */
+export const TYPING_DELAY_MS = 150;
+
 /** What the popup and the tab's bar say while a search runs. */
 export const SEARCHING = "Searching…";
 

@@ -3,7 +3,8 @@ import { beforeEach, mock, test } from "node:test";
 import type { PickerAnswer, PickerOptions } from "knot";
 import * as host from "knot/testing";
 import { FIND_IN_FILES_COMMAND, start } from "../src/extension.js";
-import { SEARCHING_DELAY_MS, TYPING_DELAY_MS } from "../src/findInFiles.js";
+import { SEARCHING_DELAY_MS } from "../src/findInFiles.js";
+import { TYPING_DELAY_MS } from "../src/options.js";
 
 const ROOT = "file:///work/app";
 

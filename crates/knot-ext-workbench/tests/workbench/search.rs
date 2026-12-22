@@ -10,7 +10,7 @@ use knot::test_support::{TestProduct, wait_until, wait_until_eq};
 
 const KEY: &str = "secondary-shift-f";
 const CASE_KEY: &str = "secondary-alt-c";
-/// How long the popup waits for a pause in the typing before it searches.
+/// How long a search waits for a pause in the typing.
 const TYPING_DELAY: Duration = Duration::from_millis(150);
 
 #[gpui::test]
@@ -83,7 +83,10 @@ fn find_in_folder_from_the_explorer_opens_a_tab_that_searches_as_the_query_is_ty
     }
     wait_until_eq(
         cx,
-        |cx| window.composite_titles(cx),
+        |cx| {
+            cx.executor().advance_clock(TYPING_DELAY);
+            window.composite_titles(cx)
+        },
         vec!["Find: andrea".to_owned()],
     );
 }
@@ -116,7 +119,10 @@ fn a_results_tab_survives_a_query_that_matches_more_lines_than_it_lists(cx: &mut
     }
     wait_until_eq(
         cx,
-        |cx| window.composite_titles(cx),
+        |cx| {
+            cx.executor().advance_clock(TYPING_DELAY);
+            window.composite_titles(cx)
+        },
         vec!["Find: a +".to_owned()],
     );
 }

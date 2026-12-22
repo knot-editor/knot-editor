@@ -239,7 +239,7 @@ Its provider visit is dropped and its cancellation flag set, which the visitor
 checks after each file, and a read still waiting rejects with `Cancelled`.
 
 The Find in Files popup and the results tab of `@knot/search` both show each
-batch as it arrives. The popup searches once typing pauses, and keeps the
+batch as it arrives, and search once typing pauses. The popup keeps the
 previous query's rows until the first match, or drops them when none is found
 shortly. A tab opened from the popup starts with the lines listed there and
 searches again unless that search had ended below its limit. While a tab repeats

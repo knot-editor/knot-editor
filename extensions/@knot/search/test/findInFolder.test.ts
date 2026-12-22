@@ -5,6 +5,7 @@ import * as host from "knot/testing";
 import { start } from "../src/extension.js";
 import { FIND_IN_FOLDER_COMMAND, folderGlob } from "../src/findInFolder.js";
 import { RESULTS_BAR } from "../src/resultsTab.js";
+import { typeInResults } from "./typing.js";
 
 const ROOT = "file:///work/app";
 const OTHER = "file:///work/lib";
@@ -43,14 +44,14 @@ test("a folder opens an empty search of its root, the files field kept to it", a
   assert.equal(field("files"), "src/app/**");
   assert.deepEqual(host.editorBars().focus, { bar: RESULTS_BAR, field: "query" });
   // Only the folder's root is searched, so the other root's src/app is not.
-  await host.typeInBar(RESULTS_BAR, "query", "main");
+  await typeInResults("query", "main");
   assert.equal(await text(), "src/app/main.rs\n  1: fn main() {}\n");
 });
 
 test("a root opens an empty search of it with no files filter", async () => {
   await findIn({ uri: OTHER, kind: "root" });
   assert.equal(field("files"), "");
-  await host.typeInBar(RESULTS_BAR, "query", "main");
+  await typeInResults("query", "main");
   assert.equal(await text(), "src/app/main.rs\n  1: fn main() {}\n");
 });
 

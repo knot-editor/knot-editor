@@ -6,16 +6,12 @@
 // starts with the lines listed and searches on when there may be more.
 import { files, workbench, workspaces } from "knot";
 import type { CommandContext, PickerAnswer, PickerToggle, TextSearchFile, TextSearchResult } from "knot";
-import { CASE, openInTabKey, REGEX, sameToggles, searchFailure, searchOptions, shortcut, WORD } from "./options.js";
+import { CASE, openInTabKey, REGEX, sameToggles, searchFailure, searchOptions, shortcut, TYPING_DELAY_MS, WORD } from "./options.js";
 import { openLocated, openResults } from "./resultsTab.js";
 import { answerFor, messageAnswer, parseRowId, searchingFooter } from "./rows.js";
 
 /** The most lines the picker lists. */
 export const POPUP_LIMIT = 200;
-
-/** How long the query stays unchanged before the popup searches for it, so
- * typing a word does not search for each of its letters. */
-export const TYPING_DELAY_MS = 150;
 
 /** How long a search runs without a match before the popup drops the previous
  * query's rows and says it is searching: a quick search replaces them at once,

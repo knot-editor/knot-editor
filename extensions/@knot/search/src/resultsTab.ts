@@ -1,6 +1,6 @@
 // The results tab: a search kept as a read-only buffer, with a bar above it
-// that changes the search. Typing in the bar or flipping a toggle searches
-// again, as Refresh does, and results fill the buffer as they arrive. A click
+// that changes the search. A pause in typing in the bar, or flipping a toggle,
+// searches again, as Refresh does, and results fill the buffer as they arrive. A click
 // on a line, or Enter on it, opens its match, found again when the file changed
 // since; Next and Previous Result step through the matches of the tab used
 // last, from anywhere.
@@ -19,7 +19,7 @@ import type {
   ViewNodeInfo,
   WindowTarget,
 } from "knot";
-import { CASE, REGEX, sameToggles, SEARCHING, searchFailure, searchOptions, shortcut, WORD } from "./options.js";
+import { CASE, REGEX, sameToggles, SEARCHING, searchFailure, searchOptions, shortcut, TYPING_DELAY_MS, WORD } from "./options.js";
 import { globs, relocate, render, summary, utf8Length } from "./results.js";
 import type { RenderedResults, ResultMatch } from "./results.js";
 import type { Match, Source } from "./rows.js";
@@ -61,6 +61,8 @@ type Tab = {
   generation: number;
   /** Ends when the results shown last are in the buffer. */
   showing: Promise<void>;
+  /** Runs until the typing in the bar pauses, then searches. */
+  typing: ReturnType<typeof setTimeout> | undefined;
   closed: boolean;
 };
 
@@ -162,6 +164,7 @@ async function showBar(tab: Tab) {
  * of another search stay until the first batch; those of the same search until
  * more lines are found than they list, or until the end. */
 async function refresh(tab: Tab) {
+  clearTimeout(tab.typing);
   const generation = ++tab.generation;
   const search = tab.search;
   const current = () => generation === tab.generation && !tab.closed;
@@ -218,11 +221,10 @@ function sameSearch(a: Search, b: Search) {
   return a.query === b.query && a.files === b.files && sameToggles(a.toggled, b.toggled);
 }
 
-/** Searches for `search` instead. */
-async function changeSearch(tab: Tab, search: Search) {
+/** Makes `search` what the next `refresh` searches for. */
+function changeSearch(tab: Tab, search: Search) {
   tab.search = search;
   tab.arriving = null;
-  await refresh(tab);
 }
 
 /** Shows `message` in the bar. */
@@ -296,19 +298,23 @@ export async function openResults(
     group: `results:${tabCount++}`,
     generation: 0,
     showing: Promise.resolve(),
+    typing: undefined,
     closed: false,
   };
   tabs.add(tab);
   last = tab;
   editor.onDidClose(async () => {
     tab.closed = true;
+    clearTimeout(tab.typing);
     tabs.delete(tab);
     if (last === tab) last = null;
     await buffer[Symbol.asyncDispose]();
   });
-  await editor.onDidEditBar(async (edit) => {
+  await editor.onDidEditBar((edit) => {
     if (edit.bar !== RESULTS_BAR) return;
-    await changeSearch(tab, { ...tab.search, query: edit.fields[QUERY_FIELD] ?? "", files: edit.fields[FILES_FIELD] ?? "" });
+    changeSearch(tab, { ...tab.search, query: edit.fields[QUERY_FIELD] ?? "", files: edit.fields[FILES_FIELD] ?? "" });
+    clearTimeout(tab.typing);
+    tab.typing = setTimeout(() => refresh(tab), TYPING_DELAY_MS);
   });
   if (known !== null) {
     const results = render(known, roots.length > 1);
@@ -364,7 +370,8 @@ async function toggle(context: CommandContext) {
   const toggled = tab.search.toggled.includes(id)
     ? tab.search.toggled.filter((other) => other !== id)
     : [...tab.search.toggled, id];
-  await changeSearch(tab, { ...tab.search, toggled });
+  changeSearch(tab, { ...tab.search, toggled });
+  await refresh(tab);
 }
 
 export async function startResults() {
