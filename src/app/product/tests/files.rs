@@ -1304,7 +1304,8 @@ fn a_new_text_search_cancels_the_waiting_one_of_its_group(cx: &mut TestAppContex
     settle(cx);
     assert_eq!(search.live(cx), 1);
     let second = search.run("search.group", cx);
-    wait_for_command(first, cx);
+    // Only the search is cancelled, not the command that reads it.
+    assert_eq!(wait_for_command(first, cx), CommandOutcome::Completed);
     assert_eq!(wait_for_command(second, cx), CommandOutcome::Completed);
     let log = clipboard(cx).unwrap();
     let mut entries: Vec<_> = log.split(' ').collect();

@@ -284,13 +284,29 @@ async fn start_text_search(
     })?)
 }
 
-/// The next batch of a search, or `None` once it ended. Reading a search that
-/// was stopped rejects with `Cancelled`.
+/// What reading a search gives.
+#[derive(serde::Serialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub(crate) enum TextSearchRead {
+    Batch(TextSearchResult),
+    Ended,
+    /// The search was stopped, as by a newer one of its group. It is no
+    /// failure of the request, since a `Cancelled` one cancels its command.
+    Stopped,
+}
+
+impl HostSuccess for TextSearchRead {
+    fn encode(self) -> Result<EncodedValue, DecodeError> {
+        encode_json(self)
+    }
+}
+
+/// The next batch of a search.
 #[host_operation("nextTextSearch")]
 async fn next_text_search(
     context: HostContext,
     arguments: TextSearchReference,
-) -> Result<Option<TextSearchResult>, TextSearchError> {
+) -> Result<TextSearchRead, TextSearchError> {
     let owner = caller(&context);
     let (batches, executor) = context.foreground(|host, cx| {
         (
@@ -298,12 +314,21 @@ async fn next_text_search(
             cx.background_executor().clone(),
         )
     })?;
-    let batches = batches.ok_or(AccessError::Cancelled)?;
+    let Some(batches) = batches else {
+        return Ok(TextSearchRead::Stopped);
+    };
     let batch = batches.lock().await.next(&executor).await;
     if !matches!(batch, Ok(Some(_))) {
         let _ = context.foreground(|host, _| host.text_searches.remove(arguments.search, owner));
     }
-    batch
+    match batch {
+        Ok(Some(batch)) => Ok(TextSearchRead::Batch(batch)),
+        Ok(None) => Ok(TextSearchRead::Ended),
+        Err(TextSearchError::Open(OpenError::Access(AccessError::Cancelled))) => {
+            Ok(TextSearchRead::Stopped)
+        }
+        Err(error) => Err(error),
+    }
 }
 
 /// Stops a search its reader leaves, if it still runs.

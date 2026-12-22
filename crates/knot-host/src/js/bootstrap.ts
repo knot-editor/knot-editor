@@ -4131,8 +4131,9 @@ export function searchText(uri: unknown, query: unknown, options?: Opts) {
   return readItems(
     () => request("startTextSearch", ...arguments_),
     async (id) => {
-      const batch = await request("nextTextSearch", id);
-      return batch === null ? null : textSearchBatch(batch);
+      const read = await request("nextTextSearch", id);
+      if (read.kind === "stopped") hostError("Cancelled");
+      return read.kind === "ended" ? null : textSearchBatch(read);
     },
     (id) => request("closeTextSearch", id),
   );
