@@ -71,34 +71,13 @@ arrives. During a Refresh the bar counts what the new search has found, which
 can be fewer lines than are still listed. A search that fails midway keeps what
 it found. Closing the tab stops its search at the next batch or its end.
 
-### 4. 🚧 Picker answers as an async iterable
+### 4. ✅ Picker answers as an async iterable
 
-Deliverables:
-- `onQuery` accepts an async iterable, in top-level and nested lists.
-- Highlight and scroll kept across the answers to one query. An Enter waiting
-  for rows confirms on the first answer with rows, or on the last answer.
-- An answer that switches the tab ends its iteration.
-
-Validation:
-- Product tests: answers replace each other; highlight kept by row ID; a new
-  query and settling both end the iteration and run the generator's `finally`;
-  a stale answer dropped; a failure after a first answer; the waiting Enter.
-
-Review gate: `just check`.
-
-**Implementation context:**
-- JS: `showPicker` and `pickerAnswer` in
-  `crates/knot-host/src/js/bootstrap.ts`. The callback replies with one answer
-  and whether more follow, and keeps the iterator for a `more` event.
-- Native: `follow_surface` and `follow_picker` in
-  `src/app/extensions/host/handlers.rs` ask for the next answer under the same
-  generation; `PickerAnswer` in `crates/knot-protocol/src/lib.rs`.
-- `Picker::supply` in `src/app/picker.rs` resets the highlight on every
-  answer; `answered` already tells a later answer to the same ask.
-- Test host `showPicker` in `scripts/extensions/testing/host.ts`; product
-  tests in `src/app/product/tests/transient.rs`.
-
-**Model:** Opus. Overlapping calls, stale answers, and settling interact.
+`showPicker` in `crates/knot-host/src/js/bootstrap.ts` keeps the iterator and
+`follow_picker` asks for each next answer. In package tests, the test host
+reads an iterable to its end before the next query or the scripted answer, so
+settling midway needs support there. See
+[extension transient interactions](../architecture/semantic-ui.md#extension-transient-interactions).
 
 ### 5. The popup fills as it searches
 
