@@ -49,39 +49,12 @@ in path order and only append, so nothing moves under the reader.
 
 ## Checkpoints
 
-### 1. 🚧 Model: ordered, incremental results
+### 1. ✅ Model: ordered, incremental results
 
-Deliverables:
-- Index batches and sorted walk batches in tree order.
-- The search hands files to a sink in path order as they become final, and
-  returns whether more matched. The handler collects them, so the API is
-  unchanged.
-
-Validation:
-- Model tests: order when files finish out of order; `a.txt` beside `a/`;
-  unreadable, binary, and unsaved files not blocking later ones; an exact
-  capped prefix; a cap and a cancel stopping early.
-
-Review gate: `just check`, and `grep_bench` before and after on a large
-checkout, comparing time and peak memory with the
-[recorded numbers](../decisions/documents-and-persistence.md#workspace-text-search).
-
-**Implementation context:**
-- `crates/knot-model/src/files/text_search.rs`: `Job` gains the reorder
-  buffer. `Collect` stops on a per-file cap instead of the shared count, so a
-  started file is never cut short by later ones.
-- `FileVisitor` and `visit_files` in `crates/knot-model/src/filesystem/mod.rs`
-  and `local.rs`: number files as they are pulled and report unreadable ones
-  too, so the order has no gaps. The default implementation uses `buffered`.
-  Unsaved text replaces the contents in the visitor, not in the batch filter.
-- `collect_batches` in `files/index.rs` emits a directory's files after its
-  subdirectories; it must split them around each subdirectory.
-  `walk_batches` in `files.rs` is unordered.
-- Callers to update: `search_text_in_directories` in
-  `src/app/extensions/host/handlers.rs`, `examples/grep_bench.rs`,
-  `benches/files.rs`.
-
-**Model:** Opus. A concurrent reorder buffer with limit and cancel invariants.
+`search_text_in` and `search_text` hand each file to a sink in path order and
+return whether more lines matched; the `files.searchText` handler collects them.
+See [workspace text search](../architecture/documents-and-persistence.md#workspace-text-search)
+and its [measurements](../decisions/documents-and-persistence.md#workspace-text-search).
 
 ### 2. `files.searchText` as an async iterable
 
