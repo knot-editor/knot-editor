@@ -61,7 +61,7 @@ mod themes;
 pub(crate) mod tool_layout;
 mod tooltip;
 mod transient;
-mod tree_view;
+pub(crate) mod tree_view;
 mod typography;
 mod view_controls;
 mod view_layout;

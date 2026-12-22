@@ -1932,16 +1932,30 @@ export function view(id: string): FakeView {
   return found;
 }
 
-/** The tree view's children of `parentId`, as presented to `window`. */
+/**
+ * The page of the tree view's children of `parentId` presented to `window`:
+ * the first, the one `after` a row, or a refresh of `count` loaded rows.
+ */
+export async function treePage(
+  id: string,
+  window: Knot.WindowTarget,
+  parentId: string | null = null,
+  { after = null, count = 0 }: { after?: string | null; count?: number } = {},
+): Promise<{ items: Knot.TreeItem[]; more: boolean }> {
+  const content = view(id).contribution.content;
+  if (content?.kind !== "tree") throw new Error(`${id} is not a tree`);
+  const instance = `${id}@window` as Knot.ViewId;
+  const answer = await content.provider.getChildren(parentId, { window, instance, after, count });
+  return Symbol.iterator in answer ? { items: [...answer], more: false } : { items: [...answer.items], more: answer.more };
+}
+
+/** The tree view's children of `parentId`, as first presented to `window`. */
 export async function treeItems(
   id: string,
   window: Knot.WindowTarget,
   parentId: string | null = null,
 ): Promise<Knot.TreeItem[]> {
-  const content = view(id).contribution.content;
-  if (content?.kind !== "tree") throw new Error(`${id} is not a tree`);
-  const instance = `${id}@window` as Knot.ViewId;
-  return [...(await content.provider.getChildren(parentId, { window, instance }))];
+  return (await treePage(id, window, parentId)).items;
 }
 
 // Commands and events ------------------------------------------------------

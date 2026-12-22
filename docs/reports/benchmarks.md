@@ -1,7 +1,7 @@
 # Benchmarks
 
-The baseline of the Criterion suite in `crates/knot-core/benches` and
-`crates/knot-model/benches`. Numbers are the Criterion estimate (middle of
+The baseline of the Criterion suite in `crates/knot-core/benches`,
+`crates/knot-model/benches`, and `benches`. Numbers are the Criterion estimate (middle of
 its interval) on an Apple M1 Pro, macOS 27.2, release profile, measured
 2026-12-03. Other machines differ; compare runs on one machine.
 
@@ -69,6 +69,16 @@ editor laid out and reporting what it shows, as in a minified file.
 
 Walk and search run against the warm file cache. For timing a real directory
 or comparing with `rg`, use the `walk_bench` and `grep_bench` examples of `knot-model`.
+
+## Extension trees (`tree`)
+
+A tree of 50,000 loaded rows in a test window, measured 2026-12-23. Run it with
+`cargo bench -p knot --features test-support --bench tree`.
+
+| Benchmark | Time |
+|---|---|
+| `tree_50k/draw` | 0.33 ms (24.8 ms when every draw flattens and measures all rows) |
+| `tree_50k/move_selection` | 0.80 ms (Down and two draws; 69 ms likewise) |
 
 ## Global allocator
 

@@ -72,7 +72,7 @@ Tree items take a `graph`, `cells` in the view's `columns`, and `pills`; see
 [UI guide](../extension-api/ui.md#groups-status-and-actions). The graph shows
 16 lanes, and `graph.color0` to `graph.color7` color it.
 
-### 2. Tree paging and long lists
+### 2. 🚧 Tree paging and long lists
 
 Deliverables:
 - Paged `getChildren` as above, for the root and for any parent.

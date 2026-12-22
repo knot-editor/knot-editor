@@ -2654,17 +2654,30 @@ async function editTree(registration: number, newRow: unknown, id: unknown, opti
   return Object.freeze(result);
 }
 
-globalThis.__knotRequestTreeChildren = async (registration, window, instance, parentId, generation) => {
+/** A provider's answer as a page: a plain iterable is all the children. */
+function treePage(answer: unknown): { items: unknown; more: boolean } {
+  if (answer === null || typeof answer !== "object" || Symbol.iterator in answer || !("items" in answer)) {
+    return { items: answer, more: false };
+  }
+  const { items, more } = answer as { items: unknown; more?: unknown };
+  return { items, more: flag(more, "a tree page's more must be a boolean") };
+}
+
+globalThis.__knotRequestTreeChildren = async (registration, window, instance, parentId, after, count) => {
   const tree = treeProviders.get(registration)
     ?? await callable(treeProviders, registration);
   if (!tree) {
     return { error: "tree data provider is disposed" };
   }
   try {
-    return { items: iterableItems(await tree.provider.getChildren(parentId, Object.freeze({
+    const answer = await tree.provider.getChildren(parentId, Object.freeze({
       window: windowTarget({ window }),
       instance: string(instance, "view instance must be text"),
-    })), (item) => treeItem(item, tree.columns)) };
+      after,
+      count,
+    }));
+    const page = treePage(answer);
+    return { items: iterableItems(page.items, (item) => treeItem(item, tree.columns)), more: page.more };
   } catch (error) {
     return { error: errorStack(error) };
   }

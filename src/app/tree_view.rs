@@ -3,6 +3,7 @@
 use crate::app::convert::ThemePaint as _;
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
+use std::ops::Range;
 use std::rc::Rc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -18,15 +19,19 @@ use knot_protocol::{
     TreeItemKind, TreeProviderRegistrationId, ViewId,
 };
 
+#[cfg(any(test, feature = "test-support"))]
+pub(crate) mod bench;
 mod drag;
 mod edit;
 mod graph;
+mod rows;
 mod style;
 use crate::app::zoom;
 use drag::DragState;
 pub(crate) use drag::TreeDrag;
 use edit::TreeEdit;
 pub(crate) use edit::{EditSession, EditTarget};
+use rows::{Rows, VisibleRow};
 pub(crate) use style::TreeDensity;
 
 use super::TREE_KEY_CONTEXT;
@@ -204,6 +209,10 @@ fn action_tooltip(
 
 pub(crate) static NEXT_VIEW_ID: AtomicU64 = AtomicU64::new(1);
 static NEXT_TREE_GENERATION: AtomicU64 = AtomicU64::new(1);
+/// How many rows before the last loaded one the tree asks for more.
+const PAGE_AHEAD: usize = 50;
+/// The most rows between the top of the screen and one still near it.
+const NEAR_ROWS: usize = 200;
 
 /// How a row was activated.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -271,45 +280,18 @@ pub(crate) enum TreeViewRegistrationError {
     ProviderNotFound,
 }
 
+/// The loaded children of one parent.
 #[derive(Clone, Debug, Default)]
 struct ChildrenState {
-    items: Vec<TreeItem>,
+    items: Vec<Rc<TreeItem>>,
     generation: u64,
     loading: bool,
+    /// Whether the last request, still running or failed, was for the rows
+    /// after the loaded ones rather than for all of them.
+    paging: bool,
+    /// Whether the provider has rows after the loaded ones.
+    more: bool,
     error: Option<String>,
-}
-
-#[derive(Clone)]
-enum VisibleRow {
-    Item {
-        item: Box<TreeItem>,
-        parent_id: Option<String>,
-        depth: usize,
-        /// Whether the row keeps a slot for the expand arrow, which lines
-        /// it up with siblings that can expand.
-        arrow_slot: bool,
-    },
-    /// The new row an edit is typing, first among its parent's children.
-    Draft {
-        icon: Option<knot_protocol::IconRef>,
-        depth: usize,
-    },
-    Status {
-        depth: usize,
-        label: SharedString,
-        error: bool,
-    },
-}
-
-impl VisibleRow {
-    /// Identifies the row across renders.
-    fn key(&self) -> String {
-        match self {
-            Self::Item { item, .. } => item.id.clone(),
-            Self::Draft { .. } => "\0draft".to_owned(),
-            Self::Status { depth, label, .. } => format!("\0status:{depth}:{label}"),
-        }
-    }
 }
 
 /// Keyboard action mode: the row whose actions are being navigated, or frame
@@ -325,7 +307,7 @@ struct ActionFocus {
 struct SpeedSearch {
     query: String,
     matches: Vec<String>,
-    ranges: HashMap<String, Vec<std::ops::Range<usize>>>,
+    ranges: HashMap<String, Vec<Range<usize>>>,
     current: usize,
 }
 
@@ -374,11 +356,15 @@ pub(crate) struct TreeView {
     /// The selected row and its bounds when last painted.
     selected_bounds: Rc<RefCell<RowBounds>>,
     focus: FocusHandle,
+    /// The rows as flattened last; none once something they show changed.
+    rows: RefCell<Option<Rc<Rows>>>,
     /// Row heights and scroll position; kept in step with the visible rows
     /// while rendering.
     list: ListState,
-    /// A stable key per list row, to splice only what changed into `list`.
-    row_keys: Vec<String>,
+    /// The rows `list` is in step with.
+    listed: Rc<Rows>,
+    /// The size of a rem when `list` measured its rows.
+    measured_rem: Pixels,
     /// A row to bring into view once the list knows the rows it indexes.
     pending_scroll: Option<usize>,
     drag: DragState,
@@ -417,8 +403,10 @@ impl TreeView {
             context_menu: None,
             selected_bounds: Rc::default(),
             focus: cx.focus_handle(),
+            rows: RefCell::default(),
             list: ListState::new(0, ListAlignment::Top, px(240.)),
-            row_keys: Vec::new(),
+            listed: Rc::default(),
+            measured_rem: px(zoom::BASE_REM),
             pending_scroll: None,
             drag: DragState::default(),
             density: TreeDensity::default(),
@@ -436,6 +424,7 @@ impl TreeView {
     pub(crate) fn set_density(&mut self, density: TreeDensity, cx: &mut Context<Self>) {
         if self.density != density {
             self.density = density;
+            self.list.remeasure();
             cx.notify();
         }
     }
@@ -551,10 +540,10 @@ impl TreeView {
     /// The ID of the first visible row labelled `label`.
     #[cfg(any(test, feature = "test-support"))]
     pub(crate) fn row_id_for_test(&self, label: &str) -> Option<String> {
-        self.visible_rows().into_iter().find_map(|row| match row {
-            VisibleRow::Item { item, .. } if item.label == label => Some(item.id),
-            _ => None,
-        })
+        self.visible_rows()
+            .items()
+            .find(|(_, item)| item.label == label)
+            .map(|(_, item)| item.id.clone())
     }
 
     #[cfg(any(test, feature = "test-support"))]
@@ -624,29 +613,74 @@ impl TreeView {
             .provider
             .filter(|provider| provider.registration == registration)
             .ok_or(TreeViewRegistrationError::ProviderNotFound)?;
-        let generation = NEXT_TREE_GENERATION.fetch_add(1, Ordering::Relaxed);
         if parent_id.is_none() {
             // Keep stale rows visible while the refresh is in flight so
             // selection and keyboard navigation stay usable. Group children
             // still refetch when the new root response arrives.
             self.action_focus = None;
         }
+        self.request_children(provider, parent_id, false, cx);
+        Ok(())
+    }
+
+    /// Ask the provider for the children of `parent_id`: for the rows after
+    /// the loaded ones when `paging`, otherwise for all of them, at least as
+    /// many as are loaded. The answer to an earlier request is dropped.
+    fn request_children(
+        &mut self,
+        provider: TreeProviderIdentity,
+        parent_id: Option<String>,
+        paging: bool,
+        cx: &mut Context<Self>,
+    ) {
+        let generation = NEXT_TREE_GENERATION.fetch_add(1, Ordering::Relaxed);
         let state = self.children.entry(parent_id.clone()).or_default();
         state.generation = generation;
         state.loading = true;
+        state.paging = paging;
         state.error = None;
+        let (after, count) = if paging {
+            (state.items.last().map(|item| item.id.clone()), 0)
+        } else {
+            (None, state.items.len())
+        };
         cx.emit(TreeViewEvent::RequestChildren {
             provider,
             request: TreeChildrenRequest {
-                registration,
+                registration: provider.registration,
                 window: self.window.clone(),
                 view: self.instance_id,
                 parent_id,
+                after,
+                count,
                 generation,
             },
         });
+        self.rows_changed();
         cx.notify();
-        Ok(())
+    }
+
+    /// Ask for the rows after the loaded children of `parent_id`, unless a
+    /// request is running, the last one failed, or there are none.
+    fn load_more(&mut self, parent_id: &Option<String>, cx: &mut Context<Self>) {
+        if let Some(provider) = self.provider
+            && let Some(state) = self.children.get(parent_id)
+            && state.more
+            && !state.loading
+            && state.error.is_none()
+        {
+            self.request_children(provider, parent_id.clone(), true, cx);
+        }
+    }
+
+    /// Repeat the failed request for children of `parent_id`.
+    fn retry(&mut self, parent_id: &Option<String>, cx: &mut Context<Self>) {
+        if let Some(provider) = self.provider
+            && let Some(state) = self.children.get(parent_id)
+            && state.error.is_some()
+        {
+            self.request_children(provider, parent_id.clone(), state.paging, cx);
+        }
     }
 
     pub(crate) fn unregister_provider(
@@ -726,6 +760,7 @@ impl TreeView {
         self.search = None;
         self.edit = None;
         self.action_focus = None;
+        self.rows_changed();
         cx.notify();
     }
 
@@ -735,15 +770,11 @@ impl TreeView {
         let Some(search) = self.search.take() else {
             return;
         };
-        let labels = self
-            .visible_rows()
-            .into_iter()
-            .filter_map(|row| match row {
-                VisibleRow::Item { item, .. } if item.selectable => Some((item.id, item.label)),
-                VisibleRow::Item { .. } | VisibleRow::Draft { .. } | VisibleRow::Status { .. } => {
-                    None
-                }
-            })
+        let rows = self.visible_rows();
+        let labels = rows
+            .items()
+            .filter(|(_, item)| item.selectable)
+            .map(|(_, item)| (&item.id, &item.label))
             .collect::<Vec<_>>();
         let styles = [MatchStyle::Substring, MatchStyle::Flex];
         // Speed search ignores case, so the query is never smart-cased.
@@ -792,13 +823,10 @@ impl TreeView {
         else {
             return;
         };
-        let position = self
-            .visible_rows()
-            .iter()
-            .position(|row| matches!(row, VisibleRow::Item { item, .. } if item.id == id));
+        let position = self.visible_rows().position(&id);
         self.selected = Some(id);
         if let Some(flat) = position {
-            self.list.scroll_to_reveal_item(flat);
+            self.scroll_to_row(flat);
         }
     }
 
@@ -901,10 +929,12 @@ impl TreeView {
                 }
                 return;
             };
-            if state.loading {
+            // Loading or failing to load more leaves the loaded rows good.
+            let found = state.items.iter().any(|item| &item.id == id);
+            if state.loading && !(state.paging && found) {
                 return;
             }
-            if state.error.is_some() || !state.items.iter().any(|item| &item.id == id) {
+            if !found || (state.error.is_some() && !state.paging) {
                 self.pending_reveal = None;
                 return;
             }
@@ -912,17 +942,14 @@ impl TreeView {
                 self.pending_reveal = None;
                 self.selected = Some(id.clone());
                 self.action_focus = None;
-                let position = self
-                    .visible_rows()
-                    .iter()
-                    .position(|row| matches!(row, VisibleRow::Item { item, .. } if &item.id == id));
                 // The revealed row may be new, so the list scrolls once it
                 // knows the rows.
-                self.pending_scroll = position;
+                self.pending_scroll = self.visible_rows().position(id);
                 cx.notify();
                 return;
             }
             self.expanded.insert(id.clone());
+            self.rows_changed();
             parent = Some(id.clone());
         }
     }
@@ -941,30 +968,47 @@ impl TreeView {
         {
             return false;
         }
-        // Resolve which nested rows need their own children before borrowing
-        // the parent state mutably. Groups always reload so a refreshed tree
-        // reflects their current children; expanded items load once.
-        let children_to_load = match &response.result {
-            Ok(items) => items
-                .iter()
-                .filter(|item| {
-                    item.kind == TreeItemKind::Group
-                        || (item.collapsible_state == TreeCollapsibleState::Expanded
-                            && !self.children.contains_key(&Some(item.id.clone())))
-                })
-                .map(|item| item.id.clone())
-                .collect::<Vec<_>>(),
-            Err(_) => Vec::new(),
-        };
-        let Some(state) = self.children.get_mut(&response.parent_id) else {
+        let Some(state) = self.children.get(&response.parent_id) else {
             return false;
         };
         if state.generation != response.generation {
             return false;
         }
+        let loaded = response.result.map(|page| {
+            // A page's rows follow the loaded ones, which it may repeat when
+            // the provider's rows moved meanwhile.
+            let known = if state.paging {
+                state.items.iter().map(|item| item.id.as_str()).collect()
+            } else {
+                HashSet::new()
+            };
+            let items = page
+                .items
+                .into_iter()
+                .filter(|item| !known.contains(item.id.as_str()))
+                .map(Rc::new)
+                .collect::<Vec<_>>();
+            (items, page.more)
+        });
+        // Groups always reload so a refreshed tree reflects their current
+        // children; expanded items load once.
+        let children_to_load = loaded
+            .iter()
+            .flat_map(|(items, _)| items)
+            .filter(|item| {
+                item.kind == TreeItemKind::Group
+                    || (item.collapsible_state == TreeCollapsibleState::Expanded
+                        && !self.children.contains_key(&Some(item.id.clone())))
+            })
+            .map(|item| item.id.clone())
+            .collect::<Vec<_>>();
+        let state = self
+            .children
+            .get_mut(&response.parent_id)
+            .expect("the parent was just found");
         state.loading = false;
-        match response.result {
-            Ok(items) => {
+        match loaded {
+            Ok((items, more)) => {
                 for item in &items {
                     if item.collapsible_state != TreeCollapsibleState::Expanded {
                         continue;
@@ -977,11 +1021,17 @@ impl TreeView {
                         self.expanded.insert(item.id.clone());
                     }
                 }
-                state.items = items;
-                state.error = None;
+                // An answer without a new row leaves nothing to ask after.
+                state.more = more && !items.is_empty();
+                if state.paging {
+                    state.items.extend(items);
+                } else {
+                    state.items = items;
+                }
             }
             Err(error) => state.error = Some(error.message),
         }
+        self.rows_changed();
         for id in children_to_load {
             let _ = self.invalidate(provider.registration, Some(id), cx);
         }
@@ -992,146 +1042,18 @@ impl TreeView {
         true
     }
 
-    /// Bring the list's row slots in step with `rows`, keeping the scroll
-    /// position by splicing only the rows between the unchanged head and tail.
-    fn sync_list(&mut self, rows: &[VisibleRow]) {
-        let keys = rows.iter().map(VisibleRow::key).collect::<Vec<_>>();
-        let head = self
-            .row_keys
-            .iter()
-            .zip(&keys)
-            .take_while(|(old, new)| old == new)
-            .count();
-        let tail = self.row_keys[head..]
-            .iter()
-            .rev()
-            .zip(keys[head..].iter().rev())
-            .take_while(|(old, new)| old == new)
-            .count();
-        if head + tail < self.row_keys.len() || head + tail < keys.len() {
-            self.list
-                .splice(head..self.row_keys.len() - tail, keys.len() - tail - head);
-        }
-        // A row with the same identity may still have changed its content and
-        // so its height; slots measure again as they are painted.
-        self.list.remeasure_items(0..keys.len());
-        self.row_keys = keys;
-    }
-
-    fn visible_rows(&self) -> Vec<VisibleRow> {
-        let mut rows = Vec::new();
-        let mut visited = HashSet::new();
-        self.append_children(None, 0, true, &mut visited, &mut rows);
-        rows
-    }
-
-    fn append_children(
-        &self,
-        parent_id: Option<&str>,
-        depth: usize,
-        top_level: bool,
-        visited: &mut HashSet<String>,
-        rows: &mut Vec<VisibleRow>,
-    ) {
-        let key = parent_id.map(str::to_owned);
-        let Some(state) = self.children.get(&key) else {
-            return;
-        };
-        if let Some(TreeEdit {
-            target: EditTarget::New { parent, icon },
-            message,
-            ..
-        }) = &self.edit
-            && parent_id == Some(parent.as_str())
-        {
-            rows.push(VisibleRow::Draft {
-                icon: icon.clone(),
-                depth,
-            });
-            if let Some(message) = message {
-                rows.push(VisibleRow::Status {
-                    depth,
-                    label: message.clone(),
-                    error: true,
-                });
-            }
-        }
-        // Top-level rows start at the left edge, under a group's title,
-        // unless a sibling has an arrow to line up with; nested rows keep
-        // the slot so they line up with their parent's icon.
-        let arrow_slot = !top_level
-            || state.items.iter().any(|item| {
-                item.kind != TreeItemKind::Group
-                    && item.collapsible_state != TreeCollapsibleState::None
-            });
-        for item in &state.items {
-            if !visited.insert(item.id.clone()) {
-                continue;
-            }
-            rows.push(VisibleRow::Item {
-                item: Box::new(item.clone()),
-                parent_id: key.clone(),
-                depth,
-                arrow_slot,
-            });
-            if let Some(TreeEdit {
-                target: EditTarget::Label(id),
-                message: Some(message),
-                ..
-            }) = &self.edit
-                && *id == item.id
-            {
-                rows.push(VisibleRow::Status {
-                    depth,
-                    label: message.clone(),
-                    error: true,
-                });
-            }
-            // A caps group's rows line up with its title, which stands
-            // apart by its look; a bold title's rows nest under it as a
-            // folder's do. A collapsible title hides them while collapsed.
-            if item.kind == TreeItemKind::Group {
-                if item.collapsible_state == TreeCollapsibleState::None
-                    || self.expanded.contains(&item.id)
-                {
-                    match item.group_style {
-                        TreeGroupStyle::Caps => {
-                            self.append_children(Some(&item.id), depth, true, visited, rows)
-                        }
-                        TreeGroupStyle::Bold => {
-                            self.append_children(Some(&item.id), depth + 1, false, visited, rows)
-                        }
-                    }
-                }
-            } else if self.expanded.contains(&item.id) {
-                self.append_children(Some(&item.id), depth + 1, false, visited, rows);
-            }
-        }
-        if state.loading {
-            rows.push(VisibleRow::Status {
-                depth,
-                label: "Loading…".into(),
-                error: false,
-            });
-        } else if let Some(error) = &state.error {
-            rows.push(VisibleRow::Status {
-                depth,
-                label: format!("Error: {error}").into(),
-                error: true,
-            });
-        }
-    }
-
     fn item(&self, id: &str) -> Option<&TreeItem> {
         self.children
             .values()
             .flat_map(|state| &state.items)
             .find(|item| item.id == id)
+            .map(|item| &**item)
     }
 
     /// Expand row `id`, loading its children when they are not yet.
     fn expand(&mut self, id: &str, cx: &mut Context<Self>) {
         self.expanded.insert(id.to_owned());
+        self.rows_changed();
         if !self.children.contains_key(&Some(id.to_owned()))
             && let Some(provider) = self.provider
         {
@@ -1179,7 +1101,7 @@ impl TreeView {
                 }
             }
             _ if !gesture.toggles() => {}
-            _ if self.expanded.remove(id) => {}
+            _ if self.expanded.remove(id) => self.rows_changed(),
             _ => {
                 self.expand(id, cx);
             }
@@ -1218,9 +1140,9 @@ impl TreeView {
                         index,
                     ) + style::header_space_above(item.header, group, index)
                 }
-                VisibleRow::Draft { .. } | VisibleRow::Status { .. } => {
-                    design_system::list::ROW_HEIGHT
-                }
+                VisibleRow::Draft { .. }
+                | VisibleRow::EditMessage { .. }
+                | VisibleRow::End { .. } => design_system::list::ROW_HEIGHT,
             })
             .sum::<f32>()
             + design_system::list::ROW_INSET
@@ -1229,11 +1151,8 @@ impl TreeView {
     #[cfg(any(test, feature = "test-support"))]
     pub(crate) fn visible_labels(&self) -> Vec<String> {
         self.visible_rows()
-            .iter()
-            .filter_map(|row| match row {
-                VisibleRow::Item { item, .. } => Some(item.label.clone()),
-                VisibleRow::Draft { .. } | VisibleRow::Status { .. } => None,
-            })
+            .items()
+            .map(|(_, item)| item.label.clone())
             .collect()
     }
 
@@ -1715,42 +1634,52 @@ impl TreeView {
             return true;
         }
         let rows = self.visible_rows();
-        // Keep each navigable item's flat list index so scrolling follows the
-        // rendered rows even when transient loading/error status rows appear.
-        let item_rows = rows
-            .iter()
-            .enumerate()
-            .filter_map(|(flat, row)| match row {
-                VisibleRow::Item {
-                    item, parent_id, ..
-                } if item.selectable => Some((flat, item.id.as_str(), parent_id.as_deref())),
-                VisibleRow::Item { .. } | VisibleRow::Draft { .. } | VisibleRow::Status { .. } => {
-                    None
-                }
-            })
-            .collect::<Vec<_>>();
-        if item_rows.is_empty() {
+        let Some(first) = rows.selectable(0..rows.len()).next() else {
             return false;
-        }
+        };
         let current = self
             .selected
             .as_deref()
-            .and_then(|selected| item_rows.iter().position(|(_, id, _)| *id == selected));
-        let index = match key.as_str() {
-            // Past the first or last row the key belongs to the tree's parent.
-            "up" if current == Some(0) => return false,
-            "down" if current == Some(item_rows.len() - 1) => return false,
-            "up" => current.unwrap_or(1).saturating_sub(1),
-            "down" => current.map_or(0, |index| index + 1),
+            .and_then(|selected| rows.position(selected))
+            .filter(|flat| rows.selectable(*flat..*flat + 1).next().is_some());
+        let row = |flat: usize| match &rows[flat] {
+            VisibleRow::Item {
+                item, parent_id, ..
+            } => (item, parent_id),
+            _ => unreachable!("only items are selectable"),
+        };
+        let flat = match key.as_str() {
+            "up" => match current {
+                None => first,
+                Some(flat) => match rows.selectable(0..flat).next_back() {
+                    Some(previous) => previous,
+                    // Past the first or last row the key belongs to the
+                    // tree's parent.
+                    None => return false,
+                },
+            },
+            "down" => match current {
+                None => first,
+                Some(flat) => match rows.selectable(flat + 1..rows.len()).next() {
+                    Some(next) => next,
+                    None => return self.wait_for_more(flat, cx),
+                },
+            },
+            "home" => first,
+            "end" => rows
+                .selectable(first..rows.len())
+                .next_back()
+                .unwrap_or(first),
             "left" => {
-                let Some(index) = current else {
+                let Some(flat) = current else {
                     return false;
                 };
-                let (_, id, parent) = item_rows[index];
-                if self.expanded.remove(id) {
+                let (item, parent) = row(flat);
+                if self.expanded.remove(&item.id) {
+                    self.rows_changed();
                     self.refresh_search(true);
                     cx.notify();
-                } else if let Some(parent) = parent
+                } else if let Some(parent) = parent.as_deref()
                     && self.item(parent).is_some_and(|item| item.selectable)
                 {
                     self.selected = Some(parent.to_owned());
@@ -1758,36 +1687,70 @@ impl TreeView {
                 return true;
             }
             "right" => {
-                let Some(index) = current else {
+                let Some(flat) = current else {
                     // With no row cursor, enter the frame's own actions.
                     self.enter_action_focus(cx);
                     return true;
                 };
-                let id = item_rows[index].1;
-                let collapsible = self
-                    .item(id)
-                    .is_some_and(|item| item.collapsible_state != TreeCollapsibleState::None);
-                if collapsible {
-                    self.activate(id, TreeGesture::Enter, cx);
+                let (item, _) = row(flat);
+                if item.collapsible_state != TreeCollapsibleState::None {
+                    self.activate(&item.id, TreeGesture::Enter, cx);
                 } else {
-                    self.selected = Some(id.to_owned());
                     self.enter_action_focus(cx);
                 }
                 return true;
             }
             "enter" => {
-                let index = current.unwrap_or(0);
-                self.activate(item_rows[index].1, TreeGesture::Enter, cx);
+                self.activate(&row(current.unwrap_or(first)).0.id, TreeGesture::Enter, cx);
                 return true;
             }
             _ => return false,
         };
-        let (flat, id, _) = item_rows[index];
-        self.selected = Some(id.to_owned());
+        self.selected = Some(row(flat).0.id.clone());
         self.action_focus = None;
-        self.list.scroll_to_reveal_item(flat);
+        self.scroll_to_row(flat);
         cx.notify();
         true
+    }
+
+    /// Whether Down on the last selectable row, `flat`, stays in the tree
+    /// because more rows are to come after it; retries the ones that failed.
+    fn wait_for_more(&mut self, flat: usize, cx: &mut Context<Self>) -> bool {
+        let rows = self.visible_rows();
+        let mut waits = false;
+        for row in &rows[flat + 1..] {
+            if let VisibleRow::End { parent_id, .. } = row
+                && self.children.get(parent_id).is_some_and(|state| state.more)
+            {
+                waits = true;
+                self.retry(parent_id, cx);
+            }
+        }
+        waits
+    }
+
+    /// Bring the `flat`th row into view.
+    fn scroll_to_row(&self, flat: usize) {
+        // The list can scroll just as far as needed only past rows it has
+        // measured, which are the ones near the screen.
+        let top = self.list.logical_scroll_top().item_ix;
+        let near = flat <= top
+            || (flat - top <= NEAR_ROWS
+                && (top..=flat).all(|row| self.list.bounds_for_item(row).is_some()));
+        if near {
+            self.list.scroll_to_reveal_item(flat);
+        } else {
+            self.jump_to_row(flat);
+        }
+    }
+
+    /// Scroll the `flat`th row close to the top, with a little of what comes
+    /// before it.
+    fn jump_to_row(&self, flat: usize) {
+        self.list.scroll_to(ListOffset {
+            item_ix: flat.saturating_sub(2),
+            offset_in_item: px(0.),
+        });
     }
 
     /// Select the first selectable row, or the last when `last`, as arrows
@@ -1795,19 +1758,18 @@ impl TreeView {
     /// selection.
     pub(crate) fn select_edge(&mut self, last: bool, cx: &mut Context<Self>) -> bool {
         let rows = self.visible_rows();
-        let selectable = |(_, row): &(usize, &VisibleRow)| matches!(row, VisibleRow::Item { item, .. } if item.selectable);
-        let mut found = rows.iter().enumerate().filter(selectable);
-        let Some((flat, VisibleRow::Item { item, .. })) = (if last {
+        let mut found = rows.selectable(0..rows.len());
+        let Some(flat) = (if last {
             found.next_back()
         } else {
             found.next()
         }) else {
             return false;
         };
-        self.selected = Some(item.id.clone());
+        self.selected = rows.item(flat).map(|item| item.id.clone());
         self.action_focus = None;
         self.search = None;
-        self.list.scroll_to_reveal_item(flat);
+        self.scroll_to_row(flat);
         cx.notify();
         true
     }
@@ -1844,6 +1806,39 @@ impl TreeView {
             .border_color(theme.paint_color(color::INPUT_FOCUSED_BORDER))
             .bg(theme.paint_color(color::INPUT_BACKGROUND))
             .child(input.clone())
+    }
+
+    /// A row that says something about the rows around it.
+    fn status_row(
+        index: usize,
+        depth: usize,
+        text: SharedString,
+        error: bool,
+        theme: &knot_model::theme::Theme,
+    ) -> Stateful<Div> {
+        div()
+            .id(("extension-tree-status", index))
+            .debug_selector(move || format!("extension-tree-status-{index}"))
+            .w_full()
+            .pl(zoom::rems(
+                design_system::list::TREE_INSET
+                    + 14.
+                    + depth as f32 * design_system::list::TREE_INDENT,
+            ))
+            .pr(zoom::rems(design_system::space::MD))
+            .py(zoom::rems(design_system::space::XXS))
+            .flex()
+            .flex_row()
+            .items_center()
+            .gap(zoom::rems(design_system::space::XS))
+            .text_size(zoom::rems(design_system::list::TEXT_SIZE))
+            .h(zoom::rems(design_system::list::ROW_HEIGHT))
+            .text_color(theme.paint_color(if error {
+                color::ERROR
+            } else {
+                color::TEXT_MUTED
+            }))
+            .child(div().min_w_0().truncate().child(text))
     }
 
     fn disclosure(item: &TreeItem, expanded: bool, cx: &App) -> AppIcon {
@@ -1892,17 +1887,6 @@ impl TreeView {
 impl Render for TreeView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let rows = self.visible_rows();
-        let selected = self.selected.clone();
-        let expanded = self.expanded.clone();
-        let action_focus = self.action_focus.clone();
-        let running = self.running.clone();
-        let hovered = self.hovered.clone();
-        let selected_bounds = self.selected_bounds.clone();
-        let search_ranges = self
-            .search
-            .as_ref()
-            .map(|search| search.ranges.clone())
-            .unwrap_or_default();
         let search_bar = self.search.as_ref().map(|search| {
             (
                 search.query.clone(),
@@ -1917,30 +1901,25 @@ impl Render for TreeView {
         key_context.add(TREE_KEY_CONTEXT);
         key_context.add(super::commands::keymaps::view_context(&self.view_id));
 
-        let edit_label = self.edit.as_ref().and_then(|edit| match &edit.target {
-            EditTarget::Label(id) => Some((id.clone(), edit.input.clone())),
-            EditTarget::New { .. } => None,
-        });
-        let edit_draft = self.edit.as_ref().and_then(|edit| match &edit.target {
-            EditTarget::New { .. } => Some(edit.input.clone()),
-            EditTarget::Label(_) => None,
-        });
-        self.sync_list(&rows);
+        self.sync_list(&rows, window.rem_size());
         if let Some(flat) = self.pending_scroll.take() {
-            self.list.scroll_to(ListOffset {
-                item_ix: flat.saturating_sub(2),
-                offset_in_item: px(0.),
-            });
+            self.jump_to_row(flat);
         }
         let instance = self.instance_id;
         let unavailable =
             crate::app::product::unavailable_for_view(&self.window, &self.view_id, cx);
         let can_drop = self.takes_drops();
         let density = self.density;
-        let columns = self.columns.clone();
         let focused = self.focus.contains_focused(window, cx);
         let highlight = theme(cx).paint_color(color::LIST_SELECTED_BACKGROUND);
         let list = list(self.list.clone(), move |index, _, cx| {
+            // Drawing a row close enough to the end of paged children loads
+            // their next page.
+            for (_, parent_id) in rows.pages_within(index..index + PAGE_AHEAD) {
+                let (entity, parent_id) = (entity.clone(), parent_id.clone());
+                cx.defer(move |cx| entity.update(cx, |tree, cx| tree.load_more(&parent_id, cx)));
+            }
+            let tree = entity.read(cx);
             let theme = theme(cx);
             match &rows[index] {
                 VisibleRow::Item {
@@ -1968,7 +1947,7 @@ impl Render for TreeView {
                         }
                     };
                     let id = item.id.clone();
-                    let is_selected = selected.as_deref() == Some(&item.id);
+                    let is_selected = tree.selected.as_deref() == Some(&item.id);
                     let decoration = row_decoration(item, cx);
                     let is_group = item.kind == TreeItemKind::Group;
                     let look = style::row(
@@ -1982,11 +1961,11 @@ impl Render for TreeView {
                     // A bold title's count gives way to its actions while
                     // they show.
                     let mut actions_show = false;
-                    let row_action_focus = action_focus.as_ref().and_then(|focus| {
+                    let row_action_focus = tree.action_focus.as_ref().and_then(|focus| {
                         (focus.row.as_deref() == Some(item.id.as_str())).then_some(focus.index)
                     });
-                    let row_running = running.get(&item.id);
-                    let row_hovered = hovered.as_deref() == Some(item.id.as_str());
+                    let row_running = tree.running.get(&item.id);
+                    let row_hovered = tree.hovered.as_deref() == Some(item.id.as_str());
                     // On a row with detail text, the buttons sit under the text as
                     // in a notification popup; hover-only ones stay at the top right.
                     let mut trailing = Vec::new();
@@ -2164,7 +2143,7 @@ impl Render for TreeView {
                                     && item.collapsible_state != TreeCollapsibleState::None),
                             |row| {
                                 row.child(first_line(
-                                    Self::disclosure(item, expanded.contains(&item.id), cx)
+                                    Self::disclosure(item, tree.expanded.contains(&item.id), cx)
                                         .into_any_element(),
                                 ))
                             },
@@ -2184,7 +2163,7 @@ impl Render for TreeView {
                             if item.loading {
                                 Some(Spinner.into_any_element())
                             } else {
-                                Self::icon(item, expanded.contains(&item.id), cx).map(|icon| {
+                                Self::icon(item, tree.expanded.contains(&item.id), cx).map(|icon| {
                                     icon.tinted(item.icon_color.clone()).into_any_element()
                                 })
                             }
@@ -2213,10 +2192,12 @@ impl Render for TreeView {
                                 .flex_col()
                                 .child(
                                     match (
-                                        edit_label.as_ref().filter(|(label, _)| *label == item.id),
-                                        search_ranges.get(&item.id),
+                                        tree.label_input(&item.id),
+                                        tree.search
+                                            .as_ref()
+                                            .and_then(|search| search.ranges.get(&item.id)),
                                     ) {
-                                        (Some((_, input)), _) => Self::edit_field(input, cx),
+                                        (Some(input), _) => Self::edit_field(input, cx),
                                         (None, Some(ranges)) => div()
                                             .truncate()
                                             .child(styled_label(item, ranges, is_selected, theme)),
@@ -2303,7 +2284,7 @@ impl Render for TreeView {
                             row.child(first_line(description_cell.into_any_element()))
                         });
                     if is_selected {
-                        let selected_bounds = selected_bounds.clone();
+                        let selected_bounds = tree.selected_bounds.clone();
                         let id = item.id.clone();
                         row = row.on_prepaint(move |bounds, _, _| {
                             *selected_bounds.borrow_mut() = Some((id, bounds));
@@ -2397,7 +2378,7 @@ impl Render for TreeView {
                     row = row.child(content);
                     if !item.cells.is_empty() {
                         row = row.child(
-                            cells_element(&item.cells, &columns, index, theme)
+                            cells_element(&item.cells, &tree.columns, index, theme)
                                 .when(has_detail, |cells| {
                                     cells.h(zoom::rems(design_system::list::FIRST_LINE_HEIGHT))
                                 }),
@@ -2526,36 +2507,48 @@ impl Render for TreeView {
                             .map(|icon| AppIcon::new(ref_definition(icon, false, cx))),
                     )
                     .children(
-                        edit_draft
-                            .as_ref()
+                        tree.draft_input()
                             .map(|input| Self::edit_field(input, cx).flex_1()),
                     )
                     .into_any_element(),
-                VisibleRow::Status {
-                    depth,
-                    label,
-                    error,
-                } => div()
-                    .id(("extension-tree-status", index))
-                    .debug_selector(move || format!("extension-tree-status-{index}"))
-                    .w_full()
-                    .pl(crate::app::zoom::rems(
-                        design_system::list::TREE_INSET
-                            + 14.
-                            + *depth as f32 * design_system::list::TREE_INDENT,
-                    ))
-                    .pr(zoom::rems(design_system::space::MD))
-                    .py(zoom::rems(design_system::space::XXS))
-                    .text_size(crate::app::zoom::rems(design_system::list::TEXT_SIZE))
-                    .truncate()
-                    .h(crate::app::zoom::rems(design_system::list::ROW_HEIGHT))
-                    .text_color(theme.paint_color(if *error {
-                        color::ERROR
-                    } else {
-                        color::TEXT_MUTED
-                    }))
-                    .child(label.clone())
+                VisibleRow::EditMessage { message, depth } => {
+                    Self::status_row(index, *depth, message.clone(), true, theme).into_any_element()
+                }
+                VisibleRow::End {
+                    depth, error: None, ..
+                } => Self::status_row(index, *depth, "Loading…".into(), false, theme)
                     .into_any_element(),
+                VisibleRow::End {
+                    parent_id,
+                    depth,
+                    error: Some(error),
+                } => {
+                    let (entity, parent_id) = (entity.clone(), parent_id.clone());
+                    Self::status_row(index, *depth, error.clone(), true, theme)
+                        .child(
+                            div()
+                                .id(("extension-tree-retry", index))
+                                .debug_selector(move || format!("extension-tree-retry-{index}"))
+                                .flex_none()
+                                .px(zoom::rems(design_system::link_button::PADDING_X))
+                                .rounded(zoom::rems(design_system::link_button::RADIUS))
+                                .font_weight(design_system::link_button::WEIGHT)
+                                .text_size(zoom::rems(design_system::text::SMALL))
+                                .text_color(theme.paint_color(color::TEXT_ACCENT))
+                                .hover(|style| {
+                                    style.bg(theme.paint_color(color::BUTTON_HOVER_BACKGROUND))
+                                })
+                                .child("Retry")
+                                .on_click(move |_, window, cx| {
+                                    entity.update(cx, |tree, cx| {
+                                        tree.focus_handle(cx).focus(window, cx);
+                                        tree.retry(&parent_id, cx);
+                                    });
+                                    cx.stop_propagation();
+                                }),
+                        )
+                        .into_any_element()
+                }
             }
         })
         .flex_1();

@@ -9,8 +9,9 @@ use super::{
     TreeViewRegistrationError,
 };
 use knot_protocol::{
-    CommandArgumentValue, ExtensionId, ExtensionLifecycleId, TreeAction, TreeChildrenResponse,
-    TreeCollapsibleState, TreeItem, TreeItemKind, TreeProviderRegistrationId,
+    CommandArgumentValue, ExtensionId, ExtensionLifecycleId, TreeAction, TreeChildrenPage,
+    TreeChildrenResponse, TreeCollapsibleState, TreeItem, TreeItemKind, TreeProviderError,
+    TreeProviderRegistrationId,
 };
 
 type CommandLog = Rc<RefCell<Vec<(String, CommandArgumentValue)>>>;
@@ -152,53 +153,56 @@ fn stale_and_disposed_tree_responses_are_ignored(cx: &mut TestAppContext) {
                 view,
                 parent_id: None,
                 generation: stale_generation,
-                result: Ok(Vec::new()),
+                result: Ok(Default::default()),
             },
             cx,
         ));
         let current_generation = tree.children[&None].generation;
-        assert!(tree.apply_response(
-            TreeChildrenResponse {
-                registration,
-                window: "1".into(),
-                view,
-                parent_id: None,
-                generation: current_generation,
-                result: Ok(vec![TreeItem {
-                    id: "root".into(),
-                    label: "Root".into(),
-                    label_styles: Vec::new(),
-                    description: None,
-                    tooltip: None,
-                    detail: None,
-                    detail_max_lines: None,
-                    bold: false,
-                    header: false,
-                    loading: false,
-                    icon: None,
-                    collapsible_state: TreeCollapsibleState::None,
-                    command: None,
-                    arguments: knot_protocol::CommandArgumentValue::Null,
-                    kind: knot_protocol::TreeItemKind::Item,
-                    selectable: true,
-                    muted: false,
-                    status_text: None,
-                    keys: None,
-                    icon_color: None,
-                    badge: None,
-                    actions: Vec::new(),
-                    draggable: false,
-                    drop_target: false,
-                    resource: None,
-                    pills: Vec::new(),
-                    graph: None,
-                    cells: Vec::new(),
-                    decoration_color: Default::default(),
-                    group_style: Default::default(),
-                }]),
-            },
-            cx,
-        ));
+        assert!(
+            tree.apply_response(
+                TreeChildrenResponse {
+                    registration,
+                    window: "1".into(),
+                    view,
+                    parent_id: None,
+                    generation: current_generation,
+                    result: Ok(vec![TreeItem {
+                        id: "root".into(),
+                        label: "Root".into(),
+                        label_styles: Vec::new(),
+                        description: None,
+                        tooltip: None,
+                        detail: None,
+                        detail_max_lines: None,
+                        bold: false,
+                        header: false,
+                        loading: false,
+                        icon: None,
+                        collapsible_state: TreeCollapsibleState::None,
+                        command: None,
+                        arguments: knot_protocol::CommandArgumentValue::Null,
+                        kind: knot_protocol::TreeItemKind::Item,
+                        selectable: true,
+                        muted: false,
+                        status_text: None,
+                        keys: None,
+                        icon_color: None,
+                        badge: None,
+                        actions: Vec::new(),
+                        draggable: false,
+                        drop_target: false,
+                        resource: None,
+                        pills: Vec::new(),
+                        graph: None,
+                        cells: Vec::new(),
+                        decoration_color: Default::default(),
+                        group_style: Default::default(),
+                    }]
+                    .into()),
+                },
+                cx,
+            )
+        );
         assert_eq!(tree.children[&None].items[0].id, "root");
         tree.unregister_provider(registration, cx).unwrap();
         assert!(!tree.apply_response(
@@ -208,7 +212,7 @@ fn stale_and_disposed_tree_responses_are_ignored(cx: &mut TestAppContext) {
                 view,
                 parent_id: None,
                 generation: current_generation,
-                result: Ok(Vec::new()),
+                result: Ok(Default::default()),
             },
             cx,
         ));
@@ -232,7 +236,7 @@ fn stale_and_disposed_tree_responses_are_ignored(cx: &mut TestAppContext) {
                 view,
                 parent_id: None,
                 generation: lifecycle_generation,
-                result: Ok(Vec::new()),
+                result: Ok(Default::default()),
             },
             cx,
         ));
@@ -260,7 +264,7 @@ fn response(
         view,
         parent_id,
         generation,
-        result: Ok(items),
+        result: Ok(items.into()),
     }
 }
 
@@ -605,8 +609,6 @@ fn arrows_skip_unselectable_rows_and_hand_back_the_edges(cx: &mut TestAppContext
 
 #[gpui::test]
 fn loading_and_error_states_are_local_to_one_parent(cx: &mut TestAppContext) {
-    use knot_protocol::TreeProviderError;
-
     let registration = TreeProviderRegistrationId::new(8);
     let tree = cx.new(|cx| TreeView::new("example.git", "1", cx));
     let generation = tree.update(cx, |tree, cx| {
@@ -2412,4 +2414,386 @@ fn a_graph_takes_room_before_the_row_and_joins_its_neighbours(cx: &mut TestAppCo
     }
     assert_eq!(graphs[0].bottom(), graphs[1].top());
     assert_eq!(graphs[1].bottom(), graphs[2].top());
+}
+
+/// The requests a tree emits, as `(parent, after, count)`.
+type RequestLog = Rc<RefCell<Vec<(Option<String>, Option<String>, usize)>>>;
+
+fn rows(range: std::ops::Range<usize>) -> Vec<TreeItem> {
+    range.map(|n| plain(&format!("r{n}"))).collect()
+}
+
+/// A tree in a window whose requests are logged and answered in pages.
+struct PagedFixture {
+    inner: EditFixture,
+    requests: RequestLog,
+    _subscription: Subscription,
+}
+
+impl PagedFixture {
+    /// The root's first page, of 100 rows, is loaded.
+    fn new(cx: &mut TestAppContext) -> Self {
+        let inner = EditFixture::new(cx);
+        let requests = RequestLog::default();
+        let log = requests.clone();
+        let subscription = inner
+            .window
+            .update(cx, |_, _, cx| {
+                cx.subscribe(&cx.entity(), move |_, _, event: &TreeViewEvent, _| {
+                    if let TreeViewEvent::RequestChildren { request, .. } = event {
+                        log.borrow_mut().push((
+                            request.parent_id.clone(),
+                            request.after.clone(),
+                            request.count,
+                        ));
+                    }
+                })
+            })
+            .unwrap();
+        let fixture = Self {
+            inner,
+            requests,
+            _subscription: subscription,
+        };
+        fixture.invalidate(cx);
+        fixture.requests.borrow_mut().clear();
+        fixture.answer(cx, rows(0..100), true);
+        fixture
+    }
+
+    fn read<T>(&self, cx: &mut TestAppContext, read: impl FnOnce(&mut TreeView) -> T) -> T {
+        self.inner
+            .window
+            .update(cx, |tree, _, _| read(tree))
+            .unwrap()
+    }
+
+    fn invalidate(&self, cx: &mut TestAppContext) {
+        self.inner
+            .window
+            .update(cx, |tree, _, cx| tree.refresh_root(cx))
+            .unwrap();
+    }
+
+    /// Answer the root's current request, and draw.
+    fn answer(&self, cx: &mut TestAppContext, items: Vec<TreeItem>, more: bool) {
+        let generation = self.read(cx, |tree| tree.root_generation());
+        assert!(self.answer_to(cx, None, generation, Ok(TreeChildrenPage { items, more })));
+    }
+
+    fn fail(&self, cx: &mut TestAppContext) {
+        let generation = self.read(cx, |tree| tree.root_generation());
+        let error = TreeProviderError {
+            message: "boom".into(),
+        };
+        assert!(self.answer_to(cx, None, generation, Err(error)));
+    }
+
+    fn answer_to(
+        &self,
+        cx: &mut TestAppContext,
+        parent: Option<&str>,
+        generation: u64,
+        result: Result<TreeChildrenPage, TreeProviderError>,
+    ) -> bool {
+        let applied = self
+            .inner
+            .window
+            .update(cx, |tree, _, cx| {
+                tree.apply_response(
+                    TreeChildrenResponse {
+                        registration: self.inner.registration,
+                        window: "1".into(),
+                        view: self.inner.view,
+                        parent_id: parent.map(str::to_owned),
+                        generation,
+                        result,
+                    },
+                    cx,
+                )
+            })
+            .unwrap();
+        self.draw(cx);
+        applied
+    }
+
+    fn draw(&self, cx: &mut TestAppContext) {
+        draw(cx, self.inner.window);
+        settle(cx);
+    }
+
+    /// Press a key in the tree and draw; false when the tree leaves it.
+    fn press(&self, cx: &mut TestAppContext, key: &str) -> bool {
+        let keystroke = crate::app::keys::Keystroke::parse(key).unwrap();
+        let taken = self
+            .inner
+            .window
+            .update(cx, |tree, _, cx| tree.key_down(&keystroke, cx))
+            .unwrap();
+        self.draw(cx);
+        taken
+    }
+
+    fn reveal(&self, cx: &mut TestAppContext, id: &str) {
+        self.inner
+            .window
+            .update(cx, |tree, _, cx| tree.reveal(vec![id.into()], cx))
+            .unwrap();
+        self.draw(cx);
+    }
+
+    fn requested(&self) -> Vec<(Option<String>, Option<String>, usize)> {
+        self.requests.take()
+    }
+
+    fn selected(&self, cx: &mut TestAppContext) -> Option<String> {
+        self.read(cx, |tree| tree.selected_id_for_test())
+    }
+
+    /// The ID of the row at the top of the screen, and how far it is
+    /// scrolled off.
+    fn top(&self, cx: &mut TestAppContext) -> (String, f32) {
+        self.read(cx, |tree| {
+            let top = tree.list.logical_scroll_top();
+            let id = tree.visible_rows().item(top.item_ix).unwrap().id.clone();
+            (id, f32::from(top.offset_in_item))
+        })
+    }
+
+    /// Whether the selected row was painted within the list.
+    fn selection_shows(&self, cx: &mut TestAppContext) -> bool {
+        self.read(cx, |tree| {
+            let view = tree.list.viewport_bounds();
+            tree.selected_row_bounds().is_some_and(|(_, bounds)| {
+                bounds.top() >= view.top() && bounds.bottom() <= view.bottom() + gpui::px(1.)
+            })
+        })
+    }
+
+    fn count(&self, cx: &mut TestAppContext) -> usize {
+        self.read(cx, |tree| tree.children[&None].items.len())
+    }
+}
+
+#[gpui::test]
+fn the_end_of_the_loaded_rows_asks_for_the_next_page_once(cx: &mut TestAppContext) {
+    let fixture = PagedFixture::new(cx);
+    fixture.invalidate(cx);
+    fixture.requested();
+    fixture.answer(cx, rows(0..300), true);
+    assert_eq!(fixture.requested(), [], "the end is far below the screen");
+    fixture.reveal(cx, "r260");
+    let next = (None, Some("r299".to_owned()), 0);
+    assert_eq!(fixture.requested(), [next]);
+    fixture.draw(cx);
+    assert_eq!(fixture.requested(), [], "one request at a time");
+
+    // The provider's rows moved, so the page repeats one.
+    let top = fixture.top(cx);
+    fixture.answer(cx, rows(299..500), true);
+    assert_eq!(fixture.count(cx), 500);
+    assert_eq!(fixture.top(cx), top, "rows after the screen move nothing");
+    assert_eq!(fixture.requested(), []);
+
+    fixture.reveal(cx, "r499");
+    assert_eq!(fixture.requested(), [(None, Some("r499".to_owned()), 0)]);
+    fixture.answer(cx, rows(500..510), false);
+    fixture.reveal(cx, "r509");
+    assert_eq!(fixture.requested(), [], "the last page ends the rows");
+    let last = fixture.read(cx, |tree| tree.visible_rows().len());
+    assert_eq!(last, 510, "nothing follows the rows");
+}
+
+#[gpui::test]
+fn a_page_without_a_new_row_is_the_last(cx: &mut TestAppContext) {
+    let fixture = PagedFixture::new(cx);
+    fixture.reveal(cx, "r99");
+    fixture.requested();
+    fixture.answer(cx, rows(98..100), true);
+    fixture.draw(cx);
+    assert_eq!(fixture.requested(), []);
+    assert_eq!(fixture.count(cx), 100);
+}
+
+#[gpui::test]
+fn a_page_that_arrives_after_an_invalidation_is_dropped(cx: &mut TestAppContext) {
+    let fixture = PagedFixture::new(cx);
+    fixture.reveal(cx, "r99");
+    let page = fixture.read(cx, |tree| tree.root_generation());
+    fixture.requested();
+    fixture.invalidate(cx);
+    assert_eq!(fixture.requested(), [(None, None, 100)]);
+    let late = TreeChildrenPage {
+        items: rows(100..150),
+        more: true,
+    };
+    assert!(!fixture.answer_to(cx, None, page, Ok(late)));
+    assert_eq!(fixture.count(cx), 100);
+    // The refresh comes in, and the end asks again.
+    fixture.answer(cx, rows(0..100), true);
+    assert_eq!(fixture.requested(), [(None, Some("r99".to_owned()), 0)]);
+}
+
+#[gpui::test]
+fn a_failed_page_keeps_the_rows_and_loads_again_on_retry(cx: &mut TestAppContext) {
+    let fixture = PagedFixture::new(cx);
+    assert!(fixture.press(cx, "end"));
+    let next = (None, Some("r99".to_owned()), 0);
+    assert_eq!(fixture.requested(), std::slice::from_ref(&next));
+    assert!(fixture.press(cx, "down"), "more rows are on their way");
+    assert_eq!(fixture.requested(), []);
+    fixture.fail(cx);
+    fixture.draw(cx);
+    assert_eq!(fixture.count(cx), 100);
+    assert_eq!(fixture.requested(), [], "a failure does not repeat itself");
+
+    let mut visual = gpui::VisualTestContext::from_window(fixture.inner.window.into(), cx);
+    let button = visual
+        .debug_bounds("extension-tree-retry-100")
+        .expect("the failure offers a retry");
+    visual.simulate_click(button.center(), gpui::Modifiers::default());
+    assert_eq!(fixture.requested(), std::slice::from_ref(&next));
+    fixture.fail(cx);
+    assert!(fixture.press(cx, "down"), "Down retries too");
+    assert_eq!(fixture.requested(), [next]);
+    fixture.answer(cx, rows(100..101), false);
+    assert!(fixture.press(cx, "down"));
+    assert_eq!(fixture.selected(cx).as_deref(), Some("r100"));
+    assert!(!fixture.press(cx, "down"), "past the last row");
+}
+
+#[gpui::test]
+fn a_refresh_keeps_the_scroll_position_and_the_selection(cx: &mut TestAppContext) {
+    let fixture = PagedFixture::new(cx);
+    fixture.reveal(cx, "r30");
+    fixture.read(cx, |tree| tree.list.scroll_by(gpui::px(5.)));
+    fixture.draw(cx);
+    let top = fixture.top(cx);
+    assert_eq!(top.0, "r28");
+    fixture.invalidate(cx);
+    // As many rows as before: a new first one pushes the last one out.
+    let mut items = vec![plain("new")];
+    items.extend(rows(0..99));
+    fixture.answer(cx, items, true);
+    assert_eq!(fixture.top(cx), top);
+    assert_eq!(fixture.selected(cx).as_deref(), Some("r30"));
+
+    // The row at the top is gone, so the one after it takes its place.
+    fixture.invalidate(cx);
+    let mut items = rows(5..28);
+    items.extend(rows(29..101));
+    fixture.answer(cx, items, true);
+    assert_eq!(fixture.top(cx), ("r29".to_owned(), 0.));
+}
+
+#[gpui::test]
+fn a_tree_at_its_top_shows_the_rows_that_arrive_there(cx: &mut TestAppContext) {
+    let fixture = PagedFixture::new(cx);
+    // Scrolling away and back leaves the list with a position of its own.
+    fixture.press(cx, "end");
+    fixture.press(cx, "home");
+    assert_eq!(fixture.top(cx).0, "r0");
+    fixture.invalidate(cx);
+    let mut items = vec![plain("new")];
+    items.extend(rows(0..100));
+    fixture.answer(cx, items, true);
+    assert_eq!(fixture.top(cx), ("new".to_owned(), 0.));
+}
+
+#[gpui::test]
+fn end_search_and_reveal_reach_any_loaded_row(cx: &mut TestAppContext) {
+    let fixture = PagedFixture::new(cx);
+    fixture.reveal(cx, "r99");
+    fixture.answer(cx, rows(100..1000), false);
+    fixture.press(cx, "home");
+    assert_eq!(fixture.top(cx).0, "r0");
+
+    assert!(fixture.press(cx, "end"));
+    assert_eq!(fixture.selected(cx).as_deref(), Some("r999"));
+    assert!(fixture.selection_shows(cx));
+    assert!(fixture.press(cx, "home"));
+    assert_eq!(fixture.selected(cx).as_deref(), Some("r0"));
+    assert!(fixture.selection_shows(cx));
+
+    for key in ["7", "7", "7"] {
+        fixture.press(cx, key);
+    }
+    assert_eq!(fixture.selected(cx).as_deref(), Some("r777"));
+    assert!(fixture.selection_shows(cx));
+    fixture.press(cx, "escape");
+
+    fixture.reveal(cx, "r500");
+    assert_eq!(fixture.selected(cx).as_deref(), Some("r500"));
+    assert!(fixture.selection_shows(cx));
+    fixture.reveal(cx, "r1000");
+    assert_eq!(fixture.selected(cx).as_deref(), Some("r500"), "not loaded");
+}
+
+#[gpui::test]
+fn a_reveal_of_a_loaded_row_does_not_wait_for_the_next_page(cx: &mut TestAppContext) {
+    let fixture = PagedFixture::new(cx);
+    fixture.reveal(cx, "r99");
+    cx.read(|cx| {
+        let tree = fixture.inner.window.read(cx).unwrap();
+        assert!(tree.is_loading());
+    });
+    fixture.reveal(cx, "r3");
+    assert_eq!(fixture.selected(cx).as_deref(), Some("r3"));
+    // A row that may be on the page waits for it.
+    fixture.reveal(cx, "r120");
+    assert_eq!(fixture.selected(cx).as_deref(), Some("r3"));
+    fixture.answer(cx, rows(100..150), false);
+    assert_eq!(fixture.selected(cx).as_deref(), Some("r120"));
+}
+
+#[gpui::test]
+fn the_children_of_a_row_page_on_their_own(cx: &mut TestAppContext) {
+    let fixture = PagedFixture::new(cx);
+    fixture.invalidate(cx);
+    let mut folder = plain("folder");
+    folder.collapsible_state = TreeCollapsibleState::Expanded;
+    fixture.requested();
+    fixture.answer(cx, vec![folder, plain("after")], false);
+    let parent = Some("folder".to_owned());
+    assert_eq!(fixture.requested(), [(parent.clone(), None, 0)]);
+    let generation = fixture.read(cx, |tree| tree.children[&parent].generation);
+    let page = |items| TreeChildrenPage { items, more: true };
+    assert!(fixture.answer_to(cx, Some("folder"), generation, Ok(page(rows(0..5)))));
+    assert_eq!(
+        fixture.requested(),
+        [(parent.clone(), Some("r4".to_owned()), 0)]
+    );
+    let generation = fixture.read(cx, |tree| tree.children[&parent].generation);
+    let last = TreeChildrenPage::from(rows(5..7));
+    assert!(fixture.answer_to(cx, Some("folder"), generation, Ok(last)));
+    assert_eq!(
+        fixture.read(cx, |tree| tree.visible_labels()),
+        ["folder", "r0", "r1", "r2", "r3", "r4", "r5", "r6", "after"]
+    );
+}
+
+#[gpui::test]
+fn rows_flatten_and_measure_again_only_when_they_change(cx: &mut TestAppContext) {
+    let fixture = PagedFixture::new(cx);
+    let before = fixture.read(cx, |tree| tree.visible_rows());
+    fixture.press(cx, "down");
+    fixture.press(cx, "down");
+    let after = fixture.read(cx, |tree| tree.visible_rows());
+    assert!(Rc::ptr_eq(&before, &after));
+    let measured = |cx: &mut TestAppContext, row| {
+        fixture.read(cx, |tree| {
+            tree.list
+                .bounds_for_item(row)
+                .map(|bounds| f32::from(bounds.size.height))
+        })
+    };
+    let height = measured(cx, 2).unwrap();
+
+    // A row that grows keeps its place and takes its new height.
+    fixture.invalidate(cx);
+    let mut items = rows(0..100);
+    items[2] = detailed("r2", "one\ntwo\nthree", None);
+    fixture.answer(cx, items, true);
+    assert!(measured(cx, 2).unwrap() > height);
+    assert_eq!(measured(cx, 3), Some(height));
 }

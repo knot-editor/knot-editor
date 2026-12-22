@@ -651,11 +651,10 @@ impl ExtensionSemanticBridge {
         let Some(entry) = self.tree_registrations.get(&response.registration) else {
             return false;
         };
-        let mut applied = false;
-        for view in self.live_tree_views(&entry.definition.id, Some(&response.window)) {
-            applied |= view.update(cx, |tree, cx| tree.apply_response(response.clone(), cx));
-        }
-        applied
+        self.live_tree_views(&entry.definition.id, Some(&response.window))
+            .into_iter()
+            .find(|view| view.read(cx).instance_id() == response.view)
+            .is_some_and(|view| view.update(cx, |tree, cx| tree.apply_response(response, cx)))
     }
 
     fn live_tree_views(&self, kind: &str, window: Option<&str>) -> Vec<Entity<TreeView>> {
@@ -814,7 +813,8 @@ mod tests {
                         cells: Vec::new(),
                         decoration_color: Default::default(),
                         group_style: Default::default(),
-                    }]),
+                    }]
+                    .into()),
                 },
                 cx,
             ));

@@ -203,6 +203,11 @@ and jumps instead of filtering, as IntelliJ does, because filtering would hide
 the loaded rows the user is navigating among. Inline editing reuses the shared
 text field and validates through a surface callback, as VS Code does.
 
+Long trees load in pages that continue after a row's ID, not from an offset,
+which would skip or repeat rows when the provider's list changes between pages,
+nor from a total with rows fetched by index, which a log read from Git cannot
+give cheaply. Loaded rows are kept, so search and selection see plain rows.
+
 Drag and drop in trees is declared per row and decided by the extension. A drop
 runs the contribution's `drop` command over the captured-window route, like a
 row action, rather than a second callback path, so the extension alone decides

@@ -1102,6 +1102,12 @@ pub struct TreeChildrenRequest {
     pub window: String,
     pub view: ViewId,
     pub parent_id: Option<String>,
+    /// The last loaded child, to get the ones after it; none to get them from
+    /// the first.
+    pub after: Option<String>,
+    /// How many children are loaded and should be answered again, if they
+    /// still exist; zero leaves the length of a page to the provider.
+    pub count: usize,
     pub generation: u64,
 }
 
@@ -1109,6 +1115,21 @@ pub struct TreeChildrenRequest {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct TreeProviderError {
     pub message: String,
+}
+
+/// The children a tree provider answered with.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct TreeChildrenPage {
+    pub items: Vec<TreeItem>,
+    /// Whether there are children after these.
+    pub more: bool,
+}
+
+impl From<Vec<TreeItem>> for TreeChildrenPage {
+    /// All the children there are.
+    fn from(items: Vec<TreeItem>) -> Self {
+        Self { items, more: false }
+    }
 }
 
 /// One extension callback result returned to a native view instance.
@@ -1119,7 +1140,7 @@ pub struct TreeChildrenResponse {
     pub view: ViewId,
     pub parent_id: Option<String>,
     pub generation: u64,
-    pub result: Result<Vec<TreeItem>, TreeProviderError>,
+    pub result: Result<TreeChildrenPage, TreeProviderError>,
 }
 
 /// One call of a provider method from another package, with the caller's

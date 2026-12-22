@@ -42,10 +42,10 @@ use knot_protocol::{
     EditorContribution, EditorEvent, ExtensionId, FontFace, GutterMark, GutterStyle, HostRequest,
     HostResponse, KeybindingMutation, ProviderCallRequest, ProviderCallResponse, ProviderIdentity,
     RequestId, SettingsSubscriptionId, SnapshotText, StyledRange, SurfaceCallbackRequest,
-    SymbolsSubscriptionId, TextEdit, TextSnapshot, TextStyle, TreeAction, TreeChildrenRequest,
-    TreeChildrenResponse, TreeCollapsibleState, TreeDecorationColor, TreeGroupStyle, TreeItem,
-    TreeItemKind, TreeProviderError, VirtualText, VirtualTextPlacement, WatchSubscriptionId,
-    WorkbenchSubscriptionId,
+    SymbolsSubscriptionId, TextEdit, TextSnapshot, TextStyle, TreeAction, TreeChildrenPage,
+    TreeChildrenRequest, TreeChildrenResponse, TreeCollapsibleState, TreeDecorationColor,
+    TreeGroupStyle, TreeItem, TreeItemKind, TreeProviderError, VirtualText, VirtualTextPlacement,
+    WatchSubscriptionId, WorkbenchSubscriptionId,
 };
 
 static V8_INITIALIZATION: Once = Once::new();

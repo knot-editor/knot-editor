@@ -34,7 +34,7 @@ declare var __knotInvokeCommand: (
 ) => Promise<Native>;
 declare var __knotCancelCommand: (invocation: Native) => boolean;
 declare var __knotRequestTreeChildren: (
-  registration: number, window: Native, instance: unknown, parentId: Native, generation: Native,
+  registration: number, window: Native, instance: unknown, parentId: Native, after: Native, count: Native,
 ) => Promise<Native>;
 declare var __knotCancelProvider: (root: number) => void;
 declare var __knotCallProvider: (registration: number, method: string, argument: string, window: Native) => Promise<Native>;

@@ -1573,14 +1573,20 @@ pub(super) fn tree_response_from_v8<'s>(
     request: TreeChildrenRequest,
     value: v8::Local<'s, v8::Value>,
 ) -> TreeChildrenResponse {
+    let result = provider_items_from_v8(scope, value, tree_item_from_v8).and_then(|items| {
+        let more = v8::Local::<v8::Object>::try_from(value)
+            .map_err(|_| BoundaryError::Type("tree provider result must be an object"))
+            .and_then(|page| optional_flag_property(scope, page, "more"))
+            .map_err(|error| error.to_string())?;
+        Ok(TreeChildrenPage { items, more })
+    });
     TreeChildrenResponse {
         registration: request.registration,
         window: request.window,
         view: request.view,
         parent_id: request.parent_id,
         generation: request.generation,
-        result: provider_items_from_v8(scope, value, tree_item_from_v8)
-            .map_err(|message| TreeProviderError { message }),
+        result: result.map_err(|message| TreeProviderError { message }),
     }
 }
 

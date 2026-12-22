@@ -144,6 +144,7 @@ test-support = [
 ]
 
 [dev-dependencies]
+criterion = "0.8"
 knot-core = { path = "crates/knot-core", features = ["test-support"] }
 knot-host = { path = "crates/knot-host", features = ["test-support"] }
 knot-model = { path = "crates/knot-model", features = ["test-support"] }
@@ -154,6 +155,12 @@ gpui = { workspace = true, features = ["test-support"] }
 [lib]
 name = "knot"
 path = "src/lib.rs"
+bench = false
+
+[[bench]]
+name = "tree"
+harness = false
+required-features = ["test-support"]
 
 # Line tables keep backtraces readable while keeping `target` several GB smaller
 # than full debuginfo.

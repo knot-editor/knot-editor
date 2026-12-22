@@ -647,6 +647,10 @@ impl RuntimeCapsule {
                         || Some(v8::null(try_catch).into()),
                         |parent| v8::String::new(try_catch, parent).map(Into::into),
                     )?;
+                    let after = request.after.as_ref().map_or_else(
+                        || Some(v8::null(try_catch).into()),
+                        |after| v8::String::new(try_catch, after).map(Into::into),
+                    )?;
                     let window = v8::String::new(try_catch, &request.window)?;
                     let instance = v8::String::new(try_catch, &request.view.value().to_string())?;
                     function.call(
@@ -657,7 +661,8 @@ impl RuntimeCapsule {
                             window.into(),
                             instance.into(),
                             parent,
-                            v8::Number::new(try_catch, request.generation as f64).into(),
+                            after,
+                            v8::Number::new(try_catch, request.count as f64).into(),
                         ],
                     )
                 })();

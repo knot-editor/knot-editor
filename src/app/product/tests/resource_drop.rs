@@ -91,7 +91,8 @@ fn fixture(cx: &mut TestAppContext) -> (Entity<KnotWindow>, gpui::AnyWindowHandl
                     row("notes", Some("mem://product/notes.txt")),
                     row("other", Some("mem://product/other.txt")),
                     row("bare", None),
-                ]),
+                ]
+                .into()),
             };
             assert!(tree.apply_response(response, cx));
         });
@@ -234,7 +235,7 @@ fn a_resource_that_fails_to_open_reports_through_the_open_notice(cx: &mut TestAp
                 view: tree.instance_id(),
                 parent_id: None,
                 generation: tree.root_generation(),
-                result: Ok(vec![row("gone", Some("nowhere://product/missing.txt"))]),
+                result: Ok(vec![row("gone", Some("nowhere://product/missing.txt"))].into()),
             };
             assert!(tree.apply_response(response, cx));
         });

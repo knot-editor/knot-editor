@@ -378,6 +378,20 @@ to each instance. Its generation rejects responses from a replaced request.
 Clicking an item focuses its tree before emitting its command. The window
 routes that event after the tree update through the captured command path.
 
+A provider may answer with a page of children and say that more follow. Drawing
+a row near the end of the loaded ones asks for the page after the last, one
+request per parent at a time. An invalidation replaces a page on its way, and
+asks for as many rows as are loaded, so a refresh keeps the rows on screen. A
+failed page leaves the loaded rows usable; clicking Retry, or pressing Down on
+the last row, asks again.
+
+The tree flattens its loaded children into rows only when the children, the
+expansion, or an inline edit change (`tree_view/rows.rs`), and rendering shares
+them. The list then measures only the rows that differ, and the scroll position
+stays on the row at the top of the screen, or on the next one left when that
+row is gone. A tree scrolled to its very top stays there and shows what
+arrives.
+
 Items are ordinary content or `group` headers. A group is not activatable: its children are fetched when it first appears
 and, unless it is collapsible, remain visible. A group with a `collapsibleState`
 of `expanded` or `collapsed` draws a chevron and toggles like an ordinary

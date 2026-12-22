@@ -834,6 +834,8 @@ fn every_disposer_shares_native_acknowledgement_and_retains_failure() {
                     window: "1".into(),
                     view: knot_protocol::ViewId::new(1),
                     parent_id: None,
+                    after: None,
+                    count: 0,
                     generation: 1,
                 },
             )
@@ -1086,6 +1088,8 @@ fn provider_self_disposal_acknowledges_without_waiting_for_its_callback() {
                 window: "1".into(),
                 view: knot_protocol::ViewId::new(1),
                 parent_id: None,
+                after: None,
+                count: 0,
                 generation: 1,
             },
         )
@@ -1105,6 +1109,8 @@ fn provider_self_disposal_acknowledges_without_waiting_for_its_callback() {
                 window: "1".into(),
                 view: knot_protocol::ViewId::new(1),
                 parent_id: None,
+                after: None,
+                count: 0,
                 generation: 2,
             },
         )
@@ -1309,6 +1315,8 @@ fn tree_results_require_iterables_and_validate_only_recognized_item_fields() {
                     window: "1".into(),
                     view: knot_protocol::ViewId::new(1),
                     parent_id: Some(parent.into()),
+                    after: None,
+                    count: 0,
                     generation: 1,
                 },
             )
@@ -1330,6 +1338,63 @@ fn tree_results_require_iterables_and_validate_only_recognized_item_fields() {
     .unwrap()
     .wait()
     .unwrap();
+    pool.shutdown();
+}
+
+#[test]
+fn a_tree_provider_answers_in_pages() {
+    let pool = RuntimePool::new(PoolConfig::single_worker());
+    let runtime = key(198);
+    pool.load(runtime, IsolateConfig::default()).unwrap();
+    let setup = pool.execute_fixture_module(runtime, "file:///fixtures/pages.js", r#"
+      import { workbench } from "knot";
+      const row = (label) => ({ id: "id", label, collapsibleState: "none" });
+      await workbench.registerView({ id: "example.outline", title: "Outline", content: { kind: "tree", provider: {
+        getChildren(parent, { after, count }) {
+          if (parent === "page") return { items: new Set([row(JSON.stringify([after, count]))]), more: true };
+          if (parent === "last") return { items: [], more: false };
+          if (parent === "no-more") return { items: [] };
+          if (parent === "no-items") return { more: true };
+          return [row("whole")];
+        },
+      } } });
+    "#).unwrap();
+    let request = pool.receive_request().unwrap();
+    let registration = TreeProviderRegistrationId::new(911);
+    pool.respond(HostResponse {
+        extension: runtime.extension,
+        lifecycle: runtime.lifecycle,
+        id: request.id,
+        result: Ok(success::<declared::register_tree_provider>(registration)),
+    })
+    .unwrap();
+    setup.wait().unwrap();
+    let children = |parent: &str, after: Option<&str>, count| {
+        let request = TreeChildrenRequest {
+            registration,
+            window: "1".into(),
+            view: knot_protocol::ViewId::new(1),
+            parent_id: Some(parent.into()),
+            after: after.map(str::to_owned),
+            count,
+            generation: 1,
+        };
+        pool.request_tree_children(runtime, request)
+            .unwrap()
+            .wait()
+            .unwrap()
+            .result
+    };
+    let next = children("page", Some("r9"), 0).unwrap();
+    assert_eq!(next.items[0].label, r#"["r9",0]"#);
+    assert!(next.more);
+    let refreshed = children("page", None, 120).unwrap();
+    assert_eq!(refreshed.items[0].label, "[null,120]");
+    assert_eq!(children("last", None, 0).unwrap(), Default::default());
+    let whole = children("whole", None, 0).unwrap();
+    assert_eq!((whole.items.len(), whole.more), (1, false));
+    assert!(children("no-more", None, 0).is_err());
+    assert!(children("no-items", None, 0).is_err());
     pool.shutdown();
 }
 
@@ -1367,6 +1432,8 @@ fn tree_item_tooltip_reaches_native_and_must_be_text() {
                     window: "1".into(),
                     view: knot_protocol::ViewId::new(1),
                     parent_id: Some(parent.into()),
+                    after: None,
+                    count: 0,
                     generation: 1,
                 },
             )
@@ -1375,7 +1442,7 @@ fn tree_item_tooltip_reaches_native_and_must_be_text() {
             .unwrap()
             .result;
         match expected {
-            Some(tooltip) => assert_eq!(result.unwrap()[0].tooltip.as_deref(), Some(tooltip)),
+            Some(tooltip) => assert_eq!(result.unwrap().items[0].tooltip.as_deref(), Some(tooltip)),
             None => assert!(result.is_err()),
         }
     }
@@ -1417,6 +1484,8 @@ fn tree_item_label_pieces_join_into_the_label_with_their_styles() {
                 window: "1".into(),
                 view: knot_protocol::ViewId::new(1),
                 parent_id: Some(parent.into()),
+                after: None,
+                count: 0,
                 generation: 1,
             },
         )
@@ -1425,7 +1494,7 @@ fn tree_item_label_pieces_join_into_the_label_with_their_styles() {
         .unwrap()
         .result
     };
-    let item = children("good").unwrap().remove(0);
+    let item = children("good").unwrap().items.remove(0);
     assert_eq!(item.label, "Fix é tag");
     assert_eq!(
         item.decoration_color,
@@ -1520,6 +1589,8 @@ fn tree_items_carry_a_graph_and_the_cells_their_view_has_columns_for() {
                 window: "1".into(),
                 view: knot_protocol::ViewId::new(1),
                 parent_id: Some(parent.into()),
+                after: None,
+                count: 0,
                 generation: 1,
             },
         )
@@ -1537,7 +1608,7 @@ fn tree_items_carry_a_graph_and_the_cells_their_view_has_columns_for() {
         lane: 1,
         color: "graph.color0".into(),
     };
-    let good = children("good").unwrap().remove(0);
+    let good = children("good").unwrap().items.remove(0);
     assert_eq!(
         good.graph,
         Some(TreeGraph {
@@ -1547,7 +1618,7 @@ fn tree_items_carry_a_graph_and_the_cells_their_view_has_columns_for() {
         })
     );
     assert_eq!(good.cells, ["Ada", "today"]);
-    let bare = children("bare").unwrap().remove(0);
+    let bare = children("bare").unwrap().items.remove(0);
     assert_eq!(
         bare.graph,
         Some(TreeGraph {
@@ -3344,6 +3415,8 @@ fn semantic_provider_callbacks_preserve_typed_generations_and_recover_from_failu
                 window: "1".into(),
                 view: knot_protocol::ViewId::new(1),
                 parent_id: None,
+                after: None,
+                count: 0,
                 generation: 8,
             },
         )
@@ -3352,7 +3425,7 @@ fn semantic_provider_callbacks_preserve_typed_generations_and_recover_from_failu
         .unwrap();
     assert_eq!(tree.registration, tree_registration);
     assert_eq!(tree.generation, 8);
-    let item = &tree.result.unwrap()[0];
+    let item = &tree.result.unwrap().items[0];
     assert_eq!(item.id, "root");
     assert_eq!(item.icon, Some(IconRef::Name("symbol".to_owned())));
     assert_eq!(
@@ -3384,6 +3457,8 @@ fn semantic_provider_callbacks_preserve_typed_generations_and_recover_from_failu
                 window: "1".into(),
                 view: knot_protocol::ViewId::new(1),
                 parent_id: Some("failure".into()),
+                after: None,
+                count: 0,
                 generation: 9,
             },
         )
@@ -3465,6 +3540,8 @@ fn a_waiting_provider_callback_does_not_hold_back_the_next_provider_call() {
                 window: "1".into(),
                 view: knot_protocol::ViewId::new(1),
                 parent_id: Some("await".into()),
+                after: None,
+                count: 0,
                 generation: 1,
             },
         )
@@ -3545,6 +3622,8 @@ fn dropped_removed_and_unloaded_provider_requests_release_runtime_state() {
                 window: "1".into(),
                 view: knot_protocol::ViewId::new(1),
                 parent_id: Some("await".into()),
+                after: None,
+                count: 0,
                 generation: 4,
             },
         )
@@ -3617,6 +3696,8 @@ fn dropped_removed_and_unloaded_provider_requests_release_runtime_state() {
                 window: "1".into(),
                 view: knot_protocol::ViewId::new(1),
                 parent_id: None,
+                after: None,
+                count: 0,
                 generation: 5,
             },
         )
@@ -4953,6 +5034,8 @@ await commands.register("wait", async () => { await workbench.writeClipboardText
                 window: "1".into(),
                 view: knot_protocol::ViewId::new(1),
                 parent_id: Some("await".into()),
+                after: None,
+                count: 0,
                 generation: 1,
             },
         )
@@ -5152,6 +5235,8 @@ fn failing_commands_tree_providers_and_provider_calls_are_logged_with_a_stack() 
                 window: "1".into(),
                 view: knot_protocol::ViewId::new(1),
                 parent_id: None,
+                after: None,
+                count: 0,
                 generation: 1,
             },
         )

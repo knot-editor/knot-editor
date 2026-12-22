@@ -73,6 +73,7 @@ impl TreeView {
         self.finish_edit(TransientOutcome::Dismissed, cx);
         if let EditTarget::New { parent, .. } = &target {
             self.expanded.insert(parent.clone());
+            self.rows_changed();
             if !self.children.contains_key(&Some(parent.clone()))
                 && let Some(provider) = self.provider
             {
@@ -123,6 +124,7 @@ impl TreeView {
             window: window.window_handle(),
             _subscriptions: subscriptions,
         });
+        self.rows_changed();
         self.scroll_to_edit();
         cx.notify();
         Some(EditSession {
@@ -139,6 +141,22 @@ impl TreeView {
     fn edit_text(&self, cx: &App) -> Option<String> {
         let edit = self.edit.as_ref()?;
         Some(edit.input.read(cx).text().to_owned())
+    }
+
+    /// The field editing the label of row `id`, if one is.
+    pub(super) fn label_input(&self, id: &str) -> Option<&Entity<TextInput>> {
+        self.edit
+            .as_ref()
+            .filter(|edit| matches!(&edit.target, EditTarget::Label(label) if label == id))
+            .map(|edit| &edit.input)
+    }
+
+    /// The field of the new row being typed, if one is.
+    pub(super) fn draft_input(&self) -> Option<&Entity<TextInput>> {
+        self.edit
+            .as_ref()
+            .filter(|edit| matches!(edit.target, EditTarget::New { .. }))
+            .map(|edit| &edit.input)
     }
 
     fn scroll_to_edit(&mut self) {
@@ -161,6 +179,7 @@ impl TreeView {
         let Some(mut edit) = self.edit.take() else {
             return;
         };
+        self.rows_changed();
         if let Some(completion) = edit.completion.take() {
             let _ = completion.send(outcome);
         }
@@ -226,6 +245,7 @@ impl TreeView {
             .map(Into::into);
         edit.answered = Some(text.clone());
         let commit = std::mem::take(&mut edit.commit_when_clean) && edit.message.is_none();
+        self.rows_changed();
         if commit {
             self.finish_edit(TransientOutcome::Input(text, None), cx);
         }

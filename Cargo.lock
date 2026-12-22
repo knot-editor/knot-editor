@@ -3732,6 +3732,7 @@ dependencies = [
  "anyhow",
  "core-foundation",
  "core-foundation-sys",
+ "criterion",
  "directories",
  "futures",
  "gpui",

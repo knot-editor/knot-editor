@@ -23,6 +23,7 @@ pub use crate::app::driver::product::{Language, LoadEntry, ServedFiles, TestProd
 pub use crate::app::driver::window::{
     CompositeEditor, EditorTab, TestCommand, TestTree, TestWindow,
 };
+pub use crate::app::tree_view::bench::LongTree;
 pub use knot_model::editor::FoldReveal;
 pub use knot_model::large_documents;
 pub use knot_model::syntax::textobjects::{TextObject, TextObjectMatch};

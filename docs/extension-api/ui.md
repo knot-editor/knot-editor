@@ -128,6 +128,27 @@ row, and the captured window is the one where the click happened. Rows remain
 usable without a pointer: move the selection, press Right to enter its actions,
 cycle with Up/Down, press Enter to invoke, and Escape to return.
 
+### Load a long tree in pages
+
+A provider with too many children to load at once answers with a `TreePage`,
+`{ items, more }`, instead of an iterable. While `more` is true the tree asks
+again as the end of its loaded rows comes near, with the last row's ID as
+`context.after`. After an invalidation it asks from the first child, and
+`context.count` says how many are loaded: answer with at least as many, so that
+the rows on screen stay.
+
+```js
+getChildren(parentId, { after, count }) {
+  const start = after === null ? 0 : entries.findIndex((entry) => entry.id === after) + 1;
+  const end = start + Math.max(count, 200);
+  return { items: entries.slice(start, end).map(row), more: end < entries.length };
+}
+```
+
+A page may repeat loaded rows, which are left out, and one without a new row is
+taken as the last. Speed search, `reveal`, and Home and End work on the loaded
+rows.
+
 ### Activation, selection, and editing in trees
 
 A row's `command` receives `arguments` (the row's `arguments`) and a `gesture`:

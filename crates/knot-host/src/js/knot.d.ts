@@ -3302,17 +3302,41 @@ declare module "knot" {
     /** Opaque native instance identity while this presentation stays live. */
     readonly instance: ViewId;
   }
+  /** What a tree asks for along with a parent's children. */
+  export interface TreeChildrenContext extends ViewContext {
+    /**
+     * The ID of the last loaded child, to answer with the children after it;
+     * null asks from the first child.
+     */
+    readonly after: string | null;
+    /**
+     * How many children are loaded. Answer with at least as many, so that a
+     * refresh keeps the rows on screen; 0 leaves the length of the page to
+     * the provider. A provider that answers with every child can ignore it.
+     */
+    readonly count: number;
+  }
+  /** Part of a parent's children, for a provider that loads them in pages. */
+  export interface TreePage {
+    readonly items: Iterable<TreeItem>;
+    /**
+     * Whether children follow these: the tree asks for them as the end of the
+     * loaded rows comes near. A page with no new child is taken as the last.
+     */
+    readonly more: boolean;
+  }
   /** Tree callbacks have no implicit window, active buffer or public signal. */
   export interface TreeDataProvider {
     /**
      * Return children of parentId; null requests roots. Must return an iterable
-     * of valid items, not a string or accidental array-like object.
+     * of valid items, not a string or accidental array-like object, or a
+     * TreePage of them when there may be too many to load at once.
      * Context identifies the requesting window and native instance explicitly.
      * Throws, rejections and invalid items become isolated request diagnostics.
      * Native generation validation discards stale results. Receiver cancellation
      * releases pending work without promising JavaScript stack unwind.
      */
-    getChildren(parentId: string | null, context: ViewContext): Iterable<TreeItem> | Promise<Iterable<TreeItem>>;
+    getChildren(parentId: string | null, context: TreeChildrenContext): Iterable<TreeItem> | TreePage | Promise<Iterable<TreeItem> | TreePage>;
   }
   /**
    * Views are tool windows, each docked in one of six slots around the
