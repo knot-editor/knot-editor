@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
-import { beforeEach, test } from "node:test";
+import { beforeEach, mock, test } from "node:test";
 import * as host from "knot/testing";
 import { FIND_IN_FILES_COMMAND, start } from "../src/extension.js";
+import { SEARCHING_DELAY_MS } from "../src/findInFiles.js";
 
 const ROOT = "file:///work/app";
 
@@ -60,6 +61,29 @@ test("a search without matches says so only at its end", async () => {
   held.release();
   await running;
   assert.deepEqual(host.pickerRows().slice(1).map((rows) => rows.map((row) => row.label)), [["No matches"]]);
+});
+
+test("a search slow to find a match clears the rows and says it is searching", async () => {
+  mock.timers.enable({ apis: ["setTimeout"] });
+  try {
+    const held = host.holdTextSearch("popup");
+    host.query("main");
+    host.answer("showPicker", { kind: "dismissed" });
+    const running = host.run(FIND_IN_FILES_COMMAND);
+    await held.reached;
+    mock.timers.tick(SEARCHING_DELAY_MS - 1);
+    await new Promise(setImmediate);
+    assert.equal(host.pickerRows().length, 1);
+    mock.timers.tick(1);
+    await new Promise(setImmediate);
+    assert.deepEqual(host.pickerRows()[1], []);
+    assert.match(host.pickerFooters()[1] ?? "", / · Searching…$/);
+    held.release();
+    await running;
+    assert.deepEqual(host.pickerRows().map((rows) => rows.length), [0, 0, 3, 3]);
+  } finally {
+    mock.timers.reset();
+  }
 });
 
 test("the toggles set the search's options and stay set for the next search", async () => {

@@ -8,10 +8,15 @@ import { files, workbench, workspaces } from "knot";
 import type { CommandContext, PickerAnswer, PickerToggle, TextSearchFile, TextSearchResult } from "knot";
 import { CASE, openInTabKey, REGEX, sameToggles, searchFailure, searchOptions, shortcut, WORD } from "./options.js";
 import { openLocated, openResults } from "./resultsTab.js";
-import { answerFor, messageAnswer, parseRowId } from "./rows.js";
+import { answerFor, messageAnswer, parseRowId, searchingFooter } from "./rows.js";
 
 /** The most lines the picker lists. */
 export const POPUP_LIMIT = 200;
+
+/** How long a search runs without a match before the popup drops the previous
+ * query's rows and says it is searching: a quick search replaces them at once,
+ * without flicker. */
+export const SEARCHING_DELAY_MS = 150;
 
 /** The search group of the popup: a query cancels the one before it. */
 const POPUP_GROUP = "popup";
@@ -48,8 +53,20 @@ async function openMatch(id: string) {
   await openLocated(match, (lines) => ({ line: Math.min(match.line, lines.length - 1), start: match.start, end: match.end }));
 }
 
+/** Whether `work` is still pending after `delay` milliseconds. */
+async function outlasts(work: Promise<unknown>, delay: number): Promise<boolean> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<true>((resolve) => (timer = setTimeout(() => resolve(true), delay)));
+  try {
+    return await Promise.race([work.then(() => false), late]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** Searches `roots`, answering with all the lines found so far as each batch
- * arrives, and once more when the search ends. */
+ * arrives, and once more when the search ends. A search slow to find its first
+ * match answers without rows meanwhile. */
 async function* answers(
   roots: readonly string[],
   query: string,
@@ -66,17 +83,24 @@ async function* answers(
     listed = { query, toggled: on, result };
     return answerFor(result, roots.length > 1, key, searching);
   };
+  const options = { ...searchOptions(on), limit: POPUP_LIMIT, group: POPUP_GROUP };
+  const batches = files.searchText(roots, query, options)[Symbol.asyncIterator]();
   try {
-    const batches = files.searchText(roots, query, { ...searchOptions(on), limit: POPUP_LIMIT, group: POPUP_GROUP });
-    for await (const batch of batches) {
-      found.push(...batch.files);
-      more = batch.more;
+    const first = batches.next();
+    // A failure while the answer below shows is thrown by the await after it.
+    first.catch(() => {});
+    if (await outlasts(first, SEARCHING_DELAY_MS)) yield { rows: [], footer: searchingFooter(key) };
+    for (let step = await first; step.done !== true; step = await batches.next()) {
+      found.push(...step.value.files);
+      more = step.value.more;
       if (found.length > 0) yield list({ files: [...found], more: true }, true);
     }
   } catch (error) {
     const message = searchFailure(error);
     if (message === null) throw error;
     return yield messageAnswer(message);
+  } finally {
+    await batches.return?.();
   }
   yield found.length === 0 ? messageAnswer("No matches") : list({ files: found, more }, false);
 }

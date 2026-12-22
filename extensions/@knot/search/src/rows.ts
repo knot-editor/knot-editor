@@ -108,6 +108,11 @@ export function answerFor(result: TextSearchResult, severalRoots: boolean, key: 
   return { rows, sections, footer: `${key} Open results in a tab · ${count}` };
 }
 
+/** The footer while a search has found nothing yet. */
+export function searchingFooter(key: string): string {
+  return `${key} Open results in a tab · ${SEARCHING}`;
+}
+
 /** An answer of one disabled row saying why nothing is listed. */
 export function messageAnswer(message: string): PickerAnswer {
   return { rows: [{ id: "message:", label: message, disabled: true }] };
