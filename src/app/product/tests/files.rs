@@ -6,6 +6,7 @@ use super::operations::{empty_headless_window, install_operation_fixture};
 use super::*;
 use crate::app::documents::{DocumentDirty as _, ExternalChange};
 use crate::app::extensions;
+use crate::app::filesystem::{FileBatches, FileVisitor};
 
 #[gpui::test]
 fn files_read_list_and_stat_stored_resources_but_search_sees_unsaved_edits(
@@ -22,6 +23,14 @@ import { commands, documents, files, windows } from "knot";
 async function rejects(action, code) {
   try { await action(); } catch (error) { if (error.code === code) return; throw error; }
   throw new Error(`expected ${code}`);
+}
+async function searchText(...search) {
+  const found = { files: [], more: false };
+  for await (const batch of files.searchText(...search)) {
+    found.files.push(...batch.files);
+    found.more = batch.more;
+  }
+  return found;
 }
 await commands.register("files.api", async () => {
   if (await files.readText("mem://product/notes.txt") !== "loaded text") throw new Error("read");
@@ -52,18 +61,18 @@ await commands.register("files.api", async () => {
   await opened.document.buffer.applyEdits([{ range: { startByteOffset: 0, endByteOffset: 0 }, text: "unsaved " }], { ifRevision: 0 });
   if ((await opened.document.buffer.snapshot()).text !== "unsaved loaded text") throw new Error("edit");
   if (await files.readText("mem://product/notes.txt") !== "loaded text") throw new Error("read saw unsaved edits");
-  const unsaved = await files.searchText("mem://product/", "unsaved");
+  const unsaved = await searchText("mem://product/", "unsaved");
   if (unsaved.files.map(file => `${file.path}:${file.lines[0].text}`).join() !== "notes.txt:unsaved loaded text") throw new Error("search missed unsaved edits");
 
   const untitled = await documents.createUntitled({ target: wins[0].target });
   await untitled.document.buffer.applyEdits([{ range: { startByteOffset: 0, endByteOffset: 0 }, text: "first\nan unsaved note\n" }], { ifRevision: 0 });
-  const both = await files.searchText("mem://product/", "unsaved");
+  const both = await searchText("mem://product/", "unsaved");
   const [fromDocument, fromFile] = both.files;
   if (fromDocument.document !== untitled.document.id || fromDocument.uri !== null || fromDocument.directory !== null || fromDocument.path !== "Untitled") throw new Error("untitled file shape");
   if (fromDocument.lines.map(line => `${line.line}:${line.text}:${line.ranges.join("-")}`).join() !== "1:an unsaved note:3,10") throw new Error("untitled lines");
   if (fromFile.document !== null || fromFile.uri !== "mem://product/notes.txt") throw new Error("file shape");
-  if ((await files.searchText("mem://product/", "unsaved", { include: ["*.txt"] })).files.some(file => file.document !== null)) throw new Error("globs include untitled text");
-  const capped = await files.searchText("mem://product/", "unsaved", { limit: 1 });
+  if ((await searchText("mem://product/", "unsaved", { include: ["*.txt"] })).files.some(file => file.document !== null)) throw new Error("globs include untitled text");
+  const capped = await searchText("mem://product/", "unsaved", { limit: 1 });
   if (capped.files.length !== 1 || capped.files[0].document === null || !capped.more) throw new Error("cap");
 });
 "#,
@@ -390,19 +399,27 @@ async function rejects(action, code) {
   try { await action(); } catch (error) { if (error.code === code) return error; throw error; }
   throw new Error(`expected ${code}`);
 }
+async function searchText(...search) {
+  const found = { files: [], more: false };
+  for await (const batch of files.searchText(...search)) {
+    found.files.push(...batch.files);
+    found.more = batch.more;
+  }
+  return found;
+}
 const lines = result => result.files.flatMap(file =>
   file.lines.map(line => `${file.directory}:${file.path}:${line.line}:${line.text}:${line.ranges.map(r => r.join("-"))}`));
 await commands.register("files.report", async () => {
-  const found = await files.searchText(["mem://product/src/", "mem://product/"], "Ünïcode");
-  const exact = await files.searchText("mem://product/", "ünïcode", { caseSensitive: true });
-  const word = await files.searchText("mem://product/", "code", { wholeWord: true });
-  const regex = await files.searchText("mem://product/", "^l\\w+", { regex: true, include: ["*.txt"] });
-  const excluded = await files.searchText("mem://product/", "ünïcode", { exclude: ["src"] });
-  const capped = await files.searchText(["mem://product/src/", "mem://product/"], "ünïcode", { limit: 1 });
-  const invalid = await rejects(() => files.searchText("mem://product/", "(", { regex: true }), "InvalidQuery");
-  await rejects(() => files.searchText("mem://product/", "x", { include: ["["] }), "InvalidGlob");
-  await rejects(() => files.searchText("mem://product/missing", "x"), "ResourceNotFound");
-  try { await files.searchText("mem://product/", "x", { limit: 0 }); throw new Error("zero limit"); } catch (error) { if (!(error instanceof TypeError)) throw error; }
+  const found = await searchText(["mem://product/src/", "mem://product/"], "Ünïcode");
+  const exact = await searchText("mem://product/", "ünïcode", { caseSensitive: true });
+  const word = await searchText("mem://product/", "code", { wholeWord: true });
+  const regex = await searchText("mem://product/", "^l\\w+", { regex: true, include: ["*.txt"] });
+  const excluded = await searchText("mem://product/", "ünïcode", { exclude: ["src"] });
+  const capped = await searchText(["mem://product/src/", "mem://product/"], "ünïcode", { limit: 1 });
+  const invalid = await rejects(() => searchText("mem://product/", "(", { regex: true }), "InvalidQuery");
+  await rejects(() => searchText("mem://product/", "x", { include: ["["] }), "InvalidGlob");
+  await rejects(() => searchText("mem://product/missing", "x"), "ResourceNotFound");
+  try { await searchText("mem://product/", "x", { limit: 0 }); throw new Error("zero limit"); } catch (error) { if (!(error instanceof TypeError)) throw error; }
   if (!Object.isFrozen(found.files[0].lines[0].ranges)) throw new Error("mutable result");
   await workbench.writeClipboardText([
     ...lines(found), found.more,
@@ -412,7 +429,7 @@ await commands.register("files.report", async () => {
     excluded.files.map(file => file.path).join(),
     capped.files.length, capped.more,
     invalid.details.message.length > 0,
-    (await files.searchText("mem://product/", "")).files.length,
+    (await searchText("mem://product/", "")).files.length,
   ].join("|"));
 });
 "#,
@@ -1080,4 +1097,232 @@ await commands.register("trust.third", async () => {
     settle(cx);
     run("trust.third", cx);
     host.update(cx, |host, cx| host.unload(key, cx).unwrap());
+}
+
+/// A memory provider that reads the files of a search one at a time, each once
+/// the test allows it.
+struct SteppedSearchProvider {
+    inner: Arc<MemoryFileSystemProvider>,
+    steps: Mutex<Option<tokio::sync::mpsc::UnboundedReceiver<()>>>,
+}
+
+impl FileSystemProvider for SteppedSearchProvider {
+    fn normalize(&self, uri: ResourceUri) -> ProviderFuture<'_, ResourceUri> {
+        self.inner.normalize(uri)
+    }
+
+    fn enumerate(&self, uri: ResourceUri) -> ProviderFuture<'_, Vec<ResourceEntry>> {
+        self.inner.enumerate(uri)
+    }
+
+    fn read(&self, uri: ResourceUri) -> ProviderFuture<'_, ResourceFile> {
+        self.inner.read(uri)
+    }
+
+    fn visit_files(&self, batches: FileBatches, visit: FileVisitor) -> ProviderFuture<'_, ()> {
+        let steps = self.steps.lock().unwrap().take();
+        Box::pin(async move {
+            // Later searches run freely.
+            let Some(mut steps) = steps else {
+                return self.inner.visit_files(batches, visit).await;
+            };
+            let uris = batches.flat_map(|batch| batch.uris().collect::<Vec<_>>());
+            for (number, uri) in uris.enumerate() {
+                steps.recv().await;
+                let file = self.inner.read(uri.clone()).await?;
+                if !visit(number, &uri, Some(&mut file.bytes.as_slice())) {
+                    break;
+                }
+            }
+            steps.recv().await;
+            Ok(())
+        })
+    }
+
+    fn create(&self, uri: ResourceUri, bytes: Vec<u8>) -> ProviderFuture<'_, ResourceVersion> {
+        self.inner.create(uri, bytes)
+    }
+
+    fn replace(
+        &self,
+        uri: ResourceUri,
+        expected: ResourceVersion,
+        bytes: Vec<u8>,
+    ) -> ProviderFuture<'_, ResourceVersion> {
+        self.inner.replace(uri, expected, bytes)
+    }
+
+    fn stat(&self, uri: ResourceUri) -> ProviderFuture<'_, ResourceStat> {
+        self.inner.stat(uri)
+    }
+
+    fn create_directory(&self, uri: ResourceUri) -> ProviderFuture<'_, ()> {
+        self.inner.create_directory(uri)
+    }
+
+    fn rename(&self, from: ResourceUri, to: ResourceUri) -> ProviderFuture<'_, ()> {
+        self.inner.rename(from, to)
+    }
+
+    fn copy(&self, from: ResourceUri, to: ResourceUri) -> ProviderFuture<'_, ()> {
+        self.inner.copy(from, to)
+    }
+
+    fn delete(&self, uri: ResourceUri, permanent: bool) -> ProviderFuture<'_, ()> {
+        self.inner.delete(uri, permanent)
+    }
+}
+
+/// A package whose `search` commands log what they read of a search of three
+/// files, `a`, `b`, and `c`, to the clipboard.
+struct SteppedSearch {
+    host: Entity<extensions::host::ProductExtensionHost>,
+    key: knot_protocol::ExtensionKey,
+    window: Entity<KnotWindow>,
+    native_window: Headless,
+    steps: tokio::sync::mpsc::UnboundedSender<()>,
+}
+
+impl SteppedSearch {
+    fn new(cx: &mut TestAppContext) -> Self {
+        let documents = install_globals(cx);
+        let root = ResourceUri::parse("mem://product/").unwrap();
+        let inner = Arc::new(MemoryFileSystemProvider::new(root).unwrap());
+        for name in ["a", "b", "c"] {
+            let uri = ResourceUri::parse(&format!("mem://product/{name}")).unwrap();
+            inner.seed_file(uri, "hit\nhit\n").unwrap();
+        }
+        let (steps, held) = tokio::sync::mpsc::unbounded_channel();
+        let mut filesystems = FileSystemProviderRegistry::default();
+        filesystems
+            .register(
+                "mem",
+                Arc::new(SteppedSearchProvider {
+                    inner,
+                    steps: Mutex::new(Some(held)),
+                }),
+            )
+            .unwrap();
+        cx.set_global(ApplicationFileSystems(Arc::new(filesystems)));
+        let host = cx.update(extensions::host::install);
+        let key = install_operation_fixture(
+            &host,
+            r#"
+import { commands, files, workbench } from "knot";
+const log = [];
+const note = async entry => { log.push(entry); await workbench.writeClipboardText(log.join(" ")); };
+const search = (name, options, body = () => false) => commands.register(name, async () => {
+  try {
+    for await (const batch of files.searchText("mem://product/", "hit", options)) {
+      await note(`${batch.files.map(file => file.path).join("+")}${batch.more ? "!" : ""}`);
+      if (body()) break;
+    }
+    await note("end");
+  } catch (error) { await note(error.code ?? error.message); }
+});
+await search("search.capped", { limit: 5 });
+await search("search.break", {}, () => true);
+await search("search.throw", {}, () => { throw new Error("thrown"); });
+await search("search.group", { group: "g" });
+await search("search.ready", {});
+"#,
+            "search.ready",
+            cx,
+        );
+        let (window, native_window) = empty_headless_window(&documents, cx);
+        Self {
+            host,
+            key,
+            window,
+            native_window,
+            steps,
+        }
+    }
+
+    fn run(&self, command: &'static str, cx: &mut TestAppContext) -> crate::app::CommandExecution {
+        dispatch_product_command(&self.window, self.native_window, command, cx)
+    }
+
+    /// Lets the search read one more file, or end after the last one.
+    fn step(&self, cx: &mut TestAppContext) {
+        self.steps.send(()).unwrap();
+        settle(cx);
+    }
+
+    fn live(&self, cx: &mut TestAppContext) -> usize {
+        cx.read(|cx| self.host.read(cx).live_text_search_count_for_test())
+    }
+}
+
+fn clipboard(cx: &mut TestAppContext) -> Option<String> {
+    cx.read(|cx| cx.read_from_clipboard().and_then(|item| item.text()))
+}
+
+#[gpui::test]
+fn files_search_text_yields_batches_while_it_runs(cx: &mut TestAppContext) {
+    let search = SteppedSearch::new(cx);
+    let execution = search.run("search.capped", cx);
+    settle(cx);
+    assert_eq!(clipboard(cx), None);
+    search.step(cx);
+    assert_eq!(clipboard(cx).as_deref(), Some("a"));
+    // Results found soon after a batch gather for the next one.
+    search.step(cx);
+    assert_eq!(clipboard(cx).as_deref(), Some("a"));
+    crate::test_support::advance(cx, std::time::Duration::from_millis(100));
+    assert_eq!(clipboard(cx).as_deref(), Some("a b"));
+    assert_eq!(search.live(cx), 1);
+    // The third file passes the limit, which ends the search.
+    search.step(cx);
+    search.step(cx);
+    assert_eq!(wait_for_command(execution, cx), CommandOutcome::Completed);
+    assert_eq!(clipboard(cx).as_deref(), Some("a b c! end"));
+    assert_eq!(search.live(cx), 0);
+}
+
+#[gpui::test]
+fn leaving_the_loop_stops_a_text_search(cx: &mut TestAppContext) {
+    for (command, log) in [("search.break", "a end"), ("search.throw", "a thrown")] {
+        let search = SteppedSearch::new(cx);
+        let execution = search.run(command, cx);
+        search.step(cx);
+        assert_eq!(wait_for_command(execution, cx), CommandOutcome::Completed);
+        assert_eq!(clipboard(cx).as_deref(), Some(log));
+        assert_eq!(search.live(cx), 0);
+        // Its provider visit was dropped with it.
+        assert!(search.steps.is_closed());
+        search
+            .host
+            .update(cx, |host, cx| host.unload(search.key, cx).unwrap());
+    }
+}
+
+#[gpui::test]
+fn a_new_text_search_cancels_the_waiting_one_of_its_group(cx: &mut TestAppContext) {
+    let search = SteppedSearch::new(cx);
+    let first = search.run("search.group", cx);
+    settle(cx);
+    assert_eq!(search.live(cx), 1);
+    let second = search.run("search.group", cx);
+    wait_for_command(first, cx);
+    assert_eq!(wait_for_command(second, cx), CommandOutcome::Completed);
+    let log = clipboard(cx).unwrap();
+    let mut entries: Vec<_> = log.split(' ').collect();
+    entries.sort_unstable();
+    assert_eq!(entries, ["Cancelled", "a+b+c", "end"]);
+    assert_eq!(search.live(cx), 0);
+}
+
+#[gpui::test]
+fn unloading_a_package_stops_its_text_search(cx: &mut TestAppContext) {
+    let search = SteppedSearch::new(cx);
+    let _execution = search.run("search.ready", cx);
+    settle(cx);
+    assert_eq!(search.live(cx), 1);
+    search
+        .host
+        .update(cx, |host, cx| host.unload(search.key, cx).unwrap());
+    settle(cx);
+    assert_eq!(search.live(cx), 0);
+    assert!(search.steps.is_closed());
 }

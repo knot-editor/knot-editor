@@ -56,7 +56,7 @@ return whether more lines matched; the `files.searchText` handler collects them.
 See [workspace text search](../architecture/documents-and-persistence.md#workspace-text-search)
 and its [measurements](../decisions/documents-and-persistence.md#workspace-text-search).
 
-### 2. `files.searchText` as an async iterable
+### 2. 🚧 `files.searchText` as an async iterable
 
 Deliverables:
 - Native start, next, and close operations over a search owned by its
@@ -83,8 +83,8 @@ Review gate: `just check`.
   `declarations.rs`.
 - JS: `searchText` in `crates/knot-host/src/js/bootstrap.ts`, and `knot.d.ts`.
 - Test host: `searchText` and `holdTextSearch` in
-  `scripts/extensions/testing/host.ts`. Add a way to release batches one at a
-  time for checkpoints 3 and 5.
+  `scripts/extensions/testing/host.ts`. `releaseBatch` of a held search
+  releases one file per batch, for checkpoints 3 and 5.
 - Tests: `src/app/product/tests/files.rs`,
   `scripts/extensions/testing/files.test.ts`.
 

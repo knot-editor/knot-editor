@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 import { documents, files, settings } from "knot";
+import type { TextSearchFile } from "knot";
 import * as host from "knot/testing";
 
 beforeEach(() => host.reset());
@@ -182,22 +183,58 @@ test("deleting removes a tree and notifies watchers", async () => {
   await assert.rejects(files.delete("file:///p/dir"), { code: "ResourceNotFound" });
 });
 
+/** The batches of a search joined into one result. */
+async function searchText(...search: Parameters<typeof files.searchText>) {
+  const found = { files: [] as TextSearchFile[], more: false };
+  for await (const batch of files.searchText(...search)) {
+    found.files.push(...batch.files);
+    found.more = batch.more;
+  }
+  return found;
+}
+
 test("searching text lists matching lines by path, filtered by globs and capped by the limit", async () => {
   host.seedFile("file:///p/src/lib.rs", "fn main() {}\n// Main\n");
   host.seedFile("file:///p/a.md", "main");
   host.seedFile("file:///p/.git/HEAD", "main");
 
-  const found = await files.searchText("file:///p", "main");
+  const found = await searchText("file:///p", "main");
   assert.deepEqual(
     found.files.map((file) => [file.path, file.lines.map((line) => [line.line, line.ranges])]),
     [["a.md", [[0, [[0, 4]]]]], ["src/lib.rs", [[0, [[3, 7]]], [1, [[3, 7]]]]]],
   );
   assert.equal(found.more, false);
-  const exact = await files.searchText("file:///p", "main", { caseSensitive: true, include: ["*.rs"] });
+  const exact = await searchText("file:///p", "main", { caseSensitive: true, include: ["*.rs"] });
   assert.deepEqual(exact.files.flatMap((file) => file.lines.map((line) => line.text)), ["fn main() {}"]);
-  assert.deepEqual((await files.searchText("file:///p", "main", { exclude: ["src"] })).files.map((file) => file.path), ["a.md"]);
-  const capped = await files.searchText("file:///p", "main", { limit: 2 });
+  assert.deepEqual((await searchText("file:///p", "main", { exclude: ["src"] })).files.map((file) => file.path), ["a.md"]);
+  const capped = await searchText("file:///p", "main", { limit: 2 });
   assert.equal(capped.files.flatMap((file) => file.lines).length, 2);
   assert.equal(capped.more, true);
-  assert.deepEqual((await files.searchText("file:///p", "")).files, []);
+  assert.deepEqual((await searchText("file:///p", "")).files, []);
+});
+
+test("a held text search yields a file at a time, and a new one of its group cancels it", async () => {
+  for (const name of ["a", "b", "c"]) host.seedFile(`file:///p/${name}`, "main");
+  const held = host.holdTextSearch("g");
+  const seen: string[] = [];
+  const read = async () => {
+    for await (const batch of files.searchText("file:///p", "main", { group: "g" })) {
+      seen.push(batch.files.map((file) => file.path).join("+"));
+    }
+  };
+  const first = read();
+  const cancelled = assert.rejects(first, { code: "Cancelled" });
+  await held.reached;
+  held.releaseBatch();
+  await new Promise(setImmediate);
+  assert.deepEqual(seen, ["a"]);
+
+  const second = read();
+  await cancelled;
+  held.releaseBatch();
+  await new Promise(setImmediate);
+  assert.deepEqual(seen, ["a", "a"]);
+  held.release();
+  await second;
+  assert.deepEqual(seen, ["a", "a", "b+c"]);
 });

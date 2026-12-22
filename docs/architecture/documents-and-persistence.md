@@ -225,9 +225,18 @@ files, when the filter has no include globs, and its result file carries the
 document's identity and title in place of a URI and directory. A result keeps at
 most 4,096 bytes of a line and leaves out a match that does not start in them.
 
-A search that names a `group` cancels the extension's running search of that
-group: the handler keeps one cancellation flag per group, which the visitor
-checks after each file, and the cancelled call rejects with `Cancelled`.
+Extensions read a search as an async iterable of batches over three operations:
+start, next, and close. The extension host keeps each search in a registry
+(`src/app/extensions/host/handlers/text_search.rs`) beside its owning lifecycle
+until its results are read to the end. The first results are delivered at once,
+later ones about every 100 ms, and the end without waiting. Results queue up to
+the search's limit, so a slow reader gets larger batches and never blocks a
+search thread.
+
+Removing a search from the registry stops it: its reader left the loop, its
+lifecycle ended, or a new search of the same extension named the same `group`.
+Its provider visit is dropped and its cancellation flag set, which the visitor
+checks after each file, and a read still waiting rejects with `Cancelled`.
 
 ## Workspaces and resource trees
 

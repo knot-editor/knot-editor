@@ -3,7 +3,7 @@
 // again, as Refresh does. A click on a line, or Enter on it, opens its match,
 // found again when the file changed since; Next and Previous Result step
 // through the matches of the tab used last, from anywhere.
-import { buffers, commands, documents, files, settings, windows, workbench } from "knot";
+import { buffers, commands, documents, settings, windows, workbench } from "knot";
 import type {
   CommandContext,
   CompositeInstance,
@@ -17,7 +17,7 @@ import type {
   ViewNodeInfo,
   WindowTarget,
 } from "knot";
-import { CASE, REGEX, searchFailure, searchOptions, shortcut, WORD } from "./options.js";
+import { CASE, REGEX, searchAll, searchFailure, searchOptions, shortcut, WORD } from "./options.js";
 import { globs, relocate, render, summary } from "./results.js";
 import type { RenderedResults, ResultMatch } from "./results.js";
 import type { Match, Source } from "./rows.js";
@@ -168,7 +168,7 @@ async function searchOnce(tab: Tab): Promise<Outcome | null> {
   if (tab.roots.length === 0) message = "Open a folder to search its files";
   else if (search.query !== "") {
     try {
-      found = await files.searchText(tab.roots, search.query, {
+      found = await searchAll(tab.roots, search.query, {
         ...searchOptions(search.toggled),
         ...globs(search.files),
         limit: TAB_LIMIT,

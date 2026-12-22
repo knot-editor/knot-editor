@@ -3,9 +3,9 @@
 // the field set case, whole words, and regular expressions, and stay set for
 // the next search. Enter opens the file with the match selected; Cmd+Enter
 // opens the search in a results tab, which starts with the lines listed.
-import { files, workbench, workspaces } from "knot";
+import { workbench, workspaces } from "knot";
 import type { CommandContext, PickerToggle, TextSearchResult } from "knot";
-import { CASE, openInTabKey, REGEX, searchFailure, searchOptions, shortcut, WORD } from "./options.js";
+import { CASE, openInTabKey, REGEX, searchAll, searchFailure, searchOptions, shortcut, WORD } from "./options.js";
 import { openLocated, openResults } from "./resultsTab.js";
 import { answerFor, messageAnswer, parseRowId } from "./rows.js";
 
@@ -66,7 +66,7 @@ export async function findInFiles({ target }: CommandContext) {
       if (roots.length === 0) return messageAnswer("Open a folder to search its files");
       if (query === "") return { rows: [], footer: `${key} Open a search tab` };
       try {
-        const found = await files.searchText(roots, query, { ...searchOptions(on), limit: POPUP_LIMIT, group: POPUP_GROUP });
+        const found = await searchAll(roots, query, { ...searchOptions(on), limit: POPUP_LIMIT, group: POPUP_GROUP });
         listed = { query, toggled: on, result: found };
         if (found.files.length === 0) return messageAnswer("No matches");
         return answerFor(found, roots.length > 1, key);

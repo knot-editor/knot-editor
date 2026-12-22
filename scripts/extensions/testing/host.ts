@@ -205,8 +205,9 @@ function emptyState() {
     files: new Map<string, string>(),
     directories: new Set<string>(),
     textSearchGroups: [] as (string | undefined)[],
-    /** Holds `files.searchText` calls whose group starts with the prefix until released. */
-    textSearchHold: null as { prefix: string; reached: () => void; released: Promise<void> } | null,
+    /** The running `files.searchText` of each group. */
+    textSearches: new Map<string, FakeTextSearch>(),
+    textSearchHold: null as TextSearchHold | null,
     fileWatches: [] as {
       uri: string;
       recursive: boolean;
@@ -1664,23 +1665,94 @@ export function textSearchGroups(): (string | undefined)[] {
   return [...state.textSearchGroups];
 }
 
+/** A `files.searchText` that is running. */
+type FakeTextSearch = { cancelled: boolean; wake: () => void };
+
+/** Holds the searches whose group starts with `prefix`; see `holdTextSearch`. */
+type TextSearchHold = {
+  prefix: string;
+  released: boolean;
+  /** Releases no search waited for yet. */
+  spare: number;
+  waiting: FakeTextSearch[];
+  reached: () => void;
+};
+
 /**
  * Holds every `files.searchText` call whose group starts with `prefix` until
- * `release`. `reached` resolves once a call waits at the hold.
+ * `release`. `reached` resolves once a call waits at the hold. `releaseBatch`
+ * lets one held search yield its next file as a batch of its own, or end when
+ * no file is left.
  */
-export function holdTextSearch(prefix: string): { reached: Promise<void>; release: () => void } {
+export function holdTextSearch(prefix: string): { reached: Promise<void>; releaseBatch: () => void; release: () => void } {
   let reached!: () => void;
-  let release!: () => void;
   const waiting = new Promise<void>((resolve) => (reached = resolve));
-  const released = new Promise<void>((resolve) => (release = resolve));
-  state.textSearchHold = { prefix, reached, released };
+  const hold: TextSearchHold = { prefix, released: false, spare: 0, waiting: [], reached };
+  state.textSearchHold = hold;
   return {
     reached: waiting,
+    releaseBatch: () => {
+      const next = hold.waiting.shift();
+      if (next === undefined) hold.spare += 1;
+      else next.wake();
+    },
     release: () => {
-      state.textSearchHold = null;
-      release();
+      if (state.textSearchHold === hold) state.textSearchHold = null;
+      hold.released = true;
+      for (const search of hold.waiting.splice(0)) search.wake();
     },
   };
+}
+
+/** Waits until `hold` lets `search` go on; a cancelled search rejects. */
+async function passHold(hold: TextSearchHold | null, search: FakeTextSearch) {
+  if (hold !== null && !hold.released && !search.cancelled) {
+    hold.reached();
+    if (hold.spare > 0) hold.spare -= 1;
+    else {
+      await new Promise<void>((resolve) => {
+        search.wake = resolve;
+        hold.waiting.push(search);
+      });
+      hold.waiting = hold.waiting.filter((waiting) => waiting !== search);
+    }
+  }
+  if (search.cancelled) throw hostError("Cancelled");
+}
+
+/** Runs a `files.searchText` from its first read: its results come in one
+ * batch, or in one per file while a hold applies. */
+async function* readTextSearch(
+  group: string | undefined,
+  find: () => Knot.TextSearchResult,
+): AsyncGenerator<Knot.TextSearchResult, void, void> {
+  maybeFail("files.searchText");
+  state.textSearchGroups.push(group);
+  const running = state.textSearches;
+  const search: FakeTextSearch = { cancelled: false, wake: () => {} };
+  if (group !== undefined) {
+    const previous = running.get(group);
+    if (previous !== undefined) {
+      previous.cancelled = true;
+      previous.wake();
+    }
+    running.set(group, search);
+  }
+  try {
+    const hold = state.textSearchHold !== null && (group ?? "").startsWith(state.textSearchHold.prefix) ? state.textSearchHold : null;
+    await passHold(hold, search);
+    const { files, more } = find();
+    let next = 0;
+    while (next < files.length && hold !== null && !hold.released) {
+      yield { files: files.slice(next, next + 1), more: false };
+      next += 1;
+      await passHold(hold, search);
+    }
+    if (next < files.length || more) yield { files: files.slice(next), more };
+    if (search.cancelled) throw hostError("Cancelled");
+  } finally {
+    if (group !== undefined && running.get(group) === search) running.delete(group);
+  }
 }
 
 /** The URIs with a live `files.watch`. */
@@ -3338,82 +3410,77 @@ export const api: KnotApi = {
         more: ranked.length > limit,
       };
     },
-    searchText: async (uri, query, options) => {
-      maybeFail("files.searchText");
-      state.textSearchGroups.push(options?.group);
-      const hold = state.textSearchHold;
-      if (hold !== null && (options?.group ?? "").startsWith(hold.prefix)) {
-        hold.reached();
-        await hold.released;
-      }
+    searchText: (uri, query, options) => {
       if (options?.limit !== undefined && (!Number.isInteger(options.limit) || options.limit < 1)) {
         throw new TypeError("search limit must be a positive integer");
       }
-      const globs = (patterns: readonly string[] | undefined) =>
-        (patterns ?? []).map((pattern) => pattern.trim().replace(/\/+$/, "")).filter((pattern) => pattern !== "").map((pattern) => {
-          const anchored = pattern.includes("/") ? pattern : `**/${pattern}`;
-          const source = anchored.split(/(\*\*\/|\*\*|\*|\?)/).map((part) =>
-            part === "**/" ? "(?:.*/)?" : part === "**" ? ".*" : part === "*" ? "[^/]*" : part === "?" ? "[^/]" : part.replace(/[.+^${}()|[\]\\]/g, "\\$&")).join("");
-          return new RegExp(`^${source}$`);
-        });
-      const admits = (path: string, set: RegExp[]) => {
-        const prefixes = path.split("/").map((_, index, parts) => parts.slice(0, index + 1).join("/"));
-        return prefixes.some((prefix) => set.some((glob) => glob.test(prefix)));
-      };
-      const include = globs(options?.include);
-      const exclude = globs(options?.exclude);
-      const limit = Math.min(options?.limit ?? 1000, 100_000);
-      const found: Knot.TextSearchFile[] = [];
-      let count = 0;
-      let more = false;
-      // Documents without a file come first, and only when nothing is included.
-      if (include.length === 0 && query !== "") {
-        for (const document of state.documents.values()) {
-          if (document.resourceUri !== null) continue;
-          const lines: Knot.TextSearchLine[] = [];
-          for (const [line, text] of document.text.split(/\r?\n/).entries()) {
-            const ranges = findMatches(text, query, options ?? {}, 0, text.length);
-            if (ranges.length === 0) continue;
-            if (count === limit) {
-              more = true;
-              break;
+      return readTextSearch(options?.group, () => {
+        const globs = (patterns: readonly string[] | undefined) =>
+          (patterns ?? []).map((pattern) => pattern.trim().replace(/\/+$/, "")).filter((pattern) => pattern !== "").map((pattern) => {
+            const anchored = pattern.includes("/") ? pattern : `**/${pattern}`;
+            const source = anchored.split(/(\*\*\/|\*\*|\*|\?)/).map((part) =>
+              part === "**/" ? "(?:.*/)?" : part === "**" ? ".*" : part === "*" ? "[^/]*" : part === "?" ? "[^/]" : part.replace(/[.+^${}()|[\]\\]/g, "\\$&")).join("");
+            return new RegExp(`^${source}$`);
+          });
+        const admits = (path: string, set: RegExp[]) => {
+          const prefixes = path.split("/").map((_, index, parts) => parts.slice(0, index + 1).join("/"));
+          return prefixes.some((prefix) => set.some((glob) => glob.test(prefix)));
+        };
+        const include = globs(options?.include);
+        const exclude = globs(options?.exclude);
+        const limit = Math.min(options?.limit ?? 1000, 100_000);
+        const found: Knot.TextSearchFile[] = [];
+        let count = 0;
+        let more = false;
+        // Documents without a file come first, and only when nothing is included.
+        if (include.length === 0 && query !== "") {
+          for (const document of state.documents.values()) {
+            if (document.resourceUri !== null) continue;
+            const lines: Knot.TextSearchLine[] = [];
+            for (const [line, text] of document.text.split(/\r?\n/).entries()) {
+              const ranges = findMatches(text, query, options ?? {}, 0, text.length);
+              if (ranges.length === 0) continue;
+              if (count === limit) {
+                more = true;
+                break;
+              }
+              count += 1;
+              lines.push({ line, text, ranges });
             }
-            count += 1;
-            lines.push({ line, text, ranges });
+            if (lines.length > 0) found.push({ uri: null, document: document.id, directory: null, path: document.title, lines });
+            if (more) break;
           }
-          if (lines.length > 0) found.push({ uri: null, document: document.id, directory: null, path: document.title, lines });
+        }
+        for (const searched of more ? [] : typeof uri === "string" ? [uri] : uri) {
+          const checked = checkedFileUri(searched);
+          const kind = fileKind(checked);
+          if (kind === null) throw hostError("ResourceNotFound");
+          if (kind === "file") throw hostError("ResourceWrongKind");
+          if (isIgnoredUri(checked) || query === "") continue;
+          const files = [...state.files.keys()]
+            .filter((file) => file.startsWith(`${checked}/`) && !isIgnoredUri(file.slice(checked.length)))
+            .sort();
+          for (const file of files) {
+            const path = file.slice(checked.length + 1);
+            if ((include.length > 0 && !admits(path, include)) || admits(path, exclude)) continue;
+            const lines: Knot.TextSearchLine[] = [];
+            for (const [line, text] of state.files.get(file)!.split(/\r?\n/).entries()) {
+              const ranges = findMatches(text, query, options ?? {}, 0, text.length);
+              if (ranges.length === 0) continue;
+              if (count === limit) {
+                more = true;
+                break;
+              }
+              count += 1;
+              lines.push({ line, text, ranges });
+            }
+            if (lines.length > 0) found.push({ uri: file, document: null, directory: checked, path, lines });
+            if (more) break;
+          }
           if (more) break;
         }
-      }
-      for (const searched of more ? [] : typeof uri === "string" ? [uri] : uri) {
-        const checked = checkedFileUri(searched);
-        const kind = fileKind(checked);
-        if (kind === null) throw hostError("ResourceNotFound");
-        if (kind === "file") throw hostError("ResourceWrongKind");
-        if (isIgnoredUri(checked) || query === "") continue;
-        const files = [...state.files.keys()]
-          .filter((file) => file.startsWith(`${checked}/`) && !isIgnoredUri(file.slice(checked.length)))
-          .sort();
-        for (const file of files) {
-          const path = file.slice(checked.length + 1);
-          if ((include.length > 0 && !admits(path, include)) || admits(path, exclude)) continue;
-          const lines: Knot.TextSearchLine[] = [];
-          for (const [line, text] of state.files.get(file)!.split(/\r?\n/).entries()) {
-            const ranges = findMatches(text, query, options ?? {}, 0, text.length);
-            if (ranges.length === 0) continue;
-            if (count === limit) {
-              more = true;
-              break;
-            }
-            count += 1;
-            lines.push({ line, text, ranges });
-          }
-          if (lines.length > 0) found.push({ uri: file, document: null, directory: checked, path, lines });
-          if (more) break;
-        }
-        if (more) break;
-      }
-      return { files: found, more };
+        return { files: found, more };
+      });
     },
     isIgnored: async (uri) => {
       maybeFail("files.isIgnored");

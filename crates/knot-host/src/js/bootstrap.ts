@@ -4083,7 +4083,31 @@ export async function searchFiles(uri: unknown, query: unknown, options?: Opts) 
     more: found.more,
   });
 }
-export async function searchText(uri: unknown, query: unknown, options?: Opts) {
+// The items of a native operation that produces them over time, for one reader:
+// it starts on the first read, and `next` resolves null after the last item.
+// Leaving the loop closes it, outside the reader's command, since a cancelled
+// command could no longer ask for that.
+async function* readItems<T>(
+  start: () => Promise<Native>,
+  next: (id: Native) => Promise<T | null>,
+  close: (id: Native) => Promise<unknown>,
+): AsyncGenerator<T, void, void> {
+  const id = await start();
+  let ended = false;
+  try {
+    while (true) {
+      const item = await next(id);
+      if (item === null) {
+        ended = true;
+        return;
+      }
+      yield item;
+    }
+  } finally {
+    if (!ended) await withFrame(null, () => close(id));
+  }
+}
+export function searchText(uri: unknown, query: unknown, options?: Opts) {
   const settings = options == null ? {} : record(options, "search options must be an object");
   const limit = settings.limit ?? null;
   if (limit !== null && (typeof limit !== "number" || !Number.isInteger(limit) || limit < 1)) throw new TypeError("search limit must be a positive integer");
@@ -4093,8 +4117,7 @@ export async function searchText(uri: unknown, query: unknown, options?: Opts) {
   };
   const globs = (value: unknown) => value == null ? [] : arrayItems(value, (glob: unknown) => string(glob, "search globs must be text"));
   const directories = typeof uri === "string" ? [uri] : arrayItems(uri, (item: unknown) => string(item, "resource URI must be text"));
-  const found = await request(
-    "searchText",
+  const arguments_ = [
     directories,
     string(query, "search query must be text"),
     flag(settings.caseSensitive, "caseSensitive must be a boolean"),
@@ -4104,7 +4127,17 @@ export async function searchText(uri: unknown, query: unknown, options?: Opts) {
     globs(settings.exclude),
     limit,
     settings.group == null ? null : string(settings.group, "search group must be text"),
+  ];
+  return readItems(
+    () => request("startTextSearch", ...arguments_),
+    async (id) => {
+      const batch = await request("nextTextSearch", id);
+      return batch === null ? null : textSearchBatch(batch);
+    },
+    (id) => request("closeTextSearch", id),
   );
+}
+function textSearchBatch(found: Native) {
   return Object.freeze({
     files: Object.freeze(found.files.map((file: Native) => Object.freeze({
       uri: file.uri,

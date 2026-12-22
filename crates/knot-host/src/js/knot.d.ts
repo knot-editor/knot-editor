@@ -1353,11 +1353,11 @@ declare module "knot" {
     /** Skip files whose path below the searched directory, or one of its
      * directories, matches one of these globs. */
     readonly exclude?: readonly string[];
-    /** The most lines to return; 1000 by default, at most 100000. */
+    /** The most lines to find; 1000 by default, at most 100000. */
     readonly limit?: number;
     /** Names a series of searches, such as the ones a field's changing text
      * asks for. Starting a search in a group cancels the one the group still
-     * runs, which rejects with Cancelled. */
+     * runs, whose waiting or next read rejects with Cancelled. */
     readonly group?: string;
   }
   /** One line `files.searchText` matched. */
@@ -1387,10 +1387,12 @@ declare module "knot" {
     readonly path: string;
     readonly lines: readonly TextSearchLine[];
   }
+  /** A batch of the results of `files.searchText`. */
   export interface TextSearchResult {
-    /** The files with matching lines, by directory and then by path. */
+    /** The next files with matching lines, by directory and then by path. */
     readonly files: readonly TextSearchFile[];
-    /** Whether more lines matched than `files` holds. */
+    /** Whether more lines matched than the limit let through. True only on the
+     * last batch, which may then have no files. */
     readonly more: boolean;
   }
   export interface FileStat {
@@ -1459,14 +1461,19 @@ declare module "knot" {
       options?: { readonly limit?: number },
     ): Promise<FileSearchResult>;
     /** Searches the text of the files below a directory, or below each of a
-     * list of directories in order, and resolves the matching lines, up to
-     * `options.limit`. Files are the ones `search` would consider: hidden and
+     * list of directories in order, and yields the matching lines in batches
+     * while it runs, up to `options.limit`. The search starts on the first
+     * read, serves one reader, and stops when the reader leaves its loop. A
+     * search without matches yields nothing. Results found while the reader is
+     * busy join its next batch. Files are the ones `search` would consider: hidden and
      * ignored files are left out. Binary files and files that cannot be read
      * are skipped, and no match spans lines. Files come in path order, where
      * paths compare segment by segment, and a result the limit cuts short
-     * holds the first lines in that order. An empty query matches nothing. An open document with unsaved edits is searched as its
-     * buffer reads, in place of its stored file.
-     * @throws TypeError for invalid options; HostError with Cancelled when a
+     * holds the first lines in that order. An empty query matches nothing. An
+     * open document with unsaved edits is searched as its buffer reads, in
+     * place of its stored file.
+     * @throws TypeError at once for invalid options. A read rejects with
+     * HostError: Cancelled when a
      * later search in the same `group` started, InvalidQuery for
      * an invalid regular expression (`details.message`), InvalidGlob for an
      * invalid include or exclude glob, InvalidUri, ResourceNotFound,
@@ -1475,7 +1482,7 @@ declare module "knot" {
       uri: string | readonly string[],
       query: string,
       options?: TextSearchOptions,
-    ): Promise<TextSearchResult>;
+    ): AsyncIterable<TextSearchResult>;
     /** Resolves the kind of the resource, or null when it does not exist.
      * Symlinks report their target's kind.
      * @throws HostError with InvalidUri or ProviderFailure. */
