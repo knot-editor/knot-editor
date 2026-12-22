@@ -65,33 +65,12 @@ filtered by text or author, or show one file's history across renames.
 
 ## Checkpoints
 
-### 1. 🚧 Tree rows: graph, cells, and pills
+### 1. ✅ Tree rows: graph, cells, and pills
 
-Deliverables:
-- `graph`, `cells` with the view's `columns`, and `pills` on tree items, with
-  existing `pill` users moved over.
-- Graph color keys with native defaults for dark and light themes.
-
-Validation:
-- Marshalling tests, including invalid lanes and too many cells.
-- Tree tests: column alignment, narrow widths, several pills, selected rows.
-
-Review gate: `just check`, then a Try: command showing a sample tree with a
-branch, a merge, and a crossing, at two zoom levels.
-
-**Implementation context:**
-- `TreeItem` in `crates/knot-protocol/src/lib.rs`; marshalling in
-  `crates/knot-host/src/engine/marshal.rs`; `treeItem` in
-  `crates/knot-host/src/js/bootstrap.ts`; `knot.d.ts`.
-- Rendering: `pill_element` and `render` in `src/app/tree_view.rs`,
-  `src/app/tree_view/style.rs`, sizes in `src/app/design_system.rs`.
-- View options: `TreeArguments` in `src/app/extensions/semantics.rs`, passed
-  as `density` is.
-- `pill` users: `@knot/bookmarks` (`rows.ts`), `@knot/projects`
-  (`welcomeSection.ts`), `@knot/welcome` (`contract.ts`, `sections.ts`,
-  `providers.ts`).
-
-**Model:** Sonnet.
+Tree items take a `graph`, `cells` in the view's `columns`, and `pills`; see
+[extension trees](../architecture/semantic-ui.md#extension-trees) and the
+[UI guide](../extension-api/ui.md#groups-status-and-actions). The graph shows
+16 lanes, and `graph.color0` to `graph.color7` color it.
 
 ### 2. Tree paging and long lists
 
