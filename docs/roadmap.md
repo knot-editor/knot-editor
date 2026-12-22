@@ -171,14 +171,6 @@ hold the analyses that support some items.
     highlighted match in its file, as JetBrains' Find in Files does, and
     decide whether it reads well in Knot's popup before building it properly.
 
-- **D294 — Streaming text search** 🚧
-  - Depends on: none
-  - Description: `files.searchText` answers once, after the whole search, so
-    a results tab searching up to 1,000 lines shows nothing until the tree
-    is read. Stream results in batches as the search finds them, and fill the
-    results tab and the Find in Files popup as they arrive.
-    [Plan](plans/d294-streaming-text-search.md).
-
 - **D166 — Guided personal configuration**
   - Depends on: none
   - Description: A new user gets no hint that Knot is customized through
