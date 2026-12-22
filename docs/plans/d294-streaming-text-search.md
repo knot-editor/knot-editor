@@ -60,32 +60,16 @@ and its [measurements](../decisions/documents-and-persistence.md#workspace-text-
 
 `readItems` in `crates/knot-host/src/js/bootstrap.ts` wraps start, next, and
 close operations as an async iterable; `searchAll` in `@knot/search` collects
-the batches until checkpoints 3 and 5 stream them. In package tests,
+the batches for the popup until checkpoint 5 streams them. In package tests,
 `releaseBatch` of a `holdTextSearch` yields one file per batch, then the end.
 See [workspace text search](../architecture/documents-and-persistence.md#workspace-text-search).
 
-### 3. 🚧 The results tab fills as it searches
+### 3. ✅ The results tab fills as it searches
 
-Deliverables:
-- The results tab behavior above, including the caret kept while results grow.
-
-Validation:
-- Package tests: growing results; a changed search; a Refresh that never
-  shrinks; a search replaced midway; a tab closed midway; an error after some
-  batches; the highlighted match selected once its batch arrives, unless the
-  caret moved.
-
-Review gate: `just check`, then in Knot search a big tree for a rare and a
-common word, change the query midway, and Refresh.
-
-**Implementation context:**
-- `extensions/@knot/search/src/resultsTab.ts` (`refresh`, `searchOnce`,
-  `show`, `openResults`) and `results.ts` (`render`, `summary`).
-- `setText` edits only what differs, so re-rendering grown results keeps the
-  caret and scroll.
-- Tests: `test/resultsTab.test.ts`, `test/results.test.ts`.
-
-**Model:** Sonnet.
+`refresh` in `extensions/@knot/search/src/resultsTab.ts` shows each batch as it
+arrives. During a Refresh the bar counts what the new search has found, which
+can be fewer lines than are still listed. A search that fails midway keeps what
+it found. Closing the tab stops its search at the next batch or its end.
 
 ### 4. Picker answers as an async iterable
 
