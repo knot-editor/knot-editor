@@ -1682,7 +1682,8 @@ type TextSearchHold = {
  * Holds every `files.searchText` call whose group starts with `prefix` until
  * `release`. `reached` resolves once a call waits at the hold. `releaseBatch`
  * lets one held search yield its next file as a batch of its own, or end when
- * no file is left.
+ * no file is left. A `failNext("files.searchText", …)` queued while a search
+ * is held fails it when it goes on.
  */
 export function holdTextSearch(prefix: string): { reached: Promise<void>; releaseBatch: () => void; release: () => void } {
   let reached!: () => void;
@@ -1718,6 +1719,7 @@ async function passHold(hold: TextSearchHold | null, search: FakeTextSearch) {
     }
   }
   if (search.cancelled) throw hostError("Cancelled");
+  maybeFail("files.searchText");
 }
 
 /** Runs a `files.searchText` from its first read: its results come in one
@@ -3760,6 +3762,14 @@ export const api: KnotApi = {
         if (options.lineActions !== undefined && !readOnly) throw new TypeError("line actions need a read-only buffer");
         if (!Array.isArray(actions)) throw new TypeError("lineActions must be a list of commands and nulls");
         if (actions.length > lineRanges(value).length) throw new TypeError("lineActions has more entries than lines");
+        // A caret at the end of the text moves along with what is appended.
+        const end = byteLength(document.text);
+        if (value.startsWith(document.text)) {
+          for (const tab of state.windows.flatMap((window) => window.tabs)) {
+            if (tab.document !== document.id || tab.view.anchor !== tab.view.caret || tab.view.caret !== end || end === 0) continue;
+            tab.view = { ...tab.view, anchor: byteLength(value), caret: byteLength(value) };
+          }
+        }
         document.text = value;
         document.revision += 1;
         state.lineActions.set(document.id, actions);
