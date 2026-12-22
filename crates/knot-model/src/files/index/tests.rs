@@ -1,6 +1,7 @@
 use std::{
     future::Future,
     pin::pin,
+    sync::atomic::AtomicBool,
     task::{Context, Poll},
 };
 
@@ -83,15 +84,11 @@ fn sorted_listing(mut listed: Vec<ListedEntry>) -> Vec<ListedEntry> {
     listed
 }
 
-/// The URIs of the files of `batches`, sorted.
+/// The URIs of the files of `batches`, which must be in path order.
 fn batch_files(batches: Vec<FileBatch>) -> Vec<String> {
-    let mut files = batches
-        .iter()
-        .flat_map(FileBatch::uris)
-        .map(|uri| uri.to_string())
-        .collect::<Vec<_>>();
-    files.sort();
-    files
+    let files = batches.iter().flat_map(FileBatch::uris).collect::<Vec<_>>();
+    assert!(files.is_sorted_by_key(segments), "{files:?}");
+    files.iter().map(ToString::to_string).collect()
 }
 
 /// Asserts that the index answers like the disk for every directory and
@@ -144,7 +141,13 @@ fn assert_matches_disk(fixture: &Fixture, index: &FileIndex, policy: &IgnorePoli
             );
         }
         if let Some(walked) = walked {
-            let disk = run(walk_batches(providers.clone(), &target.to_string(), policy)).unwrap();
+            let disk = run(walk_batches(
+                providers.clone(),
+                &target.to_string(),
+                policy,
+                &AtomicBool::new(false),
+            ))
+            .unwrap();
             assert_eq!(
                 batch_files(walked),
                 batch_files(disk),

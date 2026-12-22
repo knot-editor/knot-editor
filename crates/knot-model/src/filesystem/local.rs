@@ -349,7 +349,7 @@ impl FileSystemProvider for LocalFileSystemProvider {
         let (sender, receiver) = tokio::sync::oneshot::channel();
         rayon::spawn(move || {
             // The directory is normalized once, and each file joins its name.
-            let files = futures::executor::block_on_stream(batches).flat_map(|batch| {
+            let files = batches.flat_map(|batch| {
                 let FileBatch { directory, names } = batch;
                 let directory = normalize_file_uri(directory)
                     .ok()
@@ -364,18 +364,19 @@ impl FileSystemProvider for LocalFileSystemProvider {
                     })
                     .unwrap_or_default()
             });
-            let _ = files.par_bridge().try_for_each(|(directory, name)| {
+            // The bridge hands out the files in order, and always visits one it
+            // has handed out.
+            let _ = files.enumerate().par_bridge().try_for_each(|(number, (directory, name))| {
                 let (path, uri) = &*directory;
-                let mut file = match std::fs::File::open(path.join(&name)) {
-                    Ok(file) => file,
-                    Err(error) => {
+                let mut file = std::fs::File::open(path.join(&name))
+                    .inspect_err(|error| {
                         if error.kind() != std::io::ErrorKind::NotFound {
                             tracing::warn!(target: "knot::files", "cannot read {name} in {}: {error}", path.display());
                         }
-                        return Ok(());
-                    }
-                };
-                if visit(&child_uri(uri, &name), &mut file) {
+                    })
+                    .ok();
+                let contents = file.as_mut().map(|file| file as &mut dyn std::io::Read);
+                if visit(number, &child_uri(uri, &name), contents) {
                     Ok(())
                 } else {
                     Err(())
@@ -878,45 +879,54 @@ mod tests {
     }
 
     #[test]
-    fn visit_files_reads_each_file_until_the_visitor_stops() {
+    fn visit_files_numbers_every_file_until_the_visitor_stops() {
         let temporary = tempfile::tempdir().unwrap();
-        let names = (0..200).map(|n| n.to_string()).collect::<Vec<_>>();
+        let mut names = (0..200).map(|n| n.to_string()).collect::<Vec<_>>();
         for name in &names {
             fs::write(temporary.path().join(name), name).unwrap();
         }
+        names.insert(50, "missing".into());
         let provider = LocalFileSystemProvider::new(temporary.path()).unwrap();
         let directory = provider.path_to_uri(temporary.path()).unwrap();
-        let mut all = names.clone();
-        all.push("missing".into());
         let batches = || -> FileBatches {
             let batch = |names: &[String]| FileBatch {
                 directory: directory.clone(),
                 names: names.to_vec(),
             };
-            let (first, second) = all.split_at(100);
-            Box::pin(futures::stream::iter([batch(first), batch(second)]))
+            let (first, second) = names.split_at(100);
+            Box::new([batch(first), batch(second)].into_iter())
         };
         let visited = Arc::new(Mutex::new(Vec::new()));
         let visit = |stop_after: usize| -> FileVisitor {
             let visited = visited.clone();
-            Arc::new(move |uri, file| {
-                let mut text = String::new();
-                file.read_to_string(&mut text).unwrap();
-                assert!(uri.as_url().path().ends_with(&format!("/{text}")));
+            Arc::new(move |number, uri, file| {
+                let name = uri.as_url().path().rsplit('/').next().unwrap().to_owned();
+                match file {
+                    Some(file) => {
+                        let mut text = String::new();
+                        file.read_to_string(&mut text).unwrap();
+                        assert_eq!(text, name);
+                    }
+                    None => assert_eq!(name, "missing"),
+                }
                 let mut visited = visited.lock().unwrap();
-                visited.push(text);
+                visited.push((number, name));
                 visited.len() < stop_after
             })
         };
+        let numbered = || {
+            let mut visited = std::mem::take(&mut *visited.lock().unwrap());
+            visited.sort();
+            visited
+        };
+        let expected = names.iter().cloned().enumerate().collect::<Vec<_>>();
         run(provider.visit_files(batches(), visit(usize::MAX))).unwrap();
-        let mut seen = std::mem::take(&mut *visited.lock().unwrap());
-        seen.sort();
-        let mut expected = names.clone();
-        expected.sort();
-        assert_eq!(seen, expected);
+        assert_eq!(numbered(), expected);
 
         run(provider.visit_files(batches(), visit(1))).unwrap();
-        assert!(visited.lock().unwrap().len() < names.len());
+        let started = numbered();
+        assert!(started.len() < names.len());
+        assert_eq!(started, expected[..started.len()]);
     }
 
     #[test]

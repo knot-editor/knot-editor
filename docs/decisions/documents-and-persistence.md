@@ -166,14 +166,20 @@ Files are read by the provider operation `visit_files`, which the local
 provider runs on rayon workers, rather than one provider `read` per file. On a
 97,390-file kernel checkout (release build, Apple Silicon, 10 cores, warm), one
 read per file took 3.5 s because of thread handoffs through the I/O pool.
-The walk sends each directory's files to `visit_files` as it reads them, and
-each file is searched as a stream, so walking and reading overlap and memory
-stays flat: a literal search takes 0.98 s against `rg --json` at 0.89 s, and
-peaks (footprint) at 9 MiB with no match, 15 MiB at 25k lines, and 29 MiB at
-the 100k-line cap, against 11 MiB. Reading whole files peaked at 220–240 MiB,
-because parallel workers read the kernel's runs of 5–20 MB headers together.
-Over the file index, peaks are 27 MiB higher, the index tree the product keeps
-anyway. Results agree with `rg --hidden -g '!.git'` except for symlinked files,
+Each file is searched as a stream, so memory stays flat: reading whole files
+peaked at 220–240 MiB, because parallel workers read the kernel's runs of
+5–20 MB headers together. Including the first index scan (0.3 s), a literal
+search takes 1.3 s and peaks (footprint) at 30 MiB with no match, 35 MiB at 21k
+lines, and 50 MiB at the 100k-line cap, most of it the index tree the product
+keeps anyway.
+
+Results come in path order, so a reader sees them only append and a capped
+result is the same on every run. Holding finished files back until the ones
+before them are done costs no measurable time or memory. A directory outside the
+index is walked and sorted before it is searched, where overlapping the walk and
+the search was about 0.25 s faster (1.06 s against 1.30 s) and peaked 12 MiB
+lower, but could not start files in path order. Workspace roots are indexed, so
+few searches pay for it. Results agree with `rg --hidden -g '!.git'` except for symlinked files,
 which the walk includes. Cold numbers were not taken.
 
 Reference: [workspace text search](../architecture/documents-and-persistence.md#workspace-text-search).

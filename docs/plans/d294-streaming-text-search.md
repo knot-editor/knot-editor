@@ -1,6 +1,6 @@
 # D294 — Streaming text search
 
-Status: 🚧 approved, not started. Source: [roadmap D294](../roadmap.md).
+Status: 🚧 in progress. Source: [roadmap D294](../roadmap.md).
 Builds on [workspace text search](../architecture/documents-and-persistence.md#workspace-text-search).
 
 ## Outcome
@@ -49,7 +49,7 @@ in path order and only append, so nothing moves under the reader.
 
 ## Checkpoints
 
-### 1. Model: ordered, incremental results
+### 1. 🚧 Model: ordered, incremental results
 
 Deliverables:
 - Index batches and sorted walk batches in tree order.

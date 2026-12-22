@@ -170,13 +170,21 @@ impl Dir {
         }
     }
 
-    /// The visible files below this directory, whose URI is `uri`, in one
-    /// batch per directory that has any.
+    /// The visible files below this directory, whose URI is `uri`, in path
+    /// order: a directory's files are split around each of its subdirectories.
     fn collect_batches(&self, uri: ResourceUri, batches: &mut Vec<FileBatch>) {
         let mut names = Vec::new();
         for entry in self.children.iter().filter(|entry| !entry.ignored) {
             match (&entry.dir, entry.kind) {
-                (Some(dir), _) => dir.collect_batches(child_uri(&uri, &entry.name), batches),
+                (Some(dir), _) => {
+                    if !names.is_empty() {
+                        batches.push(FileBatch {
+                            directory: uri.clone(),
+                            names: std::mem::take(&mut names),
+                        });
+                    }
+                    dir.collect_batches(child_uri(&uri, &entry.name), batches);
+                }
                 (None, ResourceKind::File) => names.push(entry.name.clone()),
                 (None, ResourceKind::Directory) => {}
             }
@@ -518,7 +526,7 @@ impl FileIndex {
         .await
     }
 
-    /// The visible files below the directory, as
+    /// The visible files below the directory in path order, as
     /// [`walk_batches`](super::walk_batches) returns them, or `None` when the
     /// directory is not indexed.
     pub async fn batches(

@@ -1,13 +1,15 @@
 //! Text search over the visible files below a directory.
 //!
 //! The provider visits the files, on several threads where it can, and each
-//! file is matched line by line where it is visited. Matching agrees with
+//! file is matched line by line where it is visited. Files start in path order
+//! and finish in any order, so a file's lines wait until every file before it
+//! is done, and the search hands them over in path order. Matching agrees with
 //! [`BufferModel::find`](crate::buffer::BufferModel::find): both run one
 //! [`FindQuery`], but a file is scanned line by line, so no match spans lines.
 
 use std::{
     cell::RefCell,
-    collections::HashMap,
+    collections::{BTreeMap, HashMap},
     ops::Range,
     sync::{
         Arc, Mutex,
@@ -19,9 +21,7 @@ use globset::{Glob, GlobSet, GlobSetBuilder};
 use grep_matcher::LineTerminator;
 use grep_searcher::{BinaryDetection, Searcher, SearcherBuilder, Sink, SinkMatch};
 
-use futures::{SinkExt, Stream, StreamExt};
-
-use super::{batch, ignore::segments, parse, walk_each};
+use super::{ignore::segments, parse, walk_batches};
 use crate::{
     buffer::{FindOptions, FindQuery},
     filesystem::{FileBatch, FileSystemProviderRegistry, ResourceError},
@@ -78,15 +78,6 @@ pub struct TextSearchFile {
     /// The path below the searched directory, with `/` separators.
     pub path: String,
     pub lines: Vec<TextSearchLine>,
-}
-
-/// The files with matching lines in path order, and whether more lines
-/// matched than the limit allowed. Which files fill a capped result is
-/// unspecified.
-#[derive(Clone, Debug, Default, Eq, PartialEq)]
-pub struct TextSearchResults {
-    pub files: Vec<TextSearchFile>,
-    pub more: bool,
 }
 
 /// The most bytes of a matching line a result keeps.
@@ -175,134 +166,89 @@ fn globs(patterns: &[String]) -> Result<Option<GlobSet>, TextSearchError> {
         .map_err(|error| TextSearchError::InvalidGlob(error.to_string()))
 }
 
-/// How many directories' files a walk finds before the search reads them.
-const WALK_AHEAD: usize = 16;
+/// One text search, over any number of directories.
+pub struct TextSearch {
+    pub query: TextQuery,
+    /// The most lines to find.
+    pub limit: usize,
+    /// Text searched in place of a file's stored bytes.
+    pub unsaved: Arc<HashMap<ResourceUri, String>>,
+    /// Set to stop the search with [`TextSearchError::Cancelled`].
+    pub cancel: Arc<AtomicBool>,
+}
 
-/// The lines below the directory that match `query`, up to `limit`, as for
-/// [`search_text_in`] over the files [`walk_each`] finds. The walk runs while
-/// the files are searched, and stops once the search does.
+/// Runs `search` below the directory, as for [`search_text_in`], over the
+/// files [`walk_batches`] finds. The whole directory is walked first.
 pub async fn search_text(
     providers: Arc<FileSystemProviderRegistry>,
     uri: &str,
-    query: &TextQuery,
-    limit: usize,
     policy: &super::IgnorePolicy,
-    unsaved: &HashMap<ResourceUri, String>,
-    cancel: &Arc<AtomicBool>,
-) -> Result<TextSearchResults, TextSearchError> {
+    search: &TextSearch,
+    sink: impl FnMut(TextSearchFile) + Send + 'static,
+) -> Result<bool, TextSearchError> {
     let directory = providers.normalize(parse(uri)?).await?;
-    let (mut sender, receiver) = futures::channel::mpsc::channel(WALK_AHEAD);
-    // The walk owns the sender, so the batches end with it.
-    let walk = walk_each(
-        providers.clone(),
-        uri,
-        policy,
-        async move |directory, files| {
-            !cancel.load(Ordering::Relaxed) && sender.send(batch(directory, files)).await.is_ok()
-        },
-    );
-    let search = search_text_in(
-        providers.clone(),
-        &directory,
-        receiver,
-        query,
-        limit,
-        unsaved,
-        cancel,
-    );
-    let (walked, found) = futures::join!(walk, search);
-    walked?;
-    found
+    let batches = walk_batches(providers.clone(), uri, policy, &search.cancel).await?;
+    search_text_in(providers, &directory, batches, search, sink).await
 }
 
-/// The lines of the files of `batches`, all below `directory`, that match
-/// `query`, up to `limit`. A file in `unsaved` is searched as the text given,
-/// in place of its stored bytes. Files that cannot be read and binary files
-/// are skipped. Setting `cancel` stops the search with
-/// [`TextSearchError::Cancelled`].
+/// Runs `search` over the files of `batches`, all below `directory` and in
+/// path order. Each file with matching lines is handed to `sink` as soon as
+/// every file before it is done, so files arrive in path order, on any thread
+/// but one at a time. The lines are the first ones in path order, up to the
+/// limit; returns whether more matched. Files that cannot be read and binary
+/// files are skipped.
 pub async fn search_text_in(
     providers: Arc<FileSystemProviderRegistry>,
     directory: &ResourceUri,
-    batches: impl Stream<Item = FileBatch> + Send + 'static,
-    query: &TextQuery,
-    limit: usize,
-    unsaved: &HashMap<ResourceUri, String>,
-    cancel: &Arc<AtomicBool>,
-) -> Result<TextSearchResults, TextSearchError> {
-    let Some(matcher) = query.query.clone() else {
-        return Ok(TextSearchResults::default());
+    batches: Vec<FileBatch>,
+    search: &TextSearch,
+    sink: impl FnMut(TextSearchFile) + Send + 'static,
+) -> Result<bool, TextSearchError> {
+    let Some(query) = search.query.query.clone() else {
+        return Ok(false);
     };
     let provider = providers.provider(directory)?;
     let depth = segments(directory).len();
-    // Unsaved texts by their path below the directory.
-    let unsaved = unsaved
-        .iter()
-        .filter(|(uri, _)| uri.is_within(directory))
-        .map(|(uri, text)| {
-            (
-                segments(uri)[depth..].join("/"),
-                (uri.clone(), text.clone()),
-            )
-        })
-        .collect::<HashMap<_, _>>();
-    let job = Arc::new(Job {
-        query: matcher,
-        found: AtomicUsize::new(0),
-        limit,
-        depth,
-        cancel: cancel.clone(),
-        files: Mutex::new(Vec::new()),
-    });
-    // Each batch drops the files the globs exclude, and searches its files
-    // with unsaved text in place.
-    let globs = query.globs.clone();
-    let visitor = job.clone();
-    let batches = batches.filter_map(move |mut batch| {
+    let globs = search.query.globs.clone();
+    let batches = batches.into_iter().filter_map(move |mut batch| {
         let mut parent = segments(&batch.directory)[depth..].join("/");
         if !parent.is_empty() {
             parent.push('/');
         }
-        batch.names.retain(|name| {
-            let path = format!("{parent}{name}");
-            if !globs.admits(&path) {
-                return false;
-            }
-            match unsaved.get(&path) {
-                Some((uri, text)) => {
-                    visitor.visit(uri, &mut text.as_bytes());
-                    false
-                }
-                None => true,
-            }
-        });
-        std::future::ready((!batch.names.is_empty()).then_some(batch))
+        batch
+            .names
+            .retain(|name| globs.admits(&format!("{parent}{name}")));
+        (!batch.names.is_empty()).then_some(batch)
+    });
+    let job = Arc::new(Job {
+        scan: Scan {
+            query,
+            limit: search.limit,
+        },
+        depth,
+        unsaved: search.unsaved.clone(),
+        cancel: search.cancel.clone(),
+        found: AtomicUsize::new(0),
+        ordered: Mutex::new(Ordered {
+            next: 0,
+            done: BTreeMap::new(),
+            room: search.limit,
+            more: false,
+            sink: Box::new(sink),
+        }),
     });
     let visitor = job.clone();
     provider
         .visit_files(
-            Box::pin(batches),
-            Arc::new(move |uri, file| visitor.visit(uri, file)),
+            Box::new(batches),
+            Arc::new(move |number, uri, file| visitor.visit(number, uri, file)),
         )
         .await?;
-    if cancel.load(Ordering::Relaxed) {
+    if search.cancel.load(Ordering::Relaxed) {
         return Err(TextSearchError::Cancelled);
     }
-    let mut results = TextSearchResults {
-        files: std::mem::take(&mut job.files.lock().unwrap()),
-        more: false,
-    };
-    results.files.sort_by(|a, b| a.path.cmp(&b.path));
-    let mut kept = 0;
-    results.files.retain_mut(|file| {
-        let room = limit - kept;
-        if file.lines.len() > room {
-            file.lines.truncate(room);
-            results.more = true;
-        }
-        kept += file.lines.len();
-        !file.lines.is_empty()
-    });
-    Ok(results)
+    let more = job.ordered.lock().unwrap().more;
+    Ok(more)
 }
 
 /// The matching lines of one text, with the key that names it.
@@ -326,13 +272,9 @@ pub fn search_texts<K>(
     else {
         return Ok((Vec::new(), false));
     };
-    let job = Job {
+    let scan = Scan {
         query: matcher,
-        found: AtomicUsize::new(0),
         limit,
-        depth: 0,
-        cancel: cancel.clone(),
-        files: Mutex::new(Vec::new()),
     };
     let mut found = Vec::new();
     let mut kept = 0;
@@ -341,7 +283,7 @@ pub fn search_texts<K>(
         if cancel.load(Ordering::Relaxed) {
             return Err(TextSearchError::Cancelled);
         }
-        let mut lines = job.search(&mut text.as_bytes());
+        let mut lines = scan.search(&mut text.as_bytes());
         let room = limit - kept;
         if lines.len() > room {
             lines.truncate(room);
@@ -358,33 +300,87 @@ pub fn search_texts<K>(
     Ok((found, more))
 }
 
-/// One search, shared by the threads that visit its files.
+/// One search of a directory, shared by the threads that visit its files.
 struct Job {
-    query: FindQuery,
-    /// The lines found so far by every worker; searching stops past `limit`.
-    found: AtomicUsize,
-    limit: usize,
+    scan: Scan,
     /// The segments of the searched directory.
     depth: usize,
+    unsaved: Arc<HashMap<ResourceUri, String>>,
     /// Set to stop the search.
     cancel: Arc<AtomicBool>,
-    files: Mutex<Vec<TextSearchFile>>,
+    /// The lines of the files done so far; no file starts once they pass the
+    /// limit. Files start in path order, so the ones started then hold the
+    /// first lines.
+    found: AtomicUsize,
+    ordered: Mutex<Ordered>,
 }
 
 impl Job {
-    /// Searches the contents of one file; whether the search goes on.
-    fn visit(&self, uri: &ResourceUri, file: &mut dyn std::io::Read) -> bool {
-        let lines = self.search(file);
-        if !lines.is_empty() {
-            self.files.lock().unwrap().push(TextSearchFile {
-                uri: uri.clone(),
-                path: segments(uri)[self.depth..].join("/"),
-                lines,
-            });
-        }
-        self.found.load(Ordering::Relaxed) <= self.limit && !self.cancel.load(Ordering::Relaxed)
+    /// Searches the file `number` in path order, or what replaces its
+    /// contents; whether the search goes on.
+    fn visit(
+        &self,
+        number: usize,
+        uri: &ResourceUri,
+        file: Option<&mut dyn std::io::Read>,
+    ) -> bool {
+        let lines = match (self.unsaved.get(uri), file) {
+            (Some(text), _) => self.scan.search(&mut text.as_bytes()),
+            (None, Some(file)) => self.scan.search(file),
+            (None, None) => Vec::new(),
+        };
+        let found = self.found.fetch_add(lines.len(), Ordering::Relaxed) + lines.len();
+        let file = (!lines.is_empty()).then(|| TextSearchFile {
+            uri: uri.clone(),
+            path: segments(uri)[self.depth..].join("/"),
+            lines,
+        });
+        self.ordered.lock().unwrap().finish(number, file);
+        found <= self.scan.limit && !self.cancel.load(Ordering::Relaxed)
     }
+}
 
+/// Puts the files of a search back in path order.
+struct Ordered {
+    /// The first file that is not done.
+    next: usize,
+    /// The files done after `next`, `None` for one without matching lines.
+    done: BTreeMap<usize, Option<TextSearchFile>>,
+    /// How many more lines the sink takes.
+    room: usize,
+    /// Whether a line did not fit.
+    more: bool,
+    sink: Box<dyn FnMut(TextSearchFile) + Send>,
+}
+
+impl Ordered {
+    /// Records that the file `number` is done, and hands over the files that
+    /// no longer wait for another.
+    fn finish(&mut self, number: usize, file: Option<TextSearchFile>) {
+        self.done.insert(number, file);
+        while let Some(file) = self.done.remove(&self.next) {
+            self.next += 1;
+            let Some(mut file) = file else { continue };
+            if file.lines.len() > self.room {
+                file.lines.truncate(self.room);
+                self.more = true;
+            }
+            self.room -= file.lines.len();
+            if !file.lines.is_empty() {
+                (self.sink)(file);
+            }
+        }
+    }
+}
+
+/// Finds the matching lines of one text at a time.
+struct Scan {
+    query: FindQuery,
+    /// A text's search stops at the first line past this many.
+    limit: usize,
+}
+
+impl Scan {
     fn search(&self, file: &mut dyn std::io::Read) -> Vec<TextSearchLine> {
         thread_local! {
             static SEARCHER: RefCell<Searcher> = RefCell::new(
@@ -396,7 +392,7 @@ impl Job {
             );
         }
         let mut sink = Collect {
-            job: self,
+            scan: self,
             lines: Vec::new(),
         };
         SEARCHER.with_borrow_mut(|searcher| {
@@ -407,7 +403,7 @@ impl Job {
 }
 
 struct Collect<'a> {
-    job: &'a Job,
+    scan: &'a Scan,
     lines: Vec<TextSearchLine>,
 }
 
@@ -415,12 +411,11 @@ impl Sink for Collect<'_> {
     type Error = std::io::Error;
 
     fn matched(&mut self, _: &Searcher, found: &SinkMatch<'_>) -> Result<bool, Self::Error> {
-        let job = self.job;
         let bytes = found.bytes();
         let bytes = bytes.strip_suffix(b"\n").unwrap_or(bytes);
         let bytes = bytes.strip_suffix(b"\r").unwrap_or(bytes);
         let mut text = String::from_utf8_lossy(bytes).into_owned();
-        let mut ranges = line_ranges(&job.query, &text);
+        let mut ranges = line_ranges(&self.scan.query, &text);
         if text.len() > MAX_LINE_BYTES {
             let cut = (0..=MAX_LINE_BYTES)
                 .rev()
@@ -440,7 +435,7 @@ impl Sink for Collect<'_> {
             text,
             ranges,
         });
-        Ok(job.found.fetch_add(1, Ordering::Relaxed) < job.limit)
+        Ok(self.lines.len() <= self.scan.limit)
     }
 
     fn binary_data(&mut self, _: &Searcher, _: u64) -> Result<bool, Self::Error> {
@@ -460,10 +455,59 @@ mod tests {
         },
     };
 
+    /// What a search handed over, in order, and whether more lines matched.
+    #[derive(Debug, Default, Eq, PartialEq)]
+    struct Found {
+        files: Vec<TextSearchFile>,
+        more: bool,
+    }
+
+    /// Runs `search` below `mem://t/`.
+    fn run(
+        providers: &Arc<FileSystemProviderRegistry>,
+        search: &TextSearch,
+    ) -> Result<Found, TextSearchError> {
+        let (sender, files) = std::sync::mpsc::channel();
+        let more = pollster::block_on(search_text(
+            providers.clone(),
+            "mem://t/",
+            &IgnorePolicy::default(),
+            search,
+            move |file| sender.send(file).unwrap(),
+        ))?;
+        Ok(Found {
+            files: files.try_iter().collect(),
+            more,
+        })
+    }
+
+    fn text_search(query: TextQuery, limit: usize) -> TextSearch {
+        TextSearch {
+            query,
+            limit,
+            unsaved: Arc::default(),
+            cancel: Arc::default(),
+        }
+    }
+
+    fn needle(limit: usize) -> TextSearch {
+        let query = TextQuery::new("needle", sensitive(), &FileFilter::default()).unwrap();
+        text_search(query, limit)
+    }
+
+    fn registry(provider: Arc<dyn FileSystemProvider>) -> Arc<FileSystemProviderRegistry> {
+        let mut providers = FileSystemProviderRegistry::default();
+        providers.register("mem", provider).unwrap();
+        Arc::new(providers)
+    }
+
     fn memory(files: &[(&str, &[u8])]) -> Arc<FileSystemProviderRegistry> {
-        let provider = Arc::new(
-            MemoryFileSystemProvider::new(ResourceUri::parse("mem://t/").unwrap()).unwrap(),
-        );
+        registry(Arc::new(memory_provider(files)))
+    }
+
+    fn memory_provider(files: &[(&str, &[u8])]) -> MemoryFileSystemProvider {
+        let provider =
+            MemoryFileSystemProvider::new(ResourceUri::parse("mem://t/").unwrap()).unwrap();
         for (path, bytes) in files {
             if let Some((directory, _)) = path.rsplit_once('/') {
                 provider
@@ -473,9 +517,7 @@ mod tests {
             let uri = ResourceUri::parse(&format!("mem://t/{path}")).unwrap();
             provider.seed_file(uri, *bytes).unwrap();
         }
-        let mut providers = FileSystemProviderRegistry::default();
-        providers.register("mem", provider).unwrap();
-        Arc::new(providers)
+        provider
     }
 
     fn search(
@@ -483,7 +525,7 @@ mod tests {
         query: &str,
         options: FindOptions,
         limit: usize,
-    ) -> TextSearchResults {
+    ) -> Found {
         search_in(providers, query, options, &FileFilter::default(), limit)
     }
 
@@ -493,22 +535,13 @@ mod tests {
         options: FindOptions,
         filter: &FileFilter,
         limit: usize,
-    ) -> TextSearchResults {
+    ) -> Found {
         let query = TextQuery::new(query, options, filter).unwrap();
-        pollster::block_on(search_text(
-            providers.clone(),
-            "mem://t/",
-            &query,
-            limit,
-            &IgnorePolicy::default(),
-            &HashMap::new(),
-            &Arc::default(),
-        ))
-        .unwrap()
+        run(providers, &text_search(query, limit)).unwrap()
     }
 
     /// `path:line:text` for each matching line, with each match in brackets.
-    fn rows(results: &TextSearchResults) -> Vec<String> {
+    fn rows(results: &Found) -> Vec<String> {
         let mut rows = Vec::new();
         for file in &results.files {
             for line in &file.lines {
@@ -684,27 +717,34 @@ mod tests {
         assert_eq!(search(&providers, "x", sensitive(), 0).files, []);
     }
 
-    fn run_in(
-        providers: &Arc<FileSystemProviderRegistry>,
-        query: &TextQuery,
-        unsaved: &HashMap<ResourceUri, String>,
-        cancel: &Arc<AtomicBool>,
-    ) -> Result<TextSearchResults, TextSearchError> {
-        pollster::block_on(search_text(
-            providers.clone(),
-            "mem://t/",
-            query,
-            100,
-            &IgnorePolicy::default(),
-            unsaved,
-            cancel,
-        ))
+    #[test]
+    fn what_a_directory_holds_comes_before_a_file_named_after_it() {
+        let providers = memory(&[
+            ("a.txt", b"x"),
+            ("a/z.txt", b"x"),
+            ("a/b/c.txt", b"x"),
+            ("a/b.txt", b"x"),
+            ("Z.txt", b"x"),
+            ("b.txt", b"x"),
+        ]);
+        let paths = |found: Found| {
+            found
+                .files
+                .into_iter()
+                .map(|file| file.path)
+                .collect::<Vec<_>>()
+        };
+        let expected = ["Z.txt", "a/b/c.txt", "a/b.txt", "a/z.txt", "a.txt", "b.txt"];
+        assert_eq!(paths(search(&providers, "x", sensitive(), 100)), expected);
+        assert_eq!(
+            paths(search(&providers, "x", sensitive(), 3)),
+            expected[..3]
+        );
     }
 
     #[test]
     fn unsaved_text_replaces_the_stored_file() {
         let providers = memory(&[("a.txt", b"stored needle\n"), ("b.txt", b"other\n")]);
-        let query = TextQuery::new("needle", sensitive(), &FileFilter::default()).unwrap();
         let unsaved = HashMap::from([
             (
                 ResourceUri::parse("mem://t/a.txt").unwrap(),
@@ -719,7 +759,11 @@ mod tests {
                 "needle in an unknown file".to_owned(),
             ),
         ]);
-        let results = run_in(&providers, &query, &unsaved, &Arc::default()).unwrap();
+        let search = TextSearch {
+            unsaved: Arc::new(unsaved),
+            ..needle(100)
+        };
+        let results = run(&providers, &search).unwrap();
         assert_eq!(
             rows(&results),
             ["a.txt:1:[needle] again", "b.txt:1:[needle]"]
@@ -775,18 +819,141 @@ mod tests {
     #[test]
     fn a_cancelled_search_fails() {
         let providers = memory(&[("a.txt", b"needle\n")]);
-        let query = TextQuery::new("needle", sensitive(), &FileFilter::default()).unwrap();
-        let cancel = Arc::new(AtomicBool::new(true));
-        assert_eq!(
-            run_in(&providers, &query, &HashMap::new(), &cancel),
-            Err(TextSearchError::Cancelled)
-        );
+        let search = needle(100);
+        search.cancel.store(true, Ordering::Relaxed);
+        assert_eq!(run(&providers, &search), Err(TextSearchError::Cancelled));
     }
 
-    /// A memory provider that counts the directories it enumerates.
+    /// Runs a needle search with `limit` over files `f0`, `f1`, ... that hold
+    /// `lines` each and finish in the order of `finish`, which names every file
+    /// that starts. `None` is a file that cannot be read. Returns what had
+    /// been handed over after each finished file, as `path:line`, and whether
+    /// more lines matched.
+    fn finishing(
+        lines: &[Option<&[u8]>],
+        finish: &[usize],
+        limit: usize,
+    ) -> (Vec<Vec<String>>, bool) {
+        let (sender, files) = std::sync::mpsc::channel::<TextSearchFile>();
+        let job = Job {
+            scan: Scan {
+                query: needle(limit).query.query.unwrap(),
+                limit,
+            },
+            depth: 0,
+            unsaved: Arc::default(),
+            cancel: Arc::default(),
+            found: AtomicUsize::new(0),
+            ordered: Mutex::new(Ordered {
+                next: 0,
+                done: BTreeMap::new(),
+                room: limit,
+                more: false,
+                sink: Box::new(move |file| sender.send(file).unwrap()),
+            }),
+        };
+        let mut steps = Vec::new();
+        for &number in finish {
+            let uri = ResourceUri::parse(&format!("mem://t/f{number}")).unwrap();
+            match lines[number] {
+                Some(mut bytes) => job.visit(number, &uri, Some(&mut bytes)),
+                None => job.visit(number, &uri, None),
+            };
+            steps.push(
+                files
+                    .try_iter()
+                    .flat_map(|file| {
+                        file.lines
+                            .iter()
+                            .map(|line| format!("{}:{}", file.path, line.line))
+                            .collect::<Vec<_>>()
+                    })
+                    .collect(),
+            );
+        }
+        let more = job.ordered.lock().unwrap().more;
+        (steps, more)
+    }
+
+    #[test]
+    fn files_wait_for_the_ones_before_them() {
+        let one: Option<&[u8]> = Some(b"needle");
+        let (steps, more) = finishing(&[one, one, one, one], &[2, 0, 3, 1], 100);
+        assert_eq!(
+            steps,
+            [vec![], vec!["f0:0"], vec![], vec!["f1:0", "f2:0", "f3:0"]]
+        );
+        assert!(!more);
+    }
+
+    #[test]
+    fn files_without_matches_do_not_hold_back_later_ones() {
+        let one: Option<&[u8]> = Some(b"needle");
+        let files = [None, Some(&b"needle\0"[..]), Some(&b"other"[..]), one];
+        let (steps, _) = finishing(&files, &[3, 2, 1, 0], 100);
+        assert_eq!(steps, [vec![], vec![], vec![], vec!["f3:0"]]);
+    }
+
+    #[test]
+    fn a_capped_search_keeps_the_first_lines_whatever_finishes_first() {
+        let two: Option<&[u8]> = Some(b"needle\nneedle");
+        let (steps, more) = finishing(&[two, two, two], &[2, 1, 0], 3);
+        assert_eq!(steps, [vec![], vec![], vec!["f0:0", "f0:1", "f1:0"]]);
+        assert!(more);
+        let (steps, more) = finishing(&[two, two], &[1, 0], 4);
+        assert_eq!(steps[1].len(), 4);
+        assert!(!more);
+    }
+
+    /// A file that turns out to be binary after enough matching lines does not
+    /// count towards the limit.
+    #[test]
+    fn a_binary_file_leaves_the_limit_to_later_files() {
+        let mut binary = b"needle\n".repeat(20_000);
+        binary.push(0);
+        let providers = memory(&[("a.bin", &binary), ("b.txt", b"needle\n")]);
+        let found = run(&providers, &needle(30_000)).unwrap();
+        assert_eq!(rows(&found), ["b.txt:0:[needle]"]);
+        assert!(!found.more);
+    }
+
+    #[test]
+    fn unreadable_files_are_skipped_unless_they_have_unsaved_text() {
+        let provider = memory_provider(&[("c.txt", b"needle")]);
+        let directory = ResourceUri::parse("mem://t/").unwrap();
+        let batches = vec![FileBatch {
+            directory: directory.clone(),
+            names: vec!["a.txt".into(), "b.txt".into(), "c.txt".into()],
+        }];
+        let search = TextSearch {
+            unsaved: Arc::new(HashMap::from([(
+                ResourceUri::parse("mem://t/b.txt").unwrap(),
+                "needle in b".to_owned(),
+            )])),
+            ..needle(100)
+        };
+        let (sender, files) = std::sync::mpsc::channel();
+        let more = pollster::block_on(search_text_in(
+            registry(Arc::new(provider)),
+            &directory,
+            batches,
+            &search,
+            move |file| sender.send(file).unwrap(),
+        ))
+        .unwrap();
+        let found = Found {
+            files: files.try_iter().collect(),
+            more,
+        };
+        assert_eq!(rows(&found), ["b.txt:0:[needle] in b", "c.txt:0:[needle]"]);
+    }
+
+    /// A memory provider that counts the directories it enumerates and the
+    /// text files it reads.
     struct Counting {
         inner: MemoryFileSystemProvider,
         enumerated: AtomicUsize,
+        read: AtomicUsize,
     }
 
     impl FileSystemProvider for Counting {
@@ -798,6 +965,10 @@ mod tests {
             self.inner.enumerate(uri)
         }
         fn read(&self, uri: ResourceUri) -> ProviderFuture<'_, ResourceFile> {
+            // The walk also reads ignore rules.
+            if uri.as_url().path().ends_with(".txt") {
+                self.read.fetch_add(1, Ordering::Relaxed);
+            }
             self.inner.read(uri)
         }
         fn create(&self, uri: ResourceUri, bytes: Vec<u8>) -> ProviderFuture<'_, ResourceVersion> {
@@ -829,50 +1000,53 @@ mod tests {
     }
 
     #[test]
-    fn a_capped_or_cancelled_search_stops_walking() {
+    fn a_capped_or_cancelled_search_stops_early() {
         const DIRECTORIES: usize = 500;
-        let inner = MemoryFileSystemProvider::new(ResourceUri::parse("mem://t/").unwrap()).unwrap();
-        for n in 0..DIRECTORIES {
-            let directory = format!("mem://t/d{n}");
-            inner
-                .seed_directory(ResourceUri::parse(&directory).unwrap())
-                .unwrap();
-            let file = ResourceUri::parse(&format!("{directory}/a.txt")).unwrap();
-            inner.seed_file(file, b"needle\n").unwrap();
-        }
+        let paths = (0..DIRECTORIES)
+            .map(|n| format!("d{n}/a.txt"))
+            .collect::<Vec<_>>();
+        let files = paths
+            .iter()
+            .map(|path| (path.as_str(), &b"needle\n"[..]))
+            .collect::<Vec<_>>();
         let provider = Arc::new(Counting {
-            inner,
+            inner: memory_provider(&files),
             enumerated: AtomicUsize::new(0),
+            read: AtomicUsize::new(0),
         });
-        let mut providers = FileSystemProviderRegistry::default();
-        providers.register("mem", provider.clone()).unwrap();
-        let providers = Arc::new(providers);
-        let query = TextQuery::new("needle", sensitive(), &FileFilter::default()).unwrap();
-        let search = |limit, cancel: bool| {
-            provider.enumerated.store(0, Ordering::Relaxed);
-            let found = pollster::block_on(search_text(
-                providers.clone(),
-                "mem://t/",
-                &query,
-                limit,
-                &IgnorePolicy::default(),
-                &HashMap::new(),
-                &Arc::new(AtomicBool::new(cancel)),
-            ));
-            (found, provider.enumerated.load(Ordering::Relaxed))
-        };
+        let providers = registry(provider.clone());
+        let read = || provider.read.swap(0, Ordering::Relaxed);
+        let enumerated = || provider.enumerated.swap(0, Ordering::Relaxed);
 
-        let (found, enumerated) = search(usize::MAX, false);
-        assert_eq!(found.unwrap().files.len(), DIRECTORIES);
-        assert_eq!(enumerated, DIRECTORIES + 1);
+        let found = run(&providers, &needle(usize::MAX)).unwrap();
+        assert_eq!(found.files.len(), DIRECTORIES);
+        assert_eq!((enumerated(), read()), (DIRECTORIES + 1, DIRECTORIES));
 
-        let (found, enumerated) = search(1, false);
-        assert!(found.unwrap().more);
-        assert!(enumerated < DIRECTORIES / 5, "{enumerated} enumerated");
+        assert!(run(&providers, &needle(1)).unwrap().more);
+        assert_eq!(enumerated(), DIRECTORIES + 1);
+        let started = read();
+        assert!(started < DIRECTORIES / 5, "{started} read");
 
-        let (found, enumerated) = search(usize::MAX, true);
-        assert_eq!(found, Err(TextSearchError::Cancelled));
-        assert!(enumerated < DIRECTORIES / 5, "{enumerated} enumerated");
+        // Cancelled by its first result.
+        let search = needle(usize::MAX);
+        let cancel = search.cancel.clone();
+        let result = pollster::block_on(search_text(
+            providers.clone(),
+            "mem://t/",
+            &IgnorePolicy::default(),
+            &search,
+            move |_| cancel.store(true, Ordering::Relaxed),
+        ));
+        assert_eq!(result, Err(TextSearchError::Cancelled));
+        enumerated();
+        let started = read();
+        assert!(started < DIRECTORIES / 5, "{started} read");
+
+        // Cancelled before the walk.
+        assert_eq!(run(&providers, &search), Err(TextSearchError::Cancelled));
+        let (walked, started) = (enumerated(), read());
+        assert!(walked < DIRECTORIES / 5, "{walked} enumerated");
+        assert!(started < DIRECTORIES / 5, "{started} read");
     }
 
     #[test]
@@ -892,7 +1066,7 @@ mod tests {
         let providers = memory(&[("a.txt", b"x\n")]);
         assert_eq!(
             search(&providers, "", FindOptions::default(), 100),
-            TextSearchResults::default()
+            Found::default()
         );
     }
 }

@@ -160,9 +160,11 @@ pub type WatchSink = Arc<dyn Fn(WatchEvent) + Send + Sync>;
 /// Holds one provider watch; dropping it releases the watch.
 pub type WatchGuard = Box<dyn Send + Sync>;
 
-/// Reads one file of [`FileSystemProvider::visit_files`] from its contents,
-/// possibly on another thread; returns whether to go on.
-pub type FileVisitor = Arc<dyn Fn(&ResourceUri, &mut dyn std::io::Read) -> bool + Send + Sync>;
+/// Receives one file of [`FileSystemProvider::visit_files`], possibly on
+/// another thread: its number in the order the files were pulled, its URI, and
+/// its contents, or `None` when it cannot be read. Returns whether to go on.
+pub type FileVisitor =
+    Arc<dyn Fn(usize, &ResourceUri, Option<&mut dyn std::io::Read>) -> bool + Send + Sync>;
 
 /// Files of one directory: its URI and the names of the files in it.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -182,7 +184,7 @@ impl FileBatch {
 
 /// The batches [`FileSystemProvider::visit_files`] reads, pulled as it needs
 /// more files.
-pub type FileBatches = futures::stream::BoxStream<'static, FileBatch>;
+pub type FileBatches = Box<dyn Iterator<Item = FileBatch> + Send>;
 
 /// How many files the default [`FileSystemProvider::visit_files`] reads at
 /// once.
@@ -193,26 +195,29 @@ pub trait FileSystemProvider: Send + Sync {
     fn enumerate(&self, uri: ResourceUri) -> ProviderFuture<'_, Vec<ResourceEntry>>;
     fn read(&self, uri: ResourceUri) -> ProviderFuture<'_, ResourceFile>;
 
-    /// Opens every file of `batches` and calls `visit` with its contents, in any
-    /// order and possibly on several threads at once. Batches are pulled only
-    /// as files are needed. Once `visit` returns `false` no further file
-    /// starts and `batches` is dropped, though visits already running finish.
-    /// Files that cannot be read are skipped. A provider that can read faster
-    /// without versions, or visit on its own threads, overrides it.
+    /// Opens every file of `batches` and calls `visit` for each, possibly on
+    /// several threads at once and finishing in any order. Files start in the
+    /// order of `batches`, are numbered from zero without gaps, and every file
+    /// that starts is visited, even one that cannot be read. Batches are pulled
+    /// only as files are needed. Once `visit` returns `false` no further file
+    /// starts, though visits already running finish. A provider that can read
+    /// faster without versions, or visit on its own threads, overrides it.
     fn visit_files(&self, batches: FileBatches, visit: FileVisitor) -> ProviderFuture<'_, ()> {
         Box::pin(async move {
             use futures::StreamExt;
-            let mut files = batches
-                .flat_map(|batch| futures::stream::iter(batch.uris().collect::<Vec<_>>()))
-                .map(|uri| async move {
+            let uris = batches.flat_map(|batch| batch.uris().collect::<Vec<_>>());
+            let mut files = futures::stream::iter(uris.enumerate())
+                .map(|(number, uri)| async move {
                     let file = self.read(uri.clone()).await;
-                    (uri, file)
+                    (number, uri, file)
                 })
-                .buffer_unordered(VISIT_CONCURRENCY);
-            while let Some((uri, file)) = files.next().await {
-                if let Ok(file) = file
-                    && !visit(&uri, &mut file.bytes.as_slice())
-                {
+                .buffered(VISIT_CONCURRENCY);
+            while let Some((number, uri, file)) = files.next().await {
+                let proceed = match file {
+                    Ok(file) => visit(number, &uri, Some(&mut file.bytes.as_slice())),
+                    Err(_) => visit(number, &uri, None),
+                };
+                if !proceed {
                     break;
                 }
             }

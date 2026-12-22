@@ -3111,12 +3111,19 @@ async fn search_text_in_directories(
     cancel: &Arc<std::sync::atomic::AtomicBool>,
     arguments: &SearchTextArguments,
 ) -> Result<knot_protocol::TextSearchResult, TextSearchError> {
-    let query =
-        knot_model::files::TextQuery::new(&arguments.query, arguments.options, &arguments.filter)?;
-    let mut remaining = arguments
-        .limit
-        .unwrap_or(DEFAULT_TEXT_SEARCH_LIMIT)
-        .clamp(1, MAXIMUM_TEXT_SEARCH_LIMIT) as usize;
+    let mut search = knot_model::files::TextSearch {
+        query: knot_model::files::TextQuery::new(
+            &arguments.query,
+            arguments.options,
+            &arguments.filter,
+        )?,
+        limit: arguments
+            .limit
+            .unwrap_or(DEFAULT_TEXT_SEARCH_LIMIT)
+            .clamp(1, MAXIMUM_TEXT_SEARCH_LIMIT) as usize,
+        unsaved: Arc::new(texts.unsaved),
+        cancel: cancel.clone(),
+    };
     let mut result = knot_protocol::TextSearchResult {
         files: Vec::new(),
         more: false,
@@ -3124,16 +3131,16 @@ async fn search_text_in_directories(
     // Open documents without a file come first: they are cheap, and a full
     // limit must not hide them.
     let (documents, more) = knot_model::files::search_texts(
-        &query,
+        &search.query,
         texts
             .untitled
             .into_iter()
             .map(|(identity, title, text)| ((identity, title), text)),
-        remaining,
+        search.limit,
         cancel,
     )?;
     for ((identity, title), lines) in documents {
-        remaining -= lines.len();
+        search.limit -= lines.len();
         result.files.push(knot_protocol::TextSearchFile {
             uri: None,
             document: Some(identity),
@@ -3154,34 +3161,22 @@ async fn search_text_in_directories(
             Some((index, uri)) => index.batches(&uri, policy).await,
             None => None,
         };
-        let found = match indexed {
+        let (sender, files) = std::sync::mpsc::channel();
+        let sink = move |file| {
+            let _ = sender.send(file);
+        };
+        let more = match indexed {
             Some(batches) => {
-                knot_model::files::search_text_in(
-                    providers.clone(),
-                    &uri,
-                    futures::stream::iter(batches),
-                    &query,
-                    remaining,
-                    &texts.unsaved,
-                    cancel,
-                )
-                .await?
+                knot_model::files::search_text_in(providers.clone(), &uri, batches, &search, sink)
+                    .await?
             }
             None => {
-                knot_model::files::search_text(
-                    providers.clone(),
-                    directory,
-                    &query,
-                    remaining,
-                    policy,
-                    &texts.unsaved,
-                    cancel,
-                )
-                .await?
+                knot_model::files::search_text(providers.clone(), directory, policy, &search, sink)
+                    .await?
             }
         };
-        for file in found.files {
-            remaining -= file.lines.len();
+        for file in files.try_iter() {
+            search.limit -= file.lines.len();
             result.files.push(knot_protocol::TextSearchFile {
                 uri: Some(file.uri.to_string()),
                 document: None,
@@ -3192,7 +3187,7 @@ async fn search_text_in_directories(
         }
         // Once the limit is reached, a later directory is searched with a
         // limit of zero, which only tells whether it has any match.
-        if found.more {
+        if more {
             result.more = true;
             break;
         }

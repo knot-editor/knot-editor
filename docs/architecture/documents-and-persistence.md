@@ -196,30 +196,34 @@ boundaries, not sandboxes; symlinks may lead outside the lexical root.
 
 `files.searchText` (`crates/knot-model/src/files/text_search.rs`) matches the
 lines of the visible files below one or more directories, taking each
-directory's files from the file index where it covers a root. Otherwise a walk
-(`files::walk_each`) runs alongside the search, sending each directory's files
-through a bounded channel as it reads them, and stops once the search stops or
-is cancelled. Files travel as a stream of `FileBatch`es, one directory's URI
-and its file names, so a file's URI is built only while it is read or once it
-matches; the include and exclude globs and the unsaved-text lookup run per
-batch on paths below the searched directory. The provider's `visit_files`
-pulls batches as it needs files, which the local provider's parallel workers
-do themselves, and hands each file to a visitor as a reader; once the visitor
-stops, the stream is dropped. The visitor reads through a reused per-thread
+directory's files from the file index where it covers a root. Otherwise
+`files::walk_batches` walks the whole directory and sorts what it finds before
+the search starts. Both give the files in path order, comparing paths segment
+by segment, as `FileBatch`es: one directory's URI and consecutive file names,
+so a file's URI is built only while it is read. The include and exclude globs
+run per batch on paths below the searched directory. The provider's
+`visit_files` pulls batches as it needs files, which the local provider's
+parallel workers do themselves, and hands each file to a visitor as a reader,
+numbered in the order it started. A file that cannot be read is visited too, so
+the numbers have no gaps. The visitor reads through a reused per-thread
 buffer, so no whole file is held in memory, and scans line by line with
 ripgrep's `grep-searcher` through the `FindQuery` that
 [buffer find](core-and-buffers.md#text-search) uses, so no match spans lines.
 Binary files, recognized by a NUL byte, and unreadable files are skipped.
+
+Files finish in any order, so the search holds a file's lines until every file
+before it is done, then hands them to its sink: results arrive in path order
+and only append. Once the lines of finished files pass the limit, no new file
+starts and the started ones finish. Because files start in path order, a capped
+result is exactly the first lines in that order.
 
 The handler collects the text of every open document with unsaved edits on the
 foreground, and the scanner searches that text in place of the stored file; a
 document whose file the batches do not list is not searched. An open document
 with no file, such as an untitled one, is searched from its buffer ahead of the
 files, when the filter has no include globs, and its result file carries the
-document's identity and title in place of a URI and directory. Searching stops
-once the lines found pass the limit, and a capped result keeps the first lines
-in path order, so which files fill it is unspecified. A result keeps at most
-4,096 bytes of a line and leaves out a match that does not start in them.
+document's identity and title in place of a URI and directory. A result keeps at
+most 4,096 bytes of a line and leaves out a match that does not start in them.
 
 A search that names a `group` cancels the extension's running search of that
 group: the handler keeps one cancellation flag per group, which the visitor

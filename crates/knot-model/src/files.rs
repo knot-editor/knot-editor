@@ -16,11 +16,14 @@ pub use ignore::{DEFAULT_HIDDEN, IgnorePolicy};
 pub use index::{FileIndex, IndexSubscription};
 pub use search::{Search, SearchHit, SearchResults};
 pub use text_search::{
-    FileFilter, TextQuery, TextSearchError, TextSearchFile, TextSearchLine, TextSearchResults,
+    FileFilter, TextQuery, TextSearch, TextSearchError, TextSearchFile, TextSearchLine,
     search_text, search_text_in, search_texts,
 };
 
-use std::sync::Arc;
+use std::sync::{
+    Arc,
+    atomic::{AtomicBool, Ordering},
+};
 
 use futures::{StreamExt, stream::FuturesUnordered};
 
@@ -165,7 +168,7 @@ pub async fn walk(
     policy: &IgnorePolicy,
 ) -> Result<Vec<ResourceEntry>, ResourceError> {
     let mut files = Vec::new();
-    walk_each(providers, uri, policy, async |_, found| {
+    walk_each(providers, uri, policy, |_, found| {
         files.extend(found);
         true
     })
@@ -176,11 +179,11 @@ pub async fn walk(
 /// Walks the files [`walk`] finds, handing each directory that has any to
 /// `each`, with its files, as soon as it is read. The walk stops once `each`
 /// returns `false`.
-pub async fn walk_each(
+async fn walk_each(
     providers: Arc<FileSystemProviderRegistry>,
     uri: &str,
     policy: &IgnorePolicy,
-    mut each: impl AsyncFnMut(ResourceUri, Vec<ResourceEntry>) -> bool,
+    mut each: impl FnMut(ResourceUri, Vec<ResourceEntry>) -> bool,
 ) -> Result<(), ResourceError> {
     let uri = providers.normalize(parse(uri)?).await?;
     let provider = providers.provider(&uri)?;
@@ -202,7 +205,7 @@ pub async fn walk_each(
         match visited {
             Ok(visited) => {
                 waiting.extend(visited.directories);
-                if !visited.files.is_empty() && !each(visited.directory, visited.files).await {
+                if !visited.files.is_empty() && !each(visited.directory, visited.files) {
                     return Ok(());
                 }
             }
@@ -220,27 +223,41 @@ pub async fn walk_each(
     Ok(())
 }
 
-/// The files of one directory as a batch to visit.
-fn batch(directory: ResourceUri, files: Vec<ResourceEntry>) -> FileBatch {
-    FileBatch {
-        directory,
-        names: files.into_iter().map(|file| file.name).collect(),
-    }
-}
-
-/// The files [`walk`] finds, in one batch per directory.
+/// The files [`walk`] finds, in path order: paths compare segment by segment,
+/// so what a directory holds comes before the file `a.txt` beside `a/`.
+/// Consecutive files of one directory share a batch. Setting `cancel` stops
+/// the walk, which then returns only part of the files.
 pub async fn walk_batches(
     providers: Arc<FileSystemProviderRegistry>,
     uri: &str,
     policy: &IgnorePolicy,
+    cancel: &AtomicBool,
 ) -> Result<Vec<FileBatch>, ResourceError> {
-    let mut batches = Vec::new();
-    walk_each(providers, uri, policy, async |directory, files| {
-        batches.push(batch(directory, files));
-        true
+    let mut directories = Vec::new();
+    let mut files = Vec::new();
+    walk_each(providers, uri, policy, |directory, found| {
+        files.extend(found.into_iter().map(|file| (directories.len(), file.name)));
+        directories.push((segments(&directory), directory));
+        !cancel.load(Ordering::Relaxed)
     })
     .await?;
-    Ok(batches)
+    files.sort_unstable_by(|(a, a_name), (b, b_name)| {
+        if a == b {
+            return a_name.cmp(b_name);
+        }
+        let path = |directory: usize, name| directories[directory].0.iter().chain([name]);
+        path(*a, a_name).cmp(path(*b, b_name))
+    });
+    Ok(files
+        .chunk_by_mut(|(a, _), (b, _)| a == b)
+        .map(|files| FileBatch {
+            directory: directories[files[0].0].1.clone(),
+            names: files
+                .iter_mut()
+                .map(|(_, name)| std::mem::take(name))
+                .collect(),
+        })
+        .collect())
 }
 
 /// The best `limit` visible files below the directory that match `query`, by

@@ -1,12 +1,19 @@
 //! The workspace file operations over a generated directory tree: the walk,
 //! the file index and its query, and workspace text search.
 
-use std::{hint::black_box, path::Path, sync::Arc};
+use std::{
+    hint::black_box,
+    path::Path,
+    sync::{Arc, atomic::AtomicBool, mpsc},
+};
 
 use criterion::{Criterion, criterion_group, criterion_main};
 use knot_model::{
     buffer::FindOptions,
-    files::{FileFilter, FileIndex, IgnorePolicy, TextQuery, search_text_in, walk, walk_batches},
+    files::{
+        FileFilter, FileIndex, IgnorePolicy, TextQuery, TextSearch, search_text_in, walk,
+        walk_batches,
+    },
     filesystem::{FileSystemProviderRegistry, LocalFileSystemProvider},
     matching::{MatchStyle, Query},
     resource::ResourceUri,
@@ -48,7 +55,13 @@ fn files(c: &mut Criterion) {
     let directory = ResourceUri::parse(&uri).unwrap();
     let all_files = pollster::block_on(walk(providers.clone(), &uri, &policy)).unwrap();
     assert_eq!(all_files.len(), DIRECTORIES * FILES_PER_DIRECTORY);
-    let batches = pollster::block_on(walk_batches(providers.clone(), &uri, &policy)).unwrap();
+    let batches = pollster::block_on(walk_batches(
+        providers.clone(),
+        &uri,
+        &policy,
+        &AtomicBool::new(false),
+    ))
+    .unwrap();
 
     let mut group = c.benchmark_group("files_5k");
     group.sample_size(10);
@@ -69,7 +82,7 @@ fn files(c: &mut Criterion) {
     });
 
     group.sample_size(10);
-    let text_query = TextQuery::new(
+    let query = TextQuery::new(
         "item_42_7_",
         FindOptions {
             case_sensitive: true,
@@ -78,20 +91,26 @@ fn files(c: &mut Criterion) {
         &FileFilter::default(),
     )
     .unwrap();
+    let search = TextSearch {
+        query,
+        limit: usize::MAX,
+        unsaved: Default::default(),
+        cancel: Default::default(),
+    };
     group.bench_function("text_search", |bencher| {
         bencher.iter(|| {
-            black_box(
-                pollster::block_on(search_text_in(
-                    providers.clone(),
-                    &directory,
-                    futures::stream::iter(batches.clone()),
-                    &text_query,
-                    usize::MAX,
-                    &Default::default(),
-                    &Default::default(),
-                ))
-                .unwrap(),
-            )
+            let (sender, files) = mpsc::channel();
+            pollster::block_on(search_text_in(
+                providers.clone(),
+                &directory,
+                batches.clone(),
+                &search,
+                move |file| {
+                    let _ = sender.send(file);
+                },
+            ))
+            .unwrap();
+            black_box(files.try_iter().collect::<Vec<_>>())
         });
     });
     group.finish();

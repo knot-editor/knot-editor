@@ -1462,9 +1462,9 @@ declare module "knot" {
      * list of directories in order, and resolves the matching lines, up to
      * `options.limit`. Files are the ones `search` would consider: hidden and
      * ignored files are left out. Binary files and files that cannot be read
-     * are skipped, and no match spans lines. When the limit cuts the search
-     * short, which files fill the result is unspecified. An empty query
-     * matches nothing. An open document with unsaved edits is searched as its
+     * are skipped, and no match spans lines. Files come in path order, where
+     * paths compare segment by segment, and a result the limit cuts short
+     * holds the first lines in that order. An empty query matches nothing. An open document with unsaved edits is searched as its
      * buffer reads, in place of its stored file.
      * @throws TypeError for invalid options; HostError with Cancelled when a
      * later search in the same `group` started, InvalidQuery for
