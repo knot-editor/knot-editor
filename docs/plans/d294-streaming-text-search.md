@@ -56,39 +56,13 @@ return whether more lines matched; the `files.searchText` handler collects them.
 See [workspace text search](../architecture/documents-and-persistence.md#workspace-text-search)
 and its [measurements](../decisions/documents-and-persistence.md#workspace-text-search).
 
-### 2. 🚧 `files.searchText` as an async iterable
+### 2. ✅ `files.searchText` as an async iterable
 
-Deliverables:
-- Native start, next, and close operations over a search owned by its
-  extension lifecycle, with the pacing above.
-- One JS helper that wraps such operations as an async iterable, the
-  declarations, and the extension test host.
-- `@knot/search` collects the batches, with no visible change.
-
-Validation:
-- Product tests: batches in order; `more`; errors on the first read; `break`
-  and a thrown error closing the search; `group` cancelling a waiting read;
-  unload ending a running search; no registry entry left behind.
-- Existing `@knot/search` and test-host suites.
-
-Review gate: `just check`.
-
-**Implementation context:**
-- Handler and arguments: `search_text` in
-  `src/app/extensions/host/handlers.rs`; `begin_text_search` and
-  `text_searches` in `src/app/extensions/host.rs`. Mirror the `Processes`
-  registry (`src/app/extensions/process.rs`, `readProcessOutput` in
-  `handlers/process.rs`), and release it in `remove_foreground_lifecycle`.
-- Protocol: `TextSearchResult` in `crates/knot-protocol/src/lib.rs` and
-  `declarations.rs`.
-- JS: `searchText` in `crates/knot-host/src/js/bootstrap.ts`, and `knot.d.ts`.
-- Test host: `searchText` and `holdTextSearch` in
-  `scripts/extensions/testing/host.ts`. `releaseBatch` of a held search
-  releases one file per batch, for checkpoints 3 and 5.
-- Tests: `src/app/product/tests/files.rs`,
-  `scripts/extensions/testing/files.test.ts`.
-
-**Model:** Opus. A new API form with ownership and cancellation across the host.
+`readItems` in `crates/knot-host/src/js/bootstrap.ts` wraps start, next, and
+close operations as an async iterable; `searchAll` in `@knot/search` collects
+the batches until checkpoints 3 and 5 stream them. In package tests,
+`releaseBatch` of a `holdTextSearch` yields one file per batch, then the end.
+See [workspace text search](../architecture/documents-and-persistence.md#workspace-text-search).
 
 ### 3. The results tab fills as it searches
 
