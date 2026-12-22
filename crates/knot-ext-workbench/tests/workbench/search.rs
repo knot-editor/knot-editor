@@ -1,5 +1,7 @@
 //! The bundled Search package, driven from its key in a window over a
 //! temporary tree.
+use std::time::Duration;
+
 use gpui::TestAppContext;
 
 use super::bundled::only;
@@ -8,6 +10,8 @@ use knot::test_support::{TestProduct, wait_until, wait_until_eq};
 
 const KEY: &str = "secondary-shift-f";
 const CASE_KEY: &str = "secondary-alt-c";
+/// How long the popup waits for a pause in the typing before it searches.
+const TYPING_DELAY: Duration = Duration::from_millis(150);
 
 #[gpui::test]
 fn find_in_files_lists_matching_lines_and_enter_selects_the_match(cx: &mut TestAppContext) {
@@ -27,7 +31,10 @@ fn find_in_files_lists_matching_lines_and_enter_selects_the_match(cx: &mut TestA
     window.press(KEY, cx);
     wait_until(cx, |cx| window.transient_open(cx));
     window.type_input("main", cx);
+    // The query reaches the package at some point while waiting, so each poll
+    // moves past the delay it may have started.
     wait_until(cx, |cx| {
+        cx.executor().advance_clock(TYPING_DELAY);
         window.picker_labels(cx) == ["Run main.", "fn main() {", "let é = Main;"]
     });
     // Match Case asks again and leaves out "Main".

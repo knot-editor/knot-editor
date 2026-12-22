@@ -13,6 +13,10 @@ import { answerFor, messageAnswer, parseRowId, searchingFooter } from "./rows.js
 /** The most lines the picker lists. */
 export const POPUP_LIMIT = 200;
 
+/** How long the query stays unchanged before the popup searches for it, so
+ * typing a word does not search for each of its letters. */
+export const TYPING_DELAY_MS = 150;
+
 /** How long a search runs without a match before the popup drops the previous
  * query's rows and says it is searching: a quick search replaces them at once,
  * without flicker. */
@@ -20,6 +24,10 @@ export const SEARCHING_DELAY_MS = 150;
 
 /** The search group of the popup: a query cancels the one before it. */
 const POPUP_GROUP = "popup";
+
+/** The query the open popup asked for last, and how many it asked for: a query
+ * no longer the last does not search. */
+let asked: { query: string | null; count: number } = { query: null, count: 0 };
 
 /** The toggles on in the last search. */
 let toggled: readonly string[] = [];
@@ -66,7 +74,8 @@ async function outlasts(work: Promise<unknown>, delay: number): Promise<boolean>
 
 /** Searches `roots`, answering with all the lines found so far as each batch
  * arrives, and once more when the search ends. A search slow to find its first
- * match answers without rows meanwhile. */
+ * match answers without rows meanwhile. A typed query waits for a pause in the
+ * typing first; a flipped toggle and the query the popup opens with do not. */
 async function* answers(
   roots: readonly string[],
   query: string,
@@ -75,8 +84,15 @@ async function* answers(
 ): AsyncGenerator<PickerAnswer> {
   toggled = on;
   listed = null;
+  const typed = asked.query !== null && asked.query !== query;
+  const count = asked.count + 1;
+  asked = { query, count };
   if (roots.length === 0) return yield messageAnswer("Open a folder to search its files");
   if (query === "") return yield { rows: [], footer: `${key} Open a search tab` };
+  if (typed) {
+    await new Promise<void>((resolve) => setTimeout(resolve, TYPING_DELAY_MS));
+    if (count !== asked.count) return;
+  }
   const found: TextSearchFile[] = [];
   let more = false;
   const list = (result: TextSearchResult, searching: boolean) => {
@@ -109,6 +125,7 @@ export async function findInFiles({ target }: CommandContext) {
   const workspace = await workspaces.get(target.windowTarget);
   const roots = (workspace?.roots ?? []).map((root) => root.uri);
   const key = openInTabKey();
+  asked = { query: null, count: asked.count + 1 };
   const result = await workbench.showPicker({
     title: "Find in Files",
     restoreQuery: true,
@@ -116,6 +133,7 @@ export async function findInFiles({ target }: CommandContext) {
     acceptsQuery: true,
     onQuery: (query, _tab, on) => answers(roots, query, on, key),
   });
+  asked = { query: null, count: asked.count + 1 };
   if (result.kind === "selected") await openMatch(result.id);
   if (result.kind === "query") {
     const highlighted = result.highlighted === null ? null : parseRowId(result.highlighted);

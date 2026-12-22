@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { beforeEach, mock, test } from "node:test";
+import type { PickerAnswer, PickerOptions } from "knot";
 import * as host from "knot/testing";
 import { FIND_IN_FILES_COMMAND, start } from "../src/extension.js";
-import { SEARCHING_DELAY_MS } from "../src/findInFiles.js";
+import { SEARCHING_DELAY_MS, TYPING_DELAY_MS } from "../src/findInFiles.js";
 
 const ROOT = "file:///work/app";
 
@@ -70,6 +71,8 @@ test("a search slow to find a match clears the rows and says it is searching", a
     host.query("main");
     host.answer("showPicker", { kind: "dismissed" });
     const running = host.run(FIND_IN_FILES_COMMAND);
+    await new Promise(setImmediate);
+    mock.timers.tick(TYPING_DELAY_MS);
     await held.reached;
     mock.timers.tick(SEARCHING_DELAY_MS - 1);
     await new Promise(setImmediate);
@@ -81,6 +84,43 @@ test("a search slow to find a match clears the rows and says it is searching", a
     held.release();
     await running;
     assert.deepEqual(host.pickerRows().map((rows) => rows.length), [0, 0, 3, 3]);
+  } finally {
+    mock.timers.reset();
+  }
+});
+
+test("typing searches only once it pauses, and a closed popup does not search", async () => {
+  mock.timers.enable({ apis: ["setTimeout"] });
+  try {
+    host.query("m");
+    host.answer("showPicker", { kind: "dismissed" });
+    const running = host.run(FIND_IN_FILES_COMMAND);
+    await new Promise(setImmediate);
+    const { onQuery } = host.prompts().at(-1)!.options as PickerOptions;
+    const ask = (query: string) =>
+      (onQuery!(query, null, []) as AsyncIterable<PickerAnswer>)[Symbol.asyncIterator]().next();
+    const early = ask("ma");
+    mock.timers.tick(TYPING_DELAY_MS - 1);
+    const late = ask("main");
+    mock.timers.tick(1);
+    assert.equal((await early).done, true);
+    assert.deepEqual(host.textSearchGroups(), []);
+    mock.timers.tick(TYPING_DELAY_MS);
+    assert.equal((await late).value.rows.length, 3);
+    assert.deepEqual(host.textSearchGroups(), ["popup"]);
+    // A flipped toggle searches without waiting.
+    assert.equal((await ask("main")).value.rows.length, 3);
+    await running;
+
+    host.query("fn");
+    host.answer("showPicker", { kind: "dismissed" });
+    const closing = host.run(FIND_IN_FILES_COMMAND);
+    await new Promise(setImmediate);
+    host.settlePicker();
+    await closing;
+    mock.timers.tick(TYPING_DELAY_MS);
+    await new Promise(setImmediate);
+    assert.deepEqual(host.textSearchGroups(), ["popup", "popup"]);
   } finally {
     mock.timers.reset();
   }
