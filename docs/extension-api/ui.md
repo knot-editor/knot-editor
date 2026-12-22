@@ -59,8 +59,8 @@ while they show. Items carry optional muted text under the label,
 `detail`, an optional `statusText` at the row's top right, an optional plain-text
 `tooltip` shown while the pointer is over the row, and a
 `badge` naming a [color key](languages-and-themes.md#register-a-theme-and-define-colors), such as
-`warning` or `text.muted`, an optional `pill` (`{ text, color }`, as a picker row's badge) that takes the
-icon's slot on a row without an icon and follows the `statusText` on one with an icon, and either kind may declare command-backed `actions`. A
+`warning` or `text.muted`, optional `pills` (each `{ text, color }`, as a picker row's badge) that take the
+icon's slot on a row without an icon and follow the `statusText` on one with an icon, and either kind may declare command-backed `actions`. A
 contribution's own `actions` populate the frame toolbar, and
 `view.setActions(actions)` replaces them in every window, including windows
 opened later. A toolbar action with `toggled: true` draws pressed, so a button
@@ -92,6 +92,22 @@ const view = await workbench.registerView({
   },
   actions: [{ label: "Refresh", command: "example.refresh" }],
 });
+```
+
+Tree content may declare `columns`, each `{ width }`, and an item fills them from
+the first with its `cells`, muted texts such as an author and a date. An item's
+`graph` draws its part of a graph before its content: a dot, and the lines
+through the upper and the lower half of the row, each from lane to lane:
+
+```js
+{ id: "merge", label: "Merge topic", collapsibleState: "none",
+  cells: ["Ada", "today"],
+  graph: {
+    dot: { lane: 0, color: "graph.color0" },
+    above: [{ from: 0, to: 0, color: "graph.color0" }],
+    below: [{ from: 0, to: 0, color: "graph.color0" },
+            { from: 0, to: 1, color: "graph.color1" }],
+  } }
 ```
 
 An icon name that no native default or `icons.define` of the package covers

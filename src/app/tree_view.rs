@@ -20,6 +20,7 @@ use knot_protocol::{
 
 mod drag;
 mod edit;
+mod graph;
 mod style;
 use crate::app::zoom;
 use drag::DragState;
@@ -92,34 +93,97 @@ fn menu_groups(mut actions: Vec<TreeAction>) -> Vec<Vec<TreeAction>> {
     groups
 }
 
-/// A row's pill: text tinted with a theme color, as a picker paints its badge.
-fn pill_element(
-    pill: &knot_protocol::PickerBadge,
+/// A row's `item.pills`: each a text tinted with a theme color, as a picker
+/// paints its badge. They shrink along with the label.
+fn pills_element(
+    item: &TreeItem,
     index: usize,
     leading: bool,
     theme: &knot_model::theme::Theme,
 ) -> Div {
+    div()
+        .flex()
+        .items_center()
+        .min_w_0()
+        .gap(zoom::rems(design_system::space::XS))
+        .when(leading, |pills| {
+            pills.mr(zoom::rems(design_system::pill::LEADING_GAP))
+        })
+        .when(!leading, |pills| {
+            pills.mx(zoom::rems(design_system::pill::MARGIN))
+        })
+        .children(
+            item.pills
+                .iter()
+                .enumerate()
+                .map(|(position, pill)| pill_element(pill, index, position, theme)),
+        )
+}
+
+fn pill_element(
+    pill: &knot_protocol::PickerBadge,
+    index: usize,
+    position: usize,
+    theme: &knot_model::theme::Theme,
+) -> Div {
     let tint = theme.paint_color(&pill.color);
     div()
-        .debug_selector(move || format!("extension-tree-pill-{index}"))
-        .flex_shrink_0()
+        .debug_selector(move || format!("extension-tree-pill-{index}-{position}"))
         .flex()
         .items_center()
         .justify_center()
-        .when(leading, |pill| {
-            pill.mr(crate::app::zoom::rems(design_system::pill::LEADING_GAP))
-        })
-        .when(!leading, |pill| {
-            pill.mx(crate::app::zoom::rems(design_system::pill::MARGIN))
-        })
         .h(crate::app::zoom::rems(design_system::pill::HEIGHT))
-        .w(crate::app::zoom::rems(design_system::pill::WIDTH))
+        .min_w(crate::app::zoom::rems(design_system::pill::WIDTH))
+        .max_w(crate::app::zoom::rems(design_system::pill::MAX_WIDTH))
+        .px(zoom::rems(design_system::pill::PADDING_X))
         .rounded_full()
         .text_size(crate::app::zoom::rems(design_system::pill::TEXT_SIZE))
         .font_weight(design_system::pill::WEIGHT)
         .bg(tint.opacity(design_system::opacity::TINT))
         .text_color(tint)
-        .child(SharedString::from(pill.text.clone()))
+        .child(
+            div()
+                .min_w_0()
+                .truncate()
+                .child(SharedString::from(pill.text.clone())),
+        )
+}
+
+/// A row's `cells` in the tree's `columns`. Their width depends on the row's
+/// alone, never on its other content, so they line up from row to row.
+fn cells_element(
+    cells: &[String],
+    columns: &[f32],
+    index: usize,
+    theme: &knot_model::theme::Theme,
+) -> Div {
+    let mut element = div()
+        .flex()
+        .items_center()
+        .min_w_0()
+        .overflow_hidden()
+        .flex_basis(zoom::rems(columns.iter().sum()))
+        .text_size(zoom::rems(design_system::list::DESCRIPTION_TEXT_SIZE))
+        .text_color(theme.paint_color(color::TEXT_MUTED))
+        .children(columns.iter().enumerate().map(|(column, width)| {
+            div()
+                .debug_selector(move || format!("extension-tree-cell-{index}-{column}"))
+                .flex_initial()
+                .flex_basis(zoom::rems(*width))
+                .min_w_0()
+                .overflow_hidden()
+                .children(cells.get(column).map(|cell| {
+                    // The gap is inside, so a cell can shrink to nothing.
+                    div()
+                        .pl(zoom::rems(design_system::list::CELL_GAP))
+                        .truncate()
+                        .child(cell.clone())
+                }))
+        }));
+    // The cells give up their width before the rest of the row does.
+    element.style().flex_grow = Some(0.);
+    element.style().flex_shrink = Some(1000.);
+    element
 }
 
 /// An action's face: its icon when it has one, else its label.
@@ -319,6 +383,8 @@ pub(crate) struct TreeView {
     pending_scroll: Option<usize>,
     drag: DragState,
     density: TreeDensity,
+    /// The widths of the columns for the rows' cells, at 100% zoom.
+    columns: Rc<[f32]>,
     /// Whether row menus end with the `resource` menu items.
     resource_menu: bool,
 }
@@ -356,6 +422,7 @@ impl TreeView {
             pending_scroll: None,
             drag: DragState::default(),
             density: TreeDensity::default(),
+            columns: Rc::default(),
             resource_menu: true,
         }
     }
@@ -369,6 +436,14 @@ impl TreeView {
     pub(crate) fn set_density(&mut self, density: TreeDensity, cx: &mut Context<Self>) {
         if self.density != density {
             self.density = density;
+            cx.notify();
+        }
+    }
+
+    /// Set the widths of the columns for the rows' cells, at 100% zoom.
+    pub(crate) fn set_columns(&mut self, columns: Vec<f32>, cx: &mut Context<Self>) {
+        if *self.columns != *columns {
+            self.columns = columns.into();
             cx.notify();
         }
     }
@@ -1862,6 +1937,7 @@ impl Render for TreeView {
             crate::app::product::unavailable_for_view(&self.window, &self.view_id, cx);
         let can_drop = self.takes_drops();
         let density = self.density;
+        let columns = self.columns.clone();
         let focused = self.focus.contains_focused(window, cx);
         let highlight = theme(cx).paint_color(color::LIST_SELECTED_BACKGROUND);
         let list = list(self.list.clone(), move |index, _, cx| {
@@ -2008,18 +2084,12 @@ impl Render for TreeView {
                         .w_full()
                         .overflow_hidden()
                         .rounded(crate::app::zoom::rems(design_system::radius::SM))
-                        .pl(crate::app::zoom::rems(
-                            design_system::list::TREE_INSET - design_system::list::ROW_INSET
-                                + *depth as f32 * design_system::list::TREE_INDENT,
-                        ))
                         .pr(zoom::rems(design_system::space::MD))
                         .flex()
                         .flex_row()
-                        .gap(zoom::rems(design_system::space::XS))
                         .text_size(crate::app::zoom::rems(design_system::list::TEXT_SIZE))
                         .when(has_detail, |row| {
-                            row.items_start()
-                                .py(zoom::rems(design_system::space::MD))
+                            row.py(zoom::rems(design_system::space::MD))
                                 .pr(zoom::rems(design_system::space::XL))
                                 .min_h(crate::app::zoom::rems(
                                     design_system::list::TWO_LINE_ROW_HEIGHT,
@@ -2030,8 +2100,7 @@ impl Render for TreeView {
                             row.pb(zoom::rems(design_system::space::XS))
                         })
                         .when(!has_detail, |row| {
-                            row.items_center()
-                                .py(zoom::rems(design_system::space::XXS))
+                            row.py(zoom::rems(design_system::space::XXS))
                                 .h(crate::app::zoom::rems(style::row_height(&look, index)))
                         })
                         // A section title's own box is just its line; the room
@@ -2039,7 +2108,6 @@ impl Render for TreeView {
                         // selection.
                         .when_some(look.section_title, |row, title| {
                             row.py_0()
-                                .items_center()
                                 .h(crate::app::zoom::rems(
                                     design_system::list::GROUP_TITLE_LINE_HEIGHT,
                                 ))
@@ -2064,7 +2132,31 @@ impl Render for TreeView {
                         })
                         .when_some(look.hover, |row, key| {
                             row.hover(|style| style.bg(theme.paint_color(key)))
+                        });
+                    let graph_width = item.graph.as_ref().map(graph::width);
+                    // Everything but the cells, which keep to the row's end.
+                    let mut content = div()
+                        .flex_1()
+                        .when(!item.cells.is_empty(), |content| {
+                            content.flex_basis(zoom::rems(design_system::list::CELLS_CONTENT_WIDTH))
                         })
+                        .min_w_0()
+                        .pl(crate::app::zoom::rems(
+                            design_system::list::TREE_INSET - design_system::list::ROW_INSET
+                                + *depth as f32 * design_system::list::TREE_INDENT,
+                        ))
+                        .flex()
+                        .flex_row()
+                        .gap(zoom::rems(design_system::space::XS))
+                        .map(|content| {
+                            if has_detail {
+                                content.items_start()
+                            } else {
+                                content.items_center()
+                            }
+                        })
+                        // The room the row's graph paints in.
+                        .children(graph_width.map(|width| div().flex_none().w(zoom::rems(width))))
                         // A collapsible section title has its chevron first, as a row does.
                         .when(
                             (!is_group && *arrow_slot)
@@ -2078,15 +2170,14 @@ impl Render for TreeView {
                             },
                         )
                         .children(
-                            // A row without an icon shows its pill where the icon would be.
-                            item.pill
-                                .as_ref()
-                                .filter(|_| item.icon.is_none() && !item.loading)
-                                .map(|pill| {
+                            // A row without an icon shows its pills where the icon would be.
+                            (!item.pills.is_empty() && item.icon.is_none() && !item.loading).then(
+                                || {
                                     first_line(
-                                        pill_element(pill, index, true, theme).into_any_element(),
+                                        pills_element(item, index, true, theme).into_any_element(),
                                     )
-                                }),
+                                },
+                            ),
                         )
                         .children(
                             // A loading row shows the spinner where its icon would be.
@@ -2237,7 +2328,7 @@ impl Render for TreeView {
                             );
                         }
                     } else if let Some(status) = item.status_text.clone() {
-                        row = row.child(first_line(
+                        content = content.child(first_line(
                             div()
                                 .flex_shrink_0()
                                 .when(has_detail, |status| {
@@ -2249,17 +2340,13 @@ impl Render for TreeView {
                                 .into_any_element(),
                         ));
                     }
-                    if let Some(pill) = item
-                        .pill
-                        .as_ref()
-                        .filter(|_| item.icon.is_some() || item.loading)
-                    {
-                        row = row.child(first_line(
-                            pill_element(pill, index, false, theme).into_any_element(),
+                    if !item.pills.is_empty() && (item.icon.is_some() || item.loading) {
+                        content = content.child(first_line(
+                            pills_element(item, index, false, theme).into_any_element(),
                         ));
                     }
                     if let Some(keys) = item.keys.as_deref() {
-                        row = row.child(first_line(
+                        content = content.child(first_line(
                             crate::app::keycaps::keycap_row(
                                 keys,
                                 Some(format!("extension-tree-keycap-{index}")),
@@ -2270,11 +2357,11 @@ impl Render for TreeView {
                     }
                     // The buttons come before the badge, which keeps its
                     // place when they show.
-                    row = row.children(count_pill).children(trailing);
+                    content = content.children(count_pill).children(trailing);
                     if let Some(decoration) = &decoration {
                         if let Some(badge) = &decoration.badge {
                             let tint = decoration.color.clone().filter(|_| !is_selected);
-                            row = row.child(first_line(
+                            content = content.child(first_line(
                                 div()
                                     .debug_selector(move || {
                                         format!("extension-tree-decoration-{index}")
@@ -2297,7 +2384,7 @@ impl Render for TreeView {
                         row = row.tooltip(crate::app::tooltip::tooltip(tooltip));
                     }
                     if let Some(badge) = &item.badge {
-                        row = row.child(first_line(
+                        content = content.child(first_line(
                             div()
                                 .debug_selector(move || format!("extension-tree-badge-{index}"))
                                 .size(crate::app::zoom::rems(design_system::list::BADGE_SIZE))
@@ -2306,6 +2393,15 @@ impl Render for TreeView {
                                 .bg(theme.paint_color(badge))
                                 .into_any_element(),
                         ));
+                    }
+                    row = row.child(content);
+                    if !item.cells.is_empty() {
+                        row = row.child(
+                            cells_element(&item.cells, &columns, index, theme)
+                                .when(has_detail, |cells| {
+                                    cells.h(zoom::rems(design_system::list::FIRST_LINE_HEIGHT))
+                                }),
+                        );
                     }
                     row = drag::row_hooks(row, &entity, item, instance, can_drop, highlight);
                     // Hover is state the next render reads, never a hover
@@ -2328,6 +2424,7 @@ impl Render for TreeView {
                         });
                     let header_space = style::header_space_above(item.header, is_group, index);
                     div()
+                        .relative()
                         .w_full()
                         .px(crate::app::zoom::rems(design_system::list::ROW_INSET))
                         .pt(crate::app::zoom::rems(header_space))
@@ -2395,6 +2492,16 @@ impl Render for TreeView {
                                 }
                             }),
                         )
+                        // Over the row rather than in it, so that it reaches
+                        // the rows around it.
+                        .children(item.graph.clone().map(|graph| {
+                            graph::element(
+                                graph,
+                                index,
+                                design_system::list::TREE_INSET
+                                    + *depth as f32 * design_system::list::TREE_INDENT,
+                            )
+                        }))
                         .into_any_element()
                 }
                 VisibleRow::Draft { icon, depth } => div()

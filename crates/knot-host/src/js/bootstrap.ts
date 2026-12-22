@@ -572,13 +572,54 @@ function treeResource(value: unknown) {
   if (kind === null) throw new TypeError("tree item resource kind is required");
   return { uri: string(value.uri, "tree item resource URI must be text"), kind };
 }
-function treeItem(value: unknown) {
+function treeGraphLine(value: unknown) {
+  expectRecord(value, "tree graph line must be an object");
+  return {
+    from: safeInteger(value.from),
+    to: safeInteger(value.to),
+    color: string(value.color, "tree graph line color must be a theme color key"),
+  };
+}
+function treeGraph(value: unknown) {
+  if (value == null) return null;
+  expectRecord(value, "tree item graph must be an object");
+  expectRecord(value.dot, "tree graph dot must be an object");
+  return {
+    dot: {
+      lane: safeInteger(value.dot.lane),
+      color: string(value.dot.color, "tree graph dot color must be a theme color key"),
+    },
+    above: value.above == null ? [] : arrayItems(value.above, treeGraphLine),
+    below: value.below == null ? [] : arrayItems(value.below, treeGraphLine),
+  };
+}
+function treePill(value: unknown) {
+  expectRecord(value, "tree item pill must be an object");
+  return {
+    text: string(value.text, "tree item pill text must be text"),
+    color: string(value.color, "tree item pill color must be a theme color key"),
+  };
+}
+// The width of a tree column, which its registration sends.
+function treeColumn(value: unknown) {
+  expectRecord(value, "tree column must be an object");
+  const { width } = value;
+  if (typeof width !== "number" || !Number.isFinite(width) || width <= 0) {
+    throw new RangeError("tree column width must be a positive number");
+  }
+  return width;
+}
+// An item of a tree that declares `columns` columns.
+function treeItem(value: unknown, columns: number) {
   expectRecord(value, "tree item must be an object");
   const collapsibleState = token(value.collapsibleState, ["none", "collapsed", "expanded"]);
   if (collapsibleState === null) throw new TypeError("collapsibleState is required");
   const kind = token(value.kind, ["item", "group"]);
   const groupStyle = token(value.groupStyle, ["caps", "bold"]);
   const decorationColor = token(value.decorationColor, ["label", "badge"]);
+  const cells = value.cells == null ? []
+    : arrayItems(value.cells, (cell) => string(cell, "tree item cell must be text"));
+  if (cells.length > columns) throw new RangeError("tree item has more cells than its view has columns");
   return {
     id: string(value.id, "tree item ID must be text"),
     label: styledText(value.label, "tree item label"),
@@ -601,7 +642,9 @@ function treeItem(value: unknown) {
     keys: optionalText(value.keys),
     iconColor: optionalText(value.iconColor),
     badge: optionalText(value.badge),
-    pill: pickerBadge(value.pill),
+    pills: value.pills == null ? [] : arrayItems(value.pills, treePill),
+    graph: treeGraph(value.graph),
+    cells,
     actions: treeActions(value.actions),
     draggable: value.draggable == null ? false : flag(value.draggable, "tree item draggable must be a boolean"),
     dropTarget: value.dropTarget == null ? false : flag(value.dropTarget, "tree item dropTarget must be a boolean"),
@@ -687,7 +730,7 @@ const buffers = new Map<Native, Native>();
 const bufferHandles = new WeakMap<object, Native>();
 const commandHandlers = new Map<number, Fn>();
 const bufferChangeListeners = new Map<number, { handle: Native; listener: Fn; turn?: Promise<unknown> }>();
-const treeProviders = new Map<number, { getChildren: Fn }>();
+const treeProviders = new Map<number, { provider: { getChildren: Fn }; columns: number }>();
 /** The views of `registerView` with `embedded`, by registration object. */
 const embeddedViews = new WeakMap<object, { id: string; content: string; owned: { assertActive(): void } }>();
 const providerImplementations = new Map<number, Record<string, unknown>>();
@@ -2415,6 +2458,7 @@ export async function registerView(contribution: unknown) {
     : record(value.content, "view content must be an object");
   let provider: { getChildren: Fn } | null = null;
   let density = "standard";
+  let columns: number[] = [];
   let resourceMenu = true;
   if (content.kind === "container" && value.content !== undefined) {
     throw new TypeError("view content kind must be \"tree\" or \"layout\"");
@@ -2431,6 +2475,7 @@ export async function registerView(contribution: unknown) {
         throw new TypeError("tree density must be \"standard\" or \"comfortable\"");
       }
     }
+    if (content.columns !== undefined) columns = arrayItems(content.columns, treeColumn);
     if (content.resourceMenu !== undefined) {
       if (typeof content.resourceMenu !== "boolean") {
         throw new TypeError("tree resourceMenu must be a boolean");
@@ -2490,7 +2535,7 @@ export async function registerView(contribution: unknown) {
     }
   }
   const registration = await registerCallable(
-    (registration: number) => { if (provider !== null) treeProviders.set(registration, provider); },
+    (registration: number) => { if (provider !== null) treeProviders.set(registration, { provider, columns: columns.length }); },
     () => request(
     "registerView",
     id,
@@ -2505,6 +2550,7 @@ export async function registerView(contribution: unknown) {
     embedded ? 1 : 0,
     density,
     resourceMenu ? 1 : 0,
+    columns,
   ));
   const owned = ownership(() => treeProviders.delete(registration),
     () => request("unregisterView", registration));
@@ -2609,16 +2655,16 @@ async function editTree(registration: number, newRow: unknown, id: unknown, opti
 }
 
 globalThis.__knotRequestTreeChildren = async (registration, window, instance, parentId, generation) => {
-  const provider = treeProviders.get(registration)
+  const tree = treeProviders.get(registration)
     ?? await callable(treeProviders, registration);
-  if (!provider) {
+  if (!tree) {
     return { error: "tree data provider is disposed" };
   }
   try {
-    return { items: iterableItems(await provider.getChildren(parentId, Object.freeze({
+    return { items: iterableItems(await tree.provider.getChildren(parentId, Object.freeze({
       window: windowTarget({ window }),
       instance: string(instance, "view instance must be text"),
-    })), treeItem) };
+    })), (item) => treeItem(item, tree.columns)) };
   } catch (error) {
     return { error: errorStack(error) };
   }

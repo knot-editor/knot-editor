@@ -266,6 +266,14 @@ native_colors! {
     EDITOR_WHITESPACE_TRAILING = "editor.whitespace.trailing", "The markers of trailing spaces and tabs, and, faintly, their background.", Rgb(0xf75464), Rgb(0xdb5c5c);
     EDITOR_WORD_HIGHLIGHT = "editor.wordHighlight", "Background of the occurrences of the word at the cursor.", Rgba(0x3574f026), Rgba(0x3574f01f);
     ERROR = "error", "Errors and failures.", Rgb(0xf75464), Rgb(0xdb5c5c);
+    GRAPH_COLOR0 = "graph.color0", "Graph color 0, for the lines and dots of a tree's graph such as branches. A theme may choose any hue.", Key(PROJECT_COLOR5), Key(PROJECT_COLOR5);
+    GRAPH_COLOR1 = "graph.color1", "Graph color 1, for the lines and dots of a tree's graph such as branches. A theme may choose any hue.", Key(PROJECT_COLOR1), Key(PROJECT_COLOR1);
+    GRAPH_COLOR2 = "graph.color2", "Graph color 2, for the lines and dots of a tree's graph such as branches. A theme may choose any hue.", Key(PROJECT_COLOR3), Key(PROJECT_COLOR3);
+    GRAPH_COLOR3 = "graph.color3", "Graph color 3, for the lines and dots of a tree's graph such as branches. A theme may choose any hue.", Key(PROJECT_COLOR7), Key(PROJECT_COLOR7);
+    GRAPH_COLOR4 = "graph.color4", "Graph color 4, for the lines and dots of a tree's graph such as branches. A theme may choose any hue.", Key(PROJECT_COLOR0), Key(PROJECT_COLOR0);
+    GRAPH_COLOR5 = "graph.color5", "Graph color 5, for the lines and dots of a tree's graph such as branches. A theme may choose any hue.", Key(PROJECT_COLOR4), Key(PROJECT_COLOR4);
+    GRAPH_COLOR6 = "graph.color6", "Graph color 6, for the lines and dots of a tree's graph such as branches. A theme may choose any hue.", Key(PROJECT_COLOR2), Key(PROJECT_COLOR2);
+    GRAPH_COLOR7 = "graph.color7", "Graph color 7, for the lines and dots of a tree's graph such as branches. A theme may choose any hue.", Key(PROJECT_COLOR8), Key(PROJECT_COLOR8);
     GUTTER_ANNOTATION = "gutter.annotation", "The text of the gutter's annotation lane, such as blame.", Key(TEXT_MUTED), Key(TEXT_MUTED);
     ICON = "icon", "Icons that choose no color.", Key(TEXT), Key(TEXT);
     INFO = "info", "Informational markers.", Rgb(0x548af7), Rgb(0x3574f0);

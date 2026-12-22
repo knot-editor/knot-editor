@@ -947,6 +947,22 @@ declare module "knot" {
     readonly "editor.wordHighlight"?: string;
     /** Errors and failures. */
     readonly "error"?: string;
+    /** Graph color 0, for the lines and dots of a tree's graph such as branches. A theme may choose any hue. */
+    readonly "graph.color0"?: string;
+    /** Graph color 1, for the lines and dots of a tree's graph such as branches. A theme may choose any hue. */
+    readonly "graph.color1"?: string;
+    /** Graph color 2, for the lines and dots of a tree's graph such as branches. A theme may choose any hue. */
+    readonly "graph.color2"?: string;
+    /** Graph color 3, for the lines and dots of a tree's graph such as branches. A theme may choose any hue. */
+    readonly "graph.color3"?: string;
+    /** Graph color 4, for the lines and dots of a tree's graph such as branches. A theme may choose any hue. */
+    readonly "graph.color4"?: string;
+    /** Graph color 5, for the lines and dots of a tree's graph such as branches. A theme may choose any hue. */
+    readonly "graph.color5"?: string;
+    /** Graph color 6, for the lines and dots of a tree's graph such as branches. A theme may choose any hue. */
+    readonly "graph.color6"?: string;
+    /** Graph color 7, for the lines and dots of a tree's graph such as branches. A theme may choose any hue. */
+    readonly "graph.color7"?: string;
     /** The text of the gutter's annotation lane, such as blame. */
     readonly "gutter.annotation"?: string;
     /** Icons that choose no color. */
@@ -3215,9 +3231,15 @@ declare module "knot" {
     readonly iconColor?: ColorKey | null;
     /** A badge dot in this key's color; put any short label in statusText. */
     readonly badge?: ColorKey | null;
-    /** Text in a tinted pill: where the icon would be for a row without an
+    /** Texts in tinted pills: where the icon would be for a row without an
      * icon, after `statusText` for one with an icon. */
-    readonly pill?: PickerBadge | null;
+    readonly pills?: readonly PickerBadge[];
+    /** The row's part of a graph, such as a commit graph, drawn before the
+     * row's content and joined to the parts of the rows around it. */
+    readonly graph?: TreeGraph | null;
+    /** Muted texts at the row's end, one per `columns` entry of the view's
+     * content from the first; more than that reject the children. */
+    readonly cells?: readonly string[];
     /** Row or group actions; frame actions belong to the contribution. */
     readonly actions?: readonly TreeAction[];
     /** Whether the row can be dragged onto a `dropTarget` row of its tree.
@@ -3233,6 +3255,31 @@ declare module "knot" {
      * (`label`, the default), or only the badge, the label keeping the row's
      * color. */
     readonly decorationColor?: "label" | "badge";
+  }
+  /**
+   * One row's part of a graph: a dot at its middle, and lines through its
+   * upper and lower half. A line that passes the row is in both. Lanes count
+   * from 0 at the left, up to 65535; the row cuts off those past the 16th.
+   */
+  export interface TreeGraph {
+    readonly dot: { readonly lane: number; readonly color: ColorKey };
+    /** Lines from the row's top edge to its middle. */
+    readonly above?: readonly TreeGraphLine[];
+    /** Lines from the row's middle to its bottom edge. */
+    readonly below?: readonly TreeGraphLine[];
+  }
+  /** A line through half a row, from the lane at its upper end to the lane
+   * at its lower end. */
+  export interface TreeGraphLine {
+    readonly from: number;
+    readonly to: number;
+    /** Such as `graph.color0`. */
+    readonly color: ColorKey;
+  }
+  /** A column for the `cells` of a tree's rows. */
+  export interface TreeColumn {
+    /** In pixels at 100% zoom. */
+    readonly width: number;
   }
   /** The resource a tree row stands for. */
   export interface TreeResource {
@@ -3301,6 +3348,9 @@ declare module "knot" {
       kind: "tree";
       provider: TreeDataProvider;
       density?: TreeDensity;
+      /** Columns at the right edge of the tree for its rows' `cells`. In a
+       * narrow view they shrink before the labels do. */
+      columns?: readonly TreeColumn[];
       /**
        * Whether row menus end with the `resource` menu items for a row's
        * resource. Defaults to true; false suits rows that reference a file

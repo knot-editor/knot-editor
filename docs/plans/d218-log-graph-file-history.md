@@ -1,6 +1,6 @@
 # D218 — Log, graph, and file history
 
-Status: 🚧 approved, not started. Source: [roadmap D218](../roadmap.md),
+Status: 🚧 in progress. Source: [roadmap D218](../roadmap.md),
 and D303 as checkpoints 5 and 6.
 Builds on [version control](../architecture/version-control.md) and
 [extension trees](../architecture/semantic-ui.md#extension-trees).
@@ -65,7 +65,7 @@ filtered by text or author, or show one file's history across renames.
 
 ## Checkpoints
 
-### 1. Tree rows: graph, cells, and pills
+### 1. 🚧 Tree rows: graph, cells, and pills
 
 Deliverables:
 - `graph`, `cells` with the view's `columns`, and `pills` on tree items, with

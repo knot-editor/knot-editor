@@ -1725,6 +1725,8 @@ pub(crate) struct TreeArguments {
     pub empty_center: bool,
     /// How much room a tree's rows take.
     pub density: crate::app::tree_view::TreeDensity,
+    /// The widths of a tree's columns for its rows' cells.
+    pub columns: Vec<f32>,
     /// Whether a tree's row menus end with the `resource` menu items.
     pub resource_menu: bool,
 }
@@ -1769,6 +1771,10 @@ impl HostArguments for TreeArguments {
                 _ => return Err(DecodeError::Type("invalid tree density")),
             },
             resource_menu: reader.integer(13)? != 0,
+            columns: serde_json::to_value(reader.command_arguments(14)?)
+                .ok()
+                .and_then(|value| serde_json::from_value(value).ok())
+                .ok_or(DecodeError::Type("invalid tree columns"))?,
         })
     }
 }

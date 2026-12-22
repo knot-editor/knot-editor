@@ -32,7 +32,7 @@ test("the rows are the other projects by recency, without missing ones", async (
   assert.deepEqual(rows[0], {
     label: "Beta",
     detail: rows[0]!.detail,
-    pill: badgeOf(registry.projects.find((project) => project.id === "b")!),
+    pills: [badgeOf(registry.projects.find((project) => project.id === "b")!)],
     command: OPEN_PROJECT,
     arguments: { id: "b" },
   });

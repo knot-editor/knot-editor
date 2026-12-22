@@ -187,7 +187,9 @@ A theme names its appearance, sets colors by key, and styles capture names.
 Colors are `#rrggbb` or `#rrggbbaa`; the native keys are declared in
 `ThemeColors` in `knot.d.ts`, and a key a theme leaves out takes its default for
 the theme's appearance. The ten `project.color0` to `project.color9` keys tint
-project badges and promise no particular hue, so a theme may choose any ten:
+project badges and promise no particular hue, so a theme may choose any ten.
+The eight `graph.color0` to `graph.color7` keys, for the lines of a tree's
+graph, follow them unless a theme sets them:
 
 ```js
 import { themes } from "knot";

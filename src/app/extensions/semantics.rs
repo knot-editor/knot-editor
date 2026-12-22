@@ -100,6 +100,8 @@ struct TreeRegistration {
     drop: Option<String>,
     /// How much room the tree's rows take.
     density: crate::app::tree_view::TreeDensity,
+    /// The widths of the tree's columns for its rows' cells.
+    columns: Vec<f32>,
     /// Whether the tree's row menus end with the `resource` menu items.
     resource_menu: bool,
     /// What the last update to every window set on a layout, which windows
@@ -164,11 +166,13 @@ impl ExtensionSemanticBridge {
             let actions = registration.definition.actions.clone();
             let drop = registration.drop.clone();
             let density = registration.density;
+            let columns = registration.columns.clone();
             let resource_menu = registration.resource_menu;
             view.update(cx, |tree, cx| {
                 tree.register_provider(&kind, registration.identity, actions, cx)?;
                 tree.set_drop_command(drop);
                 tree.set_density(density, cx);
+                tree.set_columns(columns, cx);
                 tree.set_resource_menu(resource_menu);
                 Ok(())
             })?;
@@ -241,6 +245,7 @@ impl ExtensionSemanticBridge {
             embedded,
             empty_center,
             density,
+            columns,
             resource_menu,
         } = arguments;
 
@@ -294,6 +299,7 @@ impl ExtensionSemanticBridge {
                     tree.register_provider(&id, identity, actions.clone(), cx)?;
                     tree.set_drop_command(drop.clone());
                     tree.set_density(density, cx);
+                    tree.set_columns(columns.clone(), cx);
                     tree.set_resource_menu(resource_menu);
                     Ok(())
                 })
@@ -311,6 +317,7 @@ impl ExtensionSemanticBridge {
                 identity,
                 drop,
                 density,
+                columns,
                 resource_menu,
                 layout: RetainedLayout::default(),
             },
@@ -737,6 +744,7 @@ mod tests {
             embedded: false,
             empty_center: false,
             density: crate::app::tree_view::TreeDensity::Standard,
+            columns: Vec::new(),
             resource_menu: true,
         }
     }
@@ -801,7 +809,9 @@ mod tests {
                         draggable: false,
                         drop_target: false,
                         resource: None,
-                        pill: None,
+                        pills: Vec::new(),
+                        graph: None,
+                        cells: Vec::new(),
                         decoration_color: Default::default(),
                         group_style: Default::default(),
                     }]),

@@ -34,7 +34,7 @@ export async function welcomeRows(registry: Registry, roots: readonly string[], 
     rows.push({
       label: displayName(project),
       detail: rootsPath(project),
-      pill: badgeOf(project),
+      pills: [badgeOf(project)],
       command: OPEN_PROJECT,
       arguments: { id: project.id },
     });

@@ -1394,7 +1394,7 @@ fn tree_item_label_pieces_join_into_the_label_with_their_styles() {
           const label = parent === "bad"
             ? [{ text: "x", fontWeight: 50 }]
             : [{ text: "Fix " }, { text: "é", fontWeight: 700, color: "text.accent" }, { text: "", underline: true }, { text: " tag", fontStyle: "italic", underline: true, strikethrough: true }];
-          return [{ id: "id", label, collapsibleState: "none", decorationColor: "badge", groupStyle: "bold", pill: { text: "AB", color: "project.color1" } }];
+          return [{ id: "id", label, collapsibleState: "none", decorationColor: "badge", groupStyle: "bold", pills: [{ text: "AB", color: "project.color1" }] }];
         },
       } } });
     "#).unwrap();
@@ -1433,11 +1433,11 @@ fn tree_item_label_pieces_join_into_the_label_with_their_styles() {
     );
     assert_eq!(item.group_style, knot_protocol::TreeGroupStyle::Bold);
     assert_eq!(
-        item.pill,
-        Some(knot_protocol::PickerBadge {
+        item.pills,
+        [knot_protocol::PickerBadge {
             text: "AB".into(),
             color: "project.color1".into(),
-        })
+        }]
     );
     // Unstyled and empty pieces leave no range; ranges are in bytes.
     assert_eq!(
@@ -1470,6 +1470,98 @@ fn tree_item_label_pieces_join_into_the_label_with_their_styles() {
         ]
     );
     assert!(children("bad").is_err());
+    pool.shutdown();
+}
+
+#[test]
+fn tree_items_carry_a_graph_and_the_cells_their_view_has_columns_for() {
+    use knot_protocol::{TreeGraph, TreeGraphDot, TreeGraphLine};
+
+    let pool = RuntimePool::new(PoolConfig::single_worker());
+    let runtime = key(197);
+    pool.load(runtime, IsolateConfig::default()).unwrap();
+    let setup = pool.execute_fixture_module(runtime, "file:///fixtures/graph.js", r#"
+      import { workbench } from "knot";
+      const line = (from, to) => ({ from, to, color: "graph.color1" });
+      const dot = { lane: 1, color: "graph.color0" };
+      const parts = {
+        good: { graph: { dot, above: [line(0, 0), line(1, 1)], below: [line(1, 0)] }, cells: ["Ada", "today"] },
+        bare: { graph: { dot }, cells: null },
+        negative: { graph: { dot: { ...dot, lane: -1 } } },
+        fraction: { graph: { dot, above: [line(0, 0.5)] } },
+        huge: { graph: { dot, below: [line(0, 65536)] } },
+        text: { graph: { dot, below: [line("0", 0)] } },
+        dotless: { graph: { above: [] } },
+        cells: { cells: ["a", "b", "c"] },
+        cell: { cells: [1] },
+      };
+      await workbench.registerView({ id: "example.log", title: "Log", content: {
+        kind: "tree",
+        columns: [{ width: 120 }, { width: 80 }],
+        provider: { getChildren: (parent) => [{ id: "id", label: "l", collapsibleState: "none", ...parts[parent] }] },
+      } });
+    "#).unwrap();
+    let request = pool.receive_request().unwrap();
+    pool.respond(HostResponse {
+        extension: runtime.extension,
+        lifecycle: runtime.lifecycle,
+        id: request.id,
+        result: Ok(success::<declared::register_tree_provider>(
+            TreeProviderRegistrationId::new(911),
+        )),
+    })
+    .unwrap();
+    setup.wait().unwrap();
+    let children = |parent: &str| {
+        pool.request_tree_children(
+            runtime,
+            TreeChildrenRequest {
+                registration: TreeProviderRegistrationId::new(911),
+                window: "1".into(),
+                view: knot_protocol::ViewId::new(1),
+                parent_id: Some(parent.into()),
+                generation: 1,
+            },
+        )
+        .unwrap()
+        .wait()
+        .unwrap()
+        .result
+    };
+    let line = |from, to| TreeGraphLine {
+        from,
+        to,
+        color: "graph.color1".into(),
+    };
+    let dot = TreeGraphDot {
+        lane: 1,
+        color: "graph.color0".into(),
+    };
+    let good = children("good").unwrap().remove(0);
+    assert_eq!(
+        good.graph,
+        Some(TreeGraph {
+            dot: dot.clone(),
+            above: vec![line(0, 0), line(1, 1)],
+            below: vec![line(1, 0)],
+        })
+    );
+    assert_eq!(good.cells, ["Ada", "today"]);
+    let bare = children("bare").unwrap().remove(0);
+    assert_eq!(
+        bare.graph,
+        Some(TreeGraph {
+            dot,
+            above: Vec::new(),
+            below: Vec::new(),
+        })
+    );
+    assert!(bare.cells.is_empty());
+    for invalid in [
+        "negative", "fraction", "huge", "text", "dotless", "cells", "cell",
+    ] {
+        assert!(children(invalid).is_err(), "{invalid}");
+    }
     pool.shutdown();
 }
 
@@ -3162,7 +3254,7 @@ fn install_semantic_providers(
                         collapsibleState: parentId === null ? "expanded" : "none",
                       }];
                     },
-                  }, density: "comfortable" },
+                  }, density: "comfortable", columns: [{ width: 120 }, { width: 80.5 }] },
                 });
                 globalThis.completionProvider = await knot.completionContract.serve(
                   {
@@ -3197,6 +3289,7 @@ fn install_semantic_providers(
             embedded: false,
             empty_center: false,
             density: crate::app::tree_view::TreeDensity::Comfortable,
+            columns: vec![120., 80.5],
             resource_menu: true,
         })
     );

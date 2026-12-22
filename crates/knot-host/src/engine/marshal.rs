@@ -1183,20 +1183,91 @@ pub(super) fn provider_items_from_v8<'s, T>(
     Ok(items)
 }
 
-fn pill_property<'s>(
+/// Property `name` as a list, each value converted; empty when it is absent.
+fn list_property<'s, T>(
     scope: &mut v8::PinScope<'s, '_>,
     object: v8::Local<'s, v8::Object>,
-) -> Result<Option<knot_protocol::PickerBadge>, BoundaryError> {
-    let value = property(scope, object, "pill", "invalid tree item pill")?;
+    name: &str,
+    mut convert: impl FnMut(
+        &mut v8::PinScope<'s, '_>,
+        v8::Local<'s, v8::Value>,
+    ) -> Result<T, BoundaryError>,
+) -> Result<Vec<T>, BoundaryError> {
+    let value = property(scope, object, name, "invalid list property")?;
+    if value.is_null_or_undefined() {
+        return Ok(Vec::new());
+    }
+    let array = v8::Local::<v8::Array>::try_from(value)
+        .map_err(|_| BoundaryError::Type("property must be an array"))?;
+    let mut values = Vec::with_capacity(array.length() as usize);
+    for index in 0..array.length() {
+        let value = array.get_index(scope, index).ok_or("invalid list item")?;
+        values.push(convert(scope, value)?);
+    }
+    Ok(values)
+}
+
+fn pill_from_v8<'s>(
+    scope: &mut v8::PinScope<'s, '_>,
+    value: v8::Local<'s, v8::Value>,
+) -> Result<knot_protocol::PickerBadge, BoundaryError> {
+    let pill = v8::Local::<v8::Object>::try_from(value)
+        .map_err(|_| BoundaryError::Type("tree item pill must be an object"))?;
+    Ok(knot_protocol::PickerBadge {
+        text: string_property(scope, pill, "text")?,
+        color: string_property(scope, pill, "color")?,
+    })
+}
+
+fn graph_property<'s>(
+    scope: &mut v8::PinScope<'s, '_>,
+    object: v8::Local<'s, v8::Object>,
+) -> Result<Option<knot_protocol::TreeGraph>, BoundaryError> {
+    let value = property(scope, object, "graph", "invalid tree item graph")?;
     if value.is_null_or_undefined() {
         return Ok(None);
     }
-    let pill = v8::Local::<v8::Object>::try_from(value)
-        .map_err(|_| BoundaryError::Type("tree item pill must be an object"))?;
-    Ok(Some(knot_protocol::PickerBadge {
-        text: string_property(scope, pill, "text")?,
-        color: string_property(scope, pill, "color")?,
+    let graph = v8::Local::<v8::Object>::try_from(value)
+        .map_err(|_| BoundaryError::Type("tree item graph must be an object"))?;
+    let dot = property(scope, graph, "dot", "invalid tree graph dot")?;
+    let dot = v8::Local::<v8::Object>::try_from(dot)
+        .map_err(|_| BoundaryError::Type("tree graph dot must be an object"))?;
+    Ok(Some(knot_protocol::TreeGraph {
+        dot: knot_protocol::TreeGraphDot {
+            lane: lane_property(scope, dot, "lane")?,
+            color: string_property(scope, dot, "color")?,
+        },
+        above: list_property(scope, graph, "above", graph_line_from_v8)?,
+        below: list_property(scope, graph, "below", graph_line_from_v8)?,
     }))
+}
+
+fn graph_line_from_v8<'s>(
+    scope: &mut v8::PinScope<'s, '_>,
+    value: v8::Local<'s, v8::Value>,
+) -> Result<knot_protocol::TreeGraphLine, BoundaryError> {
+    let line = v8::Local::<v8::Object>::try_from(value)
+        .map_err(|_| BoundaryError::Type("tree graph line must be an object"))?;
+    Ok(knot_protocol::TreeGraphLine {
+        from: lane_property(scope, line, "from")?,
+        to: lane_property(scope, line, "to")?,
+        color: string_property(scope, line, "color")?,
+    })
+}
+
+fn lane_property<'s>(
+    scope: &mut v8::PinScope<'s, '_>,
+    object: v8::Local<'s, v8::Object>,
+    name: &str,
+) -> Result<u16, BoundaryError> {
+    let value = property(scope, object, name, "invalid tree graph lane")?;
+    value
+        .number_value(scope)
+        .filter(|lane| lane.fract() == 0. && (0. ..=f64::from(u16::MAX)).contains(lane))
+        .map(|lane| lane as u16)
+        .ok_or(BoundaryError::Type(
+            "a tree graph lane must be an integer from 0 to 65535",
+        ))
 }
 
 fn tree_resource_property<'s>(
@@ -1281,7 +1352,11 @@ pub(super) fn tree_item_from_v8<'s>(
         keys: optional_text_property(scope, object, "keys")?,
         icon_color: optional_text_property(scope, object, "iconColor")?,
         badge: optional_text_property(scope, object, "badge")?,
-        pill: pill_property(scope, object)?,
+        pills: list_property(scope, object, "pills", pill_from_v8)?,
+        graph: graph_property(scope, object)?,
+        cells: list_property(scope, object, "cells", |scope, cell| {
+            required_string(scope, cell, "tree item cell must be text")
+        })?,
         actions: tree_actions_from_v8(scope, object, "actions")?,
         draggable: optional_flag_property(scope, object, "draggable")?,
         drop_target: optional_flag_property(scope, object, "dropTarget")?,

@@ -140,15 +140,27 @@ pub(crate) mod pill {
     use gpui::FontWeight;
 
     pub(crate) const HEIGHT: f32 = size::PILL_HEIGHT;
-    /// The width of a row's badge, which also marks the slot rows without
-    /// one keep empty.
+    /// The width of a picker row's badge, which also marks the slot rows
+    /// without one keep empty, and the least width of a tree row's pill.
     pub(crate) const WIDTH: f32 = 28.;
+    /// The widest a tree row's pill grows before it cuts its text off.
+    pub(crate) const MAX_WIDTH: f32 = 180.;
+    pub(crate) const PADDING_X: f32 = space::XS;
     pub(crate) const TEXT_SIZE: f32 = text::MICRO;
     pub(crate) const WEIGHT: FontWeight = weight::EMPHASIS;
     /// The space after a pill that leads its row.
     pub(crate) const LEADING_GAP: f32 = space::XS;
     /// The space around a pill that follows a row's label.
     pub(crate) const MARGIN: f32 = space::SM;
+}
+
+/// The graph down a tree's rows.
+pub(crate) mod graph {
+    pub(crate) const LANE_WIDTH: f32 = 12.;
+    pub(crate) const LINE_WIDTH: f32 = 2.;
+    pub(crate) const DOT_SIZE: f32 = 8.;
+    /// How many lanes show; the rest are cut off.
+    pub(crate) const MAX_LANES: usize = 16;
 }
 
 /// A text button in the accent color, such as a row's or a notice's
@@ -414,6 +426,11 @@ pub(crate) mod list {
     pub(crate) const TEXT_SIZE: f32 = 13.;
     /// The text size of a tree row's muted description beside its label.
     pub(crate) const DESCRIPTION_TEXT_SIZE: f32 = 12.;
+    /// The width a row with cells keeps for the rest of its content before
+    /// its cells start to shrink.
+    pub(crate) const CELLS_CONTENT_WIDTH: f32 = 240.;
+    /// The space before each cell of a tree row.
+    pub(crate) const CELL_GAP: f32 = super::space::MD;
     /// The least height of a tree row with detail text.
     pub(crate) const TWO_LINE_ROW_HEIGHT: f32 = 44.;
     /// The line a tree row's label, icon, and trailing parts share when the

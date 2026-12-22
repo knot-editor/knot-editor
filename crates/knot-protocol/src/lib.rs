@@ -679,10 +679,18 @@ pub struct TreeItem {
     /// The theme color key of the row's badge.
     #[serde(default)]
     pub badge: Option<String>,
-    /// Text in a tinted pill: in the icon's slot for a row without an icon,
+    /// Texts in tinted pills: in the icon's slot for a row without an icon,
     /// after the status text for one with an icon.
     #[serde(default)]
-    pub pill: Option<PickerBadge>,
+    pub pills: Vec<PickerBadge>,
+    /// The row's part of a graph drawn before its content, such as a commit
+    /// graph.
+    #[serde(default)]
+    pub graph: Option<TreeGraph>,
+    /// Muted texts at the row's end, one per column the view declares from
+    /// the first.
+    #[serde(default)]
+    pub cells: Vec<String>,
     #[serde(default)]
     pub actions: Vec<TreeAction>,
     /// The row can be dragged onto a `drop_target` row of its tree.
@@ -699,6 +707,38 @@ pub struct TreeItem {
     /// What the resource's decoration colors.
     #[serde(default)]
     pub decoration_color: TreeDecorationColor,
+}
+
+/// One row's part of a graph that runs down the rows: its dot, and the lines
+/// through the upper and the lower half of the row.
+#[derive(Clone, Debug, PartialEq, serde::Deserialize, serde::Serialize)]
+pub struct TreeGraph {
+    pub dot: TreeGraphDot,
+    /// Lines from the row's top edge to its middle.
+    #[serde(default)]
+    pub above: Vec<TreeGraphLine>,
+    /// Lines from the row's middle to its bottom edge.
+    #[serde(default)]
+    pub below: Vec<TreeGraphLine>,
+}
+
+/// A graph's dot at the middle of a row.
+#[derive(Clone, Debug, PartialEq, serde::Deserialize, serde::Serialize)]
+pub struct TreeGraphDot {
+    /// Lanes count from 0 at the left.
+    pub lane: u16,
+    /// A theme color key.
+    pub color: String,
+}
+
+/// A graph's line through half a row, from the lane at its upper end to the
+/// lane at its lower end.
+#[derive(Clone, Debug, PartialEq, serde::Deserialize, serde::Serialize)]
+pub struct TreeGraphLine {
+    pub from: u16,
+    pub to: u16,
+    /// A theme color key.
+    pub color: String,
 }
 
 fn selectable() -> bool {
@@ -750,8 +790,8 @@ pub struct PickerSection {
     pub label: Option<String>,
 }
 
-/// Text in a pill tinted with a theme color: a picker row's badge or a tree
-/// row's pill.
+/// Text in a pill tinted with a theme color: a picker row's badge or one of a
+/// tree row's pills.
 #[derive(Clone, Debug, PartialEq, serde::Deserialize, serde::Serialize)]
 pub struct PickerBadge {
     pub text: String,

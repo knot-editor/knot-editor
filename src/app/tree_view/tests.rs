@@ -74,7 +74,9 @@ fn item(id: &str, label: &str, kind: TreeItemKind, actions: Vec<TreeAction>) -> 
         draggable: false,
         drop_target: false,
         resource: None,
-        pill: None,
+        pills: Vec::new(),
+        graph: None,
+        cells: Vec::new(),
         decoration_color: Default::default(),
         group_style: Default::default(),
     }
@@ -188,7 +190,9 @@ fn stale_and_disposed_tree_responses_are_ignored(cx: &mut TestAppContext) {
                     draggable: false,
                     drop_target: false,
                     resource: None,
-                    pill: None,
+                    pills: Vec::new(),
+                    graph: None,
+                    cells: Vec::new(),
                     decoration_color: Default::default(),
                     group_style: Default::default(),
                 }]),
@@ -2251,33 +2255,161 @@ fn menu_actions_group_alphabetically_then_by_order_with_ungrouped_last() {
     );
 }
 
-#[gpui::test]
-fn a_pill_takes_the_icon_slot_or_follows_the_status_text(cx: &mut TestAppContext) {
-    let fixture = EditFixture::new(cx);
-    let pill = |text: &str| {
-        Some(knot_protocol::PickerBadge {
-            text: text.into(),
+fn pills(texts: &[&str]) -> Vec<knot_protocol::PickerBadge> {
+    texts
+        .iter()
+        .map(|text| knot_protocol::PickerBadge {
+            text: (*text).into(),
             color: "project.color1".into(),
         })
-    };
+        .collect()
+}
+
+#[gpui::test]
+fn pills_take_the_icon_slot_or_follow_the_status_text(cx: &mut TestAppContext) {
+    let fixture = EditFixture::new(cx);
     let mut bare = plain("bare");
     bare.description = Some("note".into());
-    bare.pill = pill("AB");
+    bare.pills = pills(&["AB", "origin/main"]);
     let mut iconic = plain("iconic");
     iconic.icon = Some("folder".into());
     iconic.status_text = Some("3".into());
     iconic.badge = Some("warning".into());
-    iconic.pill = pill("CD");
+    iconic.pills = pills(&["CD"]);
     fixture.load(cx, vec![bare, iconic]);
     let bounds = |cx: &mut TestAppContext, selector: &str| {
         fixture.bounds(cx, selector.into()).expect(selector)
     };
-    let label_pill = bounds(cx, "extension-tree-pill-0");
+    let initials = bounds(cx, "extension-tree-pill-0-0");
+    let long = bounds(cx, "extension-tree-pill-0-1");
     let description = bounds(cx, "extension-tree-description-0");
-    assert!(label_pill.right() <= description.left());
+    // Initials keep one width, and a longer text gets the room it needs.
+    assert_eq!(
+        f32::from(initials.size.width),
+        crate::app::design_system::pill::WIDTH
+    );
+    assert!(long.size.width > initials.size.width);
+    assert!(initials.right() < long.left() && long.right() <= description.left());
     // Beside an icon the pill comes after the label, ahead of the dot.
-    let trailing_pill = bounds(cx, "extension-tree-pill-1");
+    let trailing = bounds(cx, "extension-tree-pill-1-0");
     let dot = bounds(cx, "extension-tree-badge-1");
-    assert!(trailing_pill.right() <= dot.left());
-    assert!(trailing_pill.left() > label_pill.right());
+    assert!(trailing.right() <= dot.left());
+    assert!(trailing.left() > initials.right());
+}
+
+fn graph(lane: u16, above: &[(u16, u16)], below: &[(u16, u16)]) -> knot_protocol::TreeGraph {
+    let lines = |lines: &[(u16, u16)]| {
+        lines
+            .iter()
+            .map(|&(from, to)| knot_protocol::TreeGraphLine {
+                from,
+                to,
+                color: "graph.color0".into(),
+            })
+            .collect()
+    };
+    knot_protocol::TreeGraph {
+        dot: knot_protocol::TreeGraphDot {
+            lane,
+            color: "graph.color0".into(),
+        },
+        above: lines(above),
+        below: lines(below),
+    }
+}
+
+#[gpui::test]
+fn cells_line_up_at_every_width_and_shrink_before_the_rest(cx: &mut TestAppContext) {
+    use crate::app::design_system::list;
+    use gpui::{px, size};
+
+    let fixture = EditFixture::new(cx);
+    let cells = || vec!["Ada Lovelace".to_owned(), "yesterday".to_owned()];
+    let mut short = plain("short");
+    short.cells = cells();
+    // Neither long content, a graph, pills, nor a nested or missing cell
+    // moves the columns.
+    let mut long = plain("long");
+    long.label = "a long subject ".repeat(20);
+    long.graph = Some(graph(1, &[(0, 0), (1, 1)], &[(1, 0)]));
+    long.pills = pills(&["main", "origin/main"]);
+    long.badge = Some("warning".into());
+    long.cells = cells();
+    let mut partial = plain("partial");
+    partial.cells = vec!["Ada Lovelace".into()];
+    fixture
+        .window
+        .update(cx, |tree, _, cx| tree.set_columns(vec![120., 80.], cx))
+        .unwrap();
+    fixture.load(cx, vec![short, long, partial, plain("none")]);
+    fixture
+        .window
+        .update(cx, |tree, _, cx| assert!(tree.select_item("long", cx)))
+        .unwrap();
+
+    let mut widths = Vec::new();
+    for window_width in [800., 360., 200.] {
+        gpui::VisualTestContext::from_window(fixture.window.into(), cx)
+            .simulate_resize(size(px(window_width), px(300.)));
+        draw(cx, fixture.window);
+        let cell = |cx: &mut TestAppContext, row: usize, column: usize| {
+            fixture
+                .bounds(cx, format!("extension-tree-cell-{row}-{column}"))
+                .unwrap()
+        };
+        for column in 0..2 {
+            let first = cell(cx, 0, column);
+            for row in 1..3 {
+                let other = cell(cx, row, column);
+                assert_eq!(
+                    (first.left(), first.right()),
+                    (other.left(), other.right()),
+                    "row {row} column {column} at {window_width}"
+                );
+            }
+        }
+        let row = fixture.bounds(cx, "extension-tree-row-0".into()).unwrap();
+        let (first, last) = (cell(cx, 0, 0), cell(cx, 0, 1));
+        assert!(last.right() <= row.right());
+        widths.push((
+            f32::from(first.size.width),
+            f32::from(last.size.width),
+            f32::from(first.left() - row.left()),
+        ));
+    }
+    assert_eq!((widths[0].0, widths[0].1), (120., 80.));
+    // The columns shrink while the rest of the row keeps its room.
+    assert!(widths[1].0 < 120. && widths[1].1 < 80.);
+    assert!(widths[1].2 >= list::CELLS_CONTENT_WIDTH - 1.);
+    assert!(widths[2].0 < widths[1].0);
+    assert!(
+        fixture
+            .bounds(cx, "extension-tree-cell-3-0".into())
+            .is_none()
+    );
+}
+
+#[gpui::test]
+fn a_graph_takes_room_before_the_row_and_joins_its_neighbours(cx: &mut TestAppContext) {
+    use crate::app::design_system::graph::LANE_WIDTH;
+
+    let fixture = EditFixture::new(cx);
+    let mut rows = Vec::new();
+    for (id, lane) in [("one", 0), ("two", 1), ("three", 40)] {
+        let mut row = plain(id);
+        row.pills = pills(&["AB"]);
+        row.graph = Some(graph(lane, &[(0, 0)], &[(0, 0)]));
+        rows.push(row);
+    }
+    fixture.load(cx, rows);
+    let bounds = |cx: &mut TestAppContext, selector: String| fixture.bounds(cx, selector).unwrap();
+    let graphs = [0, 1, 2].map(|row| bounds(cx, format!("extension-tree-graph-{row}")));
+    assert_eq!(f32::from(graphs[0].size.width), LANE_WIDTH);
+    assert_eq!(f32::from(graphs[1].size.width), 2. * LANE_WIDTH);
+    for (row, graph) in graphs.iter().enumerate() {
+        assert_eq!(graph.left(), graphs[0].left());
+        assert!(graph.right() <= bounds(cx, format!("extension-tree-pill-{row}-0")).left());
+    }
+    assert_eq!(graphs[0].bottom(), graphs[1].top());
+    assert_eq!(graphs[1].bottom(), graphs[2].top());
 }

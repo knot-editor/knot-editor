@@ -35,11 +35,11 @@ test("the roots are expanded groups, and a group's rows run their command", () =
   assert.deepEqual(treeItems([commands], "missing"), []);
 });
 
-test("a row's pill becomes the item's pill", () => {
-  const pill = { text: "KN", color: "#123456" };
-  const [item] = treeItems([{ id: "p", title: "P", rows: [{ label: "x", description: null, key: null, pill, command: "c" }] }], "p");
-  assert.deepEqual(item!.pill, pill);
-  assert.equal(treeItems([commands], "commands")[0]!.pill, null);
+test("a row's pills become the item's pills", () => {
+  const pills = [{ text: "KN", color: "#123456" }];
+  const [item] = treeItems([{ id: "p", title: "P", rows: [{ label: "x", description: null, key: null, pills, command: "c" }] }], "p");
+  assert.deepEqual(item!.pills, pills);
+  assert.deepEqual(treeItems([commands], "commands")[0]!.pills, []);
 });
 
 test("the project row names the first root's folder with its path, under its own group", () => {

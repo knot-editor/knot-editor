@@ -19,7 +19,7 @@ beforeEach(async () => {
   await start();
 });
 
-async function provide(id: string, title: string, rows: () => { label: string; detail?: string | null; icon?: { file: string }; pill?: { text: string; color: string }; command: string }[]) {
+async function provide(id: string, title: string, rows: () => { label: string; detail?: string | null; icon?: { file: string }; pills?: { text: string; color: string }[]; command: string }[]) {
   await sectionContract(id).serve({
     rows: ({ roots, limit }) => {
       asked.push(roots);
@@ -51,10 +51,10 @@ test("a row's icon reaches the tree item", async () => {
   assert.deepEqual(row!.icon, { file: "a.ts" });
 });
 
-test("a row's pill reaches the tree item", async () => {
-  await provide("recent", "Recent Projects", () => [{ label: "Knot", pill: { text: "KN", color: "#123456" }, command: "open" }]);
+test("a row's pills reach the tree item", async () => {
+  await provide("recent", "Recent Projects", () => [{ label: "Knot", pills: [{ text: "KN", color: "#123456" }], command: "open" }]);
   const [row] = await host.treeItems(TREE_ID, window, (await host.treeItems(TREE_ID, window))[2]!.id);
-  assert.deepEqual(row!.pill, { text: "KN", color: "#123456" });
+  assert.deepEqual(row!.pills, [{ text: "KN", color: "#123456" }]);
 });
 
 test("welcome.sections orders providers' sections and an empty one is left out", async () => {

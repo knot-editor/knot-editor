@@ -40,7 +40,9 @@ fn row(id: &str, resource: Option<&str>) -> TreeItem {
             uri: uri.to_owned(),
             kind: knot_protocol::TreeResourceKind::File,
         }),
-        pill: None,
+        pills: Vec::new(),
+        graph: None,
+        cells: Vec::new(),
         decoration_color: Default::default(),
         group_style: Default::default(),
     }

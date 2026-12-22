@@ -385,7 +385,7 @@ row, opening by its initial state only when it first appears so a refresh keeps
 the user's choice. A grouped list is one provider tree rather than a second
 model.
 Items expose optional right-aligned status text, a badge dot in a named
-color key, a pill of tinted text (in the icon's slot without an icon, after
+color key, pills of tinted text (in the icon's slot without an icon, after
 the status text with one), a key binding drawn as one chip per key, and an
 [icon](#icons) with an optional color key. A label may come as pieces, each
 with a color key, weight, slant, underline, and strikethrough, which a
@@ -395,7 +395,12 @@ section titles over rows at their depth, or with `groupStyle: "bold"` as bold
 sentence-case titles over indented rows, whose status text is a count pill that
 hides while the group's actions show. A row's description follows its label,
 a size smaller, and gives up its width first. A tree's density picks standard rows, or taller
-comfortable rows for a short pick list. Each row's state resolves to theme keys and sizes in one table
+comfortable rows for a short pick list. A row's `cells` sit in the
+columns its view declares. Their width depends on the row's alone, never on its
+other content, so they stay aligned, and they shrink before the rest of the row
+does. A row's `graph` holds its dot and the lines of its upper and lower half,
+painted over the row's full height so that they join from row to row
+(`tree_view/graph.rs`). Each row's state resolves to theme keys and sizes in one table
 (`tree_view/style.rs`), and a `fit` layout member sums those sizes.
 Actions are labeled commands; an action with an `icon` renders as an icon
 button that shows its label as a tooltip.

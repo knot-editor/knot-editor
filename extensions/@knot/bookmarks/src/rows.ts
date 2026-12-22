@@ -56,7 +56,7 @@ function fileRow(category: Category, uri: string, badges: Badges): TreeItem {
     label: name,
     tooltip: uri,
     icon: { file: name },
-    ...(pill === undefined ? {} : { pill }),
+    ...(pill === undefined ? {} : { pills: [pill] }),
     collapsibleState: "expanded",
   };
 }
