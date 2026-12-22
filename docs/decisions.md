@@ -315,7 +315,8 @@ touches.
 - [Workspace text search](decisions/documents-and-persistence.md#workspace-text-search):
   a native scanner on ripgrep's library crates over the shared walk and
   policy, not the `rg` binary; files read through `visit_files`, not one
-  provider read each.
+  provider read each; results in path order, read as an async iterable, not
+  through a listener.
 - [Workspace file index](decisions/documents-and-persistence.md#workspace-file-index):
   a native tree per root shared by root URI; queries wait for the first scan;
   bounded native search with tiered ranking instead of a full file list; no

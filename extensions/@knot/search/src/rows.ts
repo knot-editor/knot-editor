@@ -2,6 +2,7 @@
 // by its path, and a row per matching line with its line number as the hint
 // and the matches highlighted. A row's ID names the match it opens.
 import type { PickerAnswer, PickerRow, PickerSection, TextSearchFile, TextSearchResult } from "knot";
+import { SEARCHING } from "./options.js";
 
 /** The most UTF-16 units of a line a row shows. */
 export const MAX_LABEL = 200;
@@ -80,9 +81,10 @@ export function labelFor(text: string, ranges: readonly (readonly [number, numbe
 /**
  * The picker answer for a search's results. With several roots a file's
  * header starts with its root's name. The footer names `key`, which opens the
- * results in a tab, and how many lines are listed.
+ * results in a tab, and how many lines are listed, and says when the search is
+ * still `searching`.
  */
-export function answerFor(result: TextSearchResult, severalRoots: boolean, key: string): PickerAnswer {
+export function answerFor(result: TextSearchResult, severalRoots: boolean, key: string, searching = false): PickerAnswer {
   const rows: PickerRow[] = [];
   const sections: PickerSection[] = [];
   const names = headings(result, severalRoots);
@@ -102,7 +104,8 @@ export function answerFor(result: TextSearchResult, severalRoots: boolean, key: 
     }
   }
   const lines = `${rows.length} matching ${rows.length === 1 ? "line" : "lines"}`;
-  return { rows, sections, footer: `${key} Open results in a tab · ${result.more ? `first ${lines}` : lines}` };
+  const count = searching ? `${SEARCHING} ${lines}` : result.more ? `first ${lines}` : lines;
+  return { rows, sections, footer: `${key} Open results in a tab · ${count}` };
 }
 
 /** An answer of one disabled row saying why nothing is listed. */

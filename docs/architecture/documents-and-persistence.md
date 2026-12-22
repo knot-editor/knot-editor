@@ -238,6 +238,12 @@ lifecycle ended, or a new search of the same extension named the same `group`.
 Its provider visit is dropped and its cancellation flag set, which the visitor
 checks after each file, and a read still waiting rejects with `Cancelled`.
 
+The Find in Files popup and the results tab of `@knot/search` both show each
+batch as it arrives. A tab opened from the popup starts with the lines listed
+there and searches again unless that search had ended below its limit. While a
+tab repeats the search it shows, it keeps the old lines until the new search has
+found more, or ends.
+
 ## Workspaces and resource trees
 
 Each window retains one `WorkspaceState`, including while empty. It owns ordered

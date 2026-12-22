@@ -1,11 +1,12 @@
 // Find in Files: a picker whose query searches the text of the window's
 // roots, with a section per file and a row per matching line. Toggles beside
 // the field set case, whole words, and regular expressions, and stay set for
-// the next search. Enter opens the file with the match selected; Cmd+Enter
-// opens the search in a results tab, which starts with the lines listed.
-import { workbench, workspaces } from "knot";
-import type { CommandContext, PickerToggle, TextSearchResult } from "knot";
-import { CASE, openInTabKey, REGEX, sameToggles, searchAll, searchFailure, searchOptions, shortcut, WORD } from "./options.js";
+// the next search. Rows fill in as the search finds them. Enter opens the file
+// with the match selected; Cmd+Enter opens the search in a results tab, which
+// starts with the lines listed and searches on when there may be more.
+import { files, workbench, workspaces } from "knot";
+import type { CommandContext, PickerAnswer, PickerToggle, TextSearchFile, TextSearchResult } from "knot";
+import { CASE, openInTabKey, REGEX, sameToggles, searchFailure, searchOptions, shortcut, WORD } from "./options.js";
 import { openLocated, openResults } from "./resultsTab.js";
 import { answerFor, messageAnswer, parseRowId } from "./rows.js";
 
@@ -18,7 +19,8 @@ const POPUP_GROUP = "popup";
 /** The toggles on in the last search. */
 let toggled: readonly string[] = [];
 
-/** The results the popup lists, with the search that found them. */
+/** The results the popup lists, with the search that found them. Their `more`
+ * is also true while that search runs. */
 let listed: { query: string; toggled: readonly string[]; result: TextSearchResult } | null = null;
 
 export function resetToggles() {
@@ -46,6 +48,39 @@ async function openMatch(id: string) {
   await openLocated(match, (lines) => ({ line: Math.min(match.line, lines.length - 1), start: match.start, end: match.end }));
 }
 
+/** Searches `roots`, answering with all the lines found so far as each batch
+ * arrives, and once more when the search ends. */
+async function* answers(
+  roots: readonly string[],
+  query: string,
+  on: readonly string[],
+  key: string,
+): AsyncGenerator<PickerAnswer> {
+  toggled = on;
+  listed = null;
+  if (roots.length === 0) return yield messageAnswer("Open a folder to search its files");
+  if (query === "") return yield { rows: [], footer: `${key} Open a search tab` };
+  const found: TextSearchFile[] = [];
+  let more = false;
+  const list = (result: TextSearchResult, searching: boolean) => {
+    listed = { query, toggled: on, result };
+    return answerFor(result, roots.length > 1, key, searching);
+  };
+  try {
+    const batches = files.searchText(roots, query, { ...searchOptions(on), limit: POPUP_LIMIT, group: POPUP_GROUP });
+    for await (const batch of batches) {
+      found.push(...batch.files);
+      more = batch.more;
+      if (found.length > 0) yield list({ files: [...found], more: true }, true);
+    }
+  } catch (error) {
+    const message = searchFailure(error);
+    if (message === null) throw error;
+    return yield messageAnswer(message);
+  }
+  yield found.length === 0 ? messageAnswer("No matches") : list({ files: found, more }, false);
+}
+
 export async function findInFiles({ target }: CommandContext) {
   const workspace = await workspaces.get(target.windowTarget);
   const roots = (workspace?.roots ?? []).map((root) => root.uri);
@@ -55,22 +90,7 @@ export async function findInFiles({ target }: CommandContext) {
     restoreQuery: true,
     toggles: toggles(),
     acceptsQuery: true,
-    onQuery: async (query, _tab, on) => {
-      toggled = on;
-      listed = null;
-      if (roots.length === 0) return messageAnswer("Open a folder to search its files");
-      if (query === "") return { rows: [], footer: `${key} Open a search tab` };
-      try {
-        const found = await searchAll(roots, query, { ...searchOptions(on), limit: POPUP_LIMIT, group: POPUP_GROUP });
-        listed = { query, toggled: on, result: found };
-        if (found.files.length === 0) return messageAnswer("No matches");
-        return answerFor(found, roots.length > 1, key);
-      } catch (error) {
-        const message = searchFailure(error);
-        if (message === null) throw error;
-        return messageAnswer(message);
-      }
-    },
+    onQuery: (query, _tab, on) => answers(roots, query, on, key),
   });
   if (result.kind === "selected") await openMatch(result.id);
   if (result.kind === "query") {

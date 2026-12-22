@@ -4,7 +4,8 @@ import type { ExtensionBuffer } from "knot";
 import * as host from "knot/testing";
 import { FIND_IN_FILES_COMMAND, start } from "../src/extension.js";
 import { POPUP_LIMIT } from "../src/findInFiles.js";
-import { NEXT_RESULT, PREVIOUS_RESULT, REFRESH_RESULTS, RESULTS_BAR, SEARCHING } from "../src/resultsTab.js";
+import { SEARCHING } from "../src/options.js";
+import { NEXT_RESULT, PREVIOUS_RESULT, REFRESH_RESULTS, RESULTS_BAR } from "../src/resultsTab.js";
 import type { ResultMatch } from "../src/results.js";
 import { rowId } from "../src/rows.js";
 
@@ -44,9 +45,9 @@ test("the popup's footer offers the tab and counts the lines it lists", async ()
   host.query("main");
   host.answer("showPicker", { kind: "dismissed" });
   await host.run(FIND_IN_FILES_COMMAND);
-  const [empty, matched] = host.pickerFooters();
-  assert.match(empty ?? "", /Open a search tab$/);
-  assert.match(matched ?? "", /Open results in a tab · 4 matching lines$/);
+  const footers = host.pickerFooters();
+  assert.match(footers[0] ?? "", /Open a search tab$/);
+  assert.match(footers.at(-1) ?? "", /Open results in a tab · 4 matching lines$/);
 });
 
 test("Cmd+Enter opens a tab listing the results, the caret on the highlighted match", async () => {
@@ -178,6 +179,28 @@ test("the highlighted match is selected once its batch arrives, unless the caret
     await opening;
     assert.equal(host.editorView().caret, moved ? 2 : second);
   }
+});
+
+test("a tab opened while the popup searches starts with the lines listed and searches on", async () => {
+  seedHits();
+  host.query("hit");
+  const popup = host.holdTextSearch("popup");
+  const opening = openTab("hit", rowId({ uri: `${ROOT}/a`, document: null, line: 0, start: 0, end: 3 }));
+  await popup.reached;
+  popup.releaseBatch();
+  await settle();
+  const held = host.holdTextSearch("results:");
+  host.settlePicker();
+  await held.reached;
+  const buffer = openBuffer();
+  assert.equal(await text(buffer), HITS[0]);
+  assert.equal(message(), SEARCHING);
+  held.release();
+  await opening;
+  popup.release();
+  assert.equal(await text(buffer), HITS[2]);
+  assert.equal(message(), "3 matches in 3 files");
+  assert.deepEqual(host.textSearchGroups().map((group) => group?.split(":")[0]), ["popup", "results"]);
 });
 
 test("a changed search keeps the old results until its first batch", async () => {

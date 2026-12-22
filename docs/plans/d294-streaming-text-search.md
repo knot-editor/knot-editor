@@ -59,8 +59,7 @@ and its [measurements](../decisions/documents-and-persistence.md#workspace-text-
 ### 2. ✅ `files.searchText` as an async iterable
 
 `readItems` in `crates/knot-host/src/js/bootstrap.ts` wraps start, next, and
-close operations as an async iterable; `searchAll` in `@knot/search` collects
-the batches for the popup until checkpoint 5 streams them. In package tests,
+close operations as an async iterable. In package tests,
 `releaseBatch` of a `holdTextSearch` yields one file per batch, then the end.
 See [workspace text search](../architecture/documents-and-persistence.md#workspace-text-search).
 
@@ -75,11 +74,11 @@ it found. Closing the tab stops its search at the next batch or its end.
 
 `showPicker` in `crates/knot-host/src/js/bootstrap.ts` keeps the iterator and
 `follow_picker` asks for each next answer. In package tests, the test host
-reads an iterable to its end before the next query or the scripted answer, so
-settling midway needs support there. See
+reads an iterable to its end before the next query or the scripted answer,
+unless `settlePicker` settles it midway. See
 [extension transient interactions](../architecture/semantic-ui.md#extension-transient-interactions).
 
-### 5. The popup fills as it searches
+### 5. 🚧 The popup fills as it searches
 
 Deliverables:
 - Find in Files yields an answer per batch, with "Searching…" in the footer

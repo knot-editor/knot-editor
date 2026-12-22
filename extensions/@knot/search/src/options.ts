@@ -1,7 +1,6 @@
-// What a search's toggles and keys are called, shared by the popup and the
+// What a search's toggles, keys, and messages are called, shared by the popup and the
 // results tab.
-import { files, platform } from "knot";
-import type { TextSearchFile, TextSearchResult } from "knot";
+import { platform } from "knot";
 
 export const CASE = "case";
 export const WORD = "word";
@@ -17,16 +16,8 @@ export function sameToggles(a: readonly string[], b: readonly string[]) {
   return a.length === b.length && a.every((id) => b.includes(id));
 }
 
-/** All the results of a `files.searchText`, once it ends. */
-export async function searchAll(...search: Parameters<typeof files.searchText>): Promise<TextSearchResult> {
-  const found: TextSearchFile[] = [];
-  let more = false;
-  for await (const batch of files.searchText(...search)) {
-    found.push(...batch.files);
-    more = batch.more;
-  }
-  return { files: found, more };
-}
+/** What the popup and the tab's bar say while a search runs. */
+export const SEARCHING = "Searching…";
 
 /** A toggle's key as its tooltip shows it. */
 export function shortcut(letter: string): string {

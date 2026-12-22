@@ -19,7 +19,7 @@ import type {
   ViewNodeInfo,
   WindowTarget,
 } from "knot";
-import { CASE, REGEX, sameToggles, searchFailure, searchOptions, shortcut, WORD } from "./options.js";
+import { CASE, REGEX, sameToggles, SEARCHING, searchFailure, searchOptions, shortcut, WORD } from "./options.js";
 import { globs, relocate, render, summary, utf8Length } from "./results.js";
 import type { RenderedResults, ResultMatch } from "./results.js";
 import type { Match, Source } from "./rows.js";
@@ -255,9 +255,6 @@ async function placeCaret(tab: Tab, index: number) {
   const at = match.range.startByteOffset;
   await tab.editor.setSelection({ anchor: at, caret: at }, { reveal: "center" });
 }
-
-/** What the bar says while a search runs. */
-export const SEARCHING = "Searching…";
 
 /** Opens a tab searching `roots` for `search`, with the caret on the line of
  * `highlighted` when it lists it, or with the bar's query field focused when

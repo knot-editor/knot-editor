@@ -28,12 +28,46 @@ test("each query lists the matching lines under a header per file", async () => 
   assert.deepEqual(host.pickerSections()[1]?.map((section) => section.label), ["README.md", "src/main.rs"]);
 });
 
+test("rows grow batch by batch, and the footer says when the search ends", async () => {
+  const held = host.holdTextSearch("popup");
+  host.query("main");
+  host.answer("showPicker", { kind: "dismissed" });
+  const running = host.run(FIND_IN_FILES_COMMAND);
+  await held.reached;
+  held.releaseBatch();
+  await new Promise(setImmediate);
+  // The answer to the empty query, then the first file's.
+  assert.deepEqual(host.pickerRows().map((rows) => rows.length), [0, 1]);
+  held.releaseBatch();
+  await new Promise(setImmediate);
+  held.release();
+  await running;
+  assert.deepEqual(host.pickerRows().map((rows) => rows.length), [0, 1, 3, 3]);
+  assert.deepEqual(host.pickerFooters().slice(1).map((footer) => footer?.split(" · ")[1]), [
+    "Searching… 1 matching line",
+    "Searching… 3 matching lines",
+    "3 matching lines",
+  ]);
+});
+
+test("a search without matches says so only at its end", async () => {
+  const held = host.holdTextSearch("popup");
+  host.query("nowhere");
+  host.answer("showPicker", { kind: "dismissed" });
+  const running = host.run(FIND_IN_FILES_COMMAND);
+  await held.reached;
+  assert.equal(host.pickerRows().length, 1);
+  held.release();
+  await running;
+  assert.deepEqual(host.pickerRows().slice(1).map((rows) => rows.map((row) => row.label)), [["No matches"]]);
+});
+
 test("the toggles set the search's options and stay set for the next search", async () => {
   host.query("main");
   host.flipToggle("case");
   host.answer("showPicker", { kind: "dismissed" });
   await host.run(FIND_IN_FILES_COMMAND);
-  assert.deepEqual(host.pickerRows()[2]?.map((row) => row.label), ["Run main.", "fn main() {"]);
+  assert.deepEqual(host.pickerRows().at(-1)?.map((row) => row.label), ["Run main.", "fn main() {"]);
 
   host.answer("showPicker", { kind: "dismissed" });
   await host.run(FIND_IN_FILES_COMMAND);
@@ -46,7 +80,7 @@ test("an invalid regular expression lists its message", async () => {
   host.flipToggle("regex");
   host.answer("showPicker", { kind: "dismissed" });
   await host.run(FIND_IN_FILES_COMMAND);
-  const [row] = host.pickerRows()[2] ?? [];
+  const [row] = host.pickerRows().at(-1) ?? [];
   assert.equal(row?.disabled, true);
   assert.match(row?.label ?? "", /regular expression/);
 });

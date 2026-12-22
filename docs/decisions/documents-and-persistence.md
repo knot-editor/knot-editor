@@ -182,6 +182,12 @@ lower, but could not start files in path order. Workspace roots are indexed, so
 few searches pay for it. Results agree with `rg --hidden -g '!.git'` except for symlinked files,
 which the walk includes. Cold numbers were not taken.
 
+Extensions read a search as an async iterable rather than through a listener:
+it is finite and has one reader, which may stop early by leaving its loop.
+Listeners stay the form for open-ended events. Leaving a loop takes effect only
+between batches, so the `group` option remains the way to cancel a search still
+waiting for its first match.
+
 Reference: [workspace text search](../architecture/documents-and-persistence.md#workspace-text-search).
 
 ## Workspace file index

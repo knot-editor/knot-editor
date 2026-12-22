@@ -189,6 +189,8 @@ function emptyState() {
     prompts: [] as Prompt[],
     pickerHighlights: [] as (string | null)[],
     pickerQueries: [] as ({ query: string } | { tab: string } | { toggle: string })[],
+    /** Settles the picker reading an async iterable. */
+    settlePicker: null as (() => void) | null,
     pickerRows: [] as (readonly Knot.PickerRow[])[],
     pickerSections: [] as (readonly Knot.PickerSection[] | null)[],
     pickerFooters: [] as (string | null)[],
@@ -1388,6 +1390,13 @@ export function selectTab(...ids: string[]) {
  * empty query, in order, interleaved with `query`; each asks again. */
 export function flipToggle(...ids: string[]) {
   state.pickerQueries.push(...ids.map((toggle) => ({ toggle })));
+}
+
+/** Settles a picker with its scripted answer while it still reads the async
+ * iterable of a query, closing the iterable and skipping queued queries. */
+export function settlePicker() {
+  if (state.settlePicker === null) throw new Error("no picker is reading an async iterable");
+  state.settlePicker();
 }
 
 /** The rows of each `onQuery` answer, in order; an async iterable gives
@@ -4057,6 +4066,8 @@ export const api: KnotApi = {
         let text = "";
         let tab = options.initialTab ?? options.tabs?.[0]?.id ?? null;
         const on = new Set((options.toggles ?? []).filter((toggle) => toggle.toggled === true).map((toggle) => toggle.id));
+        let settled = false;
+        // Reads the answers to one query.
         const ask = async () => {
           const toggled = (options.toggles ?? []).map((toggle) => toggle.id).filter((id) => on.has(id));
           const answered = await onQuery(text, tab, Object.freeze(toggled));
@@ -4064,12 +4075,23 @@ export const api: KnotApi = {
             take(answered);
             return;
           }
-          let any = false;
-          for await (const answer of answered) {
-            any = true;
-            if (take(answer)) break;
+          const iterator = answered[Symbol.asyncIterator]();
+          const settling = new Promise<null>((resolve) => (state.settlePicker = () => resolve(null)));
+          try {
+            for (let any = false; ; any = true) {
+              const step = await Promise.race([iterator.next(), settling]);
+              if (step === null) settled = true;
+              else if (step.done === true) {
+                if (!any) take([]);
+                return;
+              } else if (!take(step.value)) continue;
+              // Nothing waits for the close, as in the product.
+              void iterator.return?.();
+              return;
+            }
+          } finally {
+            state.settlePicker = null;
           }
-          if (!any) take([]);
         };
         // Records an answer and tells whether it switched the tab.
         const take = (answer: readonly Knot.PickerRow[] | Knot.PickerAnswer) => {
@@ -4085,6 +4107,7 @@ export const api: KnotApi = {
         };
         await ask();
         for (const next of asks) {
+          if (settled) break;
           if ("query" in next) text = next.query;
           else if ("tab" in next) tab = next.tab;
           else if (on.has(next.toggle)) on.delete(next.toggle);
