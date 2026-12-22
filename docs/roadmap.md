@@ -13,7 +13,7 @@ Every item has the same shape:
 - **Description** says what is missing today and when it becomes worth doing,
   then what to build.
 
-The next unused ID is **D305**, and for bugs **B006**; take it for a new item and bump this line.
+The next unused ID is **D306**, and for bugs **B006**; take it for a new item and bump this line.
 
 Each section is ordered so that an item comes after the items it depends on,
 wherever the sections allow it. Items with no dependencies are ordered by
@@ -78,7 +78,7 @@ hold the analyses that support some items.
 
 ## Architecture and technical debt
 
-- **D303 — Simplify version control backends with callbacks**
+- **D303 — Simplify version control backends with callbacks** 🚧
   - Depends on: none
   - Description: Each backend serves its own `backendContract(id)`, built by a
     factory in `@knot/vcs`, because contracts could not carry functions and
@@ -86,8 +86,8 @@ hold the analyses that support some items.
     callbacks and disposables, so a backend could pass its handlers to
     `register` and get a disposable back. That would remove the factory and
     its memoizing, and withdraw a backend when its lifecycle ends instead of
-    when `@knot/vcs` next fails to call it. No user-visible change; do it when
-    the backend contracts are next touched, such as for a second backend.
+    when `@knot/vcs` next fails to call it. No user-visible change. It is part
+    of the [D218 plan](plans/d218-log-graph-file-history.md).
 
 - **D265 — Faster highlighting of a minified file**
   - Depends on: none
@@ -393,11 +393,19 @@ These build on [version control](architecture/version-control.md).
     step to the blame before the commit that last changed a line, as
     IntelliJ's "Annotate Previous Revision" and GitLens do.
 
-- **D218 — Log, graph, and file history**
+- **D218 — Log, graph, and file history** 🚧
   - Depends on: none
   - Description: There is no view of a repository's history. A log view of commits with the
     branch graph, each commit's changed files opening in the diff view, and
-    the same view filtered to one file's history across renames.
+    the same view filtered to one file's history across renames. See the
+    [plan](plans/d218-log-graph-file-history.md).
+
+- **D305 — Commit actions in the log**
+  - Depends on: D218
+  - Description: The log only shows history. Do it when acting on a commit
+    from the log beats a terminal: check out, create a branch or tag at,
+    cherry-pick, revert, and reset to the selected commit, as actions the
+    backend supplies.
 
 - **D293 — Push approval dialog**
   - Depends on: none
