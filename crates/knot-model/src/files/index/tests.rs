@@ -417,7 +417,20 @@ fn mutate(random: &mut Random, fixture: &Fixture) -> Vec<ResourceUri> {
             vec![uri(&path)]
         }
         (7, _) => {
-            let path = join(&parent, ".git/info/exclude");
+            let info = join(&parent, ".git/info");
+            let path = join(&info, "exclude");
+            let mut changed = Vec::new();
+            // Another step may have left an entry of the other kind at either
+            // path, which this one replaces.
+            for (path, kind) in [
+                (&info, ResourceKind::File),
+                (&path, ResourceKind::Directory),
+            ] {
+                if entries.contains(&(path.clone(), kind)) {
+                    fixture.memory.remove(uri(path)).unwrap();
+                    changed.push(uri(path));
+                }
+            }
             fixture.file(&path);
             let lines = (0..1 + random.below(3))
                 .map(|_| random.pick(&PATTERNS))
@@ -426,7 +439,8 @@ fn mutate(random: &mut Random, fixture: &Fixture) -> Vec<ResourceUri> {
                 .memory
                 .seed_file(uri(&path), lines.join("\n"))
                 .unwrap();
-            vec![uri(&path)]
+            changed.push(uri(&path));
+            changed
         }
         _ => Vec::new(),
     }
