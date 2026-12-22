@@ -5,7 +5,7 @@
 // opens the search in a results tab, which starts with the lines listed.
 import { workbench, workspaces } from "knot";
 import type { CommandContext, PickerToggle, TextSearchResult } from "knot";
-import { CASE, openInTabKey, REGEX, searchAll, searchFailure, searchOptions, shortcut, WORD } from "./options.js";
+import { CASE, openInTabKey, REGEX, sameToggles, searchAll, searchFailure, searchOptions, shortcut, WORD } from "./options.js";
 import { openLocated, openResults } from "./resultsTab.js";
 import { answerFor, messageAnswer, parseRowId } from "./rows.js";
 
@@ -20,11 +20,6 @@ let toggled: readonly string[] = [];
 
 /** The results the popup lists, with the search that found them. */
 let listed: { query: string; toggled: readonly string[]; result: TextSearchResult } | null = null;
-
-/** Whether two lists of toggle IDs turn on the same toggles. */
-function sameToggles(a: readonly string[], b: readonly string[]) {
-  return a.length === b.length && a.every((id) => b.includes(id));
-}
 
 export function resetToggles() {
   toggled = [];

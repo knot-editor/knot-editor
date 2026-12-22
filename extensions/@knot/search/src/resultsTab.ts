@@ -1,9 +1,10 @@
 // The results tab: a search kept as a read-only buffer, with a bar above it
 // that changes the search. Typing in the bar or flipping a toggle searches
-// again, as Refresh does. A click on a line, or Enter on it, opens its match,
-// found again when the file changed since; Next and Previous Result step
-// through the matches of the tab used last, from anywhere.
-import { buffers, commands, documents, settings, windows, workbench } from "knot";
+// again, as Refresh does, and results fill the buffer as they arrive. A click
+// on a line, or Enter on it, opens its match, found again when the file changed
+// since; Next and Previous Result step through the matches of the tab used
+// last, from anywhere.
+import { buffers, commands, documents, files, settings, windows, workbench } from "knot";
 import type {
   CommandContext,
   CompositeInstance,
@@ -13,12 +14,13 @@ import type {
   DocumentPresentation,
   EditorHandle,
   ExtensionBuffer,
+  TextSearchFile,
   TextSearchResult,
   ViewNodeInfo,
   WindowTarget,
 } from "knot";
-import { CASE, REGEX, searchAll, searchFailure, searchOptions, shortcut, WORD } from "./options.js";
-import { globs, relocate, render, summary } from "./results.js";
+import { CASE, REGEX, sameToggles, searchFailure, searchOptions, shortcut, WORD } from "./options.js";
+import { globs, relocate, render, summary, utf8Length } from "./results.js";
 import type { RenderedResults, ResultMatch } from "./results.js";
 import type { Match, Source } from "./rows.js";
 
@@ -37,6 +39,10 @@ export const TAB_LIMIT = 1_000;
  * on, and the text of the files field. */
 export type Search = { query: string; toggled: readonly string[]; files: string };
 
+/** The match highlighted in the popup, and where the tab last put the caret: a
+ * caret found elsewhere was moved by the reader and stays there. */
+type Arriving = { highlighted: Match | null; caret: number };
+
 type Tab = {
   composite: CompositeInstance;
   buffer: ExtensionBuffer;
@@ -44,6 +50,10 @@ type Tab = {
   roots: readonly string[];
   search: Search;
   rendered: RenderedResults | null;
+  /** The search whose results the tab shows, and how many lines they list. */
+  shown: { search: Search; lines: number } | null;
+  /** The match to put the caret on while the first results arrive. */
+  arriving: Arriving | null;
   message: string | null;
   /** The search group of the tab: starting a search cancels the previous one. */
   group: string;
@@ -147,52 +157,95 @@ async function showBar(tab: Tab) {
   });
 }
 
-/** Searches again. A search asked for while one runs cancels it, and only the
- * last one's results are shown. */
+/** Searches again, filling the tab as results arrive. A search asked for while
+ * one runs cancels it, and only the last one's results are shown. The results
+ * of another search stay until the first batch; those of the same search until
+ * more lines are found than they list, or until the end. */
 async function refresh(tab: Tab) {
   const generation = ++tab.generation;
-  const outcome = await searchOnce(tab);
-  if (outcome === null) return;
-  const shown = tab.showing.catch(() => {}).then(() => show(tab, outcome, generation));
-  tab.showing = shown;
-  await shown;
-}
-
-type Outcome = { search: Search; found: TextSearchResult; message: string | null };
-
-/** The results of the tab's search, or null when a later search cancelled it. */
-async function searchOnce(tab: Tab): Promise<Outcome | null> {
   const search = tab.search;
-  let found = { files: [], more: false } as Outcome["found"];
+  const current = () => generation === tab.generation && !tab.closed;
+  const update = (change: () => Promise<void>) => {
+    const done = tab.showing
+      .catch(() => {})
+      .then(async () => {
+        if (current()) await change();
+      });
+    tab.showing = done;
+    return done;
+  };
+  const kept = tab.shown !== null && sameSearch(tab.shown.search, search) ? tab.shown.lines : -1;
+  const found: TextSearchFile[] = [];
+  const rendered = (more: boolean) => render({ files: found, more }, tab.roots.length > 1);
+  const fill = (results: RenderedResults, message: string) =>
+    update(() => (results.matches.length > kept ? show(tab, search, results, message) : say(tab, message)));
+  let more = false;
   let message: string | null = null;
-  if (tab.roots.length === 0) message = "Open a folder to search its files";
-  else if (search.query !== "") {
-    try {
-      found = await searchAll(tab.roots, search.query, {
+  try {
+    if (tab.roots.length === 0) message = "Open a folder to search its files";
+    else if (search.query !== "") {
+      await update(() => say(tab, SEARCHING));
+      const batches = files.searchText(tab.roots, search.query, {
         ...searchOptions(search.toggled),
         ...globs(search.files),
         limit: TAB_LIMIT,
         group: tab.group,
       });
-    } catch (error) {
-      if ((error as { code?: unknown }).code === "Cancelled") return null;
-      message = searchFailure(error);
-      if (message === null) throw error;
+      for await (const batch of batches) {
+        if (!current()) return;
+        found.push(...batch.files);
+        more = batch.more;
+        const results = rendered(false);
+        await fill(results, results.files === 0 ? SEARCHING : `${SEARCHING} ${summary(results)}`);
+      }
+    }
+  } catch (error) {
+    if (!current() || (error as { code?: unknown }).code === "Cancelled") return;
+    message = searchFailure(error);
+    if (message === null) {
+      await fill(rendered(false), "Search failed");
+      throw error;
     }
   }
-  return { search, found, message };
+  const results = rendered(more);
+  await update(async () => {
+    await show(tab, search, results, message ?? (search.query === "" ? null : summary(results)));
+    tab.arriving = null;
+  });
 }
 
-async function show(tab: Tab, { search, found, message }: Outcome, generation: number) {
-  if (generation !== tab.generation || tab.closed) return;
-  const rendered = render(found, tab.roots.length > 1);
+function sameSearch(a: Search, b: Search) {
+  return a.query === b.query && a.files === b.files && sameToggles(a.toggled, b.toggled);
+}
+
+/** Searches for `search` instead. */
+async function changeSearch(tab: Tab, search: Search) {
+  tab.search = search;
+  tab.arriving = null;
+  await refresh(tab);
+}
+
+/** Shows `message` in the bar. */
+async function say(tab: Tab, message: string | null) {
+  tab.message = message;
+  await showBar(tab);
+}
+
+async function show(tab: Tab, search: Search, rendered: RenderedResults, message: string | null) {
+  const previous = tab.rendered?.text ?? "";
+  tab.shown = { search, lines: rendered.matches.length };
+  const { anchor, caret } = await tab.editor.selection();
+  if (tab.arriving !== null && tab.arriving.caret !== caret) tab.arriving = null;
   await tab.buffer.setText(rendered.text, { lineActions: rendered.actions });
+  // A caret at the end of the text moves along with what is appended there.
+  const appended = previous !== "" && rendered.text !== previous && rendered.text.startsWith(previous);
+  if (appended && anchor === caret && caret === utf8Length(previous)) await tab.editor.setSelection({ anchor, caret });
   const { revision } = await tab.buffer.snapshot({ startByteOffset: 0, endByteOffset: 0 });
   await tab.buffer.contributions.replace(rendered.contributions, { ifRevision: revision });
   tab.rendered = rendered;
-  tab.message = message ?? (search.query === "" ? null : summary(rendered));
+  if (tab.arriving !== null) await placeArriving(tab, tab.arriving);
   await tab.composite.update({ title: titleOf(search) });
-  await showBar(tab);
+  await say(tab, message);
 }
 
 /** Puts the caret on the result line at `index` of the tab's matches. */
@@ -210,7 +263,7 @@ export const SEARCHING = "Searching…";
  * `highlighted` when it lists it, or with the bar's query field focused when
  * the query is empty. The bar shows at once, and so do the `known` results of
  * the same search when given; the tab searches only when they are capped or
- * missing, and replaces them once that search ends. */
+ * missing. */
 export async function openResults(
   window: WindowTarget,
   roots: readonly string[],
@@ -240,6 +293,8 @@ export async function openResults(
     roots,
     search,
     rendered: null,
+    shown: null,
+    arriving: { highlighted, caret: 0 },
     message: null,
     group: `results:${tabCount++}`,
     generation: 0,
@@ -256,43 +311,33 @@ export async function openResults(
   });
   await editor.onDidEditBar(async (edit) => {
     if (edit.bar !== RESULTS_BAR) return;
-    tab.search = { ...tab.search, query: edit.fields[QUERY_FIELD] ?? "", files: edit.fields[FILES_FIELD] ?? "" };
-    await refresh(tab);
+    await changeSearch(tab, { ...tab.search, query: edit.fields[QUERY_FIELD] ?? "", files: edit.fields[FILES_FIELD] ?? "" });
   });
-  if (search.query === "") {
-    await showBar(tab);
-    await refresh(tab);
-    await editor.focusBarField(RESULTS_BAR, QUERY_FIELD);
-    return;
+  if (known !== null) {
+    const results = render(known, roots.length > 1);
+    tab.showing = show(tab, search, results, known.more ? SEARCHING : summary(results));
+    await tab.showing;
+    if (!known.more) {
+      tab.arriving = null;
+      return;
+    }
   }
-  if (known === null) {
-    tab.message = SEARCHING;
-    await showBar(tab);
-    await refresh(tab);
-    await placeHighlighted(tab, highlighted);
-    return;
-  }
-  const shown = show(tab, { search, found: known, message: known.more ? SEARCHING : null }, tab.generation);
-  tab.showing = shown;
-  await shown;
-  await placeHighlighted(tab, highlighted);
-  if (!known.more) return;
-  const { caret } = await editor.selection();
   await refresh(tab);
-  // Keeps the caret on the highlighted match unless the reader moved it or
-  // changed the search meanwhile.
-  if (tab.closed || tab.search !== search || (await editor.selection()).caret !== caret) return;
-  await placeHighlighted(tab, highlighted);
+  if (search.query === "") await editor.focusBarField(RESULTS_BAR, QUERY_FIELD);
 }
 
-/** Puts the caret on the line of `highlighted` when the tab lists it, else on
- * the first match. */
-async function placeHighlighted(tab: Tab, highlighted: Match | null) {
-  const index = (tab.rendered?.matches ?? []).findIndex(
+/** Puts the caret on the line of the highlighted match when the tab lists it,
+ * else on the first match. */
+async function placeArriving(tab: Tab, arriving: Arriving) {
+  const { highlighted } = arriving;
+  const matches = tab.rendered?.matches ?? [];
+  const index = matches.findIndex(
     ({ match }) =>
       match.uri === highlighted?.uri && match.document === highlighted?.document && match.line === highlighted.line,
   );
-  await placeCaret(tab, Math.max(index, 0));
+  const at = matches[Math.max(index, 0)]?.range.startByteOffset;
+  if (at !== undefined && (await tab.editor.selection()).caret !== at) await placeCaret(tab, Math.max(index, 0));
+  arriving.caret = at ?? arriving.caret;
 }
 
 /** Moves the caret of the tab used last to its next or previous result,
@@ -322,8 +367,7 @@ async function toggle(context: CommandContext) {
   const toggled = tab.search.toggled.includes(id)
     ? tab.search.toggled.filter((other) => other !== id)
     : [...tab.search.toggled, id];
-  tab.search = { ...tab.search, toggled };
-  await refresh(tab);
+  await changeSearch(tab, { ...tab.search, toggled });
 }
 
 export async function startResults() {

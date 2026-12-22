@@ -117,6 +117,165 @@ test("without the popup's results the bar shows before the search ends", async (
   assert.equal(message(), "4 matches in 2 files");
 });
 
+/** Lets a released batch reach the tab. */
+const settle = () => new Promise((resolve) => setImmediate(resolve));
+
+/** Seeds files a, b, and c, each with a "hit" line, for a search held in the tab. */
+function seedHits() {
+  for (const name of ["a", "b", "c"]) host.seedFile(`${ROOT}/${name}`, `hit ${name}\n`);
+}
+
+function openBuffer() {
+  return (host.composites().at(-1)!.layout.children[0] as { buffer: ExtensionBuffer }).buffer;
+}
+
+const HITS = ["a\n  1: hit a\n", "a\n  1: hit a\n\nb\n  1: hit b\n", "a\n  1: hit a\n\nb\n  1: hit b\n\nc\n  1: hit c\n"];
+
+test("results grow batch by batch, with a running count, and the caret stays", async () => {
+  seedHits();
+  const held = host.holdTextSearch("results:");
+  const opening = openTab("hit");
+  await held.reached;
+  assert.equal(message(), SEARCHING);
+  held.releaseBatch();
+  await settle();
+  const buffer = openBuffer();
+  assert.equal(await text(buffer), HITS[0]);
+  assert.equal(message(), `${SEARCHING} 1 match in 1 file`);
+  const first = "a\n  1: ".length;
+  assert.equal(host.editorView().caret, first);
+  // A caret at the end of the text does not follow what is appended.
+  const end = HITS[0]!.length;
+  host.setEditorView({ anchor: end, caret: end });
+  held.releaseBatch();
+  await settle();
+  assert.equal(await text(buffer), HITS[1]);
+  assert.equal(message(), `${SEARCHING} 2 matches in 2 files`);
+  assert.equal(host.editorView().caret, end);
+  held.release();
+  await opening;
+  assert.equal(await text(buffer), HITS[2]);
+  assert.equal(message(), "3 matches in 3 files");
+  assert.equal(host.editorView().caret, end);
+});
+
+test("the highlighted match is selected once its batch arrives, unless the caret moved", async () => {
+  seedHits();
+  const highlighted = rowId({ uri: `${ROOT}/b`, document: null, line: 0, start: 0, end: 3 });
+  const second = `${HITS[0]}\nb\n  1: `.length;
+  for (const moved of [false, true]) {
+    const held = host.holdTextSearch("results:");
+    const opening = openTab("hit", highlighted);
+    await held.reached;
+    held.releaseBatch();
+    await settle();
+    assert.equal(host.editorView().caret, "a\n  1: ".length);
+    if (moved) host.setEditorView({ anchor: 2, caret: 2 });
+    held.releaseBatch();
+    await settle();
+    assert.equal(host.editorView().caret, moved ? 2 : second);
+    held.release();
+    await opening;
+    assert.equal(host.editorView().caret, moved ? 2 : second);
+  }
+});
+
+test("a changed search keeps the old results until its first batch", async () => {
+  seedHits();
+  const { composite, buffer } = await openTab("main");
+  const before = await text(buffer);
+  const held = host.holdTextSearch("results:");
+  const typing = host.typeInBar(RESULTS_BAR, "query", "hit");
+  await held.reached;
+  assert.equal(await text(buffer), before);
+  assert.equal(message(), SEARCHING);
+  held.releaseBatch();
+  await settle();
+  assert.equal(await text(buffer), HITS[0]);
+  assert.equal(composite.tab.title, "Find: hit");
+  held.release();
+  await typing;
+  assert.equal(await text(buffer), HITS[2]);
+});
+
+test("a changed search without matches clears the old results at its end", async () => {
+  const { buffer } = await openTab("main");
+  await host.typeInBar(RESULTS_BAR, "query", "nowhere");
+  assert.equal(await text(buffer), "");
+  assert.equal(message(), "No matches");
+});
+
+test("Refresh never shows fewer lines until it ends", async () => {
+  seedHits();
+  const { buffer } = await openTab("hit");
+  host.seedFile(`${ROOT}/d`, "hit d\n");
+  host.seedFile(`${ROOT}/a`, "hit z\n");
+  const held = host.holdTextSearch("results:");
+  const refreshing = host.run(REFRESH_RESULTS);
+  await held.reached;
+  for (const count of ["1 match in 1 file", "2 matches in 2 files", "3 matches in 3 files"]) {
+    held.releaseBatch();
+    await settle();
+    assert.equal(await text(buffer), HITS[2]);
+    assert.equal(message(), `${SEARCHING} ${count}`);
+  }
+  held.releaseBatch();
+  await settle();
+  const grown = `${HITS[2]!.replace("hit a", "hit z")}\nd\n  1: hit d\n`;
+  assert.equal(await text(buffer), grown);
+  held.release();
+  await refreshing;
+  assert.equal(await text(buffer), grown);
+  // At the end, fewer lines replace more.
+  host.removeFile(`${ROOT}/d`);
+  await host.run(REFRESH_RESULTS);
+  assert.equal(await text(buffer), HITS[2]!.replace("hit a", "hit z"));
+});
+
+test("a search replaced midway shows only the later one's results", async () => {
+  seedHits();
+  const held = host.holdTextSearch("results:");
+  const opening = openTab("hit");
+  await held.reached;
+  held.releaseBatch();
+  await settle();
+  const typing = host.typeInBar(RESULTS_BAR, "query", "Run");
+  await opening;
+  const buffer = openBuffer();
+  assert.equal(await text(buffer), HITS[0]);
+  held.release();
+  await typing;
+  assert.equal(await text(buffer), "README.md\n  1: Run main.\n");
+  assert.equal(message(), "1 match in 1 file");
+});
+
+test("a tab closed midway ends its search quietly", async () => {
+  seedHits();
+  const held = host.holdTextSearch("results:");
+  const opening = openTab("hit");
+  await held.reached;
+  held.releaseBatch();
+  await settle();
+  await host.closeComposite(host.composites().at(-1)!);
+  held.releaseBatch();
+  await opening;
+});
+
+test("an error after some batches keeps what was found and says so", async () => {
+  seedHits();
+  const { buffer } = await openTab("main");
+  const held = host.holdTextSearch("results:");
+  const typing = assert.rejects(host.typeInBar(RESULTS_BAR, "query", "hit"), { code: "ProviderFailure" });
+  await held.reached;
+  held.releaseBatch();
+  await settle();
+  host.failNext("files.searchText", "ProviderFailure");
+  held.releaseBatch();
+  await typing;
+  assert.equal(await text(buffer), HITS[0]);
+  assert.equal(message(), "Search failed");
+});
+
 test("an empty query opens a tab with the bar's query field focused", async () => {
   const { composite, buffer } = await openTab("");
   assert.equal(composite.tab.title, "Find in Files");

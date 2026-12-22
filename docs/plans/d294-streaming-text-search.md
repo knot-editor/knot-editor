@@ -64,7 +64,7 @@ the batches until checkpoints 3 and 5 stream them. In package tests,
 `releaseBatch` of a `holdTextSearch` yields one file per batch, then the end.
 See [workspace text search](../architecture/documents-and-persistence.md#workspace-text-search).
 
-### 3. The results tab fills as it searches
+### 3. 🚧 The results tab fills as it searches
 
 Deliverables:
 - The results tab behavior above, including the caret kept while results grow.

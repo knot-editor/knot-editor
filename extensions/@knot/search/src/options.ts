@@ -12,6 +12,11 @@ export function searchOptions(toggled: readonly string[]) {
   return { caseSensitive: toggled.includes(CASE), wholeWord: toggled.includes(WORD), regex: toggled.includes(REGEX) };
 }
 
+/** Whether two lists of toggle IDs turn on the same toggles. */
+export function sameToggles(a: readonly string[], b: readonly string[]) {
+  return a.length === b.length && a.every((id) => b.includes(id));
+}
+
 /** All the results of a `files.searchText`, once it ends. */
 export async function searchAll(...search: Parameters<typeof files.searchText>): Promise<TextSearchResult> {
   const found: TextSearchFile[] = [];
