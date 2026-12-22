@@ -27,7 +27,12 @@ fn propagating(key: &str) -> Decoration {
 
 fn set(registry: &mut DecorationRegistry, source: u64, text: &str, decoration: Decoration) {
     registry
-        .set(owner(1), source, vec![(uri(text), Some(decoration))])
+        .set(
+            owner(1),
+            source,
+            vec![(uri(text), Some(decoration))],
+            &OwnerScope::default(),
+        )
         .unwrap();
 }
 
@@ -200,7 +205,12 @@ fn removal_undoes_propagation() {
     set(&mut registry, source, "file:///r/a", propagating("error"));
     assert!(registry.lookup(&uri("file:///r")).is_some());
     assert_eq!(
-        registry.set(owner(1), source, vec![(uri("file:///r/a"), None)]),
+        registry.set(
+            owner(1),
+            source,
+            vec![(uri("file:///r/a"), None)],
+            &OwnerScope::default()
+        ),
         Some(true)
     );
     assert!(registry.lookup(&uri("file:///r")).is_none());
@@ -217,14 +227,21 @@ fn set_changes_only_the_named_uris_and_reports_changes() {
         registry.set(
             owner(1),
             source,
-            vec![(uri("file:///b"), Some(color("warning")))]
+            vec![(uri("file:///b"), Some(color("warning")))],
+            &OwnerScope::default()
         ),
         Some(false)
     );
     set(&mut registry, source, "file:///c", color("info"));
     assert!(registry.lookup(&uri("file:///a")).is_some());
-    assert_eq!(registry.clear(owner(1), source), Some(true));
-    assert_eq!(registry.clear(owner(1), source), Some(false));
+    assert_eq!(
+        registry.clear(owner(1), source, &OwnerScope::default()),
+        Some(true)
+    );
+    assert_eq!(
+        registry.clear(owner(1), source, &OwnerScope::default()),
+        Some(false)
+    );
     assert!(registry.lookup(&uri("file:///a")).is_none());
 }
 
@@ -232,10 +249,16 @@ fn set_changes_only_the_named_uris_and_reports_changes() {
 fn another_owner_cannot_change_a_source() {
     let mut registry = DecorationRegistry::default();
     let source = registry.create_source(owner(1));
-    assert_eq!(registry.set(owner(2), source, vec![]), None);
-    assert_eq!(registry.clear(owner(2), source), None);
-    assert!(!registry.remove_source(owner(2), source));
-    assert!(registry.remove_source(owner(1), source));
+    assert_eq!(
+        registry.set(owner(2), source, vec![], &OwnerScope::default()),
+        None
+    );
+    assert_eq!(
+        registry.clear(owner(2), source, &OwnerScope::default()),
+        None
+    );
+    assert!(!registry.remove_source(owner(2), source, &OwnerScope::default()));
+    assert!(registry.remove_source(owner(1), source, &OwnerScope::default()));
 }
 
 #[test]
@@ -249,14 +272,23 @@ fn removing_a_source_or_lifecycle_removes_its_decorations() {
             owner(2),
             second,
             vec![(uri("file:///a"), Some(color("vcs.modified")))],
+            &OwnerScope::default(),
         )
         .unwrap();
     assert_eq!(color_of(&registry, "file:///a").unwrap(), "vcs.modified");
-    assert!(registry.remove_lifecycle(ExtensionId::new(1), ExtensionLifecycleId::new(2)));
+    assert!(registry.remove_lifecycle(
+        ExtensionId::new(1),
+        ExtensionLifecycleId::new(2),
+        &OwnerScope::default()
+    ));
     assert_eq!(color_of(&registry, "file:///a").unwrap(), "vcs.added");
-    assert!(registry.remove_source(owner(1), first));
+    assert!(registry.remove_source(owner(1), first, &OwnerScope::default()));
     assert!(registry.lookup(&uri("file:///a")).is_none());
-    assert!(!registry.remove_lifecycle(ExtensionId::new(1), ExtensionLifecycleId::new(1)));
+    assert!(!registry.remove_lifecycle(
+        ExtensionId::new(1),
+        ExtensionLifecycleId::new(1),
+        &OwnerScope::default()
+    ));
 }
 
 #[test]
@@ -277,4 +309,47 @@ fn badge_text_holds_one_or_two_grapheme_clusters() {
         }
         .is_valid()
     );
+}
+
+#[test]
+fn a_folder_configurations_decorations_stop_at_its_root() {
+    let owner = DecorationOwner {
+        extension: ExtensionId::new(1),
+        lifecycle: ExtensionLifecycleId::new(1),
+    };
+    let mut owners = OwnerScope::default();
+    owners.admit(
+        knot_protocol::ExtensionKey::new(owner.extension, owner.lifecycle),
+        &uri("file:///work/a"),
+    );
+    let mut registry = DecorationRegistry::default();
+    let source = registry.create_source(owner);
+    let error = Decoration {
+        color: Some("error".into()),
+        propagate: true,
+        ..Decoration::default()
+    };
+    registry.set(
+        owner,
+        source,
+        vec![
+            (uri("file:///work/a/src/x"), Some(error.clone())),
+            (uri("file:///work/b/y"), Some(error)),
+        ],
+        &owners,
+    );
+    for (resource, painted) in [
+        ("file:///work/a/src/x", true),
+        ("file:///work/a/src", true),
+        ("file:///work/a", true),
+        ("file:///work", false),
+        ("file:///work/b/y", false),
+        ("file:///work/b", false),
+    ] {
+        assert_eq!(
+            registry.lookup(&uri(resource)).is_some(),
+            painted,
+            "{resource}"
+        );
+    }
 }

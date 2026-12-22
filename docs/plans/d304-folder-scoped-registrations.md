@@ -91,7 +91,7 @@ root.
 
 **Model:** Sonnet.
 
-### 3. Resource-scoped providers and decorations
+### 3. Resource-scoped providers and decorations 🚧
 
 Deliverables: completion and paste providers and resource decorations follow
 the resource rule.

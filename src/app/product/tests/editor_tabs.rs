@@ -90,6 +90,7 @@ fn a_decorated_document_tab_keeps_its_indicators_and_follows_the_registry(cx: &m
                     ..Default::default()
                 }),
             )],
+            &Default::default(),
         );
         cx.refresh_windows();
         source
@@ -126,7 +127,7 @@ fn a_decorated_document_tab_keeps_its_indicators_and_follows_the_registry(cx: &m
     visual.update(|_, cx| {
         cx.global_mut::<ApplicationResourceDecorations>()
             .0
-            .remove_source(owner, source);
+            .remove_source(owner, source, &Default::default());
         cx.refresh_windows();
     });
     settle(&mut visual);

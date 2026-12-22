@@ -702,6 +702,34 @@ impl TestWindow {
         settle(cx);
     }
 
+    /// The labels the completion list of the center's active editor shows,
+    /// once every provider asked has answered.
+    pub fn completion_labels(&self, cx: &mut TestAppContext) -> Vec<String> {
+        let editor = cx.read(|cx| {
+            let workbench = self.window.read(cx).workbench.read(cx);
+            let pane = workbench.center_pane().unwrap();
+            let tab = workbench.pane(pane).unwrap().active_tab();
+            workbench.editor(tab).unwrap().read(cx).editor().clone()
+        });
+        wait_until(cx, |cx| {
+            cx.read(|cx| {
+                editor
+                    .read(cx)
+                    .completion_state()
+                    .is_none_or(|(_, pending, _, _)| pending == 0)
+            })
+        });
+        cx.read(|cx| {
+            editor
+                .read(cx)
+                .completion_surface()
+                .map_or_else(Vec::new, |surface| {
+                    let items = &surface.snapshot().items;
+                    items.iter().map(|item| item.label.clone()).collect()
+                })
+        })
+    }
+
     /// Open an untitled document in the center.
     pub fn new_document(&self, cx: &mut TestAppContext) {
         self.window

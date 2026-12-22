@@ -21,7 +21,17 @@ impl KnotWindow {
         cx: &mut Context<Self>,
     ) {
         let generation = editor.update(cx, |editor, _| editor.note_typing());
-        let providers = crate::app::extensions::host::completion_providers(cx);
+        let model = editor.read(cx).model();
+        let resource = cx
+            .try_global::<crate::app::documents::ApplicationDocuments>()
+            .and_then(|documents| {
+                let documents = documents.0.read(cx);
+                let mut documents = documents.documents();
+                documents
+                    .find(|document| document.model() == model)?
+                    .resource_uri()
+            });
+        let providers = crate::app::extensions::host::completion_providers(resource, cx);
         if providers.is_empty() {
             return;
         }

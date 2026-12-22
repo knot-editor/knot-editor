@@ -573,13 +573,14 @@ pub(crate) fn install(cx: &mut App) -> Entity<ProductExtensionHost> {
     host
 }
 
-/// The `completion` providers a completion asks, oldest first; none without
-/// an extension host.
+/// The `completion` providers a completion of `resource` asks, oldest first;
+/// none without an extension host.
 pub(crate) fn completion_providers(
+    resource: Option<&knot_model::resource::ResourceUri>,
     cx: &App,
 ) -> Vec<crate::app::completion::CompletionProviderRegistration> {
     cx.try_global::<ApplicationExtensionHost>()
-        .map(|host| host._host.read(cx).completion_providers())
+        .map(|host| host._host.read(cx).completion_providers_for(resource, cx))
         .unwrap_or_default()
 }
 
@@ -623,32 +624,38 @@ pub(crate) fn call_paste_provider(
     cx: &mut App,
 ) -> Option<NativeContractCall> {
     let document = target.document_id(cx).ok()?;
-    let document = cx
-        .try_global::<crate::app::documents::ApplicationDocuments>()?
-        .0
-        .read(cx)
-        .get(document)?
-        .identity()
-        .to_string();
     let window = crate::app::product::window_id(target.window.entity_id());
-    entity(cx)?.update(cx, |host, _| {
-        host.paste_provider_call(&document, Some(window), request)
+    entity(cx)?.update(cx, |host, cx| {
+        let document = cx
+            .try_global::<crate::app::documents::ApplicationDocuments>()?
+            .0
+            .read(cx)
+            .get(document)?;
+        host.paste_provider_call(document, Some(window), request, cx)
     })
 }
 
 impl ProductExtensionHost {
-    /// Start the paste provider registered for `request`'s language.
+    /// Start the latest paste provider registered for `request`'s language
+    /// that applies to `document`.
     pub(super) fn paste_provider_call(
         &mut self,
-        document: &str,
+        document: &crate::app::documents::Document,
         window: Option<String>,
         request: &knot_model::editor::PasteRequest,
+        cx: &App,
     ) -> Option<NativeContractCall> {
         let name = paste_contract(&request.language);
+        let owners = crate::app::folder_config::owner_scope(cx);
         let provider = self
             .semantics
             .providers()
-            .latest_contract(KNOT_CONTRACTS, &name)?;
+            .contracts(KNOT_CONTRACTS, &name)
+            .filter(|provider| {
+                let owner = ExtensionKey::new(provider.extension, provider.lifecycle);
+                owners.applies_to(owner, document.resource_uri())
+            })
+            .last()?;
         let contract = &provider.contract;
         let method = "providePaste";
         let execution = self
@@ -658,7 +665,7 @@ impl ProductExtensionHost {
                 knot_protocol::ProviderCallRequest {
                     registration: provider.id,
                     method: method.into(),
-                    argument: request.argument(document),
+                    argument: request.argument(&document.identity().to_string()),
                     window,
                 },
             )
@@ -4092,9 +4099,15 @@ impl ProductExtensionHost {
             Ok(document) => document,
             Err(outcome) => return outcome,
         };
-        let Some(document) = cx
+        let Some((document, resource)) = cx
             .try_global::<crate::app::documents::ApplicationDocuments>()
-            .and_then(|documents| Some(documents.0.read(cx).get(document)?.identity().to_string()))
+            .and_then(|documents| {
+                let document = documents.0.read(cx).get(document)?;
+                Some((
+                    document.identity().to_string(),
+                    document.resource_uri().cloned(),
+                ))
+            })
         else {
             return knot_protocol::CommandOutcome::InvalidTarget;
         };
@@ -4121,7 +4134,8 @@ impl ProductExtensionHost {
         {
             self.completion_editors.push(editor.downgrade());
         }
-        let providers = providers.unwrap_or_else(|| self.completion_providers());
+        let providers =
+            providers.unwrap_or_else(|| self.completion_providers_for(resource.as_ref(), cx));
         let requests = editor.update(cx, |editor, cx| {
             editor.start_completion(providers, trigger, (document.clone(), window.clone()), cx)
         });
@@ -4216,8 +4230,23 @@ impl ProductExtensionHost {
             .map(|(name, _)| name.clone())
     }
 
-    /// The `completion` contract providers a completion asks, oldest first,
-    /// each labelled with its package.
+    /// The `completion` providers that apply to `resource`, oldest first.
+    fn completion_providers_for(
+        &self,
+        resource: Option<&knot_model::resource::ResourceUri>,
+        cx: &App,
+    ) -> Vec<crate::app::completion::CompletionProviderRegistration> {
+        let owners = crate::app::folder_config::owner_scope(cx);
+        let mut providers = self.completion_providers();
+        providers.retain(|provider| {
+            let owner = ExtensionKey::new(provider.extension, provider.lifecycle);
+            owners.applies_to(owner, resource)
+        });
+        providers
+    }
+
+    /// Every `completion` contract provider, oldest first, each labelled with
+    /// its package.
     fn completion_providers(&self) -> Vec<crate::app::completion::CompletionProviderRegistration> {
         self.semantics
             .providers()

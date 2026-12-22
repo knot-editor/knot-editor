@@ -5,16 +5,17 @@
 //! resource URI to decoration. When sources decorate one URI, the color and
 //! the badge are each taken from the most severe decoration, then from the
 //! latest source, and tooltips are joined. A decoration that propagates also
-//! colors the ancestors of its URI that lack a color of their own.
+//! colors the ancestors of its URI that lack a color of their own. A folder
+//! configuration's decorations paint only its root and what is below it.
 
 use std::collections::HashMap;
 
 use serde::Deserialize;
 use unicode_segmentation::UnicodeSegmentation;
 
-use knot_protocol::{ExtensionId, ExtensionLifecycleId};
+use knot_protocol::{ExtensionId, ExtensionKey, ExtensionLifecycleId};
 
-use crate::{buffer::decoration_precedence, resource::ResourceUri};
+use crate::{buffer::decoration_precedence, folder_config::OwnerScope, resource::ResourceUri};
 
 /// The longest text badge, in grapheme clusters.
 pub const MAX_BADGE_GRAPHEMES: usize = 2;
@@ -66,6 +67,12 @@ pub struct DecorationOwner {
     pub lifecycle: ExtensionLifecycleId,
 }
 
+impl DecorationOwner {
+    fn key(self) -> ExtensionKey {
+        ExtensionKey::new(self.extension, self.lifecycle)
+    }
+}
+
 /// What a surface paints for one resource.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct ResolvedDecoration {
@@ -112,6 +119,7 @@ impl DecorationRegistry {
         owner: DecorationOwner,
         id: u64,
         changes: Vec<(ResourceUri, Option<Decoration>)>,
+        owners: &OwnerScope,
     ) -> Option<bool> {
         let source = self
             .sources
@@ -127,14 +135,14 @@ impl DecorationRegistry {
             }
         }
         if changed {
-            self.rebuild();
+            self.rebuild(owners);
         }
         Some(changed)
     }
 
     /// Remove every decoration of a source. Returns whether anything
     /// changed, or `None` when the owner has no such source.
-    pub fn clear(&mut self, owner: DecorationOwner, id: u64) -> Option<bool> {
+    pub fn clear(&mut self, owner: DecorationOwner, id: u64, owners: &OwnerScope) -> Option<bool> {
         let source = self
             .sources
             .iter_mut()
@@ -142,20 +150,20 @@ impl DecorationRegistry {
         let changed = !source.entries.is_empty();
         source.entries.clear();
         if changed {
-            self.rebuild();
+            self.rebuild(owners);
         }
         Some(changed)
     }
 
     /// Remove an owned source with its decorations; false when it is not
     /// live.
-    pub fn remove_source(&mut self, owner: DecorationOwner, id: u64) -> bool {
+    pub fn remove_source(&mut self, owner: DecorationOwner, id: u64, owners: &OwnerScope) -> bool {
         let before = self.sources.len();
         self.sources
             .retain(|source| source.id != id || source.owner != owner);
         let removed = self.sources.len() != before;
         if removed {
-            self.rebuild();
+            self.rebuild(owners);
         }
         removed
     }
@@ -165,6 +173,7 @@ impl DecorationRegistry {
         &mut self,
         extension: ExtensionId,
         lifecycle: ExtensionLifecycleId,
+        owners: &OwnerScope,
     ) -> bool {
         let owner = DecorationOwner {
             extension,
@@ -176,7 +185,7 @@ impl DecorationRegistry {
             .any(|source| source.owner == owner && !source.entries.is_empty());
         self.sources.retain(|source| source.owner != owner);
         if had_entries {
-            self.rebuild();
+            self.rebuild(owners);
         }
         had_entries
     }
@@ -186,7 +195,7 @@ impl DecorationRegistry {
         self.resolved.get(uri)
     }
 
-    fn rebuild(&mut self) {
+    fn rebuild(&mut self, owners: &OwnerScope) {
         struct Pending {
             color: Option<(Rank, String)>,
             badge: Option<(Rank, Badge)>,
@@ -210,7 +219,8 @@ impl DecorationRegistry {
         };
         // Sources are in creation order, so tooltips join in that order.
         for source in &self.sources {
-            for (uri, decoration) in &source.entries {
+            let applies = |uri: &ResourceUri| owners.applies_to(source.owner.key(), Some(uri));
+            for (uri, decoration) in source.entries.iter().filter(|(uri, _)| applies(uri)) {
                 let rank = (
                     decoration.color.as_deref().map_or(0, decoration_precedence),
                     source.id,
@@ -227,7 +237,7 @@ impl DecorationRegistry {
                 }
                 if let (true, Some(color)) = (decoration.propagate, &decoration.color) {
                     let mut ancestor = uri.parent();
-                    while let Some(parent) = ancestor {
+                    while let Some(parent) = ancestor.filter(applies) {
                         let entry = pending.entry(parent.clone()).or_insert_with(new);
                         better(&mut entry.propagated, rank, color);
                         ancestor = parent.parent();

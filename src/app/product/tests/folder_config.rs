@@ -352,3 +352,75 @@ for (const window of await windows.list()) {
     second.run_command("folder.open", cx);
     wait_until(cx, |cx| !second.composite_titles(cx).is_empty());
 }
+
+/// A folder config's completion and paste providers and resource decorations
+/// reach only documents and files under its root.
+#[gpui::test]
+fn a_configs_providers_and_decorations_apply_only_under_its_root(cx: &mut TestAppContext) {
+    let root = Root::new("unused");
+    let other = tempfile::tempdir().unwrap();
+    let inside = root.path.join("a.txt");
+    let outside = std::fs::canonicalize(other.path()).unwrap().join("a.txt");
+    std::fs::write(&inside, "").unwrap();
+    std::fs::write(&outside, "").unwrap();
+    root.write_init(&format!(
+        r#"import {{ commands, completionContract, decorations, languages, pasteContract }} from "knot";
+await languages.register({{ id: "rust", name: "Rust", grammar: "rust", queries: {{ highlights: "(string_literal) @string" }} }});
+await completionContract.serve({{
+  provideCompletions: () => ({{ items: [{{ label: "a.folder", insertText: "a.folder" }}] }}),
+}}, {{ triggerCharacters: ["."] }});
+await pasteContract("rust").serve({{ providePaste: ({{ text }}) => `<${{text}}>` }});
+const source = await decorations.createSource();
+await source.set({{
+  "{inside}": {{ color: "error", propagate: true }},
+  "{outside}": {{ color: "error" }},
+}});
+await commands.register("folder.ready", () => {{}});
+"#,
+        inside = uri(&inside),
+        outside = uri(&outside),
+    ));
+    let product = TestProduct::launch_windowed(&[], cx);
+    let window = product.active_window(cx);
+    window.set_roots(&[&root.uri()], cx);
+    wait_until(cx, |cx| has_command(&product, "folder.ready", cx));
+
+    assert!(window.resource_decoration(&uri(&inside), cx).is_some());
+    assert!(window.resource_decoration(&root.key(), cx).is_some());
+    assert_eq!(window.resource_decoration(&uri(&outside), cx), None);
+    let above = uri(root.path.parent().unwrap());
+    assert_eq!(window.resource_decoration(&above, cx), None);
+
+    for (path, applies) in [(&inside, true), (&outside, false)] {
+        window.open_path(path, cx);
+        window.type_input("a.", cx);
+        let expected = if applies { vec!["a.folder"] } else { vec![] };
+        assert_eq!(window.completion_labels(cx), expected, "{}", path.display());
+
+        window.press("escape", cx);
+        cx.update(|cx| {
+            let documents = cx.global::<crate::app::documents::ApplicationDocuments>();
+            let model = documents
+                .0
+                .read(cx)
+                .documents()
+                .find(|document| {
+                    document
+                        .resource_uri()
+                        .is_some_and(|found| found.to_string() == uri(path))
+                })
+                .unwrap()
+                .model()
+                .clone();
+            model.update(cx, |model, _| model.reset_to_text(""));
+            crate::app::languages::set_document_language(&model, None, Some("rust".into()), cx);
+            cx.write_to_clipboard(gpui::ClipboardItem::new_string("url".into()));
+        });
+        settle(cx);
+        window.run_command(crate::app::commands::dispatch::PASTE_COMMAND, cx);
+        let expected = if applies { "<url>" } else { "url" };
+        wait_until(cx, |cx| {
+            window.document_texts(cx).contains(&expected.to_owned())
+        });
+    }
+}

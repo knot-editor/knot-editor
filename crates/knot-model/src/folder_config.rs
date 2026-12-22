@@ -42,9 +42,13 @@ impl OwnerScope {
     }
 
     /// Whether `owner` applies to `resource`: it has no root, or the resource
-    /// is that root or below it.
-    pub fn applies_to(&self, owner: ExtensionKey, resource: &ResourceUri) -> bool {
+    /// is that root or below it. Only an owner with no root applies where there
+    /// is no resource, as in an untitled document.
+    pub fn applies_to(&self, owner: ExtensionKey, resource: Option<&ResourceUri>) -> bool {
         self.roots.get(&owner).is_none_or(|root| {
+            let Some(resource) = resource else {
+                return false;
+            };
             let resource = folder_key(resource);
             resource == *root
                 || resource
@@ -146,12 +150,14 @@ mod tests {
             ("file:///elsewhere/main.rs", false),
         ] {
             assert_eq!(
-                scope.applies_to(key(1), &uri(resource)),
+                scope.applies_to(key(1), Some(&uri(resource))),
                 applies,
                 "{resource}"
             );
         }
-        assert!(scope.applies_to(key(2), &uri("file:///elsewhere")));
+        assert!(scope.applies_to(key(2), Some(&uri("file:///elsewhere"))));
+        assert!(!scope.applies_to(key(1), None));
+        assert!(scope.applies_to(key(2), None));
     }
 
     #[test]

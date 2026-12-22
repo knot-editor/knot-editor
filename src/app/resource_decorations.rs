@@ -21,11 +21,12 @@ pub(crate) fn remove_lifecycle(
     lifecycle: ExtensionLifecycleId,
     cx: &mut gpui::App,
 ) {
+    let owners = crate::app::folder_config::owner_scope(cx);
     if cx.has_global::<ApplicationResourceDecorations>()
         && cx
             .global_mut::<ApplicationResourceDecorations>()
             .0
-            .remove_lifecycle(extension, lifecycle)
+            .remove_lifecycle(extension, lifecycle, &owners)
     {
         refresh(cx);
     }

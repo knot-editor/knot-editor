@@ -4831,11 +4831,10 @@ pub(crate) async fn editor_prepare_paste(
             .read(cx)
             .documents()
             .find(|document| document.model() == buffer)
-            .map(|document| document.identity().to_string())
         else {
             return Ok(None);
         };
-        Ok::<_, EditorError>(host.paste_provider_call(&document, None, &paste))
+        Ok::<_, EditorError>(host.paste_provider_call(document, None, &paste, cx))
     })??;
     let Some(execution) = call else {
         return Ok(text);
@@ -8651,10 +8650,12 @@ async fn set_decorations(
         changes.push((uri, decoration));
     }
     context.foreground(|_, cx| {
+        let owners = crate::app::folder_config::owner_scope(cx);
         match cx.default_global::<ApplicationResourceDecorations>().0.set(
             owner,
             arguments.source,
             changes,
+            &owners,
         ) {
             Some(true) => {
                 crate::app::resource_decorations::refresh(cx);
@@ -8682,10 +8683,11 @@ async fn clear_decorations(
 ) -> Result<(), DecorationError> {
     let owner = decoration_owner(&context);
     context.foreground(|_, cx| {
+        let owners = crate::app::folder_config::owner_scope(cx);
         match cx
             .default_global::<ApplicationResourceDecorations>()
             .0
-            .clear(owner, arguments.0)
+            .clear(owner, arguments.0, &owners)
         {
             Some(true) => {
                 crate::app::resource_decorations::refresh(cx);
@@ -8704,10 +8706,11 @@ async fn remove_decoration_source(
 ) -> Result<(), DecorationError> {
     let owner = decoration_owner(&context);
     context.foreground(|_, cx| {
+        let owners = crate::app::folder_config::owner_scope(cx);
         if cx
             .default_global::<ApplicationResourceDecorations>()
             .0
-            .remove_source(owner, arguments.0)
+            .remove_source(owner, arguments.0, &owners)
         {
             crate::app::resource_decorations::refresh(cx);
             Ok(())
