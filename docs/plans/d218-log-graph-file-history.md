@@ -172,6 +172,11 @@ many merges, committing from a terminal meanwhile.
   repository dropdown, and `rows.ts` for row IDs.
 - Wire into `extension.ts` where `changed` is handled and repositories are
   found again. Reuse `relativeDate` from `blame.ts`.
+- A lane's color follows its index, so a new commit does not recolor the graph.
+- Give a window its layout when the log is first shown there: an embedded tree
+  asks for rows as soon as it is attached.
+- Choosing another branch or repository loads one page; only a refresh of the
+  same list honors `context.count`.
 
 **Model:** Opus. The lane layout is a subtle incremental algorithm.
 
