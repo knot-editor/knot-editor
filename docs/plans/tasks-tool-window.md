@@ -1,6 +1,6 @@
 # Tasks tool window
 
-Status: checkpoint 1 done. Builds on [tasks](../extension-api/tasks.md) and
+Status: checkpoints 1 and 2 done. Builds on [tasks](../extension-api/tasks.md) and
 [terminal sessions](../architecture/terminal.md).
 
 ## Outcome
@@ -36,23 +36,10 @@ container](../architecture/workbench-and-lifecycle.md#workbench-and-protected-cl
 Layouts and Reopen Closed Tab don't record it, so a terminal restored or
 reopened in the center gets Terminal as its home.
 
-### 2. 🚧 No Split on a command terminal in a tool window
+### 2. ✅ No Split on a command terminal in a tool window
 
-- The four Split commands report unavailable there and create no session.
-  Drag splits and Split and Move keep working.
-
-**Implementation context:** `split_pane` in `src/app/product.rs`, its callers
-`split` in `src/app/product/commands.rs` (which maps failure to
-`InvalidTarget`) and `src/app/product/dropdown.rs`; the session knows whether
-it runs a command (`CommandSpec` in `src/app/terminal/session.rs`). Mirror the
-split tests in `src/app/product/tests/terminal.rs`.
-
-**Validation:** app tests for a command terminal in a container, a command
-terminal in the center, a shell in a container, and Split and Move.
-
-**Review gate:** `just check`.
-
-**Model:** Sonnet.
+The four Split commands are unavailable there
+([terminal sessions](../architecture/terminal.md)).
 
 ### 3. The Tasks window
 
