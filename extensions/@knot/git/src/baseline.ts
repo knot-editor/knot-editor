@@ -24,23 +24,22 @@ export async function baseline(repository: string, file: string): Promise<{ text
   if (path === null) return null;
   let head = await git(repository, ["cat-file", "--filters", `HEAD:${path}`]);
   if (head === null) return null;
+  let mode = "";
   if (head.exitCode !== 0) {
+    // Not in HEAD, or no HEAD yet: a file the index lacks too has no baseline.
+    const entry = await git(repository, ["ls-files", "--stage", "--", path]);
+    if (entry === null || entry.exitCode !== 0 || entry.stdout === "") return null;
+    mode = entry.stdout.slice(0, 6);
     // A staged rename compares against the old path.
     const origin = await headPath(repository, path);
     if (origin !== path) head = (await git(repository, ["cat-file", "--filters", `HEAD:${origin}`])) ?? head;
   }
-  let text: string;
-  if (head.exitCode === 0) {
-    const found = textOf(head.stdout);
-    if (found === null) return null;
-    text = found;
-  } else {
-    // Not in HEAD, or no HEAD yet: staged files are all added, others have no baseline.
-    const entry = await git(repository, ["ls-files", "--stage", "--", path]);
-    if (entry === null || entry.exitCode !== 0 || !entry.stdout.startsWith("100")) return null;
-    if ((await indexText(repository, path)) === null) return null;
-    text = "";
-  }
+  const added = head.exitCode !== 0;
+  if (added && !mode.startsWith("100")) return null;
+  const text = added ? "" : textOf(head.stdout);
+  if (text === null) return null;
   const staged = await indexText(repository, path);
+  // An added file whose index entry is binary has no baseline either.
+  if (added && staged === null) return null;
   return staged === null || staged === text ? { text } : { text, staged };
 }

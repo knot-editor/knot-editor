@@ -441,7 +441,9 @@ not register.
 - **Baseline** is HEAD, read with `git cat-file --filters` so it is the
   checked-out text. A staged rename reads the old path's text, found as the
   origin in the status entry. Any other file in the index but not in HEAD has an
-  empty baseline and shows as added. Reads set `GIT_OPTIONAL_LOCKS=0`.
+  empty baseline and shows as added. The status that finds renames is read only
+  for files the index holds and HEAD lacks, and shared by those asked for at
+  once. Reads set `GIT_OPTIONAL_LOCKS=0`.
 - **Freshness** comes from `files.watch` with `includeHidden`, since `.git` is
   hidden. For each repository it has served, `@knot/git` watches the git
   directory (HEAD, the index, `packed-refs`) non-recursively, the common

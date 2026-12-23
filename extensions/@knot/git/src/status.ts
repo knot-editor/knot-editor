@@ -2,7 +2,7 @@
 // status collapsed into one HEAD-relative status. `status --porcelain=v2 -z`
 // lists tracked entries with an index column X and a worktree column Y, and
 // untracked files one by one, up to a limit; ignored files are not listed.
-import { git, gitWhile } from "./git.js";
+import { git, gitWhile, type Output } from "./git.js";
 import { repositoriesChanged } from "./operation.js";
 import { refIn } from "./ref.js";
 import { below } from "./uri.js";
@@ -60,9 +60,37 @@ export function headPathIn(output: string, path: string): string {
   return path;
 }
 
+type Shared = { readonly current: Promise<Output | null>; next: Promise<Output | null> | null };
+
+/** The status of tracked files being read per repository. */
+const reading = new Map<string, Shared>();
+
+function read(repository: string): Promise<Output | null> {
+  const current = git(repository, ["status", "--porcelain=v2", "-z", "--untracked-files=no"]);
+  const shared: Shared = { current, next: null };
+  reading.set(repository, shared);
+  const done = () => {
+    if (shared.next === null) reading.delete(repository);
+  };
+  current.then(done, done);
+  return current;
+}
+
+/**
+ * The status of the tracked files of `repository`. Callers that arrive while
+ * one is read share the next, since the one running may miss a change made
+ * after it started.
+ */
+function trackedStatus(repository: string): Promise<Output | null> {
+  const shared = reading.get(repository);
+  if (shared === undefined) return read(repository);
+  const next = () => read(repository);
+  return (shared.next ??= shared.current.then(next, next));
+}
+
 /** The path under which HEAD holds the file at `path`: the origin of a staged rename, else `path`. */
 export async function headPath(repository: string, path: string): Promise<string> {
-  const result = await git(repository, ["status", "--porcelain=v2", "-z", "--untracked-files=no"]);
+  const result = await trackedStatus(repository);
   return result === null || result.exitCode !== 0 ? path : headPathIn(result.stdout, path);
 }
 
