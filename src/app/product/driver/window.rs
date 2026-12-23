@@ -163,8 +163,8 @@ impl TestWindow {
         cx.read(|cx| windows(cx).contains(&self.window))
     }
 
-    /// The dot on the stripe button of the tool window `view`: "info" or
-    /// "error", `None` without one.
+    /// The dot on the stripe button of the tool window `view`: "info",
+    /// "warning", or "error", `None` without one.
     pub fn stripe_badge(&self, view: &str, cx: &mut TestAppContext) -> Option<&'static str> {
         use crate::app::workbench::ToolBadge;
         cx.read(|cx| {
@@ -172,6 +172,7 @@ impl TestWindow {
             let tool = workbench.tool(workbench.tool_by_stable_id(view)?)?;
             tool.badge.map(|badge| match badge {
                 ToolBadge::Info => "info",
+                ToolBadge::Warning => "warning",
                 ToolBadge::Error => "error",
             })
         })

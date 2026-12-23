@@ -36,8 +36,9 @@ shows in one of six slots (`leftTop`, `leftBottom`, `rightTop`, `rightBottom`,
 among documents, with a stripe button on the window edge unless the user turned
 stripes off. Users can drag them between slots and hide them, and remembered
 user layout overrides registration defaults in later windows.
-`view.setBadge("info" | "error" | null)` paints a blue or red dot on its stripe
-button, as the Notifications package does for unread notices. A view
+`view.setBadge("info" | "warning" | "error" | null)` paints a dot in that
+severity's color on its stripe button, as the Notifications package does for
+unread notices. A view
 registered without `content` is a container, which holds tabs opened into it;
 see `terminals.open`. Programmatic `show`/`hide`/`focus` affects live windows only and never
 changes the fresh-window default. Pass a live `WindowTarget` from

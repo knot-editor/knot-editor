@@ -2607,8 +2607,8 @@ export async function registerView(contribution: unknown) {
     },
     async setBadge(badge: unknown) {
       owned.assertActive();
-      if (badge !== null && badge !== "info" && badge !== "error") {
-        throw new TypeError("view badge must be info, error, or null");
+      if (badge !== null && badge !== "info" && badge !== "warning" && badge !== "error") {
+        throw new TypeError("view badge must be info, warning, error, or null");
       }
       await owned.track(request("setViewBadge", registration, badge));
     },

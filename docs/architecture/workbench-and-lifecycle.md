@@ -308,8 +308,9 @@ window in its slot, hiding the one there, or hides a shown one
 button to another group, or the button menu's Move to, moves the window to
 that slot. A tool window removed from the sidebar has no button and hides; the
 More tool windows button on the left stripe lists such windows, and picking one
-shows it and restores its button. A tool window's badge paints a blue or red
-dot on its button, which `ViewRegistration.setBadge` sets in every window.
+shows it and restores its button. A tool window's badge paints an info,
+warning, or error dot on its button, which `ViewRegistration.setBadge` sets in
+every window.
 Splitting a document creates another view. Empty panes collapse, keeping their siblings' ratios. The
 center may be empty; it then paints a blank surface that takes keyboard focus
 while no pane has it, opens new documents and terminals, and accepts dropped

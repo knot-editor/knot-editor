@@ -1849,6 +1849,7 @@ impl HostArguments for ViewBadgeArguments {
         {
             None => None,
             Some("info") => Some(ToolBadge::Info),
+            Some("warning") => Some(ToolBadge::Warning),
             Some("error") => Some(ToolBadge::Error),
             Some(_) => return Err(DecodeError::Type("invalid view badge")),
         };

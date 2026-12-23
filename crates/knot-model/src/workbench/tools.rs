@@ -117,10 +117,11 @@ impl Slot {
     }
 }
 
-/// The dot on a tool window's stripe button.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+/// The dot on a tool window's stripe button, from the least urgent.
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub enum ToolBadge {
     Info,
+    Warning,
     Error,
 }
 

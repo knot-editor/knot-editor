@@ -1,8 +1,10 @@
 //! Terminals in container tool windows.
 
 use super::{
-    Area, PaneId, TabId, TabSurfaceId, TerminalSessionId, ToolFrameId, ToolKind, Workbench,
+    Area, PaneId, TabId, TabSurfaceId, TerminalSessionId, ToolBadge, ToolFrameId, ToolKind,
+    Workbench,
 };
+use crate::program_status::State;
 
 /// The stable ID of the Terminal container, the home of a terminal opened in
 /// the center.
@@ -50,7 +52,7 @@ impl Workbench {
 
     /// Whether the session's tab is shown: the active tab of a pane that is
     /// painted.
-    fn terminal_shown(&self, session: TerminalSessionId) -> bool {
+    pub fn terminal_shown(&self, session: TerminalSessionId) -> bool {
         self.panes.iter().any(|pane| {
             self.pane_shown(pane.id)
                 && pane.tabs.iter().any(|tab| {
@@ -72,14 +74,35 @@ impl Workbench {
         self.bell_marks.contains(&session)
     }
 
-    /// Whether a tool window holds a marked terminal tab.
-    pub fn tool_has_bell(&self, id: ToolFrameId) -> bool {
-        let area = Area::Tool(id);
+    /// The dot on a tool window's stripe button: the badge set on it, else,
+    /// while it is hidden, the most urgent of its terminals. `state` gives what
+    /// a terminal's program reports.
+    pub fn stripe_badge(
+        &self,
+        id: ToolFrameId,
+        state: impl Fn(TerminalSessionId) -> Option<State>,
+    ) -> Option<ToolBadge> {
+        let badge = self.tool(id)?.badge;
+        if badge.is_some() || self.tool_visible(id) {
+            return badge;
+        }
         self.panes
             .iter()
-            .filter(|pane| pane.area == area)
+            .filter(|pane| pane.area == Area::Tool(id))
             .flat_map(|pane| &pane.tabs)
-            .any(|tab| matches!(tab.surface_id(), TabSurfaceId::Terminal(s) if self.bell_marks.contains(&s)))
+            .filter_map(|tab| match tab.surface_id() {
+                TabSurfaceId::Terminal(session) => {
+                    let reported = match state(session) {
+                        Some(State::Error) => Some(ToolBadge::Error),
+                        Some(State::Blocked) => Some(ToolBadge::Warning),
+                        Some(State::Done) => Some(ToolBadge::Info),
+                        Some(State::Idle | State::Working | State::Paused) | None => None,
+                    };
+                    reported.max(self.bell_marked(session).then_some(ToolBadge::Info))
+                }
+                _ => None,
+            })
+            .max()
     }
 
     /// Drop the marks of tabs that are shown or gone.
@@ -149,10 +172,13 @@ mod tests {
         // mark clears when the window shows again.
         workbench.hide_tool(terminal);
         assert!(workbench.mark_bell(session(1)));
-        assert!(workbench.tool_has_bell(terminal));
+        assert_eq!(
+            workbench.stripe_badge(terminal, |_| None),
+            Some(ToolBadge::Info)
+        );
         workbench.show_tool(terminal);
         assert!(!workbench.bell_marked(session(1)));
-        assert!(!workbench.tool_has_bell(terminal));
+        assert_eq!(workbench.stripe_badge(terminal, |_| None), None);
 
         // Moving a marked tab to the shown center clears its mark.
         workbench.hide_tool(terminal);
@@ -162,6 +188,46 @@ mod tests {
             .relocate_tab(source, TabMoveDestination::Area(Area::Center))
             .unwrap();
         assert!(!workbench.bell_marked(session(1)));
+    }
+
+    #[test]
+    fn a_hidden_window_shows_the_most_urgent_state_of_its_terminals() {
+        let (mut workbench, terminal, tasks) = two_containers();
+        let workbench = &mut workbench;
+        for id in [1, 2] {
+            workbench
+                .open_terminal_in_tool(terminal, session(id))
+                .unwrap();
+        }
+        workbench.open_terminal_in_tool(tasks, session(3)).unwrap();
+        let badge = |workbench: &Workbench, first, second| {
+            workbench.stripe_badge(terminal, |id| match id.0 {
+                1 => first,
+                2 => second,
+                _ => Some(State::Error),
+            })
+        };
+        assert_eq!(badge(workbench, Some(State::Error), None), None);
+
+        workbench.hide_tool(terminal);
+        let (done, blocked, error) = (Some(State::Done), Some(State::Blocked), Some(State::Error));
+        for (first, second, expected) in [
+            (None, None, None),
+            (Some(State::Working), Some(State::Paused), None),
+            (done, Some(State::Working), Some(ToolBadge::Info)),
+            (done, blocked, Some(ToolBadge::Warning)),
+            (error, blocked, Some(ToolBadge::Error)),
+        ] {
+            assert_eq!(badge(workbench, first, second), expected);
+        }
+
+        assert!(workbench.mark_bell(session(1)));
+        assert_eq!(badge(workbench, None, None), Some(ToolBadge::Info));
+        assert_eq!(badge(workbench, blocked, None), Some(ToolBadge::Warning));
+
+        // A badge set on the window wins.
+        workbench.set_tool_badge(terminal, Some(ToolBadge::Info));
+        assert_eq!(badge(workbench, error, None), Some(ToolBadge::Info));
     }
 
     #[test]

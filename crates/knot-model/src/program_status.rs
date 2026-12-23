@@ -127,11 +127,15 @@ impl ProgramStatus {
         self.progress = None;
     }
 
-    /// Note that the user has seen the results reported so far.
-    pub fn mark_seen(&mut self) {
+    /// Note that the user has seen the results reported so far. Returns
+    /// whether any was unseen.
+    pub fn mark_seen(&mut self) -> bool {
+        let mut changed = false;
         for entry in self.records.values_mut().chain(&mut self.progress) {
+            changed |= entry.record.state.is_result() && !entry.seen;
             entry.seen = true;
         }
+        changed
     }
 
     /// The record the terminal shows: the most urgent one, leaving out seen
@@ -369,7 +373,8 @@ mod tests {
     fn a_seen_result_leaves_the_summary_until_the_next_report() {
         let mut status = status(&[("a", State::Error), ("b", State::Working)]);
         assert_eq!(shown(&status), Some(State::Error));
-        status.mark_seen();
+        assert!(status.mark_seen());
+        assert!(!status.mark_seen());
         assert_eq!(shown(&status), Some(State::Working));
         assert_eq!(status.summary_with_seen().unwrap().state, State::Error);
         status.report("b".into(), record(State::Done));
@@ -380,6 +385,7 @@ mod tests {
         // Being blocked lasts however often the terminal is shown.
         status.report("a".into(), record(State::Blocked));
         status.mark_seen();
+        assert!(!status.mark_seen());
         assert_eq!(shown(&status), Some(State::Blocked));
     }
 

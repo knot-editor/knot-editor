@@ -187,14 +187,12 @@ impl KnotWindow {
         };
         let selector = format!("stripe-button-{key}");
         let tooltip_title = title.clone();
-        // A hidden window holding a terminal that rang the bell shows the
-        // info dot unless a contributed badge is set.
-        let badge = tool
-            .badge
-            .or_else(|| (!visible && workbench.tool_has_bell(id)).then_some(ToolBadge::Info))
+        let badge = workbench
+            .stripe_badge(id, |session| Self::terminal_program_state(session, cx))
             .map(|badge| {
                 theme(cx).paint_color(match badge {
                     ToolBadge::Info => color::NOTIFICATION_INFO,
+                    ToolBadge::Warning => color::NOTIFICATION_WARNING,
                     ToolBadge::Error => color::NOTIFICATION_ERROR,
                 })
             });

@@ -192,12 +192,13 @@ fn a_stripe_click_replaces_the_window_in_its_slot_and_the_menu_removes_it_from_t
                 ExtensionKey::new(ExtensionId::new(801), ExtensionLifecycleId::new(1)),
                 r#"
 import { workbench } from "knot";
-await workbench.registerView({
+const notes = await workbench.registerView({
   id: "example.notes",
   title: "Notes",
   content: { kind: "tree", provider: { getChildren: () => [] } },
   placement: { location: "leftTop", visible: false },
 });
+await notes.setBadge("warning");
 "#,
             )
             .unwrap();
@@ -207,12 +208,11 @@ await workbench.registerView({
         .detach();
     });
     wait_for_api_condition(cx, |cx| {
-        window
-            .read(cx)
-            .workbench
-            .read(cx)
+        let workbench = window.read(cx).workbench.read(cx);
+        workbench
             .tool_by_stable_id("example.notes")
-            .is_some()
+            .and_then(|id| workbench.tool(id)?.badge)
+            == Some(crate::app::workbench::ToolBadge::Warning)
     });
     toggle_test_tool(&window, cx);
     settle(cx);

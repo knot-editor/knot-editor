@@ -3483,12 +3483,12 @@ declare module "knot" {
      * where it is focused, returning focus to the center. */
     toggle(window?: WindowTarget): Promise<void>;
     /**
-     * Paint a blue ("info") or red ("error") dot on the tool's stripe button
-     * in every window, or clear it with null.
+     * Paint a dot in the color of an "info", "warning", or "error" notice on
+     * the tool's stripe button in every window, or clear it with null.
      * @throws HostError with OwnershipDisposed after disposal starts or
      * Cancelled on teardown.
      */
-    setBadge(badge: "info" | "error" | null): Promise<void>;
+    setBadge(badge: "info" | "warning" | "error" | null): Promise<void>;
     /**
      * Replace the toolbar actions of a tree view in every window, including
      * windows opened later.

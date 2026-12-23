@@ -67,6 +67,8 @@ pub(crate) enum TerminalSessionEvent {
     Bell,
     /// The program asked for a desktop notification.
     Notification { title: String, body: String },
+    /// The program reported its status or progress.
+    StatusReported,
     /// The current directory changed.
     DirectoryChanged,
 }
@@ -498,6 +500,7 @@ impl TerminalSession {
                 PtyEvent::Terminal(TerminalEvent::ProgramStatus { id, report }) => {
                     self.program_status.report(id, record(report));
                     self.reporter = self.foreground();
+                    cx.emit(TerminalSessionEvent::StatusReported);
                 }
                 PtyEvent::Terminal(TerminalEvent::ProgramStatusCleared(id)) => {
                     self.program_status.clear(&id);
@@ -505,6 +508,7 @@ impl TerminalSession {
                 PtyEvent::Terminal(TerminalEvent::Progress(report)) => {
                     self.program_status.set_progress(report.map(progress));
                     self.reporter = self.foreground();
+                    cx.emit(TerminalSessionEvent::StatusReported);
                 }
                 PtyEvent::Terminal(TerminalEvent::PromptStart) => self.clear_stale_status(),
                 // The engine answers queries itself.
@@ -530,6 +534,13 @@ impl TerminalSession {
     /// What the program reports it is doing.
     pub(crate) fn program_status(&self) -> &ProgramStatus {
         &self.program_status
+    }
+
+    /// Note that the user has seen the results the program reported.
+    pub(crate) fn mark_results_seen(&mut self, cx: &mut Context<Self>) {
+        if self.program_status.mark_seen() {
+            cx.notify();
+        }
     }
 
     /// The name the session carries without a title: its default shell label

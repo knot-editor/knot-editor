@@ -1331,9 +1331,11 @@ impl KnotWindow {
             this.schedule_view_state(cx);
             this.prompt_external_change(cx);
             this.focus_moved(cx);
+            this.see_terminal_results(cx);
         }));
         self.workbench_observer = Some(cx.observe(&self.workbench, |this, _, cx| {
             this.focus_moved(cx);
+            this.see_terminal_results(cx);
         }));
         self.focus_moved(cx);
         super::extensions::host::application_changed(cx);
@@ -1555,6 +1557,44 @@ impl KnotWindow {
             State::Done => (SUCCEEDED, None),
             State::Error => (FAILED, None),
         })
+    }
+
+    /// The state a terminal's program reports, leaving out results the user
+    /// has seen.
+    fn terminal_program_state(
+        id: TerminalSessionId,
+        cx: &App,
+    ) -> Option<knot_model::program_status::State> {
+        let sessions = cx.global::<ApplicationTerminalSessions>().0.borrow();
+        let session = sessions.sessions.get(&id)?.read(cx);
+        session
+            .program_status()
+            .summary()
+            .map(|record| record.state)
+    }
+
+    /// Mark the results of the terminals whose tabs are shown as seen.
+    fn see_terminal_results(&self, cx: &mut App) {
+        let workbench = self.workbench.read(cx);
+        let shown = workbench
+            .tabs()
+            .filter_map(|tab| match tab.surface_id() {
+                TabSurfaceId::Terminal(id) if workbench.terminal_shown(id) => Some(id),
+                _ => None,
+            })
+            .collect::<Vec<_>>();
+        for id in shown {
+            let session = cx
+                .global::<ApplicationTerminalSessions>()
+                .0
+                .borrow()
+                .sessions
+                .get(&id)
+                .cloned();
+            if let Some(session) = session {
+                session.update(cx, |session, cx| session.mark_results_seen(cx));
+            }
+        }
     }
 
     /// The tooltip of a terminal's tab: its whole label, then what its
@@ -1902,6 +1942,11 @@ impl KnotWindow {
             TerminalSessionEvent::Bell => Self::ring_terminal_bell(id, cx),
             TerminalSessionEvent::Notification { title, body } => {
                 Self::raise_terminal_notice(id, title.clone(), body.clone(), cx)
+            }
+            TerminalSessionEvent::StatusReported => {
+                for window in windows_by_activation(cx) {
+                    window.update(cx, |window, cx| window.see_terminal_results(cx));
+                }
             }
             TerminalSessionEvent::DirectoryChanged => Self::terminal_directory_changed(id, cx),
         })

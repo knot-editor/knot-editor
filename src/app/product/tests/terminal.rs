@@ -2208,6 +2208,95 @@ fn a_bell_marks_background_tabs_and_hidden_tool_windows(cx: &mut TestAppContext)
 }
 
 #[gpui::test]
+fn results_last_until_their_tab_is_shown(cx: &mut TestAppContext) {
+    use knot_model::program_status::State;
+    let documents = install_globals(cx);
+    let document = cx.update(|cx| create_untitled_document(&documents, cx));
+    let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
+    let (window, native_window) = product_window(document, model, cx);
+    open_terminals_in_window(&window, native_window, 2, cx);
+
+    let (pane, tabs) = cx.read(|cx| {
+        let workbench = window.read(cx).workbench.read(cx);
+        let pane = workbench.focused_pane().unwrap();
+        let tabs = pane
+            .tabs()
+            .iter()
+            .map(|tab| {
+                let TabSurfaceId::Terminal(session) = tab.surface_id() else {
+                    panic!("only terminals")
+                };
+                (tab.id(), session)
+            })
+            .collect::<Vec<_>>();
+        (pane.id(), tabs)
+    });
+    let ((first_tab, first), (_, second)) = (tabs[0], tabs[1]);
+    let report = |id, state: &str, cx: &mut TestAppContext| {
+        cx.read(|cx| {
+            let sessions = cx.global::<ApplicationTerminalSessions>().0.borrow();
+            sessions.sessions[&id].read(cx).with_terminal(|terminal| {
+                terminal.write(format!("\x1b]7501;state={state}\x07").as_bytes())
+            });
+        });
+    };
+    // The last state reported, seen or not.
+    let reported = |id, cx: &TestAppContext| {
+        cx.read(|cx| {
+            let sessions = cx.global::<ApplicationTerminalSessions>().0.borrow();
+            let status = sessions.sessions[&id].read(cx).program_status();
+            status.summary_with_seen().map(|record| record.state)
+        })
+    };
+    let state = |id, cx: &TestAppContext| cx.read(|cx| KnotWindow::terminal_program_state(id, cx));
+    let toggle = |cx: &mut TestAppContext| {
+        window.update(cx, |window, cx| {
+            window.toggle_tool(crate::app::terminal::TERMINAL_TOOL_ID, cx)
+        });
+        settle(cx);
+    };
+    let badge = |cx: &mut TestAppContext| {
+        let selector = format!("stripe-badge-{}", crate::app::terminal::TERMINAL_TOOL_ID);
+        let selector: &'static str = Box::leak(selector.into_boxed_str());
+        settle(cx);
+        VisualTestContext::from_window(native_window, cx)
+            .debug_bounds(selector)
+            .is_some()
+    };
+
+    // A result in the shown tab is seen at once; one in a background tab
+    // lasts until the tab is shown.
+    report(second, "error", cx);
+    wait_until_eq(cx, |cx| reported(second, cx), Some(State::Error));
+    assert_eq!(state(second, cx), None);
+    report(first, "done", cx);
+    wait_until_eq(cx, |cx| state(first, cx), Some(State::Done));
+    window.update(cx, |window, cx| window.activate_tab(pane, first_tab, cx));
+    settle(cx);
+    assert_eq!(state(first, cx), None);
+
+    // A result reported in a hidden tool window paints the dot until the
+    // window shows its tab.
+    toggle(cx);
+    assert!(!badge(cx));
+    report(first, "error", cx);
+    wait_until_eq(cx, |cx| state(first, cx), Some(State::Error));
+    assert!(badge(cx));
+    toggle(cx);
+    assert_eq!(state(first, cx), None);
+    assert!(!badge(cx));
+
+    // Being blocked outlasts showing the tab.
+    report(first, "blocked", cx);
+    wait_until_eq(cx, |cx| state(first, cx), Some(State::Blocked));
+    toggle(cx);
+    assert!(badge(cx));
+    toggle(cx);
+    assert_eq!(state(first, cx), Some(State::Blocked));
+    assert!(!badge(cx));
+}
+
+#[gpui::test]
 fn a_terminal_notification_becomes_a_notice_that_shows_the_terminal(cx: &mut TestAppContext) {
     use crate::app::commands::dispatch::SHOW_TERMINAL_COMMAND;
     use crate::app::notifications::{ApplicationNotifications, Severity};
@@ -2490,6 +2579,10 @@ fn a_terminal_tab_shows_what_its_program_reports(cx: &mut TestAppContext) {
         };
         (tab.id(), id)
     });
+    // Another tab in front, since a shown tab does not keep results.
+    let other =
+        dispatch_product_command(&window, native_window, NEW_TERMINAL_IN_CENTER_COMMAND, cx);
+    assert_eq!(wait_for_command(other, cx), CommandOutcome::Completed);
     let session = cx.read(|cx| {
         cx.global::<ApplicationTerminalSessions>()
             .0

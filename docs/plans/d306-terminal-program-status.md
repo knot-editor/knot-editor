@@ -93,9 +93,8 @@ carries program status, progress, and prompt start. The records and their summar
 The session in [session.rs](../../src/app/terminal/session.rs) keeps a
 `ProgramStatus` and clears stale states. `terminal_tab_icon` and
 `terminal_tab_tooltip` in [product.rs](../../src/app/product.rs) present it.
-Done and error stay until the next report for now.
 
-### 3. Unseen results and stripe dots
+### 3. Unseen results and stripe dots 🚧
 
 - Done and error disappear once the tab is shown.
 - Dots on hidden tool windows, with the new warning badge.

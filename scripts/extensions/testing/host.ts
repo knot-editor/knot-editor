@@ -115,7 +115,7 @@ type FakeView = {
   contribution: Knot.ViewContribution;
   visible: boolean;
   /** The dot on the tool's stripe button. */
-  badge: "info" | "error" | null;
+  badge: "info" | "warning" | "error" | null;
   /** The toolbar actions of a tree view, as last set. */
   actions: readonly Knot.TreeAction[];
   invalidations: number;
