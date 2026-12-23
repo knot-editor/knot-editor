@@ -129,42 +129,21 @@ open when their backend stops. New backend methods also go in the defaults of
 `extensions/@knot/vcs/test/backend.ts`, in `fake.js`, and in `contracts.rs`;
 `probe::ask` in `crates/knot-ext-vcs/tests/vcs` asks the Git backend one.
 
-### 8. 🚧 Backend: refs and log
+### 8. ✅ Backend: refs and log
 
-Deliverables:
-- `refs` and `log` among the backend's methods, served by `@knot/git`, including
-  every filter and `--follow`.
+The Git backend answers `refs` and `log`; see
+[log and refs](../architecture/version-control.md#log-and-refs) and
+[Git](../architecture/version-control.md#git). `fake.js` answers both with
+nothing yet.
 
-Validation:
-- Parser unit tests.
-- Tests on temporary repositories: merges, several tips, tags, a detached and
-  an unborn HEAD, paging while a commit lands, each filter, and a rename
-  followed.
+Measured at 200 commits a page over all refs; Linux was not, for lack of a full
+clone:
 
-Review gate: `just check`, and the time and peak memory of the first page and
-of a deep page on a large repository such as Linux. If they are slow, revisit commit order
-before continuing.
-
-Measured on full clones, 200 commits a page, all refs (no full Linux clone was
-at hand):
-
-- Go (62,000 commits, 472 tips): 20 ms and 28 MB for page 1 and for page 100.
-  Page 100 with `--skip` took 159 ms, and page 1 with `--topo-order` 482 ms and
-  132 MB.
+- Go (62,000 commits, 472 tips): about 20 ms and 28 MB for page 1 and for page
+  100. Page 100 with `--skip` took 159 ms, and page 1 with `--topo-order`
+  482 ms and 132 MB.
 - V8 (92,000 commits, 30,902 tips): about 250 ms and 107 MB for page 1, and
-  192 ms for page 100, plus 458 ms to list the refs. Its HEAD alone takes 16 ms
-  and 18 MB a page.
-
-**Implementation context:**
-- `extensions/@knot/vcs/src/contract.ts`, and its restatement in
-  `extensions/@knot/git/src/vcs.d.ts`.
-- New `extensions/@knot/git/src/log.ts`, mirroring `blame.ts` (a pure parser
-  and a `git()` call), registered in `main.ts`. Calls pass
-  `--literal-pathspecs` already.
-- Fake backend in `crates/knot-ext-vcs/tests/vcs/fake.js`; Git tests beside
-  `tests/vcs/blame.rs`, over `repo.rs`.
-
-**Model:** Sonnet.
+  192 ms for page 100, plus 458 ms to list the refs.
 
 ### 9. The Log tool window
 
