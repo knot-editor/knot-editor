@@ -95,30 +95,11 @@ The selection at the time of the call is not reported. In the test host,
 A `pixels` member of a row with a `resize` name has a handle on its left edge;
 see the [UI guide](../extension-api/ui.md).
 
-### 5. 🚧 Disposables end with their holder
+### 5. ✅ Disposables end with their holder
 
-Deliverables:
-- When a package stops, the host calls each `s.disposable` it received through
-  a contract and had not disposed. Today the provider is told nothing.
-
-Validation:
-- Product tests: unload, restart, and a failed activation of the holder; a
-  disposable already disposed is not called again; a provider that stopped
-  first; application quit does not wait for these calls.
-- `@knot/tasks` drops the tasks of a package that stopped.
-
-Review gate: `just check`.
-
-**Implementation context:**
-- `crates/knot-model/src/providers.rs` (`grant`, `remove_lifecycle`) knows
-  which lifecycle holds which handle; it must also know which handles are
-  disposables (`disposable` in `crates/knot-host/src/js/contract.ts`).
-- Teardown: `remove_lifecycle` in `src/app/extensions/semantics.rs` and
-  `remove_foreground_lifecycle` in `src/app/extensions/host.rs`. The calls
-  belong to the provider's lifecycle, since the holder's is gone.
-- Tests: `src/app/product/tests/contracts.rs`.
-
-**Model:** Opus. Teardown ordering across two lifecycles.
+The host disposes an `s.disposable` when the last lifecycle holding it ends;
+see [the extension host](../architecture/extension-host.md). That quit does not
+wait for these calls has no test: quitting makes none.
 
 ### 6. Backends register with callbacks (D303)
 
