@@ -90,12 +90,13 @@ instance, and null while a refresh leaves that row out; see
 The selection at the time of the call is not reported. In the test host,
 `selectTreeItem` selects a row and runs the listeners.
 
-### 4. Resizable members in rows
+### 4. 🚧 Resizable members in rows
 
 Deliverables:
 - `resize` works on a `pixels` member of a row, with a handle on its left
   edge, remembered by name as in columns. Rows allow a larger maximum than
-  the 480 pixels of columns.
+  the 480 pixels of columns: 1600. In a row too narrow for it, the member
+  shrinks so the others keep 40 pixels.
 
 Validation:
 - Layout tests: dragging, limits, zoom, and a remembered width.

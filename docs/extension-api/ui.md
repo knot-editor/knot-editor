@@ -260,13 +260,14 @@ The layout is a `row` or `column` of members: an `editor` on an
 `text` frame of a view registered with `embedded: true`, nested rows and
 columns, and `tabs`, which show one titled member at a time. A member's `size`
 is a `weight` (a share of what the `pixels` members leave, 1 by default) or
-`pixels`. A `pixels` member of a column with a `resize` name shows a handle on
-its top edge: dragging it sets the member's height between 40 and 480 pixels,
-and the height is remembered under that name for the application, across
-restarts. `focused` names the member that has focus on open; reselecting the
-tab restores the view focused last. Every view, nested groups included, is in
-the [view tree](application.md#inspect-and-change-application-state), so
-commands, keymaps, and editor-driven packages such as Vim work in each editor.
+`pixels`. A `pixels` member with a `resize` name, other than the first, shows a
+handle on its top edge in a column and on its left edge in a row. Dragging it
+sets a height from 40 to 480 pixels or a width from 40 to 1600, remembered under
+that name for the application, across restarts. `focused` names the member that
+has focus on open; reselecting the tab restores the view focused last. Every
+view, nested groups included, is in the
+[view tree](application.md#inspect-and-change-application-state), so commands,
+keymaps, and editor-driven packages such as Vim work in each editor.
 An editor on a document counts the tab as a view of that document, once however
 many editors show it, so closing the tab asks about unsaved changes when it is
 the document's last view.

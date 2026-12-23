@@ -4341,10 +4341,12 @@ declare module "knot" {
     /** The label of the member's tab. Required for a member of `tabs`, and
      * for no other member. */
     readonly title?: string;
-    /** Names a size the user can drag. A member of a column sized in `pixels`
-     * shows a handle on its top edge; dragging it resizes the member between
-     * 40 and 480 pixels, and the size is remembered under this name for the
-     * whole application, across restarts. Members with the same name share it. */
+    /** Names a size the user can drag. A member sized in `pixels`, other than
+     * the first, shows a handle on its top edge in a column and on its left
+     * edge in a row. Dragging it sets a height from 40 to 480 pixels or a width
+     * from 40 to 1600, remembered under this name for the whole application,
+     * across restarts. Members with the same name share it. In a row too narrow
+     * for it, the member shrinks to leave weighted members 40 pixels. */
     readonly resize?: string;
   }
   /** An editor on a buffer of `buffers.create` or on a document. A document's

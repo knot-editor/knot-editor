@@ -315,8 +315,9 @@ pub(crate) struct MemberSpec {
     /// The most lines an editor, or rows a tree, shows before
     /// it scrolls, when the layout is sized to its content.
     pub limit: Option<u32>,
-    /// The name the user's dragged size is remembered under. A member of a
-    /// column sized in pixels shows a handle on its top edge.
+    /// The name the user's dragged size is remembered under. A member sized
+    /// in pixels shows a handle on the edge it shares with the member before
+    /// it: the top one in a column, the left one in a row.
     pub resize: Option<String>,
     pub content: ContentSpec,
 }
@@ -639,11 +640,20 @@ struct Member {
 #[derive(Clone)]
 struct ResizeDrag {
     name: String,
-    start_size: f32,
+    /// Whether the member is in a row, so the drag sets its width.
+    row: bool,
+    /// The member's size as painted, in window pixels.
+    start_size: Rc<Cell<Pixels>>,
     /// What a size is multiplied by to give window pixels.
     scale: f32,
-    /// The pointer's y when the drag began.
+    /// Where the pointer was along the group's axis when the drag began.
     origin: Rc<Cell<Option<Pixels>>>,
+}
+
+impl ResizeDrag {
+    fn along(&self, position: Point<Pixels>) -> Pixels {
+        if self.row { position.x } else { position.y }
+    }
 }
 
 /// The drag's ghost, which shows nothing.
@@ -655,31 +665,53 @@ impl Render for NoGhost {
     }
 }
 
-/// The handle on the top edge of a member sized in pixels, which grows the
-/// member as it is dragged up.
-fn resize_handle(name: &str, size: f32, scale: f32, cx: &App) -> Stateful<Div> {
+/// The handle on the leading edge of a member sized in pixels, which grows
+/// the member as it is dragged away from it. `size` holds the member's painted
+/// size once it is laid out.
+fn resize_handle(
+    name: &str,
+    row: bool,
+    size: Rc<Cell<Pixels>>,
+    scale: f32,
+    cx: &App,
+) -> Stateful<Div> {
     let drag = ResizeDrag {
         name: name.to_owned(),
+        row,
         start_size: size,
         scale,
         origin: Rc::new(Cell::new(None)),
     };
     let hover = theme(cx).paint_color(color::BORDER_HOVER);
-    div()
+    let thickness = px(design_system::chrome::MIN_RESIZE_HANDLE);
+    let handle = div()
         .id(SharedString::from(format!("layout-resize-{name}")))
         .debug_selector({
             let name = name.to_owned();
             move || format!("layout-resize-{name}")
         })
         .absolute()
-        .top(px(-design_system::chrome::MIN_RESIZE_HANDLE / 2.))
-        .left_0()
-        .w_full()
-        .h(px(design_system::chrome::MIN_RESIZE_HANDLE))
-        .cursor(CursorStyle::ResizeUpDown)
+        .top_0()
+        .left_0();
+    let handle = if row {
+        handle
+            .left(-thickness / 2.)
+            .h_full()
+            .w(thickness)
+            .cursor(CursorStyle::ResizeLeftRight)
+    } else {
+        handle
+            .top(-thickness / 2.)
+            .w_full()
+            .h(thickness)
+            .cursor(CursorStyle::ResizeUpDown)
+    };
+    handle
+        // A press on the handle is not one on the views it overlaps.
+        .block_mouse_except_scroll()
         .hover(move |style| style.bg(hover))
         .on_drag(drag, |drag, _, window, cx| {
-            drag.origin.set(Some(window.mouse_position().y));
+            drag.origin.set(Some(drag.along(window.mouse_position())));
             cx.new(|_| NoGhost)
         })
         .on_drag_move::<ResizeDrag>(|event, window, cx| {
@@ -687,8 +719,14 @@ fn resize_handle(name: &str, size: f32, scale: f32, cx: &App) -> Stateful<Div> {
             let Some(start) = drag.origin.get() else {
                 return;
             };
-            let dragged = f32::from(start - event.event.position.y) / drag.scale;
-            layout_sizes::remember(&drag.name, drag.start_size + dragged, cx);
+            let dragged = start - drag.along(event.event.position);
+            let size = f32::from(drag.start_size.get() + dragged) / drag.scale;
+            let max = if drag.row {
+                layout_sizes::MAX_WIDTH
+            } else {
+                layout_sizes::MAX_HEIGHT
+            };
+            layout_sizes::remember(&drag.name, size, max, cx);
             window.refresh();
         })
 }
@@ -1229,7 +1267,8 @@ impl Group {
 
     /// A row or column of its members, centered in its place when it has a
     /// maximum width. A column whose members all keep their size scrolls as a
-    /// whole when they don't fit, rather than shrinking them.
+    /// whole when they don't fit, rather than shrinking them. In a row, a
+    /// member the user can resize shrinks before it squeezes the others out.
     fn render(&self, cx: &App) -> Div {
         let scale = self.scale(cx);
         let border = theme(cx).paint_color(color::BORDER);
@@ -1265,6 +1304,14 @@ impl Group {
         } else {
             group.size_full()
         };
+        let yields = |member: &Member| {
+            row && member.resize.is_some() && matches!(member.size, LayoutSize::Pixels(_))
+        };
+        let min_width = if self.members.iter().any(yields) {
+            px(layout_sizes::MIN_SIZE * scale)
+        } else {
+            px(0.)
+        };
         let mut group = if row {
             group.flex_row()
         } else {
@@ -1274,7 +1321,7 @@ impl Group {
             let mut slot = div().min_w_0().min_h_0().flex_shrink(1.);
             match basis {
                 SlotBasis::Grow(weight) => {
-                    slot = slot.flex_basis(px(0.));
+                    slot = slot.flex_basis(px(0.)).min_w(min_width);
                     slot.style().flex_grow = Some(weight);
                 }
                 // The border between members is inside the slot.
@@ -1288,11 +1335,12 @@ impl Group {
                 }
                 SlotBasis::Content => slot = slot.flex_none(),
                 SlotBasis::Fixed(pixels) => {
-                    slot = slot.flex_none();
-                    slot = if row {
-                        slot.w(px(pixels))
+                    slot = if yields(member) {
+                        slot.w(px(pixels)).min_w(min_width)
+                    } else if row {
+                        slot.flex_none().w(px(pixels))
                     } else {
-                        slot.h(px(pixels))
+                        slot.flex_none().h(px(pixels))
                     };
                 }
             }
@@ -1308,15 +1356,22 @@ impl Group {
                 }
                 .border_color(border);
             }
-            let handle = match (&member.resize, member.size) {
-                (Some(name), LayoutSize::Pixels(pixels)) if !row && index > 0 => {
-                    Some(resize_handle(name, member.pixels(pixels, cx), scale, cx))
-                }
-                _ => None,
-            };
+            let mut slot = slot.relative();
+            let mut handle = None;
+            if let (Some(name), LayoutSize::Pixels(_)) = (&member.resize, member.size)
+                && index > 0
+            {
+                let size = Rc::new(Cell::new(Pixels::ZERO));
+                handle = Some(resize_handle(name, row, size.clone(), scale, cx));
+                // The slot's border is outside its content.
+                let border = px(self.divider());
+                slot = slot.on_children_prepainted(move |bounds, _, _| {
+                    let content = bounds[0].size;
+                    size.set(border + if row { content.width } else { content.height });
+                });
+            }
             group = group.child(
-                slot.relative()
-                    .child(div().size_full().child(member.content.element()))
+                slot.child(div().size_full().child(member.content.element()))
                     .children(handle),
             );
         }
