@@ -45,8 +45,16 @@ filtered by text or author, or show one file's history across renames.
     parent, and the changed files with status and old path.
   - `textAt({ repository, commit, file })`: a file's text, or null when absent
     or binary.
-- **Git's cursor** pins the tips the first page started from and a count to
-  skip, so commits made while paging never shift later pages.
+- **Git's default commit order**, newest first: a page walks only its own
+  commits, while `--topo-order` and `--date-order` walk the whole history when
+  the repository has no commit-graph file. Equal or wrong commit dates can
+  list a parent before its child, which the lane layout must tolerate.
+- **Git's cursor** holds the commits still to walk from: the starting tips and
+  the parents of listed commits that are not listed yet. A deep page costs as
+  much as the first, and commits made while paging never shift later pages.
+  When a parent came before its child, a later page can repeat commits, which
+  `@knot/vcs` drops. A filtered log gives no usable parents, so its cursor is
+  the pinned tips and a count to skip.
 - **No graph in filtered lists.** Text, author, and file filters leave gaps
   between commits, and `git log --follow` gives no usable parents. A branch
   filter keeps the graph.
@@ -55,6 +63,9 @@ filtered by text or author, or show one file's history across renames.
   previews and keeps focus in the list; double-click or Enter keeps the tab.
 - **Refresh** only when `refs` answers something new, since `changed` also
   fires on every index write.
+- **A hidden log runs no Git**: no `refs` or `log` call before the log is first
+  shown or while it is hidden, and one refresh, if a change was reported
+  meanwhile, when it is shown again.
 
 ## Exclusions
 
@@ -129,8 +140,8 @@ Validation:
   an unborn HEAD, paging while a commit lands, each filter, and a rename
   followed.
 
-Review gate: `just check`, and the time of the first page and of a deep page
-on a large repository such as Linux. If they are slow, revisit commit order
+Review gate: `just check`, and the time and peak memory of the first page and
+of a deep page on a large repository such as Linux. If they are slow, revisit commit order
 before continuing.
 
 **Implementation context:**
@@ -152,12 +163,15 @@ Deliverables:
 - A branch dropdown ("All branches" first), and a repository dropdown when the
   window has several.
 - Refresh when refs change; Copy Commit Hash in the row menu.
+- No Git calls while the log is hidden. If a package cannot tell whether its
+  tool window is visible, agree on the API with the user first.
 
 Validation:
 - Unit tests of the lane layout: linear, branch and merge, octopus, several
-  roots, lane reuse, and the same result whatever the page size.
-- Product tests over the fake backend: paging, both dropdowns, and a refresh
-  that keeps the selection.
+  roots, lane reuse, a parent before its child, a repeated commit, and the
+  same result whatever the page size.
+- Product tests over the fake backend: paging, both dropdowns, a refresh that
+  keeps the selection, and no backend calls while hidden.
 
 Review gate: `just check`, then browse Knot's log and one of a repository with
 many merges, committing from a terminal meanwhile.
