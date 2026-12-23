@@ -551,7 +551,7 @@ Kakoune mode could use them too. The
     select supported shells and integration setup, and give the semantic
     prompts (OSC 133) that libghostty already parses a product contract.
 
-- **D306 — Program status and progress on terminal tabs**
+- **D306 — Program status and progress on terminal tabs** 🚧
   - Depends on: none
   - Description: A terminal tab does not show whether its program is working,
     finished, or waiting for the user, which matters most with several coding
@@ -560,6 +560,7 @@ Kakoune mode could use them too. The
     progress reports (OSC 9;4), and Knot ignores both. Show working, done,
     blocked, and error on the tab, with the percentage when there is one, and
     decide which changes raise a notice. Share the look of progress with D200.
+    [Plan](plans/d306-terminal-program-status.md).
 
 - **D307 — System notifications**
   - Depends on: none
