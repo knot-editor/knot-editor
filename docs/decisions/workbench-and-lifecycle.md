@@ -172,6 +172,14 @@ and a tab icon rather than a centered overlay, so the output stays readable and
 a background tab still reports the result. Exit events and auto-close wait for
 shell integration (D039).
 
+A program's status comes from its own OSC 7501 and OSC 9;4 reports rather than
+from guesses based on its output or process, which cannot tell waiting from
+working. Notices are raised only for a tab that is not shown, since a shown
+one already tells the user, and never for OSC 9;4, which describes a progress
+bar rather than a result. A command terminal's end raises one even when its
+program reports nothing, because Knot started the command and knows its exit
+status; a command typed in a shell has to wait for shell integration (D039).
+
 A terminal opened from a terminal starts in that terminal's directory, as
 iTerm, Ghostty, and Zed's split do: someone working in a terminal wants the
 next one where they already are. Otherwise it follows the most recently

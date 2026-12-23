@@ -32,7 +32,7 @@ below. Shutdown and child reaping run off the foreground.
 A session opened with `command` runs that program, found on the login-shell
 `PATH`, instead of the login shell. Its tab is labelled by
 the opener's `name`, else the program's file name, which a title overrides; its
-icon is `play` while it runs, then `check` or `circle-x` in the `success` or
+icon is `play` while it runs and [reports nothing](#program-status), then `check` or `circle-x` in the `success` or
 `error` color until the next run. Every session appends a bold status line to
 its output when the program ends, and an ended terminal offers a chip in the
 corner: Restart for a shell, Rerun for a command, which runs again with the
@@ -117,6 +117,38 @@ and the message is the body. Its "Show Terminal" action runs `terminal.show`
 with the session number, which reveals the tool window, shows the tab, and
 focuses it. A session turns these engine events into gpui events, and the
 application applies them in the window whose workbench holds the session.
+
+## Program status
+
+A program reports what it is doing with OSC 7501
+([specification](https://www.superlogical.com/rex/docs/build/program-status))
+or its progress with OSC 9;4. Handling OSC 7501 makes libghostty answer its
+support query, which programs such as Claude Code wait for. The session's
+[`ProgramStatus`](../../crates/knot-model/src/program_status.rs) keeps the
+reported records and sums them up as the most urgent one: blocked, error,
+working, then done. Progress counts only while there are no records other than
+seen results.
+
+The tab's icon shows the summary: a spinner while working, with the percentage
+when known, `pause` for paused progress, `circle-alert` while blocked, `check`
+when done, and `circle-x` for an error. The tooltip lists the records' texts. A
+hidden tool window's stripe button shows the dot of its most urgent terminal:
+error, warning for blocked, or info for done or a bell.
+
+A done or error record counts until its tab is shown, by the rule bells follow.
+The other states are dropped when a shell prompt starts (OSC 133), when the
+process ends, or when output is quiet and the foreground process group is not
+the one that led at the last report, which covers a killed program without
+shell integration.
+
+When the tab is not shown, a notice is raised as the summary of the records
+becomes blocked (`warning`), done (`info`), or error (`error`), and when a
+command terminal's program ends, unless the program reported that same result.
+A run killed to be replaced raises none, and neither does progress. The
+notice carries the tab's label and the program's message, times out whatever
+its severity, since the tab keeps the mark, and offers Show Terminal.
+
+## Mouse and links
 
 A mouse press chooses application reporting or local selection through release,
 even if modifiers change. Shift forces local interaction. Local selection is
