@@ -94,24 +94,12 @@ The session in [session.rs](../../src/app/terminal/session.rs) keeps a
 `ProgramStatus` and clears stale states. `terminal_tab_icon` and
 `terminal_tab_tooltip` in [product.rs](../../src/app/product.rs) present it.
 
-### 3. Unseen results and stripe dots 🚧
+### 3. Unseen results and stripe dots ✅
 
-- Done and error disappear once the tab is shown.
-- Dots on hidden tool windows, with the new warning badge.
-
-**Implementation context:** mirror `bell_marks`, `mark_bell`, and
-`prune_bell_marks` in `crates/knot-model/src/workbench/terminals.rs`. Badge
-precedence is in `src/app/product/stripes.rs`; `ToolBadge` is in
-`workbench/tools.rs`, and its names in `src/app/extensions/host/handlers.rs`,
-`crates/knot-host/src/js/knot.d.ts`, and `product/driver/window.rs`.
-
-**Tests:** model tests beside the bell's; a UI test like
-`a_bell_marks_background_tabs_and_hidden_tool_windows`; `setBadge("warning")`.
-
-**Review gate:** let Claude Code finish in a background tab, then in a hidden
-Terminal window, and show each.
-
-**Model:** Sonnet
+`see_terminal_results` in [product.rs](../../src/app/product.rs) marks the
+results of shown terminals as seen, also when `StatusReported` arrives.
+`Workbench::stripe_badge` in
+[terminals.rs](../../crates/knot-model/src/workbench/terminals.rs) picks the dot.
 
 ### 4. Notices
 
