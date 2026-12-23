@@ -180,6 +180,8 @@ await languages.associate("markdown", { fileExtensions: ["mdx"] });
 `documents.setLanguage(id, "python")` makes a language explicit, which is
 recorded in window layouts and survives restarts and project switches; `null`
 returns the document to detection. Users do the same with Set Language Mode.
+`languages.forFile(uri)` answers the language a file is detected as by its name,
+for a text of a file that is not open or no longer exists.
 
 ## Register a theme and define colors
 

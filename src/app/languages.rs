@@ -152,6 +152,25 @@ pub(crate) fn detect_file_name(file_name: &str, cx: &App) -> Option<String> {
         })
 }
 
+/// The language a document at `uri` would report, judged by its name alone:
+/// the file need not exist.
+pub(crate) fn for_file(uri: &ResourceUri, cx: &App) -> String {
+    let owners = super::folder_config::owner_scope(cx);
+    cx.try_global::<ApplicationLanguages>()
+        .and_then(|languages| {
+            let languages = languages.registry.scoped(&owners, Some(uri));
+            languages
+                .detect(file_name(uri), "")
+                .filter(|id| languages.resolve(id).is_some())
+        })
+        .unwrap_or_else(|| PLAIN_TEXT.to_owned())
+}
+
+/// The last segment of `uri`, which detection matches.
+fn file_name(uri: &ResourceUri) -> Option<&str> {
+    uri.as_url().path_segments()?.next_back()
+}
+
 /// The editing configuration of a registered language ID.
 #[cfg(any(test, feature = "test-support"))]
 pub(crate) fn editing_configuration(
@@ -237,7 +256,7 @@ fn redetect(model: &Entity<Buffer>, uri: Option<&ResourceUri>, cx: &mut App) {
     if model.read(cx).language_is_explicit() {
         return;
     }
-    let file_name = uri.and_then(|uri| uri.as_url().path_segments()?.next_back());
+    let file_name = uri.and_then(file_name);
     let first_line = shebang_line(model.read(cx));
     let owners = super::folder_config::owner_scope(cx);
     let detected = cx

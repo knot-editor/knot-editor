@@ -103,6 +103,18 @@ if (listed.map((language) => language.id).join() !== "edited,python,rust"
     || listed[1].interpreters[0] !== "python" || !Object.isFrozen(listed[1].fileExtensions)) {
   throw new Error(JSON.stringify(listed));
 }
+// By name, for files that do not exist; an unregistered language is plain text.
+const cobol = await languages.associate("cobol", { fileExtensions: ["cbl"] });
+for (const [uri, expected] of [
+  ["file:///gone/a%20b.rs", "rust"], ["file:///gone/a.PY", "python"],
+  ["file:///gone/a.txt", "plaintext"], ["file:///gone/a.cbl", "plaintext"],
+]) {
+  const found = await languages.forFile(uri);
+  if (found !== expected) throw new Error(`${uri}: ${found}`);
+}
+await cobol[Symbol.asyncDispose]();
+const badUri = await failure(() => languages.forFile("a.rs"));
+if (badUri.code !== "InvalidUri") throw badUri;
 await commands.register("lang.set", async ({ buffer, arguments: language }) => {
   const document = (await documents.list()).find((candidate) => candidate.buffer === buffer);
   await documents.setLanguage(document.id, language);

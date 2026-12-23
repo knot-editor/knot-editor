@@ -433,7 +433,7 @@ await commands.register("folder.ready", () => {{}});
 fn a_configs_languages_apply_only_under_its_root(cx: &mut TestAppContext) {
     let root = Root::new("unused");
     root.write_init(
-        r#"import { commands, languages } from "knot";
+        r#"import { commands, languages, workbench } from "knot";
 await languages.register({
   id: "folder-rust",
   name: "Folder Rust",
@@ -443,6 +443,9 @@ await languages.register({
 });
 await languages.associate("folder-rust", { fileExtensions: ["folder"] });
 await commands.register("folder.ready", () => {});
+await commands.register("folder.forFile", async ({ arguments: uris }) => {
+  await workbench.writeClipboardText((await Promise.all(uris.map(languages.forFile))).join(" "));
+});
 "#,
     );
     let other = tempfile::tempdir().unwrap();
@@ -481,4 +484,11 @@ await commands.register("folder.ready", () => {});
         });
         assert_eq!(found, (language.to_owned(), tab_size), "{}", path.display());
     }
+    let uris = serde_json::json!([uri(&inside), uri(&outside)]);
+    assert_eq!(
+        window.run_command_json("folder.forFile", uris, cx),
+        crate::test_support::CommandOutcome::Completed
+    );
+    let answers = cx.read(|cx| cx.read_from_clipboard().unwrap().text().unwrap());
+    assert_eq!(answers, "folder-rust plaintext");
 }

@@ -43,6 +43,7 @@ import {
   associateLanguage,
   listLanguages,
   getLanguage,
+  languageForFile,
   listGrammars,
   defineSetting, setSettings, getSetting, resetSetting, observeSetting,
   registerTheme, getTheme, listThemes, defineColor,
@@ -110,7 +111,7 @@ export const menus = Object.freeze({ add: addMenuItem }) satisfies typeof Declar
 export const completion = Object.freeze({ match: matchCandidates }) satisfies typeof Declared.completion;
 export { completionContract, pasteContract };
 export const documents = Object.freeze({ list: listDocuments, get: getDocument, open: openDocument, load: loadDocument, createUntitled, present: presentDocument, reload: reloadDocument, save: saveDocument, setLanguage: setDocumentLanguage, track: trackDocuments, symbols: documentSymbols, onDidChangeSymbols: onDidChangeDocumentSymbols, textObjects, textObjectNeighbors }) satisfies typeof Declared.documents;
-export const languages = Object.freeze({ register: registerLanguage, associate: associateLanguage, get: getLanguage, list: listLanguages, grammars: listGrammars }) satisfies typeof Declared.languages;
+export const languages = Object.freeze({ register: registerLanguage, associate: associateLanguage, get: getLanguage, forFile: languageForFile, list: listLanguages, grammars: listGrammars }) satisfies typeof Declared.languages;
 export const settings = Object.freeze({ define: defineSetting, set: setSettings, get: getSetting, reset: resetSetting, observe: observeSetting }) satisfies typeof Declared.settings;
 export const terminals = Object.freeze({ open: openTerminal }) satisfies typeof Declared.terminals;
 export const themes = Object.freeze({ register: registerTheme, get: getTheme, list: listThemes, defineColor }) satisfies typeof Declared.themes;

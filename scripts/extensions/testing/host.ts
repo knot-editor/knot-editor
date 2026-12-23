@@ -3240,6 +3240,13 @@ export const api: KnotApi = {
       const definition = [...state.languages].reverse().find((candidate) => candidate.id === id);
       return definition === undefined ? null : registeredLanguage(definition);
     },
+    // Matches registered names and extensions; associations are not followed.
+    forFile: async (uri) => {
+      const name = uri.slice(uri.lastIndexOf("/") + 1);
+      const claims = (definition: Knot.LanguageDefinition) =>
+        definition.fileNames?.includes(name) === true || definition.fileExtensions?.some((extension) => name.endsWith(`.${extension}`)) === true;
+      return [...state.languages].reverse().find(claims)?.id ?? "plaintext";
+    },
     // Later registrations win, as in the native registry.
     list: async () => {
       const byId = new Map(state.languages.map((definition) => [definition.id, definition]));

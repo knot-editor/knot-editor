@@ -527,6 +527,14 @@ declare module "knot" {
      * included, so a derived language spreads it and changes a key. Pattern
      * lists and every query are present; editing fields are as registered. */
     get(id: string): Promise<LanguageDefinition | null>;
+    /** The ID of the language a file URI is detected as by its name alone, or
+     * "plaintext". The file need not exist, so this serves a read-only text of
+     * a file, such as an old version of it. A document's own language, in
+     * `DocumentInfo.language`, can differ: it may come from a shebang or be
+     * explicit.
+     * @throws TypeError for a URI that is not text; HostError with InvalidUri
+     * or Cancelled. */
+    forFile(uri: string): Promise<string>;
     /** The language each registered ID resolves to, sorted by ID. */
     list(): Promise<readonly LanguageInfo[]>;
     /** Every compiled-in grammar ID, sorted. */

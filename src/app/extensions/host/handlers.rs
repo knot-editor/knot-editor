@@ -7162,6 +7162,16 @@ async fn get_language(
     context.foreground(|_, cx| crate::app::languages::get(&arguments.id, cx))
 }
 
+#[host_operation("languageForFile")]
+async fn language_for_file(
+    context: HostContext,
+    arguments: FileUriArguments,
+) -> Result<String, OpenError> {
+    let uri = crate::app::resource::ResourceUri::parse(&arguments.uri)
+        .map_err(|_| OpenError::InvalidUri)?;
+    Ok(context.foreground(|_, cx| crate::app::languages::for_file(&uri, cx))?)
+}
+
 #[host_operation("listGrammars")]
 async fn list_grammars(context: HostContext, _: ()) -> Result<Vec<String>, AccessError> {
     context.foreground(|_, _| {

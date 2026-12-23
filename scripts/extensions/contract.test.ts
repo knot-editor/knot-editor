@@ -236,6 +236,8 @@ const rust = await languages.register({
 });
 const registered: readonly LanguageInfo[] = await languages.list();
 void registered;
+const detected: string = await languages.forFile("file:///a.rs");
+void detected;
 await rust[Symbol.asyncDispose]();
 // @ts-expect-error a highlights query is required
 await languages.register({ id: "bad", name: "Bad", grammar: "rust", queries: {} });

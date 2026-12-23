@@ -3998,6 +3998,9 @@ function deepFreeze<T>(value: T): T {
 export async function getLanguage(id: unknown) {
   return deepFreeze(await request("getLanguage", string(id, "language id must be text")));
 }
+export async function languageForFile(uri: unknown) {
+  return request("languageForFile", string(uri, "resource URI must be text"));
+}
 export async function listLanguages() {
   return Object.freeze((await request("listLanguages")).map((language: Native) => Object.freeze({
     ...language,
