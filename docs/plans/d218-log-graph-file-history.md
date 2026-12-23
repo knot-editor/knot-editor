@@ -1,7 +1,7 @@
 # D218 — Log, graph, and file history
 
 Status: 🚧 in progress. Source: [roadmap D218](../roadmap.md),
-and D303 as checkpoints 5 and 6.
+and D303 as checkpoints 5 to 7.
 Builds on [version control](../architecture/version-control.md) and
 [extension trees](../architecture/semantic-ui.md#extension-trees).
 
@@ -101,7 +101,28 @@ The host disposes an `s.disposable` when the last lifecycle holding it ends;
 see [the extension host](../architecture/extension-host.md). That quit does not
 wait for these calls has no test: quitting makes none.
 
-### 6. Backends register with callbacks (D303)
+### 6. Callbacks know their caller's window
+
+Deliverables:
+- An `s.callback` function receives `{ window, signal }` as its second argument,
+  as a contract method does. The receiver still calls it with one argument.
+  Git's `commit` needs the window for its prompt.
+
+Validation:
+- Product test: a callback called from a command sees that command's window, and
+  a prompt it targets there opens.
+- Test host: a callback receives the same context as a method.
+
+Review gate: `just check`.
+
+**Implementation context:**
+- `registerCallback` in `crates/knot-host/src/js/bootstrap.ts`, which drops the
+  context `__knotCallProvider` passes; `s.callback` in `knot.d.ts`; `carry` in
+  `scripts/extensions/testing/host.ts`.
+
+**Model:** Sonnet.
+
+### 7. Backends register with callbacks (D303)
 
 Deliverables:
 - `vcs.register({ id, ...methods })` returning a disposable, with every
@@ -110,7 +131,7 @@ Deliverables:
 - `@knot/vcs` drops a backend, with its marks and rows, when its registration
   is disposed. No other user-visible change.
 - `packages.md`, the architecture, and the decision on backends updated, and
-  D303 removed from the roadmap.
+  D303 removed from the roadmap. D227 there loses its vanished-backend example.
 
 Validation:
 - The existing `@knot/vcs` and `@knot/git` suites, moved to the new form.
@@ -134,7 +155,7 @@ the Changes view clear and come back.
 
 **Model:** Sonnet.
 
-### 7. Backend: refs and log
+### 8. Backend: refs and log
 
 Deliverables:
 - `refs` and `log` among the backend's methods, served by `@knot/git`, including
@@ -161,7 +182,7 @@ before continuing.
 
 **Model:** Sonnet.
 
-### 8. The Log tool window
+### 9. The Log tool window
 
 Deliverables:
 - `vcs.log` at the bottom left, hidden at first, with its icon and a Show Log
@@ -188,7 +209,7 @@ many merges, committing from a terminal meanwhile.
 
 **Model:** Opus. The lane layout is a subtle incremental algorithm.
 
-### 9. Commit details
+### 10. Commit details
 
 Deliverables:
 - `commitDetails` in the backend's methods and in `@knot/git`.
@@ -204,14 +225,14 @@ Validation:
 Review gate: `just check`, then hold Down through the log.
 
 **Implementation context:**
-- `log.ts` from checkpoint 8, with a second embedded tree and an extension
+- `log.ts` from checkpoint 9, with a second embedded tree and an extension
   buffer; `childrenOf` in `rows.ts` for file rows; `output.ts` for the
   settings of a read-only editor in a tool window.
 - Uses checkpoints 3 and 4.
 
 **Model:** Sonnet.
 
-### 10. Diffs of a commit's files
+### 11. Diffs of a commit's files
 
 Deliverables:
 - `textAt` in the backend's methods and in `@knot/git`.
@@ -240,7 +261,7 @@ keyboard.
 
 **Model:** Sonnet.
 
-### 11. Filters and file history
+### 12. Filters and file history
 
 Deliverables:
 - A Filter button that asks for text matching the message, or an author with
