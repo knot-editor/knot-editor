@@ -52,13 +52,14 @@ impl KnotWindow {
         // Each folder opens the list of what can change about it.
         let levels = cx.spawn(async move |_, cx| {
             while asked.changed().await.is_ok() {
-                let Some(PickerRequest::Open(path)) = asked.borrow_and_update().clone() else {
+                let Some(PickerRequest::Open(open)) = asked.borrow_and_update().clone() else {
                     continue;
                 };
                 let Some(picker) = picker.upgrade() else {
                     return;
                 };
-                let choices = path
+                let choices = open
+                    .path
                     .last()
                     .and_then(|id| {
                         decisions
@@ -66,9 +67,8 @@ impl KnotWindow {
                             .find(|(folder, _)| folder.to_string() == *id)
                     })
                     .map(|(folder, decision)| choices(folder, *decision));
-                picker.update(cx, |picker, cx| match choices {
-                    Some(level) => picker.push_level(&path, level.into(), cx),
-                    None => picker.cancel_open(cx),
+                picker.update(cx, |picker, cx| {
+                    picker.answer_open(&open, choices.map(Into::into), cx)
                 });
             }
         });

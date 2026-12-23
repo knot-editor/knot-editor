@@ -131,9 +131,8 @@ pub(crate) enum PickerEvent {
     /// toggle changed and the owner should answer with [`Picker::supply`].
     Queried(PickerAsk),
     /// The row with the last ID of the path was accepted and opens a list:
-    /// the owner should answer with [`Picker::push_level`], or
-    /// [`Picker::cancel_open`] when it cannot.
-    Open(Vec<String>),
+    /// the owner should answer with [`Picker::answer_open`].
+    Open(PickerOpen),
     /// ← or Esc at the top of a picker shown for a row of the picker below
     /// it: that picker should show again.
     Back,
@@ -144,8 +143,17 @@ pub(crate) enum PickerEvent {
 pub(crate) enum PickerRequest {
     /// The rows for a query, tab, and toggles of the list at `path`.
     Rows { ask: PickerAsk, path: Vec<String> },
-    /// The list the row at the end of `path` opens.
-    Open(Vec<String>),
+    /// The list a row opens.
+    Open(PickerOpen),
+}
+
+/// One accepting of a row that opens a list.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct PickerOpen {
+    /// Tells apart the times the same row was accepted.
+    id: u64,
+    /// The path that ends with the row's ID.
+    pub(crate) path: Vec<String>,
 }
 
 /// The highlighted row's ID, `None` when nothing matches, and the path of
@@ -335,9 +343,11 @@ pub(crate) struct Picker {
     /// The lists above the one shown, outermost first; each set aside while
     /// the row it opened is shown.
     levels: Vec<SavedRows>,
-    /// The path of the row accepted to open a list the owner has not
-    /// answered yet. The field is frozen meanwhile.
-    opening: Option<Vec<String>>,
+    /// The accepted row whose list the owner has not answered yet. The field
+    /// is frozen meanwhile.
+    opening: Option<PickerOpen>,
+    /// How many times a row was accepted to open a list.
+    opens: u64,
     /// The titles leading to the row of the picker below that this one was
     /// shown for, outermost first; empty for a picker of its own.
     under: Vec<SharedString>,
@@ -426,6 +436,7 @@ impl Picker {
             in_actions: None,
             levels: Vec::new(),
             opening: None,
+            opens: 0,
             under: Vec::new(),
             highlighted: None,
             input,
@@ -668,20 +679,24 @@ impl Picker {
         true
     }
 
-    /// Show `level` in place of the list, under the row accepted to open it
-    /// at `path`, and highlight the row `path` names in the list left, when
-    /// it is there. Ignored unless that row was accepted and awaits it.
-    pub(crate) fn push_level(
+    /// Answer `open`: show `level` in place of the list, under the accepted
+    /// row, or stop waiting when there is none. Ignored unless `open` is the
+    /// one awaited.
+    pub(crate) fn answer_open(
         &mut self,
-        path: &[String],
-        level: PickerLevel,
+        open: &PickerOpen,
+        level: Option<PickerLevel>,
         cx: &mut Context<Self>,
     ) {
-        if self.opening.as_deref() != Some(path) {
+        if self.opening.as_ref() != Some(open) {
             return;
         }
+        let Some(level) = level else {
+            self.cancel_open(cx);
+            return;
+        };
         self.opening = None;
-        self.open_level(path.last().cloned().unwrap_or_default(), level, cx);
+        self.open_level(open.path.last().cloned().unwrap_or_default(), level, cx);
     }
 
     /// Show `level` for the row `item` of the list shown.
@@ -836,8 +851,13 @@ impl Picker {
             None if self.entries[entry].opens => {
                 let mut path = self.path();
                 path.extend(self.entries[entry].id.clone());
-                self.opening = Some(path.clone());
-                cx.emit(PickerEvent::Open(path));
+                self.opens += 1;
+                let open = PickerOpen {
+                    id: self.opens,
+                    path,
+                };
+                self.opening = Some(open.clone());
+                cx.emit(PickerEvent::Open(open));
             }
             None => cx.emit(PickerEvent::Confirmed(entry)),
         }
@@ -1873,11 +1893,11 @@ mod tests {
     use std::{cell::RefCell, rc::Rc};
 
     use crate::app::keys::Keystroke;
-    use gpui::{AppContext as _, Entity, TestAppContext};
+    use gpui::{AppContext as _, Context, Entity, TestAppContext};
 
     use super::{
-        Picker, PickerAction, PickerAsk, PickerEntry, PickerEvent, PickerLevel, PickerSection,
-        PickerTab, PickerToggle, SuppliedRows,
+        Picker, PickerAction, PickerAsk, PickerEntry, PickerEvent, PickerLevel, PickerOpen,
+        PickerSection, PickerTab, PickerToggle, SuppliedRows,
     };
 
     fn entry(label: &str, description: Option<&str>) -> PickerEntry {
@@ -2772,6 +2792,20 @@ mod tests {
         }
     }
 
+    /// Answer the row waiting for its list as if it were the one at `path`.
+    fn push_level(
+        picker: &mut Picker,
+        path: &[String],
+        level: PickerLevel,
+        cx: &mut Context<Picker>,
+    ) {
+        let open = PickerOpen {
+            id: picker.opens,
+            path: path.to_vec(),
+        };
+        picker.answer_open(&open, Some(level), cx);
+    }
+
     fn leaf(label: &str) -> PickerEntry {
         PickerEntry {
             id: Some(label.to_owned()),
@@ -2818,9 +2852,10 @@ mod tests {
             assert_eq!(picker.query(cx), "");
             picker.confirm(cx);
             // An answer for another row is ignored.
-            picker.push_level(&path(&["other"]), level("Other", Some(vec![])), cx);
+            push_level(picker, &path(&["other"]), level("Other", Some(vec![])), cx);
             assert_eq!(picker.path(), Vec::<String>::new());
-            picker.push_level(
+            push_level(
+                picker,
                 &path(&["repo"]),
                 level("Repo", Some(vec![leaf("pull"), opening("stash")])),
                 cx,
@@ -2837,11 +2872,10 @@ mod tests {
                 .count(),
             1
         );
-        assert!(
-            events
-                .borrow()
-                .contains(&PickerEvent::Open(path(&["repo"])))
-        );
+        assert!(events.borrow().contains(&PickerEvent::Open(PickerOpen {
+            id: 1,
+            path: path(&["repo"])
+        })));
     }
 
     #[gpui::test]
@@ -2853,7 +2887,8 @@ mod tests {
             picker.move_selection(2, cx);
             assert_eq!(picker.selected_entry(), Some(2));
             picker.confirm(cx);
-            picker.push_level(
+            push_level(
+                picker,
                 &path(&["gamma"]),
                 level("Gamma", Some(vec![leaf("one"), opening("two")])),
                 cx,
@@ -2861,7 +2896,8 @@ mod tests {
             assert_eq!(picker.query(cx), "");
             picker.move_selection(1, cx);
             picker.confirm(cx);
-            picker.push_level(
+            push_level(
+                picker,
                 &path(&["gamma", "two"]),
                 level("Two", Some(vec![leaf("deep")])),
                 cx,
@@ -2886,7 +2922,8 @@ mod tests {
         let picker = picker(vec![opening("fruit")], cx);
         picker.update(cx, |picker, cx| {
             picker.confirm(cx);
-            picker.push_level(
+            push_level(
+                picker,
                 &path(&["fruit"]),
                 PickerLevel {
                     actions: vec![action("eat")],
@@ -2909,14 +2946,16 @@ mod tests {
         picker.update(cx, |picker, cx| {
             assert!(picker.trail().is_empty());
             picker.confirm(cx);
-            picker.push_level(
+            push_level(
+                picker,
                 &path(&["fruit"]),
                 level("Fruit", Some(vec![opening("apple")])),
                 cx,
             );
             assert_eq!(picker.trail(), ["Pick", "Fruit"]);
             picker.confirm(cx);
-            picker.push_level(
+            push_level(
+                picker,
                 &path(&["fruit", "apple"]),
                 level("Apple", Some(vec![leaf("gala")])),
                 cx,
@@ -2937,7 +2976,8 @@ mod tests {
         let key = |name: &str| Keystroke::parse(name).unwrap();
         picker.update(cx, |picker, cx| {
             picker.confirm(cx);
-            picker.push_level(
+            push_level(
+                picker,
                 &path(&["repo"]),
                 level("Repo", Some(vec![leaf("pull")])),
                 cx,
@@ -2950,7 +2990,8 @@ mod tests {
             picker.key_down(&key("left"), cx);
             assert_eq!(picker.path(), Vec::<String>::new());
             picker.confirm(cx);
-            picker.push_level(
+            push_level(
+                picker,
                 &path(&["repo"]),
                 level("Repo", Some(vec![leaf("pull")])),
                 cx,
@@ -2973,7 +3014,8 @@ mod tests {
             picker.set_under(vec!["Palette".into()]);
             assert_eq!(picker.trail(), ["Palette", "Pick"]);
             picker.confirm(cx);
-            picker.push_level(
+            push_level(
+                picker,
                 &path(&["repo"]),
                 level("Repo", Some(vec![leaf("pull")])),
                 cx,
@@ -3002,7 +3044,7 @@ mod tests {
                 Some(vec![with_actions("main", &["checkout"]), leaf("plain")]),
             );
             branches.actions = vec![action("checkout")];
-            picker.push_level(&path(&["repo"]), branches, cx);
+            push_level(picker, &path(&["repo"]), branches, cx);
             assert!(picker.show_actions(false, cx));
             assert_eq!(labels(picker), ["CHECKOUT"]);
             assert_eq!(picker.path(), path(&["repo"]));
@@ -3029,7 +3071,7 @@ mod tests {
         let events = recorded(&picker, cx);
         picker.update(cx, |picker, cx| {
             picker.confirm(cx);
-            picker.push_level(&path(&["repo"]), level("Files", None), cx);
+            push_level(picker, &path(&["repo"]), level("Files", None), cx);
             // An answer meant for the top level does not apply.
             picker.supply(
                 &[],
@@ -3067,6 +3109,36 @@ mod tests {
     }
 
     #[gpui::test]
+    fn a_late_answer_to_an_earlier_open_of_the_same_row_is_ignored(cx: &mut TestAppContext) {
+        let picker = picker(vec![opening("repo")], cx);
+        let events = recorded(&picker, cx);
+        picker.update(cx, |picker, cx| {
+            picker.confirm(cx);
+            picker.cancel_open(cx);
+            picker.confirm(cx);
+        });
+        let opens: Vec<PickerOpen> = events
+            .borrow()
+            .iter()
+            .filter_map(|event| match event {
+                PickerEvent::Open(open) => Some(open.clone()),
+                _ => None,
+            })
+            .collect();
+        let [first, second] = opens.as_slice() else {
+            panic!("expected two opens: {opens:?}");
+        };
+        picker.update(cx, |picker, cx| {
+            picker.answer_open(first, None, cx);
+            assert!(picker.is_opening());
+            picker.answer_open(first, Some(level("Stale", Some(vec![]))), cx);
+            assert!(picker.is_opening());
+            picker.answer_open(second, None, cx);
+            assert!(!picker.is_opening());
+        });
+    }
+
+    #[gpui::test]
     fn right_opens_a_row_that_opens_and_cmd_k_still_lists_its_actions(cx: &mut TestAppContext) {
         let mut row = opening("repo");
         row.actions = vec!["more".into()];
@@ -3078,10 +3150,9 @@ mod tests {
             assert!(picker.leave_actions(cx));
             assert!(picker.show_actions(true, cx));
         });
-        assert!(
-            events
-                .borrow()
-                .contains(&PickerEvent::Open(path(&["repo"])))
-        );
+        assert!(events.borrow().contains(&PickerEvent::Open(PickerOpen {
+            id: 1,
+            path: path(&["repo"])
+        })));
     }
 }

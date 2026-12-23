@@ -3207,9 +3207,9 @@ impl KnotWindow {
                         }
                         return;
                     }
-                    PickerEvent::Open(path) => {
+                    PickerEvent::Open(open) => {
                         if let Some(queries) = &queries {
-                            queries.send_replace(Some(PickerRequest::Open(path.clone())));
+                            queries.send_replace(Some(PickerRequest::Open(open.clone())));
                         }
                         return;
                     }

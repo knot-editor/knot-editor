@@ -2363,7 +2363,9 @@ pub(crate) async fn follow_picker(
         values: (queried || opens).then_some(queries),
         concurrent: true,
         argument: |ask: &Option<PickerRequest>| match ask {
-            Some(PickerRequest::Open(path)) => serde_json::json!({ "kind": "open", "path": path }),
+            Some(PickerRequest::Open(open)) => {
+                serde_json::json!({ "kind": "open", "path": open.path })
+            }
             Some(PickerRequest::Rows { ask, path }) => serde_json::json!({
                 "kind": "query",
                 "query": ask.query,
@@ -2416,13 +2418,11 @@ pub(crate) async fn follow_picker(
                         }
                         // A row that runs a command answers no level: the
                         // picker the command shows stands in for it.
-                        PickerRequest::Open(path) => {
-                            match answer.and_then(|level| {
+                        PickerRequest::Open(open) => {
+                            let level = answer.and_then(|level| {
                                 serde_json::from_str::<knot_protocol::PickerLevel>(&level).ok()
-                            }) {
-                                Some(level) => picker.push_level(&path, level.into(), cx),
-                                None => picker.cancel_open(cx),
-                            }
+                            });
+                            picker.answer_open(&open, level.map(Into::into), cx);
                             false
                         }
                     })
