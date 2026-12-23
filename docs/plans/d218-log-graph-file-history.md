@@ -14,9 +14,9 @@ filtered by text or author, or show one file's history across renames.
 
 ## Design
 
-- **One log per window**, `vcs.log`, a layout tool window owned by `@knot/vcs`:
-  controls over the commit tree at the left, details at the right. File
-  history is a filter of this log, not a second view.
+- **One log tool window**, `vcs.log`, a layout owned by `@knot/vcs`: controls
+  over the commit tree at the left, details at the right. Each file's history
+  is a closable tab of it with the same contents (checkpoint 14).
 - **The native tree is extended**, generally rather than for the log:
   - `graph`: the row's dot (lane, color) and the lines of its upper and lower
     half, each from lane to lane with a color key. Painted natively, with no
@@ -191,24 +191,52 @@ Deliverables:
 - Show File History, from the palette, the editor menu, and the `resource`
   menu on files: the log filtered to that file, across renames. A click on a
   commit then opens the file's diff under its name at that commit, which the
-  backend's `log` gives as the commit's `file`.
-- Durable behavior and rationale moved into the docs; the plan and the roadmap
-  item removed.
+  backend's `log` gives as the commit's `file`. The diff follows the keyboard
+  selection too, once it rests.
 
 Validation:
 - Product tests: each filter set and cleared, no graph while filtered, no
   matches, file history across a rename, and a file outside any repository.
 
 Review gate: `just check`, then file history of a renamed file from the
-explorer and from an editor.
+explorer and from an editor, moving through it with the arrows.
+
+### 14. File histories in closable tabs
+
+Native deliverables, for the `tabs` member of any layout:
+- A member can be closable: its tab has a close button that runs a command of
+  the package, which removes the member with `update`.
+- A package can select a member, and is told which one is shown when that
+  changes.
+
+Log deliverables:
+- The first tab, Log, cannot be closed, and keeps its branch and its text or
+  author filter. The strip is hidden while it is the only tab.
+- Show File History opens a tab named after the file, or selects the one open
+  for it. Each has its own branch, selection, and details. Closing it replaces
+  Clear Filter, which stays for the Log tab's own filter.
+- Only the shown tab asks the backend anything; another refreshes once when it
+  is selected, if a change was reported meanwhile.
+- History tabs are not restored after a restart.
+- Durable behavior and rationale moved into the docs, where the decision that
+  file history is a filter of the one log is replaced; the plan and the roadmap
+  item removed.
+
+Validation:
+- Layout tests: closing the shown and another tab, selecting one, the change
+  reported once, and the other members' views kept across the `update`.
+- Product tests: two histories and the log side by side with their own branch
+  and selection, the same file asked for twice, a tab closed, and no backend
+  call for a hidden tab.
+
+Review gate: `just check`, then two files' histories opened, switched between,
+and closed.
 
 **Implementation context:**
-- `log.ts`; the native text input of `workbench` for the filter; `menus.add`
-  as in `extension.ts` (`content`) and `extensions/@knot/explorer/src/menus.ts`
-  (`resource`); the repository of a file through `find` in `repositories.ts`.
+- `CompositeTabs` in `knot.d.ts`; `src/app/view_layout.rs`; `log.ts`, whose
+  `WindowLog` splits into the window's state and one per tab. Each tab needs
+  its own instance of the commit and file trees, which `getChildren` and
+  `onDidChangeSelection` must tell apart: check that first.
 - Docs: `docs/architecture/version-control.md`,
-  `docs/architecture/semantic-ui.md`, `docs/decisions/bundled-packages.md`,
-  `docs/decisions/semantic-ui.md` and their index lines, and
-  `docs/extension-api/`.
-
-**Model:** Sonnet.
+  `docs/architecture/semantic-ui.md`, `docs/decisions/bundled-packages.md` and
+  its index line, and `docs/extension-api/ui.md`.
