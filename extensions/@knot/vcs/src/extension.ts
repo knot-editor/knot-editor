@@ -250,7 +250,11 @@ export async function start(): Promise<Disposable> {
     refLabel: async (repository) => statuses.snapshot(repository)?.ref?.label ?? null,
   });
   await panel.render();
-  const log = await createLog({ covering: (rootUris) => discovery.covering(rootUris), backend: backendOf });
+  const log = await createLog({
+    covering: (rootUris) => discovery.covering(rootUris),
+    find: (file, rootUris) => discovery.find(file, rootUris),
+    backend: backendOf,
+  });
 
   /** The URIs of every window's roots. */
   const roots = async () => [...new Set((await windows.list()).flatMap((window) => window.workspace.roots.map((root) => root.uri)))];

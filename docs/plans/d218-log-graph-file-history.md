@@ -183,14 +183,15 @@ name; see [languages](../extension-api/languages-and-themes.md). A file's row
 passes its command the commit, the parent, and the change with its `oldFile`. In
 the product tests, `texts` gives each fake commit the texts of its files.
 
-### 13. Filters and file history
+### 13. 🚧 Filters and file history
 
 Deliverables:
 - A Filter button that asks for text matching the message, or an author with
   `author:name`. The active filter shows above the list with a clear button.
 - Show File History, from the palette, the editor menu, and the `resource`
-  menu on files: the log filtered to that file, across renames. A commit's
-  diff then opens for the file under its name at that commit.
+  menu on files: the log filtered to that file, across renames. A click on a
+  commit then opens the file's diff under its name at that commit, which the
+  backend's `log` gives as the commit's `file`.
 - Durable behavior and rationale moved into the docs; the plan and the roadmap
   item removed.
 

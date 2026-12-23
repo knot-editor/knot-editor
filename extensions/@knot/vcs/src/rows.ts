@@ -54,7 +54,7 @@ export function parseId(id: string): RowId | null {
 }
 
 /** The path of `uri` below `root`, decoded, without a trailing slash. */
-function relative(root: string, uri: string): string {
+export function relative(root: string, uri: string): string {
   const base = trimmed(root);
   const path = trimmed(uri).slice(base.length + 1);
   try {
@@ -183,7 +183,7 @@ function fileItem(repository: Repository, group: FileGroup, uri: string, folder:
       ...row,
       decoration: { ...decoration, tooltip: `${decoration.tooltip}${from}` },
       command: SHOW_COMMIT_CHANGES,
-      arguments: { backend: repository.backend, repository: repository.root, commit: group.id, parent: group.parent ?? null, change },
+      arguments: { backend: repository.backend, repository: repository.root, commit: group.id, file: uri, known: { parent: group.parent ?? null, change } },
     };
   }
   return {

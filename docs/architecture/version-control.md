@@ -3,7 +3,8 @@
 Part of the [architecture](../architecture.md). [Decisions](../decisions.md)
 records rationale ([backends](../decisions/bundled-packages.md#version-control-backends),
 [Git baseline](../decisions/bundled-packages.md#git-baseline),
-[status](../decisions/bundled-packages.md#version-control-status)). The contracts
+[status](../decisions/bundled-packages.md#version-control-status),
+[log](../decisions/bundled-packages.md#version-control-log)). The contracts
 are described in [packages](../extension-api/packages.md#contracts-knot-defines).
 
 Version control is two bundled packages in the `knot-ext-vcs` crate. `@knot/vcs`
@@ -102,6 +103,16 @@ A pure function in `lanes.ts` lays the commits out in lanes, carrying its state
 from page to page, so the graph does not depend on the page size. It drops the
 commits a page repeats, and draws no line from a child to a parent listed before
 it.
+
+A window's log has at most one filter, which its header names: a text in the
+message, an author, or a file. The Filter button asks for the first two
+(`author:name` is an author), and Clear Filter removes any. `vcs.showFileHistory`
+(Show File History), in the palette and the menus of editors, file tabs, and
+file rows, shows the log filtered to a file across its renames, in the file's
+repository even when that covers no root. The branch stays a separate
+choice; choosing another repository ends a file's history. A filtered list has
+no graph. In a file's history each commit names the file as it was then, and a
+click on the commit opens that file's diff, as one in the details pane does.
 
 A backend's `changed` also fires on every index write, so the log asks for the
 refs again and loads its commits again only when they differ, as many as were

@@ -61,11 +61,23 @@ const backend = {
     asked.push("refs");
     return stateOf(repository)?.refs ?? { head: null, refs: [] };
   },
-  log: ({ repository, ref, cursor, count }) => {
+  log: ({ repository, ref, file, message, author, cursor, count }) => {
     asked.push("log");
     const { refs, commits } = stateOf(repository);
     const reached = new Set(ref === undefined ? commits.map(({ id }) => id) : [refs.refs.find(({ id }) => id === ref).commit]);
-    const listed = commits.filter(({ id, parents }) => reached.has(id) && parents.every((parent) => reached.add(parent)));
+    const has = (text, part) => part === undefined || text.toLowerCase().includes(part.toLowerCase());
+    let listed = commits
+      .filter(({ id, parents }) => reached.has(id) && parents.every((parent) => reached.add(parent)))
+      .filter((commit) => has(commit.message, message) && has(commit.author, author));
+    if (file !== undefined) {
+      let name = file;
+      listed = listed.flatMap((commit) => {
+        const change = commit.files.find((each) => each.file === name);
+        if (change === undefined) return [];
+        name = change.oldFile ?? name;
+        return [{ ...commit, file: change.file }];
+      });
+    }
     const start = Number(cursor ?? 0);
     const page = listed.slice(start, start + count).map(({ message, files, texts, ...commit }) => commit);
     return { commits: page, cursor: start + count < listed.length ? String(start + count) : null };

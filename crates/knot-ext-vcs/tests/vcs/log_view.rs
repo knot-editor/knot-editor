@@ -354,3 +354,143 @@ fn each_commit_and_file_has_one_diff_which_enter_keeps(cx: &mut TestAppContext) 
     assert_eq!(window.composite_titles(cx), both);
     assert_eq!(window.composite_previews(cx), [false, false]);
 }
+
+/// Types `text` into the log's filter input and accepts it.
+fn filter(repository: &Repository, text: &str, cx: &mut TestAppContext) {
+    let window = &repository.window;
+    let _filter = window.start_command("vcs.log.filter", cx);
+    wait_until(cx, |cx| window.transient_open(cx));
+    window.press("secondary-a", cx);
+    window.type_input(text, cx);
+    window.press("enter", cx);
+    wait_until(cx, |cx| !window.transient_open(cx));
+}
+
+#[gpui::test]
+fn a_filter_lists_the_matching_commits_until_cleared(cx: &mut TestAppContext) {
+    let (repository, tree) = show(3, cx);
+    let window = &repository.window;
+    let mut state = history(3);
+    state["commits"][1]["author"] = json!("Bob Ray");
+    repository.set(state, cx);
+    let all = summaries((1..=3).rev());
+    let unfiltered = header(&repository, cx);
+    let buttons = |cx: &mut TestAppContext| {
+        let buttons = window.tool_buttons(TOOL, cx).into_iter();
+        buttons.map(|(label, _)| label).collect::<Vec<_>>()
+    };
+    let clearable = |cx: &mut TestAppContext| buttons(cx).contains(&"Clear Filter".to_owned());
+    assert!(buttons(cx).contains(&"Filter Commits".to_owned()));
+    assert!(!clearable(cx));
+    for (text, found, suffix) in [
+        ("COMMIT 1", vec!["Commit 1"], " matching COMMIT 1"),
+        ("author:bob ray", vec!["Commit 2"], " by bob ray"),
+        ("absent", vec!["No matching commits"], " matching absent"),
+    ] {
+        filter(&repository, text, cx);
+        wait_until_eq(cx, |cx| tree.labels(cx), found);
+        assert_eq!(header(&repository, cx), format!("{unfiltered}{suffix}"));
+        assert!(clearable(cx));
+    }
+    window.run_command("vcs.log.clearFilter", cx);
+    wait_until(cx, |cx| tree.labels(cx) == all);
+    assert_eq!(header(&repository, cx), unfiltered);
+    assert!(!clearable(cx));
+}
+
+/// Three commits of a file: `c1` adds `old.txt`, `c2` renames it to
+/// `new.txt`, and `c3` edits that. A last one changes another file.
+fn renamed(repository: &Repository, cx: &mut TestAppContext) {
+    let (old, new) = (repository.file("old.txt"), repository.file("new.txt"));
+    let mut state = history(4);
+    let commits = state["commits"].as_array_mut().unwrap();
+    for (commit, files, texts) in [
+        (
+            1,
+            json!([{ "file": new, "status": "modified" }]),
+            json!({ new.as_str(): "three\n" }),
+        ),
+        (
+            2,
+            json!([{ "file": new, "status": "renamed", "oldFile": old }]),
+            json!({ new.as_str(): "two\n" }),
+        ),
+        (
+            3,
+            json!([{ "file": old, "status": "added" }]),
+            json!({ old.as_str(): "one\n" }),
+        ),
+    ] {
+        commits[commit]["files"] = files;
+        commits[commit]["texts"] = texts;
+    }
+    repository.set(state, cx);
+}
+
+#[gpui::test]
+fn a_files_history_opens_its_diffs_across_a_rename(cx: &mut TestAppContext) {
+    let repository = Repository::launch(&[("new.txt", "three\n")], true, &[], cx);
+    let window = &repository.window;
+    renamed(&repository, cx);
+    window.open_path(&repository.root().join("new.txt"), cx);
+    assert!(!window.tool_shown(TOOL, cx));
+    window.run_command("vcs.showFileHistory", cx);
+    let tree = window.tree(TREE, cx);
+    wait_until_eq(
+        cx,
+        |cx| tree.labels(cx),
+        ["Commit 3", "Commit 2", "Commit 1"],
+    );
+    assert!(window.tool_shown(TOOL, cx));
+    assert!(header(&repository, cx).ends_with(" that changed new.txt"));
+
+    for (commit, title, shown) in [
+        ("Commit 3", "Diff: new.txt (c3)", pair("two\n", "three\n")),
+        ("Commit 2", "Diff: new.txt (c2)", pair("one\n", "two\n")),
+        ("Commit 1", "Diff: old.txt (c1)", pair("", "one\n")),
+    ] {
+        tree.gesture(commit, "click", cx);
+        wait_until_eq(cx, |cx| texts(window, cx), shown);
+        assert_eq!(window.composite_titles(cx), [title]);
+        assert_eq!(window.composite_previews(cx), [true]);
+        assert!(tree.is_focused(cx), "a click keeps the list focused");
+    }
+}
+
+#[gpui::test]
+fn a_file_outside_any_repository_has_no_history(cx: &mut TestAppContext) {
+    let repository = Repository::launch(&[], true, &[], cx);
+    let window = &repository.window;
+    let other = knot::test_support::resolved_tempdir();
+    let file = other.path().join("loose.txt");
+    std::fs::write(&file, "loose\n").unwrap();
+    window.open_path(&file, cx);
+    window.run_command("vcs.showFileHistory", cx);
+    wait_until_eq(
+        cx,
+        |cx| window.message(cx),
+        Some("This file is not in a repository, so it has no history.".to_owned()),
+    );
+    assert!(!window.tool_shown(TOOL, cx));
+}
+
+#[gpui::test]
+fn the_menu_of_a_file_in_the_explorer_shows_its_history(cx: &mut TestAppContext) {
+    const ITEM: &str = "Show File History";
+    let explorer = workbench_package("@knot/explorer");
+    let repository = Repository::launch(&[("new.txt", "three\n")], true, &[explorer], cx);
+    let window = &repository.window;
+    renamed(&repository, cx);
+    let files = window.tree("builtin.explorer", cx);
+    wait_until(cx, |cx| files.row_id("new.txt", cx).is_some());
+    let row = files.row_id("new.txt", cx).unwrap();
+    let menu = files.context_menu(&row, cx);
+    assert!(menu.contains(&ITEM.to_owned()), "{menu:?}");
+    files.choose_in_context_menu(ITEM, cx);
+    let tree = window.tree(TREE, cx);
+    wait_until_eq(
+        cx,
+        |cx| tree.labels(cx),
+        ["Commit 3", "Commit 2", "Commit 1"],
+    );
+}

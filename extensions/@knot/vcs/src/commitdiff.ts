@@ -11,9 +11,10 @@ import { nameOf, type CommitFile } from "./rows.js";
 export type CommitDiffRequest = {
   readonly repository: Repository;
   readonly commit: string;
-  /** The commit to compare with, null for a root commit. */
-  readonly parent: string | null;
-  readonly change: CommitFile;
+  /** The file, as the commit names it. */
+  readonly file: string;
+  /** What the commit did to the file, and the commit to compare with, null for a root commit; the backend is asked without it. */
+  readonly known?: { readonly parent: string | null; readonly change: CommitFile };
   /** Open as a preview tab that leaves the focus where it is, or show an open diff without keeping it. */
   readonly preview: boolean;
 };
@@ -54,10 +55,19 @@ export function createCommitDiffs(backend: (id: string) => Backend): CommitDiffs
     }
   }
 
-  async function run({ repository, commit, parent, change, preview }: CommitDiffRequest): Promise<boolean> {
-    const { file, status, oldFile = file } = change;
+  async function changeOf({ repository, commit, file }: CommitDiffRequest) {
+    const { parent, files } = await backend(repository.backend).commitDetails({ repository: repository.root, commit });
+    const change = files.find((each) => each.file === file);
+    if (change === undefined) throw new Error(`${shortHash(commit)} did not change ${nameOf(file)}`);
+    return { parent, change };
+  }
+
+  async function run(request: CommitDiffRequest): Promise<boolean> {
+    const { repository, commit, file, preview } = request;
     const key = JSON.stringify([repository.backend, repository.root, commit, file]);
     if (await reuse(key, preview)) return true;
+    const { parent, change } = request.known ?? (await changeOf(request));
+    const { status, oldFile = file } = change;
     const [original, modified] = await Promise.all([
       status === "added" || parent === null ? EMPTY : sideOf(repository, parent, oldFile),
       status === "deleted" ? EMPTY : sideOf(repository, commit, file),

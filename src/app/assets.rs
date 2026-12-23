@@ -62,6 +62,8 @@ glyphs!(
     "folder-plus",
     "folder-search",
     "folder-tree",
+    "funnel",
+    "funnel-x",
     "git-branch",
     "git-compare",
     "git-graph",

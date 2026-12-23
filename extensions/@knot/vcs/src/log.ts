@@ -4,8 +4,9 @@
 // refs answer something new, and a window that hides the log asks the
 // backend nothing until it shows it again. A pane beside the list shows the
 // files and the message of the selected commit, and a file opens its diff
-// (commitdiff.ts).
-import { commands, icons, settings, windows, workbench } from "knot";
+// (commitdiff.ts). A filter limits the list to the commits matching a text or
+// an author, or to the history of one file, whose commits open its diff.
+import { commands, icons, menus, settings, windows, workbench } from "knot";
 import type {
   CommandContext,
   CompositeControls,
@@ -29,7 +30,7 @@ import { layOut, NO_LANES, type Lanes } from "./lanes.js";
 import { splitMessage } from "./message.js";
 import { repositoryName } from "./ref.js";
 import { isGone, type Repository } from "./repositories.js";
-import { childrenOf, parseId, SHOW_COMMIT_CHANGES, type FileGroup } from "./rows.js";
+import { childrenOf, parseId, relative, SHOW_COMMIT_CHANGES, type FileGroup } from "./rows.js";
 import { keyOf } from "./status.js";
 
 export const LOG_VIEW = "vcs.log";
@@ -38,6 +39,9 @@ export const LOG_FILES = "vcs.log.files";
 export const SHOW_LOG = "vcs.showLog";
 export const CHOOSE_BRANCH = "vcs.log.chooseBranch";
 export const CHOOSE_LOG_REPOSITORY = "vcs.log.chooseRepository";
+export const FILTER_LOG = "vcs.log.filter";
+export const CLEAR_FILTER = "vcs.log.clearFilter";
+export const SHOW_FILE_HISTORY = "vcs.showFileHistory";
 export const COPY_HASH = "vcs.log.copyHash";
 
 /** How many commits load at a time. */
@@ -53,13 +57,18 @@ type Refs = Awaited<ReturnType<Backend["refs"]>>;
 type Commit = Awaited<ReturnType<Backend["log"]>>["commits"][number];
 type NamedRef = Refs["refs"][number];
 
-/** The commits loaded of one repository and branch. */
+/** What limits the commits listed: a text in the message, an author, or a file, by its URI. */
+type Filter = { readonly kind: "message" | "author" | "file"; readonly value: string };
+
+/** The commits loaded of one repository, branch, and filter. */
 type List = {
   /** What it lists, as `keyOfList` gives it. */
   readonly key: string;
   readonly repository: Repository;
   readonly ref: string | null;
-  readonly rows: { readonly commit: Commit; readonly graph: TreeGraph }[];
+  readonly filter: Filter | null;
+  /** Without a graph when filtered, which leaves gaps between the commits. */
+  readonly rows: { readonly commit: Commit; readonly graph: TreeGraph | null }[];
   /** The position in `rows` of each commit. */
   readonly positions: Map<string, number>;
   lanes: Lanes;
@@ -92,6 +101,7 @@ type WindowLog = {
   repository: Repository | null;
   /** The ID of the branch listed, null for all. */
   ref: string | null;
+  filter: Filter | null;
   refs: Refs;
   /** The controls over the list, or null without a repository. */
   controls: CompositeLayout | null;
@@ -110,6 +120,8 @@ type WindowLog = {
 export type LogDeps = {
   /** The repositories covering the roots of a window. */
   covering(roots: readonly string[]): Promise<Repository[]>;
+  /** The repository of a file in a window with these roots, or null. */
+  find(file: string, roots: readonly string[]): Promise<Repository | null>;
   /** The registered backend `id`; throws `BackendGone` without one. */
   backend(id: string): Backend;
 };
@@ -124,7 +136,17 @@ export type Log = Disposable & {
 
 const NO_REFS: Refs = { head: null, refs: [] };
 
-const keyOfList = (repository: Repository, ref: string | null) => JSON.stringify([keyOf(repository), ref]);
+const keyOfList = (repository: Repository, ref: string | null, filter: Filter | null) => JSON.stringify([keyOf(repository), ref, filter]);
+
+const AUTHOR = /^author:/i;
+
+/** The filter typed as `text`: `author:name`, or a text in the message; null when it names nothing. */
+export function parseFilter(text: string): Filter | null {
+  const typed = text.trim();
+  const kind = AUTHOR.test(typed) ? "author" : "message";
+  const value = kind === "author" ? typed.replace(AUTHOR, "").trim() : typed;
+  return value === "" ? null : { kind, value };
+}
 
 /** The ID of a commit's row. */
 export const rowId = (repository: Repository, commit: string) => JSON.stringify(["commit", repository.backend, repository.root, commit]);
@@ -153,13 +175,14 @@ function pillsOf({ head, refs }: Refs): Map<string, PickerBadge[]> {
   return pills;
 }
 
+/** A commit's row. In the history of a file it opens what the commit did to the file. */
 function commitItem(repository: Repository, { commit, graph }: List["rows"][number], pills: readonly PickerBadge[], now: number): TreeItem {
   const shown = pills.length > PILLS ? [...pills.slice(0, PILLS), { text: `+${pills.length - PILLS}`, color: "text.muted" }] : pills;
   return {
     id: rowId(repository, commit.id),
     label: commit.summary === "" ? "(no message)" : commit.summary,
     collapsibleState: "none",
-    graph,
+    ...(graph === null ? {} : { graph }),
     pills: shown,
     cells: [commit.author, relativeDate(commit.date, now)],
     tooltip: [
@@ -169,6 +192,12 @@ function commitItem(repository: Repository, { commit, graph }: List["rows"][numb
       ...(pills.length > PILLS ? [pills.map((pill) => pill.text).join(", ")] : []),
     ].join("\n"),
     actions: [{ label: "Copy Commit Hash", command: COPY_HASH, arguments: { commit: commit.id }, menuOnly: true }],
+    ...(commit.file === undefined
+      ? {}
+      : {
+          command: SHOW_COMMIT_CHANGES,
+          arguments: { backend: repository.backend, repository: repository.root, commit: commit.id, file: commit.file },
+        }),
   };
 }
 
@@ -215,6 +244,7 @@ export async function createLog(deps: LogDeps): Promise<Log> {
         chosen: null,
         repository: null,
         ref: null,
+        filter: null,
         refs: NO_REFS,
         controls: null,
         layout: null,
@@ -239,11 +269,13 @@ export async function createLog(deps: LogDeps): Promise<Log> {
         repository: list.repository.root,
         count,
         ...(list.ref === null ? {} : { ref: list.ref }),
+        ...(list.filter === null ? {} : { [list.filter.kind]: list.filter.value }),
         ...(typeof list.cursor === "string" ? { cursor: list.cursor } : {}),
       });
-      const { lanes, rows } = layOut(list.lanes, commits);
+      let rows: List["rows"];
+      if (list.filter === null) ({ lanes: list.lanes, rows } = layOut(list.lanes, commits));
+      else rows = commits.map((commit) => ({ commit, graph: null }));
       for (const row of rows) list.positions.set(row.commit.id, list.rows.push(row) - 1);
-      list.lanes = lanes;
       list.cursor = cursor;
     };
     list.loading = load().finally(() => {
@@ -261,16 +293,16 @@ export async function createLog(deps: LogDeps): Promise<Log> {
 
   async function children(parent: string | null, { window, after, count }: TreeChildrenContext): Promise<TreePage> {
     const log = logOf(window);
-    const { repository, ref } = log;
+    const { repository, ref, filter } = log;
     if (parent !== null) return { items: [], more: false };
     if (repository === null) return { items: [note("vcs.log.none", "No repository")], more: false };
     let list = log.list;
     let start = 0;
     if (after === null) {
-      const key = keyOfList(repository, ref);
+      const key = keyOfList(repository, ref, filter);
       // `count` is of the rows on screen, which another list does not keep.
       const wanted = list?.key === key ? Math.max(PAGE, count) : PAGE;
-      list = { key, repository, ref, rows: [], positions: new Map(), lanes: NO_LANES, cursor: undefined, loading: null };
+      list = { key, repository, ref, filter, rows: [], positions: new Map(), lanes: NO_LANES, cursor: undefined, loading: null };
       await loadTo(list, wanted);
       log.list = list;
     } else {
@@ -281,7 +313,7 @@ export async function createLog(deps: LogDeps): Promise<Log> {
       start = position + 1;
       await loadTo(list, start + 1);
     }
-    if (list.rows.length === 0) return { items: [note("vcs.log.empty", "No commits")], more: false };
+    if (list.rows.length === 0) return { items: [note("vcs.log.empty", list.filter === null ? "No commits" : "No matching commits")], more: false };
     const pills = pillsOf(log.refs);
     const now = Date.now();
     const of = list.repository;
@@ -291,9 +323,9 @@ export async function createLog(deps: LogDeps): Promise<Log> {
     };
   }
 
-  /** "Commits in name on branch", as the Changes header: a click on the branch,
-   * or on the name when the window has several repositories, lists the others,
-   * as the dropdowns do. */
+  /** "Commits in name on branch", as the Changes header, and the filter: a
+   * click on the branch, or on the name when the window has several
+   * repositories, lists the others, as the dropdowns do. */
   function controlsOf(log: WindowLog, repository: Repository, repositories: readonly Repository[]) {
     const { refs, head } = log.refs;
     const branches = refs.filter((ref) => ref.kind !== "tag");
@@ -317,6 +349,11 @@ export async function createLog(deps: LogDeps): Promise<Log> {
       ...(keyOf(one) === keyOf(repository) ? { selected: true } : {}),
     }));
     const strong = { color: "text", fontWeight: 700 } as const;
+    const { filter } = log;
+    const filtered = (kind: Filter["kind"], value: string) =>
+      kind === "file"
+        ? [{ text: " that changed " }, { text: relative(repository.root, value), ...strong }]
+        : [{ text: kind === "author" ? " by " : " matching " }, { text: value, ...strong }];
     return {
       type: "controls",
       items: [
@@ -331,8 +368,11 @@ export async function createLog(deps: LogDeps): Promise<Log> {
             },
             { text: " on " },
             { text: branch, ...strong, command: CHOOSE_BRANCH, options },
+            ...(filter === null ? [] : filtered(filter.kind, filter.value)),
           ],
         },
+        { type: "button" as const, label: "Filter Commits", icon: FILTER_LOG, command: FILTER_LOG },
+        ...(filter === null ? [] : [{ type: "button" as const, label: "Clear Filter", icon: CLEAR_FILTER, command: CLEAR_FILTER }]),
         { type: "dropdown" as const, label: "Choose Branch", icon: "vcs.branch", command: CHOOSE_BRANCH, options },
         ...(several
           ? [
@@ -459,9 +499,13 @@ export async function createLog(deps: LogDeps): Promise<Log> {
   async function syncNow(window: WindowTarget, log: WindowLog) {
     const info = await windows.get(window);
     if (info === null) return;
-    const repositories = await deps.covering(info.workspace.roots.map((root) => root.uri));
-    const wanted = log.chosen === null ? null : keyOf(log.chosen);
-    const repository = repositories.find((one) => keyOf(one) === wanted) ?? repositories[0] ?? null;
+    const roots = info.workspace.roots.map((root) => root.uri);
+    const repositories = await deps.covering(roots);
+    // The repository of a file may cover none of the roots.
+    const owner = log.filter?.kind === "file" ? await deps.find(log.filter.value, roots) : null;
+    if (owner !== null && !repositories.some((one) => keyOf(one) === keyOf(owner))) repositories.push(owner);
+    const wanted = owner ?? log.chosen;
+    const repository = repositories.find((one) => wanted !== null && keyOf(one) === keyOf(wanted)) ?? repositories[0] ?? null;
     if (repository !== null && log.repository !== null && keyOf(repository) !== keyOf(log.repository)) log.ref = null;
     let refs = NO_REFS;
     if (repository !== null) {
@@ -475,7 +519,7 @@ export async function createLog(deps: LogDeps): Promise<Log> {
     }
     log.repository = repository;
     log.refs = refs;
-    const signature = JSON.stringify([repository === null ? null : keyOfList(repository, log.ref), refs]);
+    const signature = JSON.stringify([repository === null ? null : keyOfList(repository, log.ref, log.filter), refs]);
     log.controls = repository === null ? null : controlsOf(log, repository, repositories);
     // The tree asks for its rows by itself once it is laid out.
     const attached = log.layout !== null;
@@ -525,21 +569,71 @@ export async function createLog(deps: LogDeps): Promise<Log> {
     const roots = (await windows.get(window))?.workspace.roots ?? [];
     const repository = (await deps.covering(roots.map((root) => root.uri))).find((one) => keyOf(one) === choice);
     if (repository === undefined) commands.unavailable();
-    logOf(window).chosen = repository;
+    const log = logOf(window);
+    log.chosen = repository;
+    // A file belongs to one repository.
+    if (log.filter?.kind === "file") log.filter = null;
     sync(window);
+  }
+
+  /** Asks for a text or an author to list the commits of; an empty answer clears the filter. */
+  async function chooseFilter({ target }: CommandContext) {
+    const window = target.windowTarget;
+    const { filter } = logOf(window);
+    const answer = await workbench.showInput({
+      title: "Filter Commits",
+      placeholder: "Text in the message, or author:name",
+      value: filter === null || filter.kind === "file" ? "" : filter.kind === "author" ? `author:${filter.value}` : filter.value,
+      target: window,
+    });
+    if (answer.kind !== "accepted") return;
+    logOf(window).filter = parseFilter(answer.value);
+    sync(window);
+  }
+
+  function clearFilter({ target }: CommandContext) {
+    logOf(target.windowTarget).filter = null;
+    sync(target.windowTarget);
+  }
+
+  /** Shows the log with only the commits that changed the file the command acts on. */
+  async function showFileHistory({ resource, target }: CommandContext) {
+    if (resource?.kind !== "file") commands.unavailable();
+    const window = target.windowTarget;
+    const roots = (await windows.get(window))?.workspace.roots ?? [];
+    const repository = await deps.find(resource.uri, roots.map((root) => root.uri));
+    if (repository === null) {
+      await workbench.showMessage("This file is not in a repository, so it has no history.");
+      return;
+    }
+    const log = logOf(window);
+    log.filter = { kind: "file", value: resource.uri };
+    // Clearing the filter leaves the log in the repository it shows.
+    log.chosen = repository;
+    sync(window);
+    await view.focus(window);
   }
 
   /** Opens the diff of a file of a commit, or shows the one open for it. */
   async function showCommitChanges({ arguments: args }: CommandContext) {
     const opening = openingOf(args);
     if (opening === null) return;
-    const { backend, repository, commit, parent, change } = opening.given;
-    if (typeof backend !== "string" || typeof repository !== "string" || typeof commit !== "string" || change == null) commands.unavailable();
-    const request = { repository: { backend, root: repository }, commit, parent, change, preview: opening.preview } as CommitDiffRequest;
+    const { backend, repository, commit, file, known } = opening.given;
+    if (typeof backend !== "string" || typeof repository !== "string" || typeof commit !== "string" || typeof file !== "string") commands.unavailable();
+    const request = {
+      repository: { backend, root: repository },
+      commit,
+      file,
+      preview: opening.preview,
+      ...(known === undefined ? {} : { known }),
+    } as CommitDiffRequest;
     if (!(await commitDiffs.show(request))) await workbench.showMessage("This file is binary, so its changes cannot be shown.");
   }
 
   await icons.define(`tool.${LOG_VIEW}`, { lucide: "git-graph" });
+  await icons.define(FILTER_LOG, { lucide: "funnel" });
+  await icons.define(CLEAR_FILTER, { lucide: "funnel-x" });
+  await icons.define(SHOW_FILE_HISTORY, { lucide: "rotate-ccw-clock" });
   const commitTree: ViewRegistration = await workbench.registerView({
     id: LOG_TREE,
     title: "Log",
@@ -577,6 +671,17 @@ export async function createLog(deps: LogDeps): Promise<Log> {
     }),
     await commands.register(CHOOSE_BRANCH, chooseBranch, { palette: false }),
     await commands.register(CHOOSE_LOG_REPOSITORY, chooseRepository, { palette: false }),
+    await commands.register(FILTER_LOG, chooseFilter, { palette: false }),
+    await commands.register(CLEAR_FILTER, clearFilter, { palette: false }),
+    await commands.register(SHOW_FILE_HISTORY, showFileHistory, {
+      title: "Show File History",
+      icon: SHOW_FILE_HISTORY,
+      when: ["resource:file"],
+      keywords: ["git log file", "file log"],
+      description: "Show the commits that changed the file, across its renames.",
+    }),
+    await menus.add("content", { command: SHOW_FILE_HISTORY, view: "editor", when: ["resource:file"], group: "5_vcs", order: 1 }),
+    await menus.add("resource", { command: SHOW_FILE_HISTORY, when: ["resource:file"], group: "5_vcs" }),
     await commands.register(SHOW_COMMIT_CHANGES, showCommitChanges, { title: "Show File Changes", icon: "diff.tab", palette: false }),
     await commands.register(
       COPY_HASH,

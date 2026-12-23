@@ -5,7 +5,7 @@ import { languages, settings, type Disposable, type WindowTarget } from "knot";
 import * as host from "knot/testing";
 import { type Backend, vcs } from "../src/contract.js";
 import { start } from "../src/extension.js";
-import { PAGE, REST } from "../src/log.js";
+import { PAGE, parseFilter, REST } from "../src/log.js";
 import { register } from "./backend.js";
 
 const ROOT = "file:///work";
@@ -56,6 +56,7 @@ async function backend(states: Record<string, Fake>): Promise<Disposable> {
   await (started ??= start());
   const registered = await register("one", {
     repositories: (root) => (root in states ? [root] : []),
+    repositoryOf: (directory) => Object.keys(states).find((root) => directory === root || directory.startsWith(`${root}/`)) ?? null,
     refs: (repository): Refs => {
       const state = states[repository]!;
       state.calls.push("refs");
@@ -71,7 +72,7 @@ async function backend(states: Record<string, Fake>): Promise<Disposable> {
       const to = Math.max(0, from - query.count);
       const commits = [];
       for (let at = from; at > to; at -= 1) {
-        commits.push({ id: `c${at}`, parents: at === 1 ? [] : [`c${at - 1}`], author: "Ada", email: "ada@example.com", date: Date.now(), summary: `Commit ${at}` });
+        commits.push({ id: `c${at}`, parents: at === 1 ? [] : [`c${at - 1}`], author: "Ada", email: "ada@example.com", date: Date.now(), summary: `Commit ${at}`, ...(query.file === undefined ? {} : { file: at === 1 ? `${query.repository}/old.txt` : query.file }) });
       }
       return { commits, cursor: to === 0 ? null : String(to) };
     },
@@ -439,4 +440,118 @@ test("the files of a root commit compare with nothing", async () => {
   const [row] = await files(window);
   await host.run(row!.command!, { view: "vcs.log.files", arguments: { gesture: "click", arguments: row!.arguments! } });
   assert.deepEqual(asked[0]!.slice(2, 4), [{ label: "Empty", text: "" }, { label: "c1", text: `${ROOT}/a.txt at c1`, language: "plaintext" }]);
+});
+
+const filter = async (value: string | null) => {
+  host.answer("showInput", value === null ? { kind: "dismissed" } : { kind: "accepted", value, highlighted: null });
+  assert.equal(await host.run("vcs.log.filter", { view: "vcs.log" }), "completed");
+  await settle();
+};
+/** What the last page asked the backend to match. */
+const matched = ({ queries }: Fake) => {
+  const { message, author, file } = queries.at(-1)!;
+  return { message, author, file };
+};
+
+test("a filter is an author after author:, else a text of the message", () => {
+  assert.deepEqual(parseFilter("  fix: a "), { kind: "message", value: "fix: a" });
+  assert.deepEqual(parseFilter("Author: Ada L"), { kind: "author", value: "Ada L" });
+  assert.deepEqual([parseFilter(" "), parseFilter("author: ")], [null, null]);
+});
+
+test("a filter lists commits without a graph on the chosen branch, starts from the one before, and an empty one clears it", async () => {
+  const window = host.openWindow({ roots: [ROOT] });
+  const state = fake();
+  await backend({ [ROOT]: state });
+  await show(window);
+  await choose("Choose Branch", "topic");
+  assert.notEqual((await page(window)).items[0]!.graph, undefined);
+  const none = { message: undefined, author: undefined, file: undefined };
+
+  await filter("fix");
+  assert.equal(shownText(), "Commits in work on topic matching fix");
+  const [row] = (await page(window)).items;
+  assert.deepEqual([row!.graph, row!.command], [undefined, undefined]);
+  assert.deepEqual([matched(state), state.queries.at(-1)!.ref], [{ ...none, message: "fix" }, "refs/heads/topic"]);
+
+  await filter("author:Ada");
+  assert.equal(shownText(), "Commits in work on topic by Ada");
+  await page(window);
+  assert.deepEqual(matched(state), { ...none, author: "Ada" });
+
+  await filter(null);
+  const { value } = host.prompts().at(-1)!.options as { value: string };
+  assert.equal(value, "author:Ada");
+  assert.equal(shownText(), "Commits in work on topic by Ada");
+
+  await filter("");
+  assert.equal(shownText(), "Commits in work on topic");
+  await page(window);
+  assert.deepEqual(matched(state), none);
+});
+
+test("a file's history shows the hidden log, from the menus of files, until the filter is cleared", async () => {
+  const window = host.openWindow({ roots: [ROOT] });
+  const state = fake();
+  await backend({ [ROOT]: state });
+  host.present(window, host.addDocument({ uri: `${ROOT}/src/a.txt` }));
+  assert.equal(await host.run("vcs.showFileHistory"), "completed");
+  await settle();
+  assert.equal(host.view("vcs.log").focuses.length, 1);
+  assert.deepEqual(state.calls, ["refs"]);
+  for (const location of ["content", "resource"] as const) {
+    const item = host.menuItems(location).find(({ command }) => command === "vcs.showFileHistory");
+    assert.deepEqual(item?.when, ["resource:file"]);
+  }
+  assert.equal(shownText(), "Commits in work on all branches that changed src/a.txt");
+  const rows = (await page(window)).items;
+  assert.equal(matched(state).file, `${ROOT}/src/a.txt`);
+  assert.deepEqual(rows.map((row) => (row.arguments as { file: string }).file), [`${ROOT}/src/a.txt`, `${ROOT}/src/a.txt`, `${ROOT}/old.txt`]);
+
+  await host.run(dropdown("Clear Filter").command, { view: "vcs.log" });
+  await settle();
+  assert.equal(shownText(), "Commits in work on all branches");
+  assert.equal(dropdown("Clear Filter"), undefined);
+});
+
+test("a file's history is of its repository, even one no root is in, until another is chosen", async () => {
+  const window = host.openWindow({ roots: [ROOT] });
+  await backend({ [ROOT]: fake(), [OTHER]: fake(1) });
+  await show(window);
+  host.present(window, host.addDocument({ uri: `${OTHER}/a.txt` }));
+  await host.run("vcs.showFileHistory");
+  await settle();
+  assert.equal(shownText(), "Commits in other on all branches that changed a.txt");
+  await choose("Choose Repository", "work");
+  assert.equal(shownText(), "Commits in work on all branches");
+});
+
+test("a commit of a file's history opens the file's diff, asking what the commit did to it once", async () => {
+  const window = host.openWindow({ roots: [ROOT] });
+  const state = fake();
+  const asks: string[] = [];
+  state.details = (commit) => {
+    asks.push(commit);
+    return { message: "", parent: "c0", files: [{ file: `${ROOT}/b.txt`, status: "added" }, { file: `${ROOT}/a.txt`, status: "renamed", oldFile: `${ROOT}/old.txt` }] };
+  };
+  await backend({ [ROOT]: state });
+  host.present(window, host.addDocument({ uri: `${ROOT}/a.txt` }));
+  await host.run("vcs.showFileHistory");
+  await show(window);
+  const [row] = (await page(window)).items;
+  const run = (gesture: string) => host.run(row!.command!, { view: "vcs.log.tree", arguments: { gesture, arguments: row!.arguments! } });
+  await Promise.all([run("click"), run("doubleClick")]);
+  assert.deepEqual(asked, [
+    [
+      "open",
+      "Diff: a.txt (c3)",
+      { label: "c0", text: `${ROOT}/old.txt at c0`, language: "plaintext" },
+      { label: "c3", text: `${ROOT}/a.txt at c3`, language: "plaintext" },
+      true,
+      false,
+    ],
+    ["keep"],
+    ["activate", true],
+  ]);
+  assert.deepEqual(asks, ["c3"]);
 });
