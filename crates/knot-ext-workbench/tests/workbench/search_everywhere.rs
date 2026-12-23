@@ -113,8 +113,10 @@ fn ctrl_g_previews_and_keeps_a_typed_line_in_the_editor(cx: &mut TestAppContext)
     editor.type_input("3:7", cx);
     // The caret moves while typing, after "three ".
     wait_until_eq(cx, |cx| editor.caret(cx), target);
-    editor.press_unsettled("<cr>", cx);
-    wait_until(cx, |cx| !editor.transient_open(cx));
+    // Accepting restores the original caret before it jumps, so let the command
+    // finish.
+    editor.press("<cr>", cx);
+    assert!(!editor.transient_open(cx));
     assert_eq!(editor.caret(cx), target);
 
     // Escape after a preview restores the caret.
