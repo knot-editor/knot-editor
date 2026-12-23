@@ -62,11 +62,13 @@ fn open(
                     max_width: None,
                     continuous: false,
                     dividers: true,
+                    tabs: Default::default(),
                     members: vec![MemberSpec {
                         key: None,
                         size: LayoutSize::default(),
                         focused: false,
                         title: None,
+                        close: None,
                         limit,
                         resize: None,
                         content: ContentSpec::Editor {
@@ -227,11 +229,13 @@ fn a_toolbar_adds_its_height(cx: &mut TestAppContext) {
                     max_width: None,
                     continuous: false,
                     dividers: true,
+                    tabs: Default::default(),
                     members: vec![MemberSpec {
                         key: None,
                         size: LayoutSize::default(),
                         focused: false,
                         title: None,
+                        close: None,
                         limit: None,
                         resize: None,
                         content: ContentSpec::Editor {

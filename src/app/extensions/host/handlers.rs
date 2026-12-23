@@ -1797,6 +1797,8 @@ pub(crate) struct TreeInvalidationArguments {
     pub registration: TreeProviderRegistrationId,
     pub parent_id: Option<String>,
     pub window: Option<String>,
+    /// The layout member whose tree is meant.
+    pub key: Option<String>,
 }
 impl HostArguments for TreeInvalidationArguments {
     fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
@@ -1804,6 +1806,7 @@ impl HostArguments for TreeInvalidationArguments {
             registration: TreeProviderRegistrationId::new(reader.integer(2)?),
             parent_id: reader.optional_text(3, "UnsupportedOperation")?,
             window: reader.optional_text(4, "window target must be text")?,
+            key: reader.optional_text(5, "member key must be text")?,
         })
     }
     fn provider_mutation(&self) -> Option<ProviderIdentity> {
@@ -1815,6 +1818,8 @@ pub(crate) struct TreeRevealArguments {
     pub registration: TreeProviderRegistrationId,
     pub id_path: Vec<String>,
     pub window: Option<String>,
+    /// The layout member whose tree is meant.
+    pub key: Option<String>,
 }
 impl HostArguments for TreeRevealArguments {
     fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
@@ -1822,6 +1827,7 @@ impl HostArguments for TreeRevealArguments {
             registration: TreeProviderRegistrationId::new(reader.integer(2)?),
             id_path: reader.text_list(3)?,
             window: reader.optional_text(4, "window target must be text")?,
+            key: reader.optional_text(5, "member key must be text")?,
         })
     }
     fn provider_mutation(&self) -> Option<ProviderIdentity> {

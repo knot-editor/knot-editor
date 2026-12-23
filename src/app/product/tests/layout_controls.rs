@@ -25,11 +25,13 @@ fn place(text: &str, wrap: bool, width: f32, cx: &mut TestAppContext) -> [Bounds
             max_width: None,
             continuous: false,
             dividers: false,
+            tabs: Default::default(),
             members: vec![MemberSpec {
                 key: None,
                 size: LayoutSize::Auto,
                 focused: false,
                 title: None,
+                close: None,
                 limit: None,
                 resize: None,
                 content: ContentSpec::Controls {

@@ -178,6 +178,10 @@ await view.onDidChangeSelection(async ({ window, id }) => {
 });
 ```
 
+Several members of a layout may show the same embedded view. `getChildren` and
+`onDidChangeSelection` receive the `key` of the member asking or selected in,
+and `invalidate` and `reveal` take one after the window.
+
 Each window's tree reports its own selection. A selected row that a refresh
 leaves out reports null, and its ID again if it comes back. While the listener
 runs, only the latest selection is kept for its next call.
@@ -304,6 +308,24 @@ views. A column that scrolls keeps its position by its `key` too. The view that
 had focus keeps it, and the layout's `focused` member takes
 over when it is removed. An update that would drop the final view of a document
 with unsaved changes rejects `DocumentUnsaved`.
+
+A member of `tabs` with a `close` command has a close button, and `change` runs
+when the user shows another member, with that member's `key` added to its
+arguments as `choice`:
+
+```js
+{ type: "tabs",
+  change: { command: "example.shown" },
+  children: [
+    { type: "tree", key: "all", title: "All", view: files },
+    { type: "tree", key: "recent", title: "Recent", view: files,
+      close: { command: "example.close", arguments: "recent" } },
+  ] }
+```
+
+The `close` command takes the member out with an `update`. To show a member,
+give the tabs its key as `selected` in an `update`, and leave it out of the
+others, which then keep what the user picked.
 
 The `toolbar` is a row of icon buttons. A layout tool window shows it in its
 header, beside a tree's frame actions, and a composite view or popover shows it

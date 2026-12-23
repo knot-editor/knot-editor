@@ -22,6 +22,7 @@ fn editor(key: &str, size: LayoutSize, resize: Option<&str>, cx: &mut gpui::App)
         size,
         focused: false,
         title: None,
+        close: None,
         limit: None,
         resize: resize.map(str::to_owned),
         content: ContentSpec::Editor {
@@ -49,6 +50,7 @@ fn row(sizing: Sizing, cx: &mut TestAppContext) -> &mut VisualTestContext {
             max_width: None,
             continuous: false,
             dividers: true,
+            tabs: Default::default(),
             members,
         };
         view.update(Some(spec), None, cx);

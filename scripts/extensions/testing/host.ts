@@ -120,7 +120,7 @@ type FakeView = {
   actions: readonly Knot.TreeAction[];
   invalidations: number;
   /** The invalidated parents (null for the root), oldest first. */
-  invalidated: { parent: string | null; window: Knot.WindowTarget | undefined }[];
+  invalidated: { parent: string | null; window: Knot.WindowTarget | undefined; key?: string }[];
   /** The ID paths passed to `reveal`, oldest first. */
   reveals: (readonly string[])[];
   selectionListeners: Set<(selection: Knot.TreeSelection) => void | Promise<void>>;
@@ -1954,11 +1954,15 @@ export function setSelectedTreeItem(id: string | null, resource: Knot.CommandRes
   state.selectedTreeResource = resource;
 }
 
+/** The instance of the tree view `id` in the layout member keyed `key`. */
+const instanceOf = (id: string, key: string | null) => `${id}@${key ?? "window"}` as Knot.ViewId;
+
 /** Selects row `id` of the tree view `viewId` in `window`, or no row, as the
- * user would, and runs the selection listeners. */
-export async function selectTreeItem(viewId: string, window: Knot.WindowTarget, id: string | null) {
+ * user would, and runs the selection listeners. `key` is of the layout member
+ * that shows the tree. */
+export async function selectTreeItem(viewId: string, window: Knot.WindowTarget, id: string | null, key: string | null = null) {
   setSelectedTreeItem(id);
-  const selection = { window, instance: `${viewId}@window` as Knot.ViewId, id };
+  const selection = { window, instance: instanceOf(viewId, key), key, id };
   for (const listener of [...view(viewId).selectionListeners]) await listener(selection);
 }
 
@@ -2004,17 +2008,17 @@ export function view(id: string): FakeView {
 /**
  * The page of the tree view's children of `parentId` presented to `window`:
  * the first, the one `after` a row, or a refresh of `count` loaded rows.
+ * `key` is of the layout member that shows the tree.
  */
 export async function treePage(
   id: string,
   window: Knot.WindowTarget,
   parentId: string | null = null,
-  { after = null, count = 0 }: { after?: string | null; count?: number } = {},
+  { after = null, count = 0, key = null }: { after?: string | null; count?: number; key?: string | null } = {},
 ): Promise<{ items: Knot.TreeItem[]; more: boolean }> {
   const content = view(id).contribution.content;
   if (content?.kind !== "tree") throw new Error(`${id} is not a tree`);
-  const instance = `${id}@window` as Knot.ViewId;
-  const answer = await content.provider.getChildren(parentId, { window, instance, after, count });
+  const answer = await content.provider.getChildren(parentId, { window, instance: instanceOf(id, key), key, after, count });
   return Symbol.iterator in answer ? { items: [...answer], more: false } : { items: [...answer.items], more: answer.more };
 }
 
@@ -2023,8 +2027,9 @@ export async function treeItems(
   id: string,
   window: Knot.WindowTarget,
   parentId: string | null = null,
+  key: string | null = null,
 ): Promise<Knot.TreeItem[]> {
-  return (await treePage(id, window, parentId)).items;
+  return (await treePage(id, window, parentId, { key })).items;
 }
 
 // Commands and events ------------------------------------------------------
@@ -4115,9 +4120,9 @@ export const api: KnotApi = {
         setActions: async (actions) => {
           registered.actions = [...actions];
         },
-        invalidate: async (parent, window) => {
+        invalidate: async (parent, window, key) => {
           registered.invalidations += 1;
-          registered.invalidated.push({ parent: parent ?? null, window });
+          registered.invalidated.push({ parent: parent ?? null, window, ...(key === undefined ? {} : { key }) });
         },
         reveal: async (idPath) => {
           registered.reveals.push([...idPath]);

@@ -164,6 +164,7 @@ pub(crate) struct TreeSelection {
     pub(crate) window: String,
     #[serde(serialize_with = "serialize_view")]
     pub(crate) instance: ViewId,
+    pub(crate) key: Option<String>,
     pub(crate) id: Option<String>,
 }
 
@@ -639,6 +640,7 @@ impl ExtensionSemanticBridge {
             registration,
             parent_id,
             window,
+            key,
         } = &arguments;
 
         let kind = self.owned_tree_kind(*registration, request)?;
@@ -649,10 +651,7 @@ impl ExtensionSemanticBridge {
         {
             return Err(SemanticError::ContentKindMismatch);
         }
-        let views = self.live_tree_views(&kind, window.as_deref());
-        if window.is_some() && views.is_empty() {
-            return Err(SemanticError::ViewNotFound);
-        }
+        let views = self.chosen_tree_views(&kind, window.as_deref(), key.as_deref(), cx)?;
         for view in views {
             view.update(cx, |tree, cx| {
                 tree.invalidate(*registration, parent_id.clone(), cx)
@@ -673,6 +672,7 @@ impl ExtensionSemanticBridge {
             registration,
             id_path,
             window,
+            key,
         } = arguments;
 
         let kind = self.owned_tree_kind(registration, request)?;
@@ -683,10 +683,7 @@ impl ExtensionSemanticBridge {
         {
             return Err(SemanticError::ContentKindMismatch);
         }
-        let views = self.live_tree_views(&kind, window.as_deref());
-        if window.is_some() && views.is_empty() {
-            return Err(SemanticError::ViewNotFound);
-        }
+        let views = self.chosen_tree_views(&kind, window.as_deref(), key.as_deref(), cx)?;
         for view in views {
             view.update(cx, |tree, cx| tree.reveal(id_path.clone(), cx));
         }
@@ -864,6 +861,23 @@ impl ExtensionSemanticBridge {
             .filter(|(candidate, _)| window.is_none_or(|window| candidate == window))
             .filter_map(|(_, view)| view.upgrade())
             .collect()
+    }
+
+    /// The live trees of `kind` a request names: those of one window, of
+    /// layout members with one key, or all; one named must exist.
+    fn chosen_tree_views(
+        &self,
+        kind: &str,
+        window: Option<&str>,
+        key: Option<&str>,
+        cx: &App,
+    ) -> Result<Vec<Entity<TreeView>>, SemanticError> {
+        let mut views = self.live_tree_views(kind, window);
+        views.retain(|view| key.is_none() || view.read(cx).member() == key);
+        if (window.is_some() || key.is_some()) && views.is_empty() {
+            return Err(SemanticError::ViewNotFound);
+        }
+        Ok(views)
     }
 
     pub(crate) fn remove_lifecycle(
@@ -1094,6 +1108,7 @@ mod tests {
                 registration,
                 parent_id: None,
                 window: window.map(str::to_owned),
+                key: None,
             };
             let first_before = first.read(cx).root_generation();
             let second_before = second.read(cx).root_generation();

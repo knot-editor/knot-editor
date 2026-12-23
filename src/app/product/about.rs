@@ -25,6 +25,7 @@ fn row(item: ControlItem) -> MemberSpec {
         size: LayoutSize::Auto,
         focused: false,
         title: None,
+        close: None,
         limit: None,
         resize: None,
         content: ContentSpec::Controls {
@@ -53,6 +54,7 @@ fn layout() -> GroupSpec {
         max_width: None,
         continuous: false,
         dividers: false,
+        tabs: Default::default(),
         members: vec![
             row(ControlItem::Icon {
                 icon: knot_model::icons::APP_ICON.into(),

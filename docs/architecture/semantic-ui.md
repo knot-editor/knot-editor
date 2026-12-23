@@ -372,7 +372,8 @@ native cached presentation
 `TreeView` owns cached semantic items, expansion, selection, focus, scroll, and
 per-parent loading/error generations. It renders and handles input from cached
 foreground state only.
-Each window owns at most one instance of a contributed view. The
+Each window owns at most one instance of a contributed view, or one for each
+layout member that shows an embedded view, told apart by the member's key. The
 foreground semantic bridge retains weak references to live instances, accepts
 view registration before windows open, and routes invalidations and responses
 to each instance. Its generation rejects responses from a replaced request.

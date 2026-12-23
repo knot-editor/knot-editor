@@ -94,6 +94,7 @@ fn member(focused: bool, content: ContentSpec) -> MemberSpec {
         size: LayoutSize::Auto,
         focused,
         title: None,
+        close: None,
         limit: None,
         resize: None,
         content,
@@ -111,6 +112,7 @@ fn form(buffer: &Entity<Buffer>, dismissable: bool) -> ModalSpec {
             max_width: None,
             continuous: false,
             dividers: false,
+            tabs: Default::default(),
             members: vec![
                 member(
                     true,
@@ -192,6 +194,7 @@ fn open_dialog(window: &Entity<KnotWindow>, cx: &mut TestAppContext) {
             max_width: None,
             continuous: false,
             dividers: false,
+            tabs: Default::default(),
             members: vec![
                 row(vec![label("One")]),
                 row(vec![label("Two")]),
@@ -515,6 +518,7 @@ fn a_dropdown_in_the_modal_opens_in_its_dialog(cx: &mut TestAppContext) {
             max_width: None,
             continuous: false,
             dividers: false,
+            tabs: Default::default(),
             members: vec![member(
                 false,
                 ContentSpec::Controls {

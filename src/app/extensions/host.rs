@@ -3962,11 +3962,13 @@ impl ProductExtensionHost {
                 provider,
                 window,
                 view,
+                key,
                 selected,
             } => {
                 let change = crate::app::extensions::semantics::TreeSelection {
                     window: window.clone(),
                     instance: *view,
+                    key: key.clone(),
                     id: selected.clone(),
                 };
                 if self

@@ -2616,7 +2616,7 @@ export async function registerView(contribution: unknown) {
       owned.assertActive();
       await owned.track(request("setViewActions", registration, treeActions(actions)));
     },
-    async invalidate(parentId: unknown, window: unknown) {
+    async invalidate(parentId: unknown, window: unknown, key: unknown) {
       owned.assertActive();
       const parent = optionalText(parentId);
       await owned.track(request(
@@ -2624,12 +2624,13 @@ export async function registerView(contribution: unknown) {
         registration,
         parent,
         optionalWindowAuthority(window),
+        optionalText(key),
       ));
     },
-    async reveal(idPath: unknown, window: unknown) {
+    async reveal(idPath: unknown, window: unknown, key: unknown) {
       owned.assertActive();
       const path = arrayItems(idPath, (id: unknown) => string(id, "reveal IDs must be text"));
-      await owned.track(request("revealViewItem", registration, path, optionalWindowAuthority(window)));
+      await owned.track(request("revealViewItem", registration, path, optionalWindowAuthority(window), optionalText(key)));
     },
     async onDidChangeSelection(listener: unknown) {
       expectFunction(listener, "onDidChangeSelection requires a listener");
@@ -2711,8 +2712,8 @@ async function dispatchTreeSelection(registration: number) {
     // Acknowledge first, so changes during the listeners queue one more turn.
     const changes = await request("acknowledgeTreeSelection", registration);
     const calls: Promise<unknown>[] = [];
-    for (const { window, instance, id } of changes as Native[]) {
-      const event = Object.freeze({ window: windowTarget({ window }), instance, id });
+    for (const { window, instance, key, id } of changes as Native[]) {
+      const event = Object.freeze({ window: windowTarget({ window }), instance, key, id });
       for (const listener of [...entry.listeners]) calls.push(Promise.resolve().then(() => listener(event)));
     }
     const results = await Promise.allSettled(calls);
@@ -2754,7 +2755,7 @@ function treePage(answer: unknown): { items: unknown; more: boolean } {
   return { items, more: flag(more, "a tree page's more must be a boolean") };
 }
 
-globalThis.__knotRequestTreeChildren = async (registration, window, instance, parentId, after, count) => {
+globalThis.__knotRequestTreeChildren = async (registration, window, instance, parentId, after, count, key) => {
   const tree = treeProviders.get(registration)
     ?? await callable(treeProviders, registration);
   if (!tree) {
@@ -2764,6 +2765,7 @@ globalThis.__knotRequestTreeChildren = async (registration, window, instance, pa
     const answer = await tree.provider.getChildren(parentId, Object.freeze({
       window: windowTarget({ window }),
       instance: string(instance, "view instance must be text"),
+      key,
       after,
       count,
     }));
@@ -3555,6 +3557,10 @@ function compositeLayout(node: unknown, root: boolean, inTabs: boolean, seen: Co
   if (inTabs ? typeof title !== "string" : title !== undefined) {
     throw new TypeError("a member of tabs needs a title, and no other member has one");
   }
+  if (given.close !== undefined && !inTabs) throw new TypeError("only a member of tabs has a close command");
+  if (type !== "tabs" && (given.selected !== undefined || given.change !== undefined)) {
+    throw new TypeError("only tabs have a selected member and a change command");
+  }
   if (size !== undefined && size !== "fit") {
     const given = record(size, "composite size must be an object");
     const names = Object.keys(given);
@@ -3594,6 +3600,7 @@ function compositeLayout(node: unknown, root: boolean, inTabs: boolean, seen: Co
     ...(size === undefined ? {} : { size }),
     ...(focused === undefined ? {} : { focused }),
     ...(title === undefined ? {} : { title }),
+    ...(given.close === undefined ? {} : { close: layoutCommand(given.close) }),
     ...(given.maxWidth === undefined ? {} : { maxWidth: given.maxWidth }),
     ...(given.navigation === undefined ? {} : { navigation: given.navigation }),
     ...(given.dividers === undefined ? {} : { dividers: given.dividers }),
@@ -3662,8 +3669,32 @@ function compositeLayout(node: unknown, root: boolean, inTabs: boolean, seen: Co
       throw new TypeError("only a member of a column fits its content");
     }
     wire.children = children;
+    if (given.selected !== undefined) {
+      if (!children.some((child) => child.key !== undefined && child.key === given.selected)) {
+        throw new TypeError("selected tabs name the key of a member");
+      }
+      wire.selected = given.selected;
+    }
+    if (given.change !== undefined) {
+      if (children.some((child) => child.key === undefined)) {
+        throw new TypeError("tabs with a change command have members with keys");
+      }
+      const change = layoutCommand(given.change);
+      if (change.arguments !== undefined && (!isObject(change.arguments) || Array.isArray(change.arguments))) {
+        throw new TypeError("the arguments of a change command must be an object");
+      }
+      wire.change = change;
+    }
   }
   return wire;
+}
+/** The command a part of a layout runs. */
+function layoutCommand(value: unknown): Rec {
+  const given = record(value, "a layout command must be an object");
+  return {
+    command: string(given.command, "a layout command must name a command"),
+    ...(given.arguments === undefined ? {} : { arguments: validateJsonValue(given.arguments) }),
+  };
 }
 /** Register a composite view kind and return the registration that opens instances of it. */
 export async function registerComposite(contribution: unknown) {

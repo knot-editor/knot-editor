@@ -145,7 +145,10 @@ impl DropdownOption {
 }
 
 /// `arguments` with `choice` added.
-fn with_choice(arguments: &CommandArgumentValue, choice: String) -> CommandArgumentValue {
+pub(crate) fn with_choice(
+    arguments: &CommandArgumentValue,
+    choice: String,
+) -> CommandArgumentValue {
     let mut object = match arguments {
         CommandArgumentValue::Object(object) => object.clone(),
         _ => Default::default(),

@@ -18,6 +18,7 @@ fn column(members: Vec<MemberSpec>) -> GroupSpec {
         max_width: None,
         continuous: false,
         dividers: false,
+        tabs: Default::default(),
         members,
     }
 }
@@ -28,6 +29,7 @@ fn member(key: &str, size: LayoutSize, content: ContentSpec) -> MemberSpec {
         size,
         focused: false,
         title: None,
+        close: None,
         limit: None,
         resize: None,
         content,

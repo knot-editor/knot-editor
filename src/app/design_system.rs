@@ -288,12 +288,15 @@ pub(crate) mod tooltip {
 
 /// The tabs of a composite view.
 pub(crate) mod tabs {
-    use super::{space, text};
+    use super::{size, space, text};
 
     pub(crate) const STRIP_HEIGHT: f32 = 34.;
     pub(crate) const PADDING_X: f32 = space::XL;
     pub(crate) const PADDING_Y: f32 = space::SM;
     pub(crate) const TEXT_SIZE: f32 = text::UI;
+    /// The space between the title and the close button.
+    pub(crate) const GAP: f32 = space::MD;
+    pub(crate) const CLOSE_SIZE: f32 = size::ICON;
 }
 
 /// A row of controls: labels, checkboxes, and buttons.

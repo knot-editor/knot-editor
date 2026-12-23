@@ -34,11 +34,13 @@ fn limited(shown: gpui::Entity<Buffer>, line: usize, focus: bool, limit: u32) ->
             max_width: None,
             continuous: false,
             dividers: true,
+            tabs: Default::default(),
             members: vec![MemberSpec {
                 key: None,
                 size: LayoutSize::default(),
                 focused: false,
                 title: None,
+                close: None,
                 limit: Some(limit),
                 resize: None,
                 content: ContentSpec::Editor {

@@ -265,6 +265,34 @@ await commands.register("composite.relayout-tabs", async () => {
     { type: "editor", key: "x", title: "X", buffer: a },
   ] }] } });
 });
+// Tabs of the editors named, each closable but `x`, which log what the user
+// does to them.
+let tabEvents = [];
+const closable = (names, selected) => ({ type: "row", children: [{
+  type: "tabs", key: "t", selected, change: { command: "composite.tab-changed", arguments: { from: "test" } },
+  children: names.map((name) => ({
+    type: "editor", key: name, title: name, buffer: keyed[name],
+    ...(name === "x" ? {} : { close: { command: "composite.tab-closed", arguments: name } }),
+  })),
+}] });
+let tabNames = [];
+await commands.register("composite.open-closable", async () => {
+  const kind = await keyedKind();
+  const [x, y, z] = await Promise.all(["x", "y", "z"].map((text) => buffers.create({ text })));
+  keyed = { x, y, z };
+  tabNames = ["x", "y", "z"];
+  instance = await kind.open({ title: "Closable", layout: closable(tabNames, "y") });
+});
+await commands.register("composite.tab-changed", async ({ arguments: args }) => {
+  tabEvents.push(`${args.from} shows ${args.choice}`);
+});
+await commands.register("composite.tab-closed", async ({ arguments: name }) => {
+  tabEvents.push(`close ${name}`);
+  tabNames = tabNames.filter((other) => other !== name);
+  await instance.update({ layout: closable(tabNames) });
+});
+await commands.register("composite.select-z", () => instance.update({ layout: closable(tabNames, "z") }));
+await commands.register("composite.show-events", () => workbench.writeClipboardText(tabEvents.join(", ")));
 // A tree and a read-only editor; the update keeps the tree, drops the log
 // editor, and adds another editor.
 await commands.register("composite.open-keyed-views", async () => {
@@ -313,6 +341,13 @@ await commands.register("composite.invalid-layouts", async () => {
   await rejected({ type: "tabs", children: [{ ...editor, title: "A" }] }, "root tabs");
   await rejected({ type: "row", children: [{ type: "tabs", children: [editor] }] }, "tab without title");
   await rejected({ type: "row", children: [{ ...editor, title: "A" }] }, "title outside tabs");
+  const close = { command: "example.close" };
+  await rejected({ type: "row", children: [{ ...editor, close }] }, "close outside tabs");
+  await rejected({ type: "row", selected: "a", children: [editor] }, "a row with a selected member");
+  const tabs = { type: "tabs", children: [{ ...editor, title: "A", key: "a" }] };
+  await rejected({ type: "row", children: [{ ...tabs, selected: "b" }] }, "no member selected");
+  await rejected({ type: "row", children: [{ ...tabs, change: { ...close, arguments: "a" } }] }, "change arguments not an object");
+  await rejected({ type: "row", children: [{ ...tabs, change: close, children: [{ ...editor, title: "A" }] }] }, "change without keys");
   const plain = await workbench.registerView({
     id: "example.plain", title: "Plain",
     content: { kind: "tree", provider: { getChildren: () => [] } },
@@ -1477,6 +1512,69 @@ fn clicking_a_tab_title_shows_its_member_and_focuses_it(cx: &mut TestAppContext)
     assert!(focused);
 }
 
+fn shown_text(window: &Entity<KnotWindow>, cx: &mut TestAppContext) -> String {
+    settle(cx);
+    command_text(window, cx)
+}
+
+fn tab_events(
+    window: &Entity<KnotWindow>,
+    native_window: gpui::AnyWindowHandle,
+    cx: &mut TestAppContext,
+) -> String {
+    run(window, native_window, "composite.show-events", cx);
+    cx.read_from_clipboard()
+        .and_then(|item| item.text())
+        .unwrap_or_default()
+}
+
+#[gpui::test]
+fn a_package_shows_a_tab_and_is_told_when_the_user_shows_another(cx: &mut TestAppContext) {
+    let (window, native_window, _, _) = window_with_extension(cx);
+    run(&window, native_window, "composite.open-closable", cx);
+    assert_eq!(shown_text(&window, cx), "y");
+
+    click_toolbar_button(native_window, "composite-tab-0", cx);
+    click_toolbar_button(native_window, "composite-tab-0", cx);
+    let shown = leaf_of(&window, 0, cx);
+    let focused = cx
+        .update_window(native_window, |_, native_window, cx| {
+            shown.focus_handle(cx).is_focused(native_window)
+        })
+        .unwrap();
+    assert!(focused);
+    let editors = leaf_ids(&window, cx);
+    run(&window, native_window, "composite.select-z", cx);
+    assert_eq!(shown_text(&window, cx), "z");
+    assert_eq!(leaf_ids(&window, cx), editors);
+    // Only the user's own change is told, once.
+    assert_eq!(tab_events(&window, native_window, cx), "test shows x");
+}
+
+#[gpui::test]
+fn closing_a_tab_runs_its_command_and_keeps_the_others(cx: &mut TestAppContext) {
+    let (window, native_window, _, _) = window_with_extension(cx);
+    run(&window, native_window, "composite.open-closable", cx);
+    let editors = leaf_ids(&window, cx);
+    cx.refresh().unwrap();
+    let mut visual = gpui::VisualTestContext::from_window(native_window, cx);
+    assert!(visual.debug_bounds("composite-tab-close-0").is_none());
+
+    // A tab that is not shown leaves the shown one as it is.
+    click_toolbar_button(native_window, "composite-tab-close-2", cx);
+    assert_eq!(shown_text(&window, cx), "y");
+    assert_eq!(leaf_ids(&window, cx), editors[..2]);
+
+    let mut visual = gpui::VisualTestContext::from_window(native_window, cx);
+    let tab = visual.debug_bounds("composite-tab-1").unwrap().center();
+    visual.simulate_mouse_down(tab, gpui::MouseButton::Middle, gpui::Modifiers::default());
+    visual.simulate_mouse_up(tab, gpui::MouseButton::Middle, gpui::Modifiers::default());
+    settle(cx);
+    assert_eq!(shown_text(&window, cx), "x");
+    assert_eq!(leaf_ids(&window, cx), editors[..1]);
+    assert_eq!(tab_events(&window, native_window, cx), "close z, close y");
+}
+
 /// Click the toolbar button of the debug selector `selector`.
 pub(super) fn click_toolbar_button(
     native_window: gpui::AnyWindowHandle,
@@ -1841,6 +1939,7 @@ mod documents {
             size: LayoutSize::default(),
             focused: false,
             title: None,
+            close: None,
             limit: None,
             resize: None,
             content: ContentSpec::Editor {
@@ -1861,6 +1960,7 @@ mod documents {
                         max_width: None,
                         continuous: false,
                         dividers: true,
+                        tabs: Default::default(),
                         members: vec![
                             editor(a, &a_model),
                             editor(a, &a_model),
@@ -2015,6 +2115,7 @@ mod documents {
             max_width: None,
             continuous: false,
             dividers: true,
+            tabs: Default::default(),
             members: documents
                 .iter()
                 .map(|&document| {
@@ -2031,6 +2132,7 @@ mod documents {
                         size: LayoutSize::default(),
                         focused: false,
                         title: None,
+                        close: None,
                         limit: None,
                         resize: None,
                         content: ContentSpec::Editor {

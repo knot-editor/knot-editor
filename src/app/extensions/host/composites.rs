@@ -20,8 +20,8 @@ use crate::app::extensions::semantics::SemanticError;
 use crate::app::product;
 use crate::app::view_controls::{ControlItem, RowAlign};
 use crate::app::view_layout::{
-    Arrangement, CONNECTOR_WIDTH, ConnectorEdge, ConnectorSpec, ContentSpec, GroupSpec, LayoutSize,
-    MemberSpec, ToolbarButton,
+    Arrangement, CONNECTOR_WIDTH, ConnectorEdge, ConnectorSpec, ContentSpec, GroupSpec,
+    LayoutCommand, LayoutSize, MemberSpec, TabsSpec, ToolbarButton,
 };
 use knot_model::editor::popovers::{PopoverSpec, PopoverWidth};
 use knot_model::editor::zones::ZoneSpec;
@@ -90,6 +90,9 @@ pub(crate) struct LayoutWire {
     /// The label of a member of tabs.
     #[serde(default)]
     title: Option<String>,
+    /// What closing the tab of a member of tabs runs.
+    #[serde(default)]
+    close: Option<LayoutCommand>,
     /// Names the size the user drags a pixel-sized member to.
     #[serde(default)]
     resize: Option<String>,
@@ -171,6 +174,12 @@ enum ContentWire {
     },
     Tabs {
         children: Vec<LayoutWire>,
+        /// The key of the member to show.
+        #[serde(default)]
+        selected: Option<String>,
+        /// What the user showing another member runs.
+        #[serde(default)]
+        change: Option<LayoutCommand>,
     },
 }
 
@@ -198,7 +207,7 @@ impl LayoutWire {
         match &self.content {
             ContentWire::Row { children } => Some((Arrangement::Row, children)),
             ContentWire::Column { children } => Some((Arrangement::Column, children)),
-            ContentWire::Tabs { children } => Some((Arrangement::Tabs, children)),
+            ContentWire::Tabs { children, .. } => Some((Arrangement::Tabs, children)),
             _ => None,
         }
     }
@@ -267,6 +276,22 @@ impl LayoutWire {
                 (true, None) => return Err("a composite tab needs a title"),
                 (false, Some(_)) => return Err("only a member of tabs has a title"),
                 _ => {}
+            }
+            if !in_tabs && node.close.is_some() {
+                return Err("only a member of tabs has a close command");
+            }
+            if let ContentWire::Tabs {
+                children,
+                selected,
+                change,
+            } = &node.content
+            {
+                if selected.is_some() && !children.iter().any(|child| child.key == *selected) {
+                    return Err("selected tabs name the key of a member");
+                }
+                if change.is_some() && children.iter().any(|child| child.key.is_none()) {
+                    return Err("tabs with a change command have members with keys");
+                }
             }
             if let ContentWire::Editor {
                 buffer, document, ..
@@ -379,6 +404,15 @@ impl LayoutWire {
                 max_width: self.max_width,
                 continuous: self.navigation == Some(NavigationWire::Continuous),
                 dividers: self.dividers.unwrap_or(true),
+                tabs: match &self.content {
+                    ContentWire::Tabs {
+                        selected, change, ..
+                    } => TabsSpec {
+                        selected: selected.clone(),
+                        change: change.clone(),
+                    },
+                    _ => TabsSpec::default(),
+                },
                 members: children
                     .iter()
                     .map(|child| child.spec(leaf))
@@ -399,6 +433,7 @@ impl LayoutWire {
             size,
             focused: self.focused,
             title: self.title.clone(),
+            close: self.close.clone(),
             resize: self.resize.clone(),
             limit: match self.content {
                 ContentWire::Editor { max_lines, .. } => max_lines,

@@ -275,6 +275,7 @@ pub(crate) enum TreeViewEvent {
         /// The window showing the tree.
         window: String,
         view: ViewId,
+        key: Option<String>,
         /// The ID of the selected row.
         selected: Option<String>,
     },
@@ -348,6 +349,8 @@ pub(crate) struct TreeView {
     view_id: String,
     window: String,
     instance_id: ViewId,
+    /// The key of the layout member that shows the tree, if it has one.
+    member: Option<String>,
     provider: Option<TreeProviderIdentity>,
     frame_actions: Vec<TreeAction>,
     children: HashMap<Option<String>, ChildrenState>,
@@ -404,6 +407,7 @@ impl TreeView {
             view_id: view_id.into(),
             window: window.into(),
             instance_id: ViewId::new(NEXT_VIEW_ID.fetch_add(1, Ordering::Relaxed)),
+            member: None,
             provider: None,
             frame_actions: Vec::new(),
             children: HashMap::new(),
@@ -429,6 +433,17 @@ impl TreeView {
             columns: Rc::default(),
             resource_menu: true,
         }
+    }
+
+    /// The tree as shown by the layout member keyed `member`.
+    pub(crate) fn in_member(mut self, member: Option<String>) -> Self {
+        self.member = member;
+        self
+    }
+
+    /// The key of the layout member that shows the tree, if it has one.
+    pub(crate) fn member(&self) -> Option<&str> {
+        self.member.as_deref()
     }
 
     /// Set whether row menus end with the `resource` menu items.
@@ -518,6 +533,7 @@ impl TreeView {
                 provider,
                 window: self.window.clone(),
                 view: self.instance_id,
+                key: self.member.clone(),
                 selected,
             });
         }
@@ -711,6 +727,7 @@ impl TreeView {
                 registration: provider.registration,
                 window: self.window.clone(),
                 view: self.instance_id,
+                key: self.member.clone(),
                 parent_id,
                 after,
                 count,

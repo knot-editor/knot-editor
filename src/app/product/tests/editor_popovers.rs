@@ -665,11 +665,13 @@ fn an_editor_on_a_document_in_a_popover_counts_as_a_view_of_it(cx: &mut TestAppC
             max_width: None,
             continuous: false,
             dividers: true,
+            tabs: Default::default(),
             members: vec![MemberSpec {
                 key: None,
                 size: LayoutSize::default(),
                 focused: false,
                 title: None,
+                close: None,
                 limit: None,
                 resize: None,
                 content: ContentSpec::Editor {

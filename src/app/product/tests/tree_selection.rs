@@ -14,10 +14,12 @@ let gate = null;
 const instances = new Map();
 const seen = [];
 const log = [];
+let asked = [];
 const tree = (id, embedded) => workbench.registerView({
   id, title: id, embedded,
-  content: { kind: "tree", provider: { getChildren: (parentId, { window, instance }) => {
+  content: { kind: "tree", provider: { getChildren: (parentId, { window, instance, key }) => {
     instances.set(instance, window);
+    asked.push(key);
     if (parentId === "dir") return [{ id: "leaf", label: "leaf", collapsibleState: "none" }];
     return [
       ...rows.map((id) => ({ id, label: id, collapsibleState: "none" })),
@@ -49,6 +51,31 @@ const command = (name, run) => commands.register(`selection.${name}`, run);
 await command("embed", () => tool.update({
   layout: { type: "column", children: [{ type: "tree", key: "tree", view: embedded }] },
 }));
+// Two trees of one registration, told apart by their members' keys.
+await command("twins", async () => {
+  asked = [];
+  await tool.update({ layout: { type: "row", children: [
+    { type: "tree", key: "left", view: embedded },
+    { type: "tree", key: "right", view: embedded },
+  ] } });
+  await embedded.onDidChangeSelection(({ key, id }) => workbench.writeClipboardText(`${key}:${id}`));
+});
+await command("refresh-right", async () => {
+  if (!asked.includes("left") || !asked.includes("right")) throw new Error(`asked: ${asked}`);
+  asked = [];
+  await embedded.invalidate(null, undefined, "right");
+  try {
+    await embedded.invalidate(null, undefined, "gone");
+  } catch (error) {
+    if (error.code === "ViewNotFound") return;
+    throw error;
+  }
+  throw new Error("no member has the key");
+});
+await command("expect-right", async () => {
+  if (asked.join() !== "right") throw new Error(`asked: ${asked}`);
+});
+await command("reveal-right", () => embedded.reveal(["c"], undefined, "right"));
 await command("hold", async () => { gate = Promise.withResolvers(); });
 await command("release", async () => { gate.resolve(); gate = null; });
 await command("without-b", async () => { rows = ["a", "c"]; await view.invalidate(); });
@@ -242,6 +269,39 @@ fn an_embedded_tree_reports_its_selection(cx: &mut TestAppContext) {
     let embedded = embedded_tree(&fixture.window, cx);
     embedded.update(cx, |tree, cx| assert!(tree.select_item("b", cx)));
     wait_for_log("0:b", cx);
+}
+
+#[gpui::test]
+fn a_member_key_tells_apart_two_trees_of_one_registration(cx: &mut TestAppContext) {
+    let fixture = Fixture::start(cx);
+    fixture.run("selection.twins", cx);
+    embedded_tree(&fixture.window, cx);
+    let trees = cx.read(|cx| {
+        let tool = &fixture.window.read(cx).contributed_views["selection.tool"];
+        tool.layout()
+            .read(cx)
+            .leaves()
+            .into_iter()
+            .filter_map(|leaf| match leaf {
+                crate::app::view_layout::Leaf::Tree(tree) => Some(tree),
+                _ => None,
+            })
+            .collect::<Vec<_>>()
+    });
+    let [left, right] = &trees[..] else {
+        panic!("two trees");
+    };
+    wait_for_api_condition(cx, |cx| right.read(cx).root_labels().len() == 4);
+
+    left.update(cx, |tree, cx| assert!(tree.select_item("b", cx)));
+    wait_for_log("left:b", cx);
+    fixture.run("selection.reveal-right", cx);
+    wait_for_log("right:c", cx);
+    cx.read(|cx| assert_eq!(left.read(cx).selected_item_id().as_deref(), Some("b")));
+
+    fixture.run("selection.refresh-right", cx);
+    settle(cx);
+    fixture.run("selection.expect-right", cx);
 }
 
 #[gpui::test]

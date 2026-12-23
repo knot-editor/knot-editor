@@ -78,11 +78,13 @@ impl KnotWindow {
             max_width: None,
             continuous: false,
             dividers: true,
+            tabs: Default::default(),
             members: vec![MemberSpec {
                 key: None,
                 size: Default::default(),
                 focused: true,
                 title: None,
+                close: None,
                 limit: None,
                 resize: None,
                 content: ContentSpec::Editor {

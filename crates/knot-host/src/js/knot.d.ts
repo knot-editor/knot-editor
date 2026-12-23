@@ -3317,6 +3317,10 @@ declare module "knot" {
     readonly window: WindowTarget;
     /** Opaque native instance identity while this presentation stays live. */
     readonly instance: ViewId;
+    /** The `key` of the layout member that shows the view, which tells apart
+     * several trees of one registration; null for a member without a key and
+     * for a tool window. */
+    readonly key: string | null;
   }
   /** What a tree asks for along with a parent's children. */
   export interface TreeChildrenContext extends ViewContext {
@@ -3496,15 +3500,17 @@ declare module "knot" {
     /**
      * Invalidate root children when parentId is omitted/null, otherwise that
      * parent's children. Omitting window invalidates every live instance; an
-     * explicit window must own a live instance.
+     * explicit window must own a live instance. `key` limits it to the
+     * instances that a layout member of that key shows, of which there must
+     * be one.
      * Resolution acknowledges native invalidation, not fetch or paint. Calls
      * accepted before disposal retain request order and settle before cleanup
      * acknowledgement.
      * @throws HostError with OwnershipDisposed after disposal starts,
      * ViewRegistrationNotFound for stale native ownership, ViewNotFound for a
-     * window without a live instance, or Cancelled on teardown.
+     * window or key without a live instance, or Cancelled on teardown.
      */
-    invalidate(parentId?: string | null, window?: WindowTarget): Promise<void>;
+    invalidate(parentId?: string | null, window?: WindowTarget, key?: string): Promise<void>;
     /**
      * Turn the label of row `id` into a text field in the window the command
      * runs in. Enter or losing focus commits, and Escape dismisses. While
@@ -3526,15 +3532,15 @@ declare module "knot" {
     /**
      * Expand each ancestor named by `idPath`, waiting for its children, then
      * select and scroll to the last ID, in every live window or one explicit
-     * window. The path is the IDs from a root row down to the target; the
+     * window, and only in layout members keyed `key` when given. The path is the IDs from a root row down to the target; the
      * reveal stops where a row is missing. Resolution acknowledges the request,
      * not the expansion. Tree frames only.
      * @throws HostError with OwnershipDisposed after disposal starts,
      * ViewRegistrationNotFound for stale native ownership, ViewNotFound for a
-     * window without a live instance, ContentKindMismatch for a non-tree view, or
+     * window or key without a live instance, ContentKindMismatch for a non-tree view, or
      * Cancelled on teardown.
      */
-    reveal(idPath: readonly string[], window?: WindowTarget): Promise<void>;
+    reveal(idPath: readonly string[], window?: WindowTarget, key?: string): Promise<void>;
     /**
      * Call `listener` when another row of a tree is selected in a window, by
      * the user or by `reveal`, or none is: also when a refresh leaves out the
@@ -4361,6 +4367,12 @@ declare module "knot" {
      * scrolls as a whole when they don't fit, and an arrow key scrolls it to
      * show the selected tree row. Only for a member of a `column`. */
     | "fit";
+  /** A command a part of a layout runs, with the tab or tool window as the
+   * target and the view focused there as its focus. */
+  export interface CompositeCommand {
+    readonly command: string;
+    readonly arguments?: JsonValue;
+  }
   interface CompositeLayoutMember {
     /** In a popover or zone, the most lines an `editor` or `text` member shows
      * before it scrolls (default 12). Not for composite views. */
@@ -4382,6 +4394,10 @@ declare module "knot" {
     /** The label of the member's tab. Required for a member of `tabs`, and
      * for no other member. */
     readonly title?: string;
+    /** Gives the tab of a member of `tabs` a close button, which runs the
+     * command, as a middle click on the tab does. The command closes the tab
+     * by leaving the member out of an `update`. */
+    readonly close?: CompositeCommand;
     /** Names a size the user can drag. A member sized in `pixels`, other than
      * the first, shows a handle on its top edge in a column and on its left
      * edge in a row. Dragging it sets a height from 40 to 480 pixels or a width
@@ -4449,6 +4465,16 @@ declare module "knot" {
   export interface CompositeTabs extends CompositeLayoutMember {
     readonly type: "tabs";
     readonly children: readonly CompositeLayout[];
+    /** The `key` of the member to show. When that hides the view with focus,
+     * focus moves to the first view of the member. Without it an `update`
+     * keeps the member shown, so leave it out unless the package changes
+     * which one shows: the user may have picked another meanwhile. */
+    readonly selected?: string;
+    /** Runs when the user shows another member, whose `key` is added to the
+     * arguments as `choice`; the arguments must be an object if given, and
+     * every member needs a `key`. An `update` that changes the shown member
+     * does not run it. */
+    readonly change?: CompositeCommand;
   }
   /**
    * A strip that joins line ranges of two editor members of the layout, as

@@ -237,6 +237,7 @@ fn layout(ask: &TrustAsk) -> GroupSpec {
         size: LayoutSize::Auto,
         focused: false,
         title: None,
+        close: None,
         limit: None,
         resize: None,
         content: ContentSpec::Controls {
@@ -280,6 +281,7 @@ fn layout(ask: &TrustAsk) -> GroupSpec {
         max_width: None,
         continuous: false,
         dividers: false,
+        tabs: Default::default(),
         members,
     }
 }

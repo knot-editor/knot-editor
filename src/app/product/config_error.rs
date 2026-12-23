@@ -23,6 +23,7 @@ fn member(key: Option<&str>, size: LayoutSize, content: ContentSpec) -> MemberSp
         size,
         focused: key.is_some(),
         title: None,
+        close: None,
         limit: None,
         resize: None,
         content,
@@ -77,6 +78,7 @@ fn layout(diagnostic: &ConfigDiagnostic, buffer: Entity<Buffer>) -> GroupSpec {
         max_width: None,
         continuous: false,
         dividers: false,
+        tabs: Default::default(),
         members: vec![
             label(
                 "Personal configuration failed".to_owned(),

@@ -1130,6 +1130,8 @@ pub struct TreeChildrenRequest {
     pub registration: TreeProviderRegistrationId,
     pub window: String,
     pub view: ViewId,
+    /// The key of the layout member that shows the tree, if it has one.
+    pub key: Option<String>,
     pub parent_id: Option<String>,
     /// The last loaded child, to get the ones after it; none to get them from
     /// the first.

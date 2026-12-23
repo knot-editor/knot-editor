@@ -24,7 +24,7 @@ use super::model::Buffer;
 use super::theme::{color, theme};
 use super::tooltip::tooltip;
 use super::tree_view::TreeView;
-use super::view_controls::{ControlItem, ControlsView, RowAlign};
+use super::view_controls::{ControlItem, ControlsView, RowAlign, with_choice};
 use super::view_tree::{ViewKind, ViewNode, ViewTree as _};
 use super::web_view::WebView;
 use super::workbench::{CommandView, ExtensionView};
@@ -288,6 +288,35 @@ const MEMBER_BORDER: f32 = design_system::size::LINE;
 /// How wide a connector is unless its member sets a size.
 pub(crate) const CONNECTOR_WIDTH: f32 = design_system::connector::WIDTH;
 
+/// A command a part of the layout runs, with the layout's holder as its
+/// target.
+#[derive(Clone, Debug, PartialEq, serde::Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub(crate) struct LayoutCommand {
+    pub command: String,
+    #[serde(default = "no_arguments")]
+    pub arguments: CommandArgumentValue,
+}
+
+impl LayoutCommand {
+    fn command(&self) -> Command {
+        Command {
+            name: self.command.clone().into(),
+            arguments: self.arguments.clone(),
+        }
+    }
+}
+
+/// What a package sets on tabs besides their members.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct TabsSpec {
+    /// The key of the member to show, whichever showed before.
+    pub selected: Option<String>,
+    /// Runs when the user shows another member, whose key is the `choice` of
+    /// its arguments.
+    pub change: Option<LayoutCommand>,
+}
+
 /// A group of members the package describes, in order.
 pub(crate) struct GroupSpec {
     pub arrangement: Arrangement,
@@ -299,6 +328,7 @@ pub(crate) struct GroupSpec {
     pub continuous: bool,
     /// A line separates the members.
     pub dividers: bool,
+    pub tabs: TabsSpec,
     pub members: Vec<MemberSpec>,
 }
 
@@ -312,6 +342,9 @@ pub(crate) struct MemberSpec {
     pub focused: bool,
     /// The label of the member's tab, for a member of tabs.
     pub title: Option<String>,
+    /// Runs when the user closes the member's tab, which has a close button
+    /// only with it. The package takes the member out.
+    pub close: Option<LayoutCommand>,
     /// The most lines an editor, or rows a tree, shows before
     /// it scrolls, when the layout is sized to its content.
     pub limit: Option<u32>,
@@ -632,6 +665,7 @@ struct Member {
     source: Source,
     size: LayoutSize,
     title: Option<String>,
+    close: Option<LayoutCommand>,
     /// The lines or rows the package limits the member's natural height to.
     limit: Option<u32>,
     resize: Option<String>,
@@ -780,7 +814,13 @@ impl Content {
             Self::Leaf(leaf) => Some(leaf.clone()),
             Self::Group(group) => {
                 let group = &group.read(cx).0;
-                group.members.get(group.shown())?.content.entry_leaf(cx)
+                match group.arrangement {
+                    Arrangement::Tabs => group.members.get(group.active)?.content.entry_leaf(cx),
+                    _ => group
+                        .members
+                        .iter()
+                        .find_map(|member| member.content.entry_leaf(cx)),
+                }
             }
             Self::Connector(_) | Self::Controls(_) | Self::Spacer => None,
         }
@@ -810,6 +850,11 @@ struct Group {
     members: Vec<Member>,
     /// The member tabs show.
     active: usize,
+    /// The package chose the member tabs show in the last layout.
+    chosen: bool,
+    /// Runs when the user shows another member of tabs.
+    change: Option<LayoutCommand>,
+    run: RunCommand,
     /// The scroll of a column whose members all keep their size.
     scroll: ScrollHandle,
     /// The tree and row the column last scrolled into view.
@@ -834,6 +879,8 @@ impl Group {
     ) -> Self {
         let mut active = None;
         let mut named = None;
+        let TabsSpec { selected, change } = spec.tabs;
+        let shown = selected.as_deref().or(shown);
         let members: Vec<Member> = spec
             .members
             .into_iter()
@@ -919,9 +966,9 @@ impl Group {
                         view.set_fits_text(fits, cx);
                         view
                     }))),
-                    (ContentSpec::Tree(kind), None) => Content::Leaf(Leaf::Tree(
-                        cx.new(|cx| TreeView::new(kind, window.to_owned(), cx)),
-                    )),
+                    (ContentSpec::Tree(kind), None) => Content::Leaf(Leaf::Tree(cx.new(|cx| {
+                        TreeView::new(kind, window.to_owned(), cx).in_member(member.key.clone())
+                    }))),
                     (ContentSpec::Web(view), None) => Content::Leaf(Leaf::Web(view)),
                     (ContentSpec::Connector(spec), None) => {
                         Content::Connector(cx.new(|_| ConnectorView::new(spec, run.clone())))
@@ -950,6 +997,7 @@ impl Group {
                     source,
                     size: member.size,
                     title: member.title,
+                    close: member.close,
                     limit: member.limit,
                     resize: member.resize,
                     content,
@@ -966,6 +1014,9 @@ impl Group {
             revealed: Rc::default(),
             members,
             active: named.or(active).unwrap_or(0),
+            chosen: selected.is_some(),
+            change,
+            run: run.clone(),
         }
     }
 
@@ -1095,6 +1146,33 @@ impl Group {
             }
         }
         false
+    }
+
+    /// The view to give focus instead of the view `focus`, when that is in a
+    /// member of tabs other than the one the package chose to show.
+    fn displaced(&self, focus: EntityId, cx: &App) -> Option<Leaf> {
+        let (index, member) = self
+            .members
+            .iter()
+            .enumerate()
+            .find(|(_, member)| match &member.content {
+                Content::Leaf(leaf) => leaf.entity_id() == focus,
+                Content::Controls(controls) => controls.entity_id() == focus,
+                Content::Group(group) => group
+                    .read(cx)
+                    .0
+                    .leaves(cx)
+                    .iter()
+                    .any(|leaf| leaf.entity_id() == focus),
+                Content::Connector(_) | Content::Spacer => false,
+            })?;
+        if self.chosen && index != self.active {
+            return self.members[self.active].content.entry_leaf(cx);
+        }
+        match &member.content {
+            Content::Group(group) => group.read(cx).0.displaced(focus, cx),
+            _ => None,
+        }
     }
 
     /// The index of the member that has focus or shows, for the group's node.
@@ -1809,10 +1887,49 @@ impl GroupView {
     /// to give focus.
     fn select(&mut self, index: usize, cx: &mut Context<Self>) -> Option<FocusHandle> {
         let member = self.0.members.get(index)?;
-        let handle = member.content.entry_leaf(cx)?.focus_handle(cx);
+        let handle = member
+            .content
+            .entry_leaf(cx)
+            .map(|leaf| leaf.focus_handle(cx));
         self.0.active = index;
         cx.notify();
-        Some(handle)
+        handle
+    }
+
+    /// The command that tells the package the user shows the `index`th
+    /// member, unless it shows already.
+    fn change_to(&self, index: usize) -> Option<Command> {
+        if index == self.0.active {
+            return None;
+        }
+        let key = self.0.members.get(index)?.key.clone()?;
+        let mut command = self.0.change.as_ref()?.command();
+        command.arguments = with_choice(&command.arguments, key);
+        Some(command)
+    }
+
+    /// The button that closes the `index`th tab, for a tab that can be closed.
+    fn close_button(&self, index: usize, cx: &App) -> Option<Stateful<Div>> {
+        let close = self.0.members[index].close.as_ref()?.command();
+        let run = self.0.run.clone();
+        let hover = theme(cx).paint_color(color::BUTTON_HOVER_BACKGROUND);
+        Some(
+            div()
+                .id(("composite-tab-close", index))
+                .debug_selector(move || format!("composite-tab-close-{index}"))
+                .size(zoom::rems(design_system::tabs::CLOSE_SIZE))
+                .flex()
+                .items_center()
+                .justify_center()
+                .rounded(zoom::rems(design_system::radius::SM))
+                .hover(move |style| style.bg(hover))
+                .child("×")
+                .on_click(move |_, window, cx| {
+                    // The click is not one on the tab.
+                    cx.stop_propagation();
+                    run.run(window.window_handle(), close.clone(), cx);
+                }),
+        )
     }
 
     fn render_tabs(&self, cx: &mut Context<Self>) -> Div {
@@ -1830,12 +1947,20 @@ impl GroupView {
             .children(self.0.members.iter().enumerate().map(|(index, member)| {
                 let active = index == self.0.active;
                 let entity = entity.clone();
+                let run = self.0.run.clone();
+                let close = member
+                    .close
+                    .as_ref()
+                    .map(|close| (close.command(), run.clone()));
                 div()
                     .id(("composite-tab", index))
                     .debug_selector(move || format!("composite-tab-{index}"))
                     .px(zoom::rems(design_system::tabs::PADDING_X))
                     .py(zoom::rems(design_system::tabs::PADDING_Y))
                     .text_size(zoom::rems(design_system::tabs::TEXT_SIZE))
+                    .flex()
+                    .items_center()
+                    .gap(zoom::rems(design_system::tabs::GAP))
                     .cursor_pointer()
                     .border_b_2()
                     .when(active, |tab| {
@@ -1851,10 +1976,21 @@ impl GroupView {
                             })
                     })
                     .child(member.title.clone().unwrap_or_default())
+                    .children(self.close_button(index, cx))
+                    .when_some(close, |tab, (close, run)| {
+                        tab.on_mouse_up(MouseButton::Middle, move |_, window, cx| {
+                            run.run(window.window_handle(), close.clone(), cx);
+                        })
+                    })
                     .on_click(move |_, window, cx| {
-                        let handle = entity.update(cx, |group, cx| group.select(index, cx));
+                        let (change, handle) = entity.update(cx, |group, cx| {
+                            (group.change_to(index), group.select(index, cx))
+                        });
                         if let Some(handle) = handle {
                             window.focus(&handle, cx);
+                        }
+                        if let Some(change) = change {
+                            run.run(window.window_handle(), change, cx);
                         }
                     })
             }));
@@ -1995,6 +2131,15 @@ fn initial_stop(leaves: &[Leaf], focused: Option<usize>, cx: &App) -> FocusStop 
     initial_focus(&members, focused, control)
 }
 
+/// The view among `leaves` to give focus instead of the `index`th, which the
+/// member of tabs that the package chose to show hides.
+fn shown_instead(root: &Group, leaves: &[Leaf], index: usize, cx: &App) -> Option<usize> {
+    let leaf = root.displaced(leaves[index].entity_id(), cx)?;
+    leaves
+        .iter()
+        .position(|other| other.entity_id() == leaf.entity_id())
+}
+
 /// The trees an arrow leaving the tree at `focused` may move to, nearest
 /// first: those before it in its continuous column, or after it when
 /// `forward`.
@@ -2056,7 +2201,7 @@ impl Layout {
         let leaves: Rc<[Leaf]> = root.leaves(cx).into();
         let stop = initial_stop(&leaves, marked, cx);
         focus_stop(&leaves, stop, cx);
-        let focused = stop.member;
+        let focused = shown_instead(&root, &leaves, stop.member, cx).unwrap_or(stop.member);
         root.reveal(leaves[focused].entity_id(), cx);
         let hosted = hosted_ids(&leaves, cx);
         let placement = Rc::new(());
@@ -2107,6 +2252,8 @@ impl Layout {
             focus_stop(&leaves, stop, cx);
             stop.member
         });
+        let displaced = shown_instead(&self.root, &leaves, index, cx);
+        let index = displaced.unwrap_or(index);
         self.root.reveal(leaves[index].entity_id(), cx);
         let new = |leaf: &&Leaf| !before.iter().any(|old| old.entity_id() == leaf.entity_id());
         let attached = leaves.iter().filter(new).filter_map(Leaf::hosted).collect();
@@ -2145,7 +2292,7 @@ impl Layout {
         detach_views(gone, cx);
         LayoutChange {
             attached,
-            focus_moved: kept_focus.is_none(),
+            focus_moved: kept_focus.is_none() || displaced.is_some(),
         }
     }
 
