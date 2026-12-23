@@ -101,26 +101,12 @@ The host disposes an `s.disposable` when the last lifecycle holding it ends;
 see [the extension host](../architecture/extension-host.md). That quit does not
 wait for these calls has no test: quitting makes none.
 
-### 6. 🚧 Callbacks know their caller's window
+### 6. ✅ Callbacks know their caller's window
 
-Deliverables:
-- An `s.callback` function receives `{ window, signal }` as its second argument,
-  as a contract method does. The receiver still calls it with one argument.
-  Git's `commit` needs the window for its prompt.
-
-Validation:
-- Product test: a callback called from a command sees that command's window, and
-  a prompt it targets there opens.
-- Test host: a callback receives the same context as a method.
-
-Review gate: `just check`.
-
-**Implementation context:**
-- `registerCallback` in `crates/knot-host/src/js/bootstrap.ts`, which drops the
-  context `__knotCallProvider` passes; `s.callback` in `knot.d.ts`; `carry` in
-  `scripts/extensions/testing/host.ts`.
-
-**Model:** Sonnet.
+An `s.callback` function receives `{ window, signal }` after its argument, as a
+contract method does; see
+[the extension host](../architecture/extension-host.md). A TypeScript sender
+that uses it annotates the parameter as `ContractCallContext`.
 
 ### 7. Backends register with callbacks (D303)
 
